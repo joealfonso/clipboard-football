@@ -107,9 +107,9 @@ const viewAt = (los: number) => viewOf(L1280, cameraAt(los, L1280.visibleYards, 
 
 // DESIGN.md Palette ("Stadium grass", 2026-11-15), typed in from its token table.
 const TOKENS: Readonly<Record<string, string>> = {
-  turf: "#2F7237",
-  turfStripe: "#347A3C",
-  sideline: "#2F7237",
+  turf: "#3C6A3C",
+  turfStripe: "#4B7849",
+  sideline: "#3C6A3C",
   line: "#F5F7F2",
   hash: "#D5E0D2",
   outlineDark: "#0A0D0B",
@@ -130,14 +130,14 @@ const TOKENS: Readonly<Record<string, string>> = {
 // outline, fill vs light stripe, fill vs dark stripe, swatch on panel, white on end zone, dark on end zone].
 type TeamRow = readonly [number, string, string, "light" | "dark", string, string, number, number, number, number, number, number, number];
 const TEAM_TABLE: readonly TeamRow[] = [
-  [0, "#F29A2E", "orange", "light", "#0A0D0B", "#B85A1E", 0.422, 8.78, 2.36, 2.63, 7.41, 4.31, 4.2],
-  [1, "#C62F2F", "red", "dark", "#F5F7F2", "#CC4A3C", 0.142, 5.06, 1.04, 1.07, 3.02, 4.22, 4.29],
-  [2, "#3263D2", "blue", "dark", "#F5F7F2", "#3263D2", 0.143, 5.06, 1.04, 1.07, 3.02, 5.06, 3.58],
-  [3, "#C3CCD3", "neutral", "light", "#0A0D0B", "#5E6B78", 0.595, 11.99, 3.23, 3.6, 10.13, 5.06, 3.58],
-  [4, "#1D1E22", "neutral", "dark", "#F5F7F2", "#62666C", 0.013, 15.44, 3.17, 2.84, 1.01, 5.35, 3.38],
-  [5, "#7A4EBA", "purple", "dark", "#F5F7F2", "#7A4EBA", 0.131, 5.37, 1.1, 1.01, 2.85, 5.37, 3.37],
-  [6, "#B99BE8", "purple", "light", "#0A0D0B", "#7656B0", 0.396, 8.29, 2.23, 2.49, 7.0, 5.22, 3.47],
-  [7, "#45A8E6", "blue", "light", "#0A0D0B", "#1F6FA8", 0.35, 7.44, 2.0, 2.23, 6.28, 5.0, 3.62],
+  [0, "#F29A2E", "orange", "light", "#0A0D0B", "#B85A1E", 0.422, 8.78, 2.31, 2.84, 7.41, 4.31, 4.2],
+  [1, "#C62F2F", "red", "dark", "#F5F7F2", "#CC4A3C", 0.142, 5.06, 1.06, 1.16, 3.02, 4.22, 4.29],
+  [2, "#3263D2", "blue", "dark", "#F5F7F2", "#3263D2", 0.143, 5.06, 1.06, 1.16, 3.02, 5.06, 3.58],
+  [3, "#C3CCD3", "neutral", "light", "#0A0D0B", "#5E6B78", 0.595, 11.99, 3.16, 3.89, 10.13, 5.06, 3.58],
+  [4, "#1D1E22", "neutral", "dark", "#F5F7F2", "#62666C", 0.013, 15.44, 3.24, 2.63, 1.01, 5.35, 3.38],
+  [5, "#7A4EBA", "purple", "dark", "#F5F7F2", "#7A4EBA", 0.131, 5.37, 1.13, 1.09, 2.85, 5.37, 3.37],
+  [6, "#B99BE8", "purple", "light", "#0A0D0B", "#7656B0", 0.396, 8.29, 2.18, 2.69, 7.0, 5.22, 3.47],
+  [7, "#45A8E6", "blue", "light", "#0A0D0B", "#1F6FA8", 0.35, 7.44, 1.96, 2.41, 6.28, 5.0, 3.62],
 ];
 
 /** WCAG relative luminance of a hex (DESIGN.md Colorblind simulation, step 1 and 3, no simulation). */
@@ -163,19 +163,19 @@ describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from
 
   // [label, a, b, figure as printed in DESIGN.md Contrast checks]
   const FIGURES: readonly [string, string, string, number][] = [
-    ["line on turf, light stripe", COLOR.line, COLOR.turfStripe, 4.87],
-    ["line on turf, dark stripe", COLOR.line, COLOR.turf, 5.43],
-    ["hash on light stripe", COLOR.hash, COLOR.turfStripe, 3.86],
-    ["hash on dark stripe", COLOR.hash, COLOR.turf, 4.3],
-    ["stripe against stripe (decorative)", COLOR.turfStripe, COLOR.turf, 1.12],
-    ["outlineDark (line of scrimmage) on light stripe", COLOR.outlineDark, COLOR.turfStripe, 3.72],
-    ["outlineDark on dark stripe", COLOR.outlineDark, COLOR.turf, 3.33],
-    ["signal (first-down line) on light stripe", COLOR.signal, COLOR.turfStripe, 3.47],
-    ["signal on dark stripe", COLOR.signal, COLOR.turf, 3.87],
+    ["line on turf, light stripe", COLOR.line, COLOR.turfStripe, 4.77],
+    ["line on turf, dark stripe", COLOR.line, COLOR.turf, 5.87],
+    ["hash on light stripe", COLOR.hash, COLOR.turfStripe, 3.78],
+    ["hash on dark stripe", COLOR.hash, COLOR.turf, 4.65],
+    ["stripe against stripe (decorative, widened so the bands read)", COLOR.turfStripe, COLOR.turf, 1.23],
+    ["outlineDark (line of scrimmage) on light stripe", COLOR.outlineDark, COLOR.turfStripe, 3.8],
+    ["outlineDark on dark stripe", COLOR.outlineDark, COLOR.turf, 3.09],
+    ["signal (first-down line) on light stripe", COLOR.signal, COLOR.turfStripe, 3.4],
+    ["signal on dark stripe", COLOR.signal, COLOR.turf, 4.18],
     ["mark label: line against its outlineDark stroke", COLOR.line, COLOR.outlineDark, 18.1],
     ["ball against its line outline", COLOR.ball, COLOR.line, 6.89],
-    ["on-field label box (panel) on light stripe", COLOR.panel, COLOR.turfStripe, 3.14],
-    ["on-field label box (panel) on dark stripe", COLOR.panel, COLOR.turf, 2.81],
+    ["on-field label box (panel) on light stripe", COLOR.panel, COLOR.turfStripe, 3.21],
+    ["on-field label box (panel) on dark stripe", COLOR.panel, COLOR.turf, 2.61],
     ["chalk on panel", COLOR.chalk, COLOR.panel, 14.72],
     ["chalkSoft on panel", COLOR.chalkSoft, COLOR.panel, 7.72],
     ["signal on panel", COLOR.signal, COLOR.panel, 10.89],
@@ -316,9 +316,9 @@ describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009,
   // DESIGN.md's printed figures (hand-computed without the clamp), each to +-0.05.
   // [vision, turf L light, turf L dark, white light, white dark, dark light, dark dark, signal light, signal dark, lowest fill vs outline, silver vs lilac]
   const TABLE: readonly [keyof typeof SIM, number, number, number, number, number, number, number, number, number, number][] = [
-    ["protanopia", 0.161, 0.139, 4.62, 5.15, 3.92, 3.51, 3.02, 3.37, 4.47, 1.46],
-    ["deuteranopia", 0.142, 0.122, 5.07, 5.65, 3.57, 3.2, 3.8, 4.23, 4.28, 1.43],
-    ["tritanopia", 0.147, 0.127, 4.93, 5.5, 3.67, 3.29, 3.24, 3.61, 4.43, 1.42],
+    ["protanopia", 0.162, 0.123, 4.6, 5.64, 3.94, 3.21, 3.0, 3.69, 4.47, 1.46],
+    ["deuteranopia", 0.149, 0.111, 4.9, 6.04, 3.7, 3.0, 3.67, 4.52, 4.28, 1.43],
+    ["tritanopia", 0.152, 0.114, 4.81, 5.92, 3.76, 3.06, 3.17, 3.89, 4.43, 1.42],
   ];
   it.each(TABLE)("%s row of the table", (name, tl, td, wl, wd, dl, dd, sl, sd, fo, sv) => {
     const m = SIM[name];

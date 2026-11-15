@@ -12,9 +12,9 @@ Flat but bold. Every color in the game comes from these tokens or the team color
 
 | Token | Hex | Use |
 |---|---|---|
-| `color.turf` | #2F7237 | Field surface, dark mowing stripe (the 5-yard bands starting at each goal line) |
-| `color.turfStripe` | #347A3C | Field surface, light mowing stripe (the bands in between) |
-| `color.sideline` | #2F7237 | The out-of-bounds margin outside each sideline, flat, no stripes. Same hex as `turf` today, its own token so a skin can change it |
+| `color.turf` | #3C6A3C | Field surface, dark mowing stripe (the 5-yard bands starting at each goal line) |
+| `color.turfStripe` | #4B7849 | Field surface, light mowing stripe (the bands in between) |
+| `color.sideline` | #3C6A3C | The out-of-bounds margin outside each sideline, flat, no stripes. Same hex as `turf` today, its own token so a skin can change it |
 | `color.line` | #F5F7F2 | All white field paint: sidelines, end lines, goal lines, yard lines, yard numbers, goal posts, end zone names, ball path, ball outline, ball-carrier ring, mark and path outline for dark-tier teams, mark label text |
 | `color.hash` | #D5E0D2 | Hash marks only (not text) |
 | `color.outlineDark` | #0A0D0B | Line of scrimmage, mark and path outline for light-tier teams, the stroke around every mark label and on-field text label, outline of signal markers |
@@ -40,18 +40,18 @@ Two tiers. Dark-tier fills take a `color.line` (white) outline, light-tier fills
 
 | Slot | Team it was picked for | Fill | Family | Tier | Outline | End zone | Fill L | Fill vs outline | Fill vs turf (light / dark stripe) | Swatch on panel | White name or white outline on end zone | Dark outline on end zone |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | Harborview Lanterns (lantern flame) | #F29A2E | orange | light | outlineDark | #B85A1E | 0.422 | 8.78 | 2.36 / 2.63 | 7.41 | 4.31 | 4.20 |
-| 1 | Red Mesa Comets | #C62F2F | red | dark | line | #CC4A3C | 0.142 | 5.06 | 1.04 / 1.07 | 3.02 | 4.22 | 4.29 |
-| 2 | Cobalt Bay Herons | #3263D2 | blue | dark | line | #3263D2 | 0.143 | 5.06 | 1.04 / 1.07 | 3.02 | 5.06 | 3.58 |
-| 3 | Saltmarsh Otters (wet silver) | #C3CCD3 | neutral | light | outlineDark | #5E6B78 | 0.595 | 11.99 | 3.23 / 3.60 | 10.13 | 5.06 | 3.58 |
-| 4 | Iron Hollow Smelters (black iron) | #1D1E22 | neutral | dark | line | #62666C | 0.013 | 15.44 | 3.17 / 2.84 | 1.01 | 5.35 | 3.38 |
-| 5 | Northgate Sentinels (royal purple) | #7A4EBA | purple | dark | line | #7A4EBA | 0.131 | 5.37 | 1.10 / 1.01 | 2.85 | 5.37 | 3.37 |
-| 6 | Lake Verity Loons (dusk lilac) | #B99BE8 | purple | light | outlineDark | #7656B0 | 0.396 | 8.29 | 2.23 / 2.49 | 7.00 | 5.22 | 3.47 |
-| 7 | Brightwater Kingfishers (kingfisher blue) | #45A8E6 | blue | light | outlineDark | #1F6FA8 | 0.350 | 7.44 | 2.00 / 2.23 | 6.28 | 5.00 | 3.62 |
+| 0 | Harborview Lanterns (lantern flame) | #F29A2E | orange | light | outlineDark | #B85A1E | 0.422 | 8.78 | 2.31 / 2.84 | 7.41 | 4.31 | 4.20 |
+| 1 | Red Mesa Comets | #C62F2F | red | dark | line | #CC4A3C | 0.142 | 5.06 | 1.06 / 1.16 | 3.02 | 4.22 | 4.29 |
+| 2 | Cobalt Bay Herons | #3263D2 | blue | dark | line | #3263D2 | 0.143 | 5.06 | 1.06 / 1.16 | 3.02 | 5.06 | 3.58 |
+| 3 | Saltmarsh Otters (wet silver) | #C3CCD3 | neutral | light | outlineDark | #5E6B78 | 0.595 | 11.99 | 3.16 / 3.89 | 10.13 | 5.06 | 3.58 |
+| 4 | Iron Hollow Smelters (black iron) | #1D1E22 | neutral | dark | line | #62666C | 0.013 | 15.44 | 3.24 / 2.63 | 1.01 | 5.35 | 3.38 |
+| 5 | Northgate Sentinels (royal purple) | #7A4EBA | purple | dark | line | #7A4EBA | 0.131 | 5.37 | 1.13 / 1.09 | 2.85 | 5.37 | 3.37 |
+| 6 | Lake Verity Loons (dusk lilac) | #B99BE8 | purple | light | outlineDark | #7656B0 | 0.396 | 8.29 | 2.18 / 2.69 | 7.00 | 5.22 | 3.47 |
+| 7 | Brightwater Kingfishers (kingfisher blue) | #45A8E6 | blue | light | outlineDark | #1F6FA8 | 0.350 | 7.44 | 1.96 / 2.41 | 6.28 | 5.00 | 3.62 |
 
 How a mark reads on grass: the team fill stroke sits on a wider outline stroke, so the outline is what carries the mark against turf and the fill is what carries the team.
 
-- Outline vs turf, every team: `line` (white) 4.87 on the light stripe, 5.43 on the dark. `outlineDark` 3.72 on the light stripe, 3.33 on the dark. Both at least 3:1, so every mark passes the 3:1 non-text rule through its outline.
+- Outline vs turf, every team: `line` (white) 4.77 on the light stripe, 5.87 on the dark. `outlineDark` 3.80 on the light stripe, 3.09 on the dark. Both at least 3:1, so every mark passes the 3:1 non-text rule through its outline.
 - Fill vs outline: 5.06 to 15.44, all at least 3:1, so the team color reads as its own band inside the outline.
 - Fill vs turf is shown for information only. Red, cobalt and purple sit close to the turf's lightness on purpose (dark tier), which is why the outline is mandatory, never optional.
 - End zones: every end zone color is held to luminance 0.12 to 0.18, inside the band where both outlines pass 3:1 (dark outline lowest 3.37, purple; white outline lowest 4.22, red) and white end zone names pass the 3:1 large-text rule (lowest 4.22). Marks of both teams can stand in either end zone, so both outline columns count.
@@ -61,11 +61,11 @@ Matchup rule (unchanged in code): a matchup never pairs two slots from the same 
 
 Contrast checks (text needs 4.5:1, large text and non-text marks and lines need 3:1):
 
-- Field paint: `line` on turf 4.87 (light stripe) and 5.43 (dark), so yard numbers pass even as normal text. `hash` on turf 3.86 and 4.30. Stripe against stripe 1.12, decorative (it shows 5-yard bands, the yard lines carry the count).
-- `outlineDark` (line of scrimmage) on turf 3.72 and 3.33. `signal` (first-down line) on turf 3.47 and 3.87.
-- Mark labels: `line` text on turf 4.87 and 5.43 before its stroke; against its own `outlineDark` stroke 18.1. On an end zone the stroke carries the label (white on the red end zone is 4.22 on its own).
+- Field paint: `line` on turf 4.77 (light stripe) and 5.87 (dark), so yard numbers pass even as normal text. `hash` on turf 3.78 and 4.65. Stripe against stripe 1.23 (widened from 1.12 on 2026-11-15 so the mowing bands read at a glance; decorative, the yard lines carry the count). 1.23 is the widest pair of clearly green shades that keeps every bar on this page in all three simulations: the light stripe is capped by `signal` under protanopia (3.00), the dark stripe by `outlineDark` under deuteranopia (3.00).
+- `outlineDark` (line of scrimmage) on turf 3.80 and 3.09. `signal` (first-down line) on turf 3.40 and 4.18.
+- Mark labels: `line` text on turf 4.77 and 5.87 before its stroke; against its own `outlineDark` stroke 18.1. On an end zone the stroke carries the label (white on the red end zone is 4.22 on its own).
 - Ball: `ball` fill against its `line` outline 6.89; the outline on turf as above.
-- On-field label box (`panel`) on turf 3.14 and 2.81: the box edge is not a cue, the `chalk` text in it is (14.72).
+- On-field label box (`panel`) on turf 3.21 and 2.61: the box edge is not a cue, the `chalk` text in it is (14.72).
 - Panel: `chalk` on panel 14.72, `chalkSoft` on panel 7.72, `signal`/`gold` on panel 10.89. `chalk` on panelRaise 11.21, `chalkSoft` on panelRaise 5.88 (bar fill against track).
 - panelRaise on panel 1.31: FAILS 3:1, so panelRaise is decorative only (dividers) and never the only separation.
 - Highlighted menu row: gold fill against panel 10.89, `ink` on gold 9.95, `inkSoft` on gold 4.93.
@@ -89,16 +89,16 @@ The outlines are gray, so they barely move under simulation; the turf does.
 
 | Vision | Turf L (light / dark) | White outline on turf | Dark outline on turf | Signal (first down) on turf | Lowest fill vs outline | Lowest allowed matchup |
 |---|---|---|---|---|---|---|
-| Typical | 0.150 / 0.129 | 4.87 / 5.43 | 3.72 / 3.33 | 3.47 / 3.87 | 5.06 (red, cobalt) | silver vs lilac 1.45 |
-| Protanopia | 0.161 / 0.139 | 4.62 / 5.15 | 3.92 / 3.51 | 3.02 / 3.37 | 4.47 (cobalt) | silver vs lilac 1.46 |
-| Deuteranopia | 0.142 / 0.122 | 5.07 / 5.65 | 3.57 / 3.20 | 3.80 / 4.23 | 4.28 (red) | silver vs lilac 1.43 |
-| Tritanopia | 0.147 / 0.127 | 4.93 / 5.50 | 3.67 / 3.29 | 3.24 / 3.61 | 4.43 | silver vs lilac 1.42 |
+| Typical | 0.154 / 0.116 | 4.77 / 5.87 | 3.80 / 3.09 | 3.40 / 4.18 | 5.06 (red, cobalt) | silver vs lilac 1.45 |
+| Protanopia | 0.162 / 0.123 | 4.60 / 5.64 | 3.94 / 3.21 | 3.00 / 3.69 | 4.47 (cobalt) | silver vs lilac 1.46 |
+| Deuteranopia | 0.149 / 0.111 | 4.90 / 6.04 | 3.70 / 3.00 | 3.67 / 4.52 | 4.28 (red) | silver vs lilac 1.43 |
+| Tritanopia | 0.152 / 0.114 | 4.81 / 5.92 | 3.76 / 3.06 | 3.17 / 3.89 | 4.43 | silver vs lilac 1.42 |
 
 End zones under simulation: every end zone stays at luminance 0.13 to 0.22, so the dark outline stays at 3.29 or better (red end zone, protanopia) and white end zone names at 3.66 or better (large text, 3:1 bar). The red and orange end zone hexes were lifted from the team fills for exactly this: at the team fill, protanopia pushed them under 3:1 for the dark outline.
 
 Team against team: in every allowed matchup the two fills stay at least 1.42 apart under all three simulations, and cross-tier matchups at least 1.63 (azure against red, deuteranopia). Red against orange, the pair red-green deficiency confuses by hue, is 2.22 or more apart in lightness in every simulation.
 
-Result: PASS by hand for the field. White labels stay above 4.5:1 on turf in all three simulations (lowest 4.62, protanopia, light stripe), so ratings and jersey numbers stay readable. The tightest figure is the first-down line under protanopia (3.02): if the code test puts it under 3.0, add a 1 px `color.outlineDark` casing each side of it. Shape still carries the side and the outline still carries the mark, so a team pair that loses its hue under simulation still reads.
+Result: PASS by hand for the field. White labels stay above 4.5:1 on turf in all three simulations (lowest 4.60, protanopia, light stripe), so ratings and jersey numbers stay readable. The two tightest figures are the first-down line on the light stripe under protanopia (3.00) and the dark outline on the dark stripe under deuteranopia (3.00), both from the wider stripes; the code test passes both. If the stripes or `signal` ever move and the first-down line drops under 3.0, add a 1 px `color.outlineDark` casing each side of it. Shape still carries the side and the outline still carries the mark, so a team pair that loses its hue under simulation still reads.
 
 ## Field
 
@@ -207,7 +207,7 @@ Flat but bold. No gradients (none anywhere, not even subtle ones), no drop shado
 - The ball is always visible and always on top of marks and labels.
 - Default play length on screen: target 2 to 4 seconds. Speed toggle on S (1x, 2x, skip), live during the animation. Space skips to the end.
 - Key moments (catch, tackle, turnover, score) hold for a short beat so they read at game speed.
-- Flag (`fx.flag`): a 12 px `color.signal` square with a 2 px `color.outlineDark` outline at the foul spot (signal on turf 3.47, outline on turf 3.33), plus the text "Flag" in `font.ui` 14 px, `color.line` with a 3 px `color.outlineDark` stroke. Not a full-screen effect, not a cloth.
+- Flag (`fx.flag`): a 12 px `color.signal` square with a 2 px `color.outlineDark` outline at the foul spot (signal on turf 3.40, outline on turf 3.09), plus the text "Flag" in `font.ui` 14 px, `color.line` with a 3 px `color.outlineDark` stroke. Not a full-screen effect, not a cloth.
 - Challenge (`fx.challenge`): the same marker shape at the spot in doubt, plus the text "Challenge", same text style.
 - Standout (`fx.standout`): the ball-carrier ring plus the text "Standout" by the mark, same text style, held 0.8 s. No glow, no burst.
 - Score and turnover (`fx.score`, `fx.turnover`): text on the field ("Touchdown", "Interception") in `font.display` 700, 18 px or more, `color.chalk` in a flat `color.panel` box. A turnover always shows text as well as the change of marks.
@@ -319,7 +319,7 @@ Joseph looked at the running game and said the style should match what is expect
 ## Still open
 
 - Joseph's look at a rendered screenshot of the Stadium grass field (normal, grayscale, and the three simulations), with a goal-line play in a red end zone and an orange-against-red matchup, before this revision leaves DRAFT. The computed pass is necessary, not sufficient.
-- Code check of every hand-computed figure here (contrast test and colorblind test). Watch the three tight ones: first-down line under protanopia (3.02), red end zone with a dark outline (3.29 under protanopia), silver against lilac (1.42 under tritanopia).
+- Code check of every hand-computed figure here (contrast test and colorblind test). Watch the tight ones: first-down line under protanopia (3.00), dark outline on the dark stripe under deuteranopia (3.00), red end zone with a dark outline (3.29 under protanopia), silver against lilac (1.42 under tritanopia).
 - Eight color slots for 32 teams: teams 8 to 31 reuse a slot by index mod 8, so some colors don't fit their names (Copper Flats gets silver, Cinder Hill purple). One color per team needs either 32 entries in tokens.ts (art-director picks them, no schema change) or a color field in data/teams/names.json (a schema change, needs Joseph's go-ahead).
 - Barlow Condensed intake: fetch the release, verify the OFL file, log it in docs/ASSETS.md, check tabular figures.
 - Layout: the built app (commit fdcffc7) draws the field full screen with overlay menus; this file still says side column and nothing over the field. Not changed in this revision; needs Joseph or the designer to settle which one is the rule.

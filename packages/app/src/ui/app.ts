@@ -67,7 +67,7 @@ import { timeline, type Timeline } from "./timeline";
 import { callingFrame, glide, kickoffFrame } from "./presnap";
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
-import { COLOR, matchupColors, matchupSwatches, type FieldTeams, type TeamColors } from "./tokens";
+import { COLOR, fieldTeams, matchupColors, matchupSwatches, type TeamColors } from "./tokens";
 
 /** A menu row as displayed: its reason already in words. */
 type MenuRow = Omit<Row, "reason"> & { readonly reason?: string };
@@ -323,9 +323,7 @@ export class App {
     if (m === null || m === undefined) return scene;
     // The team with the ball is the O's and owns the bottom end zone; the scene keeps its colors
     // with its timeline, so they flip with the view on a change of possession.
-    const c = matchupColors(m.away.index, m.home.index);
-    const teams: FieldTeams = { offense: c[possession], defense: c[other(possession)] };
-    return { ...scene, teams };
+    return { ...scene, teams: fieldTeams(m.away.index, m.home.index, possession) };
   }
 
   /** A team's field colors in the matchup on screen (the player card header), or null with none loaded. */

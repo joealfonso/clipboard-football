@@ -4,11 +4,11 @@
 
 export const COLOR = {
   /** Field surface, dark mowing stripe (the 5-yard bands starting at each goal line). */
-  turf: "#2F7237",
+  turf: "#3C6A3C",
   /** Field surface, light mowing stripe. */
-  turfStripe: "#347A3C",
+  turfStripe: "#4B7849",
   /** The out-of-bounds margin outside each sideline. */
-  sideline: "#2F7237",
+  sideline: "#3C6A3C",
   /** All white field paint, the ball outline, the carrier ring, dark-tier outlines, mark label text. */
   line: "#F5F7F2",
   hash: "#D5E0D2",
@@ -101,6 +101,15 @@ export function matchupColors(awayIndex: number, homeIndex: number): { readonly 
 export interface FieldTeams {
   readonly offense: TeamColors;
   readonly defense: TeamColors;
+}
+
+/**
+ * The field colors of a frame whose O's belong to `offense` (the team with the ball in the state
+ * or event the frame comes from: at a kickoff, the kicking team).
+ */
+export function fieldTeams(awayIndex: number, homeIndex: number, offense: "home" | "away"): FieldTeams {
+  const m = matchupColors(awayIndex, homeIndex);
+  return { offense: m[offense], defense: m[offense === "home" ? "away" : "home"] };
 }
 
 /** Used when no matchup is loaded (and by drawing tests): slots 0 and 1 as the league's first matchup would resolve them. */
