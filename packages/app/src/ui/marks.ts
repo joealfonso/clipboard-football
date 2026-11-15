@@ -142,8 +142,22 @@ export function labelWidth(text: string, px: number): number {
   return text.length * px * 0.62 + 2;
 }
 
-/** Ring 6 px outside the mark (DESIGN.md mark.ballCarrier), 2 px stroke. */
+/** Ring 6 px outside the mark's outline (DESIGN.md mark.ballCarrier), 2 px stroke. */
 export const RING_GAP = 6;
+/** Ring stroke width, px. */
+export const RING_PX = 2;
+/**
+ * How far a mark's outline reaches past markPx / 2: the mark's path sits 1 px inside the radius
+ * and the 5 px outline stroke reaches 2.5 px past the path (field.ts OUTLINE_PX), so 1.5 px.
+ */
+export const OUTLINE_OVERHANG = 1.5;
+/** Gap between a mark's outline (or its ring) and its label box, px (DESIGN.md mark.label). */
+export const LABEL_GAP = 2;
+
+/** The ring's path radius for a mark of radius r: its inner edge RING_GAP px past the outline. */
+export function ringRadius(r: number): number {
+  return r + OUTLINE_OVERHANG + RING_GAP + RING_PX / 2;
+}
 
 function boxHitsCircle(b: NumberBox, c: P, r: number): boolean {
   const nx = Math.max(b.x - b.w / 2, Math.min(c.x, b.x + b.w / 2));
@@ -167,7 +181,8 @@ export function placeNumbers(marks: readonly MarkPx[], markPx: number, numberPx:
   const order = [...marks.filter((m) => m.show && m.named), ...marks.filter((m) => m.show && !m.named)];
   for (const m of order) {
     const h = numberPx;
-    const reach = (m.ringed ? r + RING_GAP + 1 : r) + 2;
+    // From the center to the label box: past the outline (or the ring's outer edge), then the gap.
+    const reach = (m.ringed ? ringRadius(r) + RING_PX / 2 : r + OUTLINE_OVERHANG) + LABEL_GAP;
     const number = String(m.number);
     const w = labelWidth(number, numberPx);
     const candidates: NumberBox[] = [

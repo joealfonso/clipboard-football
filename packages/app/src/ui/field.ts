@@ -5,7 +5,7 @@
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
-import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_GAP, type MarkPx } from "./marks";
+import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_PX, ringRadius, type MarkPx } from "./marks";
 import type { LabelContent } from "./screens";
 import { COLOR, DEFAULT_FIELD_TEAMS, FONT_DISPLAY, FONT_MONO, FONT_UI, type FieldTeams, type TeamColors } from "./tokens";
 
@@ -169,10 +169,14 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
   }
 }
 
-/** Strokes the current path twice: the outline color wide, then the fill color on top (DESIGN.md Shapes). */
-function outlined(g: CanvasRenderingContext2D, team: TeamColors, draw: () => void): void {
+/**
+ * Strokes the current path twice: the outline color wide, then the fill color on top (DESIGN.md
+ * Shapes). Solid strokes get round outline caps; dashed ones butt caps, since round caps on the
+ * 5 px outline would close the dash gaps and draw the outline solid.
+ */
+function outlined(g: CanvasRenderingContext2D, team: TeamColors, draw: () => void, dashed = false): void {
   g.lineJoin = "round";
-  g.lineCap = "round";
+  g.lineCap = dashed ? "butt" : "round";
   g.strokeStyle = team.outline;
   g.lineWidth = OUTLINE_PX;
   draw();
@@ -246,7 +250,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     for (const z of tl.preview.zones) g.fillRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s);
     g.globalAlpha = o.routeAlpha;
     g.setLineDash([4, 3]);
-    for (const z of tl.preview.zones) outlined(g, teams.defense, () => g.strokeRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s));
+    for (const z of tl.preview.zones) outlined(g, teams.defense, () => g.strokeRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s), true);
     g.setLineDash([]);
     for (const tt of tl.preview.tethers) {
       outlined(g, teams.defense, () => polyline(g, v, [tt.from, tt.to]));
@@ -272,7 +276,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
         if (p.end === "block") blockTick(g, v, a, b);
         else if (p.end === "arrow") arrowhead(g, v, a, b);
       }
-    });
+    }, p.dashed);
     g.globalAlpha = 1;
   }
   // The ball's flight, dotted white, above the routes.
@@ -307,9 +311,9 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     });
     if ((whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId) {
       g.strokeStyle = COLOR.line;
-      g.lineWidth = 2;
+      g.lineWidth = RING_PX;
       g.beginPath();
-      g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
+      g.arc(cx, cy, ringRadius(r), 0, Math.PI * 2);
       g.stroke();
     }
   }
@@ -374,14 +378,22 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     g.textBaseline = "middle";
     strokedText(g, f.text, fx + 10, fy);
   }
-  // Score and turnover text: the display face in chalk on a flat navy box.
-  g.font = `700 ${Math.round(18 * o.textScale)}px ${FONT_DISPLAY}`;
+  // Score and turnover text: the display face in chalk on a flat navy box. The standout label
+  // (fx.standout) is the flag's text style instead: UI 14 px, white over a dark stroke, no box.
+  const boxFont = `700 ${Math.round(18 * o.textScale)}px ${FONT_DISPLAY}`;
   g.textAlign = "center";
   g.textBaseline = "bottom";
   for (const l of tl.labels) {
     if (t < l.t) continue;
     const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + 60), X(v, FIELD_WIDTH_YARDS + 1) - 60);
     const ly = Y(v, l.at.y) - r - 10;
+    if (l.source === "standout") {
+      g.font = `600 ${Math.round(14 * o.textScale)}px ${FONT_UI}`;
+      // Clear of the ring around the standout's mark.
+      strokedText(g, l.text, lx, Math.min(ly, Y(v, l.at.y) - ringRadius(r) - RING_PX / 2 - 3));
+      continue;
+    }
+    g.font = boxFont;
     const w = g.measureText(l.text).width + 8;
     g.fillStyle = COLOR.panel;
     g.fillRect(lx - w / 2, ly - 20 * o.textScale, w, 22 * o.textScale);
