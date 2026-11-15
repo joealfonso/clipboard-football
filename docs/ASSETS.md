@@ -36,6 +36,8 @@ Planned for intake (proposed 2026-11-14, art-director):
 | `font.ui` | Atkinson Hyperlegible, 400 and 700, regular and italic, self-hosted woff2 | Braille Institute's release (brailleinstitute.org), or its Google Fonts copy; confirm the primary source at intake | SIL OFL 1.1, to verify from the shipped license file | to log at intake | 2026-11-14 |
 | `font.mono` | IBM Plex Mono, 400, 500 and 600, self-hosted woff2 | IBM release (github.com/IBM/plex) | SIL OFL 1.1, to verify from the shipped license file | to log at intake | 2026-11-14 |
 | `team.<id>.color` | one swatch color per team in the team data | designed in-repo | n/a until made | to log at intake | 2026-11-14 |
+| `font.display` | Barlow Condensed, 600 and 700, self-hosted woff2 (score digits, team names, end zone names, yard numbers, on-field score text; DESIGN.md Typography, proposed 2026-11-15) | the designer's release (github.com/jpt/barlow), or its Google Fonts copy; confirm the primary source at intake | SIL OFL 1.1, to verify from the shipped license file | to log at intake | 2026-11-15 |
+| `team.<id>.color`, `team.<id>.outline`, `team.<id>.endZone` | eight designed slots (fill, outline, end zone), DESIGN.md Team colors, replacing the 2026-11-14 row above | designed in-repo by art-director, hand-computed contrast | n/a (designed values, no third-party source) | none | 2026-11-15 |
 
 ## Reviews
 
