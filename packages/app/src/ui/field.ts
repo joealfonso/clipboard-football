@@ -5,7 +5,7 @@
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
-import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_PX, ringRadius, type MarkPx } from "./marks";
+import { LABEL_GAP, numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_PX, ringRadius, X_ARM, type MarkPx, type NumberBox } from "./marks";
 import type { LabelContent } from "./screens";
 import { COLOR, DEFAULT_FIELD_TEAMS, FONT_DISPLAY, FONT_MONO, FONT_UI, type FieldTeams, type TeamColors } from "./tokens";
 
@@ -301,7 +301,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
       g.beginPath();
       if (m.side === "O") g.arc(cx, cy, r - 1, 0, Math.PI * 2);
       else {
-        const k = (r - 1) * Math.SQRT1_2 * 1.2;
+        const k = (r - 1) * Math.SQRT1_2 * X_ARM;
         g.moveTo(cx - k, cy - k);
         g.lineTo(cx + k, cy + k);
         g.moveTo(cx + k, cy - k);
@@ -313,7 +313,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
       g.strokeStyle = COLOR.line;
       g.lineWidth = RING_PX;
       g.beginPath();
-      g.arc(cx, cy, ringRadius(r), 0, Math.PI * 2);
+      g.arc(cx, cy, ringRadius(r, m.side), 0, Math.PI * 2);
       g.stroke();
     }
   }
@@ -335,13 +335,15 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
   g.textBaseline = "middle";
+  // Where each label went (none when they sit inside the marks), so the standout text can clear it.
+  const numberBoxes: NumberBox[] = inside ? [] : placeNumbers(placedMarks, v.markPx, numberPx);
   if (inside) {
     for (const m of placedMarks) {
       if (!m.show) continue;
       strokedText(g, String(m.number), m.x, m.y);
     }
   } else {
-    for (const b of placeNumbers(placedMarks, v.markPx, numberPx)) strokedText(g, b.number, b.x, b.y);
+    for (const b of numberBoxes) strokedText(g, b.number, b.x, b.y);
   }
   // field.huddleLabel: "Huddle" beside their horseshoe, only in a still Calling frame (in a
   // timeline the huddle breaks within the line-up, so it needs no label).
@@ -388,9 +390,12 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + 60), X(v, FIELD_WIDTH_YARDS + 1) - 60);
     const ly = Y(v, l.at.y) - r - 10;
     if (l.source === "standout") {
-      g.font = `600 ${Math.round(14 * o.textScale)}px ${FONT_UI}`;
-      // Clear of the ring around the standout's mark.
-      strokedText(g, l.text, lx, Math.min(ly, Y(v, l.at.y) - ringRadius(r) - RING_PX / 2 - 3));
+      const h = Math.round(14 * o.textScale);
+      g.font = `600 ${h}px ${FONT_UI}`;
+      const spot = standoutSpot(tl, l, t, g.measureText(l.text).width, h, numberBoxes, r, (q) => ({ x: X(v, q.x), y: Y(v, q.y) }), { left: X(v, -1), right: X(v, FIELD_WIDTH_YARDS + 1) });
+      g.textBaseline = "middle";
+      strokedText(g, l.text, spot.x, spot.y);
+      g.textBaseline = "bottom";
       continue;
     }
     g.font = boxFont;
@@ -403,6 +408,35 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   // The ball, always on top; its size shows its height in flight.
   const b = at(tl.ball, t);
   drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t));
+}
+
+/**
+ * fx.standout's text spot (its center, canvas px): by the standout's mark where the mark is at t,
+ * clear of its ring, on the side away from its label (above an O, under an X), or the other side
+ * if the label was moved there; kept between the column's edges.
+ */
+function standoutSpot(
+  tl: Timeline,
+  l: Timeline["labels"][number],
+  t: number,
+  w: number,
+  h: number,
+  boxes: readonly NumberBox[],
+  r: number,
+  toPx: (q: { x: number; y: number }) => { x: number; y: number },
+  edges: { readonly left: number; readonly right: number },
+): { x: number; y: number } {
+  const mk = l.player === undefined ? undefined : tl.marks.find((m) => m.playerId === l.player);
+  const c = toPx(mk === undefined ? l.at : at(mk.keys, t));
+  const side = mk?.side ?? "O";
+  const clear = ringRadius(r, side) + RING_PX / 2 + LABEL_GAP + h / 2;
+  const x = Math.min(Math.max(c.x, edges.left + w / 2), edges.right - w / 2);
+  const above = { x, y: c.y - clear };
+  const below = { x, y: c.y + clear };
+  const own = boxes.find((b) => b.id === l.player);
+  const hits = (q: { x: number; y: number }): boolean => own !== undefined && Math.abs(q.x - own.x) * 2 < w + own.w && Math.abs(q.y - own.y) * 2 < h + own.h;
+  const order = side === "O" ? [above, below] : [below, above];
+  return order.find((q) => !hits(q)) ?? above;
 }
 
 export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1): void {

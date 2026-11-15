@@ -59,6 +59,8 @@ export interface TLLabel {
   readonly t: number;
   /** The PlayResult (or after-snapshot) field the label states, so a test can check it. */
   readonly source: string;
+  /** The mark the label belongs to (the standout): the field draws it by that mark wherever it is, `at` is the fallback. */
+  readonly player?: string;
 }
 
 export interface ScaleKey {
@@ -892,7 +894,7 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
     else if (gOff >= 6 || gDef >= 6) labels.push({ text: "Touchdown", at: finalBall, t: liveEnd, source: "after.score" });
     else if (gDef === 2 && after.safetyKick) labels.push({ text: "Safety", at: finalBall, t: liveEnd, source: "after.score" });
   }
-  if (star !== undefined) labels.push({ text: "Standout", at: startOf.get(star.player) ?? finalBall, t: liveEnd, source: "standout" });
+  if (star !== undefined) labels.push({ text: "Standout", at: startOf.get(star.player) ?? finalBall, t: liveEnd, source: "standout", player: star.player });
   const flags: TLLabel[] = (play.fouls ?? []).map((f) => ({ text: "Flag", at: { x: MID_X + 4, y: f.spot ?? los }, t: play.kind === "noPlay" ? snapAt : liveEnd, source: "fouls" }));
 
   let preview: Art | null = null;
