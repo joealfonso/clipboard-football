@@ -9,7 +9,15 @@ export const COLOR = {
   hash: "#B9B5A8",
   offense: "#005A96",
   defense: "#A84300",
+  /** The old ball color, no longer drawn on the field (superseded by ballFill and ballEdge, draft). */
   ball: "#7A4A1E",
+  /**
+   * Draft, pending art-director (2026-11-15): the ball's fill, a highlighter green. At least 3.9:1
+   * against offense and defense under typical vision and the three colorblind simulations (DESIGN.md).
+   */
+  ballFill: "#B8F060",
+  /** Draft, pending art-director: the ball's outline, its flight trail and the dotted pass line (ink: 13.5:1 on paper). */
+  ballEdge: "#22272B",
   panel: "#1F2A30",
   /** Dividers and bar tracks on panel (1.28:1 on panel: decorative, never the only cue). */
   panelRaise: "#2E3B42",
@@ -18,7 +26,17 @@ export const COLOR = {
   signal: "#F2B33D",
 } as const;
 
-export const FONT_UI = '"Atkinson Hyperlegible", system-ui, sans-serif';
+/**
+ * Draft, pending art-director (2026-11-15): the ball as drawn (DESIGN.md Shapes, ball). Half-axes
+ * at rest in px (it grows with height in flight: Timeline.ballScale), its outline, the short trail
+ * behind it in flight, and the dotted pass line.
+ */
+export const BALL = { rx: 3, ry: 4.25, edgePx: 1.5, trailMs: 120, trailPx: 3, pathPx: 2.5, pathDash: [0.1, 5] } as const;
+
+/** Draft, pending art-director: the catch pulse (DESIGN.md fx.catch) on the receiver's ring, starting at the catch. */
+export const CATCH_PULSE = { ms: 400, growPx: 5, widthPx: 4 } as const;
+
+export const FONT_UI ='"Atkinson Hyperlegible", system-ui, sans-serif';
 export const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
 
 import { contrast, rgbOf } from "./overlay";

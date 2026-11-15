@@ -1771,3 +1771,59 @@ describe("Joseph's playtest checks, over six simulated games", () => {
     expect(ok / n, `${ok} of ${n} within; over: ${over.join("; ")}`).toBeGreaterThanOrEqual(0.95);
   });
 });
+
+// ================================================================ The catch beat (lead, 2026-11-15)
+
+describe("the catch beat: every completion has a 'Caught' label at the catcher's spot at catch time", () => {
+  const LOS = 35;
+  const TARGETS: Record<string, string> = { shotgun: "O-WR1", underCenter: "O-WR1", pistol: "O-WR1", empty: "O-WR1", heavy: "O-TE1" };
+  const caughtOf = (tl: Timeline): Timeline["labels"][number][] => tl.labels.filter((l) => l.text === "Caught");
+
+  // Screens go to the back, as in the neutral-catch checks above (a WR screen's catch point and
+  // expectedCatch disagree by about 1.4 yd, before and after this change; reported to the lead).
+  const hasRb = (f: string): boolean => (personnel.offense[f]?.["RB"] ?? 0) > 0;
+  for (const f of FORMATIONS)
+    for (const leaf of PASS.filter((x) => x !== "screenPass" || hasRb(f)))
+      for (const gain of leaf === "screenPass" ? [5, -3] : [3, 14])
+        it(`${f} ${leaf} for ${gain}: one 'Caught' at the DECISIONS catch point, at catch time, where the receiver is`, () => {
+          const target = leaf === "screenPass" ? "O-RB1" : (TARGETS[f] as string);
+          const e: EvSpec = { formation: f, call: leaf, preset: "nickelCover3", result: "complete", gain, spot: LOS, parts: { passer: "O-QB1", target, receiver: target, tackler: "X-CB1" } };
+          const tl = tlOf(mk(e));
+          const caught = caughtOf(tl);
+          expect(caught).toHaveLength(1);
+          const l = caught[0] as Timeline["labels"][number];
+          const flight = flightOf(tl);
+          expect(flight).toBeDefined();
+          expect(l.t, "at catch time (the flight's end)").toBeCloseTo((flight as { end: number }).end, 6);
+          expect(l.source).toBe("participants.receiver");
+          const want = expectedCatch(e, target);
+          expect(dist(l.at, want), `label at (${(l.at.x - MID_X).toFixed(2)}, ${(l.at.y - LOS).toFixed(2)}), DECISIONS say (${(want.x - MID_X).toFixed(2)}, ${(want.y - LOS).toFixed(2)})`).toBeLessThan(keyTol(posOf(target.slice(2))));
+          expect(dist(at(markOf(tl, target).keys, l.t), l.at), "the receiver is at the label").toBeLessThan(0.1);
+          // A beat: it shows for a while from the catch, then goes.
+          expect(l.until).toBeDefined();
+          expect(l.until as number).toBeGreaterThan(l.t);
+        });
+
+  it("every completion over three simulated games: one 'Caught' at the receiver at catch time; none on any other play", () => {
+    let n = 0;
+    for (const e of sample) {
+      const tl = tlOf(e);
+      const caught = caughtOf(tl);
+      const p = e.play;
+      const complete = (p.kind === "pass" || p.kind === "twoPoint") && flightOf(tl) !== undefined && !("incomplete" in p && p.incomplete === true) && !("turnover" in p && p.turnover === "interception");
+      if (!complete) {
+        expect(caught, `${p.kind} ${e.offense.call}`).toEqual([]);
+        continue;
+      }
+      n++;
+      expect(caught).toHaveLength(1);
+      const l = caught[0] as Timeline["labels"][number];
+      const f = flightOf(tl) as Timeline["paths"][number];
+      expect(l.t).toBeCloseTo(f.end, 6);
+      expect(dist(l.at, f.points.at(-1) as Pt)).toBeLessThan(1e-6);
+      const rcv = readDetail(p).participants?.receiver;
+      if (rcv !== undefined && tl.marks.some((m) => m.playerId === rcv)) expect(dist(at(markOf(tl, rcv).keys, l.t), l.at)).toBeLessThan(0.1);
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+});

@@ -65,7 +65,25 @@ export interface TLLabel {
   readonly t: number;
   /** The PlayResult (or after-snapshot) field the label states, so a test can check it. */
   readonly source: string;
+  /** Drawn from t until this time only (a beat, like "Caught"); absent means it stays drawn. */
+  readonly until?: number;
 }
+
+/** A ball-carrier ring (DESIGN.md mark.ballCarrier) on a mark from `from` to `to`: after a catch, handoff or return. */
+export interface TLCarry {
+  readonly id: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** A brief pulse on a mark's ring at time t: the catch. How it looks and how long it lasts is the renderer's (tokens.ts CATCH_PULSE). */
+export interface TLPulse {
+  readonly id: string;
+  readonly t: number;
+}
+
+/** Screen ms the "Caught" label shows from the catch (designed, display only; DESIGN.md fx.catch, draft). */
+export const CAUGHT_LABEL_MS = 900;
 
 export interface ScaleKey {
   readonly t: number;
@@ -102,6 +120,14 @@ export interface Timeline {
   readonly involved: readonly string[];
   /** Marks with the ring: the holder at the whistle, a pre-snap fouler, a standout. */
   readonly rings: readonly string[];
+  /**
+   * Ball-carrier rings during the live play, from the facts only: the receiver from the catch, the
+   * back from the handoff, a returner or interceptor from his catch. Never before the throw or the
+   * handoff, so nothing drawn earlier shows who gets the ball. Absent on frames built elsewhere.
+   */
+  readonly carriers?: readonly TLCarry[];
+  /** Ring pulses: the receiver at the catch time. Absent on frames built elsewhere. */
+  readonly pulses?: readonly TLPulse[];
   /** After the snap window the center and QB no longer handle the ball. */
   readonly snapWindowEnd: number;
   /** The read: the handoff, the throw, a QB crossing the line, or a kick landing. Pursuit starts here. */
@@ -214,7 +240,11 @@ interface Plan {
   legs: Map<string, Leg[]>;
   ball: BallSeg[];
   holder: string | null;
-  labels: { text: string; at: Pt; t: number; source: string }[];
+  labels: { text: string; at: Pt; t: number; source: string; forMs?: number }[];
+  /** Ball-carrier rings (raw ms), from carry() and the catches. */
+  carries: { id: string; t0: number; t1: number }[];
+  /** Ring pulses (raw ms): the catch. */
+  pulses: { id: string; t: number }[];
   /** The carrier's handoff or catch time (for the release of the line). */
   releaseAt: number;
   /** The engine's target: he runs his template to the R7 leave point, then to the catch point at catchT. */
@@ -311,7 +341,7 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
     return n === undefined ? "Fumble" : `Fumble, recovered by #${n}`;
   };
   const fumbled = d.class === "fumble" || d.class === "fumbleCatch" || ("turnover" in play && play.turnover === "fumble");
-  const plan: Plan = { whistle: 0, fixed: null, read: 0, legs: new Map(), ball: [], holder: null, labels: [], releaseAt: 0, target: null, sitAfter: new Set(), converge: new Map() };
+  const plan: Plan = { whistle: 0, fixed: null, read: 0, legs: new Map(), ball: [], holder: null, labels: [], carries: [], pulses: [], releaseAt: 0, target: null, sitAfter: new Set(), converge: new Map() };
   /**
    * A fumble recoverer (R9): his unnamed track until the R-C9 `read` (the handoff or catch, the drop's
    * end on a sack), then on to the ball. He gets there no sooner than `loose` (when the ball is
@@ -339,6 +369,10 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
     if (!known(id)) return;
     plan.legs.set(id, [...(plan.legs.get(id) ?? []), l]);
   };
+  /** The ball-carrier ring on a known player while he carries it (never before he has it). */
+  const carrying = (id: string | undefined, t0: number, t1: number): void => {
+    if (known(id) && t1 > t0) plan.carries.push({ id, t0, t1 });
+  };
   const qb = firstAt("QB", offSlots);
   const q0 = qb !== undefined ? (startOf.get(qb) as Pt) : { x: MID_X, y: los - 4 };
   const ball0: Pt = { x: MID_X, y: los };
@@ -360,6 +394,7 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
       leg(carrier, { pts: [...pts, loose], t0, t1: tl, restStart: t0 === 0, restEnd: true });
       if (known(carrier)) plan.ball.push({ kind: "hold", id: carrier, t0: ballT0, t1: tl });
       else plan.ball.push({ kind: "move", pts: [...pts, loose], t0, t1: tl, apex: 1, endScale: 1 });
+      carrying(carrier, Math.max(ballT0, read), tl);
       const pop = { x: loose.x + 1.5, y: loose.y };
       plan.ball.push({ kind: "move", pts: [loose, pop], t0: tl, t1: tl + 200, apex: 0.8, endScale: 0.8 });
       if (known(rec)) {
@@ -371,6 +406,7 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
         const t2 = tRec + Math.max(t1 - (tl + 200), travel(roll, e, rec));
         leg(rec, { pts: [roll, e], t0: tRec, t1: t2, restStart: false, restEnd: true });
         plan.ball.push({ kind: "hold", id: rec, t0: tRec, t1: t2 });
+        carrying(rec, tRec, t2);
         plan.holder = rec;
         plan.labels.push({ text: recoveredText(rec), at: loose, t: t2, source: "participants.fumbleRecoverer" });
         plan.whistle = t2;
@@ -384,6 +420,7 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
     leg(carrier, { pts: route, t0, t1, restStart: t0 === 0, restEnd: true });
     if (known(carrier)) {
       plan.ball.push({ kind: "hold", id: carrier, t0: ballT0, t1 });
+      carrying(carrier, Math.max(ballT0, read), t1);
       plan.holder = carrier;
     } else plan.ball.push({ kind: "move", pts: route, t0, t1, apex: 1, endScale: 1 });
     plan.whistle = t1;
@@ -632,6 +669,7 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
         plan.ball.push({ kind: "move", pts: [from, c], t0: throwT, t1: catchT, apex: apex(c), endScale: 1 });
         const icp = parts.interceptor;
         if (known(icp)) plan.converge.set(icp, { read: throwT, t: catchT, at: c });
+        carrying(icp, catchT, catchT + travel(c, e, icp));
         plan.labels.push({ text: "Interception", at: c, t: catchT, source: "turnover" });
         plan.read = catchT;
         const regained = end?.possession === "offense";
@@ -710,12 +748,16 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
       plan.ball.push({ kind: "hold", id: qb ?? "", t0: drop, t1: throwT });
       plan.ball.push({ kind: "move", pts: [from, c], t0: throwT, t1: catchT, apex: apex(c), endScale: 1 });
       if (known(rcv) && slotOf.get(rcv)?.side === "O") plan.target = { id: rcv, throwT, catchT, at: c };
+      // The catch beat (DESIGN.md fx.catch, draft): "Caught" at the catch point and time, and a pulse on his ring.
+      plan.labels.push({ text: "Caught", at: c, t: catchT, source: "participants.receiver", forMs: CAUGHT_LABEL_MS });
+      if (known(rcv)) plan.pulses.push({ id: rcv, t: catchT });
       plan.read = catchT;
       if (dist(c, e) < 0.5 && !fumbled) {
         // Caught at the dead spot: he settles there.
         if (known(rcv)) leg(rcv, { pts: [c, c], t0: catchT, t1: catchT + M.convergeMs, restStart: false, restEnd: true });
         if (known(rcv)) {
           plan.ball.push({ kind: "hold", id: rcv, t0: catchT, t1: catchT + M.convergeMs });
+          carrying(rcv, catchT, catchT + M.convergeMs);
           plan.holder = rcv;
         }
         plan.whistle = catchT + M.convergeMs;
@@ -1414,7 +1456,9 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
   const marks: TLMark[] = [...offMarks, ...defMarks];
 
   // ------------------------------------------------------------ labels, flags, preview
-  const labels: TLLabel[] = plan.labels.map((l) => ({ ...l, t: T(l.t) }));
+  const labels: TLLabel[] = plan.labels.map(({ forMs, ...l }) => (forMs === undefined ? { ...l, t: T(l.t) } : { ...l, t: T(l.t), until: T(l.t) + forMs }));
+  const carriers: TLCarry[] = plan.carries.map((c) => ({ id: c.id, from: T(c.t0), to: Math.min(liveEnd, T(c.t1)) })).filter((c) => c.to > c.from);
+  const pulses: TLPulse[] = plan.pulses.map((p) => ({ id: p.id, t: T(p.t) }));
   const off = before.possession;
   const def = off === "home" ? "away" : "home";
   const gOff = after.score[off] - before.score[off];
@@ -1464,6 +1508,8 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
     tackler,
     involved,
     rings,
+    carriers,
+    pulses,
     snapWindowEnd,
     read,
     preview,

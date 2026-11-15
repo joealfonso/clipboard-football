@@ -6,7 +6,7 @@ import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
 import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_GAP, type MarkPx } from "./marks";
 import type { LabelContent } from "./screens";
-import { COLOR, FONT_MONO, FONT_UI } from "./tokens";
+import { BALL, CATCH_PULSE, COLOR, FONT_MONO, FONT_UI } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -224,19 +224,23 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     }
     g.globalAlpha = 1;
   }
-  // The ball's flight, dotted.
+  // The ball's flight, dotted in ink with round dots, so it reads apart from the solid and dashed routes.
   for (const p of tl.paths) {
     if (p.kind !== "ball" || t < p.start) continue;
     const a = p.points[0];
     const b = p.points[p.points.length - 1];
     if (a === undefined || b === undefined) continue;
     const f = Math.min(1, (t - p.start) / Math.max(1, p.end - p.start));
-    g.strokeStyle = COLOR.ball;
-    g.lineWidth = 2;
-    g.setLineDash([2, 5]);
+    g.strokeStyle = COLOR.ballEdge;
+    g.lineWidth = BALL.pathPx;
+    g.lineCap = "round";
+    g.setLineDash([...BALL.pathDash]);
     polyline(g, v, [a, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }]);
     g.setLineDash([]);
+    g.lineCap = "butt";
   }
+  const carrying = (id: string): boolean => (tl.carriers ?? []).some((c) => c.id === id && t >= c.from && t < c.to);
+  const ringed = (id: string): boolean => (whistle && tl.rings.includes(id)) || o.focused === id || carrying(id);
   // Marks.
   for (const m of tl.marks) {
     const p = at(m.keys, t);
@@ -254,7 +258,17 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
       g.lineTo(cx - k, cy + k);
     }
     g.stroke();
-    if ((whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId) {
+    // The catch pulse (fx.catch): his ring starts wider and heavier and settles to the carrier ring.
+    const pulse = (tl.pulses ?? []).find((q) => q.id === m.playerId && t >= q.t && t < q.t + CATCH_PULSE.ms);
+    if (pulse !== undefined) {
+      const left = 1 - (t - pulse.t) / CATCH_PULSE.ms;
+      g.strokeStyle = COLOR.ink;
+      g.lineWidth = 2 + (CATCH_PULSE.widthPx - 2) * left;
+      g.beginPath();
+      g.arc(cx, cy, r + RING_GAP + CATCH_PULSE.growPx * left, 0, Math.PI * 2);
+      g.stroke();
+      g.lineWidth = 2;
+    } else if (ringed(m.playerId)) {
       g.strokeStyle = COLOR.ink;
       g.beginPath();
       g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
@@ -276,7 +290,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     if (label === undefined) return [];
     const p = at(m.keys, t);
     const named = tl.involved.includes(m.playerId);
-    return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
+    return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: ringed(m.playerId), named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
   const sideOf = new Map(tl.marks.map((m) => [m.playerId, m.side]));
   g.textBaseline = "middle";
@@ -332,24 +346,43 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   g.font = `700 ${Math.round(18 * o.textScale)}px ${FONT_UI}`;
   g.textAlign = "center";
   g.textBaseline = "bottom";
+  const shown: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const lh = 22 * o.textScale;
   for (const l of tl.labels) {
-    if (t < l.t) continue;
+    if (t < l.t || (l.until !== undefined && t >= l.until)) continue;
     const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + 60), X(v, FIELD_WIDTH_YARDS + 1) - 60);
-    const ly = Y(v, l.at.y) - r - 10;
     const w = g.measureText(l.text).width + 8;
+    // Two labels at one spot (a catch at the dead spot, then "Touchdown") stack instead of overprinting.
+    let ly = Y(v, l.at.y) - r - 10;
+    const hit = (y: number): boolean => shown.some((b) => lx - w / 2 < b.x1 && lx + w / 2 > b.x0 && y - 20 * o.textScale < b.y1 && y + 2 * o.textScale > b.y0);
+    while (hit(ly)) ly -= lh;
+    shown.push({ x0: lx - w / 2, x1: lx + w / 2, y0: ly - 20 * o.textScale, y1: ly + 2 * o.textScale });
     g.fillStyle = COLOR.paper;
     g.fillRect(lx - w / 2, ly - 20 * o.textScale, w, 22 * o.textScale);
     g.fillStyle = COLOR.ink;
     g.fillText(l.text, lx, ly);
   }
-  // The ball, always on top; its size shows its height in flight.
+  // The ball, always on top; its size shows its height in flight, with a short ink trail behind it.
   const b = at(tl.ball, t);
+  const flight = tl.paths.find((p) => p.kind === "ball" && t > p.start && t < p.end);
+  if (flight !== undefined) {
+    const tail = at(tl.ball, Math.max(flight.start, t - BALL.trailMs));
+    g.strokeStyle = COLOR.ballEdge;
+    g.lineWidth = BALL.trailPx;
+    g.lineCap = "round";
+    polyline(g, v, [tail, b]);
+    g.lineCap = "butt";
+  }
   drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t));
 }
 
+/** The ball (DESIGN.md Shapes, ball; draft 2026-11-15): a highlighter fill with an ink outline, long axis up the field. */
 export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1): void {
-  g.fillStyle = COLOR.ball;
+  g.fillStyle = COLOR.ballFill;
+  g.strokeStyle = COLOR.ballEdge;
+  g.lineWidth = BALL.edgePx;
   g.beginPath();
-  g.ellipse(X(v, x), Y(v, y), 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+  g.ellipse(X(v, x), Y(v, y), BALL.rx * scale, BALL.ry * scale, 0, 0, Math.PI * 2);
   g.fill();
+  g.stroke();
 }

@@ -29,6 +29,15 @@ Slots added to DESIGN.md on 2026-11-12 with no asset yet. Nothing here is in the
 
 Removed 2026-11-12: `hud.playClock` (no play clock in a turn-based game).
 
+Changed or added 2026-11-15 (engineer, "make completed passes readable"; drawn in code, pending art-director review). All are flat Canvas 2D drawing in packages/app/src/ui/field.ts from tokens in packages/app/src/ui/tokens.ts, with no image or font file:
+
+| slot | change | source | license | AI use | date |
+|---|---|---|---|---|---|
+| `ball` | was a 5 by 7 px `color.ball` ellipse; now `color.ballFill` (#B8F060) with a 1.5 px `color.ballEdge` outline, about 7.5 by 10 px, plus a 3 px trail in flight | designed in-repo (`COLOR.ballFill`, `COLOR.ballEdge`, `BALL`) | n/a, in-repo code | Claude Code (engineer agent) picked the colors and sizes and wrote the drawing code | 2026-11-15 |
+| `path.ball` | was a 2 px dotted `color.ball` line; now a 2.5 px round-dotted `color.ballEdge` line | designed in-repo (`BALL.pathPx`, `BALL.pathDash`) | n/a, in-repo code | as above | 2026-11-15 |
+| `mark.ballCarrier` | also drawn during the play on whoever carries the ball, from the catch or handoff (was the whistle only) | designed in-repo | n/a, in-repo code | as above | 2026-11-15 |
+| `fx.catch` (new) | ring pulse on the receiver at the catch (`CATCH_PULSE`) and the field label "Caught" for 900 ms | designed in-repo | n/a, in-repo code | as above | 2026-11-15 |
+
 Planned for intake (proposed 2026-11-14, art-director):
 
 | slot | proposed asset | source to fetch | license | AI use | date |

@@ -64,6 +64,9 @@ function labelHolds(text: string, source: string, ev: PlayEvent): boolean {
       return source === "incomplete" && "incomplete" in p && p.incomplete === true;
     case "Interception":
       return source === "turnover" && "turnover" in p && p.turnover === "interception";
+    case "Caught":
+      // The catch beat (2026-11-15): a completed pass, at the receiver's catch.
+      return source === "participants.receiver" && (p.kind === "pass" || p.kind === "twoPoint") && !("incomplete" in p && p.incomplete === true) && !("turnover" in p && p.turnover === "interception");
     case "Touchdown":
       return source === "after.score" && (gOff >= 6 || gDef >= 6);
     case "Safety":
