@@ -137,14 +137,22 @@ describe("DESIGN.md Field: surface", () => {
     expect(COLOR.sideline.toUpperCase()).toBe(SIDELINE);
   });
 
-  it("the sideline margin is 1.35 yards wide on each side", () => {
-    const r = field(whole, scene(LIGHT_OFF));
+  it("the sideline margin is 1 yard wide on each side, the navy board past it", () => {
+    // A window whose field column is centered, so there is canvas on both sides of the column.
+    const centered = layoutFor(1000, 720, templates.field);
+    expect(centered.column.left).toBeGreaterThan(0);
+    const v: View = { ...viewOf(centered, 112), height: 124 * centered.s };
+    const r = field(v, scene(LIGHT_OFF));
     const wrong: string[] = [];
     for (const y of [-5, 12.5, 50, 87.5, 105]) {
-      for (const x of [-1.3, WIDTH + 1.3]) {
-        const got = paintAt(r.ops, X(whole, x), Y(whole, y))?.style;
-        if (got !== SIDELINE) wrong.push(`${x < 0 ? "left" : "right"} margin at ${Math.abs(x < 0 ? x : x - WIDTH)} yd out, y ${y}: ${got}`);
-      }
+      for (const [out, want] of [
+        [0.9, SIDELINE],
+        [1.1, PANEL],
+      ] as const)
+        for (const x of [-out, WIDTH + out]) {
+          const got = paintAt(r.ops, X(v, x), Y(v, y))?.style;
+          if (got !== want) wrong.push(`${x < 0 ? "left" : "right"}, ${out} yd out, y ${y}: ${got}, want ${want}`);
+        }
     }
     expect(wrong).toEqual([]);
   });
@@ -255,7 +263,7 @@ describe("DESIGN.md Field: paint", () => {
     expect(got.sort()).toEqual(want.sort());
   });
 
-  it("goal posts on each end line: a 2 px color.line crossbar 18 ft 6 in wide centered, a 4 px filled color.line dot at each end", () => {
+  it("goal posts on each end line: a 2 px color.line crossbar 18 ft 6 in wide centered, a filled color.line dot of 4 px radius (8 px across) at each end", () => {
     for (const y of [-10, 110]) {
       const cy = Y(whole, y);
       const bar = r.ops.filter((o) => isLineStroke(o, LINE, 2)).flatMap((o) => segments(o)).filter(([a, b]) => Math.abs(a[1] - cy) < 0.5 && Math.abs(b[1] - cy) < 0.5);
@@ -267,7 +275,7 @@ describe("DESIGN.md Field: paint", () => {
       for (const ex of [l, rt]) {
         const dot = r.ops.find((o) => o.op === "fill" && o.style === LINE && o.subs.length === 1 && o.subs[0]?.round?.full === true && Math.hypot((o.subs[0].round.cx) - ex, o.subs[0].round.cy - cy) < 1);
         expect(dot, `upright dot at ${ex.toFixed(0)}, y ${y}`).toBeDefined();
-        expect(((dot?.subs[0]?.round?.rx ?? 0) * 2)).toBeCloseTo(4, 1);
+        expect(dot?.subs[0]?.round?.rx ?? 0).toBeCloseTo(4, 1);
       }
     }
   });
@@ -570,24 +578,36 @@ describe("DESIGN.md Shapes: marks", () => {
     for (const o of labels) expect(fontPx(o.font)).toBe(18);
   });
 
-  it.each(["all", "involved"] as const)("labels sit off the mark (under an O, above an X) on a large window too, mark labels '%s'", (mode) => {
-    const big = layoutFor(1920, 1080, templates.field);
+  // DESIGN.md mark.label: under an O, above an X; the one exception is mark labels "all" with marks
+  // 20 px or wider, where the label is centered inside the mark in the same style.
+  it.each([
+    [1920, 1080, "all", "inside"],
+    [1920, 1080, "involved", "off"],
+    [1280, 720, "all", "off"],
+    [1280, 720, "involved", "off"],
+  ] as const)("%ix%i, mark labels '%s': labels drawn %s the mark", (w, h, mode, where) => {
+    const lay = layoutFor(w, h, templates.field);
+    expect(lay.markPx >= 20, `markPx ${lay.markPx}`).toBe(w === 1920);
     const wrong: string[] = [];
     let n = 0;
     for (const { what, tl } of timelines.filter((x) => Number.isFinite(x.tl.setAt)).slice(0, 20)) {
-      const big_tl = tl;
       const tSet = (tl.setAt + tl.snapAt) / 2;
-      const v = viewOf(big, cameraAt(big_tl.los, big.visibleYards, templates.field.losFromTop));
+      const v = viewOf(lay, cameraAt(tl.los, lay.visibleYards, templates.field.losFromTop));
       const r = recorder();
-      drawFrame(r.g, v, big_tl, tSet, optsFor(big_tl, { markLabels: mode }), LIGHT_OFF);
+      drawFrame(r.g, v, tl, tSet, optsFor(tl, { markLabels: mode }), LIGHT_OFF);
       for (const o of r.ops.filter((x) => x.op === "fillText" && /^\d+$/.test(x.text ?? ""))) {
         n++;
         const [cx, cy] = textCenter(o);
-        const onMark = big_tl.marks.find((m) => {
+        const dists = tl.marks.map((m) => {
           const p = at(m.keys, tSet);
-          return Math.hypot(X(v, p.x) - cx, Y(v, p.y) - cy) < v.markPx / 2;
+          return { m, d: Math.hypot(X(v, p.x) - cx, Y(v, p.y) - cy) };
         });
-        if (onMark !== undefined) wrong.push(`${what}: label ${o.text} drawn on ${onMark.side} ${onMark.playerId}`);
+        const near = dists.reduce((a, b) => (b.d < a.d ? b : a));
+        if (where === "inside" && near.d > 1) wrong.push(`${what}: label ${o.text} ${near.d.toFixed(1)} px from the nearest mark's center`);
+        if (where === "off" && near.d < v.markPx / 2) wrong.push(`${what}: label ${o.text} drawn on ${near.m.side} ${near.m.playerId}`);
+        // same style either way
+        const under = r.ops.find((x) => x.op === "strokeText" && x.i < o.i && x.text === o.text && Math.hypot(x.at![0] - o.at![0], x.at![1] - o.at![1]) < 0.01);
+        if (o.style !== LINE || !o.font.includes("IBM Plex Mono") || fontPx(o.font) !== 12 || fontWeight(o.font) !== 600 || under?.style !== OUTLINE_DARK || under.width !== 3) wrong.push(`${what}: label ${o.text} style ${o.style} ${o.font} / ${under?.style} ${under?.width}`);
       }
     }
     expect(n).toBeGreaterThan(100);
@@ -602,24 +622,42 @@ describe("DESIGN.md Shapes: marks", () => {
     expect((x?.y ?? 0) + (x?.h ?? 0) / 2).toBeCloseTo(100 - 7 - 1.5 - 2, 1);
   });
 
-  it("ball-carrier ring: 2 px color.line, 6 px outside the mark's outline", () => {
+  it("a ringed mark's label sits 2 px past the ring's outer edge", () => {
+    // 14 px mark: outline edge 8.5 px out, the 2 px ring's inner edge 6 px past it, outer edge at 16.5.
+    const mk = (id: string, x: number, side: "O" | "X"): MarkPx => ({ id, side, x, y: 100, ringed: true, named: true, number: 77, show: true });
+    const [o, x] = placeNumbers([mk("o", 100, "O"), mk("x", 300, "X")], 14, 12);
+    expect((o?.y ?? 0) - (o?.h ?? 0) / 2).toBeCloseTo(100 + 16.5 + 2, 1);
+    expect((x?.y ?? 0) + (x?.h ?? 0) / 2).toBeCloseTo(100 - 16.5 - 2, 1);
+  });
+
+  it("ball-carrier ring: 2 px color.line, its inner edge 6 px outside the mark's outline, on the ringed marks only", () => {
     const wrong: string[] = [];
     let n = 0;
     for (const f of frames) {
       const centers = markCenters(f);
-      for (const o of f.r.ops.filter((x) => x.op === "stroke" && x.style === LINE && x.subs.length === 1 && x.subs[0]?.round?.full === true && x.subs[0].round.rx > 4)) {
+      const markPath = f.v.markPx / 2 - 1; // an O's path radius (its fill reaches markPx / 2)
+      const outlineEdge = f.v.markPx / 2 + 1.5;
+      const ringed = new Set<string>();
+      const want = f.t >= f.tl.liveEnd ? new Set(f.tl.rings) : new Set<string>();
+      // A ring: a full white circle on a mark's center, larger than the mark (a dark-tier team's 5 px
+      // white outline is a full white circle at the mark's path radius; the ball's outline is smaller).
+      for (const o of f.r.ops.filter((x) => x.op === "stroke" && x.style === LINE && x.subs.length === 1 && x.subs[0]?.round?.full === true)) {
         const rd = o.subs[0]!.round!;
-        const m = centers.find((c) => Math.hypot(c.c[0] - rd.cx, c.c[1] - rd.cy) < 0.5);
+        if (rd.rx <= markPath + 0.05) continue;
+        // Marks can share a center (a tackle): credit the ring to the ringed one if there is one.
+        const at0 = centers.filter((c) => Math.hypot(c.c[0] - rd.cx, c.c[1] - rd.cy) < 0.5);
+        const m = at0.find((c) => want.has(c.id)) ?? at0[0];
         if (m === undefined) continue;
         n++;
+        ringed.add(m.id);
         if (o.width !== 2) wrong.push(`${f.what} ring on ${m.id}: ${o.width} px`);
-        const outlineEdge = f.v.markPx / 2 + 1.5;
-        // 6 px of turf between the outline's outer edge and the ring (to its inner edge, or at most its center line)
-        const gap = rd.rx - outlineEdge;
-        if (gap < 6 - 0.25 || gap > 7 + 0.25) wrong.push(`${f.what} ring on ${m.id}: path radius ${rd.rx.toFixed(2)}, ${gap.toFixed(2)} px past the outline's edge`);
+        const gap = rd.rx - o.width / 2 - outlineEdge;
+        if (Math.abs(gap - 6) > 0.25) wrong.push(`${f.what} ring on ${m.id}: inner edge ${gap.toFixed(2)} px past the outline's edge`);
       }
+      for (const id of want) if (!ringed.has(id)) wrong.push(`${f.what}: ${id} should be ringed`);
+      for (const id of ringed) if (!want.has(id)) wrong.push(`${f.what}: ${id} ringed but not in the timeline's rings`);
     }
-    expect(n).toBeGreaterThan(0);
+    expect(n).toBeGreaterThan(50);
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 });
@@ -663,6 +701,28 @@ describe("DESIGN.md Shapes: play paths", () => {
     }
     expect(off).toBeGreaterThan(100);
     expect(def).toBeGreaterThan(100);
+    expect(wrong.slice(0, 10)).toEqual([]);
+  });
+
+  it("every dashed stroke keeps its gaps open: defense path and zone-edge outlines don't close them with round or square caps", () => {
+    // DESIGN.md: "Defense paths dashed (6, 4), the outline dashed to match"; zone edges dashed with
+    // the team's outline. A round or square cap adds half the line width to each end of every dash,
+    // so a dashed stroke's gap stays open only if gap > width with those caps.
+    const wrong: string[] = [];
+    let outlines = 0;
+    let zones = 0;
+    for (const f of frames) {
+      for (const o of f.r.ops.filter((x) => (x.op === "stroke" || x.op === "strokeRect") && x.dash.length > 0)) {
+        if (o.width === 5) outlines++;
+        if (o.op === "strokeRect" && o.width === 5) zones++;
+        const grow = o.cap === "round" || o.cap === "square" ? o.width : 0;
+        const gaps = o.dash.filter((_d, k) => k % 2 === 1);
+        const shut = gaps.filter((gp) => gp - grow <= 0);
+        if (shut.length > 0) wrong.push(`${f.what}: ${o.op} ${o.style} ${o.width} px dash [${o.dash}] cap ${o.cap}: gaps closed`);
+      }
+    }
+    expect(outlines).toBeGreaterThan(100);
+    expect(zones).toBeGreaterThan(0);
     expect(wrong.slice(0, 10)).toEqual([]);
   });
 

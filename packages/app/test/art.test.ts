@@ -14,7 +14,7 @@ import type { PlayResult } from "@clipboard-football/shared";
 import { whyHeadline } from "../src/engine/headline";
 import type { PlayEvent } from "../src/engine/types";
 import { layoutFor, MIN_HEIGHT, MIN_WIDTH } from "../src/ui/layout";
-import { numberShown, pathPrimitives, placeNumbers, RING_GAP, trimEnd, type MarkPx } from "../src/ui/marks";
+import { numberShown, pathPrimitives, placeNumbers, trimEnd, type MarkPx } from "../src/ui/marks";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
 import { COMPLETE, RUN, snap } from "./fixtures";
@@ -170,15 +170,20 @@ describe("jersey numbers", () => {
   const mk = (id: string, x: number, y: number, over: Partial<MarkPx> = {}): MarkPx => ({ id, side: "O", x, y, ringed: false, named: false, number: 22, show: true, ...over });
   const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
 
-  it("goes under an O and above an X, 2 px off the mark", () => {
+  // DESIGN.md mark.label (2026-11-15): 2 px from the mark's outline, or from the ring's outer edge
+  // when ringed. A 14 px mark's outline shows 1.5 px past it (8.5 px from the center); the 2 px ring
+  // sits 6 px past the outline, so its outer edge is 8.5 + 6 + 2 = 16.5 px out. Box h is 12 (6 each side).
+  it("goes under an O and above an X, 2 px off the mark's outline", () => {
     const [o, x] = placeNumbers([mk("o", 100, 100), mk("x", 300, 100, { side: "X" })], 14, 12);
-    expect(o?.y).toBe(100 + 7 + 2 + 6);
-    expect(x?.y).toBe(100 - 7 - 2 - 6);
+    expect(o?.y).toBeCloseTo(100 + 8.5 + 2 + 6, 6);
+    expect(x?.y).toBeCloseTo(100 - 8.5 - 2 - 6, 6);
   });
 
-  it("a ringed mark's number sits outside the ring", () => {
+  it("a ringed mark's number sits 2 px past the ring's outer edge", () => {
     const [b] = placeNumbers([mk("c", 100, 100, { ringed: true, named: true })], 14, 12);
-    expect((b?.y ?? 0) - (b?.h ?? 0) / 2).toBeGreaterThan(100 + 7 + RING_GAP + 1);
+    expect((b?.y ?? 0) - (b?.h ?? 0) / 2).toBeCloseTo(100 + 16.5 + 2, 6);
+    const [xb] = placeNumbers([mk("x", 100, 100, { side: "X", ringed: true, named: true })], 14, 12);
+    expect((xb?.y ?? 0) + (xb?.h ?? 0) / 2).toBeCloseTo(100 - 16.5 - 2, 6);
   });
 
   it("a number that would land on another mark moves to the side, and the named player wins a collision", () => {

@@ -149,7 +149,6 @@ const lumOf = (hex: string): number => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 /** A value at DESIGN.md's printed precision (two decimals), for its "between" and "or more" claims. */
-const r2 = (x: number): number => Math.round(x * 100) / 100;
 
 describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from the hex values", () => {
   it.each(Object.entries(TOKENS))("COLOR.%s is %s", (k, hex) => {
@@ -246,12 +245,24 @@ describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from
     for (const turf of [COLOR.turf, COLOR.turfStripe]) expect(c(outline, turf)).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(ROWS)("end zone of slot $slot: luminance 0.12 to 0.18 (at the printed precision), both outlines 3:1 and a white name 3:1 (large text)", ({ slot }) => {
+  // DESIGN.md Team colors (restated 2026-11-15): "held to luminance 0.13 to 0.19 (0.131, purple, to
+  // 0.181, red)". Compared raw, not rounded, so a drift of a few thousandths shows.
+  it.each(ROWS)("end zone of slot $slot: luminance 0.13 to 0.19, both outlines 3:1 and a white name 3:1 (large text)", ({ slot }) => {
     const ez = TEAM_END_ZONE[slot] as string;
-    expect(r2(lumOf(ez))).toBeGreaterThanOrEqual(0.12);
-    expect(r2(lumOf(ez))).toBeLessThanOrEqual(0.18);
+    expect(lumOf(ez)).toBeGreaterThanOrEqual(0.13);
+    expect(lumOf(ez)).toBeLessThanOrEqual(0.19);
     expect(c(COLOR.outlineDark, ez)).toBeGreaterThanOrEqual(3);
     expect(c(COLOR.line, ez)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("end zone luminance runs from 0.131 (purple) to 0.181 (red), as printed", () => {
+    const ls = TEAM_END_ZONE.map((ez) => lumOf(ez));
+    const lo = Math.min(...ls);
+    const hi = Math.max(...ls);
+    expect(Math.abs(lo - 0.131), `lowest ${lo.toFixed(4)}`).toBeLessThanOrEqual(0.0005);
+    expect(Math.abs(hi - 0.181), `highest ${hi.toFixed(4)}`).toBeLessThanOrEqual(0.0005);
+    expect(TEAM_END_ZONE[ls.indexOf(lo)]).toBe("#7A4EBA"); // Northgate purple
+    expect(TEAM_END_ZONE[ls.indexOf(hi)]).toBe("#CC4A3C"); // Red Mesa red
   });
 
   it("the swatches on panel span 1.01 (black) to 10.13 (silver)", () => {
@@ -338,14 +349,24 @@ describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009,
     expect(off).toEqual([]);
   });
 
-  it("end zones stay at luminance 0.13 to 0.22 under all three; dark outline 3.29 or better (red, protanopia); white names 3.66 or better", () => {
+  // DESIGN.md (restated 2026-11-15): "0.12 to 0.22 (lowest 0.127, red under protanopia; highest
+  // 0.216, red under deuteranopia)". Raw values, and the printed extremes to their 3 decimals.
+  it("end zones stay at luminance 0.12 to 0.22 under all three; dark outline 3.29 or better (red, protanopia); white names 3.66 or better", () => {
     const off: string[] = [];
+    const all: [string, string, number][] = [];
     for (const [name, m] of sims)
       for (const ez of TEAM_END_ZONE) {
         const l = simL(ez, m);
-        if (r2(l) < 0.13 || r2(l) > 0.22) off.push(`${name} ${ez}: L ${l.toFixed(3)}`);
+        all.push([name, ez, l]);
+        if (l < 0.12 || l > 0.22) off.push(`${name} ${ez}: L ${l.toFixed(4)}`);
       }
     expect(off).toEqual([]);
+    const lo = all.reduce((a, b) => (b[2] < a[2] ? b : a));
+    const hi = all.reduce((a, b) => (b[2] > a[2] ? b : a));
+    expect(Math.abs(lo[2] - 0.127), `lowest ${lo.join(" ")}`).toBeLessThanOrEqual(0.0005);
+    expect([lo[0], lo[1]]).toEqual(["protanopia", "#CC4A3C"]);
+    expect(Math.abs(hi[2] - 0.216), `highest ${hi.join(" ")}`).toBeLessThanOrEqual(0.0005);
+    expect([hi[0], hi[1]]).toEqual(["deuteranopia", "#CC4A3C"]);
     const dark = Math.min(...sims.flatMap(([, m]) => TEAM_END_ZONE.map((ez) => simC(COLOR.outlineDark, ez, m))));
     const white = Math.min(...sims.flatMap(([, m]) => TEAM_END_ZONE.map((ez) => simC(COLOR.line, ez, m))));
     expect(Math.abs(dark - 3.29)).toBeLessThanOrEqual(0.05);
@@ -360,8 +381,15 @@ describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009,
         if (s.away.outline !== s.home.outline) cross = Math.min(cross, simC(s.away.fill, s.home.fill, m));
       }
     expect(Math.abs(cross - 1.63)).toBeLessThanOrEqual(0.05);
-    const ro = sims.map(([name, m]) => [name, simC("#C62F2F", "#F29A2E", m)] as const);
-    expect(ro.filter(([, r]) => r2(r) < 2.22).map(([n, r]) => `${n} ${r.toFixed(3)}`)).toEqual([]);
+    // The shipped red and orange fills (not the printed hexes), so a drift in tokens.ts shows here.
+    const red = SWATCHES[SWATCH_FAMILY.indexOf("red")] as string;
+    const orange = SWATCHES[SWATCH_FAMILY.indexOf("orange")] as string;
+    const ro = sims.map(([name, m]) => [name, simC(red, orange, m)] as const);
+    // "2.22 or more apart in lightness in every simulation (lowest 2.223, tritanopia)": raw.
+    expect(ro.filter(([, r]) => r < 2.22).map(([n, r]) => `${n} ${r.toFixed(4)}`)).toEqual([]);
+    const low = ro.reduce((a, b) => (b[1] < a[1] ? b : a));
+    expect(low[0]).toBe("tritanopia");
+    expect(Math.abs(low[1] - 2.223), `lowest ${low[1].toFixed(4)}`).toBeLessThanOrEqual(0.0005);
   });
 });
 

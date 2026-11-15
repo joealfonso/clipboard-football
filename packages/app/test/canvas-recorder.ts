@@ -44,6 +44,7 @@ export interface Op {
   readonly alpha: number;
   readonly font: string;
   readonly join: string;
+  readonly cap: string;
   readonly align: string;
   readonly baseline: string;
   readonly subs: readonly Sub[];
@@ -156,6 +157,7 @@ export function recorder(): Recording {
       alpha: st.globalAlpha,
       font: st.font,
       join: st.lineJoin,
+      cap: st.lineCap,
       align: st.textAlign,
       baseline: st.textBaseline,
       subs: subs.map((s) => ({ ...s, pts: [...s.pts] })),

@@ -118,12 +118,54 @@ describe("each mark wears its own team's colors (its top-bar swatch)", () => {
     expect(wrong).toEqual([]);
   });
 
+  // Independent of the possession logic the app (and the case above) use to pick the kicker: the
+  // engine's own kickoff play names its kicker, and the kicker's team (from the rosters) must be the
+  // O's at the bottom of the still, in that team's swatch, with the receiving team's X's above them.
+  it.each(GAMES)("seed %d, human %s: the kickoff still's O's are the team the engine says kicked", (seed, human) => {
+    const { p, m, swatch, ownerOf } = game(seed, human);
+    const wrong: string[] = [];
+    let checked = 0;
+    p.sent.forEach((st, i) => {
+      if (st.t !== "step" || st.request === null) return;
+      const r = st.request;
+      if (!(r.kind === "kickoff" || (r.kind === "continue" && r.about.what === "theyKickOff"))) return;
+      let kick: PlayEvent | undefined;
+      for (const later of p.sent.slice(i + 1)) {
+        if (later.t !== "step") continue;
+        kick = later.events.find((e): e is PlayEvent => e.t === "play" && (e.play.kind === "kickoff" || e.play.kind === "onsideKick"));
+        if (kick !== undefined) break;
+      }
+      const kickerId = (kick?.play.detail as { participants?: { kicker?: string } } | undefined)?.participants?.kicker;
+      const kicker = kickerId === undefined ? null : ownerOf(kickerId);
+      if (kicker === null) {
+        wrong.push(`seq ${r.seq}: no kicker named by the engine's kickoff (${kickerId})`);
+        return;
+      }
+      const s = r.state;
+      if (s === null) throw new Error(`kickoff request ${r.seq} has no state`);
+      const frame = kickoffFrame({ los: s.spot, humanKicks: s.possession === human, templates, pxPerYard: L.s });
+      const fills = drawnFills(frame, 1e9, s.possession, m);
+      const ys = { O: [] as number[], X: [] as number[] };
+      for (const mk of frame.marks) {
+        ys[mk.side].push(at(mk.keys, 1e9).y);
+        const want = (mk.side === "O" ? swatch[kicker] : swatch[other(kicker)]).toUpperCase();
+        if (fills.get(mk.playerId) !== want) wrong.push(`seq ${r.seq} ${mk.side} ${mk.playerId}: drawn ${fills.get(mk.playerId)}, kicker ${kicker}, want ${want}`);
+      }
+      const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
+      if (!(ys.O.length > 0 && ys.X.length > 0 && mean(ys.O) < mean(ys.X))) wrong.push(`seq ${r.seq}: the O's are not below the X's`);
+      checked++;
+    });
+    expect(checked).toBeGreaterThanOrEqual(2);
+    expect(wrong).toEqual([]);
+  });
+
   it.each(GAMES)("seed %d, human %s: every play at the set and at the whistle, every kind of play", (seed, human) => {
     const { p, m, swatch, ownerOf } = game(seed, human);
     const plays = p.events.filter((e): e is PlayEvent => e.t === "play");
     const kinds = new Set(plays.map((e) => e.play.kind));
     for (const k of ["kickoff", "punt", "extraPoint", "fieldGoal", "run", "pass"]) expect(kinds, k).toContain(k);
     const wrong: string[] = [];
+    let checked = 0;
     for (const ev of plays) {
       const tl = timeline({ event: ev, runoffSeconds: 0, human: ev.before.possession === human ? "offense" : "defense", ownStart: "lined" }, templates, { presetPackage: personnel.presetPackage, endZoneYards: 10, numbers: {}, pxPerYard: L.s, markPx: L.markPx, motion });
       for (const t of [tl.snapAt, tl.total]) {
@@ -131,11 +173,14 @@ describe("each mark wears its own team's colors (its top-bar swatch)", () => {
         for (const mk of tl.marks) {
           const owner = ownerOf(mk.playerId);
           if (owner === null) continue;
+          checked++;
           const want = swatch[owner].toUpperCase();
           if (fills.get(mk.playerId) !== want) wrong.push(`${ev.play.kind} t=${t} ${mk.side} ${mk.playerId}: drawn ${fills.get(mk.playerId)}, ${owner}'s swatch ${want}`);
         }
       }
     }
+    // Every play fields at least 20 rostered players (both teams' real ids), checked at two times.
+    expect(checked).toBeGreaterThanOrEqual(plays.length * 2 * 20);
     expect(wrong.slice(0, 10)).toEqual([]);
   });
 });
