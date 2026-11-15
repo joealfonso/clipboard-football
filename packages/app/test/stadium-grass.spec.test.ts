@@ -14,7 +14,8 @@ import { callingFrame, kickoffFrame } from "../src/ui/presnap";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { scaleAt, timeline, type Timeline } from "../src/ui/timeline";
 import { COLOR, fieldTeams, SWATCHES, TEAM_END_ZONE, TEAM_OUTLINE, type FieldTeams } from "../src/ui/tokens";
-import { fontPx, fontWeight, paintAt, recorder, segDist, segments, type Op, type Pt, type Recording } from "./canvas-recorder";
+import { fontPx, fontWeight, paintAt, recorder, segDist, segments, strokeReach, type Op, type Pt, type Recording } from "./canvas-recorder";
+import { drawnReach } from "./mark-reach";
 import { playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -383,14 +384,21 @@ function draw(tl: Timeline, t: number, teams: FieldTeams, over: Partial<FrameOpt
   return { v, r };
 }
 
-const timelines: { what: string; tl: Timeline }[] = [];
-for (const [seed, human] of [
+const timelineOf = (ev: PlayEvent, human: Team, markPx = L.markPx): Timeline =>
+  timeline({ event: ev, runoffSeconds: 0, human: ev.before.possession === human ? "offense" : "defense", ownStart: "lined" }, templates, { presetPackage: personnel.presetPackage, endZoneYards: 10, numbers: {}, pxPerYard: L.s, markPx, motion });
+
+/** Each game played once for the whole file. Seeds 1 and 2 feed every frame below; seed 5 adds sack standouts (ringed X marks). */
+const GAME_SEEDS = [
   [1, "home"],
   [2, "away"],
-] as const) {
-  const p = playGame(seed, human as Team);
+  [5, "home"],
+] as const;
+const played = GAME_SEEDS.map(([seed, human]) => ({ seed, human: human as Team, plays: playGame(seed, human as Team) }));
+
+const timelines: { what: string; tl: Timeline }[] = [];
+for (const { seed, human, plays: p } of played.slice(0, 2)) {
   for (const ev of p.events.filter((e): e is PlayEvent => e.t === "play")) {
-    const tl = timeline({ event: ev, runoffSeconds: 0, human: ev.before.possession === human ? "offense" : "defense", ownStart: "lined" }, templates, { presetPackage: personnel.presetPackage, endZoneYards: 10, numbers: {}, pxPerYard: L.s, markPx: L.markPx, motion });
+    const tl = timelineOf(ev, human);
     timelines.push({ what: `seed ${seed} ${ev.play.kind} at ${ev.before.spot}`, tl });
   }
   for (const r of p.requests.filter((q) => q.kind === "kickoff").slice(0, 2)) {
@@ -424,6 +432,28 @@ const isXAt = (o: Op, c: Pt): boolean =>
 const isOAt = (o: Op, c: Pt): boolean => o.subs.length === 1 && o.subs[0]?.round?.full === true && Math.hypot(o.subs[0].round.cx - c[0], o.subs[0].round.cy - c[1]) < 0.01;
 const sameGeometry = (a: Op, b: Op): boolean =>
   a.subs.length === b.subs.length && a.subs.every((s, k) => s.pts.length === b.subs[k]?.pts.length && s.pts.every((p, j) => Math.hypot(p[0] - b.subs[k]!.pts[j]![0], p[1] - b.subs[k]!.pts[j]![1]) < 0.01));
+
+/** A recording's 2 px and 5 px strokes, indexed once (the mark checks run over every mark of every frame). */
+const strokeIndex = new WeakMap<Recording, { w2: Op[]; w5: Op[] }>();
+function strokesBy(r: Recording): { w2: Op[]; w5: Op[] } {
+  let x = strokeIndex.get(r);
+  if (x === undefined) {
+    x = { w2: r.ops.filter((o) => o.op === "stroke" && o.width === 2), w5: r.ops.filter((o) => o.op === "stroke" && o.width === 5) };
+    strokeIndex.set(r, x);
+  }
+  return x;
+}
+
+/**
+ * How far a mark's drawn shape reaches from its center, measured from what was drawn: the farthest
+ * point of its full-strength 5 px outline stroke, plus the stroke's reach past that point (half the
+ * width for a round cap or a circle; less for a butt end, more for a square one). Null if no outline.
+ */
+function outerExtent(r: Recording, c: Pt, side: "O" | "X"): number | null {
+  const o = strokesBy(r).w5.find((x) => x.alpha === 1 && (side === "O" ? isOAt(x, c) : isXAt(x, c)));
+  if (o === undefined) return null;
+  return strokeReach(o, c, side === "O").radial;
+}
 
 /** Mark strokes of a frame: any O or X stroke at some mark's center. */
 function isMarkStroke(f: Frame, o: Op, centers = markCenters(f)): boolean {
@@ -472,13 +502,14 @@ describe("DESIGN.md Shapes: marks", () => {
       for (const m of markCenters(f)) {
         const team = m.side === "O" ? f.teams.offense : f.teams.defense;
         const at = m.side === "O" ? isOAt : isXAt;
-        const fills = f.r.ops.filter((o) => o.op === "stroke" && o.width === 2 && o.style === team.fill.toUpperCase() && at(o, m.c));
+        const idx = strokesBy(f.r);
+        const fills = idx.w2.filter((o) => o.style === team.fill.toUpperCase() && at(o, m.c));
         const fill = fills.find((o) => o.alpha === 1) ?? fills[0];
         if (fill === undefined) {
           wrong.push(`${f.what} ${m.side} ${m.id}: no ${team.fill} 2 px stroke`);
           continue;
         }
-        const outline = f.r.ops.find((o) => o.op === "stroke" && o.i < fill.i && o.width === 5 && sameGeometry(o, fill));
+        const outline = idx.w5.find((o) => o.i < fill.i && sameGeometry(o, fill));
         if (outline === undefined) wrong.push(`${f.what} ${m.side} ${m.id}: no 5 px outline under its fill`);
         else if (outline.style !== team.outline.toUpperCase()) wrong.push(`${f.what} ${m.side} ${m.id}: outline ${outline.style}, team outline ${team.outline}`);
         if (fill.alpha !== 1 || (outline?.alpha ?? 1) !== 1) wrong.push(`${f.what} ${m.side} ${m.id}: mark drawn faint`);
@@ -614,20 +645,26 @@ describe("DESIGN.md Shapes: marks", () => {
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 
+  // DESIGN.md mark.label: "2 px gap from the mark's outline (from the ring's outer edge when the mark
+  // is ringed)". Measured from each shape as drawn at 14 px: a label under an O or above an X clears
+  // the outline's vertical reach; a ring clears the outline's radial reach by 6 px and is 2 px wide.
+  const setTl = timelines.find((x) => Number.isFinite(x.tl.setAt) && x.tl.marks.some((m) => m.side === "O") && x.tl.marks.some((m) => m.side === "X"))!.tl;
+  const reachO = drawnReach(setTl, "O", 14);
+  const reachX = drawnReach(setTl, "X", 14);
+
   it("a mark label sits 2 px from the mark's outline: under an O, above an X", () => {
-    // 14 px mark: the 5 px outline under the 2 px fill shows 1.5 px each side, so its outer edge is 8.5 px from the center.
+    expect(reachO.vertical).toBeCloseTo(8.5, 6); // DESIGN.md: 1.5 px of outline past a 14 px O
     const mk = (id: string, x: number, side: "O" | "X"): MarkPx => ({ id, side, x, y: 100, ringed: false, named: false, number: 77, show: true });
     const [o, x] = placeNumbers([mk("o", 100, "O"), mk("x", 300, "X")], 14, 12);
-    expect((o?.y ?? 0) - (o?.h ?? 0) / 2).toBeCloseTo(100 + 7 + 1.5 + 2, 1);
-    expect((x?.y ?? 0) + (x?.h ?? 0) / 2).toBeCloseTo(100 - 7 - 1.5 - 2, 1);
+    expect((o?.y ?? 0) - (o?.h ?? 0) / 2).toBeCloseTo(100 + reachO.vertical + 2, 1);
+    expect((x?.y ?? 0) + (x?.h ?? 0) / 2).toBeCloseTo(100 - reachX.vertical - 2, 1);
   });
 
   it("a ringed mark's label sits 2 px past the ring's outer edge", () => {
-    // 14 px mark: outline edge 8.5 px out, the 2 px ring's inner edge 6 px past it, outer edge at 16.5.
     const mk = (id: string, x: number, side: "O" | "X"): MarkPx => ({ id, side, x, y: 100, ringed: true, named: true, number: 77, show: true });
     const [o, x] = placeNumbers([mk("o", 100, "O"), mk("x", 300, "X")], 14, 12);
-    expect((o?.y ?? 0) - (o?.h ?? 0) / 2).toBeCloseTo(100 + 16.5 + 2, 1);
-    expect((x?.y ?? 0) + (x?.h ?? 0) / 2).toBeCloseTo(100 - 16.5 - 2, 1);
+    expect((o?.y ?? 0) - (o?.h ?? 0) / 2).toBeCloseTo(100 + reachO.radial + 6 + 2 + 2, 1);
+    expect((x?.y ?? 0) + (x?.h ?? 0) / 2).toBeCloseTo(100 - reachX.radial - 6 - 2 - 2, 1);
   });
 
   it("ball-carrier ring: 2 px color.line, its inner edge 6 px outside the mark's outline, on the ringed marks only", () => {
@@ -636,7 +673,6 @@ describe("DESIGN.md Shapes: marks", () => {
     for (const f of frames) {
       const centers = markCenters(f);
       const markPath = f.v.markPx / 2 - 1; // an O's path radius (its fill reaches markPx / 2)
-      const outlineEdge = f.v.markPx / 2 + 1.5;
       const ringed = new Set<string>();
       const want = f.t >= f.tl.liveEnd ? new Set(f.tl.rings) : new Set<string>();
       // A ring: a full white circle on a mark's center, larger than the mark (a dark-tier team's 5 px
@@ -651,14 +687,51 @@ describe("DESIGN.md Shapes: marks", () => {
         n++;
         ringed.add(m.id);
         if (o.width !== 2) wrong.push(`${f.what} ring on ${m.id}: ${o.width} px`);
-        const gap = rd.rx - o.width / 2 - outlineEdge;
-        if (Math.abs(gap - 6) > 0.25) wrong.push(`${f.what} ring on ${m.id}: inner edge ${gap.toFixed(2)} px past the outline's edge`);
+        const edge = outerExtent(f.r, m.c, m.side);
+        const gap = edge === null ? NaN : rd.rx - o.width / 2 - edge;
+        if (!(Math.abs(gap - 6) <= 0.25)) wrong.push(`${f.what} ring on ${m.side} ${m.id}: inner edge ${gap.toFixed(2)} px past the outline's outer reach`);
       }
       for (const id of want) if (!ringed.has(id)) wrong.push(`${f.what}: ${id} should be ringed`);
       for (const id of ringed) if (!want.has(id)) wrong.push(`${f.what}: ${id} ringed but not in the timeline's rings`);
     }
     expect(n).toBeGreaterThan(50);
     expect(wrong.slice(0, 5)).toEqual([]);
+  });
+});
+
+describe("DESIGN.md Shapes: the ring's 6 px gap past the outline, for O and X, at two mark sizes", () => {
+  // The ring is a circle; an X's outline reaches farther than an O's (its arm tips plus the cap), so
+  // the gap is measured from each mark's own drawn outline, not from markPx / 2 + 1.5.
+  it.each([14, 20])("%i px marks: every ring's inner edge sits 6 px past its mark's outline, O and X", (markPx) => {
+    const wrong: string[] = [];
+    const seen = { O: 0, X: 0 };
+    for (const { seed, human, plays: p } of played) {
+      for (const ev of p.events.filter((e): e is PlayEvent => e.t === "play")) {
+        const tl = timelineOf(ev, human, markPx);
+        if (tl.rings.length === 0) continue;
+        const v: View = { ...viewOf(L, cameraAt(tl.los, L.visibleYards, templates.field.losFromTop)), markPx };
+        const r = recorder();
+        drawFrame(r.g, v, tl, tl.total, optsFor(tl), LIGHT_OFF);
+        for (const id of new Set(tl.rings)) {
+          const mk = tl.marks.find((m) => m.playerId === id);
+          if (mk === undefined) continue;
+          const q = at(mk.keys, tl.total);
+          const c: Pt = [X(v, q.x), Y(v, q.y)];
+          const ring = r.ops.find((o) => o.op === "stroke" && o.style === LINE && o.subs.length === 1 && o.subs[0]?.round?.full === true && o.subs[0].round.rx > markPx / 2 && Math.hypot(o.subs[0].round.cx - c[0], o.subs[0].round.cy - c[1]) < 0.5);
+          const edge = outerExtent(r, c, mk.side);
+          if (ring === undefined || edge === null) {
+            wrong.push(`seed ${seed} ${ev.play.kind}: ${mk.side} ${id} ${ring === undefined ? "has no ring" : "has no outline"}`);
+            continue;
+          }
+          seen[mk.side]++;
+          const gap = ring.subs[0]!.round!.rx - ring.width / 2 - edge;
+          if (Math.abs(gap - 6) > 0.25) wrong.push(`seed ${seed} ${ev.play.kind}: ${mk.side} ${id} ring inner edge ${gap.toFixed(2)} px past an outline reaching ${edge.toFixed(2)} px`);
+        }
+      }
+    }
+    expect(seen.O).toBeGreaterThan(10);
+    expect(seen.X).toBeGreaterThan(0);
+    expect(wrong.slice(0, 6)).toEqual([]);
   });
 });
 
@@ -841,6 +914,73 @@ describe("DESIGN.md Motion: ball on top, markers and on-field text", () => {
     }
     expect(n).toBeGreaterThan(0);
     expect(wrong).toEqual([]);
+  });
+
+  // DESIGN.md fx.standout: "the ball-carrier ring plus the text 'Standout' by the mark". By the mark
+  // where it is when the text is drawn, clear of the ring and of the mark's own label. "By" is read
+  // here as: the text's box comes within 14 px (one line of the 14 px text) of the ring's outer edge.
+  it("standout: 'Standout' sits by the standout player's mark where it is at that moment, clear of its ring and its label", () => {
+    type Box = { x0: number; x1: number; y0: number; y1: number };
+    const boxOf = (o: Op): Box => {
+      const px = fontPx(o.font);
+      const w = (o.text ?? "").length * px * 0.6;
+      const [x, y] = o.at as Pt;
+      const x0 = o.align === "center" ? x - w / 2 : o.align === "right" || o.align === "end" ? x - w : x;
+      const y0 = o.baseline === "middle" ? y - px / 2 : o.baseline === "bottom" || o.baseline === "ideographic" ? y - px : o.baseline === "top" || o.baseline === "hanging" ? y : y - 0.8 * px;
+      const pad = 1.5; // half the 3 px stroke
+      return { x0: x0 - pad, x1: x0 + w + pad, y0: y0 - pad, y1: y0 + px + pad };
+    };
+    const distTo = (b: Box, c: Pt): number => Math.hypot(Math.max(b.x0 - c[0], 0, c[0] - b.x1), Math.max(b.y0 - c[1], 0, c[1] - b.y1));
+    const overlap = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    const wrong: string[] = [];
+    let moved = 0;
+    let checked = 0;
+    for (const { seed, human, plays: p } of played) {
+      for (const ev of p.events.filter((e): e is PlayEvent => e.t === "play" && (e as { standout?: unknown }).standout != null)) {
+        const who = (ev as unknown as { standout: { player: string } }).standout.player;
+        const tl = timelineOf(ev, human);
+        const label = tl.labels.find((l) => l.source === "standout");
+        const mk = tl.marks.find((m) => m.playerId === who);
+        if (label === undefined || mk === undefined) {
+          wrong.push(`seed ${seed} ${ev.play.kind}: standout ${who} ${label === undefined ? "has no label" : "has no mark"}`);
+          continue;
+        }
+        const a0 = at(mk.keys, tl.snapAt);
+        const a1 = at(mk.keys, tl.total);
+        if (Math.hypot(a1.x - a0.x, a1.y - a0.y) > 1) moved++;
+        const opts = optsFor(tl, { markLabels: "involved" });
+        for (const t of [...new Set([label.t, (label.t + tl.total) / 2, tl.total])]) {
+          const v = viewOf(L, cameraAt(tl.los, L.visibleYards, templates.field.losFromTop));
+          const r = recorder();
+          drawFrame(r.g, v, tl, t, opts, LIGHT_OFF);
+          const tag = `seed ${seed} ${ev.play.kind} ${mk.side} ${who} t ${t.toFixed(0)}`;
+          const text = r.ops.find((o) => o.op === "fillText" && o.text === "Standout");
+          if (text === undefined) {
+            wrong.push(`${tag}: no Standout text`);
+            continue;
+          }
+          checked++;
+          const q = at(mk.keys, t);
+          const c: Pt = [X(v, q.x), Y(v, q.y)];
+          const box = boxOf(text);
+          const ring = r.ops.find((o) => o.op === "stroke" && o.style === LINE && o.subs.length === 1 && o.subs[0]?.round?.full === true && o.subs[0].round.rx > v.markPx / 2 && Math.hypot(o.subs[0].round.cx - c[0], o.subs[0].round.cy - c[1]) < 0.5);
+          if (ring === undefined) {
+            wrong.push(`${tag}: no ring on the standout's mark`);
+            continue;
+          }
+          const ringOuter = ring.subs[0]!.round!.rx + ring.width / 2;
+          const d = distTo(box, c);
+          if (d <= ringOuter) wrong.push(`${tag}: text box ${d.toFixed(1)} px from the mark's center, inside the ring (${ringOuter.toFixed(1)})`);
+          if (d > ringOuter + 14) wrong.push(`${tag}: text box ${d.toFixed(1)} px from the mark's center, not by it (ring edge ${ringOuter.toFixed(1)})`);
+          const want = String(opts.ratings[who]);
+          const own = r.ops.filter((o) => o.op === "fillText" && o.text === want).sort((x, y) => Math.hypot(x.at![0] - c[0], x.at![1] - c[1]) - Math.hypot(y.at![0] - c[0], y.at![1] - c[1]))[0];
+          if (own !== undefined && Math.hypot(own.at![0] - c[0], own.at![1] - c[1]) < 3 * v.markPx && overlap(box, boxOf(own))) wrong.push(`${tag}: text overlaps the mark's label ${want}`);
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
+    expect(checked).toBeGreaterThan(5);
+    expect(wrong.slice(0, 8)).toEqual([]);
   });
 
   it("huddle label: 'Huddle' in font.ui 14 px, color.line over a 3 px color.outlineDark stroke", () => {

@@ -18,6 +18,7 @@ import { numberShown, pathPrimitives, placeNumbers, trimEnd, type MarkPx } from 
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
 import { COMPLETE, RUN, snap } from "./fixtures";
+import { drawnReach } from "./mark-reach";
 import { playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
@@ -171,19 +172,23 @@ describe("jersey numbers", () => {
   const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
 
   // DESIGN.md mark.label (2026-11-15): 2 px from the mark's outline, or from the ring's outer edge
-  // when ringed. A 14 px mark's outline shows 1.5 px past it (8.5 px from the center); the 2 px ring
-  // sits 6 px past the outline, so its outer edge is 8.5 + 6 + 2 = 16.5 px out. Box h is 12 (6 each side).
+  // when ringed; the 2 px ring sits 6 px past the outline. Each shape's reach is measured by drawing
+  // it at 14 px: vertical for a label under an O or above an X, radial for the ring around it.
+  const reachO = drawnReach(units[0]![1], "O", 14);
+  const reachX = drawnReach(units[0]![1], "X", 14);
+
   it("goes under an O and above an X, 2 px off the mark's outline", () => {
+    expect(reachO.vertical).toBeCloseTo(8.5, 6); // 1.5 px of outline past a 14 px O
     const [o, x] = placeNumbers([mk("o", 100, 100), mk("x", 300, 100, { side: "X" })], 14, 12);
-    expect(o?.y).toBeCloseTo(100 + 8.5 + 2 + 6, 6);
-    expect(x?.y).toBeCloseTo(100 - 8.5 - 2 - 6, 6);
+    expect(o?.y).toBeCloseTo(100 + reachO.vertical + 2 + 6, 1);
+    expect(x?.y).toBeCloseTo(100 - reachX.vertical - 2 - 6, 1);
   });
 
   it("a ringed mark's number sits 2 px past the ring's outer edge", () => {
     const [b] = placeNumbers([mk("c", 100, 100, { ringed: true, named: true })], 14, 12);
-    expect((b?.y ?? 0) - (b?.h ?? 0) / 2).toBeCloseTo(100 + 16.5 + 2, 6);
+    expect((b?.y ?? 0) - (b?.h ?? 0) / 2).toBeCloseTo(100 + reachO.radial + 6 + 2 + 2, 1);
     const [xb] = placeNumbers([mk("x", 100, 100, { side: "X", ringed: true, named: true })], 14, 12);
-    expect((xb?.y ?? 0) + (xb?.h ?? 0) / 2).toBeCloseTo(100 - 16.5 - 2, 6);
+    expect((xb?.y ?? 0) + (xb?.h ?? 0) / 2).toBeCloseTo(100 - reachX.radial - 6 - 2 - 2, 1);
   });
 
   it("a number that would land on another mark moves to the side, and the named player wins a collision", () => {

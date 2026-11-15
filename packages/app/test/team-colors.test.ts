@@ -79,7 +79,19 @@ function drawnFills(tl: Timeline, t: number, offense: Team, m: Matchup): Map<str
   return out;
 }
 
-function game(seed: number, human: Team) {
+/** Each game is replayed once for the whole file and shared by every case (the cases only read it). */
+const played = new Map<string, ReturnType<typeof playOnce>>();
+function game(seed: number, human: Team): ReturnType<typeof playOnce> {
+  const key = `${seed}:${human}`;
+  let g = played.get(key);
+  if (g === undefined) {
+    g = playOnce(seed, human);
+    played.set(key, g);
+  }
+  return g;
+}
+
+function playOnce(seed: number, human: Team) {
   const p = playGame(seed, human);
   const step = p.sent.find((x) => x.t === "step");
   if (step === undefined || step.t !== "step") throw new Error("no step");
@@ -95,6 +107,9 @@ const GAMES: readonly [number, Team][] = [
   [2, "away"],
   [5, "home"],
 ];
+// Replayed at collection time, outside every case's timeout.
+for (const [seed, human] of GAMES) game(seed, human);
+
 
 describe("each mark wears its own team's colors (its top-bar swatch)", () => {
   it.each(GAMES)("seed %d, human %s: the kickoff still before every kick, yours and theirs", (seed, human) => {

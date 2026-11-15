@@ -358,3 +358,20 @@ export function fontWeight(font: string): number {
   if (/\bbold\b/.test(font)) return 700;
   return 400;
 }
+
+/**
+ * How far a drawn mark reaches from its center, measured from the recorded 5 px outline stroke
+ * (the outermost stroke of an O or X): `radial`, its farthest point in any direction (what a ring
+ * around it must clear), and `vertical`, its farthest point straight up or down (what a label above
+ * or below it must clear). Round caps and circles reach half the width past the path; butt ends
+ * only sideways, square ends half the width along and across.
+ */
+export function strokeReach(o: Op, c: Pt, circle: boolean): { radial: number; vertical: number } {
+  const h = o.width / 2;
+  const pts = o.subs.flatMap((s) => s.pts);
+  const tip = Math.max(...pts.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1])));
+  const up = Math.max(...pts.map((q) => Math.abs(q[1] - c[1])));
+  if (circle || o.cap === "round") return { radial: tip + h, vertical: up + h };
+  if (o.cap === "square") return { radial: Math.hypot(tip + h, h), vertical: up + h * Math.SQRT2 };
+  return { radial: Math.hypot(tip, h), vertical: up + h * Math.SQRT1_2 };
+}
