@@ -67,7 +67,7 @@ import { timeline, type Timeline } from "./timeline";
 import { callingFrame, glide, kickoffFrame } from "./presnap";
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
-import { COLOR, matchupSwatches } from "./tokens";
+import { COLOR, matchupColors, matchupSwatches, type FieldTeams, type TeamColors } from "./tokens";
 
 /** A menu row as displayed: its reason already in words. */
 type MenuRow = Omit<Row, "reason"> & { readonly reason?: string };
@@ -319,7 +319,32 @@ export class App {
     const g = this.game;
     const m = g?.matchup ?? this.matchup;
     const name = (t: Team): string => (m === null || m === undefined ? "" : m[t].nickname);
-    return { los, firstDown, bottomName: name(possession), topName: name(other(possession)), endZoneYards: this.ui?.rules.field.endZoneYards ?? 10 };
+    const scene: FieldScene = { los, firstDown, bottomName: name(possession), topName: name(other(possession)), endZoneYards: this.ui?.rules.field.endZoneYards ?? 10 };
+    if (m === null || m === undefined) return scene;
+    // The team with the ball is the O's and owns the bottom end zone; the scene keeps its colors
+    // with its timeline, so they flip with the view on a change of possession.
+    const c = matchupColors(m.away.index, m.home.index);
+    const teams: FieldTeams = { offense: c[possession], defense: c[other(possession)] };
+    return { ...scene, teams };
+  }
+
+  /** A team's field colors in the matchup on screen (the player card header), or null with none loaded. */
+  private teamColors(team: TeamSummary): TeamColors | null {
+    const m = this.game?.matchup ?? this.matchup;
+    if (m === null || m === undefined) return null;
+    const c = matchupColors(m.away.index, m.home.index);
+    return team === m.home ? c.home : team === m.away ? c.away : null;
+  }
+
+  /** card.panel's header band: the team fill, text in the slot's outline color. */
+  private cardHead(p: TeamPool["players"][number], team: TeamSummary): HTMLElement {
+    const head = h("div", { class: "card-head team-band" }, h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "name" }, p.name), h("span", { class: "pos" }, p.position), h("span", { class: "team-name" }, team.nickname));
+    const c = this.teamColors(team);
+    if (c !== null) {
+      head.style.background = c.fill;
+      head.style.color = c.outline;
+    }
+    return head;
   }
 
   // ------------------------------------------------------------ the game loop on this side
@@ -1207,7 +1232,7 @@ export class App {
       h(
         "section",
         { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
-        h("div", { class: "card-head" }, h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "name" }, p.name), h("span", { class: "pos" }, p.position), h("span", { class: "soft" }, team.nickname)),
+        this.cardHead(p, team),
         h("h3", {}, "Ratings"),
         h("table", { class: "ratings" }, h("thead", {}, ratingHead), h("tbody", {}, h("tr", { class: "overall" }, h("th", { scope: "row" }, "Overall"), h("td", { class: "val" }, this.templates === null ? "" : String(overallRating(p, this.templates.overallWeights))), h("td", { class: "rank" }, "")), ...ratings)),
         h("h3", {}, "This play"),
@@ -1604,7 +1629,7 @@ export class App {
     });
     const line = this.box?.players.find((l) => l.id === id);
     return [
-      h("div", { class: "card" }, h("div", { class: "card-head" }, h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "name" }, p.name), h("span", { class: "pos" }, p.position), h("span", { class: "soft" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
+      h("div", { class: "card" }, this.cardHead(p, team), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
       h("p", {}, `Today: ${line === undefined ? "no stats" : statLine(line)}`),
     ];
   }

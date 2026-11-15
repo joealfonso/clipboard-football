@@ -96,11 +96,11 @@ export class Animator {
     const v = viewOf(l, this.camera);
     if (this.current !== null) {
       drawField(g, v, this.current.scene, this.frameOpts().textScale);
-      drawFrame(g, v, this.current.tl, this.t, this.frameOpts());
+      drawFrame(g, v, this.current.tl, this.t, this.frameOpts(), this.current.scene.teams);
     } else if (this.idleScene !== null) {
       drawField(g, v, this.idleScene, this.frameOpts().textScale);
       // The ball waits on the line.
-      drawFrame(g, v, { ...emptyTimeline(this.idleScene.los) }, 0, this.frameOpts());
+      drawFrame(g, v, { ...emptyTimeline(this.idleScene.los) }, 0, this.frameOpts(), this.idleScene.teams);
     }
   }
 

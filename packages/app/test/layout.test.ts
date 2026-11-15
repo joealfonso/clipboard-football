@@ -9,7 +9,7 @@ import type { PlayEvent } from "../src/engine/types";
 import { cameraAt, COLUMN_YARDS, layoutFor, MIN_HEIGHT, MIN_WIDTH, panCamera, screenX, screenY, SIDE_MARGIN_MIN, TOP_BAR, VISIBLE_YARDS } from "../src/ui/layout";
 import { blend, CARD_MIN_WINDOW_WIDTH, contrast, FocusTrail, OVERLAY_ALPHA, OVERLAY_IDS, OVERLAY_MARGIN, overlaysShown, placeOverlay, rgbOf, unitDepth } from "../src/ui/overlay";
 import { at, timeline } from "../src/ui/timeline";
-import { COLOR } from "../src/ui/tokens";
+import { COLOR, SWATCHES, TEAM_END_ZONE } from "../src/ui/tokens";
 import { playGame } from "./support";
 import * as S from "../src/ui/screens";
 import { MotionError, parseMotion, parseTemplates, TemplateError } from "../src/ui/templates";
@@ -189,7 +189,7 @@ describe("overlays over the field (Joseph, 2026-11-14)", () => {
 
   // Amended 2026-11-14 (usability pass U1, AC 2): the backing is the opaque dark board, with chalk text.
   it("text on the panel backing keeps 4.5:1 over the darkest field pixel", () => {
-    for (const under of [COLOR.ink, COLOR.offense, COLOR.defense, COLOR.ball, COLOR.paper]) {
+    for (const under of [COLOR.turf, COLOR.turfStripe, COLOR.line, COLOR.outlineDark, COLOR.ball, COLOR.signal, ...SWATCHES, ...TEAM_END_ZONE]) {
       const backing = blend(rgbOf(COLOR.panel), rgbOf(under), OVERLAY_ALPHA);
       for (const text of [COLOR.chalk, COLOR.chalkSoft]) expect(contrast(rgbOf(text), backing), `${text} over ${under}`).toBeGreaterThanOrEqual(4.5);
     }

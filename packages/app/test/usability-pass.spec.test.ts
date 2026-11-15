@@ -22,7 +22,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../src/ui/storage"
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { catalogLabels } from "../src/ui/text";
 import { at, timeline } from "../src/ui/timeline";
-import { COLOR, FONT_MONO, FONT_UI, matchupSwatches, SWATCHES } from "../src/ui/tokens";
+import { COLOR, FONT_MONO, FONT_UI, matchupColors, matchupSwatches, SWATCH_FAMILY, SWATCH_MIN_RATIO, SWATCHES, TEAM_END_ZONE, TEAM_OUTLINE } from "../src/ui/tokens";
 import { COMPLETE, KICKOFF_RETURN } from "./fixtures";
 import { playGame } from "./support";
 
@@ -53,15 +53,28 @@ interface Text {
   readonly baseline: string;
 }
 
-function recorder(): { g: CanvasRenderingContext2D; fills: Fill[]; texts: Text[] } {
+/** A strokeText call: the stroke drawn under on-field text (DESIGN.md: white text, dark stroke drawn first). */
+interface StrokeText {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly style: string;
+  readonly width: number;
+  /** How many fillText calls came before it. */
+  readonly beforeFill: number;
+}
+
+function recorder(): { g: CanvasRenderingContext2D; fills: Fill[]; texts: Text[]; strokes: StrokeText[] } {
   const fills: Fill[] = [];
   const texts: Text[] = [];
-  const state: Record<string, unknown> = { fillStyle: "#000000", font: "10px sans-serif", globalAlpha: 1, textAlign: "start", textBaseline: "alphabetic" };
+  const strokes: StrokeText[] = [];
+  const state: Record<string, unknown> = { fillStyle: "#000000", strokeStyle: "#000000", lineWidth: 1, font: "10px sans-serif", globalAlpha: 1, textAlign: "start", textBaseline: "alphabetic" };
   const g = new Proxy(state, {
     get(target, prop: string) {
       if (prop in target) return target[prop];
       if (prop === "measureText") return (s: string) => ({ width: s.length * 7 });
       if (prop === "fillRect") return (x: number, y: number, w: number, h: number) => fills.push({ x, y, w, h, style: String(target["fillStyle"]) });
+      if (prop === "strokeText") return (text: string, x: number, y: number) => strokes.push({ text, x, y, style: String(target["strokeStyle"]), width: Number(target["lineWidth"]), beforeFill: texts.length });
       if (prop === "fillText") return (text: string, x: number, y: number) => texts.push({ text, x, y, style: String(target["fillStyle"]), font: String(target["font"]), align: String(target["textAlign"]), baseline: String(target["textBaseline"]) });
       if (prop === "getLineDash") return () => [];
       return () => undefined;
@@ -71,7 +84,7 @@ function recorder(): { g: CanvasRenderingContext2D; fills: Fill[]; texts: Text[]
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  return { g, fills, texts };
+  return { g, fills, texts, strokes };
 }
 
 /** The color the last fillRect covering (x, y) painted. */
@@ -92,65 +105,263 @@ const viewAt = (los: number) => viewOf(L1280, cameraAt(los, L1280.visibleYards, 
 
 // ---------------------------------------------------------------- AC 1, 2: contrast
 
+// DESIGN.md Palette ("Stadium grass", 2026-11-15), typed in from its token table.
+const TOKENS: Readonly<Record<string, string>> = {
+  turf: "#2F7237",
+  turfStripe: "#347A3C",
+  sideline: "#2F7237",
+  line: "#F5F7F2",
+  hash: "#D5E0D2",
+  outlineDark: "#0A0D0B",
+  ball: "#7A4A1E",
+  panel: "#0F1E3D",
+  panelRaise: "#1B3260",
+  gold: "#FFCB3D",
+  chalk: "#F5F2E8",
+  chalkSoft: "#A9B3B8",
+  signal: "#FFCB3D",
+  paper: "#F5F2E8",
+  paperShade: "#E6E0CF",
+  ink: "#22272B",
+  inkSoft: "#4F565B",
+};
+
+// DESIGN.md Team colors, typed in: [slot, fill, family, tier, outline, end zone, fill L, fill vs
+// outline, fill vs light stripe, fill vs dark stripe, swatch on panel, white on end zone, dark on end zone].
+type TeamRow = readonly [number, string, string, "light" | "dark", string, string, number, number, number, number, number, number, number];
+const TEAM_TABLE: readonly TeamRow[] = [
+  [0, "#F29A2E", "orange", "light", "#0A0D0B", "#B85A1E", 0.422, 8.78, 2.36, 2.63, 7.41, 4.31, 4.2],
+  [1, "#C62F2F", "red", "dark", "#F5F7F2", "#CC4A3C", 0.142, 5.06, 1.04, 1.07, 3.02, 4.22, 4.29],
+  [2, "#3263D2", "blue", "dark", "#F5F7F2", "#3263D2", 0.143, 5.06, 1.04, 1.07, 3.02, 5.06, 3.58],
+  [3, "#C3CCD3", "neutral", "light", "#0A0D0B", "#5E6B78", 0.595, 11.99, 3.23, 3.6, 10.13, 5.06, 3.58],
+  [4, "#1D1E22", "neutral", "dark", "#F5F7F2", "#62666C", 0.013, 15.44, 3.17, 2.84, 1.01, 5.35, 3.38],
+  [5, "#7A4EBA", "purple", "dark", "#F5F7F2", "#7A4EBA", 0.131, 5.37, 1.1, 1.01, 2.85, 5.37, 3.37],
+  [6, "#B99BE8", "purple", "light", "#0A0D0B", "#7656B0", 0.396, 8.29, 2.23, 2.49, 7.0, 5.22, 3.47],
+  [7, "#45A8E6", "blue", "light", "#0A0D0B", "#1F6FA8", 0.35, 7.44, 2.0, 2.23, 6.28, 5.0, 3.62],
+];
+
+/** WCAG relative luminance of a hex (DESIGN.md Colorblind simulation, step 1 and 3, no simulation). */
+const lumOf = (hex: string): number => {
+  const [r, g, b] = rgbOf(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** A value at DESIGN.md's printed precision (two decimals), for its "between" and "or more" claims. */
+const r2 = (x: number): number => Math.round(x * 100) / 100;
+
 describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from the hex values", () => {
-  // [label, a, b, figure as printed]
+  it.each(Object.entries(TOKENS))("COLOR.%s is %s", (k, hex) => {
+    expect((COLOR as Record<string, string>)[k]?.toUpperCase()).toBe(hex);
+  });
+
+  it("offense and defense colors are retired", () => {
+    expect(Object.keys(COLOR)).not.toContain("offense");
+    expect(Object.keys(COLOR)).not.toContain("defense");
+  });
+
+  // [label, a, b, figure as printed in DESIGN.md Contrast checks]
   const FIGURES: readonly [string, string, string, number][] = [
-    // Spec, Accessibility baseline, and DESIGN.md contrast checks.
-    ["chalk on panel", COLOR.chalk, COLOR.panel, 13.1],
-    ["chalkSoft on panel", COLOR.chalkSoft, COLOR.panel, 6.9],
-    ["ink on paper", COLOR.ink, COLOR.paper, 13.5],
-    ["inkSoft on paper", COLOR.inkSoft, COLOR.paper, 5.5],
-    ["inkSoft on paperShade (off card labels)", COLOR.inkSoft, COLOR.paperShade, 4.6],
-    ["chalk focus ring on panel", COLOR.chalk, COLOR.panel, 13.1],
-    ["paper fill (highlighted row) against panel", COLOR.paper, COLOR.panel, 13.1],
-    ["chalkSoft bar fill on panelRaise track", COLOR.chalkSoft, COLOR.panelRaise, 5.4],
-    ["panelRaise on panel", COLOR.panelRaise, COLOR.panel, 1.28],
-    ["chalk on panelRaise", COLOR.chalk, COLOR.panelRaise, 10.3],
-    ["signal on panel", COLOR.signal, COLOR.panel, 7.9],
-    ["ink on end zone", COLOR.ink, COLOR.paperShade, 11.4],
-    ["inkSoft on end zone", COLOR.inkSoft, COLOR.paperShade, 4.6],
-    ["offense on paper", COLOR.offense, COLOR.paper, 6.5],
-    ["offense on end zone", COLOR.offense, COLOR.paperShade, 5.5],
-    ["defense on paper", COLOR.defense, COLOR.paper, 5.4],
-    ["defense on end zone", COLOR.defense, COLOR.paperShade, 4.6],
-    ["ball on paper", COLOR.ball, COLOR.paper, 6.6],
-    ["line on paper", COLOR.line, COLOR.paper, 3.5],
-    ["signal on paper", COLOR.signal, COLOR.paper, 1.7],
-    ["ink against signal", COLOR.ink, COLOR.signal, 8.1],
-    ["offense against defense", COLOR.offense, COLOR.defense, 1.19],
-    // U4: swatch pairs.
-    ["sky against green (lowest passing pair)", "#6FA8E8", "#3A9A4A", 1.43],
-    ["red against green (fails the rule)", "#D9443A", "#3A9A4A", 1.22],
+    ["line on turf, light stripe", COLOR.line, COLOR.turfStripe, 4.87],
+    ["line on turf, dark stripe", COLOR.line, COLOR.turf, 5.43],
+    ["hash on light stripe", COLOR.hash, COLOR.turfStripe, 3.86],
+    ["hash on dark stripe", COLOR.hash, COLOR.turf, 4.3],
+    ["stripe against stripe (decorative)", COLOR.turfStripe, COLOR.turf, 1.12],
+    ["outlineDark (line of scrimmage) on light stripe", COLOR.outlineDark, COLOR.turfStripe, 3.72],
+    ["outlineDark on dark stripe", COLOR.outlineDark, COLOR.turf, 3.33],
+    ["signal (first-down line) on light stripe", COLOR.signal, COLOR.turfStripe, 3.47],
+    ["signal on dark stripe", COLOR.signal, COLOR.turf, 3.87],
+    ["mark label: line against its outlineDark stroke", COLOR.line, COLOR.outlineDark, 18.1],
+    ["ball against its line outline", COLOR.ball, COLOR.line, 6.89],
+    ["on-field label box (panel) on light stripe", COLOR.panel, COLOR.turfStripe, 3.14],
+    ["on-field label box (panel) on dark stripe", COLOR.panel, COLOR.turf, 2.81],
+    ["chalk on panel", COLOR.chalk, COLOR.panel, 14.72],
+    ["chalkSoft on panel", COLOR.chalkSoft, COLOR.panel, 7.72],
+    ["signal on panel", COLOR.signal, COLOR.panel, 10.89],
+    ["gold on panel", COLOR.gold, COLOR.panel, 10.89],
+    ["chalk on panelRaise", COLOR.chalk, COLOR.panelRaise, 11.21],
+    ["chalkSoft bar fill on panelRaise track", COLOR.chalkSoft, COLOR.panelRaise, 5.88],
+    ["panelRaise on panel", COLOR.panelRaise, COLOR.panel, 1.31],
+    ["highlighted row: gold fill against panel", COLOR.gold, COLOR.panel, 10.89],
+    ["highlighted row: ink on gold", COLOR.ink, COLOR.gold, 9.95],
+    ["highlighted row: inkSoft on gold", COLOR.inkSoft, COLOR.gold, 4.93],
+    ["ink on paper", COLOR.ink, COLOR.paper, 13.46],
+    ["inkSoft on paper", COLOR.inkSoft, COLOR.paper, 6.66],
+    ["inkSoft on paperShade (off play-card label)", COLOR.inkSoft, COLOR.paperShade, 5.66],
+    ["ink against signal", COLOR.ink, COLOR.signal, 9.95],
+    ["paper against panel", COLOR.paper, COLOR.panel, 14.72],
+    ["chalk focus ring on panel", COLOR.chalk, COLOR.panel, 14.72],
+    ["chalkSoft swatch outline on panel", COLOR.chalkSoft, COLOR.panel, 7.72],
+    // Matchup rule: light against light.
+    ["silver against lilac (lowest allowed matchup)", "#C3CCD3", "#B99BE8", 1.45],
+    ["silver against azure", "#C3CCD3", "#45A8E6", 1.61],
   ];
   it.each(FIGURES)("%s is %d (+-0.05)", (_label, a, b, figure) => {
     expect(Math.abs(c(a, b) - figure)).toBeLessThanOrEqual(0.05);
   });
 
-  // U4's table, typed in from the spec.
-  const SWATCH_TABLE: readonly [number, string, string, number][] = [
-    [0, "#D9443A", "red", 3.39],
-    [1, "#6FA8E8", "blue", 5.92],
-    [2, "#3A9A4A", "green", 4.14],
-    [3, "#C9CED2", "neutral", 9.28],
-    [4, "#9A5CC8", "purple", 3.32],
-    [5, "#8CC85A", "green", 7.38],
-    [6, "#279490", "blue", 4.01],
-    [7, "#F59A8C", "red", 6.93],
+  // The bars the figures stand for: text 4.5:1, large text and non-text 3:1.
+  const BARS: readonly [string, string, string, number][] = [
+    ["yard numbers (line) on both stripes, as normal text", COLOR.line, COLOR.turfStripe, 4.5],
+    ["yard numbers (line) on the dark stripe", COLOR.line, COLOR.turf, 4.5],
+    ["hash on both stripes", COLOR.hash, COLOR.turfStripe, 3],
+    ["line of scrimmage on the dark stripe", COLOR.outlineDark, COLOR.turf, 3],
+    ["first-down line on the light stripe", COLOR.signal, COLOR.turfStripe, 3],
+    ["chalk text in an on-field label box", COLOR.chalk, COLOR.panel, 4.5],
+    ["chalkSoft text on panel", COLOR.chalkSoft, COLOR.panel, 4.5],
+    ["inkSoft notes on the gold row", COLOR.inkSoft, COLOR.gold, 4.5],
+    ["chalkSoft on panelRaise", COLOR.chalkSoft, COLOR.panelRaise, 4.5],
   ];
-  it.each(SWATCH_TABLE)("swatch slot %d (%s, %s) is %d on panel (+-0.05)", (slot, hex, _family, figure) => {
-    expect(SWATCHES[slot]?.toUpperCase()).toBe(hex);
-    expect(Math.abs(c(hex, COLOR.panel) - figure)).toBeLessThanOrEqual(0.05);
+  it.each(BARS)("%s passes %d:1", (_label, a, b, bar) => {
+    expect(c(a, b)).toBeGreaterThanOrEqual(bar);
   });
 
-  it("the swatches on panel span 3.31 to 9.25 (Accessibility baseline, amended)", () => {
+  const ROWS = TEAM_TABLE.map((row) => ({ slot: row[0], hex: row[1], row }));
+  it.each(ROWS)("team slot $slot ($hex) matches DESIGN.md's row", ({ row }) => {
+    const [slot, fill, family, tier, outline, endZone, l, vsOutline, vsLight, vsDark, onPanel, whiteEz, darkEz] = row;
+    expect(SWATCHES[slot]?.toUpperCase()).toBe(fill);
+    expect(SWATCH_FAMILY[slot]).toBe(family);
+    expect(TEAM_OUTLINE[slot]?.toUpperCase()).toBe(outline);
+    expect(outline).toBe(tier === "dark" ? TOKENS["line"] : TOKENS["outlineDark"]);
+    expect(TEAM_END_ZONE[slot]?.toUpperCase()).toBe(endZone);
+    expect(Math.abs(lumOf(fill) - l)).toBeLessThanOrEqual(0.005);
+    for (const [got, want] of [
+      [c(fill, outline), vsOutline],
+      [c(fill, COLOR.turfStripe), vsLight],
+      [c(fill, COLOR.turf), vsDark],
+      [c(fill, COLOR.panel), onPanel],
+      [c(COLOR.line, endZone), whiteEz],
+      [c(COLOR.outlineDark, endZone), darkEz],
+    ] as const)
+      expect(Math.abs(got - want), `${got.toFixed(2)} vs ${want}`).toBeLessThanOrEqual(0.05);
+  });
+
+  it.each(ROWS)("team slot $slot ($hex) passes on grass: fill vs outline 3:1, outline on both stripes 3:1, header text 4.5:1", ({ slot }) => {
+    const fill = SWATCHES[slot] as string;
+    const outline = TEAM_OUTLINE[slot] as string;
+    expect(c(fill, outline)).toBeGreaterThanOrEqual(3);
+    // Text on a team fill (player card header) uses the slot's outline color.
+    expect(c(fill, outline)).toBeGreaterThanOrEqual(4.5);
+    for (const turf of [COLOR.turf, COLOR.turfStripe]) expect(c(outline, turf)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(ROWS)("end zone of slot $slot: luminance 0.12 to 0.18 (at the printed precision), both outlines 3:1 and a white name 3:1 (large text)", ({ slot }) => {
+    const ez = TEAM_END_ZONE[slot] as string;
+    expect(r2(lumOf(ez))).toBeGreaterThanOrEqual(0.12);
+    expect(r2(lumOf(ez))).toBeLessThanOrEqual(0.18);
+    expect(c(COLOR.outlineDark, ez)).toBeGreaterThanOrEqual(3);
+    expect(c(COLOR.line, ez)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the swatches on panel span 1.01 (black) to 10.13 (silver)", () => {
     const r = SWATCHES.map((s) => c(s, COLOR.panel));
-    expect(Math.abs(Math.min(...r) - 3.31)).toBeLessThanOrEqual(0.05);
-    expect(Math.abs(Math.max(...r) - 9.25)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(Math.min(...r) - 1.01)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(Math.max(...r) - 10.13)).toBeLessThanOrEqual(0.05);
+  });
+});
+
+// ---------------------------------------------------------------- DESIGN.md colorblind simulation
+
+describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009, severity 1.0), recomputed", () => {
+  type M3 = readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
+  const SIM: Readonly<Record<"protanopia" | "deuteranopia" | "tritanopia", M3>> = {
+    protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+    tritanopia: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+  };
+  // Steps 1 to 3 of the method: linear RGB, the matrix, clamp to 0..1, relative luminance.
+  const simL = (hex: string, m: M3): number => {
+    const lin = rgbOf(hex).map((v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    const [r, g, b] = m.map((row) => Math.min(1, Math.max(0, row[0] * (lin[0] as number) + row[1] * (lin[1] as number) + row[2] * (lin[2] as number)))) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const simC = (a: string, b: string, m: M3): number => {
+    const [hi, lo] = [simL(a, m), simL(b, m)].sort((x, y) => y - x) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const sims = Object.entries(SIM) as [keyof typeof SIM, M3][];
+  const pairs = Array.from({ length: 64 }, (_, i) => [Math.floor(i / 8), i % 8] as const);
+  const lowestFillVsOutline = (m: M3): number => Math.min(...SWATCHES.map((f, i) => simC(f, TEAM_OUTLINE[i] as string, m)));
+
+  // The bars: every one must hold under every simulation.
+  it.each(sims)("%s: white labels 4.5:1 and both outlines 3:1 on both stripes", (_name, m) => {
+    for (const turf of [COLOR.turf, COLOR.turfStripe]) {
+      expect(simC(COLOR.line, turf, m)).toBeGreaterThanOrEqual(4.5);
+      expect(simC(COLOR.outlineDark, turf, m)).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it.each(sims)("%s: the first-down line (signal) is 3:1 on both stripes (else it needs its outlineDark casing)", (_name, m) => {
+    for (const turf of [COLOR.turf, COLOR.turfStripe]) expect(simC(COLOR.signal, turf, m)).toBeGreaterThanOrEqual(3);
+  });
+  it.each(sims)("%s: every fill is 3:1 against its outline", (_name, m) => {
+    expect(lowestFillVsOutline(m)).toBeGreaterThanOrEqual(3);
+  });
+  it.each(sims)("%s: every end zone keeps both outlines and the white name at 3:1", (_name, m) => {
+    for (const ez of TEAM_END_ZONE) {
+      expect(simC(COLOR.outlineDark, ez, m), ez).toBeGreaterThanOrEqual(3);
+      expect(simC(COLOR.line, ez, m), ez).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it.each(sims)("%s: every allowed matchup's fills stay at least SWATCH_MIN_RATIO apart", (_name, m) => {
+    for (const [a, h] of pairs) {
+      const s = matchupSwatches(a, h);
+      expect(simC(s.away, s.home, m), `away ${a} home ${h}`).toBeGreaterThanOrEqual(SWATCH_MIN_RATIO);
+    }
   });
 
-  it("panelRaise is the new token #2E3B42 and the panel is #1F2A30", () => {
-    expect(COLOR.panelRaise.toUpperCase()).toBe("#2E3B42");
-    expect(COLOR.panel.toUpperCase()).toBe("#1F2A30");
+  // DESIGN.md's printed figures (hand-computed without the clamp), each to +-0.05.
+  // [vision, turf L light, turf L dark, white light, white dark, dark light, dark dark, signal light, signal dark, lowest fill vs outline, silver vs lilac]
+  const TABLE: readonly [keyof typeof SIM, number, number, number, number, number, number, number, number, number, number][] = [
+    ["protanopia", 0.161, 0.139, 4.62, 5.15, 3.92, 3.51, 3.02, 3.37, 4.47, 1.46],
+    ["deuteranopia", 0.142, 0.122, 5.07, 5.65, 3.57, 3.2, 3.8, 4.23, 4.28, 1.43],
+    ["tritanopia", 0.147, 0.127, 4.93, 5.5, 3.67, 3.29, 3.46, 3.86, 5.17, 1.42],
+  ];
+  it.each(TABLE)("%s row of the table", (name, tl, td, wl, wd, dl, dd, sl, sd, fo, sv) => {
+    const m = SIM[name];
+    const got: [string, number, number, number][] = [
+      ["turf L light", simL(COLOR.turfStripe, m), tl, 0.005],
+      ["turf L dark", simL(COLOR.turf, m), td, 0.005],
+      ["white on light", simC(COLOR.line, COLOR.turfStripe, m), wl, 0.05],
+      ["white on dark", simC(COLOR.line, COLOR.turf, m), wd, 0.05],
+      ["dark outline on light", simC(COLOR.outlineDark, COLOR.turfStripe, m), dl, 0.05],
+      ["dark outline on dark", simC(COLOR.outlineDark, COLOR.turf, m), dd, 0.05],
+      ["signal on light", simC(COLOR.signal, COLOR.turfStripe, m), sl, 0.05],
+      ["signal on dark", simC(COLOR.signal, COLOR.turf, m), sd, 0.05],
+      ["lowest fill vs outline", lowestFillVsOutline(m), fo, 0.05],
+      ["silver vs lilac", simC("#C3CCD3", "#B99BE8", m), sv, 0.05],
+    ];
+    const off = got.filter(([, g, w, tol]) => Math.abs(g - w) > tol).map(([k, g, w]) => `${k}: computed ${g.toFixed(3)}, printed ${w}`);
+    expect(off).toEqual([]);
+  });
+
+  it("end zones stay at luminance 0.13 to 0.22 under all three; dark outline 3.29 or better (red, protanopia); white names 3.66 or better", () => {
+    const off: string[] = [];
+    for (const [name, m] of sims)
+      for (const ez of TEAM_END_ZONE) {
+        const l = simL(ez, m);
+        if (r2(l) < 0.13 || r2(l) > 0.22) off.push(`${name} ${ez}: L ${l.toFixed(3)}`);
+      }
+    expect(off).toEqual([]);
+    const dark = Math.min(...sims.flatMap(([, m]) => TEAM_END_ZONE.map((ez) => simC(COLOR.outlineDark, ez, m))));
+    const white = Math.min(...sims.flatMap(([, m]) => TEAM_END_ZONE.map((ez) => simC(COLOR.line, ez, m))));
+    expect(Math.abs(dark - 3.29)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(white - 3.66)).toBeLessThanOrEqual(0.05);
+  });
+
+  it("cross-tier matchups stay at least 1.63 apart (azure against red, deuteranopia); red against orange 2.26 or more", () => {
+    let cross = Infinity;
+    for (const [, m] of sims)
+      for (const [a, h] of pairs) {
+        const s = matchupColors(a, h);
+        if (s.away.outline !== s.home.outline) cross = Math.min(cross, simC(s.away.fill, s.home.fill, m));
+      }
+    expect(Math.abs(cross - 1.63)).toBeLessThanOrEqual(0.05);
+    const ro = sims.map(([name, m]) => [name, simC("#C62F2F", "#F29A2E", m)] as const);
+    expect(ro.filter(([, r]) => r2(r) < 2.26).map(([n, r]) => `${n} ${r.toFixed(3)}`)).toEqual([]);
   });
 });
 
@@ -171,16 +382,7 @@ describe("AC 2: the panel is the opaque dark board (U1)", () => {
 // ---------------------------------------------------------------- AC 3: swatches
 
 describe("AC 3: matchupSwatches always gives two different swatches (U4)", () => {
-  const FAMILY: Readonly<Record<string, string>> = {
-    "#D9443A": "red",
-    "#6FA8E8": "blue",
-    "#3A9A4A": "green",
-    "#C9CED2": "neutral",
-    "#9A5CC8": "purple",
-    "#8CC85A": "green",
-    "#279490": "blue",
-    "#F59A8C": "red",
-  };
+  const FAMILY: Readonly<Record<string, string>> = Object.fromEntries(TEAM_TABLE.map((r) => [r[1], r[2]]));
   const ORDER = Object.keys(FAMILY);
   const fam = (hex: string): string => FAMILY[hex.toUpperCase()] ?? `unknown ${hex}`;
   const pairs = Array.from({ length: 64 }, (_, i) => [Math.floor(i / 8), i % 8] as const);
@@ -209,16 +411,28 @@ describe("AC 3: matchupSwatches always gives two different swatches (U4)", () =>
     for (const [a, h] of [[9, 2], [17, 30], [31, 8]] as const) expect(matchupSwatches(a, h)).toEqual(matchupSwatches(a % 8, h % 8));
   });
 
-  it("never pairs red #D9443A with green #3A9A4A (the pair red-green color blindness confuses most)", () => {
+  it("no team slot is green (a green team would vanish on grass)", () => {
+    expect(SWATCH_FAMILY).not.toContain("green");
+  });
+
+  it("matchupColors resolves the same two slots as the swatches: fill, outline and end zone per team", () => {
     for (const [a, h] of pairs) {
-      const m = matchupSwatches(a, h);
-      expect([m.away.toUpperCase(), m.home.toUpperCase()].sort().join("+"), `away ${a} home ${h}`).not.toBe("#3A9A4A+#D9443A");
+      const sw = matchupSwatches(a, h);
+      const col = matchupColors(a, h);
+      for (const side of ["away", "home"] as const) {
+        const slot = SWATCHES.indexOf(sw[side] as (typeof SWATCHES)[number]);
+        expect(col[side], `away ${a} home ${h} ${side}`).toEqual({ fill: sw[side], outline: TEAM_OUTLINE[slot], endZone: TEAM_END_ZONE[slot] });
+      }
     }
   });
 
-  it("every SWATCHES entry is at least 3.0:1 on COLOR.panel", () => {
+  it("a swatch under 3:1 on panel (only black and purple) is carried by its 1 px chalkSoft outline, which is 3:1 on panel", () => {
     expect(SWATCHES).toHaveLength(8);
-    for (const s of SWATCHES) expect(c(s, COLOR.panel), s).toBeGreaterThanOrEqual(3.0);
+    const under = SWATCHES.filter((s) => c(s, COLOR.panel) < 3.0).map((s) => s.toUpperCase());
+    expect(under.sort()).toEqual(["#1D1E22", "#7A4EBA"]);
+    expect(c(COLOR.chalkSoft, COLOR.panel)).toBeGreaterThanOrEqual(3.0);
+    const css = readFileSync(join(root, "packages/app/src/styles.css"), "utf8");
+    expect(css).toMatch(/\.swatch\s*\{[^}]*outline:\s*1px solid var\(--chalk-soft\)/);
   });
 
   it("app.ts no longer calls swatchFor directly", () => {
@@ -445,7 +659,7 @@ describe("U6: the 'Huddle' label (field.huddleLabel)", () => {
     const v = viewAt(los);
     const r = recorder();
     drawFrame(r.g, v, frame, 0, frameOpts());
-    return { frame, v, labels: r.texts.filter((t) => t.text === "Huddle") };
+    return { frame, v, labels: r.texts.filter((t) => t.text === "Huddle"), strokes: r.strokes.filter((t) => t.text === "Huddle") };
   };
   /** The label box overlaps a field line at yard y, or a mark (circle of markPx / 2). */
   const conflicts = (bx: ReturnType<typeof boxOf>, frame: ReturnType<typeof frameAt>, v: ReturnType<typeof viewAt>, firstDown: number | null): string[] => {
@@ -466,14 +680,19 @@ describe("U6: the 'Huddle' label (field.huddleLabel)", () => {
     return out;
   };
 
-  it("a still Calling frame draws 'Huddle' once, in inkSoft, UI font 600 14 px", () => {
+  it("a still Calling frame draws 'Huddle' once, in line white over a 3 px outlineDark stroke drawn first, UI font 600 14 px", () => {
     expect(HUDDLE_LABEL).toBe("Huddle");
-    const { labels } = labelIn("offense", 40, null);
+    const { labels, strokes } = labelIn("offense", 40, null);
     expect(labels).toHaveLength(1);
     const lab = labels[0] as Text;
-    expect(lab.style.toUpperCase()).toBe(COLOR.inkSoft.toUpperCase());
+    expect(lab.style.toUpperCase()).toBe(COLOR.line.toUpperCase());
     expect(lab.font).toContain("600 14px");
     expect(lab.font).toContain(FONT_UI);
+    expect(strokes).toHaveLength(1);
+    const st = strokes[0] as StrokeText;
+    expect(st.style.toUpperCase()).toBe(COLOR.outlineDark.toUpperCase());
+    expect(st.width).toBe(3);
+    expect([st.x, st.y]).toEqual([lab.x, lab.y]);
   });
 
   it("with no conflict it sits at the first spot: 1 yard right of the horseshoe's right edge, centered on it", () => {
@@ -647,18 +866,32 @@ describe("AC 10: one label per mark (U7, amended)", () => {
   const oRat = new Set(oIds.map((id) => String(ratings[id])));
   const xRat = new Set(xIds.map((id) => String(ratings[id])));
 
-  it("'number': jersey numbers only, mono 600 12 px in the side color", () => {
+  it("'number': jersey numbers only, mono 600 12 px in line white, never team color", () => {
     const t = draw("number");
     expect(t.length).toBeGreaterThan(0);
     for (const x of t) {
       expect(numSet.has(x.text), x.text).toBe(true);
-      expect([COLOR.offense, COLOR.defense].map((c_) => c_.toUpperCase())).toContain(x.style.toUpperCase());
+      expect(x.style.toUpperCase()).toBe(COLOR.line.toUpperCase());
       expect(x.font).toContain("600 12px");
       expect(x.font).toContain(FONT_MONO);
     }
   });
 
-  it("'rating': the overall only, at the jersey number's size and weight (mono 600 12 px), in the side color", () => {
+  it("every mark label has a 3 px outlineDark stroke drawn first, at the same spot", () => {
+    const r = recorder();
+    drawFrame(r.g, viewAt(COMPLETE.before.spot), tl, tl.total, frameOpts({ numbers, ratings, labelContent: "number", markLabels: "all" }));
+    const fills = r.texts.map((t, i) => ({ t, i })).filter(({ t }) => /^\d+$/.test(t.text));
+    expect(fills.length).toBeGreaterThan(0);
+    for (const { t, i } of fills) {
+      const st = r.strokes.find((s) => s.text === t.text && s.x === t.x && s.y === t.y);
+      expect(st, t.text).toBeDefined();
+      expect(st?.style.toUpperCase()).toBe(COLOR.outlineDark.toUpperCase());
+      expect(st?.width).toBe(3);
+      expect(st?.beforeFill).toBeLessThanOrEqual(i);
+    }
+  });
+
+  it("'rating': the overall only, at the jersey number's size and weight (mono 600 12 px), in line white", () => {
     const t = draw("rating");
     const o = t.filter((x) => oRat.has(x.text));
     const xs = t.filter((x) => xRat.has(x.text));
@@ -667,8 +900,7 @@ describe("AC 10: one label per mark (U7, amended)", () => {
     // One label per mark: nothing drawn that isn't a rating, and no mark labeled twice.
     expect(t.length).toBe(o.length + xs.length);
     expect(new Set(t.map((x) => x.text)).size).toBe(t.length);
-    for (const x of o) expect(x.style.toUpperCase()).toBe(COLOR.offense.toUpperCase());
-    for (const x of xs) expect(x.style.toUpperCase()).toBe(COLOR.defense.toUpperCase());
+    for (const x of t) expect(x.style.toUpperCase()).toBe(COLOR.line.toUpperCase());
     for (const x of t) {
       expect(x.font).toContain("600 12px");
       expect(x.font).toContain(FONT_MONO);
@@ -758,7 +990,7 @@ describe("AC 11: kickoffFrame lines up both kickoff units (U8)", () => {
 // ---------------------------------------------------------------- U1: canvas outside the column
 
 describe("U1: the canvas outside the field column is the dark board", () => {
-  it("drawField paints panel outside the column and paper inside it", () => {
+  it("drawField paints panel outside the column and striped turf inside it", () => {
     const v = viewAt(40);
     expect(v.width).toBeGreaterThan(v.columnWidth);
     const r = recorder();
@@ -768,8 +1000,32 @@ describe("U1: the canvas outside the field column is the dark board", () => {
     if (v.ox > 2) expect(paintedAt(r.fills, v.ox / 2, y)).toBe(COLOR.panel);
     expect(paintedAt(r.fills, v.ox + v.columnWidth + 2, y)).toBe(COLOR.panel);
     expect(paintedAt(r.fills, v.width - 2, y)).toBe(COLOR.panel);
-    // Inside the column, between the sidelines at midfield height: paper.
-    expect(paintedAt(r.fills, v.ox + v.columnWidth / 2 + 3, y)).toBe(COLOR.paper);
+    // Inside the column, between the sidelines: the 5-yard band's stripe (DESIGN.md Field:
+    // turf at each goal line, alternating, so the 50 sits between matching bands).
+    const stripeAt = (fy: number): string => {
+      const band = Math.floor(fy / 5);
+      return Math.min(band, 19 - band) % 2 === 0 ? COLOR.turf : COLOR.turfStripe;
+    };
+    for (const fy of [41, 46, 49, 51, 56, 62]) {
+      const cy = (v.cameraY - fy) * v.s;
+      expect(paintedAt(r.fills, v.ox + v.columnWidth / 2 + 3, cy), `yard ${fy}`).toBe(stripeAt(fy));
+    }
+    // The margin outside the sideline: sideline, unstriped.
+    expect(paintedAt(r.fills, v.ox + v.s / 2, y)).toBe(COLOR.sideline);
+  });
+
+  it("each end zone is in the end zone color of the team whose name it holds: offense at the bottom, defense at the top", () => {
+    const m = matchupColors(1, 3);
+    for (const teams of [{ offense: m.away, defense: m.home }, { offense: m.home, defense: m.away }]) {
+      const r = recorder();
+      const v = viewOf(L1280, 105);
+      drawField(r.g, v, { ...scene, teams }, 1);
+      expect(paintedAt(r.fills, v.ox + v.columnWidth / 2, (v.cameraY - 105) * v.s)).toBe(teams.defense.endZone);
+      const vb = viewOf(L1280, 50);
+      const rb = recorder();
+      drawField(rb.g, vb, { ...scene, teams }, 1);
+      expect(paintedAt(rb.fills, vb.ox + vb.columnWidth / 2, (vb.cameraY + 5) * vb.s)).toBe(teams.offense.endZone);
+    }
   });
 });
 

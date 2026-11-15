@@ -1,12 +1,13 @@
 // Canvas 2D drawing of the portrait field and one frame of a timeline. Reads the timeline only;
-// decides nothing. Flat colors from DESIGN.md, no gradients or shadows. Team colors never appear
-// here (spec H3): marks are offense blue O's and defense orange-brown X's for both teams.
+// decides nothing. Flat colors from DESIGN.md ("Stadium grass"), no gradients or shadows. Shape is
+// the side cue (O offense, X defense); each mark and path takes its team's fill over its team's
+// outline, the offense team's on the O's and the defense team's on the X's.
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
 import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_GAP, type MarkPx } from "./marks";
 import type { LabelContent } from "./screens";
-import { COLOR, FONT_MONO, FONT_UI } from "./tokens";
+import { COLOR, DEFAULT_FIELD_TEAMS, FONT_DISPLAY, FONT_MONO, FONT_UI, type FieldTeams, type TeamColors } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -17,6 +18,20 @@ export interface FieldScene {
   readonly bottomName: string;
   readonly topName: string;
   readonly endZoneYards: number;
+  /** The offense's and defense's colors: the bottom end zone is the offense's, the top the defense's. */
+  readonly teams?: FieldTeams;
+}
+
+/** Mark and path strokes (DESIGN.md Shapes): the outline at 5 px, the team fill at 2 px on top. */
+export const OUTLINE_PX = 5;
+export const FILL_PX = 2;
+/** The stroke drawn under every on-field text label. */
+export const LABEL_STROKE_PX = 3;
+
+/** Whether the 5-yard band starting at field y (0 to 95) is the dark stripe: dark at each goal line, alternating. */
+export function darkBand(y: number): boolean {
+  const i = Math.floor(y / 5);
+  return Math.min(i, 19 - i) % 2 === 0;
 }
 
 export interface FrameOpts {
@@ -54,15 +69,22 @@ const Y = (v: View, y: number): number => (v.cameraY - y) * v.s;
 
 export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScene, textScale: number): void {
   const ez = scene.endZoneYards;
-  // Paper across the field column only; the canvas outside it is the dark board, so the side
+  const teams = scene.teams ?? DEFAULT_FIELD_TEAMS;
+  // Turf across the field column only; the canvas outside it is the navy board, so the side
   // column stays dark during the live play when the panel is hidden (usability pass U1).
   g.fillStyle = COLOR.panel;
   g.fillRect(0, 0, v.width, v.height);
-  g.fillStyle = COLOR.paper;
+  g.fillStyle = COLOR.sideline;
   g.fillRect(v.ox, 0, v.columnWidth, v.height);
-  // End zones.
-  g.fillStyle = COLOR.paperShade;
+  // Mowing stripes in 5-yard bands, goal line to goal line, fixed to the field.
+  for (let y = 0; y < 100; y += 5) {
+    g.fillStyle = darkBand(y) ? COLOR.turf : COLOR.turfStripe;
+    g.fillRect(X(v, 0), Y(v, y + 5), FIELD_WIDTH_YARDS * v.s, 5 * v.s);
+  }
+  // End zones: the offense's own at the bottom, the defense's at the top, each in its team's color.
+  g.fillStyle = teams.defense.endZone;
   g.fillRect(X(v, 0), Y(v, 100 + ez), FIELD_WIDTH_YARDS * v.s, ez * v.s);
+  g.fillStyle = teams.offense.endZone;
   g.fillRect(X(v, 0), Y(v, 0), FIELD_WIDTH_YARDS * v.s, ez * v.s);
   // Hash marks: a 1-yard tick each yard, two columns at the NFL hash positions.
   const hashIn = (70 * 12 + 9) / 36;
@@ -77,63 +99,67 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
     }
   }
   g.stroke();
-  // Yard lines every 5, goal lines in ink.
+  // Yard lines every 5 (1 px), goal lines 3 px, all white paint. Yard numbers in the display face,
+  // with the line broken behind the digits (a gap in the stroke, not a box over two stripes).
   const numberPx = Math.max(24, 24 * textScale);
-  g.font = `500 ${numberPx}px ${FONT_MONO}`;
+  g.font = `700 ${numberPx}px ${FONT_DISPLAY}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
+  g.strokeStyle = COLOR.line;
+  g.fillStyle = COLOR.line;
   for (let y = 0; y <= 100; y += 5) {
     const goal = y === 0 || y === 100;
-    g.strokeStyle = goal ? COLOR.ink : COLOR.line;
-    g.lineWidth = goal ? 2 : 1;
+    const label = y % 10 === 0 && !goal ? String(y <= 50 ? y : 100 - y) : null;
+    // Gaps behind the two numbers, left to right, in canvas px.
+    const gaps = label === null ? [] : [4, FIELD_WIDTH_YARDS - 4].map((nx) => ({ c: X(v, nx), w: g.measureText(label).width + 6 }));
+    g.lineWidth = goal ? 3 : 1;
     g.beginPath();
-    g.moveTo(X(v, 0), Y(v, y));
+    let from = X(v, 0);
+    for (const gap of gaps) {
+      g.moveTo(from, Y(v, y));
+      g.lineTo(gap.c - gap.w / 2, Y(v, y));
+      from = gap.c + gap.w / 2;
+    }
+    g.moveTo(from, Y(v, y));
     g.lineTo(X(v, FIELD_WIDTH_YARDS), Y(v, y));
     g.stroke();
-    if (y % 10 === 0 && !goal) {
-      const label = String(y <= 50 ? y : 100 - y);
-      for (const nx of [4, FIELD_WIDTH_YARDS - 4]) {
-        const w = g.measureText(label).width + 6;
-        g.fillStyle = COLOR.paper;
-        g.fillRect(X(v, nx) - w / 2, Y(v, y) - numberPx / 2, w, numberPx);
-        g.fillStyle = COLOR.line;
-        g.fillText(label, X(v, nx), Y(v, y));
-      }
-    }
+    if (label !== null) for (const gap of gaps) g.fillText(label, gap.c, Y(v, y));
   }
-  // Boundary.
-  g.strokeStyle = COLOR.ink;
-  g.lineWidth = 2;
+  // Boundary: sidelines and end lines, 3 px.
+  g.strokeStyle = COLOR.line;
+  g.lineWidth = 3;
   g.strokeRect(X(v, 0), Y(v, 100 + ez), FIELD_WIDTH_YARDS * v.s, (100 + 2 * ez) * v.s);
-  // Goal posts on each end line, seen from above: crossbar 18 ft 6 in, a dot for each upright.
+  // Goal posts on each end line, seen from above: a 2 px crossbar 18 ft 6 in, a dot for each upright.
   const half = (18.5 / 3) / 2;
+  g.lineWidth = 2;
   for (const ey of [100 + ez, -ez]) {
     g.beginPath();
     g.moveTo(X(v, MID_X - half), Y(v, ey));
     g.lineTo(X(v, MID_X + half), Y(v, ey));
     g.stroke();
-    g.fillStyle = COLOR.ink;
+    g.fillStyle = COLOR.line;
     for (const ux of [MID_X - half, MID_X + half]) {
       g.beginPath();
       g.arc(X(v, ux), Y(v, ey), 4, 0, Math.PI * 2);
       g.fill();
     }
   }
-  // End zone names, upright.
-  g.fillStyle = COLOR.inkSoft;
-  g.font = `600 ${Math.round(20 * textScale)}px ${FONT_UI}`;
+  // End zone names: white block caps in the display face, upright, at least 28 px (large text).
+  g.fillStyle = COLOR.line;
+  g.font = `700 ${Math.max(28, Math.round(28 * textScale))}px ${FONT_DISPLAY}`;
   // Toward the end line, clear of the goal line where the play happens.
   const nameIn = Math.min(ez / 2, 2.5);
   g.fillText(scene.topName.toUpperCase(), X(v, MID_X), Y(v, 100 + ez - nameIn));
   g.fillText(scene.bottomName.toUpperCase(), X(v, MID_X), Y(v, -ez + nameIn));
-  // Line of scrimmage and the line to gain.
-  g.strokeStyle = COLOR.ink;
-  g.lineWidth = 2;
+  // Line of scrimmage: solid near-black, 3 px. The line to gain: dashed signal gold, 3 px.
+  g.strokeStyle = COLOR.outlineDark;
+  g.lineWidth = 3;
   g.beginPath();
   g.moveTo(X(v, 0), Y(v, scene.los));
   g.lineTo(X(v, FIELD_WIDTH_YARDS), Y(v, scene.los));
   g.stroke();
   if (scene.firstDown !== null && scene.firstDown < 100) {
+    g.strokeStyle = COLOR.signal;
     g.setLineDash([8, 6]);
     g.beginPath();
     g.moveTo(X(v, 0), Y(v, scene.firstDown));
@@ -141,6 +167,31 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
     g.stroke();
     g.setLineDash([]);
   }
+}
+
+/** Strokes the current path twice: the outline color wide, then the fill color on top (DESIGN.md Shapes). */
+function outlined(g: CanvasRenderingContext2D, team: TeamColors, draw: () => void): void {
+  g.lineJoin = "round";
+  g.lineCap = "round";
+  g.strokeStyle = team.outline;
+  g.lineWidth = OUTLINE_PX;
+  draw();
+  g.lineCap = "butt";
+  g.strokeStyle = team.fill;
+  g.lineWidth = FILL_PX;
+  draw();
+  g.lineJoin = "miter";
+}
+
+/** On-field text: white with a dark stroke drawn first (round joins), never team color. */
+function strokedText(g: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string = COLOR.line): void {
+  g.lineJoin = "round";
+  g.lineWidth = LABEL_STROKE_PX;
+  g.strokeStyle = COLOR.outlineDark;
+  g.strokeText(text, x, y);
+  g.fillStyle = fill;
+  g.fillText(text, x, y);
+  g.lineJoin = "miter";
 }
 
 function polyline(g: CanvasRenderingContext2D, v: View, pts: readonly { x: number; y: number }[]): void {
@@ -182,87 +233,88 @@ export function markPositions(v: View, tl: Timeline, t: number): { id: string; x
 }
 
 /** One frame of the timeline at time t (ms at 1x). */
-export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts): void {
+export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts, teams: FieldTeams = DEFAULT_FIELD_TEAMS): void {
   const whistle = t >= tl.liveEnd;
   const r = v.markPx / 2;
-  // The preview art's zones and depth bands sit under everything else, faint.
+  const teamOf = (side: "O" | "X"): TeamColors => (side === "O" ? teams.offense : teams.defense);
+  // The preview art's zones and depth bands sit under everything else, faint: white at 12%, zone
+  // edges dashed and tethers in the defense team's colors, the generic offense circle in the offense's.
   if (t < tl.snapAt && tl.preview !== null) {
-    g.globalAlpha = o.routeAlpha;
-    g.fillStyle = COLOR.paperShade;
+    g.globalAlpha = 0.12;
+    g.fillStyle = COLOR.line;
     for (const b of tl.preview.bands) g.fillRect(X(v, 0), Y(v, b.y1), FIELD_WIDTH_YARDS * v.s, (b.y1 - b.y0) * v.s);
-    g.strokeStyle = COLOR.defense;
-    g.lineWidth = 1.5;
+    for (const z of tl.preview.zones) g.fillRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s);
+    g.globalAlpha = o.routeAlpha;
     g.setLineDash([4, 3]);
-    for (const z of tl.preview.zones) {
-      g.fillRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s);
-      g.strokeRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s);
-    }
+    for (const z of tl.preview.zones) outlined(g, teams.defense, () => g.strokeRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s));
     g.setLineDash([]);
     for (const tt of tl.preview.tethers) {
-      g.strokeStyle = COLOR.defense;
-      polyline(g, v, [tt.from, tt.to]);
-      g.strokeStyle = COLOR.offense;
-      g.beginPath();
-      g.arc(X(v, tt.to.x), Y(v, tt.to.y), 4, 0, Math.PI * 2);
-      g.stroke();
+      outlined(g, teams.defense, () => polyline(g, v, [tt.from, tt.to]));
+      outlined(g, teams.offense, () => {
+        g.beginPath();
+        g.arc(X(v, tt.to.x), Y(v, tt.to.y), 4, 0, Math.PI * 2);
+        g.stroke();
+      });
     }
     g.globalAlpha = 1;
   }
-  // Paths (pure: marks.pathPrimitives), each stopping at the mark's edge.
+  // Paths (pure: marks.pathPrimitives), each stopping at the mark's edge: team fill over team
+  // outline, the outline dashed to match on defense paths.
   for (const p of pathPrimitives(tl, t, (r + 1) / v.s)) {
     g.globalAlpha = p.faint ? o.routeAlpha : 1;
-    g.strokeStyle = p.side === "O" ? COLOR.offense : COLOR.defense;
-    g.lineWidth = 2;
-    g.setLineDash(p.dashed ? [6, 4] : []);
-    polyline(g, v, p.points);
-    g.setLineDash([]);
     const a = p.points[p.points.length - 2];
     const b = p.points[p.points.length - 1];
-    if (a !== undefined && b !== undefined) {
-      if (p.end === "block") blockTick(g, v, a, b);
-      else if (p.end === "arrow") arrowhead(g, v, a, b);
-    }
+    outlined(g, teamOf(p.side), () => {
+      g.setLineDash(p.dashed ? [6, 4] : []);
+      polyline(g, v, p.points);
+      g.setLineDash([]);
+      if (a !== undefined && b !== undefined) {
+        if (p.end === "block") blockTick(g, v, a, b);
+        else if (p.end === "arrow") arrowhead(g, v, a, b);
+      }
+    });
     g.globalAlpha = 1;
   }
-  // The ball's flight, dotted.
+  // The ball's flight, dotted white, above the routes.
   for (const p of tl.paths) {
     if (p.kind !== "ball" || t < p.start) continue;
     const a = p.points[0];
     const b = p.points[p.points.length - 1];
     if (a === undefined || b === undefined) continue;
     const f = Math.min(1, (t - p.start) / Math.max(1, p.end - p.start));
-    g.strokeStyle = COLOR.ball;
+    g.strokeStyle = COLOR.line;
     g.lineWidth = 2;
     g.setLineDash([2, 5]);
     polyline(g, v, [a, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }]);
     g.setLineDash([]);
   }
-  // Marks.
+  // Marks: the team outline at 5 px, the team fill at 2 px on the same path.
   for (const m of tl.marks) {
     const p = at(m.keys, t);
     const cx = X(v, p.x);
     const cy = Y(v, p.y);
-    g.lineWidth = 2;
-    g.strokeStyle = m.side === "O" ? COLOR.offense : COLOR.defense;
-    g.beginPath();
-    if (m.side === "O") g.arc(cx, cy, r - 1, 0, Math.PI * 2);
-    else {
-      const k = (r - 1) * Math.SQRT1_2 * 1.2;
-      g.moveTo(cx - k, cy - k);
-      g.lineTo(cx + k, cy + k);
-      g.moveTo(cx + k, cy - k);
-      g.lineTo(cx - k, cy + k);
-    }
-    g.stroke();
+    outlined(g, teamOf(m.side), () => {
+      g.beginPath();
+      if (m.side === "O") g.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      else {
+        const k = (r - 1) * Math.SQRT1_2 * 1.2;
+        g.moveTo(cx - k, cy - k);
+        g.lineTo(cx + k, cy + k);
+        g.moveTo(cx + k, cy - k);
+        g.lineTo(cx - k, cy + k);
+      }
+      g.stroke();
+    });
     if ((whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId) {
-      g.strokeStyle = COLOR.ink;
+      g.strokeStyle = COLOR.line;
+      g.lineWidth = 2;
       g.beginPath();
       g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
       g.stroke();
     }
   }
   // Mark labels: all at the set, named players during the live play, all at the whistle; the side
-  // still in its huddle shows none until the set. One label per mark, in the side's color: the
+  // still in its huddle shows none until the set. One label per mark, white with a dark stroke: the
   // overall, or the jersey number (Joseph, 2026-11-14).
   const numberPx = Math.round(12 * o.textScale);
   g.font = `600 ${numberPx}px ${FONT_MONO}`;
@@ -278,19 +330,14 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const named = tl.involved.includes(m.playerId);
     return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
-  const sideOf = new Map(tl.marks.map((m) => [m.playerId, m.side]));
   g.textBaseline = "middle";
   if (inside) {
     for (const m of placedMarks) {
       if (!m.show) continue;
-      g.fillStyle = m.side === "O" ? COLOR.offense : COLOR.defense;
-      g.fillText(String(m.number), m.x, m.y);
+      strokedText(g, String(m.number), m.x, m.y);
     }
   } else {
-    for (const b of placeNumbers(placedMarks, v.markPx, numberPx)) {
-      g.fillStyle = sideOf.get(b.id) === "O" ? COLOR.offense : COLOR.defense;
-      g.fillText(b.number, b.x, b.y);
-    }
+    for (const b of placeNumbers(placedMarks, v.markPx, numberPx)) strokedText(g, b.number, b.x, b.y);
   }
   // field.huddleLabel: "Huddle" beside their horseshoe, only in a still Calling frame (in a
   // timeline the huddle breaks within the line-up, so it needs no label).
@@ -307,29 +354,28 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const w = g.measureText(HUDDLE_LABEL).width;
     const spot = placeHuddleLabel(huddle.map(toPx), tl.marks.map(toPx), lines, { w, h: labelPx, markPx: v.markPx, yardPx: v.s, left: X(v, 0), right: X(v, FIELD_WIDTH_YARDS) });
     if (spot !== null) {
-      g.fillStyle = COLOR.inkSoft;
       g.textAlign = "left";
       g.textBaseline = "middle";
-      g.fillText(HUDDLE_LABEL, spot.x - w / 2, spot.y);
+      strokedText(g, HUDDLE_LABEL, spot.x - w / 2, spot.y);
     }
   }
-  // Flags and labels at the whistle.
+  // Flags and labels at the whistle: a signal square with a dark outline, white stroked text.
   for (const f of tl.flags) {
     if (t < f.t) continue;
     const fx = X(v, f.at.x);
     const fy = Y(v, f.at.y);
     g.fillStyle = COLOR.signal;
-    g.strokeStyle = COLOR.ink;
+    g.strokeStyle = COLOR.outlineDark;
     g.lineWidth = 2;
     g.fillRect(fx - 6, fy - 6, 12, 12);
     g.strokeRect(fx - 6, fy - 6, 12, 12);
-    g.fillStyle = COLOR.ink;
     g.font = `600 ${Math.round(14 * o.textScale)}px ${FONT_UI}`;
     g.textAlign = "left";
     g.textBaseline = "middle";
-    g.fillText(f.text, fx + 10, fy);
+    strokedText(g, f.text, fx + 10, fy);
   }
-  g.font = `700 ${Math.round(18 * o.textScale)}px ${FONT_UI}`;
+  // Score and turnover text: the display face in chalk on a flat navy box.
+  g.font = `700 ${Math.round(18 * o.textScale)}px ${FONT_DISPLAY}`;
   g.textAlign = "center";
   g.textBaseline = "bottom";
   for (const l of tl.labels) {
@@ -337,9 +383,9 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + 60), X(v, FIELD_WIDTH_YARDS + 1) - 60);
     const ly = Y(v, l.at.y) - r - 10;
     const w = g.measureText(l.text).width + 8;
-    g.fillStyle = COLOR.paper;
+    g.fillStyle = COLOR.panel;
     g.fillRect(lx - w / 2, ly - 20 * o.textScale, w, 22 * o.textScale);
-    g.fillStyle = COLOR.ink;
+    g.fillStyle = COLOR.chalk;
     g.fillText(l.text, lx, ly);
   }
   // The ball, always on top; its size shows its height in flight.
@@ -349,7 +395,10 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
 
 export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1): void {
   g.fillStyle = COLOR.ball;
+  g.strokeStyle = COLOR.line;
+  g.lineWidth = 1.5;
   g.beginPath();
   g.ellipse(X(v, x), Y(v, y), 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
   g.fill();
+  g.stroke();
 }
