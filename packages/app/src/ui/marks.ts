@@ -146,11 +146,6 @@ export function labelWidth(text: string, px: number): number {
 export const RING_GAP = 6;
 /** Ring stroke width, px. */
 export const RING_PX = 2;
-/**
- * How far an O's outline reaches past markPx / 2 (an X's reaches no further up or down, so it sets the label gap for both): the path sits 1 px inside the radius
- * and the 5 px outline stroke reaches 2.5 px past the path (field.ts OUTLINE_PX), so 1.5 px.
- */
-export const OUTLINE_OVERHANG = 1.5;
 /** Gap between a mark's outline (or its ring) and its label box, px (DESIGN.md mark.label). */
 export const LABEL_GAP = 2;
 
@@ -165,6 +160,15 @@ const OUTLINE_HALF = 2.5;
 /** How far a mark's outline reaches from its center, px: the O's circle, or the X's arm tips with their round caps. */
 export function outlineReach(r: number, side: "O" | "X"): number {
   return (side === "O" ? r - 1 : X_ARM * (r - 1)) + OUTLINE_HALF;
+}
+
+/**
+ * How far a mark's outline reaches straight up, down, left or right of its center, px: the O's
+ * circle, or the X's arm tips (X_ARM * (r - 1) * SQRT1_2 on each axis) with their round caps.
+ * An unringed label sits LABEL_GAP past this.
+ */
+export function axisReach(r: number, side: "O" | "X"): number {
+  return (side === "O" ? r - 1 : X_ARM * (r - 1) * Math.SQRT1_2) + OUTLINE_HALF;
 }
 
 /** The ring's path radius for a mark of radius r: its inner edge RING_GAP px past the mark's outline, by shape. */
@@ -195,7 +199,7 @@ export function placeNumbers(marks: readonly MarkPx[], markPx: number, numberPx:
   for (const m of order) {
     const h = numberPx;
     // From the center to the label box: past the outline (or the ring's outer edge), then the gap.
-    const reach = (m.ringed ? ringRadius(r, m.side) + RING_PX / 2 : r + OUTLINE_OVERHANG) + LABEL_GAP;
+    const reach = (m.ringed ? ringRadius(r, m.side) + RING_PX / 2 : axisReach(r, m.side)) + LABEL_GAP;
     const number = String(m.number);
     const w = labelWidth(number, numberPx);
     const candidates: NumberBox[] = [
