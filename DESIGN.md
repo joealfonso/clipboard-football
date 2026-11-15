@@ -20,16 +20,15 @@ Flat colors only. Every color in the game comes from these tokens. Contrast rati
 | `color.hash` | #B9B5A8 | Hash marks only (not text) |
 | `color.offense` | #005A96 | Offense marks, their jersey numbers, routes |
 | `color.defense` | #A84300 | Defense marks, their jersey numbers, paths |
-| `color.ball` | #7A4A1E | Superseded on the field by `ballFill` and `ballEdge` (draft, 2026-11-15); kept until art-director decides |
-| `color.ballFill` | #B8F060 | Draft, pending art-director (2026-11-15): the ball's fill, a highlighter green |
-| `color.ballEdge` | #22272B | Draft, pending art-director (2026-11-15): the ball's outline, its flight trail and the dotted pass line (the same hex as `ink`) |
+| `color.ballFill` | #22272B | Draft, pending after-screenshots (art-director, 2026-11-15): the ball's fill, solid ink (the same hex as `ink`) |
+| `color.ballEdge` | #F5F2E8 | Draft, pending after-screenshots (art-director, 2026-11-15): the ball's 1.5 px keyline, paper (the same hex as `paper`) |
 | `color.panel` | #1F2A30 | Top bar, the side column and every menu overlay (opaque), the canvas outside the field column |
 | `color.panelRaise` | #2E3B42 | Dividers and bar tracks on panel. Decorative or paired with a printed value, never the only cue |
 | `color.chalk` | #F5F2E8 | Text on panel, focus ring on panel |
 | `color.chalkSoft` | #A9B3B8 | Secondary text on panel, off menu rows and their reasons, key chip outline, swatch outline, bar fill on panel |
 | `color.signal` | #F2B33D | Key state: possession dot, clock under 2:00, flag and challenge markers |
 
-Draft revision 2026-11-15 (engineer, pending art-director): the ball. Joseph had never seen a pass caught: the old 5 by 7 px brown ball was close to `color.defense`, nearly invisible in flight and lost inside the receiver's O. No single color can be 3:1 against paper and also 3:1 against both mark colors (the marks are mid-dark, paper is light), so the ball is two-tone, like the signal markers: a light highlighter fill that stands off both mark colors, inside an ink outline that stands off paper. Figures below were computed with the method under Colorblind simulation; packages/app/test/catch-readable.test.ts checks in code that each is at least 3:1.
+Draft revision 2026-11-15 (engineer, revised the same day by art-director's review in docs/ASSETS.md; pending after-screenshots): the ball. Joseph had never seen a pass caught: the old 5 by 7 px brown ball (`color.ball` #7A4A1E, now retired) was close to `color.defense`, nearly invisible in flight and lost inside the receiver's O. No single color can be 3:1 against paper and also 3:1 against both mark colors, so the ball is two-tone. The first draft was a highlighter-green fill in an ink outline; art-director inverted it, because green is a material the field uses nowhere else and the light middle read as a small hollow O in grayscale. Now it is a solid ink football with a paper keyline, the way a printed playbook draws the ball, and the only solid-filled ellipse on the field. Figures below were computed with the method under Colorblind simulation; packages/app/test/catch-readable.test.ts checks in code that each is at least 3:1.
 
 Draft revision 2026-11-14 (designer, pending art-director, and Joseph for the overlay surface): `panel` now covers the side column and the menus, and `panelRaise` is new. See docs/specs/m2-usability-pass.md (U1, U2).
 
@@ -54,13 +53,13 @@ Contrast checks (text needs 4.5:1, large text and non-text marks and lines need 
 
 - ink on paper 13.5, on end zone 11.4. inkSoft on paper 5.5, on end zone 4.6.
 - offense on paper 6.5, on end zone 5.5. defense on paper 5.4, on end zone 4.6.
-- ball on paper 6.6 (the old ball). line on paper 3.5: passes as a line, and yard numbers pass only because they are large text (24 px or more, see Field).
+- line on paper 3.5: passes as a line, and yard numbers pass only because they are large text (24 px or more, see Field).
 - chalk on panel 13.1, chalkSoft on panel 6.9, signal on panel 7.9. chalk on panelRaise 10.3, chalkSoft on panelRaise 5.4 (bar fill against track).
 - Highlighted menu row: ink on paper 13.5, inkSoft on paper 5.5; the paper fill against panel 13.1. Off play-card label: inkSoft on paperShade 4.6.
 - panelRaise on panel 1.28: FAILS 3:1, so panelRaise is decorative only (dividers) and never the only separation.
 - Team swatches on panel 3.32 to 9.28 (table above), all at least 3:1 with the chalkSoft outline as well.
 - The panelRaise, highlighted-row and swatch figures were computed by hand on 2026-11-14 with the luminance formula below. The usability-pass test (docs/specs/m2-usability-pass.md, AC 1) recomputes them in code.
-- Ball (draft 2026-11-15), typical / deuteranopia / protanopia / tritanopia: ballFill against offense 5.40 / 5.71 / 4.94 / 4.76, against defense 4.52 / 3.93 / 5.75 / 4.48. ballEdge (ink) on paper 13.5 and on end zone 11.4; ballEdge against ballFill 11.25 / 11.12 / 11.38 / 11.06. ballFill on paper is only about 1.2, so the ink outline is what carries the ball on paper: it is never drawn without it.
+- Ball (draft 2026-11-15), what touches what, typical / deuteranopia / protanopia / tritanopia: ballFill (ink) on paper 13.46 / 13.57 / 13.28 / 13.42 and on end zone 11.43 / 11.56 / 11.23 / 11.39; ballEdge (the paper keyline) against offense 6.46 / 6.96 / 5.77 / 5.78 and against defense 5.41 / 4.79 / 6.71 / 5.44; ballFill against ballEdge the same as ink on paper. The lowest is the keyline against defense under deuteranopia, 4.79.
 - signal on paper 1.7: FAILS 3:1. So any `color.signal` marker on the field or a paper panel gets a 2 px `color.ink` outline (ink against signal 8.1) and a text label. Signal is never used as text on paper.
 
 ### Colorblind simulation (done 2026-11-12)
@@ -109,11 +108,11 @@ The field runs up and down the screen. The team with the ball always attacks up.
 
 - O (offense): circle, 2 px stroke, no fill, 14 px diameter at 100% (minimum 12 px on small windows). Marks are sized in pixels, not yards, so they stay legible on every window.
 - X (defense): two crossed strokes, same size and stroke as the O.
-- Ball (draft 2026-11-15, pending art-director): a filled ellipse in `color.ballFill` with a 1.5 px `color.ballEdge` outline, 6 by 8.5 px plus the outline at rest (about 7.5 by 10 px), long axis pointing up the field, so it still shows inside a 14 px O once caught. In flight it grows with its height (up to 1.6 times) and trails a 3 px `color.ballEdge` line over its last 120 ms. No laces, no stitching. Sizes in `BALL`, packages/app/src/ui/tokens.ts.
+- Ball (draft 2026-11-15, pending after-screenshots): a filled ellipse in `color.ballFill` (ink) with a 1.5 px `color.ballEdge` (paper) keyline, 6 by 8.5 px plus the keyline at rest (about 7.5 by 10 px), long axis pointing up the field, so it still shows inside a 14 px O once caught. In flight it grows with its height (up to 1.6 times). No trail: the dotted pass line already runs up to it. No laces, no stitching. Sizes in `BALL`, packages/app/src/ui/tokens.ts.
 - Jersey number (`mark.number`): every mark carries its player's number. Job: tie the mark to the name in the result line and the player card. `font.mono`, 12 px at 100%, weight 600, in the mark's side color (offense 6.5:1, defense 5.4:1 on paper). It sits on the side of the mark away from the line of scrimmage: under an O, above an X. 2 px gap from the mark.
 - Mark label setting: each mark carries one label only, in the jersey number's place, size, weight and side color. Default is the player's overall rating; the "Mark label shows" setting switches it to the jersey number (Joseph, 2026-11-14). Never both, never a label over a path. The player card keeps the jersey number in its header, so a mark still ties to the name in the result line.
-- Ball-carrier ring (`mark.ballCarrier`): a 2 px `color.ink` ring, 6 px outside the mark. At the whistle on the holder; during the play (draft 2026-11-15) on whoever carries the ball from the moment he has it: the receiver from the catch, the back from the handoff, a returner or interceptor from his catch, so the eye can follow him to the tackle. Never before the throw or handoff.
-- Play-path lines: offense routes solid in `color.offense` with an arrowhead. Defense paths dashed in `color.defense`. Blocks end in a short perpendicular tick. The ball path (draft 2026-11-15) is a 2.5 px dotted `color.ballEdge` line with round dots, so it reads apart from the solid offense and dashed defense lines.
+- Ball-carrier ring (`mark.ballCarrier`): a 2 px `color.ink` ring, 6 px outside the mark. At the whistle on the holder; during the play (draft 2026-11-15, accepted by art-director, pending after-screenshots) on whoever carries the ball from the moment he has it: the receiver from the catch, the back from the handoff, a returner or interceptor from his catch, so the eye can follow him to the tackle. Never before the throw or handoff.
+- Play-path lines: offense routes solid in `color.offense` with an arrowhead. Defense paths dashed in `color.defense`. Blocks end in a short perpendicular tick. The ball path (draft 2026-11-15, accepted by art-director, pending after-screenshots) is a 2.5 px dotted `color.ink` line with round dots, so it reads apart from the solid offense and dashed defense lines.
 
 ### Spacing (settles mark size against lineman spacing)
 
@@ -188,7 +187,7 @@ Flat. One rule only: no gradients, no shadows, no textures, no lighting. Depth c
 - Flag (`fx.flag`): a small `color.signal` square with a 2 px `color.ink` outline at the foul spot, plus the text "Flag". Not a full-screen effect, not a red cloth.
 - Challenge (`fx.challenge`): the same marker shape at the spot in doubt, plus the text "Challenge". Not a red TV flag.
 - Standout (`fx.standout`): the ball-carrier ring plus the text "Standout" by the mark, held 0.8 s. No glow, no burst.
-- Catch (`fx.catch`, draft 2026-11-15, pending art-director): at the catch the receiver's ring starts 5 px wider and 4 px thick and settles to the 2 px carrier ring over 400 ms (`CATCH_PULSE` in tokens.ts), and the text "Caught" shows at the catch point for 900 ms, built like "Incomplete". Flat: a stroke, no glow, no burst. Two field labels at one spot stack instead of overprinting.
+- Catch (`fx.catch`, draft 2026-11-15, revised by art-director, pending after-screenshots): at the catch the receiver's ring starts 5 px wider and 4 px thick and settles to the 2 px carrier ring over 400 ms (`CATCH_PULSE` in tokens.ts), and the text "Caught" shows for 900 ms, built like "Incomplete". It sits below the catch point, toward the line of scrimmage, the side the receiver runs away from (above it when his run comes back toward the line), clear of the pulse's widest ring, so it never covers him. Flat: a stroke, no glow, no burst. Two field labels at one spot stack instead of overprinting, and each keeps the slot it got when it appeared, so nothing moves while you read it.
 - Score and turnover (`fx.score`, `fx.turnover`): text on the field ("Touchdown", "Interception") in `font.ui`, `color.ink`. A turnover always shows text as well as the change of marks.
 - After the whistle the paths stay drawn until the next snap, so the player can read what happened.
 - Reduced-motion setting: skip to the final frame with paths drawn.

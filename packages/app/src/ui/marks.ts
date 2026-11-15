@@ -222,3 +222,48 @@ export function placeHuddleLabel(
   ];
   return candidates.find(free) ?? null;
 }
+
+// ---------------------------------------------------------------- field labels
+
+/** A field label's box in canvas px at its own place (slot 0), with when it shows. */
+export interface LabelBox {
+  /** Center x. */
+  readonly x: number;
+  /** Slot 0's top edge. */
+  readonly top: number;
+  readonly w: number;
+  readonly h: number;
+  readonly t: number;
+  /** Shown until this time; absent means it stays. */
+  readonly until?: number;
+  /** Stacks downward (a label drawn below its point) instead of upward. */
+  readonly below: boolean;
+}
+
+/** The box of a label in stack slot k (0 is its own place; each slot one label height further from its point). */
+export function slotBox(b: LabelBox, k: number): { x0: number; x1: number; y0: number; y1: number } {
+  const top = b.below ? b.top + k * b.h : b.top - k * b.h;
+  return { x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: top, y1: top + b.h };
+}
+
+/**
+ * Each label's stack slot (DESIGN.md fx.catch): labels in the order they appear; a label takes the
+ * first slot whose box is clear of every label already showing at that moment, and keeps it for as
+ * long as it shows, so it never moves while you read it (a "Touchdown" stacked over "Caught" stays
+ * put when "Caught" goes). Depends only on the labels, never on the frame time.
+ */
+export function labelSlots(boxes: readonly LabelBox[]): number[] {
+  const order = boxes.map((_, i) => i).sort((a, b) => (boxes[a] as LabelBox).t - (boxes[b] as LabelBox).t || a - b);
+  const slots: number[] = boxes.map(() => 0);
+  const placed: number[] = [];
+  const hit = (p: { x0: number; x1: number; y0: number; y1: number }, q: typeof p): boolean => p.x0 < q.x1 && p.x1 > q.x0 && p.y0 < q.y1 && p.y1 > q.y0;
+  for (const i of order) {
+    const b = boxes[i] as LabelBox;
+    const showing = placed.filter((j) => (boxes[j] as LabelBox).until === undefined || b.t < ((boxes[j] as LabelBox).until as number));
+    let k = 0;
+    while (showing.some((j) => hit(slotBox(b, k), slotBox(boxes[j] as LabelBox, slots[j] as number)))) k++;
+    slots[i] = k;
+    placed.push(i);
+  }
+  return slots;
+}

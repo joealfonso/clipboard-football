@@ -113,7 +113,13 @@ describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from
     ["offense on end zone", COLOR.offense, COLOR.paperShade, 5.5],
     ["defense on paper", COLOR.defense, COLOR.paper, 5.4],
     ["defense on end zone", COLOR.defense, COLOR.paperShade, 4.6],
-    ["ball on paper", COLOR.ball, COLOR.paper, 6.6],
+    // 2026-11-15: color.ball (#7A4A1E, "ball on paper 6.6") was retired by art-director; the ball is
+    // now an ink fill with a paper keyline (DESIGN.md Palette, draft), checked here by what touches what.
+    ["ball fill on paper", COLOR.ballFill, COLOR.paper, 13.5],
+    ["ball fill on end zone", COLOR.ballFill, COLOR.paperShade, 11.4],
+    ["ball keyline against offense", COLOR.ballEdge, COLOR.offense, 6.5],
+    ["ball keyline against defense", COLOR.ballEdge, COLOR.defense, 5.4],
+    ["ball fill against keyline", COLOR.ballFill, COLOR.ballEdge, 13.5],
     ["line on paper", COLOR.line, COLOR.paper, 3.5],
     ["signal on paper", COLOR.signal, COLOR.paper, 1.7],
     ["ink against signal", COLOR.ink, COLOR.signal, 8.1],

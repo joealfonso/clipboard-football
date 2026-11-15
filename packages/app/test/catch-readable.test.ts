@@ -13,9 +13,10 @@ import { describe, expect, it } from "vitest";
 import { readDetail, type PlayEvent } from "../src/engine/types";
 import { drawFrame, viewOf, type FrameOpts } from "../src/ui/field";
 import { cameraAt, layoutFor } from "../src/ui/layout";
+import { labelSlots, RING_GAP, type LabelBox } from "../src/ui/marks";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
-import { BALL, COLOR } from "../src/ui/tokens";
+import { BALL, CATCH_PULSE, COLOR } from "../src/ui/tokens";
 import { playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -108,19 +109,32 @@ describe("the ball in flight is visible", () => {
     expect(completions.length).toBeGreaterThan(20);
   });
 
-  it("its fill is at least 3:1 against offense and defense marks under typical vision and the three simulations", () => {
+  // Art-director, 2026-11-15: what touches what. The paper keyline meets marks, routes and lines;
+  // the ink fill meets the paper keyline and, where the keyline is thin, the paper or end zone.
+  it("its keyline is at least 3:1 against offense and defense marks under typical vision and the three simulations", () => {
     for (const vision of Object.keys(MATRIX))
-      for (const mark of [COLOR.offense, COLOR.defense]) expect(ratio(COLOR.ballFill, mark, vision), `${vision}: ball against ${mark}`).toBeGreaterThanOrEqual(3);
+      for (const mark of [COLOR.offense, COLOR.defense]) expect(ratio(COLOR.ballEdge, mark, vision), `${vision}: keyline against ${mark}`).toBeGreaterThanOrEqual(3);
   });
 
-  it("its outline is at least 3:1 on paper and end zone, and against the fill, under every simulation", () => {
+  it("its fill is at least 3:1 on paper and end zone, and against the keyline, under every simulation", () => {
     for (const vision of Object.keys(MATRIX)) {
-      for (const ground of [COLOR.paper, COLOR.paperShade]) expect(ratio(COLOR.ballEdge, ground, vision), `${vision}: outline on ${ground}`).toBeGreaterThanOrEqual(3);
-      expect(ratio(COLOR.ballEdge, COLOR.ballFill, vision), `${vision}: outline against fill`).toBeGreaterThanOrEqual(3);
+      for (const ground of [COLOR.paper, COLOR.paperShade]) expect(ratio(COLOR.ballFill, ground, vision), `${vision}: fill on ${ground}`).toBeGreaterThanOrEqual(3);
+      expect(ratio(COLOR.ballFill, COLOR.ballEdge, vision), `${vision}: fill against keyline`).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("as drawn mid-flight on every completion: the fill and outline tokens, at least 7.5 by 10 px with a 1.5 px outline, larger than at rest, a trail behind it", () => {
+  it("the pass line is ink dots: at least 3:1 on paper and end zone under every simulation", () => {
+    for (const vision of Object.keys(MATRIX)) for (const ground of [COLOR.paper, COLOR.paperShade]) expect(ratio(COLOR.ink, ground, vision)).toBeGreaterThanOrEqual(3);
+    const tl = tlOf(completions[0] as PlayEvent);
+    const f = flightOf(tl) as Timeline["paths"][number];
+    const r = recorder();
+    drawFrame(r.g, viewFor(tl), tl, (f.start + f.end) / 2, opts);
+    const dots = r.ops.filter((o) => o.op === "stroke" && o.lineWidth === BALL.pathPx);
+    expect(dots.length).toBeGreaterThan(0);
+    for (const d of dots) expect(d.strokeStyle).toBe(COLOR.ink);
+  });
+
+  it("as drawn mid-flight on every completion: the fill and keyline tokens, at least 7.5 by 10 px with a 1.5 px keyline, larger than at rest, no trail", () => {
     let n = 0;
     for (const e of completions) {
       const tl = tlOf(e);
@@ -137,11 +151,10 @@ describe("the ball in flight is visible", () => {
       expect(2 * b.ry + b.edgePx, "height px").toBeGreaterThanOrEqual(10);
       const rest = ballAt(tl, tl.snapAt);
       expect(b.ry, "grows with its height").toBeGreaterThan(rest.ry);
-      // The trail: an ink stroke of at least 3 px drawn just before the ball.
+      // No trail (art-director, 2026-11-15): nothing is stroked after the labels but the ball's own keyline.
       const ell = b.ops.map((o) => o.op).lastIndexOf("ellipse");
-      const trail = b.ops.slice(0, ell).filter((o) => o.op === "stroke").at(-1) as Op;
-      expect(trail.strokeStyle).toBe(COLOR.ballEdge);
-      expect(trail.lineWidth).toBeGreaterThanOrEqual(BALL.trailPx);
+      const labelsFrom = b.ops.slice(0, ell).map((o) => o.op).lastIndexOf("set font");
+      expect(b.ops.slice(labelsFrom, ell).filter((o) => o.op === "stroke" || o.op === "lineTo"), "a trail").toEqual([]);
     }
     expect(n).toBe(completions.length);
   });
@@ -154,6 +167,91 @@ describe("the ball in flight is visible", () => {
 });
 
 // ---------------------------------------------------------------- the catch beat and the carrier ring
+
+describe("the 'Caught' label and stacked labels (art-director, 2026-11-15)", () => {
+  /** The paper box drawn behind a label: the fillRect just before its text. */
+  const boxOf = (ops: readonly Op[], text: string): { x0: number; x1: number; y0: number; y1: number } | null => {
+    const i = ops.findIndex((o) => o.op === "fillText" && o.args[0] === text);
+    if (i < 0) return null;
+    const rect = ops.slice(0, i).filter((o) => o.op === "fillRect").at(-1) as Op;
+    const [x, y, w, h] = rect.args as number[];
+    return { x0: x as number, x1: (x as number) + (w as number), y0: y as number, y1: (y as number) + (h as number) };
+  };
+  const hitsCircle = (b: { x0: number; x1: number; y0: number; y1: number }, cx: number, cy: number, rad: number): boolean => Math.hypot(Math.max(b.x0, Math.min(cx, b.x1)) - cx, Math.max(b.y0, Math.min(cy, b.y1)) - cy) < rad;
+
+  it("on every completion, every frame of its 900 ms: the box never touches the catcher's mark or his ring, the pulse included", () => {
+    let frames = 0;
+    for (const e of completions) {
+      const tl = tlOf(e);
+      const rcv = readDetail(e.play).participants?.receiver;
+      const l = tl.labels.find((x) => x.text === "Caught");
+      const m = tl.marks.find((x) => x.playerId === rcv);
+      if (l === undefined || m === undefined) continue;
+      const v = viewFor(tl);
+      for (let t = l.t; t < (l.until as number); t += motion.keyMs) {
+        const r = recorder();
+        drawFrame(r.g, v, tl, t, opts);
+        const box = boxOf(r.ops, "Caught");
+        expect(box, "drawn during its beat").not.toBeNull();
+        const p = at(m.keys, t);
+        const left = Math.max(0, 1 - (t - l.t) / CATCH_PULSE.ms);
+        const ring = L1280.markPx / 2 + RING_GAP + CATCH_PULSE.growPx * left + (2 + (CATCH_PULSE.widthPx - 2) * left) / 2;
+        expect(hitsCircle(box as NonNullable<typeof box>, v.ox + (1 + p.x) * v.s, (v.cameraY - p.y) * v.s, ring), `${e.offense.call} ${(t - l.t).toFixed(0)} ms after the catch: below ${String(l.below)} box ${JSON.stringify(box)} mark ${(v.ox + (1 + p.x) * v.s).toFixed(1)},${((v.cameraY - p.y) * v.s).toFixed(1)} ring ${ring.toFixed(1)} labels ${tl.labels.map((x) => x.text).join("/")}`).toBe(false);
+        frames++;
+      }
+      const r = recorder();
+      drawFrame(r.g, v, tl, l.until as number, opts);
+      expect(boxOf(r.ops, "Caught"), "gone after its beat").toBeNull();
+    }
+    expect(frames).toBeGreaterThan(500);
+  });
+
+  it("'Caught' sits below the catch point (toward the line) when he runs on upfield", () => {
+    let n = 0;
+    for (const e of completions) {
+      const tl = tlOf(e);
+      const l = tl.labels.find((x) => x.text === "Caught");
+      if (l === undefined || ("end" in e.play && e.play.end !== undefined && e.play.end.spot < l.at.y)) continue;
+      n++;
+      const v = viewFor(tl);
+      const r = recorder();
+      drawFrame(r.g, v, tl, l.t, opts);
+      const box = boxOf(r.ops, "Caught") as NonNullable<ReturnType<typeof boxOf>>;
+      expect(box.y0).toBeGreaterThan((v.cameraY - l.at.y) * v.s);
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+
+  it("labelSlots: a stacked label keeps its slot when the one under it expires", () => {
+    const base = { x: 100, top: 200, w: 80, h: 22, below: false };
+    const caught: LabelBox = { ...base, t: 0, until: 900 };
+    const td: LabelBox = { ...base, t: 500 };
+    expect(labelSlots([caught, td])).toEqual([0, 1]);
+    // A label that appears after the first one has gone takes the free slot.
+    expect(labelSlots([caught, { ...base, t: 900 }])).toEqual([0, 0]);
+    // Below-the-point labels stack too, and order is by appearance, not by list order.
+    expect(labelSlots([{ ...base, t: 500, below: true }, { ...base, t: 0, below: true }])).toEqual([1, 0]);
+  });
+
+  it("drawn: 'Touchdown' stacked over 'Caught' stays at the same y when 'Caught' goes", () => {
+    const tl0 = tlOf(completions[0] as PlayEvent);
+    const p = { x: 26.65, y: tl0.los + 8 };
+    const tl: Timeline = { ...tl0, labels: [{ text: "Caught", at: p, t: tl0.snapAt + 100, until: tl0.snapAt + 1000, source: "participants.receiver" }, { text: "Touchdown", at: p, t: tl0.snapAt + 500, source: "after.score" }] };
+    const v = viewFor(tl);
+    const yAt = (t: number): number | undefined => {
+      const r = recorder();
+      drawFrame(r.g, v, tl, t, opts);
+      return boxOf(r.ops, "Touchdown")?.y0;
+    };
+    const before = yAt(tl0.snapAt + 600) as number;
+    const after = yAt(tl0.snapAt + 1100) as number;
+    expect(before).toBeDefined();
+    expect(after).toBe(before);
+    const r = recorder();
+    drawFrame(r.g, v, tl, tl0.snapAt + 600, opts);
+    expect(before).toBeLessThan((boxOf(r.ops, "Caught") as NonNullable<ReturnType<typeof boxOf>>).y0);
+  });
+});
 
 describe("the catch beat and the carrier ring come only at the catch or handoff", () => {
   it("every completion: a pulse on the receiver at the catch, his carrier ring from the catch, nothing before the throw", () => {

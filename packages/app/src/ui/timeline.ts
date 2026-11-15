@@ -67,6 +67,8 @@ export interface TLLabel {
   readonly source: string;
   /** Drawn from t until this time only (a beat, like "Caught"); absent means it stays drawn. */
   readonly until?: number;
+  /** Drawn below its point (toward the line of scrimmage) instead of above it: "Caught", so the receiver runs away from it. */
+  readonly below?: boolean;
 }
 
 /** A ball-carrier ring (DESIGN.md mark.ballCarrier) on a mark from `from` to `to`: after a catch, handoff or return. */
@@ -240,7 +242,7 @@ interface Plan {
   legs: Map<string, Leg[]>;
   ball: BallSeg[];
   holder: string | null;
-  labels: { text: string; at: Pt; t: number; source: string; forMs?: number }[];
+  labels: { text: string; at: Pt; t: number; source: string; forMs?: number; below?: boolean }[];
   /** Ball-carrier rings (raw ms), from carry() and the catches. */
   carries: { id: string; t0: number; t1: number }[];
   /** Ring pulses (raw ms): the catch. */
@@ -749,7 +751,8 @@ export function timeline(input: TimelineInput, templates: Templates, ctx: Timeli
       plan.ball.push({ kind: "move", pts: [from, c], t0: throwT, t1: catchT, apex: apex(c), endScale: 1 });
       if (known(rcv) && slotOf.get(rcv)?.side === "O") plan.target = { id: rcv, throwT, catchT, at: c };
       // The catch beat (DESIGN.md fx.catch, draft): "Caught" at the catch point and time, and a pulse on his ring.
-      plan.labels.push({ text: "Caught", at: c, t: catchT, source: "participants.receiver", forMs: CAUGHT_LABEL_MS });
+      // Below the catch, the side he runs away from; above it when his run comes back toward the line.
+      plan.labels.push({ text: "Caught", at: c, t: catchT, source: "participants.receiver", forMs: CAUGHT_LABEL_MS, below: e.y >= c.y });
       if (known(rcv)) plan.pulses.push({ id: rcv, t: catchT });
       plan.read = catchT;
       if (dist(c, e) < 0.5 && !fumbled) {

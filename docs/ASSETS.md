@@ -33,10 +33,10 @@ Changed or added 2026-11-15 (engineer, "make completed passes readable"; drawn i
 
 | slot | change | source | license | AI use | date |
 |---|---|---|---|---|---|
-| `ball` | was a 5 by 7 px `color.ball` ellipse; now `color.ballFill` (#B8F060) with a 1.5 px `color.ballEdge` outline, about 7.5 by 10 px, plus a 3 px trail in flight | designed in-repo (`COLOR.ballFill`, `COLOR.ballEdge`, `BALL`) | n/a, in-repo code | Claude Code (engineer agent) picked the colors and sizes and wrote the drawing code | 2026-11-15 |
-| `path.ball` | was a 2 px dotted `color.ball` line; now a 2.5 px round-dotted `color.ballEdge` line | designed in-repo (`BALL.pathPx`, `BALL.pathDash`) | n/a, in-repo code | as above | 2026-11-15 |
+| `ball` | was a 5 by 7 px `color.ball` ellipse; now `color.ballFill` (ink #22272B) with a 1.5 px `color.ballEdge` (paper #F5F2E8) keyline, about 7.5 by 10 px, no trail (revised after the art-director review below; `color.ball` retired) | designed in-repo (`COLOR.ballFill`, `COLOR.ballEdge`, `BALL`) | n/a, in-repo code | Claude Code (engineer agent) picked the colors and sizes and wrote the drawing code | 2026-11-15 |
+| `path.ball` | was a 2 px dotted `color.ball` line; now a 2.5 px round-dotted `color.ink` line | designed in-repo (`BALL.pathPx`, `BALL.pathDash`) | n/a, in-repo code | as above | 2026-11-15 |
 | `mark.ballCarrier` | also drawn during the play on whoever carries the ball, from the catch or handoff (was the whistle only) | designed in-repo | n/a, in-repo code | as above | 2026-11-15 |
-| `fx.catch` (new) | ring pulse on the receiver at the catch (`CATCH_PULSE`) and the field label "Caught" for 900 ms | designed in-repo | n/a, in-repo code | as above | 2026-11-15 |
+| `fx.catch` (new) | ring pulse on the receiver at the catch (`CATCH_PULSE`) and the field label "Caught" for 900 ms, below the catch point and clear of the pulse; stacked labels keep their slot (revised after the review below) | designed in-repo | n/a, in-repo code | as above | 2026-11-15 |
 
 Planned for intake (proposed 2026-11-14, art-director):
 

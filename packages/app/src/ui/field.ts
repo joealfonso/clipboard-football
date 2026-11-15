@@ -4,7 +4,7 @@
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
-import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_GAP, type MarkPx } from "./marks";
+import { labelSlots, numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, RING_GAP, slotBox, type LabelBox, type MarkPx } from "./marks";
 import type { LabelContent } from "./screens";
 import { BALL, CATCH_PULSE, COLOR, FONT_MONO, FONT_UI } from "./tokens";
 
@@ -231,7 +231,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const b = p.points[p.points.length - 1];
     if (a === undefined || b === undefined) continue;
     const f = Math.min(1, (t - p.start) / Math.max(1, p.end - p.start));
-    g.strokeStyle = COLOR.ballEdge;
+    g.strokeStyle = COLOR.ink;
     g.lineWidth = BALL.pathPx;
     g.lineCap = "round";
     g.setLineDash([...BALL.pathDash]);
@@ -346,37 +346,33 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   g.font = `700 ${Math.round(18 * o.textScale)}px ${FONT_UI}`;
   g.textAlign = "center";
   g.textBaseline = "bottom";
-  const shown: { x0: number; x1: number; y0: number; y1: number }[] = [];
-  const lh = 22 * o.textScale;
-  for (const l of tl.labels) {
-    if (t < l.t || (l.until !== undefined && t >= l.until)) continue;
+  // Two labels at one spot (a catch at the dead spot, then "Touchdown") stack instead of
+  // overprinting; each keeps the slot it got when it appeared (marks.labelSlots).
+  const h = 22 * o.textScale;
+  const boxes: LabelBox[] = tl.labels.map((l) => {
     const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + 60), X(v, FIELD_WIDTH_YARDS + 1) - 60);
-    const w = g.measureText(l.text).width + 8;
-    // Two labels at one spot (a catch at the dead spot, then "Touchdown") stack instead of overprinting.
-    let ly = Y(v, l.at.y) - r - 10;
-    const hit = (y: number): boolean => shown.some((b) => lx - w / 2 < b.x1 && lx + w / 2 > b.x0 && y - 20 * o.textScale < b.y1 && y + 2 * o.textScale > b.y0);
-    while (hit(ly)) ly -= lh;
-    shown.push({ x0: lx - w / 2, x1: lx + w / 2, y0: ly - 20 * o.textScale, y1: ly + 2 * o.textScale });
+    const below = l.below === true;
+    // A label that comes with a catch pulse (at its time) also clears the pulse's widest ring, so the beat is never covered.
+    const pulsed = (tl.pulses ?? []).some((q) => Math.abs(q.t - l.t) < 1e-6);
+    const gap = Math.max(r + 10 - 2 * o.textScale, pulsed ? r + RING_GAP + CATCH_PULSE.growPx + CATCH_PULSE.widthPx / 2 + 1 : 0);
+    const top = below ? Y(v, l.at.y) + gap : Y(v, l.at.y) - gap - h;
+    return { x: lx, top, w: g.measureText(l.text).width + 8, h, t: l.t, ...(l.until === undefined ? {} : { until: l.until }), below };
+  });
+  const slots = labelSlots(boxes);
+  tl.labels.forEach((l, i) => {
+    if (t < l.t || (l.until !== undefined && t >= l.until)) return;
+    const b = slotBox(boxes[i] as LabelBox, slots[i] as number);
     g.fillStyle = COLOR.paper;
-    g.fillRect(lx - w / 2, ly - 20 * o.textScale, w, 22 * o.textScale);
+    g.fillRect(b.x0, b.y0, b.x1 - b.x0, h);
     g.fillStyle = COLOR.ink;
-    g.fillText(l.text, lx, ly);
-  }
-  // The ball, always on top; its size shows its height in flight, with a short ink trail behind it.
+    g.fillText(l.text, (b.x0 + b.x1) / 2, b.y0 + 20 * o.textScale);
+  });
+  // The ball, always on top; its size shows its height in flight.
   const b = at(tl.ball, t);
-  const flight = tl.paths.find((p) => p.kind === "ball" && t > p.start && t < p.end);
-  if (flight !== undefined) {
-    const tail = at(tl.ball, Math.max(flight.start, t - BALL.trailMs));
-    g.strokeStyle = COLOR.ballEdge;
-    g.lineWidth = BALL.trailPx;
-    g.lineCap = "round";
-    polyline(g, v, [tail, b]);
-    g.lineCap = "butt";
-  }
   drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t));
 }
 
-/** The ball (DESIGN.md Shapes, ball; draft 2026-11-15): a highlighter fill with an ink outline, long axis up the field. */
+/** The ball (DESIGN.md Shapes, ball; draft 2026-11-15): solid ink with a paper keyline, long axis up the field. */
 export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1): void {
   g.fillStyle = COLOR.ballFill;
   g.strokeStyle = COLOR.ballEdge;

@@ -189,7 +189,7 @@ describe("overlays over the field (Joseph, 2026-11-14)", () => {
 
   // Amended 2026-11-14 (usability pass U1, AC 2): the backing is the opaque dark board, with chalk text.
   it("text on the panel backing keeps 4.5:1 over the darkest field pixel", () => {
-    for (const under of [COLOR.ink, COLOR.offense, COLOR.defense, COLOR.ball, COLOR.paper]) {
+    for (const under of [COLOR.ink, COLOR.offense, COLOR.defense, COLOR.ballFill, COLOR.ballEdge, COLOR.paper]) {
       const backing = blend(rgbOf(COLOR.panel), rgbOf(under), OVERLAY_ALPHA);
       for (const text of [COLOR.chalk, COLOR.chalkSoft]) expect(contrast(rgbOf(text), backing), `${text} over ${under}`).toBeGreaterThanOrEqual(4.5);
     }

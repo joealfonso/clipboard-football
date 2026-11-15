@@ -166,7 +166,14 @@ const specRead = (tl: Timeline): number => flightOf(tl)?.start ?? tl.read;
  * so every receiver runs his template to well past any throw window. On the raw clock (k = 1).
  */
 const longCtx: TimelineCtx = { ...ctx, motion: { ...motion, flight: { ...motion.flight, minMs: 6000, maxMs: 6000 }, live: { ...motion.live, maxMs: 1e6 } } };
-const templateTl = (e: Omit<EvSpec, "result" | "parts" | "airYards">): Timeline => tlOf(mk({ ...e, result: "complete", gain: e.gain ?? 5, airYards: -30, parts: { passer: "O-QB1" } }), longCtx);
+const templateTl = (e: Omit<EvSpec, "result" | "parts" | "airYards">, t: Templates = templates): Timeline => tlOf(mk({ ...e, result: "complete", gain: e.gain ?? 5, airYards: -30, parts: { passer: "O-QB1" } }), longCtx, t);
+/**
+ * The template track the neutral catch point reads (amended 2026-11-15, lead): "his template, which
+ * every receiver runs alike", from the calls only. A stalk finish follows a defender's drawn track,
+ * which is not his template, so here, as in the code's catch-point search and in R9's zone sink,
+ * a stalk finish sits. It changes only stalk-finish targets (a WR screen's outside receiver).
+ */
+const sitTemplates: Templates = parseTemplates(JSON.parse(JSON.stringify(templatesRaw).replace(/"finish":"stalk"/g, '"finish":"sit"')) as Record<string, unknown>);
 
 /** DECISIONS.md, "Neutral catch depth", screens amendment: data/ui/templates.json screenFloorYards. */
 const SCREEN_FLOOR = templatesRaw["screenFloorYards"] as number;
@@ -182,7 +189,7 @@ function expectedCatch(e: EvSpec, target: string): Pt {
   const leaf = e.call;
   const los = e.spot ?? 35;
   const gain = e.gain ?? 0;
-  const tpl = templateTl(e);
+  const tpl = templateTl(e, sitTemplates);
   const track = markOf(tpl, target).keys;
   const drop = tpl.snapAt + (motion.dropMs[leaf] as number);
   const w0 = drop + motion.hitchMs + motion.flight.minMs;
@@ -1779,30 +1786,28 @@ describe("the catch beat: every completion has a 'Caught' label at the catcher's
   const TARGETS: Record<string, string> = { shotgun: "O-WR1", underCenter: "O-WR1", pistol: "O-WR1", empty: "O-WR1", heavy: "O-TE1" };
   const caughtOf = (tl: Timeline): Timeline["labels"][number][] => tl.labels.filter((l) => l.text === "Caught");
 
-  // Screens go to the back, as in the neutral-catch checks above (a WR screen's catch point and
-  // expectedCatch disagree by about 1.4 yd, before and after this change; reported to the lead).
+  // Screens to the back and to the formation's first receiver (a WR screen: since 2026-11-15
+  // expectedCatch reads a stalk finish as a sit, as the code's catch-point search does).
   const hasRb = (f: string): boolean => (personnel.offense[f]?.["RB"] ?? 0) > 0;
-  for (const f of FORMATIONS)
-    for (const leaf of PASS.filter((x) => x !== "screenPass" || hasRb(f)))
-      for (const gain of leaf === "screenPass" ? [5, -3] : [3, 14])
-        it(`${f} ${leaf} for ${gain}: one 'Caught' at the DECISIONS catch point, at catch time, where the receiver is`, () => {
-          const target = leaf === "screenPass" ? "O-RB1" : (TARGETS[f] as string);
-          const e: EvSpec = { formation: f, call: leaf, preset: "nickelCover3", result: "complete", gain, spot: LOS, parts: { passer: "O-QB1", target, receiver: target, tackler: "X-CB1" } };
-          const tl = tlOf(mk(e));
-          const caught = caughtOf(tl);
-          expect(caught).toHaveLength(1);
-          const l = caught[0] as Timeline["labels"][number];
-          const flight = flightOf(tl);
-          expect(flight).toBeDefined();
-          expect(l.t, "at catch time (the flight's end)").toBeCloseTo((flight as { end: number }).end, 6);
-          expect(l.source).toBe("participants.receiver");
-          const want = expectedCatch(e, target);
-          expect(dist(l.at, want), `label at (${(l.at.x - MID_X).toFixed(2)}, ${(l.at.y - LOS).toFixed(2)}), DECISIONS say (${(want.x - MID_X).toFixed(2)}, ${(want.y - LOS).toFixed(2)})`).toBeLessThan(keyTol(posOf(target.slice(2))));
-          expect(dist(at(markOf(tl, target).keys, l.t), l.at), "the receiver is at the label").toBeLessThan(0.1);
-          // A beat: it shows for a while from the catch, then goes.
-          expect(l.until).toBeDefined();
-          expect(l.until as number).toBeGreaterThan(l.t);
-        });
+  const cases: { f: string; leaf: string; target: string; gain: number }[] = FORMATIONS.flatMap((f) => PASS.flatMap((leaf): { f: string; leaf: string; target: string; gain: number }[] => (leaf === "screenPass" ? [...(hasRb(f) ? ["O-RB1"] : []), TARGETS[f] as string].flatMap((target) => [5, -3].map((gain) => ({ f, leaf, target, gain }))) : [3, 14].map((gain) => ({ f, leaf, target: TARGETS[f] as string, gain })))));
+  for (const { f, leaf, target, gain } of cases)
+    it(`${f} ${leaf} to ${target} for ${gain}: one 'Caught' at the DECISIONS catch point, at catch time, where the receiver is`, () => {
+      const e: EvSpec = { formation: f, call: leaf, preset: "nickelCover3", result: "complete", gain, spot: LOS, parts: { passer: "O-QB1", target, receiver: target, tackler: "X-CB1" } };
+      const tl = tlOf(mk(e));
+      const caught = caughtOf(tl);
+      expect(caught).toHaveLength(1);
+      const l = caught[0] as Timeline["labels"][number];
+      const flight = flightOf(tl);
+      expect(flight).toBeDefined();
+      expect(l.t, "at catch time (the flight's end)").toBeCloseTo((flight as { end: number }).end, 6);
+      expect(l.source).toBe("participants.receiver");
+      const want = expectedCatch(e, target);
+      expect(dist(l.at, want), `label at (${(l.at.x - MID_X).toFixed(2)}, ${(l.at.y - LOS).toFixed(2)}), DECISIONS say (${(want.x - MID_X).toFixed(2)}, ${(want.y - LOS).toFixed(2)})`).toBeLessThan(keyTol(posOf(target.slice(2))));
+      expect(dist(at(markOf(tl, target).keys, l.t), l.at), "the receiver is at the label").toBeLessThan(0.1);
+      // A beat: it shows for a while from the catch, then goes.
+      expect(l.until).toBeDefined();
+      expect(l.until as number).toBeGreaterThan(l.t);
+    });
 
   it("every completion over three simulated games: one 'Caught' at the receiver at catch time; none on any other play", () => {
     let n = 0;
