@@ -78,3 +78,46 @@ Intake status: every slot the build draws is REJECT at intake until it has a row
 Team color approach (proposed, needs Joseph): each fictional team gets one designed color in the team data (a schema change, so ask first). Rules: flat; relative luminance between about 0.17 and 0.26, so the swatch is 3:1 or better on both `color.panel` and `color.paper` even without its outline; never the blue or orange-brown hue family of `color.offense` and `color.defense`, so a swatch never reads as a side; checked by the same unit test as the palette. Swatches stay squares (pips and marks are circles).
 
 Also open from this review: DESIGN.md says the M2 build adds a unit test that recomputes the colorblind table. It isn't in packages/ yet. It blocks field sign-off, not the first playtest.
+
+### 2026-11-15, art-director: catch visuals (branch m2/catch-readable, commit 2405cc0)
+
+Reviewed from the code and tokens (packages/app/src/ui/field.ts, tokens.ts, timeline.ts, packages/app/test/catch-readable.test.ts), the draft lines in DESIGN.md, and three before-change screenshots (routes, ball arrives, whistle). No after-screenshots exist, so sizes and timings are judged from the drawing parameters at 1280x720 (about 11.3 px per yard, 14 px marks). Intake paperwork: all four slots have a row in the 2026-11-15 table above (source, license, AI use). That passes.
+
+The problem was real. In the "ball arrives" screenshot the old ball is a brown speck at the receiver that I can't find without knowing where to look.
+
+| slot | verdict | note (DESIGN.md rule) |
+|---|---|---|
+| `ball` | REVISE | See the three changes below. |
+| `path.ball` | ACCEPT | Round ink dots are the playbook convention for the ball's flight and read apart from solid offense routes, dashed defense paths and the dashed first-down line (Shapes: play-path lines). |
+| `mark.ballCarrier` (during the play) | ACCEPT | One job: follow the man with the ball to the tackle. It starts only at the catch or handoff, and the leak tests cover every frame before the throw (Do not let animation show anything the engine did not decide). |
+| `fx.catch` | REVISE | See the two changes below. The pulse itself is accepted as drawn. |
+
+**`ball`: does a highlighter green fit?** No. The two-tone idea is right. The highlighter is the wrong half of it.
+
+- It brings in a material the field doesn't use anywhere else. Every other field color is a pen on paper (Vision: ink X's and O's on a paper field; Palette: every color from the tokens, and none of them is fluorescent). Chartreuse on a small ellipse reads as a tennis ball or a game pickup, not as a mark on a coach's sheet.
+- On paper the fill is 1.2:1, so at gameplay distance and in grayscale the ball is a small ink ring with a light middle: a hollow ellipse about 7.5 by 10 px. That is the same reading as a small O (Shapes: an O is an empty circle; Palette: a grayscale screenshot must still read). The ball is the one object that has to read apart from the O's.
+- It sits near team swatch slot 5 (#8CC85A, light green). Swatches never touch the field, but one green should not mean "ball" on the field and "team" in the top bar (Do not use color alone to carry meaning).
+
+Proposed tokens: the same two-tone build, inverted, using only existing hexes. **`ballFill` = #22272B (ink)** and **`ballEdge` = #F5F2E8 (paper)** as a 1.5 px keyline. That gives a solid ink football with a paper keyline, the way a printed playbook draws the ball. It is the only solid-filled ellipse on the field, so it reads apart from hollow O's, stroked X's and the 4 px goal-post dots in color and in grayscale. The ink fill carries the ball on paper. The paper keyline carries it where it crosses a mark, a route, the line of scrimmage or the carrier ring.
+
+Contrast for the proposal (WCAG 2.x, DESIGN.md's Machado 2009 method; typical / deuteranopia / protanopia / tritanopia). I worked these out by hand. The ink-on-paper and keyline-on-mark figures recompute DESIGN.md's own tables:
+
+- ballFill (ink) on paper: 13.5 / 13.6 / 13.3 / 13.4. On end zone: 11.4 typical (the end zone is a near-neutral cream, so the simulations stay far above 3:1; the test must confirm it).
+- ballEdge (paper keyline) against offense: 6.46 / 6.96 / 5.77 / 5.78. Against defense: 5.41 / 4.79 / 6.71 / 5.44 (the colorblind table in DESIGN.md).
+- ballEdge against ballFill: 13.5 / 13.6 / 13.3 / 13.4.
+- Every figure is at least 3:1 under all four visions. The lowest is the keyline against defense under deuteranopia, 4.79.
+
+Changes (at most three):
+
+1. Set `COLOR.ballFill` to #22272B and `COLOR.ballEdge` to #F5F2E8, and keep `BALL` sizes as they are (6 by 8.5 px plus a 1.5 px keyline, up to 1.6 times in flight; it still fits inside a 14 px O). Change the contrast tests in catch-readable.test.ts to check what touches what: the keyline at least 3:1 against offense and defense, the fill at least 3:1 on paper and end zone, and the fill against the keyline, under all four visions. The pass line stays ink (`path.ball`), so give it its own reference to `COLOR.ink` rather than `ballEdge`. (Palette; Shapes, ball.)
+2. Drop the 120 ms flight trail (`BALL.trailMs`, `BALL.trailPx`). The dotted pass line already runs up to the ball and shows its direction, so the trail repeats that job. With an ink ball it would also join the ball into a tadpole shape instead of a clean ellipse (Do: every detail has a job you can say in one sentence).
+3. Retire `color.ball` (#7A4A1E) from tokens.ts and the DESIGN.md palette once 1 is in. Nothing draws it. (Palette: every color in the game comes from these tokens, so an unused token is noise in the source of truth.)
+
+**`fx.catch`.** The pulse is right: a flat ink stroke that starts 5 px wider and 4 px thick and settles into the 2 px carrier ring over 400 ms. It reads as "this man has it now". It is a contracting stroke, not a burst or a glow (Banned looks: glows), and it ends as the existing ring, so it adds no new shape. 900 ms for "Caught" is right next to Standout's 0.8 s and is long enough to read at 1x. Keep both values.
+
+Changes (at most three):
+
+1. Move "Caught" off the receiver's path. The label is drawn about 8 to 30 px above the catch point, on an opaque paper box, after the marks. The offense always runs up, so the receiver runs through that box within about 200 to 450 ms of the catch, exactly while his pulse plays, and his O and ring are hidden behind it. Only the ball shows, floating on a label (Spacing: marks themselves are never hidden). Put "Caught" below the catch point (toward the line of scrimmage, the side he runs away from) at the same gap. If a mark would still sit under the box, move the label along the stack rule rather than covering the mark.
+2. A stacked label keeps the slot it got when it appeared. With today's per-frame stacking, a catch in the end zone shows "Caught", then "Touchdown" stacked above it, and when "Caught" expires at 900 ms "Touchdown" drops 22 px. A label that moves while you read it breaks the beat (Motion: key moments hold for a short beat so they read at game speed).
+
+Before this moves out of draft: after-screenshots at 1280x720 of a short completion, a deep completion, a catch in the end zone and an interception return, in color, grayscale and the three simulations, at 1x and 2x. The figures above are computed. The same rule as field sign-off applies: computed is necessary, not sufficient. Once the ball and `fx.catch` changes are in, the DESIGN.md lines marked "draft, pending art-director" for the ball, `path.ball`, `mark.ballCarrier` and `fx.catch` should be rewritten to the accepted values and the draft markers removed. That edit needs to say what changed and why.
