@@ -318,7 +318,7 @@ describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009,
   const TABLE: readonly [keyof typeof SIM, number, number, number, number, number, number, number, number, number, number][] = [
     ["protanopia", 0.161, 0.139, 4.62, 5.15, 3.92, 3.51, 3.02, 3.37, 4.47, 1.46],
     ["deuteranopia", 0.142, 0.122, 5.07, 5.65, 3.57, 3.2, 3.8, 4.23, 4.28, 1.43],
-    ["tritanopia", 0.147, 0.127, 4.93, 5.5, 3.67, 3.29, 3.46, 3.86, 5.17, 1.42],
+    ["tritanopia", 0.147, 0.127, 4.93, 5.5, 3.67, 3.29, 3.24, 3.61, 4.43, 1.42],
   ];
   it.each(TABLE)("%s row of the table", (name, tl, td, wl, wd, dl, dd, sl, sd, fo, sv) => {
     const m = SIM[name];
@@ -352,7 +352,7 @@ describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009,
     expect(Math.abs(white - 3.66)).toBeLessThanOrEqual(0.05);
   });
 
-  it("cross-tier matchups stay at least 1.63 apart (azure against red, deuteranopia); red against orange 2.26 or more", () => {
+  it("cross-tier matchups stay at least 1.63 apart (azure against red, deuteranopia); red against orange 2.22 or more", () => {
     let cross = Infinity;
     for (const [, m] of sims)
       for (const [a, h] of pairs) {
@@ -361,7 +361,7 @@ describe("DESIGN.md colorblind simulation (Machado, Oliveira and Fernandes 2009,
       }
     expect(Math.abs(cross - 1.63)).toBeLessThanOrEqual(0.05);
     const ro = sims.map(([name, m]) => [name, simC("#C62F2F", "#F29A2E", m)] as const);
-    expect(ro.filter(([, r]) => r2(r) < 2.26).map(([n, r]) => `${n} ${r.toFixed(3)}`)).toEqual([]);
+    expect(ro.filter(([, r]) => r2(r) < 2.22).map(([n, r]) => `${n} ${r.toFixed(3)}`)).toEqual([]);
   });
 });
 

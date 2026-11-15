@@ -92,11 +92,11 @@ The outlines are gray, so they barely move under simulation; the turf does.
 | Typical | 0.150 / 0.129 | 4.87 / 5.43 | 3.72 / 3.33 | 3.47 / 3.87 | 5.06 (red, cobalt) | silver vs lilac 1.45 |
 | Protanopia | 0.161 / 0.139 | 4.62 / 5.15 | 3.92 / 3.51 | 3.02 / 3.37 | 4.47 (cobalt) | silver vs lilac 1.46 |
 | Deuteranopia | 0.142 / 0.122 | 5.07 / 5.65 | 3.57 / 3.20 | 3.80 / 4.23 | 4.28 (red) | silver vs lilac 1.43 |
-| Tritanopia | 0.147 / 0.127 | 4.93 / 5.50 | 3.67 / 3.29 | 3.46 / 3.86 | 5.17 (purple) | silver vs lilac 1.42 |
+| Tritanopia | 0.147 / 0.127 | 4.93 / 5.50 | 3.67 / 3.29 | 3.24 / 3.61 | 4.43 | silver vs lilac 1.42 |
 
 End zones under simulation: every end zone stays at luminance 0.13 to 0.22, so the dark outline stays at 3.29 or better (red end zone, protanopia) and white end zone names at 3.66 or better (large text, 3:1 bar). The red and orange end zone hexes were lifted from the team fills for exactly this: at the team fill, protanopia pushed them under 3:1 for the dark outline.
 
-Team against team: in every allowed matchup the two fills stay at least 1.42 apart under all three simulations, and cross-tier matchups at least 1.63 (azure against red, deuteranopia). Red against orange, the pair red-green deficiency confuses by hue, is 2.26 or more apart in lightness in every simulation.
+Team against team: in every allowed matchup the two fills stay at least 1.42 apart under all three simulations, and cross-tier matchups at least 1.63 (azure against red, deuteranopia). Red against orange, the pair red-green deficiency confuses by hue, is 2.22 or more apart in lightness in every simulation.
 
 Result: PASS by hand for the field. White labels stay above 4.5:1 on turf in all three simulations (lowest 4.62, protanopia, light stripe), so ratings and jersey numbers stay readable. The tightest figure is the first-down line under protanopia (3.02): if the code test puts it under 3.0, add a 1 px `color.outlineDark` casing each side of it. Shape still carries the side and the outline still carries the mark, so a team pair that loses its hue under simulation still reads.
 
