@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayEvent } from "../src/engine/types";
 import { fnv1a, hashUnit, stratify } from "../src/ui/natural";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
-import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
+import { at, timeline, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
 import { ALL_FIXTURES, COMPLETE, RUN, SACK } from "./fixtures";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
@@ -65,7 +65,6 @@ const natOf = (m: TLMark): NonNullable<TLMark["nat"]> => {
   return m.nat;
 };
 const topOf = (m: TLMark): number => natOf(m).top / natOf(m).k;
-const inIv = (t: number, iv: readonly (readonly [number, number])[]): boolean => iv.some(([a, b]) => t >= a - 1e-9 && t <= b + 1e-9);
 const demandedAt = (m: TLMark, t: number): { mean: number } | undefined => natOf(m).demanded.find((d) => t >= d.t0 - 1e-9 && t <= d.t1 + 1e-9);
 const label = (name: string, m: TLMark): string => `${name} ${m.side}${m.slot}`;
 
