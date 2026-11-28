@@ -5,6 +5,7 @@
 
 import type { OnField, PlayResult } from "@clipboard-football/shared";
 import { onFieldSlots, type Participants, type PlayEvent, type Snapshot } from "../src/engine/types";
+import { FAR_TACKLER } from "./far-tackler.fixture";
 
 const slots = (prefix: string, spec: readonly [string, number][]): Record<string, string[]> =>
   Object.fromEntries(spec.map(([pos, n]) => [pos, Array.from({ length: n }, (_, i) => `${prefix}-${pos}${i + 1}`)]));
@@ -185,6 +186,8 @@ export const ALL_FIXTURES: Readonly<Record<string, PlayEvent>> = {
   KNEEL,
   UNNAMED_COMPLETE,
   STANDOUT_RUN,
+  // docs/specs/m2-plausible-tackler.md 2.1: seed 1 play 97, frozen before Milestone 1.
+  FAR_TACKLER,
 };
 
 /** Names and numbers for every fixture player. */

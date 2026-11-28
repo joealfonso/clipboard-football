@@ -102,6 +102,47 @@ export interface ParticipantTilt {
   readonly coef: number;
 }
 
+/** Slot -> yards from the middle of the field in the snapping or kicking team's frame; negative is its left. */
+export type SlotXs = Readonly<Record<string, number>>;
+
+/** Where every slot lines up across the field: the x of data/ui/templates.json's alignment tables, same keys (a test holds them equal). */
+export interface LateralAlignment {
+  readonly offense: Readonly<Record<string, SlotXs>>;
+  readonly kick: Readonly<Record<string, SlotXs>>;
+  /** By package; a preset in presetAlignment lists its own eleven. */
+  readonly defense: Readonly<Record<string, SlotXs>>;
+  readonly presetAlignment: Readonly<Record<string, SlotXs>>;
+  /** The unit facing a kick unit. */
+  readonly returnUnits: Readonly<Record<string, SlotXs>>;
+}
+
+/** Where the ball goes across the field, by kind of play (same frame). Where the animation puts it. */
+export interface BallPoint {
+  /** Formation -> the side an outside run goes to: -1 left, 1 right. */
+  readonly strong: Readonly<Record<string, -1 | 1>>;
+  /** Run leaf -> yards toward the strong side; a run the QB carries uses qbRun. */
+  readonly run: Readonly<Record<string, number>>;
+  readonly qbRun: number;
+  readonly scramble: number;
+  readonly sack: number;
+  readonly interception: number;
+  readonly kickoff: number;
+  readonly punt: number;
+  /** Formation -> pass leaf -> target slot -> the catch. */
+  readonly completion: Readonly<Record<string, Readonly<Record<string, SlotXs>>>>;
+}
+
+/** Kinds of play the distance weight is set for: a back's run by its leaf, any run the QB carries, and return, a tackle after a turnover. */
+export const REACH_KINDS = ["insideRun", "outsideRun", "qbRun", "scramble", "completion", "return", "kickoff", "punt"] as const;
+export type ReachKind = (typeof REACH_KINDS)[number];
+
+export interface Reach {
+  /** A tackler's weight falls by e for every this many yards between his alignment and the ball. */
+  readonly scaleYards: number;
+  /** Drawn class ("*" for any other) -> position -> factor that keeps the position's share of the tackles near its designed one (default 1). */
+  readonly positionWeights: Readonly<Record<string, PositionShares>>;
+}
+
 /** data/engine/participants.json (designed). docs/MODEL.md, "Who made the play". */
 export interface ParticipantsConfig {
   readonly schemaVersion: number;
@@ -119,6 +160,10 @@ export interface ParticipantsConfig {
   readonly noTarget: readonly string[];
   /** Penalty id -> the positions that may commit it, by the side that fouled. */
   readonly foulers: Readonly<Record<string, Readonly<Partial<Record<"offense" | "defense", readonly Position[]>>>>>;
+  readonly alignment: LateralAlignment;
+  readonly ballPoint: BallPoint;
+  /** The distance weight of the tackler-type roles, by kind of play. */
+  readonly reach: Readonly<Record<ReachKind, Reach>>;
 }
 
 // ---------------------------------------------------------------- designed: standout plays (M2 F)

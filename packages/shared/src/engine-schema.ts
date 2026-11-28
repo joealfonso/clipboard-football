@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import type { CallerData } from "./caller";
-import { BASE_RATINGS, jerseyNumberAllowed, PLAYER_SCHEMA_VERSION, POSITION_SKILLS, POSITIONS, TRACE_FIELDS } from "./engine";
+import { BASE_RATINGS, jerseyNumberAllowed, PLAYER_SCHEMA_VERSION, POSITION_SKILLS, POSITIONS, REACH_KINDS, TRACE_FIELDS } from "./engine";
 import type {
   BaselinePenalties,
   BaselineScrimmage,
@@ -18,6 +18,7 @@ import type {
   ParticipantsConfig,
   Personnel,
   Player,
+  ReachKind,
   StandoutsConfig,
   RatingsConfig,
   TeamPool,
@@ -378,9 +379,19 @@ export const PARTICIPANT_CONFIG_ROLES = [
   "ballCarrier", "target", "tackler", "returnTackler", "coverageTackler", "sacker", "interceptor", "fumbleForcer", "defenseRecoverer", "offenseRecoverer", "returner",
 ] as const;
 
+// Plausible tackler (docs/specs/m2-plausible-tackler.md): alignments, ball points and the distance weight.
+// Limits that keep the draw well defined (not balance): yards from the middle of a field 53.3 yd
+// wide, with a margin, and weights exp(-distance / scale) can't take to zero or infinity.
+const lateral = z.number().min(-30).max(30);
+const slotXs = z.record(z.string(), lateral);
+const reach = z.strictObject({
+  scaleYards: z.number().min(0.5).max(100),
+  positionWeights: z.record(z.string(), z.partialRecord(position, z.number().min(0.001).max(1000))),
+});
+
 export const participantsSchema = z
   .strictObject({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(2),
     designed: z.literal(true),
     note: z.string().optional(),
     center: z.number(),
@@ -391,6 +402,25 @@ export const participantsSchema = z
     tilts: z.array(z.strictObject({ role: z.string(), classes: z.array(z.string()).min(1), rating: z.string(), coef: z.number() })),
     noTarget: z.array(z.string()),
     foulers: z.record(z.string(), z.strictObject({ offense: z.array(position).min(1).optional(), defense: z.array(position).min(1).optional() })),
+    alignment: z.strictObject({
+      offense: z.record(z.string(), slotXs),
+      kick: z.record(z.string(), slotXs),
+      defense: z.record(z.string(), slotXs),
+      presetAlignment: z.record(z.string(), slotXs),
+      returnUnits: z.record(z.string(), slotXs),
+    }),
+    ballPoint: z.strictObject({
+      strong: z.record(z.string(), z.union([z.literal(-1), z.literal(1)])),
+      run: slotXs,
+      qbRun: lateral,
+      scramble: lateral,
+      sack: lateral,
+      interception: lateral,
+      kickoff: lateral,
+      punt: lateral,
+      completion: z.record(z.string(), z.record(z.string(), slotXs)),
+    }),
+    reach: z.strictObject(Object.fromEntries(REACH_KINDS.map((k) => [k, reach])) as Record<(typeof REACH_KINDS)[number], typeof reach>),
   })
   .superRefine((p, ctx) => {
     for (const r of PARTICIPANT_CONFIG_ROLES) if (!(r in p.roles)) ctx.addIssue({ code: "custom", message: `participants.json has no role ${r}` });
@@ -401,6 +431,73 @@ export const participantsSchema = z
     for (const [kind, unit] of Object.entries(p.receivingUnit)) if (!(unit in p.returnUnits)) ctx.addIssue({ code: "custom", message: `${kind} uses unknown return unit ${unit}` });
     for (const t of p.tilts) if (!(t.role in p.roles)) ctx.addIssue({ code: "custom", message: `tilt on unknown role ${t.role}` });
   });
+
+/** Slot names in order from personnel counts (QB1, RB1, ...). */
+function slotNames(s: Readonly<Partial<Record<string, number>>>): string[] {
+  return POSITIONS.flatMap((pos) => Array.from({ length: s[pos] ?? 0 }, (_, i) => `${pos}${i + 1}`));
+}
+
+/**
+ * participants.json on its own and against personnel.json: every slot any unit puts on the field
+ * has an alignment (and no other slot has), every formation, run call and pass target has a ball
+ * point, and every class weighted is one the kind can draw. Every problem names the file.
+ */
+export function parseParticipantsConfig(
+  v: unknown,
+  personnel: Pick<Personnel, "offense" | "kick" | "packages" | "presetPackage">,
+  classes: Readonly<Record<"run" | "pass" | "punt" | "kickoff", readonly string[]>>,
+): ParticipantsConfig {
+  const r = participantsSchema.safeParse(v);
+  const named = (message: string): string => (message.startsWith("participants.json") ? message : `participants.json: ${message}`);
+  if (!r.success) throw new z.ZodError(r.error.issues.map((i) => ({ ...i, message: named(i.message) })));
+  const p = r.data as unknown as ParticipantsConfig;
+  const bad: { path: string[]; message: string }[] = [];
+  const same = (path: string[], have: Readonly<Record<string, unknown>> | undefined, want: readonly string[]): void => {
+    for (const k of want) if (have?.[k] === undefined) bad.push({ path, message: `participants.json ${path.join(".")} has no ${k}` });
+    for (const k of Object.keys(have ?? {})) if (!want.includes(k)) bad.push({ path, message: `participants.json ${path.join(".")} has an unknown ${k}` });
+  };
+  const A = p.alignment;
+  const B = p.ballPoint;
+  for (const [g, units] of [["offense", personnel.offense], ["kick", personnel.kick], ["defense", personnel.packages]] as const) {
+    same(["alignment", g], A[g], Object.keys(units));
+    for (const [u, s] of Object.entries(units)) same(["alignment", g, u], A[g][u], slotNames(s));
+  }
+  // A package's only preset lines up as the package; where presets share one, each lists its own eleven.
+  const sharing = Object.entries(personnel.presetPackage).filter(([, pkg]) => Object.values(personnel.presetPackage).filter((x) => x === pkg).length > 1);
+  same(["alignment", "presetAlignment"], A.presetAlignment, sharing.map(([preset]) => preset));
+  for (const [preset, pkg] of sharing) same(["alignment", "presetAlignment", preset], A.presetAlignment[preset], slotNames(personnel.packages[pkg] ?? {}));
+  const drawn: Readonly<Record<ReachKind, readonly string[]>> = {
+    insideRun: classes.run,
+    outsideRun: classes.run,
+    qbRun: classes.run,
+    scramble: classes.pass,
+    completion: classes.pass,
+    return: [...classes.run, ...classes.pass],
+    kickoff: classes.kickoff,
+    punt: classes.punt,
+  };
+  for (const k of REACH_KINDS)
+    for (const c of Object.keys(p.reach[k].positionWeights))
+      if (c !== "*" && !drawn[k].includes(c)) bad.push({ path: ["reach", k, "positionWeights"], message: `participants.json reach.${k}.positionWeights has an unknown class ${c}` });
+  for (const [kind, unit] of Object.entries(p.receivingUnit)) if (kind in personnel.kick) same(["alignment", "returnUnits", kind], A.returnUnits[kind], slotNames(p.returnUnits[unit] ?? {}));
+  for (const [leaf, s] of Object.entries(p.roles["ballCarrier"]?.byLeaf ?? {})) {
+    const back = Object.entries(s).some(([pos, v]) => pos !== "QB" && v > 0);
+    if (back && !(leaf in p.reach)) bad.push({ path: ["reach"], message: `participants.json reach has no ${leaf}` });
+  }
+  const formations = Object.keys(personnel.offense);
+  const targets = Object.keys(p.roles["target"]?.byLeaf ?? {});
+  same(["ballPoint", "run"], B.run, Object.keys(p.roles["ballCarrier"]?.byLeaf ?? {}));
+  same(["ballPoint", "strong"], B.strong, formations);
+  same(["ballPoint", "completion"], B.completion, formations);
+  const able = (pos: string): boolean => Object.values(p.roles["target"]?.byLeaf ?? {}).some((s) => ((s as Record<string, number>)[pos] ?? 0) > 0);
+  for (const f of formations) {
+    same(["ballPoint", "completion", f], B.completion[f], targets);
+    const slots = slotNames(personnel.offense[f] ?? {}).filter((s) => able(s.replace(/\d+$/, "")));
+    for (const leaf of targets) same(["ballPoint", "completion", f, leaf], B.completion[f]?.[leaf], slots);
+  }
+  if (bad.length > 0) throw new z.ZodError(bad.map((b) => ({ code: "custom" as const, path: b.path, message: b.message, input: undefined })));
+  return p;
+}
 
 // ---------------------------------------------------------------- M2 F: standout plays
 
@@ -478,19 +575,24 @@ export interface EngineFiles {
 
 /** Validates every engine file. `rules` and `caller` come from their own parsers. */
 export function parseEngineData(files: EngineFiles, rules: RuleSet, caller: CallerData): EngineData {
+  const personnel = personnelSchema.parse(files.personnel) as unknown as Personnel;
+  const scrimmage = baselineScrimmageSchema.parse(files.scrimmage) as unknown as BaselineScrimmage;
+  const special = baselineSpecialSchema.parse(files.special) as unknown as BaselineSpecial;
+  const kickoff = kickoffSchema.parse(files.kickoff) as unknown as KickoffTable;
+  const classesOf = (family: string): readonly string[] => scrimmage.families[family]?.classes ?? [];
   return {
     rules,
     caller,
     config: engineConfigSchema.parse(files.config) as unknown as EngineConfig,
-    scrimmage: baselineScrimmageSchema.parse(files.scrimmage) as unknown as BaselineScrimmage,
-    special: baselineSpecialSchema.parse(files.special) as unknown as BaselineSpecial,
+    scrimmage,
+    special,
     penalties: baselinePenaltiesSchema.parse(files.penalties) as unknown as BaselinePenalties,
-    kickoff: kickoffSchema.parse(files.kickoff) as unknown as KickoffTable,
+    kickoff,
     matchup: matchupCenteredSchema.parse(files.matchup) as unknown as MatchupCentered,
-    personnel: personnelSchema.parse(files.personnel) as unknown as Personnel,
-    participants: participantsSchema.parse(files.participants) as unknown as ParticipantsConfig,
+    personnel,
+    participants: parseParticipantsConfig(files.participants, personnel, { run: classesOf("run"), pass: classesOf("pass"), punt: special.punts.classes, kickoff: kickoff.kickoff.classes }),
     closeCalls: closeCallRatesSchema.parse(files.closeCalls) as unknown as CloseCallRates,
-    standouts: checkStandoutClasses(standoutsSchema.parse(files.standouts) as unknown as StandoutsConfig, baselineScrimmageSchema.parse(files.scrimmage) as unknown as BaselineScrimmage),
+    standouts: checkStandoutClasses(standoutsSchema.parse(files.standouts) as unknown as StandoutsConfig, scrimmage),
     ratings: ratingsSchema.parse(files.ratings) as unknown as RatingsConfig,
     distributions: distributionsSchema.parse(files.distributions) as unknown as Distributions,
     names: namesSchema.parse(files.names) as Names,

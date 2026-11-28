@@ -21,7 +21,7 @@ import type { GameState } from "../game/types";
 import type { Rng } from "../rng";
 import { applyEffect, leagueMeans, type Field } from "./effects";
 import { fail } from "./errors";
-import { createCredit, creditStream, type Unit } from "./participants";
+import { createCredit, creditStream, type Look, type Unit } from "./participants";
 import { cardsOf, standoutsFor, type Applied, type CardLookup } from "./standouts";
 import { altParticipants, markCloseCall, reviewStream } from "./closecalls";
 import { onField } from "./players";
@@ -196,6 +196,8 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
     readonly leaf: string;
     readonly receiving: { readonly name: string; readonly unit: Unit } | null;
     readonly credit: Rng;
+    /** Plausible tackler: how both sides lined up, for the tackler credit. */
+    readonly look: Look;
     /** M2 F: card ratings, and the standout kinds applied to this play's class draw. */
     readonly card: CardLookup;
     readonly applied: Applied[];
@@ -350,7 +352,7 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
     // M2 F: a kind that raised the drawn class, with elites on the field, leans the credit to them.
     const hit = ctx.applied.find((a) => a.kind.class === cls && a.elites.length > 0);
     const boost = hit === undefined ? undefined : { role: hit.kind.role, weights: new Map(hit.elites.map((e) => [e.player.id, hit.kind.multiplier])) };
-    const cr = credit({ play, cls, leaf: ctx.leaf, offense: ctx.offense, defense: ctx.receiving?.unit ?? ctx.defense, unit: ctx.receiving?.name ?? null, ...(boost === undefined ? {} : { boost }) }, ctx.credit);
+    const cr = credit({ play, cls, leaf: ctx.leaf, offense: ctx.offense, defense: ctx.receiving?.unit ?? ctx.defense, unit: ctx.receiving?.name ?? null, look: ctx.look, ...(boost === undefined ? {} : { boost }) }, ctx.credit);
     for (const e of cr.trace) ctx.trace.push(e);
     // A standout candidate (F3): the factor applied and above 1, its class drawn, and the elite player
     // credited with the role. Whether it is a standout is the loop's call, once the play stands or
@@ -1030,7 +1032,7 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
       const unitName = offGroup === "kick" ? data.participants.receivingUnit[leaf] : undefined;
       const rs = unitName === undefined ? undefined : data.participants.returnUnits[unitName];
       const receiving = unitName === undefined || rs === undefined ? null : { name: unitName, unit: onField(defPool, rs, unitName) };
-      return { state, rng, trace: [], offense: onField(offPool, os, offSlots), defense: onField(defPool, ds, pkg), preSnapScale, leaf, receiving, credit: creditRng, card, applied: [], review: reviewRng };
+      return { state, rng, trace: [], offense: onField(offPool, os, offSlots), defense: onField(defPool, ds, pkg), preSnapScale, leaf, receiving, credit: creditRng, look: { offense: offSlots, package: pkg, preset: offGroup === "offense" ? defenseCall : null }, card, applied: [], review: reviewRng };
     };
     const needDefense = (): { preset: string; pkg: string } => {
       if (defenseCall === null) return fail("missingDefenseCall", `${call} needs a defensive preset`);

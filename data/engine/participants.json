@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "designed": true,
-  "note": "M2 milestone B (designed): who made each play. resolvePlay draws the outcome first, exactly as before, then credits players from a separate per-play stream (engine/participants.ts), so no outcome changes. A role's candidates are the on-field players of the side named; each position gets its share for the role (by leaf, by drawn class, or flat), split across that position's on-field slots by slotWeights (designed depth: the first WR is the first read), and each player's weight is then multiplied by exp(coef x (rating - center)) for every tilt that matches the role and the drawn class (a player without that rating is at the center). Positions with no player on the field drop out and the rest renormalize; when none is left the role's fallback positions are used. returnUnits are the receiving team's units on kickoffs and punts, for the on-field record only: the engine's rating effects still read the defense package they read in M1 (no outcome change). Shares and tilts are designed, not fitted; docs/MODEL.md (Who made the play) and docs/DECISIONS.md (M2).",
+  "note": "M2 milestone B (designed): who made each play. resolvePlay draws the outcome first, exactly as before, then credits players from a separate per-play stream (engine/participants.ts), so no outcome changes. A role's candidates are the on-field players of the side named; each position gets its share for the role (by leaf, by drawn class, or flat), split across that position's on-field slots by slotWeights (designed depth: the first WR is the first read), and each player's weight is then multiplied by exp(coef x (rating - center)) for every tilt that matches the role and the drawn class (a player without that rating is at the center). Positions with no player on the field drop out and the rest renormalize; when none is left the role's fallback positions are used. returnUnits are the receiving team's units on kickoffs and punts, for the on-field record only: the engine's rating effects still read the defense package they read in M1 (no outcome change). The tackler roles (tackler, returnTackler, coverageTackler) are also weighted by reach: each player's weight is multiplied by positionWeights[drawn class, or *][position] x exp(-distance / scaleYards), where distance is the yards across the field between his alignment and the ball point for the kind of play. alignment is the x of data/ui/templates.json's tables (a test holds them equal), and ballPoint.completion is the median catch x the animation draws for each formation, pass and target slot, to 0.5 yd. Shares, tilts and the distance weight are designed, not fitted; docs/MODEL.md (Who made the play) and docs/DECISIONS.md (M2).",
   "center": 65,
   "returnUnits": {
     "kickoffReturn": { "RB": 1, "WR": 2, "TE": 2, "LB": 3, "CB": 2, "S": 1 },
@@ -112,5 +112,163 @@
     "unnecessaryRoughnessDeadBall": { "offense": ["OL", "TE", "WR", "RB", "QB"], "defense": ["DL", "LB", "CB", "S"] },
     "kickoffIllegalFormation": { "offense": ["LB", "S", "CB"] },
     "returnTeamIllegalBlock": { "defense": ["RB", "WR", "TE", "LB", "CB", "S", "DL"] }
+  },
+  "alignment": {
+    "offense": {
+      "shotgun": { "QB1": 0, "RB1": -2, "WR1": -21, "WR2": 21, "WR3": 14, "TE1": -6, "OL1": -4, "OL2": -2, "OL3": 0, "OL4": 2, "OL5": 4 },
+      "underCenter": { "QB1": 0, "RB1": 0, "WR1": -21, "WR2": 21, "TE1": -6, "TE2": 6, "OL1": -4, "OL2": -2, "OL3": 0, "OL4": 2, "OL5": 4 },
+      "pistol": { "QB1": 0, "RB1": 0, "WR1": -21, "WR2": 21, "WR3": -14, "TE1": 6, "OL1": -4, "OL2": -2, "OL3": 0, "OL4": 2, "OL5": 4 },
+      "empty": { "QB1": 0, "WR1": -21, "WR2": 21, "WR3": -14, "WR4": 14, "TE1": -6, "OL1": -4, "OL2": -2, "OL3": 0, "OL4": 2, "OL5": 4 },
+      "heavy": { "QB1": 0, "RB1": 0, "TE1": -7, "TE2": 7, "TE3": 9, "OL1": -5, "OL2": -3, "OL3": -1, "OL4": 1, "OL5": 3, "OL6": 5 }
+    },
+    "kick": {
+      "punt": { "P1": 0, "S1": 0, "OL1": -4, "OL2": -2, "OL3": 0, "OL4": 2, "OL5": 4, "LB1": -6, "LB2": 6, "TE1": -22, "TE2": 22 },
+      "fieldGoal": { "K1": -1.5, "P1": 0, "OL1": -5, "OL2": -3, "OL3": -1, "OL4": 1, "OL5": 3, "OL6": 5, "TE1": -7, "TE2": 7, "TE3": -9 },
+      "extraPoint": { "K1": -1.5, "P1": 0, "OL1": -5, "OL2": -3, "OL3": -1, "OL4": 1, "OL5": 3, "OL6": 5, "TE1": -7, "TE2": 7, "TE3": -9 },
+      "kickoff": { "K1": 0, "LB1": -20, "LB2": -15, "LB3": -10, "LB4": -5, "S1": 5, "S2": 10, "S3": 15, "CB1": -24, "CB2": 20, "CB3": 24 }
+    },
+    "defense": {
+      "base": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -4, "LB2": 0, "LB3": 4, "CB1": -21, "CB2": 21, "S1": -9, "S2": 9 },
+      "nickel": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": -9, "S2": 9 },
+      "dime": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": 0, "CB1": -21, "CB2": 21, "CB3": 14, "CB4": -14, "S1": -9, "S2": 9 },
+      "goalLine": { "DL1": -6, "DL2": -3, "DL3": 0, "DL4": 3, "DL5": 6, "LB1": -4.5, "LB2": 0, "LB3": 4.5, "CB1": -18, "CB2": 18, "S1": 0 },
+      "prevent": { "DL1": -3, "DL2": 0, "DL3": 3, "LB1": 0, "CB1": -21, "CB2": 21, "CB3": -10, "CB4": 10, "S1": -12, "S2": 0, "S3": 12 }
+    },
+    "presetAlignment": {
+      "baseCover2": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -4, "LB2": 0, "LB3": 4, "CB1": -21, "CB2": 21, "S1": -11, "S2": 11 },
+      "nickelCover2": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": -11, "S2": 11 },
+      "nickel2Man": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": -11, "S2": 11 },
+      "nickelCover4": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": -9, "S2": 9 },
+      "dimeCover4": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": 0, "CB1": -21, "CB2": 21, "CB3": 14, "CB4": -14, "S1": -9, "S2": 9 },
+      "nickelCover1Blitz": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": 0, "S2": 5 },
+      "runStuff": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -4, "LB2": 0, "LB3": 4, "CB1": -21, "CB2": 21, "S1": 0, "S2": 6 },
+      "dimeCover0Blitz": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": 0, "CB1": -21, "CB2": 21, "CB3": 14, "CB4": -14, "S1": -6, "S2": 6 },
+      "baseCover3": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -4, "LB2": 0, "LB3": 4, "CB1": -21, "CB2": 21, "S1": -7, "S2": 7 },
+      "nickelCover3": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": -7, "S2": 7 },
+      "nickelCover1": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -2.5, "LB2": 2.5, "CB1": -21, "CB2": 21, "CB3": 14, "S1": -7, "S2": 7 }
+    },
+    "returnUnits": {
+      "kickoff": { "RB1": -3, "WR1": 3, "WR2": 0, "TE1": -8, "TE2": 8, "LB1": -14, "LB2": 0, "LB3": 14, "CB1": -20, "CB2": 20, "S1": 0 },
+      "punt": { "WR1": 0, "DL1": -3, "DL2": 0, "DL3": 3, "LB1": -7, "LB2": 7, "LB3": 0, "CB1": -21, "CB2": 21, "CB3": -12, "S1": 6 },
+      "fieldGoal": { "DL1": -5, "DL2": -1.8, "DL3": 1.8, "DL4": 5, "LB1": -4, "LB2": 0, "LB3": 4, "CB1": -9, "CB2": 9, "S1": -3, "S2": 3 }
+    }
+  },
+  "ballPoint": {
+    "strong": { "shotgun": -1, "underCenter": 1, "pistol": 1, "empty": -1, "heavy": 1 },
+    "run": { "insideRun": 0, "outsideRun": 9, "qbSneak": 0 },
+    "qbRun": 0,
+    "scramble": 0,
+    "sack": 0,
+    "interception": 0,
+    "kickoff": 0,
+    "punt": 0,
+    "completion": {
+      "shotgun": {
+        "shortPass": { "RB1": 5, "WR1": -17.5, "WR2": 21, "WR3": 20, "TE1": -12.5 },
+        "intermediatePass": { "RB1": 3, "WR1": -14, "WR2": 21.5, "WR3": 5, "TE1": -6 },
+        "deepPass": { "RB1": -4, "WR1": -22.5, "WR2": 13, "WR3": 3.5, "TE1": -4.5 },
+        "screenPass": { "RB1": -6.5, "WR1": -21, "WR2": 22, "WR3": 12.5, "TE1": -9 },
+        "playAction": { "RB1": -5, "WR1": -14.5, "WR2": 22, "WR3": 19.5, "TE1": 7 }
+      },
+      "underCenter": {
+        "shortPass": { "RB1": -6.5, "WR1": -21, "WR2": 17.5, "TE1": -9.5, "TE2": 14.5 },
+        "intermediatePass": { "RB1": -5, "WR1": -21.5, "WR2": 14.5, "TE1": 2, "TE2": 6 },
+        "deepPass": { "RB1": 2, "WR1": -12.5, "WR2": 22.5, "TE1": -7.5, "TE2": 4.5 },
+        "screenPass": { "RB1": 4.5, "WR1": -22, "WR2": 21, "TE1": -5.5, "TE2": 9 },
+        "playAction": { "RB1": 3, "WR1": -22, "WR2": 14, "TE1": -10.5, "TE2": -8 }
+      },
+      "pistol": {
+        "shortPass": { "RB1": -6.5, "WR1": -21, "WR2": 17.5, "WR3": -19.5, "TE1": 13.5 },
+        "intermediatePass": { "RB1": -5, "WR1": -21.5, "WR2": 14, "WR3": -4.5, "TE1": 6 },
+        "deepPass": { "RB1": 2, "WR1": -12.5, "WR2": 22.5, "WR3": -3.5, "TE1": 4.5 },
+        "screenPass": { "RB1": 4.5, "WR1": -22, "WR2": 21, "WR3": -13, "TE1": 9 },
+        "playAction": { "RB1": 3, "WR1": -22, "WR2": 14, "WR3": -19.5, "TE1": -7.5 }
+      },
+      "empty": {
+        "shortPass": { "WR1": -17.5, "WR2": 21, "WR3": -23.5, "WR4": 19, "TE1": -7.5 },
+        "intermediatePass": { "WR1": -14, "WR2": 21.5, "WR3": -13.5, "WR4": 4.5, "TE1": 7 },
+        "deepPass": { "WR1": -22.5, "WR2": 12.5, "WR3": -5.5, "WR4": 3.5, "TE1": -4.5 },
+        "screenPass": { "WR1": -21, "WR2": 22, "WR3": -19, "WR4": 13, "TE1": -8.5 },
+        "playAction": { "WR1": -10.5, "WR2": 22.5, "WR3": 0.5, "WR4": 22, "TE1": 0 }
+      },
+      "heavy": {
+        "shortPass": { "RB1": -6.5, "TE1": -7, "TE2": 15, "TE3": 5.5 },
+        "intermediatePass": { "RB1": -5, "TE1": -7.5, "TE2": 7, "TE3": 5 },
+        "deepPass": { "RB1": 2, "TE1": -9, "TE2": 5.5, "TE3": 10.5 },
+        "screenPass": { "RB1": 4.5, "TE1": -8.5, "TE2": 10, "TE3": 9 },
+        "playAction": { "RB1": 3, "TE1": -8.5, "TE2": -6.5, "TE3": 1.5 }
+      }
+    }
+  },
+  "reach": {
+    "insideRun": {
+      "scaleYards": 3,
+      "positionWeights": {
+        "loss": { "LB": 0.68, "CB": 51, "S": 0.79 },
+        "r1_3": { "DL": 1.5, "CB": 71, "S": 1.4 },
+        "r4_9": { "DL": 1.6, "CB": 110, "S": 1.9 },
+        "r10_19": { "DL": 0.55, "LB": 0.27, "CB": 36 },
+        "r20": { "LB": 0.23, "CB": 37 },
+        "*": { "DL": 1.4, "CB": 120, "S": 2.9 }
+      }
+    },
+    "outsideRun": {
+      "scaleYards": 3,
+      "positionWeights": {
+        "loss": { "DL": 0.68, "CB": 0.88, "S": 0.48 },
+        "r1_3": { "DL": 0.66, "CB": 0.85, "S": 0.4 },
+        "r4_9": { "DL": 0.61, "CB": 1.1, "S": 0.36 },
+        "r10_19": { "DL": 2, "LB": 2.8, "CB": 4 },
+        "r20": { "LB": 2, "CB": 5.2 },
+        "*": { "DL": 0.77, "CB": 1.7, "S": 0.32 }
+      }
+    },
+    "qbRun": {
+      "scaleYards": 3,
+      "positionWeights": {
+        "loss": { "LB": 0.74, "CB": 51, "S": 1.1 },
+        "r1_3": { "DL": 1.4, "CB": 66, "S": 1.8 },
+        "r4_9": { "DL": 1.5, "CB": 120, "S": 2.6 },
+        "r10_19": { "DL": 0.34, "LB": 0.21, "CB": 28 },
+        "r20": { "LB": 0.21, "CB": 29 },
+        "*": { "DL": 1.4, "CB": 130, "S": 2.4 }
+      }
+    },
+    "scramble": {
+      "scaleYards": 4,
+      "positionWeights": {
+        "*": { "DL": 1.3, "CB": 39, "S": 1.7 }
+      }
+    },
+    "completion": {
+      "scaleYards": 3,
+      "positionWeights": {
+        "c0": { "DL": 0.63, "CB": 0.14, "S": 0.55 },
+        "c1_9": { "DL": 3.7, "LB": 7.7, "S": 3.7 },
+        "c10_19": { "LB": 1.5, "S": 1.4 },
+        "c20": { "LB": 0.98, "CB": 1.4 },
+        "*": { "DL": 0.76, "CB": 0.038, "S": 0.4 }
+      }
+    },
+    "return": {
+      "scaleYards": 6,
+      "positionWeights": {
+        "fumble": { "QB": 0.8, "RB": 0.89, "WR": 9.4, "TE": 1.2 },
+        "fumbleCatch": { "QB": 1.1, "RB": 1.4, "WR": 1.6 },
+        "*": { "QB": 0.7, "RB": 0.83, "WR": 15, "TE": 1.8 }
+      }
+    },
+    "kickoff": {
+      "scaleYards": 8,
+      "positionWeights": {
+        "*": { "CB": 3.8, "S": 0.83, "K": 0.35 }
+      }
+    },
+    "punt": {
+      "scaleYards": 8,
+      "positionWeights": {
+        "*": { "TE": 5.4, "OL": 0.76, "S": 0.51, "P": 0.64 }
+      }
+    }
   }
 }

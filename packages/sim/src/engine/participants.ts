@@ -5,7 +5,7 @@
 // happen is absent, never filled with a guess.
 
 import type { OnField, OnFieldSide, Participants, ParticipantRole, PlayResult } from "../../../shared/src/play";
-import type { ParticipantRole as RoleConfig, ParticipantsConfig, Player, Position, PositionShares } from "../../../shared/src/engine";
+import type { ParticipantRole as RoleConfig, ParticipantsConfig, Player, Position, PositionShares, ReachKind } from "../../../shared/src/engine";
 import { POSITIONS } from "../../../shared/src/engine";
 import { Rng } from "../rng";
 import { fail } from "./errors";
@@ -13,6 +13,15 @@ import type { TraceEntry } from "./why";
 
 /** On-field players by position, slot order. */
 export type Unit = Readonly<Record<string, readonly Player[]>>;
+
+/** How both sides lined up. */
+export interface Look {
+  /** The offense formation or the kick unit. */
+  readonly offense: string;
+  /** The defense package and the preset called from it; a kick has no preset (the unit facing it lines up). */
+  readonly package: string;
+  readonly preset: string | null;
+}
 
 export interface CreditInput {
   readonly play: PlayResult;
@@ -26,6 +35,8 @@ export interface CreditInput {
   readonly defense: Unit;
   /** The return unit's name when `defense` is one. */
   readonly unit: string | null;
+  /** Plausible tackler: the alignments the tackler's distance weight reads. */
+  readonly look: Look;
   /**
    * M2 F: when a standout factor raised the drawn class, the role it raised and each elite's
    * multiplier; crediting weights those players by it (they made the class more likely).
@@ -72,8 +83,20 @@ export function baseShares(cfg: ParticipantsConfig, name: string, r: RoleConfig,
   return new Map(total > 0 ? xs.map((x) => [x.p, x.w / total]) : []);
 }
 
-/** Weighted candidates for a role on one unit (participants.json); `tilt` applies the class tilts. */
-function weighted(cfg: ParticipantsConfig, name: string, r: RoleConfig, unit: Unit, ctx: { cls: string | null; leaf: string; unit: string | null }, exclude: ReadonlySet<string>, tilt: boolean): { p: Player; w: number }[] {
+/** Where a slot lines up: yards from the middle in the snapping team's frame (participants.json alignment). */
+export function alignmentX(cfg: ParticipantsConfig, side: "offense" | "defense", look: Look, slot: string): number {
+  const a = cfg.alignment;
+  const x =
+    side === "offense"
+      ? (a.offense[look.offense] ?? a.kick[look.offense])?.[slot]
+      : look.preset === null
+        ? a.returnUnits[look.offense]?.[slot]
+        : (a.presetAlignment[look.preset]?.[slot] ?? a.defense[look.package]?.[slot]);
+  return x ?? fail("badPlayers", `participants.json has no alignment for ${side} ${look.offense}/${look.preset ?? look.package} ${slot}`);
+}
+
+/** Weighted candidates for a role on one unit (participants.json); `tilt` applies the class tilts, `reach` the distance weight. */
+function weighted(cfg: ParticipantsConfig, name: string, r: RoleConfig, unit: Unit, ctx: { cls: string | null; leaf: string; unit: string | null }, exclude: ReadonlySet<string>, tilt: boolean, reach?: (pos: Position, slot: string) => number): { p: Player; w: number }[] {
   const shares: PositionShares | undefined = (r.byLeaf?.[ctx.leaf]) ?? (ctx.cls !== null ? r.byClass?.[ctx.cls] : undefined) ?? (ctx.unit !== null ? r.byUnit?.[ctx.unit] : undefined) ?? r.flat;
   const tilts = tilt ? cfg.tilts.filter((t) => t.role === name && (t.classes.includes("*") || (ctx.cls !== null && t.classes.includes(ctx.cls)))) : [];
   const out: { p: Player; w: number }[] = [];
@@ -88,6 +111,7 @@ function weighted(cfg: ParticipantsConfig, name: string, r: RoleConfig, unit: Un
     xs.forEach((x, i) => {
       let w = (share * slot(i)) / total;
       for (const t of tilts) w *= Math.exp(t.coef * (ratingOr(x, t.rating, cfg.center) - cfg.center));
+      if (reach !== undefined) w *= reach(pos, `${pos}${(unit[pos] ?? []).indexOf(x) + 1}`);
       out.push({ p: x, w });
     });
   }
@@ -104,8 +128,32 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
   };
 
   /** Weighted candidates for a role on one unit, class tilts applied. */
-  function candidates(name: string, r: RoleConfig, unit: Unit, ctx: { cls: string | null; leaf: string; unit: string | null }, exclude: ReadonlySet<string>): { p: Player; w: number }[] {
-    return weighted(cfg, name, r, unit, ctx, exclude, true);
+  function candidates(name: string, r: RoleConfig, unit: Unit, ctx: { cls: string | null; leaf: string; unit: string | null }, exclude: ReadonlySet<string>, reach?: (pos: Position, slot: string) => number): { p: Player; w: number }[] {
+    return weighted(cfg, name, r, unit, ctx, exclude, true, reach);
+  }
+
+  const slotIn = (unit: Unit, p: Player): string => `${p.position}${(unit[p.position] ?? []).findIndex((x) => x.id === p.id) + 1}`;
+
+  /** Where the ball goes across the field (participants.json ballPoint), from the players already named. */
+  function ballPoint(input: CreditInput, named: ReadonlyMap<string, Player>): { kind: ReachKind; x: number } {
+    const B = cfg.ballPoint;
+    const formation = input.look.offense;
+    const need = (x: number | undefined, what: string): number => x ?? fail("badPlayers", `participants.json has no ball point for ${what}`);
+    const k = input.play.kind;
+    if (k === "kickoff" || k === "punt") return { kind: k, x: B[k] };
+    if (named.has("interceptor")) return { kind: "return", x: B.interception };
+    if (named.has("sacker")) return { kind: "return", x: B.sack };
+    const turnover = named.has("fumbleRecoverer");
+    const receiver = named.get("receiver");
+    if (receiver !== undefined) {
+      const slot = slotIn(input.offense, receiver);
+      return { kind: turnover ? "return" : "completion", x: need(B.completion[formation]?.[input.leaf]?.[slot], `${formation} ${input.leaf} ${slot}`) };
+    }
+    if (k === "scramble" || input.cls === "scramble") return { kind: turnover ? "return" : "scramble", x: B.scramble };
+    const qb = named.get("ballCarrier")?.position === "QB";
+    const toStrong = qb ? B.qbRun : need(B.run[input.leaf], input.leaf);
+    // A back's run leaf is a reach kind (checked at load).
+    return { kind: turnover ? "return" : qb ? "qbRun" : (input.leaf as ReachKind), x: toStrong * need(B.strong[formation], formation) };
   }
 
   return function credit(input, rng) {
@@ -121,20 +169,29 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
       return p;
     };
     /** One draw from the credit stream; undefined when the role has no candidate on the field. */
-    const pick = (configRole: string, exclude: ReadonlySet<string> = new Set()): Player | undefined => {
+    const pick = (configRole: string, exclude: ReadonlySet<string> = new Set(), reach?: (pos: Position, slot: string) => number): Player | undefined => {
       const r = role(configRole);
       const unit = r.side === "offense" ? input.offense : input.defense;
       const boost = input.boost !== undefined && input.boost.role === configRole ? input.boost.weights : null;
-      const xs = candidates(configRole, r, unit, ctx, exclude).map((x) => (boost === null ? x : { p: x.p, w: x.w * (boost.get(x.p.id) ?? 1) }));
+      const xs = candidates(configRole, r, unit, ctx, exclude, reach).map((x) => (boost === null ? x : { p: x.p, w: x.w * (boost.get(x.p.id) ?? 1) }));
       const u = rng.nextFloat();
       if (xs.length === 0) return undefined;
       const total = xs.reduce((a, x) => a + x.w, 0);
+      if (!(total > 0 && total < Infinity)) return fail("badPlayers", `the weights of ${configRole} add up to ${total}`);
       let acc = 0;
       for (const x of xs) {
         acc += x.w;
         if (u * total < acc) return x.p;
       }
       return (xs[xs.length - 1] as { p: Player }).p;
+    };
+    /** A tackler: weighted by how far he lined up from the ball, across the field (designed, participants.json reach). */
+    const tackle = (configRole: "tackler" | "returnTackler" | "coverageTackler", exclude?: ReadonlySet<string>): Player | undefined => {
+      const ball = ballPoint(input, named);
+      const { scaleYards, positionWeights } = cfg.reach[ball.kind];
+      const byPosition = positionWeights[cls ?? "*"] ?? positionWeights["*"] ?? {};
+      const side = role(configRole).side;
+      return pick(configRole, exclude, (pos, slot) => (byPosition[pos] ?? 1) * Math.exp(-Math.abs(alignmentX(cfg, side, input.look, slot) - ball.x) / scaleYards));
     };
     const first = (u: Unit, pos: Position): Player | undefined => u[pos]?.[0];
     const qb = (): Player | undefined => first(input.offense, "QB");
@@ -155,7 +212,9 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
       if (turnover === "fumble") {
         set("fumbleForcer", forcer ?? pick("fumbleForcer"));
         set("fumbleRecoverer", pick("defenseRecoverer"));
-        if (!noTackle(p)) set("tackler", pick("returnTackler"));
+        // A receiver who lost the ball is down at the fumble: he isn't the one who tackles its return.
+        const receiver = named.get("receiver");
+        if (!noTackle(p)) set("tackler", tackle("returnTackler", receiver === undefined ? undefined : new Set([receiver.id])));
         return;
       }
       if (regained) {
@@ -167,7 +226,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
         set("fumbleForcer", forcer ?? pick("fumbleForcer"));
         return;
       }
-      if (carrierTackled && !noTackle(p)) set("tackler", pick("tackler"));
+      if (carrierTackled && !noTackle(p)) set("tackler", tackle("tackler"));
     };
 
     const fouls = play.fouls ?? [];
@@ -203,7 +262,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
           if (play.end.possession === "defense") {
             set("fumbleForcer", pick("fumbleForcer"));
             set("fumbleRecoverer", pick("defenseRecoverer"));
-          } else if (!noTackle(play)) set("tackler", pick("tackler"));
+          } else if (!noTackle(play)) set("tackler", tackle("tackler"));
           break;
         }
         if (cls === "sack") {
@@ -220,7 +279,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
           if (play.end.possession === "defense") {
             set("fumbleForcer", pick("fumbleForcer"));
             set("fumbleRecoverer", pick("defenseRecoverer"));
-          } else if (!noTackle(play)) set("tackler", pick("tackler"));
+          } else if (!noTackle(play)) set("tackler", tackle("tackler"));
           break;
         }
         set("passer", qb());
@@ -231,7 +290,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
         const regained = play.kind === "pass" && play.defensePossessedDuringPlay === true;
         if (turnover === "interception" || (play.kind === "twoPoint" && play.end.possession === "defense" && cls === "int")) {
           set("interceptor", pick("interceptor"));
-          if (!noTackle(play)) set("tackler", pick("returnTackler"));
+          if (!noTackle(play)) set("tackler", tackle("returnTackler"));
           break;
         }
         if (regained && cls === "int") {
@@ -244,7 +303,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
           if (play.end.possession === "defense") {
             set("fumbleForcer", pick("fumbleForcer"));
             set("fumbleRecoverer", pick("defenseRecoverer"));
-          } else if (!noTackle(play)) set("tackler", pick("tackler"));
+          } else if (!noTackle(play)) set("tackler", tackle("tackler"));
           break;
         }
         afterCarry(play, true);
@@ -261,7 +320,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
         if (play.outcome === "fairCatch") set("returner", pick("returner"));
         else if (play.end.possession === "defense") {
           set("returner", pick("returner"));
-          if (!noTackle(play)) set("tackler", pick("coverageTackler"));
+          if (!noTackle(play)) set("tackler", tackle("coverageTackler"));
         } else set("fumbleRecoverer", pick("offenseRecoverer"));
         break;
       }
@@ -277,7 +336,7 @@ export function createCredit(cfg: ParticipantsConfig): (input: CreditInput, rng:
           set("returner", pick("returner"));
         } else if (c.startsWith("returned")) {
           set("returner", pick("returner"));
-          if (!noTackle(play)) set("tackler", pick("coverageTackler"));
+          if (!noTackle(play)) set("tackler", tackle("coverageTackler"));
         }
         break;
       }

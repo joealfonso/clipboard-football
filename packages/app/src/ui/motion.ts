@@ -228,6 +228,39 @@ export function drive(points: readonly Pt[], t0: number, t1: number, o: DriveOpt
   });
 }
 
+/**
+ * The same run, slowed to end at `t1`: unchanged up to `from` (with `keepBefore` its own keys there, else put on the grid), then its clock eases over at most `easeMs` to the
+ * one rate that ends it there. Every place is kept and it is never faster than it was at that place.
+ */
+export function stretch(keys: readonly Key[], from: number, t1: number, keyMs: number, easeMs: number, keepBefore = false): Key[] {
+  const first = keys[0];
+  const last = keys[keys.length - 1];
+  if (first === undefined || last === undefined || t1 <= last.t + 1e-9) return [...keys];
+  const f0 = Math.min(Math.max(from, first.t), last.t);
+  const was = last.t - f0;
+  const now = t1 - f0;
+  const w = Math.max(1e-6, Math.min(easeMs, was));
+  const drop = (now - was) / (now - w / 2);
+  /** The old time shown at t: the clock's rate eases from 1 to 1 - drop. */
+  const old = (t: number): number => {
+    const u = t - f0;
+    if (u <= 0) return t;
+    const x = Math.min(1, u / w);
+    const eased = w * (x * x * x - (x * x * x * x) / 2) + Math.max(0, u - w);
+    return f0 + u - drop * eased;
+  };
+  let i = 0;
+  // keepBefore: his keys before `from` stay as they are (not put on the grid), so a place between them doesn't move.
+  const head = keepBefore ? [...keys.filter((q) => q.t < f0 - 1e-9), { t: f0, ...at(keys, f0) }] : [];
+  const ts = keepBefore ? grid(f0, t1, keyMs).slice(1) : grid(first.t, t1, keyMs);
+  return [...head, ...ts.map((t) => {
+    const o = t >= t1 - 1e-9 ? last.t : old(t);
+    while (i < keys.length - 1 && (keys[i + 1] as Key).t <= o + 1e-9) i++;
+    const q = { t, ...at(keys, o) };
+    return (keys[i] as Key).arc === true ? { ...q, arc: true as const } : q;
+  })];
+}
+
 /** Joins key runs in time order, dropping a run's first key where it repeats the previous run's last time. */
 export function join(...runs: readonly (readonly Key[])[]): Key[] {
   const out: Key[] = [];

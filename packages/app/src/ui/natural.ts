@@ -70,7 +70,8 @@ export interface DecorateOpts {
   readonly blendMs: number;
   /** Designed break arcs (the wobble is off there, so a plant keeps its shape). */
   readonly arcs: readonly (readonly [number, number])[];
-  readonly wobble: { readonly share: number; readonly period: number; readonly phase: number } | null;
+  /** rampScale: the fade in and out run this many times slower (a time scale, so the wobble can follow the raw clock); 1 when absent. */
+  readonly wobble: { readonly share: number; readonly period: number; readonly phase: number; readonly rampScale?: number } | null;
   /** The hand fight (NM7), or null. */
   readonly offset: ((t: number) => Pt) | null;
   readonly idle: { readonly yards: number; readonly period: number; readonly phase: number; readonly minYps: number; readonly rampMs: number; readonly from: number; readonly holds: readonly (readonly [number, number])[] } | null;
@@ -133,7 +134,8 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     const v1 = rawV(tl - step);
     const want = o.wobble !== null && t < o.settleFrom && v0 >= 0.5 * o.top && v1 >= 0.5 * o.top && Math.abs(v0 - v1) <= 0.1 * o.top && !inAny(tl, o.arcs) ? 1 : 0;
     const dt = i === 0 ? step : t - (ts[i - 1] as number);
-    m = want > m ? Math.min(want, m + dt / 300) : Math.max(want, m - dt / 100);
+    const rs = o.wobble?.rampScale ?? 1;
+    m = want > m ? Math.min(want, m + dt / (300 * rs)) : Math.max(want, m - dt / (100 * rs));
     const w = o.wobble;
     // A mark already near 1.14 x his top (a carry anchored to the whistle) breathes less, never past it.
     const room = w === null || v0 < 1e-9 || inAny(t, o.demanded) ? 1 : Math.max(0, Math.min(1, (1.145 * o.top - v0) / (w.share * v0)));
