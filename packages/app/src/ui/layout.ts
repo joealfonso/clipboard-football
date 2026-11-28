@@ -134,10 +134,13 @@ export const BOARD = { maxW: 560, minW: 529, yards: 56, gap: 24, minCallW: 400, 
 
 /**
  * Estimates of the calling screen's fixed blocks at 100% text (styles.css: the 24 px panel top
- * padding, the 96 px situation plate, about 75 px of legend). The app measures the real ones;
- * these stand in where there is no DOM (tests). Measured figures: docs/PERF.md.
+ * padding, the situation line at its 64 px minimum (DESIGN.md Calling screen, hud.situation), and
+ * about 73 px of legend: 10 px padding top and bottom, no border, the 24 px key hint line and one
+ * type.small line (13 px at 1.3), with 4 px between and around them). The app measures the real
+ * ones; these stand in where there is no DOM (tests). Measured figures: docs/PERF.md (taken with
+ * the 96 px Prime Time plate and the 74 px Prime Time legend: 12 px text at 1.45 and a 1 px border).
  */
-export const CALLING_ESTIMATE = { panelTop: 24, plate: 96, legend: 75 } as const;
+export const CALLING_ESTIMATE = { panelTop: 24, plate: 64, legend: 73 } as const;
 
 /** The calling screen's content width: the window less 24 px each side, at most 1160 px. */
 export function callingContent(windowWidth: number): number {

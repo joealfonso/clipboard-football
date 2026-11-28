@@ -7,13 +7,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CAP_HEIGHT_EM, carrierTrail, downTagAlpha, downTagBox, drawField, drawFrame, ENDZONE, MIDFIELD, PATH, TRAIL, viewOf, type FrameOpts } from "../src/ui/field";
+import { boundaryPx, CAP_HEIGHT_EM, carrierTrail, downTagAlpha, downTagBox, drawField, drawFrame, ENDZONE, goalLinePx, MIDFIELD, PATH, TRAIL, viewOf, yardLinePx, yardNumberPx, type FrameOpts } from "../src/ui/field";
 import { cameraAt, FIELD_WIDTH_YARDS, layoutFor, playStage } from "../src/ui/layout";
 import { pathPrimitives, previewFade } from "../src/ui/marks";
 import { blend, contrast, rgbOf } from "../src/ui/overlay";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
-import { COLOR, DUR, GRADIENT } from "../src/ui/tokens";
+import * as tokens from "../src/ui/tokens";
+import { COLOR, DUR } from "../src/ui/tokens";
 import { COMPLETE, RUN } from "./fixtures";
 
 const root = join(import.meta.dirname, "../../..");
@@ -84,46 +85,122 @@ const opts = (over: Partial<FrameOpts> = {}): FrameOpts => ({ numbers: {}, ratin
 
 // ---------------------------------------------------------------- tokens and contrast
 
-describe("chunk 2 tokens and their contrast figures (DESIGN.md Contrast checks, Prime Time additions)", () => {
-  it("color.midfieldPaint is white at 0.18, color.trail white at 0.45, gradient.trail white 0.45 to 0", () => {
-    expect(COLOR.midfieldPaint).toBe("rgba(245, 247, 242, 0.18)");
+// Under the Lights (DESIGN.md Color: field, Contrast checks, Field; Build delta chunk 3).
+describe("field tokens and their contrast figures (DESIGN.md Contrast checks, Field)", () => {
+  it("color.midfieldPaint is black at 0.28, color.zoneFill black at 0.22, color.trail white at 0.45; no GRADIENT table", () => {
+    expect(COLOR.midfieldPaint).toBe("rgba(0, 0, 0, 0.28)");
+    expect(COLOR.zoneFill).toBe("rgba(0, 0, 0, 0.22)");
     expect(COLOR.trail).toBe("rgba(245, 247, 242, 0.45)");
-    expect(GRADIENT.trail).toEqual({ head: COLOR.trail, tail: "rgba(245, 247, 242, 0)" });
+    expect(Object.keys(tokens)).not.toContain("GRADIENT");
   });
 
-  it("the line of scrimmage core against its casing is 5.89; the core alone on turf is under 3:1 (the casing carries it)", () => {
-    expect(contrast(rgbOf(COLOR.los), rgbOf(COLOR.outlineDark))).toBeCloseTo(5.89, 1);
-    for (const turf of [COLOR.turf, COLOR.turfStripe]) expect(contrast(rgbOf(COLOR.los), rgbOf(turf))).toBeLessThan(3);
-    for (const turf of [COLOR.turf, COLOR.turfStripe]) expect(contrast(rgbOf(COLOR.outlineDark), rgbOf(turf))).toBeGreaterThanOrEqual(3.33 - 0.01);
+  it("the line of scrimmage is white: its core carries on turf alone (8.34 light stripe, 10.10 dark) and is 18.11 against its casing", () => {
+    expect(COLOR.los).toBe(COLOR.line);
+    expect(contrast(rgbOf(COLOR.los), rgbOf(COLOR.outlineDark))).toBeCloseTo(18.11, 1);
+    expect(contrast(rgbOf(COLOR.los), rgbOf(COLOR.turfStripe))).toBeCloseTo(8.34, 1);
+    expect(contrast(rgbOf(COLOR.los), rgbOf(COLOR.turf))).toBeCloseTo(10.1, 1);
+    // The casing is an edge, never the part that carries the line: 2.17 and 1.79 on turf.
+    expect(contrast(rgbOf(COLOR.outlineDark), rgbOf(COLOR.turfStripe))).toBeCloseTo(2.17, 1);
+    expect(contrast(rgbOf(COLOR.outlineDark), rgbOf(COLOR.turf))).toBeCloseTo(1.79, 1);
+    // The two lines against each other (white core, gold core) are 1.40: position tells them apart.
+    expect(contrast(rgbOf(COLOR.los), rgbOf(COLOR.signal))).toBeCloseTo(1.4, 1);
   });
 
-  it("a white mark ring over the midfield paint keeps 3:1 at the lit light stripe (3.34), and 0.22 would fail (3.04)", () => {
+  it("the midfield name and zone fills are darker than the grass (1.29 to 1.38, 1.22 to 1.29), so a white ring over them gains", () => {
+    const black = rgbOf("#000000");
     const white = rgbOf(COLOR.line);
-    const lit = blend(white, rgbOf(COLOR.turfStripe), 0.05);
-    const over = (a: number) => contrast(white, blend(white, lit, a));
-    expect(over(0.18)).toBeGreaterThanOrEqual(3);
-    expect(over(0.18)).toBeCloseTo(3.34, 1);
-    // DESIGN.md's reason for the 0.18 ceiling: brighter paint lowers the ring's contrast (it gives 3.04 at 0.22 by hand; 3.11 here).
-    expect(over(0.22)).toBeLessThan(over(0.18));
-    expect(contrast(rgbOf(COLOR.outlineDark), blend(white, lit, 0.18))).toBeGreaterThanOrEqual(4.78 - 0.05);
+    for (const [turf, name, zone] of [[COLOR.turf, 1.29, 1.22], [COLOR.turfStripe, 1.38, 1.29]] as const) {
+      const grass = rgbOf(turf);
+      const paint = blend(black, grass, 0.28);
+      const fill = blend(black, grass, 0.22);
+      expect(contrast(grass, paint), turf).toBeCloseTo(name, 1);
+      expect(contrast(grass, fill), turf).toBeCloseTo(zone, 1);
+      expect(contrast(white, paint)).toBeGreaterThan(contrast(white, grass));
+      expect(contrast(white, fill)).toBeGreaterThan(contrast(white, grass));
+    }
+    // Both are black: they can only darken.
+    for (const c of [COLOR.midfieldPaint, COLOR.zoneFill]) expect(c).toMatch(/^rgba\(0, 0, 0, 0\.\d+\)$/);
   });
 });
 
 // ---------------------------------------------------------------- the field
 
 describe("field.scrimmageLine, field.endzone, field.midfield", () => {
+  // The core is white like the paint, so it is found as the round-capped 3 px stroke right after its casing.
   it("the line of scrimmage is a 3 px color.los core over a 5 px outlineDark casing, round caps, at the line", () => {
     const v = viewAt(40);
     const r = recorder();
     drawField(r.g, v, scene, 1);
-    const core = r.ops.filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.los.toUpperCase());
-    expect(core).toHaveLength(1);
-    expect(core[0]?.lineWidth).toBe(3);
-    expect(core[0]?.lineCap).toBe("round");
-    const i = r.ops.indexOf(core[0] as Op);
-    const casing = r.ops[i - 1];
-    expect(casing?.strokeStyle).toBe(COLOR.outlineDark.toUpperCase());
-    expect(casing?.lineWidth).toBe(5);
+    const casings = r.ops.filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.outlineDark.toUpperCase() && o.lineWidth === 5);
+    expect(casings).toHaveLength(2);
+    const i = r.ops.indexOf(casings[0] as Op);
+    const core = r.ops[i + 1];
+    expect(core?.op).toBe("stroke");
+    expect(core?.strokeStyle).toBe(COLOR.los.toUpperCase());
+    expect(core?.lineWidth).toBe(3);
+    expect(core?.lineCap).toBe("round");
+    expect(casings[0]?.lineCap).toBe("round");
+    // The second cased line is the first-down line, gold.
+    expect(r.ops[r.ops.indexOf(casings[1] as Op) + 1]?.strokeStyle).toBe(COLOR.signal.toUpperCase());
+  });
+
+  it("paint weights: yard lines full white, 1 px under s 14 and 2 px from 14 up; goal lines 3 and 4 px; never translucent", () => {
+    expect([yardLinePx(13.9), yardLinePx(14), goalLinePx(13.9), goalLinePx(14)]).toEqual([1, 2, 3, 4]);
+    for (const [w, h] of [[1280, 720], [1440, 900], [800, 536]] as const) {
+      const lw = layoutFor(w, h, templates.field);
+      const v = viewOf({ ...lw, column: playStage(lw, 1).column }, cameraAt(40, lw.visibleYards, templates.field.losFromTop));
+      const r = recorder();
+      drawField(r.g, v, { ...scene, firstDown: null }, 1);
+      const white = r.ops.filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.line.toUpperCase() && o.lineCap === "butt");
+      const widths = new Set(white.map((o) => o.lineWidth));
+      expect(widths, `${w}x${h} at s ${v.s}`).toEqual(new Set([v.s < 14 ? 1 : 2, v.s < 14 ? 3 : 4]));
+      for (const o of white) expect(o.alpha).toBe(1);
+      // 19 yard lines and the two goal lines.
+      expect(white.filter((o) => o.lineWidth === yardLinePx(v.s))).toHaveLength(19);
+      expect(white.filter((o) => o.lineWidth === goalLinePx(v.s))).toHaveLength(2);
+    }
+  });
+
+  it("the boundary: a color.line band outside the sidelines and end lines, its inner edge on the line, 0.4 yard wide and never under 3 px", () => {
+    expect(boundaryPx(5)).toBe(3);
+    expect(boundaryPx(20)).toBeCloseTo(8, 9);
+    const v = viewAt(40);
+    const r = recorder();
+    drawField(r.g, v, scene, 1);
+    const band = r.ops.filter((o) => o.op === "strokeRect");
+    expect(band).toHaveLength(1);
+    const o = band[0] as Op;
+    const bw = Math.max(3, 0.4 * v.s);
+    expect(o.lineWidth).toBeCloseTo(bw, 9);
+    expect(o.strokeStyle).toBe(COLOR.line.toUpperCase());
+    const [x, y, w, h] = o.args as [number, number, number, number];
+    // The stroke is centered on its rectangle: its inner edge is bw / 2 inside it, on the field's edge.
+    const left = v.ox + v.s;
+    const top = (v.cameraY - 110) * v.s;
+    expect(x + bw / 2).toBeCloseTo(left, 6);
+    expect(y + bw / 2).toBeCloseTo(top, 6);
+    expect(w - bw).toBeCloseTo(FIELD_WIDTH_YARDS * v.s, 6);
+    expect(h - bw).toBeCloseTo(120 * v.s, 6);
+    // Drawn inside the margin: the band's outer edge stays in the column.
+    expect(x - bw / 2).toBeGreaterThanOrEqual(v.ox - 1e-6);
+    expect(x + w + bw / 2).toBeLessThanOrEqual(v.ox + v.columnWidth + 1e-6);
+  });
+
+  it("yard numbers: display 700, cap height 2 yards (2 * s / 0.70), never under 24 px, and the same whatever the text size", () => {
+    expect(yardNumberPx(5)).toBe(24);
+    expect(yardNumberPx(16.7)).toBe(Math.round((2 * 16.7) / 0.7));
+    const v = viewAt(40);
+    for (const scale of [1, 2]) {
+      const r = recorder();
+      drawField(r.g, v, scene, scale);
+      const nums = r.ops.filter((o) => o.op === "fillText" && /^\d+$/.test(o.text ?? ""));
+      expect(nums).toHaveLength(18);
+      for (const n of nums) {
+        expect(n.font).toMatch(/^700 /);
+        expect(pxOf(n.font)).toBe(Math.round(Math.max(24, (2 * v.s) / CAP_HEIGHT_EM)));
+        expect(n.fillStyle).toBe(COLOR.line);
+      }
+    }
   });
 
   it("end zone names: display 700 caps, the smaller of a 5-yard cap height and 0.8 of the width, never under 28 px, centered in the end zone", () => {
@@ -152,7 +229,7 @@ describe("field.scrimmageLine, field.endzone, field.midfield", () => {
     }
   });
 
-  it("field.midfield: the home name in color.midfieldPaint at the 50, cap height 3 yards or shrunk to fit 30 yards, after the turf light and before every line and number", () => {
+  it("field.midfield: the home name in color.midfieldPaint at the 50, cap height 3 yards or shrunk to fit 30 yards, after the stripes and before every line and number", () => {
     const v = viewAt(55);
     for (const name of ["Cranes", "Harborview Lanterns of the North"]) {
       const r = recorder((s, font) => s.length * 0.5 * pxOf(font));
@@ -166,8 +243,11 @@ describe("field.scrimmageLine, field.endzone, field.midfield", () => {
       expect(name.length * 0.5 * px).toBeLessThanOrEqual(MIDFIELD.maxWidthYards * v.s + 1e-6);
       expect(o.args[0]).toBeCloseTo(v.ox + (1 + FIELD_WIDTH_YARDS / 2) * v.s, 6);
       const i = r.ops.indexOf(o);
-      const light = r.ops.findIndex((x) => typeof x.fillStyle === "object" && x.fillStyle !== null);
-      expect(light).toBeLessThan(i);
+      // No turf light any more: the wordmark follows the last stripe, and nothing is a gradient.
+      expect(r.ops.some((x) => typeof x.fillStyle === "object" && x.fillStyle !== null)).toBe(false);
+      const stripes = r.ops.map((x, k) => [x, k] as const).filter(([x]) => x.op === "fillRect" && (x.fillStyle === COLOR.turf || x.fillStyle === COLOR.turfStripe));
+      expect(stripes.length).toBeGreaterThanOrEqual(20);
+      for (const [, k] of stripes) expect(k).toBeLessThan(i);
       const paint = r.ops.map((x, k) => [x, k] as const).filter(([x]) => x.op === "stroke" || (x.op === "fillText" && x !== o));
       for (const [, k] of paint) expect(k).toBeGreaterThan(i);
     }
@@ -293,6 +373,31 @@ describe("paths: solid, weight and end cap, drawn on behind their marks", () => 
 
 // ---------------------------------------------------------------- the carrier trail
 
+// Under the Lights (DESIGN.md Field, Pre-snap art and Preview strength): zones and depth bands are
+// filled with color.zoneFill (darker than the grass) times the preview strength; never a white tint.
+describe("pre-snap art: zone and band fills", () => {
+  const tl0 = build();
+  const v = viewAt(tl0.los);
+  const zone = { slot: "CB1", x0: 5, x1: 15, y0: tl0.los + 5, y1: tl0.los + 15, deep: false };
+  const tl: Timeline = { ...tl0, preview: { marks: [], paths: [], zones: [zone], bands: [{ y0: tl0.los + 2, y1: tl0.los + 8 }], tethers: [] } as unknown as NonNullable<Timeline["preview"]> };
+  const fills = (routeAlpha: number): Op[] => {
+    const r = recorder();
+    drawFrame(r.g, v, tl, tl.setAt, opts({ routeAlpha }));
+    return r.ops.filter((o) => o.op === "fillRect");
+  };
+
+  it.each([1, 0.4])("at preview strength %s every zone and band fill is color.zoneFill at that alpha", (k) => {
+    const f = fills(k);
+    expect(f).toHaveLength(2);
+    for (const o of f) {
+      expect(o.fillStyle).toBe(COLOR.zoneFill);
+      expect(o.alpha).toBeCloseTo(k, 9);
+    }
+    // No white (color.line) fill anywhere in the preview: nothing lightens the grass.
+    expect(f.some((o) => o.fillStyle === COLOR.line)).toBe(false);
+  });
+});
+
 describe("fx.carrierTrail", () => {
   const tl = build(RUN);
   const v = viewAt(tl.los);
@@ -338,18 +443,23 @@ describe("fx.carrierTrail", () => {
     expect(carrierTrail(still, 1000 + DUR.base + 30, 500, 8, DUR.base)).toBeNull();
   });
 
-  it("drawn only in a live frame, filled with gradient.trail, after the paths and before every mark", () => {
+  // Under the Lights (DESIGN.md Marks, fx.carrierTrail; No gradients): one flat fill of color.trail
+  // along its whole length, the taper the only thing that fades it.
+  it("drawn only in a live frame, one flat color.trail fill (no gradient), after the paths and before every mark", () => {
     const off = recorder();
     drawFrame(off.g, v, tl, mid, opts());
-    const isTrail = (o: Op) => o.op === "fill" && typeof o.fillStyle === "object" && o.fillStyle !== null && (o.fillStyle as LinGrad).kind === "linear";
+    const isTrail = (o: Op) => o.op === "fill" && o.fillStyle === COLOR.trail;
     expect(off.ops.some(isTrail)).toBe(false);
     const on = recorder();
     drawFrame(on.g, v, tl, mid, opts({ live: { speed: 1 } }));
     const i = on.ops.findIndex(isTrail);
     expect(i).toBeGreaterThanOrEqual(0);
-    expect((on.ops[i]?.fillStyle as LinGrad).stops).toEqual([[0, GRADIENT.trail.head], [1, GRADIENT.trail.tail]]);
-    // Marks are the first draws with shadow.mark (blur 4).
-    const firstMark = on.ops.findIndex((o) => o.shadowBlur === 4);
+    expect(on.ops.filter(isTrail)).toHaveLength(1);
+    expect(on.ops[i]?.alpha).toBe(1);
+    // Nothing in a live frame is filled with a gradient object.
+    expect(on.ops.some((o) => typeof o.fillStyle === "object" && o.fillStyle !== null)).toBe(false);
+    // Marks are the first draws with shadow.mark (blur 6).
+    const firstMark = on.ops.findIndex((o) => o.shadowBlur === 6);
     expect(firstMark).toBeGreaterThan(i);
   });
 });

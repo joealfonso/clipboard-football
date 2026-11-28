@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { onFieldSlots } from "../src/engine/types";
 import type { PlayEvent } from "../src/engine/types";
 import { cameraAt, COLUMN_YARDS, layoutFor, MIN_HEIGHT, MIN_WIDTH, panCamera, screenX, screenY, SIDE_MARGIN_MIN, TOP_BAR, VISIBLE_YARDS } from "../src/ui/layout";
-import { blend, CARD_MIN_WINDOW_WIDTH, contrast, FocusTrail, OVERLAY_ALPHA, OVERLAY_IDS, OVERLAY_MARGIN, overlaysShown, placeOverlay, rgbOf, unitDepth } from "../src/ui/overlay";
+import { blend, CARD_MIN_WINDOW_WIDTH, contrast, FocusTrail, OVERLAY_ALPHA, OVERLAY_IDS, OVERLAY_MARGIN, overlayBackground, overlaysShown, placeOverlay, rgbOf, unitDepth } from "../src/ui/overlay";
 import { at, timeline } from "../src/ui/timeline";
 import { COLOR, SWATCHES, TEAM_END_ZONE } from "../src/ui/tokens";
 import { playGame } from "./support";
@@ -194,8 +194,10 @@ describe("overlays over the field (Joseph, 2026-11-14)", () => {
   // Amended 2026-11-14 (usability pass U1, AC 2): the backing is the opaque dark board, with chalk text.
   it("text on the panel backing keeps 4.5:1 over the darkest field pixel", () => {
     // Every opaque color the field paints: team fills and end zones replace the retired side colors.
-    for (const under of [COLOR.ink, ...SWATCHES, ...TEAM_END_ZONE, COLOR.ball, COLOR.paper, COLOR.turf, COLOR.turfStripe, COLOR.line, COLOR.hash, COLOR.outlineDark, COLOR.signal]) {
-      const backing = blend(rgbOf(COLOR.panel), rgbOf(under), OVERLAY_ALPHA);
+    for (const under of [COLOR.ink, ...SWATCHES, ...TEAM_END_ZONE, COLOR.ball, COLOR.chalk, COLOR.turf, COLOR.turfStripe, COLOR.line, COLOR.hash, COLOR.outlineDark, COLOR.signal]) {
+      // Under the Lights: a panel over the field is an overlay, color.overlay (overlayBackground), opaque.
+      expect(overlayBackground()).toBe("rgba(38, 48, 70, 1)");
+      const backing = blend(rgbOf(COLOR.overlay), rgbOf(under), OVERLAY_ALPHA);
       for (const text of [COLOR.chalk, COLOR.chalkSoft]) expect(contrast(rgbOf(text), backing), `${text} over ${under}`).toBeGreaterThanOrEqual(4.5);
     }
   });

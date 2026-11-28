@@ -282,3 +282,22 @@ export function placeHuddleLabel(
   ];
   return candidates.find(free) ?? null;
 }
+
+// ---------------------------------------------------------------- hud.sideGlyph
+
+/**
+ * The side glyph (DESIGN.md Marks, hud.sideGlyph): a mark drawn off the field exactly as on it, in
+ * a team's colors, with no shadow and no label, as inline SVG `px` across (the mark's markPx).
+ * Disc: the fill with a 1.5 px ring on radius px / 2 - 0.75. X: corner to corner with half-diagonal
+ * (px / 2 - 1) * 0.707 * 1.2, round caps, 6 px in the ring color, then 3.5 px in the fill. Shape
+ * says the side, color says the team. The X's ring pass reaches past the box, as on the field, so
+ * the SVG lets it overflow.
+ */
+export function sideGlyphSvg(side: "O" | "X", fill: string, ring: string, px: number): string {
+  const c = px / 2;
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" overflow="visible" aria-hidden="true" focusable="false">`;
+  if (side === "O") return `${open}<circle cx="${c}" cy="${c}" r="${Math.max(0.5, c - 0.75)}" fill="${fill}" stroke="${ring}" stroke-width="1.5"/></svg>`;
+  const k = Number(((c - 1) * Math.SQRT1_2 * 1.2).toFixed(3));
+  const d = `M${c - k} ${c - k}L${c + k} ${c + k}M${c + k} ${c - k}L${c - k} ${c + k}`;
+  return `${open}<path d="${d}" fill="none" stroke="${ring}" stroke-width="6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${fill}" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+}

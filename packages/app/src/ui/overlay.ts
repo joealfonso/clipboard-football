@@ -48,9 +48,9 @@ export function contrast(a: Rgb, b: Rgb): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The panel's CSS background: color.panel at OVERLAY_ALPHA (opaque). */
+/** The panel's CSS background: color.overlay at OVERLAY_ALPHA (opaque; DESIGN.md Color: stage and surfaces, Overlay). */
 export function overlayBackground(): string {
-  const [r, g, b] = rgbOf(COLOR.panel);
+  const [r, g, b] = rgbOf(COLOR.overlay);
   return `rgba(${r}, ${g}, ${b}, ${OVERLAY_ALPHA})`;
 }
 

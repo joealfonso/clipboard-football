@@ -327,9 +327,11 @@ describe("Layout, Top bar: 64 px, and the window floor 800x536 keeps 9.44 px per
 // ================================================================ Tokens
 
 describe("Tokens: the Prime Time additions chunk 1 draws with, mirrored between tokens.ts and styles.css :root", () => {
-  it("color.scoreBox #07101F and color.los #3D8BFF in tokens.ts", () => {
-    expect(rgba(COLOR.scoreBox)).toEqual(rgba("#07101F"));
-    expect(rgba(COLOR.los)).toEqual(rgba("#3D8BFF"));
+  // color.los is white under the lights (DESIGN.md Color: field, Approved by Joseph 3); color.scoreBox
+  // is the well, #06080D (Color: stage and surfaces, chunk 4).
+  it("color.scoreBox #06080D and color.los #F5F7F2 in tokens.ts", () => {
+    expect(rgba(COLOR.scoreBox)).toEqual(rgba("#06080D"));
+    expect(rgba(COLOR.los)).toEqual(rgba("#F5F7F2"));
   });
 
   it("dur.tick is 360 ms, the other UI durations unchanged (120, 180, 260, 240)", () => {
@@ -362,8 +364,8 @@ describe("Tokens: the Prime Time additions chunk 1 draws with, mirrored between 
   });
 
   it("--score-box and --los are in :root (the bug and the tracker read them)", () => {
-    expect(norm(rootVars["--score-box"])).toBe("#07101f");
-    expect(norm(rootVars["--los"])).toBe("#3d8bff");
+    expect(norm(rootVars["--score-box"])).toBe("#06080d");
+    expect(norm(rootVars["--los"])).toBe("#f5f7f2");
   });
 });
 
@@ -404,11 +406,12 @@ describe("Typography: display type for the bug, the plate and screen titles", ()
     }
   });
 
-  it("type.plateDown: display 700 52 / 0.95 caps, tabular; type.plateSpot: display 600 28 / 1 caps; both on the full text scale", () => {
+  // Under the Lights (DESIGN.md Typography, chunk 5): type.plateDown is 56.
+  it("type.plateDown: display 700 56 / 0.95 caps, tabular; type.plateSpot: display 600 28 / 1 caps; both on the full text scale", () => {
     const d = declsFor(".sit-dd");
     expect([d["font-family"], d["font-weight"], d["text-transform"]]).toEqual(["var(--font-display)", "700", "uppercase"]);
     expect(norm(d["line-height"])).toBe("0.95");
-    expect(sizeIs(d["font-size"], 52, "text")).toBe(true);
+    expect(sizeIs(d["font-size"], 56, "text")).toBe(true);
     expect(d["font-variant-numeric"]).toBe("tabular-nums");
     const s = declsFor(".sit-yard");
     expect([s["font-family"], s["font-weight"], s["text-transform"]]).toEqual(["var(--font-display)", "600", "uppercase"]);
@@ -418,12 +421,14 @@ describe("Typography: display type for the bug, the plate and screen titles", ()
     for (const sel of [".sit-dd", ".sit-yard", ".sit-side", ".drive-line"]) expect(norm(declsFor(sel)["font-size"]), sel).not.toContain("--bar-scale");
   });
 
-  it("type.screenTitle: display 700 40 / 1.0 caps, letter-spacing 0.01em, then 16 px of space", () => {
+  // Under the Lights (chunk 5): type.screenTitle is 44.
+  it("type.screenTitle: display 700 44 / 1.0 caps, letter-spacing 0.01em, then 16 px of space", () => {
     const d = declsFor(".panel h1");
     expect([d["font-family"], d["font-weight"], d["text-transform"], d["letter-spacing"]]).toEqual(["var(--font-display)", "700", "uppercase", "0.01em"]);
     expect(norm(d["line-height"])).toBe("1");
-    expect(sizeIs(d["font-size"], 40, "text")).toBe(true);
+    expect(sizeIs(d["font-size"], 44, "text")).toBe(true);
     expect(norm(d["margin"])).toMatch(/^0 0 16px/);
+    expect(norm(rootVars["--menu-title-size"])).toBe("44px");
   });
 
   it("no italic, oblique or skewed text anywhere in styles.css", () => {
@@ -437,12 +442,13 @@ describe("Typography: display type for the bug, the plate and screen titles", ()
 // ================================================================ HUD: the score bug
 
 describe("HUD, score bug: CSS of the fused unit", () => {
-  it("one unit: radius.md, overflow hidden, 1 px hairlineStrong ring, shadow.2, no gaps; segments split by 1 px hairline", () => {
+  // Under the Lights (DESIGN.md HUD, Score bug, chunk 4): the ring and no shadow.
+  it("one unit: radius.md, overflow hidden, 1 px hairlineStrong ring, no shadow, no gaps; segments split by 1 px hairline", () => {
     const d = declsFor(".bug");
     expect(d["border-radius"]).toBe("var(--radius-md)");
     expect(d["overflow"]).toBe("hidden");
-    expect(norm(d["box-shadow"])).toContain("var(--hairline-strong)");
-    expect(norm(d["box-shadow"])).toContain("var(--shadow-2)");
+    expect(norm(d["box-shadow"])).toBe("0 0 0 1px var(--hairline-strong)");
+    expect(norm(d["box-shadow"])).not.toContain("--shadow");
     expect(d["gap"] ?? "0").toBe("0");
     expect(norm(declsFor(".bug > .cell + .cell")["border-left"])).toBe("1px solid var(--hairline)");
   });
@@ -476,8 +482,12 @@ describe("HUD, score bug: CSS of the fused unit", () => {
     expect(declsFor(".score-box")["gap"]).toBe("6px");
   });
 
-  it("game and down segments: color.surfaceRaised, padding 0 14", () => {
-    expect(declsFor(".seg")["background"]).toBe("var(--surface-raised)");
+  it("game and down segments: color.surface, padding 0 14; the first-down flash fades back to color.surface", () => {
+    expect(declsFor(".seg")["background"]).toBe("var(--surface)");
+    expect(norm(declsFor(".cell")["padding"])).toBe("0 14px");
+    const kf = rules.filter((r) => r.at.includes("@keyframes first-down") && (r.selectors.includes("0%") || r.selectors.includes("100%")));
+    expect(kf.length).toBe(2);
+    for (const r of kf) expect(r.decls["background-color"]).toBe("var(--surface)");
   });
 });
 
@@ -963,43 +973,51 @@ describe("protocol: the step message's drive field crosses the boundary check", 
 // ================================================================ Calling screen: the situation plate
 
 describe("Calling screen, Step A: the situation plate (hud.situation)", () => {
-  it("CSS: a glass card at least 96 px tall, padding 16 24, full content width over the cards", () => {
-    expect(norm(declsFor(".situation-plate")["min-height"])).toMatch(/^(96px|calc\(96px \* var\(--text-scale\)\))$/);
-    expect(norm(declsFor(".panel > .situation-plate")["padding"] ?? declsFor(".situation-plate")["padding"])).toBe("16px 24px");
+  // Under the Lights (DESIGN.md Calling screen, chunks 4 and 6): the situation line sits on the stage
+  // with no surface, at least 64 px tall; the side glyph replaces the team edge, the tint and the divider.
+  it("CSS: on the stage (no surface, no padding), at least 64 px tall, full content width over the columns", () => {
+    expect(norm(declsFor(".situation-plate")["min-height"])).toMatch(/^(64px|calc\(64px \* var\(--text-scale\)\))$/);
+    for (const sel of [".situation-plate", ".panel > .situation-plate"]) {
+      const d = declsFor(sel);
+      for (const k of ["background", "border", "box-shadow", "padding", "overflow"]) expect(d[k], `${sel} ${k}`).toBeUndefined();
+    }
     expect(norm(declsFor(".panel.wide > .situation-plate")["grid-column"])).toBe("1 / -1");
-    // The glass card rules apply (the plate carries .glass).
-    const glass = declsFor(".glass");
-    expect([glass["border-radius"], glass["box-shadow"], norm(glass["border"])]).toEqual(["var(--radius-lg)", "var(--shadow-2)", "1px solid var(--hairline)"]);
   });
 
-  it("CSS: the team edge is 6 px, full height, at the left edge, left corners rounded with the plate; the divider 1 px hairline, 48 px tall, 24 px each side", () => {
-    const e = declsFor(".sit-edge");
-    expect(e["width"]).toBe("6px");
-    expect([e["left"], e["top"], e["bottom"]]).toEqual(["0", "0", "0"]);
-    expect(norm(e["border-radius"])).toBe("var(--radius-lg) 0 0 var(--radius-lg)");
-    expect(norm(e["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.35)");
-    const d = declsFor(".sit-divider");
-    expect([d["width"], d["height"], d["background"]]).toEqual(["1px", "48px", "var(--hairline)"]);
-    expect(declsFor(".situation-plate")["column-gap"] ?? declsFor(".situation-plate")["gap"]).toBe("24px");
+  it("CSS: no team edge, no tint, no divider; the glyph 12 px from the down, the down 24 px from the spot, the tracker at least 32 px from the spot", () => {
+    expect(rules.some((r) => r.selectors.some((x) => /\.sit-edge|\.sit-divider/.test(x)))).toBe(false);
+    const sd = declsFor(".sit-down");
+    for (const k of ["background", "margin", "padding"]) expect(sd[k], k).toBeUndefined();
+    const gap = Number.parseFloat(declsFor(".situation-plate")["column-gap"] ?? "0");
+    expect(gap).toBe(24);
+    expect(gap + Number.parseFloat(declsFor(".situation-plate > .side-glyph")["margin-right"] ?? "0")).toBe(12);
+    expect(gap + Number.parseFloat(declsFor(".tracker-wrap")["margin-left"] ?? "0")).toBeGreaterThanOrEqual(32);
   });
 
-  it("the plate reads left to right: team edge, down block, divider, spot block, drive tracker; read only (no buttons, no rows)", () => {
+  it("the line reads left to right: side glyph, down, spot block, drive tracker; read only (no buttons, no rows)", () => {
     const h = harness();
     const p = plateFor(h, state({ down: 1, distance: 10, spot: 32 } as Partial<GameState>));
-    const order = p.elements.map((e) => e.classes.find((c) => /^(sit-edge|sit-down|sit-divider|sit-spot|tracker-wrap)$/.test(c)) ?? e.classes.join("."));
-    expect(order).toEqual(["sit-edge", "sit-down", "sit-divider", "sit-spot", "tracker-wrap"]);
+    const order = p.elements.map((e) => e.classes.find((c) => /^(side-glyph|sit-down|sit-spot|tracker-wrap)$/.test(c)) ?? e.classes.join("."));
+    expect(order).toEqual(["side-glyph", "sit-down", "sit-spot", "tracker-wrap"]);
     expect(p.all().some((e) => e.tagName === "button" || e.has("row") || e.has("rows"))).toBe(false);
+    expect(p.has("glass") || p.has("sheet")).toBe(false);
   });
 
-  it("the team edge is the fill of the team with the ball; the down block carries that team's tint at 0.14", () => {
-    for (const ball of ["home", "away"] as const) {
-      const p = plateFor(harness(), state({ possession: ball } as Partial<GameState>));
-      const edge = p.querySelector(".sit-edge") as FakeEl;
-      expect(edge.style["background"]).toBe(INKS[ball].fill);
-      expect(edge.has("dark")).toBe(tokens.darkTier(INKS[ball].fill));
-      const [r, g, b] = rgba(INKS[ball].fill);
-      expect(norm(String((p.querySelector(".sit-down") as FakeEl).style["background"]))).toBe(norm(`linear-gradient(90deg, rgba(${r}, ${g}, ${b}, 0.14) 0%, transparent 70%)`));
-    }
+  it("the side glyph is your mark in your team's colors, 24 px: a disc when your team has the ball, an X when it is on defense; no inline tint", () => {
+    for (const human of ["home", "away"] as const)
+      for (const ball of ["home", "away"] as const) {
+        const p = plateFor(harness({ human }), state({ possession: ball } as Partial<GameState>));
+        const glyph = p.querySelector(".side-glyph") as FakeEl;
+        const svg = String((glyph as unknown as { innerHTML: string }).innerHTML);
+        const disc = ball === human;
+        expect(glyph.has(disc ? "disc" : "x"), `${human} ${ball}`).toBe(true);
+        expect(svg).toMatch(/width="24" height="24"/);
+        expect(svg).toContain(`stroke="${INKS[human].ring}"`);
+        expect(svg).toContain(INKS[human].fill);
+        expect(svg).toMatch(disc ? /<circle / : /<path /);
+        expect(glyph.attrs.get("aria-hidden")).toBe("true");
+        expect(String((p.querySelector(".sit-down") as FakeEl).style["background"] ?? "")).toBe("");
+      }
   });
 
   it("the down block shows the same string as the bug's down segment", () => {
@@ -1050,43 +1068,41 @@ describe("Calling screen, Step A: the situation plate (hud.situation)", () => {
 });
 
 describe("Calling screen, Step A: the drive tracker (hud.driveTracker)", () => {
-  it("CSS: a mini field 44 px tall, radius.sm, 1 px hairlineStrong ring, flat turf; end zones 10/120 of the width each", () => {
+  // Under the Lights (DESIGN.md Calling screen, hud.driveTracker, chunk 4): a track, not a field.
+  it("CSS: a track, not a field: 28 px tall in all, nothing green; an 8 px color.track bar, radius 4, centered, the full width; end caps 1/12 of the width each with the inset ring", () => {
     const t = declsFor(".tracker");
-    expect([t["height"], t["border-radius"], t["background"]]).toEqual(["44px", "var(--radius-sm)", "var(--turf)"]);
-    expect(norm(t["box-shadow"] ?? t["border"])).toMatch(/1px (solid )?var\(--hairline-strong\)/);
+    expect(t["height"]).toBe("28px");
+    for (const k of ["background", "border", "box-shadow"]) expect(t[k], k).toBeUndefined();
+    expect(css).not.toMatch(/\.t(racker|k-)[^{]*\{[^}]*var\(--(turf|turf-stripe|sideline)\)/);
+    const bar = { ...declsFor(".tracker > *"), ...declsFor(".tk-track") };
+    expect([bar["top"], bar["height"], bar["left"], bar["right"], bar["border-radius"], bar["background"]]).toEqual(["10px", "8px", "0", "0", "4px", "var(--track)"]);
     expect(norm(declsFor(".tk-ez")["width"])).toMatch(/^(calc\(100% \/ 12\)|8\.333+%)$/);
+    expect(norm(declsFor(".tk-ez")["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.35)");
+    expect(norm(declsFor(".tk-ez.dark")["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.55)");
   });
 
-  it("CSS: yard lines 1 px color.line at 0.35, the 50 at 0.6; first-down line signal 3 px and LOS color.los 3 px, each cased 1 px outlineDark", () => {
+  it("CSS: ticks every 10 yards 1 px hairlineStrong, the bar's height; the 50 chalkSoft, 16 px tall; the first-down marker signal 3 by 20 px cased 1 px outlineDark; no line of scrimmage", () => {
     const yl = declsFor(".tk-yl");
-    expect(yl["width"]).toBe("1px");
-    expect(rgba(yl["background"] ?? "")).toEqual([245, 247, 242, 0.35]);
-    expect(rgba(declsFor(".tk-yl.mid")["background"] ?? "")).toEqual([245, 247, 242, 0.6]);
-    const fd = { ...declsFor(".tk-fd, .tk-los"), ...declsFor(".tk-fd") };
-    const los = { ...declsFor(".tk-fd, .tk-los"), ...declsFor(".tk-los") };
-    for (const [d, color] of [
-      [fd, "var(--signal)"],
-      [los, "var(--los)"],
-    ] as const) {
-      expect(d["background"]).toBe(color);
-      expect(d["width"] ?? declsFor(".tk-fd")["width"] ?? declsFor(".tk-los")["width"]).toBe("3px");
-    }
-    // The casing: the shared rule (.tk-fd, .tk-los) has it.
-    const shared = topRules.find((r) => r.selectors.includes(".tk-fd") && r.selectors.includes(".tk-los"))?.decls ?? {};
-    expect(norm(shared["box-shadow"] ?? shared["border"] ?? shared["outline"])).toMatch(/1px (solid )?var\(--outline-dark\)/);
+    expect([yl["width"], yl["background"]]).toEqual(["1px", "var(--hairline-strong)"]);
+    const mid = declsFor(".tracker > .tk-yl.mid");
+    expect([mid["height"], mid["background"]]).toEqual(["16px", "var(--chalk-soft)"]);
+    const fd = declsFor(".tracker > .tk-fd");
+    expect([fd["width"], fd["height"], fd["background"]]).toEqual(["3px", "20px", "var(--signal)"]);
+    expect(norm(fd["box-shadow"])).toBe("0 0 0 1px var(--outline-dark)");
+    expect(rules.some((r) => r.selectors.some((x) => /\.tk-los/.test(x)))).toBe(false);
   });
 
-  it("CSS: the ball is an 8 by 5 color.ball ellipse with a 1.5 px color.line outline", () => {
+  it("CSS: the ball is a 10 by 7 color.ball ellipse with a 1.5 px color.line outline, centered on the bar, no shadow", () => {
     const b = declsFor(".tracker > .tk-ball");
-    expect([b["width"], b["height"], b["border-radius"], b["background"]]).toEqual(["8px", "5px", "50%", "var(--ball)"]);
-    expect(norm(b["box-shadow"] ?? b["border"])).toContain("1.5px");
-    expect(norm(b["box-shadow"] ?? b["border"])).toContain("var(--line)");
+    expect([b["width"], b["height"], b["border-radius"], b["background"], b["top"]]).toEqual(["10px", "7px", "50%", "var(--ball)", "50%"]);
+    expect(norm(b["box-shadow"])).toBe("0 0 0 1.5px var(--line)");
   });
 
-  it("CSS: the drive line is type.small chalkSoft, 4 px under the tracker", () => {
+  it("CSS: the drive line is type.small (13 / 1.3, 500) chalkSoft, 4 px under the tracker", () => {
     const d = declsFor(".drive-line");
     expect(norm(d["margin"] ?? d["margin-top"])).toMatch(/^4px\b/);
-    expect(sizeIs(d["font-size"], 12, "text")).toBe(true);
+    expect(sizeIs(d["font-size"], 13, "text")).toBe(true);
+    expect(d["line-height"]).toBe("1.3");
     expect(d["font-weight"]).toBe("500");
     expect(d["color"]).toBe("var(--chalk-soft)");
   });
@@ -1103,11 +1119,12 @@ describe("Calling screen, Step A: the drive tracker (hud.driveTracker)", () => {
     }
   });
 
-  it("the LOS and the ball at the spot, the first-down line at the line to gain, in a frame where 0 to 100 sits between the end zones", () => {
+  it("the ball at the spot, the first-down marker at the line to gain, in a frame where 0 to 100 sits between the end caps; no line of scrimmage", () => {
     const t = trackerFor(harness(), state({ spot: 32, distance: 10 } as Partial<GameState>));
     const left = (cls: string): string => String(t.querySelector(cls)?.style["left"] ?? "");
     const pct = (yards: number): number => ((10 + yards) / 120) * 100;
-    expect(parseFloat(left(".tk-los"))).toBeCloseTo(pct(32), 3);
+    expect(t.querySelectorAll(".tk-los").length).toBe(0);
+    expect(t.querySelectorAll(".tk-track").length).toBe(1);
     expect(parseFloat(left(".tk-ball"))).toBeCloseTo(pct(32), 3);
     expect(parseFloat(left(".tk-fd"))).toBeCloseTo(pct(42), 3);
     // Yard lines every 10, 0 through 100, the 50 marked.
@@ -1118,7 +1135,7 @@ describe("Calling screen, Step A: the drive tracker (hud.driveTracker)", () => {
   it("no first-down line when goal to go", () => {
     const t = trackerFor(harness(), state({ spot: 94, distance: 6, goalToGo: true } as Partial<GameState>));
     expect(t.querySelectorAll(".tk-fd").length).toBe(0);
-    expect(t.querySelectorAll(".tk-los").length).toBe(1);
+    expect(t.querySelectorAll(".tk-ball").length).toBe(1);
   });
 
   it("no text inside the tracker itself", () => {
@@ -1129,7 +1146,8 @@ describe("Calling screen, Step A: the drive tracker (hud.driveTracker)", () => {
     expect(tk.textContent).toBe("");
   });
 
-  it("the drive band runs from where this drive started to the ball, in the fill of the team with the ball at 0.40", () => {
+  // color.driveBand is the fill of the team with the ball, solid (What changed from Prime Time).
+  it("the drive band runs from where this drive started to the ball, in the solid fill of the team with the ball, with the tier's ring", () => {
     const h = harness();
     h.setDrive({ team: "home", start: 10, plays: 3 });
     const t = trackerFor(h, state({ spot: 32 } as Partial<GameState>));
@@ -1137,8 +1155,10 @@ describe("Calling screen, Step A: the drive tracker (hud.driveTracker)", () => {
     expect(band).not.toBeNull();
     expect(parseFloat(String(band.style["left"]))).toBeCloseTo(((10 + 10) / 120) * 100, 3);
     expect(parseFloat(String(band.style["width"]))).toBeCloseTo((22 / 120) * 100, 3);
-    const [r, g, b] = rgba(INKS.home.fill);
-    expect(rgba(String(band.style["background"]))).toEqual([r, g, b, 0.4]);
+    expect(rgba(String(band.style["background"]))).toEqual(rgba(INKS.home.fill));
+    expect(band.has("dark")).toBe(tokens.darkTier(INKS.home.fill));
+    expect(norm(declsFor(".tk-band")["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.35)");
+    expect(norm(declsFor(".tk-band.dark")["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.55)");
   });
 
   it("with drive data: 'Drive: 3 plays, 22 yds', from the drive's start to the ball", () => {
@@ -1196,20 +1216,29 @@ describe("Calling screen, Step A: the drive tracker (hud.driveTracker)", () => {
 
 // ================================================================ Rows: the gold focus ring
 
-describe("Rows: keyboard focus on a row is 2 px color.gold, offset 2 px, only for :focus-visible", () => {
-  it(".row:focus-visible: 2px solid var(--gold), offset 2px", () => {
-    const d = declsFor(".row:focus-visible");
-    expect(norm(d["outline"])).toBe("2px solid var(--gold)");
+// Under the Lights (DESIGN.md Rows, Keyboard focus; Approved by Joseph 4): the selected row is the
+// focused row, so it draws no focus ring of its own. Only a focused row that is not the selected one
+// gets the standard ring (2 px chalk, offset 2 px). The gold focus ring is gone.
+describe("Rows: no focus ring on the selected row; a focused row that is not selected gets the standard 2 px chalk ring, only for :focus-visible", () => {
+  it(".row:focus-visible draws no ring; .row:focus-visible:not(.hl) is 2px solid var(--chalk), offset 2px", () => {
+    expect(declsFor(".row:focus-visible")["outline"]).toBe("none");
+    const d = declsFor(".row:focus-visible:not(.hl)");
+    expect(norm(d["outline"])).toBe("2px solid var(--chalk)");
     expect(d["outline-offset"]).toBe("2px");
   });
 
-  it("no rule draws a chalk ring on a row's focus (the hard cream border is gone), and no row uses :focus without -visible", () => {
+  it("no rule draws a gold ring on a row's focus, no row uses :focus without -visible, and a selected row's focus rule draws nothing", () => {
+    let seen = 0;
     for (const r of topRules) {
       const rowFocus = r.selectors.filter((s) => /\.row\b[^ ]*:focus/.test(s));
       if (rowFocus.length === 0) continue;
+      seen++;
       for (const s of rowFocus) expect(s, "focus ring only for :focus-visible").toMatch(/:focus-visible/);
-      for (const k of ["outline", "outline-color", "box-shadow", "border", "border-color"]) expect(r.decls[k] ?? "", `${rowFocus.join(", ")} ${k}`).not.toMatch(/--chalk\b|245, 242, 232|#f5f2e8/i);
+      for (const k of ["outline", "outline-color", "box-shadow", "border", "border-color"]) expect(r.decls[k] ?? "", `${rowFocus.join(", ")} ${k}`).not.toMatch(/--gold|--select|255, 203, 61|#ffcb3d/i);
+      // A chalk ring only where the row is not the selected one.
+      if (/--chalk\b/.test(r.decls["outline"] ?? "")) for (const s of rowFocus) expect(s).toMatch(/:not\(\.hl\)/);
     }
+    expect(seen).toBeGreaterThanOrEqual(2);
   });
 
   it("the selected row is never ringed in chalk either (selected, hovered, the travelling highlight)", () => {

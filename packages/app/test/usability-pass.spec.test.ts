@@ -22,7 +22,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../src/ui/storage"
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { catalogLabels } from "../src/ui/text";
 import { at, timeline } from "../src/ui/timeline";
-import { COLOR, FONT_UI, matchupSwatches, SWATCH_FAMILY, SWATCHES, TEAM_END_ZONE, TEAM_OUTLINE } from "../src/ui/tokens";
+import { COLOR, darkTier, FONT_UI, matchupSwatches, SWATCH_FAMILY, SWATCHES, TEAM_END_ZONE, TEAM_OUTLINE } from "../src/ui/tokens";
 import { COMPLETE, KICKOFF_RETURN } from "./fixtures";
 import { playGame } from "./support";
 
@@ -136,39 +136,47 @@ const viewAt = (los: number) => viewOf(L1280, cameraAt(los, L1280.visibleYards, 
 describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from the hex values", () => {
   // [label, a, b, figure as printed]
   const FIGURES: readonly [string, string, string, number][] = [
-    // DESIGN.md "Stadium grass" contrast checks (2026-11-15), recomputed here as its Still open asks.
-    // Panel.
-    ["chalk on panel", COLOR.chalk, COLOR.panel, 14.72],
-    ["chalkSoft on panel", COLOR.chalkSoft, COLOR.panel, 7.72],
-    ["chalk focus ring on panel", COLOR.chalk, COLOR.panel, 14.72],
-    ["paper against panel", COLOR.paper, COLOR.panel, 14.72],
-    ["gold fill (highlighted row) against panel", COLOR.gold, COLOR.panel, 10.89],
-    ["chalkSoft bar fill on panelRaise track", COLOR.chalkSoft, COLOR.panelRaise, 5.88],
-    ["panelRaise on panel", COLOR.panelRaise, COLOR.panel, 1.31],
-    ["chalk on panelRaise", COLOR.chalk, COLOR.panelRaise, 11.21],
-    ["signal on panel", COLOR.signal, COLOR.panel, 10.89],
+    // Under the Lights (DESIGN.md Contrast checks, Dark surfaces, all flat), recomputed here as its
+    // Still open asks. The navy panel and panelRaise are gone: a panel over the field is an overlay,
+    // the call sheet is color.surface, the stage is flat color.bg.
+    ["chalk on an overlay (a panel over the field)", COLOR.chalk, COLOR.overlay, 11.76],
+    ["chalkSoft on an overlay", COLOR.chalkSoft, COLOR.overlay, 6.17],
+    ["chalk focus ring on an overlay (the lowest level)", COLOR.chalk, COLOR.overlay, 11.76],
+    ["the overlay against a sheet", COLOR.overlay, COLOR.surface, 1.15],
+    ["chalk on a sheet", COLOR.chalk, COLOR.surface, 13.49],
+    ["chalkSoft on a sheet", COLOR.chalkSoft, COLOR.surface, 7.07],
+    ["the sheet against the stage (flat)", COLOR.surface, COLOR.bg, 1.29],
+    ["chalk on the stage (flat)", COLOR.chalk, COLOR.bg, 17.35],
+    ["chalkSoft on the stage (flat)", COLOR.chalkSoft, COLOR.bg, 9.09],
+    ["chalk on a score box (the well)", COLOR.chalk, COLOR.scoreBox, 17.9],
+    ["signal possession glyph on a score box", COLOR.signal, COLOR.scoreBox, 13.22],
+    ["signal clock under 2:00 on the bug's segments (color.surface)", COLOR.signal, COLOR.surface, 9.98],
     ["ink on gold (highlighted row)", COLOR.ink, COLOR.gold, 9.95],
-    ["inkSoft on gold (notes on the highlighted row)", COLOR.inkSoft, COLOR.gold, 4.93],
-    // Light surfaces (play cards, player card).
-    ["ink on paper", COLOR.ink, COLOR.paper, 13.46],
-    ["inkSoft on paper", COLOR.inkSoft, COLOR.paper, 6.66],
-    ["inkSoft on paperShade (off card labels)", COLOR.inkSoft, COLOR.paperShade, 5.66],
-    ["ink on paperShade (play-card zones and bands)", COLOR.ink, COLOR.paperShade, 11.43],
     ["ink against signal", COLOR.ink, COLOR.signal, 9.95],
-    // Play cards (DESIGN.md Broadcast): ink for both sides on paper tiles, zone edges inkSoft on paperShade.
-    ["play card diagram: ink on paper (both sides)", COLOR.ink, COLOR.paper, 13.46],
-    ["play card zone edge: inkSoft on paperShade", COLOR.inkSoft, COLOR.paperShade, 5.66],
-    // Field paint on the two turf stripes (light / dark). The light stripe moved to #327739 (Broadcast).
-    ["line on turfStripe", COLOR.line, COLOR.turfStripe, 5.07],
-    ["line on turf", COLOR.line, COLOR.turf, 5.43],
-    ["hash on turfStripe", COLOR.hash, COLOR.turfStripe, 4.02],
-    ["hash on turf", COLOR.hash, COLOR.turf, 4.3],
-    ["outlineDark (line of scrimmage) on turfStripe", COLOR.outlineDark, COLOR.turfStripe, 3.56],
-    ["outlineDark (line of scrimmage) on turf", COLOR.outlineDark, COLOR.turf, 3.33],
-    ["signal (first-down line core) on turfStripe", COLOR.signal, COLOR.turfStripe, 3.61],
-    ["signal (first-down line core) on turf", COLOR.signal, COLOR.turf, 3.87],
-    ["turfStripe against turf (decorative)", COLOR.turfStripe, COLOR.turf, 1.07],
+    // Under the Lights (DESIGN.md Contrast checks): the player card is an overlay, chalk on the dark
+    // (the paper, paperShade and inkSoft figures are retired with the cream cards).
+    ["player card body: chalk on overlay", COLOR.chalk, COLOR.overlay, 11.76],
+    ["player card labels: chalkSoft on overlay", COLOR.chalkSoft, COLOR.overlay, 6.17],
+    // Field paint on the two flat turf stripes (light / dark), DESIGN.md Contrast checks, Field.
+    ["line on turfStripe", COLOR.line, COLOR.turfStripe, 8.34],
+    ["line on turf", COLOR.line, COLOR.turf, 10.1],
+    ["hash on turfStripe", COLOR.hash, COLOR.turfStripe, 6.6],
+    ["hash on turf", COLOR.hash, COLOR.turf, 8.0],
+    ["los (the white line of scrimmage core) on turfStripe", COLOR.los, COLOR.turfStripe, 8.34],
+    ["los core against its outlineDark casing", COLOR.los, COLOR.outlineDark, 18.11],
+    ["outlineDark (an edge, never the carrier) on turfStripe", COLOR.outlineDark, COLOR.turfStripe, 2.17],
+    ["outlineDark (an edge, never the carrier) on turf", COLOR.outlineDark, COLOR.turf, 1.79],
+    ["signal (first-down line core) on turfStripe", COLOR.signal, COLOR.turfStripe, 5.94],
+    ["signal (first-down line core) on turf", COLOR.signal, COLOR.turf, 7.19],
+    ["signal core against its casing", COLOR.signal, COLOR.outlineDark, 12.89],
+    ["the two lines against each other (white core, gold core)", COLOR.los, COLOR.signal, 1.4],
+    ["turfStripe against turf (bands you can see)", COLOR.turfStripe, COLOR.turf, 1.21],
     ["sideline is turf's hex", COLOR.sideline, COLOR.turf, 1],
+    // Light-tier fills carry their marks on grass (DESIGN.md Team colors, "Fill vs turf").
+    ["slot 0 orange fill on turfStripe", "#F29A2E", COLOR.turfStripe, 4.04],
+    ["slot 6 lilac fill on turfStripe", "#B99BE8", COLOR.turfStripe, 3.82],
+    ["slot 7 azure fill on turfStripe (the lowest)", "#45A8E6", COLOR.turfStripe, 3.42],
+    ["slot 3 silver fill on turfStripe", "#C3CCD3", COLOR.turfStripe, 5.52],
     // Marks, rings and the ball on grass.
     ["line against outlineDark (the two ring colors)", COLOR.line, COLOR.outlineDark, 18.1],
     ["ball against its line outline", COLOR.ball, COLOR.line, 6.89],
@@ -189,46 +197,61 @@ describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from
     expect(Math.abs(c(a, b) - figure)).toBeLessThanOrEqual(0.05);
   });
 
-  // DESIGN.md Contrast checks (Broadcast): figures over translucent paint, blended in sRGB over the worst pixel.
-  it("Broadcast: the lit light stripe, softened yard lines and tag pills keep their figures", () => {
-    const lit = blend([255, 255, 255], rgbOf(COLOR.turfStripe), 0.05);
+  // Under the Lights (DESIGN.md Contrast checks): figures over translucent paint, blended in sRGB
+  // over the worst pixel. The grass has no light or shade, so the flat light stripe is the worst pixel
+  // for everything light on it and the dark stripe for everything dark.
+  it("Under the Lights: tags, the midfield name and zone fills, and the marks' carriers keep their figures on the flat stripes", () => {
     const near = (got: number, want: number, what: string): void => expect(Math.abs(got - want), `${what}: ${got.toFixed(2)}`).toBeLessThanOrEqual(0.05);
-    near(contrast(rgbOf(COLOR.line), lit), 4.58, "line at the lit light stripe");
-    near(contrast(rgbOf(COLOR.hash), lit), 3.62, "hash at the lit light stripe");
-    near(contrast(rgbOf(COLOR.signal), lit), 3.26, "first-down core at the lit light stripe");
-    near(contrast(blend(rgbOf(COLOR.line), rgbOf(COLOR.turf), 0.8), rgbOf(COLOR.turf)), 4.12, "yard line at 0.8 on the dark stripe");
-    near(contrast(blend(rgbOf(COLOR.line), lit, 0.8), lit), 3.55, "yard line at 0.8 at the lit light stripe");
+    const stripe = rgbOf(COLOR.turfStripe);
+    const turf = rgbOf(COLOR.turf);
     // color.tag is rgba(7, 12, 22, 0.78).
     expect(COLOR.tag).toBe("rgba(7, 12, 22, 0.78)");
-    near(contrast(rgbOf(COLOR.line), blend([7, 12, 22], lit, 0.78)), 14.8, "line on a tag at the lit light stripe");
+    near(contrast(rgbOf(COLOR.line), blend([7, 12, 22], stripe, 0.78)), 16.32, "line on a tag on the light stripe");
+    near(contrast(rgbOf(COLOR.line), blend([7, 12, 22], rgbOf(COLOR.line), 0.78)), 9.71, "line on a tag fully over white paint");
     for (const ez of TEAM_END_ZONE) expect(contrast(rgbOf(COLOR.line), blend([7, 12, 22], rgbOf(ez), 0.78)), ez).toBeGreaterThanOrEqual(13);
-    // Both ring colors keep 3:1 against both stripes and the lit center.
-    for (const under of [rgbOf(COLOR.turf), rgbOf(COLOR.turfStripe), lit]) {
-      expect(contrast(rgbOf(COLOR.line), under)).toBeGreaterThanOrEqual(3);
-      expect(contrast(rgbOf(COLOR.outlineDark), under)).toBeGreaterThanOrEqual(3);
+    // The big-play chip: chalk on color.tag, 15.72 on turf and 9.35 over white paint.
+    near(contrast(rgbOf(COLOR.chalk), blend([7, 12, 22], stripe, 0.78)), 15.72, "chalk on a tag on the light stripe");
+    near(contrast(rgbOf(COLOR.chalk), blend([7, 12, 22], rgbOf(COLOR.line), 0.78)), 9.35, "chalk on a tag over white paint");
+    // The midfield name (black 0.28) and zone fills (black 0.22) are darker than the grass, so the
+    // white ring over them gains.
+    for (const g of [turf, stripe]) {
+      expect(contrast(rgbOf(COLOR.line), blend([0, 0, 0], g, 0.28))).toBeGreaterThan(contrast(rgbOf(COLOR.line), g));
+      expect(contrast(rgbOf(COLOR.line), blend([0, 0, 0], g, 0.22))).toBeGreaterThan(contrast(rgbOf(COLOR.line), g));
     }
+    // Every mark on grass has one light part at 3:1 or better on both stripes: the white ring of a
+    // dark-tier fill, the fill itself of a light-tier one (the dark ring is only an edge).
+    SWATCHES.forEach((fill, k) => {
+      const carrier = TEAM_OUTLINE[k] === COLOR.line ? COLOR.line : fill;
+      for (const under of [COLOR.turf, COLOR.turfStripe]) expect(c(carrier, under), `slot ${k} on ${under}`).toBeGreaterThanOrEqual(3);
+    });
   });
 
-  // DESIGN.md Team colors (Broadcast, 2026-11-15), typed in: the slot fills and "Swatch on panel".
+  // DESIGN.md Team colors (Under the Lights, recomputed 2026-11-20), typed in: the slot fills and "Swatch on sheet".
   const SWATCH_TABLE: readonly [number, string, string, number][] = [
-    [0, "#F29A2E", "orange", 7.41],
-    [1, "#C62F2F", "red", 3.02],
-    [2, "#3263D2", "blue", 3.02],
-    [3, "#C3CCD3", "neutral", 10.13],
-    [4, "#1D1E22", "neutral", 1.01],
-    [5, "#7A4EBA", "purple", 2.85],
-    [6, "#B99BE8", "purple", 7.0],
-    [7, "#45A8E6", "blue", 6.28],
+    [0, "#F29A2E", "orange", 6.79],
+    [1, "#C62F2F", "red", 2.77],
+    [2, "#3263D2", "blue", 2.77],
+    [3, "#C3CCD3", "neutral", 9.28],
+    [4, "#1D1E22", "neutral", 1.1],
+    [5, "#7A4EBA", "purple", 2.61],
+    [6, "#B99BE8", "purple", 6.42],
+    [7, "#45A8E6", "blue", 5.75],
   ];
-  it.each(SWATCH_TABLE)("swatch slot %d (%s, %s) is %d on panel (+-0.05)", (slot, hex, _family, figure) => {
+  it.each(SWATCH_TABLE)("swatch slot %d (%s, %s) is %d on a sheet (+-0.02)", (slot, hex, _family, figure) => {
     expect(SWATCHES[slot]?.toUpperCase()).toBe(hex);
-    expect(Math.abs(c(hex, COLOR.panel) - figure)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(c(hex, COLOR.surface) - figure)).toBeLessThanOrEqual(0.02);
   });
 
-  it("the swatches on the navy panel span 1.01 to 10.13", () => {
-    const r = SWATCHES.map((s) => c(s, COLOR.panel));
-    expect(Math.abs(Math.min(...r) - 1.01)).toBeLessThanOrEqual(0.05);
-    expect(Math.abs(Math.max(...r) - 10.13)).toBeLessThanOrEqual(0.05);
+  it("the swatches on the sheet span 1.10 to 9.28", () => {
+    const r = SWATCHES.map((s) => c(s, COLOR.surface));
+    expect(Math.abs(Math.min(...r) - 1.1)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(Math.max(...r) - 9.28)).toBeLessThanOrEqual(0.02);
+  });
+
+  it("rating bars: the chalkSoft fill on color.track (white at 0.12) is 4.23 on an overlay and 4.86 on a sheet", () => {
+    expect(COLOR.track).toBe("rgba(255, 255, 255, 0.12)");
+    expect(Math.abs(contrast(rgbOf(COLOR.chalkSoft), blend([255, 255, 255], rgbOf(COLOR.overlay), 0.12)) - 4.23)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(contrast(rgbOf(COLOR.chalkSoft), blend([255, 255, 255], rgbOf(COLOR.surface), 0.12)) - 4.86)).toBeLessThanOrEqual(0.02);
   });
 
   it("each slot's ring and end zone are DESIGN.md's: dark tier takes color.line, light tier color.outlineDark", () => {
@@ -236,17 +259,19 @@ describe("AC 1: every contrast figure in the spec and DESIGN.md, recomputed from
     expect([...TEAM_END_ZONE].map((x) => x.toUpperCase())).toEqual(["#B85A1E", "#CC4A3C", "#3263D2", "#5E6B78", "#62666C", "#7A4EBA", "#7656B0", "#1F6FA8"]);
   });
 
-  it("panelRaise is #1B3260 and the panel is navy #0F1E3D (DESIGN.md Stadium grass)", () => {
-    expect(COLOR.panelRaise.toUpperCase()).toBe("#1B3260");
-    expect(COLOR.panel.toUpperCase()).toBe("#0F1E3D");
+  // Under the Lights (What changed from Prime Time): color.panel and color.panelRaise are removed.
+  it("the navy panel and panelRaise are gone; the levels are the flat stage, the sheet, the overlay and the well", () => {
+    for (const k of ["panel", "panelRaise", "surfaceSolid", "bgTop", "bgBottom"]) expect(Object.keys(COLOR), k).not.toContain(k);
+    expect([COLOR.bg, COLOR.surface, COLOR.overlay, COLOR.scoreBox].map((x) => x.toUpperCase())).toEqual(["#0A0D14", "#1E2638", "#263046", "#06080D"]);
   });
 });
 
 describe("AC 2: the panel is the opaque dark board (U1)", () => {
   const rgba = (s: string): number[] => (s.match(/[\d.]+/g) ?? []).map(Number);
-  it("overlayBackground() is COLOR.panel at alpha 1", () => {
+  // Under the Lights: a panel placed over the field is an overlay (DESIGN.md Color: stage and surfaces).
+  it("overlayBackground() is COLOR.overlay at alpha 1", () => {
     const [r, g, b, a] = rgba(overlayBackground());
-    expect([r, g, b]).toEqual([...rgbOf(COLOR.panel)]);
+    expect([r, g, b]).toEqual([...rgbOf(COLOR.overlay)]);
     expect(a ?? 1).toBe(1);
   });
   it("chalk and chalkSoft on overlayBackground() are at least 4.5:1", () => {
@@ -309,13 +334,14 @@ describe("AC 3: matchupSwatches always gives two different swatches (U4)", () =>
     }
   });
 
-  // DESIGN.md Broadcast: black (1.01) and purple (2.85) fall under 3:1 on navy, so every chip and
-  // swatch carries a 1 px inset ring of rgba(255, 255, 255, 0.35); the team name is always beside it.
-  it("every swatch's edge, its fill or its inset ring, is at least 3.0:1 on COLOR.panel, and the CSS draws the ring", () => {
+  // DESIGN.md Contrast checks ("Team chip, swatch, plate and block edges"): black (1.10 on a sheet)
+  // and purple, red and cobalt (2.61 to 2.77) fall under 3:1 on the dark, so every swatch carries the
+  // tier's 1 px inset ring (0.55 dark tier, 0.35 light tier); the team name is always beside it.
+  it("every swatch's edge, its fill or its tier's inset ring, is at least 3.0:1 on the stage, a sheet and an overlay, and the CSS draws the ring", () => {
     expect(SWATCHES).toHaveLength(8);
     for (const s of SWATCHES) {
-      const ring = blend([255, 255, 255], rgbOf(s), 0.35);
-      expect(Math.max(c(s, COLOR.panel), contrast(ring, rgbOf(COLOR.panel))), s).toBeGreaterThanOrEqual(3.0);
+      const ring = blend([255, 255, 255], rgbOf(s), darkTier(s) ? 0.55 : 0.35);
+      for (const level of [COLOR.bg, COLOR.surface, COLOR.overlay]) expect(Math.max(c(s, level), contrast(ring, rgbOf(level))), `${s} on ${level}`).toBeGreaterThanOrEqual(3.0);
     }
     const css = readFileSync(join(root, "packages/app/src/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     // DESIGN.md Prime Time: the bug's team chip became the name plate (hud.teamSwatch in the bug), same ring.

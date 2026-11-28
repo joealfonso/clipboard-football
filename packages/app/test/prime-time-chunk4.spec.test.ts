@@ -234,11 +234,12 @@ const asEl = (x: unknown): FakeEl => x as FakeEl;
 
 // ================================================================ Main menu: the hero wordmark
 
-describe("Main menu, menu.wordmark (menu.hero): type.hero 88 / 0.92 caps on two lines; type.wordmark 56 / 1.0 when small", () => {
-  it("type.hero: display 700, 88 px times the text scale, line height 0.92, letter-spacing 0.005em, caps, chalk", () => {
+// Under the Lights (DESIGN.md Typography, chunk 5): type.hero is 96.
+describe("Main menu, menu.wordmark (menu.hero): type.hero 96 / 0.92 caps on two lines; type.wordmark 56 / 1.0 when small", () => {
+  it("type.hero: display 700, 96 px times the text scale, line height 0.92, letter-spacing 0.005em, caps, chalk", () => {
     const d = declsFor(".wordmark");
     expect([d["font-family"], d["font-weight"], d["text-transform"], d["color"]]).toEqual(["var(--font-display)", "700", "uppercase", "var(--chalk)"]);
-    expect(norm(resolve(d["font-size"]))).toBe("calc(88px * var(--text-scale))");
+    expect(norm(resolve(d["font-size"]))).toBe("calc(96px * var(--text-scale))");
     expect(norm(d["line-height"])).toBe("0.92");
     expect(d["letter-spacing"]).toBe("0.005em");
   });
@@ -422,16 +423,18 @@ describe("Pregame, the face-off band: away left, home right, team fills with the
     expect(away.elements[1]?.querySelectorAll(".you").length).toBe(0);
   });
 
-  it("CSS: 200 px tall, radius.lg, overflow hidden, shadow.3", () => {
+  // Under the Lights (DESIGN.md Pregame, chunk 4): no shadow on the band (it sits on the stage).
+  it("CSS: 200 px tall, radius.lg, overflow hidden, no shadow", () => {
     const d = declsFor(".faceoff");
     expect(d["height"]).toBe("var(--fo-h)");
     expect(norm(d["--fo-h"])).toBe("200px");
-    expect([d["border-radius"], d["overflow"], d["box-shadow"]]).toEqual(["var(--radius-lg)", "hidden", "var(--shadow-3)"]);
+    expect([d["border-radius"], d["overflow"], d["box-shadow"]]).toEqual(["var(--radius-lg)", "hidden", "none"]);
   });
 
-  it("CSS: each half is gradient.teamBlock (the sheen over its fill), 32 px padding, the tier's inset ring (0.35 light, 0.55 dark)", () => {
+  // All flat: each half is its team's flat fill, never a tint or a gradient.
+  it("CSS: each half is its team's flat fill, 32 px padding, the tier's inset ring (0.35 light, 0.55 dark)", () => {
     const d = declsFor(".fo-half");
-    expect(norm(d["background"])).toBe("var(--sheen), var(--team-fill)");
+    expect(norm(d["background"])).toBe("var(--team-fill)");
     expect(d["padding"]).toBe("32px");
     expect(norm(d["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.35)");
     expect(norm(declsFor(".fo-half.dark")["box-shadow"])).toBe("inset 0 0 0 1px rgba(255, 255, 255, 0.55)");
@@ -483,24 +486,25 @@ describe("Pregame, the face-off band: away left, home right, team fills with the
     expect([d["left"], d["top"]]).toEqual(["50%", "50%"]);
   });
 
-  it("CSS: 'Away'/'Home' in type.label (600 13 px), the You tag a scoreBox pill in chalk, the city Inter 600 18 px, the nickname type.faceoffName (display 700 64 / 0.95 caps)", () => {
+  // Under the Lights (chunk 5): the city at 17 (type.row at 600), the nickname type.faceoffName 72, the You tag type.small 13.
+  it("CSS: 'Away'/'Home' in type.label (600 13 px), the You tag a scoreBox pill in chalk at 13 px, the city Inter 600 17 px, the nickname type.faceoffName (display 700 72 / 0.95 caps)", () => {
     const s = declsFor(".fo-side");
     expect([s["font-weight"], norm(s["font-size"])]).toEqual(["600", "calc(13px * var(--text-scale))"]);
     const y = declsFor(".fo-side .you");
-    expect([y["background"], y["color"], y["border-radius"]]).toEqual(["var(--score-box)", "var(--chalk)", "var(--radius-pill)"]);
+    expect([y["background"], y["color"], y["border-radius"], norm(y["font-size"])]).toEqual(["var(--score-box)", "var(--chalk)", "var(--radius-pill)", "calc(13px * var(--text-scale))"]);
     const c = declsFor(".fo-city");
-    expect([c["font-weight"], norm(c["font-size"])]).toEqual(["600", "calc(18px * var(--text-scale))"]);
+    expect([c["font-weight"], norm(c["font-size"])]).toEqual(["600", "calc(17px * var(--text-scale))"]);
     expect(c["font-family"] ?? "var(--font-ui)").toBe("var(--font-ui)");
     const n = declsFor(".fo-name");
-    expect([n["font-family"], n["font-weight"], n["text-transform"], norm(n["line-height"]), norm(n["font-size"])]).toEqual(["var(--font-display)", "700", "uppercase", "0.95", "calc(64px * var(--text-scale))"]);
+    expect([n["font-family"], n["font-weight"], n["text-transform"], norm(n["line-height"]), norm(n["font-size"])]).toEqual(["var(--font-display)", "700", "uppercase", "0.95", "calc(72px * var(--text-scale))"]);
   });
 
-  it("CSS: under 900 px of content the band is 160 px and the nickname 48 px (in some narrower media rule)", () => {
+  it("CSS: under 900 px of content the band is 160 px and the nickname 56 px (in some narrower media rule)", () => {
     const narrowBand = rules.find((r) => r.selectors.includes(".faceoff") && r.at.some((a) => /max-width/.test(a)));
     expect(narrowBand).toBeDefined();
     expect(norm(narrowBand?.decls["--fo-h"] ?? narrowBand?.decls["height"])).toBe("160px");
     const narrowName = rules.find((r) => r.selectors.includes(".fo-name") && r.at.some((a) => /max-width/.test(a)));
-    expect(norm(narrowName?.decls["font-size"])).toBe("calc(48px * var(--text-scale))");
+    expect(norm(narrowName?.decls["font-size"])).toBe("calc(56px * var(--text-scale))");
   });
 
   it("the screen title shrinks to a type.label 'Pregame' line (the face-off is the title)", () => {
@@ -795,8 +799,8 @@ describe("Tokens: every color and duration in tokens.ts is mirrored in :root; th
     for (const [k, v] of Object.entries(DUR as Record<string, number>)) expect(norm(rootVars[`--dur-${kebab(k)}`]), k).toBe(`${v}ms`);
   });
 
-  it("type.hero 88 and type.wordmark 56 in :root; the menu entrance 400 / 200 / 240 ms", () => {
-    expect(norm(rootVars["--menu-hero-size"])).toBe("88px");
+  it("type.hero 96 and type.wordmark 56 in :root; the menu entrance 400 / 200 / 240 ms", () => {
+    expect(norm(rootVars["--menu-hero-size"])).toBe("96px");
     expect(norm(rootVars["--menu-wordmark-size"])).toBe("56px");
     expect([rootVars["--menu-enter"], rootVars["--menu-enter-rule-at"], rootVars["--menu-enter-rows-at"]].map(norm)).toEqual(["400ms", "200ms", "240ms"]);
   });

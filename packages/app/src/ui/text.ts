@@ -364,14 +364,35 @@ function callLabel(o: OffenseCallChoice, ctx: TextCtx): string {
   return o.call === "goForTwo" ? `Go for two, ${form}${name}` : `${form}${name}`;
 }
 
+/** One team's call in the calls line: who made it, which mark leads it (a disc for the offense's call, an X for the defense's) and its words. */
+export interface CallPart {
+  readonly team: Team;
+  readonly mark: "O" | "X";
+  readonly text: string;
+}
+
+/**
+ * The calls line in parts (DESIGN.md Report text, hud.callsLine): each team's call, led by that
+ * team's side glyph. Your call first. No defense call (kicks, kneels, spikes, tries): only the
+ * kicking side's call (U2).
+ */
+export function callsParts(ev: PlayEvent, ctx: TextCtx): CallPart[] {
+  const offense = callLabel(ev.offense, ctx);
+  const offenseTeam = ev.before.possession;
+  const defenseTeam = other(offenseTeam);
+  const humanOnOffense = offenseTeam === ctx.human;
+  const who = (t: Team): string => (t === ctx.human ? "You" : "They");
+  const o: CallPart = { team: offenseTeam, mark: "O", text: `${who(offenseTeam)}: ${offense}.` };
+  if (ev.defense === null) return [o];
+  const d: CallPart = { team: defenseTeam, mark: "X", text: `${who(defenseTeam)}: ${ctx.labels[ev.defense] ?? ev.defense}.` };
+  return humanOnOffense ? [o, d] : [d, o];
+}
+
 /** "You: Shotgun, Short pass. They: Nickel Cover 1 Blitz." Shown only after the snap. */
 export function callsLine(ev: PlayEvent, ctx: TextCtx): string {
-  const offense = callLabel(ev.offense, ctx);
-  const humanOnOffense = ev.before.possession === ctx.human;
-  // No defense call (kicks, kneels, spikes, tries): only the kicking side's call (U2).
-  if (ev.defense === null) return humanOnOffense ? `You: ${offense}.` : `They: ${offense}.`;
-  const defense = ctx.labels[ev.defense] ?? ev.defense;
-  return humanOnOffense ? `You: ${offense}. They: ${defense}.` : `You: ${defense}. They: ${offense}.`;
+  return callsParts(ev, ctx)
+    .map((p) => p.text)
+    .join(" ");
 }
 
 /** Lines for loop events that need no key; null for play events. */

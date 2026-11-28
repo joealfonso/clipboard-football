@@ -167,7 +167,7 @@ export function bannerPose(bt: number, holdMs: number): BannerPose {
 }
 
 /** Banner geometry (DESIGN.md banner anatomy), px. */
-export const BANNER = { maxW: 720, sideGap: 48, h: 112, hNarrow: 88, narrowBelow: 600, stripH: 36, wordPx: 72, wordPxNarrow: 56, subPx: 18 } as const;
+export const BANNER = { maxW: 720, sideGap: 48, h: 112, hNarrow: 88, narrowBelow: 600, stripH: 36, wordPx: 72, wordPxNarrow: 56, subPx: 17 } as const;
 
 /**
  * The banner's box in canvas px: `min(columnWidth - 48, 720)` wide, centered on the column; its

@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { App } from "../src/ui/app";
 import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam } from "../src/ui/faceoff";
 import { INTRO, matchupIntro } from "../src/ui/intro";
-import { blend, contrast, rgbOf } from "../src/ui/overlay";
+import { contrast, rgbOf } from "../src/ui/overlay";
 import { CHIP_RING, COLOR, darkTier, matchupInk, MENU_ENTER, SWATCHES, TEAM_OUTLINE } from "../src/ui/tokens";
 
 const appDir = join(import.meta.dirname, "..");
@@ -166,7 +166,9 @@ describe("pregame.faceoff and menu.scoreHero: the face-off band", () => {
     expect(COUNT_UP_MS).toBe(600);
   });
 
-  it("CSS: 200 px tall, radius.lg, shadow.3, a 12-degree seam (21 px at 200 px), halves with gradient.teamBlock and the tier's inset ring", () => {
+  // Under the Lights (DESIGN.md Pregame, chunk 4, all flat): the band casts no shadow (it sits on the
+  // stage; shadow.3 is for overlays and the VS disc) and each half is its team's flat fill.
+  it("CSS: 200 px tall, radius.lg, no shadow, a 12-degree seam (21 px at 200 px), halves in the flat team fill with the tier's inset ring", () => {
     const d = declsFor(".faceoff");
     expect(d["--fo-h"]).toBe("200px");
     expect(norm(d["--seam"])).toBe("calc(var(--fo-h) * 0.105)");
@@ -174,28 +176,35 @@ describe("pregame.faceoff and menu.scoreHero: the face-off band", () => {
     // tan(12 degrees) * 200 / 2 is about 21: the seam's slant.
     expect(Math.tan((12 * Math.PI) / 180) * 100).toBeCloseTo(21.3, 1);
     expect(d["border-radius"]).toBe("var(--radius-lg)");
-    expect(d["box-shadow"]).toBe("var(--shadow-3)");
+    expect(d["box-shadow"]).toBe("none");
     expect(d["overflow"]).toBe("hidden");
     const half = declsFor(".fo-half");
-    expect(norm(half["background"])).toBe("var(--sheen), var(--team-fill)");
+    expect(norm(half["background"])).toBe("var(--team-fill)");
+    expect(css).not.toMatch(/--sheen|gradient\(/);
     expect(norm(half["box-shadow"])).toBe(`inset 0 0 0 1px ${CHIP_RING.light}`);
     expect(norm(declsFor(".fo-half.dark")["box-shadow"])).toBe(`inset 0 0 0 1px ${CHIP_RING.dark}`);
     expect(half["padding"]).toBe("32px");
     expect(css).toMatch(/@media \(max-width: 963px\)\s*\{\s*\.faceoff\s*\{\s*--fo-h: 160px;/);
   });
 
-  it("type: faceoffName display 700 64 px caps, faceoffScore display 700 96 px tabular, the VS disc 64 px scoreBox with display 700 28 px", () => {
+  // Under the Lights (DESIGN.md Typography, chunk 5): type.faceoffName is 72, 56 under 900 px of content.
+  it("type: faceoffName display 700 72 px caps (56 narrow), faceoffScore display 700 96 px tabular, the VS disc 64 px scoreBox with display 700 28 px", () => {
     const n = declsFor(".fo-name");
-    expect([n["font-family"], n["font-weight"], norm(n["font-size"]), n["line-height"], n["text-transform"]]).toEqual(["var(--font-display)", "700", "calc(64px * var(--text-scale))", "0.95", "uppercase"]);
+    expect([n["font-family"], n["font-weight"], norm(n["font-size"]), n["line-height"], n["text-transform"]]).toEqual(["var(--font-display)", "700", "calc(72px * var(--text-scale))", "0.95", "uppercase"]);
+    expect(css).toMatch(/@media \(max-width: 963px\)\s*\{\s*\.fo-name\s*\{\s*font-size: calc\(56px \* var\(--text-scale\)\);/);
     const s = declsFor(".fo-score");
     expect([s["font-weight"], norm(s["font-size"]), s["line-height"], s["font-variant-numeric"]]).toEqual(["700", "calc(96px * var(--text-scale))", "0.9", "tabular-nums"]);
     const v = declsFor(".fo-vs");
-    expect([v["width"], v["height"], v["background"], v["border"], v["box-shadow"], v["font-size"], v["color"]]).toEqual(["64px", "64px", "var(--score-box)", "1px solid var(--hairline-strong)", "var(--shadow-3)", "28px", "var(--chalk)"]);
+    expect([v["width"], v["height"], v["background"], v["border"], v["box-shadow"], v["font-size"], v["color"]]).toEqual(["64px", "64px", "var(--score-box)", "1px solid var(--hairline-strong)", "var(--shadow-3)", "calc(28px * var(--text-scale))", "var(--chalk)"]);
   });
 
-  it("contrast: the outline color on every team fill under the sheen's brightest pixel (large text, 3:1 needed) and VS chalk on scoreBox 17.0", () => {
-    SWATCHES.forEach((fill, i) => expect(contrast(rgbOf(TEAM_OUTLINE[i] as string), blend(rgbOf("#FFFFFF"), rgbOf(fill), 0.05)), fill).toBeGreaterThanOrEqual(4.5));
-    expect(contrast(rgbOf(COLOR.chalk), rgbOf(COLOR.scoreBox))).toBeCloseTo(17.0, 0);
+  // Under the Lights (DESIGN.md Contrast checks, Pregame face-off): text on the flat team halves 5.06
+  // or better; VS chalk on scoreBox 17.9 (the 4.74 sheen figure is retired with the sheen).
+  it("contrast: the outline color on every flat team fill is 5.06 or better, and VS chalk on scoreBox is 17.9", () => {
+    const figs = SWATCHES.map((fill, i) => contrast(rgbOf(TEAM_OUTLINE[i] as string), rgbOf(fill)));
+    for (const [i, x] of figs.entries()) expect(x, SWATCHES[i]).toBeGreaterThanOrEqual(5.06 - 0.02);
+    expect(Math.abs(Math.min(...figs) - 5.06)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(contrast(rgbOf(COLOR.chalk), rgbOf(COLOR.scoreBox)) - 17.9)).toBeLessThanOrEqual(0.02);
   });
 });
 
@@ -320,7 +329,8 @@ describe("matchup intro review fixes", () => {
 describe("menu.hero, menu.enter, screen push and sheets", () => {
   it("menu.enter's timings (400 ms rise of 12 px, the bar from 200 ms over dur.base, the rows from 240 ms) are mirrored in :root", () => {
     expect(MENU_ENTER).toEqual({ wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12 });
-    expect([rootVar("--menu-enter"), rootVar("--menu-enter-rule-at"), rootVar("--menu-enter-rows-at"), rootVar("--menu-hero-size")]).toEqual(["400ms", "200ms", "240ms", "88px"]);
+    // type.hero is 96 (Under the Lights, chunk 5).
+    expect([rootVar("--menu-enter"), rootVar("--menu-enter-rule-at"), rootVar("--menu-enter-rows-at"), rootVar("--menu-hero-size")]).toEqual(["400ms", "200ms", "240ms", "96px"]);
     expect(css).toMatch(/@keyframes hero-in\s*\{\s*from\s*\{\s*opacity: 0;\s*transform: translateY\(12px\);/);
     expect(norm(declsFor(".menu-frame.enter .menu-rule")["animation"])).toContain("var(--dur-base)");
   });

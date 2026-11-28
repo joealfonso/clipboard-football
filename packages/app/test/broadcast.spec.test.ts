@@ -240,45 +240,45 @@ describe("Layout, Play screen: playStage centers the field column and the rail t
 describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
   // DESIGN.md Color tables (stage and surfaces; text and accent; field), typed in.
   const COLORS: Readonly<Record<string, string>> = {
-    bg: "#0A1428",
-    bgTop: "#13264A",
-    bgBottom: "#070E1C",
-    panel: "#0F1E3D",
-    panelRaise: "#1B3260",
-    surface: "rgba(18, 34, 63, 0.72)",
-    surfaceSolid: "#12223F",
+    // Under the Lights (DESIGN.md Color: stage and surfaces, chunk 4, all flat): the stage is one flat
+    // color.bg; the sheet is opaque. color.bgTop, color.bgBottom, color.panel, color.panelRaise and
+    // color.surfaceSolid are removed (What changed from Prime Time).
+    bg: "#0A0D14",
+    surface: "#1E2638",
     surfaceRaised: "rgba(255, 255, 255, 0.06)",
-    rowRest: "rgba(255, 255, 255, 0.035)",
+    // Under the Lights (DESIGN.md Color: stage and surfaces): the overlay level (the player card,
+    // Build delta chunk 2) and color.select, the one flat fill of a selected row or card (chunk 1).
+    // color.rowRest and color.selectRing are removed (What changed from Prime Time).
+    overlay: "#263046",
+    select: "rgba(255, 255, 255, 0.10)",
     hairline: "rgba(255, 255, 255, 0.08)",
     hairlineStrong: "rgba(255, 255, 255, 0.14)",
-    selectRing: "rgba(255, 203, 61, 0.40)",
-    track: "#1B3260",
+    track: "rgba(255, 255, 255, 0.12)",
     chalk: "#F5F2E8",
     chalkSoft: "#A9B3B8",
     gold: "#FFCB3D",
     signal: "#FFCB3D",
-    paper: "#F5F2E8",
-    paperShade: "#E6E0CF",
+    // color.paper, color.paperShade and color.inkSoft are removed: cards are chalk on the dark (chunk 2).
     ink: "#22272B",
-    inkSoft: "#4F565B",
-    turf: "#2F7237",
-    turfStripe: "#327739",
-    sideline: "#2F7237",
+    // Under the Lights (DESIGN.md Color: field, chunk 3): the deep turf.
+    turf: "#16461D",
+    turfStripe: "#1A5422",
+    sideline: "#16461D",
     line: "#F5F7F2",
     hash: "#D5E0D2",
     outlineDark: "#0A0D0B",
     ball: "#7A4A1E",
     tag: "rgba(7, 12, 22, 0.78)",
-    turfLight: "rgba(255, 255, 255, 0.05)",
-    // DESIGN.md "Color: Prime Time additions", the two chunk 1 draws with (the score box and the
-    // tracker's line of scrimmage). The rest arrive with the chunks that draw them.
-    scoreBox: "#07101F",
-    los: "#3D8BFF",
-    // Chunk 2 (field paint): the midfield wordmark and the carrier trail's head stop.
-    midfieldPaint: "rgba(245, 247, 242, 0.18)",
+    // color.turfLight is removed: no light or shade on the grass (No gradients).
+    // The well (chunk 4).
+    scoreBox: "#06080D",
+    // The white line of scrimmage, the mown-in midfield name, the dark zone fill and the trail's flat fill.
+    los: "#F5F7F2",
+    midfieldPaint: "rgba(0, 0, 0, 0.28)",
+    zoneFill: "rgba(0, 0, 0, 0.22)",
     trail: "rgba(245, 247, 242, 0.45)",
-    // Chunk 3 (moments): the banner's sub line strip, color.surfaceSolid at 0.96.
-    bannerStrip: "rgba(18, 34, 63, 0.96)",
+    // The banner's sub line strip, color.surface at 0.96 (chunk 4).
+    bannerStrip: "rgba(30, 38, 56, 0.96)",
   };
 
   it.each(Object.entries(COLORS))("color.%s is %s", (k, want) => {
@@ -291,10 +291,10 @@ describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
     expect(Object.keys(COLOR).sort()).toEqual(Object.keys(COLORS).sort());
   });
 
-  it("canvas shadows: shadow.mark, shadow.field, shadow.toast, glow.carrier", () => {
+  it("canvas shadows: shadow.mark (0.40, 6 px, 0 2), shadow.toast, glow.carrier, and no shadow.field", () => {
+    expect(Object.keys(SHADOW).sort()).toEqual(["carrier", "mark", "toast"]);
     const want = {
-      mark: ["rgba(0, 0, 0, 0.28)", 4, 1],
-      field: ["rgba(0, 0, 0, 0.50)", 40, 0],
+      mark: ["rgba(0, 0, 0, 0.40)", 6, 2],
       toast: ["rgba(0, 0, 0, 0.40)", 12, 4],
       carrier: ["rgba(245, 247, 242, 0.55)", 8, 0],
     } as const;
@@ -308,8 +308,9 @@ describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
 
   // Amended by DESIGN.md Prime Time: dur.tick 360 ms (the odometer, the tracker and the possession
   // slide), dur.snap 320 ms and dur.wipe 220 ms (Motion (UI)).
-  it("radii 6, 10, 14, 20, 999 and UI durations 120, 180, 260, 240, 360, 320, 220 ms", () => {
-    expect(RADIUS).toEqual({ sm: 6, md: 10, lg: 14, xl: 20, pill: 999 });
+  // radius.xl is removed (the player card uses radius.lg, What changed from Prime Time).
+  it("radii 6, 10, 14, 999 and UI durations 120, 180, 260, 240, 360, 320, 220 ms", () => {
+    expect(RADIUS).toEqual({ sm: 6, md: 10, lg: 14, pill: 999 });
     expect(DUR).toEqual({ fast: 120, base: 180, slow: 260, screen: 240, tick: 360, snap: 320, wipe: 220 });
   });
 
@@ -328,21 +329,12 @@ describe("Tokens: styles.css :root mirrors them in kebab case", () => {
   });
 
   const CSS_TOKENS: Readonly<Record<string, string>> = {
-    // Gradients.
-    "--stage": "radial-gradient(120% 90% at 50% 0%, #13264A 0%, #0A1428 55%, #070E1C 100%)",
-    "--top-bar": "linear-gradient(180deg, rgba(19, 38, 74, 0.90) 0%, rgba(10, 20, 40, 0.90) 100%)",
-    "--sheen": "linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 40%)",
-    "--select": "linear-gradient(90deg, rgba(255, 203, 61, 0.18) 0%, rgba(255, 203, 61, 0.06) 100%)",
-    // Elevation.
-    "--shadow-1": "0 1px 2px rgba(0, 0, 0, 0.24)",
-    "--shadow-2": "0 4px 12px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.20)",
+    // Elevation: shadow.3 only (DESIGN.md Elevation).
     "--shadow-3": "0 16px 40px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25)",
-    "--shadow-select": "inset 0 0 0 1px rgba(255, 203, 61, 0.40), 0 6px 20px rgba(0, 0, 0, 0.30), 0 0 24px rgba(255, 203, 61, 0.10)",
     // Radii.
     "--radius-sm": "6px",
     "--radius-md": "10px",
     "--radius-lg": "14px",
-    "--radius-xl": "20px",
     "--radius-pill": "999px",
     // Motion.
     "--dur-fast": "120ms",
@@ -360,8 +352,27 @@ describe("Tokens: styles.css :root mirrors them in kebab case", () => {
     expect(norm(rootVars[name])).toBe(norm(want));
   });
 
-  it("the stage gradient is the body background on every screen", () => {
-    expect(norm(resolve(declsFor("body")["background"]))).toBe(norm(CSS_TOKENS["--stage"]));
+  // Under the Lights, Build delta chunks 1 to 3: the selection's gradient, ring and glow, the resting
+  // row fill, the paper, the turf light and radius.xl are gone from :root.
+  // Chunk 4, all flat: the stage, top bar and sheen gradients, their stops, the glass fallback's
+  // surface-solid, the panel colors and shadow.1 and shadow.2.
+  it.each(["--shadow-select", "--select-ring", "--row-rest", "--paper", "--paper-shade", "--ink-soft", "--turf-light", "--radius-xl", "--stage", "--top-bar", "--sheen", "--bg-top", "--bg-bottom", "--panel", "--panel-raise", "--surface-solid", "--shadow-1", "--shadow-2"])("%s is gone from :root", (name) => {
+    expect(rootVars[name], name).toBeUndefined();
+  });
+
+  it("--select is color.select, one flat fill, not a gradient", () => {
+    expect(rootVars["--select"]).not.toMatch(/gradient\(/);
+    expect(parseColor(rootVars["--select"] as string)).toEqual(parseColor("rgba(255, 255, 255, 0.10)"));
+  });
+
+  it("the stage is one flat color.bg, the body background on every screen (DESIGN.md No gradients)", () => {
+    const b = declsFor("body");
+    expect(b["background"]).toBe("var(--bg)");
+    expect(parseColor(resolve(b["background"]))).toEqual(parseColor("#0A0D14"));
+    expect(b["background-image"]).toBeUndefined();
+    // Every full-window stage (menu mode, the intro, the window-too-small state) is the same flat fill.
+    for (const sel of [".main-menu", ".intro", ".too-small"]) expect(declsFor(sel)["background"], sel).toBe("var(--bg)");
+    for (const r of rules) for (const [k, v] of Object.entries(r.decls)) expect(`${k}: ${v}`, r.selectors.join(", ")).not.toMatch(/gradient\(|var\(--stage\)|var\(--sheen\)|var\(--top-bar\)|backdrop-filter/);
   });
 });
 
@@ -397,9 +408,10 @@ describe("Typography: font.mono is retired, two families only", () => {
 // ================================================================ Rows: rest, selected, off
 
 describe("Rows (hud.playMenu): rest, key hint, selected, off", () => {
-  it("rest: color.rowRest fill, radius.md, min height 48, padding 10 14, gap 12, 6 px between rows, weight 500, chalk", () => {
+  // Under the Lights (DESIGN.md Rows): a row is a line in a list, not a box; no fill at rest.
+  it("rest: no fill, radius.md, min height 48, padding 10 14, gap 12, 6 px between rows, weight 500, chalk", () => {
     const d = declsFor(".row");
-    expect(d["background"]).toBe("var(--row-rest)");
+    expect(d["background"]).toBe("transparent");
     expect(d["border-radius"]).toBe("var(--radius-md)");
     expect(d["min-height"]).toBe("48px");
     expect(norm(d["padding"])).toBe("10px 14px");
@@ -422,13 +434,35 @@ describe("Rows (hud.playMenu): rest, key hint, selected, off", () => {
     expect(d["color"]).toBe("var(--chalk-soft)");
   });
 
-  const SELECT = "linear-gradient(90deg, rgba(255, 203, 61, 0.18) 0%, rgba(255, 203, 61, 0.06) 100%)";
-  const SHADOW_SELECT = "inset 0 0 0 1px rgba(255, 203, 61, 0.40), 0 6px 20px rgba(0, 0, 0, 0.30), 0 0 24px rgba(255, 203, 61, 0.10)";
-
-  it.each([".row.hl", ".row:hover"])("selected (%s): gradient.select fill and shadow.select (the gold ring and glow)", (sel) => {
+  // Under the Lights (DESIGN.md Rows, Approved by Joseph 4): one flat color.select fill, and nothing
+  // else: no tint, no ring, no glow, no outline, no lift.
+  it.each([".row.hl", ".row:hover", ".row-hl"])("selected (%s): the color.select fill, rgba(255, 255, 255, 0.10), flat", (sel) => {
     const d = declsFor(sel);
-    expect(norm(resolve(d["background"] ?? d["background-image"]))).toBe(norm(SELECT));
-    expect(norm(resolve(d["box-shadow"]))).toBe(norm(SHADOW_SELECT));
+    expect(d["background"]).toBe("var(--select)");
+    expect(parseColor(resolve(d["background"]))).toEqual(parseColor("rgba(255, 255, 255, 0.10)"));
+    expect(d["background-image"]).toBeUndefined();
+  });
+
+  it("selected: no ring, glow, outline, lift or border on any rule that paints a selected row or the highlight", () => {
+    const sel = topRules.filter((r) => r.selectors.some((x) => /^(\.rows(\.[a-z]+)? > )?\.row(\.hl|:hover)|^\.row-hl/.test(x) && !/\.off/.test(x)));
+    expect(sel.length).toBeGreaterThan(3);
+    for (const r of sel) {
+      const where = r.selectors.join(", ");
+      expect(r.decls["box-shadow"] ?? "none", where).toBe("none");
+      expect(r.decls["outline"] ?? "none", where).toBe("none");
+      expect(r.decls["filter"], where).toBeUndefined();
+      for (const [k, v] of Object.entries(r.decls)) {
+        if (/^border/.test(k) && k !== "border-radius") expect(["0", "none"], `${where} ${k}: ${v}`).toContain(v);
+        // The only transform on a selected row is the accent bar's scaleY: never a lift.
+        if (k === "transform") expect(norm(v), where).toMatch(/^scaley\([01]\)$/);
+      }
+    }
+    // The selection's gradient, ring and glow tokens are gone from the rows' rules too.
+    for (const r of topRules.filter((x) => x.selectors.some((y) => /\.row/.test(y)))) for (const v of Object.values(r.decls)) expect(v, r.selectors.join(", ")).not.toMatch(/--shadow-select|--select-ring|--row-rest|gradient\(/);
+  });
+
+  it("selected: the note turns chalk (a selected row's note states a fact)", () => {
+    expect(declsFor(".row.hl .note")["color"]).toBe("var(--chalk)");
   });
 
   it("selected is not the paper slab: no paper or chalk fill, no hard border, no inverted text color", () => {
@@ -438,7 +472,8 @@ describe("Rows (hud.playMenu): rest, key hint, selected, off", () => {
       for (const [k, v] of Object.entries(r.decls)) {
         if (/^background/.test(k)) {
           expect(v, `${r.selectors.join(", ")} ${k}`).not.toMatch(/--paper|--chalk|--ink/);
-          expect(norm(resolve(v)), `${k}`).not.toContain(norm(COLOR.paper));
+          // The retired paper hex (#F5F2E8), typed in: chalk's hex, never a selection fill.
+          expect(norm(resolve(v)), `${k}`).not.toContain(norm("#F5F2E8"));
         }
         if (/^border/.test(k) && k !== "border-radius") expect(["0", "none"], `${k}: ${v}`).toContain(v);
         if (k === "color") expect(v).not.toBe("var(--ink)");
@@ -467,21 +502,26 @@ describe("Rows (hud.playMenu): rest, key hint, selected, off", () => {
   });
 
   // Amended by DESIGN.md Prime Time (Rows, Pressed): scale(0.98) for dur.fast, the key hint chalk with ink text.
-  it("fill and shadow transition over dur.base ease.standard; pressed is scale(0.98) over dur.fast, key hint chalk on ink", () => {
+  // Under the Lights: no shadow to transition, only the fill.
+  it("fill transitions over dur.base ease.standard (no box-shadow); pressed is scale(0.98) over dur.fast, key hint chalk on ink", () => {
     const t = norm(declsFor(".row")["transition"]);
     expect(t).toMatch(/background(-color|-image)? var\(--dur-base\) var\(--ease-standard\)/);
-    expect(t).toContain("box-shadow var(--dur-base) var(--ease-standard)");
+    expect(t).not.toContain("box-shadow");
     expect(t).toContain("transform var(--dur-fast) var(--ease-standard)");
     expect(norm(declsFor(".row:active")["transform"])).toBe("scale(0.98)");
     const k = declsFor(".row:active .key");
     expect([k["background"], k["color"]]).toEqual(["var(--chalk)", "var(--ink)"]);
   });
 
-  // Amended by DESIGN.md Prime Time (Rows, Keyboard focus): gold on a row; the chalk ring read as a hard cream border.
-  it("keyboard focus: 2 px color.gold outline, offset 2 px", () => {
-    const d = declsFor(".row:focus-visible");
-    expect(norm(d["outline"])).toBe("2px solid var(--gold)");
+  // Under the Lights (DESIGN.md Rows, Keyboard focus): the selected row is the focused row and draws
+  // no ring of its own; a focused row that is not the selected one gets the standard 2 px chalk ring.
+  it("keyboard focus: no ring on the selected row; a focused row that is not selected gets 2 px color.chalk, offset 2 px", () => {
+    expect(declsFor(".row:focus-visible")["outline"]).toBe("none");
+    const d = declsFor(".row:focus-visible:not(.hl)");
+    expect(norm(d["outline"])).toBe("2px solid var(--chalk)");
     expect(d["outline-offset"]).toBe("2px");
+    // No gold ring on a row, for any state.
+    for (const r of topRules.filter((x) => x.selectors.some((y) => /^\.row/.test(y)))) expect(r.decls["outline"] ?? "", r.selectors.join(", ")).not.toMatch(/--gold/);
   });
 
   it("off: no fill, chalkSoft label and key with no fill; selected while off: 1 px dashed rgba(169, 179, 184, 0.6) inset 2 px, no gold anywhere", () => {
@@ -496,7 +536,7 @@ describe("Rows (hud.playMenu): rest, key hint, selected, off", () => {
     expect(norm(sel["outline"])).toBe("1px dashed rgba(169, 179, 184, 0.6)");
     expect(sel["outline-offset"]).toBe("-2px");
     expect(["transparent", "none"]).toContain(sel["background"]);
-    expect(sel["box-shadow"]).toBe("none");
+    expect(sel["box-shadow"] ?? "none").toBe("none");
     expect(norm(declsFor(".row.off.hl::before")["transform"])).toBe("scaley(0)");
     const selKey = declsFor(".row.off.hl .key");
     expect(["transparent", "none"]).toContain(selKey["background"]);
@@ -607,14 +647,15 @@ describe("Motion (UI): reduced motion makes every UI transition 0 ms", () => {
 // Amended by DESIGN.md Prime Time (2026-11-15, HUD Score bug): the separate pill cells, the 6 by 28
 // px team chip and the 34 px score are superseded by one fused bug with team name plates and dark
 // score boxes. Every value below is typed in from that section.
-describe("HUD, score bug (hud.scoreboard): one fused bug on the glass strip", () => {
-  it("top bar: gradient.topBar, glass blur, 1 px hairline bottom border, shadow.2, the bug 16 px in, no gold rule", () => {
+// Under the Lights (DESIGN.md Top bar, chunk 4): the bar is a band of stage with no fill, no border
+// and no shadow; the bug has its hairlineStrong ring and no shadow.
+describe("HUD, score bug (hud.scoreboard): one fused bug on a band of stage", () => {
+  it("top bar: no fill, no border, no shadow, no blur, the bug 16 px in, no gold rule", () => {
     const d = declsFor(".top-bar");
-    expect(norm(resolve(d["background"]))).toBe(norm("linear-gradient(180deg, rgba(19, 38, 74, 0.90) 0%, rgba(10, 20, 40, 0.90) 100%)"));
-    expect(norm(d["backdrop-filter"])).toBe("blur(18px) saturate(140%)");
-    expect(norm(d["-webkit-backdrop-filter"])).toBe("blur(18px) saturate(140%)");
-    expect(norm(d["border-bottom"])).toBe("1px solid var(--hairline)");
-    expect(d["box-shadow"]).toBe("var(--shadow-2)");
+    expect(d["background"]).toBe("transparent");
+    expect(d["border"]).toBe("0");
+    expect(d["box-shadow"]).toBe("none");
+    for (const k of ["backdrop-filter", "-webkit-backdrop-filter", "border-bottom", "background-image"]) expect(d[k], k).toBeUndefined();
     expect(norm(d["padding"])).toMatch(/^0 16px/);
     expect(d["align-items"]).toBe("center");
     // No gold rule: no top-bar rule paints a border, outline or background in gold.
@@ -623,12 +664,12 @@ describe("HUD, score bug (hud.scoreboard): one fused bug on the glass strip", ()
     }
   });
 
-  it("the bug: one unit 48 px tall, radius.md outer corners, overflow hidden, 1 px hairlineStrong ring and shadow.2; segments flush with 1 px hairline dividers", () => {
+  it("the bug: one unit 48 px tall, radius.md outer corners, overflow hidden, a 1 px hairlineStrong ring and no shadow; segments flush with 1 px hairline dividers", () => {
     const d = declsFor(".bug");
     expect(d["height"]).toBe("48px");
     expect(d["border-radius"]).toBe("var(--radius-md)");
     expect(d["overflow"]).toBe("hidden");
-    expect(norm(d["box-shadow"])).toBe("0 0 0 1px var(--hairline-strong), var(--shadow-2)");
+    expect(norm(d["box-shadow"])).toBe("0 0 0 1px var(--hairline-strong)");
     expect(d["gap"]).toBeUndefined();
     expect(norm(declsFor(".bug > .cell + .cell")["border-left"])).toBe("1px solid var(--hairline)");
     expect(norm(declsFor(".cell")["padding"])).toBe("0 14px");
@@ -677,7 +718,7 @@ describe("HUD, score bug (hud.scoreboard): one fused bug on the glass strip", ()
     expect(b["background"]).toBe("var(--score-box)");
     expect(b["min-width"]).toBe("64px");
     expect(norm(b["padding"])).toBe("0 12px");
-    expect(norm(rootVars["--score-box"])).toBe("#07101f");
+    expect(norm(rootVars["--score-box"])).toBe("#06080d");
     const s = declsFor(".top-bar .score");
     expect(s["font-family"]).toBe("var(--font-display)");
     expect(s["font-weight"]).toBe("700");
@@ -699,8 +740,8 @@ describe("HUD, score bug (hud.scoreboard): one fused bug on the glass strip", ()
     expect(appSource).toMatch(/class: "visually-hidden" \}, "ball"/);
   });
 
-  it("game segment: surfaceRaised; period display 700 16 caps chalkSoft, clock ui 700 24 tabular chalk on one baseline; state small chalkSoft right aligned; under 2:00 the clock is signal and the tag is signal on gold at 0.16", () => {
-    expect(declsFor(".seg")["background"]).toBe("var(--surface-raised)");
+  it("game segment: color.surface; period display 700 16 caps chalkSoft, clock ui 700 24 tabular chalk on one baseline; state small chalkSoft right aligned; under 2:00 the clock is signal and the tag is signal on gold at 0.16", () => {
+    expect(declsFor(".seg")["background"]).toBe("var(--surface)");
     expect(declsFor(".game")["align-items"]).toBe("flex-end");
     expect(declsFor(".game-line")["align-items"]).toBe("baseline");
     expect(declsFor(".game-line")["gap"]).toBe("6px");
@@ -724,7 +765,7 @@ describe("HUD, score bug (hud.scoreboard): one fused bug on the glass strip", ()
     expect(declsFor(".tag")["font-weight"]).toBe("600");
   });
 
-  it("down segment: surfaceRaised; down and distance display 700 26 px caps chalk, the spot small 600 chalkSoft under it; tempo chalkSoft on surfaceRaised", () => {
+  it("down segment: color.surface (the .seg rule); down and distance display 700 26 px caps chalk, the spot small 600 chalkSoft under it; tempo chalkSoft on surfaceRaised", () => {
     const d = declsFor(".bar-dd");
     expect(d["font-family"]).toBe("var(--font-display)");
     expect(d["font-weight"]).toBe("700");
@@ -829,166 +870,221 @@ describe("Play screen: the play rail (hud.playRail) is read only, beside the fie
     expect(body).toMatch(/el\.hidden = !show/);
   });
 
-  it("cards: color.surface with sheen, glass blur, 1 px hairline, radius.lg, shadow.2, padding 16 18, 12 px apart", () => {
-    const g = declsFor(".rail-card");
-    expect(norm(g["background"])).toBe("var(--sheen), var(--surface)");
-    expect(norm(g["backdrop-filter"])).toBe("blur(18px) saturate(140%)");
-    expect(norm(g["border"])).toBe("1px solid var(--hairline)");
-    expect(g["border-radius"]).toBe("var(--radius-lg)");
-    expect(g["box-shadow"]).toBe("var(--shadow-2)");
-    expect(norm(g["padding"])).toBe("16px 18px");
+  // Under the Lights (DESIGN.md Play screen, chunk 4): the rail is the field's caption, words on the
+  // stage beside it, no cards and no surfaces.
+  it("no cards: the rail's blocks have no fill, border, radius or shadow; the rail is inset 16 px top and bottom, its blocks 12 px apart", () => {
+    expect(rules.some((r) => r.selectors.some((x) => /\.rail-card\b/.test(x)))).toBe(false);
+    expect(appSource).not.toMatch(/rail-card/);
+    for (const sel of [".play-rail", ".rail-play", ".rail-keys"]) {
+      const d = declsFor(sel);
+      for (const k of ["background", "background-color", "border", "border-radius", "box-shadow", "backdrop-filter"]) expect(d[k], `${sel} ${k}`).toBeUndefined();
+    }
+    // The 16 px inset is playStage's (RAIL.inset, checked above); the rail adds no padding of its own.
+    expect(declsFor(".play-rail")["padding"]).toBeUndefined();
     expect(declsFor(".play-rail")["gap"]).toBe("12px");
+    const body = /private renderRail\(\)[\s\S]*?\n {2}\}\n/.exec(appSource)?.[0] ?? "";
+    expect(body).toMatch(/class: "rail-play"/);
+    expect(body).toMatch(/class: "rail-keys"/);
   });
 
-  it("glass falls back to color.surfaceSolid where backdrop-filter is unsupported", () => {
-    const fb = rules.filter((r) => r.at.some((a) => /@supports not/.test(a) && /backdrop-filter/.test(a)));
-    const glass = fb.filter((r) => r.selectors.includes(".rail-card") || r.selectors.includes(".glass"));
-    expect(glass.length).toBeGreaterThan(0);
-    for (const r of glass) expect(r.decls["background"] ?? "").toContain("var(--surface-solid)");
+  it("each team's call in type.row chalk (ui 500, 17 / 1.3), led by that team's side glyph at 14 px", () => {
+    const d = declsFor(".rail-calls");
+    expect(norm(d["font-size"])).toBe("calc(17px * var(--text-scale))");
+    expect([d["font-weight"], d["line-height"], d["color"]]).toEqual(["500", "1.3", "var(--chalk)"]);
+    const body = /private renderRail\(\)[\s\S]*?\n {2}\}\n/.exec(appSource)?.[0] ?? "";
+    expect(body).toMatch(/sideGlyph\(c\.mark, inks\[c\.team\], SIDE_GLYPH\.calls\)/);
+    expect(appSource).toMatch(/const SIDE_GLYPH = \{ situation: 24, calls: 14 \} as const;/);
+  });
+
+  it("no glass anywhere: no .glass rule, no backdrop-filter, no @supports fallback for it", () => {
+    expect(rules.some((r) => r.selectors.some((x) => /\.glass\b/.test(x)))).toBe(false);
+    expect(rules.some((r) => r.at.some((a) => /@supports/.test(a)))).toBe(false);
+    expect(css).not.toMatch(/backdrop-filter|--surface-solid/);
+    expect(appSource).not.toMatch(/"[^"]*\bglass\b[^"]*"/);
   });
 });
 
 // ================================================================ Calling screen
 
-describe("Calling screen: content width, two cards, glass cards, the legend", () => {
+// Under the Lights (DESIGN.md Calling screen, chunk 4): two objects and some words. The call sheet is
+// the one sheet; the situation line, the last play and the legend sit on the stage.
+describe("Calling screen: content width, two columns, the one call sheet, the legend on the stage", () => {
   it("content at most 1160 px, side padding max(24px, (100% - 1160px) / 2), 24 px top padding", () => {
     expect(norm(declsFor(".panel.screen")["padding"])).toBe(norm("24px max(24px, calc((100% - 1160px) / 2)) 0"));
   });
 
-  it("two cards: minmax(260px, 5fr) 7fr, gap 24", () => {
+  it("two columns: minmax(260px, 5fr) 7fr, gap 24", () => {
     const d = declsFor(".panel.wide");
     expect(norm(d["grid-template-columns"])).toBe("minmax(260px, 5fr) 7fr");
     expect(d["column-gap"] ?? d["gap"]).toBe("24px");
   });
 
-  it("cards: sheen over color.surface, glass, 1 px hairline, radius.lg, padding 20 24, shadow.2", () => {
-    const g = declsFor(".glass");
-    expect(norm(g["background"])).toBe("var(--sheen), var(--surface)");
+  it("the call sheet: color.surface (opaque), 1 px hairline, radius.lg, padding 20 24, no shadow", () => {
+    const g = declsFor(".sheet");
+    expect(g["background"]).toBe("var(--surface)");
+    expect(parseColor(resolve(g["background"])).a).toBe(1);
     expect(norm(g["border"])).toBe("1px solid var(--hairline)");
     expect(g["border-radius"]).toBe("var(--radius-lg)");
-    expect(g["box-shadow"]).toBe("var(--shadow-2)");
-    expect(norm(declsFor(".panel > .glass")["padding"])).toBe("20px 24px");
+    expect(g["box-shadow"]).toBeUndefined();
+    expect(norm(g["padding"])).toBe("20px 24px");
+    // .ov-menu takes the sheet's padding (it carries .sheet), so no rule of its own overrides it.
+    expect(declsFor(".ov-menu")["padding"]).toBeUndefined();
+    expect(appSource).toMatch(/h\("section", \{ class: "ov-menu sheet", "aria-label": "Your call" \}/);
   });
 
-  it("legend: sticky at the bottom, color.bg at 0.85 with glass, 1 px hairline top border, padding 10 0", () => {
+  it("the last play and the situation line are words on the stage: no surface class, no padding, no fill", () => {
+    expect(appSource).toMatch(/class: compact \? "ov-report compact" : "ov-report"/);
+    expect(appSource).toMatch(/h\("section", \{ class: "situation-plate", "aria-label": "Situation" \}\)/);
+    expect(declsFor(".ov-report")["padding"]).toBe("0");
+    for (const sel of [".ov-report", ".ov-report.compact", ".situation-plate", ".panel > .situation-plate"]) {
+      const d = declsFor(sel);
+      for (const k of ["background", "border", "box-shadow"]) expect(d[k], `${sel} ${k}`).toBeUndefined();
+    }
+  });
+
+  it("inside an overlay a section adds no surface of its own (no surface inside another)", () => {
+    const d = declsFor(".panel:not(.screen) > .sheet");
+    expect(d).toMatchObject({ background: "transparent", border: "0", padding: "0" });
+  });
+
+  it("legend: sticky at the bottom on color.bg at 0.85, no surface, no border, no blur, padding 10 0, type.small", () => {
     const d = declsFor(".panel-foot");
     expect(d["position"]).toBe("sticky");
     expect(d["bottom"]).toBe("0");
     const bg = parseColor(d["background"] ?? "");
     expect(bg.rgb).toEqual(rgb(COLOR.bg));
     expect(bg.a).toBeCloseTo(0.85, 9);
-    expect(norm(d["backdrop-filter"])).toBe("blur(18px) saturate(140%)");
-    expect(norm(d["border-top"])).toBe("1px solid var(--hairline)");
+    expect(d["border"]).toBe("0");
+    expect(d["border-top"]).toBeUndefined();
+    expect(d["backdrop-filter"]).toBeUndefined();
     expect(norm(d["padding"])).toBe("10px 0");
+    expect(norm(d["font-size"])).toBe("calc(13px * var(--text-scale))");
   });
 });
 
-// ================================================================ Contrast checks (Broadcast, dark surfaces)
+// ================================================================ Contrast checks (dark surfaces, all flat)
 
-describe("Contrast checks: the Broadcast dark-surface figures, recomputed (DESIGN.md Still open)", () => {
+// Under the Lights (DESIGN.md Contrast checks, Dark surfaces): every level is opaque and the stage is
+// flat, so each figure is taken on the level itself. The "flat" figures replace the old stage
+// gradient's (16.43, 8.61, 1.22, ...). Typed in from DESIGN.md.
+describe("Contrast checks: the dark-surface figures, recomputed from the tokens (DESIGN.md Still open)", () => {
   const W: Rgb = [255, 255, 255];
-  const stageTop = rgb(COLOR.bgTop);
-  const glass = over(COLOR.surface, stageTop);
-  const row = over(COLOR.rowRest, glass);
-  const selected = over(COLOR.gold, glass, 0.18);
-  const tol = 0.05;
+  const stage = rgb(COLOR.bg);
+  const sheet = rgb(COLOR.surface);
+  const overlay = rgb(COLOR.overlay);
+  const well = rgb(COLOR.scoreBox);
+  const tol = 0.02;
   const near = (got: number, want: number): void => expect(Math.abs(got - want), `${got.toFixed(3)} vs ${want}`).toBeLessThanOrEqual(tol);
   const atLeast = (got: number, want: number): void => expect(got, `${got.toFixed(3)} vs ${want} or better`).toBeGreaterThanOrEqual(want - tol);
 
-  it("stage: chalk 13.36 and chalkSoft 7.00 at #13264A; 16.39 and 8.60 on #0A1428", () => {
-    near(ratio(rgb(COLOR.chalk), stageTop), 13.36);
-    near(ratio(rgb(COLOR.chalkSoft), stageTop), 7.0);
-    near(ratio(rgb(COLOR.chalk), rgb(COLOR.bg)), 16.39);
-    near(ratio(rgb(COLOR.chalkSoft), rgb(COLOR.bg)), 8.6);
+  it("stage (flat color.bg #0A0D14): chalk 17.35, chalkSoft 9.09", () => {
+    near(ratio(rgb(COLOR.chalk), stage), 17.35);
+    near(ratio(rgb(COLOR.chalkSoft), stage), 9.09);
   });
 
-  it("glass card over #13264A: chalk 13.92, chalkSoft 7.30; opaque surfaceSolid 14.13 and 7.41", () => {
-    near(ratio(rgb(COLOR.chalk), glass), 13.92);
-    near(ratio(rgb(COLOR.chalkSoft), glass), 7.3);
-    near(ratio(rgb(COLOR.chalk), rgb(COLOR.surfaceSolid)), 14.13);
-    near(ratio(rgb(COLOR.chalkSoft), rgb(COLOR.surfaceSolid)), 7.41);
+  it("sheet: chalk 13.49, chalkSoft 7.07; the sheet against the stage 1.29", () => {
+    near(ratio(rgb(COLOR.chalk), sheet), 13.49);
+    near(ratio(rgb(COLOR.chalkSoft), sheet), 7.07);
+    near(ratio(sheet, stage), 1.29);
   });
 
-  it("row at rest and anything on surfaceRaised: chalk 11.72 or better, chalkSoft 6.15 or better", () => {
-    for (const under of [row, over(COLOR.surfaceRaised, glass)]) {
-      atLeast(ratio(rgb(COLOR.chalk), under), 11.72);
-      atLeast(ratio(rgb(COLOR.chalkSoft), under), 6.15);
+  it("overlay: chalk 11.76, chalkSoft 6.17; the overlay against a sheet 1.15", () => {
+    near(ratio(rgb(COLOR.chalk), overlay), 11.76);
+    near(ratio(rgb(COLOR.chalkSoft), overlay), 6.17);
+    near(ratio(overlay, sheet), 1.15);
+  });
+
+  it("a row at rest has no fill, so it is the level under it: chalk and chalkSoft pass 4.5 on every level", () => {
+    for (const under of [stage, sheet, overlay]) {
+      expect(ratio(rgb(COLOR.chalk), under)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(rgb(COLOR.chalkSoft), under)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("key hint raised over a row: chalkSoft number 5.50", () => {
-    near(ratio(rgb(COLOR.chalkSoft), over(COLOR.surfaceRaised, row)), 5.5);
+  it("key hint (surfaceRaised over the level): chalkSoft 5.91 on a sheet, 5.13 on an overlay, higher on the stage", () => {
+    near(ratio(rgb(COLOR.chalkSoft), over(COLOR.surfaceRaised, sheet)), 5.91);
+    near(ratio(rgb(COLOR.chalkSoft), over(COLOR.surfaceRaised, overlay)), 5.13);
+    expect(ratio(rgb(COLOR.chalkSoft), over(COLOR.surfaceRaised, stage))).toBeGreaterThan(5.91);
   });
 
-  it("selected row at the gradient's gold end (0.18): chalk 9.20, chalkSoft notes 4.83 (passes 4.5), gold bar 6.8, ink on gold 9.95", () => {
-    near(ratio(rgb(COLOR.chalk), selected), 9.2);
-    near(ratio(rgb(COLOR.chalkSoft), selected), 4.83);
-    expect(ratio(rgb(COLOR.chalkSoft), selected)).toBeGreaterThanOrEqual(4.5);
-    near(ratio(rgb(COLOR.gold), selected), 6.8);
+  // DESIGN.md Contrast checks, "Selected row or card": color.select over the level under it,
+  // everything on it in chalk, the gold bar against that fill, ink on the gold key hint.
+  it("ink on the gold key hint 9.95", () => {
     near(ratio(rgb(COLOR.ink), rgb(COLOR.gold)), 9.95);
-    // The gradient's gold end is its strongest stop: the other end (0.06) is darker, so chalk does better there.
-    expect(ratio(rgb(COLOR.chalk), over(COLOR.gold, glass, 0.06))).toBeGreaterThan(ratio(rgb(COLOR.chalk), selected));
   });
 
-  it("toast: chalk on surfaceSolid 14.13, 13 or better at 0.92 over the turf", () => {
-    near(ratio(rgb(COLOR.chalk), rgb(COLOR.surfaceSolid)), 14.13);
-    for (const t of [rgb(COLOR.turf), rgb(COLOR.turfStripe), over(COLOR.turfLight, rgb(COLOR.turfStripe))]) atLeast(ratio(rgb(COLOR.chalk), over(rgb(COLOR.surfaceSolid), t, 0.92)), 13);
-  });
-
-  // The score bug. The worst pixel under a cell is the top bar's top stop (rgba(19, 38, 74, 0.90))
-  // over the lightest stage pixel (#13264A); every cell is color.surfaceRaised over that, and a team
-  // cell adds gradient.teamTint (the team fill at 0.14) "over color.surfaceRaised" (DESIGN.md Gradients).
-  const barTop = over("rgba(19, 38, 74, 0.90)", stageTop);
-  const cell = over(COLOR.surfaceRaised, barTop);
-  const teamCell = (fill: string): Rgb => over(fill, cell, 0.14);
-
-  it("every score bug text keeps 4.5:1 at its worst pixel (team cells, the clock, the Under 2:00 tag)", () => {
-    for (const f of SWATCHES) expect(ratio(rgb(COLOR.chalk), teamCell(f)), f).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(rgb(COLOR.signal), cell)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(rgb(COLOR.signal), over(COLOR.signal, cell, 0.16))).toBeGreaterThanOrEqual(4.5);
-  });
-
-  // DESIGN.md's corrected figures ("Broadcast build review" 1), at the worst pixel with the cell layer included.
   it.each([
-    ["silver (lowest)", "#C3CCD3", 8.15],
-    ["orange", "#F29A2E", 8.98],
-    ["lilac", "#B99BE8", 8.78],
-    ["azure", "#45A8E6", 8.93],
-  ] as const)("scoreboard team cell, %s: chalk at the team tint's strongest pixel is DESIGN.md's figure", (_n, fill, figure) => {
-    near(ratio(rgb(COLOR.chalk), teamCell(fill)), figure);
-    atLeast(ratio(rgb(COLOR.chalk), teamCell(fill)), figure);
+    ["a sheet (color.surface)", COLOR.surface, 9.9, 7.32],
+    ["an overlay (color.overlay)", COLOR.overlay, 8.61, 6.37],
+    ["the flat stage (color.bg)", COLOR.bg, 13.66, 10.1],
+  ] as const)("selected row on %s: chalk and the gold bar are DESIGN.md's figures", (_n, level, chalkFig, goldFig) => {
+    const sel = over(COLOR.select, rgb(level));
+    near(ratio(rgb(COLOR.chalk), sel), chalkFig);
+    near(ratio(rgb(COLOR.gold), sel), goldFig);
   });
 
-  it("silver is the lowest team cell", () => {
-    const lowest = Math.min(...SWATCHES.map((f) => ratio(rgb(COLOR.chalk), teamCell(f))));
-    near(lowest, 8.15);
+  // The canvas toast is gone (What changed from Prime Time); the moment banner's sub line is the strip over the field.
+  it("moment banner sub line: chalk on color.bannerStrip 12.0 or better over any field pixel, white paint and end zones included", () => {
+    const strip = parseColor(COLOR.bannerStrip);
+    expect(strip.rgb).toEqual(sheet);
+    expect(strip.a).toBeCloseTo(0.96, 9);
+    for (const u of [COLOR.turf, COLOR.turfStripe, COLOR.line, COLOR.hash, ...tokens.TEAM_END_ZONE]) atLeast(ratio(rgb(COLOR.chalk), over(COLOR.bannerStrip, rgb(u))), 12.0);
   });
 
-  // "Broadcast build review" 2: signal clock 8.30, Under 2:00 tag 5.81.
-  it("signal clock in the game cell: 8.30; the Under 2:00 tag (signal on gold at 0.16): 5.81", () => {
-    near(ratio(rgb(COLOR.signal), cell), 8.3);
-    near(ratio(rgb(COLOR.signal), over(COLOR.signal, cell, 0.16)), 5.81);
+  it("score box (the well): chalk 17.9; the signal possession glyph on it 13.22", () => {
+    near(ratio(rgb(COLOR.chalk), well), 17.9);
+    near(ratio(rgb(COLOR.signal), well), 13.22);
   });
 
-  /** The chip and swatch inset ring by tier ("Broadcast build review" 3). */
+  it("bug game and down segments (color.surface): chalk 13.49, chalkSoft 7.07, the signal clock under 2:00 9.98; the Under 2:00 tag over the stage 9.25", () => {
+    expect(declsFor(".seg")["background"]).toBe("var(--surface)");
+    near(ratio(rgb(COLOR.chalk), sheet), 13.49);
+    near(ratio(rgb(COLOR.chalkSoft), sheet), 7.07);
+    near(ratio(rgb(COLOR.signal), sheet), 9.98);
+    near(ratio(rgb(COLOR.signal), over(COLOR.signal, stage, 0.16)), 9.25);
+  });
+
+  it("name plate (flat team fill): the name and timeouts in the slot's outline color, 5.06 or better (red and cobalt lowest)", () => {
+    const figs = SWATCHES.map((f, i) => ratio(rgb(tokens.TEAM_OUTLINE[i] as string), rgb(f)));
+    for (const [i, x] of figs.entries()) expect(x, SWATCHES[i]).toBeGreaterThanOrEqual(4.5);
+    near(Math.min(...figs), 5.06);
+  });
+
+  /** The team block inset ring by tier (DESIGN.md Contrast checks, "Team chip, swatch, plate and block edges"). */
   const ringFor = (f: string): Rgb => over(tokens.darkTier(f) ? "rgba(255, 255, 255, 0.55)" : "rgba(255, 255, 255, 0.35)", rgb(f));
 
-  it("team chip: the inset ring by tier keeps 3:1 against its tinted team cell for all eight slots; black is 4.65", () => {
-    for (const f of SWATCHES) expect(ratio(ringFor(f), teamCell(f)), f).toBeGreaterThanOrEqual(3);
-    near(ratio(ringFor("#1D1E22"), teamCell("#1D1E22")), 4.65);
+  it("team block edges: black is 1.10 on a sheet without its ring; with it, 4.67 against an overlay, 5.36 a sheet, 6.89 the stage, 7.10 a score box", () => {
+    near(ratio(rgb("#1D1E22"), sheet), 1.1);
+    near(ratio(ringFor("#1D1E22"), overlay), 4.67);
+    near(ratio(ringFor("#1D1E22"), sheet), 5.36);
+    near(ratio(ringFor("#1D1E22"), stage), 6.89);
+    near(ratio(ringFor("#1D1E22"), well), 7.1);
   });
 
-  it("the swatch ring, the same tier ring on the 12 px swatch, keeps 3:1 against the panel and the glass card", () => {
-    for (const f of SWATCHES) {
-      const ring = ringFor(f);
-      expect(Math.max(ratio(rgb(f), rgb(COLOR.panel)), ratio(ring, rgb(COLOR.panel))), `${f} on panel`).toBeGreaterThanOrEqual(3);
-      expect(Math.max(ratio(rgb(f), glass), ratio(ring, glass)), `${f} on glass`).toBeGreaterThanOrEqual(3);
-    }
+  it("every slot's block keeps 3:1 against every dark level, by its fill or its inset ring", () => {
+    for (const f of SWATCHES)
+      for (const [name, level] of [["stage", stage], ["sheet", sheet], ["overlay", overlay], ["well", well]] as const) expect(Math.max(ratio(rgb(f), level), ratio(ringFor(f), level)), `${f} on ${name}`).toBeGreaterThanOrEqual(3);
     void W;
+  });
+
+  it("drive tracker: the track against the stage 1.35 (decorative); the gold first-down marker against the track 9.48; the ball's white outline 13.31", () => {
+    const track = over(COLOR.track, stage);
+    near(ratio(track, stage), 1.35);
+    near(ratio(rgb(COLOR.signal), track), 9.48);
+    near(ratio(rgb(COLOR.line), track), 13.31);
+  });
+
+  it("rating bars: chalkSoft on color.track 4.23 on an overlay, 4.86 on a sheet", () => {
+    near(ratio(rgb(COLOR.chalkSoft), over(COLOR.track, overlay)), 4.23);
+    near(ratio(rgb(COLOR.chalkSoft), over(COLOR.track, sheet)), 4.86);
+  });
+
+  it("focus ring (2 px chalk): 11.76 or better against every level", () => {
+    for (const level of [stage, sheet, overlay, well]) atLeast(ratio(rgb(COLOR.chalk), level), 11.76);
   });
 });
 
-// ================================================================ Field: turf light, field shadow, first-down line, mark shadows
+// ================================================================ Field: flat grass, no field shadow, the cased lines, mark shadows
 
 interface Op {
   readonly op: string;
@@ -1007,9 +1103,10 @@ interface Grad {
   readonly args: readonly number[];
   readonly stops: [number, string][];
 }
-function recorder(): { g: CanvasRenderingContext2D; ops: Op[]; grads: Grad[] } {
+function recorder(): { g: CanvasRenderingContext2D; ops: Op[]; grads: Grad[]; gradCalls: string[] } {
   const ops: Op[] = [];
   const grads: Grad[] = [];
+  const gradCalls: string[] = [];
   let dash: number[] = [];
   const state: Record<string, unknown> = { fillStyle: "#000000", strokeStyle: "#000000", font: "10px sans-serif", globalAlpha: 1, lineWidth: 1, lineCap: "butt", shadowBlur: 0, shadowColor: "rgba(0, 0, 0, 0)", shadowOffsetY: 0, textAlign: "start", textBaseline: "alphabetic" };
   const log = (op: string, args: number[], text?: string): void => {
@@ -1022,11 +1119,16 @@ function recorder(): { g: CanvasRenderingContext2D; ops: Op[]; grads: Grad[] } {
       if (prop === "getLineDash") return () => [...dash];
       if (prop === "createRadialGradient")
         return (...args: number[]) => {
+          gradCalls.push(prop);
           const gr: Grad & { addColorStop: (o: number, c: string) => void } = { kind: "radial", args, stops: [], addColorStop: (o, c) => gr.stops.push([o, c]) };
           grads.push(gr);
           return gr;
         };
-      if (prop === "createLinearGradient") return () => ({ addColorStop: () => undefined });
+      if (prop === "createLinearGradient" || prop === "createConicGradient")
+        return () => {
+          gradCalls.push(prop);
+          return { addColorStop: () => undefined };
+        };
       if (prop === "fillText" || prop === "strokeText") return (s: string, ...a: number[]) => log(prop, a, String(s));
       if (prop === "stroke" || prop === "strokeRect" || prop === "fill" || prop === "fillRect") return (...a: number[]) => log(prop, a);
       if (prop in target) return target[prop];
@@ -1037,70 +1139,68 @@ function recorder(): { g: CanvasRenderingContext2D; ops: Op[]; grads: Grad[] } {
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  return { g, ops, grads };
+  return { g, ops, grads, gradCalls };
+}
+
+/** The strokes that follow each 5 px round-capped outlineDark casing: the cores of the cased lines, in paint order. */
+function casedCores(ops: readonly Op[]): { casing: Op; core: Op | undefined }[] {
+  return ops.flatMap((o, i) => (o.op === "stroke" && o.strokeStyle === COLOR.outlineDark.toUpperCase() && o.lineWidth === 5 && o.lineCap === "round" ? [{ casing: o, core: ops.slice(i + 1).find((x) => x.op === "stroke") }] : []));
 }
 
 const templates = parseTemplates(readJson("data/ui/templates.json"));
 const motion = parseMotion(readJson("data/ui/motion.json"));
 const personnel = readJson("data/engine/personnel.json") as { presetPackage: Record<string, string> };
 
-describe("Field (Broadcast): turf light, field shadow, the cased first-down line, mark shadows", () => {
+// Under the Lights (DESIGN.md Field, No gradients, Build delta chunk 3): the turf light and the field
+// shadow are gone. The grass is two flat stripes and the column casts no shadow.
+describe("Field: flat grass with no light or shade, no field shadow, the cased lines, mark shadows", () => {
   const l = layoutFor(1280, 720, templates.field);
   const stageCol = playStage(l, 1).column;
   const v = viewOf({ ...l, column: stageCol }, cameraAt(40, l.visibleYards, templates.field.losFromTop));
-  const scene = { los: 40, firstDown: 50, bottomName: "Bears", topName: "Lions", endZoneYards: 10 };
+  const scene = { los: 40, firstDown: 50, bottomName: "Bears", topName: "Lions", endZoneYards: 10, homeName: "Lions" };
 
-  it("gradient.turfLight: radial at the column center and view middle, radius 0 to 0.6 * hypot(column, view), color.turfLight to transparent white", () => {
+  it("no turf light: drawField makes no canvas gradient call and every fill is one flat color", () => {
     const r = recorder();
     drawField(r.g, v, scene, 1);
-    expect(r.grads).toHaveLength(1);
-    const gr = r.grads[0] as Grad;
-    const cx = v.ox + v.columnWidth / 2;
-    const cy = v.height / 2;
-    const [x0, y0, r0, x1, y1, r1] = gr.args;
-    expect([x0, y0, r0, x1, y1]).toEqual([cx, cy, 0, cx, cy]);
-    expect(r1).toBeCloseTo(0.6 * Math.hypot(v.columnWidth, v.height), 9);
-    expect(gr.stops.map(([o]) => o)).toEqual([0, 1]);
-    expect(parseColor(gr.stops[0]?.[1] ?? "")).toEqual(parseColor(COLOR.turfLight));
-    expect(parseColor(gr.stops[1]?.[1] ?? "")).toEqual(parseColor("rgba(255, 255, 255, 0)"));
+    expect(r.gradCalls).toEqual([]);
+    const fills = r.ops.filter((o) => o.op === "fill" || o.op === "fillRect" || o.op === "fillText");
+    expect(fills.length).toBeGreaterThan(0);
+    for (const o of fills) expect(typeof o.fillStyle, `${o.op}`).toBe("string");
   });
 
-  it("the turf light is painted over the turf and stripes and under all field paint", () => {
+  it("nothing lightens the grass: after the stripes, no translucent white fill is painted over the column", () => {
     const r = recorder();
     drawField(r.g, v, scene, 1);
-    const lightAt = r.ops.findIndex((o) => typeof o.fillStyle === "object" && o.fillStyle !== null && (o.fillStyle as Grad).kind === "radial");
-    expect(lightAt).toBeGreaterThanOrEqual(0);
-    const turfFills = r.ops.map((o, i) => [o, i] as const).filter(([o]) => o.op === "fillRect" && [COLOR.turf, COLOR.turfStripe].includes(String(o.fillStyle).toUpperCase() as "#2F7237"));
+    const turfFills = r.ops.map((o, i) => [o, i] as const).filter(([o]) => o.op === "fillRect" && [COLOR.turf, COLOR.turfStripe].map((c) => c.toUpperCase()).includes(String(o.fillStyle).toUpperCase()));
     expect(turfFills.length).toBeGreaterThan(0);
-    for (const [, i] of turfFills) expect(i).toBeLessThan(lightAt);
-    const paint = r.ops.map((o, i) => [o, i] as const).filter(([o]) => o.op === "stroke" || o.op === "fillText");
-    expect(paint.length).toBeGreaterThan(0);
-    for (const [, i] of paint) expect(i).toBeGreaterThan(lightAt);
+    const after = r.ops.slice((turfFills[turfFills.length - 1]?.[1] ?? 0) + 1).filter((o) => o.op === "fill" || o.op === "fillRect");
+    for (const o of after) {
+      const c = parseColor(String(o.fillStyle));
+      if (c.a < 1) expect(Math.max(...c.rgb), `${String(o.fillStyle)} is a tint over the grass`).toBe(0);
+    }
   });
 
-  it("field.shadow: shadow.field (blur 40) is cast by the column when the view is wider than it, and reset before the next draw", () => {
+  it("no field shadow: nothing drawField paints casts a shadow, even with stage beside the column", () => {
     expect(v.width).toBeGreaterThan(v.columnWidth);
+    expect(Object.keys(SHADOW)).not.toContain("field");
     const r = recorder();
     drawField(r.g, v, scene, 1);
-    const shadowed = r.ops.filter((o) => o.shadowBlur === 40);
-    expect(shadowed.length).toBeGreaterThan(0);
-    for (const o of shadowed) expect(parseColor(o.shadowColor)).toEqual(parseColor("rgba(0, 0, 0, 0.50)"));
-    // Only the column's own fill casts it: everything after it is drawn with no field shadow.
-    const first = r.ops.findIndex((o) => o.shadowBlur === 40);
-    expect(r.ops.slice(first + 1).every((o) => o.shadowBlur !== 40)).toBe(true);
+    for (const o of r.ops) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0, `${o.op} blur ${o.shadowBlur}`).toBe(true);
   });
 
-  it("no field shadow on the splash (its card has its own shadow)", () => {
+  it("no field shadow on the splash either", () => {
     const sv = splashView(400, (s) => Math.max(14, 1.4 * s));
     const r = recorder();
     drawField(r.g, sv, splashScene(), 1);
-    expect(r.ops.some((o) => o.shadowBlur === 40)).toBe(false);
+    for (const o of r.ops) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0).toBe(true);
+    expect(r.gradCalls).toEqual([]);
   });
 
   it("first-down line: solid color.signal 3 px over a 5 px color.outlineDark casing, round caps, never dashed", () => {
     const r = recorder();
     drawField(r.g, v, scene, 1);
     const core = r.ops.filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.signal.toUpperCase());
+    expect(casedCores(r.ops).map((c) => c.core?.strokeStyle)).toEqual([COLOR.los.toUpperCase(), COLOR.signal.toUpperCase()]);
     expect(core.length).toBeGreaterThan(0);
     for (const o of core) {
       expect(o.lineWidth).toBe(3);
@@ -1116,24 +1216,20 @@ describe("Field (Broadcast): turf light, field shadow, the cased first-down line
     }
   });
 
-  // Amended (DESIGN.md Prime Time, field.scrimmageLine): a color.los 3 px core over a 5 px outlineDark casing.
-  it("line of scrimmage: solid color.los 3 px over a 5 px color.outlineDark casing, round caps", () => {
+  // Under the Lights (DESIGN.md Field, field.scrimmageLine, Approved by Joseph 3): the core is white
+  // (color.los, the same hex as the paint), so the line is the stroke right after its casing.
+  it("line of scrimmage: solid color.los (white, #F5F7F2) 3 px over a 5 px color.outlineDark casing, round caps", () => {
+    expect(parseColor(COLOR.los)).toEqual(parseColor("#F5F7F2"));
     const r = recorder();
     drawField(r.g, v, { ...scene, firstDown: null }, 1);
-    const core = r.ops.filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.los.toUpperCase());
-    expect(core.length).toBeGreaterThan(0);
-    for (const o of core) {
-      expect(o.lineWidth).toBe(3);
-      expect(o.dash).toEqual([]);
-      expect(o.lineCap).toBe("round");
-    }
-    const coreAt = r.ops.indexOf(core[0] as Op);
-    const casing = r.ops.slice(0, coreAt).filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.outlineDark.toUpperCase() && o.lineWidth === 5);
-    expect(casing.length).toBeGreaterThan(0);
-    for (const o of casing) {
-      expect(o.dash).toEqual([]);
-      expect(o.lineCap).toBe("round");
-    }
+    const cased = casedCores(r.ops);
+    expect(cased).toHaveLength(1);
+    const { casing, core } = cased[0] as { casing: Op; core: Op | undefined };
+    expect(casing.dash).toEqual([]);
+    expect(core?.strokeStyle).toBe(COLOR.los.toUpperCase());
+    expect(core?.lineWidth).toBe(3);
+    expect(core?.dash).toEqual([]);
+    expect(core?.lineCap).toBe("round");
   });
 
   it("canvas shadows never fall on labels or tags: every text is drawn with no shadow", () => {
@@ -1147,9 +1243,10 @@ describe("Field (Broadcast): turf light, field shadow, the cased first-down line
       const texts = r.ops.filter((o) => o.op === "fillText" || o.op === "strokeText");
       expect(texts.length).toBeGreaterThan(0);
       for (const o of texts) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0, `"${o.text}" at t ${t}`).toBe(true);
-      // Mark shadows are shadow.mark (blur 4) or the carrier glow (blur 8); nothing wider on the grass.
+      // Mark shadows are shadow.mark (blur 6), the carrier glow (blur 8) or shadow.toast (12); no field shadow.
       const blurs = new Set(r.ops.filter((o) => o.shadowBlur > 0 && parseColor(o.shadowColor).a > 0).map((o) => o.shadowBlur));
-      for (const b of blurs) expect([4, 8, 12, 40], `blur ${b}`).toContain(b);
+      expect(blurs.size).toBeGreaterThan(0);
+      for (const b of blurs) expect([6, 8, 12], `blur ${b}`).toContain(b);
     }
   });
 });

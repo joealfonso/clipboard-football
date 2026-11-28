@@ -8,8 +8,19 @@ import { BOARD, boardCamera, FIELD_WIDTH_YARDS, type BoardLayout } from "./layou
 import type { Templates } from "./templates";
 import { at, type Timeline } from "./timeline";
 
-/** The compact Last play card's height at 100% text (label, one result line, the D hint): about 64 px. */
-export const COMPACT_CARD_PX = 64;
+/**
+ * Preview strength on the board (DESIGN.md Field, Preview strength): your call's paths and zones are
+ * drawn at full strength, because they are what you are choosing. The play's set phase keeps the
+ * faint route alpha from templates (timing.routeAlpha, 40%).
+ */
+export const BOARD_ROUTE_ALPHA = 1;
+
+/**
+ * The compact Last play's height at 100% text: the label and the D hint on one line (about 26 px),
+ * 4 px, then one result line in type.result (24 px at 1.25, 30 px). No card padding: it is words on
+ * the stage (DESIGN.md Calling screen). About 60 px.
+ */
+export const COMPACT_CARD_PX = 60;
 
 /** Your lined-up marks' field y in a frame (your side's marks that aren't in a huddle). */
 export function ownLinedUpYs(tl: Timeline, t: number, own: "O" | "X"): number[] {

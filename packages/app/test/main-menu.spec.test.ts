@@ -140,8 +140,8 @@ function recorder(): { g: CanvasRenderingContext2D; ops: Op[] } {
 // ---------------------------------------------------------------- data for the splash diagram
 
 const templates = parseTemplates(readJson("data/ui/templates.json"));
-/** gradient.stage, typed in from DESIGN.md Gradients. */
-const STAGE = "radial-gradient(120% 90% at 50% 0%, #13264A 0%, #0A1428 55%, #070E1C 100%)";
+/** The stage: flat color.bg, typed in from DESIGN.md Color: stage and surfaces (No gradients). */
+const STAGE = "#0a0d14";
 const personnelJson = readJson("data/engine/personnel.json") as { offense: Record<string, Record<string, number>>; packages: Record<string, Record<string, number>> };
 const splashPersonnel = { offense: personnelJson.offense["shotgun"] ?? {}, defense: personnelJson.packages["nickel"] ?? {} };
 
@@ -234,9 +234,10 @@ describe("styles.css: font.display is one variable (DESIGN.md Typography, displa
 });
 
 describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splash composition, DESIGN.md Main menu)", () => {
-  // DESIGN.md Broadcast: menu.frame is the full window on gradient.stage.
-  it("menu.frame: .main-menu fills the window on gradient.stage with chalk text, scrolls vertically, never horizontally", () => {
+  // Under the Lights (DESIGN.md Main menu, all flat): menu.frame is the full window on flat color.bg.
+  it("menu.frame: .main-menu fills the window on flat color.bg with chalk text, scrolls vertically, never horizontally", () => {
     const d = declsFor(".main-menu");
+    expect(d["background"]).toBe("var(--bg)");
     expect(norm(resolve(d["background"] ?? d["background-color"] ?? ""))).toBe(norm(STAGE));
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk"]));
     expect(norm(rootVars["--chalk"])).toBe(COLOR.chalk.toLowerCase());
@@ -250,12 +251,12 @@ describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splas
     expect(norm(resolve(d["padding"] ?? ""))).toBe("32px");
   });
 
-  // Amended by DESIGN.md Prime Time (menu.hero): type.hero 88 px / 0.92, 0.005em, on two lines; type.wordmark 56 px when small.
-  it("menu.wordmark: font.display 700, 88 px times the text scale (56 px when small), block caps by CSS, color.chalk, wraps", () => {
+  // Under the Lights (DESIGN.md Typography, chunk 5): type.hero 96 px / 0.92, 0.005em, on two lines; type.wordmark 56 px when small.
+  it("menu.wordmark: font.display 700, 96 px times the text scale (56 px when small), block caps by CSS, color.chalk, wraps", () => {
     const d = declsFor(".wordmark");
     expect(norm(d["font-family"])).toBe("var(--font-display)");
     expect(d["font-weight"]).toBe("700");
-    expect(norm(resolve(d["font-size"] ?? ""))).toBe(norm("calc(88px * var(--text-scale))"));
+    expect(norm(resolve(d["font-size"] ?? ""))).toBe(norm("calc(96px * var(--text-scale))"));
     expect(d["line-height"]).toBe("0.92");
     expect(d["letter-spacing"]).toBe("0.005em");
     expect(norm(resolve(declsFor(".wordmark.small")["font-size"] ?? ""))).toBe(norm("calc(56px * var(--text-scale))"));
@@ -276,21 +277,22 @@ describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splas
     expect(norm(resolve(d["background"] ?? d["background-color"] ?? d["border-top-color"] ?? ""))).toBe(COLOR.gold.toLowerCase());
   });
 
-  // Amended by DESIGN.md Prime Time (type.screenTitle): display 700 40 px caps, letter-spacing 0.01em.
-  it("other menu screens' titles: font.display 700, 40 px times the text scale, block caps, color.chalk, no gold rule", () => {
+  // Under the Lights (chunk 5, type.screenTitle): display 700 44 px caps, letter-spacing 0.01em.
+  it("other menu screens' titles: font.display 700, 44 px times the text scale, block caps, color.chalk, no gold rule", () => {
     const d = declsFor(".menu-title");
     expect(norm(d["font-family"])).toBe("var(--font-display)");
     expect(d["font-weight"]).toBe("700");
-    expect(norm(resolve(d["font-size"] ?? ""))).toBe(norm("calc(40px * var(--text-scale))"));
+    expect(norm(resolve(d["font-size"] ?? ""))).toBe(norm("calc(44px * var(--text-scale))"));
     expect(d["text-transform"]).toBe("uppercase");
     expect(d["letter-spacing"]).toBe("0.01em");
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk"]));
     for (const k of ["border", "border-bottom", "border-top", "box-shadow", "text-decoration"]) expect(norm(resolve(d[k] ?? "")), k).not.toContain(COLOR.gold.toLowerCase());
   });
 
-  it("tagline: font.ui 18 px times the text scale in color.chalkSoft", () => {
+  // Under the Lights (chunk 5): the tagline is type.body, 17 px.
+  it("tagline: font.ui 17 px times the text scale in color.chalkSoft", () => {
     const d = declsFor(".tagline");
-    expect(norm(resolve(d["font-size"] ?? ""))).toBe(norm("calc(18px * var(--text-scale))"));
+    expect(norm(resolve(d["font-size"] ?? ""))).toBe(norm("calc(17px * var(--text-scale))"));
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk-soft"]));
   });
 
@@ -302,11 +304,21 @@ describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splas
     expect(fixed.map((r) => `${r.selectors.join(", ")}: ${r.decls["font-size"]}`)).toEqual([]);
   });
 
-  // DESIGN.md Broadcast: "Window too small: gradient.stage with chalk text, either mode."
-  it("MM14 style: window too small on gradient.stage with color.chalk text (DESIGN.md, art-director 7)", () => {
+  // Under the Lights (DESIGN.md Main menu): "Window too small: flat color.bg with chalk text in type.body, either mode."
+  it("MM14 style: window too small on flat color.bg with color.chalk text in type.body (17 px times the text scale)", () => {
     const d = declsFor(".too-small");
     expect(norm(resolve(d["background"] ?? d["background-color"] ?? ""))).toBe(norm(STAGE));
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk"]));
+    expect(d["font-size"]).toBe("calc(17px * var(--text-scale))");
+  });
+
+  // Under the Lights (DESIGN.md Main menu, menu.splashArt): the diagram in chalk on the stage, with no card, border or shadow.
+  it("menu.splashArt has no card: no border, no shadow, no fill around it", () => {
+    const d = declsFor(".menu-art-col");
+    expect(d["border"]).toBe("0");
+    expect(d["box-shadow"]).toBe("none");
+    expect(d["background"]).toBeUndefined();
+    expect(d["border-radius"]).toBeUndefined();
   });
 });
 

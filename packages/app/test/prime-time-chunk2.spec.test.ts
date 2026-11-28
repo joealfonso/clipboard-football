@@ -279,16 +279,19 @@ describe("Tokens: the Prime Time field colors, in tokens.ts and mirrored in styl
   const kebab = (k: string): string => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
   const C = COLOR as unknown as Record<string, string>;
 
+  // Under the Lights (DESIGN.md Color: field): the white line of scrimmage, the mown-in midfield
+  // name, the dark zone fill, the trail's flat fill.
   it.each([
-    ["los", "#3D8BFF"],
-    ["midfieldPaint", "rgba(245, 247, 242, 0.18)"],
+    ["los", "#F5F7F2"],
+    ["midfieldPaint", "rgba(0, 0, 0, 0.28)"],
+    ["zoneFill", "rgba(0, 0, 0, 0.22)"],
     ["trail", "rgba(245, 247, 242, 0.45)"],
   ])("color.%s is %s in tokens.ts", (k, want) => {
     expect(C[k], k).toBeDefined();
     expect(rgba(C[k] as string)).toEqual(rgba(want));
   });
 
-  it.each(["los", "midfieldPaint", "trail"])("color.%s is mirrored as its kebab-case :root variable", (k) => {
+  it.each(["los", "midfieldPaint", "zoneFill", "trail"])("color.%s is mirrored as its kebab-case :root variable", (k) => {
     const v = rootVars[`--${kebab(k)}`];
     expect(v, `--${kebab(k)}`).toBeDefined();
     expect(rgba(v as string)).toEqual(rgba(C[k] as string));
@@ -302,8 +305,14 @@ describe("Tokens: the Prime Time field colors, in tokens.ts and mirrored in styl
     }
   });
 
-  it("midfield paint is never above 0.18 (Contrast: at 0.22 the lit white ring drops to 3.04)", () => {
-    expect(rgba(C["midfieldPaint"] as string)[3]).toBeLessThanOrEqual(0.18);
+  // DESIGN.md principle 3: anything that only tints the grass is darker than the grass. Nothing may lighten it.
+  it("the midfield paint and the zone fill are black: they only darken the grass", () => {
+    for (const k of ["midfieldPaint", "zoneFill"]) {
+      const c = rgba(C[k] as string);
+      expect(c.slice(0, 3), k).toEqual([0, 0, 0]);
+      expect(c[3], k).toBeGreaterThan(0);
+      expect(c[3], k).toBeLessThan(1);
+    }
   });
 });
 
@@ -313,7 +322,11 @@ describe("Field, line of scrimmage: a solid color.los 3 px core over a 1 px colo
   const v = viewAt(40);
   const r = recorder();
   drawField(r.g, v, baseScene, 1);
-  const core = r.ops.filter((o) => strokeIs(o, COLOR.los));
+  // color.los is white like the paint (Under the Lights), so the core is the round-capped color.los
+  // stroke that runs sideline to sideline; yard lines are butt-capped, the goal posts short.
+  const spans = (o: Op): boolean => Math.abs(bbox(o).x0 - X(v, 0)) < 1 && Math.abs(bbox(o).x1 - X(v, FIELD_WIDTH_YARDS)) < 1;
+  const losCores = (ops: readonly Op[]): Op[] => ops.filter((o) => strokeIs(o, COLOR.los) && o.lineCap === "round" && spans(o));
+  const core = losCores(r.ops);
 
   it("the core: color.los, 3 px, solid, round caps, at the line of scrimmage, from sideline to sideline", () => {
     expect(core.length).toBe(1);
@@ -342,17 +355,20 @@ describe("Field, line of scrimmage: a solid color.los 3 px core over a 1 px colo
     expect(bbox(fd[0] as Op).y0).toBeCloseTo(Y(v, 50), 0);
   });
 
-  it("no first-down line when the line to gain is the goal line; the blue line stays", () => {
+  it("no first-down line when the line to gain is the goal line; the white line stays", () => {
     const g = recorder();
-    drawField(g.g, viewAt(95), { ...baseScene, los: 95, firstDown: null }, 1);
+    const gv = viewAt(95);
+    drawField(g.g, gv, { ...baseScene, los: 95, firstDown: null }, 1);
     expect(g.ops.filter((o) => strokeIs(o, COLOR.signal)).length).toBe(0);
-    expect(g.ops.filter((o) => strokeIs(o, COLOR.los)).length).toBe(1);
+    const cores = g.ops.filter((o) => strokeIs(o, COLOR.los) && o.lineCap === "round" && Math.abs(bbox(o).x0 - X(gv, 0)) < 1 && Math.abs(bbox(o).x1 - X(gv, FIELD_WIDTH_YARDS)) < 1);
+    expect(cores.length).toBe(1);
+    expect(cores[0]?.lineWidth).toBe(3);
   });
 
   it("the lines sit under every mark and path: drawField paints them, and drawFrame (marks, paths) draws over that", () => {
-    // drawFrame never repaints either line.
+    // drawFrame never repaints either line: no sideline-to-sideline white or gold stroke.
     const f = frame(tlOf(COMPLETE), tlOf(COMPLETE).total);
-    expect(f.ops.filter((o) => strokeIs(o, COLOR.los) || strokeIs(o, COLOR.signal)).length).toBe(0);
+    expect(f.ops.filter((o) => (strokeIs(o, COLOR.los) || strokeIs(o, COLOR.signal)) && spans(o)).length).toBe(0);
   });
 });
 
@@ -546,7 +562,7 @@ describe("Field, midfield wordmark: the home name in caps at the 50, color.midfi
     return [c[0], c[1], c[2], Math.round(c[3] * o.alpha * 1000) / 1000];
   };
 
-  it("centered on the 50 and the field's center line, upright, display 700, white at 0.18, no outline", () => {
+  it("centered on the 50 and the field's center line, upright, display 700, black at 0.28 (mown in darker), no outline", () => {
     const { r, v } = run("Outriders");
     const o = mark(r, "OUTRIDERS");
     expect(o).toBeDefined();
@@ -554,7 +570,7 @@ describe("Field, midfield wordmark: the home name in caps at the 50, color.midfi
     expect(o?.args[0]).toBeCloseTo(X(v, FIELD_WIDTH_YARDS / 2), 0);
     expect(o?.font).toMatch(/700/);
     expect(o?.font).toMatch(/Barlow Condensed/);
-    expect(painted(o as Op)).toEqual(rgba("rgba(245, 247, 242, 0.18)"));
+    expect(painted(o as Op)).toEqual(rgba("rgba(0, 0, 0, 0.28)"));
     expect(r.ops.some((x) => x.op === "strokeText")).toBe(false);
     expect(r.transforms.filter((x) => x.startsWith("rotate"))).toEqual([]);
     // Vertically centered on the 50: its baseline is within one cap height of Y(50).
@@ -577,12 +593,14 @@ describe("Field, midfield wordmark: the home name in caps at the 50, color.midfi
     expect(fontPx(o.font)).toBeLessThan((3 * v.s) / 0.7);
   });
 
-  it("paint order: after the turf and the turf light, before every line (stroke) and every yard number", () => {
+  // No turf light any more (No gradients): the wordmark comes right after the stripes.
+  it("paint order: after the turf and the stripes, before every line (stroke) and every yard number", () => {
     const { r } = run("Outriders");
     const o = mark(r, "OUTRIDERS") as Op;
-    const light = r.ops.findIndex((x) => typeof x.fillStyle === "object" && (x.fillStyle as { kind?: string } | null)?.kind === "radial");
-    expect(light).toBeGreaterThanOrEqual(0);
-    expect(o.i).toBeGreaterThan(light);
+    expect(r.ops.some((x) => typeof x.fillStyle === "object" && x.fillStyle !== null)).toBe(false);
+    const stripes = r.ops.filter((x) => x.op === "fillRect" && (same(x.fillStyle, COLOR.turf) || same(x.fillStyle, COLOR.turfStripe)));
+    expect(stripes.length).toBeGreaterThanOrEqual(20);
+    for (const st of stripes) expect(o.i).toBeGreaterThan(st.i);
     const firstStroke = r.ops.findIndex((x) => x.op === "stroke" || x.op === "strokeRect");
     expect(o.i).toBeLessThan(firstStroke);
     for (const n of r.ops.filter((x) => x.op === "fillText" && /^\d+$/.test(x.text ?? ""))) expect(o.i).toBeLessThan(n.i);
@@ -714,7 +732,7 @@ describe("Marks, paths: solid, told apart by weight and end cap; the ball path t
   });
 
   it("the drawn paths stay under the marks: every path stroke comes before the first mark (shadow.mark) draw", () => {
-    const firstMark = end.ops.findIndex((o) => o.shadowBlur === 4);
+    const firstMark = end.ops.findIndex((o) => o.shadowBlur === 6);
     expect(firstMark).toBeGreaterThan(0);
     for (const o of end.ops.filter(isPathStroke)) expect(o.i).toBeLessThan(firstMark);
     void v;
@@ -811,11 +829,13 @@ describe("Marks, draw-on: faint preview at 40% before the snap, fading over dur.
 
 // ================================================================ Carrier trail
 
-describe("fx.carrierTrail: a tapered streak behind the ball over the last 0.5 s, at most 8 yards, markPx * 0.45 wide at the mark, gradient.trail; only in live real-time play", () => {
+// Under the Lights (DESIGN.md Marks, fx.carrierTrail; No gradients): one flat fill of color.trail,
+// the same alpha from the carrier to the tail; the taper is the only thing that fades it.
+describe("fx.carrierTrail: a tapered streak behind the ball over the last 0.5 s, at most 8 yards, markPx * 0.45 wide at the mark, one flat color.trail fill; only in live real-time play", () => {
   const tl = tlOf(RUN);
   const v = viewAt(tl.los);
   const midT = tl.snapAt + 0.6 * (tl.liveEnd - tl.snapAt);
-  const trailOf = (r: ReturnType<typeof recorder>): Op | undefined => r.ops.find((o) => o.op === "fill" && r.lin.some((g) => (o.fillStyle as unknown) === g));
+  const trailOf = (r: ReturnType<typeof recorder>): Op | undefined => r.ops.find((o) => o.op === "fill" && same(o.fillStyle, COLOR.trail));
   const ballAt = (t: number): Pt => {
     const p = at(tl.ball, t);
     return { x: X(v, p.x), y: Y(v, p.y) };
@@ -844,20 +864,14 @@ describe("fx.carrierTrail: a tapered streak behind the ball over the last 0.5 s,
     expect(travel(midT - 500, midT)).toBeGreaterThan(v.s);
   });
 
-  it("in live play at 1x: a fill with a linear gradient from color.trail at the ball to transparent at the tail", () => {
+  it("in live play at 1x: one fill in flat color.trail (white at 0.45), at full globalAlpha, with no gradient made", () => {
     const f = frame(tl, midT, { live: { speed: 1 } });
     const o = trailOf(f);
     expect(o).toBeDefined();
-    const g = f.lin.find((x) => x === (o?.fillStyle as unknown)) as LinGrad;
-    const stops = [...g.stops].sort((a, b) => a[0] - b[0]);
-    expect(stops.map(([s]) => s)).toEqual([0, 1]);
-    const [x0, y0, x1, y1] = g.args as [number, number, number, number];
-    const ball = ballAt(midT);
-    const headIs0 = Math.hypot(x0 - ball.x, y0 - ball.y) < Math.hypot(x1 - ball.x, y1 - ball.y);
-    const head = rgba((headIs0 ? stops[0] : stops[1])?.[1] ?? "");
-    const tail = rgba((headIs0 ? stops[1] : stops[0])?.[1] ?? "");
-    expect(head).toEqual(rgba(COLOR.trail));
-    expect(tail).toEqual([245, 247, 242, 0]);
+    expect(f.ops.filter((x) => x.op === "fill" && same(x.fillStyle, COLOR.trail))).toHaveLength(1);
+    expect(rgba(String(o?.fillStyle))).toEqual([245, 247, 242, 0.45]);
+    expect(o?.alpha).toBe(1);
+    expect(f.lin).toEqual([]);
   });
 
   it("its head is at the ball, its length at most 8 yards and about the ball's travel over the last 0.5 s", () => {
@@ -908,7 +922,7 @@ describe("fx.carrierTrail: a tapered streak behind the ball over the last 0.5 s,
     const f = frame(tl, midT, { live: { speed: 1 } });
     const o = trailOf(f) as Op;
     for (const p of f.ops.filter(isPathStroke)) expect(p.i).toBeLessThan(o.i);
-    const firstMark = f.ops.findIndex((x) => x.shadowBlur === 4);
+    const firstMark = f.ops.findIndex((x) => x.shadowBlur === 6);
     expect(o.i).toBeLessThan(firstMark);
     for (const t of f.ops.filter((x) => x.op === "fillText")) expect(o.i).toBeLessThan(t.i);
     const ball = f.ops.filter((x) => x.op === "fill" && same(x.fillStyle, COLOR.ball));
@@ -959,7 +973,7 @@ describe("Animator: live play draws the trail; reduced motion and Skip show the 
       },
     };
   };
-  const linFill = (r: ReturnType<typeof recorder>): boolean => r.ops.some((o) => o.op === "fill" && r.lin.some((x) => (o.fillStyle as unknown) === x));
+  const linFill = (r: ReturnType<typeof recorder>): boolean => r.ops.some((o) => o.op === "fill" && same(o.fillStyle, COLOR.trail));
 
   it.each([
     ["reduced motion", { speed: "1x" as const, reducedMotion: true }],

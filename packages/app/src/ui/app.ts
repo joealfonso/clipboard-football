@@ -11,7 +11,7 @@ import { whyHeadline } from "../engine/headline";
 import type { FromWorker, Matchup, OpenDrive, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
-import { boardViewOf, COMPACT_CARD_PX } from "./board";
+import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
 import { pendingKey, pendingPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { drawField, drawFrame, markPositions, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
@@ -55,6 +55,7 @@ import { MotionError, parseMotion, parseTemplates, type Motion, type Templates }
 import {
   abbrev,
   callsLine,
+  callsParts,
   catalogLabels,
   clockText,
   eventLine,
@@ -73,6 +74,7 @@ import {
   situationText,
   tempoText,
   yardLineText,
+  type CallPart,
   type PlayerText,
   type TextCtx,
 } from "./text";
@@ -87,6 +89,7 @@ import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
 import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro } from "./intro";
 import { BUG_MOTION, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, type TeamInk } from "./tokens";
+import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
 import { Flights, resume } from "./flights";
@@ -298,7 +301,7 @@ export class App {
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
    * the snap. Text only from the committed play event.
    */
-  private railPlay: { readonly calls: readonly string[]; phase: "pre" | "snap"; readonly auto?: boolean } | null = null;
+  private railPlay: { readonly calls: readonly CallPart[]; phase: "pre" | "snap"; readonly auto?: boolean } | null = null;
   /** The screen shown at the last render, so a switch fades the incoming screen in (DESIGN.md UI transitions). */
   private screenShown: GameScreen | null = null;
   private railKey = "";
@@ -840,7 +843,7 @@ export class App {
   private async animate(g: GameView, ev: PlayEvent, runoff: number, prev: GameState | null, withMoment = true): Promise<void> {
     if (this.templates === null || this.ui === null) return;
     // The rail's calls, from this committed event only; they show from the snap.
-    this.railPlay = { calls: callsLine(ev, this.textCtx(g)).split(/(?<=\.) (?=They:)/), phase: "pre", auto: this.autoPlay };
+    this.railPlay = { calls: callsParts(ev, this.textCtx(g)), phase: "pre", auto: this.autoPlay };
     const tl = timeline(
       {
         event: ev,
@@ -1515,8 +1518,8 @@ export class App {
     }
     if (!shown.panel && hadFocus) this.root.main.focus({ preventScroll: true });
     this.position(panel, p.left, p.width, p.top, p.maxHeight, p.anchor);
-    // The calling screen has no panel background: the stage shows through and the cards are glass
-    // (DESIGN.md Calling screen). Sheets placed by placeOverlay keep the opaque dark board (U1).
+    // The calling screen has no panel background: the stage shows through and the call sheet is the
+    // one sheet (DESIGN.md Calling screen). Panels placed by placeOverlay are overlays: opaque color.overlay.
     panel.style.background = p.where === "screen" ? "transparent" : overlayBackground();
     // In the side column the panel fills it, top bar to window bottom, so the footer sits at the bottom.
     panel.style.height = p.fill ? `${p.maxHeight}px` : "";
@@ -1788,7 +1791,7 @@ export class App {
       h(
         "section",
         { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
-        teamHead(ink, h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "name" }, p.name), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
+        teamHead(ink, h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
         h("h3", {}, "Ratings"),
         h("table", { class: "ratings" }, h("thead", {}, ratingHead), h("tbody", {}, h("tr", { class: "overall" }, h("th", { scope: "row" }, "Overall"), h("td", { class: "val" }, this.templates === null ? "" : String(overallRating(p, this.templates.overallWeights))), h("td", { class: "rank" }, "")), ...ratings)),
         h("h3", {}, "This play"),
@@ -1976,7 +1979,7 @@ export class App {
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: "menu-title" }, model.title),
-      h("section", { class: "glass" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
+      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
     );
   }
@@ -2245,15 +2248,18 @@ export class App {
     el.style.width = `${stage.width}px`;
     el.style.height = `${stage.height}px`;
     const key = JSON.stringify([r.calls, r.phase]);
-    const keys = h("div", { class: "rail-card rail-keys" }, ...this.playKeys());
+    // hud.playRail (DESIGN.md Play screen): words on the stage beside the field, no cards.
+    const keys = h("div", { class: "rail-keys" }, ...this.playKeys());
     if (key === this.railKey) {
       el.querySelector(".rail-keys")?.replaceWith(keys);
       return;
     }
     this.railKey = key;
-    const cards: HTMLElement[] = [];
-    if (r.phase !== "pre") cards.push(h("section", { class: "rail-card rail-play", "aria-label": "This play" }, h("p", { class: "section-label" }, r.auto === true ? "This play (auto)" : "This play"), ...r.calls.map((c) => h("p", { class: "rail-calls" }, c))));
-    el.replaceChildren(...cards, keys);
+    const parts: HTMLElement[] = [];
+    const inks = this.game === null ? null : this.inks(this.game.matchup);
+    // Each team's call on its own line in type.row, led by that team's side glyph at 14 px.
+    if (r.phase !== "pre") parts.push(h("section", { class: "rail-play", "aria-label": "This play" }, h("p", { class: "section-label" }, r.auto === true ? "This play (auto)" : "This play"), ...r.calls.map((c) => h("p", { class: "rail-calls" }, inks === null ? null : sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text))));
+    el.replaceChildren(...parts, keys);
   }
 
   private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string }, i: number, onClick: () => void): HTMLElement {
@@ -2411,10 +2417,13 @@ export class App {
     const model = this.screenModel() as ScreenModel;
     // "FINAL, OT" when overtime was played (DESIGN.md Halftime and end of game).
     const ot = top.id === "end" && this.game?.state != null && this.game.state.period > (this.ui?.rules.game.regulationPeriods ?? 4);
-    // The title, then the screen's content in one glass card (DESIGN.md Main menu, other screens).
+    // The title, then the screen's content in one sheet (DESIGN.md Main menu, other screens). Over a
+    // game these screens (pause, settings, halftime, end, box score, log) take the calling screen's
+    // placement (.panel.screen, transparent), so the section is the sheet, with its padding. Only a
+    // panel placed as an overlay is itself the surface (.panel:not(.screen) > .sheet adds none).
     return [
       h("h1", {}, ot ? `${model.title}, OT` : model.title),
-      h("section", { class: "glass" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
+      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
     ];
   }
@@ -2445,8 +2454,9 @@ export class App {
     }
     out.push(h("p", { class: "status", role: "status" }));
     // The left column: the Last play card, then the board when it fits (U1, placed by fitBoard).
-    const left = h("div", { class: "call-left" }, h("section", { class: compact ? "ov-report glass compact" : "ov-report glass", "aria-label": "Last play" }, playText));
-    return [this.situationPlate(g, s), left, h("section", { class: "ov-menu glass", "aria-label": "Your call" }, ...out), this.footer(true)];
+    // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
+    const left = h("div", { class: "call-left" }, h("section", { class: compact ? "ov-report compact" : "ov-report", "aria-label": "Last play" }, playText));
+    return [this.situationPlate(g, s), left, h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out), this.footer(true)];
   }
 
   /**
@@ -2469,7 +2479,7 @@ export class App {
       { class: "report" },
       label,
       h("p", { class: "result" }, g.cardResult),
-      h("p", { class: "calls" }, g.calls),
+      h("p", { class: "calls" }, ...callParts(callsParts(ev, ctx), this.inks(g.matchup))),
       h("p", { class: "why-line" }, g.why ?? NO_EXPLANATION),
       hint,
       ...g.eventLines.map((l) => h("p", { class: "event" }, l)),
@@ -2571,7 +2581,7 @@ export class App {
       if (over() > 0.5) menu.classList.add("tight");
       return false;
     }
-    // Rows by layout position: the highlighted card is lifted 2 px (a transform), which offsetTop ignores.
+    // Rows by layout position (offsetTop), one per distinct card top.
     const rows = new Set(cards.map((c) => c.offsetTop)).size;
     const art = menu.querySelector<HTMLElement>(".play-card-art svg")?.getBoundingClientRect().height ?? 0;
     const fit = callCardFit(over(), rows, art);
@@ -2601,7 +2611,8 @@ export class App {
     const view = boardViewOf(lay, f, g.framePossession === null || g.framePossession === g.human ? "O" : "X", t);
     this.boardView = view;
     drawField(c, view, f.scene, this.settings.textSize / 100);
-    drawFrame(c, view, f.tl, f.t, withScene(this.frameOpts(), f.scene));
+    // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
+    drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA });
   }
 
   /**
@@ -2678,28 +2689,26 @@ export class App {
   }
 
   /**
-   * The situation plate (DESIGN.md hud.situation): the team edge, the down block on the team tint,
+   * The situation line (DESIGN.md hud.situation): on the stage, no surface. Your side glyph, the down,
    * the spot with "You're on...", and the drive tracker. Read only: nothing in it is a choice.
    */
   private situationPlate(g: GameView, s: GameState | null): HTMLElement {
-    const plate = h("section", { class: "situation-plate glass", "aria-label": "Situation" });
+    const plate = h("section", { class: "situation-plate", "aria-label": "Situation" });
     if (s === null) {
       plate.append(h("div", { class: "sit-down" }, h("span", { class: "sit-dd" }, "Coin toss")));
       return plate;
     }
     const now = performance.now();
     const still = this.reducedMotion();
-    const inks = this.inks(g.matchup);
-    const ink = inks[s.possession];
-    const [r, gg, b] = rgbOf(ink.fill);
-    const edge = h("span", { class: darkTier(ink.fill) ? "sit-edge dark" : "sit-edge", "aria-hidden": "true" });
-    edge.style.background = ink.fill;
+    // Your mark for this play, in your team's colors: a disc when your unit is drawn as discs on the
+    // board (your team has the ball, as the board's frame does), an X when it is drawn as X's.
+    const ownMark = (g.framePossession ?? s.possession) === g.human ? "O" : "X";
+    const glyph = sideGlyph(ownMark, this.inks(g.matchup)[g.human], SIDE_GLYPH.situation);
     // The same string the bug's down segment shows.
     const sit = situationText(s, g.human);
     const at = sit.indexOf(" at ");
     const dd = at < 0 ? sit : sit.slice(0, at);
     const down = h("div", { class: "sit-down" }, h("span", { class: "sit-dd" }, dd));
-    down.style.background = `linear-gradient(90deg, rgba(${r}, ${gg}, ${b}, 0.14) 0%, transparent 70%)`;
     const swap = still ? null : this.flights.get("down", DUR.base, now);
     if (swap !== null && swap.data["dd"] !== undefined && swap.data["dd"] !== dd) {
       down.append(h("span", { class: "sit-dd-old", "aria-hidden": "true" }, swap.data["dd"]));
@@ -2707,10 +2716,9 @@ export class App {
     }
     const onField = s.phase === "scrimmage" || s.phase === "kickoff" || s.phase === "try";
     const side = sideText(s, g.human);
-    plate.append(edge, down);
+    plate.append(glyph, down);
     if (onField)
       plate.append(
-        h("span", { class: "sit-divider", "aria-hidden": "true" }),
         h("div", { class: "sit-spot" }, h("span", { class: "sit-yard" }, yardLineText(s.spot, s.possession, g.human)), side === "" ? null : h("span", { class: "sit-side" }, side)),
         g.periodEnd != null ? this.lineScorePlate(g, now, still) : this.driveTracker(g, s, now, still),
       );
@@ -2718,10 +2726,12 @@ export class App {
   }
 
   /**
-   * The drive tracker (DESIGN.md hud.driveTracker): a mini field on its side, the team with the ball
-   * attacking right. The ball, both lines and the drive band slide from their last spots after a
-   * play; a change of possession redraws it with a fade. The drive line comes from the worker's
-   * drive count (the box score's), and is hidden when there is none or no play yet.
+   * The drive tracker (DESIGN.md hud.driveTracker): a track, not a field (nothing in it is green),
+   * in the field's frame on its side, so the team with the ball attacks right. Back to front: the
+   * color.track bar, the end caps in end zone colors, ticks every 10 yards, the drive band in the
+   * solid team fill, the first-down marker, the ball. The ball, the marker and the band slide from
+   * their last spots after a play; a change of possession redraws it with a fade. The drive line
+   * comes from the worker's drive count (the box score's), and is hidden when there is none or no play yet.
    */
   private driveTracker(g: GameView, s: GameState, now: number, still: boolean): HTMLElement {
     const inks = this.inks(g.matchup);
@@ -2755,18 +2765,22 @@ export class App {
       }
       return el;
     };
-    const ezLeft = h("span", { class: "tk-ez left" });
+    // End caps with the tier's inset ring (an end zone color takes its slot's tier).
+    const cap = (side: "left" | "right", ink: TeamInk): HTMLElement => {
+      const el = h("span", { class: `tk-ez ${side}${darkTier(ink.fill) ? " dark" : ""}` });
+      el.style.background = ink.endZone;
+      return el;
+    };
+    const ezLeft = cap("left", own);
     ezLeft.style.left = "0";
-    ezLeft.style.background = own.endZone;
-    const ezRight = h("span", { class: "tk-ez right" });
-    ezRight.style.background = opp.endZone;
-    tk.append(ezLeft, ezRight);
+    tk.append(h("span", { class: "tk-track" }), ezLeft, cap("right", opp));
     for (let y = 0; y <= 100; y += 10) tk.append(at(y === 50 ? "tk-yl mid" : "tk-yl", y));
     if (band !== null) {
       const el = at("tk-band", band[0]);
       el.style.width = pct((band[1] / 120) * 100);
-      const [r, gg, b] = rgbOf(own.fill);
-      el.style.background = `rgba(${r}, ${gg}, ${b}, 0.4)`;
+      // color.driveBand: the fill of the team with the ball, solid, with the tier's inset ring.
+      el.style.background = own.fill;
+      if (darkTier(own.fill)) el.classList.add("dark");
       const fromW = f?.data["bandWidth"];
       if (f?.data["mode"] === "slide" && fromW !== undefined && fromW !== "") {
         el.classList.add("from");
@@ -2776,7 +2790,7 @@ export class App {
       tk.append(el);
     }
     if (fd !== null) tk.append(at("tk-fd", fd, f?.data["fd"]));
-    tk.append(at("tk-los", los, f?.data["los"]), at("tk-ball", los, f?.data["los"]));
+    tk.append(at("tk-ball", los, f?.data["los"]));
     if (f !== null) resume(tk, f.data["mode"] === "fade" ? "fade" : "slide", f.elapsed);
     const plays = drive?.plays ?? 0;
     const yards = drive === null ? 0 : los - drive.start;
@@ -2932,7 +2946,7 @@ export class App {
     });
     const line = this.box?.players.find((l) => l.id === id);
     return [
-      h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "name" }, p.name), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
+      h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
       h("p", {}, `Today: ${line === undefined ? "no stats" : statLine(line)}`),
     ];
   }
@@ -3136,7 +3150,7 @@ export class App {
       }
       const ev = e as PlayEvent;
       const sit = `${situationText(ev.before, g.human)}, ${periodText(ev.before.period, reg)} ${clockText(ev.before.clock)}`;
-      group.append(h("div", { class: "log-play" }, h("p", { class: "section-label" }, sit), h("p", { class: "result" }, playResultText(ev, ctx)), h("p", { class: "calls" }, callsLine(ev, ctx)), h("p", { class: "note" }, whyHeadline(ev.play, ev.standout) ?? NO_EXPLANATION)));
+      group.append(h("div", { class: "log-play" }, h("p", { class: "section-label" }, sit), h("p", { class: "result" }, playResultText(ev, ctx)), h("p", { class: "calls" }, ...callParts(callsParts(ev, ctx), this.inks(g.matchup))), h("p", { class: "note" }, whyHeadline(ev.play, ev.standout) ?? NO_EXPLANATION)));
     }
     this.logCache = { key, el: list };
     return [list];
@@ -3147,7 +3161,22 @@ export class App {
   }
 }
 
-/** A player card's header band: the team fill with its outline color for text, or plain without a team. */
+/** Side glyph sizes (DESIGN.md Marks, hud.sideGlyph): 24 px in the situation line, 14 px in the calls line and the rail. */
+const SIDE_GLYPH = { situation: 24, calls: 14 } as const;
+
+/** hud.sideGlyph: a mark off the field, exactly as on it, in a team's colors (marks.ts sideGlyphSvg). */
+function sideGlyph(mark: "O" | "X", ink: TeamInk, px: number): HTMLElement {
+  const el = h("span", { class: `side-glyph ${mark === "O" ? "disc" : "x"}`, "aria-hidden": "true" });
+  el.innerHTML = sideGlyphSvg(mark, ink.fill, ink.ring, px);
+  return el;
+}
+
+/** The calls line's parts (hud.callsLine): each team's call led by that team's side glyph at 14 px. */
+function callParts(parts: readonly CallPart[], inks: { readonly away: TeamInk; readonly home: TeamInk }): Node[] {
+  return parts.flatMap((p, i) => [...(i > 0 ? [document.createTextNode(" ")] : []), h("span", { class: "call" }, sideGlyph(p.mark, inks[p.team], SIDE_GLYPH.calls), p.text)]);
+}
+
+/** A player card's header band: the team fill with its outline color for text, or plain without a team. The name comes first, in the DOM too, so screen readers read it first. */
 function teamHead(ink: TeamInk | null, ...children: HTMLElement[]): HTMLElement {
   const el = h("div", { class: ink === null ? "card-head" : "card-head team-band" }, ...children);
   if (ink !== null) {

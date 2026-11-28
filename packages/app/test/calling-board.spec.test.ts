@@ -11,7 +11,7 @@ import { Animator, withScene } from "../src/ui/animator";
 import { drawField, drawFrame, type FrameOpts } from "../src/ui/field";
 import { alignment, offenseArt } from "../src/ui/art";
 import { boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from "../src/ui/board";
-import { BOARD, boardCamera, boardLayout, callingContent, estimatedCardsRow, layoutFor } from "../src/ui/layout";
+import { BOARD, boardCamera, boardLayout, CALLING_ESTIMATE, callingContent, estimatedCardsRow, layoutFor } from "../src/ui/layout";
 import { openMenu, rows } from "../src/ui/menu";
 import { callingFrame, kickoffFrame, ownSlots } from "../src/ui/presnap";
 import { earlierCall } from "../src/ui/recent";
@@ -33,9 +33,14 @@ describe("CB1: boardLayout", () => {
     const c = at(1920, 1080, FULL_CARD);
     expect(c).toMatchObject({ boardW: 560, callW: 576, content: 1160 });
     // Heights from the estimated cards row (styles.css; docs/PERF.md has the measured figures).
-    expect(a?.boardH).toBe(229);
-    expect(b?.boardH).toBe(349);
-    expect(c?.boardH).toBe(563);
+    // Under the Lights (DESIGN.md Calling screen, chunk 4): the situation line is 64 px (was the 96 px
+    // plate), the compact last play has no card padding (COMPACT_CARD_PX 60, was 64) and the legend is
+    // about 73 px (type.small 13 / 1.3, no border; was 75): 32 + 4 + 2 px more board.
+    expect(CALLING_ESTIMATE).toEqual({ panelTop: 24, plate: 64, legend: 73 });
+    expect(COMPACT_CARD_PX).toBe(60);
+    expect(a?.boardH).toBe(267);
+    expect(b?.boardH).toBe(387);
+    expect(c?.boardH).toBe(597);
     expect(at(1024, 600, FULL_CARD)).toBeNull();
   });
 
@@ -238,7 +243,9 @@ describe("CB2 and CB6: the board's frame is the play canvas's, and the left colu
       want.ctx.clearRect(0, 0, lay.boardW, lay.boardH);
       const view = boardViewOf(lay, f, "O", TEMPLATES);
       drawField(want.ctx, view, f.scene, 1);
-      drawFrame(want.ctx, view, f.tl, f.t, withScene((c.h.app as unknown as { frameOpts(): FrameOpts }).frameOpts(), f.scene));
+      // DESIGN.md Field, Preview strength (Under the Lights): on the board your call's paths and zones
+      // are at full strength, so the board's frame is the play canvas's with routeAlpha 1.
+      drawFrame(want.ctx, view, f.tl, f.t, { ...withScene((c.h.app as unknown as { frameOpts(): FrameOpts }).frameOpts(), f.scene), routeAlpha: 1 });
       return want.log;
     };
     c.move(0);
@@ -252,6 +259,8 @@ describe("CB2 and CB6: the board's frame is the play canvas's, and the left colu
       c.h.call("drawBoard");
       expect(rec.log.length, "the board painted").toBeGreaterThan(50);
       expect(rec.log).toEqual(expected());
+      // The focused play's preview is on the board at full strength: no stroke at the 40% route alpha.
+      expect(rec.log.filter((x) => /^globalAlpha=0\.4$/.test(x))).toEqual([]);
       logs.push(rec.log);
     }
     // Two pass cards are two different pictures on the board.

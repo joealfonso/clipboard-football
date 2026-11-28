@@ -1,0 +1,375 @@
+# DESIGN_HISTORY.md: how the look got here
+
+DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
+
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment).
+
+Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-11-27, Joseph: "improve the aesthetics. remove gradients"
+
+That was the request, word for word. Then he decided:
+
+1. Build the whole Under the Lights revision, all six Build delta chunks.
+2. Remove every gradient, including the three the 2026-11-20 draft kept (`gradient.stage`, `gradient.turfLight`, `gradient.trail`). Nothing in the app may be a CSS gradient or a canvas gradient.
+3. Yes to all four Needs Joseph items: the deeper turf greens (#16461D and #1A5422), the near-black stage (#0A0D14), the white line of scrimmage, and the calmer gold selection (a fill, a gold bar and a gold key hint, no tint, ring or glow).
+
+This reverses part of an earlier call. The project's auto-memory recorded on 2026-11-15 that he liked "soft gradients", and the Broadcast revision retired the 2026-11-12 ban ("Gradients banned everywhere, including subtle ones"). Today's request supersedes the soft-gradient note. The ban is back, and stronger: it covers canvas as well as CSS, and one-hue gradients as well as cross-hue ones. His other standing wishes still hold: modern and sleek, broadcast polish, the deep turf and team colors on the grass.
+
+The Prime Time fallbacks kept below ("Prime Time's field tokens and figures", and the "If no" branch of each Needs Joseph item) are no longer needed. They stay here as history.
+
+## 2026-11-27, art-director: the all-flat amendment
+
+### What changed and why
+
+1. The stage is one flat `color.bg` (#0A0D14) on every screen, both modes. `gradient.stage`, `color.bgTop` and `color.bgBottom` are gone, and `menu.frame` and the window-too-small screen sit on `color.bg`. Why: his request. Depth now comes only from the surface steps (stage, sheet, overlay, well), the shadows in Elevation and the carrier glow. The sheet against the stage is 1.29, up from 1.22 at the old stage's lightest pixel, so the sheet reads better, not worse.
+2. The field shade is gone: `gradient.turfLight`, `color.turfShade` and the `field.light` slot. The two mowing stripes carry the grass on their own. Why: his request. It costs no contrast. The shade only ever darkened the grass, so every light figure on the field was already taken on the bare light stripe (#1A5422), and that is still the worst pixel.
+3. The carrier trail is a flat fill of `color.trail` (rgba(245, 247, 242, 0.45)) with the same taper, from `markPx * 0.45` at the carrier to 0 at the tail. No alpha ramp, and `gradient.trail` is gone. Why: his request. The taper still says which end is the head.
+4. The Gradients token section became a short No gradients rule, repeated in Do not and Banned looks, with an acceptance test in Build delta that scans `packages/app/src` for any CSS gradient function or canvas gradient call. The lines "A gradient stays inside one hue" and "the worst pixel of any gradient" are gone with it.
+5. Needs Joseph became "Approved by Joseph, 2026-11-27". The waits in Build delta chunks 1, 3 and 4 are gone, and chunks 1, 3, 4 and 6 now list the gradients each one removes from the build.
+6. Status: no longer DRAFT. The "stays DRAFT until then" clause on the screenshot review is gone; the review itself is still open.
+
+### Figures
+
+I reran the stage figures with a script (full WCAG formula, unrounded sRGB blends) instead of by hand. The same script reproduced every 2026-11-20 hand figure it replaced to two decimals, so the method matches. On the flat stage: `chalk` 17.35 and `chalkSoft` 9.09 (were 16.43 and 8.61 at the lightest pixel), the sheet against the stage 1.29 (was 1.22), a selected row on the stage 13.66 with its gold bar at 10.10 (were 12.56 and 9.28), the black team block's inset ring against the stage 6.89 (was 6.52), the Under 2:00 tag 9.25 (was 8.52), the tracker against the stage 1.35, decorative (was 1.40), the gold marker and the ball's outline against the track 9.48 and 13.31 (were 8.69 and 12.20). The field figures do not move. The script reproduced the white paint, hash, gold core, azure fill and tag figures exactly. I did not rerun the colorblind table; the change does not touch it.
+
+Later on 2026-11-27, test-writer code-checked the colorblind table with the full Machado method and found the hand tritanopia row wrong: lowest light-tier fill 3.52 became 3.70, the gold core 5.91 / 7.14 became 5.54 / 6.69, and lowest fill vs ring 5.17 (purple) became 4.43 (cobalt), because the clamp lowers gold's and cobalt's red channel; PASS still holds.
+
+## Moved from DESIGN.md on 2026-11-27, word for word
+
+### The Under the Lights draft status line
+
+Status: DRAFT. Revision "Under the Lights" (art-director, 2026-11-20), written from Joseph's 2026-11-20 request, "take another run at the design language. improve it", and from eight screenshots of the running build (docs/screens/2026-11-20-*). The build today is the previous revision, "Prime Time". Build delta, near the end, lists what the build must change to match this file. Four changes touch things Joseph approved by name and wait on him (Needs Joseph).
+
+### The three gradient rules (Tokens, Gradients)
+
+| Token | Value |
+|---|---|
+| `gradient.stage` | `radial-gradient(120% 90% at 50% 0%, #10141E 0%, #0A0D14 55%, #07090E 100%)` on the full window, every screen, both modes |
+| `gradient.turfLight` (canvas) | The field shade. Radial, centered on the field column's center and the view's vertical center, inner radius 0, outer radius `0.5 * hypot(columnWidth, viewHeight)` (the corner of the view). Stops 0: rgba(0, 0, 0, 0), 0.4: rgba(0, 0, 0, 0), 1: `color.turfShade`. Painted over the turf, the stripes and the margin, under the end zones and all paint |
+| `gradient.trail` (canvas) | Linear along the trail, `color.trail` at the carrier to rgba(245, 247, 242, 0) at the tail |
+
+No other gradient. Team color is never under one.
+
+### Other lines replaced by the all-flat amendment
+
+How depth works:
+
+| Stage light (`gradient.stage`) | Behind everything | Keeps the dark from being a dead flat fill. Faint enough that a sheet still reads against its lightest pixel |
+| Field shade (`gradient.turfLight`) | Grass | Pools the light in the middle of the view, where the play is |
+
+Limits: no backdrop blur, no sheen, no shadow on anything that sits on the stage, no glow but the carrier's. A gradient stays inside one hue. Every contrast figure in this file is taken at the worst pixel of any gradient or translucency under it.
+
+Tokens:
+
+| | `color.bgTop` | #10141E | Lightest stop of the stage light |
+| | `color.bgBottom` | #07090E | Darkest stop of the stage light |
+| `color.turfShade` | rgba(0, 0, 0, 0.30) | Outer stop of the field shade |
+| `color.trail` | rgba(245, 247, 242, 0.45) | Head stop of the carrier trail; the tail stop is the same at 0 |
+
+Field:
+
+- Shade (`field.light`): `gradient.turfLight` over the margin and stripes, under the end zones and all paint. Fixed to the view, not the field, so it does not pan. Job: the middle of the view is the brightest grass, so the eye sits where the play is. It only ever darkens.
+
+Marks, the end of the carrier trail rule: "Width from `markPx * 0.45` at the mark to 0 at the tail, filled with `gradient.trail`."
+
+Banned looks: "Gradients across hues (rainbow, neon, duotone), gradients on team color, and any glow other than `glow.carrier`."
+
+Do not: "Do not put a gradient, sheen or tint on team color."
+
+Contrast checks, stage figures: "Stage: `chalk` 16.43 and `chalkSoft` 8.61 at the lightest stage pixel (#10141E); 17.35 and 9.09 on #0A0D14." and "The sheet against the stage is 1.22 at the lightest stage pixel and 1.32 at the darkest; its 1 px `hairline` edge does the rest."
+
+### Needs Joseph (answered yes on 2026-11-27)
+
+Four changes touch things he approved by name. My recommendation on each is yes. Nothing in chunks 1 to 6 outside these four waits on him.
+
+1. The turf greens. He chose "deep green turf with alternating mowing stripes" on 2026-11-14 and has looked at #2F7237 since. This file moves to #16461D and #1A5422: the same hue, deeper, with stripes at 1.21 instead of 1.07. Why: the build's green is mid, not deep, its stripes can't be seen, and deep turf is what lets white paint reach 8 to 1 and team colors glow. If no: the greens stay, with Prime Time's ring rules and center light (kept in docs/DESIGN_HISTORY.md), and stronger stripes on the old greens would need new figures from me. Everything else in this file still ships.
+2. The stage. He chose a "navy scoreboard-style top bar" and "dark navy menu panels" on 2026-11-14. This file moves the stage from #0A1428 to #0A0D14: still navy by hue, much darker and less blue. Why: a sheet can only read against a near-black stage, and a blue stage argues with the blue teams. If no: the stage keeps today's values and I recompute the sheet and overlay colors and their figures against it.
+3. The line of scrimmage is white, not blue. Prime Time added the blue line as a broadcast convention fans know. Why change it: two of the eight team color slots are blue, and on pass-cards.jpg the azure offense sits on the blue line and merges with it. With a white line, hue on the field belongs to the two teams only. The yellow line to gain stays. If no: I pick a lighter blue that reaches 3 to 1 on the deep turf and accept the clash with blue teams; that figure is not computed yet.
+4. The highlighted row. He chose "a gold highlighted row" on 2026-11-14. This file keeps gold as the cursor color but spends less of it: a lighter row with a gold bar and a gold key hint, no gold tint, ring or glow. Why: in the build the gold ring and the gold focus outline stack into a thick double outline that reads as a debug ring.
+
+## 2026-11-20, Joseph: "take another run at the design language. improve it"
+
+That was the whole request. It is the fourth round. The earlier three, in his words: "too plain" (2026-11-14), "it almost seem like an 8bit game at this point. the UI should be modern and sleek" (2026-11-15), "the aesthetic is better but it needs to be better. it still feels rusty. it needs to leverage modern trends, animations, and also appeal to nfl and football fans" (2026-11-15). Standing wishes that still hold: modern and sleek, not retro or 8-bit; broadcast polish over flat minimalism; approachable, near-sim detail; the portrait field; Stadium grass; marks in team colors with shape as the side cue.
+
+## 2026-11-20, art-director: the Under the Lights revision
+
+### What I looked at
+
+Eight screenshots of the running Prime Time build at 1440x900, in docs/screens/: 2026-11-20-menu.jpg, 2026-11-20-kickoff-call.jpg and its native crop 2026-11-20-kickoff-call-native-crop.png, 2026-11-20-calling.jpg, 2026-11-20-formation-cards.jpg, 2026-11-20-pass-cards.jpg, 2026-11-20-kickoff-play.jpg, 2026-11-20-play.jpg. Also packages/app/src/ui/tokens.ts, packages/app/src/styles.css, packages/app/src/ui/cards.ts, the paint order in packages/app/src/ui/field.ts, the board rules in packages/app/src/ui/layout.ts and docs/specs/m2-calling-screen-pass.md.
+
+### My read, against the lead's nine points
+
+The lead sent a nine-point read (A to I) and asked me to test it. Point by point:
+
+- A, three materials that don't share a world (navy glass, a flat mid-green slab, cream paper tiles): confirmed. On formation-cards.jpg and pass-cards.jpg the cream tiles are the brightest area on the screen and the eye lands on them before the situation or the selected item. One addition: there is a fourth material, the solid team color block (bug plates, end zones), and that one does belong. It is the only one that looked finished.
+- B, everything is the same glass card and the calling screen stacks five at one weight: confirmed, with a cause the read did not name. Two dark surfaces cannot be far apart in contrast: with the WCAG formula, a near-black stage and a dark sheet top out around 1.3 to 1. So hierarchy on a dark screen cannot come from surface tone. It has to come from having fewer surfaces. I also counted repeats: on calling.jpg the down and distance is printed three times (bug, plate, down tag on the board) and the field position is shown four times (bug, plate, tracker, board), each in its own box.
+- C, the field is the star and looks the cheapest thing on screen: confirmed, and it is worse than the read says. The yard numbers are a fixed 26 px, so on the 936 px play field they are about one yard tall and look like labels, not paint. Yard lines at 0.8 alpha read gray. The boundary is a 3 px line. One correction: the invisible stripes (1.07) and the invisible light (5%) are not build faults. They are this file's own Prime Time values, held down to protect a dark ring that sat at 3.21 to 1.
+- D, selection is overbuilt and reads as a debug focus ring: confirmed. The exact cause: the selected row draws `shadow.select` (an inset gold ring and a glow) and the same row also holds keyboard focus, so it draws the 2 px gold outline at 2 px offset as well. Two concentric gold rings. Play cards do the same with an outline and a lift.
+- E, a third of the play screen is dead at 1440: confirmed as a measurement (a 936 px field, then a 340 px rail holding two small cards with about 500 px of nothing between them). I disagree on what can be done about it inside this brief. Filling the space means adding content, which is out of scope. What I can fix is that boxes frame the emptiness: two floating cards imply a grid with holes in it. Words set straight on the dark, beside a lit field, read as a caption beside a picture.
+- F, type is two-speed, with about 27 tokens and the result line at 20 px: confirmed. One exception I kept: the bug's sizes (22, 44, 24, 16, 26, 12) are fitted to its 48 px height at 125% text, and I left them alone.
+- G, color roles are loose: I agree on the symptoms and disagree on one cause. Gold and signal sharing a hex is not the problem. The amount of gold spent on selection is: a tint, a ring, a glow, a bar, a key hint and a focus ring. I kept one hex and cut the cursor down to a bar and a key hint. On the blue line of scrimmage I go further than the read. The clash with blue teams is not a matter of shade. Two of the eight color slots are in the blue family, so any blue line will sit under blue marks in a lot of games. A hue that a team can wear cannot also be a field graphic.
+- H, the look is the default dark navy dashboard and nothing says this game: confirmed. The game's own asset is the coach's diagram, and the build already proves it works: the best-looking thing in all eight screenshots is the main menu's art, chalk-white X's and O's running a play on the dark.
+- I, the document is hard to use: confirmed. I also found a broken table row in Gradients (two rows on one line), a "Step A, Step B" framing for a board that is built, and a Calling screen drawing that does not match the build (the build follows m2-calling-screen-pass.md U1, with Last play above the board in the left column).
+
+Two things the read missed: the repeats in B, and the fixed-size yard numbers in C.
+
+### The lead's "one world" direction
+
+The lead asked me to weigh one direction: the field language becomes the brand, with deeper turf, bright paint, play cards drawn as small pieces of that field, and chrome that recedes. I took most of it and changed two parts.
+
+- Deeper, striped turf with crisp paint: taken.
+- Chrome that recedes, two or three surface roles, a more neutral stage: taken, as a midnight navy and three roles (stage, sheet, overlay).
+- Play cards as small pieces of the field: not taken. Five green tiles beside a green board puts six fields on one screen, and the small ones fight the big one for the eye. The cards are chalk diagrams on the dark instead. That is the look the main menu already has, and it gives a rule a new artist can hold in one line: the diagram is in team color on the grass and in chalk off it.
+- "Light fills may not need a dark ring on dark turf at all": half right. On deep turf a light-tier fill carries itself against the grass (3.29 to 1 at worst), so the dark ring is no longer what gets the mark to 3 to 1 there. The ring stays anyway, because in an end zone it is still the carrier (3.37 or better) and over white paint it is the edge.
+
+### What changed and why
+
+1. The idea. A night game seen from the coach's booth: the window is the dark, the field is the one lit thing in it, and the coach's diagram is the game's handwriting everywhere. Why: Joseph has now said "better" four times without naming a part, which tells me the parts are not the problem. The build had no single picture holding it together.
+2. Turf: #2F7237 and #327739 became #16461D and #1A5422, the same hue, deeper, with the mowing stripes at 1.21 to 1 instead of 1.07. Why: his words on 2026-11-14 were "deep green turf with alternating mowing stripes", and the build was mid green with stripes nobody could see. This needs his yes (DESIGN.md, Needs Joseph 1).
+3. The contrast system on the grass was rebuilt. Prime Time needed mid-green turf so a dark ring could reach 3 to 1 against it. On deep turf every mark has a light part that carries it: the white ring for dark-tier fills (8.34 or better), the fill itself for light-tier fills (3.29 or better in every simulation). From that came one rule for everything on the field: light is information, dark is ground. Anything that only tints the grass (stripes, the shade, the midfield name, coverage zones) is darker than the grass, so it can never eat the contrast of a mark.
+4. The field's light flipped. The white center light is gone. A shade now darkens the grass toward the edges of the view. Why: adding white in the middle raised the worst pixel for every light mark, and darkening the edges costs nothing now that no dark ring has to read against the grass.
+5. Paint got bolder: yard lines at full white and 2 px on the play field, a white boundary band 0.4 yards wide, yard numbers 2 yards tall that scale with the field. Why: on a real field the paint is the brightest thing after the players, and the build's paint was thin and gray.
+6. The midfield name is mown in (darker than the grass) instead of a pale gray fill. Why: at 0.18 white it was a smudge, and it could not go brighter without failing marks that cross it.
+7. The line of scrimmage is white, not blue. Why: point G. On the field, hue now belongs to the two teams, white belongs to paint and the line of scrimmage, and gold belongs to the line to gain and flags. This removes a broadcast convention Prime Time added for fans five days ago, so it needs Joseph's yes (Needs Joseph 3).
+8. Surfaces: glass, sheen, backdrop blur and the shadows on cards are gone. Three roles are left: the stage, one sheet per screen, and overlays. The situation, the last play, the legend and the play rail are words on the stage with no box. The top bar has no fill. Why: point B.
+9. The stage went from saturated navy to a midnight navy (#0A1428 to #0A0D14). Why: a sheet needs a near-black stage to read at all, and a blue stage argues with blue teams. He chose "navy" on 2026-11-14, so this needs his yes (Needs Joseph 2).
+10. Cream paper is retired. Play cards and the player card are chalk on the dark. Why: point A.
+11. Selection is one thing: a lighter fill, a 3 px gold bar and a gold key hint. No tint, ring, glow or focus outline. Why: point D. He chose "a gold highlighted row" on 2026-11-14 and the gold is now smaller, so this is on the Needs Joseph list too (4).
+12. Team color is always flat and solid. `gradient.teamBlock` and `gradient.teamTint` are gone. Why: a flat block is what a broadcast uses, and the text on it now has the plain "fill vs outline" figure (5.06 or better) instead of a worst pixel under a sheen (4.74).
+13. Type: ten sizes off the field instead of about twenty, in three voices (display caps for the facts of the game, Inter at 17 and 24 for sentences, Inter at 13 and 15 for help). The result line went from 20 to 24 px. Small text went from 12 to 13 px outside the bug.
+14. The drive tracker is a track with team-color end caps, not a small green field. Why: green now appears only where there is grass, so the board is the only field on the calling screen.
+15. A small side glyph (your disc or your X, in your colors) leads the situation line and each team's call in the calls line. Why: point H. It is the diagram's language doing a job off the field: shape says the side, color says the team.
+16. On the board, the focused play's routes are drawn at full strength, not 40%. Why: they are the thing the player is choosing, and at 40% on pass-cards.jpg they wash out.
+17. The document: DESIGN.md is current rules only. The superseded lists and the decisions log are below.
+
+### Considered and not taken
+
+- Green mini-field play cards (the lead's suggestion). See above.
+- A lighter blue line of scrimmage. Any blue that reaches 3 to 1 on deep turf lands next to the azure team's fill, which makes the clash worse.
+- Two hexes for gold and signal, or a white cursor with gold kept for the field. Cleaner on paper, but Joseph chose a gold highlighted row, and a bar plus a key hint is little enough gold that the two roles stop fighting.
+- Keeping today's greens and only strengthening the stripes. It is the fallback if Joseph says no to the deep turf. It keeps the field in the daytime and keeps the dark-ring floor that caused the weak stripes.
+- A stronger white light on the field. It raises the worst pixel for light-tier marks.
+- A brighter white midfield name. Between about 0.18 and 0.22 white on deep turf, light-tier marks over it are carried by neither their fill nor their ring.
+- Keeping glass for overlays over the field. Opaque overlays are simpler, cost no blur, and have exact contrast figures.
+- A third font or an italic. No case strong enough to open a font intake.
+- More in the play rail (the situation, the result after the whistle). It adds content, so it is a proposal for the designer and Joseph, not a rule.
+- Moving Last play to the right column so the board runs the full height (Prime Time's Step B as first drawn). docs/specs/m2-calling-screen-pass.md already rejected that for height at 1280x720, with Joseph's approval.
+- Showing 40 yards instead of 50 on wide windows to widen the field. It is a camera change that touches motion and pacing. Proposal only.
+- A landscape field, a play clock, sound. Fixed constraints.
+
+### Figures
+
+Every contrast and colorblind figure that depends on the stage, the surfaces or the turf was recomputed by hand on 2026-11-20 with the method in DESIGN.md, Colorblind simulation. I had no way to run code in this session, so none of them has been checked by a test yet. DESIGN.md, Still open, lists the tight ones.
+
+## Moved from DESIGN.md on 2026-11-20, word for word
+
+Headings are one level deeper than they were. Nothing else was edited.
+
+### The Prime Time status paragraph
+
+Status: DRAFT. Revision "Prime Time" (art-director, 2026-11-15, from Joseph's 2026-11-15 feedback on the Broadcast build, see Decisions). It builds on "Broadcast": the stage, glass, elevation, rows, marks, Inter and Barlow Condensed all stay. What it adds: a TV-style score bug, a situation plate with a drive tracker on the calling screen, broadcast field paint (blue line of scrimmage, midfield and end zone wordmarks), routes without the candy cane, a ball-carrier trail, named motion "moments", screen transitions, and a hero treatment for the main menu and pregame. One part needs Joseph before it is built: the pre-snap board on the calling screen (Layout, Calling screen), because it brings the field back to a screen he chose to keep field-free on 2026-11-15. Still approved from 2026-11-12: the portrait field. The whole direction stays a draft until Joseph has looked at a rendered screenshot of it (normal, grayscale and the three colorblind simulations, see Still open).
+
+### Superseded by Prime Time
+
+Superseded by Prime Time (kept here so nobody rebuilds them): the 56 px top bar (now 64 px) and `MIN_HEIGHT` 528 (now 536); the score bug's separate pill cells, 6 by 28 px team chip and 34 px score; the down and distance as an Inter header in the call card (now the situation plate, in display caps); the all-dark line of scrimmage (now a cased blue line); "no logos at midfield" (one painted home wordmark is now allowed, nothing else); dashed defense paths and "solid, dashed and dotted keep the three apart" (now weight and end cap); full routes drawn ahead of the runners during the live play (now they draw on behind them); the score and turnover toasts (now moment banners in the same slots); "no swooshes, wipes, staggered entrances" and "nothing else animates in the UI" (now the named moments and transitions in Motion, and nothing outside that list); "nothing covers the field during the play except the player card" (now: during live action; after the whistle a moment banner may cross the half of the field away from the ball); the chalk focus ring on a selected row (now gold).
+
+### Superseded by Broadcast
+
+Superseded by Broadcast (still retired): "flat but bold", "no gradients anywhere, not even subtle ones", "no drop shadows, no glows, no lighting", "depth comes from layer order only", the gold rule under the scoreboard, boxed key chips in menu rows, the paper-slab selected row, IBM Plex Mono, Atkinson Hyperlegible, hollow outlined O marks, stroked text labels on the field, the flush-left field during the play.
+
+### Decisions
+
+#### 2026-11-15, Joseph: "it still feels rusty"
+
+Joseph said, on the Broadcast build: "the aesthetic is better but it needs to be better. it still feels rusty. it needs to leverage modern trends, animations, and also appeal to nfl and football fans". Standing wishes that still hold: modern and sleek, not retro or 8-bit; broadcast polish over flat minimalism; approachable, near-sim detail.
+
+#### 2026-11-15, art-director: the Prime Time revision
+
+Checked against the six 1440x900 screenshots (main menu, pregame, kickoff call, two kickoff play frames, 1st and 10 call) and this file. The lead's five-point read holds, with corrections:
+
+1. Calling screens are a form floating in a void: confirmed. The two cards fill about the top third of an 836 px stage, and the only football on screen is the bug's "1ST & 10".
+2. The bug is small and flat: confirmed. Five separate pills, a 6 px team chip, a 34 px score; it reads as a toolbar.
+3. The field is flat: confirmed, but three of the causes were rules in this file, not build bugs: "no logos at midfield", the all-dark line of scrimmage, and dashed defense paths with a dashed ring, which is exactly the candy cane in the kickoff frames.
+4. No moments: confirmed, and again this file's own doing: "No swooshes, wipes, staggered entrances" and "nothing else animates in the UI". The toasts were the only moment, and they were small.
+5. Menu and pregame are plain lists: confirmed. The pregame matchup is one sentence with 12 px swatches.
+
+Two things the read missed: the chalk keyboard focus ring drawn around the gold selected row reads as a hard cream border around the selected item, a banned look (kickoff and 1st and 10 screens); and the pregame status line prints a raw storage key, which is not real words.
+
+Changes and why:
+
+1. Score bug rebuilt as one fused unit with solid team name plates, dark score boxes and a 44 px score; the top bar grows to 64 px and `MIN_HEIGHT` to 536 to keep the 9.44 px per yard floor. Why: the bug is on screen the whole game; this is the single largest "TV, not toolbar" change per line of code.
+2. Situation plate with a drive tracker on the calling screen. Why: it fills the void with the two things a fan reads first (down and distance, field position), in broadcast form, without bringing the field back and without adding a choice.
+3. Pre-snap board, proposed, pending Joseph (see below).
+4. Field: blue cased line of scrimmage plus a down tag, end zone names sized to fill, one midfield home wordmark at 0.18 white, solid paths told apart by weight and end cap, routes that draw on behind their runners, a ball-carrier trail. Why: these are the conventions every football viewer reads, and they remove the candy cane and the mid-play web of lines.
+5. Moments: banners for touchdown, field goal, safety, two-point and turnover; chips for first down and big play; bug motion for score, down, possession and period; the matchup intro. Each fires only from the committed result, has a minimum hold in data, is skippable, and has a still version. Why: Joseph asked for animation; tying every motion to an engine change keeps it honest (the animation never shows what the engine did not decide).
+6. Main menu hero wordmark and entrance; pregame face-off with a tale of the tape; halftime and final score hero with a line score. Why: the first and last screens of a game should feel like game night.
+7. Display type pushed: every game-state number and every screen title in Barlow Condensed. Inter keeps sentences, rows and the clock. No italics (only roman 600 and 700 are bundled, and a third style is not worth a new font intake).
+8. Row motion: one highlight that travels, a gold focus ring on rows, a press response, a staggered menu change that never delays input.
+
+Rules superseded: listed at the top of this file under "Superseded by Prime Time". The Broadcast decisions below still stand except where that list names them.
+
+Not taken, and why:
+
+- A play clock in the bug: decision 2 of docs/specs/m2-playable-game-design.md is final, and a play clock that never ticks would be a fake.
+- Team logos anywhere: there are no logo assets, and making 32 fictional logos is an asset job with its own intake, not a style change. The name in the display face does the job.
+- Team color for the selection or rows: gold stays the one selection accent.
+- Sound stingers: not asked for, and they need assets and a mute setting.
+- A landscape field: still Joseph's 2026-11-12 decision.
+
+Needs Joseph:
+
+1. The pre-snap board (Layout, Calling screen, Step B) brings the field back onto the calling screen, which reverses his 2026-11-15 "the play-calling menu takes over the screen, then gives way to a full-field play" (docs/specs/m2-screen-switch.md). My recommendation is yes, with the board growing into the play field at the snap. Until he answers, Step A ships alone. If yes, the screen-switch spec needs an amendment (not made here).
+2. Moments lengthen the whistle hold: about 1 s more on a touchdown, 0.6 s on a field goal, 1 s on a turnover, 0.5 s on a big play, at 1x. My estimate, not measured: on the order of 10 to 20 s over a full game. Space still skips every one. The values are in `data/ui/motion.json`, so he can tune them.
+3. The matchup intro adds 2.4 s once per game, skippable.
+
+#### 2026-11-15, Joseph: modernize the design
+
+Joseph said: "modernize the design. it almost seem like an 8bit game at this point. the UI should be modern and sleek."
+
+This supersedes the parts of Stadium grass that caused the retro read. It does not touch the portrait field, the team colors or shape as the side cue.
+
+#### 2026-11-15, art-director: Broadcast build review (figures from test-writer, additions from engineer)
+
+1. Team cell contrast corrected to 8.15 to 8.98 (silver lowest). My figures left out `surfaceRaised` under the tint. Still passes 4.5.
+2. Game cell figures corrected: `signal` clock 8.30, Under 2:00 tag 5.81. Still pass.
+3. Black chip ring failed (2.53). Fix: the inset ring is rgba(255, 255, 255, 0.55) on dark-tier fills, 0.35 stays on light-tier fills. Black is now 4.65 against its tinted cell. The same tier rule applies to every `hud.teamSwatch`.
+4. Engineer's bar additions: `--bar-scale` capped at 125% accepted. Fit steps 4 (tempo), 5 (Under 2:00 tag), 6 (You tag visually hidden), 8 (type at 100%) and 9 (85%, 8 px padding) accepted, renumbered 4 to 8. Rejected: names cut to 5 characters (makes non-words, Asset intake 7) and names visually hidden (leaves color as the only team cue, Do not). Replaced by step 9, names at 16 px times the bar scale.
+5. Rail result card dropped. The whistle hold is pacing in data/ui/templates.json, not a visual call, and the Last play card already shows the result. The rail keeps the This play and Keys cards.
+6. Outgoing fade dropped. The outgoing screen hides in the same frame; only the incoming screen fades in. `ease.in` removed from the tokens.
+7. Player card with no rail: confirmed over the field on the half away from the player, `min(280px, fieldWidth - 16px)` wide, because opening it pauses the play.
+
+#### 2026-11-15, art-director: building Joseph's decision into the Broadcast revision
+
+What made it read 8-bit, checked against the three screenshots and the code: every fill was one flat color with hard edges (styles.css and field.ts both say so, by this file's old rule); the down and distance, scores and clock were set in a monospace stack (`.mono` on `bar-dd`, `score`, `clock`), and since no font is bundled they fall back to the system mono; every row had a bordered key box (`.row .key`); the selected row was an inverted `paper` slab with the 2 px chalk focus ring around it, which reads as a cream block with a dark border (this file said gold; the code drew paper); marks were 2 px strokes over 5 px white strokes with butt caps, still in the retired offense blue and defense brown; the top bar was one line of text; and during the play the column sat flush left (`layoutFor` puts it there whenever 300 px or more are spare, a rule made for the side column the screen switch removed), leaving about 40% of a 1280 px window empty navy.
+
+Changes and why:
+
+1. Depth allowed, with a job per effect (How depth works). Why: Joseph asked for modern and sleek; soft depth is the most direct signal of it, and listing each effect with its job keeps it from turning into decoration.
+2. Fonts: Inter replaces Atkinson Hyperlegible and IBM Plex Mono; Barlow Condensed stays for display. Two families. Why: see Typography. Mono was the loudest retro cue, and tabular Inter does its job.
+3. Rows: soft key hints instead of boxed chips; the selection is a gold-tinted card with an accent bar, ring and glow instead of a paper slab. Why: the boxes and the slab are the 8-bit tells Joseph saw; the new selection still changes shape, weight and ring, not only color.
+4. Score bug: grouped glass cells with team chips, tinted cells, bars for timeouts and an ellipse for possession, no gold rule. Why: Joseph asked for a real scoreboard; the shadow and hairline now do the gold rule's job of ending the bar.
+5. Play screen: the field column and a read-only rail centered together. Portrait kept. Why: it fills the empty side with what you are watching and what happened, with no choices and nothing over the field. A landscape field would use a wide window best, but it would undo Joseph's 2026-11-12 orientation decision and most of the motion and spacing work, so it is not taken.
+6. Marks: filled discs and rounded X's with a 1.5 px ring and a soft shadow; labels on tag pills. Why: a solid team chip reads faster than a thin hollow ring, and pills read crisper than stroked text. The footprint stays `markPx`, so spacing holds.
+7. Turf: lighter stripe contrast (#327739), a center light, softer yard lines, a cased solid first-down line. Why: the turf reads as lit and calm; the casing keeps the line to gain at 3:1 in every simulation now that the center is lifted.
+8. Top bar 56 px and minimum window 800x528. Why: room for a two-line team cell; the minimum moves so the floor scale stays 9.44 px per yard.
+9. Main menu: stage gradient, the splash art in a card, `menu.rule` becomes a short gold accent bar. Why: same language as the game screens.
+
+Rules retired or reversed: "flat but bold"; the gradient, shadow, glow and lighting bans; "depth from layer order only"; the gold scoreboard rule; `font.mono`; the 2026-11-15 main menu decision 2 (full-width 2 px gold rule, now a 48 px accent bar); dashed first-down line; stroked on-field text; "The DOM column and top bar sit beside the field" (the top bar sits above it; the rail sits beside it).
+
+#### 2026-11-15, art-director, main menu (docs/specs/m2-main-menu.md, Open 3)
+
+Goal from Joseph: the first screen is a real main menu that sets the tone without too much going on at once.
+
+1. `font.display` for the wordmark: approved. Still holds.
+2. Gold rule under the main menu wordmark only. SUPERSEDED 2026-11-15 (Broadcast): `menu.rule` is a 48 px accent bar; still main menu only.
+3. Diagram marks and paths in `color.line` over `color.outlineDark`, no team color, both sides: approved. Still holds, drawn in the new mark style.
+4. Diagram first-down line: not drawn on the splash. Still holds.
+5. Art ratio 0.68, hidden under a 360 px art column: approved. Still holds.
+6. Play: Shotgun play action against Nickel Cover 3. Still holds.
+7. Window too small on the dark background: approved. Still holds, now on `gradient.stage`.
+8. One `--font-display` variable for every display use, no web font before intake. Still holds; the fallback after Barlow is now Inter.
+9. Slots `menu.frame`, `menu.wordmark`, `menu.rule`, `menu.splashArt`: approved. Still hold.
+
+#### 2026-11-14, Joseph (supersedes his 2026-11-12 decisions 1 and 2)
+
+Joseph looked at the running game and said the style should match what is expected of a football game, the colors needed rework, and it was too plain. He chose:
+
+1. Field: "Stadium grass". Deep green turf with alternating mowing stripes every 5 yards, white yard lines and numbers, end zones in team colors with the team name in white block caps, a navy scoreboard-style top bar with gold accents and big score digits, dark navy menu panels with a gold highlighted row, outlined O's and X's. The palette, end zones and team colors still hold; the flat-only treatment is superseded by Broadcast (2026-11-15).
+2. Marks take team colors (home vs away). Shape stays the side cue. Still holds.
+
+#### 2026-11-15, art-director, building the 2026-11-14 decisions into this file
+
+- Paper field, "no team colors on marks", side colors on play cards and rating bars: removed. Still removed.
+- Gradients banned everywhere, including subtle ones. SUPERSEDED 2026-11-15 by Broadcast.
+- Outlines on every mark, path and the ball. Still holds as rings.
+- Mark labels white with a dark stroke. SUPERSEDED 2026-11-15: white on a dark tag pill.
+- End zone colors per slot in one luminance band; line of scrimmage near-black; gold as signal; ink on paper play cards. Still hold.
+- Three families with Barlow Condensed for display. SUPERSEDED 2026-11-15: two families, Inter and Barlow Condensed.
+- `inkSoft` #4F565B, `signal` #FFCB3D, navy `panel` and `panelRaise`. Still hold.
+
+#### 2026-11-12, Joseph
+
+1. Field: paper, cream and ink. SUPERSEDED 2026-11-14.
+2. Team colors as a small swatch only. SUPERSEDED 2026-11-14.
+3. Orientation: portrait field, the team with the ball attacks up. Why: a play reads like a playbook page, one direction, every time. Still holds.
+
+#### 2026-11-12, art-director, resolving the six conflicts from docs/specs/m2-playable-game-design.md
+
+1. Play clock dropped from the HUD. Still holds.
+2. Speed toggle on S, live during the animation. Still holds.
+3. Menus in a right-hand side column. SUPERSEDED 2026-11-15 by the screen switch (calling screen) and the play rail.
+4. Down and distance in the call panel header, 24 px mono. SUPERSEDED 2026-11-15: 28 px Inter in the call card, and display caps in the score bug.
+5. Marks in pixels, line spacing as a diagram rule, depths kept to template yards. Still holds.
+6. Missing slots added. Still holds.
+
+### Still open, as it stood under Prime Time
+
+- Joseph's look at a rendered screenshot of Broadcast: calling screen, play screen with the rail, main menu, and a goal-line play in a red end zone with an orange-against-red matchup, in normal, grayscale and the three simulations, before this revision leaves DRAFT.
+- Code check of every hand-computed figure here (the usability-pass contrast test and the colorblind test). Watch: dark ring on the dark stripe under deuteranopia (3.21), white ring at the lit center under protanopia (4.35), silver against lilac (1.42 under tritanopia), selected-row notes (4.83).
+- Font intake: Inter and Barlow Condensed woff2 plus OFL files, Inter's l and I feature tags, Barlow's tabular figures (docs/ASSETS.md).
+- Team colors must reach the field before the new marks can be judged: the build still draws the retired offense and defense colors and the old placeholder swatches.
+- The play rail amends docs/specs/m2-screen-switch.md ("the field alone"); the spec should record it.
+- Eight color slots for 32 teams: teams 8 to 31 reuse a slot by index mod 8. One color per team needs 32 entries in tokens.ts or a color field in data/teams/names.json (a schema change, needs Joseph).
+- Jersey numbers on marks need jersey numbers in the player data (a schema change, needs Joseph).
+- Label pills are 2 to 3 px wider than the stroked labels were. Check line spacing and label collisions at 800x536 with a 5-man line and a goal-line formation.
+- Mark shadows at 60 fps: if they cost frames, cache sprites (Shadows).
+- Prime Time, Joseph: the pre-snap board (yes or no), the longer holds on moments, the matchup intro (Decisions, "Needs Joseph").
+- Prime Time, code check: every new figure in Contrast checks, "Prime Time additions". Watch the midfield wordmark under a white ring at the lit center (3.34; 3.17 under protanopia) and banner text on red and cobalt under the sheen (4.74).
+- Prime Time, font check: Barlow Condensed's cap height (0.70 em is assumed for end zone sizing) and tabular figures (the plate and the bug score keep fixed digit boxes until confirmed).
+- Prime Time, data: the drive line under the tracker ("Drive: 3 plays, 22 yds") and the Continue row's mini score depend on the event log and the save already holding those values; neither may add a schema change. If they are missing, those two lines are hidden, not faked.
+- Team colors on the field: the 2026-11-15 kickoff screenshots show team-colored marks (orange O's, red X's), so the "team colors must reach the field" item above looks done; engineer to confirm `color.offense` and `color.defense` are deleted, then close it.
+- Bar width at 800 px with the fused bug: estimated about 780 px with the "You" tag; confirm in the build which fit steps run.
+
+### Build order (Prime Time)
+
+Ranked by how much of the rusty feel each chunk removes per unit of work. Each chunk ships on its own, passes the tests, and gets an art-director review on screenshots at 1440x900 and 1024x600, in grayscale and the three simulations, before the next starts.
+
+1. Score bug, situation plate, rows (DOM and CSS, no canvas, no decision needed). The fused bug with team plates, score boxes and its motion (odometer, down swap, first-down flash, possession slide); top bar 64 px and `MIN_HEIGHT` 536 with their layout tests; display type for the bug, plate and screen titles; the situation plate with the drive tracker; the call card's breadcrumb header; the gold focus ring on rows, highlight travel, press and menu change. Why first: the calling screen and the bug are on screen for about 150 dead balls a game, and this removes the "settings form" read with CSS and one small SVG or canvas strip.
+2. Field paint (canvas, the field drawing code only). Cased blue line of scrimmage and the down tag; end zone names sized to fill; the midfield wordmark; solid paths by weight and end cap and solid zone edges (the candy cane goes); paths that draw on behind their runners; the carrier trail. Why second: the play screen is the other half of every snap, the changes are local to drawing code and existing slots, and the spacing and contrast tests already cover the field.
+3. Moments (play screen overlay plus timeline holds). The banner, the five banner moments through `fx.score` and `fx.turnover`, the first-down and big-play chips, the quarter-end line score in the plate, the two-minute bug change, the `moments` block in `data/ui/motion.json` and the hold rule. Depends on chunk 1 (the bug's score and possession motion syncs to the banner). Why third: the biggest "feel" gain left, but it touches the timeline's hold and needs the bug first.
+4. Front door (menu mode). Main menu hero and entrance and the Continue mini score; screen push transitions; the pregame face-off and tale of the tape; the matchup intro into the bug; halftime and final score hero with the line score; the pregame status copy in words. Why fourth: high first impression, but seen a few times per game, not 150.
+5. Pre-snap board and the snap growth (only after Joseph says yes). The board on the calling screen with focus previews, the board-to-field growth at the snap and the shrink back, and the amendment to docs/specs/m2-screen-switch.md. Why last: the most work and the only chunk that reverses a decision of Joseph's. If he says yes early, it can move up to third, since it reuses chunk 2's field paint.
+
+### Prime Time's field tokens and figures
+
+Kept because they are the fallback if Joseph says no to the deep turf (DESIGN.md, Needs Joseph 1). Word for word from the Prime Time file.
+
+Color: field
+
+| Token | Value | Use |
+|---|---|---|
+| `color.turf` | #2F7237 | Unchanged. Dark mowing stripe, the bands starting at each goal line |
+| `color.turfStripe` | #327739 | CHANGED from #347A3C. Light mowing stripe. Stripe against turf is now 1.07 (was 1.12), so the bands whisper instead of shout |
+| `color.sideline` | #2F7237 | Unchanged. Out-of-bounds margin |
+| `color.line` | #F5F7F2 | Unchanged. All white field paint, the ball outline, the white ring of dark-tier marks, text on tags |
+| `color.hash` | #D5E0D2 | Unchanged. Hash marks |
+| `color.outlineDark` | #0A0D0B | Unchanged value. Line of scrimmage casing (was the whole line; the core is now `color.los`), the dark ring of light-tier marks, the first-down line casing, flag marker outline, "First down" chip outline |
+| `color.ball` | #7A4A1E | Unchanged |
+| `color.tag` | rgba(7, 12, 22, 0.78) | NEW. Pill behind every piece of on-field text except yard numbers and end zone names |
+| `color.turfLight` | rgba(255, 255, 255, 0.05) | NEW. Center stop of the turf light |
+
+Field contrast:
+
+- Field paint: `line` on turf 5.43 (dark stripe), 5.07 (light stripe), 4.58 at the turf light's center on the light stripe (the worst pixel). Yard numbers and end zone names are large text, so they pass with room. No normal-size text sits on bare turf: it is all on tags.
+- Yard lines at 0.8 alpha: 4.12 on the dark stripe, 3.55 at the lit light stripe.
+- `hash` on turf 4.30, light stripe 4.02, lit light stripe 3.62.
+- `outlineDark` (line of scrimmage, dark rings, first-down casing): 3.33 on the dark stripe, 3.56 on the light stripe. The turf light only raises this.
+- `signal` first-down core alone: 3.87 dark stripe, 3.61 light stripe, 3.26 at the lit light stripe. The `outlineDark` casing carries the line in every case (see Colorblind).
+- Tag pills: `line` text on `color.tag` 14.8 at the lit light stripe, 13 or better over any end zone.
+- Mark ring vs turf: white ring 4.58 or better, dark ring 3.33 or better. Fill vs ring 5.06 or better (the "fill vs outline" column). The mark shadow darkens the turf just under a mark's bottom edge; the 3:1 ring check is taken on the top edge, away from the shadow, and the fill-to-ring band reads on every side.
+- End zones: unchanged figures. The turf light can fall over an end zone; at 0.05 it keeps white names and white rings above 3.9 (red end zone, the lowest) and lifts dark rings.
+- Line of scrimmage: `color.los` core against its `outlineDark` casing 5.89. Core alone on turf 1.77 (dark stripe), 1.65 (light), 1.49 (lit): the casing carries the line at 3.33 or better, exactly as the first-down line's casing does.
+- Line of scrimmage against the first-down line (both cores): 2.19 typical, 1.76 protanopia, 2.51 deuteranopia, 2.07 tritanopia. They are also told apart without color: the ball sits on the line of scrimmage, the pre-snap down tag sits on it, and in grayscale the blue core is mid-gray against the gold's near-white.
+- Midfield paint (`color.midfieldPaint` over turf): the paint itself is 1.41 against turf at most, quiet on purpose. A white mark ring over it: 3.78 (dark stripe), 3.60 (light), 3.34 (lit, the worst); 3.17 or better under protanopia. A dark ring or any casing over it: 4.78 or better. Do not raise the paint above 0.18: at 0.22 the lit white ring drops to 3.04.
+
+Colorblind table ("Lit" is the light stripe under the turf light's center, the worst pixel for white and for gold):
+
+| Vision | Turf L (light / dark / lit light) | White ring on turf (light / dark / lit) | Dark ring and first-down casing (light / dark) | Gold first-down core alone (light / dark / lit) | Lowest fill vs ring | Lowest allowed matchup |
+|---|---|---|---|---|---|---|
+| Typical | 0.142 / 0.129 / 0.162 | 5.07 / 5.43 / 4.58 | 3.56 / 3.33 | 3.61 / 3.87 / 3.26 | 5.06 (red, cobalt) | silver vs lilac 1.45 |
+| Protanopia | 0.152 / 0.139 / 0.174 | 4.81 / 5.15 / 4.35 | 3.77 / 3.52 | 3.15 / 3.37 / 2.85 | 4.47 (cobalt) | silver vs lilac 1.46 |
+| Deuteranopia | 0.134 / 0.122 / 0.154 | 5.28 / 5.65 / 4.76 | 3.43 / 3.21 | 3.96 / 4.23 / 3.56 | 4.28 (red) | silver vs lilac 1.43 |
+| Tritanopia | 0.139 / 0.127 / 0.160 | 5.14 / 5.50 / 4.63 | 3.53 / 3.29 | 3.61 / 3.86 / 3.26 | 5.17 (purple) | silver vs lilac 1.42 |
+
+Result: PASS by hand. The gold core alone drops to 2.85 under protanopia at the lit center, which is why the first-down line is always cased: the casing is the 3:1 cue (3.21 or better in every simulation) and the gold is the "this is the line to gain" cue. The tightest remaining figure is the dark ring on the dark stripe under deuteranopia (3.21). Do not darken the turf anywhere (no edge vignette on the turf, no shadow wider than `shadow.mark`). Shape (disc or X) carries the side and the ring carries the mark, so a team pair that loses its hue under simulation still reads.

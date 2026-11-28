@@ -1,5 +1,5 @@
-/* DESIGN.md "Broadcast" tokens with the "Prime Time" additions (2026-11-15), mirrored from ui/tokens.ts. Depth is allowed, one job
-   per effect (DESIGN.md How depth works). */
+/* DESIGN.md Tokens (revision "Under the Lights", approved 2026-11-27), mirrored from ui/tokens.ts.
+   Depth only where DESIGN.md How depth works lists it. All flat: no gradient anywhere (No gradients). */
 
 /* font.ui and font.display, bundled locally (docs/ASSETS.md, intake 2026-11-15): latin subsets from
    Fontsource, each family's SIL OFL 1.1 license beside its files in assets/fonts/. Vite fingerprints
@@ -30,60 +30,44 @@
 }
 
 :root {
-  /* Stage and surfaces. */
-  --bg: #0a1428;
-  --bg-top: #13264a;
-  --bg-bottom: #070e1c;
-  --panel: #0f1e3d;
-  --panel-raise: #1b3260;
-  --surface: rgba(18, 34, 63, 0.72);
-  --surface-solid: #12223f;
+  /* Stage and surfaces (DESIGN.md Color: stage and surfaces): the stage, the sheet, the overlay, the well. */
+  --bg: #0a0d14;
+  --surface: #1e2638;
   --surface-raised: rgba(255, 255, 255, 0.06);
-  --row-rest: rgba(255, 255, 255, 0.035);
+  --overlay: #263046;
+  /* color.select: the selected row or card's one flat fill (DESIGN.md Rows). */
+  --select: rgba(255, 255, 255, 0.1);
   --hairline: rgba(255, 255, 255, 0.08);
   --hairline-strong: rgba(255, 255, 255, 0.14);
-  --select-ring: rgba(255, 203, 61, 0.4);
-  --track: #1b3260;
+  --track: rgba(255, 255, 255, 0.12);
   /* Text and accent. */
   --chalk: #f5f2e8;
   --chalk-soft: #a9b3b8;
   --signal: #ffcb3d;
   --gold: #ffcb3d;
-  --paper: #f5f2e8;
-  --paper-shade: #e6e0cf;
   --ink: #22272b;
-  --ink-soft: #4f565b;
-  /* Prime Time. */
-  --score-box: #07101f;
-  --los: #3d8bff;
-  --midfield-paint: rgba(245, 247, 242, 0.18);
+  /* HUD and field roles. */
+  --score-box: #06080d;
+  --los: #f5f7f2;
+  --midfield-paint: rgba(0, 0, 0, 0.28);
+  --zone-fill: rgba(0, 0, 0, 0.22);
   --trail: rgba(245, 247, 242, 0.45);
-  --banner-strip: rgba(18, 34, 63, 0.96);
+  --banner-strip: rgba(30, 38, 56, 0.96);
   /* Field. */
-  --turf: #2f7237;
-  --turf-stripe: #327739;
-  --sideline: #2f7237;
+  --turf: #16461d;
+  --turf-stripe: #1a5422;
+  --sideline: #16461d;
   --line: #f5f7f2;
   --hash: #d5e0d2;
   --outline-dark: #0a0d0b;
   --ball: #7a4a1e;
   --tag: rgba(7, 12, 22, 0.78);
-  --turf-light: rgba(255, 255, 255, 0.05);
-  /* Gradients. */
-  --stage: radial-gradient(120% 90% at 50% 0%, #13264a 0%, #0a1428 55%, #070e1c 100%);
-  --top-bar: linear-gradient(180deg, rgba(19, 38, 74, 0.9) 0%, rgba(10, 20, 40, 0.9) 100%);
-  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 40%);
-  --select: linear-gradient(90deg, rgba(255, 203, 61, 0.18) 0%, rgba(255, 203, 61, 0.06) 100%);
-  /* Elevation. */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.24);
-  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
+  /* Elevation: shadow.3, overlays and the VS disc only. */
   --shadow-3: 0 16px 40px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25);
-  --shadow-select: inset 0 0 0 1px rgba(255, 203, 61, 0.4), 0 6px 20px rgba(0, 0, 0, 0.3), 0 0 24px rgba(255, 203, 61, 0.1);
   /* Radii. */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-xl: 20px;
   --radius-pill: 999px;
   /* Motion (UI). */
   --dur-fast: 120ms;
@@ -114,8 +98,8 @@
   --menu-frame-padding: 32px;
   --menu-narrow-max: 640px;
   --menu-wordmark-size: 56px;
-  /* type.hero (Prime Time): the main menu wordmark, 88 px over two lines. */
-  --menu-hero-size: 88px;
+  /* type.hero: the main menu wordmark, 96 px over two lines. */
+  --menu-hero-size: 96px;
   /* menu.enter (Prime Time), given in DESIGN.md in words: the wordmark's 400 ms rise, the accent
      bar from 200 ms, the rows from 240 ms (ui/tokens.ts MENU_ENTER). */
   --menu-enter: 400ms;
@@ -130,7 +114,8 @@
   --intro-shrink: 400ms;
   /* menu.scoreHero: halftime and final scores count up over 600 ms (ui/faceoff.ts COUNT_UP_MS). */
   --score-count: 600ms;
-  --menu-title-size: 40px;
+  /* type.screenTitle: 44 px. */
+  --menu-title-size: 44px;
   --menu-rule: var(--gold);
   --menu-left: 440px;
   --menu-gap: 48px;
@@ -153,16 +138,23 @@ body {
   height: 100%;
   overflow: hidden;
 }
-/* stage.background: behind everything, every screen, both modes. */
+/* stage.background: one flat color.bg behind everything, every screen, both modes. */
 body {
-  background: var(--stage);
-  background-color: var(--bg);
+  background: var(--bg);
 }
 
 /* font.mono is retired: numbers that line up or tick use tabular Inter. */
 .mono,
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+
+/* The focus ring (DESIGN.md Rows, Keyboard focus; Contrast checks, Focus ring): every focusable that
+   is not a row or card gets 2 px color.chalk at offset 2 px, for :focus-visible only. Rows and play
+   cards have their own rules below: the selected one is the focused one and draws no ring. */
+:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
 }
 
 .visually-hidden {
@@ -174,42 +166,37 @@ body {
   white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------- glass (cards, rail, top bar) */
-.glass,
-.rail-card {
-  background: var(--sheen), var(--surface);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
+/* ---------------------------------------------------------------- the sheet */
+/* The one place on a screen where you choose or read a group (DESIGN.md Color: stage and surfaces;
+   Main menu, other screens): color.surface, opaque, 1 px hairline, radius.lg, padding 20 px 24 px,
+   no shadow. It is the same wherever it sits: the call sheet, a main menu screen, and the screens
+   over a game (pause, settings, halftime, end, box score, log), which take the calling screen's
+   placement (.panel.screen). Only a panel placed as an overlay (.panel:not(.screen)) is itself the
+   surface, so a section in it adds none of its own (no surface inside another). */
+.sheet {
+  background: var(--surface);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-2);
+  padding: 20px 24px;
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .rail-card {
-    background: var(--sheen), var(--surface-solid);
-  }
-  .top-bar {
-    background: var(--surface-solid);
-  }
-  .panel-foot {
-    background: var(--bg);
-  }
+.panel:not(.screen) > .sheet {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }
 
 /* ---------------------------------------------------------------- top bar: the score bug */
-/* DESIGN.md Prime Time, HUD Score bug: a 64 px glass strip; inside it, 16 px from the left, one
-   fused 48 px bug (team plates, dark score boxes, the game and down segments), then the tags and
-   the key hints outside it. */
+/* DESIGN.md Top bar and HUD Score bug: a 64 px band of stage with no fill, no border and no shadow;
+   in it, 16 px from the left, one fused 48 px bug (team plates, score wells, the game and down
+   segments), then the tags and the key hints outside it. */
 .top-bar {
   position: fixed;
   inset: 0 0 auto 0;
   height: 64px;
-  background: var(--top-bar);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-  border-bottom: 1px solid var(--hairline);
-  box-shadow: var(--shadow-2);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   color: var(--chalk);
   display: flex;
   align-items: center;
@@ -237,7 +224,8 @@ body {
   flex: none;
   border-radius: var(--radius-md);
   overflow: hidden;
-  box-shadow: 0 0 0 1px var(--hairline-strong), var(--shadow-2);
+  /* A 1 px hairlineStrong ring, no shadow. */
+  box-shadow: 0 0 0 1px var(--hairline-strong);
 }
 .cell {
   display: flex;
@@ -259,7 +247,6 @@ body {
 }
 /* Dark-tier fills (red, cobalt, black, purple): the stronger ring keeps 3:1 against the bar. */
 .plate.dark,
-.sit-edge.dark,
 .swatch.dark {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
 }
@@ -345,9 +332,10 @@ body {
   border-radius: 50%;
   background: var(--signal);
 }
-/* The game segment: period and clock on one baseline, the clock state under it, right aligned. */
+/* The game and down segments: color.surface. The game segment: period and clock on one baseline,
+   the clock state under it, right aligned. */
 .seg {
-  background: var(--surface-raised);
+  background: var(--surface);
 }
 .game {
   flex-direction: column;
@@ -488,7 +476,7 @@ body {
   animation: first-down-ink var(--first-down-flash) var(--ease-standard) calc(var(--dur-base) - var(--fd-since)) backwards;
 }
 .down.first-down .bar-spot {
-  animation: first-down-ink-soft var(--first-down-flash) var(--ease-standard) calc(var(--dur-base) - var(--fd-since)) backwards;
+  animation: first-down-spot var(--first-down-flash) var(--ease-standard) calc(var(--dur-base) - var(--fd-since)) backwards;
 }
 /* Reduced motion: the first-down fill still shows, as a state, without its fades. */
 .down.first-down-still {
@@ -559,14 +547,14 @@ body {
 /* 120 of 900 ms in, held, 180 ms back. */
 @keyframes first-down {
   0% {
-    background-color: var(--surface-raised);
+    background-color: var(--surface);
   }
   13.33%,
   80% {
     background-color: var(--signal);
   }
   100% {
-    background-color: var(--surface-raised);
+    background-color: var(--surface);
   }
 }
 @keyframes first-down-ink {
@@ -581,7 +569,7 @@ body {
     color: var(--chalk);
   }
 }
-@keyframes first-down-ink-soft {
+@keyframes first-down-spot {
   0% {
     color: var(--chalk-soft);
   }
@@ -650,13 +638,15 @@ body {
 }
 
 /* hud.keyHint: every key shows quietly, no box border. Used in the top bar, the rail and the legend. */
+/* Key hint labels: type.small, chalkSoft (the bar keeps its own 12 px, .top-bar .chip). */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--chalk-soft);
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 500;
+  line-height: 1.3;
 }
 kbd,
 .row .key,
@@ -708,7 +698,8 @@ kbd,
   display: block;
 }
 /* Overlays: ui/overlay.ts places them in window px. In a game the panel is the calling screen
-   (transparent, glass cards); a sheet placed over the field keeps the opaque dark board (U1). */
+   (transparent: the stage shows through); a panel placed over the field is an overlay, opaque
+   color.overlay (set inline) with hairlineStrong and shadow.3. */
 .overlay {
   position: fixed;
   overflow-y: auto;
@@ -735,7 +726,7 @@ kbd,
   box-shadow: none;
 }
 /* The calling screen (docs/specs/m2-screen-switch.md): the whole window under the top bar, no
-   background (the stage shows through), the content centered so cards don't stretch across a wide window. */
+   background (the stage shows through), the content at most 1160 px wide, centered. */
 .panel.screen {
   border: 0;
   border-radius: 0;
@@ -750,9 +741,9 @@ kbd,
   z-index: 3;
   padding: 0;
 }
-/* Two cards side by side, top aligned: last play 5 parts, your call 7 (DESIGN.md Calling screen). */
-/* Rows: the situation plate, the cards, then the legend. The panel fills the window, so the spare
-   height goes to the legend's row (it sits at the bottom), never between the plate and the cards. */
+/* Two columns, top aligned: the last play (and the board), then the call sheet (DESIGN.md Calling screen).
+   Rows: the situation line, the columns, then the legend. The panel fills the window, so the spare
+   height goes to the legend's row (it sits at the bottom), never between the situation line and the columns. */
 .panel.wide {
   display: grid;
   grid-template-columns: minmax(260px, 5fr) 7fr;
@@ -761,26 +752,26 @@ kbd,
   row-gap: 16px;
   align-items: start;
 }
-.ov-report,
-.ov-menu,
-.panel > .glass {
-  padding: 20px 24px;
+/* The last play has no padding: it is words on the stage (the call sheet's padding is .sheet's). */
+.ov-report {
+  padding: 0;
 }
-/* One column: the last-play card keeps a fixed minimum height (four result lines), so the rows never move. */
+/* One column: the last play keeps a fixed minimum height (four lines of type.result), so the rows never move. */
 .panel:not(.wide) .ov-report .report {
-  min-height: calc(4 * 20px * 1.35 * var(--text-scale));
+  min-height: calc(4 * 24px * 1.25 * var(--text-scale));
 }
-/* hud.legend: sticky at the bottom of the content, visible while the screen scrolls (U9). */
+/* hud.legend: key hints on the stage, no surface, no border, padding 10 0, type.small chalkSoft
+   labels. Sticky at the bottom of the content, on a color.bg backing at 0.85 so rows passing under
+   it stay out of the keys (U9). */
 .panel-foot {
   margin-top: auto;
   position: sticky;
   bottom: 0;
-  background: rgba(10, 20, 40, 0.85);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-  border-top: 1px solid var(--hairline);
+  background: rgba(10, 13, 20, 0.85);
+  border: 0;
   padding: 10px 0;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.3;
   color: var(--chalk-soft);
 }
 .panel.wide .panel-foot {
@@ -800,10 +791,10 @@ kbd,
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   column-gap: 8px;
 }
-/* type.screenTitle (Prime Time): display 700 40 px caps, then 16 px of space. */
+/* type.screenTitle: display 700 44 px caps, then 16 px of space. */
 .panel h1 {
   font-family: var(--font-display);
-  font-size: calc(40px * var(--text-scale));
+  font-size: calc(44px * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -811,7 +802,7 @@ kbd,
   margin: 0 0 16px;
 }
 .panel h2 {
-  font-size: calc(18px * var(--text-scale));
+  font-size: calc(17px * var(--text-scale));
   font-weight: 700;
   margin: 16px 0 4px;
 }
@@ -826,25 +817,26 @@ kbd,
   color: var(--chalk-soft);
 }
 .report > .section-label:first-child,
-.rail-card > .section-label:first-child,
+.rail-play > .section-label:first-child,
 .ov-menu > .section-label:first-child {
   margin-top: 0;
 }
 .panel h3,
 .main-menu h3 {
-  font-size: calc(16px * var(--text-scale));
+  font-size: calc(15px * var(--text-scale));
   margin: 12px 0 4px;
 }
 .soft {
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
 .panel .soft,
 .main-menu .soft {
   color: var(--chalk-soft);
 }
 
-/* hud.situation (Prime Time, Calling screen Step A): the situation, readable from across the room.
-   Full content width over the cards, read only. Down, spot, then the drive tracker. */
+/* hud.situation (DESIGN.md Calling screen): full content width, on the stage, no surface, at least
+   64 px tall (it grows with the text scale and never clips). Your side glyph, 12 px, the down, 24 px,
+   the spot over "You're on...", at least 32 px, then the drive tracker. Read only. */
 .situation-plate {
   position: relative;
   display: flex;
@@ -852,39 +844,44 @@ kbd,
   align-items: center;
   column-gap: 24px;
   row-gap: 8px;
-  min-height: 96px;
-  overflow: hidden;
-}
-.panel > .situation-plate {
-  padding: 16px 24px;
+  min-height: 64px;
 }
 .panel.wide > .situation-plate {
   grid-column: 1 / -1;
 }
-/* The team edge: 6 px of the team with the ball, inside the plate's left edge, with the inset ring. */
-.sit-edge {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+/* hud.sideGlyph: a mark off the field, exactly as on it (marks.ts sideGlyphSvg). 24 px here, 14 px
+   before each call in the calls line and the rail. */
+.side-glyph {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
 }
-/* The down block, on gradient.teamTint (set inline) that runs to the plate's edges. */
+.side-glyph svg {
+  display: block;
+  overflow: visible;
+}
+.situation-plate > .side-glyph {
+  margin-right: -12px;
+}
+.call {
+  display: inline;
+}
+.call > .side-glyph,
+.rail-calls > .side-glyph {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
 .sit-down {
   position: relative;
-  align-self: stretch;
   display: flex;
   align-items: center;
-  margin: -16px 0 -16px -24px;
-  padding: 16px 0 16px 24px;
 }
 .sit-dd,
 .sit-dd-old {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(52px * var(--text-scale));
+  font-size: calc(56px * var(--text-scale));
   line-height: 0.95;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
@@ -892,7 +889,7 @@ kbd,
 }
 .sit-dd-old {
   position: absolute;
-  left: 24px;
+  left: 0;
   top: 50%;
   translate: 0 -50%;
 }
@@ -901,12 +898,6 @@ kbd,
 }
 .sit-down.swap .sit-dd-old {
   animation: dd-out var(--dur-fast) var(--ease-standard) calc(-1 * var(--since)) both;
-}
-.sit-divider {
-  width: 1px;
-  height: 48px;
-  background: var(--hairline);
-  flex: none;
 }
 .sit-spot {
   display: flex;
@@ -928,10 +919,11 @@ kbd,
   line-height: 1.4;
   color: var(--chalk-soft);
 }
-/* hud.driveTracker: the rest of the width; app.ts hides it under 280 px. */
+/* hud.driveTracker: the rest of the width, at least 32 px from the spot; app.ts hides it under 280 px. */
 .tracker-wrap {
   flex: 1 1 0;
   min-width: 0;
+  margin-left: 8px;
 }
 .tracker-wrap[hidden] {
   display: none;
@@ -982,56 +974,74 @@ kbd,
     clip-path: inset(0 0 0 0);
   }
 }
+/* A track, not a field: nothing in it is green. 28 px tall in all; back to front: the 8 px bar
+   (radius 4, color.track, centered, the full width), the end caps (1/12 of the width each, end zone
+   colors, the tier's inset ring), ticks every 10 yards (1 px hairlineStrong, the bar's height; the
+   50 chalkSoft, 16 px tall), the drive band (the bar's height, solid team fill, inset ring), the
+   first-down marker (signal, 3 by 20 px, 1 px outlineDark casing), the ball (10 by 7 px, 1.5 px
+   color.line outline). No text inside. */
 .tracker {
   position: relative;
-  height: 44px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--turf);
-  box-shadow: 0 0 0 1px var(--hairline-strong);
+  height: 28px;
 }
 .tracker > * {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 10px;
+  height: 8px;
+}
+.tk-track {
+  left: 0;
+  right: 0;
+  border-radius: 4px;
+  background: var(--track);
 }
 .tk-ez {
   width: calc(100% / 12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.tk-ez.left {
+  border-radius: 4px 0 0 4px;
 }
 .tk-ez.right {
   right: 0;
+  border-radius: 0 4px 4px 0;
 }
 .tk-yl {
   width: 1px;
-  background: rgba(245, 247, 242, 0.35);
-}
-.tk-yl.mid {
-  background: rgba(245, 247, 242, 0.6);
-}
-.tk-fd,
-.tk-los {
-  width: 3px;
   translate: -50% 0;
-  box-shadow: 0 0 0 1px var(--outline-dark);
+  background: var(--hairline-strong);
 }
-.tk-fd {
+.tracker > .tk-yl.mid {
+  top: 6px;
+  height: 16px;
+  background: var(--chalk-soft);
+}
+.tk-band {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.tk-ez.dark,
+.tk-band.dark {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+.tracker > .tk-fd {
+  top: 4px;
+  width: 3px;
+  height: 20px;
+  translate: -50% 0;
   background: var(--signal);
-}
-.tk-los {
-  background: var(--los);
+  box-shadow: 0 0 0 1px var(--outline-dark);
 }
 .tracker > .tk-ball {
   top: 50%;
-  bottom: auto;
-  width: 8px;
-  height: 5px;
+  width: 10px;
+  height: 7px;
   translate: -50% -50%;
   border-radius: 50%;
   background: var(--ball);
-  box-shadow: 0 0 0 1.5px var(--line), 0 1px 4px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 1.5px var(--line);
 }
-/* After a play the ball, both lines and the band slide from their old spots (--from-left and
-   --from-width, set inline); on a change of possession the tracker is redrawn with a fade. */
+/* After a play the ball, the first-down marker and the band slide from their old spots (--from-left
+   and --from-width, set inline) over dur.tick; on a change of possession the tracker is redrawn with a dur.base fade. */
 .tracker.slide > .from {
   animation: tk-slide var(--dur-tick) var(--ease-standard) calc(-1 * var(--since)) backwards;
 }
@@ -1054,9 +1064,9 @@ kbd,
 }
 .drive-line {
   margin: 4px 0 0;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.3;
   color: var(--chalk-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -1066,25 +1076,30 @@ kbd,
 .report p {
   margin: 4px 0;
 }
+/* type.result: the biggest sentence on screen. */
 .result {
-  font-size: calc(20px * var(--text-scale));
+  font-size: calc(24px * var(--text-scale));
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 .why {
   font-size: calc(17px * var(--text-scale));
   line-height: 1.45;
 }
+/* hud.callsLine: type.note in chalk (it states a fact), each call led by its team's side glyph. */
 .calls,
 .event {
   font-size: calc(15px * var(--text-scale));
   line-height: 1.4;
   color: var(--chalk-soft);
 }
+.calls {
+  color: var(--chalk);
+}
 .hint {
   white-space: nowrap;
   color: var(--chalk-soft);
-  font-size: calc(14px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
 }
 .lineup {
   font-weight: 600;
@@ -1098,8 +1113,9 @@ kbd,
   gap: 6px;
   margin: 8px 0;
 }
-/* Rows are clickable cards. Selected: the gold-tinted fill, the ring and glow, weight 600, a 3 px
-   gold accent bar and a gold key hint, never color alone. Off: no fill, the reason in words. */
+/* A row is a line in a list, not a box (DESIGN.md Rows): no fill at rest. Selected: the color.select
+   fill, a 3 px gold accent bar, weight 600 and a gold key hint, never color alone, and nothing else:
+   no tint, ring, glow, outline or lift. Off: no fill, the reason in words. */
 .row {
   position: relative;
   display: flex;
@@ -1113,12 +1129,12 @@ kbd,
   font-weight: 500;
   line-height: 1.3;
   color: var(--chalk);
-  background: var(--row-rest);
+  background: transparent;
   border: 0;
   border-radius: var(--radius-md);
   padding: 10px 14px;
   cursor: pointer;
-  transition: background var(--dur-base) var(--ease-standard), box-shadow var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
+  transition: background var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 .row::before {
   content: "";
@@ -1142,7 +1158,10 @@ kbd,
 .row.hl,
 .row:hover {
   background: var(--select);
-  box-shadow: var(--shadow-select);
+}
+.row.hl .note,
+.row:hover .note {
+  color: var(--chalk);
 }
 .row.hl::before,
 .row:hover::before {
@@ -1157,10 +1176,13 @@ kbd,
   background: var(--gold);
   color: var(--ink);
 }
-/* Keyboard focus on a row (Prime Time): 2 px gold, offset 2 px, following the row's radius. A chalk
-   ring around the gold selection read as a hard cream border (a banned look). */
+/* Keyboard focus (DESIGN.md Rows): the selected row is the focused row, so it draws no ring of its
+   own. Only a focused row that is not the selected one gets the standard 2 px chalk ring. */
 .row:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: none;
+}
+.row:focus-visible:not(.hl) {
+  outline: 2px solid var(--chalk);
   outline-offset: 2px;
 }
 /* Pressed: the row scales to 0.98 and its key hint goes chalk with ink text for dur.fast. A key
@@ -1196,9 +1218,9 @@ kbd,
     color: var(--ink);
   }
 }
-/* Selection travel (Prime Time): one highlight per menu carries the fill, ring, shadow and accent
-   bar and slides to the selected row (app.ts places it; .travel once it is placed). Until then, and
-   in groups without one, the row paints its own selection as above. */
+/* Selection travel (DESIGN.md Rows): one highlight per menu carries the fill and the accent bar and
+   slides to the selected row (app.ts places it; .travel once it is placed). Until then, and in
+   groups without one, the row paints its own selection as above. */
 .row-hl {
   position: absolute;
   left: 0;
@@ -1206,7 +1228,6 @@ kbd,
   top: 0;
   border-radius: var(--radius-md);
   background: var(--select);
-  box-shadow: var(--shadow-select);
   pointer-events: none;
   transition: transform var(--dur-base) var(--ease-standard), height var(--dur-base) var(--ease-standard);
 }
@@ -1230,10 +1251,6 @@ kbd,
 .rows.travel > .row.hl,
 .rows.travel > .row:hover {
   background: transparent;
-  box-shadow: none;
-}
-.rows.travel > .row:hover:not(.hl) {
-  background: var(--row-rest);
 }
 .rows.travel > .row.hl::before,
 .rows.travel > .row:hover::before {
@@ -1245,6 +1262,14 @@ kbd,
 .rows.travel > .row:hover:not(.hl) .key {
   background: var(--surface-raised);
   color: var(--chalk-soft);
+}
+.rows.travel > .row:hover:not(.hl) .note {
+  color: var(--chalk-soft);
+}
+/* A resting pointer over a row that is not the selected one (the selection only moves on a real
+   pointer move): a quiet color.surfaceRaised fill, no bar, ring or glow. */
+.rows.travel > .row:hover:not(.hl):not(.off) {
+  background: var(--surface-raised);
 }
 /* The label weight and the gold key switch on the row the highlight arrives at, at the end of the slide. */
 .rows.sliding > .row.hl .label {
@@ -1300,7 +1325,6 @@ kbd,
 .row.off:hover,
 .row.off:focus-visible {
   background: transparent;
-  box-shadow: none;
   color: var(--chalk-soft);
   outline: 1px dashed rgba(169, 179, 184, 0.6);
   outline-offset: -2px;
@@ -1327,7 +1351,7 @@ kbd,
 .status {
   min-height: 1.4em;
   font-size: calc(15px * var(--text-scale));
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
 .panel .status,
 .main-menu .status {
@@ -1342,19 +1366,20 @@ kbd,
   align-items: center;
   margin: 4px 0;
 }
+/* card.ratingBar (DESIGN.md Play cards and the player card): 8 px, radius 4, a chalkSoft fill on a
+   color.track track, the value always printed beside. Never team colors; the same bar on every dark surface. */
 .bar-track {
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--paper-shade);
+  background: var(--track);
 }
 .bar-fill {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: var(--ink-soft);
+  background: var(--chalk-soft);
 }
-/* Bars on dark surfaces: track, chalkSoft fill, the value always printed beside. */
 .panel .bar-track,
 .panel .progress,
 .main-menu .bar-track,
@@ -1366,12 +1391,6 @@ kbd,
 .main-menu .bar-fill,
 .main-menu .progress-fill {
   background: var(--chalk-soft);
-}
-.panel .card .bar-track {
-  background: var(--paper-shade);
-}
-.panel .card .bar-fill {
-  background: var(--ink-soft);
 }
 .bar-value {
   text-align: right;
@@ -1419,7 +1438,7 @@ td.mono {
 .main-menu table tr + tr > * {
   border-top: 1px solid var(--hairline);
 }
-/* The roster's selected row: the row selection (gold tint, accent bar, weight), not a paper slab. */
+/* The roster's selected row (DESIGN.md Rows): color.select across the line, the 3 px gold bar on its left edge, weight 600. */
 .roster tr.sel > * {
   background: var(--select);
   font-weight: 600;
@@ -1430,25 +1449,31 @@ td.mono {
 .roster tr {
   cursor: pointer;
 }
-/* The roster player card: a paper sheet with the team band (play cards are .play-card). */
+/* The roster player card (card.panel, DESIGN.md Play cards and the player card): the team band,
+   chalk text and chalkSoft labels. It sits inside the roster's sheet (or an overlay over a game), so
+   it has no surface of its own: no fill, no border (DESIGN.md Principles 6, no surface inside another).
+   The header band is a team block, not a surface. */
 .card {
   overflow: hidden;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--hairline-strong);
-  box-shadow: var(--shadow-2);
+  border: 0;
   padding: 0 16px 16px;
-  background: var(--paper);
-  color: var(--ink);
+  background: transparent;
+  color: var(--chalk);
 }
 .card .soft {
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
+/* The header band: the flat team fill, all in the slot's outline color (set inline). The name first
+   in type.cardName, then the jersey number and position in type.note at 600, tabular. */
 .card-head {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  column-gap: 8px;
   align-items: baseline;
-  font-size: calc(18px * var(--text-scale));
-  font-weight: 700;
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 .card > .card-head,
@@ -1456,15 +1481,19 @@ td.mono {
   margin: 0 -16px 12px;
   padding: 12px 16px;
 }
+/* type.cardName: display 700 28 / 1, block caps. */
 .card-head .name {
+  font-family: var(--font-display);
   font-weight: 700;
+  font-size: calc(28px * var(--text-scale));
+  line-height: 1;
+  text-transform: uppercase;
 }
 .card-head .team-word {
   font-weight: 500;
-  font-size: calc(15px * var(--text-scale));
 }
 .card-head:not(.team-band) .team-word {
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
 .big {
   font-size: calc(24px * var(--text-scale));
@@ -1479,17 +1508,20 @@ td.mono {
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--paper-shade);
+  background: var(--track);
   max-width: 400px;
 }
 .progress-fill {
   height: 100%;
   border-radius: 4px;
-  background: var(--ink-soft);
+  background: var(--chalk-soft);
 }
 
 /* ---------------------------------------------------------------- the play rail (hud.playRail) */
-/* Read only, beside the field on the play screen when it fits (DESIGN.md Play screen). */
+/* Read only, beside the field on the play screen when it fits (DESIGN.md Play screen): the field's
+   caption, words on the stage with no cards and no surfaces. playStage (layout.ts, RAIL.inset) places
+   it 16 px in from the top and bottom of the column's height, so it has no padding of its own.
+   Top: "This play" and each team's call; bottom: the key hints. */
 .play-rail {
   position: fixed;
   display: flex;
@@ -1504,15 +1536,18 @@ td.mono {
 .play-rail[hidden] {
   display: none;
 }
-.rail-card {
-  padding: 16px 18px;
+.rail-play,
+.rail-keys {
   flex: none;
 }
-.rail-card p {
+.rail-play p {
   margin: 4px 0 0;
 }
+/* type.row, chalk: each team's call on its own line, led by its side glyph at 14 px. */
 .rail-calls {
-  font-size: calc(15px * var(--text-scale));
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.3;
   color: var(--chalk);
 }
 .rail-keys {
@@ -1551,14 +1586,16 @@ td.mono {
 }
 
 /* ---------------------------------------------------------------- states */
+/* Window too small: flat color.bg with chalk text in type.body. */
 .too-small {
   position: fixed;
   inset: 0;
-  background: var(--stage);
+  background: var(--bg);
   color: var(--chalk);
   display: grid;
   place-items: center;
-  font-size: 20px;
+  font-size: calc(17px * var(--text-scale));
+  line-height: 1.45;
   z-index: 10;
 }
 .too-small[hidden] {
@@ -1589,69 +1626,105 @@ td.mono {
   gap: 8px;
   margin: 8px 0;
 }
+/* A tile: the coach's diagram in chalk on the dark (DESIGN.md Play cards and the player card).
+   color.surfaceRaised, radius.md, 8 px padding, no shadow, no border. */
 .play-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  padding: 6px;
+  padding: 8px;
   font: inherit;
   font-size: calc(15px * var(--text-scale));
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--chalk);
+  background: var(--surface-raised);
   border: 0;
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
   cursor: pointer;
   text-align: left;
-  transition: transform var(--dur-base) var(--ease-standard), box-shadow var(--dur-base) var(--ease-standard);
+  transition: background var(--dur-base) var(--ease-standard);
 }
+/* The 3 px gold accent bar on the left edge, inset 8 px, shown when selected (as on a row). */
+.play-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--gold);
+  transform: scaleY(0);
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+/* type.note at 600, chalk. */
 .play-card-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 4px;
-  border-radius: var(--radius-sm);
   font-weight: 600;
+  line-height: 1.4;
 }
-.play-card .key {
-  background: var(--paper-shade);
-  color: var(--ink-soft);
+/* The diagram is one color, currentColor in the SVG: chalkSoft at rest, chalk when selected. */
+.play-card-art {
+  color: var(--chalk-soft);
 }
-/* Highlighted: a 2 px gold outline outside the tile, a lift, a shaded label strip; never a fill over the art. */
+/* Selected or hovered: the color.select fill, the gold bar, the gold key hint, the diagram in chalk.
+   No outline, no lift. */
 .play-card.hl,
-.play-card:hover,
-.play-card:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-2);
+.play-card:hover {
+  background: var(--select);
 }
-.play-card.hl .play-card-label,
-.play-card:hover .play-card-label {
-  background: var(--paper-shade);
+.play-card.hl::before,
+.play-card:hover::before {
+  transform: scaleY(1);
 }
 .play-card.hl .key,
 .play-card:hover .key {
   background: var(--gold);
   color: var(--ink);
 }
-/* Off: shaded tile, inkSoft label with the reason in words, art at half opacity (never the only cue). */
+.play-card.hl .play-card-art,
+.play-card:hover .play-card-art {
+  color: var(--chalk);
+}
+/* Keyboard focus: the selected card is the focused card and draws no ring; only a focused card that
+   is not the selected one gets the standard 2 px chalk ring (DESIGN.md Rows, Keyboard focus). */
+.play-card:focus-visible {
+  outline: none;
+}
+.play-card:focus-visible:not(.hl) {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+/* Off: no fill, chalkSoft label with the reason in words, the diagram at half opacity (never the only cue). */
 .play-card.off {
-  background: var(--paper-shade);
-  color: var(--ink-soft);
+  background: transparent;
+  color: var(--chalk-soft);
   cursor: not-allowed;
 }
+/* Selected while off: the dashed outline from Rows, inset 2 px, no fill, no gold. */
 .play-card.off.hl,
-.play-card.off:hover {
-  outline: 1px dashed rgba(169, 179, 184, 0.6);
-  transform: none;
-}
-.play-card.off .key {
+.play-card.off:hover,
+.play-card.off:focus-visible {
   background: transparent;
-  color: var(--ink-soft);
+  outline: 1px dashed rgba(169, 179, 184, 0.6);
+  outline-offset: -2px;
 }
-.play-card.off .play-card-art {
+.play-card.off::before {
+  transform: scaleY(0);
+}
+.play-card.off .key,
+.play-card.off.hl .key,
+.play-card.off:hover .key {
+  background: transparent;
+  color: var(--chalk-soft);
+}
+.play-card.off .play-card-art,
+.play-card.off.hl .play-card-art,
+.play-card.off:hover .play-card-art {
+  color: var(--chalk-soft);
   opacity: 0.5;
 }
 .play-card-art svg {
@@ -1659,11 +1732,13 @@ td.mono {
   width: 100%;
   height: auto;
   max-height: var(--card-art-max, 120px);
-  border-radius: 6px;
 }
+/* type.small, chalkSoft. */
 .play-card-personnel {
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
   font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.3;
 }
 @media (max-height: 640px) {
   .play-card-art svg {
@@ -1675,15 +1750,16 @@ td.mono {
 }
 
 /* ---------------------------------------------------------------- the player card (card.panel) */
-/* Opaque: the card sits over the panel and the field. Header band in the team fill, paper body. */
+/* An overlay (DESIGN.md Play cards and the player card): color.overlay, radius.lg, shadow.3, 1 px
+   hairlineStrong. Header band in the flat team fill; body 16 px padding, chalk text, chalkSoft labels. */
 .mark-card {
   overflow: hidden;
   border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-3);
   padding: 0 16px 16px;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--overlay);
+  color: var(--chalk);
   font-size: calc(15px * var(--text-scale));
 }
 .mark-card .card-head {
@@ -1691,14 +1767,14 @@ td.mono {
   column-gap: 8px;
 }
 .mark-card .card-head:not(.team-band) {
-  border-bottom: 1px solid var(--paper-shade);
+  border-bottom: 1px solid var(--hairline);
 }
 .mark-card h3 {
   margin: 16px 0 8px;
   font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
 .mark-card table.ratings {
   border-collapse: collapse;
@@ -1712,12 +1788,12 @@ td.mono {
   font-weight: 400;
 }
 .mark-card .ratings tbody tr + tr {
-  border-top: 1px solid var(--paper-shade);
+  border-top: 1px solid var(--hairline);
 }
 .mark-card .ratings thead th {
   padding: 0 0 4px;
   font-size: calc(13px * var(--text-scale));
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
 .mark-card .ratings .val {
   text-align: right;
@@ -1726,7 +1802,7 @@ td.mono {
   width: 3ch;
 }
 .mark-card .ratings .rank {
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
   white-space: nowrap;
 }
 .mark-card .ratings thead .rank {
@@ -1735,11 +1811,13 @@ td.mono {
 .mark-card .hint {
   margin: 16px 0 0;
   white-space: normal;
-  color: var(--ink-soft);
+  color: var(--chalk-soft);
 }
-.mark-card:focus {
-  outline: 2px solid var(--ink);
-  outline-offset: -3px;
+/* The focus ring on anything that is not a row or card: 2 px chalk at offset 2 px, :focus-visible only
+   (DESIGN.md Rows, Keyboard focus; Contrast checks, Focus ring). */
+.mark-card:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
 }
 .mark-card ul {
   margin: 4px 0;
@@ -1748,11 +1826,12 @@ td.mono {
 
 /* ---------------------------------------------------------------- the main menu (menu mode) */
 /* docs/specs/m2-main-menu.md: while there is no game, this fills the window; no top bar, no field. */
+/* menu.frame: the full window on flat color.bg. */
 .main-menu {
   position: fixed;
   inset: 0;
   display: flex;
-  background: var(--stage);
+  background: var(--bg);
   color: var(--chalk);
   overflow-x: hidden;
   overflow-y: auto;
@@ -1778,7 +1857,7 @@ td.mono {
   flex: none;
   min-width: 0;
 }
-/* menu.wordmark (Prime Time, menu.hero): type.hero, display 700 88 px / 0.92, caps, 0.005em, on two
+/* menu.wordmark: type.hero, display 700 96 px / 0.92, caps, 0.005em, on two
    lines ("CLIPBOARD" over "FOOTBALL"); type.wordmark (56 px / 1.0, 0.01em, may wrap) when the frame
    is under 720 px or the text scale is 150% or more (.small, set by the app). */
 .wordmark {
@@ -1860,8 +1939,7 @@ td.mono {
     transform: translateY(12px);
   }
 }
-/* Other menu screens: type.screenTitle (Prime Time), display 700 40 px caps, then 16 px of space,
-   no accent bar. */
+/* Other menu screens: type.screenTitle, display 700 44 px caps, then 16 px of space, no accent bar. */
 .menu-title {
   margin: 0 0 16px;
   font-family: var(--font-display);
@@ -1872,9 +1950,6 @@ td.mono {
   text-transform: uppercase;
   color: var(--chalk);
   overflow-wrap: break-word;
-}
-.menu-frame > .glass {
-  padding: 20px 24px;
 }
 .menu-cols {
   display: grid;
@@ -1891,9 +1966,10 @@ td.mono {
   flex-direction: column;
   min-width: 0;
 }
+/* The tagline: type.body, chalkSoft. */
 .tagline {
   margin: 0 0 12px;
-  font-size: calc(18px * var(--text-scale));
+  font-size: calc(17px * var(--text-scale));
   line-height: 1.45;
   color: var(--chalk-soft);
 }
@@ -1901,14 +1977,13 @@ td.mono {
   margin: 12px 0 8px;
   font-weight: 700;
 }
-/* menu.splashArt: the diagram inside a card. */
+/* menu.splashArt: the diagram in chalk on the stage, with no card, border or shadow around it. */
 .menu-art-col {
   min-width: 0;
   align-self: start;
   overflow: hidden;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-2);
+  border: 0;
+  box-shadow: none;
   line-height: 0;
 }
 .menu-art {
@@ -1926,8 +2001,6 @@ td.mono {
   margin-top: 12px;
   position: static;
   background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 .main-menu .unit-cols {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -1944,16 +2017,16 @@ td.mono {
 .call-left.swap-in {
   animation: fade-in var(--dur-base) var(--ease-standard) both;
 }
-/* The board (DESIGN.md Step B): radius.lg, its edge clips the marks, 1 px hairline, shadow.2. */
+/* The board (DESIGN.md Calling screen, calling.board): radius.lg, its edge clips the marks, 1 px hairline, no shadow. */
 .call-board {
   display: block;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--hairline);
-  box-shadow: var(--shadow-2);
+  box-shadow: none;
   box-sizing: border-box;
 }
-/* U2: the why headline in type.body chalk; the calls line in type.note chalkSoft (.calls above). */
+/* U2: the why headline in type.body chalk; the calls line in type.note chalk (.calls above). */
 .why-line {
   font-size: calc(17px * var(--text-scale));
   line-height: 1.45;
@@ -1973,7 +2046,7 @@ td.mono {
   margin-top: 12px;
 }
 .note {
-  font-size: calc(14px * var(--text-scale));
+  font-size: calc(15px * var(--text-scale));
 }
 /* Q2: the game log, one scrollable list, newest first. */
 .game-log {
@@ -1981,8 +2054,9 @@ td.mono {
   overflow-y: auto;
   padding-right: 8px;
 }
+/* The standard ring: gold is the cursor only (DESIGN.md Rows, Keyboard focus). */
 .game-log:focus-visible {
-  outline: 2px solid var(--gold, #f5c84c);
+  outline: 2px solid var(--chalk);
   outline-offset: 2px;
 }
 .log-head {
@@ -1996,14 +2070,15 @@ td.mono {
   margin: 2px 0;
 }
 .log-event {
-  font-size: calc(14px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   color: var(--chalk-soft);
 }
 
 /* ---------------------------------------------------------------- the face-off (Prime Time) */
-/* pregame.faceoff and menu.scoreHero: away half left, home half right, each gradient.teamBlock in its
-   team fill with the tier's inset ring, meeting at a 12-degree seam (21 px each way at 200 px tall),
-   the VS disc on the seam. Every word on a half is in the slot's outline color (set inline). */
+/* pregame.faceoff and menu.scoreHero: away half left, home half right, each its team's flat fill
+   with the tier's inset ring, meeting at a 12-degree seam (21 px each way at 200 px tall), the VS
+   disc on the seam. No shadow on the band: it sits on the stage. Every word on a half is in the
+   slot's outline color (set inline). */
 .faceoff {
   --fo-h: 200px;
   --seam: calc(var(--fo-h) * 0.105);
@@ -2011,7 +2086,7 @@ td.mono {
   height: var(--fo-h);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-3);
+  box-shadow: none;
   margin: 0 0 24px;
 }
 @media (max-width: 963px) {
@@ -2028,7 +2103,7 @@ td.mono {
   align-items: center;
   gap: 16px;
   padding: 32px;
-  background: var(--sheen), var(--team-fill);
+  background: var(--team-fill);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 .fo-half.dark {
@@ -2061,31 +2136,32 @@ td.mono {
   line-height: 1.2;
   letter-spacing: 0.02em;
 }
+/* The "You" tag outside the bug: type.small. */
 .fo-side .you {
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   background: var(--score-box);
   color: var(--chalk);
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
 }
 .fo-city {
-  font-size: calc(18px * var(--text-scale));
+  font-size: calc(17px * var(--text-scale));
   font-weight: 600;
   line-height: 1.2;
 }
-/* type.faceoffName: display 700 64 px / 0.95 caps (48 under 900 px of content). */
+/* type.faceoffName: display 700 72 px / 0.95 caps (56 under 900 px of content). */
 .fo-name {
   font-family: var(--font-display);
-  font-size: calc(64px * var(--text-scale));
+  font-size: calc(72px * var(--text-scale));
   font-weight: 700;
   line-height: 0.95;
   text-transform: uppercase;
   overflow-wrap: break-word;
 }
-/* 48 px under 900 px of content (the 32 px menu frame padding each side: windows under 964 px). */
+/* 56 px under 900 px of content (the 32 px menu frame padding each side: windows under 964 px). */
 @media (max-width: 963px) {
   .fo-name {
-    font-size: calc(48px * var(--text-scale));
+    font-size: calc(56px * var(--text-scale));
   }
 }
 /* type.faceoffScore: display 700 96 px / 0.9, tabular. */
@@ -2112,7 +2188,7 @@ td.mono {
   border: 1px solid var(--hairline-strong);
   box-shadow: var(--shadow-3);
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: calc(28px * var(--text-scale));
   font-weight: 700;
   color: var(--chalk);
 }
@@ -2213,8 +2289,7 @@ td.mono {
   z-index: 50;
   display: grid;
   align-items: center;
-  background: var(--stage);
-  background-color: var(--bg);
+  background: var(--bg);
 }
 .intro-band {
   --fo-h: 240px;
@@ -2296,10 +2371,7 @@ td.mono {
     opacity: 0;
   }
 }
-/* U1: the compact Last play card (state 2): tighter padding, the label and the D hint on one line. */
-.ov-report.compact {
-  padding: 12px 16px;
-}
+/* U1: the compact Last play (state 2): the label and the D hint on one line. No padding: it is words on the stage. */
 .compact-head {
   display: flex;
   align-items: baseline;

@@ -1,66 +1,53 @@
-// DESIGN.md's tokens ("Broadcast", with the "Prime Time" additions, 2026-11-15). Every color, shadow, radius and timing the canvas
-// draws comes from here; styles.css mirrors them as custom properties in :root.
+// DESIGN.md Tokens (revision "Under the Lights", approved 2026-11-27). Every color, shadow, radius
+// and timing the canvas draws comes from here; styles.css mirrors them as custom properties in :root.
+// All flat: no gradients (DESIGN.md No gradients).
 
 export const COLOR = {
-  /** Stage base; the sticky legend backing at 0.85 alpha. */
-  bg: "#0A1428",
-  /** Stage gradient light center. */
-  bgTop: "#13264A",
-  /** Stage gradient far edge. */
-  bgBottom: "#070E1C",
+  /** Stage (DESIGN.md Color: stage and surfaces): one flat fill on the full window, every screen, both modes. The sticky legend backing at 0.85 alpha. */
+  bg: "#0A0D14",
   /** Field surface, dark mowing stripe (the 5-yard bands starting at each goal line). */
-  turf: "#2F7237",
-  /** Field surface, light mowing stripe (the bands in between). 1.07:1 on turf: the bands whisper. */
-  turfStripe: "#327739",
+  turf: "#16461D",
+  /** Field surface, light mowing stripe (the bands in between). 1.21:1 on turf: bands you can see. The ceiling: nothing lightens the grass. */
+  turfStripe: "#1A5422",
   /** The out-of-bounds margin outside each sideline, flat. Same hex as turf, its own token for skins. */
-  sideline: "#2F7237",
+  sideline: "#16461D",
   /** All white field paint, the ball outline, the white ring of dark-tier marks, text on tags. */
   line: "#F5F7F2",
   hash: "#D5E0D2",
-  /** Line of scrimmage, the dark ring of light-tier marks, the first-down casing, the flag outline. */
+  /** The dark ring of light-tier marks, the casing of both lines, the flag marker and first-down chip outlines. */
   outlineDark: "#0A0D0B",
   ball: "#7A4A1E",
   /** Pill behind every piece of on-field text except yard numbers and end zone names. */
   tag: "rgba(7, 12, 22, 0.78)",
-  /** Center stop of the turf light. */
-  turfLight: "rgba(255, 255, 255, 0.05)",
-  /** Opaque surface where glass can't be used (menu-mode sheets placed by placeOverlay). */
-  panel: "#0F1E3D",
-  /** Kept only as the bar track (`color.track`). */
-  panelRaise: "#1B3260",
-  /** Glass cards. */
-  surface: "rgba(18, 34, 63, 0.72)",
-  /** `surface` without backdrop-filter, and canvas toasts at 0.92. */
-  surfaceSolid: "#12223F",
+  /** Sheet: the one place on a screen where you choose or read a group (the call sheet, a settings group, a table). Opaque. Also the bug's game and down segments. */
+  surface: "#1E2638",
   surfaceRaised: "rgba(255, 255, 255, 0.06)",
-  rowRest: "rgba(255, 255, 255, 0.035)",
+  /** Overlay (DESIGN.md Color: stage and surfaces): anything that floats over the field or a sheet and goes away (the player card, the pause, details, box score and log sheets). Opaque, with hairlineStrong and shadow.3. */
+  overlay: "#263046",
+  /** Fill of the selected row or card, on any level (DESIGN.md Rows): one flat fill, no tint, ring or glow. */
+  select: "rgba(255, 255, 255, 0.10)",
   hairline: "rgba(255, 255, 255, 0.08)",
   hairlineStrong: "rgba(255, 255, 255, 0.14)",
-  selectRing: "rgba(255, 203, 61, 0.40)",
-  track: "#1B3260",
+  /** Rating, tape and tracker tracks. Decorative: the value is always printed. */
+  track: "rgba(255, 255, 255, 0.12)",
   gold: "#FFCB3D",
   chalk: "#F5F2E8",
   chalkSoft: "#A9B3B8",
   signal: "#FFCB3D",
-  paper: "#F5F2E8",
-  paperShade: "#E6E0CF",
+  /** Text on gold and on signal. */
   ink: "#22272B",
-  inkSoft: "#4F565B",
-  /** Prime Time: the opaque box behind each score in the bug and the "You" tag. */
-  scoreBox: "#07101F",
-  /** Prime Time: line of scrimmage core (the drive tracker in chunk 1), always cased in outlineDark. */
-  los: "#3D8BFF",
-  /** Prime Time: the midfield home wordmark (field.midfield). Never higher than 0.18: a lit white ring over it drops under 3:1. */
-  midfieldPaint: "rgba(245, 247, 242, 0.18)",
-  /** Prime Time: the carrier trail's head stop (fx.carrierTrail, gradient.trail). */
+  /** Well: the darkest, recessed surface, for the biggest numbers (score boxes, the VS disc, the "You" tag). */
+  scoreBox: "#06080D",
+  /** Line of scrimmage core, on the field and the board (DESIGN.md Field): white like the paint, always cased in outlineDark. */
+  los: "#F5F7F2",
+  /** The midfield home wordmark (field.midfield), mown in darker than the grass: nothing may lighten it. */
+  midfieldPaint: "rgba(0, 0, 0, 0.28)",
+  /** Fill of coverage zones and depth bands in pre-snap art, times the preview strength: darker than the grass. */
+  zoneFill: "rgba(0, 0, 0, 0.22)",
+  /** The carrier trail's one flat fill (fx.carrierTrail), the same alpha from the carrier to the tail. */
   trail: "rgba(245, 247, 242, 0.45)",
-  /** Prime Time: the sub line strip under a moment banner (color.surfaceSolid at 0.96). */
-  bannerStrip: "rgba(18, 34, 63, 0.96)",
-} as const;
-
-/** Canvas gradients with fixed stops (DESIGN.md Gradients). gradient.trail: color.trail at the carrier to the same white at 0 at the tail. */
-export const GRADIENT = {
-  trail: { head: COLOR.trail, tail: "rgba(245, 247, 242, 0)" },
+  /** The sub line strip under a moment banner (color.surface at 0.96). */
+  bannerStrip: "rgba(30, 38, 56, 0.96)",
 } as const;
 
 /** Canvas shadows (DESIGN.md Elevation): set, draw the outline pass, then reset with NO_SHADOW. */
@@ -70,14 +57,13 @@ export interface CanvasShadow {
   readonly offsetY: number;
 }
 export const SHADOW = {
-  mark: { color: "rgba(0, 0, 0, 0.28)", blur: 4, offsetY: 1 },
-  field: { color: "rgba(0, 0, 0, 0.50)", blur: 40, offsetY: 0 },
+  mark: { color: "rgba(0, 0, 0, 0.40)", blur: 6, offsetY: 2 },
   toast: { color: "rgba(0, 0, 0, 0.40)", blur: 12, offsetY: 4 },
   carrier: { color: "rgba(245, 247, 242, 0.55)", blur: 8, offsetY: 0 },
 } as const satisfies Record<string, CanvasShadow>;
 export const NO_SHADOW: CanvasShadow = { color: "rgba(0, 0, 0, 0)", blur: 0, offsetY: 0 };
 
-export const RADIUS = { sm: 6, md: 10, lg: 14, xl: 20, pill: 999 } as const;
+export const RADIUS = { sm: 6, md: 10, lg: 14, pill: 999 } as const;
 
 /** UI motion, ms (DESIGN.md Motion (UI)). `tick`: the score odometer, the tracker slide, the possession glyph slide. */
 export const DUR = { fast: 120, base: 180, slow: 260, screen: 240, tick: 360, snap: 320, wipe: 220 } as const;
@@ -167,8 +153,8 @@ export interface TeamInk {
 }
 
 /**
- * The 1 px inset ring on a team chip or swatch (DESIGN.md Broadcast build review 3): stronger on
- * dark-tier fills, which sit under 3:1 on navy, so every chip keeps 3:1 against its cell.
+ * The 1 px inset ring on a team chip or swatch (DESIGN.md Contrast checks, "Team chip, swatch, plate and block edges"): stronger on
+ * dark-tier fills, which sit under 3:1 on the dark, so every chip keeps 3:1 against its cell.
  */
 export const CHIP_RING = { dark: "rgba(255, 255, 255, 0.55)", light: "rgba(255, 255, 255, 0.35)" } as const;
 

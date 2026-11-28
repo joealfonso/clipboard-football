@@ -106,10 +106,12 @@ describe("Tokens: the moment timings and colors, in tokens.ts and mirrored in st
     for (const [k, pts] of Object.entries(E)) expect(norm(rootVars[`--ease-${kebab(k)}`]), k).toBe(norm(`cubic-bezier(${pts.join(", ")})`));
   });
 
-  it("color.bannerStrip is color.surfaceSolid #12223F at 0.96, mirrored as --banner-strip", () => {
+  // Under the Lights (DESIGN.md Color: stage and surfaces): color.bannerStrip is color.surface (#1E2638) at 0.96.
+  it("color.bannerStrip is color.surface #1E2638 at 0.96, mirrored as --banner-strip", () => {
     const C = COLOR as unknown as Record<string, string>;
-    expect(rgba(C["bannerStrip"] ?? "")).toEqual([18, 34, 63, 0.96]);
-    expect(rgba(rootVars["--banner-strip"] ?? "")).toEqual([18, 34, 63, 0.96]);
+    expect(rgba(C["bannerStrip"] ?? "")).toEqual([30, 38, 56, 0.96]);
+    expect(rgba(rootVars["--banner-strip"] ?? "")).toEqual([30, 38, 56, 0.96]);
+    expect(rgba(C["surface"] ?? "").slice(0, 3)).toEqual([30, 38, 56]);
   });
 
   it("every COLOR token is mirrored in :root with the same value", () => {
@@ -503,7 +505,8 @@ describe("Banner anatomy: team block, the word in type.momentWord in the outline
     expect(tdMoment.banner?.word).toBe("TOUCHDOWN");
   });
 
-  it("end state: the word 'TOUCHDOWN', display 700 72 px, in the team's outline color; the sub in ui 600 18 px chalk", () => {
+  // Under the Lights (DESIGN.md Typography, chunk 5): type.momentSub is 17.
+  it("end state: the word 'TOUCHDOWN', display 700 72 px, in the team's outline color; the sub in ui 600 17 px chalk", () => {
     const r = drawn(tl, tl.total, still);
     const word = r.ops.find((o) => o.op === "fillText" && o.text === "TOUCHDOWN");
     expect(word).toBeDefined();
@@ -511,8 +514,16 @@ describe("Banner anatomy: team block, the word in type.momentWord in the outline
     expect(word?.font).toMatch(/Barlow Condensed/);
     expect(same(word?.fillStyle, TD_INK.ring as string)).toBe(true);
     const sub = r.ops.find((o) => o.op === "fillText" && o.text === tdMoment.banner?.sub);
-    expect(sub?.font).toMatch(/600 18px/);
+    expect(sub?.font).toMatch(/600 17px/);
     expect(same(sub?.fillStyle, COLOR.chalk)).toBe(true);
+  });
+
+  // Under the Lights (DESIGN.md No gradients, chunk 4): the banner sheen is gone; the block is one flat fill.
+  it("the block is flat: every fill in a banner frame is one color string, never a gradient", () => {
+    const r = drawn(tl, tl.total, still);
+    const fills = r.ops.filter((o) => o.op === "fill");
+    expect(fills.some((o) => same(o.fillStyle, TD_INK.fill))).toBe(true);
+    for (const o of fills) expect(typeof o.fillStyle, "fill").toBe("string");
   });
 
   it("the block is the team fill under shadow.toast (12 px), 112 px tall and min(column - 48, 720) wide; the strip under it is color.bannerStrip, 36 px", () => {
@@ -632,20 +643,21 @@ describe("Chips: FIRST DOWN in ink on a signal pill with an outlineDark edge; th
     expect(text(bt)).toBe(`+${Math.round(34 * bezier(...OUT, bt / 500))}`);
   });
 
-  it("the big-play chip is a color.tag pill with chalk text in type.chip (display 700 24 px)", () => {
+  // Under the Lights (chunk 5): type.chip is 28.
+  it("the big-play chip is a color.tag pill with chalk text in type.chip (display 700 28 px)", () => {
     const r = drawn(tl, tl.liveEnd + 600, { moment: big, ink: null, endT: tl.liveEnd + 900, still: false });
     const t = r.ops.find((o) => o.text === "+34");
     expect(same(t?.fillStyle, COLOR.chalk)).toBe(true);
-    expect(t?.font).toMatch(/700 24px/);
+    expect(t?.font).toMatch(/700 28px/);
     expect(r.ops.some((o) => o.op === "fill" && same(o.fillStyle, COLOR.tag))).toBe(true);
   });
 
-  it("the FIRST DOWN chip: ink text on a signal pill, display 700 24 px; only after the whistle", () => {
+  it("the FIRST DOWN chip: ink text on a signal pill, display 700 28 px; only after the whistle", () => {
     const fd: Moment = { banner: null, firstDown: true, bigPlay: null, minHoldMs: 0 };
     const r = drawn(tl, tl.liveEnd + 400, { moment: fd, ink: null, endT: tl.total, still: false });
     const t = r.ops.find((o) => o.text === "FIRST DOWN");
     expect(same(t?.fillStyle, COLOR.ink)).toBe(true);
-    expect(t?.font).toMatch(/700 24px/);
+    expect(t?.font).toMatch(/700 28px/);
     expect(r.ops.some((o) => o.op === "fill" && same(o.fillStyle, COLOR.signal))).toBe(true);
     expect(drawn(tl, tl.liveEnd - 1, { moment: fd, ink: null, endT: tl.total, still: false }).ops.some((o) => o.text === "FIRST DOWN")).toBe(false);
   });

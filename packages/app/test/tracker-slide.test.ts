@@ -88,7 +88,9 @@ describe("the drive tracker: one play, one slide from the pre-play spots", () =>
     for (const wrap of [h.build(after, null), h.build(after, { ...drive, plays: 3 })]) {
       const tk = wrap.find("tracker");
       expect(tk.classList.contains("slide")).toBe(true);
-      for (const cls of ["tk-ball", "tk-los"]) {
+      // Under the Lights (DESIGN.md hud.driveTracker): the tracker has no line of scrimmage; the ball is at the spot.
+      expect(tk.all().some((e) => e.classes.includes("tk-los"))).toBe(false);
+      for (const cls of ["tk-ball"]) {
         const el = tk.find(cls);
         expect(el.classList.contains("from"), cls).toBe(true);
         expect(el.props.get("--from-left"), cls).toBe(x(32));

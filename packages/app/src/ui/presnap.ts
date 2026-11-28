@@ -1,6 +1,6 @@
 // The field while you call (docs/specs/m2-play-calling-and-motion.md, Pre-snap state 2): your
 // formation or package lined up on the ball with your real players (the request's lineups), the
-// focused play's art faint on it, and their huddle. Built from your own call and the layout only,
+// focused play's art on it (full strength on the board, DESIGN.md Field, Preview strength), and their huddle. Built from your own call and the layout only,
 // never from theirs (P1). Pure: it returns a Timeline the field draws at t = 0.
 
 import type { Lineups, Position } from "@clipboard-football/shared";

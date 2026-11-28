@@ -1,15 +1,15 @@
 // Canvas 2D drawing of the portrait field and one frame of a timeline. Reads the timeline only;
-// decides nothing. DESIGN.md "Broadcast" (2026-11-15): the canvas is transparent outside the field
-// column (the CSS stage shows through), the column casts a soft shadow onto the stage, the turf has
-// a center light, and marks are team-colored discs and X's with a ring and a soft shadow. Every
-// small word on the grass sits on a tag pill.
+// decides nothing. DESIGN.md Field: the canvas is transparent outside the field column (the CSS
+// stage shows through) and the column casts no shadow; the grass is two flat mowing stripes with no
+// light or shade over them (No gradients); marks are team-colored discs and X's with a ring and
+// shadow.mark (Marks). Every small word on the grass sits on a tag pill.
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
 import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFade, RING_GAP, type MarkPx, type P } from "./marks";
 import type { LabelContent } from "./screens";
 import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, type Banner, type Moment } from "./moments";
-import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, GRADIENT, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
+import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -125,47 +125,51 @@ function taggedText(g: CanvasRenderingContext2D, text: string, cx: number, cy: n
   g.fillText(text, cx, cy);
 }
 
-/** The radial turf light over the column (gradient.turfLight); skipped where gradients are missing. */
-function turfLight(g: CanvasRenderingContext2D, v: View): void {
-  if (typeof g.createRadialGradient !== "function") return;
-  const cx = v.ox + v.columnWidth / 2;
-  const cy = v.height / 2;
-  const grad = g.createRadialGradient(cx, cy, 0, cx, cy, 0.6 * Math.hypot(v.columnWidth, v.height));
-  if (grad === undefined || grad === null || typeof grad.addColorStop !== "function") return;
-  grad.addColorStop(0, COLOR.turfLight);
-  grad.addColorStop(1, "rgba(255, 255, 255, 0)");
-  g.fillStyle = grad;
-  g.fillRect(v.ox, 0, v.columnWidth, v.height);
-}
+/**
+ * Paint weights (DESIGN.md Field), px: yard lines 1 px under `s` = 14 px per yard and 2 px from 14
+ * up, goal lines 3 and 4; the boundary band 0.4 yard wide, never under 3 px; yard numbers a 2-yard
+ * cap height, never under 24 px. All of it is paint: it follows the field's scale, not the text size.
+ */
+export const PAINT = { heavyFromS: 14, yardLine: [1, 2], goalLine: [3, 4], boundaryYards: 0.4, boundaryMinPx: 3, numberCapYards: 2, numberMinPx: 24, numberInsetYards: 4 } as const;
 
-/** field.yardNumber: display 700 26 px times the text scale, never under 24. */
-const yardNumberPx = (textScale: number): number => Math.round(Math.max(24, 26 * textScale));
+/** A yard line's width at scale s (1 or 2 px). */
+export const yardLinePx = (s: number): number => PAINT.yardLine[s < PAINT.heavyFromS ? 0 : 1];
+/** A goal line's width at scale s (3 or 4 px). */
+export const goalLinePx = (s: number): number => PAINT.goalLine[s < PAINT.heavyFromS ? 0 : 1];
+/** The boundary band's width at scale s: 0.4 yard, never under 3 px. */
+export const boundaryPx = (s: number): number => Math.max(PAINT.boundaryMinPx, PAINT.boundaryYards * s);
+/** field.yardNumber: display 700 at a 2-yard cap height (2 * s / 0.70), never under 24 px. */
+export const yardNumberPx = (s: number): number => Math.round(Math.max(PAINT.numberMinPx, (PAINT.numberCapYards * s) / CAP_HEIGHT_EM));
 
+/**
+ * The field, back to front (DESIGN.md Field, paint order): margin, stripes, end zones, midfield name,
+ * hash marks, yard lines and numbers, boundary, goal posts, end zone names, the line of scrimmage and
+ * the first-down line. Everything here is paint and follows the field's scale, never `textScale`
+ * (the text-size setting), which the signature keeps for its callers.
+ */
 export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScene, textScale: number): void {
+  void textScale;
   const ez = scene.endZoneYards;
   const W = FIELD_WIDTH_YARDS * v.s;
-  // Transparent outside the column: the stage gradient shows from CSS (DESIGN.md Field).
+  // Transparent outside the column: the stage shows from CSS. The column casts no shadow: the
+  // boundary band and the grass against the dark are its edge.
   g.clearRect(0, 0, v.width, v.height);
-  // field.shadow: the column lifts off the stage, left and right, only when there is stage beside it.
-  if (v.width > v.columnWidth + 1) shadow(g, SHADOW.field);
+  shadow(g, NO_SHADOW);
   g.fillStyle = COLOR.sideline;
   g.fillRect(v.ox, 0, v.columnWidth, v.height);
-  shadow(g, NO_SHADOW);
   // End zones: flat team.<id>.endZone (turf when no team is known).
   g.fillStyle = scene.endZones?.top ?? COLOR.turf;
   g.fillRect(X(v, 0), Y(v, 100 + ez), W, ez * v.s);
   g.fillStyle = scene.endZones?.bottom ?? COLOR.turf;
   g.fillRect(X(v, 0), Y(v, 0), W, ez * v.s);
   // Mowing stripes: 5-yard bands, turf at each goal line, alternating toward the 50 (so the 50
-  // sits between two matching bands).
+  // sits between two matching bands). Each band is one flat color: no light, shade or vignette.
   for (let y = 0; y < 100; y += 5) {
     const k = y < 50 ? y / 5 : (95 - y) / 5;
     g.fillStyle = k % 2 === 0 ? COLOR.turf : COLOR.turfStripe;
     g.fillRect(X(v, 0), Y(v, y + 5), W, 5 * v.s);
   }
-  // field.light: fixed to the view, over turf, stripes and end zones, under all paint.
-  turfLight(g, v);
-  // field.midfield: the home name at the 50, under every line and number (they run over it).
+  // field.midfield: the home name at the 50, mown in darker than the grass, under every line and number (they run over it).
   if (scene.homeName !== undefined && scene.homeName !== "") {
     const text = scene.homeName.toUpperCase();
     const px = fitDisplayPx(g, text, MIDFIELD.capYards * v.s, MIDFIELD.maxWidthYards * v.s, MIDFIELD.spacingEm);
@@ -189,9 +193,11 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
     }
   }
   g.stroke();
-  // Yard lines every 5 at 0.8 alpha, 1 px; goal lines full, 3 px. Yard numbers every 10 with the
-  // line broken behind the digits (no box: a box would cut across two stripes).
-  const numberPx = yardNumberPx(textScale);
+  // Yard lines every 5, full white, 1 px under s 14 and 2 px from 14 up; goal lines 3 and 4 px. Yard
+  // numbers every 10 at a 2-yard cap height, with the line broken behind the digits (no box: a box
+  // would cut across two stripes).
+  const numberPx = yardNumberPx(v.s);
+  const lineW = yardLinePx(v.s);
   g.font = `700 ${numberPx}px ${FONT_DISPLAY}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -202,12 +208,12 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
     const numbered = y % 10 === 0 && !goal;
     const label = String(y <= 50 ? y : 100 - y);
     const gap = numbered ? g.measureText(label).width + 6 : 0;
-    const ly = goal ? Y(v, y) : crisp(Y(v, y));
-    g.lineWidth = goal ? 3 : 1;
-    g.globalAlpha = goal ? 1 : 0.8;
+    // A 1 px line on a half pixel stays sharp; even widths sit on whole pixels.
+    const ly = goal ? Y(v, y) : lineW % 2 === 0 ? Math.round(Y(v, y)) : crisp(Y(v, y));
+    g.lineWidth = goal ? goalLinePx(v.s) : lineW;
     g.beginPath();
     if (numbered) {
-      const [l, r] = [X(v, 4), X(v, FIELD_WIDTH_YARDS - 4)];
+      const [l, r] = [X(v, PAINT.numberInsetYards), X(v, FIELD_WIDTH_YARDS - PAINT.numberInsetYards)];
       g.moveTo(X(v, 0), ly);
       g.lineTo(l - gap / 2, ly);
       g.moveTo(l + gap / 2, ly);
@@ -219,16 +225,18 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
       g.lineTo(X(v, FIELD_WIDTH_YARDS), ly);
     }
     g.stroke();
-    g.globalAlpha = 1;
-    if (numbered) for (const nx of [4, FIELD_WIDTH_YARDS - 4]) g.fillText(label, X(v, nx), Y(v, y));
+    if (numbered) for (const nx of [PAINT.numberInsetYards, FIELD_WIDTH_YARDS - PAINT.numberInsetYards]) g.fillText(label, X(v, nx), Y(v, y));
   }
-  // Boundary: sidelines and end lines.
-  g.lineWidth = 3;
-  g.strokeRect(X(v, 0), Y(v, 100 + ez), W, (100 + 2 * ez) * v.s);
+  // Boundary: a color.line band outside the sidelines and end lines, its inner edge on the line,
+  // drawn inside the margin (a stroke centered half its width outside the field's rectangle).
+  const bw = boundaryPx(v.s);
+  g.lineWidth = bw;
+  g.lineJoin = "miter";
+  g.strokeRect(X(v, 0) - bw / 2, Y(v, 100 + ez) - bw / 2, W + bw, (100 + 2 * ez) * v.s + bw);
   // Goal posts on each end line, seen from above: crossbar 18 ft 6 in, a dot for each upright.
   // Departs from DESIGN.md's literal sizes (2 px crossbar, 4 px dots, no casing) so the posts read
   // against the 3 px white end line: the crossbar is 2 px line over a 4 px outlineDark casing and
-  // each upright a radius-4 line dot with a 1.5 px outlineDark ring. Round caps per Broadcast.
+  // each upright a radius-4 line dot with a 1.5 px outlineDark ring. Round caps (DESIGN.md Field).
   const half = (18.5 / 3) / 2;
   g.lineCap = "round";
   for (const ey of [100 + ez, -ez]) {
@@ -263,7 +271,7 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
   }
   setSpacing(g, 0);
   g.textBaseline = "middle";
-  // field.scrimmageLine: solid color.los 3 px over a 5 px outlineDark casing (1 px each side), round caps.
+  // field.scrimmageLine: solid color.los (white) 3 px over a 5 px outlineDark casing (1 px each side), round caps.
   casedLine(g, v, scene.los, COLOR.los);
   // First-down line: solid signal 3 px over a 5 px outlineDark casing (1 px each side), round caps.
   if (scene.firstDown !== null && scene.firstDown < 100) casedLine(g, v, scene.firstDown, COLOR.signal);
@@ -317,7 +325,7 @@ export function fitDisplayPx(g: CanvasRenderingContext2D, text: string, capPx: n
 }
 
 /**
- * Path geometry, px (DESIGN.md Marks, Paths, Prime Time): side is told by weight and end cap, never
+ * Path geometry, px (DESIGN.md Marks, Paths): side is told by weight and end cap, never
  * by dashes. Offense routes and blocks: 3 px fill over 5.5 px ring, an arrowhead of two 8 px
  * strokes at 30 degrees or a 10 px tick. Defense: 2 px over 4 px, ending in a 6 px dot with a
  * 1.5 px ring. Preview zone edges: 1.5 px fill over 3 px ring.
@@ -472,20 +480,20 @@ export function downTagBox(v: View, los: number, w: number, h: number, numbers: 
 }
 
 /** The yard numbers' boxes as drawField paints them (the same font, centered on their lines). */
-function yardNumberBoxes(g: CanvasRenderingContext2D, v: View, textScale: number): PxBox[] {
-  const px = yardNumberPx(textScale);
+function yardNumberBoxes(g: CanvasRenderingContext2D, v: View): PxBox[] {
+  const px = yardNumberPx(v.s);
   g.font = `700 ${px}px ${FONT_DISPLAY}`;
   const out: PxBox[] = [];
   for (let y = 10; y <= 90; y += 10) {
     const label = String(y <= 50 ? y : 100 - y);
     const w = g.measureText(label).width;
-    for (const nx of [4, FIELD_WIDTH_YARDS - 4]) out.push({ x0: X(v, nx) - w / 2, y0: Y(v, y) - px / 2, x1: X(v, nx) + w / 2, y1: Y(v, y) + px / 2 });
+    for (const nx of [PAINT.numberInsetYards, FIELD_WIDTH_YARDS - PAINT.numberInsetYards]) out.push({ x0: X(v, nx) - w / 2, y0: Y(v, y) - px / 2, x1: X(v, nx) + w / 2, y1: Y(v, y) + px / 2 });
   }
   return out;
 }
 
 function drawDownTag(g: CanvasRenderingContext2D, v: View, los: number, text: string, textScale: number, alpha: number): void {
-  const numbers = yardNumberBoxes(g, v, textScale);
+  const numbers = yardNumberBoxes(g, v);
   const px = Math.round(DOWN_TAG.px * textScale);
   const h = px + DOWN_TAG.extraH;
   const caps = text.toUpperCase();
@@ -566,9 +574,11 @@ export function carrierTrail(tl: Pick<Timeline, "ball" | "snapAt" | "liveEnd">, 
   return { pts, f };
 }
 
-/** The trail as a tapered streak: `headPx * f` wide at the carrier to 0 at the tail, filled with gradient.trail. */
+/**
+ * The trail as a tapered streak: `headPx * f` wide at the carrier to 0 at the tail, one flat fill of
+ * color.trail along its whole length. The taper is the only thing that fades it (No gradients).
+ */
 function drawTrail(g: CanvasRenderingContext2D, v: View, tr: { readonly pts: readonly P[]; readonly f: number }, headPx: number): void {
-  if (typeof g.createLinearGradient !== "function") return;
   const c = tr.pts.map((p) => ({ x: X(v, p.x), y: Y(v, p.y) }));
   const head = c[0];
   const tail = c[c.length - 1];
@@ -590,11 +600,7 @@ function drawTrail(g: CanvasRenderingContext2D, v: View, tr: { readonly pts: rea
     left.push({ x: p.x + nx * half, y: p.y + ny * half });
     right.push({ x: p.x - nx * half, y: p.y - ny * half });
   }
-  const grad = g.createLinearGradient(head.x, head.y, tail.x, tail.y);
-  if (grad === undefined || grad === null || typeof grad.addColorStop !== "function") return;
-  grad.addColorStop(0, GRADIENT.trail.head);
-  grad.addColorStop(1, GRADIENT.trail.tail);
-  g.fillStyle = grad;
+  g.fillStyle = COLOR.trail;
   g.beginPath();
   [...left, ...right.reverse()].forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
   g.closePath();
@@ -627,9 +633,9 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   // whole preview fades out over dur.base while the drawn paths take over.
   const fade = tl.preview === null ? 0 : previewFade(tl, t, fadeMs);
   if (fade > 0 && tl.preview !== null) {
-    // Bands and zones: color.line at 10%, at the faint route opacity.
-    g.globalAlpha = o.routeAlpha * 0.1 * fade;
-    g.fillStyle = COLOR.line;
+    // Bands and zones: color.zoneFill (darker than the grass) times the preview strength.
+    g.globalAlpha = o.routeAlpha * fade;
+    g.fillStyle = COLOR.zoneFill;
     for (const b of tl.preview.bands) g.fillRect(X(v, 0), Y(v, b.y1), FIELD_WIDTH_YARDS * v.s, (b.y1 - b.y0) * v.s);
     for (const z of tl.preview.zones) g.fillRect(X(v, Math.min(z.x0, z.x1)), Y(v, Math.max(z.y0, z.y1)), Math.abs(z.x1 - z.x0) * v.s, Math.abs(z.y1 - z.y0) * v.s);
     // Zone edges solid (1.5 px fill over 3 px ring), tethers at the defense weight and the generic
@@ -824,8 +830,8 @@ export interface MomentFrame {
   readonly still: boolean;
 }
 
-/** type.chip: display 700 24 px; the chip pill is the text plus 12 px tall, 12 px padding each side. */
-export const CHIP = { px: 24, extraH: 12, padX: 12, gapPx: 8, stackPx: 4, accentW: 3, outline: 1.5, popFrom: 0.92 } as const;
+/** type.chip: display 700 28 px; the chip pill is the text plus 12 px tall, 12 px padding each side. */
+export const CHIP = { px: 28, extraH: 12, padX: 12, gapPx: 8, stackPx: 4, accentW: 3, outline: 1.5, popFrom: 0.92 } as const;
 
 function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, textScale: number): void {
   const m = mf.moment;
@@ -884,7 +890,7 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   // Never over the ball, the carrier or the tackler: their final spots, from the timeline.
   const people = tl.marks.filter((mk) => mk.playerId === tl.holder || mk.playerId === tl.tackler).map((mk) => Y(v, at(mk.keys, tl.total).y));
   const box = bannerBox({ left: v.ox, width: v.columnWidth }, v.height, Y(v, at(tl.ball, tl.total).y), people, v.markPx / 2 + RING_GAP + 2);
-  const fill = mf.ink?.fill ?? COLOR.surfaceSolid;
+  const fill = mf.ink?.fill ?? COLOR.surface;
   const text = mf.ink?.ring ?? COLOR.chalk;
   const dark = darkTier(fill);
   const { x, y, w, blockH, stripH } = box;
@@ -893,22 +899,13 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   g.beginPath();
   g.rect(x + w * pose.left, y - BANNER_T.subRisePx - 24, w * (pose.right - pose.left), blockH + stripH + BANNER_T.subRisePx + 48);
   g.clip();
-  // Team block: gradient.teamBlock (the sheen over the solid fill), radius.md top corners, shadow.toast.
+  // Team block: the team's flat fill, never a tint or a gradient (DESIGN.md No gradients), radius.md
+  // top corners, shadow.toast.
   shadow(g, SHADOW.toast);
   g.fillStyle = fill;
   topRounded(g, x, y, w, blockH, RADIUS.md);
   g.fill();
   shadow(g, NO_SHADOW);
-  if (typeof g.createLinearGradient === "function") {
-    const sheen = g.createLinearGradient(x, y, x, y + blockH);
-    if (sheen !== undefined && sheen !== null && typeof sheen.addColorStop === "function") {
-      sheen.addColorStop(0, "rgba(255, 255, 255, 0.05)");
-      sheen.addColorStop(0.4, "rgba(255, 255, 255, 0)");
-      g.fillStyle = sheen;
-      topRounded(g, x, y, w, blockH, RADIUS.md);
-      g.fill();
-    }
-  }
   // The tier's inset ring, then the 1 px hairlineStrong edge.
   g.lineWidth = 1;
   g.strokeStyle = dark ? CHIP_RING.dark : CHIP_RING.light;

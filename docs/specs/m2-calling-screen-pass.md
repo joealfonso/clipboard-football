@@ -69,7 +69,7 @@ Assumptions that carry decisions:
   - Board height `boardH` = the cards row's height (plate bottom + 16 to legend top - 16) minus the Last play card's height minus 16. It never adds height to the screen, so it can never make the screen scroll more than the call card already does.
   - Camera: line of scrimmage 70% of the way down (the play screen's rule), moved down only as far as needed to keep your deepest lined-up mark plus 1 yard in view. Marks past the top edge are clipped by the board's rounded edge, as the play screen's camera clips. Pure function `boardCamera` in `layout.ts`.
   - Look: `radius.lg`, `overflow: hidden`, 1 px `color.hairline`, `shadow.2`, as DESIGN.md Step B.
-- **Last play card, compact form.** In state 2, the Last play card collapses to the section label, the result line's first sentence and the "D Details" hint (about 64 px at 100% text). The board takes the height freed. Esc back to the first screen returns to state 1 and the full card (calling spec: "Esc back to a first screen returns to this state"). The switch is a `dur.base` crossfade in the left column only; the call card's rows never move. Reduced motion: a cut.
+- **Last play card, compact form.** In state 2, the Last play card collapses to the section label, the result line's first sentence and the "D Details" hint (about 60 px at 100% text; about 64 px with the card padding it had before DESIGN.md "Under the Lights", which puts the last play on the stage with no padding). The board takes the height freed. Esc back to the first screen returns to state 1 and the full card (calling spec: "Esc back to a first screen returns to this state"). The switch is a `dur.base` crossfade in the left column only; the call card's rows never move. Reduced motion: a cut.
 - **When it shows.** All must hold, else the left column is the Last play card alone, as today:
   1. two-column layout;
   2. text scale 125% or less;
@@ -78,12 +78,12 @@ Assumptions that carry decisions:
 
   | Window (100% text) | Content | Board W / sB | Call column | Cards row, my estimate from styles.css | Board H, state 1 / state 2 |
   |---|---|---|---|---|---|
-  | 1024x600 | 976 | 529 / 9.45 | 423 (card screens fall to the existing compact text rows) | about 309 | none (under 180) / about 229 |
-  | 1280x720 | 1160 | 560 / 10.0 | 576 (3-column card grid as now) | about 429 | none / about 349 |
-  | 1440x900 | 1160 | 560 / 10.0 | 576 | about 609 | about 383 / about 529 |
-  | 1920x1080 | 1160 | 560 / 10.0 | 576 | about 789 | about 563 / about 709 |
+  | 1024x600 | 976 | 529 / 9.45 | 423 (card screens fall to the existing compact text rows) | about 343 | none (under 180) / about 267 |
+  | 1280x720 | 1160 | 560 / 10.0 | 576 (3-column card grid as now) | about 463 | about 271 / about 387 |
+  | 1440x900 | 1160 | 560 / 10.0 | 576 | about 643 | about 451 / about 567 |
+  | 1920x1080 | 1160 | 560 / 10.0 | 576 | about 823 | about 631 / about 747 |
 
-  The heights are my reading of `styles.css` (top bar 64, panel top padding 24, plate 96, two 16 px gaps, legend about 75, a full U2 Last play card about 210). The rule is in pixels, so it holds whatever the real figures are; engineer records the measured ones in PERF.md (Open O7).
+  The heights are my reading of `styles.css` as of DESIGN.md "Under the Lights" (chunk 4, 2026-11-27): top bar 64, panel top padding 24, the situation line at its 64 px minimum (was the 96 px plate), two 16 px gaps, legend about 73 (`CALLING_ESTIMATE` in `packages/app/src/ui/layout.ts`; was about 75), a compact Last play about 60 (`COMPACT_CARD_PX`; was about 64) and a full U2 Last play about 176 (no card padding now, a larger `type.result` at 24 px; was about 210). Cards row = window height - 73 - 16 - 168; state 2 = cards row - 60 - 16; state 1 = cards row - 176 - 16. The figures before chunk 4 were 309 / 429 / 609 / 789 for the cards row and 229, 349, 383 / 529 and 563 / 709 for the board. The rule is in pixels, so it holds whatever the real figures are; engineer records the measured ones in PERF.md (Open O7).
 - **At 1024x600** the call column is 423 px, under the card grid's 3-column floor, so Formation, Run, Pass, Package and the defense play screens use the existing compact fallback (text rows with personnel notes). The board then carries the picture: arrowing through "1 Shotgun ... 5 Heavy" lines each one up on the ball. Why: two small pictures (card art and a cramped board) read worse than one board at the tested scale.
 - **Snap.** Unchanged: the calling screen hides and the play screen fades in (screen-switch spec, DESIGN.md "Without the board"). The board-to-field growth in DESIGN.md Motion is not built in this pass.
 - **Hover and M.** Hovering a mark on the board opens its player card, exactly like hovering the field. Huddle marks have generic ids and are skipped, as on the field. M cycles the marks on the board when it shows (else the hidden play canvas's marks, as today).

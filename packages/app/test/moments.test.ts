@@ -52,12 +52,13 @@ describe("motion.json moments and the chunk 3 tokens", () => {
     expect(() => parseMotion({ ...rawMotion, moments: { ...(rawMotion["moments"] as object), bigPlay: { minHoldMs: 900 } } })).toThrow(/moments\.bigPlay\.minYards/);
   });
 
+  // Under the Lights (DESIGN.md Color: stage and surfaces): color.bannerStrip is color.surface at 0.96.
   it("tokens: color.bannerStrip, dur.snap 320, dur.wipe 220, ease.slam and ease.exit, mirrored in :root", () => {
-    expect(COLOR.bannerStrip).toBe("rgba(18, 34, 63, 0.96)");
+    expect(COLOR.bannerStrip).toBe("rgba(30, 38, 56, 0.96)");
     expect([DUR.snap, DUR.wipe]).toEqual([320, 220]);
     expect(EASE.slam).toEqual([0.05, 0.7, 0.1, 1]);
     expect(EASE.exit).toEqual([0.4, 0, 1, 1]);
-    for (const line of ["--banner-strip: rgba(18, 34, 63, 0.96);", "--dur-snap: 320ms;", "--dur-wipe: 220ms;", "--ease-slam: cubic-bezier(0.05, 0.7, 0.1, 1);", "--ease-exit: cubic-bezier(0.4, 0, 1, 1);"]) expect(css).toContain(line);
+    for (const line of ["--banner-strip: rgba(30, 38, 56, 0.96);", "--dur-snap: 320ms;", "--dur-wipe: 220ms;", "--ease-slam: cubic-bezier(0.05, 0.7, 0.1, 1);", "--ease-exit: cubic-bezier(0.4, 0, 1, 1);"]) expect(css).toContain(line);
   });
 
   it("ease() follows the curve: 0 and 1 at the ends, monotonic, never past 1 (no overshoot)", () => {
@@ -76,15 +77,17 @@ describe("motion.json moments and the chunk 3 tokens", () => {
     expect(ease(EASE.slam, 0.25)).toBeGreaterThan(0.6);
   });
 
-  it("banner text contrast: the outline color on each team fill, under the sheen's brightest pixel, keeps 3:1 (large text)", async () => {
-    const { SWATCHES, TEAM_OUTLINE } = await import("../src/ui/tokens");
+  // Under the Lights (DESIGN.md Contrast checks, Moment banner): the block is the flat team fill (no
+  // sheen), the word in the outline color 5.06 or better; the sub line 12.0 or better over any field pixel.
+  it("banner text contrast: the outline color on each flat team fill is 5.06 or better; the sub line chalk on color.bannerStrip 12.0 or better over the field", async () => {
+    const { SWATCHES, TEAM_OUTLINE, TEAM_END_ZONE } = await import("../src/ui/tokens");
     const { blend, contrast, rgbOf } = await import("../src/ui/overlay");
     SWATCHES.forEach((fill, i) => {
-      const lit = blend(rgbOf("#FFFFFF"), rgbOf(fill), 0.05);
-      expect(contrast(rgbOf(TEAM_OUTLINE[i] as string), lit), fill).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(rgbOf(TEAM_OUTLINE[i] as string), rgbOf(fill)), fill).toBeGreaterThanOrEqual(5.06 - 0.02);
     });
-    // Sub line: chalk on color.bannerStrip over any turf.
-    for (const turf of [COLOR.turf, COLOR.turfStripe]) expect(contrast(rgbOf(COLOR.chalk), blend(rgbOf(COLOR.surfaceSolid), rgbOf(turf), 0.96))).toBeGreaterThanOrEqual(14 - 0.5);
+    // Sub line: chalk on color.bannerStrip (color.surface at 0.96) over any field pixel, white paint included.
+    const strip = rgbOf("#1E2638");
+    for (const under of [COLOR.turf, COLOR.turfStripe, COLOR.line, COLOR.hash, ...TEAM_END_ZONE]) expect(contrast(rgbOf(COLOR.chalk), blend(strip, rgbOf(under), 0.96)), under).toBeGreaterThanOrEqual(12.0 - 0.02);
   });
 });
 
@@ -321,7 +324,8 @@ describe("fx.score / fx.turnover banners and fx.firstDown / fx.bigPlay chips on 
     drawFrame(r.g, v, tl, tl.total, opts);
     expect(r.ops.some((o) => o.text === "Touchdown")).toBe(true);
     expect(r.ops.some((o) => o.text === "TOUCHDOWN")).toBe(false);
-    expect(r.ops.some((o) => o.fill === COLOR.surfaceSolid)).toBe(false);
+    // The canvas toast is gone (DESIGN.md What changed from Prime Time): no sheet-colored block or strip without a moment.
+    expect(r.ops.some((o) => o.fill === COLOR.surface || o.fill === COLOR.bannerStrip)).toBe(false);
     const m = playMoment(TOUCHDOWN, ctx);
     const early = recorder();
     drawFrame(early.g, v, tl, tl.liveEnd - 1, { ...opts, moment: { moment: m, ink: null, bt: 0, holdMs: m.minHoldMs, still: false } });
