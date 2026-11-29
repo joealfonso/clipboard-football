@@ -862,7 +862,8 @@ describe("Live splash (Joseph, 2026-11-15): no field, procedurally generated pla
     }
   });
 
-  it("11 a side, all finite, nobody leaves the picture", () => {
+  // About 9 to 11 s on its own locally, over vitest's 5 s default since it was added; the bound is unchanged.
+  it("11 a side, all finite, nobody leaves the picture", { timeout: 60_000 }, () => {
     for (const p of plays) {
       expect(p.sides.filter((s) => s === "O")).toHaveLength(11);
       expect(p.sides.filter((s) => s === "X")).toHaveLength(11);

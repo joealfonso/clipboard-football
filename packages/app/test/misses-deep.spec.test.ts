@@ -369,7 +369,8 @@ describe("R-C18: no implied catch", () => {
 // ================================================================ R-C19
 
 describe("R-C19 (amends R-C7 for incompletions): the target stays on his template track", () => {
-  it("within 0.1 yd of his template track at every t to the whistle, and within reachYards + 0.1 in the reach window", () => {
+  // About 12 s on its own locally, over vitest's 5 s default; the bounds are unchanged.
+  it("within 0.1 yd of his template track at every t to the whistle, and within reachYards + 0.1 in the reach window", { timeout: 120_000 }, () => {
     const bad: string[] = [];
     let n = 0;
     for (const m of allMisses.filter((x) => unclamped(x.tl))) {

@@ -23,7 +23,8 @@ import { loadGameData } from "./data";
 import { runSeeds } from "./metrics";
 
 /** Detail keys M2 adds to a PlayResult. */
-export const M2_DETAIL_KEYS: readonly string[] = ["participants", "onField", "headline"];
+// fumbleSpot: where a lost fumble came loose, read from the drawn play, no draw (docs/specs/m2-strip-sack-yards.md).
+export const M2_DETAIL_KEYS: readonly string[] = ["participants", "onField", "headline", "fumbleSpot"];
 /** Trace factors M2 adds (the players named per role, and later standouts). */
 export const M2_TRACE_FACTORS: readonly string[] = [
   "passer", "target", "receiver", "ballCarrier", "tackler", "sacker", "interceptor", "fumbleForcer", "fumbleRecoverer", "kicker", "punter", "returner", "fouler", "standout",

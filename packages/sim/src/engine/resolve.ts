@@ -646,10 +646,17 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
     detail["sampledClass"] = cd.cls;
     detail["sampledYards"] = y;
     detail["fluke"] = fluke !== null;
+    // Strip-sack yards fix (docs/specs/m2-strip-sack-yards.md): on a lost fumble, where the offense
+    // lost the ball (the real play's yards to the fumble), so the box score counts the sack or the
+    // gain to there and never the defense's return. No draw.
+    // Clamped 0 to FIELD_LENGTH - 1 (designed, 2026-11-20): a lost fumble that stands was not a
+    // touchdown, so the ball came loose short of the goal line, the bound physicalScrimmage puts on
+    // the defense's dead spot. 0 stays: a ball lost in the offense's own end zone is real.
+    const flags = pool[at + 1] as number;
+    if (!replaced && (flags & FUM_LOST) !== 0) detail["fumbleSpot"] = Math.min(FIELD_LENGTH - 1, Math.max(0, los + (pool[at + 2] as number)));
     const out = finish(play, ctx, whenFor(ctx, play.fouls, fluke !== null, "scrimmage"), detail);
     if (!closeCallsOn || onTry) return out;
     // M2 G: a close call on the ruled play (review stream; no outcome draw).
-    const flags = pool[at + 1] as number;
     const fumbleSpot = (flags & FUM_LOST) !== 0 ? los + (pool[at + 2] as number) : null;
     const cc = markCloseCall(data.closeCalls, { play: out, family: family as "run" | "pass", los, distance: ctx.state.distance, fumbleSpot }, ctx.review);
     if (cc === null) return out;
@@ -670,7 +677,10 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
     }
     const trace = [...kept, { factor: "review" as const, kind: cc.kind, question: cc.kind }];
     const t = templateFor(why, "reversed", cc.edit.alt.kind, cc.kind);
-    const altDetail = { ...d0, class: cc.edit.cls, yards: cc.edit.yards, trace, participants: altParts, why: render(t, trace).text, whyTemplate: t.id, headline: renderHeadline(t, trace) };
+    // An alternative with no turnover (fumbleToDown) has no lost fumble, so no fumble spot.
+    const altBase: Record<string, unknown> = { ...d0 };
+    if (!("turnover" in cc.edit.alt && cc.edit.alt.turnover !== undefined)) delete altBase["fumbleSpot"];
+    const altDetail = { ...altBase, class: cc.edit.cls, yards: cc.edit.yards, trace, participants: altParts, why: render(t, trace).text, whyTemplate: t.id, headline: renderHeadline(t, trace) };
     return { ...out, detail: { ...d0, closeCall: { kind: cc.kind, question: cc.kind, alternative: { ...cc.edit.alt, detail: altDetail }, verdict: cc.verdict } } } as PlayResult;
   }
 

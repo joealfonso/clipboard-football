@@ -6,9 +6,9 @@ Disclosure: every 2024-2025 run below is post hoc. A first holdout run was made 
 
 ## 1. In-sample check, 2016-2023 (run first)
 
-Actual: regular-season games 2016-2023, season-weighted like the fits (2-season half-life anchored at 2023); home-field rows leave out 2020 and neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `9e889afcb6bb1ae739f11a3c03547f1b718903649aeb409e0fbe2db82395a289`.
+Actual: regular-season games 2016-2023, season-weighted like the fits (2-season half-life anchored at 2023); home-field rows leave out 2020 and neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `3a1755112ea2f3a34b4e1e27c0b85d4d49780709bb9e4c8fde0084b1ea848c2a`.
 
-League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 7.566 ms per game, 78.4 s wall clock (darwin arm64, Apple M4, Node v25.6.0).
+League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 9.12 ms per game, 94.3 s wall clock (darwin arm64, Apple M4, Node v25.6.0).
 
 Gated failures: .
 
@@ -522,13 +522,16 @@ Every 2024-2025 game-level run so far, with its gated failures:
 - 2026-11-14, M2, counted as step 5b run 15 in docs/DECISIONS.md, M2 A-E pins only, metrics must match run 14: the jersey-number rules, the participants file, the why headlines and the M2 code change pinned hashes, not outcomes (in-sample outcome digests identical, docs/DECISIONS.md "M2"): 0 gated failures (post hoc).
 - 2026-11-14, M2, counted as step 5b run 16 in docs/DECISIONS.md, M2 pins only, metrics must match run 15: the code review fixes (the requests' state and run-off seconds, the tempo-mode data file) changed pinned hashes, not outcomes: 0 gated failures (post hoc).
 - 2026-11-14, M2, counted as step 5b run 17 in docs/DECISIONS.md, M2 F and G pins only, metrics must match run 16: standouts and close calls (both off in the calibrated baseline), the G1 rule set and the merged UI changed pinned hashes, not outcomes: 0 gated failures (post hoc).
-- 2026-11-14, M2, counted as step 5b run 18 in docs/DECISIONS.md (the run in section 2), M2 G review fixes, pins only, metrics must match run 17: the reversal labels, the failed-challenge timeout across quarters and the no-timeout cost (close calls off in the calibrated baseline) changed pinned code, not outcomes: 0 gated failures (post hoc).
+- 2026-11-14, M2, counted as step 5b run 18 in docs/DECISIONS.md, M2 G review fixes, pins only, metrics must match run 17: the reversal labels, the failed-challenge timeout across quarters and the no-timeout cost (close calls off in the calibrated baseline) changed pinned code, not outcomes: 0 gated failures (post hoc).
+- 2026-11-20, M2, counted as step 5b run 19 in docs/DECISIONS.md, strip-sack yards, pins only, metrics must match run 18: the lost-fumble spot in the game record (no new draw) and the box score's lost-fumble yards changed pinned code and the slice digests, not outcomes, and the run also re-pinned the coin toss event of 2026-11-15 (record schema 2), which no pin run had followed; superseded by run 20: 0 gated failures (post hoc).
+- 2026-11-21, M2, counted as step 5b run 20 in docs/DECISIONS.md, pins only, metrics must match run 19: this list's entries for runs 19 and 20 changed scripts/game/report.ts, which the code hash covers: 0 gated failures (post hoc).
+- 2026-11-28, M2, counted as step 5b run 21 in docs/DECISIONS.md (the run in section 2), pins only, metrics must match run 20: the plausible tackler's engine half (the tackler credit by alignment, no new draw) changed pinned code and data/engine/participants.json, and the slice digests (they hash the whole record, the named tackler included), not outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc).
 
 ## 2. Validation, 2024-2025 (holdout)
 
-Actual: regular-season games 2024-2025, unweighted; home-field rows leave out neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `9e889afcb6bb1ae739f11a3c03547f1b718903649aeb409e0fbe2db82395a289`.
+Actual: regular-season games 2024-2025, unweighted; home-field rows leave out neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `3a1755112ea2f3a34b4e1e27c0b85d4d49780709bb9e4c8fde0084b1ea848c2a`.
 
-League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 7.468 ms per game, 77.4 s wall clock (darwin arm64, Apple M4, Node v25.6.0).
+League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 8.928 ms per game, 92.4 s wall clock (darwin arm64, Apple M4, Node v25.6.0).
 
 Gated failures: .
 
