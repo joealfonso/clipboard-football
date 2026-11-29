@@ -30,6 +30,10 @@ export class FakeEl {
   inert = false;
   focused = false;
   rect = { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+  /** A scroller's box: what a test sets, and what the App scrolls. */
+  scrollTop = 0;
+  clientTop = 0;
+  clientHeight = 0;
   readonly style: Record<string, string> & { setProperty(k: string, v: string): void };
   constructor(readonly tagName: string) {
     const st: Record<string, string> = {};
@@ -37,6 +41,16 @@ export class FakeEl {
   }
   setAttribute(k: string, v: string): void {
     this.attrs.set(k, v);
+  }
+  /** data-* attributes, camel-cased, read only (a copy). */
+  get dataset(): Record<string, string> {
+    const d: Record<string, string> = {};
+    for (const [k, v] of this.attrs) if (k.startsWith("data-")) d[k.slice(5).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] = v;
+    return d;
+  }
+  /** For vitest's printing of a failed expectation that holds an element. */
+  getAttributeNames(): string[] {
+    return [...this.attrs.keys()];
   }
   getAttribute(k: string): string | null {
     return this.attrs.get(k) ?? null;
@@ -79,7 +93,14 @@ export class FakeEl {
   contains(n: unknown): boolean {
     return n === this || this.all().includes(n as FakeEl);
   }
-  addEventListener(): void {}
+  /** Listeners by type, so a test can fire one (fire). */
+  readonly listeners = new Map<string, ((e: unknown) => void)[]>();
+  addEventListener(type: string, fn: (e: unknown) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
+  }
+  fire(type: string, e: unknown = {}): void {
+    for (const fn of this.listeners.get(type) ?? []) fn(e);
+  }
   focus(): void {
     this.focused = true;
   }
@@ -101,10 +122,14 @@ export class FakeEl {
   all(): FakeEl[] {
     return this.elements.flatMap((e) => [e, ...e.all()]);
   }
-  /** Class compounds only (".a .b.c"), or a tag name. */
+  /** Class compounds only (".a .b.c"), or a tag name, or a tag with one attribute (`button[data-i="3"]`). */
   querySelectorAll(sel: string): FakeEl[] {
     const parts = sel.trim().split(/\s+/);
-    const matches = (e: FakeEl, p: string): boolean => (p.startsWith(".") ? p.split(".").filter((x) => x !== "").every((c) => e.classes.includes(c)) : e.tagName === p);
+    const attr = (e: FakeEl, p: string): boolean => {
+      const m = /^([a-z]+)\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(p);
+      return m !== null && e.tagName === m[1] && (m[3] === undefined ? e.attrs.has(m[2] as string) : e.attrs.get(m[2] as string) === m[3]);
+    };
+    const matches = (e: FakeEl, p: string): boolean => (p.startsWith(".") ? p.split(".").filter((x) => x !== "").every((c) => e.classes.includes(c)) : p.includes("[") ? attr(e, p) : e.tagName === p);
     let set: FakeEl[] = [this];
     for (const p of parts) set = [...new Set(set.flatMap((e) => e.all().filter((d) => matches(d, p))))];
     return set;
@@ -121,7 +146,8 @@ export class FakeEl {
 export function installFakeDom(width = 1280, height = 720): void {
   const g = globalThis as unknown as Record<string, unknown>;
   g["document"] = { createElement: (t: string) => new FakeEl(t), createTextNode: (s: string) => new FakeText(s), activeElement: null };
-  g["window"] = { setTimeout: () => 0, clearTimeout: () => undefined, innerWidth: width, innerHeight: height, devicePixelRatio: 1 };
+  // getComputedStyle reads the inline style only: a test sets `position` where the CSS would.
+  g["window"] = { setTimeout: () => 0, clearTimeout: () => undefined, innerWidth: width, innerHeight: height, devicePixelRatio: 1, getComputedStyle: (e: FakeEl) => ({ position: e.style["position"] ?? "" }) };
   g["HTMLElement"] = FakeEl;
   g["requestAnimationFrame"] = () => 0;
   g["cancelAnimationFrame"] = () => undefined;

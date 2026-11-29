@@ -704,6 +704,9 @@ kbd,
   position: fixed;
   overflow-y: auto;
   z-index: 2;
+  /* The sticky legend's height (app.ts revealHighlight sets --legend-clear): a row the browser
+     scrolls to for focus stops clear of the legend. */
+  scroll-padding-bottom: var(--legend-clear, 0px);
 }
 .panel {
   padding: 16px 24px 0;

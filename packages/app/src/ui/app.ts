@@ -235,6 +235,18 @@ export class App {
   private checking = true;
   /** The main menu's highlight follows Continue until the player moves or picks (spec decision 4). */
   private autoHighlight = true;
+  /** A key moved the highlight: the next render scrolls the selected row into view (revealHighlight). */
+  private revealPending = false;
+  /** The screen (clickScreen) the last reveal ran on: a new screen reveals its highlighted row once. */
+  private revealedScreen: unknown = undefined;
+  /**
+   * A key came after the pointer's last real move. Until the pointer moves again, a mouseenter is
+   * not a hover: the reveal scroll (or a rebuild) slides rows under a resting cursor, and that must
+   * not take the highlight back from the keys.
+   */
+  private keyedSinceMove = false;
+  /** Where the pointer was at its last pointermove (pointerMoved). */
+  private pointerAt: { readonly x: number; readonly y: number } | null = null;
   /** The last settings write was stored; false: Settings says they last for this page. */
   private settingsStored = true;
   /** The last save write failed (storage works, the write didn't): the main menu says so once. */
@@ -356,6 +368,8 @@ export class App {
       },
     );
     window.addEventListener("keydown", (e) => this.onKey(e));
+    // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
+    window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
     // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
     // in between (click.ts).
     // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
@@ -970,6 +984,7 @@ export class App {
   }
 
   private onKey(e: KeyboardEvent): void {
+    this.keyedSinceMove = true;
     // moment.matchupIntro: any key skips to the coin toss with the bug in place, at once.
     // Modifier shortcuts and Tab still skip it but keep their browser meaning (no preventDefault).
     if (this.intro != null) {
@@ -1037,6 +1052,7 @@ export class App {
     else if ((k === "ArrowLeft" || k === "ArrowRight") && this.top()?.id === "game") {
       // On a card grid, left and right move across the grid in reading order (wrapping).
       if (list.length > 0) this.highlight = (this.highlight + (k === "ArrowRight" ? 1 : list.length - 1)) % list.length;
+      this.revealPending = true;
       this.previewArmed = true;
       this.render();
       e.preventDefault();
@@ -1050,12 +1066,15 @@ export class App {
     } else if (k === "ArrowDown" || k === "ArrowUp") {
       // Once the player moves the highlight on the main menu, it is his (main menu spec decision 4).
       if (this.top()?.id === "title") this.autoHighlight = false;
-      if (this.top()?.id === "roster") this.moveRosterSelection(k === "ArrowDown" ? 1 : -1);
-      else if (list.length > 0) {
+      if (this.top()?.id === "roster") {
+        this.moveRosterSelection(k === "ArrowDown" ? 1 : -1);
+        this.revealPending = true;
+      } else if (list.length > 0) {
         // Up and down move within a column of the card grid (as many columns as fit); elsewhere one row.
         const step = this.onCardScreen() ? this.gridColumns() : 1;
         const n = list.length;
         this.highlight = Math.max(0, Math.min(n - 1, this.highlight + (k === "ArrowDown" ? step : -step)));
+        this.revealPending = true;
       }
       this.previewArmed = true;
       this.render();
@@ -1064,6 +1083,9 @@ export class App {
     } else if (k === "Enter") key = this.top()?.id === "roster" ? "Enter" : (list[this.highlight]?.key ?? null);
     if (key === null) return;
     e.preventDefault();
+    // A key that picks can move the highlight on the same screen (a number with no row sends it to
+    // the first row): that row comes into view too.
+    this.revealPending = true;
     this.notePress(key);
     this.pick(key);
   }
@@ -1644,7 +1666,7 @@ export class App {
       });
       // Hover moves the highlight and the field preview in place: rebuilding the panel here swapped
       // the card out between press and release, and the click never picked (click.ts).
-      b.addEventListener("mouseenter", () => {
+      const take = (): void => {
         if (this.highlight === i && this.previewArmed && this.status === desc) return;
         this.highlight = i;
         this.previewArmed = true;
@@ -1653,6 +1675,15 @@ export class App {
         if (this.markCard === null && document.activeElement !== b) b.focus({ preventScroll: true });
         this.updatePreview();
         this.renderStatus();
+      };
+      // After a key, only a pointer that really moves takes the highlight (keyedSinceMove).
+      b.addEventListener("mouseenter", () => {
+        if (!this.keyedSinceMove) take();
+      });
+      b.addEventListener("pointermove", (e) => {
+        if (!this.pointerMoved(e)) return;
+        this.keyedSinceMove = false;
+        take();
       });
       grid.append(b);
     });
@@ -1886,6 +1917,7 @@ export class App {
     this.placeCallingCard();
     this.fitTracker();
     this.placeHighlights();
+    this.revealHighlight();
     this.renderRail();
     this.renderStatus();
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
@@ -1917,6 +1949,7 @@ export class App {
     menu.replaceChildren(frame);
     this.menuMotion(frame, top);
     this.placeHighlights();
+    this.revealHighlight();
     this.root.markCard.replaceChildren();
     this.renderStatus();
     this.drawMenuArt();
@@ -2289,11 +2322,18 @@ export class App {
     };
     // On the main menu only a moving pointer takes the highlight: a row rebuilt under a resting
     // cursor gets mouseenter too, and that must not pull the highlight off Continue (decision 4).
+    // Elsewhere mouseenter hovers, except after a key until the pointer really moves
+    // (keyedSinceMove): the reveal scroll slides rows under a resting cursor.
     b.addEventListener("mouseenter", () => {
-      if (this.top()?.id !== "title") hover();
+      if (this.top()?.id !== "title" && !this.keyedSinceMove) hover();
     });
     b.addEventListener("pointermove", (e) => {
-      if (this.top()?.id !== "title" || (e.movementX === 0 && e.movementY === 0)) return;
+      if (!this.pointerMoved(e)) return;
+      this.keyedSinceMove = false;
+      if (this.top()?.id !== "title") {
+        if (this.highlight !== i) hover();
+        return;
+      }
       if (!this.autoHighlight && this.highlight === i) return;
       this.autoHighlight = false;
       hover();
@@ -2301,10 +2341,67 @@ export class App {
     return b;
   }
 
+  /**
+   * A pointermove that really moved the pointer: by its movement, or (where a browser or device
+   * reports 0 movement for real moves) to a place other than its last pointermove's. A row sliding
+   * under a resting pointer is neither: the pointer is where it was, at the last key and since.
+   * Records the place either way (the window's listener runs after the row's and records it too).
+   */
+  private pointerMoved(e: PointerEvent): boolean {
+    const at = this.pointerAt;
+    this.pointerAt = { x: e.clientX, y: e.clientY };
+    return e.movementX !== 0 || e.movementY !== 0 || (at !== null && (e.clientX !== at.x || e.clientY !== at.y));
+  }
+
   /** The .hl class on the highlighted row or card only (rows and cards share data-i); the highlight follows. */
   private markHighlight(): void {
+    // Only hover gets here: a key that picked nothing (and so built nothing) left a reveal waiting,
+    // and the next build must not scroll the hovered row.
+    this.revealPending = false;
     for (const x of this.container().querySelectorAll<HTMLElement>("button[data-i]")) x.classList.toggle("hl", x.dataset.i === String(this.highlight));
     this.placeHighlights();
+  }
+
+  /**
+   * The selected row in sight (DESIGN.md hud.legend): after a key moves the selection, the
+   * highlighted row or card (on the roster, the selected player's line) scrolls inside its scroller
+   * (the panel in a game, the main menu itself in menu mode) until it is fully clear of a sticky
+   * legend. A screen that opens starts at the top, then does the same, and a move to the first row
+   * or line scrolls to the top. The smallest scroll that does it, vertical only, at once (no smooth
+   * scroll, so reduced motion needs nothing). Hover never gets here: it moves the highlight with
+   * markHighlight, not render.
+   */
+  private revealHighlight(): void {
+    const box = this.container();
+    if (box.hidden) return;
+    // The sticky legend's height, measured each build (it changes with wrapped lines and the text
+    // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
+    // (Tab) clears the legend too.
+    const foot = box.querySelector<HTMLElement>(".panel-foot");
+    const clear = foot !== null && window.getComputedStyle(foot).position === "sticky" ? foot.getBoundingClientRect().height : 0;
+    box.style.setProperty("--legend-clear", `${clear}px`);
+    const screen = this.clickScreen();
+    const fresh = screen !== this.revealedScreen;
+    if (!this.revealPending && !fresh) return;
+    this.revealPending = false;
+    this.revealedScreen = screen;
+    const shown = this.top();
+    const roster = shown?.id === "roster" ? shown : null;
+    // The panel is shared by every screen: a new one must not open at the last one's scroll. The
+    // first row or line goes back to the top too, so the heading, breadcrumb or table header above
+    // it shows.
+    if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
+    const el = roster !== null ? box.querySelector<HTMLElement>(".roster .sel") : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
+    if (el === null || el.offsetHeight === 0) return;
+    const port = box.getBoundingClientRect();
+    const top = port.top + box.clientTop;
+    const bottom = top + box.clientHeight - clear;
+    const r = el.getBoundingClientRect();
+    // Like block "nearest": up to its top when above, down to its bottom when below. One difference:
+    // a row taller than the visible area lines up its top (native nearest would leave it alone).
+    // Rounded outward, so a fractional box still ends fully clear; float noise moves nothing.
+    const d = r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+    if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
 
   /** Just before a rebuild: where the travelling highlight is drawn now, mid-slide included. */
