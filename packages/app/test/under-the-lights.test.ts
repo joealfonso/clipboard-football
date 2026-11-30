@@ -395,18 +395,23 @@ describe("Side glyph (DESIGN.md Marks, hud.sideGlyph): a mark off the field, exa
   describe("on the calling screen", () => {
     beforeAll(() => installFakeDom(1280, 720));
 
-    it("the Last play's calls line: each call led by its team's 14 px glyph in that team's colors; the text is the calls line", () => {
+    // Joseph removed the calls line from the Last play card on 2026-11-28 (docs/DECISIONS.md), so
+    // the glyphs are checked where the calls line still shows: each play row of the game log.
+    it("the game log's calls lines: each call led by its team's 14 px glyph in that team's colors", () => {
       const g = simGames(1)[0];
       if (g === undefined) throw new Error("no game");
-      const h = appHarness({ matchup: g.matchup, human: g.human });
+      const events = g.events.slice(0, 80);
+      const h = appHarness({ matchup: g.matchup, human: g.human, events });
       const inks = matchupInk(g.matchup.away.index, g.matchup.home.index);
+      const list = h.call<FakeEl[]>("gameLogBody", h.game)[0] as FakeEl;
+      const rows = list.querySelectorAll(".log-play");
+      // The log is newest first.
+      const plays = events.filter((e) => e.t === "play").reverse() as typeof g.plays;
+      expect(rows.length).toBe(plays.length);
       let checked = 0;
-      for (const ev of g.plays.slice(0, 40)) {
-        h.call("setPlayText", h.game, ev);
-        const card = h.call<FakeEl>("lastPlayCard", h.game, false);
-        const calls = card.elements.find((e) => e.has("calls"));
-        if (calls === undefined) continue;
-        expect(calls.textContent).toBe(h.game["calls"]);
+      for (const [i, ev] of plays.entries()) {
+        const calls = (rows[i] as FakeEl).querySelector(".calls");
+        if (calls === null) continue;
         const spans = calls.elements.filter((e) => e.has("call"));
         expect(spans.length).toBe(ev.defense === null ? 1 : 2);
         for (const sp of spans) {

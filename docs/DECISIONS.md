@@ -1994,3 +1994,11 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 ### Order of builds (Joseph, 2026-11-24)
 
 - MPR slice 2, then the tackler build and the sideline build, then MPR slices 3 to 5, with one recapture.
+
+### Last play card: calls line and why headline removed again (Joseph, 2026-11-28)
+
+- Date: 2026-11-28. Joseph, on a screenshot of the calling screen's Last play card: "this information was put back. I don't know why. remove it."
+- Supersedes O9 (U2) of 2026-11-15, which had brought back the calls line ("You: Shotgun, Deep pass. They: Dime Cover 4.") and the why headline after his ask that morning to drop them.
+- The card is now: the "Last play" label, the result line with names, the D Details hint, the event lines, then "Before that:". The compact card is unchanged.
+- Unchanged: the why headline is still in Last play details (D) and the game log; the calls line is still in the game log and on the play screen; the live region still announces the result, calls and why for screen readers.
+- Where in code: `packages/app/src/ui/app.ts` (`lastPlayCard`), `.why-line` out of `packages/app/src/styles.css`. Tests moved: `result-line.spec.test.ts` RL4, `calling-screen-pass.gaps.spec.test.ts` U2 order, `under-the-lights.test.ts` side glyph (now checked on the game log's calls lines).

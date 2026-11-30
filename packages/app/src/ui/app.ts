@@ -2705,9 +2705,9 @@ export class App {
   }
 
   /**
-   * The Last play card (U2, approved by Joseph 2026-11-15; it brings back the calls and why lines
-   * he had dropped that morning): the result line with names, the calls line, the why headline and
-   * the D Details hint, the event lines, then "Before that:" with the auto-advanced plays (Q1).
+   * The Last play card: the result line with names and the D Details hint, the event lines, then
+   * "Before that:" with the auto-advanced plays (Q1). No calls line and no why headline: Joseph
+   * removed both again on 2026-11-28 (docs/DECISIONS.md). The why stays in Details and the game log.
    * Compact (U1 state 2): the label, the result's first sentence and the hint.
    */
   private lastPlayCard(g: GameView, compact: boolean): HTMLElement {
@@ -2724,8 +2724,6 @@ export class App {
       { class: "report" },
       label,
       h("p", { class: "result" }, g.cardResult),
-      h("p", { class: "calls" }, ...callParts(callsParts(ev, ctx), this.inks(g.matchup))),
-      h("p", { class: "why-line" }, g.why ?? NO_EXPLANATION),
       hint,
       ...g.eventLines.map((l) => h("p", { class: "event" }, l)),
       ...before,
