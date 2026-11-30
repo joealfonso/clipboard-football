@@ -227,12 +227,15 @@ describe("RL3: punt return yards only when the spots agree; never kickoff return
   });
 });
 
-// ---------------------------------------------------------------- RL4: the card's calls and why lines
+// ---------------------------------------------------------------- RL4: the card is the result and the Details hint
 
-describe("RL4: the Last play card shows the calls line and the why headline for every play", () => {
+// Joseph, 2026-11-28: the calls line and the why headline are off the Last play card again
+// (docs/DECISIONS.md). The why headline is still read in Details and the game log, so its
+// "no x + digit" check stays, on whyHeadline itself.
+describe("RL4: the Last play card shows the result and the Details hint, with no calls line and no why headline", () => {
   beforeAll(() => installFakeDom(1280, 720));
 
-  it(`on every play of ${GAMES / 10} simulated games, the card's why equals whyHeadline and has no "x" + digit`, { timeout: 600_000 }, () => {
+  it(`on every play of ${GAMES / 10} simulated games, the card has the result, no calls or why line, and the why headline has no "x" + digit`, { timeout: 600_000 }, () => {
     for (const g of simGames(GAMES / 10)) {
       const h = appHarness({ matchup: g.matchup, human: g.human });
       const c = ctxOf(g, labels);
@@ -240,10 +243,14 @@ describe("RL4: the Last play card shows the calls line and the why headline for 
         h.call("setPlayText", h.game, ev);
         const card = h.call<FakeEl>("lastPlayCard", h.game, false);
         expect(card.querySelector(".result")?.textContent).toBe(playResultText(ev, c));
-        expect(card.querySelector(".calls")?.textContent).toBe(callsLine(ev, c));
-        const why = card.querySelector(".why-line")?.textContent ?? "";
-        expect(why).toBe(whyHeadline(ev.play, ev.standout) ?? "No explanation for this play.");
-        expect(why).not.toMatch(/x\d/);
+        expect(card.querySelector(".calls")).toBeNull();
+        expect(card.querySelector(".why-line")).toBeNull();
+        expect(card.textContent).not.toContain(callsLine(ev, c));
+        const why = whyHeadline(ev.play, ev.standout);
+        if (why !== null) {
+          expect(card.textContent).not.toContain(why);
+          expect(why).not.toMatch(/x\d/);
+        }
         expect(card.textContent).toContain("Details");
         // The compact card: the label, the result's first sentence, the hint.
         const compact = h.call<FakeEl>("lastPlayCard", h.game, true);

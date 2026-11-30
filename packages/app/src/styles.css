@@ -2029,12 +2029,6 @@ td.mono {
   box-shadow: none;
   box-sizing: border-box;
 }
-/* U2: the why headline in type.body chalk; the calls line in type.note chalk (.calls above). */
-.why-line {
-  font-size: calc(17px * var(--text-scale));
-  line-height: 1.45;
-  color: var(--chalk);
-}
 .key-hints .chip {
   color: var(--chalk-soft);
 }
