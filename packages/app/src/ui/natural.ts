@@ -96,6 +96,8 @@ export interface DecorateOpts {
 const FLIGHT_AFTER_MS = 300;
 const FLIGHT_KEY_YARDS = 0.3;
 const FLIGHT_MARGIN = 0.45;
+/** While a lineman steps clear at his top, the smaller key margin he keeps past the flight ring (no touch between keys, A3). */
+const STEP_KEY_YARDS = 0.15;
 
 const inAny = (t: number, iv: readonly (readonly [number, number])[]): boolean => iv.some(([a, b]) => t >= a - 1e-9 && t <= b + 1e-9);
 
@@ -171,12 +173,12 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       }
       if (best >= FLIGHT_MARGIN || tc <= a + 1e-6) continue;
       // His step clear has a speed budget (2026-11-28/29): when its smoothstep's peak (1.5 x need /
-      // (tc - a)) would pass his top, he steps at an even pace instead, at most 0.95 x his top, and gets
-      // as far clear as that allows (the drawn limit below holds the rest).
+      // (tc - a)) would pass his top, he steps at an even pace instead, at his top, and gets as far
+      // clear as that allows (the drawn limit below holds the rest).
       const want = FLIGHT_MARGIN - best;
       // When even that leaves the ball inside the flight ring, contract 3 wins and he steps clear in full.
-      const lin = (1.5 * want) / (tc - a) > o.top && best + 0.95 * o.top * (tc - a) >= 0;
-      const needMax = lin ? 0.95 * o.top * (tc - a) : want;
+      const lin = (1.5 * want) / (tc - a) > o.top && best + o.top * (tc - a) >= (rg.sideways ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS);
+      const needMax = lin ? o.top * (tc - a) : want;
       // Across the ball's line of flight (a mark on the line can't step clear along it).
       const bv = sub(rg.ball(tc + step / 2), rg.ball(tc - step / 2));
       const bl = len(bv);
@@ -193,6 +195,12 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       if (nl > 1e-9) avoid.push({ a, tc, b: tc + FLIGHT_AFTER_MS, n: { x: n.x / nl, y: n.y / nl }, need: Math.min(want, needMax), lin });
     }
   const out: Key[] = raw.filter((q) => q.t < (ts[0] as number) - 1e-9);
+  /**
+   * He has a ball in the air to step clear of (a lineman's step-clear speed limit applies through the
+   * flight). Not every pass near him: where his raw keys already run at a steady speed, a limit there
+   * holds him flat (N4, the field-goal rush).
+   */
+  const nearFlight = avoid.length > 0;
   // Where his raw motion may start to depend on the result (his departure, a throw or kick): a knot
   // just after one reads his speed one key back, so nothing before it changes (R-C9).
   const cuts = [o.dep, ...(o.ring?.flights.map((f) => f[0]) ?? [])];
@@ -265,7 +273,10 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     if (rg !== null && t >= rg.from && t <= rg.to) {
       const b = rg.ball(t);
       const flying = rg.flights.some(([a, e]) => t >= a && t <= e);
-      const Rr = flying ? rg.radius + FLIGHT_KEY_YARDS : rg.heldRadius;
+      // While he steps clear at his top (a budgeted avoid), he keeps a smaller key margin past the flight
+      // ring: the full one would need more than his top (lead's call, 2026-11-29; test-writer round 3).
+      const stepping = rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b);
+      const Rr = flying ? rg.radius + (stepping ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : rg.heldRadius;
       const d = Math.hypot(x - b.x, y - b.y);
       if (d >= 1.5 * Rr) sideMem = 0;
       const bv = flying ? sub(rg.ball(t + step / 2), rg.ball(t - step / 2)) : { x: 0, y: 0 };
@@ -294,11 +305,13 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     }
     // The offsets, the step clear of a ball in the air and contract 3's push included, add no speed past
     // his limit (2026-11-28/29): the key is held within it of the one before, and catches up when they
-    // ask for less. While a lineman steps clear of a ball in the air (his avoid window), the limit is
-    // his top (his step clear may not take him past it, lead's call 2026-11-29). An anchor stays exact.
+    // ask for less. While a ball he has to step clear of is in the air, and FLIGHT_AFTER_MS after, a
+    // lineman's limit is his top (his step clear may not take him past it, lead's call 2026-11-29). An anchor stays exact.
     const prev = out[out.length - 1];
     if (o.cap !== undefined && prev !== undefined && k > 0 && !inAny(t, o.demanded)) {
-      const inAir = rg !== null && rg.sideways && avoid.some((v) => t > v.a && t < v.b);
+      // From the key after the first one at or after the throw, as the avoid itself (a knot there would
+      // show the flight in frames before the throw, R-C9).
+      const inAir = rg !== null && rg.sideways && nearFlight && rg.flights.some(([a0, e0]) => t > Math.ceil(a0 / step - 1e-9) * step + 1e-9 && t <= e0 + FLIGHT_AFTER_MS + step);
       const L = Math.max((inAir ? Math.min(o.cap, o.top) : o.cap) * (t - prev.t), len(sub(R(t), R(prev.t))));
       const d = Math.hypot(x - prev.x, y - prev.y);
       if (d > L + 1e-12) {
@@ -306,7 +319,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         const ly = prev.y + ((y - prev.y) * L) / d;
         // Contract 3 still wins (A3, N6): where the held key would be inside the ring itself (the
         // flight ring and its key margin in the air, else the held ring), he takes the ring's push there instead.
-        const inRing = rg !== null && t >= rg.from && t <= rg.to && Math.hypot(lx - rg.ball(t).x, ly - rg.ball(t).y) < (rg.flights.some(([a0, e0]) => t >= a0 && t <= e0) ? rg.radius + FLIGHT_KEY_YARDS : rg.heldRadius);
+        const inRing = rg !== null && t >= rg.from && t <= rg.to && Math.hypot(lx - rg.ball(t).x, ly - rg.ball(t).y) < (rg.flights.some(([a0, e0]) => t >= a0 && t <= e0) ? rg.radius + (rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b) ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : rg.heldRadius);
         if (!inRing) {
           x = lx;
           y = ly;

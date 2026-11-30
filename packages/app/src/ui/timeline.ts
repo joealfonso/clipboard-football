@@ -1198,9 +1198,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const who = known(carrier) ? carrier : qb;
         const e = endPt(q0.x);
         if (who !== undefined) {
-          // Down to the dead spot by 800 ms, not 500: from under center that is up to about 3 yd, and in
-          // 420 ms rest to rest he peaked at 10.3 yd/s against his 8.4 top (N1, 2026-11-29).
-          leg(who, { pts: [q0, e], t0: snapMs, t1: 800, restStart: true, restEnd: true });
+          // Down to the dead spot by 600 ms, not 500: in 420 ms rest to rest he peaked at 10.3 yd/s against
+          // his 8.4 top (N1, 2026-11-29). Not later: at 800 the DL pair the ring pushes off him moved together
+          // long enough to read as clones (N3 KNEEL DL2/DL3 0.117).
+          leg(who, { pts: [q0, e], t0: snapMs, t1: 600, restStart: true, restEnd: true });
           plan.ball.push({ kind: "hold", id: who, t0: snapMs, t1: 900 });
         }
         plan.holder = known(carrier) ? carrier : null;
@@ -1953,6 +1954,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const ringOf = new Map<string, { readonly R: number; readonly to: number; readonly sideways: boolean }>();
   const lineInfo = new Map<string, { readonly contact: Pt; readonly engageEnd: number }>();
   const settleFromOf = new Map<string, number>();
+  /** A breaker or a QB after his throw: his settle's earliest start (WS-C1, WS-C5); the latest start that fits N2 is found in naturalPass. */
+  const fitFrom = new Map<string, number>();
   const lineStepCache = new Map<string, { steps: ReturnType<typeof runRoute>; w: FieldWp[]; start: number }>();
   // M6's pairs, from the set alone: each DL with the nearest free OL (NM7 pairs them the same way).
   const pairPre = new Map<string, string>();
@@ -2185,7 +2188,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         t1: liveEnd,
         ball: cover ? krEnv.at : ballAt,
         topSpeed: top * kickPace(s.id),
-        accelMs: accel,
+        // The kick rush's pace scales his cruise only: his speed-up and slow-down rates stay his own (KS-C3, N2).
+        accelMs: accel * kickPace(s.id),
         leadMs: pursuitLead(s.id),
         turnDegPerS: pursuitTurn(s.id),
         ring: side === "X" ? ring : 2,
@@ -2709,7 +2713,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
             const p = at(ks, rel);
             ks = join(
               ks.filter((q) => q.t <= rel),
-              pursue({ start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kickPace(s.id), accelMs: accel, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring) }),
+              pursue({ start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kickPace(s.id), accelMs: accel * kickPace(s.id), leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring) }),
             );
           }
           pursueAtOf.set(s.id, pos === "DL" ? rel : null);
@@ -3827,6 +3831,24 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     // A1: the miss target runs his template to the whistle; A5: the breaker gets his hand to the ball first.
     if (missOut?.target !== null && missOut?.target?.id === id) S0 = liveEnd;
     if (missOut?.breaker?.id === id && missOut.target !== null) S0 = Math.max(S0, Math.min(liveEnd, missOut.target.catchT + step));
+    // Joseph, 2026-11-29 (spec "Revision 2026-11-29 (round 4)"): the settle starts at the whistle, with no
+    // slow-down before it, for an engaged lineman, the pass breaker, and the QB in his follow-through
+    // after the throw.
+    const pos = slotOf.get(id)?.position;
+    // Engaged (the engineer's reading, 2026-11-29): an OL on a line play (he holds his block whether his man
+    // has released or not, and settleWindow treats him as fighting to the whistle), or a DL not released before it.
+    const engagedLine = contactFamily !== null && (pos === "OL" || (pos === "DL" && relOf(id) >= liveEnd - 3 * step));
+    // The QB who threw, unless he is the engine's holder or tackler at the whistle.
+    const threw = plan.ball.some((sg) => sg.kind === "move" && sg.apex > 1);
+    const followThrough = kind === "pass" && threw && (id === qb || id === parts.passer) && id !== plan.holder && id !== tackler;
+    if (engagedLine) S0 = liveEnd;
+    else if (followThrough || (missOut?.breaker?.id === id && missOut.target !== null)) {
+      // A breaker or QB still fast at the whistle starts just early enough that his stop fits N2's slow-down
+      // limit (lead's call, 2026-11-29): the latest start that fits, never earlier, for him only. It is
+      // found on his drawn keys (naturalPass, latestFit), no earlier than the old start.
+      fitFrom.set(id, S0);
+      S0 = liveEnd;
+    }
     settleFromOf.set(id, S0);
     // The governor runs to the whistle; the settle's clock is applied to what it draws (naturalPass).
     return live0;
@@ -4000,7 +4022,23 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         if (mean > TOP_SHARE * topS) demanded.push({ t0: a, t1: b, mean });
       }
       const hm = holdMark(id);
-      const S0 = hm ? Infinity : (settleFromOf.get(id) ?? Infinity);
+      let S0 = hm ? Infinity : (settleFromOf.get(id) ?? Infinity);
+      /**
+       * WS-C1, WS-C5: the latest settle start, on the 25 ms grid back from the whistle, at which his stop on
+       * these keys keeps N2's slow-down limit (1.25 x top / decelMs, measured as N2 measures), never earlier than lo.
+       */
+      const latestFit = (ks: readonly Key[], warp: (k0: readonly Key[], s0: number) => Key[], lo: number): number => {
+        const lim = (1.25 * (topOf(id) / k)) / (M.decelMs / 1000);
+        const fits = (w: readonly Key[], s0: number): boolean => {
+          const ts: number[] = [];
+          for (let t = snapAt + Math.ceil((s0 - snapAt) / step - 1e-9) * step - 2 * step; t <= end + 1e-9; t += step) ts.push(t);
+          const v = ts.map((t) => dist(at(w, t + step), at(w, t - step)) / 0.05);
+          for (let i = 1; i + 1 < ts.length; i++) if ((ts[i] as number) >= s0 - 1e-9 && ((v[i - 1] as number) - (v[i + 1] as number)) / 0.05 > lim + 1e-9) return false;
+          return true;
+        };
+        for (let s0 = liveEnd; s0 >= lo - 1e-9; s0 -= step) if (fits(warp(ks, s0), s0)) return s0;
+        return lo;
+      };
       // PR6: when a rated tackler's unnamed self would start to slow before he leaves, else null.
       const self = selfUntil.get(id);
       const selfSlow = self !== undefined && self.settleAt < dep - 1e-9 ? self.settleAt : null;
@@ -4115,7 +4153,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const { throwT, catchT } = mt as { throwT: number; catchT: number };
         const run = breakerRun(ks, id, throwT, catchT, (brk as { hand: Pt }).hand).filter((q) => q.t <= liveEnd + 1e-9);
         const drawn = deco === undefined ? run : decorate(run, { ...deco, from: throwT, dep: throwT, anchors: [throwT, ...(catchT < liveEnd - 1e-9 ? [catchT] : [])], arcs: arcsOf(run), offset: null, ring: null, demanded: [] });
-        return { ...m, fact: true, keys: settleWarp(drawn, S0, end, step), nat };
+        const lo = fitFrom.get(id);
+        const s0 = lo === undefined ? S0 : latestFit(drawn, (k0, x) => settleWarp(k0, x, end, step), lo);
+        return { ...m, fact: true, keys: settleWarp(drawn, s0, end, step), nat: { ...nat, settleFrom: s0 } };
       };
       if (!natural) {
         out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat };
@@ -4166,7 +4206,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const gFree = g;
       if (tackle?.carrierCap !== undefined && id === plan.holder && !fumbled) g = capCarry(g, tackle.carrierCap);
       const gk = arcT === null || arcT.size === 0 ? g : g.map((q) => (arcT.has(Math.round(q.t * 1000)) ? { ...q, arc: true as const } : q));
-      out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat };
+      const fitLo = breakerHere ? undefined : fitFrom.get(id);
+      if (fitLo !== undefined && !hm) S0 = latestFit(gk, (k0, x) => offRing(settleWarp(k0.filter((q) => q.t <= liveEnd + 1e-9), x, end, step, liveEnd, M.settleMaxYards, ownRating(id, SC.by.read) !== undefined), x, liveEnd), fitLo);
+      out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitLo !== undefined && !hm ? { ...nat, settleFrom: S0 } : nat };
       // The ball rides its holder's final keys.
       if (holdsOf.has(id)) ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
     }

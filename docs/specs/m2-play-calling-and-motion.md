@@ -1283,7 +1283,57 @@ NM7. **Nobody is a statue, and nobody is drawn winning.**
 
 Rejected: a relative push between the OL and the DL, which implies a winner. Rejected: rendering facing ticks, stride bob or limbs. DESIGN.md keeps marks as X's and O's with no bounce, and speed, arcs and timing carry "natural" on their own. Final.
 
+**Revision 2026-11-29 (round 4, Joseph's ruling): engaged pairs move together under a push.** Amends NM6's ring push and NM7's "Engaged linemen". Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. No new key.
+
+- **Problem (engineer's trace).** 16 of the 24 N5 engaged entries on ALL_FIXTURES come from the 2.5 yd ball ring pushing one man of an engaged OL/DL pair and not the other. Contact breaks: the pair's distance goes to 1.42 to 1.85 yd, and the engaged mean rises from 3.0 to 4.3 yd/s, over N5's 3.0.
+- **Rule.** When a push moves one man of an engaged pair (paired as M6 pairs them), his opponent shifts by the same offset on the same keys. Their contact distance holds, and so does the pair's mean axis offset (N5's "nobody wins"). It applies with ratings and without.
+- **Pushes covered.** Three: contract 3's 2.5 yd ball ring (`pursuit.ringYards`) on a held or loose ball, the carrier corridor (`pursuit.corridorHalfYards` over `pursuit.corridorMs`), and the flight ring (`natural.flightRingYards`, 1.0 yd) while a pass is in the air. They are covered from engage end to the release, and through the settle for a pair still engaged at the whistle. Not covered: anything after the DL's release, when they are no longer a pair. The hand fight and the run drift are already shared (NM7).
+- **Speed caps.** Each man stays within his own N1 cap (1.15 × his own top, NM4) and his N2 limits. If the shared shift would put either man over his cap, it is spread over more keys, for both men alike, so contact holds on every key. Spreading never lets the pushed man inside the ring or the corridor on any key (contract 3 is Final; item 1 of "Open (round 4)" under N1 to N7).
+- **Named men.** A man who is a fact later (an engaged DL who becomes the tackler) shifts like anyone before his anchors. His anchors are still met exactly by the NM3 blend (N6).
+
+| # | Pass | Fail |
+|---|---|---|
+| EP-C1 | On ALL_FIXTURES, rated and unrated, every engaged pair keeps M6 contact (the distance it engaged at, within 0.3 yd) on every key from engage end to the release, or to the end of the settle for a pair still engaged at the whistle. N5's engaged mean is at most 3.0 yd/s. None of the 16 traced entries is reported. | One of the 16 still reported, or contact broken on any key. |
+| EP-C2 | Not weakened. A constructed play has the ring push the DL of an engaged pair by at least 0.5 yd. Over the push, the OL's displacement equals the DL's within 0.05 yd, and the OL moves at least 0.45 yd. The same case with the opponent left unshifted fails EP-C1. | The OL stays put, or the unshifted case passes. |
+| EP-C3 | Each covered push (ball ring, corridor, flight ring) acts on an engaged pair at least once in the sample or a constructed case. On every shifted pair, the ring, the corridor and the flight ring hold on every key (N6, A3, M5), and N1 and N2 report no entry for either man that they don't report with this ruling undone. The output lists any key where the ring, the caps and contact can't all hold, and any key where both men are pushed. | A push type never exercised, a ring or corridor breach, a new N1 or N2 entry, or no list. |
+| EP-C4 | N5's "nobody wins" holds on every shifted pair (mean axis offset within 0.15 yd of the designed drift). N7: two builds give identical keys. Every fact anchor is within 1e-6 yd (N6). | A pair drawn winning, nondeterminism, or a moved anchor. |
+
+Lead's call, 2026-11-29 (items 1 and 4 of "Settled" under the round 4 revision):
+- On a key where the ring, both caps and contact can't all hold, the ring wins first, then both caps, and contact gives way on that key only. EP-C1 doesn't count such a key as a contact failure if EP-C3 lists it, and contact must hold again on the next key that can hold all three.
+- When both men are pushed on one key, their offsets add, and each man stays within his own cap.
+
+| # | Pass | Fail |
+|---|---|---|
+| EP-C5 | In a constructed key where the ring and both caps leave no room for contact, the pushed man is outside the ring, both men are within their own caps, the key is listed by EP-C3, and contact holds again on the next key that allows it. In a constructed key where both men are pushed, each man's shift is the sum of the two offsets (within 0.05 yd), unless his cap stops it, and neither man is over his cap. | A ring breach, a man over his cap, contact lost on an unlisted key or past the next key that allows it, or offsets not added. |
+
 NM8. **The settle eases from the whistle speed.** Speed never rises in the settle and reaches 0.2 yd/s or less at its end. A defender comes to rest on the ring by decelerating into it, not by a placement. The sway amplitude fades to 0 over the settle, so the final frame (reduced motion, skip) is still. Final.
+
+**Revision 2026-11-29 (round 4, Joseph's ruling): for three kinds of mark the settle starts at the whistle.** Amends NM8 as built and "The settle at the whistle". Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. No new key.
+
+- **Problem (engineer's trace).** The build can start a mark's settle before the whistle: its slow-down window is at least `settleMs`, and twice `settleMs` for a lineman still fighting and for the incompletion's pass breaker. So they start slowing about 300 ms before the whistle, and their last keys fall under N5's 0.3 yd/s. On game plays, 27 QBs drop to 92 to 95% of keys moving after the throw for the same reason, under N5's 95%.
+- **Rule.** For these marks the settle starts at the whistle (`liveEnd`), and nothing slows them before it:
+  - an OL or DL still engaged at the whistle (paired as M6 pairs them, not yet released);
+  - the incompletion's pass breaker;
+  - the QB who threw, from the throw to the whistle, unless he is the engine's holder or tackler at the whistle.
+- Up to the whistle their keys are the live play's: the hand fight, the sway, the follow-through and the breaker's run. Every other mark keeps today's settle, including a fast mark who starts slowing before the whistle. NM8 as written already eases from the whistle speed, so this holds these three kinds of mark to NM8's text.
+- **N6.** N6's settle rules apply from the whistle, unchanged. Speed never rises (v_i ≤ v_{i−1} + 0.05 yd/s), and v ≤ 0.2 yd/s at `liveEnd` + `settleMs`. So the hand fight and the sway fade from the whistle and can't speed a lineman up in the settle, which was the reason for the early start. N2's slow-down limit holds in the settle too (see item 2 of "Open (round 4)" under N1 to N7).
+- **M7.** In a 300 ms settle that eases from whistle speed v to rest, a mark covers about v × 0.15 s. M7's 1.5 yd therefore holds for v up to about 10 yd/s. Engaged linemen fight at a mean of 0.8 to 3.0 yd/s (N5's bar), and from 3.0 yd/s the settle covers about 0.45 yd. The breaker's and the QB's whistle speeds are measured by WS-C3, not by this estimate. Holder, ball and tackler still don't move.
+- **States.** A lineman released before the whistle keeps today's settle. On a kneel or a spike nobody sways, as today. 2x halves the settle as today. Reduced motion and skip show the post-settle frame, which is still (NM8), at the new positions.
+
+| # | Pass | Fail |
+|---|---|---|
+| WS-C1 | On ALL_FIXTURES, rated and unrated, every mark of the three kinds has `settleFrom` equal to `liveEnd`. Every other mark's `settleFrom` is the same as with this ruling undone. | Earlier than the whistle for one of the three, or any other mark changed. |
+| WS-C2 | N5, with its bars and its window to the whistle unchanged, reports none of the entries traced to the early settle: the fighting linemen and the breaker on ALL_FIXTURES, and the 27 QBs on the game sample the engineer counted them in (the test uses that sample and names it). | One of those entries still reported. |
+| WS-C3 | For the three kinds of mark, N6's settle rows and M7 report no entry, rated and unrated. The test output reports how many reach the whistle above 0.7 × their own top, and the highest share. | An N6 or M7 entry, or the count not reported. |
+| WS-C4 | Outside the three kinds of mark, N1 to N7, M6 and M7 report no entry they don't report with this ruling undone. | A new entry. |
+
+Lead's call, 2026-11-29 (items 2 and 3 of "Settled" under the round 4 revision):
+- A breaker or QB faster than about 0.7 × his own top at the whistle starts his settle just early enough that his stop fits N2. It is the latest start that fits, and it applies only to him. In WS-C1, his `settleFrom` is that start, not `liveEnd`.
+- KR5 pairs keep today's behavior. WS-C1's "every other mark" includes them.
+
+| # | Pass | Fail |
+|---|---|---|
+| WS-C5 | For each breaker or QB whose `settleFrom` is before `liveEnd`, N2's slow-down limit holds over his settle, and with a start one key (25 ms) later it would not. Each such mark is listed with his whistle speed as a share of his own top. Every other mark of the three kinds has `settleFrom` equal to `liveEnd`. | An early start that isn't the latest that fits, an early start for anyone else of the three kinds, an N2 entry in his settle, or no list. |
 
 ### New `data/ui/motion.json` keys (designed starting values; schema change, NM-Open 2)
 
@@ -1301,6 +1351,21 @@ NM8. **The settle eases from the whistle speed.** Speed never rises in the settl
 Units: yd/s² for the accelerations, yards, and ms on the timeline clock. Under uniform live scaling (factor k), speeds and accelerations scale with top / k as today. Wobble and sway periods do not scale. The lateral acceleration values are designed, not looked up: [gap: primary source for NFL player lateral and braking acceleration]. `parseMotion` validates every key, rejects min > max, and rejects shares outside [0, 0.2].
 
 The acceptance multipliers below (1.15, 1.25, 1.5, 0.02, 0.3) are **test constants in this spec, not data**. Why: tuning data must never be able to loosen its own acceptance test.
+
+**Revision 2026-11-29 (round 4, Joseph's ruling): `natural.spread.reactionMs` goes from 25 to 50.** Amends the value in data/ui/motion.json. Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. It is a value change, not a schema change: `parseMotion` and the file's `version` (7) are untouched.
+
+- **Problem.** N3 is still red on two pairs: RUN XCB2/CB3 at 0.185 yd/s and KNEEL XDL2/DL3 at 0.117 yd/s, against a bar of 0.2. The engineer traces both to a reaction spread too small to separate men in one group.
+- **The change.** Each mark's own reaction (NM4) is his group's `reactionMs` + 50 × s″ instead of + 25 × s″. In a group of three, neighbours are 50 ms apart instead of 25. Ratings add to it as they do today.
+- **Reach.** It moves every mark. Everything that reads a mark's own `reactionMs` (R8's throw timing, the pursuit start, the stalk bound, M5's reachable set) reads the new value, on every play, rated and unrated.
+- **History.** The 2026-11-15 starting values above had 50. The file has held 25 (with `topShare` 0.025, `accelShare` 0.08 and `startMs` 10, also under the starting values). I found no logged reason for the 25. [gap: when and why the spread values were lowered]
+- N3's bar stays at 0.2 yd/s.
+
+| # | Pass | Fail |
+|---|---|---|
+| RS-C1 | data/ui/motion.json has `natural.spread.reactionMs` 50. No other key or the `version` changes. `parseMotion` accepts the file. | Another key changed, or the file rejected. |
+| RS-C2 | N3 passes at 0.2 yd/s on RUN XCB2/CB3 and KNEEL XDL2/DL3, with the test's rating table and with none. The test output prints both RMS values, and OCB1/CB3's on the two onside fixtures. | Either pair under 0.2, either way. |
+| RS-C3 | On ALL_FIXTURES, rated and unrated, N1, N2, N3 (any other pair), N4, N5, N6, M5, M6, M7 and R-C12 report no entry they don't report with the value at 25. | A new entry. |
+| RS-C4 | N7: two builds give identical keys. Each mark's own reaction is within 50 ms of his group's value (before ratings), no two marks in one group share it, and it is unchanged when only the target, the result or the end spot changes. | Nondeterminism, a tie, a value out of range, or a value that reads the result. |
 
 ### States
 
@@ -1370,6 +1435,47 @@ Not reached by this key, and still red under N3: RUN XCB2/CB3 at 0.185 (0.136 ra
 
 Also run N1 to N5 over 1,000 simulated plays in the heavy suite, and report the worst value and the share of passing marks in PERF.md. No pass bar is set there until the fixtures pass.
 
+**Revision 2026-11-29 (round 4, Joseph's ruling): what is left of N1 to N7, the order, and the baselines.** Joseph approved the lead's proposal of three display rulings on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. Each has its own block and criteria:
+- engaged pairs move together under a push, after NM7 (EP-C1 to EP-C5);
+- the settle starts at the whistle for engaged linemen, the pass breaker and the QB after the throw, after NM8 (WS-C1 to WS-C5);
+- `natural.spread.reactionMs` goes from 25 to 50, after the `natural` keys (RS-C1 to RS-C4).
+
+This answers the "Open, for the lead" above for RUN XCB2/CB3. Onside OCB1/CB3 (0.193) is not a target of any of the three and stays open. No bar in N1 to N7, M5, M6 or M7 moves.
+
+- **Order.** Each ruling is measured on its own, then all three together. A "no new entry" criterion compares against the same build with that one ruling undone, as KS-C3 does. The build order is the engineer's call.
+- **Done when.** N1 to N7 on ALL_FIXTURES no longer report the entries the engineer traced to these three causes (the 16 pushed-pair N5 engaged entries, the settle entries on fighting linemen and the breaker, the two N3 pairs), and report nothing new.
+
+Baselines that change. None is re-recorded in the round 4 build. They are re-recorded after a later merge. Until then the entries that change are listed as red with this revision cited, by ruling and count.
+
+| Test | Why it changes | When |
+|---|---|---|
+| KR8 (kr8-baseline.json, kr8-digest.ts) | Kick plays with no return: line pairs, the settle, every reaction | After the later merge, as KR8-R1's fifth group (see the round 4 note under KR8) |
+| The legacy pr-baseline digests (pr-baseline.json, player-reactions-legacy.spec) | Their key-for-key entries, rated and unrated | After the later merge |
+| TM-C8 and TM-C12 (docs/specs/m2-tackler-merged.md) | TM-C12 reads the recaptured pr-baseline.json key for key. TM-C8's frames up to E and its clamped-play counts move with the keys | After the same merge, with pr-baseline.json |
+
+player-reactions-standing's `S_BAR` counts are bars, not baselines, and stay. If a ruling raises one, the engineer reports it to the lead.
+
+| # | Pass | Fail |
+|---|---|---|
+| BL-C1 | Before any recapture, one run lists every changed entry in kr8-baseline.json and pr-baseline.json and gives each to one ruling, by undoing the rulings one at a time. The count per ruling is reported. | An entry no ruling explains, or no list. |
+| BL-C2 | In the round 4 build no baseline file is re-recorded and no test bar changes. | A recapture before the merge, or a bar moved. |
+
+Locked: the three rulings as worded, contract 3's ring and corridor (Final), and every N1 to N7, M5, M6 and M7 bar. Locked by the lead's call (2026-11-29): the five answers under "Settled" below, including no further raise of the `reactionMs` spread. Likely to change: whatever follows if RS-C2 misses, which needs a new ruling.
+
+Open (round 4):
+1. **Ring, caps and contact on one key (lead).** If the ring, both men's caps and contact can't all hold on one key for a shifted pair, the ring wins, because contract 3 is Final. Which of contact and the cap gives way is open. The engineer's trace shows no such key. EP-C3 reports any.
+2. **A fast breaker or QB at the whistle (lead).** An eased stop in 300 ms from whistle speed v has a peak slow-down of about 5 × v per second. N2 allows 1.25 × top / `decelMs`, which is 3.57 × top per second at `decelMs` 350. So N2 holds in a settle that starts at the whistle only while v is at most about 0.7 × his own top. Engaged linemen are well under that. The breaker and the QB are not measured. Open: what a mark of the three kinds over 0.7 × top at the whistle does. WS-C3 reports the count.
+3. **Kickoff return block pairs (lead).** Ruling 1 names OL/DL pairs, and ruling 2 names engaged linemen. KR5 pairs keep today's push handling and today's settle. Open: whether either ruling extends to them.
+4. **Both men of a pair pushed on one key (lead).** Contract 3 pushes defenders only, but the build has pushed offense marks under the flight ring (COMPLETE OL5, the 2026-11-15 findings in NM-Open 4). Which offset the pair takes is open. EP-C3 reports any such key.
+5. **If 50 ms doesn't clear N3 on RUN or KNEEL (lead).** No further raise and no change to N3's 0.2 bar without a new ruling.
+
+Settled (lead's call, 2026-11-29; docs/DECISIONS.md, "CI motion rulings, round 4"):
+1. The ring wins first, then both men's caps. Contact gives way on that key only. EP-C1 and EP-C3 read this way (see the note after EP-C4).
+2. A breaker or QB faster than about 0.7 × his own top at the whistle starts his settle just early enough that his stop fits N2. It is the latest start that fits, and it applies only to him. Every other mark of the three kinds starts at the whistle. WS-C1 reads this way (see the note after WS-C4).
+3. KR5 pairs keep today's behavior: today's push handling and today's settle.
+4. When both men of a pair are pushed on one key, their offsets add, and each man stays within his own cap.
+5. If 50 doesn't clear N3, that is reported. There is no further raise. RS-C2 stays a fail in that case, and N3's bar stays at 0.2.
+
 Existing tests that change, none weakened:
 - Every "top" in M2, R-C5, R-C6, R-C7, R-C8 and R-C10 becomes the mark's own top.
 - R-C5's "speed above 0" window is unaffected, because sway only raises speed.
@@ -1436,6 +1542,8 @@ So KR8 is re-recorded for the 88 deliberate entries. The 6 tackler entries are r
 |---|---|---|
 | KR8-R1 | One recapture, by a person, as kr8-digest.ts requires, on code whose only differences from the 2026-11-15 capture are the documented changes above. Before it, a run lists every changed entry. Each one is in the 67 `drive()` entries, the 21 KO_OOB entries, the 6 tackler entries or (if landed) the onside entries, and the counts match. | An entry in none of the groups, or a different count. |
 | KR8-R2 | After the recapture, KR8 passes on the new baseline. The 6 tackler entries are either in it with K4 settled, or still listed as red with K4 cited. KR8's own rule (keys identical for touchbacks, fair catches, kicks out of bounds, onside kicks and every punt) is unchanged. | KR8 red for any other entry, or the 6 taken in before K4. |
+
+**Revision 2026-11-29 (round 4): more KR8 entries change, and they are recaptured after a later merge.** Any of the three round 4 rulings (engaged pairs move together, the settle at the whistle, `natural.spread.reactionMs` 50; see the round 4 revision under N1 to N7) can change the keys of a kick play with no return. Their entries are a fifth group for KR8-R1, listed by ruling and count (BL-C1). KR8 is not re-recorded in the round 4 build. It is re-recorded after a later merge, in the one recapture KR8-R1 describes. Until then its round 4 entries are listed as red with this revision cited. KR8's own rule is unchanged.
 
 **States that are reachable.**
 - A long return or a return touchdown: live time may exceed the live cap (7.0 s then, 14 s since 2026-11-16). Uniform scaling applies as it does today, and KR runs on the scaled clock.
