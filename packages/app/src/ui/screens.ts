@@ -2,7 +2,9 @@
 // view draws the body; these rows are the screen's choices, so one test can count every screen
 // against the seven-choice cap (spec F3). A scrollable table counts as one choice (lead).
 
+import type { SavePeek } from "../engine/protocol";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
+import { clockText, periodText } from "./text";
 
 export interface ScreenRow {
   /** The key that picks it: "1".."7", "T", "Esc", "Space", "Enter", "Left", "Right". */
@@ -11,6 +13,11 @@ export interface ScreenRow {
   readonly on: boolean;
   readonly reason?: string;
   readonly note?: string;
+  /**
+   * The two team swatches of a mini bug note (Continue on the main menu, booth spec Decision 10):
+   * the note's first group takes the away fill, its second the home fill.
+   */
+  readonly swatches?: { readonly away: string; readonly home: string };
   readonly action: string;
 }
 
@@ -35,20 +42,34 @@ export function pickRow(model: ScreenModel | null | undefined, key: string): Scr
 }
 
 /**
+ * Continue's mini bug note (docs/specs/m2-main-menu-booth.md, Decision 10): the away nickname and
+ * score, the home nickname and score, then the bug's own game segment: the period and clock,
+ * "Final", or "Coin toss" before the opening toss is settled. "Lanterns 7, Herons 10, 2nd 14:53".
+ * `teamsOnly` leaves the score and clock out (Open 2's fallback).
+ */
+export function continueNote(p: SavePeek, teamsOnly = false): string {
+  if (teamsOnly) return `${p.away.nickname}, ${p.home.nickname}`;
+  return [`${p.away.nickname} ${p.score.away}`, `${p.home.nickname} ${p.score.home}`, p.started === false ? "Coin toss" : p.final ? "Final" : `${periodText(p.period, p.regulation)} ${clockText(p.clock)}`].join(", ");
+}
+
+/**
  * The main menu (docs/specs/m2-main-menu.md, decision 3): Quick play, Continue, Settings, Controls.
  * Quick play starts a random matchup at once; the pregame screen is out of the flow for now.
  * Continue is off while the save check runs ("checking"), with no save, or with storage blocked.
+ * With a save the worker could read, Continue carries `continueNote` and the two team `swatches`
+ * (booth spec Decision 10); otherwise it has no note.
  */
-export function titleScreen(o: { readonly hasSave: boolean; readonly storage: boolean; readonly checking?: boolean }): ScreenModel {
+export function titleScreen(o: { readonly hasSave: boolean; readonly storage: boolean; readonly checking?: boolean; readonly continueNote?: string; readonly swatches?: { readonly away: string; readonly home: string } }): ScreenModel {
   const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : "no saved game";
   const can = o.hasSave && o.storage && o.checking !== true;
+  const note = o.continueNote === undefined || o.continueNote === "" ? {} : { note: o.continueNote, ...(o.swatches === undefined ? {} : { swatches: o.swatches }) };
   return {
     id: "title",
     title: "Clipboard Football",
     // A new game replaces the autosave: say so once, as a note, not a confirm step (usability pass U9).
     rows: [
       row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: "replaces your saved game" } : {}),
-      can ? row("2", "Continue", "continue") : row("2", "Continue", "continue", { on: false, reason }),
+      can ? row("2", "Continue", "continue", note) : row("2", "Continue", "continue", { on: false, reason }),
       row("3", "Settings", "settings"),
       row("4", "Controls", "controls"),
     ],

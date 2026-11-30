@@ -6,10 +6,11 @@
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
-import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFade, RING_GAP, type MarkPx, type P } from "./marks";
+import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFade, RING_GAP, type MarkPx, type P, type PathPrim } from "./marks";
 import type { LabelContent } from "./screens";
 import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, type Banner, type Moment } from "./moments";
-import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
+import { abbrev } from "./text";
+import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, matchupInk, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -43,6 +44,34 @@ export interface FieldScene {
   readonly homeName?: string;
   /** field.downTag: the bug's down block text for the play ("3rd & 4"); absent or empty: no tag. */
   readonly downTag?: string;
+  /**
+   * The line of scrimmage and the first-down line (absent or true: drawn). False on the main menu,
+   * which has no game state to show (docs/specs/m2-main-menu-booth.md, Decision 5).
+   */
+  readonly lines?: boolean;
+}
+
+/** A team as a scene needs it: its league index (its colors) and nickname. */
+export interface SceneTeam {
+  readonly index: number;
+  readonly nickname: string;
+}
+
+/**
+ * The field's scene with `possession` attacking up, for the game and the main menu alike: the end
+ * zone names (bottom the team with the ball, top the other), and with a matchup its end zone colors,
+ * the home name at midfield (team.<id>.abbrev, whatever the possession) and the marks' ink, all from
+ * matchupInk. No matchup: no colors, no home name, empty names.
+ */
+export function teamScene(teams: { readonly away: SceneTeam; readonly home: SceneTeam } | null, possession: "home" | "away", base: Omit<FieldScene, "bottomName" | "topName" | "endZones" | "ink" | "homeName">): FieldScene {
+  const other = possession === "home" ? "away" : "home";
+  const named: FieldScene = { ...base, bottomName: teams === null ? "" : teams[possession].nickname, topName: teams === null ? "" : teams[other].nickname };
+  if (teams === null) return named;
+  // The matchup's two slots color the marks, paths and end zones (DESIGN.md Team colors).
+  const inks = matchupInk(teams.away.index, teams.home.index);
+  const own = inks[possession];
+  const opp = inks[other];
+  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring }, X: { fill: opp.fill, ring: opp.ring } } };
 }
 
 export interface FrameOpts {
@@ -81,6 +110,13 @@ export interface View {
   readonly height: number;
   readonly cameraY: number;
   readonly markPx: number;
+  /**
+   * The field turned a quarter on the canvas (main menu only, booth spec Decision 5): 90 puts the
+   * offense's end zone on the left, attacking right; -90 attacking left. Absent or 0: the portrait
+   * field, painted exactly as before. Under a turn, `width` and `height` are the canvas box and
+   * everything else (s, ox, columnWidth, cameraY) is in the field's own portrait frame.
+   */
+  readonly turn?: 0 | 90 | -90;
 }
 
 export function viewOf(l: Layout, cameraY: number): View {
@@ -93,6 +129,49 @@ const Y = (v: View, y: number): number => (v.cameraY - y) * v.s;
 export const TRAIL_ALPHA_STEPS = 10;
 /** A 1 px line's coordinate on a half pixel, so it stays sharp. */
 const crisp = (p: number): number => Math.round(p - 0.5) + 0.5;
+
+/** A turned view's portrait frame: the same field with the canvas box's width and height swapped. */
+function portraitView(v: View): View {
+  return { s: v.s, ox: v.ox, width: v.height, columnWidth: v.columnWidth, height: v.width, cameraY: v.cameraY, markPx: v.markPx };
+}
+
+/** Where a field point (x across, y downfield, yards) lands on the canvas, for any turn. */
+export function fieldPoint(v: View, x: number, y: number): P {
+  const px = X(v, x);
+  const py = Y(v, y);
+  if (v.turn === 90) return { x: v.width - py, y: px };
+  if (v.turn === -90) return { x: py, y: v.height - px };
+  return { x: px, y: py };
+}
+
+/**
+ * Paints in the field's portrait frame on a turned canvas: the canvas transform turns everything a
+ * quarter (90: the portrait field's top to the right), so marks, paths and lines are the game's own
+ * drawing. Canvas shadows ignore the transform, so shadow.mark still falls down the screen. Text that
+ * must read upright turns back on its own (turnedText). No turn: `paint` gets `v` untouched.
+ */
+export function withTurn(g: CanvasRenderingContext2D, v: View, paint: (pv: View) => void): void {
+  const turn = v.turn ?? 0;
+  if (turn === 0) {
+    paint(v);
+    return;
+  }
+  g.save();
+  if (turn === 90) g.translate(v.width, 0);
+  else g.translate(0, v.height);
+  g.rotate((turn * Math.PI) / 180);
+  paint(portraitView(v));
+  g.restore();
+}
+
+/** Text at (x, y) of the turned portrait frame, reading at `screenDeg` on the screen (0 upright), drawn `dy` down its own frame. */
+function turnedText(g: CanvasRenderingContext2D, text: string, x: number, y: number, turn: number, screenDeg: number, dy: number): void {
+  g.save();
+  g.translate(x, y);
+  g.rotate(((screenDeg - turn) * Math.PI) / 180);
+  g.fillText(text, 0, dy);
+  g.restore();
+}
 
 function shadow(g: CanvasRenderingContext2D, s: CanvasShadow): void {
   g.shadowColor = s.color;
@@ -149,6 +228,18 @@ export const yardNumberPx = (s: number): number => Math.round(Math.max(PAINT.num
  */
 export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScene, textScale: number): void {
   void textScale;
+  const turn = v.turn ?? 0;
+  if (turn === 0) paintField(g, v, scene, 0);
+  else withTurn(g, v, (pv) => paintField(g, pv, scene, turn));
+}
+
+/**
+ * drawField in the portrait frame. `turn` (the canvas's quarter turn, 0 for the game) only changes
+ * how text sits (booth spec Decision 5): under a turn the yard numbers and the midfield name read
+ * upright on the screen, each yard line breaks for the number's height plus 6 px, and each end zone
+ * name runs along its end zone with its baseline toward the goal line.
+ */
+function paintField(g: CanvasRenderingContext2D, v: View, scene: FieldScene, turn: number): void {
   const ez = scene.endZoneYards;
   const W = FIELD_WIDTH_YARDS * v.s;
   // Transparent outside the column: the stage shows from CSS. The column casts no shadow: the
@@ -176,7 +267,8 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
     g.fillStyle = COLOR.midfieldPaint;
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.fillText(text, X(v, MID_X), Y(v, 50) + (px * CAP_HEIGHT_EM) / 2);
+    if (turn === 0) g.fillText(text, X(v, MID_X), Y(v, 50) + (px * CAP_HEIGHT_EM) / 2);
+    else turnedText(g, text, X(v, MID_X), Y(v, 50), turn, 0, (px * CAP_HEIGHT_EM) / 2);
     setSpacing(g, 0);
   }
   // Hash marks: a 1-yard tick each yard, two columns at the NFL hash positions.
@@ -200,14 +292,17 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
   const lineW = yardLinePx(v.s);
   g.font = `700 ${numberPx}px ${FONT_DISPLAY}`;
   g.textAlign = "center";
-  g.textBaseline = "middle";
+  // Turned, the digits are centered on their line by their cap height (alphabetic, half a cap down).
+  g.textBaseline = turn === 0 ? "middle" : "alphabetic";
   g.strokeStyle = COLOR.line;
   g.fillStyle = COLOR.line;
+  const numberCap = numberPx * CAP_HEIGHT_EM;
   for (let y = 0; y <= 100; y += 5) {
     const goal = y === 0 || y === 100;
     const numbered = y % 10 === 0 && !goal;
     const label = String(y <= 50 ? y : 100 - y);
-    const gap = numbered ? g.measureText(label).width + 6 : 0;
+    // The break runs along the line: the number's width, or turned, its height (upright on the screen).
+    const gap = numbered ? (turn === 0 ? g.measureText(label).width : numberCap) + 6 : 0;
     // A 1 px line on a half pixel stays sharp; even widths sit on whole pixels.
     const ly = goal ? Y(v, y) : lineW % 2 === 0 ? Math.round(Y(v, y)) : crisp(Y(v, y));
     g.lineWidth = goal ? goalLinePx(v.s) : lineW;
@@ -225,7 +320,11 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
       g.lineTo(X(v, FIELD_WIDTH_YARDS), ly);
     }
     g.stroke();
-    if (numbered) for (const nx of [PAINT.numberInsetYards, FIELD_WIDTH_YARDS - PAINT.numberInsetYards]) g.fillText(label, X(v, nx), Y(v, y));
+    if (numbered)
+      for (const nx of [PAINT.numberInsetYards, FIELD_WIDTH_YARDS - PAINT.numberInsetYards]) {
+        if (turn === 0) g.fillText(label, X(v, nx), Y(v, y));
+        else turnedText(g, label, X(v, nx), Y(v, y), turn, 0, numberCap / 2);
+      }
   }
   // Boundary: a color.line band outside the sidelines and end lines, its inner edge on the line,
   // drawn inside the margin (a stroke centered half its width outside the field's rectangle).
@@ -267,14 +366,21 @@ export function drawField(g: CanvasRenderingContext2D, v: View, scene: FieldScen
     const text = name.toUpperCase();
     const px = Math.max(ENDZONE.minPx, fitDisplayPx(g, text, ENDZONE.capYards * v.s, ENDZONE.widthShare * W, ENDZONE.spacingEm));
     if (px === ENDZONE.minPx) setDisplay(g, px, ENDZONE.spacingEm);
-    g.fillText(text, X(v, MID_X), Y(v, cy) + (px * CAP_HEIGHT_EM) / 2);
+    if (turn === 0) g.fillText(text, X(v, MID_X), Y(v, cy) + (px * CAP_HEIGHT_EM) / 2);
+    else {
+      // Turned: the end zone on the screen's left reads bottom to top, the right one top to bottom.
+      const onLeft = (turn === 90) === cy < 0;
+      turnedText(g, text, X(v, MID_X), Y(v, cy), turn, onLeft ? -90 : 90, (px * CAP_HEIGHT_EM) / 2);
+    }
   }
   setSpacing(g, 0);
   g.textBaseline = "middle";
-  // field.scrimmageLine: solid color.los (white) 3 px over a 5 px outlineDark casing (1 px each side), round caps.
-  casedLine(g, v, scene.los, COLOR.los);
-  // First-down line: solid signal 3 px over a 5 px outlineDark casing (1 px each side), round caps.
-  if (scene.firstDown !== null && scene.firstDown < 100) casedLine(g, v, scene.firstDown, COLOR.signal);
+  if (scene.lines !== false) {
+    // field.scrimmageLine: solid color.los (white) 3 px over a 5 px outlineDark casing (1 px each side), round caps.
+    casedLine(g, v, scene.los, COLOR.los);
+    // First-down line: solid signal 3 px over a 5 px outlineDark casing (1 px each side), round caps.
+    if (scene.firstDown !== null && scene.firstDown < 100) casedLine(g, v, scene.firstDown, COLOR.signal);
+  }
   g.lineCap = "butt";
 }
 
@@ -622,6 +728,39 @@ export function markPositions(v: View, tl: Timeline, t: number): { id: string; x
 }
 
 
+/**
+ * Paths in path style (DESIGN.md Marks, Paths), from pathPrimitives or the splash: each over its
+ * ring, offense 3 over 5.5 px, defense 2 over 4 px, with its end cap (arrowhead, block tick or dot).
+ * Preview art (`faint`) draws at `routeAlpha` times its fade; everything at `alpha` (the main menu
+ * loop's fade, 1 in a game). Kick trail pieces are drawn elsewhere.
+ */
+export function drawPaths(g: CanvasRenderingContext2D, v: View, prims: readonly PathPrim[], ink: FieldInk, routeAlpha: number, alpha = 1): void {
+  for (const p of prims) {
+    if (p.trail === true) continue;
+    g.globalAlpha = alpha * (p.faint ? routeAlpha * p.fade : 1);
+    const a = p.points[p.points.length - 2];
+    const b = p.points[p.points.length - 1];
+    inked(g, ink, p.side, p.side === "O" ? PATH.offense : PATH.defense, () => {
+      polyline(g, v, p.points);
+      if (a !== undefined && b !== undefined) {
+        if (p.end === "block") blockTick(g, v, a, b);
+        else if (p.end === "arrow") arrowhead(g, v, a, b);
+      }
+    });
+    if (p.end === "dot" && b !== undefined) endDot(g, ink[p.side], X(v, b.x), Y(v, b.y));
+    g.globalAlpha = 1;
+  }
+}
+
+/** path.ball: the ball's flight from `a` to `b`, dotted color.line 2 px (dash 2, gap 5); the caller sets round caps. */
+export function drawBallFlight(g: CanvasRenderingContext2D, v: View, a: P, b: P): void {
+  g.strokeStyle = COLOR.line;
+  g.lineWidth = 2;
+  g.setLineDash([2, 5]);
+  polyline(g, v, [a, b]);
+  g.setLineDash([]);
+}
+
 /** One frame of the timeline at time t (ms at 1x). */
 export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts): void {
   const ink = o.ink ?? NEUTRAL_INK;
@@ -681,21 +820,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     });
     g.globalAlpha = 1;
   }
-  for (const p of prims) {
-    if (p.trail === true) continue;
-    g.globalAlpha = p.faint ? o.routeAlpha * p.fade : 1;
-    const a = p.points[p.points.length - 2];
-    const b = p.points[p.points.length - 1];
-    inked(g, ink, p.side, p.side === "O" ? PATH.offense : PATH.defense, () => {
-      polyline(g, v, p.points);
-      if (a !== undefined && b !== undefined) {
-        if (p.end === "block") blockTick(g, v, a, b);
-        else if (p.end === "arrow") arrowhead(g, v, a, b);
-      }
-    });
-    if (p.end === "dot" && b !== undefined) endDot(g, ink[p.side], X(v, b.x), Y(v, b.y));
-    g.globalAlpha = 1;
-  }
+  drawPaths(g, v, prims, ink, o.routeAlpha);
   // The ball's flight, dotted white, round caps: the only dotted line on the field.
   g.lineCap = "round";
   for (const p of tl.paths) {
@@ -704,11 +829,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const b = p.points[p.points.length - 1];
     if (a === undefined || b === undefined) continue;
     const f = Math.min(1, (t - p.start) / Math.max(1, p.end - p.start));
-    g.strokeStyle = COLOR.line;
-    g.lineWidth = 2;
-    g.setLineDash([2, 5]);
-    polyline(g, v, [a, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }]);
-    g.setLineDash([]);
+    drawBallFlight(g, v, a, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
   }
   // fx.carrierTrail: above the paths, under every mark, label and the ball; live play only.
   if (o.live !== undefined) {

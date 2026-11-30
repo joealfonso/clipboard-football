@@ -25,7 +25,7 @@ import {
   type LeagueTeam,
   type Session as EngineSession,
 } from "@clipboard-football/sim";
-import type { FromWorker, Matchup, OpenDrive, TeamSummary, ToWorker, UiData } from "./protocol";
+import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, RatingRanks, Team } from "./types";
 
 export const DEFAULT_LEAGUE_SEED = 2026;
@@ -218,6 +218,40 @@ export class Session {
     return { setup, matchup: this.matchupFor(leagueSeed, seed, gameType), human, session, reported: 0 };
   }
 
+  /**
+   * What a save holds, for the main menu (booth spec Decision 11): checkSave, then a throwaway game
+   * replayed from its log (begin), never this.game. The score, period and clock are the ones the
+   * score bug shows on resuming it (the request's state over the committed state); before the
+   * opening toss is settled, `started: false` and 0 to 0 (the bug says "Coin toss"). Null when the
+   * save is older or damaged or the log doesn't replay.
+   */
+  private peek(v: unknown): SavePeek | null {
+    const checked = checkSave(v, this.p.dataHash, this.p.codeHash);
+    if (!checked.ok) return null;
+    const s = checked.save;
+    let g: Game;
+    try {
+      g = this.begin(s.leagueSeed, s.seed, s.human, s.gameType, s.log);
+    } catch {
+      return null;
+    }
+    const rules = this.p.data.engine.rules.game;
+    const run = g.session.run;
+    const st = run === null ? null : { ...run.state, ...(g.session.request?.state ?? {}) };
+    const team = (t: TeamSummary): SavePeek["away"] => ({ index: t.index, nickname: t.nickname });
+    return {
+      away: team(g.matchup.away),
+      home: team(g.matchup.home),
+      human: s.human,
+      score: { away: st?.score.away ?? 0, home: st?.score.home ?? 0 },
+      period: st?.period ?? 1,
+      clock: st?.clock ?? rules.periodSeconds,
+      final: st?.phase === "final",
+      started: st !== null,
+      regulation: rules.regulationPeriods,
+    };
+  }
+
   private simError(e: unknown): void {
     const known = e instanceof GameRuleError || e instanceof GameLoopError || e instanceof EngineError;
     const err = e as Error;
@@ -267,6 +301,9 @@ export class Session {
           this.step(g, true);
           return;
         }
+        case "peekSave":
+          this.send({ t: "savePeek", peek: this.peek(m.save) });
+          return;
         case "answer": {
           const g = this.game;
           if (g === null) return this.send({ t: "answerError", code: "noRequest", message: "no game" });

@@ -37,7 +37,7 @@ Main menu slots (approved 2026-11-15, art-director; DESIGN.md Main menu, docs/sp
 | `menu.frame` | The full-window navy menu frame and its content width | not built (CSS, designed in-repo) | to log at intake | to log at intake | 2026-11-15 |
 | `menu.wordmark` | The game name in `font.display` caps on the main menu; live text, depends on the `font.display` intake row below | not built | to log at intake (font license from the `font.display` row) | to log at intake | 2026-11-15 |
 | `menu.rule` | The 2 px gold rule under the main menu wordmark (main menu only, not under other screen titles) | not built (CSS, designed in-repo) | to log at intake | to log at intake | 2026-11-15 |
-| `menu.splashArt` | The static play diagram on the main menu (Shotgun play action against Nickel Cover 3, drawn by the field code from data/ui/templates.json) | not built | to log at intake | to log at intake | 2026-11-15 |
+| `menu.splashArt` | The main menu's field, "From the Booth" (docs/specs/m2-main-menu-booth.md, 2026-11-29): the game's own field turned a quarter (field.ts drawField with `turn`), the saved game's teams in their end zones or a neutral field, and a generated play from the play-card templates drawn on by progress (splash.ts, splashSim.ts); the still frame is Shotgun play action against Nickel Cover 3 at the set | built in code, no image asset (designed in-repo) | to log at intake | to log at intake | 2026-11-15 |
 
 Planned for intake (proposed 2026-11-14, art-director):
 

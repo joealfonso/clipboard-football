@@ -8,13 +8,13 @@ import type { BoxScore, TeamBox } from "@clipboard-football/sim";
 import type { SaveData } from "../engine/session";
 import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
-import type { FromWorker, Matchup, OpenDrive, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
+import type { FromWorker, Matchup, OpenDrive, SavePeek, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
 import { pendingKey, pendingPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
-import { drawField, drawFrame, markPositions, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
+import { drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
 import { BOARD, boardLayout, callCardFit, callingCardBox, layoutFor, playStage, type BoardLayout, type Layout } from "./layout";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
@@ -30,6 +30,7 @@ import {
   UNITS,
   boxScreen,
   cardScreen,
+  continueNote,
   controlsScreen,
   detailsScreen,
   endScreen,
@@ -53,7 +54,6 @@ import {
 import { DEFAULT_SETTINGS, bumpLog, deleteSave, loadSettings, readSave, saveSettings, setSaveAside, storageAvailable, writeSave, type Settings } from "./storage";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
-  abbrev,
   callsLine,
   callsParts,
   catalogLabels,
@@ -94,7 +94,7 @@ import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
 import { Flights, resume } from "./flights";
 import { whenCanvasFontsReady } from "./fonts";
-import { artShown, splashFrame, SplashLoop } from "./splash";
+import { MENU_LAYOUT, menuLayout, menuScene, PEEK_WAIT_MS, PEEK_TEAMS_ONLY, splashFrame, SplashLoop } from "./splash";
 import type { SplashCall } from "./splashSim";
 
 /** Menu-mode screens with rows only: the frame is at most 640 px wide (main menu spec). */
@@ -211,6 +211,21 @@ function keyHint(key: string, label: string, value?: string): HTMLElement {
   return h("span", { class: "chip" }, h("kbd", {}, key), h("span", { class: "chip-label" }, label), value === undefined ? null : h("span", { class: "chip-value" }, value));
 }
 
+/**
+ * Continue's mini bug note (booth spec Decision 10): "swatch Lanterns 7, swatch Herons 10, 2nd 14:53",
+ * each group kept on one line (the note wraps between groups), the swatches aria-hidden. type.note in
+ * chalk at rest and selected: it states facts.
+ */
+function bugNote(text: string, sw: { readonly away: string; readonly home: string }): HTMLElement {
+  const parts = text.split(", ");
+  const el = h("span", { class: "note bug-note" });
+  parts.forEach((p, i) => {
+    if (i > 0) el.append(" ");
+    el.append(h("span", { class: "bug-group" }, i === 0 ? swatch(sw.away) : i === 1 ? swatch(sw.home) : null, i < parts.length - 1 ? `${p},` : p));
+  });
+  return el;
+}
+
 /** Runs a one-shot CSS entrance again (the class is removed, the style flushed, the class put back). */
 function restartAnimation(el: HTMLElement, cls: string): void {
   el.classList.remove(cls);
@@ -256,6 +271,19 @@ export class App {
   private menuArtKey = "";
   private readonly splashLoop = new SplashLoop();
   private readonly canvas2d: boolean;
+  /**
+   * What the stored save holds (the worker's savePeek, booth spec Decision 11): undefined while the
+   * answer is awaited, null when the save can't be read (or there is none).
+   */
+  private peek: SavePeek | null | undefined = undefined;
+  /** The menu has waited PEEK_WAIT_MS for the peek and starts its loop neutral (Decision 12). */
+  private peekWaitOver = false;
+  /** The latest wait's id, so an older wait's timer can't end a newer one. */
+  private peekWaitId = 0;
+  /** The main menu band's height at its last build, CSS px (menuLayout's input). */
+  private bandHeight = 0;
+  /** The main menu field's width from menuLayout at the last build, or null: hidden. */
+  private menuFieldWidth: number | null = null;
   private storageWarning: string | null = null;
   private leagueSeed = 2026;
   private seed = randomSeed();
@@ -398,7 +426,12 @@ export class App {
     void storageAvailable().then(async (ok) => {
       this.storage = ok;
       if (!ok) this.storageWarning = STORAGE_BLOCKED;
-      else this.hasSave = (await readSave().catch(() => undefined)) !== undefined;
+      else {
+        const save = await readSave().catch(() => undefined);
+        this.hasSave = save !== undefined;
+        // The main menu's Continue note and field: ask the worker what the save holds.
+        if (save !== undefined) this.askPeek(save);
+      }
       this.checking = false;
       this.render();
     });
@@ -414,6 +447,58 @@ export class App {
   }
 
   // ------------------------------------------------------------ worker
+
+  /** Asks the worker what a save holds (read only; booth spec Decision 11). */
+  private askPeek(save: unknown): void {
+    this.peek = undefined;
+    this.peekWaitOver = false;
+    this.peekWaitId = (this.peekWaitId ?? 0) + 1;
+    if (this.ui !== null) this.armPeekWait();
+    this.client.send({ t: "peekSave", save });
+  }
+
+  /** The menu waits PEEK_WAIT_MS for the peek before its loop starts neutral (Decision 12). */
+  private armPeekWait(): void {
+    const id = (this.peekWaitId = (this.peekWaitId ?? 0) + 1);
+    this.peekWaitOver = false;
+    window.setTimeout(() => {
+      if (id !== this.peekWaitId) return;
+      this.peekWaitOver = true;
+      if (this.peek === undefined && this.game === null) this.render();
+    }, PEEK_WAIT_MS);
+  }
+
+  /**
+   * Back on the main menu after a game: the stored save may be another game now, so it is read and
+   * peeked again. `running`: the menu's loop is already running (a first save landed after quitting),
+   * so it keeps running and the teams reach it at its next boundary (Decision 12).
+   */
+  private peekStored(running = false): void {
+    if (!this.storage) return;
+    this.peek = undefined;
+    this.peekWaitOver = running;
+    this.peekWaitId = (this.peekWaitId ?? 0) + 1;
+    void readSave()
+      .then((save) => {
+        if (save === undefined) this.peek = null;
+        else {
+          this.askPeek(save);
+          if (running) {
+            this.peekWaitId = (this.peekWaitId ?? 0) + 1;
+            this.peekWaitOver = true;
+          }
+        }
+      })
+      .catch(() => (this.peek = null))
+      .then(() => this.render());
+  }
+
+  /** Whether the main menu knows which teams its field shows: no save, a peek answered, or the wait over (Decision 12). */
+  private menuSettled(): boolean {
+    if (this.checking) return false;
+    if (!this.hasSave) return true;
+    return this.peek !== undefined || this.peekWaitOver === true;
+  }
 
   private onWorker(m: FromWorker): void {
     switch (m.t) {
@@ -438,6 +523,12 @@ export class App {
         for (const s of m.ui.catalog.screens) if (s.id === "offense.pass") for (const c of s.choices) this.labels[c.id] = `${c.label} pass`;
         this.loading = null;
         this.stack = [{ id: "title" }];
+        // A save peek asked before the data loaded is answered now; the menu waits for it at most 1 s.
+        if (this.peek === undefined) this.armPeekWait();
+        this.render();
+        return;
+      case "savePeek":
+        this.peek = m.peek;
         this.render();
         return;
       case "dataError":
@@ -550,17 +641,9 @@ export class App {
 
   /** The field's scene; `downTag` is the bug's down block text for a play's set phase (field.downTag). */
   private sceneFor(possession: Team, los: number, firstDown: number | null, downTag?: string): FieldScene {
-    const g = this.game;
-    const m = g?.matchup ?? this.matchup;
-    const name = (t: Team): string => (m === null || m === undefined ? "" : m[t].nickname);
-    const base = { los, firstDown, bottomName: name(possession), topName: name(other(possession)), endZoneYards: this.ui?.rules.field.endZoneYards ?? 10, ...(downTag === undefined ? {} : { downTag }) };
-    if (m === null || m === undefined) return base;
-    // The matchup's two slots color the marks, paths and end zones (DESIGN.md Team colors).
-    const inks = this.inks(m);
-    const own = inks[possession];
-    const opp = inks[other(possession)];
-    // field.midfield: the home team's name (team.<id>.abbrev, the nickname in caps), whatever the possession.
-    return { ...base, homeName: abbrev(m.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring }, X: { fill: opp.fill, ring: opp.ring } } };
+    const m = this.game?.matchup ?? this.matchup;
+    // One rule for the game's field and the main menu's (teamScene).
+    return teamScene(m ?? null, possession, { los, firstDown, endZoneYards: this.ui?.rules.field.endZoneYards ?? 10, ...(downTag === undefined ? {} : { downTag }) });
   }
 
   /** Each team's field colors in this matchup (the slots matchupSwatches resolves). */
@@ -958,8 +1041,9 @@ export class App {
           this.storageWarning = null;
           this.renderStatus();
         }
-        // Back on the main menu before this write landed: Continue turns on (and takes the highlight).
-        if (first && this.game === null && this.top()?.id === "title") this.render();
+        // Back on the main menu before this write landed: Continue turns on (and takes the highlight),
+        // and the menu peeks the save it now has, for the note and the field's teams.
+        if (first && this.game === null && this.top()?.id === "title") this.peekStored(true);
       })
       .catch(() => {
         // Quota or a denied write: say so, retry at the next dead ball, never block play.
@@ -1353,6 +1437,7 @@ export class App {
         this.stack = [{ id: "title" }];
         this.autoHighlight = true;
         this.root.live.textContent = this.hasSave && !this.saveFailed && this.storageWarning === null ? "Main menu. Your game is saved." : "Main menu.";
+        this.peekStored();
         this.render();
         return;
       case "pause":
@@ -1841,7 +1926,7 @@ export class App {
     if (top === undefined) return null;
     switch (top.id) {
       case "title":
-        return titleScreen({ hasSave: this.hasSave, storage: this.storage, checking: this.checking });
+        return titleScreen({ hasSave: this.hasSave, storage: this.storage, checking: this.checking, ...this.continueNote() });
       case "pregame":
         return pregameScreen();
       case "roster":
@@ -1873,6 +1958,13 @@ export class App {
       case "game":
         return null;
     }
+  }
+
+  /** Continue's mini bug (booth spec Decision 10) from the save peek; nothing without one. */
+  private continueNote(): { continueNote?: string; swatches?: { readonly away: string; readonly home: string } } {
+    const p = this.peek;
+    if (!this.hasSave || p === undefined || p === null) return {};
+    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(p.away.index, p.home.index) };
   }
 
   private teamOf(t: Team): TeamSummary | undefined {
@@ -1947,6 +2039,7 @@ export class App {
     this.captureHighlight();
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
+    this.fitMenuField(frame);
     this.menuMotion(frame, top);
     this.placeHighlights();
     this.revealHighlight();
@@ -1989,16 +2082,26 @@ export class App {
     return this.fatal === null && (this.loading !== null || this.stack.length === 0 || this.top()?.id === "title");
   }
 
+  /** The main menu's layout (booth spec Decisions 2 and 4) for this window and text size, at the band's last measured height. */
+  private menuLayoutNow(): ReturnType<typeof menuLayout> {
+    return menuLayout({ windowWidth: window.innerWidth, windowHeight: window.innerHeight, textSize: this.settings.textSize, canvas2d: this.canvas2d, bandHeight: this.bandHeight ?? 0 });
+  }
+
   private menuFrame(): HTMLElement {
     if (this.splashScreen()) {
-      const shown = artShown({ textSize: this.settings.textSize, windowWidth: window.innerWidth, canvas2d: this.canvas2d });
+      // One rule (menuLayout) sets the band's columns, the wordmark's size and whether the field shows.
+      const lay = this.menuLayoutNow();
       return h(
         "div",
-        { class: `menu-frame splash${shown ? "" : " no-art"}` },
-        // menu.hero: "CLIPBOARD" over "FOOTBALL" at 88 px; 56 px under a 720 px frame or at 150% text.
-        h("h1", { class: window.innerWidth - 64 < 720 || this.settings.textSize >= 150 ? "wordmark small" : "wordmark" }, h("span", { class: "wm-line" }, "Clipboard"), " ", h("span", { class: "wm-line" }, "Football")),
-        h("div", { class: "menu-rule", "aria-hidden": "true" }),
-        h("div", { class: "menu-cols" }, h("div", { class: "menu-left" }, ...this.splashLeft()), shown ? h("div", { class: "menu-art-col" }, this.menuArt) : null),
+        { class: `menu-frame splash${lay.band === "one" ? " band-one" : ""}${lay.fieldWidth === null ? " no-art" : ""}` },
+        h(
+          "div",
+          { class: "menu-band" },
+          h("div", { class: "menu-brand" }, ...this.splashBrand(lay.hero)),
+          h("div", { class: "menu-rows-col" }, ...this.splashRows()),
+        ),
+        // The field box, 32 px under the band; fitMenuField drops it when the field can't fit.
+        this.canvas2d && this.settings.textSize < MENU_LAYOUT.maxText ? h("div", { class: "menu-art-col" }, this.menuArt) : null,
       );
     }
     const top = this.top();
@@ -2017,40 +2120,83 @@ export class App {
     );
   }
 
-  /** The main menu's left column: the tagline, then the loading meter, or the storage line and the rows. */
-  private splashLeft(): HTMLElement[] {
-    const tagline = h("p", { class: "tagline" }, "Call the plays. The X's and O's run them.");
+  /** The main menu's brand column: the wordmark (type.hero or, `small`, type.wordmark), the accent bar, the tagline, the storage line when there is one. */
+  private splashBrand(hero: boolean): HTMLElement[] {
+    // One storage line at most, once the rows show: blocked storage, else a failed last write (Continue resumes an older save).
+    const storageLine = this.loading !== null || this.stack.length === 0 ? null : !this.storage ? STORAGE_BLOCKED : this.saveFailed ? SAVE_FAILED : null;
+    return [
+      // menu.wordmark: "CLIPBOARD" over "FOOTBALL" in type.hero, else type.wordmark; the class comes from menuLayout's hero.
+      h("h1", { class: hero ? "wordmark" : "wordmark small" }, h("span", { class: "wm-line" }, "Clipboard"), " ", h("span", { class: "wm-line" }, "Football")),
+      h("div", { class: "menu-rule", "aria-hidden": "true" }),
+      h("p", { class: "tagline" }, "Call the plays. The X's and O's run them."),
+      storageLine === null ? null : h("p", { class: "soft storage-line" }, storageLine),
+    ].filter((x): x is HTMLElement => x !== null);
+  }
+
+  /** The main menu's rows column: the loading meter, or the rows, the status line and the footer keys. */
+  private splashRows(): HTMLElement[] {
     // Before the worker's first progress message: the first paint's "Loading...", unchanged.
-    if (this.loading === null ? this.stack.length === 0 : this.loading.file === "" && this.loading.done === 0) return [tagline, h("p", { class: "menu-lead" }, "Loading...")];
+    if (this.loading === null ? this.stack.length === 0 : this.loading.file === "" && this.loading.done === 0) return [h("p", { class: "menu-lead" }, "Loading...")];
     if (this.loading !== null) {
       const pct = Math.round((this.loading.done / Math.max(1, this.loading.total)) * 100);
       const meter = h("div", { class: "progress", role: "progressbar", "aria-label": "Loading league data", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) });
       const fill = h("div", { class: "progress-fill" });
       fill.style.width = `${pct}%`;
       meter.append(fill);
-      return [tagline, h("p", { class: "menu-lead" }, "Loading league data"), h("div", { class: "progress-row" }, meter, h("span", { class: "soft mono" }, `${pct}%`)), h("p", { class: "soft mono" }, `${this.loading.done} of ${this.loading.total} files`)];
+      return [h("p", { class: "menu-lead" }, "Loading league data"), h("div", { class: "progress-row" }, meter, h("span", { class: "soft mono" }, `${pct}%`)), h("p", { class: "soft mono" }, `${this.loading.done} of ${this.loading.total} files`)];
     }
     const model = this.screenModel() as ScreenModel;
-    // One storage line at most: blocked storage, else a failed last write (Continue resumes an older save).
-    const storageLine = !this.storage ? STORAGE_BLOCKED : this.saveFailed ? SAVE_FAILED : null;
-    return [tagline, storageLine === null ? null : h("p", { class: "soft" }, storageLine), this.rowsGroup("Main menu", model.rows), h("p", { class: "status", role: "status" }), this.footer(false)].filter((x): x is HTMLElement => x !== null);
+    const rows = this.rowsGroup("Main menu", model.rows);
+    // With a save, Continue keeps room for its two-line note from the start, so the band's height
+    // and the field's width don't change when the note lands (booth spec Decisions 12 and 15).
+    if (this.hasSave && this.storage && !this.checking) rows.querySelector<HTMLElement>('button[data-key="2"]')?.classList.add("bug-slot");
+    return [rows, h("p", { class: "status", role: "status" }), this.footer(false)];
   }
 
-  /** Starts the splash animation when it is in the page and its width, text size, motion setting or data changed. */
+  /**
+   * Fits the main menu's field to the window (booth spec Decision 4): the band is measured once it is
+   * in the page, and menuLayout, the same rule menuFrame used, gives the field's width from what the
+   * window leaves under it. Runs on every menu build, so a resize, a text-size change or the fonts
+   * arriving (document.fonts.ready, which changes the band's height) refits it.
+   */
+  private fitMenuField(frame: HTMLElement): void {
+    this.menuFieldWidth = null;
+    const band = frame.querySelector<HTMLElement>(".menu-band");
+    if (!this.splashScreen() || band === null) return;
+    this.bandHeight = Math.ceil(band.getBoundingClientRect().height);
+    const lay = this.menuLayoutNow();
+    frame.classList.toggle("no-art", lay.fieldWidth === null);
+    if (lay.fieldWidth === null) frame.querySelector<HTMLElement>(".menu-art-col")?.remove();
+    else this.menuFieldWidth = lay.fieldWidth;
+  }
+
+  /**
+   * The main menu's field (booth spec Decisions 6, 7, 12 and 15): painted neutral from the first
+   * render; once the league data is in and the save check settles, the loop starts with the saved
+   * game's teams or neutral. Teams that arrive later reach a running loop at its next boundary.
+   * Restarts when the field's width, the motion setting or the device pixel ratio changes, or when
+   * the loop stopped because the canvas left the page.
+   */
   private drawMenuArt(): void {
     const c = this.menuArt;
-    if (!c.isConnected) return;
-    const width = Math.floor(c.parentElement?.clientWidth ?? 0);
-    if (width <= 0) return;
+    const width = this.menuFieldWidth;
+    if (!c.isConnected || width === null || width <= 0) return;
     const t = this.templates;
     const ui = this.ui;
     const still = this.reducedMotion();
-    const key = JSON.stringify([width, this.settings.textSize, t !== null && ui !== null, window.devicePixelRatio, still]);
-    // A loop that stopped (the canvas left the page) restarts when the menu comes back.
-    if (key === this.menuArtKey && (this.splashLoop.running || still || t === null || ui === null)) return;
+    const settled = t !== null && ui !== null && this.menuSettled();
+    const peek = settled && this.hasSave ? (this.peek ?? null) : null;
+    const scene = menuScene(peek);
+    const human: Team = peek?.human ?? "away";
+    const key = JSON.stringify([width, this.settings.textSize, settled, window.devicePixelRatio, still, still || !settled ? [scene, human] : null]);
+    if (key === this.menuArtKey && (this.splashLoop.running || still || !settled)) {
+      // A running loop takes the teams at its next boundary, never mid-play (Decision 12).
+      if (this.splashLoop.running) this.splashLoop.setScene(scene, human);
+      return;
+    }
     this.menuArtKey = key;
-    const art = t !== null && ui !== null ? (call: SplashCall, s: number) => splashFrame(t, { offense: ui.personnel.offense[call.formation] ?? {}, defense: ui.personnel.packages[call.pkg] ?? {} }, s, call) : null;
-    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still);
+    const art = settled ? (call: SplashCall, s: number) => splashFrame(t, { offense: ui.personnel.offense[call.formation] ?? {}, defense: ui.personnel.packages[call.pkg] ?? {} }, s, call) : null;
+    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human);
   }
 
   private renderStatus(): void {
@@ -2295,15 +2441,17 @@ export class App {
     el.replaceChildren(...parts, keys);
   }
 
-  private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string }, i: number, onClick: () => void): HTMLElement {
+  private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string; swatches?: ScreenRow["swatches"] }, i: number, onClick: () => void): HTMLElement {
     const keyText = r.key === "Esc" ? "Esc" : r.key === "Space" ? "Space" : r.key === "Left" ? "←" : r.key === "Right" ? "→" : r.key;
+    const bug = r.note !== undefined && r.swatches !== undefined;
     const b = h(
       "button",
       // U5: Earlier call's accessible name carries its key ("5, Earlier call: Under center, Inside run").
-      { class: `row${r.on ? "" : " off"}${i === this.highlight ? " hl" : ""}`, type: "button", "data-i": String(i), "data-key": r.key, "aria-disabled": r.on ? undefined : "true", "aria-label": r.option === EARLIER_CALL ? `${r.key}, ${r.label}${r.on ? "" : ` (${r.reason ?? "not now"})`}` : undefined },
+      // A mini bug note is in the name, the swatches aren't ("Continue, Lanterns 7, Herons 10, 2nd 14:53").
+      { class: `row${r.on ? "" : " off"}${i === this.highlight ? " hl" : ""}`, type: "button", "data-i": String(i), "data-key": r.key, "aria-disabled": r.on ? undefined : "true", "aria-label": r.option === EARLIER_CALL ? `${r.key}, ${r.label}${r.on ? "" : ` (${r.reason ?? "not now"})`}` : bug ? `${r.label}, ${r.note ?? ""}` : undefined },
       h("span", { class: "key" }, keyText),
       h("span", { class: "label" }, r.label),
-      r.note === undefined ? null : h("span", { class: "note" }, `(${r.note})`),
+      r.note === undefined ? null : r.swatches === undefined ? h("span", { class: "note" }, `(${r.note})`) : bugNote(r.note, r.swatches),
       r.on ? null : h("span", { class: "reason" }, `(${r.reason ?? "not now"})`),
     );
     const pr = this.pressed;
@@ -2482,7 +2630,7 @@ export class App {
    * A menu's rows, with its travelling highlight (placeHighlights). `menu`: the game menu these rows
    * show, so a pick or Back that just opened it plays the menu change entrance.
    */
-  private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string }[], menu: MenuState | null = null): HTMLElement {
+  private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"] }[], menu: MenuState | null = null): HTMLElement {
     const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     list.forEach((r, i) => {
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)));

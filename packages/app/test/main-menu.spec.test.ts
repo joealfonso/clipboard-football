@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { slotsFromCounts, offenseArt, defenseArt } from "../src/ui/art";
-import { drawField, drawFrame } from "../src/ui/field";
+import { drawField } from "../src/ui/field";
 import { COLUMN_YARDS } from "../src/ui/layout";
 import { regionsHidden, uiMode } from "../src/ui/mode";
 import {
@@ -33,11 +33,11 @@ import {
   titleScreen,
   type ScreenModel,
 } from "../src/ui/screens";
-import { artShown, paintSplash, pointAlong, splashBounds, splashClock, SPLASH_LOOP, splashFrame, splashOpts, splashPlay, splashScene, splashView } from "../src/ui/splash";
+import { menuFieldView, menuLayout, menuScene, paintSplash, pointAlong, splashBounds, splashClock, SPLASH_LOOP, splashFrame, splashPlay } from "../src/ui/splash";
 import { DEFENSE_CALLS, DT, randomCall, rng, type SplashCall, type SplashScript } from "../src/ui/splashSim";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "../src/ui/storage";
 import { parseTemplates } from "../src/ui/templates";
-import { COLOR, FONT_DISPLAY } from "../src/ui/tokens";
+import { COLOR, FONT_DISPLAY, matchupSlots, TEAM_END_ZONE, teamInk } from "../src/ui/tokens";
 
 const root = join(import.meta.dirname, "../../..");
 const appDir = join(import.meta.dirname, "..");
@@ -657,74 +657,87 @@ describe("decision 12: saveSettings says whether it stored", () => {
   });
 });
 
-// ================================================================= splash.ts, when the art shows
+// ================================================================= splash.ts, the band and when the field shows
 
-describe("MM12 as amended by DESIGN.md: when the splash art shows", () => {
-  // Typed in from the spec's layout: frame min(1040, W - 64), padding 32 each side, left column
-  // 440 px times the text scale, 48 px gap; the art column is what's left. Hidden under 360 px.
-  it("1280x720 at 100% and 125%: shown (DESIGN.md: 360 px keeps the 125% case shown)", () => {
-    expect(artShown({ textSize: 100, windowWidth: 1280, canvas2d: true })).toBe(true);
-    expect(artShown({ textSize: 125, windowWidth: 1280, canvas2d: true })).toBe(true);
+// Amended by docs/specs/m2-main-menu-booth.md ("Tests to add or change", MB2): the art no longer sits
+// in a column, so the column-width edges are gone. The three hide conditions stay (150% or more,
+// too small, no Canvas 2D); the size test is now the height-fit width F, hidden under 640 px.
+describe("MM12 as amended by the booth spec (MB2): menuLayout decides the band, the wordmark and the field", () => {
+  const lay = (windowWidth: number, windowHeight: number, textSize: number, bandHeight: number, canvas2d = true) => menuLayout({ windowWidth, windowHeight, textSize, canvas2d, bandHeight });
+
+  it("the spec's table, exactly", () => {
+    expect(lay(1440, 900, 100, 300)).toEqual({ band: "two", hero: true, fieldWidth: 976 });
+    expect(lay(1280, 720, 100, 300)).toEqual({ band: "two", hero: true, fieldWidth: 714 });
+    expect(lay(1280, 720, 125, 375)).toEqual({ band: "two", hero: false, fieldWidth: null });
+    expect(lay(900, 700, 100, 300)).toEqual({ band: "two", hero: false, fieldWidth: 670 });
+    expect(lay(800, 536, 100, 470)).toEqual({ band: "one", hero: false, fieldWidth: null });
+    expect(lay(1920, 1080, 150, 500)).toEqual({ band: "one", hero: false, fieldWidth: null });
   });
 
-  it("text 150% and 200%: hidden at any width", () => {
-    for (const w of [1280, 1920, 3840]) {
-      expect(artShown({ textSize: 150, windowWidth: w, canvas2d: true })).toBe(false);
-      expect(artShown({ textSize: 200, windowWidth: w, canvas2d: true })).toBe(false);
-    }
+  it("text 150% and 200%: one column, small wordmark, no field at any size", () => {
+    for (const w of [1280, 1920, 3840])
+      for (const t of [150, 200]) expect(lay(w, 2160, t, 300)).toEqual({ band: "one", hero: false, fieldWidth: null });
   });
 
-  it("no Canvas 2D: hidden", () => {
-    expect(artShown({ textSize: 100, windowWidth: 1280, canvas2d: false })).toBe(false);
-    expect(artShown({ textSize: 125, windowWidth: 1920, canvas2d: false })).toBe(false);
+  it("no Canvas 2D: no field at any size", () => {
+    for (const [w, hgt, t] of [[1440, 900, 100], [1920, 1200, 125], [1280, 720, 100]] as const) expect(lay(w, hgt, t, 300, false).fieldWidth).toBeNull();
   });
 
-  it("the art column under 360 px hides it: at 100% the edge is a 976 px window (976 - 64 - 64 - 440 - 48 = 360)", () => {
-    expect(artShown({ textSize: 100, windowWidth: 976, canvas2d: true })).toBe(true);
-    expect(artShown({ textSize: 100, windowWidth: 975, canvas2d: true })).toBe(false);
+  it("at 100%: hero iff the inner width W is at least 838; two columns iff W is at least 678 (W = min(1040, window - 64) - 64)", () => {
+    expect(lay(966, 2000, 100, 300).hero).toBe(true);
+    expect(lay(965, 2000, 100, 300).hero).toBe(false);
+    expect(lay(965, 2000, 100, 300).band).toBe("two");
+    expect(lay(806, 2000, 100, 300).band).toBe("two");
+    expect(lay(805, 2000, 100, 300).band).toBe("one");
   });
 
-  it("at 125% the edge is a 1086 px window (1086 - 128 - 550 - 48 = 360)", () => {
-    expect(artShown({ textSize: 125, windowWidth: 1086, canvas2d: true })).toBe(true);
-    expect(artShown({ textSize: 125, windowWidth: 1085, canvas2d: true })).toBe(false);
+  it("the field: F of 640 shown, 639 hidden (F = floor(min(W, H * 122 / 55.3)), H = window height - 96 - band)", () => {
+    // A tall window: F is the frame's inner width, W = window - 128.
+    expect(lay(768, 2000, 100, 300).fieldWidth).toBe(640);
+    expect(lay(767, 2000, 100, 300).fieldWidth).toBeNull();
+    // A wide window: F follows the height. H = 291 gives floor(641.99) = 641; H = 290, 639.
+    expect(lay(1440, 96 + 300 + 291, 100, 300).fieldWidth).toBe(641);
+    expect(lay(1440, 96 + 300 + 290, 100, 300).fieldWidth).toBeNull();
   });
 
-  it("800x520 at 100%: hidden (a 184 px column)", () => {
-    expect(artShown({ textSize: 100, windowWidth: 800, canvas2d: true })).toBe(false);
-  });
-
-  it("a very wide window doesn't widen the frame past 1040 px, so 125% stays shown and 150% hidden", () => {
-    expect(artShown({ textSize: 125, windowWidth: 3840, canvas2d: true })).toBe(true);
+  it("a very wide window doesn't widen the frame past 1040 px: the field is at most 976 px", () => {
+    expect(lay(3840, 2160, 100, 300).fieldWidth).toBe(976);
+    expect(lay(3840, 2160, 125, 375)).toMatchObject({ band: "two", hero: false });
   });
 });
 
 // ================================================================= splash.ts, what the art shows
 
-describe("splash view: the box and the window of field it shows (Splash composition)", () => {
-  for (const width of [360, 488, 700]) {
-    it(`width ${width}: height 0.68 of the width, sideline to sideline plus margins, LOS 62% down`, () => {
-      const v = splashView(width, () => 17);
-      expect(v.height).toBe(Math.round(width * 0.68));
+// Amended by the booth spec (MB4, MB5): the field is whole and turned a quarter, 122 by 55.3 yards.
+describe("menu field view: the whole field, turned, and the scene (booth spec Decision 5)", () => {
+  for (const width of [640, 714, 976]) {
+    it(`width ${width}: s = width / 122, height width * 55.3 / 122, end line to end line plus a yard each side in view`, () => {
+      const v = menuFieldView(width, () => 17, 90);
       expect(v.width).toBe(width);
-      expect(v.s * COLUMN_YARDS).toBeCloseTo(width, 6);
-      const losY = (v.cameraY - 35) * v.s;
-      expect(losY / v.height).toBeCloseTo(0.62, 2);
-      // About OWN 21 to OWN 59 in view: no end zone.
-      const top = v.cameraY;
-      const bottom = v.cameraY - v.height / v.s;
-      expect(top).toBeGreaterThan(57);
-      expect(top).toBeLessThan(61);
-      expect(bottom).toBeGreaterThan(19);
-      expect(bottom).toBeLessThan(23);
+      expect(v.height).toBe(Math.round((width * COLUMN_YARDS) / 122));
+      expect(v.s).toBeCloseTo(width / 122, 9);
+      expect(v.turn).toBe(90);
+      // The portrait frame's top and bottom are a yard past each end line (-11 to 111).
+      expect(v.cameraY).toBeCloseTo(111, 9);
+      expect(v.cameraY - v.width / v.s).toBeCloseTo(-11, 9);
     });
   }
 
-  it("the scene: ball at OWN 35, no first-down line (DESIGN.md, art-director 4), no team names", () => {
-    const s = splashScene();
+  it("976 px: 8 px per yard, 442 px tall", () => {
+    const v = menuFieldView(976, 14);
+    expect(v.s).toBe(8);
+    expect(v.height).toBe(442);
+  });
+
+  it("the scene: ball at OWN 35, no first-down line and no line of scrimmage (DESIGN.md, art-director 4), no team names with no save", () => {
+    const s = menuScene(null);
     expect(s.los).toBe(35);
     expect(s.firstDown).toBeNull();
+    expect(s.lines).toBe(false);
     expect(s.topName).toBe("");
     expect(s.bottomName).toBe("");
+    expect(s.homeName ?? "").toBe("");
+    expect(s.endZones).toBeUndefined();
   });
 });
 
@@ -779,14 +792,24 @@ describe("MM16, decision 13: the diagram is a template drawing with no model out
   });
 });
 
+// Amended by the booth spec (MB5 to MB7): the splash now paints the turned field (drawField) and
+// the play over it (paintSplash). The neutral case keeps every assertion; the matchup case allows
+// exactly the two end zone names and the midfield name, and exactly the two teams' colors.
 describe("MM16, DESIGN.md Main menu: what the splash actually paints", () => {
-  const width = 488;
-  const v = splashView(width, (s) => Math.max(14, 1.4 * s));
+  const v = menuFieldView(976, (s) => Math.max(14, 1.4 * s), 90);
+  const art = (call: SplashCall, s: number) => splashFrame(templates, { offense: personnelJson.offense[call.formation] ?? {}, defense: personnelJson.packages[call.pkg] ?? {} }, s, call);
+  // The designed play at the set: the still frame's picture.
+  const set = splashPlay(art, v, 1, { formation: "shotgun", play: "playAction", pkg: "nickel", preset: "nickelCover3" });
 
+  function play(ink?: Parameters<typeof paintSplash>[5]): Op[] {
+    const { g, ops } = recorder();
+    paintSplash(g, v, set, 0, 1, ink);
+    return ops;
+  }
   function paint(textScale: number): Op[] {
     const { g, ops } = recorder();
-    drawField(g, v, splashScene(), textScale);
-    drawFrame(g, v, splashFrame(templates, splashPersonnel, v.s), 0, splashOpts(textScale));
+    drawField(g, v, menuScene(null), textScale);
+    paintSplash(g, v, set, 0, 1);
     return ops;
   }
 
@@ -803,24 +826,42 @@ describe("MM16, DESIGN.md Main menu: what the splash actually paints", () => {
   });
 
   it("the diagram itself writes no text at all (no mark labels)", () => {
-    const { g, ops } = recorder();
-    drawFrame(g, v, splashFrame(templates, splashPersonnel, v.s), 0, splashOpts(1));
-    expect(ops.filter((o) => o.text !== undefined && o.text !== "").map((o) => o.text)).toEqual([]);
+    expect(play().filter((o) => o.text !== undefined && o.text !== "").map((o) => o.text)).toEqual([]);
   });
 
   it("marks and paths for both sides in color.line over color.outlineDark: no team color", () => {
-    const { g, ops } = recorder();
-    drawFrame(g, v, splashFrame(templates, splashPersonnel, v.s), 0, splashOpts(1));
-    const strokes = ops.filter((o) => o.op === "stroke" || o.op === "strokeRect");
+    const strokes = play().filter((o) => o.op === "stroke" || o.op === "strokeRect");
     expect(strokes.length).toBeGreaterThan(22);
     const colors = new Set(strokes.map((o) => o.strokeStyle));
     expect([...colors].sort()).toEqual([COLOR.line.toUpperCase(), COLOR.outlineDark.toUpperCase()].sort());
   });
 
+  it("with a save (Lanterns away, Herons home): the text is the yard numbers, LANTERNS and HERONS in their end zones and HERONS at midfield; the play wears exactly the two teams' colors", () => {
+    const peek = { away: { index: 0, nickname: "Lanterns" }, home: { index: 2, nickname: "Herons" } };
+    const scene = menuScene(peek);
+    const { g, ops } = recorder();
+    drawField(g, v, scene, 1);
+    const words = ops.filter((o) => o.text !== undefined && !/^\d{1,2}$/.test(o.text.trim())).map((o) => o.text);
+    expect(words.sort()).toEqual(["HERONS", "HERONS", "LANTERNS"]);
+    const slots = matchupSlots(0, 2);
+    const fills = ops.filter((o) => o.op === "fillRect").map((o) => o.fillStyle);
+    expect(fills).toContain((TEAM_END_ZONE[slots.away] as string).toUpperCase());
+    expect(fills).toContain((TEAM_END_ZONE[slots.home] as string).toUpperCase());
+    const a = teamInk(slots.away);
+    const hm = teamInk(slots.home);
+    const strokes = play(scene.ink).filter((o) => o.op === "stroke" || o.op === "strokeRect");
+    expect(strokes.length).toBeGreaterThan(22);
+    // The two teams' fills and rings, and the ball's color.line edge.
+    const allowed = new Set([a.fill, a.ring, hm.fill, hm.ring, COLOR.line].map((c) => c.toUpperCase()));
+    for (const o of strokes) expect(allowed.has(o.strokeStyle), o.strokeStyle).toBe(true);
+    // Both teams' fills are used: the offense's and the defense's.
+    expect(strokes.some((o) => o.strokeStyle === a.fill.toUpperCase())).toBe(true);
+    expect(strokes.some((o) => o.strokeStyle === hm.fill.toUpperCase())).toBe(true);
+  });
+
   // Amended (DESIGN.md Prime Time, Paths): no dashed paths; side is told by weight and end cap.
   it("every path is solid; defense paths are thinner than offense routes", () => {
-    const { g, ops } = recorder();
-    drawFrame(g, v, splashFrame(templates, splashPersonnel, v.s), 0, splashOpts(1));
+    const ops = play();
     const lineStrokes = ops.filter((o) => o.op === "stroke" && o.strokeStyle === COLOR.line.toUpperCase());
     expect(lineStrokes.length).toBeGreaterThan(0);
     expect(lineStrokes.every((o) => o.dash.length === 0)).toBe(true);
@@ -830,10 +871,12 @@ describe("MM16, DESIGN.md Main menu: what the splash actually paints", () => {
   });
 });
 
-describe("Live splash (Joseph, 2026-11-15): no field, procedurally generated plays played out live", () => {
-  const v = splashView(488, (s) => Math.max(14, 1.4 * s));
+// Amended by the booth spec (MB8, MB9): the plays now run on the field, in a box from the offense's
+// own 10 to the opponent's 20 (yards 10 to 80), and leave no dotted trails.
+describe("Live splash (Joseph, 2026-11-15): procedurally generated plays played out live, on the field", () => {
+  const v = menuFieldView(976, (s) => Math.max(14, 1.4 * s), 90);
   const art = (call: SplashCall, s: number) => splashFrame(templates, { offense: personnelJson.offense[call.formation] ?? {}, defense: personnelJson.packages[call.pkg] ?? {} }, s, call);
-  const box = splashBounds(v);
+  const box = splashBounds();
   const plays = Array.from({ length: 120 }, (_, seed) => splashPlay(art, v, seed));
   const at = (sc: SplashScript, i: number, j: number) => ({ x: sc.pos[(i * sc.sides.length + j) * 2] ?? NaN, y: sc.pos[(i * sc.sides.length + j) * 2 + 1] ?? NaN });
 
@@ -864,6 +907,8 @@ describe("Live splash (Joseph, 2026-11-15): no field, procedurally generated pla
 
   // About 9 to 11 s on its own locally, over vitest's 5 s default since it was added; the bound is unchanged.
   it("11 a side, all finite, nobody leaves the picture", { timeout: 60_000 }, () => {
+    // The box is the booth spec's (Decision 8): the offense's own 10 to the opponent's 20.
+    expect(box).toEqual({ bottom: 10, top: 80 });
     for (const p of plays) {
       expect(p.sides.filter((s) => s === "O")).toHaveLength(11);
       expect(p.sides.filter((s) => s === "X")).toHaveLength(11);
@@ -944,7 +989,9 @@ describe("Live splash (Joseph, 2026-11-15): no field, procedurally generated pla
     return ops;
   }
 
-  it("no field: no turf fills and no text; at the snap no trails, later dotted trails in color.line", () => {
+  // Replaced by the booth spec (MB9): no dotted player trails; the designed paths draw in solid path
+  // style, and the ball's flight is the only dotted line. The play paints over the cached field.
+  it("the play paints no field fills and no text; paths are solid; the ball's flight is the only dotted stroke", () => {
     const p = plays.find((x) => x.throwStep > 0 && x.landStep > 0) as SplashScript;
     for (const step of [0, p.landStep, p.steps - 1]) {
       const ops = paint(p, step);
@@ -953,9 +1000,11 @@ describe("Live splash (Joseph, 2026-11-15): no field, procedurally generated pla
     }
     const dotted = (ops: Op[]) => ops.filter((o) => o.op === "stroke" && o.dash.length > 0);
     expect(dotted(paint(p, 0))).toEqual([]);
-    const late = dotted(paint(p, p.steps - 1));
-    // One trail per mark plus the ball's flight.
-    expect(late.length).toBe(23);
-    expect(new Set(late.map((o) => o.strokeStyle))).toEqual(new Set([COLOR.line.toUpperCase()]));
+    const late = paint(p, p.steps - 1);
+    expect(dotted(late)).toHaveLength(1);
+    expect(dotted(late)[0]).toMatchObject({ strokeStyle: COLOR.line.toUpperCase(), dash: [2, 5], lineWidth: 2 });
+    // Paths in path style at the whistle: offense 3 over 5.5 px, defense 2 over 4 px, all solid.
+    const solid = late.filter((o) => o.op === "stroke" && o.dash.length === 0).map((o) => o.lineWidth);
+    for (const w of [3, 5.5, 2, 4]) expect(solid).toContain(w);
   });
 });
