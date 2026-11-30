@@ -718,6 +718,20 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const sAcc = spreadOf("accel");
   const sReact = spreadOf("reaction");
   const sStart = spreadOf("start");
+  // The kick rush (spec "Revision 2026-11-29", natural.kickRush; KS-C1 to KS-C6): on a field goal or an
+  // extra point each defender leaves his own 0 to releaseMs after the line's release and rushes at his
+  // own 1 +- paceShare of today's pace, both stratified per group from the id hash (NM4), never the result.
+  const fieldKick = play.kind === "fieldGoal" || play.kind === "extraPoint";
+  const sKickRel = spreadOf("kickRush:release");
+  const sKickPace = spreadOf("kickRush:pace");
+  /**
+   * His kick-rush release delay (raw ms) and pace multiplier; 0 and 1 off a field goal or extra point,
+   * for the kicking team, and (engineer, 2026-11-29, for the lead) for defenders who don't rush from
+   * the line: on LB2 the delay put him under the kick (timeline.test A3, seed 6 play 966, 0.85 yd).
+   */
+  const rusher = (id: string): boolean => fieldKick && slotOf.get(id)?.side === "X" && slotOf.get(id)?.position === "DL";
+  const kickDelay = (id: string): number => (rusher(id) ? (NAT.kickRush.releaseMs * (1 + (sKickRel.get(id) ?? 0))) / 2 : 0);
+  const kickPace = (id: string): number => (rusher(id) ? 1 + NAT.kickRush.paceShare * (sKickPace.get(id) ?? 0) : 1);
   // The snap is an anchor: the QB and the snapper (the lineman over the ball) start on the table.
   const snapper = offSlots.filter((x) => x.position === "OL").reduce<{ id: string; d: number } | null>((b, x) => {
     const q = startOf.get(x.id) as Pt;
@@ -855,6 +869,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     return { x, y };
   };
   const speedOf = (id: string | undefined): number => topOf(id);
+  /**
+   * The drawn speed limit natural motion keeps to (yd per ms, screen clock): just under TOP_SHARE x
+   * his top, and x his top without the hash spread when that is lower, so the tie-breaker never
+   * lets the decoration past 1.15 x his position's (or his rating's) top speed.
+   */
+  const capOf = (id: string): number => {
+    const pos = slotOf.get(id)?.position ?? "WR";
+    const plain = (M.speed[pos] ?? 13) * (1 + rated(id, "speed", (b) => b.topShare));
+    return ((TOP_SHARE - 0.005) * Math.min(topOf(id), plain)) / k / 1000;
+  };
   const travel = (a: Pt, b: Pt, id: string | undefined): number => (dist(a, b) / speedOf(id)) * 1000 + M.decelMs / 2;
   // Every use is a fixedStart leg, which the leg builder caps at maxStartMs too.
   const startMs = (id: string): number => startAfter(id);
@@ -939,7 +963,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const tRec = recover(rec, read, tl + 400, roll);
     plan.ball.push({ kind: "move", pts: [pop, roll], t0: tl + 200, t1: tRec, apex: 1, endScale: 1 });
     const back = [roll, ...obPath(roll, e)];
-    const t2 = tRec + (pathLen(back) / speedOf(rec)) * 1000 + accOf(rec) / 2 + M.decelMs / 2;
+    // LR1 and LR2 (spec "Revision 2026-11-21: long fumble returns fit the cap", Joseph 2026-11-29): at his
+    // own top unless the whistle would then pass the live cap; then at the speed that puts it on the cap,
+    // never over max(his own top, fumble.returnMaxSpeed). Only the return's end and the whistle move.
+    const L = pathLen(back);
+    const own = speedOf(rec);
+    const A = accOf(rec) / 2 + M.decelMs / 2;
+    const U = tRec + (L / own) * 1000 + A;
+    const vmax = Math.max(own, M.fumble.returnMaxSpeed);
+    const room = M.live.maxMs - tRec - A;
+    const t2 = U <= M.live.maxMs ? U : room > 0 && (L / room) * 1000 <= vmax ? M.live.maxMs : tRec + (L / vmax) * 1000 + A;
     leg(rec, { pts: back, t0: tRec, t1: t2, restStart: false, restEnd: true });
     plan.ball.push({ kind: "hold", id: rec, t0: tRec, t1: t2 });
     plan.holder = rec;
@@ -1165,7 +1198,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const who = known(carrier) ? carrier : qb;
         const e = endPt(q0.x);
         if (who !== undefined) {
-          leg(who, { pts: [q0, e], t0: snapMs, t1: 500, restStart: true, restEnd: true });
+          // Down to the dead spot by 800 ms, not 500: from under center that is up to about 3 yd, and in
+          // 420 ms rest to rest he peaked at 10.3 yd/s against his 8.4 top (N1, 2026-11-29).
+          leg(who, { pts: [q0, e], t0: snapMs, t1: 800, restStart: true, restEnd: true });
           plan.ball.push({ kind: "hold", id: who, t0: snapMs, t1: 900 });
         }
         plan.holder = known(carrier) ? carrier : null;
@@ -1565,14 +1600,17 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const approach = M.kickoff.approachMs;
       if (kicker !== undefined) {
         leg(kicker, { pts: [startOf.get(kicker) as Pt, ball0], t0: 0, t1: approach, restStart: true, restEnd: false, fixedStart: true });
-        leg(kicker, { pts: [ball0, { x: MID_X, y: los + 15 }], t0: approach, t1: approach + 1500, restStart: false, restEnd: true });
+        leg(kicker, { pts: [ball0, { x: MID_X, y: los + 10 }], t0: approach, t1: approach + 1500, restStart: false, restEnd: true });
       }
       let land: Pt;
       if (outcome === "touchbackEndZone" || outcome === "touchbackLandingZone") land = { x: MID_X, y: 100 + ctx.endZoneYards / 2 };
       else if (outcome === "outOfBounds") land = { x: FIELD_WIDTH, y: landingSpot ?? los + 40 };
       else if (landingSpot !== undefined) land = { x: MID_X, y: landingSpot };
       else if (isOnside) land = { x: MID_X, y: end?.spot ?? los + 10 };
-      else land = { x: MID_X, y: Math.max(end?.spot ?? 97, 97) };
+      // A kick with no landing spot lands 62 yd from the kick spot, at most at the 3 (2026-11-29): from the
+      // 35 that is the 3 as before; a free kick from the 20 lands where its return unit is set, not 17 yd
+      // behind it (its returner, set at the kick spot + 60, could not reach the 3 in the hang within his top).
+      else land = { x: MID_X, y: Math.max(end?.spot ?? 97, Math.min(97, los + 62)) };
       const hang = isOnside ? M.kickoff.onsideMs : Math.min(M.kickoff.hangMaxMs, M.kickoff.hangBaseMs + M.kickoff.hangPerYardMs * dist(ball0, land));
       const landT = approach + hang;
       plan.ball.push({ kind: "move", pts: [ball0, land], t0: approach, t1: landT, apex: isOnside ? M.kickoff.onsideApex : M.kickoff.apex, endScale: 1 });
@@ -1849,7 +1887,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const relOf = (id: string): number => {
     let rel = relCache.get(id);
     if (rel === undefined) {
-      rel = releaseWith(id, ballAt, (t) => (inFlight(t) ? Math.min(ring, NAT.flightRingYards) : ring));
+      rel = releaseWith(id, ballAt, (t) => (inFlight(t) ? Math.min(ring, NAT.flightRingYards) : ring)) + kickDelay(id) * k;
       relCache.set(id, rel);
     }
     return rel;
@@ -2103,7 +2141,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
    * kicking team's unnamed coverage (KR9), keep out of the carrier's corridor (contract 3).
    */
   function unnamedTrack(s: OnFieldSlot, side: "O" | "X", set: Pt, at0: readonly Key[], start: number, top: number, accel: number): { ks: Key[]; readFor: number } {
-    let readFor = Math.max(start + 4 * step, read + readOf(s.id));
+    // The kick rush's own delay (natural.kickRush) holds him where he is a little longer; his diagram
+    // path still ends where it did (M10), so `readFor` is returned without it.
+    const rushDelay = kickDelay(s.id) * k;
+    let readFor = Math.max(start + 4 * step, read + readOf(s.id)) + rushDelay;
     let dk: Key[];
     let pursueFrom = true;
     if (side === "O") {
@@ -2129,7 +2170,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       }
     } else dk = defenseTrack(s, set, start, liveEnd);
     pursueAtOf.set(s.id, pursueFrom ? readFor : null);
-    if (!pursueFrom || readFor >= liveEnd - 3 * step) return { ks: join(at0, dk.filter((q) => q.t <= liveEnd), [{ t: liveEnd, ...at(dk, liveEnd) }]), readFor };
+    if (!pursueFrom || readFor >= liveEnd - 3 * step) return { ks: join(at0, dk.filter((q) => q.t <= liveEnd), [{ t: liveEnd, ...at(dk, liveEnd) }]), readFor: readFor - rushDelay };
     const cut = join(at0, dk.filter((q) => q.t < readFor), [{ t: readFor, ...at(dk, readFor) }]);
     const p = at(cut, readFor);
     const lane = side === "X" ? M.pursuit.corridorHalfYards : krCover.has(s.id) ? M.pursuit.corridorHalfYards + KR.corridorMarginYards : null;
@@ -2143,7 +2184,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         t0: readFor,
         t1: liveEnd,
         ball: cover ? krEnv.at : ballAt,
-        topSpeed: top,
+        topSpeed: top * kickPace(s.id),
         accelMs: accel,
         leadMs: pursuitLead(s.id),
         turnDegPerS: pursuitTurn(s.id),
@@ -2151,14 +2192,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         ringAt: flightR(side === "X" ? ring : 2),
         brakeYards: M.pursuit.brakeYards,
         ...(side === "O" && ownRating(s.id, SC.by.read) !== undefined ? { ringCap: true } : {}),
-        // A rated defender caught in the carrier's lane gets out of it at his own top speed (Joseph, 2026-11-24).
-        ...(lane !== null ? { corridor: { half: lane, ms: M.pursuit.corridorMs, ease: side === "X" && ownRating(s.id, SC.by.read) !== undefined } } : {}),
+        // A defender caught in the carrier's lane gets out of it at his own top speed (Joseph, 2026-11-24, for rated
+        // marks; for everyone since 2026-11-29, as the ring's push: a one-key push there was a pop, and a
+        // stalker locked on him copied it).
+        ...(lane !== null ? { corridor: { half: lane, ms: M.pursuit.corridorMs, ease: true } } : {}),
         ...(cover ? { aim: containAim(s.id, p, krEnv.at(readFor), lane), corridorExtra: krEnv.extra } : {}),
         keyMs: step,
         lateral: latOf(s.id),
       }),
     );
-    return { ks, readFor };
+    return { ks, readFor: readFor - rushDelay };
   }
 
   /**
@@ -2658,24 +2701,29 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           const { engaged, engageEnd } = linemanSteps(s, side, setPts, set, start, top, accel, contactFamily);
           let ks = join(at0, engaged);
           const rel = pos === "DL" ? relOf(s.id) : releaseT;
+          const R1 = side === "X" ? ring : 1.5;
+          const ease = { vmax: top / 1000, lock: afterEvent + step };
           if (pos === "DL" && rel < liveEnd - 3 * step) {
+            // His pursuit leaves from his own track; pursue's ring moves him at most his top a key (its
+            // default since 2026-11-28), so his track doesn't jump there, and ringFix below eases the push.
             const p = at(ks, rel);
             ks = join(
               ks.filter((q) => q.t <= rel),
-              pursue({ start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top, accelMs: accel, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring) }),
+              pursue({ start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kickPace(s.id), accelMs: accel, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring) }),
             );
           }
           pursueAtOf.set(s.id, pos === "DL" ? rel : null);
           // The ring may have released him before his own read: the delay applied is what he waited.
           if (pos === "DL") delayOf.set(s.id, rel - releaseT);
-          const R1 = side === "X" ? ring : 1.5;
           const free = atThrow(ks);
-          return { keys: ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, flightR(R1)), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true }, pathEnd: Math.min(rel, engageEnd), lineman };
+          return { keys: ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, flightR(R1), ease), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true }, pathEnd: Math.min(rel, engageEnd), lineman };
         }
         const { ks, readFor } = krPlan?.keys.get(s.id) ?? unnamedTrack(s, side, set, at0, start, top, accel);
         const R0 = side === "X" ? ring : krCoverR(s.id);
         const free = atThrow(ks);
-        return { keys: ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, flightR(R0)), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
+        // The defense's 2.5 yd ring is eased (A2, 2026-11-28); the offense's 1.5 yd clearance keeps its
+        // one-key push: eased, a stalker running near his limit leaves his man long before the carrier comes by (R-C8).
+        return { keys: ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, flightR(R0), side === "X" ? { vmax: top / 1000, lock: afterEvent + step } : undefined), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
       };
       /**
        * TM2 to TM5: the engine's tackler on a scrimmage play is his unnamed self (kept off the ball as
@@ -2735,11 +2783,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           const p0 = at(raw, pFrom);
           raw = join(
             raw.filter((q) => q.t <= pFrom),
-            pursue({ start: p0, vel: velocity(raw, pFrom, step), t0: pFrom, t1: liveEnd, ball: ballAt, topSpeed: top, accelMs: accel, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, ...(lineman ? {} : { corridor: { half: M.pursuit.corridorHalfYards, ms: M.pursuit.corridorMs, ease: side === "X" && ownRating(s.id, SC.by.read) !== undefined } }), keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring) }),
+            pursue({ start: p0, vel: velocity(raw, pFrom, step), t0: pFrom, t1: liveEnd, ball: ballAt, topSpeed: top, accelMs: accel, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, ...(lineman ? {} : { corridor: { half: M.pursuit.corridorHalfYards, ms: M.pursuit.corridorMs, ease: true } }), keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring) }),
           );
         }
         // Natural motion: the raw keys keep the ring push; the governor smooths it and slides along the ring (NM6).
-        const fixed = ringFix(atThrow(raw), ringBallRaw, side === "X" ? ring : 1.5, snapWindowEnd, liveEnd, lineman ? "sideways" : "radial", side === "O" ? -1 : 1, flightR(side === "X" ? ring : 1.5));
+        const fixed = ringFix(atThrow(raw), ringBallRaw, side === "X" ? ring : 1.5, snapWindowEnd, liveEnd, lineman ? "sideways" : "radial", side === "O" ? -1 : 1, flightR(side === "X" ? ring : 1.5), { vmax: top / 1000, lock: afterEvent + step });
         const tr = Math.min(Math.max(T(conv.read), start + step), T(conv.t) - step);
         const pre = join(fixed.filter((q) => q.t < tr), [{ t: tr, ...at(fixed, tr) }]);
         const p = at(pre, tr);
@@ -3473,7 +3521,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const t0 = lineman ? releaseWith(x.id, fly, (t) => (t > tThrow && t < tCatch ? Math.min(ring, NAT.flightRingYards) : ring)) : Math.max(start + 4 * step, read + readOf(x.id));
     const keys = lineman ? linemanSteps(x, "X", defStart, set, start, top, accel, contactFamily as string, t0).engaged : cover(x);
     if (t0 >= tCatch - 1e-9) return at(keys, tCatch);
-    const chase = pursue({ start: at(keys, t0), vel: velocity(keys, t0, step), t0, t1: tCatch, ball: fly, topSpeed: top, accelMs: accel, leadMs: pursuitLead(x.id), turnDegPerS: pursuitTurn(x.id), ring, brakeYards: M.pursuit.brakeYards, ...(lineman ? {} : { corridor: { half: M.pursuit.corridorHalfYards, ms: M.pursuit.corridorMs, ease: ownRating(x.id, SC.by.read) !== undefined } }), keyMs: step, lateral: latOf(x.id) });
+    const chase = pursue({ start: at(keys, t0), vel: velocity(keys, t0, step), t0, t1: tCatch, ball: fly, topSpeed: top, accelMs: accel, leadMs: pursuitLead(x.id), turnDegPerS: pursuitTurn(x.id), ring, brakeYards: M.pursuit.brakeYards, ...(lineman ? {} : { corridor: { half: M.pursuit.corridorHalfYards, ms: M.pursuit.corridorMs, ease: true } }), keyMs: step, lateral: latOf(x.id) });
     // Nearer of the two: chasing as drawn, or still in his coverage or block (the drawn chase eases
     // in, and the ring in flight is smaller than the one pursuit keeps).
     const c = at(chase, tCatch);
@@ -3512,6 +3560,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       ring: { ball: ballPre, radius: Math.min(R0, NAT.flightRingYards), heldRadius: R0, from: snapWindowEnd, to: tThrow, sideways: false, flights: [[tThrow, Math.max(tThrow + 1, tCatch)]] },
       settleFrom: liveEnd,
       demanded: [],
+      cap: capOf(id),
     });
     return { raw, drawn };
   }
@@ -3937,9 +3986,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const anchorTs = [...(anchorsOf.get(id) ?? [])].sort((a, b) => a - b);
       // Designed arcs, from the raw keys' flags, a measuring window wide either side.
       const arcs = arcsOf(m.keys);
-      // Anchor-demanded legs (NM3): from one anchor (or the departure) to the next, a mean speed over 1.15 x top.
+      // Anchor-demanded legs (NM3): from one anchor (or the departure) to the next, a mean speed over
+      // 1.15 x top. For a mark that is a fact from the snap (his departure is the snap) the first leg
+      // runs from the snap (spec NM3, revision 2026-11-28/29).
       const demanded: { t0: number; t1: number; mean: number }[] = [];
-      const stops = [...new Set([...(dep > snapAt && dep < liveEnd ? [dep] : []), ...anchorTs, ...(legStops.get(id) ?? [])])].sort((a, b) => a - b);
+      const fromSnap = factMark && Math.abs(dep - snapAt) < 1e-9;
+      const stops = [...new Set([...(dep > snapAt && dep < liveEnd ? [dep] : fromSnap ? [snapAt] : []), ...anchorTs, ...(legStops.get(id) ?? [])])].sort((a, b) => a - b);
       for (let j = 1; j < stops.length; j++) {
         const a = stops[j - 1] as number;
         const b = stops[j] as number;
@@ -3993,7 +4045,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       // Contract 3 holds while he slows before the whistle, the ball still moving: off the ring if need be.
       const offRing = (w: Key[], from: number, to: number): Key[] => {
         if (rg === undefined) return w;
-        return w.map((q) => {
+        const pushed = w.map((q) => {
           // NM3: an anchor key stays exact (a settle clamped up to his last anchor starts on it).
           if (q.t < from || q.t >= to || anchorTs.some((a) => Math.abs(a - q.t) < 1e-6)) return q;
           const b = ringBall(q.t);
@@ -4009,6 +4061,23 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           const u = d < 1e-9 ? { x: q.x <= b.x ? -1 : 1, y: 0 } : { x: (q.x - b.x) / d, y: (q.y - b.y) / d };
           return { ...q, x: clampX(b.x + u.x * R), y: b.y + u.y * R };
         });
+        // The push is eased to his drawn limit, as ringFix's is (lead's call, 2026-11-29): no pushed key
+        // moves him from the key before faster than capOf, or than his keys did there. Anchors stay exact.
+        const vmax = capOf(id);
+        const out: Key[] = [];
+        pushed.forEach((q, i) => {
+          const p0 = out[i - 1];
+          const was = w[i] as Key;
+          const lagging = p0 !== undefined && dist(p0, w[i - 1] as Key) > 1e-9;
+          if (p0 === undefined || (q.x === was.x && q.y === was.y && !lagging) || anchorTs.some((a) => Math.abs(a - q.t) < 1e-6)) {
+            out.push(q);
+            return;
+          }
+          const L = Math.max(vmax * (q.t - p0.t), dist(was, w[i - 1] as Key));
+          const d = dist(q, p0);
+          out.push(d <= L + 1e-12 ? q : { ...q, x: clampX(p0.x + ((q.x - p0.x) * L) / d), y: p0.y + ((q.y - p0.y) * L) / d });
+        });
+        return out;
       };
       // PR6: a rated tackler who leaves at the read after his unnamed self had begun to slow for the
       // whistle (a tackle right at the catch) slowed with it until then, on the same settle clock and
@@ -4040,7 +4109,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       }
       const brk = missOut?.breaker ?? null;
       const breakerHere = brk !== null && mt !== null && brk.id === id;
-      const asBreaker = (ks: readonly Key[]): TLMark => ({ ...m, fact: true, keys: settleWarp(breakerRun(ks, id, (mt as { throwT: number }).throwT, (mt as { catchT: number }).catchT, (brk as { hand: Pt }).hand).filter((q) => q.t <= liveEnd + 1e-9), S0, end, step), nat });
+      // His run after the throw is decorated like anyone's (2026-11-28), from his drawn place at the throw
+      // to his hand at the ball, both kept exact; no ring (he runs to the ball) and no hand fight.
+      const asBreaker = (ks: readonly Key[], deco?: Omit<DecorateOpts, "from" | "dep" | "anchors" | "arcs" | "offset" | "ring" | "demanded">): TLMark => {
+        const { throwT, catchT } = mt as { throwT: number; catchT: number };
+        const run = breakerRun(ks, id, throwT, catchT, (brk as { hand: Pt }).hand).filter((q) => q.t <= liveEnd + 1e-9);
+        const drawn = deco === undefined ? run : decorate(run, { ...deco, from: throwT, dep: throwT, anchors: [throwT, ...(catchT < liveEnd - 1e-9 ? [catchT] : [])], arcs: arcsOf(run), offset: null, ring: null, demanded: [] });
+        return { ...m, fact: true, keys: settleWarp(drawn, S0, end, step), nat };
+      };
       if (!natural) {
         out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat };
         continue;
@@ -4061,6 +4137,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         ring: rg === undefined ? null : ringWith(rg),
         settleFrom: selfSlow ?? S0,
         demanded: demanded.map((d) => [d.t0, d.t1] as const),
+        cap: capOf(id),
       };
       let g = decorate(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts);
       if (self !== undefined) {
@@ -4089,7 +4166,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const gFree = g;
       if (tackle?.carrierCap !== undefined && id === plan.holder && !fumbled) g = capCarry(g, tackle.carrierCap);
       const gk = arcT === null || arcT.size === 0 ? g : g.map((q) => (arcT.has(Math.round(q.t * 1000)) ? { ...q, arc: true as const } : q));
-      out[i] = breakerHere ? asBreaker(gk) : { ...m, keys: settled(gk), nat };
+      out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat };
       // The ball rides its holder's final keys.
       if (holdsOf.has(id)) ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
     }

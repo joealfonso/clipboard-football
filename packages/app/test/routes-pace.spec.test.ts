@@ -1762,7 +1762,7 @@ describe("R-C13: motion.json holds the Pace table; the parsers refuse malformed 
     expect(motion.maxStartMs).toBe(150);
     expect(motion.snapMs).toEqual({ underCenter: 80, pistol: 140, shotgun: 160, empty: 160, heavy: 80, fieldGoal: 200, extraPoint: 200, punt: 300, kneel: 80, spike: 80 });
     expect(motion.punt).toEqual({ kickAfterSnapMs: 450, hangBaseMs: 900, hangPerYardMs: 8, hangMaxMs: 1500, apex: 1.8 });
-    expect(motion.kickoff).toEqual({ approachMs: 400, hangBaseMs: 1000, hangPerYardMs: 6, hangMaxMs: 1500, apex: 2.0, onsideMs: 600, onsideApex: 1.15 });
+    expect(motion.kickoff).toEqual({ approachMs: 400, hangBaseMs: 1000, hangPerYardMs: 6, hangMaxMs: 1500, apex: 2.0, onsideMs: 675, onsideApex: 1.15 });
     expect(motion.fieldGoal).toEqual({ holdMs: 200, kickMs: 450, flightBaseMs: 600, flightPerYardMs: 6, flightMaxMs: 1100, apex: 1.5, endScale: 1.25 });
     expect(motion.preSnap).toEqual({ lineUpMs: 450, runoffMaxMs: 600, setMs: 300, glideMs: 150 });
     expect(motion.settleMs).toBe(300);

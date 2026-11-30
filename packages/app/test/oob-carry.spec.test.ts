@@ -223,12 +223,29 @@ describe("4. never backward, on the field until the sideline", () => {
 });
 
 describe("5. plays that are not out of bounds are unchanged", () => {
-  it("every in-bounds completion with a run after the catch is the straight line from the catch to the dead spot", () => {
+  it("every in-bounds completion with a run after the catch is the straight line from the catch to the dead spot", { timeout: 60_000 }, () => {
     const inb = carries((ev) => !isOob(ev) && isCompletion(ev) && (ev.play as { touchdown?: boolean }).touchdown !== true).filter((c) => dist(c.start, c.end) >= 0.5);
     expect(inb.length).toBeGreaterThan(50);
-    // Include deep-and-wide ones, where an upfield-then-cut path would show.
-    expect(inb.some((c) => Math.abs(c.end.y - c.start.y) > Math.abs(c.end.x - c.start.x) + 4 && Math.abs(c.end.x - c.start.x) >= 4)).toBe(true);
     expect(inb.flatMap(straight)).toEqual([]);
+  });
+
+  // OC-C1 and OC-C2 (spec "Revision 2026-11-29 (Joseph's ruling)" (b)): the sample no longer has a
+  // deep-and-wide in-bounds carry (the dead spot's x is the catch x when no location is sent,
+  // DECISIONS.md "Dead spot x follows the carrier"), so the test builds one, where an
+  // upfield-then-cut path would show, and asserts it is the straight line. The 4 yd thresholds stay.
+  it("a constructed deep-and-wide in-bounds completion: |dy| > |dx| + 4 and |dx| >= 4 on its drawn keys, and the straight line", () => {
+    // COMPLETE (shotgun vs nickel, LOS 40), caught 8 yd past the line in the left third, run in bounds to the 70.
+    const p = COMPLETE.play as PlayEvent["play"] & { detail: Record<string, unknown> };
+    const ev: PlayEvent = { ...COMPLETE, play: { ...p, end: { spot: 70, possession: "offense" }, detail: { ...p.detail, yards: 30, airYards: 8, passLocation: "left" } } as PlayEvent["play"], after: { ...COMPLETE.after, spot: 70 } };
+    expect(isOob(ev)).toBe(false);
+    const c = carryOf(ev, "constructed deep and wide in bounds");
+    expect(c).not.toBeNull();
+    if (c === null) return;
+    const dx = Math.abs(c.end.x - c.start.x);
+    const dy = Math.abs(c.end.y - c.start.y);
+    expect(dy, `carry (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)}) to (${c.end.x.toFixed(2)}, ${c.end.y.toFixed(2)})`).toBeGreaterThan(dx + 4);
+    expect(dx, `carry (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)}) to (${c.end.x.toFixed(2)}, ${c.end.y.toFixed(2)})`).toBeGreaterThanOrEqual(4);
+    expect(straight(c)).toEqual([]);
   });
 });
 

@@ -143,42 +143,138 @@ describe("easing, settle, ball and paths", () => {
     }
   });
 
-  it("after the read, at least half the unnamed defenders end the play closer to the ball (M5)", () => {
-    let plays = 0;
-    for (const ev of live) {
-      if (ev.play.kind !== "run" && ev.play.kind !== "pass") continue;
+  /**
+   * M5's half check on one play, over the defenders who can reach the ball (spec "Revision
+   * 2026-11-29 (Joseph's ruling)" (a), M5-C1 to M5-C3). Counted as before: side X, not a fact, not
+   * a DL. Reachable: d - pursuit.ringYards <= v x t / 1000, with d from his drawn spot at the read to
+   * the ball at the whistle (liveEnd - 1 ms), v his own top (nat.top / k) and t = liveEnd - read -
+   * his own reaction - his own accelMs / 2, floored at 0 (his own: nat, the values the timeline used).
+   * Not reachable (lead's call, 2026-11-29): a defender within pursuit.ringYards + 0.25 yd of the ball at the read.
+   * At least ceil(n / 2) of the n reachable must end closer, measured as before.
+   */
+  const m5Half = (tl: Timeline): { counted: number; reachable: number; closer: number; need: number } => {
+    const br = at(tl.ball, tl.read);
+    // Where the ball was at the whistle (an incompletion's respot to the line comes after it).
+    const be = at(tl.ball, tl.liveEnd - 1);
+    const ds = tl.marks.filter((m) => m.side === "X" && !m.fact && m.position !== "DL");
+    const reach = ds.filter((m) => {
+      const nat = m.nat;
+      if (nat === undefined) throw new Error(`${m.slot}: no natural-motion record`);
+      const r = at(m.keys, tl.read);
+      // Lead's call (2026-11-29): already within the ring + 0.25 yd of the ball at the read, the ring holds him there; he can't end closer.
+      if (Math.hypot(r.x - br.x, r.y - br.y) <= motion.pursuit.ringYards + 0.25) return false;
+      const t = Math.max(0, tl.liveEnd - tl.read - nat.reactionMs - nat.accelMs / 2);
+      return Math.hypot(r.x - be.x, r.y - be.y) - motion.pursuit.ringYards <= ((nat.top / nat.k) * t) / 1000;
+    });
+    const closer = reach.filter((m) => {
+      const r = at(m.keys, tl.read);
+      const e = at(m.keys, tl.liveEnd);
+      return Math.hypot(e.x - be.x, e.y - be.y) < Math.hypot(r.x - br.x, r.y - br.y);
+    }).length;
+    return { counted: ds.length, reachable: reach.length, closer, need: Math.ceil(reach.length / 2) };
+  };
+  /** The plays M5 checks, with their Timelines: its existing skips, unchanged. */
+  const m5Plays = (): { ev: PlayEvent; tl: Timeline; label: string }[] =>
+    live.flatMap((ev, i) => {
+      if (ev.play.kind !== "run" && ev.play.kind !== "pass") return [];
       // Not on a change of possession: on a long interception or fumble return the defenders are
       // the escort and the pursuers chase at equal top speed, so (as in real football) they need
       // not end closer. Named in the report as a limit of M5 as written.
-      if (ev.play.end.possession !== "offense") continue;
+      if (ev.play.end.possession !== "offense") return [];
       // Lead decision (2026-11-15, spec "Note on M5"): plays that end out of bounds are skipped; the
       // carrier runs to the sideline away from the defenders after the read.
-      if ("outOfBounds" in ev.play && ev.play.outOfBounds === true) continue;
+      if ("outOfBounds" in ev.play && ev.play.outOfBounds === true) return [];
       const tl = build(ev);
       // Lead-approved (2026-11-15, revision 2026-11-14 slower pace): the play must leave a defender
       // time to react and reach speed after the read, from motion.json (reactionMs + accelMs, the
       // slowest of the defenders counted below), in place of the flat 400 ms.
       const counted = tl.marks.filter((m) => m.side === "X" && !m.fact && m.position !== "DL");
       const window = Math.max(...counted.map((m) => (motion.reactionMs[m.position] ?? motion.reactionMs["other"] ?? 0) + (motion.accelMs[m.position] ?? 0)));
-      if (tl.read > tl.liveEnd - window) continue;
+      if (tl.read > tl.liveEnd - window) return [];
       // Contained plays: the ball moves at most 15 yards after the read. On a breakaway the runner
       // outruns pursuers at equal speed, so they need not end closer (named in the report).
       const br0 = at(tl.ball, tl.read);
       const be0 = at(tl.ball, tl.liveEnd - 1);
-      if (Math.hypot(be0.x - br0.x, be0.y - br0.y) > 15) continue;
-      const ds = tl.marks.filter((m) => m.side === "X" && !m.fact && m.position !== "DL");
-      const closer = ds.filter((m) => {
-        const r = at(m.keys, tl.read);
-        const e = at(m.keys, tl.liveEnd);
-        const br = at(tl.ball, tl.read);
-        // Where the ball was at the whistle (an incompletion's respot to the line comes after it).
-        const be = at(tl.ball, tl.liveEnd - 1);
-        return Math.hypot(e.x - be.x, e.y - be.y) < Math.hypot(r.x - br.x, r.y - br.y);
-      }).length;
-      expect(closer, `${ev.play.kind} ${ev.offense.call}`).toBeGreaterThanOrEqual(Math.ceil(ds.length / 2));
+      if (Math.hypot(be0.x - br0.x, be0.y - br0.y) > 15) return [];
+      return [{ ev, tl, label: `seed 71-73 play ${i + 1} ${ev.play.kind} ${ev.offense.call} vs ${ev.defense ?? ""}` }];
+    });
+
+  it("after the read, at least half the unnamed defenders who can reach the ball end the play closer to it (M5, M5-C1, M5-C3)", { timeout: 120_000 }, () => {
+    let plays = 0;
+    let leftOut = 0;
+    let none = 0;
+    const bad: string[] = [];
+    for (const { tl, label } of m5Plays()) {
+      const h = m5Half(tl);
+      if (h.reachable < h.counted) leftOut++;
+      // n = 0: the half check is skipped and the play doesn't count toward plays.
+      if (h.reachable === 0) {
+        none++;
+        continue;
+      }
+      if (h.closer < h.need) bad.push(`${label}: ${h.closer} of ${h.reachable} reachable (of ${h.counted} counted) end closer, ${h.need} needed`);
       plays++;
     }
+    // M5-C3: how many plays left a counted defender out of the reachable set, and how many had none.
+    console.log(`M5: ${plays} plays checked; ${leftOut} left at least one counted defender out of the reachable set; ${none} had none reachable (skipped)`);
+    expect(bad).toEqual([]);
     expect(plays).toBeGreaterThan(50);
+  });
+
+  it("M5-C2, not weakened: a sampled play whose reachable defenders are held at their read spots from the read on fails the half check", { timeout: 120_000 }, () => {
+    const held = (tl: Timeline): Timeline => {
+      const ids = new Set(
+        tl.marks
+          .filter((m) => m.side === "X" && !m.fact && m.position !== "DL")
+          .filter((m) => {
+            const nat = m.nat as NonNullable<typeof m.nat>;
+            const r = at(m.keys, tl.read);
+            const br = at(tl.ball, tl.read);
+            if (Math.hypot(r.x - br.x, r.y - br.y) <= motion.pursuit.ringYards + 0.25) return false;
+            const be = at(tl.ball, tl.liveEnd - 1);
+            const t = Math.max(0, tl.liveEnd - tl.read - nat.reactionMs - nat.accelMs / 2);
+            return Math.hypot(r.x - be.x, r.y - be.y) - motion.pursuit.ringYards <= ((nat.top / nat.k) * t) / 1000;
+          })
+          .map((m) => m.playerId),
+      );
+      return {
+        ...tl,
+        marks: tl.marks.map((m) => {
+          if (!ids.has(m.playerId)) return m;
+          const r = at(m.keys, tl.read);
+          return { ...m, keys: [...m.keys.filter((q) => q.t < tl.read), { t: tl.read, ...r }, { t: tl.liveEnd + tl.settleMs + 1, ...r }] };
+        }),
+      };
+    };
+    // The first sampled play M5 checks that passes as drawn and where the ball ends no nearer any
+    // reachable defender's read spot than it was at the read (so a defender who stands still can't end
+    // closer by the ball coming to him): held, it fails.
+    const checked = m5Plays().filter(({ tl }) => m5Half(tl).reachable > 0);
+    const first = checked.find(({ tl }) => {
+      const h = m5Half(tl);
+      if (h.closer < h.need) return false;
+      const br = at(tl.ball, tl.read);
+      const be = at(tl.ball, tl.liveEnd - 1);
+      const heldTl = held(tl);
+      return heldTl.marks.every((m) => {
+        const o = tl.marks.find((x) => x.playerId === m.playerId);
+        if (o === undefined || o.keys === m.keys) return true;
+        const r = at(o.keys, tl.read);
+        return Math.hypot(r.x - be.x, r.y - be.y) >= Math.hypot(r.x - br.x, r.y - br.y);
+      });
+    });
+    expect(first).toBeDefined();
+    if (first === undefined) return;
+    const a = m5Half(first.tl);
+    expect(a.closer, first.label).toBeGreaterThanOrEqual(a.need);
+    const b = m5Half(held(first.tl));
+    expect(b.reachable, first.label).toBe(a.reachable);
+    expect(b.closer, `${first.label}, held: ${b.closer} of ${b.reachable} end closer`).toBeLessThan(b.need);
+    const failing = checked.filter(({ tl }) => {
+      const h = m5Half(held(tl));
+      return h.closer < h.need;
+    }).length;
+    console.log(`M5-C2: held at their read spots, ${failing} of ${checked.length} checked plays fail the half check`);
   });
 });
 

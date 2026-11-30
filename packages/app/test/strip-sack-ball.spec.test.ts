@@ -4,7 +4,9 @@
 //
 //   LC-C4: "On every strip-sack with a known recoverer, the ball is never more than 3 yd from the
 //   sack spot until the recoverer reaches it, the recoverer holds it from then to the whistle, and
-//   his peak speed on the return is at most 1.15 x his own top at k = 1."
+//   his peak speed on the return is at most 1.15 x his own top at k = 1." Reworded at build (spec
+//   "Criteria reworded at build (none weakened)"): on a return fitted to the 14 s cap the bound is
+//   1.15 x s, his fitted return speed (LR-C6); every unfitted return keeps 1.15 x his own top.
 //   LC3: "With no known recoverer the ball goes to the dead spot in 300 ms after the sack as before.
 //   Display only: the dead spot, the recoverer and possession are the engine's."
 //
@@ -198,6 +200,29 @@ function reading(tl: Timeline, ev: PlayEvent): Reading {
   return r;
 }
 
+/**
+ * The return's speed bound, as reworded at build (spec "Criteria reworded at build (none weakened)",
+ * LC-C4, with the readings of "Revision 2026-11-29 ... Long fumble returns fit the cap", LR-C6). On
+ * the raw clock: U = the pick-up (ms after the snap) + d / nat.top x 1000 + nat.accelMs / 2 +
+ * decelMs / 2, d the straight line from the ball at the pick-up to the ball at the whistle. A return
+ * is fitted when U is more than one key over live.maxMs and unfitted when it is at least one key
+ * under; within one key either reading passes. Unfitted: 1.15 x his own top, as written. Fitted:
+ * 1.15 x s, s = d / (return ms - nat.accelMs / 2 - decelMs / 2) x 1000, his return speed.
+ */
+function returnBound(tl: Timeline, r: Reading): { bound: number; reading: string } {
+  const own = C.topRatio * r.top;
+  const rec = r.recoverer;
+  if (r.pickUp === null || rec === null || rec.nat === undefined) return { bound: own, reading: "unfitted" };
+  const d = dist(at(tl.ball, r.pickUp), at(tl.ball, tl.liveEnd));
+  const tail = rec.nat.accelMs / 2 + motion.decelMs / 2;
+  const U = (r.pickUp - tl.snapAt) / r.k + (d / r.top) * 1000 + tail;
+  const s = (d / ((tl.liveEnd - r.pickUp) / r.k - tail)) * 1000;
+  const fitted = C.topRatio * s;
+  if (U > motion.live.maxMs + KEY) return { bound: fitted, reading: `fitted, s ${s.toFixed(2)}` };
+  if (U <= motion.live.maxMs - KEY) return { bound: own, reading: "unfitted" };
+  return { bound: Math.max(own, fitted), reading: `within a key of the cap, s ${s.toFixed(2)}` };
+}
+
 /** LC-C4 on one strip-sack with a known recoverer: the failures, in words (empty when it passes). */
 function lcC4(tl: Timeline, ev: PlayEvent): string[] {
   const r = tryReading(tl, ev);
@@ -208,8 +233,9 @@ function lcC4(tl: Timeline, ev: PlayEvent): string[] {
   if (r.firstTouch === null) bad.push("the recoverer never reaches the ball");
   if (r.heldFrom === null) bad.push("the recoverer does not hold the ball at the whistle");
   else if (r.firstTouch !== null && r.heldFrom > r.firstTouch + 1e-6) bad.push(`the recoverer reaches the ball at ${(r.firstTouch - tl.snapAt).toFixed(0)} ms but holds it only from ${(r.heldFrom - tl.snapAt).toFixed(0)} ms`);
+  const rb = returnBound(tl, r);
   for (const [name, peak] of [["central", r.returnPeak], ["forward", r.returnPeakForward]] as const)
-    if (!(peak * r.k <= C.topRatio * r.top + 1e-6)) bad.push(`return peak (${name}) ${peak.toFixed(2)} yd/s at k ${r.k.toFixed(3)}, own top ${r.top.toFixed(2)} (${((peak * r.k) / r.top).toFixed(3)} x on the raw clock, at most ${C.topRatio})`);
+    if (!(peak * r.k <= rb.bound + 1e-6)) bad.push(`return peak (${name}) ${peak.toFixed(2)} yd/s at k ${r.k.toFixed(3)}, own top ${r.top.toFixed(2)} (${((peak * r.k) / r.top).toFixed(3)} x on the raw clock; ${rb.reading}, at most ${rb.bound.toFixed(2)})`);
   return bad;
 }
 
@@ -471,6 +497,25 @@ describe("LC-C4 on the strip-sacks of simulated games (the app's games, drawn wi
       expect(Math.abs(r.sackSpot.y - (fs as number)), f.where).toBeLessThanOrEqual(0.5);
       expect(f.ev.before.spot - r.sackSpot.y, f.where).toBeGreaterThanOrEqual(-0.5);
       expect(f.ev.before.spot - r.sackSpot.y, f.where).toBeLessThanOrEqual(30.5);
+    }
+  });
+
+  it("the reworded bound can fail (LR-C13): 502/34 and 747/129, fitted, pass as drawn, and are caught when the return is drawn at 1.3 x its speed", () => {
+    for (const [seed, play] of [[502, 34], [747, 129]] as const) {
+      const f = found.find((x) => x.where.startsWith(`seed ${seed} play ${play} `)) as Found;
+      const tl = tlOf(f.ev, f.ctx);
+      expect(lcC4(tl, f.ev), f.where).toEqual([]);
+      const r = reading(tl, f.ev);
+      expect(returnBound(tl, r).reading, f.where).toMatch(/^fitted/);
+      const pick = r.pickUp as number;
+      // His return and the ball's run in 1 / 1.3 of the time, then held to the whistle.
+      const squeeze = (keys: readonly Key[]): Key[] => {
+        const end = at(keys, tl.liveEnd);
+        return [...keys.filter((q) => q.t < pick), ...keys.filter((q) => q.t >= pick && q.t <= tl.liveEnd).map((q) => ({ ...q, t: pick + (q.t - pick) / 1.3 })), { t: tl.liveEnd, x: end.x, y: end.y }, ...keys.filter((q) => q.t > tl.liveEnd)];
+      };
+      const id = (r.recoverer as Mark).playerId;
+      const fast: Timeline = { ...tl, ball: squeeze(tl.ball), marks: tl.marks.map((m) => (m.playerId === id ? { ...m, keys: squeeze(m.keys) } : m)) };
+      expect(lcC4(fast, f.ev).join("; "), f.where).toMatch(/return peak/);
     }
   });
 

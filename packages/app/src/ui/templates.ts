@@ -265,8 +265,11 @@ export interface Motion {
   readonly bend: { readonly leadYards: number; readonly leadShare: number };
   /** The sack comes no sooner than minDelayMs after the drop end (then later if the sacker needs longer). */
   readonly sack: { readonly minDelayMs: number };
-  /** A loose ball rolls this far while its recoverer gets to it. */
-  readonly fumble: { readonly rollYards: number };
+  /**
+   * A loose ball rolls this far while its recoverer gets to it. returnMaxSpeed (version 7, LR1,
+   * yd/s): a looseBall return that would pass the live cap is fitted to it, never faster than this.
+   */
+  readonly fumble: { readonly rollYards: number; readonly returnMaxSpeed: number };
   /**
    * How an incompletion is drawn (spec amendment 2026-11-15, A1 to A4): the target's reach toward
    * the ball, the speed that counts as moving, where the ball lands for each kind of miss, how near
@@ -305,6 +308,8 @@ export interface Motion {
     readonly line: { readonly pushYards: number; readonly shuffleYards: number; readonly periodMinMs: number; readonly periodMaxMs: number; readonly rampMs: number };
     readonly idle: { readonly swayYards: number; readonly minYps: number; readonly periodMinMs: number; readonly periodMaxMs: number; readonly rampMs: number };
     readonly flightRingYards: number;
+    /** Version 7 (spec "Revision 2026-11-29", KS-C1 to KS-C6): each field-goal and extra-point defender's own release delay (ms, 0 to releaseMs) and rush pace share. */
+    readonly kickRush: { readonly releaseMs: number; readonly paceShare: number };
   };
   /**
    * Ratings drive motion (Joseph, 2026-11-15, decision 12 reversed), designed: a rating from lo to
@@ -527,7 +532,7 @@ export function parseMotion(v: unknown): Motion {
   const bad = (m: string): never => {
     throw new MotionError(m);
   };
-  if (!isObj(v) || v["designed"] !== true || v["version"] !== 6) bad("needs version 6 and designed: true");
+  if (!isObj(v) || v["designed"] !== true || v["version"] !== 7) bad("needs version 7 and designed: true");
   const o = v as Record<string, unknown>;
   for (const k of ["keyMs", "decelMs", "slotOffsetMs", "maxStartMs", "hitchMs", "handoffMs", "convergeMs", "settleMs", "settleMaxYards", "fakeMs", "sidelineMarginYards"]) if (!isNum(o[k])) bad(`${k} must be a number`);
   for (const k of ["routePace", "continuePace"]) if (!isNum(o[k]) || (o[k] as number) <= 0 || (o[k] as number) > 1) bad(`${k} must be a pace in (0, 1]`);
@@ -561,7 +566,7 @@ export function parseMotion(v: unknown): Motion {
   sub("sackArc", ["outYards", "depthShare", "minYards"]);
   sub("bend", ["leadYards", "leadShare"]);
   sub("sack", ["minDelayMs"]);
-  sub("fumble", ["rollYards"]);
+  sub("fumble", ["rollYards", "returnMaxSpeed"]);
   sub("miss", ["reachMs", "reachYards", "movingYps", "overYards", "behindYards", "shortYards", "clearYards", "outYards", "rollYards", "rollMs", "restMs", "clearMarginYards"]);
   if (!isObj((o["miss"] as Record<string, unknown>)["breakup"])) bad("miss.breakup must be an object");
   const bu = (o["miss"] as Record<string, unknown>)["breakup"] as Record<string, unknown>;
@@ -592,6 +597,8 @@ export function parseMotion(v: unknown): Motion {
   pace("bend", "leadShare");
   for (const [k, x] of [["fillet", "plantYards"], ["fillet", "reaccelYards"], ["sit", "maxYards"], ["sit", "blockMaxYards"], ["throwHold", "maxMs"], ["man", "cushionYards"], ["man", "pressCushionYards"], ["man", "lagMs"], ["zoneDrift", "maxYards"], ["stalk", "contactYards"], ["stalk", "lagMs"], ["pocket", "yards"], ["throwHold", "searchMs"], ["sackArc", "outYards"], ["sackArc", "minYards"], ["bend", "leadYards"], ["sack", "minDelayMs"], ["fumble", "rollYards"], ["miss", "reachMs"], ["miss", "reachYards"], ["miss", "movingYps"], ["miss", "overYards"], ["miss", "behindYards"], ["miss", "shortYards"], ["miss", "clearYards"], ["miss", "outYards"], ["miss", "rollYards"], ["miss", "rollMs"], ["miss", "restMs"], ["miss", "clearMarginYards"]] as const)
     if (((o[k] as Record<string, number>)[x] as number) < 0) bad(`${k}.${x} must not be negative`);
+  // LR-C1: the fitted return's bound is a speed above 0.
+  if (((o["fumble"] as Record<string, number>)["returnMaxSpeed"] as number) <= 0) bad("fumble.returnMaxSpeed must be above 0");
   const live = o["live"] as Record<string, number>;
   if ((live["minMs"] as number) > (live["maxMs"] as number)) bad("live.minMs is above live.maxMs");
   if ((o["maxStartMs"] as number) > 150) bad("maxStartMs is over 150 (Joseph: every player moves within 150 ms of the snap)");
@@ -615,6 +622,10 @@ export function parseMotion(v: unknown): Motion {
   const line = block("line", ["pushYards", "shuffleYards", "periodMinMs", "periodMaxMs", "rampMs"]);
   const idle = block("idle", ["swayYards", "minYps", "periodMinMs", "periodMaxMs", "rampMs"]);
   if (!isNum(N["flightRingYards"]) || (N["flightRingYards"] as number) < 0) bad("natural.flightRingYards must be a number, not negative");
+  // Version 7: the kick rush (KS-C6): releaseMs in [0, 150] (maxStartMs), paceShare a share in [0, 0.2].
+  const kickRush = block("kickRush", ["releaseMs", "paceShare"]);
+  if ((kickRush["releaseMs"] as number) > 150) bad("natural.kickRush.releaseMs must be in [0, 150]");
+  if ((kickRush["paceShare"] as number) > 0.2) bad("natural.kickRush.paceShare must be a share in [0, 0.2]");
   for (const [k, b] of [["spread.topShare", spread["topShare"]], ["spread.accelShare", spread["accelShare"]], ["wobble.share", wobble["share"]]] as const) if ((b as number) > 0.2) bad(`natural.${k} must be a share in [0, 0.2]`);
   for (const [k, b] of [["wobble", wobble], ["line", line], ["idle", idle]] as const) if ((b["periodMinMs"] as number) > (b["periodMaxMs"] as number)) bad(`natural.${k}.periodMinMs is above periodMaxMs`);
   for (const [k, x] of [["wobble", "periodMinMs"], ["line", "periodMinMs"], ["idle", "periodMinMs"], ["line", "rampMs"], ["idle", "rampMs"]] as const) if ((({ wobble, line, idle })[k][x] as number) <= 0) bad(`natural.${k}.${x} must be above 0`);
