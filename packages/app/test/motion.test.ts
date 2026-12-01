@@ -150,9 +150,42 @@ describe("easing, settle, ball and paths", () => {
    * the ball at the whistle (liveEnd - 1 ms), v his own top (nat.top / k) and t = liveEnd - read -
    * his own reaction - his own accelMs / 2, floored at 0 (his own: nat, the values the timeline used).
    * Not reachable (lead's call, 2026-11-29): a defender within pursuit.ringYards + 0.25 yd of the ball at the read.
+   * Not reachable (lead's call, 2026-11-30): a pursuer TM6b.4 eased (easedOf).
    * At least ceil(n / 2) of the n reachable must end closer, measured as before.
    */
-  const m5Half = (tl: Timeline): { counted: number; reachable: number; closer: number; need: number } => {
+  /**
+   * TM6b.4's eased pursuers (Joseph, 2026-11-28, "Yes, ease them"; lead's call, 2026-11-30): timeline()
+   * doesn't expose them, so they are recomputed as timeline.ts eased() decides. Only on an extended
+   * drawing, one whose raw whistle is past its twin's with the extension off (whistle: "planned"); the old
+   * whistle W0 is snapAt + the twin's raw whistle x k. A pursuer (nat.react.pursueAt before W0, and W0
+   * before liveEnd - 25) is eased when max(0, |p - the ball at liveEnd| - the ring) / (nat.top / k) x 1000
+   * + nat.accelMs / 2 + decelMs / 2 > liveEnd - W0, p his place at W0 on his raw keys (natural: false, the
+   * pursuit before any drawing; the ease only acts after W0) and the ring templates.field.clearOfBallYards.
+   */
+  const easedOf = (ev: PlayEvent, tl: Timeline): { W0: number | null; ids: Set<string> } => {
+    const variant = (extra: Partial<TimelineCtx>): Timeline => timeline({ event: ev, runoffSeconds: 0, human: null, ownStart: "lined" }, templates, { ...ctx, ...extra });
+    const k = tl.marks[0]?.nat?.k ?? 1;
+    const off = variant({ whistle: "planned" });
+    const offK = off.marks[0]?.nat?.k ?? 1;
+    const rawOn = (tl.liveEnd - tl.snapAt) / k;
+    const rawOff = (off.liveEnd - off.snapAt) / offK;
+    if (rawOn - rawOff <= 1e-6) return { W0: null, ids: new Set() };
+    const W0 = tl.snapAt + rawOff * k;
+    if (W0 >= tl.liveEnd - 25) return { W0, ids: new Set() };
+    const raw = variant({ natural: false });
+    const fin = at(tl.ball, tl.liveEnd);
+    const ids = new Set<string>();
+    for (const m of raw.marks) {
+      const nat = m.nat;
+      const pursueAt = nat?.react?.pursueAt ?? null;
+      if (nat === undefined || pursueAt === null || W0 <= pursueAt) continue;
+      const p = at(m.keys, W0);
+      const need = (Math.max(0, Math.hypot(p.x - fin.x, p.y - fin.y) - templates.field.clearOfBallYards) / (nat.top / nat.k)) * 1000 + nat.accelMs / 2 + motion.decelMs / 2;
+      if (need > tl.liveEnd - W0) ids.add(m.playerId);
+    }
+    return { W0, ids };
+  };
+  const m5Half = (tl: Timeline, eased: ReadonlySet<string> = new Set()): { counted: number; reachable: number; closer: number; need: number } => {
     const br = at(tl.ball, tl.read);
     // Where the ball was at the whistle (an incompletion's respot to the line comes after it).
     const be = at(tl.ball, tl.liveEnd - 1);
@@ -163,6 +196,8 @@ describe("easing, settle, ball and paths", () => {
       const r = at(m.keys, tl.read);
       // Lead's call (2026-11-29): already within the ring + 0.25 yd of the ball at the read, the ring holds him there; he can't end closer.
       if (Math.hypot(r.x - br.x, r.y - br.y) <= motion.pursuit.ringYards + 0.25) return false;
+      // Lead's call (2026-11-30): a pursuer TM6b eased can't reach the ball by design; the check below holds him instead.
+      if (eased.has(m.playerId)) return false;
       const t = Math.max(0, tl.liveEnd - tl.read - nat.reactionMs - nat.accelMs / 2);
       return Math.hypot(r.x - be.x, r.y - be.y) - motion.pursuit.ringYards <= ((nat.top / nat.k) * t) / 1000;
     });
@@ -174,7 +209,7 @@ describe("easing, settle, ball and paths", () => {
     return { counted: ds.length, reachable: reach.length, closer, need: Math.ceil(reach.length / 2) };
   };
   /** The plays M5 checks, with their Timelines: its existing skips, unchanged. */
-  const m5Plays = (): { ev: PlayEvent; tl: Timeline; label: string }[] =>
+  const m5PlaysRaw = (): { ev: PlayEvent; tl: Timeline; eased: { W0: number | null; ids: Set<string> }; label: string }[] =>
     live.flatMap((ev, i) => {
       if (ev.play.kind !== "run" && ev.play.kind !== "pass") return [];
       // Not on a change of possession: on a long interception or fumble return the defenders are
@@ -196,16 +231,19 @@ describe("easing, settle, ball and paths", () => {
       const br0 = at(tl.ball, tl.read);
       const be0 = at(tl.ball, tl.liveEnd - 1);
       if (Math.hypot(be0.x - br0.x, be0.y - br0.y) > 15) return [];
-      return [{ ev, tl, label: `seed 71-73 play ${i + 1} ${ev.play.kind} ${ev.offense.call} vs ${ev.defense ?? ""}` }];
+      return [{ ev, tl, eased: easedOf(ev, tl), label: `seed 71-73 play ${i + 1} ${ev.play.kind} ${ev.offense.call} vs ${ev.defense ?? ""}` }];
     });
+  /** Built once: each play's eased set takes two more builds. */
+  let m5Memo: ReturnType<typeof m5PlaysRaw> | null = null;
+  const m5PlaysAll = (): ReturnType<typeof m5PlaysRaw> => (m5Memo ??= m5PlaysRaw());
 
   it("after the read, at least half the unnamed defenders who can reach the ball end the play closer to it (M5, M5-C1, M5-C3)", { timeout: 120_000 }, () => {
     let plays = 0;
     let leftOut = 0;
     let none = 0;
     const bad: string[] = [];
-    for (const { tl, label } of m5Plays()) {
-      const h = m5Half(tl);
+    for (const { tl, eased, label } of m5PlaysAll()) {
+      const h = m5Half(tl, eased.ids);
       if (h.reachable < h.counted) leftOut++;
       // n = 0: the half check is skipped and the play doesn't count toward plays.
       if (h.reachable === 0) {
@@ -222,7 +260,7 @@ describe("easing, settle, ball and paths", () => {
   });
 
   it("M5-C2, not weakened: a sampled play whose reachable defenders are held at their read spots from the read on fails the half check", { timeout: 120_000 }, () => {
-    const held = (tl: Timeline): Timeline => {
+    const held = (tl: Timeline, eased: ReadonlySet<string>): Timeline => {
       const ids = new Set(
         tl.marks
           .filter((m) => m.side === "X" && !m.fact && m.position !== "DL")
@@ -231,6 +269,7 @@ describe("easing, settle, ball and paths", () => {
             const r = at(m.keys, tl.read);
             const br = at(tl.ball, tl.read);
             if (Math.hypot(r.x - br.x, r.y - br.y) <= motion.pursuit.ringYards + 0.25) return false;
+            if (eased.has(m.playerId)) return false;
             const be = at(tl.ball, tl.liveEnd - 1);
             const t = Math.max(0, tl.liveEnd - tl.read - nat.reactionMs - nat.accelMs / 2);
             return Math.hypot(r.x - be.x, r.y - be.y) - motion.pursuit.ringYards <= ((nat.top / nat.k) * t) / 1000;
@@ -249,13 +288,13 @@ describe("easing, settle, ball and paths", () => {
     // The first sampled play M5 checks that passes as drawn and where the ball ends no nearer any
     // reachable defender's read spot than it was at the read (so a defender who stands still can't end
     // closer by the ball coming to him): held, it fails.
-    const checked = m5Plays().filter(({ tl }) => m5Half(tl).reachable > 0);
-    const first = checked.find(({ tl }) => {
-      const h = m5Half(tl);
+    const checked = m5PlaysAll().filter(({ tl, eased }) => m5Half(tl, eased.ids).reachable > 0);
+    const first = checked.find(({ tl, eased }) => {
+      const h = m5Half(tl, eased.ids);
       if (h.closer < h.need) return false;
       const br = at(tl.ball, tl.read);
       const be = at(tl.ball, tl.liveEnd - 1);
-      const heldTl = held(tl);
+      const heldTl = held(tl, eased.ids);
       return heldTl.marks.every((m) => {
         const o = tl.marks.find((x) => x.playerId === m.playerId);
         if (o === undefined || o.keys === m.keys) return true;
@@ -265,16 +304,56 @@ describe("easing, settle, ball and paths", () => {
     });
     expect(first).toBeDefined();
     if (first === undefined) return;
-    const a = m5Half(first.tl);
+    const ids = first.eased.ids;
+    const a = m5Half(first.tl, ids);
     expect(a.closer, first.label).toBeGreaterThanOrEqual(a.need);
-    const b = m5Half(held(first.tl));
+    const b = m5Half(held(first.tl, ids), ids);
     expect(b.reachable, first.label).toBe(a.reachable);
     expect(b.closer, `${first.label}, held: ${b.closer} of ${b.reachable} end closer`).toBeLessThan(b.need);
-    const failing = checked.filter(({ tl }) => {
-      const h = m5Half(held(tl));
+    const failing = checked.filter(({ tl, eased }) => {
+      const h = m5Half(held(tl, eased.ids), eased.ids);
       return h.closer < h.need;
     }).length;
     console.log(`M5-C2: held at their read spots, ${failing} of ${checked.length} checked plays fail the half check`);
+  });
+
+  // Lead's call (2026-11-30), in M5's place for the pursuers TM6b.4 eases (Joseph, 2026-11-28, "Yes, ease
+  // them"): he jogs on toward the ball, so he is no farther from it at the whistle than at the old whistle
+  // W0; one the ring holds at W0 stays on it. The ball at each time, as M5 reads it (liveEnd - 1 ms at the whistle).
+  /**
+   * The pile radius of TM-C23 (docs/specs/m2-tackler-merged.md, "Lead ruling, 2026-11-28, on TM-C23":
+   * clearOfBallYards + 0.5 yd, read from templates.json, never hard-coded). Named here as
+   * tackler-tm6b.spec.test.ts's PILE is, which can't be imported (a spec file).
+   */
+  const PILE = templates.field.clearOfBallYards + 0.5;
+  it("TM6b.4's eased pursuers: each is no farther from the ball at the whistle than at the old whistle, or, held by the ring then, still on it", { timeout: 120_000 }, () => {
+    const bad: string[] = [];
+    const seen: string[] = [];
+    let n = 0;
+    for (const { tl, eased, label } of m5PlaysAll()) {
+      if (eased.W0 === null) continue;
+      const W0 = eased.W0;
+      for (const m of tl.marks) {
+        if (!eased.ids.has(m.playerId) || m.side !== "X" || m.fact || m.position === "DL") continue;
+        n++;
+        const b0 = at(tl.ball, W0);
+        const b1 = at(tl.ball, tl.liveEnd - 1);
+        const p0 = at(m.keys, W0);
+        const p1 = at(m.keys, tl.liveEnd);
+        const d0 = Math.hypot(p0.x - b0.x, p0.y - b0.y);
+        const d1 = Math.hypot(p1.x - b1.x, p1.y - b1.y);
+        // Lead's call (2026-11-30): at the pile at W0 (TM-C23's radius) the ring holds him, so "no farther"
+        // can't apply; he stays at the pile instead, the same radius at the whistle.
+        const ringHeld = d0 <= PILE + 1e-6;
+        const line = `${label} X${m.slot}: ${d0.toFixed(2)} yd from the ball at the old whistle (${(W0 - tl.snapAt).toFixed(0)} ms), ${d1.toFixed(2)} at the whistle (${(tl.liveEnd - tl.snapAt).toFixed(0)} ms)${ringHeld ? ", ring-held" : ""}`;
+        seen.push(line);
+        if (ringHeld ? d1 > PILE + 1e-6 : d1 > d0 + 1e-6) bad.push(line);
+      }
+    }
+    // The case that brought this in, reported whatever it reads.
+    console.log(`TM6b eased pursuers in M5's sample: ${n}\n${seen.join("\n")}`);
+    expect(n).toBeGreaterThan(0);
+    expect(bad).toEqual([]);
   });
 });
 
