@@ -2,17 +2,31 @@
 // See docs/DECISIONS.md, "Tracked motion failures and the leak locks".
 //
 // Usage:
-//   node scripts/test/check-known-failures.mjs <report.json>
+//   node scripts/test/check-known-failures.mjs <report.json> --run-end <run-end.json>
 //     [--list <known-failures.json>]  default: test/known-failures.json in this repo
-//     [--root <dir>]                  the report's absolute file paths are made relative to
-//                                     this; default: this repo's root
-//     [--run-end <run-end.json>]      written by scripts/test/run-end-reporter.mjs; when given,
-//                                     a missing file, an interrupted run or any unhandled error fails
+//     [--root <dir>]                  the absolute file paths in both inputs are made relative
+//                                     to this; default: this repo's root
+// <report.json> is vitest's JSON report; <run-end.json> is written in the same run by
+// scripts/test/run-end-reporter.mjs. scripts/test/run-ci.mjs (pnpm test:ci) passes both.
 //
-// Exits 1 when the report is missing, unreadable or empty, when a test file failed to load or
-// errored outside a test, when a failed test is not on the list, or when a listed test is not
-// in the report (the list has gone stale). A listed test that failed is a warning; a listed
-// test that passed is a notice that it can come off the list. Neither blocks.
+// Each list entry is { file, name, reason, since, decision, expect }. file is repo-relative,
+// name is the JSON report's fullName, and both must match exactly. expect pins why the test
+// fails today: { message, actualLines? }, the first error's message (this repo's root written
+// as <root>) and, when the error carries an actual value (toEqual on a list of offenders, say),
+// that value's lines. A tracked test that fails any other way fails the check, with both texts
+// and a ready-to-paste pin shown, so a change in a tracked failure, better or worse, means an
+// explicit list update.
+//
+// Exits 1 when:
+//   - the list is malformed, or the report or run-end record is missing, unreadable or empty
+//   - a test file failed to load, or a file or describe block errored outside a test (a
+//     beforeAll or afterAll that threw), or an error was thrown outside any test
+//   - the run was interrupted, or a test that should have run did not (skipped or pending)
+//   - a failed test is not on the list
+//   - a listed test is not in the report (the list has gone stale), occurs more than once in it,
+//     or failed in a way its pin doesn't match
+// A listed test that failed as pinned is a warning; a listed test that passed is a notice that
+// it can come off the list. Neither blocks.
 //
 // No dependencies: Node built-ins only.
 
@@ -83,6 +97,45 @@ function toRepoPath(root, filePath) {
 
 const LIST_FIELDS = ["file", "name", "reason", "since", "decision"];
 
+function checkPinShape(pin) {
+  if (pin === null || typeof pin !== "object") return 'needs an "expect" object';
+  if (typeof pin.message !== "string" || pin.message === "") return 'needs "expect.message", a non-empty string';
+  if (pin.actualLines !== undefined && (!Array.isArray(pin.actualLines) || pin.actualLines.some((l) => typeof l !== "string"))) {
+    return '"expect.actualLines" must be an array of strings';
+  }
+  const extra = Object.keys(pin).filter((k) => k !== "message" && k !== "actualLines");
+  if (extra.length > 0) return `"expect" has unknown keys: ${extra.join(", ")}`;
+  return undefined;
+}
+
+// The pin a failure gives: its message with this repo's root written as <root>, and the lines
+// of its actual value when it has one (vitest pretty-prints objects and arrays).
+function pinOf(error, root) {
+  const unroot = (s) => String(s).split(root).join("<root>");
+  const pin = { message: unroot(error?.message ?? "") };
+  if (error && error.actual !== undefined) {
+    const actual = typeof error.actual === "string" ? error.actual : JSON.stringify(error.actual);
+    pin.actualLines = unroot(actual).split("\n");
+  }
+  return pin;
+}
+
+function samePin(a, b) {
+  return JSON.stringify(a) === JSON.stringify({ message: b.message, ...(b.actualLines ? { actualLines: b.actualLines } : {}) });
+}
+
+function indent(text) {
+  return text
+    .split("\n")
+    .map((l) => `      ${l}`)
+    .join("\n");
+}
+function showPin(pin) {
+  const parts = [`message: ${pin.message}`];
+  if (pin.actualLines) parts.push(`actual (${pin.actualLines.length} lines):\n${pin.actualLines.join("\n")}`);
+  return indent(parts.join("\n"));
+}
+
 function loadList(path) {
   const { value, error } = readJson(path, "Tracked-failures list");
   if (error) return { errors: [error] };
@@ -99,6 +152,8 @@ function loadList(path) {
         errors.push(`list entry ${i} (${JSON.stringify(entry.name ?? "")}) needs a non-empty "${field}"`);
       }
     }
+    const pinProblem = checkPinShape(entry.expect);
+    if (pinProblem) errors.push(`list entry ${i} (${JSON.stringify(entry.name ?? "")}) ${pinProblem}`);
     const key = `${entry.file}\u0000${entry.name}`;
     if (seen.has(key)) errors.push(`list entry ${i} is a duplicate: ${entry.file} > ${entry.name}`);
     seen.add(key);
@@ -129,25 +184,46 @@ function check({ reportPath, listPath, root, runEndPath }) {
     return { lines, errors, code: 1 };
   }
 
-  // The run-end sidecar carries what the JSON reporter leaves out: unhandled errors and
+  // The run-end record carries what the JSON report leaves out: unhandled errors, errors in
+  // describe-level hooks, tests that never ran, each failure's message and actual value, and
   // whether the run was interrupted.
-  if (runEndPath !== undefined) {
-    const runEnd = readJson(runEndPath, "Run-end record");
-    if (runEnd.error) {
-      errors.push(`${runEnd.error}. vitest did not reach the end of the run.`);
-    } else {
-      const { reason, unhandledErrors } = runEnd.value ?? {};
-      if (reason === "interrupted") errors.push("The vitest run was interrupted, so the report is partial.");
-      if (!Array.isArray(unhandledErrors)) {
-        errors.push(`Run-end record at ${runEndPath} has no unhandledErrors array`);
-      } else {
-        for (const u of unhandledErrors) {
-          const msg = `Unhandled error outside any test: ${u?.name ?? "Error"}: ${u?.message ?? "(no message)"}`;
-          say(annotation("error", { title: "Unhandled error" }, msg));
-          errors.push(msg);
-        }
-      }
+  const runEnd = readJson(runEndPath, "Run-end record");
+  if (runEnd.error) {
+    errors.push(`${runEnd.error}. vitest did not reach the end of the run.`);
+    return { lines, errors, code: 1 };
+  }
+  const { reason, unhandledErrors, suiteErrors, notRun: testsNotRun, failures } = runEnd.value ?? {};
+  for (const [field, value] of Object.entries({ unhandledErrors, suiteErrors, notRun: testsNotRun, failures })) {
+    if (!Array.isArray(value)) {
+      errors.push(`Run-end record at ${runEndPath} has no ${field} array (written by an older run-end-reporter.mjs?)`);
+      return { lines, errors, code: 1 };
     }
+  }
+  if (reason === "interrupted") errors.push("The vitest run was interrupted, so the report is partial.");
+  for (const u of unhandledErrors) {
+    const msg = `Unhandled error outside any test: ${u?.name ?? "Error"}: ${u?.message ?? "(no message)"}`;
+    say(annotation("error", { title: "Unhandled error" }, msg));
+    errors.push(msg);
+  }
+  for (const s of suiteErrors) {
+    const file = toRepoPath(root, String(s.file ?? ""));
+    for (const e of s.errors ?? []) {
+      const msg = `${file} > ${s.suite}: errored outside a test (a hook?): ${e?.name ?? "Error"}: ${e?.message ?? "(no message)"}`;
+      say(annotation("error", { file, title: "Error outside a test" }, msg));
+      errors.push(msg);
+    }
+  }
+  for (const t of testsNotRun) {
+    const file = toRepoPath(root, String(t.file ?? ""));
+    const msg = `${file} > ${t.name}: should have run but ended ${t.state}`;
+    say(annotation("error", { file, title: "Test did not run" }, msg));
+    errors.push(msg);
+  }
+  const failureErrors = new Map();
+  for (const f of failures) {
+    const key = `${toRepoPath(root, String(f.file ?? ""))}\u0000${f.name}`;
+    if (!failureErrors.has(key)) failureErrors.set(key, []);
+    failureErrors.get(key).push(f.errors ?? []);
   }
 
   // Index every test by file plus full name. The same name can repeat in one file
@@ -193,13 +269,32 @@ function check({ reportPath, listPath, root, runEndPath }) {
   const canComeOff = [];
   const stale = [];
   const notRun = [];
+  const duplicated = [];
+  const mismatched = [];
   for (const e of entries) {
-    const s = statuses.get(`${e.file}\u0000${e.name}`);
+    const key = `${e.file}\u0000${e.name}`;
+    const s = statuses.get(key);
     if (s === undefined) {
       stale.push(e);
       continue;
     }
+    if (s.length > 1) {
+      // Two tests share the listed file and name: the entry can't say which one it tracks.
+      duplicated.push({ e, n: s.length });
+      continue;
+    }
     if (s.includes("failed")) {
+      const recorded = failureErrors.get(key);
+      const errs = recorded?.length === 1 ? recorded[0] : undefined;
+      if (errs === undefined || errs.length !== 1) {
+        mismatched.push({ e, got: undefined, why: errs === undefined ? "the run-end record has no failure for it" : `it failed with ${errs.length} errors, the pin covers one` });
+        continue;
+      }
+      const got = pinOf(errs[0], root);
+      if (!samePin(got, e.expect)) {
+        mismatched.push({ e, got });
+        continue;
+      }
       trackedFailed++;
       const t = failedTests.find((f) => f.file === e.file && f.name === e.name);
       say(
@@ -233,11 +328,27 @@ function check({ reportPath, listPath, root, runEndPath }) {
     say(annotation("error", { file: e.file, title: "Tracked test did not run" }, msg));
     errors.push(msg);
   }
+  for (const { e, n } of duplicated) {
+    const msg = `Listed in test/known-failures.json but ${n} tests in the report have this file and name, so the entry is ambiguous: ${e.file} > ${e.name}`;
+    say(annotation("error", { file: e.file, title: "Ambiguous tracked failure" }, msg));
+    errors.push(msg);
+  }
+  for (const { e, got, why } of mismatched) {
+    say(annotation("error", { file: e.file, title: "Tracked test fails differently" }, `${e.name} no longer fails as pinned`));
+    let msg = `Tracked test fails differently from its pin: ${e.file} > ${e.name}\n    pinned:\n${showPin(e.expect)}`;
+    if (got) {
+      msg += `\n    this run:\n${showPin(got)}`;
+      msg += `\n    if this change is understood and accepted, the new pin is:\n      "expect": ${JSON.stringify(got)}`;
+    } else {
+      msg += `\n    this run: ${why}`;
+    }
+    errors.push(msg);
+  }
 
   say("");
   say(
-    `Tracked failures: ${entries.length} listed, ${trackedFailed} failed as tracked, ` +
-      `${canComeOff.length} passed (can come off the list), ${stale.length} stale, ${notRun.length} did not run.`,
+    `Tracked failures: ${entries.length} listed, ${trackedFailed} failed as pinned, ${mismatched.length} failed differently, ` +
+      `${canComeOff.length} passed (can come off the list), ${stale.length} stale, ${duplicated.length} ambiguous, ${notRun.length} did not run.`,
   );
   say(`Tests in report: ${total}. Untracked failures: ${unlisted.length}.`);
   return { lines, errors, code: errors.length > 0 ? 1 : 0 };
@@ -251,8 +362,8 @@ function main() {
     process.stderr.write(`check-known-failures: ${e.message}\n`);
     return 2;
   }
-  if (args.report === undefined) {
-    process.stderr.write("check-known-failures: give the path to a vitest JSON report\n");
+  if (args.report === undefined || args.runEnd === undefined) {
+    process.stderr.write("check-known-failures: give a vitest JSON report and --run-end <run-end.json>\n");
     return 1;
   }
   const repoRoot = resolve(scriptDir, "..", "..");
@@ -261,7 +372,7 @@ function main() {
     reportPath: resolve(args.report),
     listPath: resolve(args.list ?? resolve(repoRoot, "test", "known-failures.json")),
     root,
-    runEndPath: args.runEnd === undefined ? undefined : resolve(args.runEnd),
+    runEndPath: resolve(args.runEnd),
   });
   for (const l of result.lines) out(l);
   if (result.code !== 0) {
