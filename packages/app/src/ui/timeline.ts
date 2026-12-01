@@ -2264,11 +2264,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   /**
    * Round 6 (code review 2026-11-30): the ring's eased push never pulls a key back across a later engine
    * event either (each ball hold's start and end, each flight's start and end: a catch, a pick-up, a
-   * fumble, a kick's landing): no key up to the first one at or after it is pulled by a later one.
+   * fumble, a kick's landing): nothing is pulled across one (round 7: neither the last key before it
+   * nor the first at or after it).
    */
   /** The ring's easing for a mark of this top (screen clock), or none with the test hook off. */
   const easeOf = (top: number): RingEase | undefined => (ctx.ringEase === false ? undefined : { vmax: top / 1000, lock: afterEvent + step, locks: easeLocks });
-  const easeLocks: number[] = [...new Set([...[...holdsOf.values()].flat().flat(), ...flights.flat()])].sort((x, y) => x - y);
+  // On a play the extension can stretch (TM6b: a scrimmage play with a tackler), its own two times too:
+  // the key after F, from which the extension may move a key, and the old whistle (windAt), up to which a
+  // mark that doesn't pursue is held to the off build (TM-C20). Locked whether or not this drawing is
+  // extended, so the extended build and its extension-off twin are eased alike up to them. Round 7.
+  const easeLocks: number[] = [...new Set([...[...holdsOf.values()].flat().flat(), ...flights.flat(), ...(tackles ? [changeFrom, T(oldWhistle)] : [])])].sort((x, y) => x - y);
   // While the ball is in the air the ring is flightRingYards (NM-Open 1); with natural motion on,
   // the raw keys aren't pushed then at all: decorate steers clear of the ball's path from the throw,
   // so nobody is shoved aside at the ball's speed.

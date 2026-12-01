@@ -976,49 +976,71 @@ describe("8. determinism", SLOW, () => {
   });
 });
 
-// ---------------------------------------------------------------- 9. no leak across a later event (round 6)
+// ---------------------------------------------------------------- 9. no leak across a later event (rounds 6 and 7)
 
-// Round 6 (code review 2026-11-30, written by engineer as the lead asked): the eased ring push pulls a
-// key back no further than the event before it (the throw or handoff), and never across a later event
-// either (a catch, a kick landing, a fumble, a pick-up). Compared against the same builds with the easing
-// off (the ringEase test hook), not against zero: the base drawing already differs before the catch
-// through pursuit's look-ahead, which this check doesn't cover.
+// Rounds 6 and 7 (code reviews 2026-11-30, written by engineer as the lead asked; test-writer was not
+// available): the eased ring push never pulls a key across an engine event (the throw or handoff, a
+// catch, a kick landing, a fumble, a pick-up), so nothing the result decides shows before the ball
+// does. Each play is built with its dead spot moved +8 and -3 yd. E is the first frame where the ball
+// differs between the two (every 5 ms). For every mark, either side, linemen and named marks included,
+// the first frame before E where he differs, and the most he differs before E, are compared with the
+// same pair built with the easing off (the ringEase test hook): the base drawing already differs
+// before E through pursuit's look-ahead, so the easing is held to that, not to zero. Tolerances: the
+// easing may start a difference one key (25 ms) earlier, since it spreads a push over keys, and by up
+// to 0.1 yd more (well under one key at a lineman's top). The round 6 locks fail this on seed 3 play
+// 14, a punt, whose returner's blocker differed up to 4.3 yd from 1,180 ms before E (5 ms with the
+// easing off): the return showed during the hang.
 describe("9. the eased ring push doesn't leak across a later event", SLOW, () => {
-  it("completions with the dead spot moved: no defender differs before the catch where the same pair with the easing off is identical", () => {
+  const ONSET_MS = KEY;
+  const EXTRA_YD = 0.1;
+  it("every play with a dead spot, the dead spot moved +8 and -3: no mark differs before the ball does earlier or by more than with the easing off", () => {
     const bad: string[] = [];
     let pairs = 0;
-    for (const s of GAMES) {
-      const p = s.ev.play as { kind: string; incomplete?: boolean; turnover?: string; end?: { spot: number; possession: string } };
-      if (p.kind !== "pass" || p.incomplete === true || p.turnover !== undefined || p.end === undefined || p.end.possession !== "offense") continue;
-      const at12 = (dy: number, ease: boolean): Timeline => build({ ...s.ev, play: { ...s.ev.play, end: { ...p.end, spot: Math.max(1, Math.min(99, (p.end as { spot: number }).spot + dy)) } } as PlayEvent["play"] }, s.ratings, motion, ease ? {} : { ringEase: false });
-      const a = at12(12, true);
-      const b = at12(-3, true);
-      const a0 = at12(12, false);
-      const b0 = at12(-3, false);
-      const fa = flightOf(a);
-      const fb = flightOf(b);
-      if (fa === undefined || fb === undefined || !unclamped(a) || !unclamped(b) || !unclamped(a0) || !unclamped(b0)) continue;
-      // Only pairs whose ball flies the same path to the same catch: a different catch is a different ball
-      // in the air, which defenders may read after the throw (R-C9 ends at the throw).
-      if (Math.abs(fa.start - fb.start) > 1e-6 || Math.abs(fa.end - fb.end) > 1e-6 || dist(at(a.ball, fa.end), at(b.ball, fb.end)) > 1e-6) continue;
-      const tc = Math.min(fa.end, fb.end);
-      pairs++;
-      for (const m of a.marks) {
-        if (m.side !== "X") continue;
-        const keysOf = (tl: Timeline): readonly Key[] => (tl.marks.find((x) => x.playerId === m.playerId) as TLMark).keys;
-        // The first frame before the catch where the two builds differ, with the easing and without.
-        const firstGap = (x: Timeline, y: Timeline): { t: number; d: number } | null => {
-          for (let t = a.snapAt; t < tc - EPS; t += 5) {
-            const d = dist(at(keysOf(x), t), at(keysOf(y), t));
-            if (d > 1e-9) return { t, d };
+    const kinds = new Set<string>();
+    const sample = [...FIXED, ...GAMES.filter((s) => /^seed [123] /.test(s.name))];
+    for (const s of sample) {
+      const p = s.ev.play as { end?: { spot: number; possession: string } };
+      if (p.end === undefined) continue;
+      for (const dy of [8, -3]) {
+        const moved: PlayEvent = { ...s.ev, play: { ...s.ev.play, end: { ...p.end, spot: Math.max(1, Math.min(99, p.end.spot + dy)) } } as PlayEvent["play"] };
+        const a = build(s.ev, s.ratings);
+        const b = build(moved, s.ratings);
+        const a0 = build(s.ev, s.ratings, motion, { ringEase: false });
+        const b0 = build(moved, s.ratings, motion, { ringEase: false });
+        if (![a, b, a0, b0].every(unclamped)) continue;
+        let E = -1;
+        for (let t = a.snapAt; t <= Math.min(a.liveEnd, b.liveEnd); t += 5)
+          if (dist(at(a.ball, t), at(b.ball, t)) > 1e-9) {
+            E = t;
+            break;
           }
-          return null;
-        };
-        const on = firstGap(a, b);
-        if (on !== null && firstGap(a0, b0) === null) bad.push(`${s.name} ${m.slot}: ${on.d.toExponential(2)} yd apart at ${ms(a, on.t)} with the easing, identical without (catch at ${ms(a, tc)})`);
+        if (E < 0 || E <= a.snapAt + 50) continue;
+        pairs++;
+        kinds.add(s.ev.play.kind);
+        for (const m of a.marks) {
+          const gap = (x: Timeline, y: Timeline): { t: number; most: number } => {
+            const k1 = (x.marks.find((q) => q.playerId === m.playerId) as TLMark).keys;
+            const k2 = (y.marks.find((q) => q.playerId === m.playerId) as TLMark).keys;
+            let t0 = Infinity;
+            let most = 0;
+            for (let t = a.snapAt; t < E - EPS; t += 5) {
+              const d = dist(at(k1, t), at(k2, t));
+              if (d > 1e-9 && t0 === Infinity) t0 = t;
+              most = Math.max(most, d);
+            }
+            return { t: t0, most };
+          };
+          const on = gap(a, b);
+          const off = gap(a0, b0);
+          if (on.t === Infinity) continue;
+          if (on.t < off.t - ONSET_MS - EPS || on.most > off.most + EXTRA_YD) bad.push(`${s.name} dy ${dy} ${m.side}${m.slot}: from ${(E - on.t).toFixed(0)} ms before the ball differs, up to ${on.most.toFixed(3)} yd; with the easing off ${off.t === Infinity ? "identical" : `from ${(E - off.t).toFixed(0)} ms, up to ${off.most.toFixed(3)} yd`}`);
+        }
       }
     }
-    expect(pairs).toBeGreaterThan(80);
+    // The sample reaches every kind the review named: passes, runs, punts, kickoffs and fumbles.
+    expect(pairs).toBeGreaterThan(400);
+    for (const k of ["pass", "run", "punt", "kickoff"]) expect([...kinds], k).toContain(k);
+    expect(sample.some((s) => /FUMBLE/.test(s.name))).toBe(true);
     expect(bad).toEqual([]);
   });
 });

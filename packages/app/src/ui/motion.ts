@@ -501,7 +501,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   // A ball that comes down at the lock (a kick landing near him): by then he is clear of it by the
   // ring that holds after, across its line of flight, so the step clear starts in time. Only what is
   // known at the lock is used (where the ball is and where it came from).
-  const iL = keys.findIndex((q, i) => q.t <= e.lock + 1e-9 && ((keys[i + 1] as Key | undefined)?.t ?? Infinity) > e.lock + 1e-9);
+  const preClear = (iL: number): void => {
   if (iL >= first && iL + 1 < n && ringed(iL) && ringed(iL + 1)) {
     const tL = (keys[iL] as Key).t;
     const b = ball(Math.min(tL, to - 1));
@@ -519,10 +519,19 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
       p[iL] = mode === "sideways" ? placeOut(q, b, R, mode) : { x: b.x + ((b.x - b0.x) / Math.max(L, 1e-9)) * along + ax.x * side * need, y: b.y + ((b.y - b0.y) / Math.max(L, 1e-9)) * along + ax.y * side * need };
     }
   }
-  // The first key at or after each later event is never pulled by the key after it, so no push after
-  // the event reaches a frame before it. Its own push (at the event: the ball where it came down, a
-  // fact by then) may still be eased back from it.
-  const lockedAt = new Set((e.locks ?? []).map((L) => keys.findIndex((q) => q.t >= L - 1e-9)).filter((i) => i >= 0));
+  };
+  preClear(keys.findIndex((q, i) => q.t <= e.lock + 1e-9 && ((keys[i + 1] as Key | undefined)?.t ?? Infinity) > e.lock + 1e-9));
+  // Nothing is pulled across a later event (round 7, code review): neither the last key before it by
+  // the first key at or after it, nor that key by the one after. So no push after the event, which reads
+  // the ball as the result moves it, reaches a frame before it. (A pre-clear before each, as for the
+  // main lock, was tried and leaked: a hold's end, such as the whistle or a fumble, is a time the result sets.)
+  const lockedAt = new Set<number>();
+  for (const L of e.locks ?? []) {
+    const i = keys.findIndex((q) => q.t >= L - 1e-9);
+    if (i < 0) continue;
+    lockedAt.add(i);
+    if (i > 0) lockedAt.add(i - 1);
+  }
   /** p[i] within the step limit of p[j], j its neighbour; true if it moved. */
   const pull = (i: number, j: number): boolean => {
     const L = lim[Math.max(i, j)] as number;
