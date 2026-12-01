@@ -86,6 +86,11 @@ export interface DecorateOpts {
    */
   readonly capFree?: readonly (readonly [number, number])[];
   /**
+   * A fact anchor after which his wobble fades in again from nothing, as at a departure (round 9): the
+   * warp fades out into the anchor (NM3), and without this it came back whole on the key after it.
+   */
+  readonly wobbleFrom?: number;
+  /**
    * His drawn speed limit (yd per ms), or none: off anchor-demanded legs and anchors, the offsets
    * together (wobble, hand fight, sway, steering clear) never move him from one key to the next
    * faster than this, or than his raw keys move there when that is faster.
@@ -149,6 +154,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     const dt = i === 0 ? step : t - (ts[i - 1] as number);
     const rs = o.wobble?.rampScale ?? 1;
     m = want > m ? Math.min(want, m + dt / (300 * rs)) : Math.max(want, m - dt / (100 * rs));
+    if (o.wobbleFrom !== undefined && Math.abs(t - o.wobbleFrom) < 1e-6) m = 0;
     const w = o.wobble;
     // A mark already near 1.14 x his top (a carry anchored to the whistle) breathes less, never past it:
     // with a drawn speed limit (o.cap) the limit itself holds him under it, so off the anchor blends he

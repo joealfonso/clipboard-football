@@ -4491,6 +4491,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         continue;
       }
       const ringWith = (r: { readonly R: number; readonly to: number; readonly sideways: boolean }): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights });
+      // Round 9 (LC-C5 b, LC-C4): a fumble recoverer's run to the loose ball is anchored at the pick-up, so the
+      // cap leaves it alone as it does the tackler's run (a capped run falls behind and makes it up in the key
+      // before the pick-up). His return keeps the cap.
+      const pickUp = id === parts.fumbleRecoverer ? Math.min(...(holdsOf.get(id) ?? []).map((h) => h[0])) : undefined;
+      const recRun: (readonly [number, number])[] = pickUp !== undefined && Number.isFinite(pickUp) && dep < pickUp - 1e-9 ? [[dep, pickUp]] : [];
       const opts: DecorateOpts = {
         keyMs: step,
         from: snapAt,
@@ -4509,8 +4514,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         cap: capOf(id),
         // Round 8: the named tackler's run to the ball (anchored at the ball at the whistle) and his carry
         // with the ball (a fact leg, re-timed by the extension) are timed by their anchors, not the cap. A
-        // fumble recoverer's return keeps the cap: LR1 fits it to the 14 s cap and LC-C4 and LR-C6 bound it.
-        capFree: [...(id === tackler && dep < liveEnd ? [[dep, liveEnd] as const] : []), ...(id === parts.fumbleRecoverer ? [] : (holdsOf.get(id) ?? []).map(([a, b]) => [a, b] as const))],
+        // fumble recoverer's return keeps the cap: LR1 fits it to the 14 s cap and LC-C4 and LR-C6 bound it;
+        // his run to the loose ball is free of it (round 9).
+        capFree: [...(id === tackler && dep < liveEnd ? [[dep, liveEnd] as const] : []), ...(id === parts.fumbleRecoverer ? recRun : (holdsOf.get(id) ?? []).map(([a, b]) => [a, b] as const))],
+        // Round 9: the recoverer's wobble starts again from nothing at the pick-up, as at a departure.
+        ...(id === parts.fumbleRecoverer && pickUp !== undefined ? { wobbleFrom: pickUp } : {}),
       };
       let g = decorate(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts);
       if (self !== undefined) {
