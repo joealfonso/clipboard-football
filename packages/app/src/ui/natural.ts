@@ -96,6 +96,8 @@ export interface DecorateOpts {
    * faster than this, or than his raw keys move there when that is faster.
    */
   readonly cap?: number;
+  /** From this time on, this limit in place of `cap` (round 10: the named tackler's, from his departure). */
+  readonly capFrom?: readonly [number, number];
 }
 
 /**
@@ -345,7 +347,8 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       // His step clear of a ball in the air is a demanded move (round 6): its own step this key is
       // added to his limit, so the limit never holds it back for contract 3 to make up in one key.
       const stepAdd = avoid.reduce((acc, v, vi) => acc + ((free.has(vi) || v.pace > 0) && t > v.a && t <= v.tc + 1e-9 ? v.need * Math.abs(avoidW(v, t) - avoidW(v, prev.t)) : 0), 0);
-      const L = Math.max((inAir ? Math.min(o.cap, o.top) : o.cap) * (t - prev.t), len(sub(R(t), R(prev.t)))) + stepAdd;
+      const capT = o.capFrom !== undefined && prev.t >= o.capFrom[0] - 1e-9 ? o.capFrom[1] : o.cap;
+      const L = Math.max((inAir ? Math.min(capT, o.top) : capT) * (t - prev.t), len(sub(R(t), R(prev.t)))) + stepAdd;
       const d = Math.hypot(x - prev.x, y - prev.y);
       if (d > L + 1e-12) {
         const lx = clampX(prev.x + ((x - prev.x) * L) / d);

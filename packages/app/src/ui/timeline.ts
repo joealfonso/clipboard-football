@@ -113,6 +113,8 @@ export interface MarkNat {
     readonly stalkLagMs?: number;
     readonly biteShare?: number;
     readonly breakPaceShare?: number;
+    /** Only with the test hook ctx.reportEased: the old whistle (screen ms) from which eased() eased his pursuit. */
+    readonly easedAt?: number;
   };
 }
 
@@ -285,6 +287,12 @@ export interface TimelineCtx {
    * Absent or false, and always with natural motion on: no effect. Shipped builds never set it.
    */
   readonly rawFlightRingOff?: boolean;
+  /**
+   * Test hook (round 10, M5): true adds react.easedAt to each unnamed pursuer TM6b.4's eased() eased on
+   * this drawing. Absent or false, the Timeline is byte-identical to a build without the hook. Shipped
+   * builds never set it.
+   */
+  readonly reportEased?: boolean;
   /**
    * Test hook (m2-tackler-merged, TM-C3, TM-C7): on a scrimmage play with a tackler, "planned" draws the
    * carrier's own whistle with no extension, and a number sets the raw whistle (ms after the snap on the
@@ -914,6 +922,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   let keptByOffense = false;
   /** TM6b.4: on a drawing whose whistle was extended, the old whistle (screen ms), where a `continue` finish winds down; else null. */
   let windAt: number | null = null;
+  /** The unnamed pursuers eased() eased on this drawing (reported only with ctx.reportEased). */
+  const easedIds = new Set<string>();
   const plan: Plan = { whistle: 0, fixed: null, read: 0, legs: new Map(), ball: [], holder: null, labels: [], releaseAt: 0, event: null, arrive: null, target: null, sitAfter: new Set(), converge: new Map(), miss: null };
   // Kickoff return pass (KR1 to KR9): the returner on a return, his cut (raw clock), and the tie-break side.
   const KR = M.kickReturn;
@@ -2904,7 +2914,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
             const kp = kickPace(s.id);
             ks = join(
               ks.filter((q) => q.t <= rel),
-              eased(s.id, top * kp, accel * kp, { start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kp, accelMs: accel * kp, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring), ...aheadOpt }),
+              eased(s.id, top, accel, { start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kp, accelMs: accel * kp, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring), ...aheadOpt }),
             );
           }
           pursueAtOf.set(s.id, pos === "DL" ? rel : null);
@@ -4084,13 +4094,18 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
    * with half his speed-up and his stop, as recover() times a run) eases from the old whistle to sit.pace x
    * top, his own pace, instead of running at top for seconds. Everyone else's pursuit is as built.
    */
-  function eased(id: string, top: number, accel: number, o: Parameters<typeof pursue>[0]): Key[] {
+  function eased(id: string, top0: number, accel0: number, o: Parameters<typeof pursue>[0]): Key[] {
+    // His own top and speed-up at the kick rush's pace, as every caller's topSpeed and accelMs take them
+    // (round 10; a kick is never extended, so this changes no key today).
+    const top = top0 * kickPace(id);
+    const accel = accel0 * kickPace(id);
     const ks = pursue(o);
     if (windAt === null || windAt <= o.t0 || windAt >= liveEnd - step) return ks;
     const p = at(ks, windAt);
     const R = o.ringAt?.(liveEnd) ?? o.ring;
     const need = (Math.max(0, dist(p, finalBall) - R) / top) * 1000 + accel / 2 + M.decelMs / 2;
     if (need <= liveEnd - windAt) return ks;
+    easedIds.add(id);
     return pursue({ ...o, ease: { at: windAt, top: M.sit.pace * top } });
   }
 
@@ -4394,7 +4409,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         settleFrom: S0,
         ...(eng === undefined ? {} : { engaged: eng }),
         // PR15: an unnamed mark's delay is his read; a named one's is what was applied to him.
-        ...(scrimmage ? { react: { readMs: readOf(id), delayMs: delayOf.get(id) ?? (m.fact ? 0 : readOf(id)), pursueAt: pursueAtOf.get(id) ?? null, vary: varyOf(id, "vary:read"), leadMs: pursuitLead(id), turnShare: turnShareOf(id), lateralAccel: NAT.lateralAccel * (1 + turnShareOf(id)), ...reactBeforeRead(id) } } : {}),
+        ...(scrimmage ? { react: { readMs: readOf(id), delayMs: delayOf.get(id) ?? (m.fact ? 0 : readOf(id)), pursueAt: pursueAtOf.get(id) ?? null, vary: varyOf(id, "vary:read"), leadMs: pursuitLead(id), turnShare: turnShareOf(id), lateralAccel: NAT.lateralAccel * (1 + turnShareOf(id)), ...reactBeforeRead(id), ...(ctx.reportEased === true && windAt !== null && easedIds.has(id) ? { easedAt: windAt } : {}) } } : {}),
       };
       // NM8: the settle on the drawn keys: the holder, tackler and sacker stand still; everyone else
       // runs on settleClock from S0, so he eases to rest and never speeds up.
@@ -4512,11 +4527,15 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         settleFrom: selfSlow ?? S0,
         demanded: demanded.map((d) => [d.t0, d.t1] as const),
         cap: capOf(id),
-        // Round 8: the named tackler's run to the ball (anchored at the ball at the whistle) and his carry
-        // with the ball (a fact leg, re-timed by the extension) are timed by their anchors, not the cap. A
-        // fumble recoverer's return keeps the cap: LR1 fits it to the 14 s cap and LC-C4 and LR-C6 bound it;
-        // his run to the loose ball is free of it (round 9).
-        capFree: [...(id === tackler && dep < liveEnd ? [[dep, liveEnd] as const] : []), ...(id === parts.fumbleRecoverer ? recRun : (holdsOf.get(id) ?? []).map(([a, b]) => [a, b] as const))],
+        // Round 10: from his departure the named tackler's limit is the N1 bar TM6's search reads (TOP_SHARE x
+        // his top), so his wobble keeps its swing under it and the search's extension is the drawing's.
+        // Before it he is his unnamed self, with the unnamed limit (TM-C3).
+        ...(id === tackler ? { capFrom: [dep, ((TOP_SHARE * topOf(id)) / k / 1000) * (1 - 1e-6)] as const } : {}),
+        // Round 8: a carry with the ball (a fact leg, the last re-timed by the extension) is timed by its
+        // anchors, not the cap (round 10: no longer the tackler's run, see cap). A fumble recoverer's return
+        // keeps the cap: LR1 fits it to the 14 s cap and LC-C4 and LR-C6 bound it; his run to the loose
+        // ball is free of it (round 9).
+        capFree: id === parts.fumbleRecoverer ? recRun : (holdsOf.get(id) ?? []).map(([a, b]) => [a, b] as const),
         // Round 9: the recoverer's wobble starts again from nothing at the pick-up, as at a departure.
         ...(id === parts.fumbleRecoverer && pickUp !== undefined ? { wobbleFrom: pickUp } : {}),
       };
