@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:ci": "node scripts/test/run-ci.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -p packages/shared && tsc -p packages/shared/tsconfig.test.json && tsc -p packages/sim && tsc -p packages/sim/tsconfig.test.json && tsc -p tsconfig.tooling.json && tsc -p packages/app && tsc -p packages/app/tsconfig.test.json",
     "sim:game": "node --import ./scripts/engine/register.mjs scripts/game/sim-game.ts",

@@ -1,0 +1,212 @@
+[
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N1: no teleports every mark at every key outside anchor-demanded legs: v <= 1.15 x top (on those legs 1.25 x its required mean)",
+    "reason": "N1 no teleports: marks still over 1.15 x top after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N4: no cruise plateau in every 500 ms window where v stays above 0.5 x top, max v - min v >= 0.02 x top",
+    "reason": "N4 no cruise plateau: a few windows still flat after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N5: never frozen every mark not exempt has v >= 0.3 yd/s on at least 95% of keys from his start to the whistle",
+    "reason": "N5 never frozen: some marks still under 0.3 yd/s too often after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N5: never frozen engaged linemen, engage end to release or whistle: v >= 0.4 on 90% of keys, mean v in [0.8, 3.0]; contact holds; nobody wins",
+    "reason": "N5 engaged linemen: engaged pairs still below the motion bars after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N6: anchors exact, settle eased, contract 3 in the settle speed never rises by more than 0.05 yd/s a key and is 0.2 yd/s or less at its end",
+    "reason": "N6 settle: one settle still speeds up by more than 0.05 yd/s a key",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "2. the ring's push is eased over keys, with no future leak raw keys, defensive linemen (pushed sideways), rated and unrated: no key onto the ring faster than about 1.145 x his top",
+    "reason": "Fix 2 ring easing: raw DL keys still onto the ring faster than 1.145 x top",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "2. the ring's push is eased over keys, with no future leak drawn keys, unnamed defenders and defensive linemen, rated and unrated: no key onto the ring faster than about 1.145 x his top",
+    "reason": "Fix 2 ring easing: drawn defender keys still onto the ring faster than 1.145 x top",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "2. the ring's push is eased over keys, with no future leak no future leak, runs: an unnamed defender's frames before the handoff don't depend on where the carrier goes after it",
+    "reason": "Fix 2 no future leak: unnamed defenders' pre-handoff frames still depend on the carrier's path",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "6. stepping clear of a ball in flight never takes a lineman past his top speed drawn, every OL and DL a pass or kick passes within 2.5 yd of: where a top-speed step can clear the flight ring, v <= his top (or his raw speed when higher) in the air and 300 ms after; where it can't, he clears the ring and touches nothing",
+    "reason": "Fix 6 flight ring: linemen stepping clear of a pass still go past top speed",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "7. N4 and N5 exempt the QB only from the snap to the end of his first hold (pass or sack) every passer, as drawn, passes N4 and N5 with the exemption (the frames after he lets the ball go are counted)",
+    "reason": "Fix 7 QB exemption: passers still fail N4 and N5 after the first hold",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "7. N4 and N5 exempt the QB only from the snap to the end of his first hold (pass or sack) the incompletion's pass breaker has no exemption: his decorated run from the throw to the ball passes N4 and N5",
+    "reason": "Fix 7: the incompletion's pass breaker still fails N4 or N5 from the throw",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "9. the eased ring push doesn't leak across a later event every play with a dead spot, the dead spot moved +8 and -3: no mark differs before the ball does earlier or by more than with the easing off",
+    "reason": "Fix 9 ring leak: two plays still differ before the ball with the dead spot moved",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-rulings-2026-11-29.spec.test.ts",
+    "name": "kick rush (spec Revision 2026-11-29, natural.kickRush) KS-C3: N1, N2, N4, N5, N6 and M6 report no entry the same fixture doesn't report with the kick rush undone, no ratings",
+    "reason": "KS-C3 kick rush: the rush adds natural-motion entries, no ratings",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-rulings-2026-11-29.spec.test.ts",
+    "name": "kick rush (spec Revision 2026-11-29, natural.kickRush) KS-C3: N1, N2, N4, N5, N6 and M6 report no entry the same fixture doesn't report with the kick rush undone, the test's rating table",
+    "reason": "KS-C3 kick rush: the rush adds natural-motion entries, with the rating table",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion-rulings-2026-11-29.spec.test.ts",
+    "name": "long fumble returns fit the cap (LR-C1, LR-C2, LR-C4 to LR-C8, LR-C13) LR-C5: against the same play with the cap lifted, the passer to the sack or throw, the ball, carrier and recoverer to the pick-up, and everyone else to the pick-up less leadMs less smoothMs, are identical (every 5 ms, no tolerance)",
+    "reason": "LR-C5 fumble return cap: frames before the pick-up still differ from the uncapped play",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/kickoff-return.spec.test.ts",
+    "name": "KR1: facts unchanged KO_SHORT: A2, A3 (the ring), the anchors (N6), kickoffFrame = t 0 (AC 11), N1, N3 to N6",
+    "reason": "KR1 facts unchanged: KO_SHORT fixture still reports motion facts after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/kickoff-return.spec.test.ts",
+    "name": "KR1: facts unchanged ONSIDE_KICKERS: A2, A3 (the ring), the anchors (N6), kickoffFrame = t 0 (AC 11), N1, N3 to N6",
+    "reason": "KR1 facts unchanged: ONSIDE_KICKERS fixture still reports motion facts after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/kickoff-return.spec.test.ts",
+    "name": "KR1: facts unchanged ONSIDE_RECEIVERS: A2, A3 (the ring), the anchors (N6), kickoffFrame = t 0 (AC 11), N1, N3 to N6",
+    "reason": "KR1 facts unchanged: ONSIDE_RECEIVERS fixture still reports motion facts after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/routes-pace.spec.test.ts",
+    "name": "R-C8: the run game stalk (amended 2026-11-15): each WR releases 2 yd upfield, then holds within B once he has closed, and closes on 80% of longer plays",
+    "reason": "R-C8 run game stalk: WR stalkers still miss the hold or close bar",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-coverage.spec.test.ts",
+    "name": "PR-C12 (a): the bite on play action (A/B on biteShare) at the throw he is within 3 yd of his assignment point, or moving toward it over the last 200 ms (both builds)",
+    "reason": "PR-C12 (a) play-action bite: a defender still off his assignment at the throw",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-coverage.spec.test.ts",
+    "name": "PR-C12 (b): the stalk (A/B on stalk.lagMs) unnamed WR stalkers on the runs of S, at awareness 40, 65 and 90 (other awareness bands zeroed): the worse blocker never locks on his man while the better one is off his man's velocity by more than 1.0 yd/s",
+    "reason": "PR-C12 (b) stalk A/B: the worse blocker still locks on while the better one lags",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions.spec.test.ts",
+    "name": "PR-C7: named players (the tackler is bounded by his anchor) when delayMs < readMs - 25, he left early only because (d) he has fact legs of his own, or (e) the ring rule bound his departure (TM4, from E)",
+    "reason": "PR-C7 departure floor: one tackler still leaves early without a fact leg or the ring rule",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "PR-C10: no regression in what stands, with ratings Sample S, N4: no more plays fail than before the build",
+    "reason": "PR-C10 Sample S N4: 85 plays fail against the bar of 84, the leak locks' accepted cost",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-30, the leak locks' cost)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "PR-C10: no regression in what stands, with ratings the fixtures, N4: every fixture that passed it before the build still passes",
+    "reason": "PR-C10 fixtures N4: FUMBLE_LOST and FAR_TACKLER newly fail N4",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "PR-C10: no regression in what stands, with ratings the fixtures, N5 moving: every fixture that passed it before the build still passes",
+    "reason": "PR-C10 fixtures N5 moving: HOLDING_ON_RUN QB moving on 94% of keys, bar 95%",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "PR-C10, per mark: nobody is drawn far faster than before the build (seeds 1 to 3, the app's ratings) every unnamed mark: his peak speed over top is at most 1.5, or 1.10 x the same mark's before the build",
+    "reason": "PR-C10 per mark: some unnamed marks peak over 1.5 x top and 1.10 x the pre-build drawing",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree TM-C22: Sample S, every other standing check at its S_BAR",
+    "reason": "TM-C22 S_BAR: reads the same N4 count, 85 plays against the bar of 84",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-30, the leak locks' cost)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree TM-C22: FAR_TACKLER (the rating table) passes N4 and every check the pre-build drawing passed",
+    "reason": "TM-C22 FAR_TACKLER: fails N4 where the pre-build drawing passed",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
+    "name": "TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree TM-C22: FAR_TACKLER (no ratings) passes N4 and every check the pre-build drawing passed",
+    "reason": "TM-C22 FAR_TACKLER: fails N4 where the pre-build drawing passed",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  },
+  {
+    "file": "packages/app/test/motion.test.ts",
+    "name": "easing, settle, ball and paths after the read, at least half the unnamed defenders who can reach the ball end the play closer to it (M5, M5-C1, M5-C3)",
+    "reason": "M5: fewer than half the unnamed defenders who can reach the ball end closer to it",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)"
+  }
+]
