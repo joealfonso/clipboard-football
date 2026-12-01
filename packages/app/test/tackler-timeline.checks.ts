@@ -266,6 +266,41 @@ export function ringRelease(): number {
   }
   return releaseShare;
 }
+/**
+ * Pursue's brake zone for an eased pursuer (Eased pursuers at the pile, debugger 2026-11-30): his pursuit
+ * ring and motion.json's pursuit.brakeYards, both read where timeline.ts's eased() calls read them, never
+ * hard-coded. The ring: templates.json's clearOfBallYards for the defense (the timeline's `ring`), and for
+ * the offense the one literal its eased(...) calls give `ring: side === "X" ? ring : N`.
+ */
+let easedRing: { readonly X: number; readonly O: number; readonly brake: number } | null = null;
+export function easedBrakeZone(side: string): { readonly ring: number; readonly brake: number } {
+  if (easedRing === null) {
+    const src = readFileSync(join(import.meta.dirname, "../src/ui/timeline.ts"), "utf8");
+    const calls = [...src.matchAll(/eased\(s\.id, top, accel, \{([\s\S]*?)\}\),/g)].map((m) => m[1] as string);
+    if (calls.length === 0) throw new Error("no eased(s.id, top, accel, {...}) call in timeline.ts: re-read easedBrakeZone");
+    if (!calls.every((c) => /brakeYards: M\.pursuit\.brakeYards/.test(c))) throw new Error("an eased() call no longer reads M.pursuit.brakeYards: re-read easedBrakeZone");
+    const lits = [...new Set(calls.flatMap((c) => [...c.matchAll(/ring: side === "X" \? ring : ([\d.]+)/g)].map((m) => Number(m[1]))))];
+    if (lits.length !== 1) throw new Error(`the offense's pursuit ring in eased() calls is ${lits.length === 0 ? "not found" : `ambiguous: ${lits.join(", ")}`}: re-read easedBrakeZone`);
+    easedRing = { X: templates.field.clearOfBallYards, O: lits[0] as number, brake: motion.pursuit.brakeYards };
+  }
+  return { ring: side === "X" ? easedRing.X : easedRing.O, brake: easedRing.brake };
+}
+/**
+ * Pursue's deceleration as a share of its acceleration: pursue slows `speed - N * accel` a key, so a full stop
+ * takes his own accelMs / N (Eased pursuers at the pile, debugger 2026-11-30: he eases down at his own
+ * deceleration after he leaves the brake zone). Read from motion.ts's pursue, never hard-coded.
+ */
+let pursueDecelShare: number | null = null;
+export function pursueDecel(): number {
+  if (pursueDecelShare === null) {
+    const src = readFileSync(join(import.meta.dirname, "../src/ui/motion.ts"), "utf8");
+    const body = /export function pursue\(o: PursueOpts\): Key\[\] \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? "";
+    const lits = [...new Set([...body.matchAll(/speed - ([\d.]+) \* accel/g)].map((m) => Number(m[1])))];
+    if (lits.length !== 1) throw new Error(`pursue's deceleration in motion.ts is ${lits.length === 0 ? "not found" : `ambiguous: ${lits.join(", ")}`}: re-read pursueDecel`);
+    pursueDecelShare = lits[0] as number;
+  }
+  return pursueDecelShare;
+}
 let swayBand: number | null = null;
 export function ringBand(): number {
   if (swayBand === null) {

@@ -26,7 +26,7 @@ import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/tim
 import { FAR_TACKLER } from "./far-tackler.fixture";
 import { ALL_FIXTURES } from "./fixtures";
 import { KEY, leafOf, measure, motion, S, tableRatings, templates, type Ratings, type Sample } from "./player-reactions.checks";
-import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
+import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, easedBrakeZone, pursueDecel, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
 
 const LONG = { timeout: 1_200_000 };
 const TOL = 1e-6;
@@ -150,7 +150,9 @@ function holdOf(p: Pair, on: Timeline, m: TLMark): { t1: number; quiet: boolean;
   if (tk !== null && r.stalkOf === tk) return null;
   const o = markOf(p.off, m.playerId);
   const D = tk === null ? Infinity : departOf(markOf(on, tk));
-  const settle = Math.min(natOf(m).settleFrom, natOf(o).settleFrom);
+  // Merge with ci/motion-fix (debugger, 2026-11-30; spec section 6): held only to one key before the earlier
+  // settleFrom, as TM-C24 is. The wobble reads raw keys a few ms ahead, past W0, where the whistle keys differ.
+  const settle = Math.min(natOf(m).settleFrom, natOf(o).settleFrom) - KEY;
   const quiet = r.pursueAt === null && !m.fact && m.playerId !== on.holder && m.playerId !== tk && (r.stalkOf ?? null) === null;
   const ring = quiet && ringKeyAfterF(m, o, on.ball, p.off.ball, p.F, Math.min(p.W0, settle)) !== null;
   // The tackler's exemption runs from D - 50 ms, TM5's own window (the lead's ruling of 2026-11-29 on
@@ -547,7 +549,20 @@ export function overPace(p: Pair, on: Timeline = p.on): { bad: string[]; eased: 
   const slow = (x: TLMark, until: number, what: string): void => {
     const M = measure(on, x);
     const cap = motion.sit.pace * topOf(x) + 0.05;
-    const i = M.t.findIndex((t, j) => t >= p.W0 + 500 - 1e-9 && t <= until + 1e-9 && (M.v[j] as number) > cap + 1e-9);
+    // Eased pursuers at the pile (debugger, 2026-11-30): a key where he is inside pursue's brake zone (his gap
+    // to the ring under brakeYards, read by easedBrakeZone) is at the pile, and the sit-pace clause doesn't read it.
+    const z = easedBrakeZone(x.side);
+    const atPile = (j: number): boolean => dist(M.p[j] as Pt, at(on.ball, M.t[j] as number)) - z.ring < z.brake - 1e-9;
+    // The same ruling (the lead, 2026-11-30): after he leaves the zone he eases down at his own deceleration,
+    // so the clause starts reading him that long after he leaves it. Pursue's own: a full stop in his accelMs
+    // (nat.accelMs, what pursue is given) over pursueDecel(), read from motion.ts.
+    const decelMs = natOf(x).accelMs / pursueDecel();
+    let left = -Infinity;
+    const easing = M.t.map((t, j) => {
+      if (j > 0 && atPile(j - 1) && !atPile(j)) left = t;
+      return t < left + decelMs - 1e-9;
+    });
+    const i = M.t.findIndex((t, j) => t >= p.W0 + 500 - 1e-9 && t <= until + 1e-9 && !atPile(j) && !(easing[j] as boolean) && (M.v[j] as number) > cap + 1e-9);
     if (i >= 0) bad.push(`${p.name} ${x.side}${x.slot} (${what}): ${(M.v[i] as number).toFixed(2)} yd/s ${((M.t[i] as number) - p.W0).toFixed(0)} ms after the old whistle, over sit.pace x top + 0.05 (${cap.toFixed(2)})`);
   };
   const eased = easedPursuers(p, on);
@@ -636,8 +651,9 @@ export function pairDrift(p: Pair): { bad: string[]; read: number; skipped: bool
         break;
       }
     }
-    // Second debugger reading (2026-11-29): capped at the earlier of the two builds' settleFrom, raw clock.
-    held = Math.min(held, (natOf(markOf(raw, m.playerId)).settleFrom - raw.snapAt) / kA, (natOf(markOf(rawOff, m.playerId)).settleFrom - rawOff.snapAt) / kB);
+    // Second debugger reading (2026-11-29): capped at the earlier of the two builds' settleFrom, raw clock;
+    // merge with ci/motion-fix (2026-11-30): one key before it, as TM-C24 is (the wobble reads raw keys past W0).
+    held = Math.min(held, Math.min((natOf(markOf(raw, m.playerId)).settleFrom - raw.snapAt) / kA, (natOf(markOf(rawOff, m.playerId)).settleFrom - rawOff.snapAt) / kB) - KEY);
     if (compare)
       for (let r = r0; r <= held + 1e-9; r += KEY)
         if (dist(atRaw(raw, kA, a, r), atRaw(rawOff, kB, b, r)) > TOL) {
