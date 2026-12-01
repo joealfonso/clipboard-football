@@ -92,8 +92,9 @@
   /* font.ui and font.display: the @font-face faces above, then the system face while they load. */
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;
-  /* The main menu's visual values (docs/specs/m2-main-menu.md, art-director 2026-11-15), in one place.
-     The art ratio and the column widths the art-hide rule reads are in ui/splash.ts (SPLASH). */
+  /* The main menu's visual values (docs/specs/m2-main-menu.md, art-director 2026-11-15; the band and
+     the field, docs/specs/m2-main-menu-booth.md), in one place. The widths the band and field rule
+     reads (menuLayout) are in ui/splash.ts (MENU_LAYOUT): the rows column and gaps match these. */
   --menu-frame-max: 1040px;
   --menu-frame-padding: 32px;
   --menu-narrow-max: 640px;
@@ -117,8 +118,10 @@
   /* type.screenTitle: 44 px. */
   --menu-title-size: 44px;
   --menu-rule: var(--gold);
-  --menu-left: 440px;
+  /* The band: the rows column (times the text scale), 48 px from the brand; the field 32 px under it. */
+  --menu-rows: 400px;
   --menu-gap: 48px;
+  --menu-field-gap: 32px;
   font-family: var(--font-ui);
   /* Inter's tailed l and seriffed I, so l, I and 1 read apart (cv05, cv08 in Inter 4.x; not yet
      confirmed in the shipped subset, docs/ASSETS.md). */
@@ -1166,6 +1169,23 @@ kbd,
 .row:hover .note {
   color: var(--chalk);
 }
+/* Continue's mini bug (booth spec Decision 10): type.note in chalk at rest and selected, since it
+   states facts; each "swatch, name, score" group stays on one line, the note wraps between groups. */
+.row .note.bug-note,
+.rows.travel > .row:hover:not(.hl) .note.bug-note {
+  color: var(--chalk);
+}
+/* With a save, Continue's row holds the note's two lines from the start (its padding plus two
+   type.note lines), so the band and the field don't move when the note arrives. */
+.row.bug-slot {
+  min-height: calc(20px + 42px * var(--text-scale));
+}
+.bug-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
 .row.hl::before,
 .row:hover::before {
   transform: scaleY(1);
@@ -1861,8 +1881,8 @@ td.mono {
   min-width: 0;
 }
 /* menu.wordmark: type.hero, display 700 96 px / 0.92, caps, 0.005em, on two
-   lines ("CLIPBOARD" over "FOOTBALL"); type.wordmark (56 px / 1.0, 0.01em, may wrap) when the frame
-   is under 720 px or the text scale is 150% or more (.small, set by the app). */
+   lines ("CLIPBOARD" over "FOOTBALL"); type.wordmark (56 px / 1.0, 0.01em, may wrap) when the main
+   menu's band rule doesn't pick type.hero (.small, set by the app from menuLayout). */
 .wordmark {
   margin: 0;
   font-family: var(--font-display);
@@ -1954,36 +1974,61 @@ td.mono {
   color: var(--chalk);
   overflow-wrap: break-word;
 }
-.menu-cols {
+/* The main menu's band (docs/specs/m2-main-menu-booth.md, Decision 2): the brand left, the rows
+   column right, top aligned, 48 px apart. One column (.band-one, set by the app from menuLayout):
+   brand, then rows, at most 640 px wide. */
+.menu-band {
   display: grid;
-  grid-template-columns: minmax(0, calc(var(--menu-left) * var(--text-scale))) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--menu-rows) * var(--text-scale)));
   column-gap: var(--menu-gap);
+  row-gap: 24px;
   align-items: start;
-  margin-top: 24px;
 }
-.menu-frame.no-art .menu-cols {
-  grid-template-columns: minmax(0, var(--menu-narrow-max));
+.menu-frame.band-one .menu-band {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--menu-narrow-max);
 }
-.menu-left {
+.menu-brand,
+.menu-rows-col {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-/* The tagline: type.body, chalkSoft. */
+/* The tagline: type.body, chalkSoft, 16 px under the accent bar. */
 .tagline {
-  margin: 0 0 12px;
+  margin: 16px 0 0;
   font-size: calc(17px * var(--text-scale));
   line-height: 1.45;
   color: var(--chalk-soft);
 }
+.storage-line {
+  margin: 12px 0 0;
+}
+/* The rows column: the rows, the status line right under them, the footer keys 12 px under that. */
+.menu-rows-col > .rows {
+  margin: 0 0 6px;
+}
+.menu-rows-col > .status {
+  margin: 0;
+}
+.main-menu .menu-rows-col > .panel-foot {
+  margin-top: 12px;
+  padding: 0;
+}
+.menu-rows-col > .panel-foot p {
+  margin: 0;
+}
 .menu-lead {
-  margin: 12px 0 8px;
+  margin: 0 0 8px;
   font-weight: 700;
 }
-/* menu.splashArt: the diagram in chalk on the stage, with no card, border or shadow around it. */
+/* menu.splashArt: the field, as wide as the frame and as tall as the window leaves (the app sizes the
+   canvas), 32 px under the band, centered, with no card, border, fill or shadow around it. */
 .menu-art-col {
   min-width: 0;
-  align-self: start;
+  margin-top: var(--menu-field-gap);
+  display: flex;
+  justify-content: center;
   overflow: hidden;
   border: 0;
   box-shadow: none;
@@ -1991,6 +2036,7 @@ td.mono {
 }
 .menu-art {
   display: block;
+  flex: none;
 }
 .progress-row {
   display: flex;
@@ -2028,12 +2074,6 @@ td.mono {
   border: 1px solid var(--hairline);
   box-shadow: none;
   box-sizing: border-box;
-}
-/* U2: the why headline in type.body chalk; the calls line in type.note chalk (.calls above). */
-.why-line {
-  font-size: calc(17px * var(--text-scale));
-  line-height: 1.45;
-  color: var(--chalk);
 }
 .key-hints .chip {
   color: var(--chalk-soft);

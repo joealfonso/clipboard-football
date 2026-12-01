@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { drawField, drawFrame, viewOf, type FrameOpts } from "../src/ui/field";
 import { cameraAt, layoutFor, MIN_HEIGHT, MIN_WIDTH, playStage, TOP_BAR } from "../src/ui/layout";
 import { OVERLAY_IDS, overlaysShown } from "../src/ui/overlay";
-import { splashScene, splashView } from "../src/ui/splash";
+import { menuFieldView, menuScene } from "../src/ui/splash";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { timeline } from "../src/ui/timeline";
 import * as tokens from "../src/ui/tokens";
@@ -1188,10 +1188,11 @@ describe("Field: flat grass with no light or shade, no field shadow, the cased l
     for (const o of r.ops) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0, `${o.op} blur ${o.shadowBlur}`).toBe(true);
   });
 
+  // Amended by the booth spec ("Tests to add or change"): the splash's field is now the whole field, turned.
   it("no field shadow on the splash either", () => {
-    const sv = splashView(400, (s) => Math.max(14, 1.4 * s));
+    const sv = menuFieldView(976, (s) => Math.max(14, 1.4 * s), 90);
     const r = recorder();
-    drawField(r.g, sv, splashScene(), 1);
+    drawField(r.g, sv, menuScene(null), 1);
     for (const o of r.ops) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0).toBe(true);
     expect(r.gradCalls).toEqual([]);
   });

@@ -673,12 +673,16 @@ export function rc19Rated(full: boolean): { n: number; bad: string[] } {
  * of his drop, which every tackler who waits for his read does. `turns` counts every change of
  * sign, for the report. `nearYards` is his distance from the ball at the read. Null when the play
  * has no tackler mark or the window is under two steps.
+ *
+ * `center` (added 2026-11-28, docs/specs/m2-tackler-merged.md section 3, "Tests that change":
+ * "player-reactions.spec, away and reversal | Window kept around `tl.read`, and a second one around
+ * E on passes"): the time the window is read around, the read by default, or E (the throw).
  */
-export function tacklerReversal(tl: Timeline): { readonly reverses: boolean; readonly turns: number; readonly nearYards: number } | null {
+export function tacklerReversal(tl: Timeline, center: number = tl.read): { readonly reverses: boolean; readonly turns: number; readonly nearYards: number } | null {
   const m = tl.tackler === null ? undefined : tl.marks.find((x) => x.playerId === tl.tackler);
   if (m === undefined) return null;
-  const t0 = tl.read - 60;
-  const t1 = Math.min(tl.read + 600, tl.liveEnd);
+  const t0 = center - 60;
+  const t1 = Math.min(center + 600, tl.liveEnd);
   if (t1 - t0 < 2 * KEY) return null;
   const signs: number[] = [];
   for (let t = t0; t + KEY <= t1 + 1e-9; t += KEY) {
@@ -691,7 +695,7 @@ export function tacklerReversal(tl: Timeline): { readonly reverses: boolean; rea
     const sign = toward > 0.3 ? 1 : toward < -0.3 ? -1 : 0;
     if (sign !== 0 && signs.at(-1) !== sign) signs.push(sign);
   }
-  return { reverses: signs.join(",").includes("1,-1,1"), turns: signs.length - 1, nearYards: dist(at(m.keys, tl.read), at(tl.ball, tl.read)) };
+  return { reverses: signs.join(",").includes("1,-1,1"), turns: signs.length - 1, nearYards: dist(at(m.keys, center), at(tl.ball, center)) };
 }
 
 /**
@@ -703,12 +707,15 @@ export function tacklerReversal(tl: Timeline): { readonly reverses: boolean; rea
  * within `within` yd of the ball are read (the ring is 2.5 yd; a man backing off in coverage far from
  * the ball is not pushed off it); `yards` is how far away the fastest one starts. Null when the play
  * has no tackler mark; a share of 0 when no step moves him away.
+ *
+ * `center`, as tacklerReversal's (m2-tackler-merged.md section 3: a second window around E on
+ * passes): the window is read around it, and `t` is counted from it.
  */
-export function tacklerAway(tl: Timeline, within = Infinity): { readonly share: number; readonly yps: number; readonly top: number; readonly t: number; readonly yards: number } | null {
+export function tacklerAway(tl: Timeline, within = Infinity, center: number = tl.read): { readonly share: number; readonly yps: number; readonly top: number; readonly t: number; readonly yards: number } | null {
   const m = tl.tackler === null ? undefined : tl.marks.find((x) => x.playerId === tl.tackler);
   if (m === undefined) return null;
-  const t0 = tl.read - 60;
-  const t1 = Math.min(tl.read + 600, tl.liveEnd);
+  const t0 = center - 60;
+  const t1 = Math.min(center + 600, tl.liveEnd);
   const times = [...new Set([t0, ...m.keys.map((k) => k.t).filter((t) => t > t0 && t < t1), t1])].sort((a, b) => a - b);
   let yps = 0;
   let when = t0;
@@ -730,7 +737,7 @@ export function tacklerAway(tl: Timeline, within = Infinity): { readonly share: 
       yards = d;
     }
   }
-  return { share: yps / topOf(m), yps, top: topOf(m), t: when - tl.read, yards };
+  return { share: yps / topOf(m), yps, top: topOf(m), t: when - center, yards };
 }
 
 /** The templates with no ring round the ball for the defense (contract 3), to see what the ring alone moves. */
@@ -743,8 +750,11 @@ const ringless = { ...templates, field: { ...templates.field, clearOfBallYards: 
  * read. Null when it never pushes him or the two builds do not share a clock.
  */
 export function firstRingPush(ev: PlayEvent, ratings: Ratings, id: string): number | null {
-  const withRing = build(ev, ratings, motion, { natural: false });
-  const without = timeline({ event: ev, runoffSeconds: 0, human: null, ownStart: "lined" }, ringless, ctxOf(ratings, motion, { natural: false }));
+  // rawFlightRingOff (the engineer's test hook, lead's ruling 2026-11-29): with natural motion off, the raw
+  // ring pushes nobody while the ball is in the air, as with natural motion on (flightR gives 0).
+  const raw = { natural: false, rawFlightRingOff: true } as const;
+  const withRing = build(ev, ratings, motion, raw);
+  const without = timeline({ event: ev, runoffSeconds: 0, human: null, ownStart: "lined" }, ringless, ctxOf(ratings, motion, raw));
   if (withRing.snapAt !== without.snapAt || withRing.read !== without.read || withRing.liveEnd !== without.liveEnd) return null;
   const a = markOf(withRing, id).keys;
   const b = markOf(without, id).keys;

@@ -231,6 +231,51 @@ export function atBall(name: string, tl: Timeline, ev?: PlayEvent): string[] {
   });
 }
 
+/**
+ * The ring's radius R by side, read where the ring code reads it, never hard-coded (the lead's ruling
+ * of 2026-11-29 on TM-C20 and TM-C25): the defense's is templates.json's field.clearOfBallYards (the
+ * timeline's `ring`), the offense's the one literal its ringFix calls give a side that is not "X".
+ */
+let ringRadii: { readonly X: number; readonly O: number } | null = null;
+export function ringR(side: string): number {
+  if (ringRadii === null) {
+    const src = readFileSync(join(import.meta.dirname, "../src/ui/timeline.ts"), "utf8");
+    if (!/const ring = templates\.field\.clearOfBallYards;/.test(src)) throw new Error("the defense's ring is no longer templates.field.clearOfBallYards in timeline.ts: re-read ringR");
+    const lits = [...new Set([...src.matchAll(/(?:ringFix\([^\n]*?|const R1 = )side === "X" \? ring : ([\d.]+)/g)].map((m) => Number(m[1])))];
+    if (lits.length !== 1) throw new Error(`the offense's ring in timeline.ts's ringFix calls is ${lits.length === 0 ? "not found" : `ambiguous: ${lits.join(", ")}`}: re-read ringR`);
+    ringRadii = { X: templates.field.clearOfBallYards, O: lits[0] as number };
+  }
+  return side === "X" ? ringRadii.X : ringRadii.O;
+}
+/**
+ * The band past R that natural motion's idle sway reads as "near the ball" (natural.ts, `d < rg.radius + N`),
+ * read from the code as ringR reads R (the second debugger reading, 2026-11-29: TM-C20's ring exemption reads
+ * R + that band on drawn keys).
+ */
+/**
+ * The ring's release distance as a share of R: ringFix (motion.ts) keeps pushing a mark it has pushed
+ * until he is `ring * N` from the ball (`d >= ring * N`), read from the code (TM-C24's last 23, 2026-11-29).
+ */
+let releaseShare: number | null = null;
+export function ringRelease(): number {
+  if (releaseShare === null) {
+    const src = readFileSync(join(import.meta.dirname, "../src/ui/motion.ts"), "utf8");
+    const lits = [...new Set([...src.matchAll(/d >= ring \* ([\d.]+)/g)].map((m) => Number(m[1])))];
+    if (lits.length !== 1) throw new Error(`ringFix's release share in motion.ts is ${lits.length === 0 ? "not found" : `ambiguous: ${lits.join(", ")}`}: re-read ringRelease`);
+    releaseShare = lits[0] as number;
+  }
+  return releaseShare;
+}
+let swayBand: number | null = null;
+export function ringBand(): number {
+  if (swayBand === null) {
+    const src = readFileSync(join(import.meta.dirname, "../src/ui/natural.ts"), "utf8");
+    const lits = [...new Set([...src.matchAll(/d < rg\.radius \+ ([\d.]+)/g)].map((m) => Number(m[1])))];
+    if (lits.length !== 1) throw new Error(`the idle sway's band past the ring in natural.ts is ${lits.length === 0 ? "not found" : `ambiguous: ${lits.join(", ")}`}: re-read ringBand`);
+    swayBand = lits[0] as number;
+  }
+  return swayBand;
+}
 const ringless = { ...templates, field: { ...templates.field, clearOfBallYards: 0 } };
 /**
  * TM4: the first key at or after E (read from the key before it) at which the ring pushes his unnamed
@@ -239,7 +284,9 @@ const ringless = { ...templates, field: { ...templates.field, clearOfBallYards: 
 export function ringPushFrom(s: Sample, tl: Timeline, m: TLMark): number | null {
   const ev = retackled(s.ev, tl, m);
   if (ev === null) return null;
-  const extra = { ...heldCtx(rawWhistle(tl)), natural: false };
+  // rawFlightRingOff (the engineer's test hook, lead's ruling 2026-11-29): natural motion stays off, and the
+  // raw ring pushes nobody while the ball is in the air, as with natural motion on.
+  const extra = { ...heldCtx(rawWhistle(tl)), natural: false, rawFlightRingOff: true };
   const a = build(ev, s.ratings, motion, extra);
   const b = timeline({ event: ev, runoffSeconds: 0, human: null, ownStart: "lined" }, ringless, ctxOf(s.ratings, motion, extra));
   if (a.snapAt !== b.snapAt || a.liveEnd !== b.liveEnd) return null;
@@ -279,9 +326,14 @@ export function tmC2(s: Sample, tl: Timeline, rated: boolean, bound: (m: TLMark)
   }
   return { bad, plain: true, ring, waits: r.delayMs > 0 };
 }
-/** TM-C3 and TM5: his keys against his unnamed self's, on the same clock. The first gap, or null. */
-export function selfGap(keys: readonly Key[], self: readonly Key[], E: number, D: number, rated: boolean): string | null {
-  const t1 = rated ? Math.max(E, D - CAP.ownPathMs) : Math.max(E, D);
+/**
+ * TM-C3 and TM5: his keys against his unnamed self's, on the same clock. The first gap, or null.
+ * `dlRead`: the read (tl.read) when he is a named DL tackler. TM5 as amended 2026-11-29 (Joseph, "Yes,
+ * stop the drift.", then "Yes, tackler only."; TM-C3's amended row): his held drift and hand-fight
+ * offset stop after the read, so the window ends at the read if that comes before its usual end.
+ */
+export function selfGap(keys: readonly Key[], self: readonly Key[], E: number, D: number, rated: boolean, dlRead?: number): string | null {
+  const t1 = Math.min(rated ? Math.max(E, D - CAP.ownPathMs) : Math.max(E, D), dlRead ?? Infinity);
   const gap = (t: number): string | null => {
     const d = dist(at(keys, t), at(self, t));
     return d > CAP.places ? `${d.toFixed(4)} yd off his unnamed self ${(t - E).toFixed(0)} ms after the event, ${(D - t).toFixed(0)} ms before he departs` : null;

@@ -10,6 +10,23 @@ const isTeam = (v: unknown): boolean => v === "home" || v === "away";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isTag = (v: unknown): boolean => isObj(v) && isInt(v["seed"]) && isInt(v["events"]);
 
+const isPeekTeam = (v: unknown): boolean => isObj(v) && isInt(v["index"]) && isStr(v["nickname"]);
+const isNum = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
+/** A save peek (protocol SavePeek): both teams, the human's side, the score, period, clock, final flag and regulation periods. */
+const isPeek = (v: unknown): boolean =>
+  isObj(v) &&
+  isPeekTeam(v["away"]) &&
+  isPeekTeam(v["home"]) &&
+  isTeam(v["human"]) &&
+  isObj(v["score"]) &&
+  isInt(v["score"]["away"]) &&
+  isInt(v["score"]["home"]) &&
+  isInt(v["period"]) &&
+  isNum(v["clock"]) &&
+  typeof v["final"] === "boolean" &&
+  (v["started"] === undefined || typeof v["started"] === "boolean") &&
+  isInt(v["regulation"]);
+
 /** An answer as the engine takes it: a positive seq and a non-empty path of ids. */
 export function isAnswerShape(v: unknown): boolean {
   return isObj(v) && isInt(v["seq"]) && (v["seq"] as number) > 0 && Array.isArray(v["path"]) && v["path"].length > 0 && v["path"].every(isStr);
@@ -29,6 +46,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "newGame":
       return isInt(v["leagueSeed"]) && isInt(v["seed"]) && isTeam(v["human"]);
     case "resume":
+    case "peekSave":
       // The save itself is checked in full by the session.
       return "save" in v;
     case "answer":
@@ -67,6 +85,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
       return isStr(v["code"]) && isStr(v["message"]);
     case "saveError":
       return v["reason"] === "older" || v["reason"] === "damaged";
+    case "savePeek":
+      return v["peek"] === null || isPeek(v["peek"]);
     case "box":
       return isObj(v["box"]) && isObj(v["players"]) && (v["tag"] === undefined || isTag(v["tag"]));
     case "ranks":

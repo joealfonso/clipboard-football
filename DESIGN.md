@@ -1,6 +1,6 @@
 # DESIGN.md: Clipboard Football
 
-Status: APPROVED. Revision "Under the Lights" (art-director, 2026-11-20), written from Joseph's 2026-11-20 request, "take another run at the design language. improve it", and from eight screenshots of the running build (docs/screens/2026-11-20-*). Joseph approved it on 2026-11-27 with one amendment, all flat: nothing in the app is a CSS or canvas gradient (his words that day: "improve the aesthetics. remove gradients"). The build today is still the previous revision, "Prime Time", and is being brought in line. Build delta, near the end, lists what it must change.
+Status: APPROVED. Revision "Under the Lights" (art-director, 2026-11-20), written from Joseph's 2026-11-20 request, "take another run at the design language. improve it", and from eight screenshots of the running build (docs/screens/2026-11-20-*). Joseph approved it on 2026-11-27 with one amendment, all flat: nothing in the app is a CSS or canvas gradient (his words that day: "improve the aesthetics. remove gradients"). The build today is still the previous revision, "Prime Time", and is being brought in line. Build delta, near the end, lists what it must change. Amended 2026-11-29 (art-director) for the main menu, "From the Booth": Joseph picked mockup direction C that day, and the rules for it come from docs/specs/m2-main-menu-booth.md; he has not yet seen the built screen.
 
 This file holds the current rules only. What Joseph said, what each revision changed and why, and every replaced rule are in docs/DESIGN_HISTORY.md.
 
@@ -8,7 +8,7 @@ This file holds the current rules only. What Joseph said, what each revision cha
 
 A night game, seen from the coach's booth.
 
-The window is the dark. The field is the one lit thing in it: deep green grass with mowing stripes you can see, bright white paint, end zones in team colors. On the grass the coach's diagram plays out in team colors: discs for the offense, X's for the defense, routes, the ball. Off the grass the same diagram is drawn in chalk white on the dark: on the main menu, on the play cards, beside each team's call.
+The window is the dark. The field is the one lit thing in it: deep green grass with mowing stripes you can see, bright white paint, end zones in team colors. On the grass the coach's diagram plays out in team colors: discs for the offense, X's for the defense, routes, the ball. Off the grass the same diagram is drawn in chalk white on the dark: on the play cards and beside each team's call. The main menu shows the field itself.
 
 Everything else gets out of the way. Words sit straight on the dark. Each screen has one sheet to choose from. Team color comes in flat, solid blocks. Gold is spent on two things only: where your cursor is and the line to gain.
 
@@ -17,7 +17,7 @@ Three checks for any piece of work: lit field, loud facts, quiet chrome. The fie
 ## Principles
 
 1. The field is the only lit thing. Nothing else on a screen is green. No panel, card or bar is brighter or more saturated than the grass, except a solid team block.
-2. Color on the grass, chalk off it. The diagram (disc, X, route, ball) is the game's handwriting. On the field it is in team colors. Anywhere else it is `color.chalk` on the dark, with no team implied, except the side glyph, which names a team on purpose.
+2. Color on the grass, chalk off it. The diagram (disc, X, route, ball) is the game's handwriting. On the field it is in team colors. On the main menu with no saved game there is no team, so the marks and paths are `color.line` over a `color.outlineDark` ring. Anywhere else it is `color.chalk` on the dark, with no team implied, except the side glyph, which names a team on purpose.
 3. On the grass, light is information and dark is ground. Paint, marks, lines and text are lighter than the grass. Anything that only tints the grass (stripes, the midfield name, coverage zones) is darker than the grass. Nothing may lighten the grass.
 4. Every color has one job. Green is ground. White is paint and text. Gold is the cursor off the field, and the line to gain and flags on it. Every other hue on screen is a team, flat and solid.
 5. Shape says the side, color says the team. A disc is offense and an X is defense, on every screen, for both teams. Color never says the side on its own.
@@ -208,6 +208,7 @@ Field:
 - Tag pills: `line` text on `color.tag` 16.32 on turf, 9.71 when the pill sits fully over white paint (the worst pixel), 13 or better over any end zone (carried).
 - Chips: "First down", `ink` on `signal` 9.95 (carried). Big play, `chalk` on `color.tag` 15.72 on turf, 9.35 over white paint.
 - Carrier trail: light on purpose, it is information. It is 0.45 of the mark's width, so the mark's ring stays on grass around the rest of the mark. No figure needed.
+- Main menu field: the boundary band against the sideline margin 10.10 (9.73 or better in every simulation), the margin against the stage 1.78, decorative; end zone names on every slot 4.22 or better, 3.66 under deuteranopia (red), large text.
 
 ### Colorblind simulation
 
@@ -268,7 +269,7 @@ Type scale. CSS sizes are times `var(--text-scale)`. Off the field there are ten
 | `type.faceoffScore` | display | 700 | 96 / 0.9 | Halftime and final scores, tabular |
 | `type.momentWord` | display | 700 | 72 / 0.95 | Moment banner word, letter-spacing 0.02em. 56 when the column is under 600 px. Shrunk to fit the block when the word is wider, never under 48 |
 | `type.faceoffName` | display | 700 | 72 / 0.95 | Face-off nickname. 56 under 900 px of content. Shrinks to fit its half, never wraps |
-| `type.wordmark` | display | 700 | 56 / 1.0 | The wordmark in narrow menu frames (under 720 px) and at 150% text or more; letter-spacing 0.01em |
+| `type.wordmark` | display | 700 | 56 / 1.0 | The wordmark when the main menu's band rule does not pick `type.hero` (Main menu); letter-spacing 0.01em |
 | `type.plateDown` | display | 700 | 56 / 0.95 | Situation line down and distance, "3RD & 4" |
 | `type.screenTitle` | display | 700 | 44 / 1.0 | "SETTINGS", "HALFTIME", "FINAL"; letter-spacing 0.01em |
 | `type.plateSpot` | display | 600 | 28 / 1 | Situation line spot, "OPP 38" |
@@ -301,12 +302,12 @@ On the field (canvas):
 
 ## Field
 
-The field runs up and down the screen. The team with the ball always attacks up. On a change of possession the view flips, so the team with the ball is always the discs, always moving up. Anti-aliased everywhere; 1 px lines snap to half pixels so they stay sharp. `s` below is the field's scale in px per yard.
+The field runs up and down the screen. The team with the ball always attacks up. On a change of possession the view flips, so the team with the ball is always the discs, always moving up. The one exception is the main menu, where the whole field runs left to right and the team with the ball attacks the other team's end zone, left or right, with no flip (Main menu). Anti-aliased everywhere; 1 px lines snap to half pixels so they stay sharp. `s` below is the field's scale in px per yard.
 
 Paint order, back to front: margin, stripes, end zones, midfield name, hash marks, yard lines and numbers, boundary, goal posts, line of scrimmage and first-down line, pre-snap art, trail, paths, marks, ball, labels and tags, chips and banners.
 
 - Surface: mowing stripes in 5-yard bands, goal line to goal line, alternating `color.turf` and `color.turfStripe`, starting with `turf` at each goal line. Bands are fixed to the field and pan with it. Job: 5-yard chunks readable at a glance, and the first thing that says "grass". The stripes carry the grass on their own: each band is one flat color, with no shade, light or vignette over it. The playing field is 53.3 yards wide and 120 long including end zones, drawn to scale, with a 1.35-yard `color.sideline` margin outside each sideline.
-- End zones: flat `team.<id>.endZone`, 10 yards deep, never shaded, the defending team's name in `color.line`, display 700 caps, upright. No logos, no stripes, no outline on the letters. The name fills the end zone the way painted end zones do: font size is the smaller of (a) a cap height of 5 yards (`5 * s / 0.70`; Barlow's cap height is taken as 0.70 em, Still open) and (b) the size at which `measureText` gives a width of 0.8 times 53.3 yards; never under 28 px. Centered, letter-spacing 0.06em. Job: says whose end zone it is from across the screen, and makes reaching it feel like reaching their ground.
+- End zones: flat `team.<id>.endZone`, 10 yards deep, never shaded, the defending team's name in `color.line`, display 700 caps, upright. No logos, no stripes, no outline on the letters. The name fills the end zone the way painted end zones do: font size is the smaller of (a) a cap height of 5 yards (`5 * s / 0.70`; Barlow's cap height is taken as 0.70 em, Still open) and (b) the size at which `measureText` gives a width of 0.8 times 53.3 yards; never under 28 px. Centered, letter-spacing 0.06em. On the main menu's turned field the name runs along the end zone, its baseline toward the goal line. Job: says whose end zone it is from across the screen, and makes reaching it feel like reaching their ground.
 - Midfield name (`field.midfield`): the home team's name (`team.<id>.abbrev`) centered on the 50-yard line and the field's center line, upright, display 700, cap height 3 yards, shrunk to fit if wider than 30 yards, filled with `color.midfieldPaint`, so it reads as mown into the grass a shade darker. No ring, no outline, no second color. Every line and number runs over it. Job: marks the middle of the field and names the home team, whose home field the engine credits. It is the only art on the grass.
 - Hash marks: `color.hash` ticks, 1 yard wide, 1 px, every yard between the 5-yard lines, at the NFL hash positions (70 ft 9 in from each sideline). Job: count single yards of gain.
 - Yard lines: `color.line`, full opacity, every 5 yards, 1 px when `s` is under 14 and 2 px from 14 up. Goal lines: `color.line`, 3 px under 14, 4 px from 14 up. Job: bright, crisp paint is what makes grass look like a field.
@@ -527,15 +528,19 @@ A row is a line in a list, not a box. At most seven per screen.
 
 ## Main menu (menu mode)
 
-- `menu.frame`: the full window on flat `color.bg`. Content frame centered, width `min(1040px, 100vw - 64px)`, padding 32 px.
-- `menu.wordmark`: `type.hero` `chalk`, on two lines, "CLIPBOARD" over "FOOTBALL", left aligned; `type.wordmark` (may wrap) when the frame is under 720 px wide or the text scale is 150% or more. Live text.
+- `menu.frame`: the full window on flat `color.bg`. Content frame centered, width `min(1040px, 100vw - 64px)`, padding 32 px. On the main menu it holds the band and, 32 px under it, the field (docs/specs/m2-main-menu-booth.md).
+- The band: two columns, top aligned, 48 px apart. Left, the brand: wordmark, accent bar, tagline, and the storage line when there is one. Right, `calc(400px * text scale)` wide: the rows, the status line, the footer keys. The band is one column, at most 640 px wide (brand, then rows), when the frame's inner width is under `(400 + 230) * text scale + 48` px, and always at text size 150% or more.
+- `menu.wordmark`: `type.hero` `chalk`, on two lines, "CLIPBOARD" over "FOOTBALL", left aligned, when the band is two columns and the frame's inner width is at least `(400 + 390) * text scale + 48` px; otherwise `type.wordmark` (may wrap). Live text.
 - `menu.rule`: the accent bar, 64 px wide and 4 px tall, `radius` 2 px, `color.gold`, 16 px under the wordmark. Main menu only.
-- Tagline: `type.body`, `chalkSoft`.
-- Rows: as in Rows, straight on the stage.
-- Continue row: when the save already records the score, teams and clock (no schema change; if it does not, the note stays as built), its note reads like a mini bug: two 12 px team swatches with the nicknames and scores, then the period and clock, "Cranes 7, Outriders 10, 2nd 14:53", in `type.note`.
-- `menu.splashArt`: the diagram in chalk on the stage, with no card, border or shadow around it. Only the marks, playing out a newly generated play each loop with dotted `color.line` trails behind them and the ball; a still finished frame under reduced motion (docs/specs/m2-main-menu.md, Splash composition). Marks and paths for both sides in `color.line` with an `outlineDark` ring, no team implied. No turf, no end zone, no first-down line, no labels, no zones, no text. Ratio 0.68. Hidden when its column is under 360 px, at text size 150% or more, or without Canvas 2D. This is the one loop in the app, and it is not on a game screen.
-- Entrance (`menu.enter`): on the first show after the app loads only, the wordmark fades in and rises 12 px over 400 ms `ease.out`; the accent bar grows from 0 to 64 px wide over `dur.base`, starting at 200 ms; the rows enter as in Rows, "Menu change", starting at 240 ms. Keys work from the first frame. Reduced motion: all of it shows at once.
-- Other menu screens (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
+- Tagline: `type.body`, `chalkSoft`, 16 px under the accent bar.
+- Rows: as in Rows, straight on the stage, in the band's right column.
+- Continue row: when the save can be read, its note reads like a mini bug: a 12 px team swatch, the away nickname and score, then the home team's the same way, then the bug's own period and clock text, "Lanterns 7, Herons 10, 2nd 14:53" ("Final" at the end of a game), in `type.note` `chalk`, selected or not, because it states facts. Away first, the bug's order. The worker reads it from the save's seeds and answer log; there is no schema change.
+- `menu.splashArt`: the field, seen from the press box. The game's own field (Field), turned a quarter so it runs left to right, end line to end line plus a yard past each, sideline to sideline plus a yard each side (122 by 55.3 yards). As wide as the frame, and only as tall as the window leaves under the band; hidden when that makes it under 640 px wide, at text size 150% or more, or without Canvas 2D. No card, border, fill or shadow around it. Yard numbers upright on the screen in two rows; the midfield name upright; end zone names along their end zones, baseline toward the goal line. No line of scrimmage, first-down line or down tag.
+  - With a saved game: away's end zone on the left, home's on the right, each in its `team.<id>.endZone` color with its nickname; the home nickname at midfield; marks and paths in the matchup's colors.
+  - With no saved game: end zones in `color.turf` with no name, no midfield name, marks and paths in `color.line` over a `color.outlineDark` ring.
+  - The play: a newly generated snap each loop, a designed toy and never model output. The human's team has the ball first, then the teams alternate, each attacking the other's end zone from its own 35. At the set the call's designed paths show at full strength; at the snap they fade over `dur.base`, then each path draws on behind its mark as in a game (Marks, Draw-on), stopping where the mark leaves it, with nothing drawn off a designed path; at the whistle the paths show in full through the hold; the ball in the air leaves the dotted ball line. Nothing on it shows a score, spot, down, clock, label or result, and no mark enters an end zone. Reduced motion: one still frame, shotgun play action against nickel Cover 3 at the set, paths drawn. This is the one loop in the app, and it is not on a game screen.
+- Entrance (`menu.enter`): on the first show after the app loads only, the wordmark fades in and rises 12 px over 400 ms `ease.out`; the accent bar grows from 0 to 64 px wide over `dur.base`, starting at 200 ms; the rows enter as in Rows, "Menu change", starting at 240 ms. The field has no entrance; the loop's own fade brings the marks. Keys work from the first frame. Reduced motion: all of it shows at once.
+- Other menu screens (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar, no field. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
 - Window too small: flat `color.bg` with `chalk` text in `type.body`, either mode.
 - Status text on any screen is words only. A raw storage key or id never prints; it goes to the log.
 

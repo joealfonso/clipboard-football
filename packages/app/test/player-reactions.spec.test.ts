@@ -14,15 +14,19 @@
 //   bearing. A key where the ball runs straight along the bearing has no such side and is left out.
 // - PR-C6: a heading needs movement (0.01 yd over the 50 ms it is read on); a pair that never comes
 //   within 20 degrees is timed to the whistle.
-// - PR-C7, "his leg to the tackle": from his departure (the read + delayMs, PR6) to the whistle.
-//   Its mean speed is the drawn path length over that time, its peak the fastest 25 ms step.
+// - PR-C7, "his leg to the tackle": from his departure to the whistle. Brought to
+//   docs/specs/m2-tackler-merged.md on 2026-11-28 (section 3, step 4, "Tests that change", the
+//   PR-C7 row, and "What it supersedes in MPR", the PR-C7 rows): his departure is E + delayMs (TM2,
+//   TM8), E the throw (flightOf) or else tl.read; clauses (a) to (c) are dropped, so (d) and (e) are
+//   the only reasons to be early.
 //   Clause (d), "fact legs of his own before the tackle": he has another role beside tackler, or a
 //   fact anchor beside the tackle. Such a tackler is never his unnamed self, so the comparison with
-//   the build naming another tackler leaves him out. That build is compared only when it has the
-//   same snap, read and live time (naming another tackler may move them).
-//   Clause (e) (added 2026-11-24, the lead's ruling), "the ring rule bound his departure": in that
-//   build the ring first pushes his unnamed self within one 25 ms key after he departs here. The push
-//   is read on raw builds with and without the ring (firstRingPush in the checks file).
+//   the build naming another tackler leaves him out. That build is drawn at the same raw whistle (the
+//   whistle hook, heldCtx), and compared only when it has the same snap, read and live time.
+//   Clause (e) (added 2026-11-24, the lead's ruling), "the ring rule bound his departure": TM4, read
+//   from E (ringBound in tackler-timeline.checks.ts): the ring first pushes his unnamed self, at the
+//   same raw whistle, within one 25 ms key after he departs, or already holds it off at E and he
+//   leaves at E.
 // - Every test asserts one clause, or collects every clause's failures before asserting, so no
 //   clause can hide another (code review, 2026-11-24).
 
@@ -30,7 +34,8 @@ import { describe, expect, it } from "vitest";
 import type { PlayEvent } from "../src/engine/types";
 import { at, type Timeline, type TLMark } from "../src/ui/timeline";
 import { COMPLETE, RUN } from "./fixtures";
-import { abMotion, AWARENESS_SWEEP, build, counted, dist, dlReleaseRises, firstRingPush, FIXTURES, flightOf, KEY, markOf, median, motion, natOf, reactIf, reactOf, S, SCRIMMAGE_FIXTURES, tableRatings, tacklerAway, tacklerReversal, topOf, withRating, type Ratings, type Sample } from "./player-reactions.checks";
+import { abMotion, AWARENESS_SWEEP, build, counted, dist, dlReleaseRises, FIXTURES, flightOf, KEY, markOf, median, motion, natOf, reactIf, reactOf, S, SCRIMMAGE_FIXTURES, specRead, tableRatings, tacklerAway, tacklerReversal, topOf, withRating, type Ratings, type Sample } from "./player-reactions.checks";
+import { heldCtx, rawWhistle, ringBound } from "./tackler-timeline.checks";
 
 // ---------------------------------------------------------------- the criteria's floors (test constants)
 
@@ -39,10 +44,12 @@ const C3 = { awareness: [40, 55, 70, 85, 90], fallFrom: 40, fallTo: 85, fallMs: 
 const C4 = { minSnaps: 15, varySpan: 0.8, sdRatio: 1.5 };
 const C5 = { leadGapMs: 300, fromMs: 300, toMs: 400, ballYps: 3, awayYards: 6, minKeys: 8, medianDeg: 4, floorDeg: -1, floorShare: 0.85 };
 const C6 = { offDeg: 60, withinDeg: 20, noLongerShare: 0.9, medianGainMs: 50, lateralLo: 0.7, lateralHi: 1.3 };
-const C7 = { slackMs: 25, legShare: 0.7, peakShare: 1.0, beforeMs: 50 };
+// legShare and peakShare (clauses (a) and (b)) dropped 2026-11-28: m2-tackler-merged.md, the PR-C7 row ("Clauses (a) to (c) go").
+const C7 = { slackMs: 25, beforeMs: 50 };
 /**
  * PR6's unnamed self read between the 25 ms keys too (2026-11-24, after the round 3 review): every
- * 1 ms from 200 ms before the read to 50 ms before he departs (C7.beforeMs). Joseph, 2026-11-24, "No
+ * 1 ms from 200 ms before E (m2-tackler-merged.md section 3, the PR-C7 row: "The 1 ms sweep starts
+ * 200 ms before E"; it was the read) to the later of E and 50 ms before he departs (C7.beforeMs, TM-C3). Joseph, 2026-11-24, "No
  * visible shove", as the lead relayed it: a difference is allowed in those last 50 ms only, so he can
  * be eased out of the ring's push. It was one 25 ms key, with a gap of at most 0.146 yd inside it.
  */
@@ -51,13 +58,33 @@ const SELF = { fromMs: 200, stepMs: 1, yards: 1e-6 };
 const DL_SWEEP = { everyNth: 55, plays: ["seed 2 play 59 ", "seed 5 play 71 ", "seed 1 play 94 "] };
 /**
  * PR6, round 3: tacklers of S who go toward the ball, away from it and toward it again between
- * 60 ms before the read and 600 ms after (tacklerReversal in the checks file). `before` is the count
- * on the tree this build started from, with the app's ratings: 23 of 392 tacklers (20 with no
- * ratings), captured 2026-11-24 from the pre-build copy (timeline.ts sha256 f8474557...). It is
- * printed, not held, since the ruling of 2026-11-24: AWAY is what is held. Of the 14 tacklers within
- * 4 yd of the ball at the read, two reversed there, on these plays (held).
+ * 60 ms before the read and 600 ms after (tacklerReversal in the checks file), and on passes in a
+ * second window around E, the throw (m2-tackler-merged.md section 3, "Tests that change": "away and
+ * reversal | Window kept around `tl.read`, and a second one around E on passes"). `before` is the
+ * count on the pre-build drawing, with the app's ratings. It is printed, not held, since the ruling
+ * of 2026-11-24: AWAY is what is held. The tacklers within 4 yd of the ball at the read (or at E) who
+ * reversed in that window there are listed (held).
+ *
+ * Recaptured 2026-11-28 (m2-tackler-merged.md section 3, step 4: "PR-C7's constants (`REVERSAL`,
+ * `AWAY.before`) | They name plays and a count of 392 tacklers | Same copy"), by these functions with
+ * both windows on the pre-build drawing (timeline.ts f8474557..., before.tar.gz) and the new games:
+ * 31 of 392 reverse, 30 are near, 8 of them reverse. Before (old games, the read's window only):
+ * 23 of 392, 14 near, 2 reversing (seed 4 play 46 run qbSneak, seed 6 play 151 pass playAction).
  */
-const REVERSAL = { before: 23, tacklers: 392, nearYards: 4, nearBefore: ["seed 4 play 46 run qbSneak", "seed 6 play 151 pass playAction"] };
+const REVERSAL = {
+  before: 31,
+  tacklers: 392,
+  nearYards: 4,
+  nearBefore: ["seed 1 play 40 pass shortPass", "seed 1 play 97 pass shortPass", "seed 3 play 77 pass shortPass", "seed 4 play 46 run qbSneak", "seed 4 play 91 pass deepPass", "seed 5 play 158 pass playAction", "seed 6 play 39 pass playAction", "seed 6 play 83 pass shortPass"],
+  /**
+   * Near reversals accepted after the build, not on the pre-build drawing. DECISIONS.md, "Plausible
+   * tackler", Joseph, 2026-11-29 ("Yes, accept it"): "seed 3 play 147 still counts as a near reversal
+   * in PR6 round 3, and that is accepted. [...] The round 3 test lists the play by name with this
+   * ruling. The window still opens 60 ms before the read." Each must still reverse, so the list
+   * cannot go stale: a play that stops reversing comes off it.
+   */
+  nearAccepted: ["seed 3 play 147 run qbSneak"],
+};
 /**
  * PR6, round 3, the defect itself: no tackler of S is pushed off the ball, drawn moving away from it
  * faster than his own top on a step that starts within 3.5 yd of it (the ring, 2.5, plus 1; the
@@ -66,14 +93,19 @@ const REVERSAL = { before: 23, tacklers: 392, nearYards: 4, nearBefore: ["seed 4
  * 2.1 yd. `before` is what the pre-build copy (f8474557..., the app's ratings) already drew over top
  * inside that distance: each of those plays is held to its share there, rounded up to 3 decimals, not
  * excused. Nobody adds or raises one to make a build pass.
+ *
+ * Recaptured 2026-11-28 with REVERSAL (m2-tackler-merged.md section 3, step 4; same copy, new games,
+ * the worst of both windows): seed 6 play 70 run outsideRun (1.269) dropped out; seed 3 play 92 run
+ * outsideRun (1.012) is in, from that pre-build measurement ("None may be added without a pre-build
+ * measurement").
  */
 const AWAY: { readonly maxShare: number; readonly withinYards: number; readonly before: Readonly<Record<string, number>> } = {
   maxShare: 1,
   withinYards: 3.5,
   before: {
     "seed 2 play 162 run outsideRun": 1.264,
+    "seed 3 play 92 run outsideRun": 1.012,
     "seed 4 play 46 run qbSneak": 1.072,
-    "seed 6 play 70 run outsideRun": 1.269,
   },
 };
 /** The A/B pairs: the fixtures and every 5th play of S. */
@@ -532,35 +564,26 @@ describe("PR-C7: named players (the tackler is bounded by his anchor)", () => {
     return { ...ev, play: { ...ev.play, detail: { ...d, participants: { ...d.participants, tackler: other.playerId } } } as PlayEvent["play"] };
   }
 
-  /**
-   * Clause (e), the ring rule bound his departure (PR6, round 3): in the build naming another tackler,
-   * on the same clock, the ring first pushes his unnamed self within one 25 ms key after he departs
-   * here. A self the ring already pushes by his departure, or pushes later than that, is not (e).
-   */
-  function ringBound(s: Sample, tl: Timeline, m: TLMark, depart: number): boolean {
-    const ev = retackled(s.ev, tl, m);
-    if (ev === null) return false;
-    const other = build(ev, s.ratings);
-    if (other.snapAt !== tl.snapAt || other.read !== tl.read || other.liveEnd !== tl.liveEnd) return false;
-    const push = firstRingPush(ev, s.ratings, m.playerId);
-    return push !== null && push > depart + 1e-6 && push <= depart + KEY + 1e-6;
-  }
+  // Clause (e), the ring rule bound his departure: TM4 read from E at the same raw whistle
+  // (m2-tackler-merged.md, the PR-C7 row: "TM4 reads the same ring push from E"), as
+  // tackler-timeline.checks.ts ringBound reads it.
 
   interface Pass {
     tacklers: number;
     delayed: number;
     early: number;
-    /** How each early tackler met "he left as late as the anchor allowed": by clause (a), else (b), else (c), else (d), else (e). */
-    readonly by: Record<"a" | "b" | "c" | "d" | "e", number>;
+    /** How each early tackler met "he left as late as the anchor allowed": by clause (d), else (e). (a) to (c) are dropped (m2-tackler-merged.md, the PR-C7 row.) */
+    readonly by: Record<"d" | "e", number>;
     /** Who meets (e) and none of (a) to (d). */
     readonly byRing: string[];
     compared: number;
+    /** Of those compared, how many leave at E (delayMs 0). */
     atRead: number;
     readonly order: string[];
     readonly demanded: string[];
     readonly early0: string[];
     readonly leak: string[];
-    /** Between the keys: gaps from 200 ms before the read to 50 ms before he departs; and the worst gap inside those 50 ms (printed). */
+    /** Between the keys: gaps from 200 ms before E to the later of E and 50 ms before he departs; and the worst gap inside those 50 ms (printed). */
     readonly between: string[];
     lastWorst: { s: number; fixtures: number };
     readonly missed: string[];
@@ -579,37 +602,62 @@ describe("PR-C7: named players (the tackler is bounded by his anchor)", () => {
   /** Every tackler of S and the fixtures, built once with ratings; each clause's violations kept apart so none hides another. */
   function tacklers(): Pass {
     if (pass !== null) return pass;
-    const out: Pass = { tacklers: 0, delayed: 0, early: 0, by: { a: 0, b: 0, c: 0, d: 0, e: 0 }, byRing: [], compared: 0, atRead: 0, order: [], demanded: [], early0: [], leak: [], between: [], lastWorst: { s: 0, fixtures: 0 }, missed: [], measured: 0, near: 0, reversed: [], nearReversed: [], thrown: [], awayWorst: 0, overAnywhere: [] };
+    const out: Pass = { tacklers: 0, delayed: 0, early: 0, by: { d: 0, e: 0 }, byRing: [], compared: 0, atRead: 0, order: [], demanded: [], early0: [], leak: [], between: [], lastWorst: { s: 0, fixtures: 0 }, missed: [], measured: 0, near: 0, reversed: [], nearReversed: [], thrown: [], awayWorst: 0, overAnywhere: [] };
     const inS = new Set(S().map((x) => x.name));
     for (const s of [...FIXTURES.filter((f) => ["run", "pass"].includes(f.ev.play.kind)), ...S()]) {
       const tl = build(s.ev, s.ratings);
       const m = tl.tackler === null ? undefined : tl.marks.find((x) => x.playerId === tl.tackler);
       if (m === undefined) continue;
       out.tacklers++;
-      const turn = inS.has(s.name) ? tacklerReversal(tl) : null;
-      if (turn !== null) {
-        out.measured++;
-        if (turn.reverses) out.reversed.push(s.name);
-        if (turn.nearYards <= REVERSAL.nearYards) {
-          out.near++;
-          if (turn.reverses) out.nearReversed.push(s.name);
+      // E (TM1): the throw, or else tl.read (the handoff; on a sneak or scramble plan.read).
+      const E = specRead(tl);
+      // The windows: around tl.read, and on passes a second one around E (m2-tackler-merged.md section 3, "away and reversal").
+      const windows: readonly { readonly at: number; readonly name: string }[] = [{ at: tl.read, name: "the read" }, ...(flightOf(tl) === undefined ? [] : [{ at: E, name: "the throw" }])];
+      if (inS.has(s.name)) {
+        let measured = false;
+        let reverses = false;
+        let near = false;
+        let nearRev = false;
+        for (const w of windows) {
+          const turn = tacklerReversal(tl, w.at);
+          if (turn === null) continue;
+          measured = true;
+          if (turn.reverses) reverses = true;
+          if (turn.nearYards <= REVERSAL.nearYards) {
+            near = true;
+            if (turn.reverses) nearRev = true;
+          }
         }
+        if (measured) out.measured++;
+        if (reverses) out.reversed.push(s.name);
+        if (near) out.near++;
+        if (nearRev) out.nearReversed.push(s.name);
       }
       const r = reactOf(m);
       const who = `${s.name} ${m.side}${m.slot}`;
-      const away = inS.has(s.name) ? tacklerAway(tl, AWAY.withinYards) : null;
-      if (away !== null) {
-        const cap = AWAY.before[s.name] ?? AWAY.maxShare;
-        out.awayWorst = Math.max(out.awayWorst, away.share);
-        if (away.share > cap) out.thrown.push(`${who}: ${away.yps.toFixed(2)} yd/s away from the ball ${away.t.toFixed(1)} ms after the read, starting ${away.yards.toFixed(2)} yd from it, his top is ${away.top.toFixed(2)} (${away.share.toFixed(3)} x, the cap is ${cap})`);
-        const any = tacklerAway(tl) as NonNullable<ReturnType<typeof tacklerAway>>;
-        if (any.share > 1) out.overAnywhere.push(`${s.name} ${m.slot} ${any.share.toFixed(3)} x at ${any.yards.toFixed(1)} yd`);
+      if (inS.has(s.name)) {
+        // The worst of the windows, each read within AWAY's distance of the ball.
+        let away: (NonNullable<ReturnType<typeof tacklerAway>> & { readonly from: string }) | null = null;
+        let any: NonNullable<ReturnType<typeof tacklerAway>> | null = null;
+        for (const w of windows) {
+          const a = tacklerAway(tl, AWAY.withinYards, w.at);
+          if (a !== null && (away === null || a.share > away.share)) away = { ...a, from: w.name };
+          const b = tacklerAway(tl, Infinity, w.at);
+          if (b !== null && (any === null || b.share > any.share)) any = b;
+        }
+        if (away !== null) {
+          const cap = AWAY.before[s.name] ?? AWAY.maxShare;
+          out.awayWorst = Math.max(out.awayWorst, away.share);
+          if (away.share > cap) out.thrown.push(`${who}: ${away.yps.toFixed(2)} yd/s away from the ball ${away.t.toFixed(1)} ms after ${away.from}, starting ${away.yards.toFixed(2)} yd from it, his top is ${away.top.toFixed(2)} (${away.share.toFixed(3)} x, the cap is ${cap})`);
+        }
+        if (any !== null && any.share > 1) out.overAnywhere.push(`${s.name} ${m.slot} ${any.share.toFixed(3)} x at ${any.yards.toFixed(1)} yd`);
       }
       if (r.delayMs > r.readMs + 1e-9) out.order.push(`${who}: delayMs ${r.delayMs.toFixed(0)} > readMs ${r.readMs.toFixed(0)}`);
       if (dist(at(m.keys, tl.liveEnd), at(tl.ball, tl.liveEnd)) > 1e-6) out.missed.push(`${who}: not at the ball at the whistle`);
       // (d): fact legs of his own before the tackle (another role, or a fact anchor besides the tackle), so he departs as today.
       const ownLegs = m.roles.some((role) => role !== "tackler") || natOf(m).anchors.length > 1;
-      const depart = tl.read + r.delayMs;
+      // TM2, TM8: he departs at E + delayMs (it was the read + delayMs).
+      const depart = E + r.delayMs;
       if (depart < tl.liveEnd) {
         if (r.delayMs > 0) {
           out.delayed++;
@@ -618,55 +666,47 @@ describe("PR-C7: named players (the tackler is bounded by his anchor)", () => {
         }
         if (r.delayMs < r.readMs - C7.slackMs) {
           out.early++;
-          let len = 0;
-          let peak = 0;
-          for (let t = depart; t < tl.liveEnd - 1e-9; t += KEY) {
-            const t1 = Math.min(t + KEY, tl.liveEnd);
-            const step = dist(at(m.keys, t), at(m.keys, t1));
-            len += step;
-            peak = Math.max(peak, (step / (t1 - t)) * 1000);
-          }
-          const meanV = (len / (tl.liveEnd - depart)) * 1000;
-          const top = topOf(m);
-          if (meanV >= C7.legShare * top) out.by.a++;
-          else if (peak >= C7.peakShare * top) out.by.b++;
-          else if (tl.liveEnd - tl.read < motion.convergeMs + C7.slackMs) out.by.c++;
-          else if (ownLegs) out.by.d++;
-          else if (ringBound(s, tl, m, depart)) {
+          // (d) and (e) are the only reasons to be early (m2-tackler-merged.md, the PR-C7 rows).
+          if (ownLegs) out.by.d++;
+          else if (ringBound(s, tl, m)) {
             out.by.e++;
             out.byRing.push(who);
-          } else out.early0.push(`${who}: left ${(r.readMs - r.delayMs).toFixed(0)} ms before his own read; his leg of ${(tl.liveEnd - depart).toFixed(0)} ms has mean ${meanV.toFixed(1)} and peak ${peak.toFixed(1)} yd/s against a top of ${top.toFixed(1)}; the read is ${(tl.liveEnd - tl.read).toFixed(0)} ms before the whistle; no fact legs of his own`);
+          } else out.early0.push(`${who}: left ${(r.readMs - r.delayMs).toFixed(0)} ms before his own read (delayMs ${r.delayMs.toFixed(0)}, E ${(E - tl.snapAt).toFixed(0)} ms after the snap, whistle ${(tl.liveEnd - tl.snapAt).toFixed(0)}); no fact legs of his own, and the ring did not bind him (TM4)`);
         }
       }
       // Until he departs he is his unnamed self (PR6, NM2). A tackler with fact legs of his own is never unnamed.
       if (ownLegs) continue;
       const ev2 = retackled(s.ev, tl, m);
       if (ev2 === null) continue;
-      const other = build(ev2, s.ratings);
+      // Drawn at the same raw whistle (m2-tackler-merged.md, the PR-C7 row: "the hook"), or most pairs would be skipped for a different liveEnd.
+      const other = build(ev2, s.ratings, motion, heldCtx(rawWhistle(tl)));
       if (other.snapAt !== tl.snapAt || other.read !== tl.read || other.liveEnd !== tl.liveEnd) continue;
       out.compared++;
       if (r.delayMs === 0) out.atRead++;
       const mine = markOf(other, m.playerId);
-      for (let t = 0; t <= depart - C7.beforeMs + 1e-9; t += KEY) {
+      // TM-C3: identical to the later of E and D - 50 ms. For a named DL tackler it ends at the read if
+      // that comes first (TM5 as amended 2026-11-29; the lead's ruling of 2026-11-29 on PR-C7's equality).
+      const upTo = Math.min(Math.max(E, depart - C7.beforeMs), m.position === "DL" ? tl.read : Infinity);
+      for (let t = 0; t <= upTo + 1e-9; t += KEY) {
         const d = dist(at(m.keys, t), at(mine.keys, t));
         if (d > 1e-9) {
-          out.leak.push(`${who}: ${d.toFixed(3)} yd off his unnamed self ${(t - tl.snapAt).toFixed(0)} ms after the snap (the read is at ${(tl.read - tl.snapAt).toFixed(0)}, he leaves at ${(depart - tl.snapAt).toFixed(0)})`);
+          out.leak.push(`${who}: ${d.toFixed(3)} yd off his unnamed self ${(t - tl.snapAt).toFixed(0)} ms after the snap (E is at ${(E - tl.snapAt).toFixed(0)}, he leaves at ${(depart - tl.snapAt).toFixed(0)})`);
           break;
         }
       }
       const gapAt = (t: number): number => dist(at(m.keys, t), at(mine.keys, t));
-      for (let t = tl.read - SELF.fromMs; t <= depart - C7.beforeMs + 1e-9; t += SELF.stepMs)
+      for (let t = E - SELF.fromMs; t <= upTo + 1e-9; t += SELF.stepMs)
         if (gapAt(t) > SELF.yards) {
-          out.between.push(`${who}: ${gapAt(t).toFixed(4)} yd off his unnamed self ${(t - tl.read).toFixed(0)} ms after the read (he leaves at ${r.delayMs.toFixed(0)})`);
+          out.between.push(`${who}: ${gapAt(t).toFixed(4)} yd off his unnamed self ${(t - E).toFixed(0)} ms after E (he leaves at E + ${r.delayMs.toFixed(0)})`);
           break;
         }
       let worst = 0;
-      for (let t = depart - C7.beforeMs; t <= depart + 1e-9; t += SELF.stepMs) worst = Math.max(worst, gapAt(t));
+      for (let t = upTo; t <= depart + 1e-9; t += SELF.stepMs) worst = Math.max(worst, gapAt(t));
       const part = inS.has(s.name) ? "s" : "fixtures";
       out.lastWorst[part] = Math.max(out.lastWorst[part], worst);
     }
-    console.info(`PR-C7: ${out.tacklers} tacklers; ${out.delayed} with a delay; ${out.early} left before their own read (as late as allowed by (a) ${out.by.a}, (b) ${out.by.b}, (c) ${out.by.c}, (d) ${out.by.d}, (e) ${out.by.e}${out.byRing.length === 0 ? "" : `: ${out.byRing.join("; ")}`}; by none ${out.early0.length}); ${out.compared} compared with a build naming another tackler, ${out.atRead} of them leaving at the read, ${out.leak.length} differ on the 25 ms grid, ${out.between.length} between the keys, worst gap in the last ${C7.beforeMs} ms ${out.lastWorst.s.toFixed(4)} yd over S and ${out.lastWorst.fixtures.toFixed(4)} over the fixtures (information only)`);
-    console.info(`PR6 round 3: ${out.reversed.length} of ${out.measured} tacklers of S go toward the ball, away and toward it again around the read (information only: ${REVERSAL.before} of ${REVERSAL.tacklers} before the build); within ${AWAY.withinYards} yd of it ${out.thrown.length} move away faster than allowed, the worst at ${out.awayWorst.toFixed(2)} x his top; over top at any distance (information only) ${out.overAnywhere.length}: ${out.overAnywhere.join("; ")}; reversals within ${REVERSAL.nearYards} yd of the ball at the read, ${out.nearReversed.length} of ${out.near}${out.nearReversed.length === 0 ? "" : `: ${out.nearReversed.join("; ")}`}`);
+    console.info(`PR-C7: ${out.tacklers} tacklers; ${out.delayed} with a delay; ${out.early} left before their own read (by (d) ${out.by.d}, (e) ${out.by.e}${out.byRing.length === 0 ? "" : `: ${out.byRing.join("; ")}`}; by none ${out.early0.length}); ${out.compared} compared with a build naming another tackler, ${out.atRead} of them leaving at E, ${out.leak.length} differ on the 25 ms grid, ${out.between.length} between the keys, worst gap in the last ${C7.beforeMs} ms ${out.lastWorst.s.toFixed(4)} yd over S and ${out.lastWorst.fixtures.toFixed(4)} over the fixtures (information only)`);
+    console.info(`PR6 round 3: ${out.reversed.length} of ${out.measured} tacklers of S go toward the ball, away and toward it again around the read or, on passes, the throw (information only: ${REVERSAL.before} of ${REVERSAL.tacklers} on the pre-build drawing); within ${AWAY.withinYards} yd of it ${out.thrown.length} move away faster than allowed, the worst at ${out.awayWorst.toFixed(2)} x his top; over top at any distance (information only) ${out.overAnywhere.length}: ${out.overAnywhere.join("; ")}; reversals within ${REVERSAL.nearYards} yd of the ball at the read or the throw, ${out.nearReversed.length} of ${out.near}${out.nearReversed.length === 0 ? "" : `: ${out.nearReversed.join("; ")}`}`);
     pass = out;
     return out;
   }
@@ -681,19 +721,22 @@ describe("PR-C7: named players (the tackler is bounded by his anchor)", () => {
     expectNone({ "a delayed leg that is anchor-demanded": p.demanded, "tacklers with a delay": p.delayed > 20 ? [] : [`${p.delayed}, under 20`] });
   });
 
-  it("when delayMs < readMs - 25, he left as late as the anchor allowed: (a) the leg's mean is 0.7 x his top or more, or (b) its peak is 1.0 x his top or more, or (c) the read is under convergeMs + 25 ms before the whistle, or (d) he has fact legs of his own, or (e) the ring rule bound his departure", { timeout: 600_000 }, () => {
+  // m2-tackler-merged.md, the PR-C7 rows: "Clauses (a) to (c) go"; "(d) and (e) stay as the only reasons to be early".
+  it("when delayMs < readMs - 25, he left early only because (d) he has fact legs of his own, or (e) the ring rule bound his departure (TM4, from E)", { timeout: 600_000 }, () => {
     const p = tacklers();
-    expectNone({ "left earlier than the anchor asked, by none of (a) to (e)": p.early0, "tacklers who left before their own read": p.early > 20 ? [] : [`${p.early}, under 20`] });
+    // The sample floor stays: m2-tackler-merged.md section 3 removes only the "leave at the read" floor (see the next test).
+    expectNone({ "left early, by neither (d) nor (e)": p.early0, "tacklers who left before their own read": p.early > 20 ? [] : [`${p.early}, under 20`] });
   });
 
-  it("his keys up to 50 ms before the read + delayMs equal those of a build in which another defender is named as the tackler", { timeout: 600_000 }, () => {
+  // m2-tackler-merged.md, the PR-C7 rows: "E + `delayMs`, with the whistle held (TM-C3)".
+  it("his keys up to the later of E and 50 ms before E + delayMs equal those of a build in which another defender is named as the tackler, at the same raw whistle", { timeout: 600_000 }, () => {
     const p = tacklers();
     expectNone({
       [`tacklers who show before they depart (${p.leak.length} of ${p.compared})`]: p.leak,
-      [`tacklers who show between the keys, from 200 ms before the read (${p.between.length} of ${p.compared})`]: p.between,
+      [`tacklers who show between the keys, from 200 ms before E (${p.between.length} of ${p.compared})`]: p.between,
       "tacklers compared with the build naming another": p.compared > 100 ? [] : [`${p.compared}, under 100`],
-      // Both kinds are compared: the tackler who leaves at the read, and the one who waits.
-      "of them, tacklers who leave at the read": p.atRead > 20 ? [] : [`${p.atRead}, under 20`],
+      // m2-tackler-merged.md section 3, the PR-C7 row: 'The "leave at the read" floor of 20 goes, because nobody falls back.'
+      // Lead ruling 2026-11-28: that is this floor (HEAD's "of them, tacklers who leave at the read"), so it is gone.
       "of them, tacklers who wait": p.compared - p.atRead > 20 ? [] : [`${p.compared - p.atRead}, under 20`],
     });
   });
@@ -706,7 +749,7 @@ describe("PR-C7: named players (the tackler is bounded by his anchor)", () => {
   // unnamed self after the read, so he is not thrown off the ball and then reversed into the tackle.
   // The defect itself, in place of the count of reversals (the lead's ruling of 2026-11-24, which he
   // reports Joseph approved). The old count is still printed, as information.
-  it("round 3, over S with the app's ratings: no tackler within 3.5 yd of the ball is drawn moving away from it faster than his own top speed (or, on three plays, than before the build), from 60 ms before the read to 600 ms after", { timeout: 600_000 }, () => {
+  it("round 3, over S with the app's ratings: no tackler within 3.5 yd of the ball is drawn moving away from it faster than his own top speed (or, on three plays, than on the pre-build drawing), from 60 ms before the read to 600 ms after, and on passes the same around the throw", { timeout: 600_000 }, () => {
     const p = tacklers();
     expectNone({
       "thrown off the ball": p.thrown,
@@ -715,10 +758,11 @@ describe("PR-C7: named players (the tackler is bounded by his anchor)", () => {
     });
   });
 
-  it("round 3, tacklers within 4 yd of the ball at the read: none reverses that did not before the build", { timeout: 600_000 }, () => {
+  it("round 3, tacklers within 4 yd of the ball at the read (on passes, or at the throw): none reverses that did not on the pre-build drawing", { timeout: 600_000 }, () => {
     const p = tacklers();
     expectNone({
-      "reverses now, did not before the build": p.nearReversed.filter((name) => !REVERSAL.nearBefore.includes(name)),
+      "reverses now, did not before the build": p.nearReversed.filter((name) => !REVERSAL.nearBefore.includes(name) && !REVERSAL.nearAccepted.includes(name)),
+      "accepted near reversal that no longer reverses (take it off nearAccepted)": REVERSAL.nearAccepted.filter((name) => !p.nearReversed.includes(name)),
       "tacklers within 4 yd of the ball at the read": p.near >= 5 ? [] : [`${p.near}, under 5`],
     });
   });

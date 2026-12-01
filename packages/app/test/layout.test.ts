@@ -115,7 +115,8 @@ describe("overlays over the field (Joseph, 2026-11-14)", () => {
     expect(sets.filter((s) => s.ev.before.possession !== s.human).length).toBeGreaterThan(50);
   });
 
-  it.each(overField)("%ix%i: over the field it never covers the line of scrimmage, the line to gain or your lineup at the set", (w, hgt) => {
+  // About 2 to 3 s each on their own locally, over vitest's 5 s default on CI; the bounds are unchanged.
+  it.each(overField)("%ix%i: over the field it never covers the line of scrimmage, the line to gain or your lineup at the set", { timeout: 60_000 }, (w, hgt) => {
     const l = layoutFor(w, hgt, templates.field);
     const markYards = l.markPx / l.s;
     const heights: number[] = [];

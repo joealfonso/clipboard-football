@@ -92,6 +92,7 @@ const peakOf = (keys: readonly { t: number; x: number; y: number }[], t0: number
   return peak;
 };
 
+// 1,000 games take about 19 to 24 minutes on CI, over the heavy config's 15 minute hook limit; the bounds are unchanged.
 beforeAll(() => {
   for (let seed = 1; seed <= GAMES; seed++) {
     for (const ev of playGame(seed, seed % 2 === 0 ? "home" : "away", seed).events) {
@@ -217,7 +218,7 @@ beforeAll(() => {
       else if (worst.length < 10) worst.push(`seed ${seed} ${e.offense.formation ?? ""} ${e.offense.call} ${rcv.slot}: ${peak.toFixed(1)} yd/s (top ${top})`);
     }
   }
-});
+}, 2_700_000);
 
 describe(`revision 2026-11-14 sweeps over ${GAMES} games`, () => {
   it("R-C7: the target's peak speed to the catch is at most 1.15 x top on at least 95% of completions", () => {

@@ -383,9 +383,14 @@ describe("menu.hero, menu.enter, screen push and sheets", () => {
     expect(show((app["stack"] as unknown[])[1]).classes).toEqual([]);
   });
 
-  it("the hero wordmark is two lines, CLIPBOARD over FOOTBALL, 56 px under a 720 px frame or at 150% text", () => {
+  // Amended by the booth spec (MB3): the small class comes from menuLayout(...).hero, the band rule.
+  it("the hero wordmark is two lines, CLIPBOARD over FOOTBALL; small (56 px) exactly when menuLayout's band rule doesn't pick the hero", () => {
     expect(appSource).toMatch(/h\("span", \{ class: "wm-line" \}, "Clipboard"\), " ", h\("span", \{ class: "wm-line" \}, "Football"\)/);
-    expect(appSource).toMatch(/window\.innerWidth - 64 < 720 \|\| this\.settings\.textSize >= 150 \? "wordmark small" : "wordmark"/);
+    expect(appSource).toMatch(/class: hero \? "wordmark" : "wordmark small"/);
+    expect(appSource).toMatch(/this\.splashBrand\(lay\.hero\)/);
+    expect(appSource).toMatch(/const lay = this\.menuLayoutNow\(\)/);
+    expect(appSource).toMatch(/return menuLayout\(\{ windowWidth: window\.innerWidth, windowHeight: window\.innerHeight, textSize: this\.settings\.textSize/);
+    expect(appSource).not.toMatch(/innerWidth - 64 < 720/);
     expect(declsFor(".wordmark .wm-line")["display"]).toBe("block");
   });
 });

@@ -16,6 +16,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { App } from "../src/ui/app";
 import { COUNT_UP_MS, faceoffBand, lineScoreTable, taleOfTape, type FaceoffTeam } from "../src/ui/faceoff";
 import { INTRO, matchupIntro } from "../src/ui/intro";
+import { menuLayout } from "../src/ui/splash";
 import { COLOR, darkTier, DUR, matchupInk } from "../src/ui/tokens";
 import type { GameEvent } from "../src/engine/types";
 
@@ -258,13 +259,14 @@ describe("Main menu, menu.wordmark (menu.hero): type.hero 96 / 0.92 caps on two 
     expect(declsFor(".wordmark.small .wm-line")["display"]).toBe("inline");
   });
 
-  it("small exactly when the frame (min(1040, 100vw - 64)) is under 720 px wide or the text scale is 150% or more (static read of menuFrame)", () => {
-    const m = /class: ([^?]*) \? "wordmark small" : "wordmark"/.exec(appSource)?.[1] ?? "";
-    expect(m).not.toBe("");
-    // Evaluated for the cases the rule names.
-    const small = (w: number, ts: number): boolean => w - 64 < 720 || ts >= 150;
-    expect(m.replace(/\s+/g, " ")).toBe("window.innerWidth - 64 < 720 || this.settings.textSize >= 150");
-    expect([small(783, 100), small(784, 100), small(1440, 150), small(1440, 125)]).toEqual([true, false, true, false]);
+  // Replaced by the booth spec (MB2): the hero cases of menuLayout's table; still small at 150%.
+  it("small exactly when menuLayout's band rule doesn't pick the hero: hero at W >= (400 + 390) * t + 48 in two columns, never at 150% or more", () => {
+    const hero = (windowWidth: number, textSize: number): boolean => menuLayout({ windowWidth, windowHeight: 900, textSize, canvas2d: true, bandHeight: 300 }).hero;
+    expect([hero(1440, 100), hero(1280, 100), hero(1280, 125), hero(900, 100), hero(800, 100)]).toEqual([true, true, false, false, false]);
+    // The 100% edge: W = 838 (a 966 px window) is hero, 837 is not.
+    expect([hero(966, 100), hero(965, 100)]).toEqual([true, false]);
+    // Still small at 150% and 200%, however wide.
+    for (const w of [1440, 1920, 3840]) expect([hero(w, 150), hero(w, 200)]).toEqual([false, false]);
   });
 
   it("menu.rule: the accent bar, 64 by 4 px, radius 2, color.gold, 16 px under the wordmark", () => {

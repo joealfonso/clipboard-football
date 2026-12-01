@@ -4,7 +4,9 @@
 // same art the play cards draw, then plays the snap out step by step. Players run at their
 // position's speed after their own reaction time, linemen engage, the ball is handed off or
 // thrown, defenders chase whoever has it, and the play ends on a tackle, an incompletion, a sack
-// or a breakaway whistled near the top of the picture. Same seed, same play.
+// or a breakaway whistled near the top of the picture. Same seed, same play. It also records, for
+// the painter's draw-on (docs/specs/m2-main-menu-booth.md, Decision 8), the designed path each mark
+// follows and his distance along it at every step; recording changes nothing it simulates.
 //
 // Pure: no DOM. The splash (splash.ts) paints what this returns.
 
@@ -16,7 +18,27 @@ export interface SimMark {
   readonly position: string;
   readonly slot: string;
   readonly start: Pt;
-  readonly paths: readonly { readonly kind: string; readonly points: readonly Pt[] }[];
+  readonly paths: readonly { readonly kind: string; readonly points: readonly Pt[]; readonly end?: PathEnd }[];
+}
+
+/** How a designed path ends (art.ts ArtPath.end): an arrowhead, a block tick, or nothing. */
+export type PathEnd = "arrow" | "block" | "none";
+
+/** A designed path as the play card draws it (the set picture). */
+export interface DesignedPath {
+  readonly side: "O" | "X";
+  readonly slot: string;
+  readonly kind: string;
+  readonly end: PathEnd;
+  readonly points: readonly Pt[];
+}
+
+/** The one designed path a mark follows, joined from his start (for a run with two options, the one picked). */
+export interface FollowedPath {
+  readonly points: readonly Pt[];
+  readonly end: PathEnd;
+  /** Its length, yards. */
+  readonly length: number;
 }
 
 /** One generated call for each side (ids as in data/calls/catalog.json and templates.json). */
@@ -48,6 +70,12 @@ export interface SplashScript {
   readonly outcome: SplashOutcome;
   /** Mark index of the last ball carrier (-1: none, an incompletion). */
   readonly carrier: number;
+  /** Every designed path of the call, as lined up (the set picture). */
+  readonly designed: readonly DesignedPath[];
+  /** Per mark, the designed path he follows. */
+  readonly routes: readonly FollowedPath[];
+  /** Per step, each mark's distance along his followed path, yards (step i, mark j at along[i * n + j]); it stops growing where he leaves it. */
+  readonly along: Float32Array;
 }
 
 /** Simulation step, seconds. */
@@ -117,7 +145,7 @@ export function pointAtDistance(pts: readonly Pt[], d: number): Pt {
  * One mark's route: its paths in order, joined, from where it lines up. A run that forks (outside
  * run: both edges) takes one branch at random.
  */
-function routeOf(m: SimMark, r: () => number): { kind: string; points: Pt[] } {
+function routeOf(m: SimMark, r: () => number): { kind: string; points: Pt[]; end: PathEnd } {
   const runs = m.paths.filter((p) => p.kind === "run");
   const chosen = runs.length > 1 ? [...m.paths.filter((p) => p.kind !== "run"), pick(r, runs)] : m.paths;
   const pts: Pt[] = [m.start];
@@ -126,7 +154,7 @@ function routeOf(m: SimMark, r: () => number): { kind: string; points: Pt[] } {
     if (kind === "none" || p.kind === "run" || p.kind === "route") kind = p.kind;
     for (const q of p.points) if (dist(q, pts[pts.length - 1] as Pt) > 1e-6) pts.push(q);
   }
-  return { kind, points: pts };
+  return { kind, points: pts, end: chosen[chosen.length - 1]?.end ?? "none" };
 }
 
 /** How far the whole picture shifts downfield (yards) so every route fits between `bottom` and `top`, a margin inside each. */
@@ -159,6 +187,7 @@ interface Body {
   readonly react: number;
   readonly route: Pt[];
   readonly kind: string;
+  readonly end: PathEnd;
   readonly routeLen: number;
   along: number;
   /** Seconds left knocked off balance (a broken tackle). */
@@ -188,6 +217,7 @@ export function simulateSplash(call: SplashCall, marks: readonly SimMark[], boun
       react: m.position === "OL" || m.position === "DL" ? 0.02 + 0.08 * r() : 0.05 + 0.2 * r(),
       route: route.points,
       kind: route.kind,
+      end: route.end,
       routeLen: pathLength(route.points),
       along: 0,
       stun: 0,
@@ -220,12 +250,14 @@ export function simulateSplash(call: SplashCall, marks: readonly SimMark[], boun
   const totalSteps = Math.ceil((MAX_LIVE + SETTLE) / DT);
   const pos = new Float32Array((totalSteps + 1) * n * 2);
   const ball = new Float32Array((totalSteps + 1) * 3);
+  const along = new Float32Array((totalSteps + 1) * n);
   let step = 0;
 
   const record = (): void => {
     bodies.forEach((b, j) => {
       pos[(step * n + j) * 2] = b.p.x;
       pos[(step * n + j) * 2 + 1] = b.p.y;
+      along[step * n + j] = Math.min(b.along, b.routeLen);
     });
     ball[step * 3] = ballP.x;
     ball[step * 3 + 1] = ballP.y;
@@ -464,5 +496,8 @@ export function simulateSplash(call: SplashCall, marks: readonly SimMark[], boun
     whistleStep: whistle < 0 ? steps - 1 : whistle,
     outcome,
     carrier: outcome === "incomplete" ? -1 : carrier,
+    designed: marks.flatMap((m) => m.paths.map((p) => ({ side: m.side, slot: m.slot, kind: p.kind, end: p.end ?? "none", points: p.points }))),
+    routes: bodies.map((b) => ({ points: b.route, end: b.end, length: b.routeLen })),
+    along: along.slice(0, steps * n),
   };
 }

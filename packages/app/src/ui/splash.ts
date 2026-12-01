@@ -1,42 +1,64 @@
-// The main menu's play diagram (docs/specs/m2-main-menu.md, "Splash composition"): a designed
-// illustration from the play-card templates, never model output. Shotgun play action against
-// nickel Cover 3, generic slots, no labels, no ball path, no zones, no first-down line.
-// No field under it (Joseph, 2026-11-15): just the X's and O's. Each loop generates a new call for
-// both sides and plays it out live (splashSim.ts), dotted trails behind every player. Reduced
-// motion: one still frame of the designed play, finished.
+// The main menu's field, "From the Booth" (docs/specs/m2-main-menu-booth.md): the game's own field
+// turned a quarter, end line to end line, as wide as the frame and as tall as the window leaves
+// under the band. With a save, the saved game's two teams in their end zones and colors; without
+// one, a neutral field. On it, a newly generated snap each loop (splashSim.ts), a designed toy and
+// never model output: at the set the call's designed paths, then each path draws on behind its mark
+// by his progress along it, the ball's flight dotted. Reduced motion: the designed play at the set.
 //
-// splashFrame, splashPlay, splashClock and artShown are pure; SplashLoop paints.
+// menuLayout, menuFieldView, menuScene, loopSide, splashFrame, splashPlay and splashClock are pure;
+// paintSplash and SplashLoop paint.
 
+import type { SavePeek } from "../engine/protocol";
+import type { Team } from "../engine/types";
 import { defenseArt, offenseArt, slotsFromCounts, type Art } from "./art";
-import { drawBall, drawMark, type FieldScene, type FrameOpts, type View } from "./field";
+import { drawBall, drawBallFlight, drawField, drawMark, drawPaths, NEUTRAL_INK, teamScene, withTurn, type FieldInk, type FieldScene, type FrameOpts, type View } from "./field";
 import { COLUMN_YARDS } from "./layout";
+import { blockTick, previewFade, trimEnd, type PathPrim } from "./marks";
 import { MID_X, type Key, type Pt } from "./motion";
 import { DT, fitShift, pointAtDistance, randomCall, rng, simulateSplash, type SimMark, type SplashCall, type SplashScript } from "./splashSim";
 import type { Templates } from "./templates";
 import type { Timeline, TLMark } from "./timeline";
-import { SPLASH_INK } from "./tokens";
+import { DUR, SPLASH_INK } from "./tokens";
 
-/** What the diagram shows and where (designed; art-director reviews, spec Open 3). */
+/**
+ * The field on the main menu (booth spec Decisions 5 and 8): 122 by 55.3 yards in view (end line to
+ * end line plus a yard past each, sideline to sideline plus a yard each side); the line of scrimmage
+ * at the offense's own 35, not drawn; every mark kept between the offense's own 10 and the
+ * opponent's 20, so the toy never enters an end zone or shows a score.
+ */
+export const MENU_FIELD = { lengthYards: 122, widthYards: COLUMN_YARDS, los: 35, box: { bottom: 10, top: 80 } } as const;
+
+/** What the play shows on the still frame and the play cards' own tests (designed). */
 export const SPLASH = {
   formation: "shotgun",
   play: "playAction",
   pkg: "nickel",
   preset: "nickelCover3",
-  /** Ball at OWN 35, the line of scrimmage 62% down the box. */
-  los: 35,
-  losFromTop: 0.62,
-  /** Canvas height over width (fixed ratio, about 38 yards of field at full width). */
-  ratio: 0.68,
-  /** Layout (CSS px at 100% text): the frame, its padding, the left column and the gap. */
+  los: MENU_FIELD.los,
+  /** The content frame (CSS px, fixed): min(1040, window - 64) wide, 32 px padding. */
   frameMax: 1040,
   frameMargin: 64,
   framePadding: 32,
-  leftColumn: 440,
-  gap: 48,
-  /** The art hides when its column is narrower than this, or text is 150% or more (art-director, 2026-11-15). */
-  minArtWidth: 360,
-  maxTextSize: 150,
 } as const;
+
+/**
+ * The main menu's layout values (booth spec Decision 2 and 4, designed, CSS px at 100% text): the
+ * rows column, the band's column gap, the width of "CLIPBOARD" at type.hero and type.wordmark (from
+ * the bundled Barlow Condensed 700, rounded up), the gap over the field, the field's smallest width,
+ * and the text size from which the band is one column with no field.
+ */
+export const MENU_LAYOUT = { rowsCol: 400, gap: 48, heroWord: 390, smallWord: 230, fieldGap: 32, minField: 640, maxText: 150 } as const;
+
+/** How long the menu waits for the save peek after the worker is ready before its first loop starts neutral (booth spec Decision 12). */
+export const PEEK_WAIT_MS = 1000;
+
+/**
+ * Open 2's fallback (Joseph, 2026-11-29): if the peek missed its 250 ms budget, Continue's note
+ * would name the teams only. It met the budget (figures and method in the booth spec's MB11 and
+ * docs/PERF.md, 2026-11-29: measured in Node through vitest, not in a browser worker), so the note
+ * carries the score and clock.
+ */
+export const PEEK_TEAMS_ONLY = false;
 
 /** The play the still frame and the play cards' own tests use: shotgun play action against nickel Cover 3. */
 export const SPLASH_CALL: SplashCall = { formation: SPLASH.formation, play: SPLASH.play, pkg: SPLASH.pkg, preset: SPLASH.preset };
@@ -47,27 +69,66 @@ export interface SplashPersonnel {
   readonly defense: Readonly<Partial<Record<string, number>>>;
 }
 
-/** The art column's width in CSS px for a window width and text scale (0 or less: no room). */
-export function artColumnWidth(windowWidth: number, textScale: number): number {
-  const frame = Math.min(SPLASH.frameMax, windowWidth - SPLASH.frameMargin);
-  return frame - 2 * SPLASH.framePadding - SPLASH.leftColumn * textScale - SPLASH.gap;
+export interface MenuLayout {
+  readonly band: "two" | "one";
+  /** type.hero (true) or type.wordmark (false, the wordmark's `small` class). */
+  readonly hero: boolean;
+  /** The field's width, CSS px, or null: hidden (`no-art`). */
+  readonly fieldWidth: number | null;
 }
 
-/** Whether the diagram shows: text under 150%, the art column at least 360 px, Canvas 2D present. */
-export function artShown(o: { readonly textSize: number; readonly windowWidth: number; readonly canvas2d: boolean }): boolean {
-  return o.canvas2d && o.textSize < SPLASH.maxTextSize && artColumnWidth(o.windowWidth, o.textSize / 100) >= SPLASH.minArtWidth;
+/**
+ * The one rule for the band, the wordmark and the field (booth spec Decisions 2 and 4). W is the
+ * frame's inner width, t the text scale. Hero: two columns and W >= (400 + 390) t + 48; two columns:
+ * W >= (400 + 230) t + 48; both only under 150% text. The field: F = floor(min(W, H * 122 / 55.3))
+ * with H the window's height less the frame's padding, the 32 px gap and the band; hidden when F is
+ * under 640, at 150% text or more, or without Canvas 2D.
+ */
+export function menuLayout(o: { readonly windowWidth: number; readonly windowHeight: number; readonly textSize: number; readonly canvas2d: boolean; readonly bandHeight: number }): MenuLayout {
+  const L = MENU_LAYOUT;
+  const t = o.textSize / 100;
+  const w = Math.min(SPLASH.frameMax, o.windowWidth - SPLASH.frameMargin) - 2 * SPLASH.framePadding;
+  const roomy = o.textSize < L.maxText;
+  const two = roomy && w >= (L.rowsCol + L.smallWord) * t + L.gap;
+  const hero = two && w >= (L.rowsCol + L.heroWord) * t + L.gap;
+  const h = o.windowHeight - 2 * SPLASH.framePadding - L.fieldGap - o.bandHeight;
+  const f = Math.floor(Math.min(w, (h * MENU_FIELD.lengthYards) / MENU_FIELD.widthYards));
+  return { band: two ? "two" : "one", hero, fieldWidth: o.canvas2d && roomy && f >= L.minField ? f : null };
 }
 
-/** The canvas view for a box `width` px wide: sideline to sideline plus a yard each side. */
-export function splashView(width: number, markPx: (s: number) => number): View {
-  const s = width / COLUMN_YARDS;
-  const height = Math.round(width * SPLASH.ratio);
-  return { s, ox: 0, width, columnWidth: width, height, cameraY: SPLASH.los + SPLASH.losFromTop * (height / s), markPx: markPx(s) };
+/**
+ * The menu field's view for a box `width` px wide: s = width / 122, height width * 55.3 / 122, the
+ * whole field from a yard past one end line to a yard past the other. `turn` 90: the offense's own
+ * goal line on the left, attacking right; -90: attacking left.
+ */
+export function menuFieldView(width: number, markPx: number | ((s: number) => number), turn: 90 | -90 = 90): View {
+  const s = width / MENU_FIELD.lengthYards;
+  const height = Math.round((width * MENU_FIELD.widthYards) / MENU_FIELD.lengthYards);
+  const columnWidth = MENU_FIELD.widthYards * s;
+  // The top of the portrait frame is a yard past the far end line (the 50 is in the middle).
+  return { s, ox: (height - columnWidth) / 2, width, columnWidth, height, cameraY: 50 + MENU_FIELD.lengthYards / 2, markPx: typeof markPx === "number" ? markPx : markPx(s), turn };
 }
 
-/** The field under the diagram: no first-down line, no end zone names (none is in view). */
-export function splashScene(): FieldScene {
-  return { los: SPLASH.los, firstDown: null, bottomName: "", topName: "", endZoneYards: 10 };
+/**
+ * The menu field's scene, in the frame of the away team attacking right (turn 90): with a peek, away
+ * defends the left end zone and home the right, each in its end zone color with its nickname, the
+ * home name at midfield and the matchup's ink (App's own rule, teamScene); with none, the neutral
+ * field: turf end zones, no names, no ink. Never the line of scrimmage or the first-down line.
+ */
+export function menuScene(peek: Pick<SavePeek, "away" | "home"> | null): FieldScene {
+  const endZoneYards = (MENU_FIELD.lengthYards - 2 - 100) / 2;
+  return { ...teamScene(peek === null ? null : { away: peek.away, home: peek.home }, "away", { los: MENU_FIELD.los, firstDown: null, endZoneYards }), lines: false };
+}
+
+/**
+ * Loop `loop`'s offense (booth spec Decision 8, MB7): the human's team on loop 0, then the other,
+ * alternating. Away attacks right (turn 90), home left (-90). The offense wears its matchup ink and
+ * the defense the other's; the neutral scene's ink is NEUTRAL_INK both ways.
+ */
+export function loopSide(loop: number, human: Team, scene: FieldScene): { readonly offense: Team; readonly turn: 90 | -90; readonly ink: FieldInk } {
+  const offense: Team = loop % 2 === 0 ? human : human === "home" ? "away" : "home";
+  const away = scene.ink ?? NEUTRAL_INK;
+  return { offense, turn: offense === "away" ? 90 : -90, ink: offense === "away" ? away : { O: away.X, X: away.O } };
 }
 
 /**
@@ -109,7 +170,7 @@ export function splashFrame(templates: Templates, personnel: SplashPersonnel, px
   };
 }
 
-/** No labels (no mark has a number), paths at full strength, the splash ink. */
+/** No labels (no mark has a number), paths at full strength, the neutral ink. */
 export function splashOpts(textScale: number): FrameOpts {
   const ink = { O: { fill: SPLASH_INK.O, ring: SPLASH_INK.outline }, X: { fill: SPLASH_INK.X, ring: SPLASH_INK.outline } };
   return { numbers: {}, ratings: {}, labelContent: "rating", focused: null, markLabels: "none", routeAlpha: 1, textScale, ink };
@@ -120,7 +181,7 @@ export function simMarks(tl: Timeline): SimMark[] {
   const paths = tl.preview?.paths ?? [];
   return tl.marks.map((m) => {
     const k = m.keys[0] ?? { x: MID_X, y: tl.los };
-    return { side: m.side, position: m.position, slot: m.slot, start: { x: k.x, y: k.y }, paths: paths.filter((q) => q.slot === m.slot && q.side === m.side).map((q) => ({ kind: q.kind, points: q.points })) };
+    return { side: m.side, position: m.position, slot: m.slot, start: { x: k.x, y: k.y }, paths: paths.filter((q) => q.slot === m.slot && q.side === m.side).map((q) => ({ kind: q.kind, points: q.points, end: q.end })) };
   });
 }
 
@@ -131,21 +192,22 @@ export function pointAlong(points: readonly Pt[], f: number): Pt {
   return pointAtDistance(points, Math.min(1, Math.max(0, f)) * total);
 }
 
-/** The field yards the splash box shows, bottom to top. */
-export function splashBounds(v: View): { readonly bottom: number; readonly top: number } {
-  return { bottom: v.cameraY - v.height / v.s, top: v.cameraY };
+/** The play's box in the offense's frame, field yards: its own 10 to the opponent's 20 (MENU_FIELD.box). */
+export function splashBounds(): { readonly bottom: number; readonly top: number } {
+  return MENU_FIELD.box;
 }
 
 /**
  * One generated, played-out snap for loop `seed`: a random call for each side, lined up from
- * the play-card art (`art`), shifted downfield so it fits the box, then simulated.
+ * the play-card art (`art`, at the view's scale) at the offense's own 35, shifted only if it can't
+ * fit the box, then simulated.
  */
 export function splashPlay(art: (call: SplashCall, pxPerYard: number) => Timeline, v: View, seed: number, call?: SplashCall): SplashScript {
   const c = call ?? randomCall(rng(seed));
   const marks = simMarks(art(c, v.s));
-  const box = splashBounds(v);
+  const box = splashBounds();
   const dy = fitShift(marks, box.bottom, box.top);
-  const moved = marks.map((m) => ({ ...m, start: { x: m.start.x, y: m.start.y + dy }, paths: m.paths.map((p) => ({ kind: p.kind, points: p.points.map((q) => ({ x: q.x, y: q.y + dy })) })) }));
+  const moved = marks.map((m) => ({ ...m, start: { x: m.start.x, y: m.start.y + dy }, paths: m.paths.map((p) => ({ ...p, points: p.points.map((q) => ({ x: q.x, y: q.y + dy })) })) }));
   return simulateSplash(c, moved, { ...box, los: SPLASH.los + dy }, seed);
 }
 
@@ -171,75 +233,120 @@ export function splashClock(ms: number, script: SplashScript): { readonly step: 
 
 const sx = (v: View, x: number): number => v.ox + (1 + x) * v.s;
 const sy = (v: View, y: number): number => (v.cameraY - y) * v.s;
-/** Trails sample every few steps: smooth enough, and a dotted dash pattern that doesn't crawl. */
-const TRAIL_EVERY = 3;
+/** Under this many yards of a path drawn, nothing is drawn (the game's own floor, marks.pathPrimitives). */
+const MIN_DRAWN = 0.25;
 
-/** One frame of a snap at `step`: dotted trails behind every mark and behind the ball in the air, then the marks and the ball. No field. */
-export function paintSplash(g: CanvasRenderingContext2D, v: View, script: SplashScript, step: number, alpha: number): void {
-  const ink = splashOpts(1).ink ?? { O: { fill: SPLASH_INK.O, ring: SPLASH_INK.outline }, X: { fill: SPLASH_INK.X, ring: SPLASH_INK.outline } };
-  g.clearRect(0, 0, v.width, v.height);
-  if (alpha <= 0) return;
-  const n = script.sides.length;
-  const at = Math.max(0, Math.min(script.steps - 1, Math.floor(step)));
-  const px = (i: number, j: number): Pt => ({ x: script.pos[(i * n + j) * 2] ?? 0, y: script.pos[(i * n + j) * 2 + 1] ?? 0 });
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  g.lineWidth = 2;
-  g.strokeStyle = SPLASH_INK.O;
-  g.setLineDash([1, 6]);
-  if (at > 0) {
-    for (let j = 0; j < n; j++) {
-      g.globalAlpha = alpha * (script.sides[j] === "O" ? 0.7 : 0.45);
-      g.beginPath();
-      const p0 = px(0, j);
-      g.moveTo(sx(v, p0.x), sy(v, p0.y));
-      for (let i = TRAIL_EVERY; i < at; i += TRAIL_EVERY) {
-        const p = px(i, j);
-        g.lineTo(sx(v, p.x), sy(v, p.y));
-      }
-      const p = px(at, j);
-      g.lineTo(sx(v, p.x), sy(v, p.y));
-      g.stroke();
+/** The first `d` yards of a polyline. */
+function cutAt(points: readonly Pt[], d: number): Pt[] {
+  const out: Pt[] = [points[0] ?? { x: 0, y: 0 }];
+  let left = d;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as Pt;
+    const b = points[i] as Pt;
+    const seg = Math.hypot(b.x - a.x, b.y - a.y);
+    if (seg >= left) {
+      if (seg > 0) out.push({ x: a.x + ((b.x - a.x) * left) / seg, y: a.y + ((b.y - a.y) * left) / seg });
+      return out;
     }
+    out.push(b);
+    left -= seg;
   }
-  // The ball's flight, dotted, from the throw to where it is (or came down).
-  if (script.throwStep >= 0 && at > script.throwStep) {
-    const end = script.landStep >= 0 ? Math.min(at, script.landStep) : at;
-    g.globalAlpha = alpha;
-    g.setLineDash([2, 5]);
-    g.beginPath();
-    g.moveTo(sx(v, script.ball[script.throwStep * 3] ?? 0), sy(v, script.ball[script.throwStep * 3 + 1] ?? 0));
-    g.lineTo(sx(v, script.ball[end * 3] ?? 0), sy(v, script.ball[end * 3 + 1] ?? 0));
-    g.stroke();
-  }
-  g.setLineDash([]);
-  g.lineCap = "butt";
-  g.globalAlpha = alpha;
-  const r = v.markPx / 2;
-  for (let j = 0; j < n; j++) {
-    const p = px(at, j);
-    const side = script.sides[j] === "X" ? "X" : "O";
-    drawMark(g, side, ink[side], sx(v, p.x), sy(v, p.y), r);
-  }
-  drawBall(g, v, script.ball[at * 3] ?? 0, script.ball[at * 3 + 1] ?? 0, script.ball[at * 3 + 2] ?? 1);
-  g.globalAlpha = 1;
+  return out;
 }
 
 /**
- * Runs the splash on `canvas`: sizes it for `width` CSS px, then plays one generated snap after
- * another until the canvas leaves the page or `stop` is called. `art` null (templates still
- * loading): an empty box, so the layout doesn't jump. `still` (reduced motion): the designed
- * play's finished frame, no loop.
+ * The paths at `step` (booth spec Decision 8), in field yards: step 0 is the set, the call's designed
+ * paths at full strength (the play card's own rule: cut back to the mark's edge, a minimum tick for a
+ * short block); after it they fade over dur.base. From the snap each mark's followed path draws on,
+ * as long as his distance along it and never longer, cut back to his edge while he is on it; it
+ * takes its end cap (arrowhead, block tick, defense dot) once he has run it all. From the whistle
+ * every followed path is drawn in full with its end cap (DESIGN.md Marks, Draw-on), rushes and
+ * paths a mark left early included, cut back only where a mark stands on its end.
+ */
+export function splashPaths(script: SplashScript, step: number, edgeYards: number): PathPrim[] {
+  const n = script.sides.length;
+  const at = Math.max(0, Math.min(script.steps - 1, Math.floor(step)));
+  const out: PathPrim[] = [];
+  const fade = at === 0 ? 1 : previewFade({ snapAt: 0 }, at * DT * 1000, DUR.base);
+  if (fade > 0) {
+    for (const p of script.designed) {
+      const pts = trimEnd(p.points, edgeYards) ?? (p.kind === "block" ? blockTick(p.points, edgeYards) : null);
+      if (pts !== null) out.push({ side: p.side, points: pts, end: p.side === "X" ? "dot" : p.end, faint: true, fade, slot: p.slot });
+    }
+  }
+  if (at === 0) return out;
+  const whistle = at >= script.whistleStep;
+  for (let j = 0; j < n; j++) {
+    const route = script.routes[j];
+    const d = script.along[at * n + j] ?? 0;
+    if (route === undefined || route.points.length < 2 || (whistle ? route.length : d) < MIN_DRAWN) continue;
+    const pts = whistle ? [...route.points] : cutAt(route.points, d);
+    const tip = pts[pts.length - 1] as Pt;
+    const mark = { x: script.pos[(at * n + j) * 2] ?? 0, y: script.pos[(at * n + j) * 2 + 1] ?? 0 };
+    // Cut back to the mark's edge only where the mark is (the path's end is the mark now).
+    const onIt = Math.hypot(tip.x - mark.x, tip.y - mark.y) <= edgeYards * 1.5;
+    const drawn = onIt ? trimEnd(pts, edgeYards) : pts;
+    if (drawn === null) continue;
+    const side = script.sides[j] === "X" ? "X" : "O";
+    const ended = whistle || d >= route.length - 1e-3;
+    out.push({ side, points: drawn, end: !ended ? "none" : side === "X" ? "dot" : route.end, faint: false, fade: 1, slot: script.positions[j] ?? "" });
+  }
+  return out;
+}
+
+/**
+ * One frame of a snap at `step`, over whatever the canvas already holds (the cached field): the
+ * paths (splashPaths), the ball's dotted flight from the throw to where it is or came down, then the
+ * marks and the ball, all at `alpha` (the loop's fade), in `ink` (O the offense), turned with `v`.
+ * No labels, rings, flags, down tag, carrier trail or moment.
+ */
+export function paintSplash(g: CanvasRenderingContext2D, v: View, script: SplashScript, step: number, alpha: number, ink: FieldInk = NEUTRAL_INK): void {
+  if (alpha <= 0) return;
+  withTurn(g, v, (pv) => {
+    const n = script.sides.length;
+    const at = Math.max(0, Math.min(script.steps - 1, Math.floor(step)));
+    const r = pv.markPx / 2;
+    drawPaths(g, pv, splashPaths(script, at, (r + 1) / pv.s), ink, 1, alpha);
+    g.globalAlpha = alpha;
+    if (script.throwStep >= 0 && at > script.throwStep) {
+      const end = script.landStep >= 0 ? Math.min(at, script.landStep) : at;
+      g.lineCap = "round";
+      drawBallFlight(g, pv, { x: script.ball[script.throwStep * 3] ?? 0, y: script.ball[script.throwStep * 3 + 1] ?? 0 }, { x: script.ball[end * 3] ?? 0, y: script.ball[end * 3 + 1] ?? 0 });
+    }
+    for (let j = 0; j < n; j++) {
+      const side = script.sides[j] === "X" ? "X" : "O";
+      drawMark(g, side, ink[side], sx(pv, script.pos[(at * n + j) * 2] ?? 0), sy(pv, script.pos[(at * n + j) * 2 + 1] ?? 0), r);
+    }
+    drawBall(g, pv, script.ball[at * 3] ?? 0, script.ball[at * 3 + 1] ?? 0, script.ball[at * 3 + 2] ?? 1);
+    g.lineCap = "butt";
+    g.globalAlpha = 1;
+  });
+}
+
+/**
+ * Runs the main menu's field on `canvas`, `width` CSS px wide: the field (painted once per size,
+ * device pixel ratio and scene into an offscreen canvas, then copied each frame), and one generated
+ * snap after another over it until the canvas leaves the page or `stop` is called. `art` null
+ * (league data still loading, or the save check not settled): the field alone, no marks. `still`
+ * (reduced motion): the designed play at the set, no loop. `scene` (menuScene) and `human` pick the
+ * teams and who has the ball first; a new pair from setScene applies only at a loop boundary.
  */
 export class SplashLoop {
   private raf = 0;
   running = false;
   /** The next loop's seed: random per visit, so the menu never opens on the same snap. */
   private seed = Math.floor(Math.random() * 2 ** 31);
+  private cache: { readonly key: string; readonly canvas: HTMLCanvasElement } | null = null;
+  /** The scene the loop shows now, and the one waiting for the next loop boundary. */
+  private shown = "";
+  private next: { readonly scene: FieldScene; readonly human: Team } | null = null;
 
-  run(canvas: HTMLCanvasElement, width: number, style: { readonly markYards: number; readonly markMinPx: number }, art: ((call: SplashCall, pxPerYard: number) => Timeline) | null, still: boolean): void {
+  run(canvas: HTMLCanvasElement, width: number, style: { readonly markYards: number; readonly markMinPx: number }, art: ((call: SplashCall, pxPerYard: number) => Timeline) | null, still: boolean, scene: FieldScene = menuScene(null), human: Team = "away"): void {
     this.stop();
-    const v = splashView(width, (s) => Math.max(style.markMinPx, style.markYards * s));
+    this.next = null;
+    // A new run repaints the field (the fonts may have arrived since the last one).
+    this.cache = null;
+    const v = menuFieldView(width, (s) => Math.max(style.markMinPx, style.markYards * s), 90);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(v.width * dpr));
     canvas.height = Math.max(1, Math.round(v.height * dpr));
@@ -248,17 +355,29 @@ export class SplashLoop {
     const g = canvas.getContext("2d");
     if (g === null) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (art === null) {
+    let sc = scene;
+    let hu = human;
+    this.shown = sceneKey(sc, hu);
+    const field = (): void => {
       g.clearRect(0, 0, v.width, v.height);
+      this.paintField(g, v, sc, dpr);
+    };
+    if (art === null) {
+      field();
       return;
     }
     if (still) {
-      const s = splashPlay(art, v, 1, SPLASH_CALL);
-      paintSplash(g, v, s, s.steps - 1, 1);
+      const side = loopSide(0, hu, sc);
+      const tv: View = { ...v, turn: side.turn };
+      field();
+      paintSplash(g, tv, splashPlay(art, tv, 1, SPLASH_CALL), 0, 1, side.ink);
       return;
     }
     this.running = true;
-    let script = splashPlay(art, v, this.seed++);
+    let loop = 0;
+    let side = loopSide(loop, hu, sc);
+    let tv: View = { ...v, turn: side.turn };
+    let script = splashPlay(art, tv, this.seed++);
     let born = performance.now();
     const tick = (now: number): void => {
       if (!this.running) return;
@@ -268,14 +387,33 @@ export class SplashLoop {
       }
       let c = splashClock(now - born, script);
       if (c.done) {
-        script = splashPlay(art, v, this.seed++);
+        // A loop boundary: the save's teams, when they arrived during the play, apply only here.
+        if (this.next !== null) {
+          sc = this.next.scene;
+          hu = this.next.human;
+          this.shown = sceneKey(sc, hu);
+          this.next = null;
+          loop = 0;
+        } else loop++;
+        side = loopSide(loop, hu, sc);
+        tv = { ...v, turn: side.turn };
+        script = splashPlay(art, tv, this.seed++);
         born = now;
         c = splashClock(0, script);
       }
-      paintSplash(g, v, script, c.step, c.alpha);
+      field();
+      paintSplash(g, tv, script, c.step, c.alpha, side.ink);
       this.raf = requestAnimationFrame(tick);
     };
+    field();
     this.raf = requestAnimationFrame(tick);
+  }
+
+  /** The teams (menuScene) and the human's side for the running loop, from its next loop boundary; never mid-play. */
+  setScene(scene: FieldScene, human: Team): void {
+    if (!this.running) return;
+    const key = sceneKey(scene, human);
+    this.next = key === this.shown ? null : { scene, human };
   }
 
   stop(): void {
@@ -283,4 +421,27 @@ export class SplashLoop {
     if (this.raf !== 0) cancelAnimationFrame(this.raf);
     this.raf = 0;
   }
+
+  /** Copies the field for (width, device pixel ratio, scene), painting it first when that changed (booth spec Decision 5, MB10). */
+  private paintField(g: CanvasRenderingContext2D, v: View, scene: FieldScene, dpr: number): void {
+    const key = JSON.stringify([v.width, dpr, scene]);
+    if (this.cache?.key !== key) {
+      const off = document.createElement("canvas");
+      off.width = Math.max(1, Math.round(v.width * dpr));
+      off.height = Math.max(1, Math.round(v.height * dpr));
+      const og = off.getContext("2d");
+      if (og === null) {
+        // No offscreen 2D context: paint the field straight onto the canvas.
+        this.cache = null;
+        drawField(g, v, scene, 1);
+        return;
+      }
+      og.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawField(og, v, scene, 1);
+      this.cache = { key, canvas: off };
+    }
+    g.drawImage(this.cache.canvas, 0, 0, v.width, v.height);
+  }
 }
+
+const sceneKey = (scene: FieldScene, human: Team): string => JSON.stringify([scene, human]);

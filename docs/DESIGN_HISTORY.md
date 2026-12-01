@@ -2,9 +2,61 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth").
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-11-29, Joseph: "the plain black landing screen is really poor"
+
+His words, as the designer recorded them: "the plain black landing screen is really poor. take inspiration from other games and create something nice". He was shown three mockups and picked direction C, "From the Booth" (docs/screens/2026-11-28-menu-direction-c.jpg; the screen before it, docs/screens/2026-11-28-menu-before.jpg). That pick is the approval for the amendment below. He has seen the mockup, not the spec's details or a built screen. Two questions are with him and still open in docs/specs/m2-main-menu-booth.md: Open 1 (on a first visit, the neutral field or the matchup Quick play will start) and Open 2 (what to drop if the save peek is slow). The rules below are written for the neutral default. His playtest of the built screen is MB22 in the spec.
+
+## 2026-11-29, art-director: the From the Booth main menu
+
+Source: docs/specs/m2-main-menu-booth.md (designer), revision 2 after my review.
+
+### What changed and why
+
+1. `menu.splashArt` is now the game's own field turned a quarter, running left to right across the full frame under the menu, sized to the window's height, hidden under 640 px wide. It replaces the chalk diagram on the bare stage in a 0.68 box. Why: Joseph's pick of C. The old art was small and floated with nothing to anchor it, and the field is the one lit thing in the game (The idea), so the first screen now shows it.
+2. The main menu frame is a band (brand left, rows right, 48 px apart) over the field, 32 px apart. The wordmark size comes from one band rule instead of "under 720 px". The `type.wordmark` row in Typography follows. Why: the full field is 2.21 to 1 and can't sit in a side column, and the rows must stay at the top, where the decision is.
+3. With a save, the end zones, midfield name, marks and paths are in the saved game's two teams (`matchupInk`, away left, home right). Without one, the field is neutral: `color.turf` end zones with no name, marks and paths in `color.line` over `color.outlineDark`. Principle 2 gains that case. Why: the matchup is a fact of the save; with no save there is no matchup, and inventing one would put fictional facts on the first screen.
+4. The dotted player trails are gone. At the snap the set's designed paths fade and then draw on behind their marks by progress, as in a game, with nothing drawn off a designed path; only the ball's flight is dotted. Why: DESIGN.md keeps the dotted line for the ball. The designer proposed each mark's raw track in path style; I did not take it (Open 4 below).
+5. The Continue note is built, from the save's seeds and answer log, and is `chalk` at rest as well as selected. Why: it was a rule waiting on the save; the worker can read it with no schema change. `chalk` because the note states facts (Typography, Help voice; Do not: `chalkSoft` is never a fact).
+6. The Field section's first line gains the menu exception, attack direction included, and End zones gains the turned orientation (along the end zone, baseline toward the goal line). The idea no longer lists the main menu among the chalk diagrams. Contrast checks, Field, gains a main menu line.
+7. Not changed: "Do not add... background art behind menus" (the field sits under the menu, not behind it); Principle 9 (the main menu was already named as the one loop, off any game screen); the four-row cap; every row's label, key, reason and highlight rule; no gradient anywhere.
+
+### Figures
+
+I checked the spec's figures by hand from the token hexes with the WCAG formula in Colorblind simulation: `color.line` on the stage 18.02; `color.sideline` on the stage 1.78; `color.line` on the red end zone 4.22 typical and 3.66 under deuteranopia; on the orange end zone 4.31, 5.24, 3.86 and 4.34. All match to two decimals. One pair was wrong: the boundary band does not touch the stage, because it is drawn inside the sideline margin. The field's edge figure is the band against the margin, 10.10 (9.73 or better in every simulation), carried from white paint on the dark stripe. The margin against the stage is 1.78, decorative.
+
+### Open 4, on paper
+
+The screenshot review (spec MB21) still decides each one.
+
+1. 640 px minimum field width: approved. Every fixed floor (24 px numbers, 28 px end zone names, 14 px marks) still fits inside the field at 5.25 px per yard.
+2. The live play's lines: neither the 22 raw tracks nor the bare fallback as first choice. The designed paths draw on by progress, the game's own rule, so the picture uses only lines the game already draws and the pursuit knot at the tackle never forms. The spec's fallback (set paths only, then the ball's flight) stays the fallback.
+3. 400 px rows column and 32 px field gap: approved. The Continue mini bug will often wrap at 400 px, which the note's wrapping rule allows.
+4. Neutral empty end zones: approved. Flat `color.turf` with no name is the field's own "no team known" state and invents no matchup.
+
+## Moved from DESIGN.md on 2026-11-29, word for word
+
+The idea: "Off the grass the same diagram is drawn in chalk white on the dark: on the main menu, on the play cards, beside each team's call."
+
+Typography, `type.wordmark` row, use: "The wordmark in narrow menu frames (under 720 px) and at 150% text or more; letter-spacing 0.01em"
+
+Main menu (menu mode), the lines replaced:
+
+- `menu.frame`: the full window on flat `color.bg`. Content frame centered, width `min(1040px, 100vw - 64px)`, padding 32 px.
+- `menu.wordmark`: `type.hero` `chalk`, on two lines, "CLIPBOARD" over "FOOTBALL", left aligned; `type.wordmark` (may wrap) when the frame is under 720 px wide or the text scale is 150% or more. Live text.
+- Tagline: `type.body`, `chalkSoft`.
+- Rows: as in Rows, straight on the stage.
+- Continue row: when the save already records the score, teams and clock (no schema change; if it does not, the note stays as built), its note reads like a mini bug: two 12 px team swatches with the nicknames and scores, then the period and clock, "Cranes 7, Outriders 10, 2nd 14:53", in `type.note`.
+- `menu.splashArt`: the diagram in chalk on the stage, with no card, border or shadow around it. Only the marks, playing out a newly generated play each loop with dotted `color.line` trails behind them and the ball; a still finished frame under reduced motion (docs/specs/m2-main-menu.md, Splash composition). Marks and paths for both sides in `color.line` with an `outlineDark` ring, no team implied. No turf, no end zone, no first-down line, no labels, no zones, no text. Ratio 0.68. Hidden when its column is under 360 px, at text size 150% or more, or without Canvas 2D. This is the one loop in the app, and it is not on a game screen.
+- Entrance (`menu.enter`): on the first show after the app loads only, the wordmark fades in and rises 12 px over 400 ms `ease.out`; the accent bar grows from 0 to 64 px wide over `dur.base`, starting at 200 ms; the rows enter as in Rows, "Menu change", starting at 240 ms. Keys work from the first frame. Reduced motion: all of it shows at once.
+- Other menu screens (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
+
+Added to, not replaced: Principle 2, the Field section's first paragraph, Field End zones, and Contrast checks, Field (the new lines are in DESIGN.md).
+
+Superseded in the 2026-11-15 main menu entry below: items 3 and 5, marked there.
 
 ## 2026-11-27, Joseph: "improve the aesthetics. remove gradients"
 
@@ -263,9 +315,9 @@ Goal from Joseph: the first screen is a real main menu that sets the tone withou
 
 1. `font.display` for the wordmark: approved. Still holds.
 2. Gold rule under the main menu wordmark only. SUPERSEDED 2026-11-15 (Broadcast): `menu.rule` is a 48 px accent bar; still main menu only.
-3. Diagram marks and paths in `color.line` over `color.outlineDark`, no team color, both sides: approved. Still holds, drawn in the new mark style.
-4. Diagram first-down line: not drawn on the splash. Still holds.
-5. Art ratio 0.68, hidden under a 360 px art column: approved. Still holds.
+3. Diagram marks and paths in `color.line` over `color.outlineDark`, no team color, both sides: approved. SUPERSEDED 2026-11-29 (From the Booth): it holds only with no saved game; with one, the marks and paths wear the saved game's team colors.
+4. Diagram first-down line: not drawn on the splash. Still holds (and the line of scrimmage is not drawn either, 2026-11-29).
+5. Art ratio 0.68, hidden under a 360 px art column: approved. SUPERSEDED 2026-11-29 (From the Booth): the field is 55.3 / 122 of its width, hidden under 640 px wide.
 6. Play: Shotgun play action against Nickel Cover 3. Still holds.
 7. Window too small on the dark background: approved. Still holds, now on `gradient.stage`.
 8. One `--font-display` variable for every display use, no web font before intake. Still holds; the fallback after Barlow is now Inter.

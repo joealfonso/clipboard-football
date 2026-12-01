@@ -10,6 +10,10 @@
 // never to make PR-C1 pass. To recapture, write { meta, ...prDigest() } with the sections named as
 // in the file (prDigest() takes about a minute); the test never writes it.
 //
+// Recaptured 2026-11-28 by test-writer (docs/specs/m2-tackler-merged.md, section 3, step 4: "From
+// the step 3 tree, new meta block"), after the engine half named other tacklers and FAR_TACKLER
+// joined the fixtures. Its meta block says how (meta.lineage), and what the 2026-11-23 capture was.
+//
 // Two sections, the same plays in each:
 //   noRatings    every play drawn with no ctx.ratings. PR1: all of it stays equal.
 //   withRatings  every play drawn with the ratings the app passes. PR2: the kick plays stay equal.

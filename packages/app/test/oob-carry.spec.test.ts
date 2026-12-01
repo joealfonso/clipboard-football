@@ -69,7 +69,16 @@ function carryOf(ev: PlayEvent, label: string): Carry | null {
   const mark = tl.marks.find((m) => m.playerId === tl.holder);
   if (mark === undefined) return null;
   let t0 = -1;
-  for (let t = tl.snapAt; t <= tl.liveEnd; t += STEP) {
+  // The 25 ms grid from the snap can land up to one step after the catch (the constructed catch
+  // read 49.03 yd for a catch at 48). tl.read, an exact time of the play, is tried with the grid
+  // and the earliest meeting wins, so the carry starts at the catch itself whenever the catch is
+  // at tl.read. DECISIONS.md, "Dead spot x follows the carrier" (Joseph, 2026-11-15): "the dead
+  // spot's drawn x is the carrier's x where his carry starts (... the catch on a pass ...)".
+  const times = [tl.read];
+  for (let t = tl.snapAt; t <= tl.liveEnd; t += STEP) times.push(t);
+  times.sort((a, b) => a - b);
+  for (const t of times) {
+    if (t < tl.snapAt) continue;
     if (dist(at(mark.keys, t), at(tl.ball, t)) < 0.05) {
       t0 = t;
       break;
@@ -246,6 +255,28 @@ describe("5. plays that are not out of bounds are unchanged", () => {
     expect(dy, `carry (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)}) to (${c.end.x.toFixed(2)}, ${c.end.y.toFixed(2)})`).toBeGreaterThan(dx + 4);
     expect(dx, `carry (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)}) to (${c.end.x.toFixed(2)}, ${c.end.y.toFixed(2)})`).toBeGreaterThanOrEqual(4);
     expect(straight(c)).toEqual([]);
+  });
+
+  it("deep-and-wide in-bounds completions (a pass location sent) run the straight line, not upfield-then-cut", () => {
+    // Amended 2026-11-28 by test-writer. The game sample can no longer hold a deep-and-wide
+    // in-bounds completion: DECISIONS.md, "Dead spot x follows the carrier" (Joseph, 2026-11-15):
+    // "When neither `runLocation` nor `passLocation` is sent and the play is in bounds, the dead
+    // spot's drawn x is the carrier's x where his carry starts ... With a location sent, the old
+    // third x stands." So the deep-and-wide case, where an upfield-then-cut path would show, is
+    // built from the fixture with a pass location, in bounds.
+    const p = COMPLETE.play as PlayEvent["play"] & { detail: Record<string, unknown> };
+    const inBounds = (spot: number, airYards: number, passLocation: "left" | "right"): PlayEvent =>
+      ({ ...COMPLETE, play: { ...p, end: { spot, possession: "offense" }, detail: { ...p.detail, yards: spot - 40, airYards, passLocation } } as PlayEvent["play"], after: { ...COMPLETE.after, spot } });
+    const cs = [carryOf(inBounds(70, 8, "left"), "constructed in-bounds left deep"), carryOf(inBounds(75, 10, "right"), "constructed in-bounds right deep")];
+    for (const c of cs) {
+      expect(c).not.toBeNull();
+      if (c === null) continue;
+      expect(isOob(c.ev)).toBe(false);
+      const lat = Math.abs(c.end.x - c.start.x);
+      expect(Math.abs(c.end.y - c.start.y), c.label).toBeGreaterThan(lat + 4);
+      expect(lat, c.label).toBeGreaterThanOrEqual(4);
+      expect(straight(c)).toEqual([]);
+    }
   });
 });
 

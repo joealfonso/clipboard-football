@@ -176,7 +176,8 @@ describe("U2 item 6 and Q1 States: after auto-advanced plays the card lists them
 
 // ---------------------------------------------------------------- U2: the card's order, the live region, the calls line
 
-describe("U2: the full Last play card reads top to bottom: label, result, calls, why, D Details, event lines", () => {
+// Joseph, 2026-11-28: the calls line and the why headline are off the card (docs/DECISIONS.md).
+describe("U2: the full Last play card reads top to bottom: label, result, D Details, event lines", () => {
   it("in that order on every play of 3 simulated games", () => {
     for (const g of simGames(3)) {
       const h = appHarness({ matchup: g.matchup, human: g.human });
@@ -185,7 +186,7 @@ describe("U2: the full Last play card reads top to bottom: label, result, calls,
         h.call("setPlayText", h.game, ev);
         h.game["eventLines"] = ["Timeout, Cranes (2 left)."];
         const kids = h.call<FakeEl>("lastPlayCard", h.game, false).elements.map((e) => e.textContent);
-        expect(kids.slice(0, 6)).toEqual(["Last play", playResultText(ev, c), callsLine(ev, c), whyHeadline(ev.play, ev.standout) ?? NO_EXPLANATION, expect.stringMatching(/^D\s*Details$/), "Timeout, Cranes (2 left)."]);
+        expect(kids.slice(0, 4)).toEqual(["Last play", playResultText(ev, c), expect.stringMatching(/^D\s*Details$/), "Timeout, Cranes (2 left)."]);
       }
     }
   });

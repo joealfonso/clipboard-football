@@ -160,6 +160,8 @@ interface Self {
   readonly E: number;
   readonly D: number;
   readonly rated: boolean;
+  /** The read, for a named DL tackler only (TM5 as amended 2026-11-29). */
+  readonly dlRead: number | undefined;
 }
 const SELVES = cache((): Self[] => {
   const out: Self[] = [];
@@ -174,22 +176,30 @@ const SELVES = cache((): Self[] => {
       // The same raw whistle: as drawn where the hook holds a number, else the carrier's own.
       const other = build(ev, r, motion, heldCtx(rawWhistle(tl)));
       if (other.snapAt !== tl.snapAt || other.read !== tl.read || other.liveEnd !== tl.liveEnd || departOf(m) >= tl.liveEnd) continue;
-      out.push({ who: `${s.name} ${m.slot}${rated ? "" : " (no ratings)"}`, keys: m.keys, self: markOf(other, m.playerId).keys, E: eventOf(tl), D: departOf(m), rated });
+      out.push({ who: `${s.name} ${m.slot}${rated ? "" : " (no ratings)"}`, keys: m.keys, self: markOf(other, m.playerId).keys, E: eventOf(tl), D: departOf(m), rated, dlRead: m.position === "DL" ? tl.read : undefined });
     }
   return out;
 });
 describe("TM-C3 and TM5: until he departs he is his unnamed self, and never shows before E", () => {
   for (const rated of [true, false])
-    it(rated ? "rated, to the later of E and D - 50 ms" : "unrated, to D (R-C9 has no tolerance)", LONG, () => {
+    // A named DL tackler is checked only to the read when it comes first: TM5 and the TM-C3 row as amended 2026-11-29.
+    it(rated ? "rated, to the later of E and D - 50 ms (a named DL to the read if it comes first)" : "unrated, to D (R-C9 has no tolerance; a named DL to the read if it comes first)", LONG, () => {
       const xs = SELVES().filter((x) => x.rated === rated);
-      clean("shows", xs.flatMap((x) => { const g = selfGap(x.keys, x.self, x.E, x.D, rated); return g === null ? [] : [`${x.who}: ${g}`]; }), xs.length, 100);
+      clean("shows", xs.flatMap((x) => { const g = selfGap(x.keys, x.self, x.E, x.D, rated, x.dlRead); return g === null ? [] : [`${x.who}: ${g}`]; }), xs.length, 100);
     });
-  it("can fail: a copy of each who leaves 100 ms early is caught (at least 90% of the pairs, the rest barely move)", LONG, () => {
+  // The lead's ruling of 2026-11-29 on TM-C3's can-fail: a held tackler barely moves just after D, so
+  // a copy leaving 100 ms early may not show at all. A pair where the copy is within 1e-6 yd of his own
+  // drawing over the whole window it is checked on (selfGap of the copy against his own keys) can't
+  // show an early departure; it is skipped and counted. The 0.9 bar holds on the rest.
+  it("can fail: a copy of each who leaves 100 ms early is caught (at least 90% of the pairs where leaving early shows)", LONG, () => {
     const xs = SELVES().filter((x) => x.rated);
     const early = (x: Self): Key[] => [...x.keys.filter((k) => k.t <= x.D - 100), ...x.keys.filter((k) => k.t > x.D).map((k) => ({ ...k, t: k.t - 100 }))];
-    const caught = xs.filter((x) => selfGap(early(x), x.self, Math.min(x.E, x.D - 100), x.D, true) !== null).length;
+    // The DL read window of TM5 as amended 2026-11-29 applies to the copy too: it must still be caught.
+    const shows = xs.filter((x) => selfGap(early(x), x.keys, Math.min(x.E, x.D - 100), x.D, true, x.dlRead) !== null);
+    const caught = shows.filter((x) => selfGap(early(x), x.self, Math.min(x.E, x.D - 100), x.D, true, x.dlRead) !== null).length;
+    console.info(`TM-C3 can fail: ${xs.length} rated pairs, ${xs.length - shows.length} skipped (leaving 100 ms early moves him by 1e-6 yd or less in the window), ${caught} of ${shows.length} caught`);
     expect(xs.length).toBeGreaterThanOrEqual(100);
-    expect(caught / xs.length).toBeGreaterThanOrEqual(0.9);
+    expect(caught / shows.length).toBeGreaterThanOrEqual(0.9);
   });
 });
 

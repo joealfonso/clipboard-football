@@ -514,6 +514,6 @@ export function catalogLabels(catalog: Catalog): Record<string, string> {
 }
 
 /** The team's short name for the scoreboard. */
-export function abbrev(t: TeamText): string {
+export function abbrev(t: Pick<TeamText, "nickname">): string {
   return t.nickname.toUpperCase();
 }
