@@ -2217,7 +2217,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   };
   const finalBall = at(ball, liveEnd);
   /** The ball for the raw ring push; while it is in the air the ring is flightRingYards (NM-Open 1), done by passing the ball as farther away. */
-  const ringBallRaw = ballAt;
+  // TM6b (round 8, TM-C25): on an extended drawing the ring reads the ball at the old whistle a ms early, as
+  // the extension-off drawing's ring does at its whistle (ringFix reads to - 1 there), so the push on that knot
+  // is the same and nothing after the old whistle reaches a frame before it.
+  const oldW = windAt;
+  const ringBallRaw = oldW === null ? ballAt : (t: number): Pt => ballAt(Math.abs(t - oldW) < 1e-6 ? t - 1 : t);
 
   // The fact anchors (decision 10): every change of who has the ball, the converge points, the tackle.
   const anchorsOf = new Map<string, number[]>();
@@ -3177,7 +3181,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     // NM7: the set or drift is eased (smoothstep over the time it takes at that pace, its peak speed
     // the pace), not hyperbolic; the hand fight goes on top of it in the governor.
     const D0 = (1.5 * L) / Math.max(1e-9, v0);
-    const eased = grid(engageEnd, holdEnd, step).map((t) => {
+    // TM6b (round 8, TM-C25): on an extended drawing the drift has a knot at the old whistle too, where the
+    // extension-off drawing's last knot is, so up to the old whistle it reads off the same curve (no key after
+    // it reaches a frame before it).
+    const knots = grid(engageEnd, holdEnd, step);
+    if (windAt !== null && windAt > engageEnd + 1e-6 && windAt < holdEnd - 1e-6 && !knots.some((t) => Math.abs(t - (windAt as number)) < 1e-6)) knots.splice(knots.findIndex((t) => t > (windAt as number)), 0, windAt);
+    const eased = knots.map((t) => {
       const f = smoothstepT((t - driftStart) / D0) * L;
       return { t, x: contact.x + dir.x * f, y: contact.y + dir.y * f };
     });
@@ -4485,6 +4494,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         settleFrom: selfSlow ?? S0,
         demanded: demanded.map((d) => [d.t0, d.t1] as const),
         cap: capOf(id),
+        // Round 8: the named tackler's run to the ball (anchored at the ball at the whistle) and his carry
+        // with the ball (a fact leg, re-timed by the extension) are timed by their anchors, not the cap. A
+        // fumble recoverer's return keeps the cap: LR1 fits it to the 14 s cap and LC-C4 and LR-C6 bound it.
+        capFree: [...(id === tackler && dep < liveEnd ? [[dep, liveEnd] as const] : []), ...(id === parts.fumbleRecoverer ? [] : (holdsOf.get(id) ?? []).map(([a, b]) => [a, b] as const))],
       };
       let g = decorate(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts);
       if (self !== undefined) {

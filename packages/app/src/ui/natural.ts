@@ -81,6 +81,11 @@ export interface DecorateOpts {
   /** Anchor-demanded legs: no cap on the wobble there (N1 is the leg's own). */
   readonly demanded: readonly (readonly [number, number])[];
   /**
+   * Stretches the drawn speed limit (`cap`) leaves alone (round 8): a run anchored at its end, such as
+   * the named tackler's run to the ball and a carrier's re-timed carry, is the anchor's to time.
+   */
+  readonly capFree?: readonly (readonly [number, number])[];
+  /**
    * His drawn speed limit (yd per ms), or none: off anchor-demanded legs and anchors, the offsets
    * together (wobble, hand fight, sway, steering clear) never move him from one key to the next
    * faster than this, or than his raw keys move there when that is faster.
@@ -149,7 +154,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     // with a drawn speed limit (o.cap) the limit itself holds him under it, so off the anchor blends he
     // keeps his whole wobble and near the limit still varies, slower on its slow half (2026-11-28, N4).
     // Inside a blend before an anchor the wobble is still cut to the room he has, as before.
-    const limited = o.cap !== undefined && keep(t) >= 1 - 1e-9;
+    const limited = o.cap !== undefined && keep(t) >= 1 - 1e-9 && !inAny(t, o.capFree ?? []);
     const room = w === null || v0 < 1e-9 || inAny(t, o.demanded) || limited ? 1 : Math.max(0, Math.min(1, (1.145 * o.top - v0) / (w.share * v0)));
     m = Math.min(m, room);
     delta.push(w === null ? 0 : ((w.share * w.period) / (2 * Math.PI)) * m * Math.sin((2 * Math.PI * t) / w.period + w.phase));
@@ -327,7 +332,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     // ask for less. While a ball he has to step clear of is in the air, and FLIGHT_AFTER_MS after, a
     // lineman's limit is his top (his step clear may not take him past it, lead's call 2026-11-29). An anchor stays exact.
     const prev = out[out.length - 1];
-    if (o.cap !== undefined && prev !== undefined && k > 0 && !inAny(t, o.demanded)) {
+    if (o.cap !== undefined && prev !== undefined && k > 0 && !inAny(t, o.demanded) && !inAny(t, o.capFree ?? [])) {
       // From the key after the first one at or after the throw, as the avoid itself (a knot there would
       // show the flight in frames before the throw, R-C9).
       const inAir = rg !== null && rg.sideways && nearFlight && rg.flights.some(([a0, e0]) => t > Math.ceil(a0 / step - 1e-9) * step + 1e-9 && t <= e0 + FLIGHT_AFTER_MS + step);
