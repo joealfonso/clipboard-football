@@ -150,7 +150,9 @@ function holdOf(p: Pair, on: Timeline, m: TLMark): { t1: number; quiet: boolean;
   if (tk !== null && r.stalkOf === tk) return null;
   const o = markOf(p.off, m.playerId);
   const D = tk === null ? Infinity : departOf(markOf(on, tk));
-  const settle = Math.min(natOf(m).settleFrom, natOf(o).settleFrom);
+  // Merge with ci/motion-fix (debugger, 2026-11-30; spec section 6): held only to one key before the earlier
+  // settleFrom, as TM-C24 is. The wobble reads raw keys a few ms ahead, past W0, where the whistle keys differ.
+  const settle = Math.min(natOf(m).settleFrom, natOf(o).settleFrom) - KEY;
   const quiet = r.pursueAt === null && !m.fact && m.playerId !== on.holder && m.playerId !== tk && (r.stalkOf ?? null) === null;
   const ring = quiet && ringKeyAfterF(m, o, on.ball, p.off.ball, p.F, Math.min(p.W0, settle)) !== null;
   // The tackler's exemption runs from D - 50 ms, TM5's own window (the lead's ruling of 2026-11-29 on
@@ -636,8 +638,9 @@ export function pairDrift(p: Pair): { bad: string[]; read: number; skipped: bool
         break;
       }
     }
-    // Second debugger reading (2026-11-29): capped at the earlier of the two builds' settleFrom, raw clock.
-    held = Math.min(held, (natOf(markOf(raw, m.playerId)).settleFrom - raw.snapAt) / kA, (natOf(markOf(rawOff, m.playerId)).settleFrom - rawOff.snapAt) / kB);
+    // Second debugger reading (2026-11-29): capped at the earlier of the two builds' settleFrom, raw clock;
+    // merge with ci/motion-fix (2026-11-30): one key before it, as TM-C24 is (the wobble reads raw keys past W0).
+    held = Math.min(held, Math.min((natOf(markOf(raw, m.playerId)).settleFrom - raw.snapAt) / kA, (natOf(markOf(rawOff, m.playerId)).settleFrom - rawOff.snapAt) / kB) - KEY);
     if (compare)
       for (let r = r0; r <= held + 1e-9; r += KEY)
         if (dist(atRaw(raw, kA, a, r), atRaw(rawOff, kB, b, r)) > TOL) {

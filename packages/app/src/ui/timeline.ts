@@ -2053,6 +2053,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const delayOf = new Map<string, number>();
   /** A named DL tackler's held drift: from when (TM5 as amended), so his idle sway stays off while it holds. */
   const driftHeld = new Map<string, number>();
+  /** A released lineman's jog (TM-C23): from when, so his idle sway stays off while he jogs. */
+  const jogFrom = new Map<string, number>();
   const selfUntil = new Map<string, { readonly settleAt: number; readonly keys: Key[]; readonly ring: { readonly R: number; readonly to: number; readonly sideways: boolean } }>();
   const ringOf = new Map<string, { readonly R: number; readonly to: number; readonly sideways: boolean }>();
   const lineInfo = new Map<string, { readonly contact: Pt; readonly engageEnd: number }>();
@@ -3040,7 +3042,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
             // Never while his pair is still fighting: handFight ends a pair's fight at the line's release
             // (before the cutoff) or at the tackler's departure, and otherwise it runs to the whistle.
             const fightOver = mt === undefined || mt === tackler || releaseT < lineCutEnd - 3 * step;
-            if (fightOver && left < liveEnd - step) keys = sitJog(keys, s.id, side, left, true);
+            if (fightOver && left < liveEnd - step) {
+              const before = keys;
+              keys = sitJog(keys, s.id, side, left, true);
+              // Only a jog that gets going (past the sway's own minYps within two keys): one that starts
+              // braking near the ball keeps the sway, which is what keeps him moving there.
+              const j0 = Math.max(windAt, left);
+              if (keys !== before && speedAt(keys, j0 + 2 * step) * 1000 >= NAT.idle.minYps) jogFrom.set(s.id, j0);
+            }
           }
           const namedLineman = named.has(s.id) || (parts.foulers ?? []).includes(s.id);
           pathEnd = namedLineman ? liveEnd : self.pathEnd;
@@ -4239,6 +4248,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       // A held drift (seed 3 play 149): no sway ramped in while he holds his spot and then cut at his departure.
       const held = driftHeld.get(id);
       if (held !== undefined) noSway.push([held, end]);
+      // A jogging lineman (the spec's ruling on TM-C23, SCRAMBLE OOL2): the sway fades out from his jog's
+      // start, over one sway ramp, rather than a key or two later against his start from rest.
+      const jog = jogFrom.get(id);
+      if (jog !== undefined) noSway.push([jog, jog + NAT.idle.rampMs]);
       // QD2 and R-C28 (code review 2026-11-16): after a plant throw he finishes his stop at his drop
       // point with no sway through his follow-through, and on a pass or a sack the QB never wobbles while
       // he holds the ball, so the frames before a throw don't depend on when it comes and his walk to a
