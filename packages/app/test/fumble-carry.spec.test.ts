@@ -462,16 +462,34 @@ function lcC5b(tl: Timeline, ev: PlayEvent, c: Carry = carryOf(tl, ev), c0: Time
   const dead = at(tl.ball, tl.liveEnd);
   if (Math.abs(dead.y - endOf(ev).spot) > C.deadYards) bad.push(`ball at y ${dead.y.toFixed(2)} at the whistle, the engine's dead spot is ${endOf(ev).spot}`);
   const top = rec.nat?.top ?? (motion.speed[rec.position] as number);
+  // Reworded at build (spec "Criteria reworded at build (none weakened)", LC-C5 (b); "Revision 2026-11-21:
+  // long fumble returns fit the cap", LR2, LR-C4, LR-C6), as strip-sack-ball's LC-C4 is: a return whose
+  // own-top whistle U = the pick-up + d / nat.top x 1000 + nat.accelMs / 2 + decelMs / 2 (raw) is more than
+  // one key over live.maxMs is fitted. It is held to s in place of nat.top, in the formula and in the peak
+  // bound (1.15 x s): s = d / (live.maxMs - the pick-up - that tail) x 1000, and at most
+  // max(nat.top, fumble.returnMaxSpeed) (vmax, when the room is gone or too short). Unfitted (at least one
+  // key under) keeps nat.top as written; within one key of the cap either reading passes.
+  const tail = (rec.nat?.accelMs ?? 0) / 2 + motion.decelMs / 2;
+  const dRet = dist(at(tl.ball, l.pickUp), dead);
+  const pickRaw = (l.pickUp - tl.snapAt) / k;
+  const U = pickRaw + (dRet / top) * 1000 + tail;
+  const vmax = Math.max(top, motion.fumble.returnMaxSpeed);
+  const room = motion.live.maxMs - pickRaw - tail;
+  const sFit = room > 0 && (dRet / room) * 1000 <= vmax ? (dRet / room) * 1000 : vmax;
+  const speeds = U > motion.live.maxMs + KEY ? [sFit] : U <= motion.live.maxMs - KEY ? [top] : [top, sFit];
+  const ok = (f: (v: number) => boolean): boolean => speeds.some(f);
+  const reading = speeds.length === 1 && speeds[0] !== top ? `fitted, s ${sFit.toFixed(2)}` : speeds.length === 2 ? `within a key of the cap, s ${sFit.toFixed(2)}` : "unfitted";
   for (const [name, peak] of [["central", l.returnPeak], ["forward", l.returnPeakForward]] as const)
-    if (!(peak * k <= C.topRatio * top + 1e-6)) bad.push(`return peak (${name}) ${peak.toFixed(2)} yd/s at k ${k.toFixed(3)}, own top ${top.toFixed(2)} (${((peak * k) / top).toFixed(3)} x on the raw clock, at most ${C.topRatio})`);
+    if (!ok((v) => peak * k <= C.topRatio * v + 1e-6)) bad.push(`return peak (${name}) ${peak.toFixed(2)} yd/s at k ${k.toFixed(3)}, own top ${top.toFixed(2)} (${((peak * k) / top).toFixed(3)} x on the raw clock, at most ${C.topRatio} x ${reading === "unfitted" ? "his top" : `the speed read (${reading})`})`);
   if ((ev.play as { outOfBounds?: boolean }).outOfBounds !== true) {
     if (rec.nat === undefined) bad.push("the recoverer has no nat record to read his top and accelMs from");
     else {
-      const d = dist(at(tl.ball, l.pickUp), dead);
-      const want = (d / rec.nat.top) * 1000 + rec.nat.accelMs / 2 + motion.decelMs / 2;
+      const d = dRet;
+      const wants = speeds.map((v) => (d / v) * 1000 + rec.nat!.accelMs / 2 + motion.decelMs / 2);
+      const want = wants[0] as number;
       const got = (tl.liveEnd - l.pickUp) / k;
       if (exact) {
-        if (!(Math.abs(got - want) <= KEY + 1e-6)) bad.push(`the return takes ${ms(got)} ms raw over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(got - want)} ms off, at most one ${KEY} ms key)`);
+        if (!wants.some((w) => Math.abs(got - w) <= KEY + 1e-6)) bad.push(`the return takes ${ms(got)} ms raw over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(got - want)} ms off, at most one ${KEY} ms key; ${reading})`);
       } else {
         // Ends in a tackle: the formula holds to his arrival at the dead spot, and he may then hold it there to the whistle.
         let arrive = tl.liveEnd;
@@ -480,7 +498,7 @@ function lcC5b(tl: Timeline, ev: PlayEvent, c: Carry = carryOf(tl, ev), c0: Time
           arrive = t;
         }
         const toSpot = (arrive - l.pickUp) / k;
-        if (!(Math.abs(toSpot - want) <= KEY + 1e-6)) bad.push(`the return reaches the dead spot ${ms(toSpot)} ms raw after the pick-up over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(toSpot - want)} ms off, at most one ${KEY} ms key; a hold at the spot may follow)`);
+        if (!wants.some((w) => Math.abs(toSpot - w) <= KEY + 1e-6)) bad.push(`the return reaches the dead spot ${ms(toSpot)} ms raw after the pick-up over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(toSpot - want)} ms off, at most one ${KEY} ms key; a hold at the spot may follow)`);
       }
     }
   }
