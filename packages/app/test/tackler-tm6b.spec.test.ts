@@ -465,10 +465,12 @@ export function overPace(p: Pair, on: Timeline = p.on): { bad: string[]; eased: 
   const ringExempt: string[] = [];
   const raw = build(p.s.ev, p.r, motion, { ...heldCtx(rawWhistle(on)), natural: false });
   const rawOk = raw.snapAt === on.snapAt && raw.liveEnd === on.liveEnd;
-  // The tackler session's call (2026-12-01; TM6b.4, the ring as built): keys the ring's easing moved are
-  // exempt from the off-build comparison as keys the ring holds are. A key is eased where his raw mark
+  // The tackler session's call (2026-12-01; TM6b.4, the ring as built), narrowed after review the same day:
+  // keys the ring's easing moved stay in both peaks of the off-build comparison, but when his peak is at such
+  // a key it is held to the off build's + 1e-4 yd/s instead of 1e-6. A key is eased where his raw mark
   // differs from the same raw build with the easing off (ctx.ringEase: false). Seed 5 play 135 OOL1: 5.7e-6
   // yd/s at 725 raw ms, both builds at the easing's speed limit. Everything else keeps the 1e-6 tolerance.
+  const EASED_TOL = 1e-4;
   const unEased = build(p.s.ev, p.r, motion, { ...heldCtx(rawWhistle(on)), natural: false, ringEase: false });
   const easeOk = rawOk && unEased.snapAt === on.snapAt && unEased.liveEnd === on.liveEnd;
   const ringEased = (id: string, t: number): boolean => easeOk && dist(at(markOf(raw, id).keys, t), at(markOf(unEased, id).keys, t)) > 1e-9;
@@ -494,20 +496,21 @@ export function overPace(p: Pair, on: Timeline = p.on): { bad: string[]; eased: 
       let a = 0;
       let b = 0;
       let where = 0;
+      let easedPeak = false;
       for (let i = Math.ceil(Fraw / KEY - 1e-9); i * KEY <= toRaw + 1e-9; i++) {
         // The lead, 2026-11-29 (TM6b.4, the ring as built): a key where the ring holds him, at it or a
-        // neighbour, is exempt from the off-build comparison as from N1's bar; so is a key the ring's
-        // easing moved (the tackler session, 2026-12-01).
+        // neighbour, is exempt from the off-build comparison as from N1's bar. A key the ring's easing moved
+        // (at it or a neighbour) stays in, with EASED_TOL when his peak is there (the tackler session, 2026-12-01).
         const ts = on.snapAt + i * KEY * kOn;
-        if (rawOk && [ts - KEY, ts, ts + KEY].some((x) => ringHolds(on, raw, m.playerId, x) || ringEased(m.playerId, x))) {
+        if (rawOk && [ts - KEY, ts, ts + KEY].some((x) => ringHolds(on, raw, m.playerId, x))) {
           if (!ringExempt.includes(m.playerId)) ringExempt.push(m.playerId);
           continue;
         }
         const va = vRaw(on, m, i * KEY);
-        if (va > a) [a, where] = [va, i * KEY];
+        if (va > a) [a, where, easedPeak] = [va, i * KEY, [ts - KEY, ts, ts + KEY].some((x) => ringEased(m.playerId, x))];
         b = Math.max(b, vRaw(p.off, o, i * KEY));
       }
-      if (a > b + 1e-6) bad.push(`${p.name} ${m.side}${m.slot}: peaks at ${a.toFixed(3)} raw yd/s ${where.toFixed(0)} raw ms after the snap, ${b.toFixed(3)} on the off build, from F to the old whistle (F ${Fraw.toFixed(0)}, to ${toRaw.toFixed(0)}, W0 ${W0raw.toFixed(0)} raw ms)`);
+      if (a > b + (easedPeak ? EASED_TOL : 1e-6)) bad.push(`${p.name} ${m.side}${m.slot}: peaks at ${a.toFixed(3)} raw yd/s ${where.toFixed(0)} raw ms after the snap${easedPeak ? " (a key the ring's easing moved)" : ""}, ${b.toFixed(3)} on the off build, from F to the old whistle (F ${Fraw.toFixed(0)}, to ${toRaw.toFixed(0)}, W0 ${W0raw.toFixed(0)} raw ms)`);
     }
     const M = measure(on, m);
     for (let i = 0; i < M.t.length; i++) {
