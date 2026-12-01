@@ -39,7 +39,7 @@
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
-import { at, clampX, creep, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, sitDrift, stretch, velocity, type FollowOpts, type Key, type Pt, type RouteWp } from "./motion";
+import { at, clampX, creep, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
 
@@ -277,6 +277,8 @@ export interface TimelineCtx {
   readonly forceMiss?: MissKind;
   /** Test hook (natural motion, States): false draws the raw keys, with no governor (N6 and playtest A/B only). */
   readonly natural?: boolean;
+  /** Test hook (round 6): false draws the ring's push in one key, as before the 2026-11-28 easing (ringEase), to compare against. */
+  readonly ringEase?: boolean;
   /**
    * Test hook (m2-tackler-merged, TM-C3, TM-C7): on a scrimmage play with a tackler, "planned" draws the
    * carrier's own whistle with no extension, and a number sets the raw whistle (ms after the snap on the
@@ -2102,6 +2104,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   // An unnamed mark's departure: the throw on a pass (or a kick), else the read.
   const playDep = Math.min(read, ...flights.map((f) => f[0]));
   const inFlight = (t: number): boolean => flights.some(([a, b]) => t >= a && t <= b);
+  /**
+   * Round 6 (code review 2026-11-30): the ring's eased push never pulls a key back across a later engine
+   * event either (each ball hold's start and end, each flight's start and end: a catch, a pick-up, a
+   * fumble, a kick's landing): no key up to the first one at or after it is pulled by a later one.
+   */
+  /** The ring's easing for a mark of this top (screen clock), or none with the test hook off. */
+  const easeOf = (top: number): RingEase | undefined => (ctx.ringEase === false ? undefined : { vmax: top / 1000, lock: afterEvent + step, locks: easeLocks });
+  const easeLocks: number[] = [...new Set([...[...holdsOf.values()].flat().flat(), ...flights.flat()])].sort((x, y) => x - y);
   // While the ball is in the air the ring is flightRingYards (NM-Open 1); with natural motion on,
   // the raw keys aren't pushed then at all: decorate steers clear of the ball's path from the throw,
   // so nobody is shoved aside at the ball's speed.
@@ -2706,7 +2716,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           let ks = join(at0, engaged);
           const rel = pos === "DL" ? relOf(s.id) : releaseT;
           const R1 = side === "X" ? ring : 1.5;
-          const ease = { vmax: top / 1000, lock: afterEvent + step };
+          const ease = easeOf(top);
           if (pos === "DL" && rel < liveEnd - 3 * step) {
             // His pursuit leaves from his own track; pursue's ring moves him at most his top a key (its
             // default since 2026-11-28), so his track doesn't jump there, and ringFix below eases the push.
@@ -2727,7 +2737,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const free = atThrow(ks);
         // The defense's 2.5 yd ring is eased (A2, 2026-11-28); the offense's 1.5 yd clearance keeps its
         // one-key push: eased, a stalker running near his limit leaves his man long before the carrier comes by (R-C8).
-        return { keys: ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, flightR(R0), side === "X" ? { vmax: top / 1000, lock: afterEvent + step } : undefined), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
+        return { keys: ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, flightR(R0), side === "X" ? easeOf(top) : undefined), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
       };
       /**
        * TM2 to TM5: the engine's tackler on a scrimmage play is his unnamed self (kept off the ball as
@@ -2791,7 +2801,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           );
         }
         // Natural motion: the raw keys keep the ring push; the governor smooths it and slides along the ring (NM6).
-        const fixed = ringFix(atThrow(raw), ringBallRaw, side === "X" ? ring : 1.5, snapWindowEnd, liveEnd, lineman ? "sideways" : "radial", side === "O" ? -1 : 1, flightR(side === "X" ? ring : 1.5), { vmax: top / 1000, lock: afterEvent + step });
+        const fixed = ringFix(atThrow(raw), ringBallRaw, side === "X" ? ring : 1.5, snapWindowEnd, liveEnd, lineman ? "sideways" : "radial", side === "O" ? -1 : 1, flightR(side === "X" ? ring : 1.5), easeOf(top));
         const tr = Math.min(Math.max(T(conv.read), start + step), T(conv.t) - step);
         const pre = join(fixed.filter((q) => q.t < tr), [{ t: tr, ...at(fixed, tr) }]);
         const p = at(pre, tr);
@@ -4032,8 +4042,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const fits = (w: readonly Key[], s0: number): boolean => {
           const ts: number[] = [];
           for (let t = snapAt + Math.ceil((s0 - snapAt) / step - 1e-9) * step - 2 * step; t <= end + 1e-9; t += step) ts.push(t);
-          const v = ts.map((t) => dist(at(w, t + step), at(w, t - step)) / 0.05);
-          for (let i = 1; i + 1 < ts.length; i++) if ((ts[i] as number) >= s0 - 1e-9 && ((v[i - 1] as number) - (v[i + 1] as number)) / 0.05 > lim + 1e-9) return false;
+          // N2's central differences: over two keys (2 x step ms, in s).
+          const span = (2 * step) / 1000;
+          const v = ts.map((t) => dist(at(w, t + step), at(w, t - step)) / span);
+          for (let i = 1; i + 1 < ts.length; i++) if ((ts[i] as number) >= s0 - 1e-9 && ((v[i - 1] as number) - (v[i + 1] as number)) / span > lim + 1e-9) return false;
           return true;
         };
         for (let s0 = liveEnd; s0 >= lo - 1e-9; s0 -= step) if (fits(warp(ks, s0), s0)) return s0;
@@ -4113,7 +4125,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           }
           const L = Math.max(vmax * (q.t - p0.t), dist(was, w[i - 1] as Key));
           const d = dist(q, p0);
-          out.push(d <= L + 1e-12 ? q : { ...q, x: clampX(p0.x + ((q.x - p0.x) * L) / d), y: p0.y + ((q.y - p0.y) * L) / d });
+          const held = d <= L + 1e-12 ? q : { ...q, x: clampX(p0.x + ((q.x - p0.x) * L) / d), y: p0.y + ((q.y - p0.y) * L) / d };
+          // Contract 3 still wins (round 6): a held key inside the ring keeps the pushed key.
+          const inside = q.t >= from && q.t < to && dist(held, ringBall(q.t)) < (inFlight(q.t) ? Math.min(rg.R, NAT.flightRingYards) : rg.R) - 1e-9;
+          out.push(inside ? q : held);
         });
         return out;
       };
@@ -4157,8 +4172,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const s0 = lo === undefined ? S0 : latestFit(drawn, (k0, x) => settleWarp(k0, x, end, step), lo);
         return { ...m, fact: true, keys: settleWarp(drawn, s0, end, step), nat: { ...nat, settleFrom: s0 } };
       };
+      // The QB after his throw starts his settle at the latest time that fits N2 (WS-C1, WS-C5), on the keys
+      // as they are drawn: raw keys with natural off too (round 6), so the two drawings agree.
+      const fitSettle = (ks: readonly Key[]): void => {
+        const lo = breakerHere ? undefined : fitFrom.get(id);
+        if (lo !== undefined && !hm) S0 = latestFit(ks, (k0, x) => offRing(settleWarp(k0.filter((q) => q.t <= liveEnd + 1e-9), x, end, step, liveEnd, M.settleMaxYards, ownRating(id, SC.by.read) !== undefined), x, liveEnd), lo);
+      };
+      const fitNat = (): MarkNat => (!breakerHere && fitFrom.has(id) && !hm ? { ...nat, settleFrom: S0 } : nat);
       if (!natural) {
-        out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat };
+        fitSettle(m.keys);
+        out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat: fitNat() };
         continue;
       }
       const ringWith = (r: { readonly R: number; readonly to: number; readonly sideways: boolean }): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights });
@@ -4206,9 +4229,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const gFree = g;
       if (tackle?.carrierCap !== undefined && id === plan.holder && !fumbled) g = capCarry(g, tackle.carrierCap);
       const gk = arcT === null || arcT.size === 0 ? g : g.map((q) => (arcT.has(Math.round(q.t * 1000)) ? { ...q, arc: true as const } : q));
-      const fitLo = breakerHere ? undefined : fitFrom.get(id);
-      if (fitLo !== undefined && !hm) S0 = latestFit(gk, (k0, x) => offRing(settleWarp(k0.filter((q) => q.t <= liveEnd + 1e-9), x, end, step, liveEnd, M.settleMaxYards, ownRating(id, SC.by.read) !== undefined), x, liveEnd), fitLo);
-      out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitLo !== undefined && !hm ? { ...nat, settleFrom: S0 } : nat };
+      fitSettle(gk);
+      out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitNat() };
       // The ball rides its holder's final keys.
       if (holdsOf.has(id)) ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
     }

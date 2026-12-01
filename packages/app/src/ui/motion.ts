@@ -408,6 +408,12 @@ export interface RingEase {
   readonly vmax: number;
   /** No key at or before this moves for a push after it (the key after the first at or after the event: the wobble reads a few ms ahead, R-C9 and TM-C4). */
   readonly lock: number;
+  /**
+   * Later events (a catch, a kick landing, a fumble, a pick-up: each hold's and flight's ends, ms): the
+   * first key at or after each is never pulled by a later key either, so a push after
+   * one of them moves no key before it (R-C9; round 6, code review 2026-11-30).
+   */
+  readonly locks?: readonly number[];
 }
 
 /**
@@ -493,7 +499,8 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
     const R = radius?.((keys[iL + 1] as Key).t) ?? ring;
     const q = p[iL] as Pt;
     if (R > (radius?.(tL) ?? ring) + 1e-9 && dist(q, b) < R - 1e-9) {
-      const b0 = ball(Math.min(tL, to - 1) - 25);
+      // One key back (the key length here, not a fixed 25 ms).
+      const b0 = ball(Math.min(tL, to - 1) - ((keys[iL + 1] as Key).t - tL));
       const L = dist(b, b0);
       const ax = L < 1e-9 ? { x: 1, y: 0 } : { x: -(b.y - b0.y) / L, y: (b.x - b0.x) / L };
       const c = (q.x - b.x) * ax.x + (q.y - b.y) * ax.y;
@@ -503,6 +510,10 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
       p[iL] = mode === "sideways" ? placeOut(q, b, R, mode) : { x: b.x + ((b.x - b0.x) / Math.max(L, 1e-9)) * along + ax.x * side * need, y: b.y + ((b.y - b0.y) / Math.max(L, 1e-9)) * along + ax.y * side * need };
     }
   }
+  // The first key at or after each later event is never pulled by the key after it, so no push after
+  // the event reaches a frame before it. Its own push (at the event: the ball where it came down, a
+  // fact by then) may still be eased back from it.
+  const lockedAt = new Set((e.locks ?? []).map((L) => keys.findIndex((q) => q.t >= L - 1e-9)).filter((i) => i >= 0));
   /** p[i] within the step limit of p[j], j its neighbour; true if it moved. */
   const pull = (i: number, j: number): boolean => {
     const L = lim[Math.max(i, j)] as number;
@@ -516,7 +527,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   for (let pass = 0; pass < 8; pass++) {
     let moved = false;
     for (let i = n - 2; i >= first; i--) {
-      if ((keys[i] as Key).t <= e.lock + 1e-9 && (keys[i + 1] as Key).t > e.lock + 1e-9) continue;
+      if (((keys[i] as Key).t <= e.lock + 1e-9 && (keys[i + 1] as Key).t > e.lock + 1e-9) || lockedAt.has(i)) continue;
       if (pull(i, i + 1)) {
         keepOut(i);
         moved = true;

@@ -975,3 +975,50 @@ describe("8. determinism", SLOW, () => {
     expect(twice).toEqual(once);
   });
 });
+
+// ---------------------------------------------------------------- 9. no leak across a later event (round 6)
+
+// Round 6 (code review 2026-11-30, written by engineer as the lead asked): the eased ring push pulls a
+// key back no further than the event before it (the throw or handoff), and never across a later event
+// either (a catch, a kick landing, a fumble, a pick-up). Compared against the same builds with the easing
+// off (the ringEase test hook), not against zero: the base drawing already differs before the catch
+// through pursuit's look-ahead, which this check doesn't cover.
+describe("9. the eased ring push doesn't leak across a later event", SLOW, () => {
+  it("completions with the dead spot moved: no defender differs before the catch where the same pair with the easing off is identical", () => {
+    const bad: string[] = [];
+    let pairs = 0;
+    for (const s of GAMES) {
+      const p = s.ev.play as { kind: string; incomplete?: boolean; turnover?: string; end?: { spot: number; possession: string } };
+      if (p.kind !== "pass" || p.incomplete === true || p.turnover !== undefined || p.end === undefined || p.end.possession !== "offense") continue;
+      const at12 = (dy: number, ease: boolean): Timeline => build({ ...s.ev, play: { ...s.ev.play, end: { ...p.end, spot: Math.max(1, Math.min(99, (p.end as { spot: number }).spot + dy)) } } as PlayEvent["play"] }, s.ratings, motion, ease ? {} : { ringEase: false });
+      const a = at12(12, true);
+      const b = at12(-3, true);
+      const a0 = at12(12, false);
+      const b0 = at12(-3, false);
+      const fa = flightOf(a);
+      const fb = flightOf(b);
+      if (fa === undefined || fb === undefined || !unclamped(a) || !unclamped(b) || !unclamped(a0) || !unclamped(b0)) continue;
+      // Only pairs whose ball flies the same path to the same catch: a different catch is a different ball
+      // in the air, which defenders may read after the throw (R-C9 ends at the throw).
+      if (Math.abs(fa.start - fb.start) > 1e-6 || Math.abs(fa.end - fb.end) > 1e-6 || dist(at(a.ball, fa.end), at(b.ball, fb.end)) > 1e-6) continue;
+      const tc = Math.min(fa.end, fb.end);
+      pairs++;
+      for (const m of a.marks) {
+        if (m.side !== "X") continue;
+        const keysOf = (tl: Timeline): readonly Key[] => (tl.marks.find((x) => x.playerId === m.playerId) as TLMark).keys;
+        // The first frame before the catch where the two builds differ, with the easing and without.
+        const firstGap = (x: Timeline, y: Timeline): { t: number; d: number } | null => {
+          for (let t = a.snapAt; t < tc - EPS; t += 5) {
+            const d = dist(at(keysOf(x), t), at(keysOf(y), t));
+            if (d > 1e-9) return { t, d };
+          }
+          return null;
+        };
+        const on = firstGap(a, b);
+        if (on !== null && firstGap(a0, b0) === null) bad.push(`${s.name} ${m.slot}: ${on.d.toExponential(2)} yd apart at ${ms(a, on.t)} with the easing, identical without (catch at ${ms(a, tc)})`);
+      }
+    }
+    expect(pairs).toBeGreaterThan(80);
+    expect(bad).toEqual([]);
+  });
+});

@@ -1283,7 +1283,7 @@ NM7. **Nobody is a statue, and nobody is drawn winning.**
 
 Rejected: a relative push between the OL and the DL, which implies a winner. Rejected: rendering facing ticks, stride bob or limbs. DESIGN.md keeps marks as X's and O's with no bounce, and speed, arcs and timing carry "natural" on their own. Final.
 
-**Revision 2026-11-29 (round 4, Joseph's ruling): engaged pairs move together under a push.** Amends NM6's ring push and NM7's "Engaged linemen". Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. No new key.
+**Revision 2026-11-29 (round 4, Joseph's ruling): engaged pairs move together under a push.** *Deferred, 2026-11-30: built, then taken out. It raised player-reactions-standing PR-C10 "Sample S, N4" from 88 plays to 95, past its bar of 88. Joseph chose "Track, land the rest", so EP-C1 to EP-C5 are deferred and tracked, and the N5 engaged entries below stay red until this comes back. The rule as written stays for that later build.* Amends NM6's ring push and NM7's "Engaged linemen". Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. No new key.
 
 - **Problem (engineer's trace).** 16 of the 24 N5 engaged entries on ALL_FIXTURES come from the 2.5 yd ball ring pushing one man of an engaged OL/DL pair and not the other. Contact breaks: the pair's distance goes to 1.42 to 1.85 yd, and the engaged mean rises from 3.0 to 4.3 yd/s, over N5's 3.0.
 - **Rule.** When a push moves one man of an engaged pair (paired as M6 pairs them), his opponent shifts by the same offset on the same keys. Their contact distance holds, and so does the pair's mean axis offset (N5's "nobody wins"). It applies with ratings and without.
@@ -1436,14 +1436,14 @@ Not reached by this key, and still red under N3: RUN XCB2/CB3 at 0.185 (0.136 ra
 Also run N1 to N5 over 1,000 simulated plays in the heavy suite, and report the worst value and the share of passing marks in PERF.md. No pass bar is set there until the fixtures pass.
 
 **Revision 2026-11-29 (round 4, Joseph's ruling): what is left of N1 to N7, the order, and the baselines.** Joseph approved the lead's proposal of three display rulings on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. Each has its own block and criteria:
-- engaged pairs move together under a push, after NM7 (EP-C1 to EP-C5);
+- engaged pairs move together under a push, after NM7 (EP-C1 to EP-C5; deferred 2026-11-30, see that block);
 - the settle starts at the whistle for engaged linemen, the pass breaker and the QB after the throw, after NM8 (WS-C1 to WS-C5);
 - `natural.spread.reactionMs` goes from 25 to 50, after the `natural` keys (RS-C1 to RS-C4).
 
 This answers the "Open, for the lead" above for RUN XCB2/CB3. Onside OCB1/CB3 (0.193) is not a target of any of the three and stays open. No bar in N1 to N7, M5, M6 or M7 moves.
 
 - **Order.** Each ruling is measured on its own, then all three together. A "no new entry" criterion compares against the same build with that one ruling undone, as KS-C3 does. The build order is the engineer's call.
-- **Done when.** N1 to N7 on ALL_FIXTURES no longer report the entries the engineer traced to these three causes (the 16 pushed-pair N5 engaged entries, the settle entries on fighting linemen and the breaker, the two N3 pairs), and report nothing new.
+- **Done when.** N1 to N7 on ALL_FIXTURES no longer report the entries the engineer traced to these three causes (the 16 pushed-pair N5 engaged entries, the settle entries on fighting linemen and the breaker, the two N3 pairs), and report nothing new. Amended 2026-11-30: with ruling 1 deferred, the 16 pushed-pair entries are out of this round and tracked; the round is done on the other two causes.
 
 Baselines that change. None is re-recorded in the round 4 build. They are re-recorded after a later merge. Until then the entries that change are listed as red with this revision cited, by ruling and count.
 
@@ -1462,7 +1462,7 @@ player-reactions-standing's `S_BAR` counts are bars, not baselines, and stay. If
 
 Locked: the three rulings as worded, contract 3's ring and corridor (Final), and every N1 to N7, M5, M6 and M7 bar. Locked by the lead's call (2026-11-29): the five answers under "Settled" below, including no further raise of the `reactionMs` spread. Likely to change: whatever follows if RS-C2 misses, which needs a new ruling.
 
-Open (round 4):
+Open (round 4). Note, 2026-11-30: items 1 and 4 concern ruling 1, which is deferred; they come back with it.
 1. **Ring, caps and contact on one key (lead).** If the ring, both men's caps and contact can't all hold on one key for a shifted pair, the ring wins, because contract 3 is Final. Which of contact and the cap gives way is open. The engineer's trace shows no such key. EP-C3 reports any.
 2. **A fast breaker or QB at the whistle (lead).** An eased stop in 300 ms from whistle speed v has a peak slow-down of about 5 × v per second. N2 allows 1.25 × top / `decelMs`, which is 3.57 × top per second at `decelMs` 350. So N2 holds in a settle that starts at the whistle only while v is at most about 0.7 × his own top. Engaged linemen are well under that. The breaker and the QB are not measured. Open: what a mark of the three kinds over 0.7 × top at the whistle does. WS-C3 reports the count.
 3. **Kickoff return block pairs (lead).** Ruling 1 names OL/DL pairs, and ruling 2 names engaged linemen. KR5 pairs keep today's push handling and today's settle. Open: whether either ruling extends to them.
@@ -1543,7 +1543,7 @@ So KR8 is re-recorded for the 88 deliberate entries. The 6 tackler entries are r
 | KR8-R1 | One recapture, by a person, as kr8-digest.ts requires, on code whose only differences from the 2026-11-15 capture are the documented changes above. Before it, a run lists every changed entry. Each one is in the 67 `drive()` entries, the 21 KO_OOB entries, the 6 tackler entries or (if landed) the onside entries, and the counts match. | An entry in none of the groups, or a different count. |
 | KR8-R2 | After the recapture, KR8 passes on the new baseline. The 6 tackler entries are either in it with K4 settled, or still listed as red with K4 cited. KR8's own rule (keys identical for touchbacks, fair catches, kicks out of bounds, onside kicks and every punt) is unchanged. | KR8 red for any other entry, or the 6 taken in before K4. |
 
-**Revision 2026-11-29 (round 4): more KR8 entries change, and they are recaptured after a later merge.** Any of the three round 4 rulings (engaged pairs move together, the settle at the whistle, `natural.spread.reactionMs` 50; see the round 4 revision under N1 to N7) can change the keys of a kick play with no return. Their entries are a fifth group for KR8-R1, listed by ruling and count (BL-C1). KR8 is not re-recorded in the round 4 build. It is re-recorded after a later merge, in the one recapture KR8-R1 describes. Until then its round 4 entries are listed as red with this revision cited. KR8's own rule is unchanged.
+**Revision 2026-11-29 (round 4): more KR8 entries change, and they are recaptured after a later merge.** Amended 2026-11-30: ruling 1 (engaged pairs) is deferred and not in the build, so only the settle at the whistle and `natural.spread.reactionMs` 50 can change KR8 entries now. Any of the round 4 rulings (the settle at the whistle, `natural.spread.reactionMs` 50, and later engaged pairs moving together; see the round 4 revision under N1 to N7) can change the keys of a kick play with no return. Their entries are a fifth group for KR8-R1, listed by ruling and count (BL-C1). KR8 is not re-recorded in the round 4 build. It is re-recorded after a later merge, in the one recapture KR8-R1 describes. Until then its round 4 entries are listed as red with this revision cited. KR8's own rule is unchanged.
 
 **States that are reachable.**
 - A long return or a return touchdown: live time may exceed the live cap (7.0 s then, 14 s since 2026-11-16). Uniform scaling applies as it does today, and KR runs on the scaled clock.
