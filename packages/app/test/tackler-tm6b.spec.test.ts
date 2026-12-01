@@ -26,7 +26,7 @@ import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/tim
 import { FAR_TACKLER } from "./far-tackler.fixture";
 import { ALL_FIXTURES } from "./fixtures";
 import { KEY, leafOf, measure, motion, S, tableRatings, templates, type Ratings, type Sample } from "./player-reactions.checks";
-import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
+import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, easedBrakeZone, pursueDecel, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
 
 const LONG = { timeout: 1_200_000 };
 const TOL = 1e-6;
@@ -549,7 +549,20 @@ export function overPace(p: Pair, on: Timeline = p.on): { bad: string[]; eased: 
   const slow = (x: TLMark, until: number, what: string): void => {
     const M = measure(on, x);
     const cap = motion.sit.pace * topOf(x) + 0.05;
-    const i = M.t.findIndex((t, j) => t >= p.W0 + 500 - 1e-9 && t <= until + 1e-9 && (M.v[j] as number) > cap + 1e-9);
+    // Eased pursuers at the pile (debugger, 2026-11-30): a key where he is inside pursue's brake zone (his gap
+    // to the ring under brakeYards, read by easedBrakeZone) is at the pile, and the sit-pace clause doesn't read it.
+    const z = easedBrakeZone(x.side);
+    const atPile = (j: number): boolean => dist(M.p[j] as Pt, at(on.ball, M.t[j] as number)) - z.ring < z.brake - 1e-9;
+    // The same ruling (the lead, 2026-11-30): after he leaves the zone he eases down at his own deceleration,
+    // so the clause starts reading him that long after he leaves it. Pursue's own: a full stop in his accelMs
+    // (nat.accelMs, what pursue is given) over pursueDecel(), read from motion.ts.
+    const decelMs = natOf(x).accelMs / pursueDecel();
+    let left = -Infinity;
+    const easing = M.t.map((t, j) => {
+      if (j > 0 && atPile(j - 1) && !atPile(j)) left = t;
+      return t < left + decelMs - 1e-9;
+    });
+    const i = M.t.findIndex((t, j) => t >= p.W0 + 500 - 1e-9 && t <= until + 1e-9 && !atPile(j) && !(easing[j] as boolean) && (M.v[j] as number) > cap + 1e-9);
     if (i >= 0) bad.push(`${p.name} ${x.side}${x.slot} (${what}): ${(M.v[i] as number).toFixed(2)} yd/s ${((M.t[i] as number) - p.W0).toFixed(0)} ms after the old whistle, over sit.pace x top + 0.05 (${cap.toFixed(2)})`);
   };
   const eased = easedPursuers(p, on);

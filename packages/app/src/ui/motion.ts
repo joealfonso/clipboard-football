@@ -350,7 +350,19 @@ export function pursue(o: PursueOpts): Key[] {
     const ringNow = o.ringAt?.(t) ?? o.ring;
     const gap = Math.hypot(b.x - x, b.y - y) - ringNow;
     const facing = Math.max(0.25, Math.cos(Math.min(Math.PI, Math.abs(diff))));
-    const target = (o.ease !== undefined && t > o.ease.at + 1e-9 ? Math.min(o.topSpeed, o.ease.top) : o.topSpeed) * facing * Math.max(0, Math.min(1, gap / o.brakeYards));
+    const eased = o.ease !== undefined && t > o.ease.at + 1e-9;
+    // Kept in this exact form (the same product, in the same order) so a pursuer with no ease draws byte for byte as before.
+    let target = (eased ? Math.min(o.topSpeed, (o.ease as { top: number }).top) : o.topSpeed) * facing * Math.max(0, Math.min(1, gap / o.brakeYards));
+    // An eased man already at the pile (inside the brake zone) keeps up with the ball moving away from him,
+    // never faster than he would uneased (the spec, "Eased pursuers at the pile", 2026-11-30): the ease is
+    // for men who can't get there, not for one the carrier would otherwise leave behind.
+    if (eased && gap < o.brakeYards) {
+      const tp = (out[out.length - 1] as Key).t;
+      const bp = o.ball(tp);
+      const d = Math.hypot(b.x - x, b.y - y);
+      const away = d < 1e-9 || t - tp < 1e-9 ? 0 : (((b.x - bp.x) * (b.x - x) + (b.y - bp.y) * (b.y - y)) / d / (t - tp)) * 1000;
+      target = Math.min(o.topSpeed * facing * Math.max(0, Math.min(1, gap / o.brakeYards)), Math.max(target, away));
+    }
     speed = speed < target ? Math.min(target, speed + accel) : Math.max(target, speed - 2 * accel);
     x += Math.cos(heading) * speed * step;
     y += Math.sin(heading) * speed * step;
