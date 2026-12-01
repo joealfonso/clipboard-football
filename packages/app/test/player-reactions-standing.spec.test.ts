@@ -21,6 +21,12 @@
 // not held, because the spec sets no distance. On an incompletion a mark with no slice 2 effect of
 // his own (the same breakPaceShare, manLagMs, cushionYards, stalkLagMs and biteShare in both builds, and
 // not a defender sinking in a zone while a receiver's track moved, R9) is identical up to the earlier of the two throws, on plays of one clock. The rest are printed.
+// Exception (4), added 2026-11-28 (docs/specs/m2-tackler-merged.md, "What it supersedes in MPR", the
+// PR-C9 (b) row, and section 3, step 4): on a run, sneak, sack or scramble with a tackler, the whistle
+// and every anchor time from the start of the carry on may move (his own rated departure lengthens
+// the play, TM6). On an unclamped play (both builds) the snap, the handoff and every anchor before
+// the carry are equal; on a play clamped in either build k moves, so only the snap is held. Places
+// stay equal, with no exception.
 //
 // PR-C8's R-C7 is held for its leak clause (the target is on his template track to the throw) and
 // the catch (he is at the catch point at catch time). Its two other clauses, the DECISIONS.md catch
@@ -241,27 +247,39 @@ type Standing = (typeof STANDING)[number];
  * One bar is not the pre-build count: N4 was 77 and its bar is 88, the spec's stated allowance
  * ("The N4 allowance", PR-Open 8, the lead's ruling of 2026-11-24, Joseph to confirm at G-PR).
  */
-const S_BAR: Readonly<Record<Standing, number>> = { N1: 547, N3: 54, N4: 88, "N5 moving": 369, "N5 engaged and M6": 384, "N6 settle": 334, "N6 anchors": 1, "A3 ring": 2, "R-C5 frozen": 7, M5: 2, M7: 4 };
-/** The plays of S behind the small bars, so a failure can say which lines are older than the build. */
+//
+// Recaptured 2026-11-28 by test-writer (docs/specs/m2-tackler-merged.md, section 3, step 4: "The S
+// counts (S_BAR, S_RED_BEFORE, FIXTURES_RED_BEFORE for the new fixture) | Same events | Same copy.
+// N4 keeps Settled 8's allowance, the new pre-build count + 11"). The engine half names other
+// tacklers, so S is the same 571 plays with other events. Measured by these same functions on the
+// pre-build drawing (timeline.ts f8474557..., _archive/player-reactions-snapshots/before.tar.gz:
+// packages/app/src and data/ui) with the new games (the working tree's sim and data/engine). The
+// counts before this recapture: N1 547, N3 54, N4 77 (bar 88), N5 moving 369, N5 engaged and M6 384,
+// N6 settle 334, N6 anchors 1, A3 ring 2, R-C5 frozen 7, M5 2, M7 4. N4 is now 73, bar 73 + 11 = 84.
+const S_BAR: Readonly<Record<Standing, number>> = { N1: 539, N3: 58, N4: 84, "N5 moving": 368, "N5 engaged and M6": 372, "N6 settle": 329, "N6 anchors": 1, "A3 ring": 2, "R-C5 frozen": 7, M5: 2, M7: 3 };
+/** The plays of S behind the small bars, so a failure can say which lines are older than the build (recaptured 2026-11-28, as S_BAR). */
 const S_RED_BEFORE: Readonly<Partial<Record<Standing, readonly string[]>>> = {
   "N6 anchors": ["seed 4 play 124 pass shortPass"],
   "A3 ring": ["seed 5 play 70 run outsideRun", "seed 5 play 77 pass shortPass"],
   "R-C5 frozen": ["seed 2 play 68 pass playAction", "seed 2 play 175 pass playAction", "seed 5 play 36 pass playAction", "seed 5 play 39 pass playAction", "seed 5 play 45 pass playAction", "seed 5 play 68 pass playAction", "seed 5 play 80 pass playAction"],
-  M5: ["seed 3 play 116 pass screenPass", "seed 5 play 158 pass playAction"],
-  M7: ["seed 3 play 141 pass playAction", "seed 4 play 67 pass deepPass", "seed 5 play 137 pass playAction", "seed 6 play 40 pass playAction"],
+  M5: ["seed 3 play 116 pass screenPass", "seed 6 play 27 pass shortPass"],
+  M7: ["seed 4 play 67 pass deepPass", "seed 5 play 137 pass playAction", "seed 6 play 40 pass playAction"],
 };
 /**
  * The (check, fixture) pairs that already failed on that tree with this file's fixture rating
  * table (captured 2026-11-24 from the same pre-build copy). Every other pair passed there and must
- * still pass. A pair listed here may pass or fail.
+ * still pass. A pair listed here may pass or fail. FAR_TACKLER added 2026-11-28 from the same copy
+ * (m2-tackler-merged.md section 3, step 4, "FIXTURES_RED_BEFORE for the new fixture"): on the
+ * pre-build drawing it fails N1, N5 moving, N5 engaged and M6, and N6 settle, and passes the rest.
+ * The other fixtures' pairs measured the same on the new games as on the old.
  */
 const FIXTURES_RED_BEFORE: Readonly<Record<Standing, readonly string[]>> = {
-  N1: ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "KICKOFF_TOUCHBACK", "KICKOFF_RETURN", "HOLDING_ON_RUN", "KNEEL", "UNNAMED_COMPLETE", "STANDOUT_RUN"],
+  N1: ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "KICKOFF_TOUCHBACK", "KICKOFF_RETURN", "HOLDING_ON_RUN", "KNEEL", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   N3: ["FIELD_GOAL_MISS", "KNEEL"],
   N4: ["INCOMPLETE", "INTERCEPTION", "TOUCHDOWN", "KICKOFF_RETURN", "STANDOUT_RUN"],
-  "N5 moving": ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "SACK", "FAIR_CATCH", "FIELD_GOAL_GOOD", "UNNAMED_COMPLETE"],
-  "N5 engaged and M6": ["INCOMPLETE", "RUN", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN"],
-  "N6 settle": ["INTERCEPTION", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN"],
+  "N5 moving": ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "SACK", "FAIR_CATCH", "FIELD_GOAL_GOOD", "UNNAMED_COMPLETE", "FAR_TACKLER"],
+  "N5 engaged and M6": ["INCOMPLETE", "RUN", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
+  "N6 settle": ["INTERCEPTION", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   "N6 anchors": [],
   "A3 ring": [],
   "R-C5 frozen": [],
@@ -288,6 +306,8 @@ interface Tally {
   abCompared: number;
   /** PR-C9 (b): the plays held to every equality (no pass), and the passes of exception (2). */
   exact: number;
+  /** Of `exact`, the plays with a tackler, which exception (4) holds to places and the times before the carry. */
+  tackled: number;
   passes: number;
   /** How far the block moves a pass, printed for PERF.md: the throw (screen ms), the catch and the ball at the whistle (yd). */
   readonly throwMoves: number[];
@@ -305,7 +325,7 @@ interface Tally {
 }
 
 function tally(samples: readonly Sample[], rawEvery: number): Tally {
-  const out: Tally = { plays: 0, failing: {}, lines: {}, n3Pairs: 0, windows: 0, anchors: 0, frozenChecked: 0, m5Plays: 0, runs: 0, incompletions: 0, abCompared: 0, exact: 0, passes: 0, throwMoves: [], catchMoves: [], whistleMoves: [], plants: 0, ballOnly: 0, twoClocks: 0, held: 0, ownEffect: 0, ownDiffer: 0, ownWorst: 0 };
+  const out: Tally = { plays: 0, failing: {}, lines: {}, n3Pairs: 0, windows: 0, anchors: 0, frozenChecked: 0, m5Plays: 0, runs: 0, incompletions: 0, abCompared: 0, exact: 0, tackled: 0, passes: 0, throwMoves: [], catchMoves: [], whistleMoves: [], plants: 0, ballOnly: 0, twoClocks: 0, held: 0, ownEffect: 0, ownDiffer: 0, ownWorst: 0 };
   for (const c of [...STANDING, ...OTHER]) {
     out.failing[c] = new Set();
     out.lines[c] = [];
@@ -462,11 +482,18 @@ function tally(samples: readonly Sample[], rawEvery: number): Tally {
     }
     if (factsOf(tl).join(",") !== factsOf(z).join(",")) put("C9b fact marks", [`${s.name}: ${factsOf(tl).join(",")} against ${factsOf(z).join(",")} with the block zeroed`]);
     if (kind === "pass") return;
-    // Runs, sneaks, sacks and scrambles have no exception in slice 2: every place and time is equal.
+    // Runs, sneaks, sacks and scrambles: every place is equal; every time too, but for exception (4).
     out.exact++;
     const finZ = at(z.ball, z.liveEnd);
     if (dist(fin, finZ) > 1e-6) put("C9b ball", [`${s.name}: the ball at the whistle is ${dist(fin, finZ).toFixed(3)} yd from where the zeroed build has it`]);
-    if (Math.abs(tl.liveEnd - z.liveEnd) > 1e-6 || Math.abs(tl.snapAt - z.snapAt) > 1e-6) put("C9b whistle", [`${s.name}: live ${(tl.liveEnd - tl.snapAt).toFixed(1)} ms, ${(z.liveEnd - z.snapAt).toFixed(1)} with the block zeroed`]);
+    // Exception (4) (m2-tackler-merged.md, the PR-C9 (b) row): a play with a tackler. The carry starts
+    // at the earlier of the two builds' reads (the handoff; on a sneak or scramble E, from which TM6
+    // re-times his carry). On a play clamped in either build no screen time after the snap is compared.
+    const tackled = tl.tackler !== null || z.tackler !== null;
+    const clamped = !unclamped(tl) || !unclamped(z);
+    const carryFrom = Math.min(tl.read, z.read);
+    if (tackled) out.tackled++;
+    if (Math.abs(tl.snapAt - z.snapAt) > 1e-6 || (!tackled && Math.abs(tl.liveEnd - z.liveEnd) > 1e-6)) put("C9b whistle", [`${s.name}: live ${(tl.liveEnd - tl.snapAt).toFixed(1)} ms, ${(z.liveEnd - z.snapAt).toFixed(1)} with the block zeroed`]);
     for (const m of tl.marks) {
       const a = natOf(m).anchors;
       const w = natOf(markOf(z, m.playerId)).anchors;
@@ -476,12 +503,14 @@ function tally(samples: readonly Sample[], rawEvery: number): Tally {
       }
       const moved = a.findIndex((q, j) => dist(q, w[j] as typeof q) > 1e-6);
       if (moved >= 0) put("C9b anchor place", [`${s.name} ${m.side}${m.slot} (${m.roles.join("+") || "no role"}): anchor ${moved + 1} of ${a.length} is ${dist(a[moved] as Key, w[moved] as Key).toFixed(3)} yd from its place with the block zeroed`]);
-      const late = a.findIndex((q, j) => Math.abs(q.t - (w[j] as typeof q).t) > 1e-6);
+      // Exception (4): on a play with a tackler only the anchors before the carry are held, and none on a clamped play.
+      const held = (q: Key, j: number): boolean => !tackled || (!clamped && Math.max(q.t, (w[j] as Key).t) <= carryFrom + 1e-6);
+      const late = a.findIndex((q, j) => held(q, j) && Math.abs(q.t - (w[j] as typeof q).t) > 1e-6);
       if (late >= 0) put("C9b anchor time", [`${s.name} ${m.side}${m.slot} (${m.roles.join("+") || "no role"}): anchor ${late + 1} of ${a.length} at ${((a[late] as Key).t - tl.snapAt).toFixed(1)} ms, ${((w[late] as Key).t - z.snapAt).toFixed(1)} with the block zeroed`]);
     }
     if (kind === "run" && s.ev.offense.call !== "qbSneak") {
       out.runs++;
-      if (Math.abs(tl.read - tl.snapAt - (z.read - z.snapAt)) > 1e-6) put("C9b handoff", [`${s.name}: ${(tl.read - tl.snapAt).toFixed(1)} ms, ${(z.read - z.snapAt).toFixed(1)} with the block zeroed`]);
+      if (!(tackled && clamped) && Math.abs(tl.read - tl.snapAt - (z.read - z.snapAt)) > 1e-6) put("C9b handoff", [`${s.name}: ${(tl.read - tl.snapAt).toFixed(1)} ms, ${(z.read - z.snapAt).toFixed(1)} with the block zeroed`]);
     }
   });
   return out;
@@ -519,8 +548,9 @@ describe("PR-C9 (b): the ratings.scrimmage block moves no place and no time it h
       expectNone({ "the ball at the whistle": linesOf(t, "C9b ball"), "a fact anchor's place": linesOf(t, "C9b anchor place"), "plays compared": t.exact > need ? [] : [`${t.exact}, under ${need}`] });
     });
 
-    it(`${where}, every run, sneak, sack and scramble: every anchor's time, the whistle and (on runs) the handoff time are equal`, { timeout: 600_000 }, () => {
+    it(`${where}, every run, sneak, sack and scramble: every anchor's time, the whistle and (on runs) the handoff time are equal, but for exception (4) on plays with a tackler (the whistle and the anchors from the carry on)`, { timeout: 600_000 }, () => {
       const t = get();
+      console.info(`PR-C9 (b), ${where}: ${t.exact} runs, sneaks, sacks and scrambles compared, ${t.tackled} of them with a tackler (exception 4)`);
       expectNone({ "an anchor's time": linesOf(t, "C9b anchor time"), "the snap or the whistle": linesOf(t, "C9b whistle"), "the handoff time": linesOf(t, "C9b handoff"), "runs compared": where !== "Sample S" || t.runs > 200 ? [] : [`${t.runs}, under 200`] });
     });
 
@@ -575,11 +605,13 @@ describe("PR-C10: no regression in what stands, with ratings", () => {
     expect(newly, linesOf(t, c).filter((l) => newly.some((n) => l.startsWith(n))).slice(0, 10).join(" | ")).toEqual([]);
   });
 
-  it("the samples are the ones the bars were measured on: 571 plays of S, 18 live fixtures, and each check had something to read", { timeout: 600_000 }, () => {
+  // 19 live fixtures from 2026-11-28: FAR_TACKLER joined ALL_FIXTURES (m2-plausible-tackler.md 2.1;
+  // m2-tackler-merged.md section 3, step 4, "FIXTURES_RED_BEFORE for the new fixture").
+  it("the samples are the ones the bars were measured on: 571 plays of S, 19 live fixtures, and each check had something to read", { timeout: 600_000 }, () => {
     const t = onS();
     // S is fixed by the sim games (PR-C1's inputs test holds seeds 1 to 4): a different count means the bars no longer apply.
     expect(t.plays).toBe(571);
-    expect(onFixtures().plays).toBe(18);
+    expect(onFixtures().plays).toBe(19);
     expect(t.n3Pairs).toBeGreaterThan(50);
     expect(t.windows).toBeGreaterThan(20);
     expect(t.anchors).toBeGreaterThan(20);
@@ -616,6 +648,57 @@ describe("PR-C10: no regression in what stands, with ratings", () => {
     ms.sort((a, b) => a - b);
     expect(ms[Math.floor(ms.length / 2)] as number).toBeLessThanOrEqual(20);
   });
+});
+
+// ================================================================ TM6b's standing bars (m2-tackler-merged.md section 6)
+
+// TM-C22, and the bars TM-C25 ("N5 engaged and M6 at its bar, 372") and TM-C26 ("A3 ring and M7
+// are at their bars") name, on the same tally and bars as PR-C10. The lead measured N5 moving 384
+// and N6 settle 357 on S (section 6, "Measured FLAGs"), and FAR_TACKLER with no ratings fails N4
+// (its tackler XCB1 from 1,400 ms): FLAGs, so these bars stay and the tests may be red.
+describe("TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree", () => {
+  it("TM-C22: Sample S, N5 moving at most 368 and N6 settle at most 329 (the pre-build bars)", { timeout: 600_000 }, () => {
+    const t = onS();
+    expect(S_BAR["N5 moving"]).toBe(368);
+    expect(S_BAR["N6 settle"]).toBe(329);
+    const over = (["N5 moving", "N6 settle"] as const).filter((c) => (t.failing[c] as Set<string>).size > S_BAR[c]).map((c) => `${c}: ${(t.failing[c] as Set<string>).size} plays, the bar ${S_BAR[c]}`);
+    expect(over).toEqual([]);
+  });
+  it("TM-C22: Sample S, every other standing check at its S_BAR", { timeout: 600_000 }, () => {
+    const t = onS();
+    const over = STANDING.filter((c) => c !== "N5 moving" && c !== "N6 settle" && (t.failing[c] as Set<string>).size > S_BAR[c]).map((c) => `${c}: ${(t.failing[c] as Set<string>).size} plays, the bar ${S_BAR[c]}`);
+    expect(over).toEqual([]);
+  });
+  it("TM-C25 and TM-C26: N5 engaged and M6 at 372, A3 ring and M7 at their bars", { timeout: 600_000 }, () => {
+    const t = onS();
+    expect(S_BAR["N5 engaged and M6"]).toBe(372);
+    const over = (["N5 engaged and M6", "A3 ring", "M7"] as const).filter((c) => (t.failing[c] as Set<string>).size > S_BAR[c]).map((c) => `${c}: ${(t.failing[c] as Set<string>).size} plays, the bar ${S_BAR[c]}`);
+    expect(over).toEqual([]);
+  });
+  for (const [what, rated] of [["the rating table", true], ["no ratings", false]] as const)
+    it(`TM-C22: FAR_TACKLER (${what}) passes N4 and every check the pre-build drawing passed`, () => {
+      const f = FIXTURES.find((x) => x.name === "FAR_TACKLER") as Sample;
+      const tl = build(f.ev, rated ? f.ratings : undefined);
+      const b: Built = { name: `FAR_TACKLER (${what})`, ev: f.ev, tl };
+      const raw = build(f.ev, rated ? f.ratings : undefined, motion, { natural: false });
+      const fr = frozenBeforeRead(b);
+      const r5 = m5(b);
+      const by: Record<Standing, string[]> = {
+        N1: n1(b),
+        N3: n3(b).bad,
+        N4: n4(b),
+        "N5 moving": n5Moving(b),
+        "N5 engaged and M6": n5Engaged(b, raw).bad,
+        "N6 settle": n6Settle(b),
+        "N6 anchors": [...n6Anchors(b).bad, ...atTheBall(b)],
+        "A3 ring": ring(b),
+        "R-C5 frozen": fr.bad,
+        M5: r5 !== null && r5.closer < Math.ceil(r5.of / 2) ? [`${r5.closer} of ${r5.of} unnamed defenders end closer to the ball`] : [],
+        M7: m7(b),
+      };
+      expect(FIXTURES_RED_BEFORE.N4).not.toContain("FAR_TACKLER");
+      expect(Object.fromEntries(STANDING.filter((c) => !FIXTURES_RED_BEFORE[c].includes("FAR_TACKLER") && by[c].length > 0).map((c) => [c, by[c].slice(0, 5)]))).toEqual({});
+    });
 });
 
 // ================================================================ per-mark peak speed

@@ -1650,9 +1650,11 @@ describe("R-C11: cards and the set preview", () => {
 
 // ================================================================ R-C12
 
-describe("R-C12: live time 1.8 to 7.0 s at 1x; 2x halves it; skip and reduced motion jump to the end", () => {
+describe("R-C12 (amended 2026-11-16): live time 1.8 to 14.0 s at 1x; 2x halves it; skip and reduced motion jump to the end", () => {
+  // DECISIONS.md, "Live cap raised to 14 s" (Joseph, 2026-11-16): "`live.maxMs` 7000 -> 14000 in
+  // data/ui/motion.json. ... R-C12 now reads 1.8 to 14.0 s."
   it("motion.json's live bounds are the spec's, and every play of three games sits inside them (kneel and spike fixed)", () => {
-    expect(motion.live).toMatchObject({ minMs: 1800, maxMs: 7000, kneelMs: 900, spikeMs: 700 });
+    expect(motion.live).toMatchObject({ minMs: 1800, maxMs: 14000, kneelMs: 900, spikeMs: 700 });
     for (const ev of sample) {
       const tl = tlOf(ev);
       const live = tl.liveEnd - tl.snapAt;
@@ -1661,15 +1663,18 @@ describe("R-C12: live time 1.8 to 7.0 s at 1x; 2x halves it; skip and reduced mo
       else if (ev.play.kind === "spike") expect(live).toBe(700);
       else {
         expect(live).toBeGreaterThanOrEqual(1800 - 1e-6);
-        expect(live).toBeLessThanOrEqual(7000 + 1e-6);
+        expect(live).toBeLessThanOrEqual(14000 + 1e-6);
       }
     }
   });
 
-  it("a long touchdown run is no longer compressed to 4 s: it runs past 4 s, up to the 7 s cap", () => {
+  // Spec, "Revision 2026-11-16: live cap raised to 14 s": "the long touchdown run test checks it is
+  // no longer compressed (live past 7 s at k = 1) instead of \"up to the 7 s cap\"."
+  it("a long touchdown run is not compressed: it runs past the old 7 s cap at k = 1, inside the 14 s cap", () => {
     const tl = tlOf(mk({ formation: "shotgun", call: "outsideRun", preset: "baseCover3", result: "run", gain: 60, spot: 40, parts: { ballCarrier: "O-RB1" } }));
-    expect(tl.liveEnd - tl.snapAt).toBeGreaterThan(4000);
-    expect(tl.liveEnd - tl.snapAt).toBeLessThanOrEqual(7000);
+    expect(tl.liveEnd - tl.snapAt).toBeGreaterThan(7000);
+    expect(tl.liveEnd - tl.snapAt).toBeLessThanOrEqual(14000);
+    for (const m of tl.marks) if (m.nat !== undefined) expect(m.nat.k).toBe(1);
   });
 
   describe("on the animator", () => {
@@ -1738,7 +1743,8 @@ describe("R-C13: motion.json holds the Pace table; the parsers refuse malformed 
     expect(motion.dropMs).toEqual({ shortPass: 600, intermediatePass: 1250, deepPass: 1700, screenPass: 1100, playAction: 1400 });
     expect(motion.handoffMs).toBe(550);
     expect(motion.flight).toMatchObject({ baseMs: 250, perYardMs: 22, minMs: 350, maxMs: 1500 });
-    expect(motion.live).toMatchObject({ minMs: 1800, maxMs: 7000 });
+    // DECISIONS.md, "Live cap raised to 14 s" (Joseph, 2026-11-16): "`live.maxMs` 7000 -> 14000".
+    expect(motion.live).toMatchObject({ minMs: 1800, maxMs: 14000 });
   });
 
   it("the Pace table's new keys", () => {
@@ -2052,7 +2058,9 @@ describe("Joseph's playtest checks, over six simulated games", () => {
       const t1 = sackTime(e, tl, parts.sacker);
       let peak = 0;
       for (let t = tl.snapAt; t + KEY <= t1 + 1e-9; t += KEY) peak = Math.max(peak, speedYdS(m.keys, t, t + KEY));
-      const top = motion.speed[m.position] as number;
+      // Spec revision 2026-11-15, natural motion: "Every \"top\" in M2, R-C5, R-C6, R-C7, R-C8 and
+      // R-C10 becomes the mark's own top." Read the same way here, as the other checks do.
+      const top = m.nat?.top ?? (motion.speed[m.position] as number);
       n++;
       if (peak <= 1.15 * top + 1e-9) ok++;
       else if (over.length < 8) over.push(`${e.offense.formation ?? ""} ${leafOf(e)} ${m.slot}: ${peak.toFixed(1)} yd/s (top ${top})`);

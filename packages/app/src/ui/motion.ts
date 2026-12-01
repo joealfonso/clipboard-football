@@ -310,6 +310,13 @@ export interface PursueOpts {
   readonly ringAt?: (t: number) => number;
   /** An offset added to the point he steers for, from where he is (kickoff coverage contains beside the carrier, KR9); none when absent. */
   readonly aim?: (t: number, at: Pt) => Pt;
+  /**
+   * Where the key at t reads the ball to be at a later time u (his lead and the lane ahead); `ball` when
+   * absent. TM6b.3: on a play whose whistle was extended, keys up to F read the extension-off ball.
+   */
+  readonly ahead?: (t: number, u: number) => Pt;
+  /** TM6b (Joseph, 2026-11-28, "ease them"): after `at` his speed eases to `top` (yd/s), his own pace, at his own deceleration. */
+  readonly ease?: { readonly at: number; readonly top: number };
 }
 
 /**
@@ -325,9 +332,11 @@ export function pursue(o: PursueOpts): Key[] {
   const out: Key[] = [{ t: o.t0, x, y }];
   const maxTurn = ((o.turnDegPerS * Math.PI) / 180) * (dt / 1000);
   const accel = (o.topSpeed / Math.max(1, o.accelMs)) * dt;
+  const ball = o.ball;
+  const look: (t: number, u: number) => Pt = o.ahead ?? ((_t, u) => ball(u));
   for (const t of grid(o.t0, o.t1, dt).slice(1)) {
     const step = (t - (out[out.length - 1] as Key).t) / 1000;
-    const tb = o.ball(Math.min(t + o.leadMs, o.t1));
+    const tb = look(t, Math.min(t + o.leadMs, o.t1));
     const off = o.aim?.(t, { x, y });
     const tgt = off === undefined ? tb : { x: clampX(tb.x + off.x), y: tb.y + off.y };
     const want = Math.atan2(tgt.y - y, tgt.x - x);
@@ -341,13 +350,13 @@ export function pursue(o: PursueOpts): Key[] {
     const ringNow = o.ringAt?.(t) ?? o.ring;
     const gap = Math.hypot(b.x - x, b.y - y) - ringNow;
     const facing = Math.max(0.25, Math.cos(Math.min(Math.PI, Math.abs(diff))));
-    const target = o.topSpeed * facing * Math.max(0, Math.min(1, gap / o.brakeYards));
+    const target = (o.ease !== undefined && t > o.ease.at + 1e-9 ? Math.min(o.topSpeed, o.ease.top) : o.topSpeed) * facing * Math.max(0, Math.min(1, gap / o.brakeYards));
     speed = speed < target ? Math.min(target, speed + accel) : Math.max(target, speed - 2 * accel);
     x += Math.cos(heading) * speed * step;
     y += Math.sin(heading) * speed * step;
     if (o.corridor !== undefined) {
       const lane: Pt[] = [b];
-      for (let k = 1; k <= 5; k++) lane.push(o.ball(Math.min(o.t1, t + (k * o.corridor.ms) / 5)));
+      for (let k = 1; k <= 5; k++) lane.push(look(t, Math.min(o.t1, t + (k * o.corridor.ms) / 5)));
       for (let i = 1; i < lane.length; i++) {
         const extra = o.corridorExtra === undefined ? 0 : Math.max(o.corridorExtra(lane[i - 1] as Pt), o.corridorExtra(lane[i] as Pt));
         const p = pushOutOfSegment({ x, y }, lane[i - 1] as Pt, lane[i] as Pt, o.corridor.half + extra);
@@ -786,11 +795,13 @@ export function settleClock(S0: number, end: number): (t: number) => number {
 
 /**
  * The settle (NM8) on raw keys: from S0 on, the mark runs his own track on settleClock, to rest at
- * `end`. Past his last key he carries on at his last velocity. Keys on the grid. With `liveKey`, a
- * capped settle also gets a key at `live` itself, where the cap is measured from, so that place is
+ * `end`. Past his last key he carries on at his last velocity. Keys on the grid. A capped settle also
+ * gets a key at `live` itself (every mark; `liveKey` is kept for its callers), where the cap is measured from, so that place is
  * not read off a line between the keys either side of it (M7).
  */
-export function settleWarp(keys: readonly Key[], S0: number, end: number, keyMs: number, live = Infinity, maxYards = Infinity, liveKey = false): Key[] {
+export function settleWarp(keys: readonly Key[], S0: number, end: number, keyMs: number, live = Infinity, maxYards = Infinity, liveKey = true): Key[] {
+  // M7 holds every mark to 1.5 yd after the whistle, rated or not, so the key at `live` is always added.
+  void liveKey;
   const before = keys.filter((k) => k.t < S0 - 1e-9);
   if (end <= S0 + 1e-6) return [...before, { t: S0, ...at(keys, S0) }];
   const clock = settleClock(S0, end);
@@ -804,7 +815,7 @@ export function settleWarp(keys: readonly Key[], S0: number, end: number, keyMs:
     const pe = pos(clock(end));
     const L = Math.hypot(pe.x - pw.x, pe.y - pw.y);
     const f = L > maxYards ? maxYards / L : 1;
-    if (f < 1) return [...before, ...out.map((q) => (q.t <= live ? q : { t: q.t, x: pw.x + (q.x - pw.x) * f, y: pw.y + (q.y - pw.y) * f })), ...(!liveKey || out.some((q) => Math.abs(q.t - live) < 1e-9) ? [] : [{ t: live, ...pw }])].sort((a, b) => a.t - b.t);
+    if (f < 1) return [...before, ...out.map((q) => (q.t <= live ? q : { t: q.t, x: pw.x + (q.x - pw.x) * f, y: pw.y + (q.y - pw.y) * f })), ...(out.some((q) => Math.abs(q.t - live) < 1e-9) ? [] : [{ t: live, ...pw }])].sort((a, b) => a.t - b.t);
   }
   return [...before, ...out];
 }
@@ -945,7 +956,7 @@ export function sitDrift(p: Pt, dir: Pt, v0: number, L: number, t0: number, t1: 
  * most `accel` (yards per ms per ms) when given; near the sideline margin he turns upfield (at most
  * turnDegPerS); at maxY he settles there with a drift of at most sitYards.
  */
-export function cruise(p: Pt, dir: Pt, v0: number, t0: number, t1: number, o: { readonly margin: number; readonly maxY: number; readonly turnDegPerS: number; readonly sitYards: number; readonly keyMs: number; readonly vTarget?: number; readonly accel?: number; readonly lateral?: number }): Key[] {
+export function cruise(p: Pt, dir: Pt, v0: number, t0: number, t1: number, o: { readonly margin: number; readonly maxY: number; readonly turnDegPerS: number; readonly sitYards: number; readonly keyMs: number; readonly vTarget?: number; readonly accel?: number; readonly lateral?: number; readonly windDown?: { readonly at: number; readonly vTarget: number } }): Key[] {
   let v = v0;
   const out: Key[] = [{ t: t0, ...p }];
   let x = p.x;
@@ -955,7 +966,9 @@ export function cruise(p: Pt, dir: Pt, v0: number, t0: number, t1: number, o: { 
   for (let i = 1; i < ts.length; i++) {
     const t = ts[i] as number;
     const dt = t - (ts[i - 1] as number);
-    if (o.vTarget !== undefined && o.accel !== undefined) v = v < o.vTarget ? Math.min(o.vTarget, v + o.accel * dt) : Math.max(o.vTarget, v - o.accel * dt);
+    // TM6b.4: from `windDown.at` (the old whistle of an extended play) his target speed is the wind-down's.
+    const vT = o.windDown !== undefined && t > o.windDown.at + 1e-9 ? o.windDown.vTarget : o.vTarget;
+    if (vT !== undefined && o.accel !== undefined) v = v < vT ? Math.min(vT, v + o.accel * dt) : Math.max(vT, v - o.accel * dt);
     const lo = o.margin;
     const hi = FIELD_WIDTH - o.margin;
     const near = x < lo + 1 || x > hi - 1;

@@ -42,7 +42,7 @@ Goal: the engine's tackler leaves at a believable moment set by his own awarenes
 
 **TM4. The ring rule, carried over from E** (Joseph, Open 3). He departs no later than the key before the ring would first push his unnamed self at or after E, and never before E. A self the ring already holds off at E leaves at E. It is the only thing left that makes him earlier than E + d. It is not an anchor demand: it keeps Joseph's Settled 9 (no tackler thrown off the ball). On runs E is today's read, so it binds as now. On passes it is read from the throw, and D often falls before the catch, where the push was. How often it still binds: [gap].
 
-**TM5. The 50 ms exception, clipped at E.** A rated tackler may differ from his unnamed self only in the last 50 ms before D, and never before E. Why: Settled 10 permits a difference before the read, but MPT locks "Pre-read frames are unchanged" and its 2.6 has R-C9 passing unchanged. Everyone with `readMs` 80 or more is clear of E. A DL with `readMs` under 50, or a TM4 departure, would otherwise differ before the throw or the handoff, which R-C9 forbids. An unrated tackler departing exactly at E is held to the same: R-C9 has no tolerance, and smoothing reached about 20 ms back once before (DECISIONS.md, QD4).
+**TM5. The 50 ms exception, clipped at E.** A rated tackler may differ from his unnamed self only in the last 50 ms before D, and never before E. Amended 2026-11-29 (Joseph, "Yes, stop the drift.", then "Yes, tackler only."; DECISIONS.md, "Plausible tackler"): a named DL tackler's held drift and hand-fight offset stop after the read, so from the read he may also differ from his unnamed self. Never before the read, and never before E. TM-C3 checks him up to the earlier of the read and the later of E and D - 50 ms. Why: Settled 10 permits a difference before the read, but MPT locks "Pre-read frames are unchanged" and its 2.6 has R-C9 passing unchanged. Everyone with `readMs` 80 or more is clear of E. A DL with `readMs` under 50, or a TM4 departure, would otherwise differ before the throw or the handoff, which R-C9 forbids. An unrated tackler departing exactly at E is held to the same: R-C9 has no tolerance, and smoothing reached about 20 ms back once before (DECISIONS.md, QD4).
 
 **TM6. Top speed and the whistle (MPT, kept).** From D to `liveEnd` his drawn speed is at most 1.15 x his own top / k. `plan.whistle` is extended, never shortened, only as far as that needs, with his own speed-up and stop. Places never move: the dead spot (x and y), the catch, the pick-up. No anchor up to and including the catch moves in time on an unclamped play. What moves: the whistle, the time the ball reaches the dead spot, the end of the holder's hold, and labels, settle and holds timed to the whistle. The carrier's path points are unchanged and his carry is re-timed, never faster. On a sneak or scramble his carry starts before E, so it is re-timed from E on only. A catch at the dead spot holds there.
 
@@ -208,7 +208,7 @@ Headless, at 1x. S, Fixtures and the rating table as MPR defines them. Floors ar
 |---|---|---|
 | TM-C1 | **Own top speed.** On the fixtures (no ratings and the rating table) and on S: from D to `liveEnd`, N1's v_i is at most 1.15 x his own top / k at every key, and his leg is not in `nat.demanded`. Exception, the only one both specs list: the sacker who is also the tackler. Over MPT's 1,000 games, 2.4 as written (95% overall and by kind, 1.5 x on 100%). Kick returns are reported until 5k and gated the same from it. | A key over, a demanded leg, or 2.4 missed. |
 | TM-C2 | **When he leaves.** Every rated plain tackler of S and the fixtures (scrimmage): `delayMs` = d within 1e-6 (`readMs`; from slice 3 `airMs` by TM2), unless the ring rule bound him (PR-C7 (e), each listed and counted in PERF.md) or he has legs of his own (TM7). `pursueAt` - `delayMs` is the throw or handoff (TM1) within 1e-6. Unrated: `delayMs` 0. | Anyone early for another reason, or a delay counted from the catch. |
-| TM-C3 | **His unnamed self.** Against a build naming another tackler at the same raw whistle, he is identical (1e-6 yd) to the later of E and D - 50 ms, on the 25 ms grid from the start and at 1 ms steps from 200 ms before E. At least 100 pairs on S. A copy whose departure is 100 ms early is caught. | He shows before he departs, or a check that cannot fail. |
+| TM-C3 | **His unnamed self.** Against a build naming another tackler at the same raw whistle, he is identical (1e-6 yd) to the later of E and D - 50 ms (for a named DL, to the read if it comes first: TM5 as amended 2026-11-29), on the 25 ms grid from the start and at 1 ms steps from 200 ms before E. At least 100 pairs on S. A copy whose departure is 100 ms early is caught. | He shows before he departs, or a check that cannot fail. |
 | TM-C4 | **No early tell.** R-C9, R-C20, R-C7, R-C19 and N7 pass with ratings and with none, with no tolerance and no exception. Two events that differ only in the named tackler, unclamped, give identical keys for all 22 marks and the ball up to E. With the raw whistle held, every mark but the two tacklers (and a blocker stalking either) is identical up to the earlier D, less 50 ms, and never less than to E. | A pre-throw difference, or a bystander who reacts to who was named. |
 | TM-C5 | **Awareness, monotonic.** For every rated plain tackler on the fixtures and every 11th play of S whom the ring rule does not bind, built at awareness 40, 55, 70, 85 and 90: `delayMs` never rises as awareness rises. From 40 to 85 it falls by at least 200 ms for an LB, CB or S, and at least 100 ms for a DL or an offensive player (arithmetic at the worst variation: 225, 110 and 144). TM-C1 holds in all five. From slice 3, a pass tackler on `airMs` is swept on the rating PR9 reads (`coverage` for an LB, `ballSkills` for a CB or S), with PR-C13's floor: at least 200 ms from 40 to 90. | A sharper tackler leaves later, or a slow one is sped up to arrive. |
 | TM-C6 | **Places and facts.** Across those five builds, unclamped: throw, handoff and catch times equal, catch place and the ball's place at the whistle equal (1e-6 yd), and the carrier's path points identical. The ball is at the dead spot, and the holder and the tackler at the ball, at `liveEnd`. PR-C9 (a) holds, and (b) with exception (4). N6's exact anchors fail on no more plays of S than their bar. | A rating that moves a catch or a spot, or a missed ball. |
@@ -292,3 +292,124 @@ Yes or no. My recommendation comes first.
 6. TM-C1 holds S to 100% where MPT 2.4 asks 95% of 1,000 games. A miss on S comes back as a FLAG with the plays.
 7. Who builds slice 5's delay if K3 or K4 is no: slice 5 then keeps PR18 and PR20 as written.
 8. Conflicts K1 leaves, all on kicks: (a) at the 1.8 s floor and the 14 s cap the extension changes k, so the landing moves on screen and a fair catch and a lengthened return no longer share a clock before the landing. TM-C15 compares at equal k only, so it does not see that. Waiting and lengthening peaked at 13.2 s on punts, so some plays can reach the cap. (b) A short return is drawn much slower than the returner's top. KR4 to KR6 were tuned on a carry at about top speed, and the cut's radius estimates it, so a miss is a FLAG, never a looser bar. (c) No bound exists for kick extensions, and MPT 2.5's proposed ones would likely fail (Open 7).
+
+## 6. Amendment TM6b: keep moving at speed (2026-11-28)
+
+Status: designed, display only. **Joseph, 2026-11-28, as relayed by the lead: "Re-time everyone."** Then, on this section's first draft, which used one shared slow-motion clock: **"Keep moving at speed."** So there is no shared clock. This adds to TM6 and edits no text above. Where TM6b and TM6 differ on what moves after E, TM6b holds. Counts are the lead's, from the TM6 build, except where marked "measured". I ran only the FAR_TACKLER probe below.
+
+**Why.** TM6 moves only the whistle, the ball's arrival at the dead spot, the end of the holder's hold, and labels, settle and holds timed to the whistle. Every other mark finishes his designed motion at the old whistle and waits for the new one. On S that made two standing checks worse than the pre-build drawing: N5 moving 368 to 390, N6 settle 329 to 356. FAR_TACKLER fails N4: unnamed OWR1 is at top for about 3 s. Causes the lead found:
+- Engaged OL/DL pairs reach `hold` after their fixed eased drift (D0), stand swaying, and the sway rises into the settle.
+- Holders, partly: QB carriers through `slowFrom`.
+- Three scrambles (seed 4 play 96, seed 2 play 87, seed 4 play 49) decelerate 9 to 13% harder than the extension-off build, and 4:96 is under 0.3 yd/s for 775 ms. Pursuers look ahead into the stretched ball, so `slowFrom` cannot start the carrier's slowing within about 400 ms after E without moving a frame before E.
+
+**FAR_TACKLER, measured** (`build(FAR_TACKLER)`, no ratings, this tree, screen ms from the set):
+- Snap 300, throw 980, catch 1,698.6, so F = 1,700.
+- Whistle 5,023.6, a live span of 4,723.6 ms. The lead's 4,899 came from another tree.
+- With the hook off (`whistle: 0`) the play sits at the 1.8 s floor: whistle 2,100, catch 1,782.1. So the off build is clamped, k differs between the two builds, and TM-C20's before-F equality does not apply to this play (PR-C9 (b) exception 4).
+- The added time after the old whistle is about 2.9 s, and 3.3 s after F.
+
+**TM6b.1 Scope.** Only drawings TM6 extended (`extended` true): scrimmage plays that end in a tackle. Every other drawing is unchanged, byte for byte.
+
+**TM6b.2 The fixed point F.** F is the first key at or after the latest of E (TM1) and every time TM6 does not move: the catch or the pick, a fumble, its recovery, and on a fumble the recoverer's arrival at the dead spot. So on runs, sneaks and scrambles F is `afterEvent`. On completions and interceptions it is the first key at or after the arrival. No key at or before F changes on an unclamped play.
+
+**TM6b.3 Look ahead.** A look-ahead consumer is anyone whose key at t reads the ball after t: `pursue` (`leadMs`, a rated lead up to `leadMaxMs`, the corridor's `corridorMs`), and `idleUntil`. For his keys up to F he reads the extension-off ball. After F he reads the drawn ball. Nobody's key up to F can see the stretch, so the carrier may start slowing at F. On extended plays `slowFrom`'s wait (`afterEvent` + one key + up to 800 ms) is dropped.
+
+**TM6b.4 How each kind continues.** Nobody is time-scaled. Each mark runs his own kind of motion on the screen clock at his own pace, at or under his own top / k, to the new `liveEnd`. The ring, corridor and overlap rules apply as built.
+
+| Kind | Code today | In the added time | New? |
+|---|---|---|---|
+| Carrier, holder | `factRuns`, `stretch()` | Re-timed as TM6 does now, from F, with an ease that keeps his peak deceleration at or under the off build's (TM-C21). Never faster. A fact hold (a catch at the dead spot, a fumble recoverer) holds. | Only the start, F |
+| Tackler | `tacklerRun` | TM6 unchanged: 1.15 x his top / k, TM9 | No |
+| Pursuers, coverage after the read, fact marks after their last leg | `pursue`, `idleUntil` (t1 is already `liveEnd`) | They keep pursuing the drawn, re-timed carrier at their own speeds, reading the ball by TM6b.3 | Only TM6b.3 |
+| Engaged OL/DL pairs | the engaged-pair drift (D0, `holdEnd`), `handFight` | The drift keeps its designed pace and its `pocket.yards` / `blockMaxYards` bound, and `holdEnd` is the new `liveEnd`. The hand fight goes on in screen time, not held, through the new whistle into the settle (lead ruling below) | No |
+| Pursuers who can't reach the ball before the whistle (Joseph, 2026-11-28: "Yes, ease them") | `pursue` | From the old whistle he eases to `sit.pace` x top, his own pace, at his own acceleration, instead of running on at top. Not the tackler. With ratings this closes the FAR_TACKLER N4 item. With no ratings the tackler XCB1 still fails N4 from 1,400 ms, before the old whistle, and that stays a FLAG | **New, designed** |
+| Stalk finish, zone trail | `follow` on the stalked man, or the trail | Continues as built: its target keeps moving | No |
+| `continue` finish (receivers running on) | `cruise` at `continuePace` | From the old whistle he winds down: `cruise`'s `vTarget` eases to `sit.pace` x top at his own acceleration, keeping its sideline turn and `maxY`. This ends the plateau N4 reads (`continuePace` 0.75 x top, held) | **New, designed** |
+| Sit or block finish, zone sink | `sitDrift` (at most `sit.maxYards`), `follow` to the sink | Where his designed track comes to rest in the added time and he was still moving at the old whistle in the off build, he goes on with a jog toward the ball: `idleUntil`'s pursuit, clear of the ring, at `sit.pace` x top instead of 0.6 x top. If he had already come to rest before the old whistle, he stays at rest (his designed motion already stood) | **New, designed** |
+| Settle, labels | `settleWarp`, labels | After the new `liveEnd`, on the screen clock at the designed length. Label times as TM6 | No |
+
+- **New values: none.** Both new continuations reuse `sit.pace` (0.25) and existing helpers, so motion.json gets no new key and the schema does not change. At 9.5 to 10.5 yd/s, 0.25 x top is about 2.4 to 2.6 yd/s. That is over 0.3 yd/s and under N4's 0.5 x top, by arithmetic, not measured.
+- **Not changed:** fact anchors and places (the dead spot x and y; the snap, throw, handoff, catch time and place, pick, fumble and recovery; the ball in the air), the sacker who is also the tackler (TM7, no extension), and kicks (TM10 and 5k, out of scope; a K1-lengthened return is a 5k question).
+
+**TM6b.5 TM6's "What moves", as amended.** The whistle, the time the ball reaches the dead spot, the end of the holder's hold, labels, settle and holds timed to the whistle, every pursuer's keys after F, and every mark's keys in the added time by TM6b.4. Places of anchors never move. TM6's "re-timed from E on only" for sneaks and scrambles now reads "from F".
+
+**TM6b.6 Kept.**
+- TM-C8 and R-C9: no frame before E changes, and none before F on an unclamped play.
+- NM3: anchors exact.
+- The tackler at or under 1.15 x his own top / k, and everyone else at or under his own top / k.
+- The ring and overlap rules (A3, M7).
+- Determinism: everything is a pure function of the event, the ctx and W1. W1 is TM6's and does not read the continuations, so nothing iterates.
+- PERF.md's 20 ms median (R-C15).
+- Animation decides nothing: no outcome, credit, why line or engine fact changes.
+
+| # | Criterion | How it fails |
+|---|---|---|
+| TM-C19 | **Byte-identical.** On every play of S and every fixture with `extended` false, the Timeline's JSON equals the TM6 tree's. | Any byte differs. |
+| TM-C20 | **Before F.** On every extended, unclamped play of S and the fixtures, all 22 marks and the ball equal the extension-off build (1e-6 yd) at every key up to F, and at 1 ms steps from 200 ms before E to E. A mark that neither pursues nor reads the ball equals it up to the old whistle. A copy whose pursuers read the stretched ball before F is caught. | A frame before F moves. |
+| TM-C21 | **Carrier.** On every extended play, the three scrambles named included, his peak deceleration over the carry (N1's measure from keys) is at most the off build's. His peak speed is at most the off build's + 0.05 yd/s (TM-C7). | A harder stop, or a faster carrier. |
+| TM-C22 | **Standing bars.** On S, N5 moving at most 368 and N6 settle at most 329 (the pre-build bars in `S_BAR`). Every other standing check at its `S_BAR`. FAR_TACKLER passes N4 and every check the pre-build drawing passed. | A count over its bar. |
+| TM-C23 | **No idling.** On extended plays no mark is under 0.3 yd/s for 4 keys (100 ms) or more between F and the new `liveEnd`, less `convergeMs` for the holder and the tackler, with three exemptions. (1) His designed motion already stood: he was under 0.3 yd/s at the old whistle in the off build and his track there is a rest (a finished sit drift, or a QB down). (2) Fact holds. (3) Engaged pairs, which N5 engaged reads. The exempt marks are listed. | A mark waits for the whistle. |
+| TM-C24 | **At his own pace.** On extended plays every mark but the tackler is at or under his own top / k at every key from F, and N1's 1.15 x after the wind-down ease. Each `continue` and sit-finish mark is at or under `sit.pace` x top / k + 0.05 yd/s from 500 ms after the old whistle. No mark's keys after the old whistle are a time-scaled copy of the off build's: a build with one shared slow clock fails TM-C23 or this check on FAR_TACKLER. | A sprint, or slow motion. |
+| TM-C25 | **Engaged pairs.** On extended plays the sway offset is constant from `liveEnd` - 2 keys. The drift is the off build's up to its own end, and is never past the `pocket.yards` or `blockMaxYards` bound. N5 engaged and M6 at its bar, 372. | A pair wins, a pair drifts too far, or a swing runs into the settle. |
+| TM-C26 | **Kept.** TM-C1, C3, C4, C6, C8, C11 and C12 pass on the TM6b tree. A3 ring and M7 are at their bars. Two builds of the same seed give identical JSON. R-C15's median is 20 ms or less, the extension's redraws included. | Any kept criterion fails. |
+
+**Lead ruling, 2026-11-28, on TM-C19.** There are three deliberate exceptions, each its own ruling. TM-C19 holds against a tree with all three applied. A fourth was added on 2026-11-29 (below).
+1. Joseph's ruling B on the DL release. It moves DL releases on rated plays, and the `ringRel` cap on a DL tackler.
+2. The v0 cap on every leg in `factRuns`. A leg that starts faster than the player's top is a bug: on seeds 1 to 6, 99 of 609 plays had legs starting at 1.15 x to 3 x top.
+3. `settleWarp` adds the whistle key for every mark. M7 makes no rated or unrated distinction.
+
+**Lead rulings, 2026-11-29, after the debugger's reading of the TM6b reds.**
+- TM-C19 gets exception 4, the named DL tackler's drift stop and hand-fight hold after the read (Joseph, 2026-11-29, "Yes, stop the drift.", then "Yes, tackler only."; TM5 as amended). The hand-fight hold is the named tackler's only and never starts before E. For every other DL it is a bug. tackler-tm6.reference.json is recaptured once, with all four applied.
+- TM-C20 and TM-C25: TM6b.4 says the ring rules apply as built. After F the ring reads the drawn ball, so from the first key after F at which he comes within R of either build's ball, a mark is held only to F. TM-C20's can-fail copy must move every mutated mark by more than 1e-6 yd. Plays where it can't are skipped and counted.
+- TM-C20, the tackler: the exemption runs from D - 50 ms, TM5's own window, not from D. The engineer found the three early tacklers (10 to 44 ms) all depart while a pass is in the air, and decorate's flight-avoid scan reads his raw keys to the catch + 300 ms. That is inside the 50 ms TM5 allows. A change earlier than D - 50 ms is still a failure.
+- PR-C7's equality window follows TM5 as amended: for a named DL tackler it ends at the read if that comes before the later of E and D - 50 ms.
+- Second debugger reading (2026-11-29):
+  - TM-C20's ring exemption reads R + 1 on drawn keys, the band natural's idle sway uses (natural.ts:214).
+  - TM-C23 and TM-C25 end each lineman's window at his settleFrom, since the pre-whistle lineman settle is designed (NM8). For TM-C25 that is the earlier of the two builds' settleFrom on the raw clock. TM-C23 also exempts the named tackler holding his spot from the read to D (TM5 as amended).
+  - TM-C24 compares with the off build only over [F, min(W0, the off build's settleFrom)], and only for marks that don't pursue. Pursuers are held to N1's bar from F.
+  - No continue, sit or block tail reaches W0 + 500 ms on S, because every one of them pursues. The tail clause reads the eased pursuers instead (those easing to `sit.pace` x top).
+  - The released-lineman jog ("Ease them to a jog") covers DLs as well as OLs, and any lineman slowing at the old whistle, not only one already at rest. He eases inside the pile radius, not outside it.
+  - On a sack with no tackler named, the sacker is the man who makes the tackle, so the named tackler's hand-fight hold covers him. It ends at the sack and fades over rampMs (2026-11-30). Held past the sack, it pushed his own fumble return to 2.05 x top (strip-sack-ball LC-C4).
+  - Seed 3 play 149: his idle sway stays off while his drift is held, so it isn't ramped in and then cut at D.
+- Third reading (2026-11-29, engineer's diagnosis on b461b0465b11):
+  - The jog is for a lineman still slowing at the old whistle, as Joseph said it. A lineman already at rest at W0 stood on the off build too, so he isn't jogged, and TM-C23's "stood" exemption covers him. Jogging him from rest drew a slow start-up that read as idle.
+  - The ring as built (TM6b.4) is exempt from TM-C24's N1 bar and TM-C25's drift bound. Of 175 marks over N1's bar after F, 151 are ring pushes and 168 are over on the off build too. A ring push that snaps a mark faster than his top is an older defect, outside TM6b, and is reported as a follow-up. A re-timed holder over N1's bar is not exempt.
+  - The holder in TM-C24 passes N1's bar, or is no faster than the off build at the same time within TM-C7's 0.05 yd/s. The 16 over N1's bar are over on the off build too. They come from the handoff on outside runs, the pick on interception returns (4 to 5 x top on raw keys, an older defect reported as a follow-up), and one designed carry. Seed 5 play 39 is 0.09 yd/s over and goes to Joseph with the no-fit carries.
+  - TM-C24's last 23 (engineer, bbd7913c9726): none is a bug from this work.
+    - The ring as built is exempt from both TM-C24 clauses, the N1 bar and the off-build comparison. Seed 6 play 70 OOL4 is the OL's 1.5 yd ring reading the re-timed ball.
+    - A mark over N1's bar after F that is also over it on the off build after F is an older defect. He is listed by name, with both peaks, as a follow-up, and isn't counted.
+    - On a clamped play the off build runs on another clock. Raw yd per raw second was tried and doesn't work: natural motion governs on the screen clock, so the off build stretched to the 1.8 s floor reads slower in raw terms (168 marks, median 1.035 x). As in TM-C20 and TM-C25, clamped plays skip the off-build comparison, and their quiet marks get N1's bar from F.
+  - SCRAMBLE rated OOL2: the raw keys jog from W0, but the drawn keys dip to 0.17 to 0.28 yd/s from 2575 to 2650 ms. That's natural motion, not the idle sway, and natural.ts belongs to the CI session. It is a FLAG for that session.
+  - TM-C19 gets exception 5 (2026-11-30, a bug fix). releaseOf ends an OL tackler's fight at his departure, as it already did for a DL, so his DL isn't drawn fighting a man who has left. Switching each change off on its own attributed every TM-C19 difference on 71cb1ca94f94. Exception 4 accounts for 49 run digests and 4 plays that became extended. Exception 5 accounts for seed 5 play 68 and INT_RETURN_OL (no ratings) no longer being extended. The jog, lineCutEnd and the short-leg bound account for none.
+  - Jogging a lineman already at rest at W0 is back in (N6 settle 322 with it, 349 without), with a start-up that doesn't read as idle. He starts at his own acceleration from data, not sitJog's 400 ms.
+  - The sacker hold changes two sack plays with no tackler named, seed 2 plays 83 and 103. They join the no-tackler re-save list under that ruling.
+- TM-C21: `retimed` bounds every leg, including legs shorter than RAMP x decelMs. Today those return before any bound. A carry where no ease meets the bar is listed by name with its numbers, and goes to Joseph. It is not exempted.
+- TM-C21: the decel bound holds on the drawn carrier, which is what N1 and the test measure, not on the raw keys.
+- TM-C23: on a play whose off build is clamped, the "stood" exemption reads the off build at its own whistle. The line's release cutoff on an extended drawing is measured against the old whistle, not the new one (a build bug). A released lineman still slowing at the old whistle (TM6b.4 had no row for him): Joseph, 2026-11-29, "Ease them to a jog". He eases to `sit.pace` x his top from the old whistle, like a pursuer who can't reach the ball, and never stands idle in the added time.
+- TM-C24: "everyone else at or under his own top / k" never held before TM6b: the off build alone has 1,259 marks over it, the worst from the hand fight. It is restated. Up to the old whistle, a mark is no faster than on the off build. After it, he is at or under 1.15 x his own top / k (N1's bar). The tail clause must read at least one continue, sit or block tail past W0 + 500 ms.
+- TM-C25: compared on the raw clock, or only on unclamped plays as TM-C20 does. The same screen ms on two clocks is not a comparison.
+
+**Lead ruling, 2026-11-28, on TM-C20.** Two changes before F are expected and exempt. (1) The settle timed to the whistle (NM8), which TM6's "What moves" already lists. (2) The tackler from his departure D. Every other mark's frames before F must equal the extension-off build's. The only other exception is FAR_TACKLER's k, above.
+
+**Lead ruling, 2026-11-28, on TM-C23.** A pursuer at the pile may stand there, as players do at a tackle. The test reads it at each key: he is at the pile when he is within `clearOfBallYards` + 0.5 yd (3.0 yd today) of the drawn ball at that key and the ball is held by the holder or moving under 0.3 yd/s. The test reads the radius from templates.json and never hard-codes it, so a man the ring holds counts as at the pile. Those keys are not counted. The idle rule holds everywhere else.
+
+**Lead ruling, 2026-11-28, on engaged pairs.** After the old whistle the hand fight is not held. It goes on in screen time into the settle. Measured on S, holding it two keys before the whistle gave N6 settle 362 and N5 moving 384, and not holding it gave 357 and 384. TM-C25's first sentence ("the sway offset is constant from `liveEnd` - 2 keys") no longer applies. The rest of TM-C25 stands.
+
+**Lead ruling, 2026-11-28, on TM-C20.** A blocker stalking the tackler is also exempt before F, as TM-C4 exempts him (seed 3 play 141, OWR3).
+
+**If a bar cannot be met.** Any miss on TM-C22 to TM-C25 comes back to the lead as a FLAG, with the plays and the marks. The bar stays. A fix that needs a new motion.json value or a third new continuation is a question for Joseph, never a looser bar.
+
+**Measured FLAGs, from the lead (2026-11-28).** On S, N5 moving is 384 against its bar of 368, and N6 settle is 357 against 329. Failing marks by cause:
+- Engaged linemen in the hand fight: 95.
+- Pursuers at the pile: 31.
+- Re-timed holders' stop tail: 26.
+- Field pursuers: 5.
+- The stalker: 1.
+
+The bars are unchanged.
+
+**Files and recaptures.**
+- timeline.ts: the extension block, `slowFrom`, pursuit's ball for look-ahead, the engaged-pair drift, `handFight`, `trackOf`'s `continue` and sit tails, `defenseTrack`'s sink, `idleUntil`. motion.ts: `cruise` only if its `vTarget` needs a time.
+- Entries for extended plays in pr-baseline.json and tackler-timeline.frozen.json change. Under the lead's ruling ("only tackler plays"), test-writer replaces them once, after TM-C19 to C26 are clean, and no other entry.
+
+**Open TM6b-1. Closed** (Joseph, 2026-11-28): "Keep moving at speed." The shared slow-motion clock is not used. Each mark keeps his own pace (TM6b.4).

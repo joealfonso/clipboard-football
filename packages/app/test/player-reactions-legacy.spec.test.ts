@@ -11,12 +11,20 @@
 //
 // pr-baseline.json is a fixed reference (pr-digest.ts). It is recaptured only by a person who has
 // checked that a change was intended, never to make this file pass.
+//
+// Recaptured 2026-11-28 (docs/specs/m2-tackler-merged.md, section 3, step 4, "Tests that change":
+// "player-reactions-legacy.spec | Recaptured file, FAR_TACKLER in the names"). The engine half names
+// other tacklers, so the old file compared other games. "Today's" in PR1 is now the tree after the
+// MPT session (m2-tackler-merged.md, "What it supersedes in MPR", the PR-C1, PR1 row). The file's
+// meta.lineage records the lead's ruling: captured after the engine half, then only scrimmage plays
+// with a tackler replaced at the timeline half (every other entry was identical in both).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readDetail } from "../src/engine/types";
 import { ALL_FIXTURES, COMPLETE, PUNT_RETURNED, RUN, SACK } from "./fixtures";
+import { FAR_TACKLER } from "./far-tackler.fixture";
 import { tableRatings } from "./player-reactions.checks";
 import { PR_FIXTURES, PR_KICK_FIXTURES, PR_SEEDS, prDigest, prDigestOf, prFixtureRatings, prMotion, prPlays, prTimeline, type PrClass, type PrDigests, type PrPlay } from "./pr-digest";
 import { simGame } from "./sim-games";
@@ -80,6 +88,8 @@ describe("PR-C1: legacy, key for key", () => {
     expect(PR_FIXTURES).toBe(ALL_FIXTURES);
     for (const ev of [COMPLETE, RUN, SACK]) expect(Object.values(ALL_FIXTURES)).toContain(ev);
     for (const [name, ev] of [...Object.entries(ALL_FIXTURES), ...Object.entries(PR_KICK_FIXTURES)]) expect(baseline.noRatings.digests, name).toHaveProperty([`fixture ${name} ${ev.play.kind}`]);
+    // m2-tackler-merged.md section 3, step 4: "Recaptured file, FAR_TACKLER in the names" (MPT 2.1's fixture).
+    for (const section of [baseline.noRatings, baseline.withRatings]) expect(section.digests).toHaveProperty([`fixture FAR_TACKLER ${FAR_TACKLER.play.kind}`]);
     // Seeds 1 to 4, each a whole game, and each class of play present so no half of the test is empty.
     expect(PR_SEEDS).toEqual([1, 2, 3, 4]);
     for (const seed of PR_SEEDS) expect(PLAYS.filter((p) => p.source === `seed ${seed}`).length, `seed ${seed}`).toBeGreaterThan(100);
