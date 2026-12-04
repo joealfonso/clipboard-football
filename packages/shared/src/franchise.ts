@@ -4,7 +4,7 @@
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
 import type { BaseRating, Position, StandoutKindId } from "./engine";
-import type { GameData } from "./game";
+import type { DecisionAnswer, GameData } from "./game";
 
 export const FRANCHISE_SCHEMA_VERSION = 1;
 
@@ -277,9 +277,28 @@ export interface FranchiseSettings {
   readonly userTeam: TeamId;
   /** The round 1 slot the user chose (1-based), or null for a seeded slot. */
   readonly draftSlot: number | null;
+  /** Standout plays on or off, for every game of the franchise alike (E6). franchiseKit reads it. */
+  readonly standouts: boolean;
+  /** Close calls (challenges and reviews) on or off, for every game alike. franchiseKit reads it. */
+  readonly closeCalls: boolean;
+  /** The M3 playbook switch. Off for a franchise created before M3 exists; nothing reads it yet. */
+  readonly playbook: boolean;
+  /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
+  readonly coachStyles: boolean;
 }
 
-/** The whole franchise. Plain JSON; it will become the save (milestone H, not built yet). Satisfies StandingsSource. */
+/**
+ * The build a save was written under: the single-game data hash (every data file the game reads,
+ * data/ui included), the hash of the franchise files (data/franchise and the overall weights), and
+ * the sim and shared code hash. Only the user's game in progress is tied to it (milestone H, H4).
+ */
+export interface FranchiseBuild {
+  readonly dataHash: string;
+  readonly franchiseDataHash: string;
+  readonly codeHash: string;
+}
+
+/** The whole franchise. Plain JSON, and the save (milestone H). Satisfies StandingsSource. */
 export interface FranchiseState {
   readonly schemaVersion: number;
   readonly seed: number;
@@ -297,16 +316,55 @@ export interface FranchiseState {
   /** Accepted trades, in the order made (milestone G). */
   readonly trades: readonly TradeRecord[];
   /**
-   * The user's game in progress, if any. Nothing before milestone H sets it: H stores it (with the
-   * session's answer log) when the user starts or resumes his game and clears it when the game is
-   * handed in. While it is set, trading answers `gameInProgress`. Absent or null: no game in progress.
+   * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
+   * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
+   * abandoned. While it is set, trading answers `gameInProgress`. Absent or null: no game in progress.
    */
   readonly userGameInProgress?: UserGameInProgress | null;
+  /** The build the franchise was created under, for information. */
+  readonly createdWith?: FranchiseBuild;
+  /**
+   * The build of the last save (the worker sets it on every `save`; Joseph, 2026-11-29). Loading runs
+   * the rule-dependent checks as refusals only when this build, or `createdWith` when absent, is the
+   * current one; under any other build their mismatches are warnings (H4).
+   */
+  readonly lastBuild?: FranchiseBuild;
 }
 
 export interface UserGameInProgress {
-  /** The scheduled or playoff game's id. */
+  /** The scheduled or playoff game's id: the user's game in the open week or round. */
   readonly gameId: string;
+  /** The step-wise session's answer log so far (loop/session.ts `inputs`). */
+  readonly log: readonly DecisionAnswer[];
+  /** The build the log was played under. Under any other build the game restarts from kickoff (H4). */
+  readonly build: FranchiseBuild;
+}
+
+/**
+ * What loading a save did with the user's game in progress (H4): `none` there was none; `kept` its
+ * log was written under this build and resumes where it stopped; `restarted` it was written under
+ * another build, so its log was dropped and the game starts again from kickoff.
+ */
+export type UserGameOnLoad = "none" | "kept" | "restarted";
+
+/**
+ * A load check that depends on tunable data or rules (H4): the bracket's pairings and hosts as this
+ * build's standings and playoffs.json give them, the schedule against this build's schedule.json,
+ * position limits from roster.json, jersey-number ranges from the rule set.
+ */
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers";
+
+/** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
+export interface FranchiseLoadWarning {
+  readonly check: FranchiseLoadCheck;
+  readonly reason: string;
+}
+
+export interface FranchiseLoad {
+  readonly state: FranchiseState;
+  readonly userGame: UserGameOnLoad;
+  /** Empty under the build the save was written with: there a failed rule check refuses the save as damaged. */
+  readonly warnings: readonly FranchiseLoadWarning[];
 }
 
 export interface CreateFranchiseOptions {
@@ -314,6 +372,10 @@ export interface CreateFranchiseOptions {
   readonly userTeam: TeamId;
   /** 1-based round 1 slot, or "random" (the default) for a seeded one. */
   readonly draftSlot?: number | "random";
+  /** Standout plays for the whole franchise. Default false. */
+  readonly standouts?: boolean;
+  /** Close calls for the whole franchise. Default false. */
+  readonly closeCalls?: boolean;
 }
 
 // ---------------------------------------------------------------- typed errors (Locked 8)
@@ -359,7 +421,9 @@ export type FranchiseError =
   /** Only the open round's games can be played: the lowest round with a game not yet final. */
   | { readonly code: "roundNotOpen"; readonly gameId: string; readonly round: number; readonly openRound: number | null }
   /** simPlayoffsTo's round: a whole number from 1 to the rounds plus one (plus one: through the title game). */
-  | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number };
+  | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number }
+  /** Milestone H: a save that parsed but does not hang together (a roster naming an unknown player, a result for no scheduled game, a game in progress that is not the user's open game). */
+  | { readonly code: "badSave"; readonly reason: string };
 
 export type ScheduleError =
   | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }

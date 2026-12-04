@@ -56,7 +56,8 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   return ok({
     schemaVersion: FRANCHISE_SCHEMA_VERSION,
     seed,
-    settings: { userTeam, draftSlot },
+    // The M3 switches are off: a franchise created before they exist plays without them (spec H).
+    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false },
     phase: "draft",
     teams,
     players: generatePool(data, seed),

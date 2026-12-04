@@ -141,6 +141,23 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
   };
 }
 
+/**
+ * The state without the user's game in progress once that game is final, however it got there
+ * (handed in, or simmed headless by simGame, simWeek, simTo or the playoff runs), so a finished
+ * game never keeps trading closed (milestone H). Any other state is returned as it is.
+ */
+export function finishUserGame(state: FranchiseState, gameId: string): FranchiseState {
+  return state.userGameInProgress?.gameId === gameId ? withoutUserGame(state) : state;
+}
+
+/** The state with no game in progress: the key removed, not set to null, so a saved state lists only the stored keys. */
+export function withoutUserGame(state: FranchiseState): FranchiseState {
+  if (!Object.hasOwn(state, "userGameInProgress")) return state;
+  const out = { ...state };
+  Reflect.deleteProperty(out, "userGameInProgress");
+  return out;
+}
+
 export interface SimProgress {
   readonly result: SeasonResult;
   /** The state with this game committed: safe to save. */

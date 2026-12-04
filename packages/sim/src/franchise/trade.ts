@@ -85,8 +85,8 @@ function badShape(state: FranchiseState, data: FranchiseData, offer: TradeOffer)
   return null;
 }
 
-/** The first position outside its limits, in POSITIONS order. */
-function outOfLimits(roster: readonly RatedPlayer[], data: FranchiseData): { readonly position: Position; readonly count: number; readonly min: number; readonly max: number } | null {
+/** The first position outside its limits, in POSITIONS order (trades, and loading a save). */
+export function outOfLimits(roster: readonly { readonly position: Position }[], data: FranchiseData): { readonly position: Position; readonly count: number; readonly min: number; readonly max: number } | null {
   const limits = rosterLimits(data);
   for (const position of POSITIONS) {
     const count = roster.filter((p) => p.position === position).length;
