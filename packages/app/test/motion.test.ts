@@ -154,34 +154,20 @@ describe("easing, settle, ball and paths", () => {
    * At least ceil(n / 2) of the n reachable must end closer, measured as before.
    */
   /**
-   * TM6b.4's eased pursuers (Joseph, 2026-11-28, "Yes, ease them"; lead's call, 2026-11-30): timeline()
-   * doesn't expose them, so they are recomputed as timeline.ts eased() decides. Only on an extended
-   * drawing, one whose raw whistle is past its twin's with the extension off (whistle: "planned"); the old
-   * whistle W0 is snapAt + the twin's raw whistle x k. A pursuer (nat.react.pursueAt before W0, and W0
-   * before liveEnd - 25) is eased when max(0, |p - the ball at liveEnd| - the ring) / (nat.top / k) x 1000
-   * + nat.accelMs / 2 + decelMs / 2 > liveEnd - W0, p his place at W0 on his raw keys (natural: false, the
-   * pursuit before any drawing; the ease only acts after W0) and the ring templates.field.clearOfBallYards.
+   * TM6b.4's eased pursuers (Joseph, 2026-11-28, "Yes, ease them"; lead's call, 2026-11-30), read from the
+   * build: the same play drawn with the test hook ctx.reportEased (round 10), which gives each pursuer that
+   * timeline.ts eased() eased on that drawing nat.react.easedAt, the old whistle W0 on the drawn clock. The
+   * hook adds only that field, so the drawing is the one M5 reads. W0 is null where nobody was eased.
    */
-  const easedOf = (ev: PlayEvent, tl: Timeline): { W0: number | null; ids: Set<string> } => {
-    const variant = (extra: Partial<TimelineCtx>): Timeline => timeline({ event: ev, runoffSeconds: 0, human: null, ownStart: "lined" }, templates, { ...ctx, ...extra });
-    const k = tl.marks[0]?.nat?.k ?? 1;
-    const off = variant({ whistle: "planned" });
-    const offK = off.marks[0]?.nat?.k ?? 1;
-    const rawOn = (tl.liveEnd - tl.snapAt) / k;
-    const rawOff = (off.liveEnd - off.snapAt) / offK;
-    if (rawOn - rawOff <= 1e-6) return { W0: null, ids: new Set() };
-    const W0 = tl.snapAt + rawOff * k;
-    if (W0 >= tl.liveEnd - 25) return { W0, ids: new Set() };
-    const raw = variant({ natural: false });
-    const fin = at(tl.ball, tl.liveEnd);
+  const easedOf = (ev: PlayEvent): { W0: number | null; ids: Set<string> } => {
+    const rep = timeline({ event: ev, runoffSeconds: 0, human: null, ownStart: "lined" }, templates, { ...ctx, reportEased: true });
     const ids = new Set<string>();
-    for (const m of raw.marks) {
-      const nat = m.nat;
-      const pursueAt = nat?.react?.pursueAt ?? null;
-      if (nat === undefined || pursueAt === null || W0 <= pursueAt) continue;
-      const p = at(m.keys, W0);
-      const need = (Math.max(0, Math.hypot(p.x - fin.x, p.y - fin.y) - templates.field.clearOfBallYards) / (nat.top / nat.k)) * 1000 + nat.accelMs / 2 + motion.decelMs / 2;
-      if (need > tl.liveEnd - W0) ids.add(m.playerId);
+    let W0: number | null = null;
+    for (const m of rep.marks) {
+      const at0 = m.nat?.react?.easedAt;
+      if (at0 === undefined) continue;
+      ids.add(m.playerId);
+      W0 = at0;
     }
     return { W0, ids };
   };
@@ -231,7 +217,7 @@ describe("easing, settle, ball and paths", () => {
       const br0 = at(tl.ball, tl.read);
       const be0 = at(tl.ball, tl.liveEnd - 1);
       if (Math.hypot(be0.x - br0.x, be0.y - br0.y) > 15) return [];
-      return [{ ev, tl, eased: easedOf(ev, tl), label: `seed 71-73 play ${i + 1} ${ev.play.kind} ${ev.offense.call} vs ${ev.defense ?? ""}` }];
+      return [{ ev, tl, eased: easedOf(ev), label: `seed 71-73 play ${i + 1} ${ev.play.kind} ${ev.offense.call} vs ${ev.defense ?? ""}` }];
     });
   /** Built once: each play's eased set takes two more builds. */
   let m5Memo: ReturnType<typeof m5PlaysRaw> | null = null;
