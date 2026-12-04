@@ -201,6 +201,29 @@ Sources:
 
 Designed (docs/DECISIONS.md, "Franchise standings and tiebreakers"): a step is skipped when it cannot be computed yet (head-to-head, division or conference record, or common games when a tied club has no such game, which happens mid-season); clubs level in points share a rank (1, 2, 2, 4); a club with no game has percentage 0; the coin toss is one seeded draw named by the franchise seed, the season and the sorted ids of the tied clubs; conference order below the seeds continues the wild-card ranking of the clubs that did not win a division; games back is ((leader wins - wins) + (losses - leader losses)) / 2 against the club first in the division order.
 
+## Franchise playoffs (M4 milestone F)
+
+Not part of the rule set file: these rules live in data/franchise/playoffs.json (`seedsPerConference`, `rounds`, `title`) and league.json (`titleGame`), and are applied by packages/sim/src/franchise/playoffs.ts. Copied from docs/specs/m4-franchise-core.md, Sources 3, 4 and 8, which the spec author read on 2026-11-23 through a summarizing fetch tool, so the wording is paraphrase. Re-reading sources 3 and 4 was tried on 2026-11-28 and failed: media.nfl.com, www.nfl.com and operations.nfl.com are refused by the build machine's network proxy. Rows marked `confirmed` rest on the 2026-11-23 reading and should be re-read on the page when it can be reached.
+
+Sources:
+
+- Source 3. NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced : 14 playoff teams, seven per conference; the No. 1 seed in each conference has a bye; the other division champions are seeded 2, 3 and 4 and the next three best records 5, 6 and 7; the 2 seed hosts the 7, the 3 hosts the 6, the 4 hosts the 5; the title game is at a site chosen in advance (2026 season: SoFi Stadium).
+- Source 4. NFL.com, "NFL Tiebreaking Procedures", https://www.nfl.com/standings/tie-breaking-procedures : ties for seeds are broken by the procedures under "Franchise standings and tiebreakers"; home-field priority among division winners by the wild-card steps.
+- Source 8. Not confirmed from a primary source (seen in a search summary of an nfl.com article on the 2025 postseason and in NBC and Fox explainers, not on operations.nfl.com or the pages above): (a) in the second round the top seed hosts the lowest remaining seed and the other two winners meet at the higher seed; (b) the higher seed hosts the conference final.
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Field | Seven teams per conference, 14 in all: the four division winners seeded 1 to 4, then the three best other records 5 to 7, ties by the standings procedures (division winners against each other by the wild-card steps). | 3, 4 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Bye | Seed 1 does not play the first round. | 3 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| First round | 2 hosts 7, 3 hosts 6, 4 hosts 5 (`rounds[0]`, `fixed`). | 3 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Second round | Seed 1 hosts the lowest remaining seed; the other two winners meet at the higher seed (`rounds[1]`, `reseed`). | 8 (a) | not read on a page | unconfirmed |
+| Conference final | At the higher seed (`rounds[2]`, `reseed`). | 8 (b) | not read on a page | unconfirmed |
+| Title game site | The two conference champions meet at a site chosen in advance, so neither is at home. In the game: no home-field edge for either team (`title.neutralSite`), played with the same kit as every other game but home field zeroed in its data. | 3 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed (the site); the zero edge is designed |
+| No ties | Every playoff game is game type `postseason`, so overtime continues until a winner (see Overtime, Postseason). | rule set `overtime.postseason` | as there | as there |
+| Round names | First round, Second round, Conference final, then the title game, the Clipboard Cup (league.json `titleGame`). | none (Joseph, 2026-11-24) | 2026-11-28 | designed |
+| Title game listed home | The Founders champion in even season indexes, the Frontier champion in odd (`title.listedHome` [0, 1]). It decides only which side is listed home. | none | 2026-11-28 | designed |
+| Weeks | Playoff round r is week 18 + r (the regular season's weeks plus the round). The NFL's week off before its title game is not modeled. | none | 2026-11-28 | designed |
+
 ## Rule set values
 
 | Key path | Value | Rule in plain words | Reference | Source | Season | Checked | Status |

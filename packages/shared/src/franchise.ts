@@ -309,12 +309,18 @@ export type FranchiseError =
   | { readonly code: "weekNotOpen"; readonly gameId: string; readonly week: number; readonly openWeek: number | null }
   /** The user's team has no game left to play in the open week (its bye). */
   | { readonly code: "noUserGame"; readonly week: number | null }
-  /** A record handed to completeUserGame that does not finish the user's scheduled game. scoreMismatch: its final score is not the score its own events reach. */
-  | { readonly code: "badRecord"; readonly gameId: string; readonly reason: "notFinal" | "wrongSeed" | "wrongTeams" | "wrongGameType" | "scoreMismatch" }
+  /** A record handed to completeUserGame that does not finish the user's scheduled game. scoreMismatch: its final score is not the score its own events reach. tied: a postseason record that ends level. */
+  | { readonly code: "badRecord"; readonly gameId: string; readonly reason: "notFinal" | "wrongSeed" | "wrongTeams" | "wrongGameType" | "scoreMismatch" | "tied" }
   /** The phase is the regular season but the season has no schedule (a league the schedule formula does not cover). */
   | { readonly code: "noSeasonSchedule"; readonly seasonIndex: number }
   /** simTo's week: a whole number from 1 to the season's weeks plus one (plus one: through the last week). */
-  | { readonly code: "badWeek"; readonly week: unknown; readonly weeks: number };
+  | { readonly code: "badWeek"; readonly week: unknown; readonly weeks: number }
+  /** Postseason play (milestone F) needs the playoffs phase. */
+  | { readonly code: "notPlayoffs"; readonly phase: FranchisePhase }
+  /** Only the open round's games can be played: the lowest round with a game not yet final. */
+  | { readonly code: "roundNotOpen"; readonly gameId: string; readonly round: number; readonly openRound: number | null }
+  /** simPlayoffsTo's round: a whole number from 1 to the rounds plus one (plus one: through the title game). */
+  | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number };
 
 export type ScheduleError =
   | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }
@@ -581,13 +587,33 @@ export interface TiebreakLists {
 /** The two procedures: `division` ranks clubs of one division, `wildCard` ranks clubs of one conference (division winners for seeds, the rest for wild cards). */
 export type TiebreakKind = "division" | "wildCard";
 
-/** data/franchise/playoffs.json (cited). Milestone D reads the seeds per conference and the step lists. */
+/**
+ * One conference round of the playoffs (milestone F). `fixed`: the listed seed pairs meet, and a
+ * seed in no pair has a bye. `reseed`: the best remaining seed meets the lowest, the next best the
+ * next lowest, and so on. In both the higher seed (the lower number) hosts.
+ */
+export type PlayoffRound =
+  | { readonly name: string; readonly pairing: "fixed"; readonly pairs: readonly (readonly [number, number])[]; readonly host: "higherSeed" }
+  | { readonly name: string; readonly pairing: "reseed"; readonly host: "higherSeed" };
+
+/** The title game: the conference champions meet. Its name is league.json `titleGame`. */
+export interface TitleGameConfig {
+  /** By season index mod its length: the conference (an index into league.json `conferences`) whose champion is listed as home. */
+  readonly listedHome: readonly number[];
+  /** No home-field edge for either team: the game is played with home field zeroed. */
+  readonly neutralSite: boolean;
+}
+
+/** data/franchise/playoffs.json (cited). Milestone D reads the seeds per conference and the step lists; F the rounds and the title game. */
 export interface PlayoffsConfig {
   readonly schemaVersion: number;
   readonly cited: true;
   /** Playoff seeds per conference: the division winners first, then the best other records. */
   readonly seedsPerConference: number;
   readonly tiebreakers: Readonly<Record<TiebreakKind, TiebreakLists>>;
+  /** The conference rounds, in order; the last leaves one champion per conference. */
+  readonly rounds: readonly PlayoffRound[];
+  readonly title: TitleGameConfig;
 }
 
 export interface GameScore {
@@ -670,6 +696,30 @@ export interface SeasonState {
   /** Empty until the draft ends, then the regular-season schedule in week order. */
   readonly schedule: readonly ScheduledGame[];
   /** Final games, in schedule order whatever order they were played in. */
+  readonly results: readonly SeasonResult[];
+  /** The postseason (milestone F): empty until the regular season is final. */
+  readonly playoffs: PlayoffState;
+}
+
+/** A postseason game, created when the round before it is final (round 1 when the regular season is). */
+export interface PlayoffGame {
+  /** `post<round>:<away>@<home>`, never a regular-season id. */
+  readonly id: string;
+  /** The schedule's weeks plus the round. */
+  readonly week: number;
+  /** 1-based; the round after the conference rounds is the title game. */
+  readonly round: number;
+  /** The conference, or null for the title game. */
+  readonly conference: string | null;
+  /** The higher seed, or in the title game the listed home team. */
+  readonly home: TeamId;
+  readonly away: TeamId;
+}
+
+export interface PlayoffState {
+  /** In round order, then the bracket's order within a round. */
+  readonly games: readonly PlayoffGame[];
+  /** Final postseason games, in `games` order whatever order they were played in. Never counted in standings. */
   readonly results: readonly SeasonResult[];
 }
 
@@ -755,3 +805,47 @@ export interface Standings {
   readonly divisions: readonly DivisionStanding[];
   readonly conferences: readonly ConferenceStanding[];
 }
+
+// ---------------------------------------------------------------- bracket (milestone F)
+
+export interface BracketSlot {
+  readonly teamId: TeamId;
+  /** The seed in its conference. */
+  readonly seed: number;
+}
+
+export interface BracketGame {
+  /** The game's id once both teams are known (the game exists in the state once its round is open). */
+  readonly gameId: string | null;
+  /** Null for the title game. */
+  readonly conference: string | null;
+  /** The host (the higher seed), or the listed home team in the title game. Null until known. */
+  readonly home: BracketSlot | null;
+  readonly away: BracketSlot | null;
+  /** No home-field edge: the title game when playoffs.json says so. */
+  readonly neutralSite: boolean;
+  /** From the stored result. */
+  readonly result: { readonly score: GameScore; readonly winner: TeamId; readonly overtime: boolean } | null;
+}
+
+export interface BracketRound {
+  readonly round: number;
+  readonly name: string;
+  readonly week: number;
+  readonly games: readonly BracketGame[];
+  /** Teams that skip this round (seed 1 in the first round). */
+  readonly byes: readonly (BracketSlot & { readonly conference: string })[];
+}
+
+export interface Bracket {
+  readonly season: number;
+  /** True before the regular season is final: the field is the current seeds and can still change. */
+  readonly provisional: boolean;
+  /** Each conference's seeds, as standings gives them. */
+  readonly seeds: readonly { readonly conference: string; readonly seeds: readonly PlayoffSeed[] }[];
+  /** Every round, finished and coming, the title game last. */
+  readonly rounds: readonly BracketRound[];
+  /** The title game's winner, once it is final. */
+  readonly champion: TeamId | null;
+}
+

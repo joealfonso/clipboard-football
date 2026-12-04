@@ -192,14 +192,41 @@ const tiebreakList = z
 
 const tiebreakLists = z.strictObject({ twoClubs: tiebreakList, threeOrMore: tiebreakList });
 
-export const playoffsSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  cited: z.literal(true),
-  note: z.string().optional(),
-  // Not held to the league's size: test leagues are small, and standings seed at most the clubs a conference has.
-  seedsPerConference: posInt,
-  tiebreakers: z.strictObject({ division: tiebreakLists, wildCard: tiebreakLists }),
-});
+const playoffRound = z.discriminatedUnion("pairing", [
+  z.strictObject({ name: z.string().min(1), pairing: z.literal("fixed"), pairs: z.array(z.tuple([posInt, posInt])).min(1), host: z.literal("higherSeed") }),
+  z.strictObject({ name: z.string().min(1), pairing: z.literal("reseed"), host: z.literal("higherSeed") }),
+]);
+
+export const playoffsSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    cited: z.literal(true),
+    note: z.string().optional(),
+    // Not held to the league's size: test leagues are small, and standings seed at most the clubs a conference has.
+    seedsPerConference: posInt,
+    tiebreakers: z.strictObject({ division: tiebreakLists, wildCard: tiebreakLists }),
+    rounds: z.array(playoffRound).min(1),
+    title: z.strictObject({ listedHome: z.array(z.number().int().min(0).max(1)).min(1), neutralSite: z.boolean() }),
+  })
+  .superRefine((p, ctx) => {
+    unique(p.rounds.map((r) => r.name), "playoff round", ctx);
+    // The field shrinks round by round to one champion per conference. A fixed round names seeds,
+    // so only the first round can be fixed: later rounds' survivors depend on who won.
+    let left = p.seedsPerConference;
+    p.rounds.forEach((r, i) => {
+      if (r.pairing === "fixed") {
+        if (i > 0) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: only the first round can have fixed pairs` });
+        const seeds = r.pairs.flat();
+        if (new Set(seeds).size !== seeds.length) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: a seed is in two pairs` });
+        if (seeds.some((x) => x > p.seedsPerConference)) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: a seed above ${p.seedsPerConference}` });
+        left -= r.pairs.length;
+      } else {
+        if (left % 2 !== 0 || left < 2) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: ${left} teams left cannot be paired` });
+        left = Math.floor(left / 2);
+      }
+    });
+    if (left !== 1) ctx.addIssue({ code: "custom", message: `the playoff rounds leave ${left} teams per conference, not one champion` });
+  });
 
 /** data/ui/templates.json `overallWeights`: every position, that position's own ratings, positive weights. */
 export const overallWeightsSchema = byPosition(z.record(z.string(), z.number().positive())).superRefine((w, ctx) => {

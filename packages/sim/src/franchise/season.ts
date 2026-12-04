@@ -8,7 +8,8 @@
 // in schedule order, and each game's setup depends only on the rosters (which nothing in a week
 // changes) and a seed from the franchise seed, the season and the game id, so a week gives the same
 // state whatever order its games are played in, the user's first or last (E1). When the last
-// regular-season game is final the phase moves to the playoffs: the field is the standings' seeds.
+// regular-season game is final the phase moves to the playoffs: the field is the standings' seeds,
+// and the first round's games are created (playoffs.ts plays them).
 //
 // Each result is committed as its game finishes: the progress callback gets the state after each
 // one, a stop request is honored between games, and a game that throws stops the run with every
@@ -24,10 +25,13 @@ import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { Rng } from "../rng";
 import { err, ok } from "./errors";
-import { gameSetup, resultOf, scoreConsistent } from "./games";
+import { gameSetup, resultOf, runGames, scoreConsistent } from "./games";
+import type { SimOptions, SimRun } from "./games";
+import { withPlayoffField } from "./playoffs";
 
 // The per-game helpers, for the index and the tests.
 export { countTouchdowns, gameSeed, gameSetup, recordDigest, teamPool } from "./games";
+export type { SimOptions, SimProgress, SimRun } from "./games";
 
 /** The lowest week with a game not yet final, or null when every game is final (or there is no schedule yet). */
 export function openWeek(state: FranchiseState): number | null {
@@ -43,8 +47,8 @@ function seasonPhase(state: FranchiseState): FranchiseError | null {
   return state.season.schedule.length === 0 ? { code: "noSeasonSchedule", seasonIndex: state.season.index } : null;
 }
 
-/** The state with one more final game: results stay in schedule order; the last one moves the phase on. */
-function commit(state: FranchiseState, result: SeasonResult): FranchiseState {
+/** The state with one more final game: results stay in schedule order; the last one moves the phase on and opens the playoffs. */
+function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult): FranchiseState {
   const { schedule } = state.season;
   const order = new Map(schedule.map((g, i) => [g.id, i]));
   const at = order.get(result.gameId) as number;
@@ -52,8 +56,8 @@ function commit(state: FranchiseState, result: SeasonResult): FranchiseState {
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const phase = results.length === schedule.length ? "playoffs" : state.phase;
-  return { ...state, phase, season: { ...state.season, results } };
+  const next = { ...state, season: { ...state.season, results } };
+  return results.length === schedule.length ? withPlayoffField({ ...next, phase: "playoffs" }, data) : next;
 }
 
 /** The game, if it can be played now: in the schedule, not final, in the open week. */
@@ -113,7 +117,7 @@ export function completeUserGame(state: FranchiseState, data: FranchiseData, rec
   if (record.gameType !== setup.gameType) return reject("wrongGameType");
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
-  return ok(commit(state, resultOf(game, record, data.game.engine.rules, "user")));
+  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user")));
 }
 
 function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): SeasonResult {
@@ -127,23 +131,7 @@ export function simGame(state: FranchiseState, data: FranchiseData, kit: GameKit
   const game = playable(state, gameId);
   if (!game.ok) return game;
   const result = play(state, data, kit, game.value);
-  return ok({ state: commit(state, result), result });
-}
-
-export interface SimProgress {
-  readonly result: SeasonResult;
-  /** The state with this game committed: safe to save. */
-  readonly state: FranchiseState;
-  /** Games finished in this run so far, this one included, of `total`. */
-  readonly played: number;
-  readonly total: number;
-}
-
-export interface SimOptions {
-  /** Called once per finished game, after it is committed. */
-  readonly onGame?: (progress: SimProgress) => void;
-  /** Asked before each game; true stops the run there, with every finished game final. */
-  readonly shouldStop?: () => boolean;
+  return ok({ state: commit(state, data, result), result });
 }
 
 export interface SimWeekOptions extends SimOptions {
@@ -151,32 +139,8 @@ export interface SimWeekOptions extends SimOptions {
   readonly includeUser?: boolean;
 }
 
-export interface SimRun {
-  readonly state: FranchiseState;
-  /** The games finished in this run, in the order played. */
-  readonly played: readonly SeasonResult[];
-  /** The run stopped at a shouldStop request before its last game. */
-  readonly stopped: boolean;
-  /** The game that threw, if one did. The games before it are final in `state`; the rest are not played. */
-  readonly failed: { readonly gameId: string; readonly message: string } | null;
-}
-
 function run(state: FranchiseState, data: FranchiseData, kit: GameKit, games: readonly ScheduledGame[], options: SimOptions): SimRun {
-  let cur = state;
-  const played: SeasonResult[] = [];
-  for (const game of games) {
-    if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
-    let result: SeasonResult;
-    try {
-      result = play(cur, data, kit, game);
-    } catch (e) {
-      return { state: cur, played, stopped: false, failed: { gameId: game.id, message: e instanceof Error ? e.message : String(e) } };
-    }
-    cur = commit(cur, result);
-    played.push(result);
-    options.onGame?.({ result, state: cur, played: played.length, total: games.length });
-  }
-  return { state: cur, played, stopped: false, failed: null };
+  return runGames(state, games, (s, g) => play(s, data, kit, g), (s, r) => commit(s, data, r), options);
 }
 
 /** Plays the open week's games not yet final, in schedule order: every other game, and the user's too with `includeUser`. */
