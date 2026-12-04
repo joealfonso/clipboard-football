@@ -1,0 +1,2622 @@
+{
+ "meta": {
+  "what": "TM-C19's reference (docs/specs/m2-tackler-merged.md section 6): for every play of Sample S with the app's ratings and every scrimmage fixture (MPT's and the built ones) with the rating table and with none, the first 16 hex of sha256(JSON.stringify(timeline)) as the TM6 tree draws it, and whether it extended the whistle. Written by tackler-tm6b.spec.test.ts's readings; never recaptured to make a test pass.",
+  "capturedOn": "2026-12-03",
+  "ruling": "TM-C19 holds against the TM6 tree with five deliberate exceptions applied (docs/specs/m2-tackler-merged.md section 6). Lead ruling, 2026-11-28: (1) Joseph's ruling B on the DL release (and the ringRel cap on a DL tackler), (2) the v0 cap on every leg in factRuns, (3) settleWarp adds the whistle key for every mark. Lead rulings, 2026-11-29: (4) the named DL tackler's drift stop and hand-fight hold after the read (Joseph, 2026-11-29, \"Yes, stop the drift.\", then \"Yes, tackler only.\"; TM5 as amended; the sacker with no tackler named included, and his idle sway off while his drift is held). 2026-11-30: (5) releaseOf ends an OL tackler's fight at his departure (a bug fix). Re-saved once by Joseph's ruling of 2026-11-30 (\"Yes, re-save once\"; DECISIONS.md, Plausible tackler), after the engineer attributed every TM-C19 change on timeline.ts 71cb1ca94f94. Joseph, 2026-12-03 (docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03, \"Yes, re-record\")): (6) the CI motion changes (the rulings in DECISIONS.md \"CI on PR 1: motion tests\" and the lead's calls there) are a ruled exception too: with them switched off the merged tree equals 70577c0, so every difference traces to them.",
+  "gitHead": "88486a6d21ffee49c52f49359f0012b4d5dd68c7",
+  "how": "Re-recorded 2026-12-03 from the merged tree at commit 88486a6 with tackler-tm6b.spec.test.ts's own readings (jsonHash and pairOf on DRAWN): the TM6 tree with exceptions 1 to 6 draws a play that is not extended as the merged tree does, since TM6b changes only extended plays. For every play not extended on the merged tree, json is its hash there; for the 187 extended plays, which TM-C19 reads only for the extended flag, json is carried over from the 2026-11-30 capture. ext is the merged tree's. Captured by test-writer with the file's own procedure on a byte copy of the merged tree at commit 88486a6 (ci/motion-merge, clean: no tracked file modified), the sha256 values below checked equal to the commit's.",
+  "sha256": {
+   "packages/app/src/ui/timeline.ts": "b3feeca070a07177530559a1c30a2b477328d223570a52e6d66e15b645b1170d",
+   "packages/app/src/ui/motion.ts": "7681f6dde230aee9ecc04fe6a3dec43f71665bcb8695f48ddc03088a5b16b555",
+   "packages/app/src/ui/natural.ts": "7b7cdf056d708fae9a79d4d41169ea23cbb8324afc9d2cc2eac99754dd5b14da",
+   "packages/app/src/ui/templates.ts": "3abafebefeab47e0b52774d001f45087b00502dba417402b7dc61a7cacec1c68",
+   "data/ui/motion.json": "7b57f08f76c4b7e31b10053d07734461c86cc27c81bf86030e50d9d7e9b854de",
+   "data/ui/templates.json": "57c9a68d816da893d00429b86c7630f03231b9889bdb3d90da2a34707403e117",
+   "data/engine/personnel.json": "a3816cc3941cd6bbee57970b7ce405f5504f63193e2c0b9df6341b83d03862ff",
+   "data/engine/participants.json": "58616e265c98cf00a862b4136f2689ab1cb1eb03b2f99518d4f663a167d5c839"
+  },
+  "counts": {
+   "plays": 639,
+   "extended": 187
+  },
+  "previous": {
+   "capturedOn": "2026-11-30",
+   "ruling": "TM-C19 holds against the TM6 tree with five deliberate exceptions applied (docs/specs/m2-tackler-merged.md section 6). Lead ruling, 2026-11-28: (1) Joseph's ruling B on the DL release (and the ringRel cap on a DL tackler), (2) the v0 cap on every leg in factRuns, (3) settleWarp adds the whistle key for every mark. Lead rulings, 2026-11-29: (4) the named DL tackler's drift stop and hand-fight hold after the read (Joseph, 2026-11-29, \"Yes, stop the drift.\", then \"Yes, tackler only.\"; TM5 as amended; the sacker with no tackler named included, and his idle sway off while his drift is held). 2026-11-30: (5) releaseOf ends an OL tackler's fight at his departure (a bug fix). Re-saved once by Joseph's ruling of 2026-11-30 (\"Yes, re-save once\"; DECISIONS.md, Plausible tackler), after the engineer attributed every TM-C19 change on timeline.ts 71cb1ca94f94.",
+   "gitHead": "f45ea127cff3e23c7009770d0c3453ca3cebd61b",
+   "how": "The 2026-11-28 scratch copy (timeline.ts and motion.ts as committed at 6ddfba9, TM6 86853a0, with exceptions 1 to 3's hunks) with exception 4's hunks (driftHeld and holdDrift in the DL tackler's head keys, the held hand-fight offset, the held drift's noSway) and exception 5's hunk (the OL-tackler branch of releaseOf) copied verbatim from the working tree's timeline.ts (sha256 below as currentTimeline), none of TM6b's. Drawn by vitest with the working tree's other sources and data, the two files swapped in from the scratch copy. Check: on the working tree every one of the 447 plays not extended gives the same hash, and the extended set is the same 192.",
+   "sha256": {
+    "packages/app/src/ui/timeline.ts": "569dd46b6147dadf2750e6d8871dcc9a2a51f3473433c7d4d6f1a46da11b096d",
+    "packages/app/src/ui/motion.ts": "7fbc5b413e555b5b9ebf3111ecc0594e18873c5ba1d8f28bfed21e0250624f25",
+    "packages/app/src/ui/natural.ts": "744fede01b948764cea0c9a7b392e82a0d4957d01b63dd22c7fcf673affefe7f",
+    "packages/app/src/ui/templates.ts": "937a7a6875eec28eb90b4c02e84e06df56e85d2e4f1e403c36d8f3d800e6301a",
+    "data/ui/motion.json": "3db35b3fcb47791e823fd61db08aa035dfd32d2315bcaef9d98d043224450d52",
+    "data/ui/templates.json": "53363e0a8ca02c1aff1363d2d1e4135439c0d7fd4c8613b0b1818da7459d6cdd"
+   },
+   "currentTimeline": {
+    "packages/app/src/ui/timeline.ts": "71cb1ca94f94f9d6d16decdc71632f5f5748b099df18efc31c09831715a0d379",
+    "packages/app/src/ui/motion.ts": "b0187a75c3c7f58699fc88a3d6add55d347926f738f9b81959bf1589cec94468"
+   },
+   "note": "The import lines of the scratch timeline.ts point at the working tree's files by absolute path, so its sha256 is of that copy.",
+   "counts": {
+    "plays": 639,
+    "extended": 192
+   },
+   "previous": {
+    "capturedOn": "2026-11-28",
+    "ruling": "Lead ruling, 2026-11-28, on TM-C19: TM-C19 holds against the TM6 tree with three deliberate exceptions applied: (1) Joseph's ruling B on the DL release (and the ringRel cap on a DL tackler), (2) the v0 cap on every leg in factRuns, (3) settleWarp adds the whistle key for every mark.",
+    "gitHead": "6ddfba98db24fc2cb876111ae5e46973f35753d8",
+    "how": "timeline.ts and motion.ts as committed at gitHead (TM6, 86853a0), with only the working tree's hunks for the three exceptions applied (timeline.ts: segDist, startAfter's slowest get-off, the ring-release test over every get-off, ringRel, lineStep and linemanSteps' startAt and base; the v0 line in factRuns; motion.ts: settleWarp's liveKey), none of TM6b's. Drawn by vitest with the working tree's other sources and data, the two files swapped in from a scratch copy.",
+    "sha256": {
+     "packages/app/src/ui/timeline.ts": "2241cb07450cc9d924231349f1d44894028286d4aabb8f2a95597ae50058055f",
+     "packages/app/src/ui/motion.ts": "7fbc5b413e555b5b9ebf3111ecc0594e18873c5ba1d8f28bfed21e0250624f25",
+     "packages/app/src/ui/natural.ts": "744fede01b948764cea0c9a7b392e82a0d4957d01b63dd22c7fcf673affefe7f",
+     "packages/app/src/ui/templates.ts": "937a7a6875eec28eb90b4c02e84e06df56e85d2e4f1e403c36d8f3d800e6301a",
+     "data/ui/motion.json": "3db35b3fcb47791e823fd61db08aa035dfd32d2315bcaef9d98d043224450d52",
+     "data/ui/templates.json": "53363e0a8ca02c1aff1363d2d1e4135439c0d7fd4c8613b0b1818da7459d6cdd"
+    },
+    "counts": {
+     "plays": 639,
+     "extended": 189
+    }
+   }
+  }
+ },
+ "plays": {
+  "S seed 1 play 5 pass deepPass": {
+   "json": "ee17953b5544caf3",
+   "ext": false
+  },
+  "S seed 1 play 6 run insideRun": {
+   "json": "75447793ba92fd01",
+   "ext": true
+  },
+  "S seed 1 play 7 pass screenPass": {
+   "json": "cb497d482b435ff7",
+   "ext": false
+  },
+  "S seed 1 play 9 pass intermediatePass": {
+   "json": "e4f38fb8e6dbe658",
+   "ext": false
+  },
+  "S seed 1 play 10 pass screenPass": {
+   "json": "0a258022b60a90b4",
+   "ext": false
+  },
+  "S seed 1 play 11 pass shortPass": {
+   "json": "8714e2c8037f1352",
+   "ext": false
+  },
+  "S seed 1 play 12 run insideRun": {
+   "json": "5323f3bb71bb3207",
+   "ext": false
+  },
+  "S seed 1 play 20 run insideRun": {
+   "json": "89c469eb6c7c6f43",
+   "ext": true
+  },
+  "S seed 1 play 21 run outsideRun": {
+   "json": "e02c8eb2cb2b8bd1",
+   "ext": false
+  },
+  "S seed 1 play 22 run outsideRun": {
+   "json": "06e72e034649a80d",
+   "ext": false
+  },
+  "S seed 1 play 25 pass deepPass": {
+   "json": "0672b95d716ba9ea",
+   "ext": false
+  },
+  "S seed 1 play 26 run insideRun": {
+   "json": "945e77320f0ea5a8",
+   "ext": true
+  },
+  "S seed 1 play 29 run outsideRun": {
+   "json": "9a781af78b99811e",
+   "ext": true
+  },
+  "S seed 1 play 30 pass playAction": {
+   "json": "e39beb4628e5d069",
+   "ext": false
+  },
+  "S seed 1 play 37 run insideRun": {
+   "json": "e97c3ef201009fc2",
+   "ext": false
+  },
+  "S seed 1 play 38 run outsideRun": {
+   "json": "3b2a483451e4ad04",
+   "ext": false
+  },
+  "S seed 1 play 39 pass screenPass": {
+   "json": "f54b86e8761d4643",
+   "ext": false
+  },
+  "S seed 1 play 40 pass shortPass": {
+   "json": "5deae33566852672",
+   "ext": false
+  },
+  "S seed 1 play 41 run outsideRun": {
+   "json": "f3951835e1f60d52",
+   "ext": false
+  },
+  "S seed 1 play 45 pass screenPass": {
+   "json": "cfcd93b05b82a1d5",
+   "ext": false
+  },
+  "S seed 1 play 46 pass screenPass": {
+   "json": "c56869359bb25d76",
+   "ext": false
+  },
+  "S seed 1 play 48 run insideRun": {
+   "json": "ee46b05fdd0a6eb5",
+   "ext": true
+  },
+  "S seed 1 play 49 run outsideRun": {
+   "json": "c64d850b6f697f50",
+   "ext": false
+  },
+  "S seed 1 play 50 run outsideRun": {
+   "json": "52f05129bdb33bb7",
+   "ext": false
+  },
+  "S seed 1 play 57 pass playAction": {
+   "json": "e3c06e34a5adf5ed",
+   "ext": true
+  },
+  "S seed 1 play 62 pass playAction": {
+   "json": "c2cba9b816820ec7",
+   "ext": false
+  },
+  "S seed 1 play 63 pass playAction": {
+   "json": "2d9e4e51c0687c4a",
+   "ext": false
+  },
+  "S seed 1 play 64 pass intermediatePass": {
+   "json": "0382c980b0a1bd12",
+   "ext": false
+  },
+  "S seed 1 play 71 pass playAction": {
+   "json": "b012370072954d6c",
+   "ext": true
+  },
+  "S seed 1 play 72 pass shortPass": {
+   "json": "44666d118d7988ba",
+   "ext": false
+  },
+  "S seed 1 play 73 run outsideRun": {
+   "json": "40fb87b9f62460fa",
+   "ext": false
+  },
+  "S seed 1 play 74 run insideRun": {
+   "json": "4b350c46d0751b1a",
+   "ext": false
+  },
+  "S seed 1 play 75 pass shortPass": {
+   "json": "187c234d66292d11",
+   "ext": true
+  },
+  "S seed 1 play 77 pass shortPass": {
+   "json": "d0591be7b9a85593",
+   "ext": true
+  },
+  "S seed 1 play 80 pass playAction": {
+   "json": "626b835fbbecea98",
+   "ext": false
+  },
+  "S seed 1 play 81 run outsideRun": {
+   "json": "e8a9d8dce473e4a4",
+   "ext": true
+  },
+  "S seed 1 play 82 pass playAction": {
+   "json": "65cfe23208400b32",
+   "ext": false
+  },
+  "S seed 1 play 84 run qbSneak": {
+   "json": "a662606128a3b01b",
+   "ext": false
+  },
+  "S seed 1 play 87 pass playAction": {
+   "json": "d5cc283f837921bc",
+   "ext": true
+  },
+  "S seed 1 play 88 run outsideRun": {
+   "json": "6b9e0e745206f49e",
+   "ext": false
+  },
+  "S seed 1 play 89 run insideRun": {
+   "json": "fcd46fdc26a8408f",
+   "ext": false
+  },
+  "S seed 1 play 90 pass playAction": {
+   "json": "a830f3951524c63e",
+   "ext": true
+  },
+  "S seed 1 play 92 run outsideRun": {
+   "json": "ef0632dffaa58323",
+   "ext": false
+  },
+  "S seed 1 play 93 pass deepPass": {
+   "json": "07a364ae5fe8406b",
+   "ext": false
+  },
+  "S seed 1 play 94 pass shortPass": {
+   "json": "ad7360896fb8f567",
+   "ext": false
+  },
+  "S seed 1 play 95 pass playAction": {
+   "json": "7eaf0436e2ce65f1",
+   "ext": true
+  },
+  "S seed 1 play 96 pass screenPass": {
+   "json": "4c10d7c4b96f7487",
+   "ext": true
+  },
+  "S seed 1 play 97 pass shortPass": {
+   "json": "db3a57893e318699",
+   "ext": false
+  },
+  "S seed 1 play 98 pass shortPass": {
+   "json": "c2b35c383e31b257",
+   "ext": true
+  },
+  "S seed 1 play 101 run insideRun": {
+   "json": "8c4835b5b56155f7",
+   "ext": true
+  },
+  "S seed 1 play 103 run outsideRun": {
+   "json": "5c664c0cdf16ec3f",
+   "ext": false
+  },
+  "S seed 1 play 105 run outsideRun": {
+   "json": "c4075b3b85285f66",
+   "ext": false
+  },
+  "S seed 1 play 106 pass playAction": {
+   "json": "2043b980423651a8",
+   "ext": false
+  },
+  "S seed 1 play 107 run insideRun": {
+   "json": "dac9db3f4451327f",
+   "ext": true
+  },
+  "S seed 1 play 108 run insideRun": {
+   "json": "2708606287e70d77",
+   "ext": false
+  },
+  "S seed 1 play 109 pass shortPass": {
+   "json": "70cf5d00aa311195",
+   "ext": false
+  },
+  "S seed 1 play 112 run insideRun": {
+   "json": "9f76f793f6b67d53",
+   "ext": false
+  },
+  "S seed 1 play 113 run outsideRun": {
+   "json": "3efe6512afb72897",
+   "ext": true
+  },
+  "S seed 1 play 114 run outsideRun": {
+   "json": "f76ba50de3ed61f9",
+   "ext": true
+  },
+  "S seed 1 play 115 run outsideRun": {
+   "json": "9f8d195569c67a55",
+   "ext": false
+  },
+  "S seed 1 play 117 pass playAction": {
+   "json": "7bb23e38cfa917f7",
+   "ext": false
+  },
+  "S seed 1 play 118 run outsideRun": {
+   "json": "0f03747da4eaa222",
+   "ext": false
+  },
+  "S seed 1 play 119 run insideRun": {
+   "json": "7db000e9ab2aa248",
+   "ext": true
+  },
+  "S seed 1 play 120 run insideRun": {
+   "json": "43175a9b3d6d5b7d",
+   "ext": false
+  },
+  "S seed 1 play 121 pass playAction": {
+   "json": "cc2928302b918fef",
+   "ext": false
+  },
+  "S seed 1 play 122 run outsideRun": {
+   "json": "1569a53713efc05d",
+   "ext": false
+  },
+  "S seed 1 play 123 pass shortPass": {
+   "json": "232bd75f616942a4",
+   "ext": false
+  },
+  "S seed 1 play 124 pass screenPass": {
+   "json": "5a801633da357e62",
+   "ext": false
+  },
+  "S seed 1 play 127 pass shortPass": {
+   "json": "bd46ea8b1ab03d6d",
+   "ext": false
+  },
+  "S seed 1 play 131 run outsideRun": {
+   "json": "4f7ccebc7c4d8fd0",
+   "ext": false
+  },
+  "S seed 1 play 132 run insideRun": {
+   "json": "446753ce2d1aa6d6",
+   "ext": true
+  },
+  "S seed 1 play 133 run insideRun": {
+   "json": "e686700d8cc09427",
+   "ext": false
+  },
+  "S seed 1 play 134 run outsideRun": {
+   "json": "f28252d8b5048b7f",
+   "ext": false
+  },
+  "S seed 1 play 136 run insideRun": {
+   "json": "42879228867fdd0e",
+   "ext": false
+  },
+  "S seed 1 play 137 pass shortPass": {
+   "json": "9e1880ada28bf9f0",
+   "ext": true
+  },
+  "S seed 1 play 138 pass playAction": {
+   "json": "3a17a6bb93006fa2",
+   "ext": true
+  },
+  "S seed 1 play 139 run insideRun": {
+   "json": "7025037b7c3bae50",
+   "ext": false
+  },
+  "S seed 1 play 140 pass shortPass": {
+   "json": "dce3bc4f3a0a0d8f",
+   "ext": true
+  },
+  "S seed 1 play 145 run outsideRun": {
+   "json": "69b84c4575810565",
+   "ext": false
+  },
+  "S seed 1 play 146 run insideRun": {
+   "json": "c71c1f8b7f50be09",
+   "ext": true
+  },
+  "S seed 1 play 147 pass shortPass": {
+   "json": "efab5567f003d7d0",
+   "ext": true
+  },
+  "S seed 1 play 152 run outsideRun": {
+   "json": "4c1ebf16ecd7618f",
+   "ext": false
+  },
+  "S seed 1 play 153 run outsideRun": {
+   "json": "3316c8a1e3968c49",
+   "ext": false
+  },
+  "S seed 1 play 155 run outsideRun": {
+   "json": "b5447dc79be501da",
+   "ext": false
+  },
+  "S seed 1 play 156 run insideRun": {
+   "json": "fe90e5fe976df3b6",
+   "ext": false
+  },
+  "S seed 1 play 161 run insideRun": {
+   "json": "622ead0079694c40",
+   "ext": true
+  },
+  "S seed 1 play 162 run insideRun": {
+   "json": "170ed1ccf3803cb1",
+   "ext": true
+  },
+  "S seed 1 play 163 run insideRun": {
+   "json": "e75216d42163ee74",
+   "ext": true
+  },
+  "S seed 1 play 164 run outsideRun": {
+   "json": "7dc8881a883e4a18",
+   "ext": false
+  },
+  "S seed 1 play 171 run insideRun": {
+   "json": "2b9f5907df1b99b5",
+   "ext": false
+  },
+  "S seed 1 play 172 pass playAction": {
+   "json": "00a73bc94a3737af",
+   "ext": true
+  },
+  "S seed 1 play 173 run outsideRun": {
+   "json": "49edc54c5871d0f6",
+   "ext": false
+  },
+  "S seed 1 play 174 run insideRun": {
+   "json": "8cbb9f6428baafcb",
+   "ext": false
+  },
+  "S seed 1 play 175 run insideRun": {
+   "json": "97178ac515b44361",
+   "ext": false
+  },
+  "S seed 1 play 182 run insideRun": {
+   "json": "8254844e062d756b",
+   "ext": true
+  },
+  "S seed 1 play 183 run insideRun": {
+   "json": "fab92ce02915b126",
+   "ext": false
+  },
+  "S seed 1 play 187 run outsideRun": {
+   "json": "16e4d4809ac259c2",
+   "ext": false
+  },
+  "S seed 2 play 5 pass deepPass": {
+   "json": "fbb6b49ca089ee1b",
+   "ext": false
+  },
+  "S seed 2 play 6 pass intermediatePass": {
+   "json": "136ae70bdf87a480",
+   "ext": true
+  },
+  "S seed 2 play 9 pass shortPass": {
+   "json": "54ab3c7c8ea350a2",
+   "ext": true
+  },
+  "S seed 2 play 12 pass playAction": {
+   "json": "863257704dc872b3",
+   "ext": false
+  },
+  "S seed 2 play 13 pass shortPass": {
+   "json": "65eb9349bca378df",
+   "ext": true
+  },
+  "S seed 2 play 18 pass screenPass": {
+   "json": "98027dcd0cff7a4b",
+   "ext": true
+  },
+  "S seed 2 play 19 pass shortPass": {
+   "json": "ef260750db4ab931",
+   "ext": true
+  },
+  "S seed 2 play 20 run insideRun": {
+   "json": "74af04875f84ca06",
+   "ext": false
+  },
+  "S seed 2 play 21 run insideRun": {
+   "json": "6ac6d87bad831235",
+   "ext": true
+  },
+  "S seed 2 play 24 pass playAction": {
+   "json": "9dd7ad800a594f41",
+   "ext": false
+  },
+  "S seed 2 play 25 pass deepPass": {
+   "json": "a10d42ee17b3c021",
+   "ext": false
+  },
+  "S seed 2 play 26 run insideRun": {
+   "json": "94ec84615e7b5274",
+   "ext": true
+  },
+  "S seed 2 play 30 run outsideRun": {
+   "json": "f6bb06d3a9af300e",
+   "ext": false
+  },
+  "S seed 2 play 31 run insideRun": {
+   "json": "98d17e405cd183fd",
+   "ext": false
+  },
+  "S seed 2 play 32 pass shortPass": {
+   "json": "3a67353ec07bc786",
+   "ext": false
+  },
+  "S seed 2 play 33 run outsideRun": {
+   "json": "721ee242edde0763",
+   "ext": false
+  },
+  "S seed 2 play 34 pass shortPass": {
+   "json": "9cc3237e120387c3",
+   "ext": false
+  },
+  "S seed 2 play 37 run outsideRun": {
+   "json": "307efa385963ca56",
+   "ext": true
+  },
+  "S seed 2 play 39 run outsideRun": {
+   "json": "dca1d52d1d05ea56",
+   "ext": false
+  },
+  "S seed 2 play 40 pass shortPass": {
+   "json": "455ff6a3ebb648a2",
+   "ext": false
+  },
+  "S seed 2 play 41 run insideRun": {
+   "json": "2be99896bad764b4",
+   "ext": true
+  },
+  "S seed 2 play 42 pass shortPass": {
+   "json": "7779b712bec5a83f",
+   "ext": false
+  },
+  "S seed 2 play 43 pass shortPass": {
+   "json": "cb39190920289064",
+   "ext": false
+  },
+  "S seed 2 play 44 run outsideRun": {
+   "json": "b010b12f445d5f11",
+   "ext": false
+  },
+  "S seed 2 play 45 run insideRun": {
+   "json": "34ad863f5077e359",
+   "ext": false
+  },
+  "S seed 2 play 49 pass deepPass": {
+   "json": "58e795de0e986228",
+   "ext": false
+  },
+  "S seed 2 play 52 pass screenPass": {
+   "json": "37b50209b83a4031",
+   "ext": false
+  },
+  "S seed 2 play 53 pass intermediatePass": {
+   "json": "f21f56481cab6b90",
+   "ext": false
+  },
+  "S seed 2 play 54 pass playAction": {
+   "json": "257720c4d5563736",
+   "ext": false
+  },
+  "S seed 2 play 55 run insideRun": {
+   "json": "8fc1c70f474d11d0",
+   "ext": false
+  },
+  "S seed 2 play 56 pass shortPass": {
+   "json": "9796506dfd540551",
+   "ext": false
+  },
+  "S seed 2 play 57 pass screenPass": {
+   "json": "008c6993ce5cc5e9",
+   "ext": false
+  },
+  "S seed 2 play 59 pass screenPass": {
+   "json": "bc55551aea571ab9",
+   "ext": false
+  },
+  "S seed 2 play 61 pass shortPass": {
+   "json": "17b9b981073f285c",
+   "ext": true
+  },
+  "S seed 2 play 62 run insideRun": {
+   "json": "73696ffa8f19871b",
+   "ext": false
+  },
+  "S seed 2 play 63 run insideRun": {
+   "json": "eb536c1f2405b204",
+   "ext": true
+  },
+  "S seed 2 play 65 run qbSneak": {
+   "json": "ee0de9736c031ee6",
+   "ext": true
+  },
+  "S seed 2 play 68 pass playAction": {
+   "json": "14e6e4a8dc562f20",
+   "ext": false
+  },
+  "S seed 2 play 69 run outsideRun": {
+   "json": "6669061ca67ca485",
+   "ext": true
+  },
+  "S seed 2 play 70 run outsideRun": {
+   "json": "4456a0bc44385c8a",
+   "ext": false
+  },
+  "S seed 2 play 71 pass screenPass": {
+   "json": "a15d4a9791ab8458",
+   "ext": false
+  },
+  "S seed 2 play 77 run outsideRun": {
+   "json": "da9a356c68e32910",
+   "ext": false
+  },
+  "S seed 2 play 78 run outsideRun": {
+   "json": "0d600b4cd88f7a31",
+   "ext": false
+  },
+  "S seed 2 play 79 pass playAction": {
+   "json": "e85827c273257db2",
+   "ext": false
+  },
+  "S seed 2 play 80 pass shortPass": {
+   "json": "60761fc3d24d3dcc",
+   "ext": true
+  },
+  "S seed 2 play 81 run insideRun": {
+   "json": "743e341cc781ba22",
+   "ext": false
+  },
+  "S seed 2 play 82 pass intermediatePass": {
+   "json": "64a1efc2258dc2b3",
+   "ext": false
+  },
+  "S seed 2 play 92 run outsideRun": {
+   "json": "074a9870f0f60abd",
+   "ext": true
+  },
+  "S seed 2 play 93 pass shortPass": {
+   "json": "db2f3e82f53acd57",
+   "ext": true
+  },
+  "S seed 2 play 94 pass deepPass": {
+   "json": "d2e02bff70223708",
+   "ext": false
+  },
+  "S seed 2 play 99 pass shortPass": {
+   "json": "34729db68218ce27",
+   "ext": false
+  },
+  "S seed 2 play 100 run outsideRun": {
+   "json": "74e12fe9f2b899d5",
+   "ext": false
+  },
+  "S seed 2 play 102 run insideRun": {
+   "json": "fa66fa45c3d116c7",
+   "ext": false
+  },
+  "S seed 2 play 104 pass shortPass": {
+   "json": "1de92826b6a28be5",
+   "ext": false
+  },
+  "S seed 2 play 111 run insideRun": {
+   "json": "28d242320662f3f2",
+   "ext": false
+  },
+  "S seed 2 play 112 run outsideRun": {
+   "json": "412d84492c5bbe91",
+   "ext": true
+  },
+  "S seed 2 play 113 run insideRun": {
+   "json": "a94842922b42b166",
+   "ext": true
+  },
+  "S seed 2 play 114 run outsideRun": {
+   "json": "66051127775faf20",
+   "ext": true
+  },
+  "S seed 2 play 115 pass deepPass": {
+   "json": "6f732c58f14fe645",
+   "ext": false
+  },
+  "S seed 2 play 116 pass shortPass": {
+   "json": "178c567a2cae35e8",
+   "ext": false
+  },
+  "S seed 2 play 123 pass playAction": {
+   "json": "3540e3d2933dc0a8",
+   "ext": false
+  },
+  "S seed 2 play 124 pass shortPass": {
+   "json": "07ec4adaabb42265",
+   "ext": false
+  },
+  "S seed 2 play 125 pass shortPass": {
+   "json": "27e7de16e093697b",
+   "ext": false
+  },
+  "S seed 2 play 126 pass playAction": {
+   "json": "3634e5f08a3f84b4",
+   "ext": false
+  },
+  "S seed 2 play 130 run outsideRun": {
+   "json": "b1745b64f5cf5e63",
+   "ext": false
+  },
+  "S seed 2 play 131 pass deepPass": {
+   "json": "554d980237e0c18c",
+   "ext": false
+  },
+  "S seed 2 play 132 pass deepPass": {
+   "json": "21603dc291f71164",
+   "ext": false
+  },
+  "S seed 2 play 133 run outsideRun": {
+   "json": "5662b003062a19f9",
+   "ext": false
+  },
+  "S seed 2 play 134 run outsideRun": {
+   "json": "8e99ab33df32a19a",
+   "ext": false
+  },
+  "S seed 2 play 135 pass shortPass": {
+   "json": "1665f8a2c7aac05a",
+   "ext": false
+  },
+  "S seed 2 play 136 pass shortPass": {
+   "json": "e1cc8959e42e21df",
+   "ext": false
+  },
+  "S seed 2 play 137 run outsideRun": {
+   "json": "f1df4e258f03fe38",
+   "ext": false
+  },
+  "S seed 2 play 138 run outsideRun": {
+   "json": "bcc9b4fbaaca3253",
+   "ext": false
+  },
+  "S seed 2 play 139 pass playAction": {
+   "json": "20d50ed9e10b8ccd",
+   "ext": false
+  },
+  "S seed 2 play 140 pass shortPass": {
+   "json": "3a4790acb58d7f6e",
+   "ext": true
+  },
+  "S seed 2 play 144 pass deepPass": {
+   "json": "1860f077fd46ba06",
+   "ext": false
+  },
+  "S seed 2 play 146 pass screenPass": {
+   "json": "445b02f4266d0be9",
+   "ext": false
+  },
+  "S seed 2 play 149 run outsideRun": {
+   "json": "dac04d79d3116987",
+   "ext": true
+  },
+  "S seed 2 play 150 run insideRun": {
+   "json": "b2ab510ea19cf76e",
+   "ext": false
+  },
+  "S seed 2 play 151 pass shortPass": {
+   "json": "fded3ebb25664f70",
+   "ext": false
+  },
+  "S seed 2 play 153 run insideRun": {
+   "json": "f3355cb6eeb7fa9e",
+   "ext": false
+  },
+  "S seed 2 play 154 run outsideRun": {
+   "json": "a8c90c8010fb9c63",
+   "ext": false
+  },
+  "S seed 2 play 155 run insideRun": {
+   "json": "8ab22832831df849",
+   "ext": false
+  },
+  "S seed 2 play 158 run insideRun": {
+   "json": "beaf1e7796bca431",
+   "ext": true
+  },
+  "S seed 2 play 159 run insideRun": {
+   "json": "5804a894b41180a4",
+   "ext": true
+  },
+  "S seed 2 play 162 run outsideRun": {
+   "json": "c15d3e16d92d44dd",
+   "ext": true
+  },
+  "S seed 2 play 163 pass shortPass": {
+   "json": "67d49937be7436d5",
+   "ext": false
+  },
+  "S seed 2 play 164 pass shortPass": {
+   "json": "069076236afd8873",
+   "ext": false
+  },
+  "S seed 2 play 165 run outsideRun": {
+   "json": "304bcf3ab52970ae",
+   "ext": false
+  },
+  "S seed 2 play 166 run outsideRun": {
+   "json": "83683b1864d829cc",
+   "ext": false
+  },
+  "S seed 2 play 171 run outsideRun": {
+   "json": "4c0129888262ff31",
+   "ext": false
+  },
+  "S seed 2 play 175 pass playAction": {
+   "json": "5a9da14272ccac32",
+   "ext": false
+  },
+  "S seed 3 play 5 pass deepPass": {
+   "json": "853988089996cbc5",
+   "ext": false
+  },
+  "S seed 3 play 9 pass shortPass": {
+   "json": "2178f784e9fee47e",
+   "ext": true
+  },
+  "S seed 3 play 10 run insideRun": {
+   "json": "4422f6ae27eaee7f",
+   "ext": false
+  },
+  "S seed 3 play 11 pass deepPass": {
+   "json": "96901428c0cd1f35",
+   "ext": false
+  },
+  "S seed 3 play 12 pass shortPass": {
+   "json": "c64b1ee1941fd06e",
+   "ext": false
+  },
+  "S seed 3 play 19 run outsideRun": {
+   "json": "89e2c1f07238fdf3",
+   "ext": false
+  },
+  "S seed 3 play 20 run outsideRun": {
+   "json": "04efe9385b4ad819",
+   "ext": false
+  },
+  "S seed 3 play 21 run insideRun": {
+   "json": "248be4559c4f6144",
+   "ext": false
+  },
+  "S seed 3 play 22 run insideRun": {
+   "json": "cb9e47fbaa570a88",
+   "ext": false
+  },
+  "S seed 3 play 23 pass playAction": {
+   "json": "2b22f1cfb565ad4b",
+   "ext": false
+  },
+  "S seed 3 play 29 run qbSneak": {
+   "json": "0ecd165de70e0650",
+   "ext": true
+  },
+  "S seed 3 play 30 run outsideRun": {
+   "json": "fb17d740c5e04556",
+   "ext": false
+  },
+  "S seed 3 play 31 run outsideRun": {
+   "json": "4d6bf045ff28afaa",
+   "ext": true
+  },
+  "S seed 3 play 32 run outsideRun": {
+   "json": "315c363d2e968927",
+   "ext": true
+  },
+  "S seed 3 play 33 run outsideRun": {
+   "json": "ba199b7039890f17",
+   "ext": false
+  },
+  "S seed 3 play 34 pass shortPass": {
+   "json": "14cd152dc0e9e0ab",
+   "ext": false
+  },
+  "S seed 3 play 35 pass shortPass": {
+   "json": "dcaef5d553d1cc23",
+   "ext": false
+  },
+  "S seed 3 play 36 pass playAction": {
+   "json": "e64432282c68a25f",
+   "ext": true
+  },
+  "S seed 3 play 37 run insideRun": {
+   "json": "c9fe1ee1f446c2f5",
+   "ext": false
+  },
+  "S seed 3 play 41 pass playAction": {
+   "json": "fdb44e093ed9e16a",
+   "ext": false
+  },
+  "S seed 3 play 43 pass screenPass": {
+   "json": "8b516abb0ed760c6",
+   "ext": false
+  },
+  "S seed 3 play 45 run outsideRun": {
+   "json": "26739f4d383e0c7d",
+   "ext": false
+  },
+  "S seed 3 play 46 run outsideRun": {
+   "json": "32860cd7565b17b1",
+   "ext": false
+  },
+  "S seed 3 play 47 pass intermediatePass": {
+   "json": "12d387dd6f5dc56f",
+   "ext": false
+  },
+  "S seed 3 play 49 pass shortPass": {
+   "json": "e9fa9973a9c66a21",
+   "ext": false
+  },
+  "S seed 3 play 56 run outsideRun": {
+   "json": "032cfcb78823e29b",
+   "ext": false
+  },
+  "S seed 3 play 57 pass shortPass": {
+   "json": "570210d98a684770",
+   "ext": false
+  },
+  "S seed 3 play 58 run outsideRun": {
+   "json": "52987d800e4cce38",
+   "ext": false
+  },
+  "S seed 3 play 65 run insideRun": {
+   "json": "77b03a95b97e7d1a",
+   "ext": false
+  },
+  "S seed 3 play 66 pass screenPass": {
+   "json": "c6478dd267b3ea38",
+   "ext": false
+  },
+  "S seed 3 play 67 pass deepPass": {
+   "json": "bd93483be8b12be5",
+   "ext": false
+  },
+  "S seed 3 play 71 pass screenPass": {
+   "json": "c37509009123bc8b",
+   "ext": false
+  },
+  "S seed 3 play 75 pass shortPass": {
+   "json": "0759ec952779b0cd",
+   "ext": true
+  },
+  "S seed 3 play 76 pass screenPass": {
+   "json": "e4a890dc9eb4d6f6",
+   "ext": false
+  },
+  "S seed 3 play 77 pass shortPass": {
+   "json": "fe6f27637f95bb2e",
+   "ext": false
+  },
+  "S seed 3 play 78 run outsideRun": {
+   "json": "3dbeec8fcac24b43",
+   "ext": false
+  },
+  "S seed 3 play 79 run insideRun": {
+   "json": "4441a51ba9eff8e0",
+   "ext": true
+  },
+  "S seed 3 play 80 run insideRun": {
+   "json": "4a6cc793cc842e14",
+   "ext": false
+  },
+  "S seed 3 play 85 pass playAction": {
+   "json": "e7d0e0b74de5ce65",
+   "ext": false
+  },
+  "S seed 3 play 86 pass shortPass": {
+   "json": "ce3d94fe602a5374",
+   "ext": false
+  },
+  "S seed 3 play 87 pass shortPass": {
+   "json": "50fd3e2b802c2663",
+   "ext": false
+  },
+  "S seed 3 play 88 pass shortPass": {
+   "json": "dae62b8af10d0dc0",
+   "ext": true
+  },
+  "S seed 3 play 90 run outsideRun": {
+   "json": "8f7a55020c8b99b5",
+   "ext": false
+  },
+  "S seed 3 play 91 run outsideRun": {
+   "json": "c9ee609cf0b1635f",
+   "ext": false
+  },
+  "S seed 3 play 92 run outsideRun": {
+   "json": "763a5efad936fc23",
+   "ext": false
+  },
+  "S seed 3 play 93 run insideRun": {
+   "json": "eb2cec6a8ba9aaa9",
+   "ext": true
+  },
+  "S seed 3 play 94 run outsideRun": {
+   "json": "ad79d7bdbd032305",
+   "ext": false
+  },
+  "S seed 3 play 95 run outsideRun": {
+   "json": "3522ef28a5ccee8d",
+   "ext": false
+  },
+  "S seed 3 play 98 pass shortPass": {
+   "json": "37819a131c8d79d5",
+   "ext": true
+  },
+  "S seed 3 play 99 pass shortPass": {
+   "json": "4441235725caf492",
+   "ext": false
+  },
+  "S seed 3 play 100 pass shortPass": {
+   "json": "9ae74172b3eca78b",
+   "ext": false
+  },
+  "S seed 3 play 102 pass shortPass": {
+   "json": "76919cbc7a1f82ea",
+   "ext": false
+  },
+  "S seed 3 play 104 pass screenPass": {
+   "json": "64cea4691a382891",
+   "ext": false
+  },
+  "S seed 3 play 106 run outsideRun": {
+   "json": "61960b5d2c272ef2",
+   "ext": false
+  },
+  "S seed 3 play 109 run outsideRun": {
+   "json": "152ad02f5c930fdc",
+   "ext": false
+  },
+  "S seed 3 play 110 run outsideRun": {
+   "json": "393759ce96731839",
+   "ext": false
+  },
+  "S seed 3 play 111 run outsideRun": {
+   "json": "aa84915e3ac40f91",
+   "ext": false
+  },
+  "S seed 3 play 112 run insideRun": {
+   "json": "cf24272771dcc776",
+   "ext": false
+  },
+  "S seed 3 play 113 run outsideRun": {
+   "json": "63bafb9006a0c57c",
+   "ext": false
+  },
+  "S seed 3 play 114 pass screenPass": {
+   "json": "c98882ccb09e65f7",
+   "ext": true
+  },
+  "S seed 3 play 115 pass shortPass": {
+   "json": "a80c483f18a687be",
+   "ext": false
+  },
+  "S seed 3 play 116 pass screenPass": {
+   "json": "7614bb79655bf6b6",
+   "ext": false
+  },
+  "S seed 3 play 117 pass deepPass": {
+   "json": "3f3cc2969be7055e",
+   "ext": false
+  },
+  "S seed 3 play 118 pass playAction": {
+   "json": "8cdf9f24d73797c7",
+   "ext": false
+  },
+  "S seed 3 play 119 run outsideRun": {
+   "json": "7367a7bd0d3a252c",
+   "ext": false
+  },
+  "S seed 3 play 120 run insideRun": {
+   "json": "aab4578ad73c7c18",
+   "ext": false
+  },
+  "S seed 3 play 121 run insideRun": {
+   "json": "06ae0fb333fcfeb1",
+   "ext": false
+  },
+  "S seed 3 play 122 pass intermediatePass": {
+   "json": "7fcf7a2bcd40479d",
+   "ext": false
+  },
+  "S seed 3 play 125 pass shortPass": {
+   "json": "3de7fa1f28b7973e",
+   "ext": false
+  },
+  "S seed 3 play 130 run insideRun": {
+   "json": "69516b7b2f2b731a",
+   "ext": true
+  },
+  "S seed 3 play 131 run outsideRun": {
+   "json": "9cf424cea464df94",
+   "ext": false
+  },
+  "S seed 3 play 132 run outsideRun": {
+   "json": "b83d6e5b27dd6f61",
+   "ext": false
+  },
+  "S seed 3 play 133 run outsideRun": {
+   "json": "6a4b66d4bc75f22e",
+   "ext": false
+  },
+  "S seed 3 play 136 run outsideRun": {
+   "json": "93a820ec483fb15a",
+   "ext": true
+  },
+  "S seed 3 play 138 run qbSneak": {
+   "json": "92ce4a7430a25259",
+   "ext": true
+  },
+  "S seed 3 play 139 run qbSneak": {
+   "json": "3014f4b8431bb0e5",
+   "ext": true
+  },
+  "S seed 3 play 140 run outsideRun": {
+   "json": "beccf93ea92b8472",
+   "ext": false
+  },
+  "S seed 3 play 141 pass playAction": {
+   "json": "ab4ca146296ad9e7",
+   "ext": true
+  },
+  "S seed 3 play 142 run insideRun": {
+   "json": "4e3e94a78290490d",
+   "ext": true
+  },
+  "S seed 3 play 143 run outsideRun": {
+   "json": "079cad2b86bca009",
+   "ext": false
+  },
+  "S seed 3 play 144 pass shortPass": {
+   "json": "b72a7627de7b4c1e",
+   "ext": false
+  },
+  "S seed 3 play 147 run qbSneak": {
+   "json": "38d3a17634808559",
+   "ext": true
+  },
+  "S seed 3 play 148 run qbSneak": {
+   "json": "d8a045ad27e8fbc7",
+   "ext": true
+  },
+  "S seed 3 play 149 run qbSneak": {
+   "json": "f7dcc1f337ac7509",
+   "ext": true
+  },
+  "S seed 3 play 150 run outsideRun": {
+   "json": "cd5209be1adeef47",
+   "ext": true
+  },
+  "S seed 3 play 151 pass playAction": {
+   "json": "508ca377e3aedea3",
+   "ext": false
+  },
+  "S seed 3 play 152 run outsideRun": {
+   "json": "9747076941eb367b",
+   "ext": false
+  },
+  "S seed 3 play 159 run outsideRun": {
+   "json": "8aa52819e9983caa",
+   "ext": false
+  },
+  "S seed 3 play 160 run outsideRun": {
+   "json": "81bc75a4e0660821",
+   "ext": true
+  },
+  "S seed 3 play 161 run insideRun": {
+   "json": "9008aa31071b350d",
+   "ext": false
+  },
+  "S seed 3 play 162 run insideRun": {
+   "json": "3efadc9cac6e80f9",
+   "ext": false
+  },
+  "S seed 3 play 163 pass deepPass": {
+   "json": "e57d37a37dbeb059",
+   "ext": false
+  },
+  "S seed 3 play 168 pass playAction": {
+   "json": "e6c09dd08b521261",
+   "ext": true
+  },
+  "S seed 3 play 169 run insideRun": {
+   "json": "3815801be5e9c07e",
+   "ext": false
+  },
+  "S seed 3 play 170 run outsideRun": {
+   "json": "33f9525968609e48",
+   "ext": false
+  },
+  "S seed 4 play 7 pass intermediatePass": {
+   "json": "6759199bf6b1c076",
+   "ext": false
+  },
+  "S seed 4 play 8 pass shortPass": {
+   "json": "9ee840851309779d",
+   "ext": false
+  },
+  "S seed 4 play 9 pass intermediatePass": {
+   "json": "b76be4e10dbc05a2",
+   "ext": false
+  },
+  "S seed 4 play 13 run qbSneak": {
+   "json": "7791a65711e86a18",
+   "ext": true
+  },
+  "S seed 4 play 14 run outsideRun": {
+   "json": "3d5e349f706fe0bb",
+   "ext": false
+  },
+  "S seed 4 play 16 pass shortPass": {
+   "json": "27f49b9a90173647",
+   "ext": false
+  },
+  "S seed 4 play 17 pass playAction": {
+   "json": "f139577f253363ce",
+   "ext": false
+  },
+  "S seed 4 play 18 run insideRun": {
+   "json": "d6117e7466f943c2",
+   "ext": false
+  },
+  "S seed 4 play 19 pass screenPass": {
+   "json": "27b771febf6a31c9",
+   "ext": false
+  },
+  "S seed 4 play 20 pass shortPass": {
+   "json": "04bd934d862b6d00",
+   "ext": false
+  },
+  "S seed 4 play 22 run insideRun": {
+   "json": "0d0f4f2e74a3db2c",
+   "ext": false
+  },
+  "S seed 4 play 23 run insideRun": {
+   "json": "26d4f955d5777182",
+   "ext": true
+  },
+  "S seed 4 play 24 pass playAction": {
+   "json": "f881ce7dec57c763",
+   "ext": false
+  },
+  "S seed 4 play 25 run insideRun": {
+   "json": "81c75ecb5913174b",
+   "ext": false
+  },
+  "S seed 4 play 26 run insideRun": {
+   "json": "61427c5657245c18",
+   "ext": false
+  },
+  "S seed 4 play 28 run outsideRun": {
+   "json": "88c47439dcf0a748",
+   "ext": false
+  },
+  "S seed 4 play 32 pass screenPass": {
+   "json": "098cded4688e2251",
+   "ext": false
+  },
+  "S seed 4 play 33 pass screenPass": {
+   "json": "a7027ccd49a39269",
+   "ext": false
+  },
+  "S seed 4 play 34 run insideRun": {
+   "json": "41f532a406839d02",
+   "ext": false
+  },
+  "S seed 4 play 35 run insideRun": {
+   "json": "277ac62e93a90598",
+   "ext": true
+  },
+  "S seed 4 play 36 pass screenPass": {
+   "json": "1da818e66e4b82de",
+   "ext": true
+  },
+  "S seed 4 play 37 run outsideRun": {
+   "json": "901f81229b7a4c42",
+   "ext": false
+  },
+  "S seed 4 play 40 pass playAction": {
+   "json": "92977b6a83bf11ee",
+   "ext": true
+  },
+  "S seed 4 play 42 run outsideRun": {
+   "json": "9505c68307c23163",
+   "ext": false
+  },
+  "S seed 4 play 43 run outsideRun": {
+   "json": "a669d9c46af83402",
+   "ext": false
+  },
+  "S seed 4 play 44 run outsideRun": {
+   "json": "3fa3b0cbed56e291",
+   "ext": false
+  },
+  "S seed 4 play 46 run qbSneak": {
+   "json": "8af0b44ce42c6a0b",
+   "ext": false
+  },
+  "S seed 4 play 52 pass deepPass": {
+   "json": "44761b5adc0ec1ed",
+   "ext": false
+  },
+  "S seed 4 play 53 pass playAction": {
+   "json": "1aa93dda257b4eb2",
+   "ext": false
+  },
+  "S seed 4 play 54 pass shortPass": {
+   "json": "dbe64ce6e12902ae",
+   "ext": false
+  },
+  "S seed 4 play 55 run outsideRun": {
+   "json": "73ea7d7ada88f9c8",
+   "ext": false
+  },
+  "S seed 4 play 56 pass playAction": {
+   "json": "6907098242cb8748",
+   "ext": true
+  },
+  "S seed 4 play 57 pass shortPass": {
+   "json": "64983026800b62de",
+   "ext": false
+  },
+  "S seed 4 play 64 run outsideRun": {
+   "json": "9410755f9bd5510d",
+   "ext": false
+  },
+  "S seed 4 play 65 pass playAction": {
+   "json": "91bd910b1cf3d69f",
+   "ext": true
+  },
+  "S seed 4 play 67 pass deepPass": {
+   "json": "66638a7ead0a715a",
+   "ext": false
+  },
+  "S seed 4 play 69 pass deepPass": {
+   "json": "9d3c2dc439c6f04d",
+   "ext": false
+  },
+  "S seed 4 play 70 pass playAction": {
+   "json": "8759f76d50612bec",
+   "ext": true
+  },
+  "S seed 4 play 71 run outsideRun": {
+   "json": "69aa2c910c2a270d",
+   "ext": true
+  },
+  "S seed 4 play 72 run outsideRun": {
+   "json": "e67ec31de1003a4e",
+   "ext": false
+  },
+  "S seed 4 play 73 pass screenPass": {
+   "json": "c34f86faef622c58",
+   "ext": false
+  },
+  "S seed 4 play 74 run insideRun": {
+   "json": "8353833c59dd3802",
+   "ext": false
+  },
+  "S seed 4 play 75 pass playAction": {
+   "json": "56bf723ebe4eeeb5",
+   "ext": false
+  },
+  "S seed 4 play 76 pass shortPass": {
+   "json": "ef0487615b45d517",
+   "ext": false
+  },
+  "S seed 4 play 77 run outsideRun": {
+   "json": "983aaa78e157b9af",
+   "ext": false
+  },
+  "S seed 4 play 78 run insideRun": {
+   "json": "50e845ebe7e6f387",
+   "ext": false
+  },
+  "S seed 4 play 79 pass shortPass": {
+   "json": "25cb3fd808aa7209",
+   "ext": false
+  },
+  "S seed 4 play 80 pass shortPass": {
+   "json": "8889d94d278cb320",
+   "ext": true
+  },
+  "S seed 4 play 82 run insideRun": {
+   "json": "87cf4a218236a217",
+   "ext": true
+  },
+  "S seed 4 play 83 run insideRun": {
+   "json": "07018224cf862b44",
+   "ext": false
+  },
+  "S seed 4 play 84 pass intermediatePass": {
+   "json": "96a0daf962ccd1b9",
+   "ext": false
+  },
+  "S seed 4 play 85 pass screenPass": {
+   "json": "e99fedcd1432a280",
+   "ext": true
+  },
+  "S seed 4 play 86 run insideRun": {
+   "json": "0f36dd0c0eccffad",
+   "ext": false
+  },
+  "S seed 4 play 87 pass shortPass": {
+   "json": "a35ed814cc2e5def",
+   "ext": true
+  },
+  "S seed 4 play 88 pass playAction": {
+   "json": "368feecdf9a2d0e3",
+   "ext": false
+  },
+  "S seed 4 play 90 pass intermediatePass": {
+   "json": "313ae946bd0643b9",
+   "ext": false
+  },
+  "S seed 4 play 91 pass deepPass": {
+   "json": "d80cc5c0f2f6f637",
+   "ext": true
+  },
+  "S seed 4 play 92 pass screenPass": {
+   "json": "104477ec0fa2e1f1",
+   "ext": false
+  },
+  "S seed 4 play 95 pass playAction": {
+   "json": "93d414fcba720330",
+   "ext": false
+  },
+  "S seed 4 play 97 pass deepPass": {
+   "json": "f09bde913e2292f7",
+   "ext": false
+  },
+  "S seed 4 play 100 run insideRun": {
+   "json": "e2cbe2c89f991e5e",
+   "ext": false
+  },
+  "S seed 4 play 101 run outsideRun": {
+   "json": "e0f1e6603da1b9c7",
+   "ext": false
+  },
+  "S seed 4 play 102 run insideRun": {
+   "json": "aa27e122626082bb",
+   "ext": true
+  },
+  "S seed 4 play 103 pass screenPass": {
+   "json": "31c7acc051cb6807",
+   "ext": false
+  },
+  "S seed 4 play 104 run outsideRun": {
+   "json": "ee819ae87a741c7d",
+   "ext": false
+  },
+  "S seed 4 play 105 run insideRun": {
+   "json": "2ec88c4f77632dea",
+   "ext": true
+  },
+  "S seed 4 play 106 run insideRun": {
+   "json": "9b81cd31ece87dcf",
+   "ext": false
+  },
+  "S seed 4 play 107 run outsideRun": {
+   "json": "a4d9847196e54c5e",
+   "ext": true
+  },
+  "S seed 4 play 109 pass screenPass": {
+   "json": "c85a9b5a33006064",
+   "ext": true
+  },
+  "S seed 4 play 110 run outsideRun": {
+   "json": "44fb3eb4a3638151",
+   "ext": true
+  },
+  "S seed 4 play 111 run insideRun": {
+   "json": "80907e8a4d13881d",
+   "ext": false
+  },
+  "S seed 4 play 112 pass shortPass": {
+   "json": "993d7f7b9766796e",
+   "ext": false
+  },
+  "S seed 4 play 115 run outsideRun": {
+   "json": "185163d777448b5f",
+   "ext": true
+  },
+  "S seed 4 play 116 pass intermediatePass": {
+   "json": "9cbedeb436bff648",
+   "ext": false
+  },
+  "S seed 4 play 117 pass intermediatePass": {
+   "json": "8b3d2cfa4685dcd6",
+   "ext": true
+  },
+  "S seed 4 play 118 pass screenPass": {
+   "json": "6570f81ae775cb5e",
+   "ext": false
+  },
+  "S seed 4 play 121 run insideRun": {
+   "json": "b67c58e60f6a65b5",
+   "ext": true
+  },
+  "S seed 4 play 122 pass playAction": {
+   "json": "47f248aa57890d90",
+   "ext": false
+  },
+  "S seed 4 play 123 run insideRun": {
+   "json": "685d0f049d49131b",
+   "ext": true
+  },
+  "S seed 4 play 124 pass shortPass": {
+   "json": "329ae2208616cfba",
+   "ext": false
+  },
+  "S seed 4 play 125 pass playAction": {
+   "json": "bb10ad0441c0a068",
+   "ext": false
+  },
+  "S seed 4 play 126 run outsideRun": {
+   "json": "4d065e5d0bf13021",
+   "ext": false
+  },
+  "S seed 4 play 127 run insideRun": {
+   "json": "afb36552fcdea9e2",
+   "ext": false
+  },
+  "S seed 4 play 128 pass shortPass": {
+   "json": "74b9f2f9bd468511",
+   "ext": false
+  },
+  "S seed 4 play 129 run insideRun": {
+   "json": "105eaa104cee6629",
+   "ext": false
+  },
+  "S seed 4 play 132 run outsideRun": {
+   "json": "bf8dd713ff3766ee",
+   "ext": false
+  },
+  "S seed 4 play 133 pass deepPass": {
+   "json": "557be2193db8c5ba",
+   "ext": false
+  },
+  "S seed 4 play 134 pass deepPass": {
+   "json": "09e3a5732b971950",
+   "ext": false
+  },
+  "S seed 4 play 135 pass deepPass": {
+   "json": "48d82076aca42859",
+   "ext": false
+  },
+  "S seed 4 play 138 run outsideRun": {
+   "json": "6440f9aa3a50c543",
+   "ext": false
+  },
+  "S seed 4 play 139 run insideRun": {
+   "json": "e1247e16fd5cff13",
+   "ext": true
+  },
+  "S seed 4 play 140 run insideRun": {
+   "json": "226c0fd7f3838a80",
+   "ext": true
+  },
+  "S seed 4 play 146 run insideRun": {
+   "json": "4a60ea20733161b5",
+   "ext": true
+  },
+  "S seed 4 play 147 run insideRun": {
+   "json": "fcb97aa6bbbf4cb0",
+   "ext": false
+  },
+  "S seed 4 play 148 run insideRun": {
+   "json": "41576d9d32f8405e",
+   "ext": false
+  },
+  "S seed 4 play 149 pass shortPass": {
+   "json": "1d38b4068a976b4e",
+   "ext": false
+  },
+  "S seed 5 play 6 run insideRun": {
+   "json": "ec7f5279d768432d",
+   "ext": true
+  },
+  "S seed 5 play 7 pass playAction": {
+   "json": "e0868c52ffc6a104",
+   "ext": false
+  },
+  "S seed 5 play 8 run insideRun": {
+   "json": "fd3b3b8c0919aede",
+   "ext": true
+  },
+  "S seed 5 play 9 pass shortPass": {
+   "json": "0ef9e5ecdeb28be7",
+   "ext": false
+  },
+  "S seed 5 play 13 run qbSneak": {
+   "json": "fc8b212baa70070c",
+   "ext": true
+  },
+  "S seed 5 play 14 run outsideRun": {
+   "json": "5b69a3074338c5f4",
+   "ext": false
+  },
+  "S seed 5 play 18 pass screenPass": {
+   "json": "a7b7a78c12694220",
+   "ext": false
+  },
+  "S seed 5 play 20 pass intermediatePass": {
+   "json": "1fa1427dd87f8275",
+   "ext": false
+  },
+  "S seed 5 play 21 pass shortPass": {
+   "json": "59f8382fd0c92ce9",
+   "ext": true
+  },
+  "S seed 5 play 22 run insideRun": {
+   "json": "cfede0d6d68f53b3",
+   "ext": true
+  },
+  "S seed 5 play 25 run insideRun": {
+   "json": "cbd5f982740400c4",
+   "ext": false
+  },
+  "S seed 5 play 27 run insideRun": {
+   "json": "a2caae3bf610cec7",
+   "ext": false
+  },
+  "S seed 5 play 28 run outsideRun": {
+   "json": "8b9cc5264d82cd18",
+   "ext": true
+  },
+  "S seed 5 play 29 run insideRun": {
+   "json": "ec9b7210945fdaa4",
+   "ext": false
+  },
+  "S seed 5 play 30 run outsideRun": {
+   "json": "c82f32e97f6057fb",
+   "ext": true
+  },
+  "S seed 5 play 31 run outsideRun": {
+   "json": "0ed351420abcc2b9",
+   "ext": false
+  },
+  "S seed 5 play 32 run insideRun": {
+   "json": "6542818aa7ee0398",
+   "ext": false
+  },
+  "S seed 5 play 33 run insideRun": {
+   "json": "3731aa273617e1f2",
+   "ext": true
+  },
+  "S seed 5 play 34 run insideRun": {
+   "json": "fa76304efc0c3432",
+   "ext": false
+  },
+  "S seed 5 play 35 pass shortPass": {
+   "json": "0104ba2c9fc1a276",
+   "ext": true
+  },
+  "S seed 5 play 36 pass playAction": {
+   "json": "4ddca231ab74d4b1",
+   "ext": false
+  },
+  "S seed 5 play 39 pass playAction": {
+   "json": "7b2bbff9c43a3a10",
+   "ext": true
+  },
+  "S seed 5 play 40 run insideRun": {
+   "json": "149ebcf6f20bd20a",
+   "ext": false
+  },
+  "S seed 5 play 41 run insideRun": {
+   "json": "2ff32a3e634a7ebe",
+   "ext": true
+  },
+  "S seed 5 play 42 run insideRun": {
+   "json": "58d56bfc2a56e9be",
+   "ext": false
+  },
+  "S seed 5 play 45 pass playAction": {
+   "json": "ccd88c6f3763083e",
+   "ext": true
+  },
+  "S seed 5 play 46 pass intermediatePass": {
+   "json": "49809cdb1f2aca10",
+   "ext": false
+  },
+  "S seed 5 play 51 run outsideRun": {
+   "json": "ec8618510bae758e",
+   "ext": false
+  },
+  "S seed 5 play 52 pass shortPass": {
+   "json": "4934f0741855329e",
+   "ext": false
+  },
+  "S seed 5 play 53 pass playAction": {
+   "json": "0db44b99aee9b755",
+   "ext": false
+  },
+  "S seed 5 play 54 pass intermediatePass": {
+   "json": "ea23dead559e4d8c",
+   "ext": false
+  },
+  "S seed 5 play 61 run qbSneak": {
+   "json": "f5323c3851b427d0",
+   "ext": true
+  },
+  "S seed 5 play 62 run outsideRun": {
+   "json": "a33332497d36ada3",
+   "ext": true
+  },
+  "S seed 5 play 63 pass screenPass": {
+   "json": "ff12cf058654ad94",
+   "ext": false
+  },
+  "S seed 5 play 68 pass playAction": {
+   "json": "8a07a263017e7737",
+   "ext": false
+  },
+  "S seed 5 play 69 run outsideRun": {
+   "json": "309268c41aae6292",
+   "ext": false
+  },
+  "S seed 5 play 70 run outsideRun": {
+   "json": "8f39c08af269806f",
+   "ext": false
+  },
+  "S seed 5 play 71 pass screenPass": {
+   "json": "8d842c182c8c6fc8",
+   "ext": false
+  },
+  "S seed 5 play 75 pass shortPass": {
+   "json": "556aea48b275fc74",
+   "ext": true
+  },
+  "S seed 5 play 76 pass playAction": {
+   "json": "bf9ec0671cf59bad",
+   "ext": false
+  },
+  "S seed 5 play 77 pass shortPass": {
+   "json": "57a7b7116be0ed27",
+   "ext": false
+  },
+  "S seed 5 play 80 pass playAction": {
+   "json": "399df8684c735e82",
+   "ext": false
+  },
+  "S seed 5 play 84 pass playAction": {
+   "json": "2c0e67e0092f15f7",
+   "ext": false
+  },
+  "S seed 5 play 85 pass deepPass": {
+   "json": "23a19e965fba624b",
+   "ext": false
+  },
+  "S seed 5 play 86 pass screenPass": {
+   "json": "596999d265b4b72b",
+   "ext": false
+  },
+  "S seed 5 play 87 run insideRun": {
+   "json": "04f97fd676e5a81a",
+   "ext": true
+  },
+  "S seed 5 play 90 pass deepPass": {
+   "json": "92564d69b5fa18e3",
+   "ext": false
+  },
+  "S seed 5 play 91 run outsideRun": {
+   "json": "957ef4a9f61b3115",
+   "ext": false
+  },
+  "S seed 5 play 99 pass playAction": {
+   "json": "c74f34f829a03154",
+   "ext": false
+  },
+  "S seed 5 play 101 pass intermediatePass": {
+   "json": "8bf5f6f0827d931f",
+   "ext": false
+  },
+  "S seed 5 play 103 run outsideRun": {
+   "json": "791f509a71aabccd",
+   "ext": true
+  },
+  "S seed 5 play 104 run outsideRun": {
+   "json": "04a9caffe4d70306",
+   "ext": false
+  },
+  "S seed 5 play 107 run qbSneak": {
+   "json": "397c73238db8d8c1",
+   "ext": true
+  },
+  "S seed 5 play 108 run qbSneak": {
+   "json": "6f918463bf42fda6",
+   "ext": false
+  },
+  "S seed 5 play 111 run outsideRun": {
+   "json": "6ca6489d5442e369",
+   "ext": false
+  },
+  "S seed 5 play 113 pass shortPass": {
+   "json": "9a4cbca1212c2998",
+   "ext": false
+  },
+  "S seed 5 play 115 pass deepPass": {
+   "json": "47eb931b6556386d",
+   "ext": false
+  },
+  "S seed 5 play 116 pass screenPass": {
+   "json": "258d72deeb34c68a",
+   "ext": false
+  },
+  "S seed 5 play 119 run outsideRun": {
+   "json": "8cb0e63b047e0ed7",
+   "ext": true
+  },
+  "S seed 5 play 120 pass screenPass": {
+   "json": "62d2924c0b07b921",
+   "ext": true
+  },
+  "S seed 5 play 121 pass intermediatePass": {
+   "json": "c33c2eb20931522f",
+   "ext": false
+  },
+  "S seed 5 play 126 pass shortPass": {
+   "json": "9596b089a888d30e",
+   "ext": false
+  },
+  "S seed 5 play 127 pass intermediatePass": {
+   "json": "35a3f61047b76033",
+   "ext": false
+  },
+  "S seed 5 play 130 run outsideRun": {
+   "json": "6d3382f02b17acaa",
+   "ext": false
+  },
+  "S seed 5 play 132 run outsideRun": {
+   "json": "3203164db21296c4",
+   "ext": true
+  },
+  "S seed 5 play 133 pass intermediatePass": {
+   "json": "c4879f24dd852fc9",
+   "ext": false
+  },
+  "S seed 5 play 134 pass screenPass": {
+   "json": "b3139913eb776b49",
+   "ext": false
+  },
+  "S seed 5 play 135 run outsideRun": {
+   "json": "fbcb38c7ac7de212",
+   "ext": true
+  },
+  "S seed 5 play 136 pass intermediatePass": {
+   "json": "30826ad1594f2e46",
+   "ext": false
+  },
+  "S seed 5 play 137 pass playAction": {
+   "json": "1b2849a7d3f1966a",
+   "ext": false
+  },
+  "S seed 5 play 140 run qbSneak": {
+   "json": "c464787842efa4b4",
+   "ext": false
+  },
+  "S seed 5 play 144 run outsideRun": {
+   "json": "d77b3fc1b7af62eb",
+   "ext": false
+  },
+  "S seed 5 play 145 run insideRun": {
+   "json": "03cbdce6bc28ff5a",
+   "ext": true
+  },
+  "S seed 5 play 146 run outsideRun": {
+   "json": "b0da9a53a38ef8bd",
+   "ext": true
+  },
+  "S seed 5 play 147 pass shortPass": {
+   "json": "359198a5cfca4066",
+   "ext": false
+  },
+  "S seed 5 play 148 run insideRun": {
+   "json": "9a8d5b3c6a86c6de",
+   "ext": false
+  },
+  "S seed 5 play 149 run insideRun": {
+   "json": "8529c68bb6e2a79c",
+   "ext": true
+  },
+  "S seed 5 play 150 pass deepPass": {
+   "json": "9e7bb229bb73e18c",
+   "ext": false
+  },
+  "S seed 5 play 151 run insideRun": {
+   "json": "c053a7f6f883fbd8",
+   "ext": false
+  },
+  "S seed 5 play 154 run insideRun": {
+   "json": "dc96dc2620251947",
+   "ext": false
+  },
+  "S seed 5 play 157 run insideRun": {
+   "json": "a9a54d6af1b3ead6",
+   "ext": false
+  },
+  "S seed 5 play 158 pass playAction": {
+   "json": "7fcee72701595493",
+   "ext": false
+  },
+  "S seed 5 play 160 pass shortPass": {
+   "json": "c202e076f8991df7",
+   "ext": false
+  },
+  "S seed 5 play 161 run outsideRun": {
+   "json": "ce05b3af41e844e5",
+   "ext": true
+  },
+  "S seed 5 play 162 pass shortPass": {
+   "json": "96b594d29eebea8d",
+   "ext": false
+  },
+  "S seed 5 play 163 run insideRun": {
+   "json": "ae2f5ea9452d54c7",
+   "ext": false
+  },
+  "S seed 5 play 164 run insideRun": {
+   "json": "87f2595cd98b396a",
+   "ext": true
+  },
+  "S seed 5 play 165 pass shortPass": {
+   "json": "5cfb524d8d7684b8",
+   "ext": false
+  },
+  "S seed 5 play 169 run insideRun": {
+   "json": "5d54e0af524984e9",
+   "ext": false
+  },
+  "S seed 5 play 170 run insideRun": {
+   "json": "aaa0b999e1d2bffa",
+   "ext": false
+  },
+  "S seed 5 play 171 run outsideRun": {
+   "json": "0cd2fdcc1da7a19b",
+   "ext": false
+  },
+  "S seed 5 play 172 run insideRun": {
+   "json": "83f0b32f8a43c607",
+   "ext": true
+  },
+  "S seed 5 play 173 run insideRun": {
+   "json": "e2a6372563995800",
+   "ext": true
+  },
+  "S seed 5 play 174 run insideRun": {
+   "json": "c1739f92fb7c1a6f",
+   "ext": true
+  },
+  "S seed 5 play 175 run insideRun": {
+   "json": "f884cd885076ba21",
+   "ext": true
+  },
+  "S seed 6 play 5 pass deepPass": {
+   "json": "11a63a9d5ff224fb",
+   "ext": true
+  },
+  "S seed 6 play 9 pass shortPass": {
+   "json": "1038aac8fe15fd88",
+   "ext": false
+  },
+  "S seed 6 play 10 pass playAction": {
+   "json": "30c78fa66625a060",
+   "ext": false
+  },
+  "S seed 6 play 11 pass playAction": {
+   "json": "1cf466643abc55d1",
+   "ext": false
+  },
+  "S seed 6 play 12 run outsideRun": {
+   "json": "5cf2e6dc6642354d",
+   "ext": false
+  },
+  "S seed 6 play 13 run insideRun": {
+   "json": "e52eeb6039004acd",
+   "ext": false
+  },
+  "S seed 6 play 14 pass shortPass": {
+   "json": "848552cc299bf314",
+   "ext": false
+  },
+  "S seed 6 play 15 run insideRun": {
+   "json": "f376eef1c36c0429",
+   "ext": true
+  },
+  "S seed 6 play 16 run insideRun": {
+   "json": "5a17ec47e83ced56",
+   "ext": false
+  },
+  "S seed 6 play 17 run outsideRun": {
+   "json": "f862f77089e44873",
+   "ext": true
+  },
+  "S seed 6 play 18 pass shortPass": {
+   "json": "154dab0e0c2b68a5",
+   "ext": false
+  },
+  "S seed 6 play 22 run insideRun": {
+   "json": "cb9c00f8a0d7f02a",
+   "ext": false
+  },
+  "S seed 6 play 23 pass playAction": {
+   "json": "cb9648e2c73bcfc2",
+   "ext": false
+  },
+  "S seed 6 play 24 pass deepPass": {
+   "json": "0476a091f9cc8e77",
+   "ext": false
+  },
+  "S seed 6 play 25 pass shortPass": {
+   "json": "e4bf006676922458",
+   "ext": false
+  },
+  "S seed 6 play 26 run outsideRun": {
+   "json": "87e7928cf6df57de",
+   "ext": false
+  },
+  "S seed 6 play 27 pass shortPass": {
+   "json": "01195b23ed90546b",
+   "ext": true
+  },
+  "S seed 6 play 28 pass screenPass": {
+   "json": "9cdcfc22a56ac45a",
+   "ext": true
+  },
+  "S seed 6 play 31 pass screenPass": {
+   "json": "ba983ba9084487df",
+   "ext": true
+  },
+  "S seed 6 play 32 pass screenPass": {
+   "json": "fd7140705907a50d",
+   "ext": false
+  },
+  "S seed 6 play 33 run insideRun": {
+   "json": "2bfbe9da5acc3abd",
+   "ext": false
+  },
+  "S seed 6 play 34 run insideRun": {
+   "json": "a18dc1e88308e14c",
+   "ext": false
+  },
+  "S seed 6 play 35 pass screenPass": {
+   "json": "891b01ee52b7b0de",
+   "ext": false
+  },
+  "S seed 6 play 36 run outsideRun": {
+   "json": "4c34a2c73758945e",
+   "ext": true
+  },
+  "S seed 6 play 37 pass intermediatePass": {
+   "json": "d2aa7e2f3faabb08",
+   "ext": true
+  },
+  "S seed 6 play 39 pass playAction": {
+   "json": "120e9511302d8246",
+   "ext": true
+  },
+  "S seed 6 play 40 pass playAction": {
+   "json": "94cd23a964abefe2",
+   "ext": false
+  },
+  "S seed 6 play 41 pass playAction": {
+   "json": "4ba4cd9d794238f4",
+   "ext": true
+  },
+  "S seed 6 play 44 run outsideRun": {
+   "json": "d6a2c9ce4f9a4a4f",
+   "ext": false
+  },
+  "S seed 6 play 45 run outsideRun": {
+   "json": "d0097bdc4ccde9c7",
+   "ext": false
+  },
+  "S seed 6 play 46 run insideRun": {
+   "json": "7496d07397051371",
+   "ext": false
+  },
+  "S seed 6 play 48 pass shortPass": {
+   "json": "d81ded0a85bf01ad",
+   "ext": false
+  },
+  "S seed 6 play 49 run insideRun": {
+   "json": "bfc319876dc68b62",
+   "ext": false
+  },
+  "S seed 6 play 50 pass intermediatePass": {
+   "json": "4ee09f7c7fecd055",
+   "ext": false
+  },
+  "S seed 6 play 51 run insideRun": {
+   "json": "bd4b0a64c593bd63",
+   "ext": false
+  },
+  "S seed 6 play 57 run insideRun": {
+   "json": "8a443d890de1a438",
+   "ext": false
+  },
+  "S seed 6 play 58 run insideRun": {
+   "json": "58c971f4ae544960",
+   "ext": true
+  },
+  "S seed 6 play 59 run outsideRun": {
+   "json": "cf7d0e2231428196",
+   "ext": false
+  },
+  "S seed 6 play 60 run insideRun": {
+   "json": "369c712df61bade1",
+   "ext": false
+  },
+  "S seed 6 play 61 pass deepPass": {
+   "json": "a3f4bc7b7e6b1876",
+   "ext": false
+  },
+  "S seed 6 play 62 run insideRun": {
+   "json": "1bc2092112b8db8f",
+   "ext": false
+  },
+  "S seed 6 play 63 pass intermediatePass": {
+   "json": "aa574d019ffe60cc",
+   "ext": false
+  },
+  "S seed 6 play 64 run outsideRun": {
+   "json": "be3f4b398de7589e",
+   "ext": false
+  },
+  "S seed 6 play 65 pass shortPass": {
+   "json": "1ef3f8d1517517a4",
+   "ext": false
+  },
+  "S seed 6 play 68 run insideRun": {
+   "json": "d172dbb811d17961",
+   "ext": false
+  },
+  "S seed 6 play 69 pass playAction": {
+   "json": "c3bb5f54ed02358c",
+   "ext": true
+  },
+  "S seed 6 play 70 run outsideRun": {
+   "json": "44b71dab3ba352e0",
+   "ext": true
+  },
+  "S seed 6 play 71 run outsideRun": {
+   "json": "6b1d8e37d00657e8",
+   "ext": false
+  },
+  "S seed 6 play 72 pass screenPass": {
+   "json": "aa32e8407d2f75f7",
+   "ext": false
+  },
+  "S seed 6 play 78 pass intermediatePass": {
+   "json": "719db7165ec0cdea",
+   "ext": true
+  },
+  "S seed 6 play 80 run outsideRun": {
+   "json": "92785a0afdf56c25",
+   "ext": true
+  },
+  "S seed 6 play 83 pass shortPass": {
+   "json": "3becaa6252dc5836",
+   "ext": false
+  },
+  "S seed 6 play 84 pass shortPass": {
+   "json": "134e73eaf3400cc2",
+   "ext": false
+  },
+  "S seed 6 play 86 pass playAction": {
+   "json": "f392c5e8dd1a1d5b",
+   "ext": true
+  },
+  "S seed 6 play 88 run insideRun": {
+   "json": "4e370f6a8cffbb2d",
+   "ext": true
+  },
+  "S seed 6 play 89 run outsideRun": {
+   "json": "1624b997c6fd24c0",
+   "ext": false
+  },
+  "S seed 6 play 90 pass shortPass": {
+   "json": "efc039fb3d231a8d",
+   "ext": false
+  },
+  "S seed 6 play 93 pass playAction": {
+   "json": "92a06617b12532d5",
+   "ext": false
+  },
+  "S seed 6 play 94 pass playAction": {
+   "json": "583f884d424ec9c1",
+   "ext": false
+  },
+  "S seed 6 play 96 run insideRun": {
+   "json": "8582eb26f57db66e",
+   "ext": false
+  },
+  "S seed 6 play 97 pass intermediatePass": {
+   "json": "60df7a433777dfc9",
+   "ext": false
+  },
+  "S seed 6 play 98 run qbSneak": {
+   "json": "938b2b048fb7a37d",
+   "ext": false
+  },
+  "S seed 6 play 99 run insideRun": {
+   "json": "ed3fd88c0ee08a61",
+   "ext": false
+  },
+  "S seed 6 play 100 run insideRun": {
+   "json": "d0f682d7d2f0dcc9",
+   "ext": false
+  },
+  "S seed 6 play 101 pass shortPass": {
+   "json": "21edc024eda92409",
+   "ext": false
+  },
+  "S seed 6 play 104 pass shortPass": {
+   "json": "62824a48182cc486",
+   "ext": false
+  },
+  "S seed 6 play 105 pass shortPass": {
+   "json": "df0eab87cb81fc29",
+   "ext": false
+  },
+  "S seed 6 play 113 pass shortPass": {
+   "json": "59561cdd2b2dda0d",
+   "ext": false
+  },
+  "S seed 6 play 117 pass screenPass": {
+   "json": "7eb3d688279d95f0",
+   "ext": false
+  },
+  "S seed 6 play 121 pass playAction": {
+   "json": "66b8bc63053737b9",
+   "ext": true
+  },
+  "S seed 6 play 122 run insideRun": {
+   "json": "3db0bb3edce69d88",
+   "ext": true
+  },
+  "S seed 6 play 123 pass shortPass": {
+   "json": "565ad32a1e5a4b9d",
+   "ext": false
+  },
+  "S seed 6 play 124 pass screenPass": {
+   "json": "4899c88363bc22c8",
+   "ext": false
+  },
+  "S seed 6 play 127 pass shortPass": {
+   "json": "db10c964b408196f",
+   "ext": true
+  },
+  "S seed 6 play 130 run insideRun": {
+   "json": "0605bb4441605e5a",
+   "ext": true
+  },
+  "S seed 6 play 131 run outsideRun": {
+   "json": "9dabbf0a2d6e4a6a",
+   "ext": false
+  },
+  "S seed 6 play 132 pass playAction": {
+   "json": "f5fca8839a917773",
+   "ext": false
+  },
+  "S seed 6 play 133 run insideRun": {
+   "json": "3086c9f4f1be920f",
+   "ext": false
+  },
+  "S seed 6 play 134 pass playAction": {
+   "json": "67be3757e6462890",
+   "ext": false
+  },
+  "S seed 6 play 137 pass shortPass": {
+   "json": "f068de40529d75d8",
+   "ext": true
+  },
+  "S seed 6 play 138 run insideRun": {
+   "json": "c2e6adb425ab2dfe",
+   "ext": false
+  },
+  "S seed 6 play 139 pass deepPass": {
+   "json": "c3ed5130b6770821",
+   "ext": false
+  },
+  "S seed 6 play 140 pass playAction": {
+   "json": "c34f4e054863bb11",
+   "ext": false
+  },
+  "S seed 6 play 141 run insideRun": {
+   "json": "fec33c863e0baa17",
+   "ext": true
+  },
+  "S seed 6 play 142 pass playAction": {
+   "json": "5fde2ea06b2cf89b",
+   "ext": false
+  },
+  "S seed 6 play 143 pass shortPass": {
+   "json": "1e2e56239494b4d9",
+   "ext": false
+  },
+  "S seed 6 play 144 pass playAction": {
+   "json": "c165ec1b09633aa9",
+   "ext": false
+  },
+  "S seed 6 play 145 pass shortPass": {
+   "json": "34959f34c16ef953",
+   "ext": false
+  },
+  "S seed 6 play 146 pass shortPass": {
+   "json": "02e9a03cebd615f6",
+   "ext": false
+  },
+  "S seed 6 play 151 pass playAction": {
+   "json": "0d398fe442e98253",
+   "ext": false
+  },
+  "S seed 6 play 152 run outsideRun": {
+   "json": "3228f3e993ccd01f",
+   "ext": false
+  },
+  "S seed 6 play 153 run insideRun": {
+   "json": "e3b807a36e923d37",
+   "ext": true
+  },
+  "S seed 6 play 154 run insideRun": {
+   "json": "b6cfa173c5e1e498",
+   "ext": false
+  },
+  "S seed 6 play 161 run insideRun": {
+   "json": "484a40e8f734a361",
+   "ext": false
+  },
+  "S seed 6 play 162 run insideRun": {
+   "json": "ef05342a2fd4f6b2",
+   "ext": false
+  },
+  "S seed 6 play 165 run insideRun": {
+   "json": "6e8497f80c009c1f",
+   "ext": true
+  },
+  "fixture COMPLETE, rated": {
+   "json": "203ee3eba085ab73",
+   "ext": false
+  },
+  "fixture COMPLETE, no ratings": {
+   "json": "e554bfa54c9ee57c",
+   "ext": false
+  },
+  "fixture INCOMPLETE, rated": {
+   "json": "a6006f439a744af9",
+   "ext": false
+  },
+  "fixture INCOMPLETE, no ratings": {
+   "json": "e07dc63a8364b9c1",
+   "ext": false
+  },
+  "fixture INTERCEPTION, rated": {
+   "json": "94e88b92a8d6c0a9",
+   "ext": false
+  },
+  "fixture INTERCEPTION, no ratings": {
+   "json": "679769c7954e4def",
+   "ext": false
+  },
+  "fixture RUN, rated": {
+   "json": "aa165295f03a83a0",
+   "ext": false
+  },
+  "fixture RUN, no ratings": {
+   "json": "01f763f304776b9c",
+   "ext": false
+  },
+  "fixture RUN_OUT_OF_BOUNDS, rated": {
+   "json": "5acb102c2962c8b7",
+   "ext": false
+  },
+  "fixture RUN_OUT_OF_BOUNDS, no ratings": {
+   "json": "40e332de1be2bdfa",
+   "ext": false
+  },
+  "fixture TOUCHDOWN, rated": {
+   "json": "5198ce55fa7eed13",
+   "ext": false
+  },
+  "fixture TOUCHDOWN, no ratings": {
+   "json": "eb087c31fda4643d",
+   "ext": false
+  },
+  "fixture SACK, rated": {
+   "json": "b86f79dc041c1c17",
+   "ext": false
+  },
+  "fixture SACK, no ratings": {
+   "json": "aa935348f52f3d17",
+   "ext": false
+  },
+  "fixture FUMBLE_LOST, rated": {
+   "json": "353b83f71ff8e884",
+   "ext": false
+  },
+  "fixture FUMBLE_LOST, no ratings": {
+   "json": "4b5d2821d1d1a0ef",
+   "ext": false
+  },
+  "fixture HOLDING_ON_RUN, rated": {
+   "json": "2c8c0287782a5cad",
+   "ext": false
+  },
+  "fixture HOLDING_ON_RUN, no ratings": {
+   "json": "eeaa4b0e3be060f9",
+   "ext": false
+  },
+  "fixture UNNAMED_COMPLETE, rated": {
+   "json": "1fc22706adb3d091",
+   "ext": false
+  },
+  "fixture UNNAMED_COMPLETE, no ratings": {
+   "json": "3f3990debc047453",
+   "ext": false
+  },
+  "fixture STANDOUT_RUN, rated": {
+   "json": "9ecab1f12081aabf",
+   "ext": false
+  },
+  "fixture STANDOUT_RUN, no ratings": {
+   "json": "55509f661939e9cd",
+   "ext": false
+  },
+  "fixture FAR_TACKLER, rated": {
+   "json": "c7dc52fd7bab3ada",
+   "ext": true
+  },
+  "fixture FAR_TACKLER, no ratings": {
+   "json": "0fb91afa484aaf46",
+   "ext": true
+  },
+  "fixture FAR_CB_RUN, rated": {
+   "json": "d759fbe23907baa3",
+   "ext": true
+  },
+  "fixture FAR_CB_RUN, no ratings": {
+   "json": "6871c4b068edc138",
+   "ext": true
+  },
+  "fixture FAR_CB_RUN_OTHER, rated": {
+   "json": "a8381a9040f4d31d",
+   "ext": false
+  },
+  "fixture FAR_CB_RUN_OTHER, no ratings": {
+   "json": "894f201ef183c803",
+   "ext": false
+  },
+  "fixture SHORT_RUN_S, rated": {
+   "json": "1862923198a8ad37",
+   "ext": true
+  },
+  "fixture SHORT_RUN_S, no ratings": {
+   "json": "2e186f96a7790624",
+   "ext": true
+  },
+  "fixture LOSS_RUN_CB, rated": {
+   "json": "bff7672a2e29cb11",
+   "ext": true
+  },
+  "fixture LOSS_RUN_CB, no ratings": {
+   "json": "c482f94f4c753d5d",
+   "ext": true
+  },
+  "fixture LONG_RUN_LB, rated": {
+   "json": "5a0828bbd137e75f",
+   "ext": false
+  },
+  "fixture LONG_RUN_LB, no ratings": {
+   "json": "4b00b3364492e7f2",
+   "ext": false
+  },
+  "fixture DL_RUN, rated": {
+   "json": "a5fb7c8183859dbf",
+   "ext": true
+  },
+  "fixture DL_RUN, no ratings": {
+   "json": "949c5042e7be0c2f",
+   "ext": true
+  },
+  "fixture DL_LONG_RUN, rated": {
+   "json": "2034ced05740f344",
+   "ext": true
+  },
+  "fixture DL_LONG_RUN, no ratings": {
+   "json": "6c268790d7226904",
+   "ext": true
+  },
+  "fixture SNEAK, rated": {
+   "json": "a66220014d232366",
+   "ext": false
+  },
+  "fixture SNEAK, no ratings": {
+   "json": "6e3223fb79c4386d",
+   "ext": false
+  },
+  "fixture SNEAK_FAR_S, rated": {
+   "json": "a2730f0e29e7ad95",
+   "ext": true
+  },
+  "fixture SNEAK_FAR_S, no ratings": {
+   "json": "2cd27bb283de3f35",
+   "ext": true
+  },
+  "fixture SCRAMBLE, rated": {
+   "json": "45064d9723ec0701",
+   "ext": true
+  },
+  "fixture SCRAMBLE, no ratings": {
+   "json": "38f8ae94a411ca84",
+   "ext": true
+  },
+  "fixture CATCH_AT_SPOT_CB1, rated": {
+   "json": "c869f2a04125c975",
+   "ext": true
+  },
+  "fixture CATCH_AT_SPOT_CB1, no ratings": {
+   "json": "d000579cc7e4ca70",
+   "ext": true
+  },
+  "fixture CATCH_AT_SPOT_CB2, rated": {
+   "json": "2ab13d2443712350",
+   "ext": true
+  },
+  "fixture CATCH_AT_SPOT_CB2, no ratings": {
+   "json": "3bfb08538fb838da",
+   "ext": true
+  },
+  "fixture SCREEN_DL, rated": {
+   "json": "ed7aa459717c2560",
+   "ext": true
+  },
+  "fixture SCREEN_DL, no ratings": {
+   "json": "9bb0a83bebae2c2a",
+   "ext": true
+  },
+  "fixture SCREEN_S, rated": {
+   "json": "801511f1baa73ec4",
+   "ext": false
+  },
+  "fixture SCREEN_S, no ratings": {
+   "json": "4381a2d5c6113623",
+   "ext": false
+  },
+  "fixture DEEP_LB, rated": {
+   "json": "2aa4e18749946aef",
+   "ext": true
+  },
+  "fixture DEEP_LB, no ratings": {
+   "json": "c6fcade9bb1294bf",
+   "ext": true
+  },
+  "fixture PLAY_ACTION_S, rated": {
+   "json": "b57efbbad42850e9",
+   "ext": false
+  },
+  "fixture PLAY_ACTION_S, no ratings": {
+   "json": "d69bb459bc9f4e74",
+   "ext": false
+  },
+  "fixture INT_RETURN_OL, rated": {
+   "json": "1109b6e42a44dc3b",
+   "ext": false
+  },
+  "fixture INT_RETURN_OL, no ratings": {
+   "json": "eac10dda4e6dc669",
+   "ext": false
+  },
+  "fixture INT_RETURN_RB, rated": {
+   "json": "73092b73adde31d3",
+   "ext": false
+  },
+  "fixture INT_RETURN_RB, no ratings": {
+   "json": "154a280617a011dc",
+   "ext": false
+  },
+  "fixture TWO_POINT_RUN, rated": {
+   "json": "6bd8638dd1aaa51e",
+   "ext": true
+  },
+  "fixture TWO_POINT_RUN, no ratings": {
+   "json": "b899b2f961815339",
+   "ext": false
+  },
+  "fixture TWO_POINT_PASS, rated": {
+   "json": "5984c101bf52cbe0",
+   "ext": true
+  },
+  "fixture TWO_POINT_PASS, no ratings": {
+   "json": "904285e3eb0b2b0c",
+   "ext": true
+  },
+  "fixture FUMBLE_RETURN, rated": {
+   "json": "46205bccf4278279",
+   "ext": false
+  },
+  "fixture FUMBLE_RETURN, no ratings": {
+   "json": "22d20de0a097dfb5",
+   "ext": false
+  },
+  "fixture STRIP_SACK_RETURN, rated": {
+   "json": "72b80b733f32fed3",
+   "ext": false
+  },
+  "fixture STRIP_SACK_RETURN, no ratings": {
+   "json": "75987b480c9d6daf",
+   "ext": false
+  }
+ }
+}

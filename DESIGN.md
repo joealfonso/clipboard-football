@@ -1,44 +1,216 @@
 # DESIGN.md: Clipboard Football
 
-Status: DRAFT, partly approved. Approved by Joseph on 2026-11-12: the paper field, team colors as HUD swatches only, the portrait field. Everything else is a draft until he signs off. Field sign-off also needs his look at a rendered screenshot (see "Still open").
+Status: APPROVED. Revision "Under the Lights" (art-director, 2026-11-20), written from Joseph's 2026-11-20 request, "take another run at the design language. improve it", and from eight screenshots of the running build (docs/screens/2026-11-20-*). Joseph approved it on 2026-11-27 with one amendment, all flat: nothing in the app is a CSS or canvas gradient (his words that day: "improve the aesthetics. remove gradients"). The build today is still the previous revision, "Prime Time", and is being brought in line. Build delta, near the end, lists what it must change. Amended 2026-11-29 (art-director) for the main menu, "From the Booth": Joseph picked mockup direction C that day, and the rules for it come from docs/specs/m2-main-menu-booth.md; he has not yet seen the built screen.
 
-## Vision
+This file holds the current rules only. What Joseph said, what each revision changed and why, and every replaced rule are in docs/DESIGN_HISTORY.md.
 
-A coach's clipboard come to life: ink X's and O's on a paper field, clean enough to read in a glance, nerdy enough to argue over on Monday. Detailed to the point of a sim without being one: every mark is a real player you can name, and nothing on screen is there for show.
+## The idea
 
-## Palette
+A night game, seen from the coach's booth.
 
-Flat colors only. Every color in the game comes from these tokens. Contrast ratios are WCAG 2.x, computed from the hex values.
+The window is the dark. The field is the one lit thing in it: deep green grass with mowing stripes you can see, bright white paint, end zones in team colors. On the grass the coach's diagram plays out in team colors: discs for the offense, X's for the defense, routes, the ball. Off the grass the same diagram is drawn in chalk white on the dark: on the play cards and beside each team's call. The main menu shows the field itself.
+
+Everything else gets out of the way. Words sit straight on the dark. Each screen has one sheet to choose from. Team color comes in flat, solid blocks. Gold is spent on two things only: where your cursor is and the line to gain.
+
+Three checks for any piece of work: lit field, loud facts, quiet chrome. The field is the brightest and richest thing on screen. The facts of the game (score, down, distance, spot, names, yardage) are big, in display caps. Anything that is neither the field nor a fact is quiet.
+
+## Principles
+
+1. The field is the only lit thing. Nothing else on a screen is green. No panel, card or bar is brighter or more saturated than the grass, except a solid team block.
+2. Color on the grass, chalk off it. The diagram (disc, X, route, ball) is the game's handwriting. On the field it is in team colors. On the main menu with no saved game there is no team, so the marks and paths are `color.line` over a `color.outlineDark` ring. Anywhere else it is `color.chalk` on the dark, with no team implied, except the side glyph, which names a team on purpose.
+3. On the grass, light is information and dark is ground. Paint, marks, lines and text are lighter than the grass. Anything that only tints the grass (stripes, the midfield name, coverage zones) is darker than the grass. Nothing may lighten the grass.
+4. Every color has one job. Green is ground. White is paint and text. Gold is the cursor off the field, and the line to gain and flags on it. Every other hue on screen is a team, flat and solid.
+5. Shape says the side, color says the team. A disc is offense and an X is defense, on every screen, for both teams. Color never says the side on its own.
+6. One sheet per screen. A screen has the stage, at most one sheet where you choose or read a group, and overlays that come and go. Text that can sit on the stage is not boxed. No surface sits inside another, except play card tiles and key hints.
+7. Three voices of type. Display caps for the facts of the game. Inter at 17 and 24 px for sentences you read. Inter at 13 and 15 px for help. `color.chalkSoft` is for help only.
+8. Every detail has a job you can say in one sentence. Detail is uneven on purpose: big calm shapes, a few sharp ones.
+9. Motion marks a change the engine made (a score, a down, a possession, a period) or moves you between screens. Nothing loops on a game screen, nothing moves while you read a menu, every moment can be skipped and has a still version, and input never waits.
+10. At most seven choices on a screen. The animation and the why line never show anything the engine did not decide.
+
+Fans read these without being taught, and they are welcome: a score bug, a yellow line to gain, a down and distance in big condensed numerals, a drive tracker, a team-colored touchdown banner. The appeal comes from those shared conventions, never from a real league's marks or a real network's graphics package.
+
+## How depth works
+
+Depth is spent where it earns something. Nothing outside this list.
+
+| Effect | Where | Job |
+|---|---|---|
+| Surface steps | Stage, sheet, overlay | Each level up is lighter, so the eye can tell the dark, the place you work and the thing floating over it |
+| Overlay shadow (`shadow.3`) | Overlays only | Says "this floats and will go away" |
+| Mark shadow (`shadow.mark`) | Under every mark and the ball | Lifts players off the grass so the eye finds them before the paint |
+| Chip shadow (`shadow.toast`) | Chips and moment banners over the field | Lifts a graphic off the play it sits over |
+| Carrier glow (`glow.carrier`) | The ball-carrier ring | Marks the one player with the ball |
+| Carrier trail (`fx.carrierTrail`) | Behind the ball carrier in the live play | Shows where the ball is heading at speed |
+| Team block | Bug plates, banners, face-off halves, end zones, card headers | Puts a team's color where the eye looks for "who": flat and solid, never a tint or a gradient |
+
+Limits: no gradient of any kind (No gradients, below), no backdrop blur, no sheen, no shadow on anything that sits on the stage, no glow but the carrier's. The stage is one flat color and the grass is two flat stripes. Every contrast figure in this file is taken at the worst pixel of any translucency under it.
+
+## Tokens
+
+Every color, size and timing the app uses comes from here. TS values live in `packages/app/src/ui/tokens.ts`, CSS custom properties in `:root` of `packages/app/src/styles.css`, mirrored. CSS names are the token name in kebab case (`color.surfaceRaised` is `--surface-raised`). Canvas code reads the TS tokens, never a literal.
+
+### Color: stage and surfaces
+
+Three levels and one well. Say which one a new component is before you draw it.
+
+| Level | Token | Value | What it is for |
+|---|---|---|---|
+| Stage | `color.bg` | #0A0D14 | The dark behind everything, one flat fill on the full window, every screen, both modes. Words, the legend, the situation line, the last play and the play rail sit straight on it |
+| Sheet | `color.surface` | #1E2638 | The one place on a screen where you choose or read a group: the call sheet, a settings group, a table. Opaque. Also the bug's game and down segments |
+| Overlay | `color.overlay` | #263046 | Anything that floats over the field or over a sheet and goes away: the player card, the pause, details, box score and log sheets. Opaque, with `color.hairlineStrong` and `shadow.3` |
+| Well | `color.scoreBox` | #06080D | The darkest, recessed surface, for the biggest numbers: score boxes, the VS disc, the "You" tag |
+
+| Token | Value | Use |
+|---|---|---|
+| `color.surfaceRaised` | rgba(255, 255, 255, 0.06) | Key hints, the tempo tag, play card tiles at rest |
+| `color.select` | rgba(255, 255, 255, 0.10) | Fill of the selected row or card, on any level |
+| `color.hairline` | rgba(255, 255, 255, 0.08) | 1 px edge of a sheet and of the board, dividers |
+| `color.hairlineStrong` | rgba(255, 255, 255, 0.14) | 1 px edge of an overlay and of the bug |
+| `color.track` | rgba(255, 255, 255, 0.12) | Rating, tape and tracker tracks. Decorative, the value is always printed |
+| `color.bannerStrip` | rgba(30, 38, 56, 0.96) | Sub line strip under a moment banner (`color.surface` at 0.96) |
+| `color.driveBand` | the fill of the team with the ball, solid | Drive tracker: the bar from where this drive started to the ball |
+
+### Color: text and accent
 
 | Token | Hex | Use |
 |---|---|---|
-| `color.paper` | #F5F2E8 | Field surface, side column, menu and card backgrounds |
-| `color.paperShade` | #E6E0CF | End zones, selected or hovered menu row, rating bar track |
-| `color.ink` | #22272B | Main text, field boundary, goal lines, goal posts, scrimmage and first-down lines, ball-carrier ring, outline of signal markers on paper |
-| `color.inkSoft` | #5C6368 | Secondary text, labels, dimmed menu rows, calls line, rating bar fill |
-| `color.line` | #7E837A | Yard lines, yard numbers |
-| `color.hash` | #B9B5A8 | Hash marks only (not text) |
-| `color.offense` | #005A96 | Offense marks, their jersey numbers, routes |
-| `color.defense` | #A84300 | Defense marks, their jersey numbers, paths |
-| `color.ball` | #7A4A1E | Ball and ball path |
-| `color.panel` | #1F2A30 | Top bar |
-| `color.chalk` | #F5F2E8 | Text on panel |
-| `color.chalkSoft` | #A9B3B8 | Secondary text on panel, swatch outline |
-| `color.signal` | #F2B33D | Key state: possession dot, clock under 2:00, flag and challenge markers |
+| `color.chalk` | #F5F2E8 | Text on every dark surface, diagrams off the field, the focus ring |
+| `color.chalkSoft` | #A9B3B8 | Help only: section labels, key names, notes, reasons a row is off, clock state. Also diagrams on play cards at rest |
+| `color.gold` | #FFCB3D | The cursor: the accent bar and key hint of the selected row or card, and the main menu accent bar. Nothing else |
+| `color.signal` | #FFCB3D | Game state: the first-down line (field, board, tracker), the possession glyph, the clock under 2:00, flag and challenge markers, the first-down flash and chip, the big-play chip's accent bar. Same hex as gold, its own token for its role. Never a banner's fill: banners are team color |
+| `color.ink` | #22272B | Text on gold and on signal |
 
-Offense vs defense pair: blue and orange-brown, darkened from the Okabe-Ito colorblind-safe set (blue #0072B2, vermillion #D55E00). Their luminance is close (1.19:1), so color is never the only cue: offense is always O, defense is always X. A grayscale screenshot must still read.
+Team fills, outlines and end zone colors are used as flat solid blocks. Text on a team block is always in the slot's outline color (`color.line` on dark tier, `color.outlineDark` on light tier). A team block next to any dark surface always carries the inset ring from Contrast checks, because black and purple fills vanish against the dark without it.
 
-Offense blue and defense orange-brown are the same for both teams, every game, on every screen. Team colors never touch marks, paths, the field or end zones (see HUD, team swatches).
+### Color: field
 
-Contrast checks (text needs 4.5:1, large text and non-text marks and lines need 3:1):
+| Token | Value | Use |
+|---|---|---|
+| `color.turf` | #16461D | Dark mowing stripe, the bands starting at each goal line |
+| `color.turfStripe` | #1A5422 | Light mowing stripe. 1.21 against `turf`: bands you can see without them shouting |
+| `color.sideline` | #16461D | Out-of-bounds margin. Same hex as `turf`, its own token for skins |
+| `color.line` | #F5F7F2 | All white paint, the ball outline, the white ring of dark-tier marks, text on tags |
+| `color.hash` | #D5E0D2 | Hash marks |
+| `color.los` | #F5F7F2 | Line of scrimmage core, on the field and the board. Same hex as `line`, its own token for its role. Always cased in `color.outlineDark` |
+| `color.outlineDark` | #0A0D0B | The dark ring of light-tier marks, the casing of both lines, the flag marker and first-down chip outlines. An edge, never the part that carries a mark on grass |
+| `color.ball` | #7A4A1E | The ball |
+| `color.tag` | rgba(7, 12, 22, 0.78) | Pill behind every piece of on-field text except yard numbers and end zone names |
+| `color.midfieldPaint` | rgba(0, 0, 0, 0.28) | The midfield home wordmark, mown in darker than the grass |
+| `color.zoneFill` | rgba(0, 0, 0, 0.22) | Fill of coverage zones and depth bands in pre-snap art |
+| `color.trail` | rgba(245, 247, 242, 0.45) | Flat fill of the carrier trail, the same alpha from the carrier to the tail |
 
-- ink on paper 13.5, on end zone 11.4. inkSoft on paper 5.5, on end zone 4.6.
-- offense on paper 6.5, on end zone 5.5. defense on paper 5.4, on end zone 4.6.
-- ball on paper 6.6. line on paper 3.5: passes as a line, and yard numbers pass only because they are large text (24 px or more, see Field).
-- chalk on panel 13.1, chalkSoft on panel 6.9, signal on panel 7.9.
-- signal on paper 1.7: FAILS 3:1. So any `color.signal` marker on the field or a paper panel gets a 2 px `color.ink` outline (ink against signal 8.1) and a text label. Signal is never used as text on paper.
+### No gradients
 
-### Colorblind simulation (done 2026-11-12)
+Nothing in the app is a gradient. No CSS `linear-gradient`, `radial-gradient` or `conic-gradient` (or their `repeating-` forms) anywhere, including `background`, `background-image`, `border-image` and `mask-image`. No canvas `createLinearGradient`, `createRadialGradient` or `createConicGradient`. Every fill is one flat color, opaque or with one alpha. Depth comes only from the surface steps, the shadows in Elevation and `glow.carrier` (How depth works). A canvas `shadowBlur` and a CSS `box-shadow` are shadows, not gradients, and are allowed only as Elevation lists them.
+
+### Elevation
+
+| Token | CSS `box-shadow` |
+|---|---|
+| `shadow.3` | `0 16px 40px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25)`. Overlays only |
+
+Canvas shadows (set `shadowColor`, `shadowBlur`, `shadowOffsetY`, then reset to transparent and 0 before the next draw):
+
+| Token | Color | Blur | Offset |
+|---|---|---|---|
+| `shadow.mark` | rgba(0, 0, 0, 0.40) | 6 px | 0, 2 px |
+| `shadow.toast` | rgba(0, 0, 0, 0.40) | 12 px | 0, 4 px. Under the first-down and big-play chips and the moment banner |
+| `glow.carrier` | rgba(245, 247, 242, 0.55) | 8 px | 0, 0 |
+
+Canvas shadows are drawn on the mark's outline pass only, never on labels. If 22 shadowed marks cost frames at 60 fps, cache each mark (team, side, size) as an offscreen sprite; the look must not change.
+
+### Radii, spacing
+
+- Radii: `radius.sm` 6 px (key hints, chips), `radius.md` 10 px (rows, play cards, the bug, banners), `radius.lg` 14 px (sheets, overlays, the board, the face-off band), `radius.pill` 999 px (tags, the "You" tag).
+- Spacing scale: 4, 8, 12, 16, 24, 32, 48 px. Fitted exceptions, as built and pinned by layout tests: 6 px between rows, 10 px by 14 px row padding, 20 px top and bottom inside a sheet, 14 px side padding in the bug's cells.
+
+### Motion (UI)
+
+| Token | Value |
+|---|---|
+| `dur.fast` | 120 ms (press, key hint color) |
+| `dur.base` | 180 ms (selection move, hover) |
+| `dur.slow` | 260 ms (sheets in) |
+| `dur.screen` | 240 ms (calling and play screens, menu screen push) |
+| `dur.tick` | 360 ms (score odometer, down block swap, possession glyph slide, tracker slide) |
+| `dur.snap` | 320 ms (board to field at the snap, field to board at the end of the hold) |
+| `dur.wipe` | 220 ms (a team block wiping in or out in a moment) |
+| `ease.standard` | `cubic-bezier(0.2, 0, 0, 1)` (anything that moves and stays) |
+| `ease.out` | `cubic-bezier(0, 0, 0.2, 1)` (things arriving) |
+| `ease.slam` | `cubic-bezier(0.05, 0.7, 0.1, 1)` (moment text arriving: fast in, hard stop, no overshoot) |
+| `ease.exit` | `cubic-bezier(0.4, 0, 1, 1)` (a moment banner leaving. Only moments leave with motion; screens hide in one frame) |
+
+Moment durations (how long each moment holds the screen) are pacing, not style: they live in `data/ui/motion.json` under `moments`, with the values in Motion as the designed defaults.
+
+No bounce, overshoot or spring curves. With reduced motion every UI transition is 0 ms (the `prefers-reduced-motion` rule, and the in-game reduced-motion setting does the same).
+
+## Team colors
+
+Each team slot has a fill, an outline and an end zone color. Slots are by league index mod 8, in `packages/app/src/ui/tokens.ts` (`SWATCHES`, `TEAM_OUTLINE`, `TEAM_END_ZONE`). No schema change. This revision changes no team color.
+
+Two tiers. Dark-tier fills take a `color.line` (white) ring, light-tier fills a `color.outlineDark` ring. Text on a team fill uses the slot's outline color.
+
+On grass, each mark has one light part that carries it at 3:1 or better: the white ring for a dark-tier fill, the fill itself for a light-tier fill. In an end zone the ring carries both tiers. The dark ring of a light-tier mark is its edge against white paint, end zones and other marks.
+
+| Slot | Picked for | Fill | Family | Tier | Outline | End zone | Fill L | Fill vs outline | Fill vs turf (light / dark stripe) | Carried on grass by | Swatch on sheet | White name or white ring on end zone | Dark ring on end zone |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | Harborview Lanterns (lantern flame) | #F29A2E | orange | light | outlineDark | #B85A1E | 0.422 | 8.78 | 4.04 / 4.90 | fill | 6.79 | 4.31 | 4.20 |
+| 1 | Red Mesa Comets | #C62F2F | red | dark | line | #CC4A3C | 0.142 | 5.06 | 1.65 / 2.00 | white ring | 2.77 | 4.22 | 4.29 |
+| 2 | Cobalt Bay Herons | #3263D2 | blue | dark | line | #3263D2 | 0.143 | 5.06 | 1.65 / 2.00 | white ring | 2.77 | 5.06 | 3.58 |
+| 3 | Saltmarsh Otters (wet silver) | #C3CCD3 | neutral | light | outlineDark | #5E6B78 | 0.595 | 11.99 | 5.52 / 6.69 | fill | 9.28 | 5.06 | 3.58 |
+| 4 | Iron Hollow Smelters (black iron) | #1D1E22 | neutral | dark | line | #62666C | 0.013 | 15.44 | 1.85 / 1.53 | white ring | 1.10 | 5.35 | 3.38 |
+| 5 | Northgate Sentinels (royal purple) | #7A4EBA | purple | dark | line | #7A4EBA | 0.131 | 5.37 | 1.55 / 1.88 | white ring | 2.61 | 5.37 | 3.37 |
+| 6 | Lake Verity Loons (dusk lilac) | #B99BE8 | purple | light | outlineDark | #7656B0 | 0.396 | 8.29 | 3.82 / 4.63 | fill | 6.42 | 5.22 | 3.47 |
+| 7 | Brightwater Kingfishers (kingfisher blue) | #45A8E6 | blue | light | outlineDark | #1F6FA8 | 0.350 | 7.44 | 3.42 / 4.15 | fill | 5.75 | 5.00 | 3.62 |
+
+The "fill vs turf" and "swatch on sheet" columns were recomputed 2026-11-20. The other figure columns are carried from 2026-11-15 and do not depend on the turf or the stage.
+
+Matchup rule (as built): a matchup never pairs two slots from the same family or with a fill luminance ratio under 1.4 (`SWATCH_MIN_RATIO`, `matchupSlots`). The marks, paths and end zones of a game use the two slots it returns (`matchupInk`). There is no green family, because a green team would vanish on grass, and no yellow family, because yellow is the line to gain.
+
+Team swatch (`hud.teamSwatch`, in tables and lists): a 12 px rounded square, `radius` 3 px, with the tier's inset ring, the name always beside it.
+
+## Contrast checks
+
+WCAG 2.x. Text needs 4.5:1; large text (24 px, or 18.66 px bold) and non-text marks and lines need 3:1. Hand-computed by art-director with the formula in Colorblind simulation; may be off by a few hundredths. Translucent values were blended in sRGB over the worst pixel under them. Figures marked "carried" are from 2026-11-15 and were not touched. Figures marked "flat" were recomputed on 2026-11-27 for the flat stage, by script with the full WCAG formula and unrounded sRGB blends (the same script reproduced the 2026-11-20 hand figures they replace to two decimals). Every other figure is new on 2026-11-20. The colorblind table is code-checked; the rest is not yet (Still open).
+
+Dark surfaces:
+
+- Stage (flat `color.bg` #0A0D14): `chalk` 17.35, `chalkSoft` 9.09 (flat).
+- Sheet (`color.surface`): `chalk` 13.49, `chalkSoft` 7.07. The sheet against the stage is 1.29 (flat); its 1 px `hairline` edge does the rest.
+- Overlay (`color.overlay`): `chalk` 11.76, `chalkSoft` 6.17. The overlay against a sheet is 1.15; `hairlineStrong` and `shadow.3` carry its edge.
+- Key hint (`surfaceRaised` over the level under it): `chalkSoft` 5.91 on a sheet, 5.13 on an overlay, higher on the stage.
+- Play card tile at rest (`surfaceRaised` over a sheet): label `chalk` 11.28; the diagram and the personnel line in `chalkSoft` 5.91.
+- Selected row or card (`color.select` over the level under it), everything on it in `chalk`: 9.9 on a sheet, 8.61 on an overlay, 13.66 on the stage (flat). The gold bar against that fill: 7.32, 6.37 and 10.10 (flat). Selected key hint: `ink` on gold 9.95 (carried).
+- Score box: `chalk` on `color.scoreBox` 17.9. The `signal` possession glyph on it 13.22.
+- Name plate (flat team fill): name and timeout bars in the slot's outline color, 5.06 or better (red and cobalt lowest, the "fill vs outline" column, carried). Spent timeout bars are the outline color at 0.30 on purpose: they should read as gone. The count is in the DOM for screen readers.
+- Team chip, swatch, plate and block edges: black (1.10 on a sheet) and purple, red and cobalt (2.61 to 2.77) fall under 3:1 on the dark, so every team block next to a dark surface has a 1 px inset ring. Dark-tier fills: rgba(255, 255, 255, 0.55). Light-tier fills: rgba(255, 255, 255, 0.35). Black, the worst case, keeps 4.67 against an overlay, 5.36 against a sheet, 6.89 against the stage (flat) and 7.10 against a score box. The team name is always beside or on the block, so color is never the only team cue.
+- Bug game and down segments (`color.surface`): `chalk` 13.49, `chalkSoft` 7.07, the `signal` clock under 2:00 9.98. The "Under 2:00" tag (`signal` text on gold at 0.16 over the stage) 9.25 (flat).
+- First-down flash in the bug: `ink` on `signal` 9.95 (carried).
+- Situation line, last play, legend and rail: on the stage, so 17.35 and 9.09 (flat).
+- Drive tracker: the track against the stage is 1.35 (flat), decorative. The gold first-down marker against the track 9.48 (flat). The ball's white outline against the track 13.31 (flat). The drive band is a team fill with the tier's inset ring.
+- Player card (an overlay): body text `chalk` 11.76, labels `chalkSoft` 6.17, header text in the outline color on the team fill 5.06 or better. Rating bars: `chalkSoft` fill on `color.track` 4.23 on an overlay, 4.86 on a sheet; the value is always printed.
+- Moment banner (flat team fill): the word in the outline color, 5.06 or better. Sub line: `chalk` on `color.bannerStrip` 12.0 or better over any field pixel, white paint included.
+- Pregame face-off: text on the flat team halves 5.06 or better. VS: `chalk` on `scoreBox` 17.9. Tale-of-the-tape values on the stage: leading side `chalk` 17.35, trailing side `chalkSoft` 9.09 (flat). Tape bars in team fills carry the inset ring; the value is always printed.
+- Focus ring (2 px `chalk`) on anything that is not a row or card: 11.76 or better against every level.
+
+Field:
+
+- The grass has no shade or light, so the flat light stripe (#1A5422) is the worst pixel for everything light on it and the dark stripe (#16461D) for everything dark. Every field figure below was taken on the bare stripes; the script run on 2026-11-27 reproduced the white paint, hash, gold core, azure fill and tag figures exactly.
+- White paint: `line` on turf 8.34 (light stripe), 10.10 (dark stripe). No normal-size text sits on bare turf: it is all on tags.
+- `hash` on turf 6.60 (light stripe), 8.00 (dark).
+- Line of scrimmage: the white core is paint, 8.34 or better. Core against its casing 18.11.
+- First-down line: the `signal` core alone 5.94 (light stripe), 7.19 (dark), and 5.21 or better in every simulation. Core against its casing 12.89.
+- The two lines against each other (white core, gold core): 1.40, so hue and tone are not what tells them apart. Position is: the line to gain is always the upper of the two, because the offense attacks up. The ball and the pre-snap down tag sit on the line of scrimmage only.
+- `outlineDark` on turf: 2.17 (light stripe), 1.79 (dark). It is an edge. Nothing on grass depends on it for 3:1.
+- Marks on grass: white ring 8.34 or better. Light-tier fill 3.42 or better (azure on the light stripe, the lowest; 3.29 under deuteranopia). Fill vs ring 5.06 or better (carried).
+- Marks in an end zone: white ring 4.22 or better, dark ring 3.37 or better (both carried). End zones are flat team color with nothing over them but paint, so these never move.
+- Marks over the midfield name or a zone fill: both are darker than the grass (the name 1.29 to 1.38 darker, a zone 1.22 to 1.29), so every light carrier gains.
+- Tag pills: `line` text on `color.tag` 16.32 on turf, 9.71 when the pill sits fully over white paint (the worst pixel), 13 or better over any end zone (carried).
+- Chips: "First down", `ink` on `signal` 9.95 (carried). Big play, `chalk` on `color.tag` 15.72 on turf, 9.35 over white paint.
+- Carrier trail: light on purpose, it is information. It is 0.45 of the mark's width, so the mark's ring stays on grass around the rest of the mark. No figure needed.
+- Main menu field: the boundary band against the sideline margin 10.10 (9.73 or better in every simulation), the margin against the stage 1.78, decorative; end zone names on every slot 4.22 or better, 3.66 under deuteranopia (red), large text.
+
+### Colorblind simulation
 
 Method:
 
@@ -47,165 +219,506 @@ Method:
 3. Relative luminance L = 0.2126 R + 0.7152 G + 0.0722 B (linear). Contrast = (L1 + 0.05)/(L2 + 0.05).
 4. Back to sRGB for the hex: 12.92 c if c <= 0.0031308, else 1.055 c^(1/2.4) - 0.055.
 
-The paper is simulated too, so each ratio is mark against simulated paper. Computed by hand (no script runtime was available), so the hex values may be off by one step per channel. The M2 build adds a unit test that recomputes this table, so the figures are checked by code before field sign-off.
+The hand figures fold steps 2 and 3 into one weight row per simulation (protanopia 0.1140 R + 0.7827 G + 0.1034 B, deuteranopia 0.2776 R + 0.6670 G + 0.0554 B, tritanopia 0.2112 R + 0.6993 G + 0.0895 B, linear), which skips the clamp. The code test does the full method, and the table below holds its figures where they differ. The clamp can move a figure either way: a channel pushed below 0 and clamped up raises it (azure's red channel under tritanopia), and a channel pushed above 1 and clamped down lowers it (gold's and cobalt's red channel under tritanopia). The tritanopia row is the full method's.
 
-| Vision | Paper | O (offense) | X (defense) | O on paper | X on paper | O vs X |
+Redone 2026-11-20 for the deep turf. The flat light stripe is the worst pixel for everything light, because nothing on the grass lightens it. Team fills, rings and end zones did not change, so the last two columns are carried.
+
+| Vision | Turf L (light / dark stripe) | White paint and white ring on turf (light / dark) | Lowest light-tier fill on the light stripe | Gold first-down core alone (light / dark) | Lowest fill vs ring | Lowest allowed matchup |
 |---|---|---|---|---|---|---|
-| Typical | #F5F2E8 | #005A96 blue | #A84300 orange-brown | 6.46 | 5.41 | 1.19 |
-| Deuteranopia | #F5F2E8 | #255195 blue | #796B00 olive | 6.96 | 4.79 | 1.45 |
-| Protanopia | #F4F1E7 | #3C5D98 blue | #615400 dark olive | 5.77 | 6.71 | 1.16 |
-| Tritanopia | #F7F0EF | #006970 teal | #B92839 red | 5.78 | 5.44 | 1.06 |
+| Typical | 0.067 / 0.046 | 8.34 / 10.10 | 3.42 (azure) | 5.94 / 7.19 | 5.06 (red, cobalt) | silver vs lilac 1.45 |
+| Protanopia | 0.072 / 0.050 | 7.97 / 9.73 | 3.33 (orange) | 5.21 / 6.35 | 4.47 (cobalt) | silver vs lilac 1.46 |
+| Deuteranopia | 0.063 / 0.044 | 8.62 / 10.38 | 3.29 (azure) | 6.45 / 7.77 | 4.28 (red) | silver vs lilac 1.43 |
+| Tritanopia | 0.066 / 0.046 | 8.41 / 10.17 | 3.70 (azure) | 5.54 / 6.69 | 4.43 (cobalt) | silver vs lilac 1.42 |
 
-Result: PASS for the field. Every mark stays above 4.5:1 on paper under all three simulations, so marks and jersey numbers stay readable. In the end zone (about 0.85 of paper luminance) the lowest is X under deuteranopia, about 4.1:1, above the 3:1 mark rule. The pair keeps a hue split in every case (blue against olive or red). Their lightness is close under protanopia and tritanopia (1.16 and 1.06), which is why shape stays the main cue: this confirms the O and X rule, it doesn't change it.
+Code-checked 2026-11-27 in `packages/app/test/under-the-lights.spec-check.test.ts` with the full method. Its tritanopia figures replaced the hand ones (3.52, 5.91 / 7.14, 5.17 purple).
+
+Result: PASS, by hand and in code. Every mark on grass has a light part at 3.29 or better in every simulation, both lines carry on their cores alone, and shape (disc or X) carries the side, so a team pair that loses its hue still reads. The tightest figures are the azure fill under deuteranopia (3.29) and the orange fill under protanopia (3.33), both on the light stripe. That is why the grass may never be lightened: no white light, no lighter stripe, no pale overlay. The light stripe's luminance (0.067) is the ceiling.
+
+## Typography
+
+Two families.
+
+- `font.ui`: Inter (variable, weights 400 to 700 used), SIL Open Font License 1.1. Every sentence, every row, the clock, tables, mark labels and on-field tags. Numbers that line up or tick use `font-variant-numeric: tabular-nums`. Inter's tailed lowercase l and seriffed capital I are on (`font-feature-settings: "cv05" 1, "cv08" 1`), so l, I and 1 read apart.
+- `font.display`: Barlow Condensed, 600 and 700, SIL Open Font License 1.1. Block caps only. Every fact of the game: team names, scores, period, down and distance, the spot, yardage, player names on a card, screen titles, the wordmark, yard numbers, end zone and midfield names, moment words.
+- Variables: `--font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;` and `--font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;`. Every use reads the variable. TS mirrors them as `FONT_UI` and `FONT_DISPLAY`.
+- Bundled locally (docs/ASSETS.md, "Bundled fonts"): woff2 files and each family's OFL license file in the repo, loaded by `@font-face` with `font-display: swap`. No CDN, no `@import`, no substitute condensed face. Canvas waits for `document.fonts.load()` of the faces it uses and redraws when `document.fonts.ready` resolves.
+- Sentence case for UI text. Block caps only in `font.display`. Only roman 600 and 700 of Barlow are bundled: no italic, no slanted or skewed type. No handwriting, marker, pixel or monospace fonts.
+- Why the clock is Inter: it ticks during the run-off, and Inter's tabular figures are confirmed while Barlow's are not (Still open). Until they are, a display number that changes sits in a fixed-width box (`min-width: 2ch`, right aligned).
+
+The three voices:
+
+1. Facts: display caps, `chalk` (or the outline color on a team block). 22 px and up.
+2. Sentences: Inter at 17 or 24 px, `chalk`. The result line, the why line, rows.
+3. Help: Inter at 13 or 15 px. `chalkSoft` for labels, key names and reasons; `chalk` when the line states a fact (the calls line, a selected row's note).
+
+Type scale. CSS sizes are times `var(--text-scale)`. Off the field there are ten sizes: Inter 13, 15, 17, 24 and display 22, 28, 44, 56, 72, 96.
+
+- The top bar's 15 px base size is allowed: it is Inter 15, on the scale.
+- The window-too-small text and the VS disc scale with `--text-scale`, like every other CSS size. Neither is a fixed pixel size.
+
+| Token | Face | Weight | Size / line height | Use |
+|---|---|---|---|---|
+| `type.result` | ui | 600 | 24 / 1.25 | The result line. The story of the game, so it is the biggest sentence on screen |
+| `type.body` | ui | 400 | 17 / 1.45 | The why line, the tagline, sentences in sheets |
+| `type.row` | ui | 500, 600 when selected | 17 / 1.3 | Rows, the rail's calls, group headings in sheets at 600 |
+| `type.note` | ui | 400 | 15 / 1.4 | Row notes, reasons, status lines, the calls line, the side line, play card labels at 600 |
+| `type.label` | ui | 600 | 13 / 1.2 | Section labels ("Play type", "Last play"), `chalkSoft`, letter-spacing 0.02em, sentence case |
+| `type.key` | ui | 600 | 13 / 1 | Key hints, tabular |
+| `type.small` | ui | 500 | 13 / 1.3 | Legend labels, the drive line, table headings, personnel lines, the "You" tag outside the bug |
+| `type.hero` | display | 700 | 96 / 0.92 | Main menu wordmark, two lines, letter-spacing 0.005em |
+| `type.faceoffScore` | display | 700 | 96 / 0.9 | Halftime and final scores, tabular |
+| `type.momentWord` | display | 700 | 72 / 0.95 | Moment banner word, letter-spacing 0.02em. 56 when the column is under 600 px. Shrunk to fit the block when the word is wider, never under 48 |
+| `type.faceoffName` | display | 700 | 72 / 0.95 | Face-off nickname. 56 under 900 px of content. Shrinks to fit its half, never wraps |
+| `type.wordmark` | display | 700 | 56 / 1.0 | The wordmark when the main menu's band rule does not pick `type.hero` (Main menu); letter-spacing 0.01em |
+| `type.plateDown` | display | 700 | 56 / 0.95 | Situation line down and distance, "3RD & 4" |
+| `type.screenTitle` | display | 700 | 44 / 1.0 | "SETTINGS", "HALFTIME", "FINAL"; letter-spacing 0.01em |
+| `type.plateSpot` | display | 600 | 28 / 1 | Situation line spot, "OPP 38" |
+| `type.chip` | display | 700 | 28 / 1 | "FIRST DOWN" chip, big-play yardage "+34", tabular |
+| `type.cardName` | display | 700 | 28 / 1 | Player name on the player card. Also tale-of-the-tape values and "VS" |
+| line score | display | 700 | 22 / 1.1 | `hud.lineScore`, tabular |
+
+The bug is one compact, fixed-height component with sizes fitted to its 48 px at 125% text. Every `type.bug*` size uses `--bar-scale`. Two sizes exist only here, 26 and 12.
+
+| Token | Face | Weight | Size / line height | Use |
+|---|---|---|---|---|
+| `type.bugScore` | display | 700 | 44 / 1 | tabular, never above 44 px |
+| `type.bugDown` | display | 700 | 26 / 1 | "3RD & 4" |
+| `type.bugClock` | ui | 700 | 24 / 1 | tabular |
+| `type.bugName` | display | 700 | 22 / 1 | letter-spacing 0.03em |
+| `type.bugPeriod` | display | 700 | 16 / 1 | "1ST", "HALF", "FINAL" |
+| bug small | ui | 500, 600 for the spot and "You" | 12 / 1.2 | Clock state, the spot, the "You" tag |
+
+On the field (canvas):
+
+| Slot | Face | Weight | Size |
+|---|---|---|---|
+| `field.yardNumber` | display | 700 | Cap height 2 yards, never under 24 px. Paint, so it follows the field's scale, not the text-size setting |
+| `field.endzone` names | display | 700 | Sized to the end zone, see Field; never under 28 px; letter-spacing 0.06em |
+| `field.midfield` | display | 700 | Cap height 3 yards, see Field; letter-spacing 0.04em |
+| `field.downTag` | display | 700 | 16 px |
+| `mark.label` | ui | 600 | 12 px times the text scale |
+| Tags (Huddle, Flag, Challenge, Standout) | ui | 600 | 14 px times the text scale |
+| `type.momentSub` | ui | 600 | 17 px, tabular. The banner's sub line |
 
 ## Field
 
-The field runs up and down the screen. The team with the ball always attacks up. On a change of possession the view flips, so the team with the ball is always the O's, always moving up.
+The field runs up and down the screen. The team with the ball always attacks up. On a change of possession the view flips, so the team with the ball is always the discs, always moving up. The one exception is the main menu, where the whole field runs left to right and the team with the ball attacks the other team's end zone, left or right, with no flip (Main menu). Anti-aliased everywhere; 1 px lines snap to half pixels so they stay sharp. `s` below is the field's scale in px per yard.
 
-- Surface: `color.paper`, flat. The playing field is 53.3 yards wide and 120 yards long including end zones, drawn to scale, with a 1.35-yard paper margin outside each sideline so out-of-bounds plays have room to end.
-- Boundary: sidelines and end lines in `color.ink`, 2 px.
-- Yard lines: horizontal `color.line` strokes, 1 px, every 5 yards, sideline to sideline. Goal lines in `color.ink`, 2 px.
-- Yard numbers: every 10 yards (10 to 50 to 10), in `font.mono`, `color.line`, at least 24 px tall at 100% so they count as large text. Upright for the viewer, not turned sideways as on a real field, so they read without tilting your head. One number near each sideline, inset 4 yards, centered on its yard line, with the line broken behind the digits. No arrows.
-- Hash marks: short horizontal `color.hash` ticks, 1 yard wide, at every yard between the 5-yard lines, in two columns at the NFL hash positions (70 ft 9 in from each sideline). Job: count single yards of gain at a glance.
-- End zones: top and bottom, 10 yards deep, `color.paperShade`. The defending team's name in the end zone in `color.inkSoft`, plain caps, horizontal and upright (the portrait field gives it room).
-- Goal posts (`field.goalPost`): on each end line, seen from above. A 2 px `color.ink` crossbar 18 ft 6 in wide centered on the end line, with a 4 px filled `color.ink` dot at each end for the uprights. Job: the target for every kick arc.
-- Line of scrimmage: solid `color.ink`, 2 px, horizontal. First-down line: dashed `color.ink`, 2 px.
-- Ball spot: the ball sits on the center line of the field unless the PlayResult gives a side. Never imply a hash the engine didn't decide.
-- No clipboard frame, clip, wood board or paper texture around the field. The clipboard feel is the paper, the ink and the diagram layout.
+Paint order, back to front: margin, stripes, end zones, midfield name, hash marks, yard lines and numbers, boundary, goal posts, line of scrimmage and first-down line, pre-snap art, trail, paths, marks, ball, labels and tags, chips and banners.
+
+- Surface: mowing stripes in 5-yard bands, goal line to goal line, alternating `color.turf` and `color.turfStripe`, starting with `turf` at each goal line. Bands are fixed to the field and pan with it. Job: 5-yard chunks readable at a glance, and the first thing that says "grass". The stripes carry the grass on their own: each band is one flat color, with no shade, light or vignette over it. The playing field is 53.3 yards wide and 120 long including end zones, drawn to scale, with a 1.35-yard `color.sideline` margin outside each sideline.
+- End zones: flat `team.<id>.endZone`, 10 yards deep, never shaded, the defending team's name in `color.line`, display 700 caps, upright. No logos, no stripes, no outline on the letters. The name fills the end zone the way painted end zones do: font size is the smaller of (a) a cap height of 5 yards (`5 * s / 0.70`; Barlow's cap height is taken as 0.70 em, Still open) and (b) the size at which `measureText` gives a width of 0.8 times 53.3 yards; never under 28 px. Centered, letter-spacing 0.06em. On the main menu's turned field the name runs along the end zone, its baseline toward the goal line. Job: says whose end zone it is from across the screen, and makes reaching it feel like reaching their ground.
+- Midfield name (`field.midfield`): the home team's name (`team.<id>.abbrev`) centered on the 50-yard line and the field's center line, upright, display 700, cap height 3 yards, shrunk to fit if wider than 30 yards, filled with `color.midfieldPaint`, so it reads as mown into the grass a shade darker. No ring, no outline, no second color. Every line and number runs over it. Job: marks the middle of the field and names the home team, whose home field the engine credits. It is the only art on the grass.
+- Hash marks: `color.hash` ticks, 1 yard wide, 1 px, every yard between the 5-yard lines, at the NFL hash positions (70 ft 9 in from each sideline). Job: count single yards of gain.
+- Yard lines: `color.line`, full opacity, every 5 yards, 1 px when `s` is under 14 and 2 px from 14 up. Goal lines: `color.line`, 3 px under 14, 4 px from 14 up. Job: bright, crisp paint is what makes grass look like a field.
+- Yard numbers: every 10 yards, `color.line`, upright, cap height 2 yards (font size `2 * s / 0.70`, never under 24 px), inset 4 yards from each sideline as built, the yard line broken behind the digits (skip the segment, no box). No arrows. Job: the spot, readable as paint from across the room. The spot is always in the bug as text as well.
+- Boundary: a `color.line` band outside the sidelines and end lines, its inner edge on the line, `0.4 * s` px wide and never under 3 px, drawn inside the margin. Job: frames the field against the dark, the way the white border does on a real one.
+- Goal posts (`field.goalPost`): on each end line, from above. A 2 px `color.line` crossbar 18 ft 6 in wide with round caps and a 4 px filled `color.line` dot at each upright.
+- Line of scrimmage (`field.scrimmageLine`): solid `color.los` 3 px core with a 1 px `color.outlineDark` casing on each side (5 px total), round caps, sideline to sideline. White because on the field every hue belongs to a team. The casing is what separates it from painted lines: it cuts through the numbers, hashes and yard lines it crosses.
+- First-down line (`field.firstDownLine`): solid `color.signal` 3 px core with the same casing, round caps. When the line to gain is the goal line, it is not drawn (the goal line already is it).
+- Down tag (`field.downTag`): on the board and in the play's set phase only. A `color.tag` pill, `radius.pill`, 22 px tall, 8 px side padding, display 700 16 px caps `color.line`, the same text as the bug's down block ("3RD & 4", "1ST & GOAL"). It sits 4 px above the line of scrimmage, its left edge 1 yard inside the left sideline; if it would overlap a yard number it moves right until it clears. It fades out over `dur.base` at the snap. Job: names the line of scrimmage in words.
+- Both lines stay drawn through the live play and after the whistle, under every mark and path.
+- Ball spot: the ball sits on the center line of the field unless the PlayResult gives a side.
+- Pre-snap art (coverage zones and depth bands): fill `color.zoneFill` times the preview strength, edges solid, 1.5 px in the defense team's fill over 3 px of its ring color, round caps and joins. Tethers in the defense fill, the generic offense circle in the offense fill, both ringed.
+- Preview strength: on the board, your call's paths and zones are drawn at full strength, because they are what you are choosing. In the play's set phase, every path is at 40% for under a second, then the snap.
+- Outside the column the canvas is transparent (`clearRect`) and the stage shows from CSS. The canvas never paints the stage. The column casts no shadow: the boundary band and the grass against the dark are its edge.
+- No grass blades, noise, photo texture, logos (the midfield name is a name in the display face, not a logo), crowds or stadium.
 
 ### Camera
 
 - The full width, sideline to sideline plus margins, is always visible. The camera pans only up and down.
-- Scale is set by the window height: at least 60 yards of field length show. At 1280x720 that is about 11.3 px per yard, and the field column is about 630 px wide.
-- The line of scrimmage sits about 65% of the way down the field view, so about 40 yards ahead of the ball and 20 behind are visible at the snap.
+- At least 50 yards of field length show (`VISIBLE_YARDS`). At 1280x720 that is about 13.1 px per yard and a column about 735 px wide; at 1440x900, about 16.7 and 936.
+- The line of scrimmage sits about 70% of the way down the view at the snap.
 - It pans only when the ball would leave the view. With reduced motion it cuts.
 
-## Shapes
+## Marks
 
-- O (offense): circle, 2 px stroke, no fill, 14 px diameter at 100% (minimum 12 px on small windows). Marks are sized in pixels, not yards, so they stay legible on every window.
-- X (defense): two crossed strokes, same size and stroke as the O.
-- Ball: small filled ellipse in `color.ball`, 7 by 5 px, long axis pointing up the field. No laces, no stitching.
-- Jersey number (`mark.number`): every mark carries its player's number. Job: tie the mark to the name in the result line and the player card. `font.mono`, 12 px at 100%, weight 600, in the mark's side color (offense 6.5:1, defense 5.4:1 on paper). It sits on the side of the mark away from the line of scrimmage: under an O, above an X. 2 px gap from the mark.
-- Mark label setting: each mark carries one label only. Default is the jersey number. The "Position labels on marks" setting swaps it for the position letters. Never both, never a label over a path.
-- Ball-carrier ring (`mark.ballCarrier`): a 2 px `color.ink` ring, 6 px outside the mark.
-- Play-path lines: offense routes solid in `color.offense` with an arrowhead. Defense paths dashed in `color.defense`. Blocks end in a short perpendicular tick. The ball path is a dotted `color.ball` line.
+Shape is the side cue: a disc is offense, an X is defense, on every screen, for both teams. Color is the team cue. Mark size `markPx` is 1.4 yards, never under 14 px. The drawn footprint, ring included, is `markPx` across.
 
-### Spacing (settles mark size against lineman spacing)
+- O (`mark.offense`): a filled disc. Fill: team fill. Ring: 1.5 px in the team's ring color (white for dark tier, `color.outlineDark` for light tier), stroked on a circle of radius `markPx / 2 - 0.75`, so its outer edge sits at `markPx / 2`. `shadow.mark` on the disc.
+- X (`mark.defense`): two crossed strokes corner to corner (half-diagonal `(markPx / 2 - 1) * 0.707 * 1.2`), round caps. Drawn twice: first 6 px in the ring color, then 3.5 px in the team fill. `shadow.mark` on the first pass only.
+- Ball (`ball`): filled ellipse in `color.ball`, 5 by 7 px at scale 1, long axis up the field, 1.5 px `color.line` outline, `shadow.mark`. No laces. Always on top of marks and labels.
+- Mark label (`mark.label`, `mark.number`): one label per mark, the overall by default, the jersey number by setting. Never both, never over a path. Drawn as a tag: `color.tag` pill, `radius.pill`, 14 px tall, 2 px side padding, Inter 600 12 px `color.line`, centered. Under an O, above an X, 2 px off the mark. Width for placement: `measureText` plus 4 px.
+- Ball-carrier ring (`mark.ballCarrier`): 2 px `color.line` ring, 6 px outside the mark, with `glow.carrier`. The player-card focus ring is the same ring without the glow.
+- Paths: every path is solid. Side is told by weight and end cap, and always by the mark it leaves from.
+  - Offense routes (`path.offenseRoute`): team fill 3 px over the ring color 5.5 px, round caps and joins, ending in an arrowhead (two 8 px strokes at 30 degrees, same two passes).
+  - Defense paths (`path.defenseRoute`): team fill 2 px over the ring color 4 px, round caps and joins, ending in a filled dot 6 px across in the team fill with a 1.5 px ring. A zone drop ends on its dot; a blitz path ends on its dot at the point of attack.
+  - Blocks (`path.block`): the offense weight, ending in a 10 px perpendicular tick.
+  - Ball path (`path.ball`): dotted `color.line`, 2 px (dot 2, gap 5), round caps, above routes. The only dotted line on the field.
+  - In grayscale: thick with an arrow (offense), thin with a dot (defense), dotted (ball).
+  - Draw-on: at the snap the preview fades out over `dur.base`, and each path then draws on behind its mark as the mark runs. The drawn length is the mark's progress along it, so a path never runs ahead of its player. After the whistle every path is drawn in full and stays until the next snap. Reduced motion and Skip: full paths, final frame.
+- Carrier trail (`fx.carrierTrail`): behind the player with the ball (and the ball in flight, from the passer's release to the catch or the incompletion), a tapered streak along the last 0.5 s of travel at the current speed setting, at most 8 yards long. Width from `markPx * 0.45` at the mark to 0 at the tail, one flat fill of `color.trail` along its whole length: the taper is the only thing that fades it, never an alpha ramp. Drawn above paths and below every mark, label and the ball. It shrinks to nothing over `dur.base` when the carrier stops and is gone at the whistle. Not drawn under reduced motion or Skip.
+- On-field tags (`field.huddleLabel`, the Flag, Challenge and Standout words): the `color.tag` pill, Inter 600 14 px `color.line`, 18 px tall, 6 px side padding.
+- Side glyph (`hud.sideGlyph`): a mark drawn off the field, exactly as on it (fill, ring, no shadow, no label), in a team's colors. 24 px in the situation line, 14 px in the calls line. Job: says which side a team is on for this play, in the diagram's own language.
 
-The line is drawn as a playbook diagram, not to yard scale. Marks never overlap at the snap.
+### Spacing
 
-- Center to center along the line: at least the wider of the mark and its jersey number (two digits are about 15 px at 12 px mono) plus a 4 px gap. At 100% that is 19 px, about 1.7 yards at 1280x720.
-- Templates in `data/ui/` place players in yards. When the line comes out tighter than the minimum, the renderer spreads it evenly out from the center. Depths (yards off the ball) are never changed, because they are what the player reads.
-- Stacked players (backfield, safeties): at least mark + number + 6 px apart up and down. If a template can't fit that, the number moves to the right of the mark.
-- During the live play, only the numbers of players the PlayResult names (passer, target, carrier, tackler, sacker, interceptor, recoverer, kicker, returner, fouling player) stay drawn. The rest return at the whistle. When two numbers would collide at the whistle, the named player's number is drawn and the other is hidden. Marks themselves are never hidden.
-- With the text-size setting above 100%, numbers scale with it and the spacing rule above widens the line to match.
+The line is drawn as a playbook diagram, not to yard scale. Marks never overlap at the snap, rings included.
 
-## Shading
+- Center to center along the line: at least the wider of the mark and its label plus a 4 px gap. Templates in `data/ui/` place players in yards; when the line comes out tighter, the renderer spreads it out from the center. Depths are never changed.
+- Stacked players: at least mark + label + 6 px apart up and down; if a template can't fit that, the label moves to the right of the mark.
+- During the live play only the labels of players the PlayResult names stay drawn; the rest return at the whistle. When two labels would collide, the named player's is drawn and the other hidden. Marks are never hidden.
+- Labels scale with the text-size setting, and the spacing rule widens the line to match.
 
-Flat. One rule only: no gradients, no shadows, no textures, no lighting. Depth comes from layer order (field, paths, marks, numbers, ball, markers). The DOM column and top bar sit beside the field, never over it.
+## Layout
 
-## Typography
+Three screens. Menu mode is every screen before a game exists. In a game the calling screen and the play screen switch at the snap and at the end of the whistle hold (docs/specs/m2-screen-switch.md). Nothing covers the field during live action except the player card, which pauses the play. After the whistle, during the hold, a moment banner may cross the half of the field away from the ball's final spot; it never covers the ball, the carrier or the tackler.
 
-- UI, the result line and the why line: Atkinson Hyperlegible, SIL Open Font License 1.1.
-- Scoreboard digits, clock, down and distance, yard numbers and jersey numbers: IBM Plex Mono, SIL Open Font License 1.1.
-- Two families maximum. Sentence case for UI text. No handwriting fonts, the clipboard feel comes from layout, not fake handwriting.
-- Verify each font's license file at intake and log it in docs/ASSETS.md.
+Window minimum: 800x536. That keeps the floor at 9.44 px per yard, the scale every spacing test is checked at.
 
-## Layout (laptop landscape window, 1280x720 reference)
+### Top bar (both game screens)
+
+A 64 px band of stage at the top of the window (`TOP_BAR`). It has no fill, no border and no shadow. The only object in it is the score bug, 16 px from the left edge and vertically centered, with key hints at the right edge. See HUD, Score bug.
+
+### Calling screen
+
+Two objects and some words. The objects are the board (the field) and the call sheet. Everything else is type on the stage.
 
 ```
-+-----------------------------------------------------------------+
-| Top bar, full width, color.panel                                |
-+---------------------------+-------------------------------------+
-| Field column              | Play report (fixed height)          |
-| portrait field, paper     |   result line, why line,            |
-| about 630 px wide         |   calls line, event lines           |
-| 60+ yards of length       +-------------------------------------+
-| offense attacks up        | Call panel                          |
-|                           |   header: down and distance         |
-|                           |   "You're on offense / defense"     |
-|                           |   menu rows (at most 7)             |
-|                           |   status line                       |
-+---------------------------+-------------------------------------+
++------------------------------------------------------------------------------+
+| [ SCORE BUG ]                                                     Esc Menu   |
+|                                                                              |
+| (O) 1ST & 10    OWN 35               [EZ]==drive==(ball)------|------[EZ]    |
+|                 You're on offense    Drive: 3 plays, 22 yds                  |
+|                                                                              |
+| Last play                 D Details   +------------------------------------+ |
+| Kickoff by #15 T. Deverell,           | Play type                          | |
+| touchback.                            | [1] Formation                      | |
+| (X) They: Kickoff.                    | [2] Kick (4th down or last 2:00..) | |
+| why line                              | ...  at most 7 rows or cards       | |
+| +-----------------------------+       | status line                        | |
+| |  board: the field,          |       |                                    | |
+| |  your unit lined up,        |       |                                    | |
+| |  the focused call's art     |       |                                    | |
+| +-----------------------------+       +------------------------------------+ |
+| Arrows Move   Enter Pick   D Details   L Log   M Player cards                |
++------------------------------------------------------------------------------+
 ```
 
-- Field column on the left, side column on the right. The side column takes the width the field doesn't need (at least 400 px, at most 560 px). Extra width on bigger windows goes to the field until 60 yards are shown, then to even margins.
-- Side column order is the reading order after a play: what happened, why, then the next call. The play report block has a fixed height so the menu rows never move (muscle memory for number keys). At 200% text size the side column scrolls before it truncates.
-- Nothing covers the field. The line of scrimmage and the ball are never under the HUD, because the HUD is never over the field.
+- Content width at most 1160 px, centered, side padding `max(24px, (100% - 1160px) / 2)`. 24 px of top padding under the bar.
+- Situation line (`hud.situation`): full content width, on the stage, no surface, at least 64 px tall (it grows with the text scale and never clips). Left to right:
+  - Side glyph: your mark for this play, 24 px, in your team's colors: a disc when your unit is drawn as discs on the board, an X when it is drawn as X's. Then 12 px.
+  - Down: `type.plateDown` `chalk`, the same string the bug's down block shows ("1ST & 10", "3RD & GOAL", "KICKOFF", "EXTRA POINT"). Then 24 px.
+  - Spot: `type.plateSpot` `chalk` ("OWN 32", "OPP 4", "50"), and under it "You're on offense", "You're on defense", "You're kicking off" or "You're receiving" in `type.note` `chalkSoft`. Then at least 32 px.
+  - Drive tracker (`hud.driveTracker`): the rest of the width, at least 280 px, else hidden. A track, not a field: nothing in it is green. In the field's frame turned on its side, so whatever goes up the field goes right. 28 px tall in all. Back to front: a bar 8 px tall, `radius` 4 px, `color.track`, centered in the height, the full width; end caps, each 1/12 of the width at the bar's two ends, the left one in the end zone color of the team attacking right and the right one in its opponent's, with the tier's inset ring; ticks every 10 yards, 1 px `hairlineStrong`, the bar's height, and the 50 in `chalkSoft` 16 px tall; the drive band (`color.driveBand`) from this drive's starting spot to the ball, the bar's height, with the tier's inset ring; the first-down marker, a `color.signal` bar 3 px wide and 20 px tall with a 1 px `outlineDark` casing (not drawn when goal to go); the ball, a 10 by 7 px `color.ball` ellipse with a 1.5 px `color.line` outline, centered on the bar at the spot. No text inside. Under it, 4 px down, "Drive: 3 plays, 22 yds" in `type.small` `chalkSoft`, from the event log; hidden on the first play of a drive and whenever the log does not give it. Job: where on the whole field the ball is, how far the drive has come and how far is left, in one look.
+  - After a play: the down swaps (Motion, down change) and the ball, the first-down marker and the drive band slide to their new spots over `dur.tick` `ease.standard`. On a change of possession the tracker is redrawn in the new frame with a `dur.base` crossfade, never a flip or slide.
+  - At 200% text the line wraps to two rows (down, then spot), the tracker drops when it is under 280 px, nothing truncates.
+- Under the situation line, 16 px down, at 760 px of content width and up: two columns, the board column and the call column, gap 24, top aligned. Below 760: one column, the last play above the call sheet, gap 16, no board.
+- Left column, top: the last play, as words on the stage with no surface. `type.label` "Last play" with the "D Details" key hint at the right end of the same line; the result line (`type.result`, `chalk`); the calls line; the why line (Report text). Compact form, once you start building a call: the label, the result line's first sentence and the hint (docs/specs/m2-calling-screen-pass.md, U1). In one column it keeps a fixed minimum height (four lines of `type.result`), so the rows never move.
+- Left column, under the last play: the board (`calling.board`). The field itself, drawn by the field code with the play screen's camera rule (line of scrimmage 70% of the way down, moved only as far as needed to keep your deepest lined-up mark in view). `radius.lg`, `overflow: hidden`, 1 px `color.hairline`, no shadow. Width `min(560, floor((content - 24) / 2))`, never under 529 px (56 yards at 9.44 px per yard). Height: what is left down to 16 px above the legend. It never adds height to the screen.
+  - What it draws: turf, paint, the midfield name and end zones as in Field; the line of scrimmage, the first-down line and the down tag; your unit lined up in the focused formation or package, with the focused play's routes or coverage at full strength; marks with labels. Before a kickoff, both units. Never the opponent's call or alignment before the snap: on defense the offense is not drawn, and their unit stands in its huddle. Moving the focus updates it on the next frame. Read only: nothing on the board is a choice and it adds nothing to the seven.
+  - It shows only when all hold: the two-column layout, text scale at most 125%, a call column of at least 400 px, and a board at least 180 px tall. Otherwise the left column is the last play alone.
+- Right column: the call sheet, the one sheet on the screen. `color.surface`, 1 px `color.hairline`, `radius.lg`, padding 20 px 24 px, no shadow. It opens with the breadcrumb in `type.label` ("Play type", "Pass plays, Shotgun", "Defense: Nickel"), then the rows or play cards, then the status line. What the menus contain is set by the specs; the sheet never gains a choice from this file.
+- Legend (`hud.legend`): key hints on the stage at the bottom of the content, `type.key` hints with `type.small` `chalkSoft` labels, padding 10 px 0. No surface, no border. Where the screen can scroll it is sticky, on a `color.bg` backing at 0.85 so rows passing under it stay out of the keys. When the keyboard moves the selection, the selected row, card or roster line scrolls, by the smallest amount and at once, until it sits fully clear of the legend; moving to the first one scrolls to the top first, so the heading above it shows. A screen that opens starts at the top, then shows its selected row clear of the legend the same way. Hover never scrolls.
+
+### Play screen
+
+```
++--------------------------------------------------------------------+
+| [ SCORE BUG ]                                                      |
+|          +-------------------------+   This play                   |
+|          |                         |   (O) You: Shotgun, Short pass|
+|          |   portrait field        |   (X) They: Nickel Cover 4    |
+|          |   offense attacks up    |                               |
+|          |                         |                               |
+|          |                         |                               |
+|          |                         |   Space Skip   S Speed 1x     |
+|          |                         |   M Player card               |
+|          +-------------------------+                               |
++--------------------------------------------------------------------+
+```
+
+The field is the picture. The rail is its caption: words on the stage beside it, no cards.
+
+- Rail width `railW = clamp(300px, 340px * textScale, 420px)`, gap 24 px, stage padding 24 px.
+- If `columnWidth + 24 + railW <= windowWidth - 48`: the field and the rail are centered as one group. `column.left = floor((windowWidth - (columnWidth + 24 + railW)) / 2)`, rail left = column right + 24.
+- Otherwise (for example 800x536, or 1024x600 at 125% text): no rail, the column is centered alone, and the rail's key hints go into the top bar.
+- The column runs the full height under the top bar. It casts no shadow.
+- Rail (`hud.playRail`): read only, no choices, no surfaces. 16 px from the top and bottom of the column's height.
+  1. Top: `type.label` "This play", then each team's call on its own line in `type.row` `chalk`, led by that team's side glyph at 14 px: "You: Shotgun, Short pass." and "They: Nickel Cover 1 Blitz." Job: what you are watching, while you watch it.
+  2. Bottom: Space Skip, S Speed (value), M Player card, as key hints with `type.small` labels. Job: the controls that work right now.
+- No result in the rail. At 1x the play screen holds only about 400 ms after the whistle (800 ms on a score), and the calling screen's last play shows the result a moment later. Moments (Motion) carry the big ones.
+- Player card on the play screen: with a rail, it opens over the rail (top aligned with it, the rail's width), covering nothing on the field. With no rail: width `min(280px, fieldWidth - 16px)`, 8 px from the window edge, 8 px under the top bar, on the half of the window away from the player's mark, over the field. This is the one thing allowed over the field, because opening it pauses the play.
 
 ## HUD
 
-- Top bar (`hud.scoreboard`, `color.panel`), left to right: away abbreviation with team swatch, score, timeout pips, challenge pips; then home, the same; possession as a `color.signal` dot plus the word "ball"; quarter, game clock and the clock state in words ("running" or "stopped"); tempo when not Normal ("Hurry-up", "Run the clock").
-- Timeout pips are small filled circles, challenge pips small filled squares, so the two read apart in grayscale. Each pip group also has a text count for screen readers.
-- No play clock. The game is turn-based, so the play-clock run-off shows as the game clock counting down in the pre-snap beat.
-- Under 2:00 the clock turns `color.signal` and also shows the text "2:00".
-- Team swatch (`hud.teamSwatch`): a 10 px square of `team.<id>.color` with a 1 px `color.chalkSoft` outline (so dark team colors still read on the panel), right before the team name or abbreviation. Used in the top bar, box score headers and the pregame matchup only. The name is always there, so the swatch is never the only team cue.
-- Call panel header (`hud.downDistance`): "3rd & 4 at OPP 38" in `font.mono`, 24 px at 100%, the largest text on screen while calling. "You're on offense" or "You're on defense" under it in `font.ui`.
-- Play menu (`hud.playMenu`): at most seven rows, each with its key ("1 Inside run"). Number keys first, mouse second. Selected or hovered row (`hud.playMenu.selected`) has a `color.paperShade` fill and a 2 px `color.ink` focus outline when focused by keyboard.
-- Off rows (`hud.playMenu.disabled`): `color.inkSoft` text plus the reason in words, "3 Kick (4th down or last 2:00 only)". Never opacity alone.
-- Result line (`hud.resultLine`): `font.ui`, 20 px, `color.ink`. What happened, with names.
-- Why line (`hud.whyLine`): `font.ui`, 18 px, `color.ink`. Only factors the engine used. Stays until the next snap.
-- Calls line (`hud.callsLine`): `font.ui`, 16 px, `color.inkSoft`. "You: Shotgun, Short pass. They: Nickel Cover 1 Blitz."
+### Score bug (`hud.scoreboard`)
 
-## Player card
+One fused unit, the way a TV bug is: team color in solid blocks, the scores the biggest thing in it on its darkest surface.
 
-- `card.panel`: `color.paper` with a 1 px `color.ink` border, name, jersey number in `font.mono`, position.
-- `card.ratingBar`: flat bar, `color.inkSoft` fill on a `color.paperShade` track, with the number beside it in `font.mono`. The bar never carries the value alone. Bars never use offense or defense colors, because those mean O and X.
+```
++----------+------+----------+------+---------------+-------------+
+| CRANES   |  o 7 | OUTRIDERS|  10  | 2ND  14:53    | 3RD & 4     |
+| = = =    |      | = = You  |      |      Stopped  | OPP 38      |
++----------+------+----------+------+---------------+-------------+
+  plate     score   plate     score   game segment    down segment
+```
 
-## Motion (play animation)
+48 px tall, `radius.md` on its outer corners only, `overflow: hidden`, a 1 px `color.hairlineStrong` ring, no shadow. Segments sit flush, separated by 1 px `color.hairline` dividers. Left to right:
+
+1. Away team, then home team (`hud.team`), each in two parts. Away is left, home is right, the broadcast order.
+   - Name plate: flat team fill, the tier's inset ring, padding 0 14 px. Name in `type.bugName`, in the slot's outline color. Under it, 4 px down, the timeout bars (`hud.timeouts`): 14 by 4 px, `radius` 2 px, gap 3 px, in the outline color, spent ones at 0.30; the text count stays for screen readers. Challenges (`hud.challenges`, when built): 6 by 6 px squares, `radius` 1 px, same colors, after the bars. The human's team carries a "You" tag after the bars: pill, `color.scoreBox` fill, bug small 600 `chalk`, padding 1 px 6 px.
+   - Score box (`hud.score`): `color.scoreBox`, min-width 64 px, padding 0 12 px. Score in `type.bugScore` `chalk`, in a `min-width: 2ch` right-aligned box.
+   - Possession (`hud.possession`): a 12 by 7 px `color.signal` ellipse inside the score box of the team with the ball, 6 px left of the digits, vertically centered. The word "ball" stays in the DOM, visually hidden.
+2. Game segment (`hud.clock`, `hud.clockState`): `color.surface`, padding 0 14 px. One line: the period in `type.bugPeriod` `chalkSoft` ("1ST", "2ND", "HALF", "OT", "FINAL"), 6 px gap, the clock in `type.bugClock` `chalk`, baselines aligned; under it, right aligned, the clock state in bug small `chalkSoft` ("Running", "Stopped"). Under 2:00 of a half the clock turns `color.signal` and the "Under 2:00" tag appears outside the bug, 8 px to its right (pill, rgba(255, 203, 61, 0.16), bug small 600 `signal`).
+3. Down segment (`hud.downDistance`): `color.surface`, padding 0 14 px. "3RD & 4" in `type.bugDown` `chalk`, the spot under it in bug small 600 `chalkSoft` ("OPP 38"). Hidden at Final. The situation line repeats this in large type on the calling screen; both stay, because the bug never changes shape between screens.
+4. Tempo (`hud.tempo`) when not Normal: a tag outside the bug, 8 px right of it (after the Under 2:00 tag if both), `chalkSoft` on `surfaceRaised` ("Hurry-up", "Run the clock").
+5. Right edge of the bar: key hints for what works now (Esc Menu while calling; Space, S, M during the play when there is no rail).
+
+How the bug moves (with reduced motion the new value appears at once, no slide or roll; the first-down fill still shows, as a state, without its fades):
+
+- Score change (`hud.score`): odometer. Inside the score box (clip), the old number slides up and out (translateY 0 to -100%) while the new one slides up into place (100% to 0), `dur.tick` `ease.standard`. With it, the score box goes from `scoreBox` to the scoring team's fill at 0.35 over `dur.fast` and back over 480 ms `ease.standard`. When a moment banner shows the new score, the bug changes on the same frame the banner's sub line appears, so the two never disagree.
+- Down change (`hud.downDistance`): the old text moves up 8 px and fades over `dur.fast`; the new text comes from 8 px below and fades in over `dur.base` `ease.out`. The spot does the same with it. The situation line's down does the same.
+- First down (`fx.firstDown` in the bug): when the play's result is a new first down for the same team, after the swap the down segment fills `color.signal` with `ink` text (fade in `dur.fast`), holds, and fades back over `dur.base`; 900 ms in total. One flash, never repeated.
+- Possession change (`hud.possession`): the glyph slides from one score box to the other along the bug, above the plates, `dur.tick` `ease.standard`. Then the down segment swaps as above.
+- Timeout used (`hud.timeouts`): the rightmost lit bar dims to spent over `dur.slow`.
+- Period change: the period word swaps as the down does. The clock resets without motion.
+- The clock itself never animates: it ticks during the run-off, one value per frame of the existing count.
+
+Bar type scale: every font size in the bar uses `--bar-scale: min(var(--text-scale), 1.25)` instead of `--text-scale`, except the score, which never goes above 44 px. At 125% every line still fits 48 px. The situation line follows the full text scale.
+
+When the bar is too narrow, apply these fit steps in order, stopping at the first that fits:
+
+1. Hide the key hint labels.
+2. Hide the clock state word.
+3. Hide the key hints.
+4. Hide the tempo tag.
+5. Hide the Under 2:00 tag (the clock stays `signal`).
+6. Visually hide the "You" tag (screen readers still read it).
+7. Bar type at 100% (`--bar-scale: min(var(--text-scale), 1)`).
+8. Bar type at 85% (`--bar-scale: 0.85`), segment padding 0 8 px, score box min-width 52 px.
+9. Team names at `calc(16px * var(--bar-scale))`.
+
+Score, clock, down and distance and the team names are never dropped, cut or hidden. A cut name ("Outri") is not a real word, and a hidden name leaves the plate's color as the only team cue. If the bar still overflows after step 9 at 800 px wide with the longest nickname at 125% text, report the width to art-director rather than add a step.
+
+No play clock. The game is turn-based, so the run-off shows on the game clock in the pre-snap beat, and a play clock that never ticks would be a fake.
+
+### Rows (`hud.playMenu`, every menu in both modes)
+
+A row is a line in a list, not a box. At most seven per screen.
+
+- Rest: no fill. `radius.md`, min height 48 px, padding 10 px 14 px, gap 12 px inside, 6 px between rows. Label `type.row` `chalk`, note `type.note` `chalkSoft`.
+- Key hint (`hud.keyHint`): 24 by 24 px minimum (wider for "Esc"), `radius.sm`, `color.surfaceRaised` fill, no border, `type.key` `chalkSoft`. Job: every row shows its key at all times, quietly.
+- Selected or hovered (`hud.playMenu.selected`; hover moves the selection): `color.select` fill, a 3 px `color.gold` accent bar on the left edge inset 8 px top and bottom with `radius` 2 px, label weight 600, the note in `chalk`, the key hint filled `color.gold` with `ink` text. That is all of it: no tint, no ring, no glow, no outline, no lift. Selection is never color alone: the fill, the bar, the weight and the key all change.
+- Selection travel: the fill and the accent bar are one highlight element per menu that slides to the newly selected row (translateY and height, `dur.base`, `ease.standard`). The label weight and the gold key hint switch on the row the highlight arrives at, at the end of the slide. Job: the eye follows one moving object instead of hunting for which row lit up. Reduced motion: it jumps.
+- Keyboard focus: the selected row is the focused row. Arrows and hover move focus with the selection, so a row or card draws no focus ring of its own. If focus ever sits on a row that is not the selected one, that row gets the standard ring. Every other focusable: a 2 px `color.chalk` ring, offset 2 px, for `:focus-visible` only.
+- Pressed: `transform: scale(0.98)` for `dur.fast`, and the key hint goes from gold to `chalk` with `ink` text for the same `dur.fast`. Job: the key you hit answers.
+- Menu change: when a pick opens the next menu, the new rows enter from 12 px to the right and fade in, `dur.base`, `ease.out`, each row 24 ms after the one above (seven rows finish within 330 ms). Esc and Back enter from 12 px to the left. The highlight starts on its row with no slide. Keys work from the first frame: input never waits for an entrance. Reduced motion: no offset, no fade, no stagger.
+- Off (`hud.playMenu.disabled`): label and key hint number `chalkSoft`, key hint with no fill, the reason in words in `type.note` ("Kick (4th down or last 2:00 only)"). Selected while off: a 1 px dashed rgba(169, 179, 184, 0.6) outline inset 2 px, no fill, no gold. Never opacity alone.
+- Status line under the rows: `type.note` `chalkSoft`.
+- Section label ("Play type"): `type.label`, 16 px above the first row.
+- A selected line in a table (the roster): `color.select` across the line, the 3 px gold bar on its left edge, weight 600.
+
+### Report text
+
+- Result line (`hud.resultLine`): `type.result`, `chalk`. What happened, with names.
+- Calls line (`hud.callsLine`): `type.note`, `chalk`. Each team's call led by that team's side glyph at 14 px: a disc before the offense's call, an X before the defense's, in that team's colors. "You: Shotgun, Short pass. They: Nickel Cover 1 Blitz."
+- Why line (`hud.whyLine`): `type.body`, `chalk`. Only factors the engine used. Stays until the next snap.
+- Order on the calling screen: result, calls, why (docs/specs/m2-calling-screen-pass.md, U2).
+
+## Play cards and the player card
+
+- Play cards (`card.play`): the coach's diagram in chalk on the dark. A tile, `radius.md`, padding 8 px, `color.surfaceRaised` fill, no shadow, no border. Top: the key hint and the label (`type.note` at 600, `chalk`). Middle: the diagram, with no background of its own. Bottom: the personnel line in `type.small` `chalkSoft`.
+  - Diagram: discs and X's, the line of scrimmage as a 1 px line, paths 1.5 px with round caps and joins. Offense routes end in an arrowhead, blocks in a tick, defense paths in a dot; a fake is the one dashed path. Zones and bands are filled with the diagram color at 10%, with a solid 1 px edge. The whole diagram is one color: `chalkSoft` at rest, `chalk` when selected. No team color: a card is the same for every team.
+  - Selected or hovered: `color.select` fill, the 3 px gold bar on the left edge inset 8 px, the gold key hint, the diagram in `chalk`. No outline, no lift.
+  - Off: no fill, label `chalkSoft` with the reason in words, the diagram at half opacity. Selected while off: the dashed outline from Rows.
+  - Job: the play as the coach would draw it. Pick it here in chalk, and the board shows it on the grass in your colors.
+- Player card (`card.panel`): an overlay. `color.overlay`, `radius.lg`, `shadow.3`, 1 px `color.hairlineStrong`. Header band in the flat team fill (top corners rounded with the card), all in the slot's outline color: the name in `type.cardName`, then the jersey number and position in `type.note` at 600, tabular. Body: 16 px padding, `chalk` text, `chalkSoft` labels, 1 px `hairline` between rating rows.
+- Rating bars (`card.ratingBar`): 8 px tall, `radius` 4 px, `chalkSoft` fill on a `color.track` track, the value beside in Inter 600 tabular. Never team colors. The same bar is used on every dark surface.
+
+## Main menu (menu mode)
+
+- `menu.frame`: the full window on flat `color.bg`. Content frame centered, width `min(1040px, 100vw - 64px)`, padding 32 px. On the main menu it holds the band and, 32 px under it, the field (docs/specs/m2-main-menu-booth.md).
+- The band: two columns, top aligned, 48 px apart. Left, the brand: wordmark, accent bar, tagline, and the storage line when there is one. Right, `calc(400px * text scale)` wide: the rows, the status line, the footer keys. The band is one column, at most 640 px wide (brand, then rows), when the frame's inner width is under `(400 + 230) * text scale + 48` px, and always at text size 150% or more.
+- `menu.wordmark`: `type.hero` `chalk`, on two lines, "CLIPBOARD" over "FOOTBALL", left aligned, when the band is two columns and the frame's inner width is at least `(400 + 390) * text scale + 48` px; otherwise `type.wordmark` (may wrap). Live text.
+- `menu.rule`: the accent bar, 64 px wide and 4 px tall, `radius` 2 px, `color.gold`, 16 px under the wordmark. Main menu only.
+- Tagline: `type.body`, `chalkSoft`, 16 px under the accent bar.
+- Rows: as in Rows, straight on the stage, in the band's right column.
+- Continue row: when the save can be read, its note reads like a mini bug: a 12 px team swatch, the away nickname and score, then the home team's the same way, then the bug's own period and clock text, "Lanterns 7, Herons 10, 2nd 14:53" ("Final" at the end of a game), in `type.note` `chalk`, selected or not, because it states facts. Away first, the bug's order. The worker reads it from the save's seeds and answer log; there is no schema change.
+- `menu.splashArt`: the field, seen from the press box. The game's own field (Field), turned a quarter so it runs left to right, end line to end line plus a yard past each, sideline to sideline plus a yard each side (122 by 55.3 yards). As wide as the frame, and only as tall as the window leaves under the band; hidden when that makes it under 640 px wide, at text size 150% or more, or without Canvas 2D. No card, border, fill or shadow around it. Yard numbers upright on the screen in two rows; the midfield name upright; end zone names along their end zones, baseline toward the goal line. No line of scrimmage, first-down line or down tag.
+  - With a saved game: away's end zone on the left, home's on the right, each in its `team.<id>.endZone` color with its nickname; the home nickname at midfield; marks and paths in the matchup's colors.
+  - With no saved game: end zones in `color.turf` with no name, no midfield name, marks and paths in `color.line` over a `color.outlineDark` ring.
+  - The play: a newly generated snap each loop, a designed toy and never model output. The human's team has the ball first, then the teams alternate, each attacking the other's end zone from its own 35. At the set the call's designed paths show at full strength; at the snap they fade over `dur.base`, then each path draws on behind its mark as in a game (Marks, Draw-on), stopping where the mark leaves it, with nothing drawn off a designed path; at the whistle the paths show in full through the hold; the ball in the air leaves the dotted ball line. Nothing on it shows a score, spot, down, clock, label or result, and no mark enters an end zone. Reduced motion: one still frame, shotgun play action against nickel Cover 3 at the set, paths drawn. This is the one loop in the app, and it is not on a game screen.
+- Entrance (`menu.enter`): on the first show after the app loads only, the wordmark fades in and rises 12 px over 400 ms `ease.out`; the accent bar grows from 0 to 64 px wide over `dur.base`, starting at 200 ms; the rows enter as in Rows, "Menu change", starting at 240 ms. The field has no entrance; the loop's own fade brings the marks. Keys work from the first frame. Reduced motion: all of it shows at once.
+- Other menu screens (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar, no field. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
+- Window too small: flat `color.bg` with `chalk` text in `type.body`, either mode.
+- Status text on any screen is words only. A raw storage key or id never prints; it goes to the log.
+
+### Pregame: the face-off (`pregame.faceoff`)
+
+```
++------------------------------------------------------------------------+
+| Pregame (type.label)                                                   |
+| +--------------------------------/-----------------------------------+ |
+| | AWAY                          /                         HOME  You  | |
+| | Glass Lake                   / (VS)                Sundown Gulch   | |
+| | CRANES                      /                         OUTRIDERS    | |
+| +--------------------------/-----------------------------------------+ |
+|   67  ==========[        Offense        ]==========  66                |
+|   69  ==========[        Defense        ]==========  68                |
+|   69  ==========[     Special teams     ]==========  67                |
+|                                                                        |
+|  [1] Start   [2] Coach the other team ... (rows as built)              |
++------------------------------------------------------------------------+
+```
+
+- The screen title is a `type.label` "Pregame" line: the face-off is the title.
+- Face-off band: the content's full width, 200 px tall (160 under 900 px of content), `radius.lg`, `overflow: hidden`, no shadow. Away half on the left, home half on the right. Each half is its team's flat fill with the tier's inset ring on its outer edges. The seam between them is a straight 12-degree slant through the center (left half `clip-path: polygon(0 0, calc(50% + 21px) 0, calc(50% - 21px) 100%, 0 100%)` at 200 px, the right half its mirror; scale the 21 px with the height). Each half, aligned to its outer edge, 32 px padding, all in the slot's outline color: "Away" or "Home" in `type.label`, with the "You" tag (`scoreBox` pill, `chalk`) on the human's side; the city in `type.row` at 600; the nickname in `type.faceoffName`. Center: the VS disc, 64 px, `color.scoreBox`, 1 px `color.hairlineStrong`, `shadow.3`, "VS" in display 700 28 px `chalk`, on the seam. Job: who is playing whom, in their colors, from across the room.
+- Tale of the tape: under the band, 24 px down, on the stage, one row per unit (Offense, Defense, Special teams), 40 px apart. The unit name centered in `type.label` `chalkSoft`. The away value at the far left and the home value at the far right in display 700 28 px tabular; the higher value in `chalk`, the lower in `chalkSoft`, both `chalk` on a tie. Between each value and the label, a bar growing outward from the center: 8 px tall, `radius` 4 px, `color.track` track, fill in that team's fill with the tier's inset ring, length `value / 100` of the space. The values are printed, so the bars never carry the number alone. Job: who is the underdog, unit by unit.
+- Rows: as built, under the tape. No new choices.
+
+### Halftime and end of game (`menu.scoreHero`)
+
+- The same face-off band, with each half's score in `type.faceoffScore` in the outline color beside the nickname, and "HALFTIME" or "FINAL" (or "FINAL, OT") in `type.screenTitle` `chalk` above the band.
+- Line score (`hud.lineScore`) under the band: a two-row table, team swatch and nickname, then one column per quarter (and OT when played), then the total. Display 700 22 px tabular; quarters `chalkSoft`, totals `chalk`. Job: how the game got here, the broadcast way.
+- Then the screen's existing content (team stats, top players, rows), each group in a sheet.
+
+## Motion
+
+Play animation:
 
 - The animation reads the PlayResult. It never decides anything.
-- Pre-snap: marks set, routes drawn faint (40% opacity) for under a second, then the snap.
+- Pre-snap: marks set, every path at 40% for under a second, then the snap.
 - During the play, marks move along straight segments with easing only at start and stop. No squash, no bounce, no camera shake.
-- The ball is always visible and always on top of marks and numbers.
-- Default play length on screen: target 2 to 4 seconds. Speed toggle on S (1x, 2x, skip), live during the animation. Space skips to the end.
-- Key moments (catch, tackle, turnover, score) hold for a short beat so they read at game speed.
-- Flag (`fx.flag`): a small `color.signal` square with a 2 px `color.ink` outline at the foul spot, plus the text "Flag". Not a full-screen effect, not a red cloth.
-- Challenge (`fx.challenge`): the same marker shape at the spot in doubt, plus the text "Challenge". Not a red TV flag.
-- Standout (`fx.standout`): the ball-carrier ring plus the text "Standout" by the mark, held 0.8 s. No glow, no burst.
-- Score and turnover (`fx.score`, `fx.turnover`): text on the field ("Touchdown", "Interception") in `font.ui`, `color.ink`. A turnover always shows text as well as the change of marks.
-- After the whistle the paths stay drawn until the next snap, so the player can read what happened.
-- Reduced-motion setting: skip to the final frame with paths drawn.
+- The ball is always visible and on top of marks and labels.
+- Default play length on screen 2 to 4 seconds. Speed toggle on S (1x, 2x, skip), live. Space skips to the end.
+- Key moments (catch, tackle, turnover, score) hold for a short beat.
+- Flag (`fx.flag`): a 12 px `color.signal` square, `radius` 3 px, 2 px `color.outlineDark` outline, at the foul spot, plus a "Flag" tag.
+- Challenge (`fx.challenge`): the same marker at the spot in doubt plus a "Challenge" tag.
+- Standout (`fx.standout`): the ball-carrier ring with `glow.carrier` plus a "Standout" tag by the mark, held 0.8 s.
+- Score and turnover (`fx.score`, `fx.turnover`): these slots draw the moment banners below. A turnover always shows text as well as the change of marks.
+- Paths draw on behind their marks and the carrier trail follows the ball (Marks).
+- After the whistle the paths stay drawn until the next snap.
+- Reduced motion: skip to the final frame with paths drawn; moments appear in their end state with no motion and add no hold.
+
+### Moments
+
+A moment is a short motion graphic that marks a change the engine made. Rules for all of them:
+
+- Each fires only from a field of the committed PlayResult or a loop event (the "Fires on" column). A moment never says anything the result line does not.
+- At most one banner per play, by priority: touchdown, safety, turnover, field goal, two-point try. A banner suppresses the chips; a scoring turnover (a pick six) shows the touchdown banner, and the turnover reads in the result line and the possession glyph's slide.
+- Timing: each moment has a minimum hold at 1x (`data/ui/motion.json`, `moments.<id>.minHoldMs`, defaults below). The whistle hold becomes the larger of its own value and the moment's. At 2x every figure halves. Space ends the hold at once; Skip speed shows the end state and keeps the minimum hold only for banners. The sim is never waited on: moments start after the whistle, from data already committed.
+- Banners never cover the ball, the carrier or the tackler: a banner sits in the half of the field column away from the ball's final screen spot (its center at 30% of the column height from the top when the ball is in the lower half, at 70% otherwise).
+- Nothing flashes more than once, and nothing more than 3 times a second.
+- Reduced motion: every moment shows its end state at once and adds no hold. The result text carries the moment either way.
+
+Banner anatomy (`moment.banner`, drawn through `fx.score` and `fx.turnover`):
+
+- Team block: width `min(columnWidth - 48, 720)` px, 112 px tall (88 when the column is under 600 px), centered on the column, the team's flat fill, `radius.md` top corners, the tier's inset ring, `shadow.toast`. The word in `type.momentWord`, in the slot's outline color, centered.
+- Sub strip: attached under the block, same width, 36 px, `radius.md` bottom corners, `color.bannerStrip`, the sub line in `type.momentSub` `chalk`, centered.
+- In: the block wipes in from the left (`clip-path: inset(0 100% 0 0)` to `inset(0 0 0 0)`), `dur.wipe`, `ease.out`. At 120 ms the word slams in: opacity 0 to 1 and scale 1.15 to 1.0 over 200 ms, `ease.slam` (it settles, it never overshoots). At 320 ms the sub strip drops in from 8 px above with a fade, `dur.base` `ease.out`, and the bug's score or possession changes on that frame.
+- Out: in the last `dur.wipe` of the hold the whole banner wipes out to the right (`inset(0 0 0 100%)`), `ease.exit`.
+
+| Moment | Fires on | Where | What you see | Min hold at 1x |
+|---|---|---|---|---|
+| Touchdown (`moment.touchdown`) | a touchdown in the result | Banner, scoring team's fill | "TOUCHDOWN"; sub "Outriders 13, Cranes 7" (scoring team first) | 1800 ms |
+| Field goal (`moment.fieldGoal`) | a made field goal | Banner, kicking team | "FIELD GOAL"; sub "47 yds. Outriders 10, Cranes 7" | 1400 ms |
+| Safety (`moment.safety`) | a safety | Banner, scoring team | "SAFETY"; sub with the score | 1400 ms |
+| Two-point try (`moment.twoPoint`) | a successful two-point try | Banner, scoring team | "TWO-POINT GOOD"; sub with the score | 1200 ms |
+| Turnover (`moment.turnover`) | a change of possession the result marks as a turnover (`defensePossessedDuringPlay`, `end.possession`), or a turnover on downs | Banner, the team that gains the ball | "INTERCEPTION", "FUMBLE" or "TURNOVER ON DOWNS" when the result names the kind, else "TURNOVER" (never a guessed kind); sub "Cranes ball at OPP 41" | 1400 ms |
+| Big play (`moment.bigPlay`, `fx.bigPlay`) | a gain from scrimmage at or over `moments.bigPlay.minYards` (designed, default 20) that did not score | Chip 8 px right of the ball's final spot (left if it would leave the column) | `color.tag` pill with a 3 px `signal` accent bar on its left edge, `type.chip` `chalk`, counting from "+0" to the gain ("+34") over 500 ms `ease.out`, `shadow.toast` | 900 ms |
+| First down (`moment.firstDown`, `fx.firstDown`) | a new first down for the same team, not a score, not by penalty alone | Chip beside the ball as above, and the bug's down flash (HUD) | "FIRST DOWN" in `type.chip` `ink` on a `signal` pill with a 1.5 px `outlineDark` outline; pops in (scale 0.92 to 1 with a fade, `dur.base` `ease.out`), `shadow.toast` | none: it fits the normal hold, and the bug flash carries on into the calling screen |
+| Missed kick, extra point | as built | Tag | The "No good" and "Good" tags; no banner | as built |
+| Quarter end (`moment.periodEnd`) | end of the 1st and 3rd quarters (the half and the game have their own screens) | Bug and situation line | The bug's period word swaps to "END 1ST"; on the calling screen the situation line shows the line score (`hud.lineScore`) in place of the drive tracker until the next snap, wiping in over `dur.wipe` | none: the calling screen waits on you |
+| Two-minute warning (`moment.twoMinute`) | the two-minute warning event | Bug | The clock turns `signal` over `dur.base`; the "Under 2:00" tag comes in from 8 px left with a fade | none |
+| Matchup intro (`moment.matchupIntro`) | Start on the pregame screen | Full window | See below | 2400 ms, any key skips |
+
+Matchup intro, at 1x (skippable by any key or click, which jumps to the coin toss with the bug in place):
+
+1. 0 to 300 ms: on the stage, a face-off band 240 px tall across the full window width, vertically centered: the away half wipes in from the left edge and the home half from the right, meeting at the slanted seam, `ease.out`.
+2. 200 to 420 ms: both nicknames slam in (opacity and scale 1.12 to 1.0, `ease.slam`); cities and "Away" and "Home" fade in with them.
+3. 500 ms: the VS disc fades in, scaling 0.8 to 1.0 over `dur.base` `ease.out`.
+4. 700 to 1900 ms: hold.
+5. 1900 to 2300 ms: each half shrinks into its name plate in the score bug (translate and scale to the plate's rect, `ease.standard`), while the rest of the bug fades in. This is where the bug comes from for the whole game.
+6. 2300 ms on: the coin toss rows enter as in Rows, "Menu change".
+
+Reduced motion: no intro; the coin toss screen appears with the bug.
+
+Halftime and end of game: the face-off band's halves slide in 40 px from their outer edges with a fade over `dur.screen` `ease.out`, and the scores count up from 0 to their values over 600 ms `ease.out`, tabular so nothing shifts. Reduced motion: static.
+
+### Screen transitions
+
+The outgoing screen hides in one frame; only incoming content moves. Moment banners are the one thing that leaves with motion.
+
+- Calling to play (at the snap):
+  - With the board: the board becomes the play field. The play canvas starts at the board's rect and grows to the column's rect over `dur.snap` `ease.standard`: a uniform scale from the width ratio, plus a vertical clip that opens from the board's height to the column's, anchored so the line of scrimmage stays at 70% and never jumps. The board's full-strength routes drop to the set phase's 40% over `dur.fast` as the growth starts. The situation line, the last play, the call sheet and the legend hide in the same frame; the rail fades in over `dur.screen` once the growth ends. The set phase runs during the growth; if the set phase is shorter than `dur.snap`, the growth shortens to match. It never delays or pauses the timeline. If the growth misses the PERF.md frame budget, fall back to the crossfade below.
+  - Without the board: the field and rail fade in over `dur.screen` `ease.out`, the field scaling from 0.985 to 1.
+- Play to calling (end of the whistle hold): with the board, the field shrinks back into the board's rect over `dur.snap`, then the rest fades in and rises 8 px over `dur.screen` `ease.out`, the situation line first, the last play 40 ms later, the call sheet 40 ms after that. Without the board, the same fade, rise and 40 ms stagger with the field hidden in one frame.
+- Possession flip: the 200 ms crossfade in the M2 spec. Never a rotation.
+- Menu mode (title, settings, controls, pregame, rosters): the incoming screen enters from 24 px to the right with a fade over `dur.screen` `ease.out`; Back enters from 24 px to the left.
+- Overlays (pause, details, box score, log, player card): rise 12 px and fade in over `dur.slow` `ease.out`; hide in one frame.
+- Selection, press and menu change: Rows.
+
+Nothing else animates in the UI: only what this section, Moments, Rows and HUD ("How the bug moves") list. No bounce, overshoot, spring, shake, parallax, particles or confetti, 3D flips, motion blur on text, or looping motion on a game screen. Reduced motion turns every item here into an instant change.
 
 ## Art slots for future skins
 
 Code draws through these named slots. A skin replaces a slot's drawing or values, never the game logic. Slot ids are stable once approved.
 
-- `field.surface`, `field.endzone.home`, `field.endzone.away`, `field.yardLine`, `field.yardNumber`, `field.hash`, `field.goalPost`, `field.scrimmageLine`, `field.firstDownLine`
+- `field.surface`, `field.turfStripe`, `field.sideline`, `field.endzone.home`, `field.endzone.away`, `field.yardLine`, `field.yardNumber`, `field.hash`, `field.goalPost`, `field.scrimmageLine`, `field.firstDownLine`, `field.huddleLabel`, `field.midfield`, `field.downTag`
 - `mark.offense`, `mark.defense`, `mark.number`, `mark.label`, `mark.ballCarrier`, `ball`
 - `path.offenseRoute`, `path.defenseRoute`, `path.block`, `path.ball`
-- `hud.scoreboard`, `hud.teamSwatch`, `hud.downDistance`, `hud.clock`, `hud.clockState`, `hud.tempo`, `hud.timeouts`, `hud.challenges`, `hud.possession`, `hud.playMenu`, `hud.playMenu.selected`, `hud.playMenu.disabled`, `hud.resultLine`, `hud.whyLine`, `hud.callsLine`
-- `card.panel`, `card.ratingBar`
-- `fx.flag`, `fx.challenge`, `fx.standout`, `fx.score`, `fx.turnover`
-- `team.<id>.name`, `team.<id>.abbrev`, `team.<id>.color` (team colors are for HUD swatches only, never for marks)
-- `font.ui`, `font.mono`
+- `hud.scoreboard`, `hud.team`, `hud.teamSwatch`, `hud.score`, `hud.downDistance`, `hud.clock`, `hud.clockState`, `hud.tempo`, `hud.timeouts`, `hud.challenges`, `hud.possession`, `hud.playMenu`, `hud.playMenu.selected`, `hud.playMenu.disabled`, `hud.keyHint`, `hud.legend`, `hud.playRail`, `hud.resultLine`, `hud.whyLine`, `hud.callsLine`, `hud.situation`, `hud.driveTracker`, `hud.lineScore`, `hud.sideGlyph`
+- `calling.board`
+- `card.panel`, `card.ratingBar`, `card.play`
+- `fx.flag`, `fx.challenge`, `fx.standout`, `fx.score`, `fx.turnover`, `fx.carrierTrail`, `fx.firstDown`, `fx.bigPlay`
+- `moment.banner`, `moment.touchdown`, `moment.fieldGoal`, `moment.safety`, `moment.twoPoint`, `moment.turnover`, `moment.bigPlay`, `moment.firstDown`, `moment.periodEnd`, `moment.twoMinute`, `moment.matchupIntro`
+- `team.<id>.name`, `team.<id>.abbrev`, `team.<id>.color`, `team.<id>.outline`, `team.<id>.endZone`
+- `font.ui`, `font.display`
+- `menu.frame`, `menu.wordmark`, `menu.rule`, `menu.splashArt`, `menu.enter`, `menu.scoreHero`, `pregame.faceoff`
+- `stage.background`
 
 ## Do
 
-- Big calm field, few focused details. Every detail has a job you can say in one sentence.
-- Keep offense O and defense X everywhere, including menus and play diagrams.
-- Give every mark a real player: a number that leads to a name, a name that leads to a card.
-- Test every screen at gameplay distance and gameplay speed, in grayscale too.
-- Use plain words: "Inside run", not jargon the player has to look up.
+- Make the field the brightest, richest thing on screen, and keep everything around it dark and quiet.
+- Draw the diagram in team colors on the grass and in chalk off it.
+- Keep the disc for offense and the X for defense everywhere, including menus, cards and glyphs.
+- Give every mark on grass a light part at 3:1 or better: a white ring on a dark fill, the fill itself on a light one. Put every small on-field word on a tag.
+- Tint the grass darker, never lighter.
+- Put team color in flat solid blocks where a broadcast puts it (bug plates, banners, end zones, the face-off, card headers), with the slot's outline color for any text on it and the tier's inset ring on its edge.
+- Set every fact of the game in display caps, big, on the stage or in a well.
+- Set words on the stage when they can sit there. Use one sheet for the thing you choose from.
+- Use tabular figures for every number that ticks or lines up.
+- Give every mark a real player: a label that leads to a name, a name that leads to a card.
+- Tie every motion to a change the engine made or a move between screens, and give it a still version.
+- Test every screen at gameplay distance and speed, in grayscale and the three simulations.
+- Use plain words: "Inside run", not jargon.
 
 ## Do not
 
-- Do not add decoration with no job (crowds, stadium lights, grass texture, logos on the field, a drawn clipboard or clip).
-- Do not use color alone to carry meaning.
-- Do not put team colors on marks, paths, the field or end zones.
+- Do not add decoration with no job (crowds, stadium, lights, grass blades or noise, logos on the field, background art behind menus). The midfield home name is the one piece of art on the grass.
+- Do not use green anywhere but grass. The drive tracker, cards and menus have none.
+- Do not put any hue on the field that is not a team's. The game's own field graphics are white and gold only.
+- Do not lighten the grass: no white light, no lighter stripe than `color.turfStripe`, no pale overlay, zone or wordmark. The light stripe is the ceiling the light-tier marks are checked against.
+- Do not use color alone to carry meaning. Team color is never the side cue; gold is never the only selection cue.
+- Do not use gold for anything but the cursor off the field and `color.signal` on it.
+- Do not put a ring, glow, outline or tint on the selected item. Fill, bar, key, weight.
+- Do not box text that can sit on the stage, and do not put a surface inside a surface (play card tiles and key hints are the only exceptions).
+- Do not use a gradient anywhere: no CSS gradient function, no canvas gradient call, on any surface, the stage, the grass, a trail or team color (No gradients).
+- Do not put a sheen or tint on team color.
+- Do not use `chalkSoft` for a fact. It is for help.
 - Do not put more than seven choices on a screen.
 - Do not let animation show anything the engine did not decide.
-- Do not put HUD or menus over the field.
+- Do not put HUD or menus over the field during live action. After the whistle only a moment banner may cross it, away from the ball.
+- Do not animate anything that is not listed in Motion, Rows or HUD, and never make input wait for an animation.
+- Do not use a literal color, shadow, radius or duration in code: tokens only.
 
 ## Banned looks
 
 Any of these is a reject:
 
-- Anything that copies NFL Challenge (XOR, 1985) or any other game: its screens, layout, names, fonts or art.
-- Real NFL team names, logos, marks, uniforms, or player likenesses. Fictional teams only.
-- TV broadcast look: glossy score bugs, lens flares, 3D chrome text.
-- Gradients, drop shadows, bevels, glows, photo textures, fake paper grain.
-- Handwriting or "marker" fonts, sketchy wobble lines.
+- Anything that copies NFL Challenge (XOR, 1985) or any other game, or a real broadcast's graphics package: its screens, layout, names, fonts or art. Shared conventions (a score bug, a yellow line to gain, a down and distance plate, a drive tracker, a team-colored touchdown banner) are fine; a specific network's bug shape, typeface, color scheme, sound or stinger is not.
+- Real NFL team names, logos, marks, uniforms or player likenesses, the NFL shield or any league or network mark. Fictional teams only.
+- The glass dashboard: translucent cards, backdrop blur, sheen gradients, drop shadows on cards that sit on the stage, stacks of same-weight rounded boxes.
+- Cream, paper or any light-colored tile or panel on a game screen.
+- A ring, outline or glow around the selected item, in any color, and double rings of any kind.
+- Retro and 8-bit tells: pixel fonts, monospace headings, boxed keycap chips in front of menu rows, hard 1 px black or cream borders around selected items, solid inverted slabs as the selection, hollow hard-edged marks with butt caps.
+- Gloss and chrome: specular streaks, lens flares, bevels, 3D chrome or extruded text, metallic gradients.
+- Any gradient, CSS or canvas, in one hue or across hues, faint or strong: stage lights, field shades or vignettes, fading trails, sheens, tinted team blocks. Any glow other than `glow.carrier`.
+- Animated swooshes, bounces, overshoots, springs, shakes, particles or confetti, light sweeps, and looping UI motion on a game screen. Wipes and staggers are allowed only where Motion and Rows name them (moment banners, the matchup intro, menu change, the calling screen's return), with the durations given there.
+- Slanted, skewed or faux-italic type (only the face-off seam is slanted, and the type on it is upright).
+- Photo textures, grass texture beyond the two stripes, fake paper grain, noise.
+- Handwriting or marker fonts, sketchy wobble lines. Chalk here is a color, not a texture.
 - Generic AI art tells: gibberish text, melted shapes, extra limbs, inconsistent stroke weights.
 - Rendered players or helmets in place of X's and O's in the base game.
 
@@ -214,41 +727,155 @@ Any of these is a reject:
 An asset enters the build only when every box is checked:
 
 1. It fills a named slot from the list above.
-2. It uses only palette tokens, or a skin's declared tokens.
-3. It reads at gameplay distance and speed, next to the reference X and O, and in grayscale.
+2. It uses only tokens and team colors, or a skin's declared tokens, in flat fills: no gradient, baked into an image or drawn.
+3. It reads at gameplay distance and speed, next to the reference disc and X, on both turf stripes and in an end zone, in grayscale and the three simulations.
 4. It breaks no banned look.
 5. docs/ASSETS.md has a row for it: source, license, AI use (none, or tool and how it was used), date, notes.
-6. The license allows shipping in a public build. Fonts include their license file.
+6. The license allows shipping in a public build. Fonts ship as local woff2 with their license file in the repo; nothing loads from a CDN.
 7. No real team, league or player names or marks, and no text that is not real words.
 8. art-director has marked it ACCEPT.
 
-## Decisions
+## What changed from Prime Time
 
-### 2026-11-12, Joseph
+Every token and slot that was renamed, removed, added or given a new value on 2026-11-20, with the all-flat amendment of 2026-11-27 folded in. "Was" is the Prime Time build. Anything not listed is unchanged. The reasons are in docs/DESIGN_HISTORY.md.
 
-1. Field: paper, cream and ink. Settles paper vs green. Why: every contrast and colorblind figure holds on paper, and it is the clipboard vision.
-2. Team colors: a small swatch beside team names only. O and X stay offense blue and defense orange-brown everywhere. Why: color on the field means side, never team.
-3. Orientation: portrait field, the team with the ball attacks up. Why: a play reads like a playbook page, one direction, every time. This replaces the spec's "attacks to the right".
+| Token or slot | Change | Was | Now |
+|---|---|---|---|
+| `color.bg` | value; now the whole stage, a flat fill | #0A1428 | #0A0D14 |
+| `color.bgTop` | removed (2026-11-27) | #13264A | the stage is flat `color.bg` |
+| `color.bgBottom` | removed (2026-11-27) | #070E1C | the stage is flat `color.bg` |
+| `color.surface` | value, now opaque; job is "sheet" | rgba(18, 34, 63, 0.72) | #1E2638 |
+| `color.overlay` | added | | #263046 |
+| `color.select` | added | | rgba(255, 255, 255, 0.10) |
+| `color.surfaceRaised` | job narrowed | scoreboard cells, key hints, legend chips | key hints, the tempo tag, play card tiles |
+| `color.scoreBox` | value | #07101F | #06080D |
+| `color.track` | value | #1B3260 | rgba(255, 255, 255, 0.12) |
+| `color.bannerStrip` | value | rgba(18, 34, 63, 0.96) | rgba(30, 38, 56, 0.96) |
+| `color.driveBand` | value | team fill at 0.40 | team fill, solid |
+| `color.chalkSoft` | job narrowed | secondary text | help only, and resting play card diagrams |
+| `color.gold` | job narrowed | bar, ring, key hint, card ring, menu bar | bar, key hint, menu bar |
+| `color.turf` | value | #2F7237 | #16461D |
+| `color.turfStripe` | value | #327739 | #1A5422 |
+| `color.sideline` | value | #2F7237 | #16461D |
+| `color.los` | value | #3D8BFF | #F5F7F2 |
+| `color.midfieldPaint` | value | rgba(245, 247, 242, 0.18) | rgba(0, 0, 0, 0.28) |
+| `color.turfLight` | removed (2026-11-27) | rgba(255, 255, 255, 0.05) | no light or shade on the grass |
+| `color.turfShade` | removed (2026-11-27; drafted 2026-11-20 as the rename of `color.turfLight`, never built) | | |
+| `color.trail` | job: a flat fill, not a gradient stop | head stop of `gradient.trail` | flat fill of the trail |
+| `color.zoneFill` | added (was a literal: `color.line` at 10%) | | rgba(0, 0, 0, 0.22) |
+| `color.panel`, `color.panelRaise`, `color.surfaceSolid`, `color.rowRest`, `color.selectTint`, `color.selectRing` | removed | | use `color.surface`, `color.overlay`, `color.select` |
+| `color.paper`, `color.paperShade`, `color.inkSoft` | removed | | cards are chalk on the dark; `color.ink` stays for text on gold |
+| `gradient.stage` | removed (2026-11-27; the 2026-11-20 draft kept it with new stops) | radial, #13264A, #0A1428, #070E1C | flat `color.bg` |
+| `gradient.turfLight` | removed (2026-11-27; the 2026-11-20 draft turned it into a shade) | white 0.05 at the center to 0, radius 0.6 hypot | none: the stripes carry the grass |
+| `gradient.trail` | removed (2026-11-27) | `color.trail` at the carrier to 0 at the tail | flat `color.trail`, same taper |
+| `gradient.topBar`, `gradient.sheen`, `gradient.select`, `gradient.teamTint`, `gradient.teamBlock` | removed | | team blocks are flat fills |
+| the Gradients token section | replaced (2026-11-27) | | No gradients |
+| `shadow.1`, `shadow.2`, `shadow.select`, `shadow.field` | removed | | |
+| `shadow.3` | job narrowed | cards, sheets, the face-off band | overlays and the VS disc only |
+| `shadow.mark` | value | rgba(0, 0, 0, 0.28), 4 px, 0 1 | rgba(0, 0, 0, 0.40), 6 px, 0 2 |
+| `blur.glass` | removed | blur(18px) saturate(140%) | |
+| `radius.xl` | removed | 20 px (player card) | the player card uses `radius.lg` |
+| `type.result` | value | 20 / 1.35 | 24 / 1.25 |
+| `type.small` | value | 12 / 1.2 | 13 / 1.3 (the bug keeps 12) |
+| `type.hero` | value | 88 | 96 |
+| `type.screenTitle` | value | 40 | 44 |
+| `type.plateDown` | value | 52 | 56 |
+| `type.chip` | value | 24 | 28 |
+| `type.faceoffName` | value | 64, 48 narrow | 72, 56 narrow |
+| `type.momentSub` | value | 18 | 17 |
+| `type.cardName` | added | Inter 700 18 | display 700 28 |
+| `type.callHeader`, canvas toast type | removed | | |
+| tagline, `h2`, `h3`, `.hint`, `.note`, `.log-event`, the face-off city, the window-too-small text | snapped to the scale | 18, 18, 16, 14, 14, 14, 18, 20 | 17, 17, 15, 13, 15, 13, 17, 17 |
+| `field.shadow` (slot) | removed | | |
+| `field.light` (slot) | removed (2026-11-27; the 2026-11-20 draft made it the shade) | turf light | |
+| `hud.sideGlyph` (slot) | added | | |
+| `calling.board` (slot) | no longer pending | | |
 
-### 2026-11-12, art-director, resolving the six conflicts from docs/specs/m2-playable-game-design.md
+Where rules that code comments cite by an old name live now:
 
-1. Play clock: dropped from the HUD, slot `hud.playClock` removed. Why: nothing is timed while the player decides, so a play clock would show a number that never matters. The run-off shows on the game clock instead.
-2. Speed toggle: S, live during the animation. Why: number keys are menu rows, and the spec ignores number keys during animation so no call is buffered.
-3. Menus: in the right-hand side column. Why: with a portrait field, width beside the field is free and height is the field's, so a bottom panel would cost yards of view.
-4. Down and distance: in the call panel header, 24 px mono. Why: the eye is on the menu while calling, and it is the one fact every call depends on.
-5. Mark size against lineman spacing: marks in pixels (14 px), line spacing as a diagram rule (19 px center to center at 100%), depths kept to template yards. Why: one-third of a 5-yard gap made marks wider than the line, and jersey numbers need room. A playbook diagram is not to scale across the line either.
-6. Missing slots: added `field.goalPost`, `card.ratingBar`, `card.panel`, `fx.standout`, `fx.challenge`, `hud.challenges`, `hud.clockState`, `hud.tempo`, `hud.playMenu.disabled`, `hud.resultLine`, `hud.callsLine`. I also added `mark.number` (jersey numbers, Joseph's request) and `hud.teamSwatch` (decision 2). All logged as planned in docs/ASSETS.md.
+| Comment says | Now in |
+|---|---|
+| "Broadcast build review 3" (chip ring by tier) | Contrast checks, "Team chip, swatch, plate and block edges" |
+| "Broadcast build review 4" (bar fit steps) | HUD, Score bug, "When the bar is too narrow" |
+| "Broadcast build review 5" (no result card in the rail) | Layout, Play screen |
+| "Broadcast build review 7" (player card with no rail) | Layout, Play screen |
+| "Step B" (the board) | Layout, Calling screen |
+| "UI transitions" | Motion, Screen transitions |
+| "Shapes" | Marks |
+| "Prime Time additions" (contrast) | Contrast checks |
+| "Main menu, other screens" | Main menu |
+| "Gradients" | Tokens, No gradients |
 
-### 2026-11-12, art-director, other changes in this revision
+## Build delta
 
-- Result, why and calls lines move from under the field to the top of the side column. Why: under a portrait field they would cost field length. The spec still says "under the field" and needs to follow.
-- Yard numbers set at 24 px or more. Why: `color.line` is 3.5:1 on paper, which passes only as large text.
-- Flag and challenge markers on paper get an ink outline. Why: signal on paper is 1.7:1.
-- Mark labels: one per mark, jersey number by default, position letters as a setting.
-- Banned looks: the copy rule now covers any other game, not only NFL Challenge.
+What the build must change to match this file, in chunks ranked by gain per unit of work. Each chunk ships on its own, passes the tests, and gets an art-director review on screenshots at 1440x900 and 1024x600, in grayscale and the three simulations, before the next starts. The files and tests are the ones most likely touched, from my reading of the code; engineer and test-writer confirm.
+
+1. Selection. One fill, one bar, one key hint, on rows, play cards and the roster; no ring, glow, tint, outline or lift; no focus ring on a selected row.
+   - Files: `styles.css` (`.row.hl`, `.row:focus-visible`, `.row-hl`, `.play-card.hl`, `.roster tr.sel`, `--select`, `--shadow-select`, `--select-ring`, `--row-rest`), `tokens.ts` (`selectRing` out, `select` in).
+   - Tests that move: `broadcast.spec.test.ts` ("Rows (hud.playMenu)" block, the selected-row contrast figures 9.20 and 4.83, the tokens tables), `prime-time-chunk1.spec.test.ts` (the gold focus ring and highlight travel).
+   - Why first: about thirty lines of CSS remove the thing that looks most like a bug, on every screen. It also removes the `--select` gradient. Joseph approved the calmer gold (Approved by Joseph, 4).
+2. Chalk cards. Play cards and the player card lose the cream paper.
+   - Files: `cards.ts` (`cardSvg`: no paper rect, one `currentColor` ink, dots not dashes on defense paths, zone fill), `styles.css` (`.play-card*`, `.mark-card*`, `.card`, `.bar-track`, `.bar-fill`, `.soft`, `.progress`), `tokens.ts` (`paper`, `paperShade`, `inkSoft` out), wherever the player card header is built (name in `type.cardName`).
+   - Tests that move: `broadcast.spec.test.ts` and `usability-pass.spec.test.ts` (the paper figures 13.46, 6.66, 5.66 and every `paper` assertion), the play-calling tests that read card SVG (`play-calling.test.ts`, `play-calling-spec.test.ts`).
+   - Why second: small, and it removes the brightest wrong thing on the calling screen.
+3. Field. The deep turf and stripes with no light or shade over them, full-white yard lines and their weights, the boundary band, yard numbers sized in yards, the mown-in midfield name, dark zone fills, the white line of scrimmage, the stronger mark shadow, no column shadow, full-strength routes on the board, the carrier trail as a flat fill.
+   - Files: `tokens.ts` and the `:root` mirror in `styles.css` (`turf`, `turfStripe`, `sideline`, `los`, `midfieldPaint`, `zoneFill`, `SHADOW.mark`; out: `turfLight`, the `GRADIENT` table with `trail`, `SHADOW.field`), `field.ts` (paint order; the turf light pass and its `createRadialGradient` out, with the `field.light` slot; the trail filled with flat `COLOR.trail`, same taper, its `createLinearGradient` out; line widths and alpha, `yardNumberPx`, the boundary, zone fills, the field shadow), `board.ts` and `presnap.ts` (preview strength on the board), `animator.ts` (the drop to 40% at the snap).
+   - Tests that move: `field-paint.test.ts` (the line of scrimmage 5.89, the midfield 3.34 and 3.04, the paint order), `broadcast.spec.test.ts` ("Field (Broadcast)": the turf light's stops, `field.shadow`, canvas shadows; the tokens tables), `prime-time-chunk2.spec.test.ts` (and any test that reads the trail's gradient stops), `usability-pass.spec.test.ts` (every turf contrast and colorblind figure), `layout.test.ts` and `moments.test.ts` where they read turf tokens, `art.test.ts` CB4 and the down tag tests if the yard-number boxes move.
+   - Why third: the biggest gain of all, on both game screens, for a handful of values and about six drawing changes. Joseph approved the greens and the white line (Approved by Joseph, 1 and 3), so nothing in it waits.
+4. Surfaces. The flat near-black stage; sheet and overlay as the only surfaces; no glass, sheen, blur or card shadows; the top bar with no fill; the situation line, last play, legend and rail unboxed; the splash art with no frame; flat team blocks in banners and the face-off; the tracker as a track.
+   - All flat: the stage is `background: var(--bg)` on the full window, every screen, both modes. Out: the `--stage` radial gradient, `bgTop` and `bgBottom` in `tokens.ts` and their CSS mirrors, the `--top-bar` and `--sheen` gradients, and the banner sheen's `createLinearGradient` in `field.ts`.
+   - Files: `tokens.ts` and `styles.css` throughout (`--stage`, `--top-bar`, `--sheen`, `.glass`, `.rail-card`, `.top-bar`, `.bug`, `.seg`, `.panel*`, `.situation-plate`, `.sit-edge`, `.tracker*`, `.panel-foot`, `.call-board`, `.menu-art-col`, `.faceoff`, `.fo-half`, the `@supports` fallback), `app.ts` and `dom.ts` (the situation line, tracker and last play markup, the rail without cards), `layout.ts` (`CALLING_ESTIMATE` heights: the situation line is 64, the last play has no card padding), `overlay.ts` (`overlayBackground`), `moments.ts` and `field.ts` (the banner block and strip).
+   - Tests that move: `broadcast.spec.test.ts` (top bar, bug, rail cards, calling cards, legend, the glass fallback, every dark-surface contrast figure, both tokens tables), `prime-time-chunk1.spec.test.ts` (plate and tracker), `tracker-slide.test.ts`, `calling-board.spec.test.ts` (CB1 and CB5 heights), `card-anchor.test.ts` (the plate's height), `front-door.test.ts` (`gradient.teamBlock`, the 4.74 sheen figure, `shadow.3` on the band), `prime-time-chunk3.spec.test.ts`, `prime-time-chunk4.spec.test.ts`, `moments.test.ts`, `main-menu.spec.test.ts` (the splash card).
+   - Tests that move, all flat: any test that reads `--stage`, `bgTop`, `bgBottom` or a stage gradient stop, and the old stage contrast figures (16.43, 8.61, 1.22, 12.56, 9.28, 6.52, 8.52, 1.40, 8.69, 12.20), which become the "flat" figures in Contrast checks.
+   - Why fourth: the most CSS and the most pinned tests. Joseph approved the near-black stage (Approved by Joseph, 2), so nothing in it waits.
+5. Type scale. Ten sizes; the result line at 24; small text at 13.
+   - Files: `styles.css` (every `font-size` that is off the scale; the list is in "What changed from Prime Time"), `field.ts` and `moments.ts` (chip and sub line px).
+   - Tests that move: `main-menu.spec.test.ts` (88), `prime-time-chunk1.spec.test.ts` (52), `front-door.test.ts` and `prime-time-chunk4.spec.test.ts` (64, 48, 40), `broadcast.spec.test.ts` (20, 12), `moments.test.ts` (24, 18).
+   - Why fifth: cheap, but it touches the same rules as chunk 4, so it goes after it.
+6. Side glyph. In the situation line (replacing the team edge bar and tint) and before each call in the calls line and the rail.
+   - Files: `app.ts`, `dom.ts`, `marks.ts` (the mark as inline SVG or a small canvas), `styles.css`.
+   - Tests that move: `prime-time-chunk1.spec.test.ts` (`sit-edge`, `gradient.teamTint`), `result-line.spec.test.ts` and the calling-screen tests that read the calls line.
+   - All flat: the down block's inline `linear-gradient` team tint in `app.ts` goes with the tint.
+   - Why last: small and pleasant, and nothing waits on it.
+
+Acceptance, all flat: a test asserts that `packages/app/src` contains no CSS gradient function (`linear-gradient`, `radial-gradient`, `conic-gradient`, or a `repeating-` form) and no canvas gradient call (`createLinearGradient`, `createRadialGradient`, `createConicGradient`), in any file type. It matches each name followed by `(`, so a comment that only names a gradient does not trip it. It goes in with whichever of chunks 1, 3, 4 and 6 lands last, since each removes some of the gradients in the build today: `--select` (chunk 1); the turf light, `GRADIENT.trail` and the trail fill (chunk 3); `--stage`, `--top-bar`, `--sheen` and the banner sheen (chunk 4); the down block tint (chunk 6). Until then it can run as a list of the remaining files that shrinks with each chunk.
+
+docs/specs/m2-calling-screen-pass.md quotes heights for the plate (96) and the Last play card that chunk 4 changes. The spec's rule is in pixels and still holds; the designer should update the quoted figures when chunk 4 lands.
+
+## Approved by Joseph, 2026-11-27
+
+Four changes touched things he had approved by name. He said yes to all four, and to removing every gradient (No gradients).
+
+1. The turf greens: #16461D and #1A5422, the same hue as before, deeper, with stripes at 1.21 instead of 1.07. Why: deep turf is what lets white paint reach 8 to 1 and team colors glow, and the old stripes could not be seen.
+2. The stage: #0A0D14, flat, near-black and less blue than the old navy. Why: a sheet can only read against a near-black stage, and a blue stage argues with the blue teams.
+3. The line of scrimmage is white, not blue. Why: two of the eight team color slots are blue, and the azure offense merged with the blue line. With a white line, hue on the field belongs to the two teams only. The yellow line to gain stays.
+4. The highlighted row: a lighter fill, a gold bar and a gold key hint, with no gold tint, ring or glow. Why: in the build the gold ring and the gold focus outline stacked into a thick double outline that read as a debug ring.
 
 ## Still open
 
-- Joseph's look at a rendered field screenshot (normal, grayscale, and the three simulations) before field sign-off. The computed pass is necessary, not sufficient.
-- Jersey numbers on marks need jersey numbers in the player data. That is a schema change, which needs Joseph's go-ahead.
-- The 19 px line spacing and 14 px marks are a first guess. Check them at gameplay speed with a 5-man line and a goal-line formation.
+Joseph:
+
+- A look at rendered screenshots once chunk 3 is built: the calling screen with play cards, the play screen, the main menu, a goal-line play in a red end zone with an orange-against-red matchup, and an azure offense at midfield over the home name, in normal, grayscale and the three simulations.
+- I have no record of his answer on the length of Prime Time's moment holds or the 2.4 s matchup intro. Both shipped. Both are data values in `data/ui/motion.json`.
+- Eight color slots for 32 teams: teams 8 to 31 reuse a slot by index mod 8. One color per team needs 32 entries in tokens.ts or a color field in data/teams/names.json (a schema change).
+
+Code checks:
+
+- Every figure in Contrast checks that is not marked "carried". The 2026-11-20 figures were computed by hand; the "flat" figures and the field figures named in Contrast checks, Field, were computed by script on 2026-11-27, but none of them is in the code test yet. Done: the colorblind table, code-checked 2026-11-27 in `packages/app/test/under-the-lights.spec-check.test.ts` with the full method (its tritanopia row corrected). Watch: the sheet against the stage (1.29), `chalk` on a selected row on an overlay (8.61), the rating bar on an overlay (4.23), a tag pill fully over white paint (9.71).
+- Font checks from docs/ASSETS.md, still not done: whether the shipped Inter subset keeps `cv05` and `cv08`; whether Barlow Condensed has tabular figures; Barlow's cap height (0.70 em is assumed for the yard numbers, the end zone names and the midfield name).
+- Bar width at 800 px: which fit steps run with the fused bug at the minimum window.
+- Label pills at 800x536 with a 5-man line and a goal-line formation: line spacing and label collisions. Not confirmed since the pills replaced stroked labels.
+- Mark shadows at 60 fps with the larger `shadow.mark`: if they cost frames, cache sprites.
+- Jersey numbers: the result line prints them ("#15 T. Deverell"), so the player data has them now. Engineer to confirm the mark label setting uses the same field, then close the old "needs a schema change" item.
+
+Docs to bring in line:
+
+- docs/specs/m2-screen-switch.md still says "the field alone" on the play screen and "the field is not shown" while calling. The rail and the board amended both; the spec should record it.
+- docs/specs/m2-calling-screen-pass.md: the quoted plate and Last play heights (Build delta, chunk 4).
+- docs/ASSETS.md: a row for `hud.sideGlyph` when chunk 6 lands, and the `field.shadow` row removed with chunk 3.
+- Code comments that cite Prime Time or Broadcast headings: the map in "What changed from Prime Time".
+
+Proposals. Each adds content or changes behavior, so each needs a designer spec and Joseph before it is a rule:
+
+- The play rail could carry the situation (down, distance, spot, the drive tracker) and, after the whistle, the result and why lines, so the story lands beside the play instead of a screen later. Today the rail is two short blocks in a column about 800 px tall.
+- On wide windows the camera could show 40 yards instead of 50, which makes the field column a quarter wider and the marks larger. It changes `VISIBLE_YARDS`, so it touches the camera, motion and spacing tests.
