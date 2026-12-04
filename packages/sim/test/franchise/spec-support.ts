@@ -31,6 +31,7 @@ export interface RawFiles {
   draftAi: Record<string, unknown>;
   schedule: Record<string, unknown>;
   playoffs: Record<string, unknown>;
+  tradeAi: Record<string, unknown>;
   overallWeights: unknown;
 }
 
@@ -42,6 +43,7 @@ export function rawFiles(): RawFiles {
     draftAi: readJson("data/franchise/draft-ai.json") as Record<string, unknown>,
     schedule: readJson("data/franchise/schedule.json") as Record<string, unknown>,
     playoffs: readJson("data/franchise/playoffs.json") as Record<string, unknown>,
+    tradeAi: readJson("data/franchise/trade-ai.json") as Record<string, unknown>,
     overallWeights: (readJson("data/ui/templates.json") as { overallWeights: unknown }).overallWeights,
   };
 }

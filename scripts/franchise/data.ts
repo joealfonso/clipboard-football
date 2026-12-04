@@ -16,6 +16,7 @@ export const FRANCHISE_FILES = {
   draftAi: "data/franchise/draft-ai.json",
   schedule: "data/franchise/schedule.json",
   playoffs: "data/franchise/playoffs.json",
+  tradeAi: "data/franchise/trade-ai.json",
 } as const;
 /** The overall weights have one home, read by the app and the sim (A7). */
 export const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";

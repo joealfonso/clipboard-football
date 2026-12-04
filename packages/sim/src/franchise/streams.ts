@@ -20,6 +20,8 @@ export const STREAMS = {
   schedule: 10,
   /** A scheduled game's seed (milestone E), counters the season index and idKey(game id). */
   gameSeed: 11,
+  /** A traded player's new jersey number (milestone G), counters the trade's place in the log and the team's place in league order. */
+  tradeNumbers: 12,
 } as const;
 
 /** The 32-bit finalizer of MurmurHash3 (Appleby, public domain): every input bit reaches every output bit. */
