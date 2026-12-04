@@ -152,6 +152,55 @@ The table holds enough real penalties to exercise every enforcement mechanic, pl
 
 **When the passer's protection applies (M1 step 5c, G2).** The special roughing-the-passer rules cover "a player who is in a passing posture (i.e. before, during, or after throwing or attempting a pass)" (Rule 12, Section 2, Article 11), and they "apply on all passes (legal or illegal) thrown from behind the line of scrimmage" (Rule 8, Section 1, Article 2, Note 2); against a passer who throws from beyond the line, unnecessary roughness may apply instead. A quarterback who scrambles and runs without throwing never attempts a pass on that down, so he is a runner, not a passer: roughing the passer is not a foul the defense can commit on a scramble. Source: 2026 Official Playing Rules of the National Football League, https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf), pages 37 and 55-56, season 2026, checked 2026-11-12. No rule set value changes: the engine stops drawing the foul on scrambles (docs/DECISIONS.md, M1 step 5c, G2).
 
+## Franchise schedule
+
+The Franchise mode season shape (M4 milestone C, docs/specs/m4-franchise-core.md, Schedule and Sources). Values live in data/franchise/schedule.json, not in the rule set file, so the table under Rule set values does not cover them. The sources were read on 2026-11-23 by the spec author through a summarizing fetch tool, so the wording is paraphrase unless quoted. The engineer's re-read on 2026-11-28 could not reach the pages (operations.nfl.com, www.nfl.com and media.nfl.com were outside the session's network), so every `confirmed` below rests on the 2026-11-23 read and is still to be re-read on the page.
+
+| Fact | In schedule.json | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| 17 games per team over 18 weeks, one bye each, 272 games, 32 teams in two conferences of four divisions of four | `gamesPerTeam` 17, `weeks` 18 | 1. NFL Football Operations, "Creating the NFL Schedule", https://operations.nfl.com/gameday/nfl-schedule/creating-the-nfl-schedule/ ("Each NFL team plays 17 games over the 18-week season") | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| The five-part formula: six division games, home and away; four against one division of its conference, two home and two away; four against one division of the other conference, two home and two away; two against the same-place teams of the two remaining divisions of its conference by the previous season's ranking, one home and one away; a 17th game against a same-place team of an other-conference division it does not otherwise play | the formula in packages/sim/src/franchise/schedule.ts | 1, as above | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Every team plays each of the other 31 at least once in four seasons | the rotation tables (schema check) | 1, as above | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Teams alternate between nine and eight home games | `extraGameHost` alternates | 1, as above | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Intraconference rotation is a three-year cycle, interconference a four-year cycle, the 17th game on a rotating four-year cycle from the prior year's standings, and "The home conference for this game will rotate." | `rotations` lengths 3, 4, 4; `extraGameHost` | 2. NFL.com, "2026 NFL season: Team-by-team opponents for every game", https://www.nfl.com/news/2026-nfl-season-team-by-team-opponents-for-every-game | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| 18 weeks, 272 games; "Byes will begin in Week 5 and end in Week 14" (the 2026 window); the 17th game pairs teams that finished in the same standing | `byes.firstWeek` 5, `byes.lastWeek` 14 | 3. NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Which division plays which in each season (the three rotation tables for the fictional divisions) | `rotations.conference`, `rotations.otherConference`, `rotations.extra` | none, designed so every pair meets in four seasons | 2026-11-28 | designed |
+| Which conference hosts the extra games in season 0 (Founders, then alternating) | `extraGameHost` [0, 1] | none | 2026-11-28 | designed |
+| At most 6 teams on bye in one week, an even number | `byes.maxPerWeek` 6 | none (the spec's proposal; no NFL page read states a cap) | 2026-11-28 | designed |
+| First-season division places: a seeded shuffle of 1 to 4 in each division (no last season exists) | none (firstSeasonRanks) | none | 2026-11-28 | designed |
+| Home and away inside each part of the formula, and the week of each game: seeded, within the counts above | none (schedule.ts) | none | 2026-11-28 | designed |
+| The week search's attempt limit | `solver.maxAttempts` 200 | none | 2026-11-28 | designed |
+
+Not in v1, since no primary source was read for them: a final week of division games only, limits on consecutive road games, spacing of division rematches.
+
+## Franchise standings and tiebreakers (M4 milestone D)
+
+Not part of the rule set file: these rules live in data/franchise/playoffs.json and are applied by packages/sim/src/franchise/standings.ts and tiebreak.ts. Copied from docs/specs/m4-franchise-core.md, Sources 3, 4 and 8, which were read on 2026-11-23 through a summarizing fetch tool, so the wording is paraphrase. Re-reading source 4 was tried on 2026-11-28 and failed: www.nfl.com does not resolve from the build machine. Rows marked `confirmed` rest on that 2026-11-23 reading and should be re-read on the page when it can be reached.
+
+Sources:
+
+- Source 3. NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced : 14 playoff teams, seven per conference; the other division champions are seeded 2, 3 and 4 and the next three best records 5, 6 and 7.
+- Source 4. NFL.com, "NFL Tiebreaking Procedures", https://www.nfl.com/standings/tie-breaking-procedures : the division and wild-card step lists below, the three-or-more-club restart rule, one club advancing per step, common games compared by winning percentage, home-field priority among division winners by the wild-card steps, and combined rank as the sum of ranks in points scored and points allowed with the lowest total winning. The operations.nfl.com address for this page (operations.nfl.com/the-rules/nfl-tie-breaking-procedures/) serves the site's front page.
+- Source 8. Not confirmed from a primary source: (c) a tie counts as half a win and half a loss in the standings.
+
+| Rule | In the game | Source | Status |
+| --- | --- | --- | --- |
+| Seeds | Seven per conference: the four division winners 1 to 4, then the three best other records 5 to 7 (`seedsPerConference`). | 3 | confirmed |
+| Tie in the standings | Half a win and half a loss: percentage is (wins + ties / 2) / games. | 8 (c) | unconfirmed |
+| Division, two clubs | Head-to-head; division record; common games; conference record; strength of victory; strength of schedule; combined rank in the conference in points scored and allowed; the same among all teams; net points in common games; net points in all games; net touchdowns in all games; coin toss. | 4 | confirmed |
+| Wild card, two clubs | Head-to-head if they met; conference record; common games, minimum of four; strength of victory; strength of schedule; the two combined ranks; net points in conference games; net points in all games; net touchdowns; coin toss. Clubs from one division use the division steps. | 4 | confirmed |
+| Three or more clubs | The same lists, head-to-head applying only as a sweep in the wild-card case (one club beat each of the others, or lost to each of the others). | 4 | confirmed |
+| Restart | When a step separates one club, it advances and the rest start again at step 1 of the format that applies. Only one club advances per pass. | 4 | confirmed |
+| Wild card across divisions | Before a wild-card tie between divisions is broken, each division's clubs are reduced to its highest-ranked one by the division steps. | 4 | confirmed |
+| Division winners for seeds 1 to 4 | Ranked against each other by the wild-card steps. | 4 | confirmed |
+| Common games | Compared by winning percentage. | 4 | confirmed |
+| Combined rank | The sum of a club's rank in points scored and its rank in points allowed; the lowest total wins. | 4 | confirmed |
+| Eliminated without a winner | A step that leaves two of three or more clubs level restarts those two at step 1 of the two-club list; one that leaves three or more of a larger group goes on to the next step with them. | not read on a page this pass | unconfirmed |
+| Strength of victory and schedule | Combined percentage of the opponents beaten, or played, counted once per game. | not read on a page this pass | unconfirmed |
+| Common opponents | Opponents every tied club has played, the tied clubs themselves excluded; "minimum of four" read as at least four such games for every tied club. | not read on a page this pass | unconfirmed |
+
+Designed (docs/DECISIONS.md, "Franchise standings and tiebreakers"): a step is skipped when it cannot be computed yet (head-to-head, division or conference record, or common games when a tied club has no such game, which happens mid-season); clubs level in points share a rank (1, 2, 2, 4); a club with no game has percentage 0; the coin toss is one seeded draw named by the franchise seed, the season and the sorted ids of the tied clubs; conference order below the seeds continues the wild-card ranking of the clubs that did not win a division; games back is ((leader wins - wins) + (losses - leader losses)) / 2 against the club first in the division order.
+
 ## Rule set values
 
 | Key path | Value | Rule in plain words | Reference | Source | Season | Checked | Status |

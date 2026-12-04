@@ -13,6 +13,11 @@ export const STREAMS = {
   numbers: 5,
   draftProfile: 6,
   draftEvaluation: 7,
+  coinToss: 8,
+  /** The first season's prior division places (C6), counter 0. */
+  priorRanks: 9,
+  /** A season's schedule, counter the season index. */
+  schedule: 10,
 } as const;
 
 /** The 32-bit finalizer of MurmurHash3 (Appleby, public domain): every input bit reaches every output bit. */

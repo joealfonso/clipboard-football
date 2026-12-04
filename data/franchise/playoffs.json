@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "cited": true,
+  "note": "Cited (M4 milestone D). The playoff seeds per conference and the tiebreaker step lists, in the NFL's order. Seven seeds per conference: NFL Communications, 2026 NFL Schedule Announced, https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced (read 2026-11-23, spec source 3). Step lists: NFL.com, NFL Tiebreaking Procedures, https://www.nfl.com/standings/tie-breaking-procedures (read 2026-11-23 through a summarizing fetch tool, spec source 4; not re-read on 2026-11-28, the host was unreachable from the build machine). The step names are the game's own. How a step is computed mid-season (a step is skipped when a club has no game of that kind) and the combined-rank tie rule are designed; docs/RULES.md lists each. Milestone F adds the round pairings, hosting and round names here.",
+  "seedsPerConference": 7,
+  "tiebreakers": {
+    "division": {
+      "twoClubs": [
+        { "name": "headToHead", "rule": "headToHead", "sweep": false },
+        { "name": "divisionRecord", "rule": "record", "games": "division" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 0 },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "commonNetPoints", "rule": "netPoints", "games": "common" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ],
+      "threeOrMore": [
+        { "name": "headToHead", "rule": "headToHead", "sweep": false },
+        { "name": "divisionRecord", "rule": "record", "games": "division" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 0 },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "commonNetPoints", "rule": "netPoints", "games": "common" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ]
+    },
+    "wildCard": {
+      "twoClubs": [
+        { "name": "headToHead", "rule": "headToHead", "sweep": false },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 4 },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "conferenceNetPoints", "rule": "netPoints", "games": "conference" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ],
+      "threeOrMore": [
+        { "name": "headToHeadSweep", "rule": "headToHead", "sweep": true },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 4 },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "conferenceNetPoints", "rule": "netPoints", "games": "conference" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ]
+    }
+  }
+}

@@ -139,6 +139,51 @@ export interface DraftProfile {
   readonly errorSd: number;
 }
 
+/**
+ * A rotation table row: entry d is the division (an index into league.json `divisions`) that
+ * division d plays. Four divisions per conference.
+ */
+export type DivisionRotation = readonly [number, number, number, number];
+
+/** data/franchise/schedule.json (counts and bye window cited, tables and limits designed). */
+export interface ScheduleConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Weeks in the regular season: games per team plus the one bye. */
+  readonly weeks: number;
+  readonly gamesPerTeam: number;
+  /** Byes fall in weeks firstWeek to lastWeek. At most maxPerWeek teams rest in one week (an even number). */
+  readonly byes: { readonly firstWeek: number; readonly lastWeek: number; readonly maxPerWeek: number };
+  readonly rotations: {
+    /** By season index mod 3: the other division of its own conference each division plays (a pairing). */
+    readonly conference: readonly DivisionRotation[];
+    /** By season index mod 4: the division of the second conference each first-conference division plays. */
+    readonly otherConference: readonly DivisionRotation[];
+    /** By season index mod 4: the second-conference division whose same-place team each first-conference division meets in the extra game. Never the otherConference one. */
+    readonly extra: readonly DivisionRotation[];
+  };
+  /** By season index mod its length: the conference (an index into league.json `conferences`) that hosts every extra game. */
+  readonly extraGameHost: readonly number[];
+  /** The seeded week search gives up after this many attempts and returns `noSchedule`. */
+  readonly solver: { readonly maxAttempts: number };
+}
+
+/** Rule 1 to 5 of the schedule formula: division, conference rotation, other-conference rotation, same place, extra game. */
+export type ScheduleKind = "division" | "conferenceRotation" | "otherConferenceRotation" | "samePlace" | "extra";
+
+export interface ScheduledGame {
+  /** `<away>@<home>`, unique within a season. */
+  readonly id: string;
+  /** 1-based. */
+  readonly week: number;
+  readonly home: TeamId;
+  readonly away: TeamId;
+  readonly kind: ScheduleKind;
+}
+
+/** Last season's place in its division per team, 1 to teamsPerDivision. */
+export type PriorRanks = Readonly<Record<TeamId, number>>;
+
 /** Position -> rating -> weight. One home: data/ui/templates.json `overallWeights`, read by the app and the sim. */
 export type OverallWeights = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
@@ -149,7 +194,9 @@ export interface FranchiseData {
   readonly roster: RosterConfig;
   readonly pool: PoolConfig;
   readonly draftAi: DraftAiConfig;
+  readonly schedule: ScheduleConfig;
   readonly overallWeights: OverallWeights;
+  readonly playoffs: PlayoffsConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -235,6 +282,7 @@ export interface CreateFranchiseOptions {
 export type DraftRule = "positionMax" | "minimumsReachable" | "poolCoversMinimums" | "completionExists";
 
 export type FranchiseError =
+  | ScheduleError
   | { readonly code: "badSeed"; readonly seed: unknown }
   | { readonly code: "unknownTeam"; readonly teamId: string }
   | { readonly code: "badDraftSlot"; readonly slot: unknown; readonly teams: number }
@@ -249,7 +297,18 @@ export type FranchiseError =
   | { readonly code: "badLimit"; readonly maxPicks: unknown }
   | { readonly code: "badThrough"; readonly through: unknown }
   /** The draft as saved cannot end with every roster legal under this data (a changed roster.json): the rule that can't be met, by whom and where. */
-  | { readonly code: "draftCannotFinish"; readonly rule: DraftRule; readonly teamId: TeamId | null; readonly position: Position | null };
+  | { readonly code: "draftCannotFinish"; readonly rule: DraftRule; readonly teamId: TeamId | null; readonly position: Position | null }
+  /** A stored result standings cannot count: a team not in the league, a team playing itself, a score or touchdown count that is not a whole number 0 or more, a week under 1, or a game id used twice. */
+  | { readonly code: "badResult"; readonly gameId: string; readonly reason: "unknownTeam" | "sameTeam" | "badScore" | "badWeek" | "duplicateGame" };
+
+export type ScheduleError =
+  | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }
+  /** The teams do not fill the league shape the schedule tables are for (two conferences of four divisions, an even number of teams in each). */
+  | { readonly code: "badLeagueStructure"; readonly reason: string }
+  /** A division's prior ranks are not 1 to teamsPerDivision, each once. */
+  | { readonly code: "badPriorRanks"; readonly conference: string; readonly division: string }
+  /** The seeded week search found no valid placement within solver.maxAttempts. */
+  | { readonly code: "noSchedule"; readonly seasonIndex: number; readonly attempts: number };
 
 export type FranchiseErrorCode = FranchiseError["code"];
 
@@ -468,4 +527,156 @@ export interface LegalPicks {
   /** Board order. */
   readonly legal: readonly string[];
   readonly blocked: readonly { readonly playerId: string; readonly position: Position; readonly rule: DraftRule }[];
+}
+
+// ---------------------------------------------------------------- standings and tiebreakers (milestone D)
+
+/**
+ * One step of a tiebreaker list (data/franchise/playoffs.json). `name` is what a standing reports
+ * as the step that decided, unique within its list. Every value is the tied clubs' own figure, the
+ * best one advances (NFL Tiebreaking Procedures, docs/RULES.md).
+ */
+export type TiebreakStep =
+  /** Games among the tied clubs. Without `sweep`, the best percentage in them, skipped unless every club has played one. With `sweep`, applies only when one club beat each of the others (it advances) or lost to each of the others (it drops out). */
+  | { readonly name: string; readonly rule: "headToHead"; readonly sweep: boolean }
+  /** Percentage in division or conference games, skipped unless every club has played one. */
+  | { readonly name: string; readonly rule: "record"; readonly games: "division" | "conference" }
+  /** Percentage in games against opponents every tied club has played (the tied clubs themselves excluded), skipped unless every club has at least max(1, minGames) of them. */
+  | { readonly name: string; readonly rule: "commonGames"; readonly minGames: number }
+  /** Combined percentage of the clubs it beat, one entry per game won; 0 with no win. */
+  | { readonly name: string; readonly rule: "strengthOfVictory" }
+  /** Combined percentage of its opponents, one entry per game played; 0 with no game. */
+  | { readonly name: string; readonly rule: "strengthOfSchedule" }
+  /** Rank in points scored plus rank in points allowed, among the conference's or the league's clubs; the lowest total is best. */
+  | { readonly name: string; readonly rule: "combinedRank"; readonly among: "conference" | "league" }
+  /** Points for minus points against, in common games (no minimum), conference games or all games. */
+  | { readonly name: string; readonly rule: "netPoints"; readonly games: "common" | "conference" | "all" }
+  /** Touchdowns for minus touchdowns against, all games. */
+  | { readonly name: string; readonly rule: "netTouchdowns" }
+  /** One seeded draw among the tied clubs. Always the last step, so every list ends with one club. */
+  | { readonly name: string; readonly rule: "coinToss" };
+
+export type TiebreakRule = TiebreakStep["rule"];
+
+export interface TiebreakLists {
+  readonly twoClubs: readonly TiebreakStep[];
+  readonly threeOrMore: readonly TiebreakStep[];
+}
+
+/** The two procedures: `division` ranks clubs of one division, `wildCard` ranks clubs of one conference (division winners for seeds, the rest for wild cards). */
+export type TiebreakKind = "division" | "wildCard";
+
+/** data/franchise/playoffs.json (cited). Milestone D reads the seeds per conference and the step lists. */
+export interface PlayoffsConfig {
+  readonly schemaVersion: number;
+  readonly cited: true;
+  /** Playoff seeds per conference: the division winners first, then the best other records. */
+  readonly seedsPerConference: number;
+  readonly tiebreakers: Readonly<Record<TiebreakKind, TiebreakLists>>;
+}
+
+export interface GameScore {
+  readonly home: number;
+  readonly away: number;
+}
+
+/**
+ * A final regular-season game, as standings read it: the schedule's id, week and teams, and the
+ * stored score and touchdown counts. Milestone E stores these fields per game under these names
+ * and adds the seed, the overtime flag, who played it, both TeamBox and the record's digest.
+ */
+export interface GameResult {
+  readonly gameId: string;
+  /** 1-based. */
+  readonly week: number;
+  readonly home: TeamId;
+  readonly away: TeamId;
+  readonly score: GameScore;
+  readonly touchdowns: GameScore;
+}
+
+/**
+ * What standings are a pure function of. FranchiseState will satisfy it once milestone E adds the
+ * season; until then tests and scripts build it directly.
+ */
+export interface StandingsSource {
+  readonly seed: number;
+  readonly teams: readonly FranchiseTeam[];
+  readonly season: { readonly index: number; readonly results: readonly GameResult[] };
+}
+
+export interface WinLossTie {
+  readonly wins: number;
+  readonly losses: number;
+  readonly ties: number;
+}
+
+export interface Streak {
+  readonly kind: "W" | "L" | "T";
+  readonly length: number;
+}
+
+/**
+ * How a club got its place over the clubs level with it on percentage: `record` when none was level,
+ * else the list and step that separated it. The last club of a tied group shares the step that
+ * placed the club just above it.
+ */
+export type PlaceReason = { readonly by: "record" } | { readonly by: "tiebreak"; readonly kind: TiebreakKind; readonly clubs: keyof TiebreakLists; readonly step: string; readonly rule: TiebreakRule };
+
+export interface TeamStanding extends WinLossTie {
+  readonly teamId: TeamId;
+  readonly conference: string;
+  readonly division: string;
+  readonly games: number;
+  /** (wins + ties / 2) / games, a tie counting as half a win and half a loss. 0 with no game. */
+  readonly pct: number;
+  readonly pointsFor: number;
+  readonly pointsAgainst: number;
+  readonly netPoints: number;
+  readonly touchdownsFor: number;
+  readonly touchdownsAgainst: number;
+  readonly divisionRecord: WinLossTie;
+  readonly conferenceRecord: WinLossTie;
+  /** ((leader wins - wins) + (losses - leader losses)) / 2, against the club first in its division order. 0 for the leader. */
+  readonly gamesBack: number;
+  /** The current run of one result, in week order. Null with no game. */
+  readonly streak: Streak | null;
+}
+
+export interface Placed {
+  readonly teamId: TeamId;
+  /** 1-based. */
+  readonly place: number;
+  readonly decidedBy: PlaceReason;
+}
+
+export interface DivisionStanding {
+  readonly conference: string;
+  readonly division: string;
+  readonly order: readonly Placed[];
+}
+
+export interface PlayoffSeed {
+  readonly seed: number;
+  readonly teamId: TeamId;
+  readonly divisionWinner: boolean;
+  readonly decidedBy: PlaceReason;
+}
+
+export interface ConferenceStanding {
+  readonly conference: string;
+  /** Division winners ranked by the wild-card steps, then every other club ranked by them. */
+  readonly order: readonly Placed[];
+  /** The first `seedsPerConference` of `order`. */
+  readonly seeds: readonly PlayoffSeed[];
+}
+
+export interface Standings {
+  readonly season: number;
+  readonly gamesCounted: number;
+  /** By team id, which is league order. */
+  readonly teams: readonly TeamStanding[];
+  /** League order of conferences and divisions. */
+  readonly divisions: readonly DivisionStanding[];
+  readonly conferences: readonly ConferenceStanding[];
 }

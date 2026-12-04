@@ -13,3 +13,5 @@ export { assignRosterNumbers, legalNumbers } from "./numbers";
 export type { Numbered, NumbersResult } from "./numbers";
 export { autoPick, autoPickPreview, checkDraft, draftLog, draftView, legalPicks, makePick, runDraft, setAutoDraft, setTarget, sortAvailable } from "./draft";
 export type { RunDraftOptions } from "./draft";
+export { firstSeasonRanks, generateSchedule, priorRanksStream, scheduleStream, type ScheduleStructure } from "./schedule";
+export { standings } from "./standings";
