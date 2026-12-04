@@ -2080,11 +2080,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     if (sl !== undefined && routeFor(sl)?.finish !== "stalk") {
       const curve = toCatch(tg.id, T(tg.throwT), T(tg.catchT), tg.at, () => undefined);
       curveOf.set(tg.id, curve);
-      // Never faster than his own top (as the kick returner's carry, KR6): a target the ball reached
-      // before he could (a throw held to throwHold.leafMaxMs) is drawn converging far faster, and his
-      // carry began at that speed, covered its length at ~80 yd/s and stood at the sideline until the
-      // whistle (oob-carry's constructed deep-left catch).
-      const after = factRuns(tg.id, plan.legs.get(tg.id) ?? [], Math.min(speedAt(curve, T(tg.catchT)), topOf(tg.id) / k / 1000));
+      const after = factRuns(tg.id, plan.legs.get(tg.id) ?? [], speedAt(curve, T(tg.catchT)));
       factKeys.set(tg.id, after);
       const holds = holdsOf.get(tg.id) ?? [];
       for (let i = 0; i < ball.length; i++) {
