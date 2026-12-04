@@ -286,7 +286,8 @@ describe("R-C1: every mark resolves a template through the lookup chain", () => 
     expect(missing).toEqual([]);
   });
 
-  it("building every formation x class x preset raises no warning (no mark falls back to the default)", () => {
+  // About 5.1 s on its own locally (every formation x class x preset), over vitest's 5 s default; the assertions are unchanged.
+  it("building every formation x class x preset raises no warning (no mark falls back to the default)", { timeout: 60_000 }, () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       for (const f of FORMATIONS)
@@ -1263,7 +1264,8 @@ describe("R-C28: the plant throw (QD2)", () => {
     expect(R.flatMap((r) => checkAB(r.p))).toEqual([]);
   });
 
-  it("(b) over eight games, every shortPass, screenPass and playAction pass is thrown no earlier than E, whatever its catch point", () => {
+  // About 5.9 s on its own locally (eight games), over vitest's 5 s default on CI; the assertions are unchanged.
+  it("(b) over eight games, every shortPass, screenPass and playAction pass is thrown no earlier than E, whatever its catch point", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     let n = 0;
     for (const e of evs28) {
@@ -1969,7 +1971,8 @@ describe("Joseph's playtest checks, over six simulated games", () => {
   const plays = [81, 82, 83, 84, 85, 86].flatMap((seed) => playGame(seed, seed % 2 === 0 ? "home" : "away", seed).events.filter((e): e is PlayEvent => e.t === "play"));
   const leafOf = (e: PlayEvent): string => (e.offense.call === "goForTwo" ? (e.offense.twoPointPlay ?? "") : e.offense.call);
 
-  it("on every completion the drawn target is within 1 yd of the ball at catch time", () => {
+  // About 5 s on its own locally (six games), at vitest's 5 s default; the assertions are unchanged.
+  it("on every completion the drawn target is within 1 yd of the ball at catch time", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     let n = 0;
     for (const e of plays) {

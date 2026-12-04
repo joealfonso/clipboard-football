@@ -81,7 +81,7 @@ describe("B5 determinism", () => {
   });
 
   it("no call writes to the state or data it is given", () => {
-    const data = deepFreeze(roundTrip({ league: small.league, roster: small.roster, pool: small.pool, draftAi: small.draftAi, overallWeights: small.overallWeights }));
+    const data = deepFreeze(roundTrip({ league: small.league, roster: small.roster, pool: small.pool, draftAi: small.draftAi, schedule: small.schedule, overallWeights: small.overallWeights, playoffs: small.playoffs, tradeAi: small.tradeAi }));
     const d = { ...data, game: small.game };
     let s = deepFreeze(create(d, 15, 2));
     s = deepFreeze(value(runDraft(s, d)).state);
@@ -261,7 +261,8 @@ describe("state is plain JSON with no derived data", () => {
   });
 
   it.each(states)("%s: the keys are the spec's stored list and nothing else", (_n, s) => {
-    expect(Object.keys(s).sort()).toEqual(["draft", "numbers", "phase", "players", "rosters", "schemaVersion", "seed", "settings", "teams"]);
+    // Milestone G adds the stored trade log (spec, State: "Trades in order, each with its week and the answer given").
+    expect(Object.keys(s).sort()).toEqual(["draft", "numbers", "phase", "players", "rosters", "schemaVersion", "season", "seed", "settings", "teams", "trades"]);
     expect(Object.keys(s.draft).sort()).toEqual(["autoDraft", "picks", "slots", "targets"]);
     for (const p of s.players) expect(Object.keys(p).sort()).toEqual(["id", "name", "position", "ratings", "skills"]);
     for (const p of s.draft.picks) expect(Object.keys(p).sort()).toEqual(["by", "overallPick", "playerId"]);

@@ -5,9 +5,11 @@
 import { z } from "zod";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
-import { poolCount, ROSTER_UNITS } from "./franchise";
-import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, OverallWeights, PoolConfig, RosterConfig } from "./franchise";
+import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, poolCount, ROSTER_UNITS } from "./franchise";
+import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, StoredTeamBox, TradeAiConfig } from "./franchise";
+import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
+import { decisionAnswerSchema } from "./m2-schema";
 
 const position = z.enum(POSITIONS);
 const posInt = z.number().int().positive();
@@ -130,6 +132,136 @@ export const draftAiSchema = z
     if (!Object.hasOwn(ai.styles, ai.autoPick.style)) ctx.addIssue({ code: "custom", message: `autoPick.style ${ai.autoPick.style} is not a style` });
   });
 
+const divisionIndex = z.number().int().min(0).max(3);
+/** A permutation of the four divisions of a conference. */
+const rotationRow = z.tuple([divisionIndex, divisionIndex, divisionIndex, divisionIndex]).refine((row) => new Set(row).size === row.length, { message: "a rotation row must name each division once" });
+
+export const scheduleSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    designed: z.literal(true),
+    note: z.string().optional(),
+    weeks: posInt,
+    gamesPerTeam: posInt,
+    byes: z.strictObject({ firstWeek: posInt, lastWeek: posInt, maxPerWeek: z.number().int().nonnegative() }),
+    // The cycle lengths are the NFL's (docs/RULES.md, Schedule): three years in the conference, four outside it.
+    rotations: z.strictObject({ conference: z.array(rotationRow).length(3), otherConference: z.array(rotationRow).length(4), extra: z.array(rotationRow).length(4) }),
+    extraGameHost: z.array(z.number().int().min(0).max(1)).min(1),
+    solver: z.strictObject({ maxAttempts: posInt }),
+  })
+  .superRefine((s, ctx) => {
+    if (s.weeks !== s.gamesPerTeam + 1) ctx.addIssue({ code: "custom", message: `weeks ${s.weeks} must be gamesPerTeam ${s.gamesPerTeam} plus one bye` });
+    if (s.byes.firstWeek > s.byes.lastWeek || s.byes.lastWeek > s.weeks) ctx.addIssue({ code: "custom", message: `byes: weeks ${s.byes.firstWeek} to ${s.byes.lastWeek} must run forward inside the ${s.weeks} weeks` });
+    if (s.byes.maxPerWeek % 2 !== 0) ctx.addIssue({ code: "custom", message: `byes.maxPerWeek ${s.byes.maxPerWeek} must be even: teams rest in pairs` });
+    s.rotations.conference.forEach((row, i) => {
+      row.forEach((e, d) => {
+        if (e === d || row[e] !== d) ctx.addIssue({ code: "custom", message: `rotations.conference[${i}] must pair the divisions: ${d} plays ${e}, ${e} plays ${row[e]}` });
+      });
+    });
+    for (let d = 0; d < 4; d++) {
+      if (new Set(s.rotations.conference.map((row) => row[d])).size !== 3) ctx.addIssue({ code: "custom", message: `rotations.conference: division ${d} must meet each other division once in the cycle` });
+      if (new Set(s.rotations.otherConference.map((row) => row[d])).size !== 4) ctx.addIssue({ code: "custom", message: `rotations.otherConference: division ${d} must meet each other-conference division once in the cycle` });
+    }
+    s.rotations.extra.forEach((row, i) => {
+      row.forEach((e, d) => {
+        if (e === s.rotations.otherConference[i]?.[d]) ctx.addIssue({ code: "custom", message: `rotations.extra[${i}]: division ${d} already plays division ${e} in the otherConference rotation` });
+      });
+    });
+  });
+
+const tiebreakStep = z.discriminatedUnion("rule", [
+  z.strictObject({ name: z.string().min(1), rule: z.literal("headToHead"), sweep: z.boolean() }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("record"), games: z.enum(["division", "conference"]) }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("commonGames"), minGames: z.number().int().nonnegative() }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("strengthOfVictory") }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("strengthOfSchedule") }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("combinedRank"), among: z.enum(["conference", "league"]) }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("netPoints"), games: z.enum(["common", "conference", "all"]) }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("netTouchdowns") }),
+  z.strictObject({ name: z.string().min(1), rule: z.literal("coinToss") }),
+]);
+
+/** A step list: unique names, and exactly one coin toss, last, so every list ends with one club. */
+const tiebreakList = z
+  .array(tiebreakStep)
+  .min(1)
+  .superRefine((steps, ctx) => {
+    unique(steps.map((s) => s.name), "tiebreak step", ctx);
+    const tosses = steps.filter((s) => s.rule === "coinToss").length;
+    if (tosses !== 1 || steps[steps.length - 1]?.rule !== "coinToss") ctx.addIssue({ code: "custom", message: "a tiebreak list ends with its one coinToss step" });
+  });
+
+const tiebreakLists = z.strictObject({ twoClubs: tiebreakList, threeOrMore: tiebreakList });
+
+const playoffRound = z.discriminatedUnion("pairing", [
+  z.strictObject({ name: z.string().min(1), pairing: z.literal("fixed"), pairs: z.array(z.tuple([posInt, posInt])).min(1), host: z.literal("higherSeed") }),
+  z.strictObject({ name: z.string().min(1), pairing: z.literal("reseed"), host: z.literal("higherSeed") }),
+]);
+
+export const playoffsSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    cited: z.literal(true),
+    note: z.string().optional(),
+    // Not held to the league's size: test leagues are small, and standings seed at most the clubs a conference has.
+    seedsPerConference: posInt,
+    tiebreakers: z.strictObject({ division: tiebreakLists, wildCard: tiebreakLists }),
+    rounds: z.array(playoffRound).min(1),
+    title: z.strictObject({ listedHome: z.array(z.number().int().min(0).max(1)).min(1), neutralSite: z.boolean() }),
+  })
+  .superRefine((p, ctx) => {
+    unique(p.rounds.map((r) => r.name), "playoff round", ctx);
+    // The field shrinks round by round to one champion per conference. A fixed round names seeds,
+    // so only the first round can be fixed: later rounds' survivors depend on who won.
+    let left = p.seedsPerConference;
+    p.rounds.forEach((r, i) => {
+      if (r.pairing === "fixed") {
+        if (i > 0) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: only the first round can have fixed pairs` });
+        const seeds = r.pairs.flat();
+        if (new Set(seeds).size !== seeds.length) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: a seed is in two pairs` });
+        if (seeds.some((x) => x > p.seedsPerConference)) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: a seed above ${p.seedsPerConference}` });
+        left -= r.pairs.length;
+      } else {
+        if (left % 2 !== 0 || left < 2) ctx.addIssue({ code: "custom", message: `playoff round ${r.name}: ${left} teams left cannot be paired` });
+        left = Math.floor(left / 2);
+      }
+    });
+    if (left !== 1) ctx.addIssue({ code: "custom", message: `the playoff rounds leave ${left} teams per conference, not one champion` });
+  });
+
+export const tradeAiSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    designed: z.literal(true),
+    note: z.string().optional(),
+    maxPerSide: posInt,
+    positionWeight: byPosition(z.number().positive()),
+    valueCurve: z.array(z.tuple([z.number().int().min(0).max(99), z.number().min(0)])).min(2),
+    need: z.strictObject({ starter: z.number().positive(), bench: z.number().min(0), maxStarterDrop: z.number().min(0) }),
+    requiredMargin: z.number().min(0),
+    tradeDeadline: z.strictObject({ afterWeek: posInt, source: z.string().min(1) }),
+  })
+  .superRefine((t, ctx) => {
+    const points = t.valueCurve;
+    const first = points[0] as readonly [number, number];
+    const last = points[points.length - 1] as readonly [number, number];
+    if (first[0] !== 0 || last[0] !== 99) ctx.addIssue({ code: "custom", message: "valueCurve must run from overall 0 to 99" });
+    let slope = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [o, v] = points[i] as readonly [number, number];
+      const [po, pv] = points[i - 1] as readonly [number, number];
+      if (o <= po) {
+        ctx.addIssue({ code: "custom", message: `valueCurve: overall does not rise at point ${i + 1}` });
+        continue;
+      }
+      const s = (v - pv) / (o - po);
+      if (s < 0) ctx.addIssue({ code: "custom", message: `valueCurve: value falls at point ${i + 1}` });
+      else if (s < slope) ctx.addIssue({ code: "custom", message: `valueCurve: not convex at point ${i + 1}, the slope falls` });
+      slope = Math.max(slope, s);
+    }
+    if (t.need.bench > t.need.starter) ctx.addIssue({ code: "custom", message: "need: a bench player is worth more than a starter" });
+  });
+
 /** data/ui/templates.json `overallWeights`: every position, that position's own ratings, positive weights. */
 export const overallWeightsSchema = byPosition(z.record(z.string(), z.number().positive())).superRefine((w, ctx) => {
   for (const p of POSITIONS) {
@@ -157,8 +289,11 @@ export interface FranchiseFiles {
   readonly roster: unknown;
   readonly pool: unknown;
   readonly draftAi: unknown;
+  readonly schedule: unknown;
   /** The `overallWeights` block of data/ui/templates.json. */
   readonly overallWeights: unknown;
+  readonly playoffs: unknown;
+  readonly tradeAi: unknown;
 }
 
 export class FranchiseDataError extends Error {
@@ -166,6 +301,25 @@ export class FranchiseDataError extends Error {
     super(message);
     this.name = "FranchiseDataError";
   }
+}
+
+/**
+ * The schedule's counts against the league, for a league of the shape the rotation tables are for
+ * (two conferences of four divisions, an even number of teams in each). Any other shape still
+ * parses, for test leagues, and generateSchedule answers it with badLeagueStructure. The week
+ * search moves up to maxPerWeek / 2 games out of each bye-window week into one more week, so the
+ * byes can be placed only if that many games can leave every team but at most maxPerWeek resting.
+ */
+function checkScheduleFits(schedule: ScheduleConfig, league: FranchiseLeagueConfig): void {
+  const n = league.teamsPerDivision;
+  if (league.conferences.length !== 2 || league.divisions.length !== 4 || n % 2 !== 0) return;
+  const games = 2 * (n - 1) + 2 * n + 3;
+  if (schedule.gamesPerTeam !== games) throw new FranchiseDataError(`schedule gamesPerTeam is ${schedule.gamesPerTeam}, the formula gives ${games} for divisions of ${n}`);
+  const teams = 2 * 4 * n;
+  const windowWeeks = schedule.byes.lastWeek - schedule.byes.firstWeek + 1;
+  const movable = Math.min(teams / 2, (windowWeeks - 1) * (schedule.byes.maxPerWeek / 2));
+  const needed = Math.ceil((teams - schedule.byes.maxPerWeek) / 2);
+  if (movable < needed) throw new FranchiseDataError(`schedule byes: ${windowWeeks} bye weeks at most ${schedule.byes.maxPerWeek} a week cannot rest all ${teams} teams once`);
 }
 
 /**
@@ -178,7 +332,12 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   const roster: RosterConfig = rosterSchema.parse(files.roster);
   const pool: PoolConfig = poolSchema.parse(files.pool);
   const draftAi: DraftAiConfig = draftAiSchema.parse(files.draftAi);
+  const schedule: ScheduleConfig = scheduleSchema.parse(files.schedule);
+  checkScheduleFits(schedule, league);
   const overallWeights: OverallWeights = overallWeightsSchema.parse(files.overallWeights);
+  const playoffs: PlayoffsConfig = playoffsSchema.parse(files.playoffs);
+  const tradeAi: TradeAiConfig = tradeAiSchema.parse(files.tradeAi);
+  if (tradeAi.tradeDeadline.afterWeek >= schedule.weeks) throw new FranchiseDataError(`trade-ai tradeDeadline.afterWeek ${tradeAi.tradeDeadline.afterWeek} must fall before the last of the ${schedule.weeks} weeks`);
 
   const teams = league.conferences.length * league.divisions.length * league.teamsPerDivision;
   if (game.teamNames.teams.length < teams) throw new FranchiseDataError(`the league has ${teams} teams, data/teams/names.json has ${game.teamNames.teams.length} names`);
@@ -200,5 +359,202 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   }
   const pairs = game.engine.names.first.length * game.engine.names.last.length;
   if (pairs < players) throw new FranchiseDataError(`the pool has ${players} players, the name lists give ${pairs} unique full names`);
-  return { game, league, roster, pool, draftAi, overallWeights };
+  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi };
+}
+
+// ---------------------------------------------------------------- the franchise save (milestone H)
+
+// The save is the FranchiseState as plain JSON (docs/specs/m4-franchise-core.md, State, save and
+// worker API; Joseph approved the schema on 2026-11-24, question 8). Every object is strict, so an
+// extra key fails (H3), and nothing is defaulted: a missing key fails too (H2). This checks shape
+// only; packages/sim/src/franchise/save.ts checks that the parts hang together.
+
+const text = z.string().min(1);
+const whole = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const rating = z.number().int().min(0).max(99);
+const score = z.strictObject({ home: whole, away: whole });
+
+const franchiseBuildSchema = z.strictObject({ dataHash: text, franchiseDataHash: text, codeHash: text });
+
+const STORED_BOX_KEYS: Readonly<Record<Exclude<keyof StoredTeamBox, "byPeriod">, true>> = {
+  points: true,
+  firstDowns: true,
+  rushAttempts: true,
+  rushYards: true,
+  passAttempts: true,
+  completions: true,
+  passYards: true,
+  sacks: true,
+  sackYards: true,
+  interceptions: true,
+  fumblesLost: true,
+  penalties: true,
+  penaltyYards: true,
+  thirdDownAttempts: true,
+  thirdDownConversions: true,
+  fourthDownAttempts: true,
+  fourthDownConversions: true,
+  fourthDownGo: true,
+  possessionSeconds: true,
+  punts: true,
+  fieldGoalAttempts: true,
+  fieldGoalsMade: true,
+  timeouts: true,
+  twoPointTries: true,
+  onsideKicks: true,
+  scrimmagePlays: true,
+};
+const storedBox = z.strictObject({ ...(Object.fromEntries(Object.keys(STORED_BOX_KEYS).map((k) => [k, z.number()])) as Record<keyof typeof STORED_BOX_KEYS, z.ZodNumber>), byPeriod: z.array(whole) });
+
+const seasonResult = z.strictObject({
+  gameId: text,
+  week: posInt,
+  home: text,
+  away: text,
+  score,
+  touchdowns: score,
+  seed: whole,
+  overtime: z.boolean(),
+  playedBy: z.enum(["user", "sim"]),
+  box: z.strictObject({ home: storedBox, away: storedBox }),
+  digest: z.string().regex(/^[0-9a-f]{16}$/),
+});
+
+const poolPlayer = z
+  .strictObject({
+    id: text,
+    name: text,
+    position,
+    ratings: z.strictObject(Object.fromEntries(BASE_RATINGS.map((r) => [r, rating])) as Record<(typeof BASE_RATINGS)[number], typeof rating>),
+    skills: z.record(z.string(), rating),
+  })
+  .superRefine((p, ctx) => {
+    const want: readonly string[] = POSITION_SKILLS[p.position];
+    const have = Object.keys(p.skills);
+    if (have.length !== want.length || want.some((k) => !Object.hasOwn(p.skills, k))) ctx.addIssue({ code: "custom", message: `${p.id}: a ${p.position} has the skills ${want.join(", ")}, not ${have.join(", ")}` });
+  });
+
+export const franchiseSaveSchema = z.strictObject({
+  schemaVersion: z.literal(FRANCHISE_SCHEMA_VERSION),
+  seed: whole,
+  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean() }),
+  phase: z.enum(FRANCHISE_PHASES),
+  teams: z.array(z.strictObject({ id: text, place: text, nickname: text, conference: text, division: text })).min(1),
+  players: z.array(poolPlayer),
+  rosters: z.record(z.string(), z.array(text)),
+  numbers: z.record(z.string(), rating),
+  draft: z.strictObject({
+    slots: z.array(text),
+    picks: z.array(z.strictObject({ overallPick: posInt, playerId: text, by: z.enum(["user", "auto", "ai"]) })),
+    autoDraft: z.boolean(),
+    targets: z.array(text),
+  }),
+  season: z.strictObject({
+    index: whole,
+    priorRanks: z.record(z.string(), posInt),
+    schedule: z.array(z.strictObject({ id: text, week: posInt, home: text, away: text, kind: z.enum(["division", "conferenceRotation", "otherConferenceRotation", "samePlace", "extra"]) })),
+    results: z.array(seasonResult),
+    playoffs: z.strictObject({
+      games: z.array(z.strictObject({ id: text, week: posInt, round: posInt, conference: text.nullable(), home: text, away: text })),
+      results: z.array(seasonResult),
+    }),
+  }),
+  trades: z.array(
+    z.strictObject({
+      seasonIndex: whole,
+      week: posInt.nullable(),
+      partner: text,
+      give: z.array(text).min(1),
+      get: z.array(text).min(1),
+      answer: z.strictObject({ code: z.literal("accepted"), valueBefore: z.number(), valueAfter: z.number(), gap: z.number(), margin: z.number() }),
+    }),
+  ),
+  userGameInProgress: z.strictObject({ gameId: text, log: z.array(decisionAnswerSchema), build: franchiseBuildSchema }).nullable().optional(),
+  createdWith: franchiseBuildSchema.optional(),
+  lastBuild: franchiseBuildSchema.optional(),
+});
+
+/** Why a stored franchise can't be read: `unknownVersion` a schemaVersion this build does not know (a newer save is never read as an older one); `damaged` anything else. */
+export type FranchiseSaveCheck =
+  | { readonly ok: true; readonly state: FranchiseState }
+  | { readonly ok: false; readonly reason: "unknownVersion"; readonly schemaVersion: unknown; readonly message: string }
+  | { readonly ok: false; readonly reason: "damaged"; readonly message: string };
+
+/**
+ * Own keys no save may hold, at any depth. zod skips `__proto__` while it builds a record and
+ * leaves it out of the parsed object, and parseFranchiseSave hands back the input itself, so such a
+ * key would otherwise pass the check and travel on into the state, the engine's players and the
+ * next save. `constructor` and `prototype` are refused with it: no stored id or name takes them.
+ */
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * Nesting deeper than this is refused. The deepest a save goes is about ten levels (a playoff
+ * result's box score by period, the in-progress log's answer paths), so this leaves wide room.
+ */
+export const SAVE_MAX_DEPTH = 32;
+
+/**
+ * Why the raw save can't be walked as JSON, with the path: an unsafe own key, a cycle (IndexedDB and
+ * postMessage keep both), or nesting past SAVE_MAX_DEPTH. Null when it can. Each object is walked
+ * once, so an object shared between places (structured clone keeps sharing, and the worker's state
+ * shares its build object) costs nothing more; an object met again while it is still being walked
+ * is a cycle. Iterative, so deep input can't overflow the stack.
+ */
+function unwalkable(root: unknown): string | null {
+  type Item = { readonly v: object; readonly path: string; readonly depth: number; readonly exit: boolean };
+  const done = new Set<object>();
+  const open = new Set<object>();
+  const stack: Item[] = [];
+  const visit = (v: unknown, path: string, depth: number): string | null => {
+    if (typeof v !== "object" || v === null || done.has(v)) return null;
+    if (open.has(v)) return `${path || "(root)"}: the save refers back to itself`;
+    if (depth > SAVE_MAX_DEPTH) return `${path}: nested deeper than ${SAVE_MAX_DEPTH} levels`;
+    stack.push({ v, path, depth, exit: false });
+    return null;
+  };
+  const first = visit(root, "", 0);
+  if (first !== null) return first;
+  while (stack.length > 0) {
+    const item = stack.pop() as Item;
+    if (item.exit) {
+      open.delete(item.v);
+      done.add(item.v);
+      continue;
+    }
+    if (done.has(item.v)) continue;
+    if (open.has(item.v)) return `${item.path || "(root)"}: the save refers back to itself`;
+    open.add(item.v);
+    stack.push({ ...item, exit: true });
+    for (const k of Object.getOwnPropertyNames(item.v)) {
+      const at = item.path === "" ? k : `${item.path}.${k}`;
+      if (UNSAFE_KEYS.has(k)) return `${at}: a save may not hold a key named ${k}`;
+      const bad = visit((item.v as Record<string, unknown>)[k], at, item.depth + 1);
+      if (bad !== null) return bad;
+    }
+  }
+  return null;
+}
+
+/** H2: the save's shape, or a typed reason. Nothing is dropped or defaulted: the state returned is the JSON given. */
+export function parseFranchiseSave(raw: unknown): FranchiseSaveCheck {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, reason: "damaged", message: "a franchise save is an object" };
+  const version = (raw as Record<string, unknown>)["schemaVersion"];
+  if (version !== FRANCHISE_SCHEMA_VERSION) {
+    if (typeof version === "number") return { ok: false, reason: "unknownVersion", schemaVersion: version, message: `schema version ${version}, this build reads ${FRANCHISE_SCHEMA_VERSION}` };
+    return { ok: false, reason: "damaged", message: "the save has no schemaVersion" };
+  }
+  const unwalked = unwalkable(raw);
+  if (unwalked !== null) return { ok: false, reason: "damaged", message: unwalked };
+  const r = franchiseSaveSchema.safeParse(raw);
+  if (!r.success) {
+    const issue = r.error.issues[0];
+    return { ok: false, reason: "damaged", message: issue === undefined ? "the save does not parse" : `${issue.path.join(".") || "(root)"}: ${issue.message}` };
+  }
+  // The input itself, not zod's copy: every object is strict and nothing transforms, so the two hold the
+  // same keys and values, but zod rebuilds each object in its schema's key order. Returning the input
+  // keeps the save byte for byte as written (Locked 1). The parsed value's type checks the cast.
+  const checked: FranchiseState = r.data as FranchiseState;
+  void checked;
+  return { ok: true, state: raw as FranchiseState };
 }

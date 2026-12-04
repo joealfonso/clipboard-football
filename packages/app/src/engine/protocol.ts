@@ -2,7 +2,31 @@
 // Requests are the engine's DecisionRequest; the engine guarantees none carries the opponent's
 // call for the coming snap, except a kick, kneel or spike it visibly lines up for (spec F5, E6).
 
-import type { Catalog, GameData, TeamPool } from "@clipboard-football/shared";
+import type {
+  AutoPickPreview,
+  Bracket,
+  Catalog,
+  DraftPickEntry,
+  DraftView,
+  FranchiseError,
+  FranchiseLoadWarning,
+  FranchisePhase,
+  FranchiseState,
+  FranchiseTeam,
+  GameData,
+  PlayoffGame,
+  ScheduledGame,
+  SeasonResult,
+  Standings,
+  TeamId,
+  TeamPool,
+  TeamSummary as FranchiseTeamSummary,
+  TradeAnswer,
+  TradeOffer,
+  TradePreview,
+  TradeRecord,
+  UserGameOnLoad,
+} from "@clipboard-football/shared";
 import type { BoxScore, GameType } from "@clipboard-football/sim";
 import type { SaveData } from "./session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, PlayerBoxScore, RatingRank, Team } from "./types";
@@ -62,7 +86,113 @@ export type ToWorker =
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
   | { readonly t: "box"; readonly tag?: BoxTag }
-  | { readonly t: "ranks"; readonly playerId: string; readonly leagueSeed: number };
+  | { readonly t: "ranks"; readonly playerId: string; readonly leagueSeed: number }
+  /** Franchise mode (M4 milestone H): one request, answered with one `franchise` reply. */
+  | { readonly t: "franchise"; readonly req: FranchiseRequest };
+
+// ---------------------------------------------------------------- Franchise mode (M4 milestone H)
+
+/**
+ * Franchise requests map one to one onto the sim's franchise functions (docs/specs/m4-franchise-core.md,
+ * State, save and worker API). The worker holds one franchise at a time; `create` or `load` opens it.
+ * No request takes a game kit: the worker builds it from the franchise's stored settings (E6).
+ */
+export type FranchiseRequest =
+  /** The league's teams for a seed, before a franchise exists (leagueTeams). */
+  | { readonly op: "teams"; readonly seed: number }
+  | { readonly op: "create"; readonly seed: number; readonly userTeam: TeamId; readonly draftSlot: number | "random"; readonly standouts: boolean; readonly closeCalls: boolean }
+  /** A stored save, checked in full by the worker (franchiseSaveSchema, then restoreFranchise). */
+  | { readonly op: "load"; readonly save: unknown }
+  /** The franchise as it stands, to store. */
+  | { readonly op: "save" }
+  | { readonly op: "draftView" }
+  | { readonly op: "pick"; readonly playerId: string }
+  | { readonly op: "autoPick" }
+  | { readonly op: "setAutoDraft"; readonly on: boolean }
+  | { readonly op: "setTarget"; readonly playerId: string; readonly on: boolean }
+  | { readonly op: "autoPickPreview" }
+  | { readonly op: "runDraft"; readonly through?: "end" | "nextUserPick"; readonly maxPicks?: number }
+  | { readonly op: "teamSummary"; readonly teamId: TeamId }
+  | { readonly op: "leagueSummaries" }
+  | { readonly op: "seasonView" }
+  | { readonly op: "standings" }
+  | { readonly op: "bracket" }
+  /** Starts the user's game in the open week or round, or resumes the one in progress. */
+  | { readonly op: "startUserGame" }
+  | { readonly op: "answerUserGame"; readonly answer: DecisionAnswer }
+  /** Drops the user's game in progress; it can be started again or simmed. */
+  | { readonly op: "abandonUserGame" }
+  | { readonly op: "simGame"; readonly gameId: string }
+  /** The open week's games (the open round's in the playoffs), the user's too with includeUser. */
+  | { readonly op: "simWeek"; readonly includeUser: boolean }
+  /** Every game before `week`, the user's included. In the playoffs a round's week is the schedule's weeks plus the round. */
+  | { readonly op: "simTo"; readonly week: number }
+  | { readonly op: "evaluateTrade"; readonly offer: TradeOffer }
+  | { readonly op: "proposeTrade"; readonly offer: TradeOffer };
+
+export type FranchiseOp = FranchiseRequest["op"];
+
+/** The season as the hub reads it: stored facts and the derived open week, round and user game. */
+export interface SeasonView {
+  readonly phase: FranchisePhase;
+  readonly seasonIndex: number;
+  readonly weeks: number;
+  readonly openWeek: number | null;
+  readonly openRound: number | null;
+  readonly schedule: readonly ScheduledGame[];
+  readonly results: readonly SeasonResult[];
+  readonly playoffGames: readonly PlayoffGame[];
+  readonly playoffResults: readonly SeasonResult[];
+  /** The user's game in the open week or round, or null (a bye, the draft, out of the playoffs). */
+  readonly userGame: { readonly gameId: string; readonly side: Team; readonly gameType: GameType } | null;
+  /** The game the user has started and not finished. */
+  readonly inProgress: string | null;
+  /** Why trading is closed now, or null when it is open. */
+  readonly tradeClosed: Extract<TradeAnswer, { readonly code: "windowClosed" | "gameInProgress" }> | null;
+}
+
+export type FranchiseReply =
+  | { readonly op: "teams"; readonly seed: number; readonly teams: readonly FranchiseTeam[] }
+  /**
+   * After create or load. `userGame` says what loading did with a game in progress (H4). `warnings`:
+   * the rule-dependent checks a save written under another build no longer meets (empty after create).
+   */
+  | { readonly op: "opened"; readonly seed: number; readonly userTeam: TeamId; readonly phase: FranchisePhase; readonly userGame: UserGameOnLoad; readonly warnings: readonly FranchiseLoadWarning[] }
+  | { readonly op: "loadError"; readonly reason: "unknownVersion" | "damaged"; readonly message: string; readonly error?: FranchiseError }
+  | { readonly op: "saved"; readonly save: FranchiseState }
+  /** The draft after a draft request, and the picks it made (none for targets or the auto-draft switch). */
+  | { readonly op: "draft"; readonly view: DraftView; readonly picks: readonly DraftPickEntry[] }
+  | { readonly op: "autoPickPreview"; readonly preview: AutoPickPreview | null }
+  | { readonly op: "teamSummary"; readonly summary: FranchiseTeamSummary }
+  | { readonly op: "leagueSummaries"; readonly summaries: readonly FranchiseTeamSummary[] }
+  | { readonly op: "season"; readonly view: SeasonView }
+  | { readonly op: "standings"; readonly standings: Standings }
+  | { readonly op: "bracket"; readonly bracket: Bracket }
+  /**
+   * The user's game, step by step, as `step` is for quick play. `result` is set when the game ended
+   * and was handed in. `restarted`: a log that could not be replayed under this build was dropped.
+   */
+  | {
+      readonly op: "userGame";
+      readonly gameId: string;
+      readonly gameType: GameType;
+      readonly human: Team;
+      readonly home: string;
+      readonly away: string;
+      readonly events: readonly GameEvent[];
+      readonly request: DecisionRequest | null;
+      readonly state: GameState | null;
+      readonly resumed: boolean;
+      readonly restarted: boolean;
+      readonly result: SeasonResult | null;
+    }
+  | { readonly op: "answerError"; readonly code: string; readonly message: string }
+  /** After simGame, simWeek or simTo: the games played, and how the run ended. */
+  | { readonly op: "sim"; readonly played: readonly SeasonResult[]; readonly stopped: boolean; readonly failed: { readonly gameId: string; readonly message: string } | null; readonly view: SeasonView }
+  | { readonly op: "trade"; readonly preview: TradePreview }
+  | { readonly op: "tradeProposed"; readonly answer: TradeAnswer; readonly trade: TradeRecord | null }
+  /** A request that was not allowed: the sim's typed error, the state unchanged. `noFranchise` before create or load; `noFranchiseData` when its files failed to load. */
+  | { readonly op: "error"; readonly request: FranchiseOp; readonly error: FranchiseError | { readonly code: "noFranchise" } | { readonly code: "noFranchiseData"; readonly file: string; readonly message: string } };
 
 export type SimErrorInfo = { readonly message: string; readonly seed: number | null; readonly playCount: number | null; readonly name: string };
 
@@ -93,4 +223,5 @@ export type FromWorker =
   | { readonly t: "saveError"; readonly reason: "older" | "damaged" }
   | { readonly t: "box"; readonly box: BoxScore; readonly players: PlayerBoxScore; readonly tag?: BoxTag }
   | { readonly t: "ranks"; readonly playerId: string; readonly ranks: Readonly<Record<string, RatingRank>> }
-  | { readonly t: "simError"; readonly error: SimErrorInfo };
+  | { readonly t: "simError"; readonly error: SimErrorInfo }
+  | { readonly t: "franchise"; readonly res: FranchiseReply };

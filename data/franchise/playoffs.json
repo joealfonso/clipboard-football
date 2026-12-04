@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "cited": true,
+  "note": "Cited (M4 milestones D and F). The playoff seeds per conference, the tiebreaker step lists in the NFL's order, and the bracket. Seven seeds per conference, seed 1's bye and the first-round pairs (2 hosts 7, 3 hosts 6, 4 hosts 5): NFL Communications, 2026 NFL Schedule Announced, https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced (read 2026-11-23, spec source 3; not re-read on 2026-11-28, the host was unreachable from the build machine). Step lists: NFL.com, NFL Tiebreaking Procedures, https://www.nfl.com/standings/tie-breaking-procedures (read 2026-11-23 through a summarizing fetch tool, spec source 4; not re-read on 2026-11-28, the host was unreachable from the build machine). Unconfirmed (spec source 8, not read on an NFL page): the second round, where seed 1 hosts the lowest remaining seed and the other two winners meet at the higher seed (`reseed`), and the conference final at the higher seed. Designed: the round names (Joseph, 2026-11-24; the title game's name is league.json `titleGame`), the title game at a neutral site with no home-field edge (`title.neutralSite`), and its listed home: the Founders champion in even season indexes, the Frontier champion in odd (`title.listedHome`, indexes into league.json conferences). The step names are the game's own. How a step is computed mid-season (a step is skipped when a club has no game of that kind) and the combined-rank tie rule are designed; docs/RULES.md lists each.",
+  "seedsPerConference": 7,
+  "tiebreakers": {
+    "division": {
+      "twoClubs": [
+        { "name": "headToHead", "rule": "headToHead", "sweep": false },
+        { "name": "divisionRecord", "rule": "record", "games": "division" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 0 },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "commonNetPoints", "rule": "netPoints", "games": "common" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ],
+      "threeOrMore": [
+        { "name": "headToHead", "rule": "headToHead", "sweep": false },
+        { "name": "divisionRecord", "rule": "record", "games": "division" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 0 },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "commonNetPoints", "rule": "netPoints", "games": "common" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ]
+    },
+    "wildCard": {
+      "twoClubs": [
+        { "name": "headToHead", "rule": "headToHead", "sweep": false },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 4 },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "conferenceNetPoints", "rule": "netPoints", "games": "conference" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ],
+      "threeOrMore": [
+        { "name": "headToHeadSweep", "rule": "headToHead", "sweep": true },
+        { "name": "conferenceRecord", "rule": "record", "games": "conference" },
+        { "name": "commonGames", "rule": "commonGames", "minGames": 4 },
+        { "name": "strengthOfVictory", "rule": "strengthOfVictory" },
+        { "name": "strengthOfSchedule", "rule": "strengthOfSchedule" },
+        { "name": "conferenceRank", "rule": "combinedRank", "among": "conference" },
+        { "name": "leagueRank", "rule": "combinedRank", "among": "league" },
+        { "name": "conferenceNetPoints", "rule": "netPoints", "games": "conference" },
+        { "name": "netPoints", "rule": "netPoints", "games": "all" },
+        { "name": "netTouchdowns", "rule": "netTouchdowns" },
+        { "name": "coinToss", "rule": "coinToss" }
+      ]
+    }
+  },
+  "rounds": [
+    { "name": "First round", "pairing": "fixed", "pairs": [[2, 7], [3, 6], [4, 5]], "host": "higherSeed" },
+    { "name": "Second round", "pairing": "reseed", "host": "higherSeed" },
+    { "name": "Conference final", "pairing": "reseed", "host": "higherSeed" }
+  ],
+  "title": { "listedHome": [0, 1], "neutralSite": true }
+}

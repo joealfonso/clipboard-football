@@ -50,7 +50,7 @@ describe("A2: createFranchise", () => {
   it("starts in the draft with empty rosters, no numbers and plain JSON", () => {
     const s = newFranchise(data, 7, "T05");
     expect(s.phase).toBe("draft");
-    expect(s.settings).toEqual({ userTeam: "T05", draftSlot: null });
+    expect(s.settings).toEqual({ userTeam: "T05", draftSlot: null, standouts: false, closeCalls: false, playbook: false, coachStyles: false });
     expect(Object.keys(s.rosters)).toEqual(s.teams.map((t) => t.id));
     expect(Object.values(s.rosters).every((r) => r.length === 0)).toBe(true);
     expect(s.numbers).toEqual({});

@@ -44,7 +44,8 @@ describe("motion.json kickTrail (designed, approved by Joseph 2026-11-15)", () =
 });
 
 describe("KT1: on every kick fixture an unnamed path is a fading trail of at most fadeMs, none at the whistle", () => {
-  it.each(KICKS)("%s", (_name, ev) => {
+  // KICKOFF_RETURN takes about 3.7 s on its own locally, over vitest's 5 s default under CI load; the assertions are unchanged.
+  it.each(KICKS)("%s", { timeout: 60_000 }, (_name, ev) => {
     expect(KICKS.length).toBeGreaterThanOrEqual(3);
     const tl = build(ev);
     expect(tl.kickTrail).toEqual({ fadeMs: 1000 });

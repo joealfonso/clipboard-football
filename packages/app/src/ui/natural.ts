@@ -74,7 +74,7 @@ export interface DecorateOpts {
   readonly wobble: { readonly share: number; readonly period: number; readonly phase: number; readonly rampScale?: number } | null;
   /** The hand fight (NM7), or null. */
   readonly offset: ((t: number) => Pt) | null;
-  readonly idle: { readonly yards: number; readonly period: number; readonly phase: number; readonly minYps: number; readonly rampMs: number; readonly from: number; readonly holds: readonly (readonly [number, number])[] } | null;
+  readonly idle: { readonly yards: number; readonly period: number; readonly phase: number; readonly minYps: number; readonly rampMs: number; readonly from: number; readonly holds: readonly (readonly [number, number])[]; readonly ball?: readonly (readonly [number, number])[] } | null;
   readonly ring: DecorateRing | null;
   /** The settle's slow-down starts here (motion.ts settleWarp, applied after); the sway decides on the speed he had then. */
   readonly settleFrom: number;
@@ -199,7 +199,13 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     if (o.idle !== null) {
       const I = o.idle;
       const want = t >= I.from && !inAny(t, I.holds) && rawV(Math.min(t, o.settleFrom) - step) * 1000 < I.minYps ? 1 : 0;
-      idleW = want > idleW ? Math.min(1, idleW + dt / I.rampMs) : Math.max(0, idleW - dt / I.rampMs);
+      // Never with the ball: while he holds it (`ball`, given on scrimmage plays; every kick keeps its
+      // keys, TM-C12; each hold starts at an anchor, where the
+      // offsets are already blended out, NM3) it is off at once, not ramped out. Ramped out past the
+      // catch, the sway came back after the anchor and drew a carrier backward as it faded (seed 76
+      // play 9, seed 79 play 18: up to 0.06 yd back from the dead spot).
+      if (I.ball !== undefined && inAny(t, I.ball)) idleW = 0;
+      else idleW = want > idleW ? Math.min(1, idleW + dt / I.rampMs) : Math.max(0, idleW - dt / I.rampMs);
       if (idleW > 0) {
         const ph = (2 * Math.PI * t) / I.period + I.phase;
         // Mirrored with his side of the field, so a mirrored formation sways as a mirror image (R-C2).

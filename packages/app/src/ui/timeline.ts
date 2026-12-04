@@ -748,12 +748,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const pos = slotOf.get(id ?? "")?.position ?? "WR";
     return Math.max(0, reactTable(pos) + rated(id, "awareness", (b) => b.reactionMs) + NAT.spread.reactionMs * (sReact.get(id ?? "") ?? 0));
   };
-  const startSpread = (id: string): number => (slotOf.get(id)?.position === "QB" || id === snapper ? 0 : rated(id, "awareness", (b) => b.startMs) + NAT.spread.startMs * (sStart.get(id) ?? 0));
-  /** His start after the snap (ms): the table, the slot offset and his spread, at least 0, at most maxStartMs. */
-  const startAfter = (id: string): number => {
+  const startSpread = (id: string, aware = true): number => (slotOf.get(id)?.position === "QB" || id === snapper ? 0 : (aware ? rated(id, "awareness", (b) => b.startMs) : 0) + NAT.spread.startMs * (sStart.get(id) ?? 0));
+  /** His start after the snap (ms): the table, the slot offset and his spread, at least 0, at most maxStartMs. `aware` false: without his awareness's share (the DL ring test, PR3). */
+  const startAfter = (id: string, aware = true): number => {
     const sl = slotOf.get(id);
     const pos = sl?.position ?? "WR";
-    return Math.min(M.maxStartMs, Math.max(0, (M.startMs[pos] ?? 0) + ((sl?.index ?? 0) % 3) * M.slotOffsetMs + startSpread(id)));
+    return Math.min(M.maxStartMs, Math.max(0, (M.startMs[pos] ?? 0) + ((sl?.index ?? 0) % 3) * M.slotOffsetMs + startSpread(id, aware)));
   };
 
   // ------------------------------------------------------------ player reactions: own read and pursuit
@@ -1828,7 +1828,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
    * his own delay never holds him where the ball is about to shove him sideways. Drawn from the
    * ball's place, as the ring is, a key ahead (pursuit looks further), and it decides nothing. His
    * engaged keys don't depend on when he releases (they only end there), so they are read to the
-   * latest he could. `ballFn` and `radius` are the ball and its ring as the caller draws them.
+   * latest he could. They are read as he is engaged with the start his awareness doesn't move: his
+   * awareness also sets his start after the snap, so his own hold sits a few thousandths of a yard
+   * apart from one awareness to the next, and where the ring's edge falls on that gap a sharper DL
+   * was tested clear a key longer and released later (seed 3 play 139, DL3, awareness 42 to 44: 190
+   * to 215 ms). `ballFn` and `radius` are the ball and its ring as the caller draws them.
    * Without the rating: the line's release, with nothing read.
    */
   const releaseWith = (id: string, ballFn: (t: number) => Pt, radius: (t: number) => number): number => {
@@ -1838,7 +1842,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     // The line's release, then the key grid, to one key past his own release: the same keys are
     // tested whatever his rating, so a sharper DL (an earlier `late`) never releases later than a slower
     // one. His hold is built that far too, so the last key tested is where he is and not where he stopped.
-    const held = linemanSteps(sl, sl.side, defStart, startOf.get(id) as Pt, snapAt + startAfter(id), topOf(id) / k, accOf(id), contactFamily as string, late + step).engaged;
+    const held = linemanSteps(sl, sl.side, defStart, startOf.get(id) as Pt, snapAt + startAfter(id, false), topOf(id) / k, accOf(id), contactFamily as string, late + step, true).engaged;
     const last = Math.min(late + step, liveEnd);
     for (let t = releaseT; t <= last + 1e-9; t = t === releaseT ? Math.floor(releaseT / step + 1e-9) * step + step : t + step)
       if (dist(at(held, t), ballFn(t)) < radius(t)) return Math.min(late, Math.max(releaseT, t - step));
@@ -2865,29 +2869,31 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
    * drifts together (toward the play side on runs, set back on passes); nobody is drawn winning.
    */
   /** A lineman's step to contact (his own values), shared by linemanSteps and his pair mate's schedule. */
-  function lineStep(id: string, family: string): { steps: ReturnType<typeof runRoute>; w: FieldWp[]; start: number } {
-    const hit = lineStepCache.get(id);
+  /** His step to contact, from his own start, or (`from`, uncached) from that start instead. */
+  function lineStep(id: string, family: string, from?: number): { steps: ReturnType<typeof runRoute>; w: FieldWp[]; start: number } {
+    const hit = from === undefined ? lineStepCache.get(id) : undefined;
     if (hit !== undefined) return hit;
     const sl = slotOf.get(id) as OnFieldSlot & { side: "O" | "X"; index: number };
     const setPts = sl.side === "O" ? offStart : defStart;
     const set = startOf.get(id) as Pt;
-    const start = snapAt + startAfter(id);
+    const start = from ?? snapAt + startAfter(id);
     const lkeys = lineKeys(sl.side === "O" ? offRefs : defRefs, setPts, sl.slot, sl.position);
     const w = place(set, lineContactFor(templates, unit.leaf, family, lkeys));
     const steps = runRoute(set, w, start, { top: topOf(id) / k, pace: 1, endPace: 0, accelMs: accOf(id), decelMs: M.decelMs, keyMs: step, fillet: M.fillet, pause: M.sit, smoothMs: NAT.smoothMs });
     const r = { steps, w, start };
-    lineStepCache.set(id, r);
+    if (from === undefined) lineStepCache.set(id, r);
     return r;
   }
 
-  function linemanSteps(s: OnFieldSlot, side: "O" | "X", setPts: readonly Pt[], set: Pt, start: number, top: number, accel: number, family: string, until?: number): { engaged: Key[]; contact: Pt; engageEnd: number } {
+  /** `fromStart`: his steps from `start` rather than his own start, as a test track only (nothing recorded). */
+  function linemanSteps(s: OnFieldSlot, side: "O" | "X", setPts: readonly Pt[], set: Pt, start: number, top: number, accel: number, family: string, until?: number, fromStart = false): { engaged: Key[]; contact: Pt; engageEnd: number } {
     const pos = s.position;
     void setPts;
     void accel;
-    const { steps, w } = lineStep(s.id, family);
+    const { steps, w } = lineStep(s.id, family, fromStart ? start : undefined);
     const contact = steps.at;
     const engageEnd = Math.max(steps.end, start + step);
-    lineInfo.set(s.id, { contact, engageEnd });
+    if (!fromStart) lineInfo.set(s.id, { contact, engageEnd });
     // NM7: a pair sets or drifts together: from when both have made contact, at their mean pace, so
     // contact holds (M6) and nobody is drawn winning.
     const mate = pairPre.get(s.id);
@@ -4057,7 +4063,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         arcs: [...arcs, ...qbHolds, ...gap],
         wobble: wobbleOf(id),
         offset: offset.get(id) ?? null,
-        idle: exemptIdle ? null : { yards: NAT.idle.swayYards, ...idleOf(id), from: snapAt + startAfter(id) + accMs / 2, holds: noSway },
+        idle: exemptIdle ? null : { yards: NAT.idle.swayYards, ...idleOf(id), from: snapAt + startAfter(id) + accMs / 2, holds: noSway, ...(scrimmage ? { ball: holdsOf.get(id) ?? [] } : {}) },
         ring: rg === undefined ? null : ringWith(rg),
         settleFrom: selfSlow ?? S0,
         demanded: demanded.map((d) => [d.t0, d.t1] as const),
