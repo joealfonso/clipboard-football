@@ -1,0 +1,11 @@
+{
+  "generated": true,
+  "cited": true,
+  "note": "Reported beside the franchise soak (M4 I5), never fitted or tuned toward. Regular-season games with a final score; a tie counts half a win. Sample SD over every team-season, and the mean of each season's own SD across its teams.",
+  "source": "nflverse schedules via nflreadpy 0.1.5 (load_schedules)",
+  "seasons": [2016,2017,2018,2019,2020,2021,2022,2023],
+  "teamSeasons": 256,
+  "games": 2095,
+  "winPctSd": 0.186951,
+  "winPctSdWithinSeason": 0.188809
+}

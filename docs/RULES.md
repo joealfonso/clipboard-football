@@ -234,6 +234,31 @@ Not part of the rule set file: the deadline lives in data/franchise/trade-ai.jso
 | Closed while a week is under way | No trade while a week has a final game and not all, or while the user's game is in progress. | none | 2026-11-29 | designed |
 | Equal swaps of 1 to 3 players, rosters inside min and max | `maxPerSide` 3 | none (open question 4's default) | 2026-11-29 | designed |
 
+## Franchise roster and sources (M4)
+
+Not part of the rule set file: the roster size lives in data/franchise/roster.json (`rosterSize`) and is applied by the draft (packages/sim/src/franchise/draft.ts) and the trade checks. Copied from docs/specs/m4-franchise-core.md, Source 5, read by the spec author on 2026-11-23 through a summarizing fetch tool. The engineer's re-read on 2026-12-01 failed: www.nfl.com and operations.nfl.com did not answer from the build machine (no HTTP response through the network proxy), so this `confirmed` rests on the 2026-11-23 reading.
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Roster size | 53 players per team: clubs "must reduce rosters to a maximum of 53 players on the Active/Inactive List" (August 30, 2026). Every rostered player is available every game (no inactives in v1). | 5 | 2026-11-23 (spec), re-read failed 2026-12-01 | confirmed |
+| Practice squad | Not used in v1: 17 players including one international player. | 5 | 2026-11-23 (spec) | confirmed, not used |
+| Game-day active list | Not used in v1: 48 (47 with fewer than eight offensive linemen active), found only in the CBA text hosted at overthecap.com (Article 25), not a primary NFL page. | 7 | 2026-11-23 (spec) | unconfirmed, not used |
+
+Every source the franchise spec cites, and where its rows are:
+
+| # | Source | Rows | Status of its rows |
+| --- | --- | --- | --- |
+| 1 | NFL Football Operations, "Creating the NFL Schedule", https://operations.nfl.com/gameday/nfl-schedule/creating-the-nfl-schedule/ | Franchise schedule | confirmed (2026-11-23 reading) |
+| 2 | NFL.com, "2026 NFL season: Team-by-team opponents for every game", https://www.nfl.com/news/2026-nfl-season-team-by-team-opponents-for-every-game | Franchise schedule | confirmed (2026-11-23 reading) |
+| 3 | NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced | Franchise schedule, standings, playoffs | confirmed (2026-11-23 reading) |
+| 4 | NFL.com, "NFL Tiebreaking Procedures", https://www.nfl.com/standings/tie-breaking-procedures | Franchise standings and tiebreakers, playoffs | confirmed, three readings unconfirmed (see that table) |
+| 5 | NFL.com, "2026-27 National Football League important dates", https://www.nfl.com/news/2026-27-national-football-league-important-dates | Franchise trades (deadline), this section (roster size) | confirmed (2026-11-23 reading) |
+| 6 | NFL Football Operations, "NFL important dates", https://operations.nfl.com/calendar-events/nfl-important-dates : the same postseason dates as 5 | none of its own (the playoff weeks are designed, Franchise playoffs) | confirmed (2026-11-23 reading), not used |
+| 7 | CBA text at overthecap.com, Article 25 (not a primary source) | this section (active list, not used) | unconfirmed |
+| 8 | Search summaries of an nfl.com article on the 2025 postseason and NBC and Fox explainers (not primary) | second round and conference final hosts, a tie as half a win | unconfirmed |
+
+The NFL comparison figure in the franchise soak report (SD of team win percentage, 2016-2023) is data, not a rule: it comes from nflverse schedules through `pipeline.franchise` (the Schedules table surveyed in docs/DATA.md; docs/DECISIONS.md, Franchise headless season and soak).
+
 ## Rule set values
 
 | Key path | Value | Rule in plain words | Reference | Source | Season | Checked | Status |
