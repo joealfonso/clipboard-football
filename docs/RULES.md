@@ -224,6 +224,16 @@ Sources:
 | Title game listed home | The Founders champion in even season indexes, the Frontier champion in odd (`title.listedHome` [0, 1]). It decides only which side is listed home. | none | 2026-11-28 | designed |
 | Weeks | Playoff round r is week 18 + r (the regular season's weeks plus the round). The NFL's week off before its title game is not modeled. | none | 2026-11-28 | designed |
 
+## Franchise trades (M4 milestone G)
+
+Not part of the rule set file: the deadline lives in data/franchise/trade-ai.json (`tradeDeadline`) and is applied by packages/sim/src/franchise/trade.ts. Copied from docs/specs/m4-franchise-core.md, Source 5, which the spec author read on 2026-11-23 through a summarizing fetch tool. Not re-read on 2026-11-29: www.nfl.com was outside the build session's network in the 2026-11-28 attempts, and no attempt was made this time.
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Trade deadline | "All trading ends for 2026 at 4:00 p.m., New York time" on November 10, 2026, the Tuesday after Week 9 (derived from the dates: Week 1's Sunday is September 13, so Week 9's is November 8). In the game: open through the gap after week 9, closed for good when the first week 10 game is final (`tradeDeadline.afterWeek` 9). | 5. NFL.com, "2026-27 National Football League important dates", https://www.nfl.com/news/2026-27-national-football-league-important-dates | 2026-11-23 (spec) | confirmed (the date); the week is derived |
+| Closed while a week is under way | No trade while a week has a final game and not all, or while the user's game is in progress. | none | 2026-11-29 | designed |
+| Equal swaps of 1 to 3 players, rosters inside min and max | `maxPerSide` 3 | none (open question 4's default) | 2026-11-29 | designed |
+
 ## Rule set values
 
 | Key path | Value | Rule in plain words | Reference | Source | Season | Checked | Status |

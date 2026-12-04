@@ -65,5 +65,6 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
     draft: { slots: draftSlots(teams.map((t) => t.id), userTeam, draftSlot, data.roster.rosterSize, seed), picks: [], autoDraft: false, targets: [] },
     // Milestone E: the first season. Its places are a seeded shuffle (open question 9); the schedule comes when the draft ends.
     season: { index: 0, priorRanks: firstSeasonRanks(teams, priorRanksStream(seed)), schedule: [], results: [], playoffs: { games: [], results: [] } },
+    trades: [],
   });
 }

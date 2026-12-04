@@ -187,6 +187,31 @@ export type PriorRanks = Readonly<Record<TeamId, number>>;
 /** Position -> rating -> weight. One home: data/ui/templates.json `overallWeights`, read by the app and the sim. */
 export type OverallWeights = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
+/**
+ * data/franchise/trade-ai.json (the deadline cited, the rest designed). A player's value to a team is
+ * positionWeight x the curve at his overall x the need factor: `need.starter` when he is one of the
+ * team's projected starters at his position on the roster he is valued on, `need.bench` when not.
+ */
+export interface TradeAiConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Players per side at most; both sides send the same number. */
+  readonly maxPerSide: number;
+  readonly positionWeight: Readonly<Record<Position, number>>;
+  /** Points (overall, value) from 0 to 99 joined by straight lines, value never falling and slopes never falling (convex). */
+  readonly valueCurve: readonly (readonly [number, number])[];
+  readonly need: {
+    readonly starter: number;
+    readonly bench: number;
+    /** The most the mean overall of the AI team's projected starters at one position may fall in a trade it accepts. */
+    readonly maxStarterDrop: number;
+  };
+  /** What the AI team gets must beat what it gives by at least this, in value points. */
+  readonly requiredMargin: number;
+  /** Trading closes for good when the first game of week afterWeek + 1 is final. */
+  readonly tradeDeadline: { readonly afterWeek: number; readonly source: string };
+}
+
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
 export interface FranchiseData {
   readonly game: GameData;
@@ -197,6 +222,7 @@ export interface FranchiseData {
   readonly schedule: ScheduleConfig;
   readonly overallWeights: OverallWeights;
   readonly playoffs: PlayoffsConfig;
+  readonly tradeAi: TradeAiConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -268,6 +294,19 @@ export interface FranchiseState {
   readonly numbers: Readonly<Record<string, number>>;
   readonly draft: DraftState;
   readonly season: SeasonState;
+  /** Accepted trades, in the order made (milestone G). */
+  readonly trades: readonly TradeRecord[];
+  /**
+   * The user's game in progress, if any. Nothing before milestone H sets it: H stores it (with the
+   * session's answer log) when the user starts or resumes his game and clears it when the game is
+   * handed in. While it is set, trading answers `gameInProgress`. Absent or null: no game in progress.
+   */
+  readonly userGameInProgress?: UserGameInProgress | null;
+}
+
+export interface UserGameInProgress {
+  /** The scheduled or playoff game's id. */
+  readonly gameId: string;
 }
 
 export interface CreateFranchiseOptions {
@@ -849,3 +888,118 @@ export interface Bracket {
   readonly champion: TeamId | null;
 }
 
+
+// ---------------------------------------------------------------- trades (milestone G)
+
+/** The user's offer to one AI team: equal numbers of players each way. */
+export interface TradeOffer {
+  /** The AI team. */
+  readonly partner: TeamId;
+  /** The user's players he sends. */
+  readonly give: readonly string[];
+  /** The partner's players he asks for. */
+  readonly get: readonly string[];
+}
+
+/**
+ * Why trading is closed. draft: the draft is not over. weekInProgress: a week has a final game and
+ * not all. deadlinePassed: a game after the deadline week is final. postseason: the regular season is over.
+ */
+export type TradeWindowReason = "draft" | "weekInProgress" | "deadlinePassed" | "postseason";
+
+/** A malformed offer. The counts are the offer's and the cap is trade-ai.json maxPerSide. */
+export type TradeOfferProblem = "unknownTeam" | "ownTeam" | "noPlayers" | "unequalCounts" | "tooManyPlayers" | "duplicatePlayer";
+
+/**
+ * The AI team's whole-roster model value before and after the trade (every player at the role he
+ * holds on that roster), the gap, and the margin it needs (accepted and valueTooLow).
+ */
+export interface TradeValueNumbers {
+  readonly valueBefore: number;
+  readonly valueAfter: number;
+  /** valueAfter - valueBefore. All three rounded to 6 decimals; the rounded gap is what is compared with the margin. */
+  readonly gap: number;
+  readonly margin: number;
+}
+
+/**
+ * The answer to an offer: one code and only the numbers behind it, all from the factors the model
+ * used. The screen writes the sentence.
+ */
+export type TradeAnswer =
+  | ({ readonly code: "accepted" } & TradeValueNumbers)
+  | ({ readonly code: "valueTooLow" } & TradeValueNumbers)
+  /**
+   * A position where the trade leaves the AI team's projected starters' mean overall more than
+   * maxDrop below its baseline (the mean at the end of the draft) and lower than before this trade.
+   * shortfall = baseline - startersAfter, rounded to 6 decimals before it is compared. The largest shortfall, ties in POSITIONS order.
+   */
+  | { readonly code: "createsNeed"; readonly teamId: TeamId; readonly position: Position; readonly baseline: number; readonly startersBefore: number; readonly startersAfter: number; readonly shortfall: number; readonly maxDrop: number }
+  /** A roster outside its limits after the trade: the user's team checked first, positions in POSITIONS order. */
+  | { readonly code: "invalidRoster"; readonly teamId: TeamId; readonly position: Position; readonly count: number; readonly min: number; readonly max: number }
+  /** `openWeek` is the open week (null when none); `afterWeek` the deadline week. */
+  | { readonly code: "windowClosed"; readonly reason: TradeWindowReason; readonly openWeek: number | null; readonly afterWeek: number }
+  | { readonly code: "gameInProgress"; readonly gameId: string }
+  /** A player in the offer who is not on the team stated for him: the user's for `give`, the partner's for `get`. */
+  | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
+  | { readonly code: "badOffer"; readonly reason: TradeOfferProblem; readonly give: number; readonly get: number; readonly maxPerSide: number }
+  /** No legal free number for a player on his new team (unreachable with shipped data: the loader holds each max to the numbers a position may wear). */
+  | { readonly code: "noJerseyNumber"; readonly teamId: TeamId; readonly playerId: string; readonly position: Position };
+
+export type TradeAnswerCode = TradeAnswer["code"];
+
+/** starter: one of the team's projected starters at his position (its top `min` by overall, ties by id) on the roster he is valued on. */
+export type TradeRole = "starter" | "bench";
+
+/** One player's value to one team: positionWeight x curve(overall) = base, times the need factor of his role. */
+export interface TradePlayerValue {
+  readonly playerId: string;
+  readonly position: Position;
+  readonly overall: number;
+  readonly role: TradeRole;
+  readonly base: number;
+  readonly factor: number;
+  readonly value: number;
+}
+
+/** A player whose value to the team changes in the trade: he arrives (before null), leaves (after null) or changes role. */
+export interface TradeValueChange {
+  readonly playerId: string;
+  readonly before: TradePlayerValue | null;
+  readonly after: TradePlayerValue | null;
+}
+
+/**
+ * One team's whole-roster model value before and after an offer. For the AI team these are the
+ * numbers its answer uses; for the user's team the same model is shown for comparison and decides
+ * nothing. The totals and gap are rounded to 6 decimals; the changes' value differences sum to the gap within that rounding.
+ */
+export interface TradeSideValue {
+  readonly teamId: TeamId;
+  readonly valueBefore: number;
+  readonly valueAfter: number;
+  readonly gap: number;
+  /** By player id. */
+  readonly changes: readonly TradeValueChange[];
+}
+
+/** evaluateTrade: the answer proposeTrade would give, without changing anything. */
+export interface TradePreview {
+  readonly answer: TradeAnswer;
+  /** Null when the offer names no valid set of players (badOffer, notYourPlayer). */
+  readonly values: { readonly user: TradeSideValue; readonly partner: TradeSideValue } | null;
+  /** Both teams' teamSummary after the trade, legal or not. Null when values are, or when a player gets no number. */
+  readonly after: { readonly user: TeamSummary; readonly partner: TeamSummary } | null;
+}
+
+/** An accepted trade, as the state logs it. */
+export interface TradeRecord {
+  readonly seasonIndex: number;
+  /** The open week when it was made: it applies from this week's games on. */
+  readonly week: number | null;
+  readonly partner: TeamId;
+  /** Sorted by id. */
+  readonly give: readonly string[];
+  readonly get: readonly string[];
+  readonly answer: { readonly code: "accepted" } & TradeValueNumbers;
+}

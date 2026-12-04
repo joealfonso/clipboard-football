@@ -6,7 +6,7 @@ import { z } from "zod";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
 import { poolCount, ROSTER_UNITS } from "./franchise";
-import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig } from "./franchise";
+import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, TradeAiConfig } from "./franchise";
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
 
@@ -228,6 +228,39 @@ export const playoffsSchema = z
     if (left !== 1) ctx.addIssue({ code: "custom", message: `the playoff rounds leave ${left} teams per conference, not one champion` });
   });
 
+export const tradeAiSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    designed: z.literal(true),
+    note: z.string().optional(),
+    maxPerSide: posInt,
+    positionWeight: byPosition(z.number().positive()),
+    valueCurve: z.array(z.tuple([z.number().int().min(0).max(99), z.number().min(0)])).min(2),
+    need: z.strictObject({ starter: z.number().positive(), bench: z.number().min(0), maxStarterDrop: z.number().min(0) }),
+    requiredMargin: z.number().min(0),
+    tradeDeadline: z.strictObject({ afterWeek: posInt, source: z.string().min(1) }),
+  })
+  .superRefine((t, ctx) => {
+    const points = t.valueCurve;
+    const first = points[0] as readonly [number, number];
+    const last = points[points.length - 1] as readonly [number, number];
+    if (first[0] !== 0 || last[0] !== 99) ctx.addIssue({ code: "custom", message: "valueCurve must run from overall 0 to 99" });
+    let slope = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [o, v] = points[i] as readonly [number, number];
+      const [po, pv] = points[i - 1] as readonly [number, number];
+      if (o <= po) {
+        ctx.addIssue({ code: "custom", message: `valueCurve: overall does not rise at point ${i + 1}` });
+        continue;
+      }
+      const s = (v - pv) / (o - po);
+      if (s < 0) ctx.addIssue({ code: "custom", message: `valueCurve: value falls at point ${i + 1}` });
+      else if (s < slope) ctx.addIssue({ code: "custom", message: `valueCurve: not convex at point ${i + 1}, the slope falls` });
+      slope = Math.max(slope, s);
+    }
+    if (t.need.bench > t.need.starter) ctx.addIssue({ code: "custom", message: "need: a bench player is worth more than a starter" });
+  });
+
 /** data/ui/templates.json `overallWeights`: every position, that position's own ratings, positive weights. */
 export const overallWeightsSchema = byPosition(z.record(z.string(), z.number().positive())).superRefine((w, ctx) => {
   for (const p of POSITIONS) {
@@ -259,6 +292,7 @@ export interface FranchiseFiles {
   /** The `overallWeights` block of data/ui/templates.json. */
   readonly overallWeights: unknown;
   readonly playoffs: unknown;
+  readonly tradeAi: unknown;
 }
 
 export class FranchiseDataError extends Error {
@@ -301,6 +335,8 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   checkScheduleFits(schedule, league);
   const overallWeights: OverallWeights = overallWeightsSchema.parse(files.overallWeights);
   const playoffs: PlayoffsConfig = playoffsSchema.parse(files.playoffs);
+  const tradeAi: TradeAiConfig = tradeAiSchema.parse(files.tradeAi);
+  if (tradeAi.tradeDeadline.afterWeek >= schedule.weeks) throw new FranchiseDataError(`trade-ai tradeDeadline.afterWeek ${tradeAi.tradeDeadline.afterWeek} must fall before the last of the ${schedule.weeks} weeks`);
 
   const teams = league.conferences.length * league.divisions.length * league.teamsPerDivision;
   if (game.teamNames.teams.length < teams) throw new FranchiseDataError(`the league has ${teams} teams, data/teams/names.json has ${game.teamNames.teams.length} names`);
@@ -322,5 +358,5 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   }
   const pairs = game.engine.names.first.length * game.engine.names.last.length;
   if (pairs < players) throw new FranchiseDataError(`the pool has ${players} players, the name lists give ${pairs} unique full names`);
-  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs };
+  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi };
 }
