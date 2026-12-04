@@ -1946,6 +1946,16 @@ Review of 7c2339f..dc47526, four fixes. Close calls and standouts off: outcomes 
 - Joseph's words, after the lead reported that no kicker or punter now goes before round 12: "special kickers can go earlier".
 - Decision: a kicker or punter's draft value rises steeply with overall. Defaults (designed, the lead's, not Joseph's numbers): none in rounds 1 and 2; under 90 overall, not before round 12 in 99% of leagues; the pool's best kicker at 90 or more is taken by round 8 in at least half of leagues. Spec: docs/specs/m4-franchise-core.md, B17.
 
+### Franchise standings and tiebreakers (engineer, 2026-11-28; designed where not cited)
+
+- Built: M4 milestone D. data/franchise/playoffs.json holds the seeds per conference and the four step lists (division and wild card, two clubs and three or more), in the NFL's order (docs/RULES.md, "Franchise standings and tiebreakers"). The lists are data: a test reorders two steps and the outcome changes (D4). The schema requires unique step names and one coin toss, last, in every list. Covered by Joseph's approval of the franchise data files (2026-11-24, question 8).
+- Designed: a step that cannot be computed yet is skipped (a tied club with no head-to-head, division, conference or common game). Mid-season this happens often; after a full NFL schedule head-to-head and division record always apply among division rivals.
+- Designed: clubs level in points scored or allowed share a rank (1, 2, 2, 4); a club with no game has percentage 0; conference order is the division winners by the wild-card steps, then every other club by them, and the seeds are its first seven.
+- Designed: the coin toss is one draw from stream 8 (`STREAMS.coinToss`), named by the franchise seed, the season index and a hash of the sorted ids of the tied clubs, so it does not depend on the order the question is asked.
+- Read as, unconfirmed until the NFL page is re-read: a step that leaves two of three or more clubs restarts those two at the two-club list; one that leaves three or more goes on with them to the next step. Strength of victory and of schedule count an opponent once per game.
+- Not built here: the result shape (`GameResult`: game id, week, home, away, score and touchdowns) is the minimum standings read. Milestone E stores these per game and adds the seed, overtime flag, who played it, both TeamBox and the digest. `standings` takes a `StandingsSource` (seed, teams, season index and results), which FranchiseState will satisfy once E adds the season.
+- D6 and D7 ran on random results over a simple pairing in scripts/franchise/standings-report.ts (double round robin in each division, then random league-wide pairings), not on the milestone C schedule, which was built at the same time.
+
 ## Publishing
 
 ### Public repo (Joseph, 2026-11-12)

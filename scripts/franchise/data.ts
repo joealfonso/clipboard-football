@@ -14,6 +14,8 @@ export const FRANCHISE_FILES = {
   roster: "data/franchise/roster.json",
   pool: "data/franchise/pool.json",
   draftAi: "data/franchise/draft-ai.json",
+  schedule: "data/franchise/schedule.json",
+  playoffs: "data/franchise/playoffs.json",
 } as const;
 /** The overall weights have one home, read by the app and the sim (A7). */
 export const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";

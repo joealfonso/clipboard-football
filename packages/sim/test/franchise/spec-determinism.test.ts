@@ -81,7 +81,7 @@ describe("B5 determinism", () => {
   });
 
   it("no call writes to the state or data it is given", () => {
-    const data = deepFreeze(roundTrip({ league: small.league, roster: small.roster, pool: small.pool, draftAi: small.draftAi, overallWeights: small.overallWeights }));
+    const data = deepFreeze(roundTrip({ league: small.league, roster: small.roster, pool: small.pool, draftAi: small.draftAi, schedule: small.schedule, overallWeights: small.overallWeights, playoffs: small.playoffs }));
     const d = { ...data, game: small.game };
     let s = deepFreeze(create(d, 15, 2));
     s = deepFreeze(value(runDraft(s, d)).state);
