@@ -11,6 +11,7 @@
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, GameScore, PlayedBy, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
+import type { GameType } from "../game/types";
 import type { RuleSet } from "../../../shared/src/rules";
 import { boxScore } from "../loop/box";
 import type { TeamBox } from "../loop/box";
@@ -51,14 +52,14 @@ function coachFor(data: FranchiseData["game"]): CoachPolicies {
   return c;
 }
 
-/** The setup of a scheduled regular-season game, from the rosters as they stand. */
-export function gameSetup(state: FranchiseState, data: FranchiseData, game: ScheduledGame): GameSetup {
+/** The setup of a scheduled game, from the rosters as they stand: a regular-season game unless told otherwise (a playoff game is `postseason`). */
+export function gameSetup(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "id" | "home" | "away">, gameType: GameType = "regularSeason"): GameSetup {
   const coach = coachFor(data.game);
   const side = (teamId: TeamId): GameSetup["home"] => {
     const pool = teamPool(state, data, teamId);
     return { name: pool.name, pool, coach };
   };
-  return { gameType: "regularSeason", seed: gameSeed(state.seed, state.season.index, game.id), leagueSeed: state.seed, home: side(game.home), away: side(game.away) };
+  return { gameType, seed: gameSeed(state.seed, state.season.index, game.id), leagueSeed: state.seed, home: side(game.home), away: side(game.away) };
 }
 
 /**
@@ -123,7 +124,7 @@ type Stored = [BoxKeysDiffer] extends [never] ? StoredTeamBox : { readonly boxKe
 const stored = (b: TeamBox): Stored => b;
 
 /** What the franchise keeps of a final record. The caller has checked it is final and is this game's. */
-export function resultOf(game: ScheduledGame, record: GameRecord, rules: RuleSet, playedBy: PlayedBy): SeasonResult {
+export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "away">, record: GameRecord, rules: RuleSet, playedBy: PlayedBy): SeasonResult {
   const box = boxScore(record, rules);
   return {
     gameId: game.id,
@@ -138,4 +139,61 @@ export function resultOf(game: ScheduledGame, record: GameRecord, rules: RuleSet
     box: { home: stored(box.home), away: stored(box.away) },
     digest: recordDigest(record),
   };
+}
+
+export interface SimProgress {
+  readonly result: SeasonResult;
+  /** The state with this game committed: safe to save. */
+  readonly state: FranchiseState;
+  /** Games finished in this run so far, this one included, of `total`. */
+  readonly played: number;
+  readonly total: number;
+}
+
+export interface SimOptions {
+  /** Called once per finished game, after it is committed. */
+  readonly onGame?: (progress: SimProgress) => void;
+  /** Asked before each game; true stops the run there, with every finished game final. */
+  readonly shouldStop?: () => boolean;
+}
+
+export interface SimRun {
+  readonly state: FranchiseState;
+  /** The games finished in this run, in the order played. */
+  readonly played: readonly SeasonResult[];
+  /** The run stopped at a shouldStop request before its last game. */
+  readonly stopped: boolean;
+  /** The game that threw, if one did. The games before it are final in `state`; the rest are not played. */
+  readonly failed: { readonly gameId: string; readonly message: string } | null;
+}
+
+/**
+ * Plays games in the order given, committing each as it finishes: the progress callback gets the
+ * state after each one, a stop request is honored between games, and a game that throws stops the
+ * run with every game before it final. `done` and `total` count games finished before this run and
+ * the run's whole size, for a caller that runs several lists as one (the playoffs, round by round).
+ */
+export function runGames<G extends { readonly id: string }>(
+  state: FranchiseState,
+  games: readonly G[],
+  play: (state: FranchiseState, game: G) => SeasonResult,
+  commit: (state: FranchiseState, result: SeasonResult) => FranchiseState,
+  options: SimOptions,
+  count: { readonly done: number; readonly total: number } = { done: 0, total: games.length },
+): SimRun {
+  let cur = state;
+  const played: SeasonResult[] = [];
+  for (const game of games) {
+    if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
+    let result: SeasonResult;
+    try {
+      result = play(cur, game);
+    } catch (e) {
+      return { state: cur, played, stopped: false, failed: { gameId: game.id, message: e instanceof Error ? e.message : String(e) } };
+    }
+    cur = commit(cur, result);
+    played.push(result);
+    options.onGame?.({ result, state: cur, played: count.done + played.length, total: count.total });
+  }
+  return { state: cur, played, stopped: false, failed: null };
 }
