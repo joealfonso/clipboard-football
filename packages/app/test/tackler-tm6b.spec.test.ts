@@ -83,8 +83,8 @@ const UNCLAMPED = cache((): Pair[] => EXT().filter((p) => unclamped(p.on) && unc
 
 /**
  * The TM6 tree's drawings (tackler-tm6.reference.json): HEAD's timeline.ts and motion.ts (the tree
- * TM6 was committed on) with the three exceptions of the lead's ruling on TM-C19 applied and nothing
- * of TM6b. Its meta says how it was made.
+ * TM6 was committed on) with the ruled exceptions applied (the lead's on TM-C19, and the CI motion changes:
+ * docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)) and nothing of TM6b. Its meta says how it was made.
  */
 interface Reference {
   readonly meta: Record<string, unknown>;
@@ -99,7 +99,7 @@ describe("TM-C19: byte-identical where nothing was extended", () => {
     expect(REF.meta.ruling).toMatch(/TM-C19/);
     expect(Object.keys(REF.meta.sha256 as Record<string, string>)).toEqual(expect.arrayContaining(["packages/app/src/ui/timeline.ts", "packages/app/src/ui/motion.ts"]));
   });
-  it("on every play of S and every fixture with extended false, the Timeline's JSON equals the TM6 tree's (with the three ruled exceptions)", LONG, () => {
+  it("on every play of S and every fixture with extended false, the Timeline's JSON equals the TM6 tree's (with the ruled exceptions)", LONG, () => {
     const xs = DRAWN().filter((d) => pairOf(d) === null);
     const bad = xs.filter((d) => jsonHash(d.on) !== REF.plays[d.name]?.json).map((d) => `${d.name}: ${jsonHash(d.on)}, the TM6 tree ${REF.plays[d.name]?.json}`);
     console.info(`TM-C19: ${xs.length} plays not extended, ${DRAWN().length - xs.length} extended`);
@@ -267,6 +267,10 @@ const C21_ACCEPTED: readonly { readonly play: string; readonly slot?: string; re
   { play: "seed 1 play 113 ", decel: 85.07, off: 84.02 },
   { play: "seed 5 play 149 ", decel: 29.72, off: 29.05 },
   { play: "seed 6 play 31 ", decel: 22.06, off: 21.08 },
+  // Joseph, 2026-12-03 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03): "Yes, accept both"): the
+  // 50 ms reaction spread changes the tackler's reaction and so the extension on these two.
+  { play: "seed 1 play 161 ", decel: 36.68, off: 27.6 },
+  { play: "seed 5 play 28 ", decel: 111.41, off: 109.8 },
 ];
 const C21_MARGIN = 0.05;
 const acceptedOf = (p: Pair): (typeof C21_ACCEPTED)[number] | undefined => {

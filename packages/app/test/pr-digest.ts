@@ -14,6 +14,9 @@
 // the step 3 tree, new meta block"), after the engine half named other tacklers and FAR_TACKLER
 // joined the fixtures. Its meta block says how (meta.lineage), and what the 2026-11-23 capture was.
 //
+// Re-recorded 2026-12-03 from the merged tree at commit 88486a6 by docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03):
+// { meta, ...prDigest() } written with the file's sections; its meta block says so.
+//
 // Two sections, the same plays in each:
 //   noRatings    every play drawn with no ctx.ratings. PR1: all of it stays equal.
 //   withRatings  every play drawn with the ratings the app passes. PR2: the kick plays stay equal.

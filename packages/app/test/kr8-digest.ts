@@ -4,6 +4,11 @@
 // code or data existed (motion.json version 3, no kickReturn block). It is a fixed reference: it is
 // recaptured only by a person who has checked that a change to punts, touchbacks, fair catches,
 // kicks out of bounds or onside kicks was intended, never to make KR8 pass.
+//
+// Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (ci/motion-merge, clean), by
+// docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03): kr8Digest() written as is. The CI motion changes move 782 of the
+// 1,058 entries (all 46 plays); the keys are the same. The file holds digests only, so this comment is
+// its meta note.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

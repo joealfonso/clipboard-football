@@ -276,8 +276,13 @@ const S_RED_BEFORE: Readonly<Partial<Record<Standing, readonly string[]>>> = {
 const FIXTURES_RED_BEFORE: Readonly<Record<Standing, readonly string[]>> = {
   N1: ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "KICKOFF_TOUCHBACK", "KICKOFF_RETURN", "HOLDING_ON_RUN", "KNEEL", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   N3: ["FIELD_GOAL_MISS", "KNEEL"],
-  N4: ["INCOMPLETE", "INTERCEPTION", "TOUCHDOWN", "KICKOFF_RETURN", "STANDOUT_RUN"],
-  "N5 moving": ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "SACK", "FAIR_CATCH", "FIELD_GOAL_GOOD", "UNNAMED_COMPLETE", "FAR_TACKLER"],
+  // N4 and N5 moving re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): the
+  // fixtures failing each there, measured by these same functions. Was N4 [INCOMPLETE, INTERCEPTION, TOUCHDOWN,
+  // KICKOFF_RETURN, STANDOUT_RUN] and N5 moving [COMPLETE, INCOMPLETE, INTERCEPTION, RUN, SACK, FAIR_CATCH,
+  // FIELD_GOAL_GOOD, UNNAMED_COMPLETE, FAR_TACKLER]. FAR_TACKLER's N4 marks are accepted by name instead
+  // (FAR_N4_ACCEPTED), so N4 keeps it off this list.
+  N4: ["INCOMPLETE", "INTERCEPTION", "FUMBLE_LOST"],
+  "N5 moving": ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "SACK", "HOLDING_ON_RUN", "FAR_TACKLER"],
   "N5 engaged and M6": ["INCOMPLETE", "RUN", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   "N6 settle": ["INTERCEPTION", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   "N6 anchors": [],
@@ -286,6 +291,27 @@ const FIXTURES_RED_BEFORE: Readonly<Record<Standing, readonly string[]>> = {
   M5: [],
   M7: [],
 };
+
+/**
+ * Joseph, 2026-12-03 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03): "Accept the three marks"): on FAR_TACKLER
+ * the named tackler runs at about 1.14 x top so TM6's extension fits, leaving no room for N4's spread. These
+ * three N4 marks are accepted by name, each pinned to its spread on the merged tree (commit 88486a6) as
+ * TM-C21's list pins its values: a line is accepted only while its spread is at least the pinned value (less
+ * half the printed precision, 0.0005 yd/s), so a worse spread still fails. Every other N4 line stands.
+ */
+const FAR_N4_ACCEPTED: readonly { readonly rated: boolean; readonly mark: string; readonly spread: number }[] = [
+  { rated: true, mark: "XCB1", spread: 0.156 },
+  { rated: true, mark: "XS2", spread: 0.184 },
+  { rated: false, mark: "XCB1", spread: 0.158 },
+];
+/** N4's lines on FAR_TACKLER less the accepted marks (any other play's lines unchanged). */
+const farN4 = (name: string, rated: boolean, lines: readonly string[]): string[] =>
+  lines.filter((l) => {
+    const m = /^FAR_TACKLER[^:]* ([OX]\w+): ([\d.]+) yd\/s spread/.exec(l);
+    if (m === null || !name.startsWith("FAR_TACKLER")) return true;
+    const a = FAR_N4_ACCEPTED.find((x) => x.rated === rated && x.mark === m[1]);
+    return a === undefined || Number(m[2]) < a.spread - 0.0005;
+  });
 
 /** The checks outside the baseline (expected green) and PR-C9's two comparisons. */
 const OTHER = ["live time", "A2", "C9a facts", "C9a ball y", "C9a anchors", "C9b ball", "C9b anchor place", "C9b anchor time", "C9b handoff", "C9b fact marks", "C9b whistle", "C9b before the throw", "C9b throw window", "C9b pass facts"] as const;
@@ -350,7 +376,7 @@ function tally(samples: readonly Sample[], rawEvery: number): Tally {
     const r3 = n3(b);
     out.n3Pairs += r3.pairs;
     put("N3", r3.bad);
-    put("N4", n4(b));
+    put("N4", farN4(s.name, s.ratings !== undefined, n4(b)));
     put("N5 moving", n5Moving(b));
     // "Nobody wins" needs the raw build: on every play of the fixtures, every 5th play of S (as the bars were measured).
     const r5 = n5Engaged(b, i % rawEvery === 0 ? build(s.ev, s.ratings, motion, { natural: false }) : null);
@@ -686,7 +712,8 @@ describe("TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree", () => {
       const by: Record<Standing, string[]> = {
         N1: n1(b),
         N3: n3(b).bad,
-        N4: n4(b),
+        // The accepted marks (Joseph, 2026-12-03): FAR_N4_ACCEPTED.
+        N4: farN4("FAR_TACKLER", rated, n4(b)),
         "N5 moving": n5Moving(b),
         "N5 engaged and M6": n5Engaged(b, raw).bad,
         "N6 settle": n6Settle(b),
