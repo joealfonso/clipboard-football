@@ -254,7 +254,8 @@ describe("unknown facts are drawn neutral and never named (A3)", () => {
 });
 
 describe("timeline over simulated games (A2, A3, A4)", () => {
-  it("every play of 12 games through the engine's step-wise loop, players named", { timeout: 120_000 }, () => {
+  // About 46 s alone; over the 5 s default under load. The bound is unchanged.
+  it("every play of 12 games through the engine's step-wise loop, players named", { timeout: 240_000 }, () => {
     let plays = 0;
     let named = 0;
     for (let seed = 1; seed <= 12; seed++) {

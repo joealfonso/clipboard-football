@@ -21,7 +21,8 @@ const sample: PlayEvent[] = [71, 72, 73].flatMap((seed) => playGame(seed, seed %
 const live = sample.filter((e) => e.play.kind !== "noPlay");
 
 describe("all 22 move from the snap (Joseph's amendment)", () => {
-  it("on every play of three simulated games, every mark's position changes between the snap and the whistle", { timeout: 30_000 }, () => {
+  // About 7 s alone; over the 5 s default under load. The bound is unchanged.
+  it("on every play of three simulated games, every mark's position changes between the snap and the whistle", { timeout: 60_000 }, () => {
     const still: string[] = [];
     for (const ev of live) {
       const tl = build(ev);
@@ -41,7 +42,8 @@ describe("all 22 move from the snap (Joseph's amendment)", () => {
     expect(live.length).toBeGreaterThan(300);
   });
 
-  it("every mark starts moving within 150 ms of the snap", { timeout: 30_000 }, () => {
+  // About 6.4 s alone; over the 5 s default under load. The bound is unchanged.
+  it("every mark starts moving within 150 ms of the snap", { timeout: 60_000 }, () => {
     const late: string[] = [];
     for (const ev of live) {
       const tl = build(ev);
@@ -56,7 +58,8 @@ describe("all 22 move from the snap (Joseph's amendment)", () => {
     expect(late).toEqual([]);
   });
 
-  it("with a tighter start cap in the motion data, every mark still starts within it (each cap is load-bearing)", { timeout: 30_000 }, () => {
+  // About 6.3 s alone; over the 5 s default under load. The bound is unchanged.
+  it("with a tighter start cap in the motion data, every mark still starts within it (each cap is load-bearing)", { timeout: 60_000 }, () => {
     // The shipped starts mostly sit under the shipped 150 ms cap, so removing one of the caps in
     // timeline.ts would go unseen there. At 40 ms most positions' starts need the cap.
     const cap = 40;
@@ -92,7 +95,8 @@ describe("all 22 move from the snap (Joseph's amendment)", () => {
 });
 
 describe("easing, settle, ball and paths", () => {
-  it("every mark is at rest at the snap and at rest at the end of the settle (M2)", () => {
+  // About 1.5 s alone; over the 5 s default under load. The bound is unchanged.
+  it("every mark is at rest at the snap and at rest at the end of the settle (M2)", { timeout: 60_000 }, () => {
     for (const ev of live.slice(0, 120)) {
       const tl = build(ev);
       for (const m of tl.marks) {
@@ -105,7 +109,8 @@ describe("easing, settle, ball and paths", () => {
     }
   });
 
-  it("in the settle the ball, holder and tackler don't move; every other mark moves at most 1.5 yards (M7)", () => {
+  // About 2.4 s alone; over the 5 s default under load. The bound is unchanged.
+  it("in the settle the ball, holder and tackler don't move; every other mark moves at most 1.5 yards (M7)", { timeout: 60_000 }, () => {
     for (const ev of live.slice(0, 200)) {
       const tl = build(ev);
       const b0 = at(tl.ball, tl.liveEnd);
@@ -121,7 +126,8 @@ describe("easing, settle, ball and paths", () => {
     }
   });
 
-  it("the ball is size 1 at rest and grows only in flight, at most to the table's apex (M8)", { timeout: 30_000 }, () => {
+  // About 6.4 s alone; over the 5 s default under load. The bound is unchanged.
+  it("the ball is size 1 at rest and grows only in flight, at most to the table's apex (M8)", { timeout: 60_000 }, () => {
     const maxApex = Math.max(motion.flight.apexMax, motion.punt.apex, motion.kickoff.apex, motion.fieldGoal.apex);
     for (const ev of live) {
       const tl = build(ev);
@@ -133,7 +139,8 @@ describe("easing, settle, ball and paths", () => {
     expect(Math.max(...pass.ballScale.map((k) => k.s))).toBeGreaterThan(1);
   });
 
-  it("unnamed defenders' paths stop at the read; named players' paths run to the whistle (M10)", () => {
+  // About 1.9 s alone; over the 5 s default under load. The bound is unchanged.
+  it("unnamed defenders' paths stop at the read; named players' paths run to the whistle (M10)", { timeout: 60_000 }, () => {
     for (const ev of live.slice(0, 150)) {
       const tl = build(ev);
       for (const m of tl.marks) {

@@ -154,7 +154,8 @@ describe("PR-C1: legacy, key for key", () => {
     for (const [what, v] of Object.entries(variants)) expect(prDigestOf(v), what).not.toBe(d);
   });
 
-  it("the comparison catches a small change to unrated motion (self-check: every reaction 10 ms later moves COMPLETE, RUN and SACK off the baseline)", () => {
+  // About 1.1 s alone; over the 5 s default under load. The bound is unchanged.
+  it("the comparison catches a small change to unrated motion (self-check: every reaction 10 ms later moves COMPLETE, RUN and SACK off the baseline)", { timeout: 60_000 }, () => {
     const motion = prMotion();
     const later = { ...motion, reactionMs: Object.fromEntries(Object.entries(motion.reactionMs).map(([pos, ms]) => [pos, ms + 10])) };
     const got = prDigest({ motion: later, only: isFixture });

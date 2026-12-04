@@ -286,7 +286,8 @@ describe("R-C1: every mark resolves a template through the lookup chain", () => 
     expect(missing).toEqual([]);
   });
 
-  it("building every formation x class x preset raises no warning (no mark falls back to the default)", () => {
+  // About 3.5 s alone; over the 5 s default under load. The bound is unchanged.
+  it("building every formation x class x preset raises no warning (no mark falls back to the default)", { timeout: 60_000 }, () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       for (const f of FORMATIONS)
@@ -620,7 +621,8 @@ describe("R-C5 (amended 2026-11-15): routes at their own pace, then the finish, 
     expect([...new Set(bad)]).toEqual([]);
   });
 
-  it("no unnamed mark is frozen from his start to the read (the throw or the handoff), every run, pass and sack of three games", () => {
+  // About 4 s alone; over the 5 s default under load. The bound is unchanged.
+  it("no unnamed mark is frozen from his start to the read (the throw or the handoff), every run, pass and sack of three games", { timeout: 60_000 }, () => {
     // Only that window: after the read pursuers may brake at the ring (contract 3), named players
     // stop at their anchors, and the settle applies (M7).
     const frozen: string[] = [];
@@ -1263,7 +1265,8 @@ describe("R-C28: the plant throw (QD2)", () => {
     expect(R.flatMap((r) => checkAB(r.p))).toEqual([]);
   });
 
-  it("(b) over eight games, every shortPass, screenPass and playAction pass is thrown no earlier than E, whatever its catch point", () => {
+  // About 4.5 s alone; over the 5 s default under load. The bound is unchanged.
+  it("(b) over eight games, every shortPass, screenPass and playAction pass is thrown no earlier than E, whatever its catch point", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     let n = 0;
     for (const e of evs28) {
@@ -1653,7 +1656,8 @@ describe("R-C11: cards and the set preview", () => {
 describe("R-C12 (amended 2026-11-16): live time 1.8 to 14.0 s at 1x; 2x halves it; skip and reduced motion jump to the end", () => {
   // DECISIONS.md, "Live cap raised to 14 s" (Joseph, 2026-11-16): "`live.maxMs` 7000 -> 14000 in
   // data/ui/motion.json. ... R-C12 now reads 1.8 to 14.0 s."
-  it("motion.json's live bounds are the spec's, and every play of three games sits inside them (kneel and spike fixed)", () => {
+  // About 6 s alone; over the 5 s default under load. The bound is unchanged.
+  it("motion.json's live bounds are the spec's, and every play of three games sits inside them (kneel and spike fixed)", { timeout: 60_000 }, () => {
     expect(motion.live).toMatchObject({ minMs: 1800, maxMs: 14000, kneelMs: 900, spikeMs: 700 });
     for (const ev of sample) {
       const tl = tlOf(ev);
@@ -1975,7 +1979,8 @@ describe("Joseph's playtest checks, over six simulated games", () => {
   const plays = [81, 82, 83, 84, 85, 86].flatMap((seed) => playGame(seed, seed % 2 === 0 ? "home" : "away", seed).events.filter((e): e is PlayEvent => e.t === "play"));
   const leafOf = (e: PlayEvent): string => (e.offense.call === "goForTwo" ? (e.offense.twoPointPlay ?? "") : e.offense.call);
 
-  it("on every completion the drawn target is within 1 yd of the ball at catch time", () => {
+  // About 3.3 s alone; over the 5 s default under load. The bound is unchanged.
+  it("on every completion the drawn target is within 1 yd of the ball at catch time", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     let n = 0;
     for (const e of plays) {
@@ -2045,7 +2050,8 @@ describe("Joseph's playtest checks, over six simulated games", () => {
     expect(bad).toEqual([]);
   });
 
-  it("over twenty games, at least 95% of sackers peak at no more than 1.15 x top on the way to the sack", () => {
+  // About 2.6 s alone; over the 5 s default under load. The bound is unchanged.
+  it("over twenty games, at least 95% of sackers peak at no more than 1.15 x top on the way to the sack", { timeout: 60_000 }, () => {
     const sacks = Array.from({ length: 20 }, (_, i) => 101 + i).flatMap((seed) => playGame(seed, seed % 2 === 0 ? "home" : "away", seed).events.filter((e): e is PlayEvent => e.t === "play" && e.play.kind === "sack"));
     let n = 0;
     let ok = 0;

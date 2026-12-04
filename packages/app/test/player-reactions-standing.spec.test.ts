@@ -183,7 +183,8 @@ describe("PR-C8: no leak with ratings on (R-C9, R-C7, R-C19, R-C20, P3, N7)", ()
     expect(b.preview).toEqual(a.preview);
   });
 
-  it("PR12: no frame before the snap, and no preview, changes with ratings (every fixture, either side coached)", () => {
+  // About 1.2 s alone; over the 5 s default under load. The bound is unchanged.
+  it("PR12: no frame before the snap, and no preview, changes with ratings (every fixture, either side coached)", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     for (const f of FIXTURES)
       for (const human of ["offense", "defense"] as const) {
