@@ -39,7 +39,7 @@
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
-import { at, clampX, creep, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
+import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
 
@@ -2182,7 +2182,17 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   ballKeys.sort((a, b) => a.t - b.t);
   const ball = dedupe(ballKeys, jumps);
   if (live > 0) ball.push({ t: liveEnd + M.settleMs, ...at(ball, liveEnd) });
-  const ballAt = (t: number): Pt => at(ball, Math.min(t, liveEnd - 1));
+  // Memoized by exact t (speed, round 12): every mark reads the ball at the same key times. Cleared
+  // whenever `ball` changes (NM6's re-driven catch below), so every read is at()'s own answer.
+  const ballMemo = new Map<number, Pt>();
+  const ballAt = (t: number): Pt => {
+    let p = ballMemo.get(t);
+    if (p === undefined) {
+      p = at(ball, Math.min(t, liveEnd - 1));
+      ballMemo.set(t, p);
+    }
+    return p;
+  };
   /**
    * TM6b.3: what a look ahead reads. A key at or before F reads the ball as drawn with no extension (at the
    * same raw time: the same screen time on an unclamped play), so none of those keys can see the stretch;
@@ -2214,7 +2224,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const v0 = Math.min(speedAt(fk, t0 - step), topOf(krReturner) / k / 1000);
     const ks = drive([land0, { x: land0.x, y: endY }], t0, Math.max(t0 + step, T(carryLeg.t1)), { accelMs: accOf(krReturner), decelMs: M.decelMs, restStart: false, restEnd: true, keyMs: step, v0 });
     const upLine = land0.y - KR.upfieldYards;
-    return { at: (t) => (t <= read ? ballAt(t) : at(ks, t)), extra: (p) => (p.y <= upLine + 1e-6 ? KR.cutYards : 0) };
+    const ksAt = cursorAt(ks);
+    return { at: (t) => (t <= read ? ballAt(t) : ksAt(t)), extra: (p) => (p.y <= upLine + 1e-6 ? KR.cutYards : 0) };
   })();
   // On an incompletion every mark kept off the ball gets a key at the throw itself, so every frame up
   // to the throw is the same whatever the kind of miss (R-C20): marks are keyed every keyMs, and
@@ -2312,6 +2323,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const q = ball[i] as Key;
         if (holds.some(([a, b]) => q.t >= a - 1e-9 && q.t <= b + 1e-9)) ball[i] = { t: q.t, ...at(after, q.t) };
       }
+      ballMemo.clear();
     }
   }
 
@@ -2562,7 +2574,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           const cut = Math.min(last.t, liveEnd - M.convergeMs);
           const head = join(fk.filter((q) => q.t < cut), [{ t: cut, ...at(fk, cut) }]);
           const tk = join(head, tacklerRun(head[head.length - 1] as Key, liveEnd, speedAt(fk, cut), fin));
-          return (t: number) => at(tk, t);
+          return cursorAt(tk);
         }
         const sl = slotOf.get(tackler) as OnFieldSlot & { side: "O" | "X" };
         const st = snapAt + startAfter(tackler);
@@ -2570,7 +2582,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const cut = Math.min(Math.max(read, st + step), liveEnd - step);
         const drop = join(dk.filter((q) => q.t < cut), [{ t: cut, ...at(dk, cut) }]);
         const tk = join(drop, tacklerRun(drop[drop.length - 1] as Key, liveEnd, speedAt(dk, cut), fin));
-        return (t: number) => at(tk, t);
+        return cursorAt(tk);
       });
     })();
     const offTackler = KR.engageYards + 0.8;
@@ -2705,7 +2717,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     for (const ta of tacklerAts) others.push({ at: ta, R: offTackler + 1.2 });
     for (const c of krCover) {
       const ck = (keys.get(c) as { ks: Key[] }).ks;
-      others.push({ at: (t) => at(ck, t), R: KR.engageYards + 0.6 });
+      others.push({ at: cursorAt(ck), R: KR.engageYards + 0.6 });
     }
     for (const b of sorted) {
       if (usedB.has(b) || plan.converge.has(b) || plan.legs.has(b)) continue;
@@ -2726,9 +2738,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       for (let it = 0; it < 3; it++) {
         const off = roomOffset(lead, others, 600 * k);
         if (off === null) break;
-        const path = lead;
+        const pathAt = cursorAt(lead);
         const moved = (t: number): Pt => {
-          const p = at(path, t);
+          const p = pathAt(t);
           const o = off(t);
           return { x: clampX(p.x + o.x), y: p.y + o.y };
         };
@@ -2751,6 +2763,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const oy = new Array<number>(n).fill(0);
     const half = Math.max(1, Math.round(W / step));
     let touched = false;
+    // Where each mark is at each of his keys: the same every pass, so read once (speed, round 12).
+    const tps: Pt[][] = avoid.map((o) => ks.map((q) => o.at(q.t)));
     for (let it = 0; it < 8; it++) {
       const nx = new Array<number>(n).fill(0);
       const ny = new Array<number>(n).fill(0);
@@ -2758,8 +2772,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       for (let i = 0; i < n; i++) {
         const q = ks[i] as Key;
         const p = { x: q.x + (ox[i] as number), y: q.y + (oy[i] as number) };
-        for (const o of avoid) {
-          const tp = o.at(q.t);
+        for (let oi = 0; oi < avoid.length; oi++) {
+          const o = avoid[oi] as (typeof avoid)[number];
+          const tp = (tps[oi] as Pt[])[i] as Pt;
           const dd = dist(p, tp);
           if (dd >= o.R) continue;
           any = true;
@@ -2786,7 +2801,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     }
     if (!touched) return null;
     const offKeys: Key[] = ks.map((q, i) => ({ t: q.t, x: ox[i] as number, y: oy[i] as number }));
-    return (t) => at(offKeys, t);
+    return cursorAt(offKeys);
   }
 
   let krBlocksOut: KrBlocks | null = null;
@@ -3319,11 +3334,15 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const z = lm.zone;
       const [x0, x1] = [Math.min(z.x0, z.x1), Math.max(z.x0, z.x1)];
       const [y0, y1] = [Math.min(z.y0, z.y1), Math.max(z.y0, z.y1)];
+      // Each receiver's template read through its own cursor (speed, round 12: at()'s answers), made on the
+      // first read in the order the reads were made before.
+      let curs: ((t: number) => Pt)[] | null = null;
       const sink = (t: number): Pt => {
         let best: Pt | undefined;
         let bd = Infinity;
-        for (const id of receivers) {
-          const q = at(tpl(id), t);
+        curs ??= receivers.map((id) => cursorAt(tpl(id)));
+        for (const c of curs) {
+          const q = c(t);
           const dd = dist(q, lm.at);
           if (dd < bd) {
             bd = dd;
@@ -3343,8 +3362,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const cushion = manCushionOf(s.id, dropsName);
         const lag = manLagOf(s.id, rcv);
         const holdY = r.at.y;
+        let cur: ((t: number) => Pt) | null = null;
         const trail = (t: number): Pt => {
-          const q = at(tpl(rcv), t - lag);
+          cur ??= cursorAt(tpl(rcv));
+          const q = cur(t - lag);
           return { x: Math.max(bounds.margin, Math.min(FIELD_WIDTH - bounds.margin, q.x)), y: Math.min(bounds.maxY, Math.max(q.y + cushion, holdY)) };
         };
         return underBackLine(join(head, follow({ start: r.at, vel, t0: r.end, t1: horizon, target: trail, top, accelMs: accel, brakeYards: M.pursuit.brakeYards, keyMs: step })), set);
@@ -4316,7 +4337,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const { offset, engaged } = handFight();
     const inHold = (id: string, t: number): boolean => (holdsOf.get(id) ?? []).some(([a, b]) => t >= a - 1e-9 && t <= b + 1e-9);
     const holdMark = (id: string): boolean => id === plan.holder || id === tackler || id === sacker || (sacker !== null && id === parts.passer);
-    const ringBall = (t: number): Pt => (t < liveEnd ? at(ballG, Math.min(t, liveEnd - 1)) : at(ballG, liveEnd));
+    // Memoized by exact t; cleared whenever ballG changes (a holder's drawn hold, below).
+    const ringMemo = new Map<number, Pt>();
+    const ringBall = (t: number): Pt => {
+      let p = ringMemo.get(t);
+      if (p === undefined) {
+        p = t < liveEnd ? at(ballG, Math.min(t, liveEnd - 1)) : at(ballG, liveEnd);
+        ringMemo.set(t, p);
+      }
+      return p;
+    };
     const firstHold = (id: string): number => Math.min(...(holdsOf.get(id) ?? []).map((h) => h[0]));
     const order = raw.map((m, i) => ({ m, i, h: holdsOf.has(m.playerId) ? firstHold(m.playerId) : Infinity })).sort((a, b) => a.h - b.h || a.i - b.i);
     const out: TLMark[] = new Array<TLMark>(raw.length);
@@ -4569,7 +4599,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       fitSettle(gk);
       out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitNat() };
       // The ball rides its holder's final keys.
-      if (holdsOf.has(id)) ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
+      if (holdsOf.has(id)) {
+        ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
+        ringMemo.clear();
+      }
     }
     return { marks: out, ball: ballG };
   }

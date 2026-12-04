@@ -7,7 +7,7 @@
 //   (NM-Open 1), each blended out before a fact anchor so anchors stay exact (NM3).
 // Every value comes from data/ui/motion.json `natural` (designed, not fitted).
 
-import { at, clampX, type Key, type Pt } from "./motion";
+import { clampX, cursorAt, type Key, type Pt } from "./motion";
 
 /** FNV-1a, 32 bit, over the string's UTF-16 code units. */
 export function fnv1a(s: string): number {
@@ -131,7 +131,33 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     for (const [a, b] of o.ring.flights)
       for (let t = Math.ceil(a / step) * step + step / 2; t < Math.min(b + FLIGHT_AFTER_MS, o.live, o.ring.to); t += step) if (t > a) set.add(t);
   const ts = [...set].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - (all[i - 1] as number) > 1e-6);
-  const R = (t: number): Pt => at(raw, t);
+  // His raw place at t: at() from the segment read last, as the reads mostly rise, and the last four reads
+  // kept by exact t, as each knot reads the same few times again (speed, round 12). Every answer is at()'s.
+  const Rc = cursorAt(raw);
+  let t0 = NaN;
+  let t1 = NaN;
+  let t2 = NaN;
+  let t3 = NaN;
+  let p0: Pt = { x: 0, y: 0 };
+  let p1 = p0;
+  let p2 = p0;
+  let p3 = p0;
+  const R = (t: number): Pt => {
+    if (t === t0) return p0;
+    if (t === t1) return p1;
+    if (t === t2) return p2;
+    if (t === t3) return p3;
+    const p = Rc(t);
+    t3 = t2;
+    p3 = p2;
+    t2 = t1;
+    p2 = p1;
+    t1 = t0;
+    p1 = p0;
+    t0 = t;
+    p0 = p;
+    return p;
+  };
   const rawV = (t: number): number => len(sub(R(t), R(t - step))) / step;
   // NM3: every offset fades out before an anchor (never before the departure for one after it).
   const keep = (t: number): number => {
@@ -144,6 +170,8 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     }
     return 1 - s;
   };
+  /** keep() at each knot, read several times a knot (speed, round 12). */
+  const keepAt = ts.map(keep);
   // NM5: the wobble, a time warp on steady stretches above half his top, off arcs; faded in slowly, out quickly.
   const delta: number[] = [];
   let m = 0;
@@ -162,7 +190,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     // with a drawn speed limit (o.cap) the limit itself holds him under it, so off the anchor blends he
     // keeps his whole wobble and near the limit still varies, slower on its slow half (2026-11-28, N4).
     // Inside a blend before an anchor the wobble is still cut to the room he has, as before.
-    const limited = o.cap !== undefined && keep(t) >= 1 - 1e-9 && !inAny(t, o.capFree ?? []);
+    const limited = o.cap !== undefined && (keepAt[i] as number) >= 1 - 1e-9 && !inAny(t, o.capFree ?? []);
     const room = w === null || v0 < 1e-9 || inAny(t, o.demanded) || limited ? 1 : Math.max(0, Math.min(1, (1.145 * o.top - v0) / (w.share * v0)));
     m = Math.min(m, room);
     delta.push(w === null ? 0 : ((w.share * w.period) / (2 * Math.PI)) * m * Math.sin((2 * Math.PI * t) / w.period + w.phase));
@@ -224,6 +252,8 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
   // Where his raw motion may start to depend on the result (his departure, a throw or kick): a knot
   // just after one reads his speed one key back, so nothing before it changes (R-C9).
   const cuts = [o.dep, ...(o.ring?.flights.map((f) => f[0]) ?? [])];
+  /** His side of the field at `from`, for the idle sway's mirror (R-C2), read once (speed, round 12). */
+  const sideFrom = R(o.from).x < 53.3 / 2 ? -1 : 1;
   /**
    * The knots, drawn once with every step clear held to his limit. Where the limit held a step clear
    * back far enough that contract 3 then had to push him (an escape), that step clear is drawn again as
@@ -263,11 +293,11 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       // Clamped at want both ways, as the wobble's fade is (it used to drop a step below 1 on every
       // other key, a zigzag the settle replayed). Never above the anchor blend, so a sway faded out
       // into an anchor (a catch) doesn't pop back in after it (2026-11-28).
-      idleW = Math.min(want > idleW ? Math.min(want, idleW + dt / I.rampMs) : Math.max(want, idleW - dt / I.rampMs), keep(t));
+      idleW = Math.min(want > idleW ? Math.min(want, idleW + dt / I.rampMs) : Math.max(want, idleW - dt / I.rampMs), keepAt[i] as number);
       if (idleW > 0) {
         const ph = (2 * Math.PI * t) / I.period + I.phase;
         // Mirrored with his side of the field, so a mirrored formation sways as a mirror image (R-C2).
-        const sideX = R(o.from).x < 53.3 / 2 ? -1 : 1;
+        const sideX = sideFrom;
         let u: Pt = { x: Math.cos(I.phase), y: Math.sin(I.phase) };
         let near = false;
         // The ball one key back: the sway's direction never depends on a throw at most one key old (R-C9).
@@ -294,7 +324,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       }
     }
     // Inside a blend the wobble's warp fades with the offsets, so at the anchor he is exactly on his raw key.
-    const k = keep(t);
+    const k = keepAt[i] as number;
     const r = k < 1 ? R(t) : base;
     let x = clampX(r.x + (base.x + ox - r.x) * k);
     let y = r.y + (base.y + oy - r.y) * k;

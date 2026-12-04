@@ -48,6 +48,52 @@ export function at(keys: readonly Key[], t: number): Pt {
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
 }
 
+/**
+ * at() on one key list read at times that mostly rise (speed, round 12): it starts its search from the
+ * segment it found last. The segment is the same one at()'s search finds (the last key at or before t),
+ * and the arithmetic is at()'s, so every answer is exactly at()'s.
+ */
+export function cursorAt(keys: readonly Key[]): (t: number) => Pt {
+  let lo = 0;
+  return (t: number): Pt => {
+    const first = keys[0];
+    if (first === undefined) return { x: MID_X, y: 0 };
+    if (t <= first.t) return { x: first.x, y: first.y };
+    const n = keys.length;
+    const last = keys[n - 1] as Key;
+    if (t >= last.t) return { x: last.x, y: last.y };
+    // Wanted: keys[lo].t <= t < keys[lo + 1].t (lo + 1 <= n - 1). A NaN t reads segment 0, as at()'s search does.
+    if (t !== t) lo = 0;
+    else {
+      if (lo > n - 2) lo = n - 2;
+      let k = 0;
+      while (lo > 0 && (keys[lo] as Key).t > t && k < 4) {
+        lo--;
+        k++;
+      }
+      k = 0;
+      while ((keys[lo + 1] as Key).t <= t && k < 4) {
+        lo++;
+        k++;
+      }
+      if ((keys[lo] as Key).t > t || (keys[lo + 1] as Key).t <= t) {
+        let a = 0;
+        let b = n - 1;
+        while (b - a > 1) {
+          const mid = (a + b) >> 1;
+          if ((keys[mid] as Key).t <= t) a = mid;
+          else b = mid;
+        }
+        lo = a;
+      }
+    }
+    const ka = keys[lo] as Key;
+    const kb = keys[lo + 1] as Key;
+    const f = kb.t === ka.t ? 1 : (t - ka.t) / (kb.t - ka.t);
+    return { x: ka.x + (kb.x - ka.x) * f, y: ka.y + (kb.y - ka.y) * f };
+  };
+}
+
 export interface FilletOpts {
   readonly roundRadius: number;
   readonly sharpRadius: number;
@@ -986,7 +1032,23 @@ function smoothTimes(s: readonly number[], times: readonly number[], W: number):
   const gt: number[] = [];
   for (let t = tA; t < tB - 1e-9; t += dt) gt.push(t);
   gt.push(tB);
-  const gs = gt.map(sAt);
+  // sAt on the rising fine grid, its segment found by walking on (speed, round 12): the same segment and
+  // arithmetic as sAt's own search, on times that never fall.
+  const gs: number[] = new Array<number>(gt.length);
+  let jp = 0;
+  let rising = true;
+  for (let k = 1; k < N; k++) if ((times[k] as number) < (times[k - 1] as number)) rising = false;
+  for (let g = 0; g < gt.length; g++) {
+    const t = gt[g] as number;
+    if (!rising || t <= tA || t >= tB) {
+      gs[g] = sAt(t);
+      continue;
+    }
+    while (jp + 1 <= N - 2 && (times[jp + 1] as number) <= t) jp++;
+    const a = times[jp] as number;
+    const b = times[jp + 1] as number;
+    gs[g] = (s[jp] as number) + ((s[jp + 1] as number) - (s[jp] as number)) * (b - a < 1e-12 ? 1 : (t - a) / (b - a));
+  }
   const I: number[] = [0];
   for (let j = 1; j < gt.length; j++) I.push((I[j - 1] as number) + (((gs[j - 1] as number) + (gs[j] as number)) / 2) * ((gt[j] as number) - (gt[j - 1] as number)));
   const iAt = (t: number): number => {
