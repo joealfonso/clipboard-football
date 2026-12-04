@@ -1,4 +1,5 @@
-// Checks a vitest JSON report against the tracked-failures list, test/known-failures.json.
+// Checks a vitest JSON report against a tracked-failures list: test/known-failures.json for the
+// default project, test/known-failures.heavy.json for vitest.heavy.config.ts.
 // See docs/DECISIONS.md, "Tracked motion failures and the leak locks".
 //
 // Usage:
@@ -162,6 +163,7 @@ function loadList(path) {
 }
 
 function check({ reportPath, listPath, root, runEndPath }) {
+  const listName = toRepoPath(root, listPath);
   const lines = [];
   const errors = [];
   const say = (l) => lines.push(l);
@@ -310,7 +312,7 @@ function check({ reportPath, listPath, root, runEndPath }) {
         annotation(
           "notice",
           { file: e.file, title: "Tracked test now passes" },
-          `${e.name} passes and can come off test/known-failures.json`,
+          `${e.name} passes and can come off ${listName}`,
         ),
       );
     } else {
@@ -319,17 +321,17 @@ function check({ reportPath, listPath, root, runEndPath }) {
     }
   }
   for (const e of stale) {
-    const msg = `Listed in test/known-failures.json but not in the report (renamed, moved or deleted?): ${e.file} > ${e.name}`;
+    const msg = `Listed in ${listName} but not in the report (renamed, moved or deleted?): ${e.file} > ${e.name}`;
     say(annotation("error", { file: e.file, title: "Stale tracked failure" }, msg));
     errors.push(msg);
   }
   for (const { e, s } of notRun) {
-    const msg = `Listed in test/known-failures.json but did not run (${[...new Set(s)].join(", ")}): ${e.file} > ${e.name}`;
+    const msg = `Listed in ${listName} but did not run (${[...new Set(s)].join(", ")}): ${e.file} > ${e.name}`;
     say(annotation("error", { file: e.file, title: "Tracked test did not run" }, msg));
     errors.push(msg);
   }
   for (const { e, n } of duplicated) {
-    const msg = `Listed in test/known-failures.json but ${n} tests in the report have this file and name, so the entry is ambiguous: ${e.file} > ${e.name}`;
+    const msg = `Listed in ${listName} but ${n} tests in the report have this file and name, so the entry is ambiguous: ${e.file} > ${e.name}`;
     say(annotation("error", { file: e.file, title: "Ambiguous tracked failure" }, msg));
     errors.push(msg);
   }

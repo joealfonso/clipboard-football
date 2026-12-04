@@ -58,7 +58,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:heavy
+      # Checked against test/known-failures.heavy.json, the heavy project's own list.
+      - run: pnpm test:heavy:ci
 
   pipeline-tests:
     runs-on: ubuntu-latest
