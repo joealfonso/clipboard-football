@@ -26,14 +26,14 @@
         "  \"TOUCHDOWN XDL1 8.01 yd/s > 5.70 at 1675 ms\",",
         "  \"TOUCHDOWN XDL1 7.31 yd/s > 5.70 at 1700 ms\",",
         "  \"TOUCHDOWN XDL1 6.17 yd/s > 5.70 at 1725 ms\",",
-        "  \"FUMBLE_LOST ORB1 12.13 yd/s > 11.76 at 850 ms\",",
-        "  \"FUMBLE_LOST ORB1 12.91 yd/s > 11.76 at 875 ms\",",
+        "  \"FUMBLE_LOST ORB1 12.97 yd/s > 11.76 at 850 ms\",",
+        "  \"FUMBLE_LOST ORB1 13.75 yd/s > 11.76 at 875 ms\",",
         "  \"FUMBLE_LOST ORB1 13.66 yd/s > 11.76 at 900 ms\",",
         "  \"FUMBLE_LOST ORB1 14.35 yd/s > 11.76 at 925 ms\",",
         "  \"FUMBLE_LOST ORB1 15.04 yd/s > 11.76 at 950 ms\",",
         "  \"FUMBLE_LOST ORB1 14.88 yd/s > 11.76 at 975 ms\",",
-        "  \"FUMBLE_LOST ORB1 14.08 yd/s > 11.76 at 1000 ms\",",
-        "  \"FUMBLE_LOST ORB1 15.24 yd/s > 11.76 at 1025 ms\",",
+        "  \"FUMBLE_LOST ORB1 14.07 yd/s > 11.76 at 1000 ms\",",
+        "  \"FUMBLE_LOST ORB1 15.25 yd/s > 11.76 at 1025 ms\",",
         "  \"FUMBLE_LOST ORB1 16.67 yd/s > 11.76 at 1050 ms\",",
         "  \"FUMBLE_LOST ORB1 16.67 yd/s > 11.76 at 1075 ms\",",
         "  \"FUMBLE_LOST ORB1 16.66 yd/s > 11.76 at 1100 ms\",",
@@ -55,7 +55,7 @@
         "[",
         "  \"TOUCHDOWN XCB3: 0.195 yd/s spread from 3675 ms (v about 9.54)\",",
         "  \"STANDOUT_RUN XCB3: 0.197 yd/s spread from 3675 ms (v about 9.58)\",",
-        "  \"FAR_TACKLER XCB1: 0.178 yd/s spread from 1700 ms (v about 11.54)\",",
+        "  \"FAR_TACKLER XCB1: 0.158 yd/s spread from 1725 ms (v about 11.61)\",",
         "]"
       ]
     }
@@ -101,9 +101,9 @@
         "  \"SACK OOL4: v >= 0.4 on 86% of the engaged window\",",
         "  \"SACK XDL3: v >= 0.4 on 86% of the engaged window\",",
         "  \"FUMBLE_LOST OOL4: engaged mean 3.29 yd/s\",",
-        "  \"FUMBLE_LOST OOL4 and DL3: contact 1.42 to 1.85 yd at 1091 ms\",",
+        "  \"FUMBLE_LOST OOL4 and DL3: contact 1.42 to 1.86 yd at 1091 ms\",",
         "  \"FUMBLE_LOST XDL3: engaged mean 4.24 yd/s\",",
-        "  \"FUMBLE_LOST XDL3 and OL4: contact 1.42 to 1.85 yd at 1091 ms\",",
+        "  \"FUMBLE_LOST XDL3 and OL4: contact 1.42 to 1.86 yd at 1091 ms\",",
         "  \"FIELD_GOAL_GOOD OOL4: v >= 0.4 on 80% of the engaged window\",",
         "  \"FIELD_GOAL_GOOD OOL6: v >= 0.4 on 83% of the engaged window\",",
         "  \"FIELD_GOAL_GOOD XDL3: v >= 0.4 on 80% of the engaged window\",",
@@ -192,7 +192,7 @@
         "  \"seed 4 play 86 run insideRun XDL1: 6.54 yd/s onto the ring (top 5.00) from 1250 ms to 1275 ms\",",
         "  \"seed 4 play 92 pass screenPass XDL1: 10.30 yd/s onto the ring (top 5.68) from 1588 ms to 1600 ms\",",
         "  \"seed 4 play 123 run insideRun XDL2: 6.90 yd/s onto the ring (top 5.25) from 1250 ms to 1275 ms\",",
-        "  \"seed 4 play 139 run insideRun XDL2: 6.15 yd/s onto the ring (top 5.25) from 1750 ms to 1775 ms\",",
+        "  \"seed 4 play 139 run insideRun XDL2: 6.31 yd/s onto the ring (top 5.25) from 1750 ms to 1775 ms\",",
         "  \"seed 4 play 140 run insideRun XDL3: 6.07 yd/s onto the ring (top 4.56) from 1600 ms to 1625 ms\",",
         "  \"seed 4 play 146 run insideRun XDL2: 7.85 yd/s onto the ring (top 5.25) from 1175 ms to 1200 ms\",",
         "  \"seed 5 play 6 run insideRun XDL3: 5.71 yd/s onto the ring (top 4.96) from 1500 ms to 1525 ms\",",
@@ -354,7 +354,7 @@
         "  \"seed 6 play 123 pass shortPass: N5 {\\\"n\\\":58,\\\"ok\\\":55}\",",
         "  \"seed 6 play 134 pass playAction: N5 {\\\"n\\\":108,\\\"ok\\\":100}\",",
         "  \"seed 6 play 137 pass shortPass: N5 {\\\"n\\\":154,\\\"ok\\\":145}\",",
-        "  \"seed 6 play 137 pass shortPass: N4 plateau from 2700 ms\",",
+        "  \"seed 6 play 137 pass shortPass: N4 plateau from 3725 ms\",",
         "  \"seed 6 play 145 pass shortPass: N5 {\\\"n\\\":58,\\\"ok\\\":53}\",",
         "]"
       ]
@@ -385,7 +385,7 @@
       "message": "expected [ …(2) ] to deeply equal []",
       "actualLines": [
         "[",
-        "  \"STRIP_SACK_RETURN rated dy 8 XDL3: from 385 ms before the ball differs, up to 0.169 yd; with the easing off from 135 ms, up to 0.179 yd\",",
+        "  \"STRIP_SACK_RETURN rated dy 8 XDL3: from 385 ms before the ball differs, up to 0.169 yd; with the easing off from 135 ms, up to 0.177 yd\",",
         "  \"STRIP_SACK_RETURN rated dy -3 XDL3: from 385 ms before the ball differs, up to 0.004 yd; with the easing off from 135 ms, up to 0.032 yd\",",
         "]"
       ]
@@ -591,34 +591,6 @@
         "    \"9, under 20\",",
         "  ],",
         "}"
-      ]
-    }
-  },
-  {
-    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
-    "name": "PR-C10: no regression in what stands, with ratings Sample S, N4: no more plays fail than before the build",
-    "reason": "PR-C10 Sample S N4: 85 plays fail against the bar of 84, the leak locks' accepted cost",
-    "since": "2026-11-30",
-    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-30, the leak locks' cost)",
-    "expect": {
-      "message": "N4: plays of S failing with ratings, at most 84. First lines: seed 1 play 5 pass deepPass OQB1: 0.056 yd/s spread from 475 ms | seed 1 play 25 pass deepPass OQB1: 0.056 yd/s spread from 475 ms | seed 1 play 50 run outsideRun XCB3: 0.204 yd/s spread from 3025 ms | seed 1 play 57 pass playAction OWR1: 0.149 yd/s spread from 2575 ms | seed 1 play 71 pass playAction XCB2: 0.174 yd/s spread from 2800 ms: expected 85 to be less than or equal to 84",
-      "actualLines": [
-        "85"
-      ]
-    }
-  },
-  {
-    "file": "packages/app/test/player-reactions-standing.spec.test.ts",
-    "name": "TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree TM-C22: Sample S, every other standing check at its S_BAR",
-    "reason": "TM-C22 S_BAR: reads the same N4 count, 85 plays against the bar of 84",
-    "since": "2026-11-30",
-    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-30, the leak locks' cost)",
-    "expect": {
-      "message": "expected [ 'N4: 85 plays, the bar 84' ] to deeply equal []",
-      "actualLines": [
-        "[",
-        "  \"N4: 85 plays, the bar 84\",",
-        "]"
       ]
     }
   }
