@@ -177,7 +177,8 @@ describe("PR-C8: no leak with ratings on (R-C9, R-C7, R-C19, R-C20, P3, N7)", ()
     expect(b.preview).toEqual(a.preview);
   });
 
-  it("PR12: no frame before the snap, and no preview, changes with ratings (every fixture, either side coached)", () => {
+  // Builds every fixture four times; it has timed out at vitest's 5 s default under full-suite load. The assertions are unchanged.
+  it("PR12: no frame before the snap, and no preview, changes with ratings (every fixture, either side coached)", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     for (const f of FIXTURES)
       for (const human of ["offense", "defense"] as const) {
