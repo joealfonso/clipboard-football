@@ -56,15 +56,16 @@ export function at(keys: readonly Key[], t: number): Pt {
 export function cursorAt(keys: readonly Key[]): (t: number) => Pt {
   let lo = 0;
   return (t: number): Pt => {
+    // A NaN t reads exactly as at() does (on a single-key list the segment walk below has no segment 1).
+    if (t !== t) return at(keys, t);
     const first = keys[0];
     if (first === undefined) return { x: MID_X, y: 0 };
     if (t <= first.t) return { x: first.x, y: first.y };
     const n = keys.length;
     const last = keys[n - 1] as Key;
     if (t >= last.t) return { x: last.x, y: last.y };
-    // Wanted: keys[lo].t <= t < keys[lo + 1].t (lo + 1 <= n - 1). A NaN t reads segment 0, as at()'s search does.
-    if (t !== t) lo = 0;
-    else {
+    // Wanted: keys[lo].t <= t < keys[lo + 1].t (lo + 1 <= n - 1). NaN is handled above.
+    {
       if (lo > n - 2) lo = n - 2;
       let k = 0;
       while (lo > 0 && (keys[lo] as Key).t > t && k < 4) {
