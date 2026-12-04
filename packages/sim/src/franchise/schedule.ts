@@ -68,6 +68,17 @@ export function firstSeasonRanks(teams: readonly FranchiseTeam[], rng: Rng): Pri
   return out;
 }
 
+/**
+ * Whether the league data has the shape the rotation tables are for: two conferences of four
+ * divisions, an even number of teams in each. Such a league always gets a schedule at the end of the
+ * draft, and any schedule error fails it. A league of another shape (the small leagues the draft
+ * tests use) has no regular-season schedule by construction. The same checks open divisionsOf.
+ */
+export function scheduleCovers(league: FranchiseLeagueConfig): boolean {
+  const n = league.teamsPerDivision;
+  return league.conferences.length === 2 && league.divisions.length === 4 && n >= 2 && n % 2 === 0;
+}
+
 function divisionsOf(structure: ScheduleStructure): FranchiseResult<Divisions> {
   const { league, teams } = structure;
   const n = league.teamsPerDivision;

@@ -222,10 +222,12 @@ Stored (anything a later code or data change could otherwise alter):
 - Season: index, prior ranks, the schedule (id, week, home, away, kind), results as in E.
 - Playoff games and results.
 - Trades in order, each with its week and the answer given.
-- The phase (`draft`, `regularSeason`, `playoffs`, `complete`) and the open week.
+- The phase (`draft`, `regularSeason`, `playoffs`, `complete`). The open week is not stored: it is derived from the results (the lowest week with a game not yet final, milestone E).
 - The user's game in progress, if any: game id plus the existing answer log.
 
 Re-derived on load, never stored: standings, tiebreak order, playoff seeds, the bracket, team summaries and averages, trade values, game seeds, team pools, AI draft profiles. There is no clock and no "results seen" flag: the written-at time and status line live in the app's storage wrapper, and there is no `startSeason` or `advanceWeek` command. No generator state is stored: every stream is derived from the seed and a counter already in the state.
+
+Kit (from milestone E): `simGame`, `simWeek` and `simTo` take the game kit from the caller, and the app plays the user's game with a kit too. Until H adds the standout and close-call switches to the stored settings, E6 holds only by convention (one kit for the whole franchise). H builds that kit from the stored settings, `franchiseKit(data, settings)`, in one place, and every season and session call uses it.
 
 Hash rule: a franchise loads under any later build whose schema version it matches. Only the in-progress user game is tied to `dataHash` and `codeHash`; on a mismatch the franchise loads and that one game restarts from kickoff, and the load result says so. A change to a file under data/franchise must not change the `dataHash` that single-game saves pin. Expected size is well under 1 MB (about 1,871 players); H5 measures it.
 

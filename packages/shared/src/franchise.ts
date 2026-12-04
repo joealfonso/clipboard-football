@@ -253,7 +253,7 @@ export interface FranchiseSettings {
   readonly draftSlot: number | null;
 }
 
-/** The whole franchise. Plain JSON; it will become the save (milestone H, not built yet). */
+/** The whole franchise. Plain JSON; it will become the save (milestone H, not built yet). Satisfies StandingsSource. */
 export interface FranchiseState {
   readonly schemaVersion: number;
   readonly seed: number;
@@ -267,6 +267,7 @@ export interface FranchiseState {
   /** Player id -> jersey number, assigned when the draft ends. */
   readonly numbers: Readonly<Record<string, number>>;
   readonly draft: DraftState;
+  readonly season: SeasonState;
 }
 
 export interface CreateFranchiseOptions {
@@ -299,7 +300,21 @@ export type FranchiseError =
   /** The draft as saved cannot end with every roster legal under this data (a changed roster.json): the rule that can't be met, by whom and where. */
   | { readonly code: "draftCannotFinish"; readonly rule: DraftRule; readonly teamId: TeamId | null; readonly position: Position | null }
   /** A stored result standings cannot count: a team not in the league, a team playing itself, a score or touchdown count that is not a whole number 0 or more, a week under 1, or a game id used twice. */
-  | { readonly code: "badResult"; readonly gameId: string; readonly reason: "unknownTeam" | "sameTeam" | "badScore" | "badWeek" | "duplicateGame" };
+  | { readonly code: "badResult"; readonly gameId: string; readonly reason: "unknownTeam" | "sameTeam" | "badScore" | "badWeek" | "duplicateGame" }
+  /** Season play (milestone E) needs the regular season. */
+  | { readonly code: "notRegularSeason"; readonly phase: FranchisePhase }
+  | { readonly code: "unknownGame"; readonly gameId: string }
+  | { readonly code: "gameFinal"; readonly gameId: string }
+  /** Only the open week's games can be played: the lowest week with a game not yet final. */
+  | { readonly code: "weekNotOpen"; readonly gameId: string; readonly week: number; readonly openWeek: number | null }
+  /** The user's team has no game left to play in the open week (its bye). */
+  | { readonly code: "noUserGame"; readonly week: number | null }
+  /** A record handed to completeUserGame that does not finish the user's scheduled game. scoreMismatch: its final score is not the score its own events reach. */
+  | { readonly code: "badRecord"; readonly gameId: string; readonly reason: "notFinal" | "wrongSeed" | "wrongTeams" | "wrongGameType" | "scoreMismatch" }
+  /** The phase is the regular season but the season has no schedule (a league the schedule formula does not cover). */
+  | { readonly code: "noSeasonSchedule"; readonly seasonIndex: number }
+  /** simTo's week: a whole number from 1 to the season's weeks plus one (plus one: through the last week). */
+  | { readonly code: "badWeek"; readonly week: unknown; readonly weeks: number };
 
 export type ScheduleError =
   | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }
@@ -596,9 +611,69 @@ export interface GameResult {
 }
 
 /**
- * What standings are a pure function of. FranchiseState will satisfy it once milestone E adds the
- * season; until then tests and scripts build it directly.
+ * One team's box score as stored per game: the fields of the sim's `TeamBox` (packages/sim/src/loop/box.ts),
+ * which shared cannot import. packages/sim/src/franchise/games.ts checks at compile time that the two
+ * have the same keys and that a TeamBox is one of these.
  */
+export interface StoredTeamBox {
+  readonly points: number;
+  readonly byPeriod: readonly number[];
+  readonly firstDowns: number;
+  readonly rushAttempts: number;
+  readonly rushYards: number;
+  readonly passAttempts: number;
+  readonly completions: number;
+  readonly passYards: number;
+  readonly sacks: number;
+  readonly sackYards: number;
+  readonly interceptions: number;
+  readonly fumblesLost: number;
+  readonly penalties: number;
+  readonly penaltyYards: number;
+  readonly thirdDownAttempts: number;
+  readonly thirdDownConversions: number;
+  readonly fourthDownAttempts: number;
+  readonly fourthDownConversions: number;
+  readonly fourthDownGo: number;
+  readonly possessionSeconds: number;
+  readonly punts: number;
+  readonly fieldGoalAttempts: number;
+  readonly fieldGoalsMade: number;
+  readonly timeouts: number;
+  readonly twoPointTries: number;
+  readonly onsideKicks: number;
+  readonly scrimmagePlays: number;
+}
+
+/** user: played through the step-wise session and handed in with completeUserGame. sim: played headless. */
+export type PlayedBy = "user" | "sim";
+
+/**
+ * A final regular-season game as the franchise stores it (milestone E): what standings read, plus
+ * the game's seed, the overtime flag, who played it, both teams' box score and a digest of the
+ * record. No player lines and no event log.
+ */
+export interface SeasonResult extends GameResult {
+  readonly seed: number;
+  readonly overtime: boolean;
+  readonly playedBy: PlayedBy;
+  readonly box: { readonly home: StoredTeamBox; readonly away: StoredTeamBox };
+  /** 16 hex digits: a 64-bit hash of the record's JSON (designed, not cryptographic). */
+  readonly digest: string;
+}
+
+/** The season in the state. Game seeds, the open week and standings are derived, never stored. */
+export interface SeasonState {
+  readonly index: number;
+  /** Last season's division places (firstSeasonRanks for a new franchise). */
+  readonly priorRanks: PriorRanks;
+  /** Empty until the draft ends, then the regular-season schedule in week order. */
+  readonly schedule: readonly ScheduledGame[];
+  /** Final games, in schedule order whatever order they were played in. */
+  readonly results: readonly SeasonResult[];
+}
+
+/** What standings are a pure function of. FranchiseState satisfies it. */
 export interface StandingsSource {
   readonly seed: number;
   readonly teams: readonly FranchiseTeam[];

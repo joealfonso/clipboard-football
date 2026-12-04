@@ -15,3 +15,4 @@ export { autoPick, autoPickPreview, checkDraft, draftLog, draftView, legalPicks,
 export type { RunDraftOptions } from "./draft";
 export { firstSeasonRanks, generateSchedule, priorRanksStream, scheduleStream, type ScheduleStructure } from "./schedule";
 export { standings } from "./standings";
+export { completeUserGame, countTouchdowns, gameSeed, gameSetup, openWeek, recordDigest, teamPool, simGame, simTo, simWeek, userGameSetup, type SimOptions, type SimProgress, type SimRun, type SimWeekOptions, type UserGame } from "./season";

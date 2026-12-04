@@ -10,6 +10,7 @@ import { draftSlots } from "./draft-order";
 import { err, ok } from "./errors";
 import { teamCount } from "./limits";
 import { generatePool } from "./pool";
+import { firstSeasonRanks, priorRanksStream } from "./schedule";
 import { STREAMS, stream, validSeed } from "./streams";
 
 export function teamId(index: number, teams: number): TeamId {
@@ -62,5 +63,7 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
     rosters: Object.fromEntries(teams.map((t) => [t.id, []])),
     numbers: {},
     draft: { slots: draftSlots(teams.map((t) => t.id), userTeam, draftSlot, data.roster.rosterSize, seed), picks: [], autoDraft: false, targets: [] },
+    // Milestone E: the first season. Its places are a seeded shuffle (open question 9); the schedule comes when the draft ends.
+    season: { index: 0, priorRanks: firstSeasonRanks(teams, priorRanksStream(seed)), schedule: [], results: [] },
   });
 }
