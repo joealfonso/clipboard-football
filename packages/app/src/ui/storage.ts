@@ -136,6 +136,43 @@ export async function setSaveAside(now: Date = new Date()): Promise<string | nul
   return key;
 }
 
+// ---------------------------------------------------------------- franchise save
+
+/**
+ * Franchise mode's save (M4 milestone H, H7): its own record in the same store, under its own key,
+ * so it and the single-game autosave never overwrite each other. The record wraps the franchise
+ * state the worker hands over (`save`) with the time it was written; the time lives here, never in
+ * the state (spec H3). The worker checks the save in full when it is loaded.
+ */
+const FRANCHISE_KEY = "franchise";
+
+export interface FranchiseRecord {
+  /** ISO time of the write, for the status line. */
+  readonly writtenAt: string;
+  /** The franchise state as the worker's `saved` reply gave it. */
+  readonly save: unknown;
+}
+
+/**
+ * The stored franchise record, or undefined when there is none. Anything else under the key is
+ * handed on as the save, for the worker to refuse as damaged; the record itself is left as it was.
+ */
+export async function readFranchiseSave(): Promise<FranchiseRecord | undefined> {
+  const r = (await tx("readonly", (s) => s.get(FRANCHISE_KEY))) as unknown;
+  if (r === undefined) return undefined;
+  const rec = r as Partial<FranchiseRecord> | null;
+  return typeof rec === "object" && rec !== null && typeof rec.writtenAt === "string" && "save" in rec ? { writtenAt: rec.writtenAt, save: rec.save } : { writtenAt: "", save: r };
+}
+
+export async function writeFranchiseSave(save: unknown, now: Date = new Date()): Promise<void> {
+  const record: FranchiseRecord = { writtenAt: now.toISOString(), save };
+  await tx("readwrite", (s) => s.put(record, FRANCHISE_KEY));
+}
+
+export async function deleteFranchiseSave(): Promise<void> {
+  await tx("readwrite", (s) => s.delete(FRANCHISE_KEY));
+}
+
 // ---------------------------------------------------------------- local playtest log
 
 /** Counts for the gate playtest (design "How the gate is tested"); kept in this browser only. */

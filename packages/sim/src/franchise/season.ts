@@ -25,7 +25,7 @@ import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { Rng } from "../rng";
 import { err, ok } from "./errors";
-import { gameSetup, resultOf, runGames, scoreConsistent } from "./games";
+import { finishUserGame, gameSetup, resultOf, runGames, scoreConsistent } from "./games";
 import type { SimOptions, SimRun } from "./games";
 import { withPlayoffField } from "./playoffs";
 
@@ -47,7 +47,7 @@ function seasonPhase(state: FranchiseState): FranchiseError | null {
   return state.season.schedule.length === 0 ? { code: "noSeasonSchedule", seasonIndex: state.season.index } : null;
 }
 
-/** The state with one more final game: results stay in schedule order; the last one moves the phase on and opens the playoffs. */
+/** The state with one more final game: results stay in schedule order; the last one moves the phase on and opens the playoffs. The user's game in progress, if this is it, is over. */
 function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult): FranchiseState {
   const { schedule } = state.season;
   const order = new Map(schedule.map((g, i) => [g.id, i]));
@@ -56,7 +56,7 @@ function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const next = { ...state, season: { ...state.season, results } };
+  const next = { ...finishUserGame(state, result.gameId), season: { ...state.season, results } };
   return results.length === schedule.length ? withPlayoffField({ ...next, phase: "playoffs" }, data) : next;
 }
 

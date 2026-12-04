@@ -1,0 +1,283 @@
+// The franchise save (M4 milestone H). The save is the FranchiseState as plain JSON: everything a
+// later code or data change could otherwise alter is stored, and everything derived (standings,
+// seeds, the bracket, summaries, trade values, game seeds, team pools, AI draft profiles) is worked
+// out again from it. No clock and no generator state are stored.
+//
+// Loading is two steps. The shape is checked by the shared schema (franchiseSaveSchema and
+// parseFranchiseSave in packages/shared, which the sim never imports). Then restoreFranchise here
+// checks that the parts hang together and applies the hash rule (H4): a franchise loads under any
+// build whose schema version it matches, and only the user's game in progress is tied to the build
+// it was played under. Under another build that one game restarts from kickoff (its answer log is
+// dropped), and the load result says so.
+
+import { jerseyNumberAllowed } from "../../../shared/src/engine";
+import type { CreateFranchiseOptions, FranchiseBuild, FranchiseData, FranchiseLoad, FranchiseLoadWarning, FranchiseResult, FranchiseState, PoolPlayer } from "../../../shared/src/franchise";
+import { checkDraft } from "./draft";
+import { err, ok } from "./errors";
+import { createFranchise } from "./league";
+import { currentUserGame, sameBuild } from "./play";
+import { withPlayoffField } from "./playoffs";
+import { scheduleCovers } from "./schedule";
+import { openWeek } from "./season";
+import { standings } from "./standings";
+import { draftedBy, outOfLimits } from "./trade";
+
+/** A new franchise that records the build it was created under. */
+export function createFranchiseSave(data: FranchiseData, options: CreateFranchiseOptions, build: FranchiseBuild): FranchiseResult<FranchiseState> {
+  const made = createFranchise(data, options);
+  return made.ok ? ok({ ...made.value, createdWith: build }) : made;
+}
+
+// Two kinds of load check (lead's ruling, 2026-11-29). Structural checks never depend on tunable
+// data or rules, and refuse a save that fails one (badSave): ids resolve, rosters, picks, numbers
+// and results agree, and the playoff games form a bracket from the stored games themselves.
+// Rule-dependent checks re-derive what this build's data and rules would give (the bracket's
+// pairings and hosts, position limits, jersey-number ranges, the schedule's shape). A franchise must
+// load under a later build (H4), so those refuse only when the save was written under this build;
+// under another build each mismatch comes back as a warning in the load result.
+
+/** Rosters as the draft and trades leave them, by the stored draft alone: no limit or rule from the data. */
+function rosterShapeProblem(state: FranchiseState): string | null {
+  const inDraft = state.phase === "draft";
+  if (inDraft && Object.keys(state.numbers).length > 0) return "numbers are given before the draft ends";
+  for (const t of state.teams) {
+    const ids = state.rosters[t.id] ?? [];
+    if (inDraft) {
+      const picked = draftedBy(state, t.id);
+      const held = new Set(ids);
+      if (picked.length !== ids.length || picked.some((id) => !held.has(id))) return `${t.id}'s roster is not the players its picks took`;
+      continue;
+    }
+    const owned = state.draft.slots.filter((s) => s === t.id).length;
+    if (ids.length !== owned) return `${t.id} has ${ids.length} players, it drafted ${owned}`;
+    const worn = new Set<number>();
+    for (const id of ids) {
+      const n = state.numbers[id];
+      if (n === undefined) return `${id} on ${t.id} has no number`;
+      if (worn.has(n)) return `two players on ${t.id} wear ${n}`;
+      worn.add(n);
+    }
+  }
+  return null;
+}
+
+/**
+ * The phase, the schedule's games and the playoff games against the stored results alone. The
+ * playoff games must form a bracket by themselves: rounds 1 to R in one week each after the season,
+ * every conference round's teams from that conference, one title game last between the two
+ * conferences, no team twice in a round, a round only after the one before it is final, and a team
+ * in a later round either a winner of the round before or a team that had not played yet (a bye).
+ * Who is seeded where and who hosts is this build's to say (bracketMismatch).
+ */
+function seasonShapeProblem(state: FranchiseState): string | null {
+  const { schedule, results, playoffs } = state.season;
+  for (const g of schedule) if (g.home === g.away) return `scheduled game ${g.id} has ${g.home} playing itself`;
+  const noPostseason = playoffs.games.length === 0 && playoffs.results.length === 0;
+  if (state.phase === "draft") return schedule.length === 0 && results.length === 0 && noPostseason ? null : "the draft is not over but the season has started";
+  if (schedule.length === 0) return state.phase === "regularSeason" && results.length === 0 && noPostseason ? null : `phase ${state.phase} with no schedule`;
+  const open = openWeek(state);
+  for (const r of results) if (open !== null && r.week > open) return `result ${r.gameId} is in week ${r.week}, after the open week ${open}`;
+  if (results.length < schedule.length) return state.phase === "regularSeason" && noPostseason ? null : `phase ${state.phase} with ${results.length} of ${schedule.length} regular-season games final`;
+  if (state.phase === "regularSeason") return "every regular-season game is final but the phase is still the regular season";
+  // The last regular-season game creates the first round in every build, so a postseason with no game is stuck.
+  if (playoffs.games.length === 0) return `phase ${state.phase} with no playoff game`;
+
+  const conference = new Map(state.teams.map((t) => [t.id, t.conference]));
+  const final = new Map(playoffs.results.map((r) => [r.gameId, r]));
+  for (const r of playoffs.results) if (r.score.home === r.score.away) return `playoff result ${r.gameId} is tied`;
+  const rounds = [...new Set(playoffs.games.map((g) => g.round))].sort((x, y) => x - y);
+  if (rounds.some((r, i) => r !== i + 1)) return `the playoff rounds are ${rounds.join(", ")}, not 1 to ${rounds.length}`;
+  const offset = (playoffs.games[0] as (typeof playoffs.games)[number]).week - 1;
+  const lost = new Set<string>();
+  const played = new Set<string>();
+  let winners = new Set<string>();
+  let titleFinal = false;
+  for (const round of rounds) {
+    const games = playoffs.games.filter((g) => g.round === round);
+    const inRound = new Set<string>();
+    const won = new Set<string>();
+    for (const g of games) {
+      if (g.week - g.round !== offset) return `playoff game ${g.id} is in week ${g.week}, the other rounds put round ${g.round} in week ${offset + g.round}`;
+      if (g.home === g.away) return `playoff game ${g.id} has ${g.home} playing itself`;
+      for (const t of [g.home, g.away]) {
+        if (inRound.has(t)) return `${t} plays twice in playoff round ${round}`;
+        inRound.add(t);
+        if (lost.has(t)) return `${t} plays in round ${round} after losing`;
+        if (round > 1 && !winners.has(t) && played.has(t)) return `${t} plays in round ${round} without winning round ${round - 1}`;
+      }
+      if (g.conference === null) {
+        if (round !== rounds.length || games.length !== 1) return `the title game ${g.id} is not the one game of the last round`;
+        if (conference.get(g.home) === conference.get(g.away)) return `the title game ${g.id} pairs two teams of one conference`;
+      } else if (conference.get(g.home) !== g.conference || conference.get(g.away) !== g.conference) return `playoff game ${g.id} has a team outside conference ${g.conference}`;
+      const r = final.get(g.id);
+      if (r !== undefined) {
+        const w = r.score.home > r.score.away ? g.home : g.away;
+        won.add(w);
+        lost.add(w === g.home ? g.away : g.home);
+        if (g.conference === null) titleFinal = true;
+      }
+    }
+    if (round < rounds.length && won.size < games.length) return `playoff round ${round + 1} exists before round ${round} is final`;
+    for (const t of inRound) played.add(t);
+    winners = won;
+  }
+  if (titleFinal !== (state.phase === "complete")) return titleFinal ? `the title game is final but the phase is ${state.phase}` : "phase complete before the title game is final";
+  if (state.phase === "playoffs" && playoffs.results.length === playoffs.games.length) return "phase playoffs with every playoff game final and no game to play";
+  return null;
+}
+
+/**
+ * The playoffs re-derived under this build: from an empty postseason the stored results are
+ * committed one by one the way playoffs.ts commits them (withPlayoffField pairs each round from
+ * standings and playoffs.json), and the games created and the phase reached must be the stored ones.
+ */
+function bracketMismatch(state: FranchiseState, data: FranchiseData): string | null {
+  const { playoffs } = state.season;
+  if (state.phase === "draft" || state.phase === "regularSeason") return null;
+  let cur: FranchiseState = withPlayoffField({ ...state, phase: "playoffs", season: { ...state.season, playoffs: { games: [], results: [] } } }, data);
+  for (const r of playoffs.results) {
+    const live = cur.season.playoffs;
+    if (cur.phase !== "playoffs" || !live.games.some((g) => g.id === r.gameId) || live.results.some((x) => x.gameId === r.gameId)) return `playoff result ${r.gameId} is not for a game this build's bracket had open`;
+    cur = withPlayoffField({ ...cur, season: { ...cur.season, playoffs: { games: live.games, results: [...live.results, r] } } }, data);
+  }
+  const want = cur.season.playoffs.games;
+  const same = want.length === playoffs.games.length && want.every((g, i) => {
+    const h = playoffs.games[i];
+    return h !== undefined && g.id === h.id && g.week === h.week && g.round === h.round && g.conference === h.conference && g.home === h.home && g.away === h.away;
+  });
+  if (!same) return "the stored playoff games are not the ones this build's bracket pairs from the results";
+  if (cur.phase !== state.phase) return `phase ${state.phase}, this build's bracket reaches ${cur.phase}`;
+  return null;
+}
+
+/** Every rule-dependent check the save fails under this build's data and rules, in a fixed order. */
+function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLoadWarning[] {
+  const out: FranchiseLoadWarning[] = [];
+  const { schedule } = state.season;
+  if (state.phase !== "draft") {
+    // Only a league the schedule formula does not cover (small test leagues) leaves the draft without one.
+    if (schedule.length === 0 && scheduleCovers(data.league)) out.push({ check: "schedule", reason: "the draft is over and there is no schedule" });
+    const late = schedule.find((g) => g.week > data.schedule.weeks);
+    if (late !== undefined) out.push({ check: "schedule", reason: `scheduled game ${late.id} is in week ${late.week}, the season has ${data.schedule.weeks}` });
+  }
+  const bracket = bracketMismatch(state, data);
+  if (bracket !== null) out.push({ check: "playoffBracket", reason: bracket });
+  if (state.phase !== "draft") {
+    const index = new Map(state.players.map((p) => [p.id, p]));
+    const rules = data.game.engine.rules;
+    for (const t of state.teams) {
+      const ids = state.rosters[t.id] ?? [];
+      const outside = outOfLimits(ids.map((id) => index.get(id) as PoolPlayer), data);
+      if (outside !== null) out.push({ check: "positionLimits", reason: `${t.id} has ${outside.count} ${outside.position}, the limits are ${outside.min} to ${outside.max}` });
+      const wrong = ids.find((id) => !jerseyNumberAllowed(rules, (index.get(id) as PoolPlayer).position, state.numbers[id] as number));
+      if (wrong !== undefined) out.push({ check: "jerseyNumbers", reason: `${wrong} (${(index.get(wrong) as PoolPlayer).position}) wears ${String(state.numbers[wrong])}` });
+    }
+  }
+  return out;
+}
+
+/** The first way the parts of a parsed save fail to hang together, or null. */
+function inconsistency(state: FranchiseState): string | null {
+  const teamIds = new Set(state.teams.map((t) => t.id));
+  if (teamIds.size !== state.teams.length) return "two teams share an id";
+  if (!teamIds.has(state.settings.userTeam)) return `the user's team ${state.settings.userTeam} is not in the league`;
+  if (state.settings.draftSlot !== null && state.settings.draftSlot > state.teams.length) return `draft slot ${state.settings.draftSlot} is past the last team`;
+
+  const playerIds = new Set(state.players.map((p) => p.id));
+  if (playerIds.size !== state.players.length) return "two players share an id";
+
+  const rankKeys = Object.keys(state.season.priorRanks);
+  if (rankKeys.length !== teamIds.size || rankKeys.some((t) => !teamIds.has(t))) return "the prior division places are not one per team";
+  const rosterKeys = Object.keys(state.rosters);
+  if (rosterKeys.length !== teamIds.size || rosterKeys.some((t) => !teamIds.has(t))) return "the rosters are not one per team";
+  const rostered = new Set<string>();
+  for (const [team, ids] of Object.entries(state.rosters)) {
+    for (const id of ids) {
+      if (!playerIds.has(id)) return `${team}'s roster holds unknown player ${id}`;
+      if (rostered.has(id)) return `${id} is on two rosters`;
+      rostered.add(id);
+    }
+  }
+  for (const id of Object.keys(state.numbers)) if (!rostered.has(id)) return `${id} has a number and no team`;
+
+  const { slots, picks, targets } = state.draft;
+  if (slots.some((t) => !teamIds.has(t))) return "a draft slot belongs to no team";
+  if (picks.length > slots.length) return "more picks than draft slots";
+  const { draftSlot } = state.settings;
+  if (draftSlot !== null && slots[draftSlot - 1] !== state.settings.userTeam) return `the user chose slot ${draftSlot} but does not own it`;
+  const picked = new Set<string>();
+  for (const [i, p] of picks.entries()) {
+    if (p.overallPick !== i + 1) return `pick ${i + 1} is stored as pick ${p.overallPick}`;
+    if (!playerIds.has(p.playerId)) return `pick ${p.overallPick} is unknown player ${p.playerId}`;
+    if (picked.has(p.playerId)) return `${p.playerId} was picked twice`;
+    picked.add(p.playerId);
+  }
+  // Trades move players between rosters, so the rostered players are exactly the picked ones.
+  if (picked.size !== rostered.size || [...picked].some((id) => !rostered.has(id))) return "the rosters do not hold exactly the drafted players";
+  for (const id of targets) if (!playerIds.has(id)) return `target ${id} is not a pool player`;
+  const done = picks.length === slots.length;
+  if ((state.phase === "draft") === done) return `phase ${state.phase} with ${picks.length} of ${slots.length} picks made`;
+
+  const { schedule, results, playoffs } = state.season;
+  const scheduled = new Map(schedule.map((g) => [g.id, g]));
+  if (scheduled.size !== schedule.length) return "two scheduled games share an id";
+  for (const g of schedule) if (!teamIds.has(g.home) || !teamIds.has(g.away)) return `scheduled game ${g.id} names a team not in the league`;
+  for (const r of results) {
+    const g = scheduled.get(r.gameId);
+    if (g === undefined) return `result ${r.gameId} is for no scheduled game`;
+    if (g.week !== r.week || g.home !== r.home || g.away !== r.away) return `result ${r.gameId} does not match its scheduled game`;
+  }
+  const playoffGames = new Map(playoffs.games.map((g) => [g.id, g]));
+  if (playoffGames.size !== playoffs.games.length) return "two playoff games share an id";
+  for (const r of playoffs.results) {
+    const g = playoffGames.get(r.gameId);
+    if (g === undefined) return `playoff result ${r.gameId} is for no playoff game`;
+    if (g.week !== r.week || g.home !== r.home || g.away !== r.away) return `playoff result ${r.gameId} does not match its game`;
+  }
+  for (const t of state.trades) {
+    if (!teamIds.has(t.partner)) return "a trade names a team not in the league";
+    for (const id of [...t.give, ...t.get]) if (!playerIds.has(id)) return `a trade names unknown player ${id}`;
+  }
+  return null;
+}
+
+/**
+ * The state to save under `build`: `lastBuild` becomes `build` only when the state meets every
+ * rule-dependent check of this build. A franchise loaded with warnings keeps its earlier
+ * `lastBuild` (or `createdWith`), so the next load under this build still shows the warnings
+ * rather than refusing the same old-rules state as damaged. Once the offending part has been made
+ * again under this build's rules (a new bracket, new rosters), the next save stamps this build.
+ */
+export function stampBuild(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseState {
+  return ruleMismatches(state, data).length === 0 ? { ...state, lastBuild: build } : state;
+}
+
+/**
+ * A parsed save, checked and ready to play under this build. `badSave` when a structural check
+ * fails; the draft's and standings' own typed errors when the stored draft can't finish or a stored
+ * result can't be counted under this data. Rule-dependent checks refuse only a save written under
+ * this build (`lastBuild`, else `createdWith`, equal to `build`); under another build, or with no recorded build, the
+ * franchise loads and each mismatch is a warning. The user's game in progress must be his game in
+ * the open week or round; written under another build it restarts from kickoff (H4).
+ */
+export function restoreFranchise(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<FranchiseLoad> {
+  const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state);
+  if (bad !== null) return err({ code: "badSave", reason: bad });
+  const draft = checkDraft(state, data);
+  if (!draft.ok) return draft;
+  const st = standings(state, data);
+  if (!st.ok) return st;
+  // The build the save was last written under, or for a save from before lastBuild the one it was created under.
+  const written = state.lastBuild ?? state.createdWith;
+  const sameAsSave = written !== undefined && sameBuild(written, build);
+  const mismatches = ruleMismatches(state, data);
+  const first = mismatches[0];
+  if (sameAsSave && first !== undefined) return err({ code: "badSave", reason: first.reason });
+  const warnings = sameAsSave ? [] : mismatches;
+  const held = state.userGameInProgress;
+  if (held === undefined || held === null) return ok({ state, userGame: "none", warnings });
+  const cur = currentUserGame(state, data);
+  if (!cur.ok || cur.value === null || cur.value.gameId !== held.gameId) return err({ code: "badSave", reason: `the game in progress ${held.gameId} is not the user's open game` });
+  if (sameBuild(held.build, build)) return ok({ state, userGame: "kept", warnings });
+  return ok({ state: { ...state, userGameInProgress: { gameId: held.gameId, log: [], build } }, userGame: "restarted", warnings });
+}

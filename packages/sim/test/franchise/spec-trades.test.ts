@@ -285,14 +285,14 @@ describe("G1: the window, at every boundary", () => {
     expect(week1User).toBeDefined();
     const gameId = (week1User as { id: string }).id;
     const others = gamesInWeek(start, 1).filter((g) => g.id !== gameId);
-    const open: FranchiseState = { ...start, userGameInProgress: { gameId } };
-    const deadlineDay: FranchiseState = { ...withResults(start, 9, 0), userGameInProgress: { gameId: "x" } };
+    const open: FranchiseState = { ...start, userGameInProgress: { gameId, log: [], build: { dataHash: "d", franchiseDataHash: "f", codeHash: "c" } } };
+    const deadlineDay: FranchiseState = { ...withResults(start, 9, 0), userGameInProgress: { gameId: "x", log: [], build: { dataHash: "d", franchiseDataHash: "f", codeHash: "c" } } };
     // Every other week 1 game final, the user's game in progress.
     const midWeek = withResults(start, 0, 0);
     const midWeekState: FranchiseState = {
       ...midWeek,
       season: { ...midWeek.season, results: withResults(start, 1, 0).season.results.filter((r) => others.some((g) => g.id === r.gameId)) },
-      userGameInProgress: { gameId },
+      userGameInProgress: { gameId, log: [], build: { dataHash: "d", franchiseDataHash: "f", codeHash: "c" } },
     };
     expect(midWeekState.season.results.length).toBe(others.length);
     for (const s of [open, deadlineDay, midWeekState]) {
@@ -448,7 +448,7 @@ describe("G3: one fixture per reason code, the numbers the model's own", () => {
   it("windowClosed, gameInProgress, notYourPlayer and invalidRoster carry only their own fields", () => {
     const s9 = withResults(start, 9, 1);
     expect(evaluateTrade(s9, data, acceptedOffer).answer).toEqual({ code: "windowClosed", reason: "deadlinePassed", openWeek: 10, afterWeek: 9 });
-    expect(evaluateTrade({ ...start, userGameInProgress: { gameId: "g1" } }, data, acceptedOffer).answer).toEqual({ code: "gameInProgress", gameId: "g1" });
+    expect(evaluateTrade({ ...start, userGameInProgress: { gameId: "g1", log: [], build: { dataHash: "d", franchiseDataHash: "f", codeHash: "c" } } }, data, acceptedOffer).answer).toEqual({ code: "gameInProgress", gameId: "g1" });
     const stray = { ...acceptedOffer, get: [(start.rosters[user] ?? [])[5] as string] };
     expect(evaluateTrade(start, data, stray).answer).toEqual({ code: "notYourPlayer", playerId: stray.get[0], teamId: acceptedOffer.partner });
     const { offer, broken } = findBreak(start, { team: "partner", side: "over" });
@@ -507,7 +507,7 @@ describe("G4: evaluateTrade is pure and agrees with proposeTrade", () => {
       [start, { ...acceptedOffer, give: [...acceptedOffer.give, "nope"] }],
       [start, { ...acceptedOffer, get: ["nope"] }],
       [s9, acceptedOffer],
-      [deepFreeze({ ...start, userGameInProgress: { gameId: "g" } }), acceptedOffer],
+      [deepFreeze({ ...start, userGameInProgress: { gameId: "g", log: [], build: { dataHash: "d", franchiseDataHash: "f", codeHash: "c" } } }), acceptedOffer],
     ];
     for (const [s, offer] of cases) {
       deepFreeze(s);

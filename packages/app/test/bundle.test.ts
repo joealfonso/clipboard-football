@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const src = join(import.meta.dirname, "../src");
-const WORKER_ONLY = new Set(["engine/worker.ts", "engine/session.ts", "engine/data.ts"]);
+const WORKER_ONLY = new Set(["engine/worker.ts", "engine/session.ts", "engine/data.ts", "engine/franchise.ts"]);
 
 function uiThreadFiles(): string[] {
   const out: string[] = [];

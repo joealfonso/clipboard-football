@@ -40,7 +40,7 @@ describe("G: trades (engineer's checks)", { timeout: 120_000 }, () => {
     expect(tradeWindow(one, data)).toMatchObject({ code: "windowClosed", reason: "weekInProgress" });
     const all = must(simWeek(one, data, kit, { includeUser: true })).state;
     expect(tradeWindow(all, data)).toBeNull();
-    expect(tradeWindow({ ...all, userGameInProgress: { gameId: "g" } }, data)).toEqual({ code: "gameInProgress", gameId: "g" });
+    expect(tradeWindow({ ...all, userGameInProgress: { gameId: "g", log: [], build: { dataHash: "d", franchiseDataHash: "f", codeHash: "c" } } }, data)).toEqual({ code: "gameInProgress", gameId: "g" });
   });
 
   it("deadline day, then closed for good at the first week 10 final", () => {

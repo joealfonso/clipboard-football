@@ -5,10 +5,11 @@
 import { z } from "zod";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
-import { poolCount, ROSTER_UNITS } from "./franchise";
-import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, TradeAiConfig } from "./franchise";
+import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, poolCount, ROSTER_UNITS } from "./franchise";
+import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, StoredTeamBox, TradeAiConfig } from "./franchise";
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
+import { decisionAnswerSchema } from "./m2-schema";
 
 const position = z.enum(POSITIONS);
 const posInt = z.number().int().positive();
@@ -359,4 +360,201 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   const pairs = game.engine.names.first.length * game.engine.names.last.length;
   if (pairs < players) throw new FranchiseDataError(`the pool has ${players} players, the name lists give ${pairs} unique full names`);
   return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi };
+}
+
+// ---------------------------------------------------------------- the franchise save (milestone H)
+
+// The save is the FranchiseState as plain JSON (docs/specs/m4-franchise-core.md, State, save and
+// worker API; Joseph approved the schema on 2026-11-24, question 8). Every object is strict, so an
+// extra key fails (H3), and nothing is defaulted: a missing key fails too (H2). This checks shape
+// only; packages/sim/src/franchise/save.ts checks that the parts hang together.
+
+const text = z.string().min(1);
+const whole = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const rating = z.number().int().min(0).max(99);
+const score = z.strictObject({ home: whole, away: whole });
+
+const franchiseBuildSchema = z.strictObject({ dataHash: text, franchiseDataHash: text, codeHash: text });
+
+const STORED_BOX_KEYS: Readonly<Record<Exclude<keyof StoredTeamBox, "byPeriod">, true>> = {
+  points: true,
+  firstDowns: true,
+  rushAttempts: true,
+  rushYards: true,
+  passAttempts: true,
+  completions: true,
+  passYards: true,
+  sacks: true,
+  sackYards: true,
+  interceptions: true,
+  fumblesLost: true,
+  penalties: true,
+  penaltyYards: true,
+  thirdDownAttempts: true,
+  thirdDownConversions: true,
+  fourthDownAttempts: true,
+  fourthDownConversions: true,
+  fourthDownGo: true,
+  possessionSeconds: true,
+  punts: true,
+  fieldGoalAttempts: true,
+  fieldGoalsMade: true,
+  timeouts: true,
+  twoPointTries: true,
+  onsideKicks: true,
+  scrimmagePlays: true,
+};
+const storedBox = z.strictObject({ ...(Object.fromEntries(Object.keys(STORED_BOX_KEYS).map((k) => [k, z.number()])) as Record<keyof typeof STORED_BOX_KEYS, z.ZodNumber>), byPeriod: z.array(whole) });
+
+const seasonResult = z.strictObject({
+  gameId: text,
+  week: posInt,
+  home: text,
+  away: text,
+  score,
+  touchdowns: score,
+  seed: whole,
+  overtime: z.boolean(),
+  playedBy: z.enum(["user", "sim"]),
+  box: z.strictObject({ home: storedBox, away: storedBox }),
+  digest: z.string().regex(/^[0-9a-f]{16}$/),
+});
+
+const poolPlayer = z
+  .strictObject({
+    id: text,
+    name: text,
+    position,
+    ratings: z.strictObject(Object.fromEntries(BASE_RATINGS.map((r) => [r, rating])) as Record<(typeof BASE_RATINGS)[number], typeof rating>),
+    skills: z.record(z.string(), rating),
+  })
+  .superRefine((p, ctx) => {
+    const want: readonly string[] = POSITION_SKILLS[p.position];
+    const have = Object.keys(p.skills);
+    if (have.length !== want.length || want.some((k) => !Object.hasOwn(p.skills, k))) ctx.addIssue({ code: "custom", message: `${p.id}: a ${p.position} has the skills ${want.join(", ")}, not ${have.join(", ")}` });
+  });
+
+export const franchiseSaveSchema = z.strictObject({
+  schemaVersion: z.literal(FRANCHISE_SCHEMA_VERSION),
+  seed: whole,
+  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean() }),
+  phase: z.enum(FRANCHISE_PHASES),
+  teams: z.array(z.strictObject({ id: text, place: text, nickname: text, conference: text, division: text })).min(1),
+  players: z.array(poolPlayer),
+  rosters: z.record(z.string(), z.array(text)),
+  numbers: z.record(z.string(), rating),
+  draft: z.strictObject({
+    slots: z.array(text),
+    picks: z.array(z.strictObject({ overallPick: posInt, playerId: text, by: z.enum(["user", "auto", "ai"]) })),
+    autoDraft: z.boolean(),
+    targets: z.array(text),
+  }),
+  season: z.strictObject({
+    index: whole,
+    priorRanks: z.record(z.string(), posInt),
+    schedule: z.array(z.strictObject({ id: text, week: posInt, home: text, away: text, kind: z.enum(["division", "conferenceRotation", "otherConferenceRotation", "samePlace", "extra"]) })),
+    results: z.array(seasonResult),
+    playoffs: z.strictObject({
+      games: z.array(z.strictObject({ id: text, week: posInt, round: posInt, conference: text.nullable(), home: text, away: text })),
+      results: z.array(seasonResult),
+    }),
+  }),
+  trades: z.array(
+    z.strictObject({
+      seasonIndex: whole,
+      week: posInt.nullable(),
+      partner: text,
+      give: z.array(text).min(1),
+      get: z.array(text).min(1),
+      answer: z.strictObject({ code: z.literal("accepted"), valueBefore: z.number(), valueAfter: z.number(), gap: z.number(), margin: z.number() }),
+    }),
+  ),
+  userGameInProgress: z.strictObject({ gameId: text, log: z.array(decisionAnswerSchema), build: franchiseBuildSchema }).nullable().optional(),
+  createdWith: franchiseBuildSchema.optional(),
+  lastBuild: franchiseBuildSchema.optional(),
+});
+
+/** Why a stored franchise can't be read: `unknownVersion` a schemaVersion this build does not know (a newer save is never read as an older one); `damaged` anything else. */
+export type FranchiseSaveCheck =
+  | { readonly ok: true; readonly state: FranchiseState }
+  | { readonly ok: false; readonly reason: "unknownVersion"; readonly schemaVersion: unknown; readonly message: string }
+  | { readonly ok: false; readonly reason: "damaged"; readonly message: string };
+
+/**
+ * Own keys no save may hold, at any depth. zod skips `__proto__` while it builds a record and
+ * leaves it out of the parsed object, and parseFranchiseSave hands back the input itself, so such a
+ * key would otherwise pass the check and travel on into the state, the engine's players and the
+ * next save. `constructor` and `prototype` are refused with it: no stored id or name takes them.
+ */
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * Nesting deeper than this is refused. The deepest a save goes is about ten levels (a playoff
+ * result's box score by period, the in-progress log's answer paths), so this leaves wide room.
+ */
+export const SAVE_MAX_DEPTH = 32;
+
+/**
+ * Why the raw save can't be walked as JSON, with the path: an unsafe own key, a cycle (IndexedDB and
+ * postMessage keep both), or nesting past SAVE_MAX_DEPTH. Null when it can. Each object is walked
+ * once, so an object shared between places (structured clone keeps sharing, and the worker's state
+ * shares its build object) costs nothing more; an object met again while it is still being walked
+ * is a cycle. Iterative, so deep input can't overflow the stack.
+ */
+function unwalkable(root: unknown): string | null {
+  type Item = { readonly v: object; readonly path: string; readonly depth: number; readonly exit: boolean };
+  const done = new Set<object>();
+  const open = new Set<object>();
+  const stack: Item[] = [];
+  const visit = (v: unknown, path: string, depth: number): string | null => {
+    if (typeof v !== "object" || v === null || done.has(v)) return null;
+    if (open.has(v)) return `${path || "(root)"}: the save refers back to itself`;
+    if (depth > SAVE_MAX_DEPTH) return `${path}: nested deeper than ${SAVE_MAX_DEPTH} levels`;
+    stack.push({ v, path, depth, exit: false });
+    return null;
+  };
+  const first = visit(root, "", 0);
+  if (first !== null) return first;
+  while (stack.length > 0) {
+    const item = stack.pop() as Item;
+    if (item.exit) {
+      open.delete(item.v);
+      done.add(item.v);
+      continue;
+    }
+    if (done.has(item.v)) continue;
+    if (open.has(item.v)) return `${item.path || "(root)"}: the save refers back to itself`;
+    open.add(item.v);
+    stack.push({ ...item, exit: true });
+    for (const k of Object.getOwnPropertyNames(item.v)) {
+      const at = item.path === "" ? k : `${item.path}.${k}`;
+      if (UNSAFE_KEYS.has(k)) return `${at}: a save may not hold a key named ${k}`;
+      const bad = visit((item.v as Record<string, unknown>)[k], at, item.depth + 1);
+      if (bad !== null) return bad;
+    }
+  }
+  return null;
+}
+
+/** H2: the save's shape, or a typed reason. Nothing is dropped or defaulted: the state returned is the JSON given. */
+export function parseFranchiseSave(raw: unknown): FranchiseSaveCheck {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, reason: "damaged", message: "a franchise save is an object" };
+  const version = (raw as Record<string, unknown>)["schemaVersion"];
+  if (version !== FRANCHISE_SCHEMA_VERSION) {
+    if (typeof version === "number") return { ok: false, reason: "unknownVersion", schemaVersion: version, message: `schema version ${version}, this build reads ${FRANCHISE_SCHEMA_VERSION}` };
+    return { ok: false, reason: "damaged", message: "the save has no schemaVersion" };
+  }
+  const unwalked = unwalkable(raw);
+  if (unwalked !== null) return { ok: false, reason: "damaged", message: unwalked };
+  const r = franchiseSaveSchema.safeParse(raw);
+  if (!r.success) {
+    const issue = r.error.issues[0];
+    return { ok: false, reason: "damaged", message: issue === undefined ? "the save does not parse" : `${issue.path.join(".") || "(root)"}: ${issue.message}` };
+  }
+  // The input itself, not zod's copy: every object is strict and nothing transforms, so the two hold the
+  // same keys and values, but zod rebuilds each object in its schema's key order. Returning the input
+  // keeps the save byte for byte as written (Locked 1). The parsed value's type checks the cast.
+  const checked: FranchiseState = r.data as FranchiseState;
+  void checked;
+  return { ok: true, state: raw as FranchiseState };
 }

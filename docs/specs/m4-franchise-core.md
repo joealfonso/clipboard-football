@@ -225,7 +225,7 @@ Neutral site without touching the loop: `gamePlayers` reads home field from the 
 
 Stored (anything a later code or data change could otherwise alter):
 
-- `schemaVersion` (1), franchise seed, the settings (user team, chosen draft slot, standout plays and close calls on or off, the M3 playbook switch and the coach styles flag, both off for a franchise created before they exist), and the data and code hashes at creation (for information).
+- `schemaVersion` (1), franchise seed, the settings (user team, chosen draft slot, standout plays and close calls on or off, the M3 playbook switch and the coach styles flag, both off for a franchise created before they exist), the data and code hashes at creation (for information), and the build of the last save (`lastBuild`; added 2026-11-29, Joseph: "Add lastBuild"), which decides whether loading treats the rule-dependent checks as refusals or warnings. A save stamps the current build only when the state meets every rule-dependent check of that build; otherwise it keeps the earlier `lastBuild` (or `createdWith`), so a franchise loaded with warnings keeps showing them rather than being refused after its first save, until the offending part is made again under the current rules.
 - League: the 32 teams with id, place, nickname, conference, division.
 - Every pool player in full (id, name, position, ratings, skills), drafted or not.
 - Rosters (team to player ids) and jersey numbers.

@@ -40,7 +40,7 @@ import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { Rng } from "../rng";
 import { err, ok } from "./errors";
-import { gameSetup, resultOf, runGames, scoreConsistent } from "./games";
+import { finishUserGame, gameSetup, resultOf, runGames, scoreConsistent } from "./games";
 import type { SimOptions, SimRun } from "./games";
 import { standings } from "./standings";
 
@@ -224,7 +224,7 @@ function playoffPhase(state: FranchiseState): FranchiseError | null {
   return state.phase === "playoffs" ? null : { code: "notPlayoffs", phase: state.phase };
 }
 
-/** The state with one more final playoff game: results stay in game order; the last game of a round opens the next. */
+/** The state with one more final playoff game: results stay in game order; the last game of a round opens the next. The user's game in progress, if this is it, is over. */
 function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult): FranchiseState {
   const { games } = state.season.playoffs;
   const order = new Map(games.map((g, i) => [g.id, i]));
@@ -233,7 +233,7 @@ function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  return withPlayoffField({ ...state, season: { ...state.season, playoffs: { games, results } } }, data);
+  return withPlayoffField({ ...finishUserGame(state, result.gameId), season: { ...state.season, playoffs: { games, results } } }, data);
 }
 
 /** The game, if it can be played now: a playoff game, not final, in the open round. */
