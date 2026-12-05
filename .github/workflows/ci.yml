@@ -58,7 +58,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Checked against test/known-failures.heavy.json, the heavy project's own list.
+      # Checked against test/known-failures.heavy.json, the heavy project's own list. The
+      # wall-clock budget tests in test/timing-budgets.heavy.json still run and log their times,
+      # but a missed budget is a warning here, not a failure: shared runners are too noisy for
+      # it. They gate locally, in `pnpm test:heavy` on an idle machine. See docs/DECISIONS.md,
+      # "Wall-clock budgets gate locally, not in CI".
       - run: pnpm test:heavy:ci
 
   pipeline-tests:

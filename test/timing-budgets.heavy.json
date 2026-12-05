@@ -1,0 +1,16 @@
+[
+  {
+    "file": "test/game/tackler-timeline.heavy.test.ts",
+    "name": "the tackler's run over 40 games, scrimmage 2.8 (R-C15): timeline() takes 20 ms or less, median and p95 over up to 1,000 plays (wall clock: a loaded machine can fail it)",
+    "reason": "R-C15's 20 ms timeline() budget, read on the wall clock; p95 on shared CI runners ran 17.36 to 34.12 ms over 9 runs of near-identical code",
+    "decision": "docs/DECISIONS.md, \"Wall-clock budgets gate locally, not in CI\" (2026-12-05, Joseph)",
+    "messagePattern": "expected \\d+(\\.\\d+)? to be less than or equal to 20"
+  },
+  {
+    "file": "test/game/routes-pace.heavy.test.ts",
+    "name": "revision 2026-11-14 sweeps over 1000 games R-C15: timeline() median and p95 are 20 ms or less per play",
+    "reason": "R-C15's 20 ms timeline() budget, read on the wall clock; on shared CI runners it ran 14.6 to 26.3 ms over 9 runs of near-identical code",
+    "decision": "docs/DECISIONS.md, \"Wall-clock budgets gate locally, not in CI\" (2026-12-05, Joseph)",
+    "messagePattern": "expected \\d+(\\.\\d+)? to be less than or equal to 20"
+  }
+]

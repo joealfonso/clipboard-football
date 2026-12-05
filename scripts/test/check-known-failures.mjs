@@ -5,7 +5,8 @@
 // Usage:
 //   node scripts/test/check-known-failures.mjs <report.json> --run-end <run-end.json>
 //     [--list <known-failures.json>]  default: test/known-failures.json in this repo
-//     [--root <dir>]                  the absolute file paths in both inputs are made relative
+//     [--timing <timing-budgets.json>] wall-clock budget tests, below; default: none
+//     [--root <dir>]                 the absolute file paths in both inputs are made relative
 //                                     to this; default: this repo's root
 // <report.json> is vitest's JSON report; <run-end.json> is written in the same run by
 // scripts/test/run-end-reporter.mjs. scripts/test/run-ci.mjs (pnpm test:ci) passes both.
@@ -23,11 +24,26 @@
 //   - a test file failed to load, or a file or describe block errored outside a test (a
 //     beforeAll or afterAll that threw), or an error was thrown outside any test
 //   - the run was interrupted, or a test that should have run did not (skipped or pending)
-//   - a failed test is not on the list
+//   - a failed test is not on the list (nor on the --timing list)
 //   - a listed test is not in the report (the list has gone stale), occurs more than once in it,
 //     or failed in a way its pin doesn't match
 // A listed test that failed as pinned is a warning; a listed test that passed is a notice that
 // it can come off the list. Neither blocks.
+//
+// Wall-clock budgets (--timing <list.json>, test/timing-budgets.heavy.json for the heavy project):
+// tests that assert a wall-clock budget, which shared CI runners are too noisy to gate. See
+// docs/DECISIONS.md, "Wall-clock budgets gate locally, not in CI". Each entry is
+// { file, name, reason, decision, messagePattern }; file and name match as above, and
+// messagePattern is a regular expression the failure's message must match in full (the budget
+// assertion's own message, e.g. "expected 21.3 to be less than or equal to 20"). A listed test
+// that misses its budget is a warning and does not block; one that passes prints nothing (it is
+// not a "can come off" notice: the budget still gates locally, in `pnpm test:heavy`). A listed
+// test blocks, as a tracked one does, when it is not in the report, is in it more than once or
+// did not run, and also when it failed any other way than its budget assertion: anything but
+// exactly one error named AssertionError whose message matches messagePattern (a thrown error, a
+// timeout, which vitest reports as a plain Error, or another assertion in the same test, such as
+// a count). Load errors and hook errors block before any of this, as above. A test can't be on
+// both lists.
 //
 // No dependencies: Node built-ins only.
 
@@ -58,7 +74,7 @@ function annotation(kind, { file, line, title }, message) {
 }
 
 function parseArgs(argv) {
-  const args = { report: undefined, list: undefined, root: undefined, runEnd: undefined };
+  const args = { report: undefined, list: undefined, timing: undefined, root: undefined, runEnd: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -67,6 +83,7 @@ function parseArgs(argv) {
       return v;
     };
     if (a === "--list") args.list = value();
+    else if (a === "--timing") args.timing = value();
     else if (a === "--root") args.root = value();
     else if (a === "--run-end") args.runEnd = value();
     else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
@@ -162,7 +179,43 @@ function loadList(path) {
   return { entries: value, errors };
 }
 
-function check({ reportPath, listPath, root, runEndPath }) {
+const TIMING_FIELDS = ["file", "name", "reason", "decision", "messagePattern"];
+
+function loadTimingList(path) {
+  const { value, error } = readJson(path, "Wall-clock budget list");
+  if (error) return { errors: [error] };
+  if (!Array.isArray(value)) return { errors: [`Wall-clock budget list at ${path} must be a JSON array`] };
+  const errors = [];
+  const seen = new Set();
+  const entries = [];
+  value.forEach((entry, i) => {
+    if (entry === null || typeof entry !== "object") {
+      errors.push(`timing entry ${i} is not an object`);
+      return;
+    }
+    const label = `timing entry ${i} (${JSON.stringify(entry.name ?? "")})`;
+    for (const field of TIMING_FIELDS) {
+      if (typeof entry[field] !== "string" || entry[field].trim() === "") errors.push(`${label} needs a non-empty "${field}"`);
+    }
+    const extra = Object.keys(entry).filter((k) => !TIMING_FIELDS.includes(k));
+    if (extra.length > 0) errors.push(`${label} has unknown keys: ${extra.join(", ")}`);
+    let pattern;
+    if (typeof entry.messagePattern === "string" && entry.messagePattern.trim() !== "") {
+      try {
+        pattern = new RegExp(`^(?:${entry.messagePattern})$`);
+      } catch (e) {
+        errors.push(`${label} has a "messagePattern" that is not a valid regular expression: ${e.message}`);
+      }
+    }
+    const key = `${entry.file}\u0000${entry.name}`;
+    if (seen.has(key)) errors.push(`timing entry ${i} is a duplicate: ${entry.file} > ${entry.name}`);
+    seen.add(key);
+    entries.push({ ...entry, pattern });
+  });
+  return { entries, errors };
+}
+
+function check({ reportPath, listPath, timingPath, root, runEndPath }) {
   const listName = toRepoPath(root, listPath);
   const lines = [];
   const errors = [];
@@ -174,6 +227,23 @@ function check({ reportPath, listPath, root, runEndPath }) {
     return { lines, errors, code: 1 };
   }
   const entries = list.entries;
+
+  let timingEntries = [];
+  let timingName;
+  if (timingPath !== undefined) {
+    timingName = toRepoPath(root, timingPath);
+    const timing = loadTimingList(timingPath);
+    if (timing.errors.length > 0) {
+      for (const e of timing.errors) errors.push(e);
+      return { lines, errors, code: 1 };
+    }
+    timingEntries = timing.entries;
+    const tracked = new Set(entries.map((e) => `${e.file}\u0000${e.name}`));
+    for (const t of timingEntries) {
+      if (tracked.has(`${t.file}\u0000${t.name}`)) errors.push(`On both ${listName} and ${timingName}, it can be on only one: ${t.file} > ${t.name}`);
+    }
+    if (errors.length > 0) return { lines, errors, code: 1 };
+  }
 
   const report = readJson(reportPath, "vitest JSON report");
   if (report.error) {
@@ -259,8 +329,10 @@ function check({ reportPath, listPath, root, runEndPath }) {
   }
 
   const listed = new Map(entries.map((e) => [`${e.file}\u0000${e.name}`, e]));
+  const timed = new Set(timingEntries.map((e) => `${e.file}\u0000${e.name}`));
 
-  const unlisted = failedTests.filter((t) => !listed.has(`${t.file}\u0000${t.name}`));
+  // A failed timing-listed test is judged below, against its budget pattern.
+  const unlisted = failedTests.filter((t) => !listed.has(`${t.file}\u0000${t.name}`) && !timed.has(`${t.file}\u0000${t.name}`));
   for (const t of unlisted) {
     const msg = `Failed and not on the tracked list: ${t.file} > ${t.name}`;
     say(annotation("error", { file: t.file, line: t.line, title: "Untracked test failure" }, msg));
@@ -347,11 +419,77 @@ function check({ reportPath, listPath, root, runEndPath }) {
     errors.push(msg);
   }
 
+  // Wall-clock budgets: a miss warns, a pass is silent, anything else about the entry blocks.
+  const timing = { missed: 0, passed: 0, stale: 0, ambiguous: 0, other: 0, notRun: 0 };
+  for (const e of timingEntries) {
+    const key = `${e.file}\u0000${e.name}`;
+    const s = statuses.get(key);
+    if (s === undefined) {
+      timing.stale++;
+      const msg = `Listed in ${timingName} but not in the report (renamed, moved or deleted?): ${e.file} > ${e.name}`;
+      say(annotation("error", { file: e.file, title: "Stale wall-clock budget entry" }, msg));
+      errors.push(msg);
+      continue;
+    }
+    if (s.length > 1) {
+      timing.ambiguous++;
+      const msg = `Listed in ${timingName} but ${s.length} tests in the report have this file and name, so the entry is ambiguous: ${e.file} > ${e.name}`;
+      say(annotation("error", { file: e.file, title: "Ambiguous wall-clock budget entry" }, msg));
+      errors.push(msg);
+      continue;
+    }
+    if (s[0] === "passed") {
+      timing.passed++;
+      continue;
+    }
+    if (s[0] !== "failed") {
+      timing.notRun++;
+      const msg = `Listed in ${timingName} but did not run (${s[0]}): ${e.file} > ${e.name}`;
+      say(annotation("error", { file: e.file, title: "Wall-clock budget test did not run" }, msg));
+      errors.push(msg);
+      continue;
+    }
+    const t = failedTests.find((f) => f.file === e.file && f.name === e.name);
+    const recorded = failureErrors.get(key);
+    const errs = recorded?.length === 1 ? recorded[0] : undefined;
+    const err = errs?.length === 1 ? errs[0] : undefined;
+    const message = String(err?.message ?? "");
+    if (err !== undefined && err.name === "AssertionError" && e.pattern.test(message)) {
+      timing.missed++;
+      say(
+        annotation(
+          "warning",
+          { file: e.file, line: t?.line, title: "Wall-clock budget missed (not gated in CI)" },
+          `${e.name}: ${message} (${e.reason}; ${e.decision})`,
+        ),
+      );
+      continue;
+    }
+    timing.other++;
+    const why =
+      errs === undefined
+        ? "the run-end record has no failure for it"
+        : errs.length !== 1
+          ? `it failed with ${errs.length} errors, a budget miss is one`
+          : err.name !== "AssertionError"
+            ? `it threw ${err.name}: ${message}`
+            : `its assertion message doesn't match the budget's messagePattern ${JSON.stringify(e.messagePattern)}: ${message}`;
+    const msg = `Wall-clock budget test failed in a way other than its budget: ${e.file} > ${e.name}: ${why}`;
+    say(annotation("error", { file: e.file, line: t?.line, title: "Wall-clock budget test failed otherwise" }, msg));
+    errors.push(msg);
+  }
+
   say("");
   say(
     `Tracked failures: ${entries.length} listed, ${trackedFailed} failed as pinned, ${mismatched.length} failed differently, ` +
       `${canComeOff.length} passed (can come off the list), ${stale.length} stale, ${duplicated.length} ambiguous, ${notRun.length} did not run.`,
   );
+  if (timingPath !== undefined) {
+    say(
+      `Wall-clock budgets: ${timingEntries.length} listed, ${timing.missed} missed (warned, not gated in CI), ${timing.passed} passed, ` +
+        `${timing.other} failed otherwise, ${timing.stale} stale, ${timing.ambiguous} ambiguous, ${timing.notRun} did not run.`,
+    );
+  }
   say(`Tests in report: ${total}. Untracked failures: ${unlisted.length}.`);
   return { lines, errors, code: errors.length > 0 ? 1 : 0 };
 }
@@ -373,6 +511,7 @@ function main() {
   const result = check({
     reportPath: resolve(args.report),
     listPath: resolve(args.list ?? resolve(repoRoot, "test", "known-failures.json")),
+    timingPath: args.timing === undefined ? undefined : resolve(args.timing),
     root,
     runEndPath: resolve(args.runEnd),
   });

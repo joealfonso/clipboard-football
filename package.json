@@ -13,7 +13,7 @@
     "typecheck": "tsc -p packages/shared && tsc -p packages/shared/tsconfig.test.json && tsc -p packages/sim && tsc -p packages/sim/tsconfig.test.json && tsc -p tsconfig.tooling.json && tsc -p packages/app && tsc -p packages/app/tsconfig.test.json",
     "sim:game": "node --import ./scripts/engine/register.mjs scripts/game/sim-game.ts",
     "test:heavy": "vitest run --config vitest.heavy.config.ts",
-    "test:heavy:ci": "node scripts/test/run-ci.mjs --config vitest.heavy.config.ts --known-failures test/known-failures.heavy.json",
+    "test:heavy:ci": "node scripts/test/run-ci.mjs --config vitest.heavy.config.ts --known-failures test/known-failures.heavy.json --timing test/timing-budgets.heavy.json",
     "dev": "pnpm --filter @clipboard-football/app dev"
   },
   "devDependencies": {
