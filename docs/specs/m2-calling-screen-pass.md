@@ -59,6 +59,7 @@ Assumptions that carry decisions:
   - The ball on the spot.
   - Both units, exactly as the calling spec's pre-snap states allow, and nothing more:
     - State 1 (no input yet in this call): the last play's whistle frame with its paths, or, after a change of possession, the idle frame (new offense attacking up, both sides in their huddles). This is the frame `restoreLast` and `idle` already choose.
+      - Changed 2026-12-05 (docs/specs/m2-play-scrubber.md, decision 4): while the board shows the last play, its camera is `followCamera`, the live play's camera at that time, so the ball stays on the board on a long gain. Previews, the idle frame and public lineups keep `boardCamera`.
     - State 2 (after the first input, or on any screen past the first): your unit lined up in the focused or picked formation or package, with the focused play's routes or coverage at 40%; their side in the labeled horseshoe huddle, no numbers, positions from the huddle template only (calling spec P1).
     - Public lineups (their kickoff, punt, field goal, extra point, kneel or spike, and your Kick and Kickoff rows on focus): both units lined up, as U8 and the calling spec already do.
   - New in this pass: focusing **Same call** or **Earlier call** (U5) previews that call, formation lineup plus play art at 40%, drawn from the call only (calling spec decision 9, P3).

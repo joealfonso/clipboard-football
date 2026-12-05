@@ -6,6 +6,10 @@ Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (202
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
+## 2026-12-05, art-director: the scrub bar
+
+From docs/specs/m2-play-scrubber.md (designer, draft), after Joseph asked for "a timeline at the bottom after each play that you can scrub back and fourth through": Layout, Calling screen, gains the scrub bar under the board (drawing, bullet and legend keys "R Replay" and ", . Step"), Motion gains the replay, the slot list gains `scrub.button` and `scrub.track`, and Principle 9's "nothing moves while you read a menu" gains its one exception, a replay you start yourself that stops at the whistle; three look rules differ from the spec draft (playhead a bar, not a disc; readout in `chalk`; no tween on the playhead), and Joseph has not seen the bar.
+
 ## 2026-11-29, Joseph: "the plain black landing screen is really poor"
 
 His words, as the designer recorded them: "the plain black landing screen is really poor. take inspiration from other games and create something nice". He was shown three mockups and picked direction C, "From the Booth" (docs/screens/2026-11-28-menu-direction-c.jpg; the screen before it, docs/screens/2026-11-28-menu-before.jpg). That pick is the approval for the amendment below. He has seen the mockup, not the spec's details or a built screen. Two questions are with him and still open in docs/specs/m2-main-menu-booth.md: Open 1 (on a first visit, the neutral field or the matchup Quick play will start) and Open 2 (what to drop if the save peek is slow). The rules below are written for the neutral default. His playtest of the built screen is MB22 in the spec.

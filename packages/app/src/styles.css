@@ -2078,6 +2078,130 @@ td.mono {
 .key-hints .chip {
   color: var(--chalk-soft);
 }
+/* The scrub bar (docs/specs/m2-play-scrubber.md; DESIGN.md Layout, the scrub bar): a 32 px row on the
+   stage 8 px under the board (.call-left's 16 px gap less 8), the board's width, no surface, border or
+   shadow. Button, track, readout, 12 px apart. */
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  margin-top: -8px;
+  box-sizing: border-box;
+}
+/* scrub.button: 32 by 32, radius.sm, surfaceRaised; hover select; pressed scale(0.98) over dur.fast. Off (reduced motion): no fill, chalkSoft glyph. */
+.scrub-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--chalk);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.scrub-button:hover {
+  background: var(--select);
+}
+.scrub-button:active {
+  transform: scale(0.98);
+}
+.scrub-button.off,
+.scrub-button.off:hover {
+  background: none;
+  color: var(--chalk-soft);
+  cursor: default;
+}
+.scrub-button.off:active {
+  transform: none;
+}
+.scrub-button svg {
+  display: block;
+}
+/* scrub.track: the pointer area is the row's full 32 px; the bar is 6 px of color.track, radius 3, the played part chalkSoft. */
+.scrub-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.scrub-rail {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.scrub-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--chalk-soft);
+}
+/* Ticks: 2 by 14, centered on the bar, 4 px past it each side; chalk, a Flag tick color.signal. */
+.scrub-tick {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  background: var(--chalk);
+}
+.scrub-tick.flag {
+  background: var(--signal);
+}
+/* The playhead: a chalk bar 4 by 24, radius 2, cased 2 px in color.bg; 6 px wide on hover, drag and focus, at once (no tween). Never a disc. */
+.scrub-head {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--chalk);
+  outline: 2px solid var(--bg);
+}
+.scrub-head[hidden] {
+  display: none;
+}
+.scrub-track:hover .scrub-head,
+.scrub-track:focus-visible .scrub-head,
+.scrub.dragging .scrub-head {
+  width: 6px;
+}
+/* The readout: type.note chalk (a fact); "Last play" chalkSoft (a label). Every name of the play sits
+   in one grid cell and only the current one shows, so the width is the widest and never changes. */
+.scrub-readout {
+  flex: none;
+  display: grid;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  color: var(--chalk);
+  white-space: nowrap;
+}
+.scrub-readout .name {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.scrub-readout .name.on {
+  visibility: visible;
+}
+.scrub-readout .name.away {
+  color: var(--chalk-soft);
+}
 .before-label {
   font-size: calc(13px * var(--text-scale));
   font-weight: 600;
