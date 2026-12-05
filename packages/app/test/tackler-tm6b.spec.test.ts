@@ -20,6 +20,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { timingBudget } from "./timing-budget";
 import { readDetail } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { FAR_TACKLER } from "./far-tackler.fixture";
@@ -726,6 +727,6 @@ describe("TM-C26: kept", () => {
         if (r === 0 && rawWhistle(tl) - rawWhistle(buildOff(ev, tableRatings(ev))) > 1e-6) ext.push(dt);
       }
     console.info(`TM-C26, R-C15: median ${q(ms, 0.5).toFixed(1)} ms over ${fx.length} fixtures x 5; the ${ext.length} extended fixtures' first draws, median ${q(ext, 0.5).toFixed(1)} ms`);
-    expect(q(ms, 0.5)).toBeLessThanOrEqual(20);
+    timingBudget("tackler-tm6b R-C15", { median: q(ms, 0.5) }, 20);
   });
 });

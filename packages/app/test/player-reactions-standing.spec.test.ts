@@ -38,6 +38,7 @@
 // checkout holds other sessions' uncommitted sim work, so git status can't tell whose it is.
 
 import { describe, expect, it } from "vitest";
+import { timingBudget } from "./timing-budget";
 import type { PlayEvent } from "../src/engine/types";
 import { MotionError, parseMotion } from "../src/ui/templates";
 import { at, scaleAt, type Key, type MissKind, type Timeline } from "../src/ui/timeline";
@@ -673,7 +674,7 @@ describe("PR-C10: no regression in what stands, with ratings", () => {
         ms.push(performance.now() - t0);
       }
     ms.sort((a, b) => a - b);
-    expect(ms[Math.floor(ms.length / 2)] as number).toBeLessThanOrEqual(20);
+    timingBudget("player-reactions-standing R-C15", { median: ms[Math.floor(ms.length / 2)] as number }, 20);
   });
 });
 

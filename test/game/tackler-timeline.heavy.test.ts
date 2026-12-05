@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CAP, departOf, eventOf, gameScrimmage, gated, natOf, offCtx, placesMoved, rawWhistle, reach, tmC1, whistleAndCarrier } from "../../packages/app/test/tackler-timeline.checks";
 import { build, buildOff } from "../../packages/app/test/tackler-timeline.checks";
 import { kindOf, measurePlay, quantile, type InterceptorRow } from "./plausible-tackler.measure";
+import { timingBudget } from "../../packages/app/test/timing-budget";
 
 const GAMES = Number(process.env["TACKLER_TIMELINE_GAMES"] ?? 40);
 /** The lead's strict gate covers these seeds. */
@@ -112,7 +113,7 @@ describe(`the tackler's run over ${GAMES} games, scrimmage`, () => {
   it("2.8 (R-C15): timeline() takes 20 ms or less, median and p95 over up to 1,000 plays (wall clock: a loaded machine can fail it)", () => {
     const xs = times.slice(0, 1000);
     console.log(`[tackler-timeline] timeline(): median ${quantile(xs, 0.5).toFixed(2)}, p95 ${quantile(xs, 0.95).toFixed(2)} ms over ${xs.length}`);
-    expect(Math.max(quantile(xs, 0.5), quantile(xs, 0.95))).toBeLessThanOrEqual(20);
+    timingBudget("tackler-timeline 2.8 (R-C15)", { median: quantile(xs, 0.5), p95: quantile(xs, 0.95) }, 20);
   });
   it("2.9: the interceptor's peak x top (reported)", () => {
     console.log(`[tackler-timeline] 2.9: ${icps.length} interceptors, peak x top: median ${quantile(icps.map((r) => r.pkAll), 0.5).toFixed(2)}, p95 ${quantile(icps.map((r) => r.pkAll), 0.95).toFixed(2)}, in flight median ${quantile(icps.map((r) => r.pkFlight), 0.5).toFixed(2)}`);
