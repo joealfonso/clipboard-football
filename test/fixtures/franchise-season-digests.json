@@ -1,23 +1,23 @@
 {
-  "note": "sha256 of JSON.stringify(state) after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.",
+  "note": "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.",
   "franchises": [
     {
       "seed": 1,
       "drafted": "3befd49ee6e83e2ab9081b418bece48cd9b9022d82e6453f681c49cc144035c9",
-      "regularSeason": "fe05af988797d2fe3000bcb2b1d843f3e708102bff6cd706137fe0e269ec351b",
-      "final": "e25d65b18ba5dee80db1da30958a055b5badfba84af6db6097b76a35d1214362"
+      "regularSeason": "0b1b899594f2345e26b1eb3074b69fe384222063f3d909e112fa5dcd640ed949",
+      "final": "45b5f48dc676ec9ea6bf3ceec8fc0634e2f8d8f09240d4d5be49095464a5f662"
     },
     {
       "seed": 2,
       "drafted": "3eda132c7c3c5d4567767526c25b64798f8e06a4f7d6d9f29c92ccfea1f43efc",
-      "regularSeason": "471eee2f348379cf5025fcd0e0d16319ddba28c1b545b295a5faf69537910a5c",
-      "final": "8d0c0e3c916a19d155678662ff44954b3b3d0da1cb1f886694ea22fa0e73aec0"
+      "regularSeason": "5c3ab539a17d3b273ab5b6bc4c635b80164d97dc906452d020554912d07b7ebb",
+      "final": "a7514ffd1a29a3047befe9a4cab42b23c4fd28e7cf9c7aa086f68e2dee8f1a5e"
     },
     {
       "seed": 3,
       "drafted": "16682dc21367b622858a9645f5422f23a2175e4909e168eb6f2ffee704d80962",
-      "regularSeason": "0839a37d93e59e46f954fca37e10c8efc54b3232acde8bfad3af9e26920c3281",
-      "final": "65d698dfead595c9e63d453d9fa444685408da0c8eb85c6c0fd257add9dae23c"
+      "regularSeason": "9a5dad628f0d23de10f56644227d2ff4fd7a681d5cac2c55af08791fe7e99cc3",
+      "final": "7586b3632fe83423798c66aaa76c5218bbb1124e4ad9cdafaa7c0c47dd4e9647"
     }
   ]
 }

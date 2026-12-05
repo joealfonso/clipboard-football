@@ -77,7 +77,17 @@ export interface SoakFranchise {
   readonly closedOffers: number;
 }
 
-const sha = (state: FranchiseState): string => createHash("sha256").update(JSON.stringify(state)).digest("hex");
+/**
+ * Every finite number to the nearest 1e-6, -0 as 0, before hashing: the same rule as the motion
+ * references (packages/app/test/stable-digest.ts), so a one-ulp difference in V8's C++ math between
+ * arm64 and x64 doesn't change a digest. A change of 1e-6 or more still does.
+ */
+const roundFloats = (_key: string, value: unknown): unknown => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return value;
+  const r = Math.round(value * 1e6) / 1e6;
+  return Object.is(r, -0) ? 0 : r;
+};
+const sha = (state: FranchiseState): string => createHash("sha256").update(JSON.stringify(state, roundFloats)).digest("hex");
 
 function sampleSd(xs: readonly number[]): number {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -681,6 +691,6 @@ if (import.meta.main) {
   const report = strArg(args, "--report");
   if (report !== undefined) writeFileSync(resolve(REPO, report), text);
   const digests = strArg(args, "--digests");
-  if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state) after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
+  if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
   if (rep.problems > 0 || rep.failed > 0) process.exit(1);
 }
