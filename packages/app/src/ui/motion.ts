@@ -1102,7 +1102,36 @@ function resample(samples: readonly Sample[], step: number): Key[] {
  * Runs a route at its own pace (R5, R6): cruise at pace x top, a plant at every break, a drift at
  * each pause, and arriving at the last waypoint at endPace x top. Nothing is stretched to fill time.
  */
+/**
+ * runRoute's answers inside one timeline() call (speed, round 13): the extension search draws a play
+ * several times, and each drawing runs the same routes again. Keyed by every input, each number exactly
+ * (-0, NaN and the infinities kept apart), so a hit is the answer runRoute gives. Only while a call to
+ * withRouteMemo is running; nothing is kept between calls.
+ */
+let routeMemo: Map<string, RunOut> | null = null;
+export function withRouteMemo<T>(f: () => T): T {
+  if (routeMemo !== null) return f();
+  routeMemo = new Map();
+  try {
+    return f();
+  } finally {
+    routeMemo = null;
+  }
+}
+const exactNumbers = (_k: string, v: unknown): unknown => (typeof v === "number" ? (Object.is(v, -0) ? "-0" : Number.isFinite(v) ? v : String(v)) : v);
+
 export function runRoute(start: Pt, wps: readonly RouteWp[], t0: number, o: RunOpts): RunOut {
+  if (routeMemo === null) return runRouteOnce(start, wps, t0, o);
+  const key = JSON.stringify([start, wps, t0, o], exactNumbers);
+  let r = routeMemo.get(key);
+  if (r === undefined) {
+    r = runRouteOnce(start, wps, t0, o);
+    routeMemo.set(key, r);
+  }
+  return r;
+}
+
+function runRouteOnce(start: Pt, wps: readonly RouteWp[], t0: number, o: RunOpts): RunOut {
   const top = o.top / 1000;
   const samples: Sample[] = [{ t: t0, p: start }];
   let cur = start;

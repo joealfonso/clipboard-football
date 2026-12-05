@@ -39,7 +39,7 @@
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
-import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
+import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
 
@@ -475,6 +475,10 @@ const MISS_REDRAWS = 4;
  * what happens after the throw changes: frames up to it never depend on P (R-C20).
  */
 export function timeline(input: TimelineInput, templates: Templates, ctx: TimelineCtx): Timeline {
+  return withRouteMemo(() => timelineOnce(input, templates, ctx));
+}
+
+function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineCtx): Timeline {
   // A kickoff return: the blocks are planned once (a plan-only pass) and the cut is chosen from them.
   if (input.event.play.kind === "kickoff") {
     const choices = drawCore(input, templates, ctx, [], { planOnly: true });
@@ -506,6 +510,9 @@ interface TackleProbe {
   readonly over: number;
   /** The time he has for it (ms). */
   readonly legMs: number;
+  /** With TackleOpt.setup (round 13): what the search reads off the drawing with no extension. */
+  readonly rawBall?: readonly Key[];
+  readonly carrierPeak?: number | undefined;
 }
 /** How drawCore treats the whistle on a scrimmage play with a tackler (TM6): the extension (raw ms), and with `probe` only the marks his run depends on, returning its TackleProbe (null when the play has no such tackler). */
 interface TackleOpt {
@@ -516,15 +523,25 @@ interface TackleOpt {
   readonly carrierCap?: number;
   /** TM6b.3: the ball (raw keys, before natural motion) of the same play drawn with no extension, which every key up to F reads ahead. */
   readonly offBall?: readonly Key[];
+  /**
+   * With `probe` (round 13, speed): the probe also returns the raw ball and the carrier's peak, which the
+   * search otherwise reads off the full drawing with no extension, so a play the search extends never
+   * draws that full play (the probe's marks are drawn as on the full drawing: the search's own premise).
+   */
+  readonly setup?: boolean;
 }
 /** The carrier's fastest 50 ms (raw) over his carry, read on the raw 25 ms grid from one step after it starts to the whistle (TM-C7's reading). */
 function carrierPeakRaw(tl: Timeline): number | undefined {
   const m = tl.holder === null ? undefined : tl.marks.find((x) => x.playerId === tl.holder);
+  return carrierPeakOf(m, tl.snapAt, tl.paths.find((x) => x.kind === "ball")?.end ?? tl.read, tl.liveEnd);
+}
+/** carrierPeakRaw on his mark, the snap, the start of his carry (the first flight's end, else the read) and the whistle. */
+function carrierPeakOf(m: TLMark | undefined, snapAt: number, from: number, liveEnd: number): number | undefined {
   if (m === undefined || m.nat === undefined) return undefined;
   const k = m.nat.k;
-  const p = (raw: number): Pt => at(m.keys, tl.snapAt + raw * k);
-  const r0 = ((tl.paths.find((x) => x.kind === "ball")?.end ?? tl.read) - tl.snapAt) / k;
-  const r1 = (tl.liveEnd - tl.snapAt) / k;
+  const p = (raw: number): Pt => at(m.keys, snapAt + raw * k);
+  const r0 = (from - snapAt) / k;
+  const r1 = (liveEnd - snapAt) / k;
   let pk = 0;
   for (let i = Math.ceil((r0 + 25) / 25 - 1e-9); i * 25 <= r1 + 1e-9; i++) pk = Math.max(pk, (dist(p(i * 25 + 25), p(i * 25 - 25)) / 50) * 1000);
   return pk;
@@ -556,18 +573,23 @@ function tackleExt(input: TimelineInput, templates: Templates, ctx: TimelineCtx)
     const ob0 = RAW_BALL.get(t0);
     return { draw: () => drawCore(input, templates, ctx, [], undefined, { ...(cap === undefined ? {} : { carrierCap: cap }), ...(ob0 === undefined ? {} : { offBall: ob0 }) }) as Timeline };
   }
-  // The play as drawn with no extension: on most plays his run already fits, and it is the drawing.
-  const tl0 = drawCore(input, templates, ctx, [], undefined, { ext: 0 }) as Timeline;
-  const p0 = PROBED.get(tl0);
-  if (p0 === undefined || p0.over <= 1) return { draw: () => tl0 };
+  // His run with no extension, read first on a probe (round 13, speed): on most plays it fits, and the
+  // play as drawn with no extension is the drawing; when it doesn't, that full drawing is never needed.
+  const p0 = drawCore(input, templates, ctx, [], undefined, { ext: 0, probe: true, setup: true }) as TackleProbe | null;
+  if (p0 === null || p0.over <= 1) {
+    const tl = drawCore(input, templates, ctx, [], undefined, { ext: 0 }) as Timeline;
+    return { draw: () => tl };
+  }
+  let tl0: Timeline | null = null;
+  const full0 = (): Timeline => (tl0 ??= drawCore(input, templates, ctx, [], undefined, { ext: 0 }) as Timeline);
   // TM6b.3: every drawing with an extension reads ahead on the extension-off ball up to F.
-  const offBall = RAW_BALL.get(tl0);
+  const offBall = p0.rawBall;
   const probe = (n: number): TackleProbe | null => drawCore(input, templates, ctx, [], undefined, { ext: n * step, probe: true, ...(offBall === undefined ? {} : { offBall }) }) as TackleProbe | null;
   const draw = (n: number, warn?: string, cap?: number): Timeline => {
-    const tl = n === 0 ? tl0 : (drawCore(input, templates, ctx, [], undefined, { ext: n * step, ...(cap !== undefined ? { carrierCap: cap } : {}), ...(offBall !== undefined ? { offBall } : {}) }) as Timeline);
+    const tl = n === 0 ? full0() : (drawCore(input, templates, ctx, [], undefined, { ext: n * step, ...(cap !== undefined ? { carrierCap: cap } : {}), ...(offBall !== undefined ? { offBall } : {}) }) as Timeline);
     return warn === undefined ? tl : { ...tl, warnings: [...(tl.warnings ?? []), warn] };
   };
-  const cap = carrierPeakRaw(tl0);
+  const cap = p0.carrierPeak;
   // `lo` doesn't fit, `hi` does. His speed goes as one over his time less a fixed part (his speed-up and
   // stop), so the next guess comes from the last two probes; bisection when a guess lands outside (lo, hi).
   const seen: { n: number; over: number; leg: number }[] = [{ n: 0, over: p0.over, leg: p0.legMs }];
@@ -2825,6 +2847,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     // man, in a contact that began where he wasn't behind the (straight) carrier; on his side of the
     // catch x, or unreadable within deadbandYards of it. Memoized by key.
     const keysOf = (id: string): Key[] => p.keys.get(id)?.ks ?? [];
+    // Each mark's keys read through its own cursor (speed, round 13: at()'s answers).
+    const curOf = new Map<string, (t: number) => Pt>();
+    const atOf = (id: string): ((t: number) => Pt) => {
+      let c = curOf.get(id);
+      if (c === undefined) {
+        c = cursorAt(keysOf(id));
+        curOf.set(id, c);
+      }
+      return c;
+    };
     const memo = new Map<number, number | null>();
     const net = (t0: number): number | null => {
       const t = Math.round(t0 / step) * step;
@@ -2832,14 +2864,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       if (hit !== undefined) return hit;
       let n: number | null = 0;
       for (const b of p.blockers) {
-        const bk = keysOf(b);
-        const q = at(bk, t);
+        const bk = atOf(b);
+        const q = bk(t);
         const on = p.coverage.some((c) => {
-          const ck = keysOf(c);
-          if (dist(q, at(ck, t)) > KR.engageYards) return false;
+          const ck = atOf(c);
+          if (dist(q, ck(t)) > KR.engageYards) return false;
           let s0 = t;
-          while (s0 - step >= read && dist(at(bk, s0 - step), at(ck, s0 - step)) <= KR.engageYards) s0 -= step;
-          return at(bk, s0).y - krEnv.at(s0).y <= KR.behindToleranceYards;
+          while (s0 - step >= read && dist(bk(s0 - step), ck(s0 - step)) <= KR.engageYards) s0 -= step;
+          return bk(s0).y - krEnv.at(s0).y <= KR.behindToleranceYards;
         });
         if (!on) continue;
         const dx = q.x - land.x;
@@ -4612,7 +4644,18 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   build(defSlots, "X", defStart, defHuddle, defMarks, only);
   build(offSlots, "O", offStart, offHuddle, offMarks, only);
   const { marks, ball: ballOut } = naturalPass([...offMarks, ...defMarks]);
-  if (tackle?.probe === true) return probeOf(marks.find((m) => m.playerId === tackler) as TLMark);
+  if (tackle?.probe === true) {
+    const pr = probeOf(marks.find((m) => m.playerId === tackler) as TLMark);
+    if (tackle.setup !== true) return pr;
+    // The first ball path's end, as the full drawing's paths have it (below), for carrierPeakRaw's reading.
+    let flightEnd: number | undefined;
+    for (const sg of plan.ball) {
+      if (sg.kind !== "move" || !(sg.apex > 1 || sg.joinPrev === true)) continue;
+      if (flightEnd === undefined || sg.joinPrev === true) flightEnd = T(sg.t1);
+      else break;
+    }
+    return { ...pr, rawBall: ball, carrierPeak: carrierPeakOf(plan.holder === null ? undefined : marks.find((m) => m.playerId === plan.holder), snapAt, flightEnd ?? read, liveEnd) };
+  }
 
   // ------------------------------------------------------------ labels, flags, preview
   const labels: TLLabel[] = plan.labels.map((l) => ({ ...l, t: T(l.t) }));
