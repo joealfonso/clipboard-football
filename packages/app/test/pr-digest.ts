@@ -17,6 +17,10 @@
 // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 by docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03):
 // { meta, ...prDigest() } written with the file's sections; its meta block says so.
 //
+// Rounded 2026-12-05: h() rounds every number to 1e-6 before hashing (stable-digest.ts): V8's C++ math can
+// differ by one ulp between arm64 and Linux x64, and the CI run of 2026-12-04 failed the full-precision
+// digests there. Re-recorded from commit f457edd under Node 24; the drawing is unchanged (same approval).
+//
 // Two sections, the same plays in each:
 //   noRatings    every play drawn with no ctx.ratings. PR1: all of it stays equal.
 //   withRatings  every play drawn with the ratings the app passes. PR2: the kick plays stay equal.
@@ -32,9 +36,11 @@ import { timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { ALL_FIXTURES } from "./fixtures";
 import { KO_FAIR, KO_OOB, KO_SHORT, KR_DEEP, KR_FOUL, KR_FUMBLE, KR_LONG, KR_TD, ONSIDE_KICKERS, ONSIDE_RECEIVERS } from "./kickoff-return.fixtures";
 import { simGame } from "./sim-games";
+import { stableHash } from "./stable-digest";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
-const h = (x: unknown): string => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+// Rounded to 1e-6 before hashing, so the digests hold across platforms (stable-digest.ts).
+const h = (x: unknown): string => stableHash(x);
 
 /** The three ratings the app passes to the field motion today (app.ts motionRatings). */
 export type PrRatings = Readonly<Record<string, { readonly speed: number; readonly agility: number; readonly awareness: number }>>;

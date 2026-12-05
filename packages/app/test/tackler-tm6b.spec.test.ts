@@ -17,13 +17,13 @@
 // - Known reds: the spec's measured FLAGs keep their bars (section 6, "If a bar cannot be met").
 //   There is no expected-failure convention in this repo, so a FLAG shows here as a red test.
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readDetail } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { FAR_TACKLER } from "./far-tackler.fixture";
+import { stableHash } from "./stable-digest";
 import { ALL_FIXTURES } from "./fixtures";
 import { KEY, leafOf, measure, motion, S, tableRatings, templates, type Ratings, type Sample } from "./player-reactions.checks";
 import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, easedBrakeZone, pursueDecel, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
@@ -91,7 +91,8 @@ interface Reference {
   readonly plays: Readonly<Record<string, { readonly json: string; readonly ext: boolean }>>;
 }
 const REF = JSON.parse(readFileSync(join(import.meta.dirname, "tackler-tm6.reference.json"), "utf8")) as Reference;
-const jsonHash = (tl: Timeline): string => createHash("sha256").update(JSON.stringify(tl)).digest("hex").slice(0, 16);
+// Rounded to 1e-6 before hashing, so the byte-identity check holds across platforms (stable-digest.ts).
+const jsonHash = (tl: Timeline): string => stableHash(tl);
 
 describe("TM-C19: byte-identical where nothing was extended", () => {
   it("the reference holds every play of S and every scrimmage fixture, rated and not, and says what it was drawn from", () => {
@@ -109,10 +110,12 @@ describe("TM-C19: byte-identical where nothing was extended", () => {
     const bad = DRAWN().filter((d) => (pairOf(d) !== null) !== REF.plays[d.name]?.ext).map((d) => `${d.name}: extended ${pairOf(d) !== null}, ${REF.plays[d.name]?.ext} on the TM6 tree`);
     clean("extended set", bad, DRAWN().length, 500);
   });
-  it("can fail: one key a billionth of a yard off is another hash", () => {
+  // A hundred-thousandth of a yard: the hash rounds to 1e-6 (stable-digest.ts, the CI run of 2026-12-04), so a billionth
+  // no longer shows by design; ten rounding units does on any value.
+  it("can fail: one key a hundred-thousandth of a yard off is another hash", () => {
     const d = DRAWN().find((x) => pairOf(x) === null) as Drawn;
     const m = d.on.marks[0] as TLMark;
-    const nudged = { ...d.on, marks: [{ ...m, keys: m.keys.map((k, i) => (i === 1 ? { ...k, x: k.x + 1e-9 } : k)) }, ...d.on.marks.slice(1)] };
+    const nudged = { ...d.on, marks: [{ ...m, keys: m.keys.map((k, i) => (i === 1 ? { ...k, x: k.x + 1e-5 } : k)) }, ...d.on.marks.slice(1)] };
     expect(jsonHash(nudged)).not.toBe(jsonHash(d.on));
   });
 });

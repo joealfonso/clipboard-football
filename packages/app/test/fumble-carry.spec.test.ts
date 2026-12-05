@@ -89,7 +89,6 @@
 // seed 2026, seeds 1 to FUMBLE_CARRY_GAMES (default 150, the games "LC5 as built" measured). Play N
 // is the N-th event with t === "play", counting from 1.
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -99,6 +98,7 @@ import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { KICKOFF_UNIT, PUNT_RETURNED, snap } from "./fixtures";
 import { KR_FUMBLE } from "./kickoff-return.fixtures";
+import { stableHash } from "./stable-digest";
 import { playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -816,11 +816,8 @@ describe("LC-C5 (c) on built fumbled carries with a fumble spot and no known rec
 // ================================================================ (d) no fumble spot
 
 /** Every drawn key of a Timeline and what ends it, as one digest. */
-const digest = (tl: Timeline): string =>
-  createHash("sha256")
-    .update(JSON.stringify({ marks: tl.marks.map((m) => [m.side, m.slot, m.keys]), ball: tl.ball, scale: tl.ballScale, snapAt: tl.snapAt, liveEnd: tl.liveEnd, total: tl.total, holder: tl.holder, labels: tl.labels }))
-    .digest("hex")
-    .slice(0, 16);
+// Rounded to 1e-6 before hashing, so the digests hold across platforms (stable-digest.ts).
+const digest = (tl: Timeline): string => stableHash({ marks: tl.marks.map((m) => [m.side, m.slot, m.keys]), ball: tl.ball, scale: tl.ballScale, snapAt: tl.snapAt, liveEnd: tl.liveEnd, total: tl.total, holder: tl.holder, labels: tl.labels });
 
 describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5", () => {
   const base = { formation: "shotgun", preset: "nickelCover3", los: 40, end: 47, tackler: "O-OL3", forcer: "X-LB1" } as const;
@@ -861,26 +858,28 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
    */
   const BEFORE_LC5: Readonly<Record<string, string>> = {
     // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): every value below is that tree's digest; the CI motion changes moved them all.
-    "run lost, known recoverer": "9bcb859ad07e507a",
-    "run lost, no recoverer": "2c20ead848adc64e",
-    "sneak lost, known recoverer": "8401534b6bba1980",
-    "scramble lost, no recoverer": "9acc4085dd6c0872",
-    "pass lost, known recoverer": "ccf1013f3b187113",
-    "pass lost, no recoverer": "95f09dc80ee1e477",
-    "run fumble the offense keeps": "f946faa5beda2969",
+    // Rounded 2026-12-05: re-recorded from commit f457edd under Node 24 with digest() rounding every number to 1e-6
+    // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
+    "run lost, known recoverer": "286150c0b8c61c74",
+    "run lost, no recoverer": "92b99d7402a5f5d1",
+    "sneak lost, known recoverer": "a26bdb67d8770816",
+    "scramble lost, no recoverer": "a9549853b214a695",
+    "pass lost, known recoverer": "9aaf8b4de03ec514",
+    "pass lost, no recoverer": "606781cb5acbc269",
+    "run fumble the offense keeps": "124584b5e2d81572",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"; DECISIONS.md, Plausible tackler): old value
     // 4ae9b3a2e584ca28. Drawn on the working tree (timeline.ts sha256 bbd7913c9726...); the same digest with the
     // OL-tackler fight-end hunk reverted, and the play names no tackler, so it is never extended.
-    "run fumble the offense keeps, no forcer named": "cdf14470a300f35a",
-    "pass fumble the offense keeps": "c06e2bb093311c5e",
-    "try lost on a run, known recoverer": "7d9d0beba36ad1e1",
-    "try lost on a pass, no recoverer": "4f4b306a1e4223b8",
+    "run fumble the offense keeps, no forcer named": "3333c1ce7db76a10",
+    "pass fumble the offense keeps": "8375dd070574ee31",
+    "try lost on a run, known recoverer": "8ff25e0b1fa0d485",
+    "try lost on a pass, no recoverer": "b3fe704932abb707",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"): old values 24f6b01750aa6666 and
     // 6c98403392206cda. Kicks, never extended; the same digests with the OL-tackler fight-end hunk reverted.
-    "kickoff return fumble, kicking team recovers, known recoverer": "d6648cc71a441b55",
-    "kickoff return fumble, no recoverer": "b4cc3f9069b735bb",
-    "punt return fumble, kicking team recovers, known recoverer": "d484dce7003d9f16",
-    "punt return fumble, no recoverer": "c30d77da30ead628",
+    "kickoff return fumble, kicking team recovers, known recoverer": "b22ea762a89cbb3c",
+    "kickoff return fumble, no recoverer": "59622439d9447e58",
+    "punt return fumble, kicking team recovers, known recoverer": "1ae9136ecf715f1e",
+    "punt return fumble, no recoverer": "bee50a8f92c02646",
   };
 
   /**
@@ -892,19 +891,21 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
    */
   const BEFORE_LC5_BUT_TACKLER: Readonly<Record<string, string>> = {
     // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): every value below is that tree's digest; the CI motion changes moved them all.
-    "run lost, known recoverer": "8220390e7bf429dc",
-    "run lost, no recoverer": "064a7718c1527986",
-    "sneak lost, known recoverer": "c78005393830d79c",
-    "scramble lost, no recoverer": "70f718eb4675b407",
-    "pass lost, known recoverer": "25fd817a071b5d59",
+    // Rounded 2026-12-05: re-recorded from commit f457edd under Node 24 with digest() rounding every number to 1e-6
+    // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
+    "run lost, known recoverer": "d8d036ad8c8db01e",
+    "run lost, no recoverer": "ad1254bd4f6b18b9",
+    "sneak lost, known recoverer": "a74d9721ff03d46b",
+    "scramble lost, no recoverer": "25d8f4fe01df2dcc",
+    "pass lost, known recoverer": "3e9ccf3d44828d7d",
     // Recaptured 2026-11-28 by Joseph's decision, for the NM3 anchor correction in timeline.ts offRing
     // (an anchor key stays exact). Old value 3dc9f689b7310ded. A frame diff of this drawing with and
     // without that one guard showed one change only: carrier O-TE1's key at his leave anchor (t 2914.0 ms)
     // was pushed 1.5 yd off it (x 19.17) and now sits on it (x 20.67, y 55); every other mark key, every
     // ball key, the whistle and the total are unchanged. The ball no longer leaves him 14 ms early.
-    "pass lost, no recoverer": "b10633bb814569fc",
-    "run fumble the offense keeps": "08b1b29d4f56ec2c",
-    "pass fumble the offense keeps": "bd11884d0adbc932",
+    "pass lost, no recoverer": "64824ab7676692d7",
+    "run fumble the offense keeps": "8a0ddff8c3f478ed",
+    "pass fumble the offense keeps": "aad7eb3fd1c9e797",
   };
   const butTackler = (tl: Timeline): string => digest({ ...tl, marks: tl.marks.filter((m) => m.playerId !== tl.tackler) });
 
