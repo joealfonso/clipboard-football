@@ -44,6 +44,7 @@ import type { RosterLimits } from "./limits";
 import { assignRosterNumbers } from "./numbers";
 import { byOverallThenId, overalls } from "./overall";
 import { playerIndex } from "./pool";
+import { generateSchedule, scheduleCovers, scheduleStream } from "./schedule";
 import { STREAMS, stream } from "./streams";
 import { depthChart, leagueSummaries } from "./summary";
 
@@ -233,7 +234,7 @@ function applyPick(w: Work, team: number, at: number, by: PickedBy): DraftPickEn
   return entryOf(w.state, w.state.teams.length, pick, { name: c.player.name, position: c.position, overall: c.overall });
 }
 
-/** The state after the working copy's picks. After the last pick: numbers per team, and the phase moves on. */
+/** The state after the working copy's picks. After the last pick: numbers per team, the season's schedule, and the phase moves on. */
 function closeWork(w: Work): FranchiseResult<FranchiseState> {
   const { state } = w;
   const draft = { ...state.draft, picks: w.picks };
@@ -247,8 +248,14 @@ function closeWork(w: Work): FranchiseResult<FranchiseState> {
     if (!made.ok) return err({ code: "noJerseyNumber", teamId, playerId: made.playerId, position: made.position });
     numbers = { ...numbers, ...made.numbers };
   }
-  // Milestone C generates the schedule here, before the phase moves.
-  return ok({ ...next, numbers, phase: "regularSeason" });
+  const { season } = state;
+  // A league whose data the schedule formula does not cover (scheduleCovers: the small leagues the
+  // draft tests use) gets no schedule, and the season functions refuse it with noSeasonSchedule. Any
+  // league it covers gets one, and every schedule error fails the draft's end.
+  if (!scheduleCovers(w.data.league)) return ok({ ...next, numbers, phase: "regularSeason" });
+  const schedule = generateSchedule({ ...w.data, teams: state.teams }, season.priorRanks, season.index, scheduleStream(state.seed, season.index));
+  if (!schedule.ok) return schedule;
+  return ok({ ...next, numbers, season: { ...season, schedule: schedule.value }, phase: "regularSeason" });
 }
 
 function aiInput(w: Work, team: number): DraftAiInput {

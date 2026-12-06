@@ -2,13 +2,16 @@
 // hand-written, so the UI thread's bundle stays free of zod and the sim. The worker also checks
 // each request and every saved answer against the shared zod schemas (session.ts).
 
-import type { FromWorker, ToWorker } from "./protocol";
+import type { FranchiseRequest, FromWorker, ToWorker } from "./protocol";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isInt = (v: unknown): v is number => Number.isSafeInteger(v);
 const isTeam = (v: unknown): boolean => v === "home" || v === "away";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isTag = (v: unknown): boolean => isObj(v) && isInt(v["seed"]) && isInt(v["events"]);
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+const isStrList = (v: unknown): boolean => Array.isArray(v) && v.every(isStr);
+const isOffer = (v: unknown): boolean => isObj(v) && isStr(v["partner"]) && isStrList(v["give"]) && isStrList(v["get"]);
 
 const isPeekTeam = (v: unknown): boolean => isObj(v) && isInt(v["index"]) && isStr(v["nickname"]);
 const isNum = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
@@ -32,6 +35,57 @@ export function isAnswerShape(v: unknown): boolean {
   return isObj(v) && isInt(v["seq"]) && (v["seq"] as number) > 0 && Array.isArray(v["path"]) && v["path"].length > 0 && v["path"].every(isStr);
 }
 
+/**
+ * A franchise request the worker accepts (M4 milestone H): its op and the type of every field it
+ * reads. What the values mean (a known team, a legal pick, an open week) is the sim's to check,
+ * which answers with a typed error and changes nothing. A save is checked in full by the worker.
+ */
+export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
+  if (!isObj(v) || !isStr(v["op"])) return false;
+  switch (v["op"]) {
+    case "save":
+    case "draftView":
+    case "autoPick":
+    case "autoPickPreview":
+    case "leagueSummaries":
+    case "seasonView":
+    case "standings":
+    case "bracket":
+    case "startUserGame":
+    case "abandonUserGame":
+      return true;
+    case "teams":
+      return isInt(v["seed"]);
+    case "create":
+      return isInt(v["seed"]) && isStr(v["userTeam"]) && (v["draftSlot"] === "random" || isInt(v["draftSlot"])) && isBool(v["standouts"]) && isBool(v["closeCalls"]);
+    case "load":
+      return "save" in v;
+    case "pick":
+      return isStr(v["playerId"]);
+    case "setAutoDraft":
+      return isBool(v["on"]);
+    case "setTarget":
+      return isStr(v["playerId"]) && isBool(v["on"]);
+    case "runDraft":
+      return (v["through"] === undefined || v["through"] === "end" || v["through"] === "nextUserPick") && (v["maxPicks"] === undefined || (isInt(v["maxPicks"]) && v["maxPicks"] >= 0));
+    case "teamSummary":
+      return isStr(v["teamId"]);
+    case "answerUserGame":
+      return isAnswerShape(v["answer"]);
+    case "simGame":
+      return isStr(v["gameId"]);
+    case "simWeek":
+      return isBool(v["includeUser"]);
+    case "simTo":
+      return isInt(v["week"]);
+    case "evaluateTrade":
+    case "proposeTrade":
+      return isOffer(v["offer"]);
+    default:
+      return false;
+  }
+}
+
 /** A message the worker accepts; anything else is dropped with a warning. */
 export function isToWorker(v: unknown): v is ToWorker {
   if (!isObj(v) || !isStr(v["t"])) return false;
@@ -53,6 +107,8 @@ export function isToWorker(v: unknown): v is ToWorker {
       return isAnswerShape(v["answer"]);
     case "ranks":
       return isStr(v["playerId"]) && isInt(v["leagueSeed"]);
+    case "franchise":
+      return isFranchiseRequest(v["req"]);
     default:
       return false;
   }
@@ -93,6 +149,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
       return isStr(v["playerId"]) && isObj(v["ranks"]);
     case "simError":
       return isObj(v["error"]) && isStr(v["error"]["message"]);
+    case "franchise":
+      return isObj(v["res"]) && isStr(v["res"]["op"]);
     default:
       return false;
   }

@@ -10,6 +10,7 @@ import { draftSlots } from "./draft-order";
 import { err, ok } from "./errors";
 import { teamCount } from "./limits";
 import { generatePool } from "./pool";
+import { firstSeasonRanks, priorRanksStream } from "./schedule";
 import { STREAMS, stream, validSeed } from "./streams";
 
 export function teamId(index: number, teams: number): TeamId {
@@ -55,12 +56,16 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   return ok({
     schemaVersion: FRANCHISE_SCHEMA_VERSION,
     seed,
-    settings: { userTeam, draftSlot },
+    // The M3 switches are off: a franchise created before they exist plays without them (spec H).
+    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false },
     phase: "draft",
     teams,
     players: generatePool(data, seed),
     rosters: Object.fromEntries(teams.map((t) => [t.id, []])),
     numbers: {},
     draft: { slots: draftSlots(teams.map((t) => t.id), userTeam, draftSlot, data.roster.rosterSize, seed), picks: [], autoDraft: false, targets: [] },
+    // Milestone E: the first season. Its places are a seeded shuffle (open question 9); the schedule comes when the draft ends.
+    season: { index: 0, priorRanks: firstSeasonRanks(teams, priorRanksStream(seed)), schedule: [], results: [], playoffs: { games: [], results: [] } },
+    trades: [],
   });
 }
