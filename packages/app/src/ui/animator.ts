@@ -42,7 +42,15 @@ export class Animator {
   private speedFactor = 1;
   private finish: (() => void) | null = null;
   private skipRequested = false;
+  /** A player card holds the play. */
   private paused = false;
+  /**
+   * The tab is hidden (phone layout spec, Decision 12): the play's clock, a moment's hold and the
+   * whistle hold stop where they are, and carry on from the same t when it shows again.
+   */
+  private frozen = false;
+  /** Counts returns from hidden: a running frame loop takes the gap as 0 ms, not as time played. */
+  private wakes = 0;
   /** The last play's final frame, for the dead ball's state 1 (Pre-snap). */
   private last: { tl: Timeline; scene: FieldScene; t: number; camera: number } | null = null;
   private stillRaf = 0;
@@ -235,19 +243,51 @@ export class Animator {
     return markPositions(viewOf(this.layout(), this.camera), this.current.tl, this.t);
   }
 
+  /** The play's clock is stopped: a player card is open, or the tab is hidden. */
+  private get stopped(): boolean {
+    return this.paused || this.frozen;
+  }
+
   /** A player card is open: hold the play where it is (the whistle hold after a jump too). */
   pause(): void {
     if (this.paused) return;
+    const was = this.stopped;
     this.paused = true;
+    if (!was) this.haltHold();
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    if (!this.stopped) this.restartHold();
+  }
+
+  /**
+   * The tab was hidden or shown (`visibilitychange`, Decision 12): hidden stops the play's clock,
+   * its moment and its holds at the current t; shown carries on from that t at once. Independent
+   * of a player card's pause: neither ends the other.
+   */
+  setHidden(hidden: boolean): void {
+    if (this.frozen === hidden) return;
+    const was = this.stopped;
+    this.frozen = hidden;
+    if (hidden) {
+      if (!was) this.haltHold();
+      return;
+    }
+    this.wakes++;
+    if (!this.stopped) this.restartHold();
+  }
+
+  /** Stops a running whistle hold's timer, keeping what is left of it. */
+  private haltHold(): void {
     if (this.holding && this.holdTimer !== null) {
       this.clearHoldTimer();
       this.holdLeft = Math.max(0, this.holdLeft - (performance.now() - this.holdFrom));
     }
   }
 
-  resume(): void {
-    if (!this.paused) return;
-    this.paused = false;
+  private restartHold(): void {
     if (this.holding && this.holdTimer === null) this.startHold();
   }
 
@@ -283,10 +323,16 @@ export class Animator {
         return;
       }
       let last = performance.now();
+      let woke = this.wakes;
       this.t = 0;
       let snapped = false;
       const frame = (now: number): void => {
-        const wall = this.paused ? 0 : now - last;
+        // Back from a hidden tab: the time away is not play time (Decision 12).
+        if (woke !== this.wakes) {
+          woke = this.wakes;
+          last = now;
+        }
+        const wall = this.stopped ? 0 : now - last;
         const dt = wall * this.speedFactor;
         last = now;
         if (this.skipRequested) {
@@ -366,7 +412,7 @@ export class Animator {
     const banner = o.speed === "skip" ? min : min / this.speedFactor;
     this.holdLeft = Math.max(tl.holdMs, tl.settleMs, this.templates().timing.holdMs, banner);
     this.holding = true;
-    if (!this.paused) this.startHold();
+    if (!this.stopped) this.startHold();
   }
 
   /**
@@ -413,18 +459,23 @@ export class Animator {
         this.redraw();
         this.holdLeft = holdMs;
         this.holding = true;
-        if (!this.paused) this.startHold();
+        if (!this.stopped) this.startHold();
         return;
       }
       if (m.banner === null) tell();
       let prev = performance.now();
+      let woke = this.wakes;
       const frame = (now: number): void => {
         const mm = this.moment;
         if (this.skipRequested || mm === null) {
           this.finish?.();
           return;
         }
-        mm.bt += this.paused ? 0 : now - prev;
+        if (woke !== this.wakes) {
+          woke = this.wakes;
+          prev = now;
+        }
+        mm.bt += this.stopped ? 0 : now - prev;
         prev = now;
         if (mm.moment.banner !== null && mm.bt >= BANNER_T.subAt) tell();
         this.redraw();

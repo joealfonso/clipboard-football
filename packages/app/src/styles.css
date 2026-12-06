@@ -122,6 +122,13 @@
   --menu-rows: 400px;
   --menu-gap: 48px;
   --menu-field-gap: 32px;
+  /* The safe-area insets (phone layout spec, Decision 1 and PH19): 0 where the browser has none
+     (every desktop). index.html's viewport-fit=cover lets the page run under a notch or a home
+     indicator, so anything placed at a screen edge adds the matching inset. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   font-family: var(--font-ui);
   /* Inter's tailed l and seriffed I, so l, I and 1 read apart (cv05, cv08 in Inter 4.x; not yet
      confirmed in the shipped subset, docs/ASSETS.md). */
@@ -140,6 +147,39 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+}
+/* In a game, no pull to refresh and no bounce (phone layout spec, Decision 11): a pull can't reload
+   mid-play. Game mode only (app.ts applyMode sets .in-game), so on the menu a desktop browser's
+   two-finger swipe still goes back and forward, and can leave the site. */
+html.in-game,
+html.in-game body {
+  overscroll-behavior: none;
+}
+/* Rotating a phone never autosizes the text: the in-game Text size setting is the control. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Controls and the field (Decision 11): no double-tap zoom, no text selection or callout on a long
+   press. Pinch zoom of the page stays (no user-scalable=no); text in sheets stays selectable. */
+button,
+canvas {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The probe the app reads the safe-area insets from (ui/viewport.ts readInsets). */
+.safe-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  box-sizing: content-box;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  visibility: hidden;
+  pointer-events: none;
 }
 /* stage.background: one flat color.bg behind everything, every screen, both modes. */
 body {
@@ -1188,19 +1228,33 @@ kbd,
   line-height: 1.4;
   color: var(--chalk-soft);
 }
-.row.hl,
-.row:hover {
+.row.hl {
   background: var(--select);
 }
-.row.hl .note,
-.row:hover .note {
+/* Hover moves the selection only where there is a hovering pointer (phone layout spec, Decision 6):
+   every :hover rule sits under (hover: hover), in place, so the cascade order is unchanged. */
+@media (hover: hover) {
+  .row:hover {
+    background: var(--select);
+  }
+}
+.row.hl .note {
   color: var(--chalk);
+}
+@media (hover: hover) {
+  .row:hover .note {
+    color: var(--chalk);
+  }
 }
 /* Continue's mini bug (booth spec Decision 10): type.note in chalk at rest and selected, since it
    states facts; each "swatch, name, score" group stays on one line, the note wraps between groups. */
-.row .note.bug-note,
-.rows.travel > .row:hover:not(.hl) .note.bug-note {
+.row .note.bug-note {
   color: var(--chalk);
+}
+@media (hover: hover) {
+  .rows.travel > .row:hover:not(.hl) .note.bug-note {
+    color: var(--chalk);
+  }
 }
 /* With a save, Continue's row holds the note's two lines from the start (its padding plus two
    type.note lines), so the band and the field don't move when the note arrives. */
@@ -1213,18 +1267,27 @@ kbd,
   gap: 6px;
   white-space: nowrap;
 }
-.row.hl::before,
-.row:hover::before {
+.row.hl::before {
   transform: scaleY(1);
 }
-.row.hl .label,
-.row:hover .label {
+.row.hl .label {
   font-weight: 600;
 }
-.row.hl .key,
-.row:hover .key {
+.row.hl .key {
   background: var(--gold);
   color: var(--ink);
+}
+@media (hover: hover) {
+  .row:hover::before {
+    transform: scaleY(1);
+  }
+  .row:hover .label {
+    font-weight: 600;
+  }
+  .row:hover .key {
+    background: var(--gold);
+    color: var(--ink);
+  }
 }
 /* Keyboard focus (DESIGN.md Rows): the selected row is the focused row, so it draws no ring of its
    own. Only a focused row that is not the selected one gets the standard 2 px chalk ring. */
@@ -1298,28 +1361,36 @@ kbd,
 .row-hl.no-anim {
   transition: none;
 }
-.rows.travel > .row.hl,
-.rows.travel > .row:hover {
+.rows.travel > .row.hl {
   background: transparent;
 }
-.rows.travel > .row.hl::before,
-.rows.travel > .row:hover::before {
+@media (hover: hover) {
+  .rows.travel > .row:hover {
+    background: transparent;
+  }
+}
+.rows.travel > .row.hl::before {
   transform: scaleY(0);
 }
-.rows.travel > .row:hover:not(.hl) .label {
-  font-weight: 500;
-}
-.rows.travel > .row:hover:not(.hl) .key {
-  background: var(--surface-raised);
-  color: var(--chalk-soft);
-}
-.rows.travel > .row:hover:not(.hl) .note {
-  color: var(--chalk-soft);
-}
-/* A resting pointer over a row that is not the selected one (the selection only moves on a real
-   pointer move): a quiet color.surfaceRaised fill, no bar, ring or glow. */
-.rows.travel > .row:hover:not(.hl):not(.off) {
-  background: var(--surface-raised);
+@media (hover: hover) {
+  .rows.travel > .row:hover::before {
+    transform: scaleY(0);
+  }
+  .rows.travel > .row:hover:not(.hl) .label {
+    font-weight: 500;
+  }
+  .rows.travel > .row:hover:not(.hl) .key {
+    background: var(--surface-raised);
+    color: var(--chalk-soft);
+  }
+  .rows.travel > .row:hover:not(.hl) .note {
+    color: var(--chalk-soft);
+  }
+  /* A resting pointer over a row that is not the selected one (the selection only moves on a real
+     pointer move): a quiet color.surfaceRaised fill, no bar, ring or glow. */
+  .rows.travel > .row:hover:not(.hl):not(.off) {
+    background: var(--surface-raised);
+  }
 }
 /* The label weight and the gold key switch on the row the highlight arrives at, at the end of the slide. */
 .rows.sliding > .row.hl .label {
@@ -1372,28 +1443,46 @@ kbd,
   color: var(--chalk-soft);
 }
 .row.off.hl,
-.row.off:hover,
 .row.off:focus-visible {
   background: transparent;
   color: var(--chalk-soft);
   outline: 1px dashed rgba(169, 179, 184, 0.6);
   outline-offset: -2px;
 }
-.row.off.hl::before,
-.row.off:hover::before {
+@media (hover: hover) {
+  .row.off:hover {
+    background: transparent;
+    color: var(--chalk-soft);
+    outline: 1px dashed rgba(169, 179, 184, 0.6);
+    outline-offset: -2px;
+  }
+}
+.row.off.hl::before {
   transform: scaleY(0);
 }
-.row.off.hl .label,
-.row.off:hover .label {
+.row.off.hl .label {
   font-weight: 500;
 }
+@media (hover: hover) {
+  .row.off:hover::before {
+    transform: scaleY(0);
+  }
+  .row.off:hover .label {
+    font-weight: 500;
+  }
+}
 .row.off.hl .key,
-.row.off:hover .key,
 .row.off.hl .note,
-.row.off:hover .note,
 .row.off .reason {
   background: transparent;
   color: var(--chalk-soft);
+}
+@media (hover: hover) {
+  .row.off:hover .key,
+  .row.off:hover .note {
+    background: transparent;
+    color: var(--chalk-soft);
+  }
 }
 .row.off:active {
   transform: none;
@@ -1651,6 +1740,50 @@ td.mono {
 .too-small[hidden] {
   display: none;
 }
+/* Under the phone floors the words sit clear of a notch and the screen edges. */
+.too-small p {
+  margin: 0;
+  padding: calc(var(--safe-top) + 24px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px);
+  text-align: center;
+}
+
+/* Touch mode (phone layout spec, Decision 6; ui/input.ts): the last input was a touch. Key hints
+   (the chips on rows and cards, the legend's keys, the top bar's and the rail's hints) hide and keep
+   their space, so labels keep their alignment and nothing moves when the mode changes. The resting
+   highlight is not drawn: a gold bar at rest means "this is where Enter goes", which means nothing
+   without a keyboard. A key press brings all of it back. */
+.input-touch .row .key,
+.input-touch .play-card .key,
+.input-touch .chip {
+  visibility: hidden;
+}
+.input-touch .row-hl {
+  visibility: hidden;
+}
+.input-touch .row.hl {
+  background: transparent;
+}
+.input-touch .row.hl::before,
+.input-touch .play-card.hl::before {
+  transform: scaleY(0);
+}
+.input-touch .row.hl .label {
+  font-weight: 500;
+}
+.input-touch .row.hl .note:not(.bug-note) {
+  color: var(--chalk-soft);
+}
+.input-touch .play-card.hl {
+  background: var(--surface-raised);
+}
+.input-touch .play-card.hl .play-card-art {
+  color: var(--chalk-soft);
+}
+.input-touch .row.off.hl,
+.input-touch .play-card.off.hl {
+  background: transparent;
+  outline: none;
+}
 
 /* Reduced motion, from the system or the in-game setting: every UI transition is 0 ms. */
 @media (prefers-reduced-motion: reduce) {
@@ -1722,22 +1855,33 @@ td.mono {
 }
 /* Selected or hovered: the color.select fill, the gold bar, the gold key hint, the diagram in chalk.
    No outline, no lift. */
-.play-card.hl,
-.play-card:hover {
+.play-card.hl {
   background: var(--select);
 }
-.play-card.hl::before,
-.play-card:hover::before {
+.play-card.hl::before {
   transform: scaleY(1);
 }
-.play-card.hl .key,
-.play-card:hover .key {
+.play-card.hl .key {
   background: var(--gold);
   color: var(--ink);
 }
-.play-card.hl .play-card-art,
-.play-card:hover .play-card-art {
+.play-card.hl .play-card-art {
   color: var(--chalk);
+}
+@media (hover: hover) {
+  .play-card:hover {
+    background: var(--select);
+  }
+  .play-card:hover::before {
+    transform: scaleY(1);
+  }
+  .play-card:hover .key {
+    background: var(--gold);
+    color: var(--ink);
+  }
+  .play-card:hover .play-card-art {
+    color: var(--chalk);
+  }
 }
 /* Keyboard focus: the selected card is the focused card and draws no ring; only a focused card that
    is not the selected one gets the standard 2 px chalk ring (DESIGN.md Rows, Keyboard focus). */
@@ -1756,26 +1900,42 @@ td.mono {
 }
 /* Selected while off: the dashed outline from Rows, inset 2 px, no fill, no gold. */
 .play-card.off.hl,
-.play-card.off:hover,
 .play-card.off:focus-visible {
   background: transparent;
   outline: 1px dashed rgba(169, 179, 184, 0.6);
   outline-offset: -2px;
 }
+@media (hover: hover) {
+  .play-card.off:hover {
+    background: transparent;
+    outline: 1px dashed rgba(169, 179, 184, 0.6);
+    outline-offset: -2px;
+  }
+}
 .play-card.off::before {
   transform: scaleY(0);
 }
 .play-card.off .key,
-.play-card.off.hl .key,
-.play-card.off:hover .key {
+.play-card.off.hl .key {
   background: transparent;
   color: var(--chalk-soft);
 }
+@media (hover: hover) {
+  .play-card.off:hover .key {
+    background: transparent;
+    color: var(--chalk-soft);
+  }
+}
 .play-card.off .play-card-art,
-.play-card.off.hl .play-card-art,
-.play-card.off:hover .play-card-art {
+.play-card.off.hl .play-card-art {
   color: var(--chalk-soft);
   opacity: 0.5;
+}
+@media (hover: hover) {
+  .play-card.off:hover .play-card-art {
+    color: var(--chalk-soft);
+    opacity: 0.5;
+  }
 }
 .play-card-art svg {
   display: block;
@@ -2403,6 +2563,12 @@ td.mono {
 }
 .top-bar.intro-wait {
   animation: intro-bug var(--intro-shrink) var(--ease-standard) var(--intro-shrink-at) both;
+}
+/* A hidden tab freezes the intro where it is (phone layout spec, Decision 12; ui/intro.ts setHidden). */
+.intro.frozen,
+.intro.frozen *,
+.top-bar.intro-wait.intro-frozen {
+  animation-play-state: paused;
 }
 @keyframes intro-wipe-left {
   from {

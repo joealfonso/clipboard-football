@@ -15,7 +15,10 @@ import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
 import { pendingKey, pendingPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
-import { BOARD, boardLayout, callCardFit, callingCardBox, layoutFor, playStage, type BoardLayout, type Layout } from "./layout";
+import { BOARD, boardLayout, callCardFit, callingCardBox, layoutFor, layoutMode, playStage, type BoardLayout, type Layout, type LayoutMode } from "./layout";
+import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
+import { SystemBack } from "./back";
+import { readInsets, tooSmallText } from "./viewport";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
@@ -92,7 +95,7 @@ import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
 import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
-import { matchupIntro } from "./intro";
+import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { BUG_MOTION, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
@@ -366,13 +369,25 @@ export class App {
   /** The game-mode overlay shown last, so a sheet (pause, details, box score) rises in once when it opens. */
   private sheetShown: unknown = null;
   /** moment.matchupIntro while it runs: any key or click skips it. */
-  private intro: { skip(): void } | null = null;
+  private intro: { skip(): void; setHidden(hidden: boolean): void } | null = null;
+  /** The bug's intro animation, paused while the tab is hidden (onVisibility). */
+  private barPaused: Animation[] = [];
   /** The halftime and final score hero: when its count-up started (Flights would forget it on a rebuild). */
   private heroAt: { readonly id: string; readonly at: number } | null = null;
   /** The menu a pick or Back just opened: its rows enter (DESIGN.md Rows, Menu change). */
   private menuEnter: { readonly menu: MenuState; readonly back: boolean; readonly at: number } | null = null;
   /** The key just pressed on this screen, so its row answers even if the panel is rebuilt. */
   private pressed: { readonly key: string; readonly screen: unknown; readonly at: number } | null = null;
+  /** Phone layout spec Decision 1: the layout mode of the window less its safe-area insets. */
+  private layoutModeNow: LayoutMode = "desktop";
+  /** Decision 6: touch, or keyboard and mouse, by the last input. Undefined reads as keys. */
+  private inputMode: InputMode = "keys";
+  /** The pointerType of the last pointerdown or pointermove; undefined before any (a mouse, for hover). */
+  private lastPointer: string | undefined;
+  /** Decision 11: the system and browser Back do what Esc does in a game. */
+  private systemBack: SystemBack | undefined;
+  /** The element whose padding is the safe-area insets (styles.css .safe-probe). */
+  private insetProbe: HTMLElement | undefined;
 
   constructor(
     private readonly root: { topBar: HTMLElement; panel: HTMLElement; canvas: HTMLCanvasElement; live: HTMLElement; small: HTMLElement; markCard: HTMLElement; main: HTMLElement; menu: HTMLElement; rail: HTMLElement },
@@ -401,7 +416,22 @@ export class App {
         this.renderStatus();
       },
     );
-    window.addEventListener("keydown", (e) => this.onKey(e));
+    window.addEventListener("keydown", (e) => {
+      this.noteInput({ type: "keydown", key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey });
+      this.onKey(e);
+    });
+    // Input mode (phone layout spec, Decision 6), in the capture phase so a row's own pointer
+    // handlers already see the mode this press or move sets.
+    window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
+    window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
+    // Decision 11: Back in a game is Esc; the app keeps one history entry only while a game is on.
+    this.systemBack = new SystemBack(window.history, () => this.systemEscape());
+    window.addEventListener("popstate", () => this.systemBack?.pop(() => uiMode(this.game) === "game"));
+    // Decision 12: a hidden tab freezes the play; it carries on from the same frame on return.
+    document.addEventListener("visibilitychange", () => this.onVisibility(document.hidden));
+    this.onVisibility(document.hidden);
+    this.insetProbe = h("div", { class: "safe-probe", "aria-hidden": "true" });
+    document.body.append(this.insetProbe);
     // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
     window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
     // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
@@ -823,7 +853,7 @@ export class App {
       },
       () => {
         this.intro = null;
-        bar.classList.remove("intro-wait");
+        bar.classList.remove("intro-wait", "intro-frozen");
         // 2300 ms on: the coin toss rows enter as in Rows, Menu change.
         if (g.menu !== null && !this.reducedMotion()) this.menuEnter = { menu: g.menu, back: false, at: performance.now() };
         this.render();
@@ -831,6 +861,8 @@ export class App {
     );
     this.intro = intro;
     restartAnimation(bar, "intro-wait");
+    // A game started in a hidden tab (the step arrived while away) waits for the tab to show.
+    if (document.hidden) this.onVisibility(true);
     intro.el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       intro.skip();
@@ -1068,11 +1100,52 @@ export class App {
   }
 
   private onResize(): void {
-    this.layoutNow = layoutFor(window.innerWidth, window.innerHeight, this.templates?.field);
-    const l = this.layoutNow;
-    this.root.small.hidden = !l.tooSmall;
+    const insets = this.insetProbe === undefined ? undefined : readInsets(getComputedStyle(this.insetProbe));
+    this.layoutModeNow = layoutMode(window.innerWidth, window.innerHeight, insets);
+    const l = layoutFor(window.innerWidth, window.innerHeight, this.templates?.field);
+    // Stacked and short have no screens yet (phone layout spec, build order chunks 2 and 3): every
+    // mode but desktop shows the too-small screen, as every window under 800x536 did before.
+    this.layoutNow = this.layoutModeNow === "desktop" ? l : { ...l, tooSmall: true };
+    this.root.small.hidden = !this.layoutNow.tooSmall;
+    const words = this.root.small.querySelector("p");
+    if (words !== null) words.textContent = tooSmallText(this.layoutModeNow);
     this.animator.redraw();
     this.render();
+  }
+
+  /**
+   * The last input sets the input mode (Decision 6). Touch mode hides the key hints, the legend's
+   * keys and the resting highlight (styles.css `.input-touch`); the layout mode never changes.
+   */
+  private noteInput(e: InputSignal): void {
+    if (e.type !== "keydown") this.lastPointer = e.pointerType;
+    const next = nextInputMode(this.inputMode ?? "keys", e);
+    if (next === (this.inputMode ?? "keys")) return;
+    this.inputMode = next;
+    document.documentElement.classList.toggle("input-touch", next === "touch");
+  }
+
+  /**
+   * The tab was hidden or shown (Decision 12): the play, its moments and holds (the animator) and
+   * the matchup intro freeze where they are, and carry on from there on return.
+   */
+  private onVisibility(hidden: boolean): void {
+    this.animator.setHidden(hidden);
+    this.intro?.setHidden(hidden);
+    const bar = this.root.topBar;
+    bar.classList.toggle("intro-frozen", hidden && this.intro != null);
+    // The bug's own intro animation (intro-bug on .top-bar.intro-wait), paused through the Web
+    // Animations API: the class above can't take effect in a hidden tab (intro.ts pauseRunning).
+    if (hidden && this.intro != null) this.barPaused = [...(this.barPaused ?? []), ...pauseRunning(bar, false, (a) => (a as CSSAnimation).animationName === "intro-bug")];
+    else if (!hidden) {
+      playAll(this.barPaused ?? []);
+      this.barPaused = [];
+    }
+  }
+
+  /** The system or browser Back in a game (Decision 11, PH17): exactly what Esc does on this screen. */
+  private systemEscape(): void {
+    this.onKey({ key: "Escape", repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined } as unknown as KeyboardEvent);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -1769,11 +1842,13 @@ export class App {
         this.updatePreview();
         this.renderStatus();
       };
-      // After a key, only a pointer that really moves takes the highlight (keyedSinceMove).
+      // After a key, only a pointer that really moves takes the highlight (keyedSinceMove). Hover is
+      // a mouse's only (phone layout spec, Decision 6): a tap's mouseenter takes nothing.
       b.addEventListener("mouseenter", () => {
-        if (!this.keyedSinceMove) take();
+        if (!this.keyedSinceMove && hoverAllowed(this.inputMode, this.lastPointer)) take();
       });
       b.addEventListener("pointermove", (e) => {
+        if (!hoverAllowed(this.inputMode, e.pointerType)) return;
         if (!this.pointerMoved(e)) return;
         this.keyedSinceMove = false;
         take();
@@ -1846,6 +1921,8 @@ export class App {
   // ------------------------------------------------------------ the player card over a mark
 
   private onFieldHover(e: MouseEvent): void {
+    // A tap's compatibility mousemove is not a hover (Decision 6).
+    if (!hoverAllowed(this.inputMode, this.lastPointer)) return;
     const rect = this.root.canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -1981,10 +2058,14 @@ export class App {
 
   /** Shows the regions of the current mode and hides the others, together (main menu spec decision 1). */
   private applyMode(): void {
-    const hidden = regionsHidden(uiMode(this.game));
+    const mode = uiMode(this.game);
+    const hidden = regionsHidden(mode);
     this.root.menu.hidden = hidden.mainMenu;
     this.root.topBar.hidden = hidden.topBar;
     this.root.main.hidden = hidden.layout;
+    // Decision 11: no pull to refresh or bounce in a game (styles.css html.in-game).
+    document.documentElement.classList.toggle("in-game", mode === "game");
+    this.systemBack?.sync(mode === "game");
   }
 
   /** Where the current screen's rows are: #main-menu in menu mode, the game panel in game mode. */
@@ -2480,10 +2561,12 @@ export class App {
     // cursor gets mouseenter too, and that must not pull the highlight off Continue (decision 4).
     // Elsewhere mouseenter hovers, except after a key until the pointer really moves
     // (keyedSinceMove): the reveal scroll slides rows under a resting cursor.
+    // Hover is a mouse's only (phone layout spec, Decision 6): a tap's mouseenter moves nothing.
     b.addEventListener("mouseenter", () => {
-      if (this.top()?.id !== "title" && !this.keyedSinceMove) hover();
+      if (this.top()?.id !== "title" && !this.keyedSinceMove && hoverAllowed(this.inputMode, this.lastPointer)) hover();
     });
     b.addEventListener("pointermove", (e) => {
+      if (!hoverAllowed(this.inputMode, e.pointerType)) return;
       if (!this.pointerMoved(e)) return;
       this.keyedSinceMove = false;
       if (this.top()?.id !== "title") {
@@ -2899,6 +2982,8 @@ export class App {
 
   /** Hovering a mark on the board opens his player card, as on the field; huddle marks are skipped. */
   private onBoardHover(e: MouseEvent): void {
+    // A tap's compatibility mousemove is not a hover (Decision 6).
+    if (!hoverAllowed(this.inputMode, this.lastPointer)) return;
     const v = this.boardView;
     const f = this.animator.shown();
     if (v === null || f === null) return;
