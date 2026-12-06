@@ -166,7 +166,8 @@ describe("F5 words", () => {
   });
 
   it("the layout's fit steps: three columns at 1280 x 720, no detail at 125% text there, one column at 150%", () => {
-    expect(D.draftLayout(1280, 720, 100, DASHBOARD)).toMatchObject({ columns: 3, board: 584, ticker: true, compactTracker: false });
+    expect(D.draftLayout(1280, 720, 100, DASHBOARD)).toMatchObject({ columns: 3, board: 584, ticker: true, compactTracker: true });
+    expect(D.draftLayout(1440, 900, 100, DASHBOARD).compactTracker).toBe(false);
     expect(D.draftLayout(1280, 720, 125, DASHBOARD).columns).toBe(2);
     expect(D.draftLayout(1440, 900, 125, DASHBOARD).columns).toBe(3);
     expect(D.draftLayout(1280, 720, 150, DASHBOARD).columns).toBe(1);

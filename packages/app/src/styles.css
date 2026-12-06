@@ -2846,9 +2846,21 @@ hr.hairline {
 .tracker-table tbody.unit-gap tr:first-child > * {
   padding-top: 8px;
 }
+.tracker-table {
+  font-size: calc(15px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+}
+.main-menu .tracker-table tr + tr > * {
+  border-top: 0;
+}
 .tracker-table tr {
   height: calc(28px * var(--text-scale));
   cursor: pointer;
+}
+.main-menu .tracker-table th,
+.main-menu .tracker-table td {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .tracker-table tr.on > * {
   background: var(--select);
@@ -2878,7 +2890,7 @@ hr.hairline {
 .slot.extra {
   width: auto;
 }
-.slot.pip::before {
+.slot.open::before {
   content: "";
   width: 10px;
   height: 10px;
@@ -2886,7 +2898,7 @@ hr.hairline {
   border: 1px solid var(--chalk-soft);
   border-radius: calc(var(--radius-sm) / 3);
 }
-.slot.pip.start::before {
+.slot.open.start::before {
   border: 2px solid var(--chalk);
 }
 .slot-divider {
@@ -3164,6 +3176,9 @@ hr.hairline {
 }
 .recap-table .list {
   text-align: left;
+}
+.recap-table td.list {
+  white-space: nowrap;
 }
 .roster-scroll {
   max-height: 60vh;

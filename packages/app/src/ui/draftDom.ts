@@ -75,7 +75,7 @@ function trackerRow(s: PositionSummary, filtered: boolean, onClick: () => void):
   const strip = slotStrip(s);
   const cells = h("span", { class: "slot-strip", "aria-hidden": "true" });
   strip.cells.forEach((c, i) => {
-    cells.append(c.overall === null ? h("span", { class: c.starting ? "slot pip start" : "slot pip" }) : h("span", { class: "slot num" }, String(c.overall)));
+    cells.append(c.overall === null ? h("span", { class: c.starting ? "slot open start" : "slot open" }) : h("span", { class: "slot num" }, String(c.overall)));
     if (i === s.min - 1 && s.min < strip.cells.length) cells.append(h("span", { class: "slot-divider" }));
   });
   for (const x of strip.extra) cells.append(h("span", { class: "slot num extra" }, `+${x}`));
@@ -90,7 +90,7 @@ export function tracker(o: { readonly summary: TeamSummary; readonly view: Draft
   const a = s.averages;
   const r = s.ranks;
   const unit = (label: string, v: number | null, rank: number | null): string => (v === null ? `${label} none yet` : `${label} ${v.toFixed(1)} ${rank === null ? "" : ordinal(rank)}`.trim());
-  const table = h("table", { class: "tracker-table dense", "aria-label": "Your roster by position" });
+  const table = h("table", { class: "tracker-table", "aria-label": "Your roster by position" });
   POSITION_GROUPS.forEach((g, gi) => {
     const body = h("tbody", { class: gi > 0 ? "unit-gap" : "" });
     for (const p of g) body.append(trackerRow(s.positions[p], o.tab === p, () => o.onPosition(p)));
@@ -276,7 +276,7 @@ export function recapUnits(s: TeamSummary, teams: number): HTMLElement {
 
 /** F6's position table (the one sheet): Pos, Starters, Avg, Rank, Depth. */
 export function recapTable(rows: readonly RecapRow[], teams: number): HTMLElement {
-  const head = h("tr", {}, ...["Pos", "Starters", "Avg", "Rank", "Depth"].map((c) => h("th", { scope: "col" }, c)));
+  const head = h("tr", {}, ...[["Pos", ""], ["Starters", "list"], ["Avg", "num"], ["Rank", "num"], ["Depth", "list"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   return h(
     "table",
     { class: "recap-table dense", "aria-label": "Your roster by position" },
