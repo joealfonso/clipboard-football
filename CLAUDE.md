@@ -14,7 +14,7 @@ M1 steps 1 to 5 are built: pnpm workspace (`packages/shared`, `packages/sim`), t
 
 - `pipeline/`: rebuilds every shipped data file from nflverse in one command. Raw downloads are cached outside the repo.
 - `docs/`: DECISIONS.md, DATA.md, MODEL.md, RULES.md, PERF.md, ASSETS.md. Keep them current.
-- `DESIGN.md` at the root: visual direction for art-director and artist.
+- `DESIGN.md` at the root: visual direction for art-director and artist. Current rules only; past revisions and Joseph's design decisions are in `docs/DESIGN_HISTORY.md`.
 
 ## How to work here
 
