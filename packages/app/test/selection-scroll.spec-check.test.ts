@@ -569,7 +569,8 @@ describe("5. hover never scrolls, and neither does a render no key asked for", (
 
   it("main menu: a moving pointer onto the half-hidden 4th row takes the highlight; the menu doesn't scroll", () => {
     const s = mainMenu();
-    expect(buttonsOf(s.g.scroller)).toHaveLength(4);
+    // Five rows since docs/specs/m4-franchise-screens.md F1 added 3 Franchise; the 4th is still half hidden.
+    expect(buttonsOf(s.g.scroller)).toHaveLength(5);
     expect(s.at(3).bottom).toBeGreaterThan(600);
     buttonsOf(s.g.scroller)[3]?.fire("pointermove", { movementX: 3, movementY: 1 });
     expect(s.hl()).toBe(3);

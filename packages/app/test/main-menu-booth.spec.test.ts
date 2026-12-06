@@ -1760,13 +1760,14 @@ describe("MB16: no gradient anywhere", () => {
 
 describe("MB17 (partial; the scrollWidth check needs a browser): rows reachable, footer shown", () => {
   for (const [w, h, t] of [[1280, 720, 100], [1280, 720, 200], [800, 536, 100], [800, 536, 200]] as const) {
-    it(`MB17: ${w}x${h} at ${t}%: four row buttons in the tab order and the footer keys in the rows column`, { timeout: 120_000 }, () => {
+    // Five rows since docs/specs/m4-franchise-screens.md F1 added 3 Franchise.
+    it(`MB17: ${w}x${h} at ${t}%: five row buttons in the tab order and the footer keys in the rows column`, { timeout: 120_000 }, () => {
       bandHeight = t === 200 ? 700 : 300;
       const m = menuApp({ w, h, textSize: t, hasSave: true });
       m.call("onWorker", { t: "savePeek", peek: PEEK });
       const f = m.frame();
       const rows = rowButtons(f);
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(5);
       for (const b of rows) {
         expect(b.attrs.get("tabindex") ?? "0", `${b.textContent}`).not.toBe("-1");
         expect(b.attrs.has("disabled")).toBe(false);
