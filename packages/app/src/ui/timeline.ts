@@ -39,8 +39,9 @@
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
-import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
+import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
+import { chooseCatch, sidelinePath, type SidelineOpts } from "./sideline";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
 
 export { at, FIELD_WIDTH, MID_X, type Key, type Pt };
@@ -911,14 +912,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const spotX = (loc: string | undefined): number => (loc === undefined ? MID_X : (LOCATION_X[loc] ?? MID_X));
   const end = "end" in play && play.end !== undefined ? play.end : undefined;
   const ob = "outOfBounds" in play && play.outOfBounds === true;
-  const endPt = (fromX: number): Pt => {
+  /** `hint` (out of bounds only): the sideline when the engine sent no side, -1 for x = 0 (the play side on runs and QB carries, S3 and S4). */
+  const endPt = (fromX: number, hint?: -1 | 1): Pt => {
     const y = end?.spot ?? los;
     const side = d.runLocation ?? d.passLocation;
     // DECISIONS.md, "Dead spot x follows the carrier" (designed, display only): the engine gives only
     // the dead spot's y. With no run or pass location the carrier finishes straight upfield from where
     // he turned up or caught it, inside the sideline margin, never back to the middle of the field.
     const inField = Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, fromX));
-    const x = ob ? (side === "left" ? 0 : side === "right" ? FIELD_WIDTH : fromX < MID_X ? 0 : FIELD_WIDTH) : side !== undefined ? spotX(side) : inField;
+    const near = hint !== undefined ? hint < 0 : fromX < MID_X;
+    const x = ob ? (side === "left" ? 0 : side === "right" ? FIELD_WIDTH : near ? 0 : FIELD_WIDTH) : side !== undefined ? spotX(side) : inField;
     return { x, y };
   };
   const speedOf = (id: string | undefined): number => topOf(id);
@@ -987,20 +990,31 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const kind = play.kind === "twoPoint" ? (RUN_LEAVES.has(unit.leaf) ? "run" : "pass") : play.kind;
 
   /**
-   * The points after `a` on a carrier's way to `b` (DECISIONS.md, "Out-of-bounds carry runs upfield
-   * first", designed, display only): on a play the engine ends out of bounds he runs straight
-   * upfield (toward b's y) at his x until the depth left equals the lateral distance left, then cuts
-   * at 45 degrees to b. With less depth than lateral left it is the straight line. Both ends are facts.
+   * The points after `a` on a carrier's way to `b` (DECISIONS.md, "Out-of-bounds carry runs up the
+   * sideline", designed, display only; docs/specs/m2-sideline-run.md S1): on a play the engine ends
+   * out of bounds he gets to a lane just inside the sideline, runs up it and steps out at the dead
+   * spot (sideline.ts). Every other play: the straight line. Both ends are facts. `lane`: 0 for a
+   * point already in the lane (a fumble's loose point), so he runs up it rather than stepping in.
    */
-  const obPath = (a: Pt, b: Pt): Pt[] => {
-    const lat = Math.abs(b.x - a.x);
-    const dep = Math.abs(b.y - a.y);
-    if (!ob || lat < 1e-6 || dep <= lat + 1e-6) return [b];
-    return [{ x: a.x, y: b.y - Math.sign(b.y - a.y) * lat }, b];
+  const obPath = (a: Pt, b: Pt, laneBy?: number, lead?: SidelineOpts["lead"], lane: number = M.sidelineMarginYards): Pt[] => {
+    if (!ob) return [b];
+    return sidelinePath(a, b, { laneYards: lane, bevelDeg: M.fillet.sharpDeg, bevelYards: M.fillet.roundRadius, ...(laneBy === undefined ? {} : { laneBy }), ...(lead === undefined ? {} : { lead }) });
   };
   const pathLen = (r: readonly Pt[]): number => {
     let len = 0;
     for (let i = 1; i < r.length; i++) len += dist(r[i - 1] as Pt, r[i] as Pt);
+    return len;
+  };
+  /**
+   * S2 (docs/specs/m2-sideline-run.md): out of bounds a carry or a return is timed by its filleted
+   * length (each piece over its pace, as drive runs it), so his corners never push his straights over
+   * his top speed. Every other play: its length.
+   */
+  const runLen = (path: readonly Pt[], fil: Motion["fillet"] = M.fillet): number => {
+    if (!ob) return pathLen(path);
+    const f = fillet(path, fil);
+    let len = 0;
+    for (let i = 1; i < f.pts.length; i++) len += dist(f.pts[i - 1] as Pt, f.pts[i] as Pt) / Math.max(0.2, f.speed[i - 1] ?? 1);
     return len;
   };
   /**
@@ -1023,7 +1037,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     // LR1 and LR2 (spec "Revision 2026-11-21: long fumble returns fit the cap", Joseph 2026-11-29): at his
     // own top unless the whistle would then pass the live cap; then at the speed that puts it on the cap,
     // never over max(his own top, fumble.returnMaxSpeed). Only the return's end and the whistle move.
-    const L = pathLen(back);
+    const L = runLen(back);
     const own = speedOf(rec);
     const A = accOf(rec) / 2 + M.decelMs / 2;
     const U = tRec + (L / own) * 1000 + A;
@@ -1038,16 +1052,21 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   };
   /** The carrier from `from` (holding the ball from t0) to the dead spot, with a fumble when the engine says so. */
   /** `read` is the play's R-C9 read (a fumble recoverer follows his unnamed track until it); t0 by default. */
-  const carry = (carrier: string | undefined, pts: Pt[], t0: number, ballT0: number = t0, read: number = t0, fil?: Motion["fillet"]): void => {
+  /**
+   * Out of bounds only (docs/specs/m2-sideline-run.md, S1 to S4): `laneBy`, the y by which a run is in
+   * the sideline lane; `sideHint`, the sideline when the engine sent none; `lead`, how far he goes on
+   * along his heading before the sideline path (the turn after a handoff or a QB's read).
+   */
+  const carry = (carrier: string | undefined, pts: Pt[], t0: number, ballT0: number = t0, read: number = t0, fil?: Motion["fillet"], laneBy?: number, sideHint?: -1 | 1, lead?: SidelineOpts["lead"]): void => {
     const withFil = fil === undefined ? {} : { fillet: fil };
     const last = pts[pts.length - 1] as Pt;
-    const e = endPt(last.x);
-    const route = [...pts, ...obPath(last, e)];
+    const e = endPt(last.x, sideHint);
+    const route = [...pts, ...obPath(last, e, laneBy, lead)];
     // Natural motion (NM6): room for his smooth speed-up and stop, so the carry is run at about his
     // top speed (a carry from rest needs his whole ramp; one already moving about half of it).
     const slack = Math.max(M.convergeMs, (RAMP / 2) * M.decelMs + (RAMP / 2) * accOf(carrier ?? qb) * (t0 === 0 ? 1 : 0.5));
-    /** When a carry over `path` ends: its length at his top speed, plus the slack. */
-    const endOf = (path: readonly Pt[]): number => t0 + (pathLen(path) / speedOf(carrier ?? qb)) * 1000 + slack;
+    /** When a carry over `path` ends: its length (S2: filleted out of bounds) at his top speed, plus the slack. */
+    const endOf = (path: readonly Pt[]): number => t0 + (runLen(path, fil) / speedOf(carrier ?? qb)) * 1000 + slack;
     const t1 = endOf(route);
     if (fumbled) {
       const rec = parts.fumbleRecoverer;
@@ -1056,9 +1075,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         // there on the clock of the same carry with no fumble (his own path at his own top speed, plus
         // the slack: nothing taken off, so he is never drawn over his top speed to get there), and
         // the ball comes loose when he arrives. Never sized from the path to the dead spot, where the
-        // defense's return ended.
-        const loose = { x: e.x, y: d.fumbleSpot };
-        const toLoose = [...pts, ...obPath(last, loose)];
+        // defense's return ended. Out of bounds (S7) it comes loose in the sideline lane, never on the
+        // line, and he runs up the lane to it (the lane is the loose point's own x).
+        const loose = { x: ob ? (e.x < MID_X ? M.sidelineMarginYards : FIELD_WIDTH - M.sidelineMarginYards) : e.x, y: d.fumbleSpot };
+        const toLoose = [...pts, ...obPath(last, loose, laneBy, lead, 0)];
         const tl = endOf(toLoose);
         leg(carrier, { pts: toLoose, t0, t1: tl, restStart: t0 === 0, restEnd: true, ...withFil });
         if (known(carrier)) plan.ball.push({ kind: "hold", id: carrier, t0: ballT0, t1: tl });
@@ -1092,7 +1112,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         plan.ball.push({ kind: "move", pts: [pop, roll], t0: tl + 200, t1: tRec, apex: 1, endScale: 1 });
         // His return from the ball to the dead spot, at his own speed (it used to be squeezed into a fixed 150 ms).
         const back = [roll, ...obPath(roll, e)];
-        const t2 = tRec + Math.max(t1 - (tl + 200), (pathLen(back) / speedOf(rec)) * 1000 + M.decelMs / 2);
+        const t2 = tRec + Math.max(t1 - (tl + 200), (runLen(back) / speedOf(rec)) * 1000 + M.decelMs / 2);
         leg(rec, { pts: back, t0: tRec, t1: t2, restStart: false, restEnd: true });
         plan.ball.push({ kind: "hold", id: rec, t0: tRec, t1: t2 });
         plan.holder = rec;
@@ -1275,18 +1295,36 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       if (qbCarries) {
         const who = carrier ?? qb;
         if (qb !== undefined && qb !== who) leg(qb, { pts: [q0, { x: q0.x - 1, y: q0.y - 1 }], t0: 0, t1: 500, restStart: true, restEnd: true, fixedStart: true });
+        /**
+         * S4 (docs/specs/m2-sideline-run.md, amended 2026-11-25 and 2026-12-05): out of bounds he keeps
+         * his line to the gap to his read (0.6 of the way) and goes on along it to ringYards behind the
+         * line, or 1 yd past the read when he is already nearer the line, so the turn and any slowing
+         * for it come after the read (SR11). Then level and up the play side's sideline lane.
+         */
+        const qbCarry = (from: Pt, t0: number, ballT0: number, readT: number): void => {
+          if (!ob) {
+            carry(known(who) ? who : undefined, [from, gap], t0, ballT0, readT);
+            return;
+          }
+          const L = dist(from, gap);
+          const u = L < 1e-9 ? { x: 0, y: 1 } : { x: (gap.x - from.x) / L, y: (gap.y - from.y) / L };
+          const R: Pt = { x: from.x + (gap.x - from.x) * 0.6, y: from.y + (gap.y - from.y) * 0.6 };
+          const toRing = los - M.pursuit.ringYards - R.y;
+          const yards = toRing > 0 && u.y > 1e-9 ? toRing / u.y : 1;
+          carry(known(who) ? who : undefined, [from, R], t0, ballT0, readT, undefined, los + 1, playSign, { dir: u, yards });
+        };
         if (kind === "scramble") {
           const back = { x: q0.x, y: q0.y - 2 };
           const t0 = snapMs + 500;
           if (known(who)) leg(who, { pts: [q0, back], t0: 0, t1: t0, restStart: true, restEnd: false, fixedStart: true });
           plan.ball.push({ kind: known(who) ? "hold" : "move", ...(known(who) ? { id: who } : { pts: [q0, back], apex: 1, endScale: 1 }), t0: snapMs, t1: t0 } as BallSeg);
           const readT = t0 + travel(back, gap, who) * 0.6;
-          carry(known(who) ? who : undefined, [back, gap], t0, t0, readT);
+          qbCarry(back, t0, t0, readT);
           plan.read = readT;
         } else {
           // A sneak: he moves at the snap and the ball meets him on his way to the line.
           const readT = travel(q0, gap, who) * 0.6;
-          carry(known(who) ? who : undefined, [q0, gap], 0, snapMs, readT);
+          qbCarry(q0, 0, snapMs, readT);
           plan.read = readT;
         }
         plan.releaseAt = plan.read;
@@ -1313,7 +1351,22 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const stretch: Pt[] = unit.leaf === "outsideRun" ? [{ x: clampX(MID_X + playSign * 9), y: los - 1 }] : [];
       const toGap: Pt = unit.leaf === "outsideRun" ? { x: (stretch[0] as Pt).x, y: los + 1 } : gap;
       if (known(carrier)) leg(carrier, { pts: [rb0, mesh], t0: startMs(carrier), t1: H, restStart: true, restEnd: false, fixedStart: true });
-      carry(known(carrier) ? carrier : undefined, [mesh, ...stretch, toGap], H);
+      if (ob) {
+        // S3 (docs/specs/m2-sideline-run.md, amended 2026-11-25 and 2026-12-05): out of bounds, from the
+        // mesh straight to a sideline lane (no stretch, no gap), level behind the line and in the lane by
+        // los + 1. The sideline is the one his heading into the mesh points to when that is not the play
+        // side and the engine sent no runLocation, so he never turns back after the handoff; else the
+        // play side. He goes on along that heading first, far enough for the turn to take the full
+        // roundRadius (2 x roundRadius x tan(turn / 2)), never past the line.
+        const L = dist(rb0, mesh);
+        const u = L < 1e-9 ? { x: 0, y: 1 } : { x: (mesh.x - rb0.x) / L, y: (mesh.y - rb0.y) / L };
+        // Only when the engine sent no runLocation (endPt reads it first, and playSign follows it).
+        const side: -1 | 1 = d.runLocation === undefined && Math.abs(u.x) > 1e-6 && Math.sign(u.x) !== playSign ? (u.x < 0 ? -1 : 1) : playSign;
+        const turn = Math.acos(Math.max(-1, Math.min(1, side * u.x)));
+        const want = 2 * M.fillet.roundRadius * Math.tan(turn / 2);
+        const yards = L < 1e-9 ? 0 : u.y > 1e-9 ? Math.max(0, Math.min(want, (los - mesh.y) / u.y)) : want;
+        carry(known(carrier) ? carrier : undefined, [mesh], H, H, H, undefined, los + 1, side, yards > 1e-6 ? { dir: u, yards } : undefined);
+      } else carry(known(carrier) ? carrier : undefined, [mesh, ...stretch, toGap], H);
       plan.read = H;
       plan.releaseAt = H + travel(mesh, toGap, carrier) + (3 / speedOf(carrier)) * 1000;
       break;
@@ -1360,12 +1413,13 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const drawnTrack = (id: string, horizon: number): Key[] => ringFix(trackOf(id, 0, 1, horizon).keys, ballRaw, 1.5, Math.max(120, snapMs), horizon, "radial", -1);
       /** A flight's time from where the ball leaves (QD2: on the drop leg when thrown on the plant). */
       const flightFrom = (p: Pt, to: Pt): number => Math.max(M.flight.minMs, Math.min(M.flight.maxMs, M.flight.baseMs + M.flight.perYardMs * dist(p, to)));
-      const throwFor = (id: string | undefined, c: Pt): number => {
+      /** His whole template track as R8 reads it, well past any throw. */
+      const latest = Math.max(drop + holdMs + M.flight.maxMs, M.throwHold.searchMs);
+      /** `track`: his drawnTrack to `latest` when the caller has it already (the S6 chooser), the same keys. */
+      const throwFor = (id: string | undefined, c: Pt, track?: readonly Key[]): number => {
         const early = drop + M.hitchMs;
         if (!known(id) || slotOf.get(id)?.side !== "O") return early;
-        // His whole template track (as R8 reads it), well past any throw.
-        const latest = Math.max(drop + holdMs + M.flight.maxMs, M.throwHold.searchMs);
-        const tr = drawnTrack(id, latest);
+        const tr = track ?? drawnTrack(id, latest);
         let best = Infinity;
         let bestD = Infinity;
         for (const q of tr) {
@@ -1533,18 +1587,51 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const c0: Pt = d.airYards !== undefined ? { x: px0, y: los + d.airYards } : neutral();
       const rcv = parts.receiver;
       let c = c0;
+      // onRoute's floor, which S6's chooser keeps too (lead, 2026-12-05).
+      let routeLo = los;
       if (known(rcv) && slotOf.get(rcv)?.side === "O") {
         // The allowed depths (DECISIONS.md, "Neutral catch depth"): between the line and the dead spot,
         // a screen's depth behind the line included.
         const depth = d.airYards ?? templates.passDepth[unit.leaf] ?? 0;
         // A screen (a depth behind the line) may follow a route that sits deeper, to screenFloorYards.
         const yLo = d.airYards === undefined && depth < 0 ? los + templates.screenFloorYards : Math.min(los, e.y, los + depth);
+        routeLo = yLo;
         c = onRoute(rcv, c0, yLo, Math.max(los, e.y));
       }
       // B1: a deep completion is caught at least catchFloorYards past the line, or at the dead spot
       // on a shorter gain; the x is unchanged and R7 bends his path after the throw.
       if (catchFloor !== undefined) c = { x: c.x, y: Math.max(c.y, los + Math.min(catchFloor, e.y - los)) };
-      const throwT = throwFor(rcv, c);
+      // S6 (docs/specs/m2-sideline-run.md; DECISIONS.md, "Out-of-bounds carry runs up the sideline"): on
+      // an out-of-bounds completion whose catch point the engine left to the drawing, the catch is
+      // moved, when it must be, to where the sideline run is possible, inside R8's window and the depth band.
+      let rcvTrack: Key[] | undefined;
+      if (ob && !fumbled && known(rcv) && slotOf.get(rcv)?.side === "O" && d.airYards === undefined && d.passLocation === undefined) {
+        const track = drawnTrack(rcv, latest);
+        rcvTrack = track;
+        const first = drop + M.hitchMs + M.flight.minMs;
+        const last = drop + holdMs + M.flight.maxMs;
+        const top = speedOf(rcv) / 1000;
+        const classDepth = templates.passDepth[unit.leaf];
+        c = chooseCatch({
+          base: c,
+          deadY: e.y,
+          ...(d.runLocation === "left" ? { side: -1 as const } : d.runLocation === "right" ? { side: 1 as const } : {}),
+          laneYards: M.sidelineMarginYards,
+          // The floor onRoute used (a screen's screenFloorYards, every other class at or past the line,
+          // or the dead spot on a loss), raised to B1's on a deep pass (lead, 2026-12-05, from code review).
+          yLo: catchFloor !== undefined ? Math.max(routeLo, los + Math.min(catchFloor, e.y - los)) : routeLo,
+          yHi: Math.min(e.y, Math.max(c.y, classDepth === undefined ? c.y : los + classDepth)),
+          track,
+          window: track.filter((q) => q.t <= last && q.t >= first && q.t - flight(q) <= drop + holdMs),
+          throwAt: (cc) => throwFor(rcv, cc, track),
+          flight,
+          top,
+          accel: top / Math.max(1, accOf(rcv)),
+          pace: M.continuePace,
+          maxTurnDeg: M.fillet.sharpDeg,
+        });
+      }
+      const throwT = throwFor(rcv, c, rcvTrack);
       const rel = release(throwT);
       const from = rel.from;
       const catchT = throwT + rel.fly(c);
@@ -1564,7 +1651,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           plan.holder = rcv;
         }
         plan.whistle = catchT + M.convergeMs;
-      } else carry(known(rcv) ? rcv : undefined, [c], catchT);
+      } else carry(known(rcv) ? rcv : undefined, [c], catchT, catchT, catchT, undefined, c.y < los ? los + 1 : undefined);
       break;
     }
     case "spike": {
