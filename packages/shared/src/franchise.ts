@@ -1,0 +1,1069 @@
+// Types for Franchise mode (M4): the data files under data/franchise, the franchise state and the
+// views the screens read. Plain types and one pure helper, no zod, so packages/sim can import them. The zod
+// schemas that produce the data types live in franchise-schema.ts. Everything here is designed
+// unless a data file cites a source (docs/specs/m4-franchise-core.md).
+
+import type { BaseRating, Position, StandoutKindId } from "./engine";
+import type { DecisionAnswer, GameData } from "./game";
+
+export const FRANCHISE_SCHEMA_VERSION = 1;
+
+// ---------------------------------------------------------------- data files (data/franchise)
+
+export interface FranchiseConference {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** data/franchise/league.json (designed): the fictional league's shape and names. */
+export interface FranchiseLeagueConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  readonly conferences: readonly FranchiseConference[];
+  /** Division names, the same set in every conference. */
+  readonly divisions: readonly string[];
+  readonly teamsPerDivision: number;
+  readonly titleGame: string;
+  /** How the teams are named and placed: a seeded shuffle of data/teams/names.json. */
+  readonly placement: "seededShuffle";
+}
+
+export interface RosterPositionConfig {
+  readonly target: number;
+  readonly max: number;
+}
+
+export const ROSTER_UNITS = ["offense", "defense", "specialTeams"] as const;
+export type RosterUnit = (typeof ROSTER_UNITS)[number];
+
+/**
+ * data/franchise/roster.json (size cited, rest designed). Position minimums are not stored: they
+ * are the engine's slot needs (sim: slotNeeds), so the two cannot drift.
+ */
+export interface RosterConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  readonly rosterSize: number;
+  readonly positions: Readonly<Record<Position, RosterPositionConfig>>;
+  /** The positions each unit average is taken over. */
+  readonly units: Readonly<Record<RosterUnit, readonly Position[]>>;
+}
+
+/** How one rating at one position moves off the engine's curve: round(m + scale x (x - m) + offset), with m the engine's league mean. */
+export interface PoolAdjust {
+  readonly scale: number;
+  readonly offset: number;
+}
+
+/** data/franchise/pool.json (designed, tuned on simulated leagues). */
+export interface PoolConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Pool size per position is ceil(teams x target x (1 + surplus)). */
+  readonly surplus: number;
+  /** Only ratings the position's overall weights name. Any other rating is the plain curve draw. */
+  readonly adjust: Readonly<Record<Position, Readonly<Record<string, PoolAdjust>>>>;
+  /** The lowest adjusted rating. */
+  readonly floor: number;
+  /** The franchise's own standout centering, used by franchiseKit in place of data/engine/standouts.json's. */
+  readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
+  /** Full names are unique within a pool: a repeat is redrawn up to `maxRedraws` times, then the next free pair is taken. */
+  readonly names: { readonly unique: true; readonly maxRedraws: number };
+  /** Where adjust and standoutCentering came from (scripts/franchise/tune-pool.ts). Nothing reads it. */
+  readonly tuning: {
+    readonly date: string;
+    readonly command: string;
+    readonly firstSeed: number;
+    readonly leagues: number;
+    readonly passes: number;
+    /** The largest gap left over the weighted ratings, in points and as a share of quick play's SD. */
+    readonly worstMean: number;
+    readonly worstSd: number;
+    /** The draft-ai.json and roster.json the drafts ran with: a change to either needs a re-tune. */
+    readonly draftAiSha256: string;
+    readonly rosterSha256: string;
+    readonly note?: string | undefined;
+  };
+}
+
+/**
+ * Pool size at a position: ceil(teams x target x (1 + surplus)), never under teams x minimum.
+ * The small epsilon keeps a product that is a whole number in exact arithmetic from rounding up.
+ */
+export function poolCount(teams: number, target: number, min: number, surplus: number): number {
+  return Math.max(teams * min, Math.ceil(teams * target * (1 + surplus) - 1e-9));
+}
+
+/** A named way an AI team drafts. */
+export interface DraftStyle {
+  /** How often a team draws it, against the other styles' weights. */
+  readonly weight: number;
+  /** Multiplies positionValue, 1 for a position not listed. */
+  readonly value?: Readonly<Partial<Record<Position, number>>> | undefined;
+  /** Multiplies the need bonus, 1 when absent. */
+  readonly need?: number | undefined;
+}
+
+/** data/franchise/draft-ai.json (designed). */
+export interface DraftAiConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Score per point of overall, by position. */
+  readonly positionValue: Readonly<Record<Position, number>>;
+  /**
+   * Optional, by position: what a player's overall is worth, as points (overall, value) from 0 to 99
+   * joined by straight lines. A listed position's value is the curve at his overall in place of
+   * positionValue x overall; positionValue still scales the misreading.
+   */
+  readonly valueCurve?: Readonly<Partial<Record<Position, readonly (readonly [number, number])[]>>> | undefined;
+  /** The need bonus, in score points, for a pick at a position holding 0, 1, 2 ... players: one per slot up to the target, never rising. 0 from the target on. */
+  readonly slotNeed: Readonly<Record<Position, readonly number[]>>;
+  /** Each AI team's evaluation error SD, in points of overall, is drawn uniformly from this range. */
+  readonly evaluation: { readonly errorSdMin: number; readonly errorSdMax: number };
+  readonly styles: Readonly<Record<string, DraftStyle>>;
+  /** The profile the user's auto-pick and auto-draft use. */
+  readonly autoPick: { readonly style: string; readonly errorSd: number };
+}
+
+/**
+ * How one team drafts, the same for the whole draft. A pure function of the franchise seed and the
+ * team, never stored in the state.
+ */
+export interface DraftProfile {
+  /** The franchise seed and the team's place in league order: what its misreadings are drawn from. */
+  readonly seed: number;
+  readonly team: number;
+  /** A style name from draft-ai.json. */
+  readonly style: string;
+  /** Its misreading of a player's overall is this times a normal draw, fixed per player. */
+  readonly errorSd: number;
+}
+
+/**
+ * A rotation table row: entry d is the division (an index into league.json `divisions`) that
+ * division d plays. Four divisions per conference.
+ */
+export type DivisionRotation = readonly [number, number, number, number];
+
+/** data/franchise/schedule.json (counts and bye window cited, tables and limits designed). */
+export interface ScheduleConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Weeks in the regular season: games per team plus the one bye. */
+  readonly weeks: number;
+  readonly gamesPerTeam: number;
+  /** Byes fall in weeks firstWeek to lastWeek. At most maxPerWeek teams rest in one week (an even number). */
+  readonly byes: { readonly firstWeek: number; readonly lastWeek: number; readonly maxPerWeek: number };
+  readonly rotations: {
+    /** By season index mod 3: the other division of its own conference each division plays (a pairing). */
+    readonly conference: readonly DivisionRotation[];
+    /** By season index mod 4: the division of the second conference each first-conference division plays. */
+    readonly otherConference: readonly DivisionRotation[];
+    /** By season index mod 4: the second-conference division whose same-place team each first-conference division meets in the extra game. Never the otherConference one. */
+    readonly extra: readonly DivisionRotation[];
+  };
+  /** By season index mod its length: the conference (an index into league.json `conferences`) that hosts every extra game. */
+  readonly extraGameHost: readonly number[];
+  /** The seeded week search gives up after this many attempts and returns `noSchedule`. */
+  readonly solver: { readonly maxAttempts: number };
+}
+
+/** Rule 1 to 5 of the schedule formula: division, conference rotation, other-conference rotation, same place, extra game. */
+export type ScheduleKind = "division" | "conferenceRotation" | "otherConferenceRotation" | "samePlace" | "extra";
+
+export interface ScheduledGame {
+  /** `<away>@<home>`, unique within a season. */
+  readonly id: string;
+  /** 1-based. */
+  readonly week: number;
+  readonly home: TeamId;
+  readonly away: TeamId;
+  readonly kind: ScheduleKind;
+}
+
+/** Last season's place in its division per team, 1 to teamsPerDivision. */
+export type PriorRanks = Readonly<Record<TeamId, number>>;
+
+/** Position -> rating -> weight. One home: data/ui/templates.json `overallWeights`, read by the app and the sim. */
+export type OverallWeights = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+/**
+ * data/franchise/trade-ai.json (the deadline cited, the rest designed). A player's value to a team is
+ * positionWeight x the curve at his overall x the need factor: `need.starter` when he is one of the
+ * team's projected starters at his position on the roster he is valued on, `need.bench` when not.
+ */
+export interface TradeAiConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Players per side at most; both sides send the same number. */
+  readonly maxPerSide: number;
+  readonly positionWeight: Readonly<Record<Position, number>>;
+  /** Points (overall, value) from 0 to 99 joined by straight lines, value never falling and slopes never falling (convex). */
+  readonly valueCurve: readonly (readonly [number, number])[];
+  readonly need: {
+    readonly starter: number;
+    readonly bench: number;
+    /** The most the mean overall of the AI team's projected starters at one position may fall in a trade it accepts. */
+    readonly maxStarterDrop: number;
+  };
+  /** What the AI team gets must beat what it gives by at least this, in value points. */
+  readonly requiredMargin: number;
+  /** Trading closes for good when the first game of week afterWeek + 1 is final. */
+  readonly tradeDeadline: { readonly afterWeek: number; readonly source: string };
+}
+
+/** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
+export interface FranchiseData {
+  readonly game: GameData;
+  readonly league: FranchiseLeagueConfig;
+  readonly roster: RosterConfig;
+  readonly pool: PoolConfig;
+  readonly draftAi: DraftAiConfig;
+  readonly schedule: ScheduleConfig;
+  readonly overallWeights: OverallWeights;
+  readonly playoffs: PlayoffsConfig;
+  readonly tradeAi: TradeAiConfig;
+}
+
+// ---------------------------------------------------------------- state (plain JSON)
+
+/** "T00", "T01", ... in league order: conference, then division, then place in the division. */
+export type TeamId = string;
+
+export interface FranchiseTeam {
+  readonly id: TeamId;
+  readonly place: string;
+  readonly nickname: string;
+  /** A conference id from league.json. */
+  readonly conference: string;
+  /** A division name from league.json. */
+  readonly division: string;
+}
+
+/** A pool player: no team and no number. Ids ("P0001", ...) never change when he moves. */
+export interface PoolPlayer {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Position;
+  /** Integers 0 to 99. */
+  readonly ratings: Readonly<Record<BaseRating, number>>;
+  /** The position's skills (POSITION_SKILLS), integers 0 to 99. */
+  readonly skills: Readonly<Record<string, number>>;
+}
+
+export type PickedBy = "user" | "auto" | "ai";
+
+export interface DraftPick {
+  /** 1-based. The slot it used is `slots[overallPick - 1]`. */
+  readonly overallPick: number;
+  readonly playerId: string;
+  readonly by: PickedBy;
+}
+
+export interface DraftState {
+  /** The owner of every pick, in order, built from the snake rule. */
+  readonly slots: readonly TeamId[];
+  readonly picks: readonly DraftPick[];
+  /** While on, every user pick is made by the auto-pick policy. */
+  readonly autoDraft: boolean;
+  /** Pool players the user has marked, in the order marked. A drafted one stays in the list. */
+  readonly targets: readonly string[];
+}
+
+export const FRANCHISE_PHASES = ["draft", "regularSeason", "playoffs", "complete"] as const;
+export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
+
+export interface FranchiseSettings {
+  readonly userTeam: TeamId;
+  /** The round 1 slot the user chose (1-based), or null for a seeded slot. */
+  readonly draftSlot: number | null;
+  /** Standout plays on or off, for every game of the franchise alike (E6). franchiseKit reads it. */
+  readonly standouts: boolean;
+  /** Close calls (challenges and reviews) on or off, for every game alike. franchiseKit reads it. */
+  readonly closeCalls: boolean;
+  /** The M3 playbook switch. Off for a franchise created before M3 exists; nothing reads it yet. */
+  readonly playbook: boolean;
+  /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
+  readonly coachStyles: boolean;
+}
+
+/**
+ * The build a save was written under: the single-game data hash (every data file the game reads,
+ * data/ui included), the hash of the franchise files (data/franchise and the overall weights), and
+ * the sim and shared code hash. Only the user's game in progress is tied to it (milestone H, H4).
+ */
+export interface FranchiseBuild {
+  readonly dataHash: string;
+  readonly franchiseDataHash: string;
+  readonly codeHash: string;
+}
+
+/** The whole franchise. Plain JSON, and the save (milestone H). Satisfies StandingsSource. */
+export interface FranchiseState {
+  readonly schemaVersion: number;
+  readonly seed: number;
+  readonly settings: FranchiseSettings;
+  readonly phase: FranchisePhase;
+  readonly teams: readonly FranchiseTeam[];
+  /** Every pool player, drafted or not. */
+  readonly players: readonly PoolPlayer[];
+  /** Team -> player ids, in the order they joined. */
+  readonly rosters: Readonly<Record<TeamId, readonly string[]>>;
+  /** Player id -> jersey number, assigned when the draft ends. */
+  readonly numbers: Readonly<Record<string, number>>;
+  readonly draft: DraftState;
+  readonly season: SeasonState;
+  /** Accepted trades, in the order made (milestone G). */
+  readonly trades: readonly TradeRecord[];
+  /**
+   * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
+   * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
+   * abandoned. While it is set, trading answers `gameInProgress`. Absent or null: no game in progress.
+   */
+  readonly userGameInProgress?: UserGameInProgress | null;
+  /** The build the franchise was created under, for information. */
+  readonly createdWith?: FranchiseBuild;
+  /**
+   * The build of the last save (the worker sets it on every `save`; Joseph, 2026-11-29). Loading runs
+   * the rule-dependent checks as refusals only when this build, or `createdWith` when absent, is the
+   * current one; under any other build their mismatches are warnings (H4).
+   */
+  readonly lastBuild?: FranchiseBuild;
+}
+
+export interface UserGameInProgress {
+  /** The scheduled or playoff game's id: the user's game in the open week or round. */
+  readonly gameId: string;
+  /** The step-wise session's answer log so far (loop/session.ts `inputs`). */
+  readonly log: readonly DecisionAnswer[];
+  /** The build the log was played under. Under any other build the game restarts from kickoff (H4). */
+  readonly build: FranchiseBuild;
+}
+
+/**
+ * What loading a save did with the user's game in progress (H4): `none` there was none; `kept` its
+ * log was written under this build and resumes where it stopped; `restarted` it was written under
+ * another build, so its log was dropped and the game starts again from kickoff.
+ */
+export type UserGameOnLoad = "none" | "kept" | "restarted";
+
+/**
+ * A load check that depends on tunable data or rules (H4): the bracket's pairings and hosts as this
+ * build's standings and playoffs.json give them, the schedule against this build's schedule.json,
+ * position limits from roster.json, jersey-number ranges from the rule set.
+ */
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers";
+
+/** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
+export interface FranchiseLoadWarning {
+  readonly check: FranchiseLoadCheck;
+  readonly reason: string;
+}
+
+export interface FranchiseLoad {
+  readonly state: FranchiseState;
+  readonly userGame: UserGameOnLoad;
+  /** Empty under the build the save was written with: there a failed rule check refuses the save as damaged. */
+  readonly warnings: readonly FranchiseLoadWarning[];
+}
+
+export interface CreateFranchiseOptions {
+  readonly seed: number;
+  readonly userTeam: TeamId;
+  /** 1-based round 1 slot, or "random" (the default) for a seeded one. */
+  readonly draftSlot?: number | "random";
+  /** Standout plays for the whole franchise. Default false. */
+  readonly standouts?: boolean;
+  /** Close calls for the whole franchise. Default false. */
+  readonly closeCalls?: boolean;
+}
+
+// ---------------------------------------------------------------- typed errors (Locked 8)
+
+/** The legal-pick rules, in the order they are named. completionExists: after the pick every team can still fill its owned slots from the pool inside its limits. */
+export type DraftRule = "positionMax" | "minimumsReachable" | "poolCoversMinimums" | "completionExists";
+
+export type FranchiseError =
+  | ScheduleError
+  | { readonly code: "badSeed"; readonly seed: unknown }
+  | { readonly code: "unknownTeam"; readonly teamId: string }
+  | { readonly code: "badDraftSlot"; readonly slot: unknown; readonly teams: number }
+  | { readonly code: "notDraftPhase"; readonly phase: FranchisePhase }
+  | { readonly code: "draftComplete" }
+  | { readonly code: "notOnClock"; readonly onClock: TeamId; readonly userTeam: TeamId }
+  | { readonly code: "unknownPlayer"; readonly playerId: string }
+  | { readonly code: "alreadyDrafted"; readonly playerId: string }
+  | { readonly code: "illegalPick"; readonly playerId: string; readonly position: Position; readonly rule: DraftRule }
+  | { readonly code: "noLegalPick"; readonly teamId: TeamId; readonly overallPick: number }
+  | { readonly code: "noJerseyNumber"; readonly teamId: TeamId; readonly playerId: string; readonly position: Position }
+  | { readonly code: "badLimit"; readonly maxPicks: unknown }
+  | { readonly code: "badThrough"; readonly through: unknown }
+  /** The draft as saved cannot end with every roster legal under this data (a changed roster.json): the rule that can't be met, by whom and where. */
+  | { readonly code: "draftCannotFinish"; readonly rule: DraftRule; readonly teamId: TeamId | null; readonly position: Position | null }
+  /** A stored result standings cannot count: a team not in the league, a team playing itself, a score or touchdown count that is not a whole number 0 or more, a week under 1, or a game id used twice. */
+  | { readonly code: "badResult"; readonly gameId: string; readonly reason: "unknownTeam" | "sameTeam" | "badScore" | "badWeek" | "duplicateGame" }
+  /** Season play (milestone E) needs the regular season. */
+  | { readonly code: "notRegularSeason"; readonly phase: FranchisePhase }
+  | { readonly code: "unknownGame"; readonly gameId: string }
+  | { readonly code: "gameFinal"; readonly gameId: string }
+  /** Only the open week's games can be played: the lowest week with a game not yet final. */
+  | { readonly code: "weekNotOpen"; readonly gameId: string; readonly week: number; readonly openWeek: number | null }
+  /** The user's team has no game left to play in the open week (its bye). */
+  | { readonly code: "noUserGame"; readonly week: number | null }
+  /** A record handed to completeUserGame that does not finish the user's scheduled game. scoreMismatch: its final score is not the score its own events reach. tied: a postseason record that ends level. */
+  | { readonly code: "badRecord"; readonly gameId: string; readonly reason: "notFinal" | "wrongSeed" | "wrongTeams" | "wrongGameType" | "scoreMismatch" | "tied" }
+  /** The phase is the regular season but the season has no schedule (a league the schedule formula does not cover). */
+  | { readonly code: "noSeasonSchedule"; readonly seasonIndex: number }
+  /** simTo's week: a whole number from 1 to the season's weeks plus one (plus one: through the last week). */
+  | { readonly code: "badWeek"; readonly week: unknown; readonly weeks: number }
+  /** Postseason play (milestone F) needs the playoffs phase. */
+  | { readonly code: "notPlayoffs"; readonly phase: FranchisePhase }
+  /** Only the open round's games can be played: the lowest round with a game not yet final. */
+  | { readonly code: "roundNotOpen"; readonly gameId: string; readonly round: number; readonly openRound: number | null }
+  /** simPlayoffsTo's round: a whole number from 1 to the rounds plus one (plus one: through the title game). */
+  | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number }
+  /** Milestone H: a save that parsed but does not hang together (a roster naming an unknown player, a result for no scheduled game, a game in progress that is not the user's open game). */
+  | { readonly code: "badSave"; readonly reason: string };
+
+export type ScheduleError =
+  | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }
+  /** The teams do not fill the league shape the schedule tables are for (two conferences of four divisions, an even number of teams in each). */
+  | { readonly code: "badLeagueStructure"; readonly reason: string }
+  /** A division's prior ranks are not 1 to teamsPerDivision, each once. */
+  | { readonly code: "badPriorRanks"; readonly conference: string; readonly division: string }
+  /** The seeded week search found no valid placement within solver.maxAttempts. */
+  | { readonly code: "noSchedule"; readonly seasonIndex: number; readonly attempts: number };
+
+export type FranchiseErrorCode = FranchiseError["code"];
+
+export type FranchiseResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: FranchiseError };
+
+// ---------------------------------------------------------------- team views
+
+export interface PlayerView {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Position;
+  /** Null until numbers are assigned at the end of the draft. */
+  readonly number: number | null;
+  readonly overall: number;
+  readonly ratings: Readonly<Record<BaseRating, number>>;
+  readonly skills: Readonly<Record<string, number>>;
+}
+
+export interface PositionSummary {
+  readonly position: Position;
+  /** Depth order: overall descending, ties by id. The first `min` are the projected starters. */
+  readonly players: readonly PlayerView[];
+  readonly count: number;
+  readonly min: number;
+  readonly target: number;
+  readonly max: number;
+  readonly neededToStart: number;
+  readonly neededToTarget: number;
+  /** Mean overall of the projected starters, one decimal. Null when the position is empty. */
+  readonly startersAverage: number | null;
+}
+
+export const TEAM_AVERAGES = ["offense", "defense", "specialTeams", "team", "roster"] as const;
+/** The three units and `team` are over projected starters; `roster` is over every rostered player. */
+export type TeamAverage = (typeof TEAM_AVERAGES)[number];
+
+export interface TeamSummary {
+  readonly teamId: TeamId;
+  readonly playerCount: number;
+  readonly positions: Readonly<Record<Position, PositionSummary>>;
+  /** One decimal each, null when no player counts toward it. */
+  readonly averages: Readonly<Record<TeamAverage, number | null>>;
+  /**
+   * Rank among all teams on each average, 1 is best. Teams level on the one-decimal average share
+   * a rank and the next rank is skipped (1, 2, 2, 4). Null when the average is null.
+   */
+  readonly ranks: Readonly<Record<TeamAverage, number | null>>;
+}
+
+// ---------------------------------------------------------------- draft views
+
+export type DraftUse = "starter" | "depth" | "extra";
+
+/** What a pick at one position would mean for one team right now. Every player at the position shares it. */
+export interface DraftPositionRule {
+  readonly position: Position;
+  readonly count: number;
+  readonly min: number;
+  readonly target: number;
+  readonly max: number;
+  /** starter: he takes an open starting slot (count < min). depth: min <= count < target. extra: count >= target. */
+  readonly use: DraftUse;
+  readonly legal: boolean;
+  /** The first rule that blocks the pick, or null when legal. */
+  readonly blockedBy: DraftRule | null;
+  /** Pool players left at the position. */
+  readonly available: number;
+}
+
+export interface DraftTeamBoard {
+  readonly teamId: TeamId;
+  readonly picksMade: number;
+  readonly picksLeft: number;
+  readonly positions: Readonly<Record<Position, DraftPositionRule>>;
+  /** Positions still short of their minimum, with how many each, in position order. */
+  readonly mustFill: readonly { readonly position: Position; readonly count: number }[];
+  /** Starting slots still open, over all positions. */
+  readonly requiredLeft: number;
+  /** True when every pick left has to fill a starting slot (picks left equal required slots left, above zero). */
+  readonly everyPickMustFill: boolean;
+}
+
+export interface AvailablePlayer extends PoolPlayer {
+  readonly overall: number;
+  /** 1-based rank among available players at his position, by overall then id. */
+  readonly positionRank: number;
+  /** For the team on the clock (false and null once the draft is over). */
+  readonly legal: boolean;
+  readonly blockedBy: DraftRule | null;
+  /** For the user's team, whoever is on the clock. */
+  readonly use: DraftUse;
+  /** The place he would take in the user's team's depth order at his position (overall descending, ties by id), 1 for first. */
+  readonly depthRank: number;
+}
+
+export interface DraftPickEntry {
+  readonly overallPick: number;
+  readonly round: number;
+  readonly pickInRound: number;
+  readonly teamId: TeamId;
+  readonly playerId: string;
+  readonly name: string;
+  readonly position: Position;
+  readonly overall: number;
+  readonly by: PickedBy;
+}
+
+export interface DraftNextPick {
+  readonly overallPick: number;
+  readonly round: number;
+  readonly pickInRound: number;
+  /** Picks from the current one: 1 means the user picks again straight after (a snake turn). */
+  readonly picksAway: number;
+  /** The user is on the clock now and also owns the very next pick. */
+  readonly backToBack: boolean;
+}
+
+interface DraftViewCommon {
+  readonly seed: number;
+  readonly rounds: number;
+  readonly totalPicks: number;
+  readonly userTeam: TeamId;
+  /** Picks until the user's next turn: 0 on the clock, null when the user has no pick left. */
+  readonly picksUntilUser: number | null;
+  /** The user's next pick after the current one, or null when there is none. */
+  readonly userNextPick: DraftNextPick | null;
+  readonly userPicksMade: number;
+  readonly userPicksTotal: number;
+  readonly autoDraft: boolean;
+  readonly slots: readonly TeamId[];
+  /** Every pick so far, in order: entry i is overall pick i + 1, so "since pick n" is `picks.slice(n)`. */
+  readonly picks: readonly DraftPickEntry[];
+  /** Board order: overall descending, ties by id. A total order, so ranks never flicker. */
+  readonly available: readonly AvailablePlayer[];
+  readonly availableCount: number;
+  /** Ids of the players the team on the clock may take, in board order. */
+  readonly legal: readonly string[];
+  /** The user's team: what each position would mean for it now, what it must still fill, and its targets. */
+  readonly user: DraftTeamBoard & {
+    /** Every player the user has marked, in the order marked, drafted ones included. */
+    readonly targets: readonly string[];
+    /** The ones no team has drafted. */
+    readonly targetsAvailable: readonly string[];
+  };
+  readonly summaries: readonly TeamSummary[];
+}
+
+export interface DraftOpenView extends DraftViewCommon {
+  readonly done: false;
+  readonly overallPick: number;
+  readonly round: number;
+  readonly pickInRound: number;
+  readonly onClockTeam: TeamId;
+  readonly userOnClock: boolean;
+  readonly onClock: DraftTeamBoard;
+}
+
+export interface DraftDoneView extends DraftViewCommon {
+  readonly done: true;
+  readonly overallPick: null;
+  readonly round: null;
+  readonly pickInRound: null;
+  readonly onClockTeam: null;
+  readonly userOnClock: false;
+  readonly onClock: null;
+}
+
+export type DraftView = DraftOpenView | DraftDoneView;
+
+/**
+ * B7: what the AI policy reads besides its own profile, a narrowing of the open draft view
+ * (DraftOpenView is assignable to it). `available` must be in board order.
+ */
+export interface DraftAiInput {
+  readonly available: readonly Pick<AvailablePlayer, "id" | "position" | "overall">[];
+  readonly onClock: { readonly positions: Readonly<Record<Position, Pick<DraftPositionRule, "count" | "use" | "legal">>> };
+}
+
+/** The parts of the AI score for the player chosen. */
+export interface DraftChoice {
+  readonly playerId: string;
+  readonly position: Position;
+  readonly overall: number;
+  /** Position value x the style's value x overall. */
+  readonly value: number;
+  /** The need bonus that applied, the style's need x slotNeed (0 at or past the target). */
+  readonly need: number;
+  /** Position value x the style's value x the team's misreading of him. */
+  readonly noise: number;
+  readonly score: number;
+  readonly use: DraftUse;
+  /** Whether he is the highest overall among the legal players at his position (ties by id). */
+  readonly bestAtPosition: boolean;
+}
+
+export type AutoPickReason = "target" | "needStarter" | "needDepth" | "bestAvailable";
+
+/** What the user's auto-pick would take, and why, from the factors the pick used only. */
+export interface AutoPickPreview extends DraftChoice {
+  readonly name: string;
+  /** Whether the user is on the clock now. When not, this is the pick as the board stands, at the user's next pick number. */
+  readonly userOnClock: boolean;
+  readonly overallPick: number;
+  /** target: a marked player the roster can use. needStarter, needDepth: the need bonus applied. bestAvailable: it did not. */
+  readonly reason: AutoPickReason;
+  readonly count: number;
+  readonly min: number;
+  readonly target: number;
+  readonly neededToStart: number;
+  readonly neededToTarget: number;
+}
+
+export interface LegalPicks {
+  readonly teamId: TeamId;
+  readonly positions: Readonly<Record<Position, DraftPositionRule>>;
+  /** Board order. */
+  readonly legal: readonly string[];
+  readonly blocked: readonly { readonly playerId: string; readonly position: Position; readonly rule: DraftRule }[];
+}
+
+// ---------------------------------------------------------------- standings and tiebreakers (milestone D)
+
+/**
+ * One step of a tiebreaker list (data/franchise/playoffs.json). `name` is what a standing reports
+ * as the step that decided, unique within its list. Every value is the tied clubs' own figure, the
+ * best one advances (NFL Tiebreaking Procedures, docs/RULES.md).
+ */
+export type TiebreakStep =
+  /** Games among the tied clubs. Without `sweep`, the best percentage in them, skipped unless every club has played one. With `sweep`, applies only when one club beat each of the others (it advances) or lost to each of the others (it drops out). */
+  | { readonly name: string; readonly rule: "headToHead"; readonly sweep: boolean }
+  /** Percentage in division or conference games, skipped unless every club has played one. */
+  | { readonly name: string; readonly rule: "record"; readonly games: "division" | "conference" }
+  /** Percentage in games against opponents every tied club has played (the tied clubs themselves excluded), skipped unless every club has at least max(1, minGames) of them. */
+  | { readonly name: string; readonly rule: "commonGames"; readonly minGames: number }
+  /** Combined percentage of the clubs it beat, one entry per game won; 0 with no win. */
+  | { readonly name: string; readonly rule: "strengthOfVictory" }
+  /** Combined percentage of its opponents, one entry per game played; 0 with no game. */
+  | { readonly name: string; readonly rule: "strengthOfSchedule" }
+  /** Rank in points scored plus rank in points allowed, among the conference's or the league's clubs; the lowest total is best. */
+  | { readonly name: string; readonly rule: "combinedRank"; readonly among: "conference" | "league" }
+  /** Points for minus points against, in common games (no minimum), conference games or all games. */
+  | { readonly name: string; readonly rule: "netPoints"; readonly games: "common" | "conference" | "all" }
+  /** Touchdowns for minus touchdowns against, all games. */
+  | { readonly name: string; readonly rule: "netTouchdowns" }
+  /** One seeded draw among the tied clubs. Always the last step, so every list ends with one club. */
+  | { readonly name: string; readonly rule: "coinToss" };
+
+export type TiebreakRule = TiebreakStep["rule"];
+
+export interface TiebreakLists {
+  readonly twoClubs: readonly TiebreakStep[];
+  readonly threeOrMore: readonly TiebreakStep[];
+}
+
+/** The two procedures: `division` ranks clubs of one division, `wildCard` ranks clubs of one conference (division winners for seeds, the rest for wild cards). */
+export type TiebreakKind = "division" | "wildCard";
+
+/**
+ * One conference round of the playoffs (milestone F). `fixed`: the listed seed pairs meet, and a
+ * seed in no pair has a bye. `reseed`: the best remaining seed meets the lowest, the next best the
+ * next lowest, and so on. In both the higher seed (the lower number) hosts.
+ */
+export type PlayoffRound =
+  | { readonly name: string; readonly pairing: "fixed"; readonly pairs: readonly (readonly [number, number])[]; readonly host: "higherSeed" }
+  | { readonly name: string; readonly pairing: "reseed"; readonly host: "higherSeed" };
+
+/** The title game: the conference champions meet. Its name is league.json `titleGame`. */
+export interface TitleGameConfig {
+  /** By season index mod its length: the conference (an index into league.json `conferences`) whose champion is listed as home. */
+  readonly listedHome: readonly number[];
+  /** No home-field edge for either team: the game is played with home field zeroed. */
+  readonly neutralSite: boolean;
+}
+
+/** data/franchise/playoffs.json (cited). Milestone D reads the seeds per conference and the step lists; F the rounds and the title game. */
+export interface PlayoffsConfig {
+  readonly schemaVersion: number;
+  readonly cited: true;
+  /** Playoff seeds per conference: the division winners first, then the best other records. */
+  readonly seedsPerConference: number;
+  readonly tiebreakers: Readonly<Record<TiebreakKind, TiebreakLists>>;
+  /** The conference rounds, in order; the last leaves one champion per conference. */
+  readonly rounds: readonly PlayoffRound[];
+  readonly title: TitleGameConfig;
+}
+
+export interface GameScore {
+  readonly home: number;
+  readonly away: number;
+}
+
+/**
+ * A final regular-season game, as standings read it: the schedule's id, week and teams, and the
+ * stored score and touchdown counts. Milestone E stores these fields per game under these names
+ * and adds the seed, the overtime flag, who played it, both TeamBox and the record's digest.
+ */
+export interface GameResult {
+  readonly gameId: string;
+  /** 1-based. */
+  readonly week: number;
+  readonly home: TeamId;
+  readonly away: TeamId;
+  readonly score: GameScore;
+  readonly touchdowns: GameScore;
+}
+
+/**
+ * One team's box score as stored per game: the fields of the sim's `TeamBox` (packages/sim/src/loop/box.ts),
+ * which shared cannot import. packages/sim/src/franchise/games.ts checks at compile time that the two
+ * have the same keys and that a TeamBox is one of these.
+ */
+export interface StoredTeamBox {
+  readonly points: number;
+  readonly byPeriod: readonly number[];
+  readonly firstDowns: number;
+  readonly rushAttempts: number;
+  readonly rushYards: number;
+  readonly passAttempts: number;
+  readonly completions: number;
+  readonly passYards: number;
+  readonly sacks: number;
+  readonly sackYards: number;
+  readonly interceptions: number;
+  readonly fumblesLost: number;
+  readonly penalties: number;
+  readonly penaltyYards: number;
+  readonly thirdDownAttempts: number;
+  readonly thirdDownConversions: number;
+  readonly fourthDownAttempts: number;
+  readonly fourthDownConversions: number;
+  readonly fourthDownGo: number;
+  readonly possessionSeconds: number;
+  readonly punts: number;
+  readonly fieldGoalAttempts: number;
+  readonly fieldGoalsMade: number;
+  readonly timeouts: number;
+  readonly twoPointTries: number;
+  readonly onsideKicks: number;
+  readonly scrimmagePlays: number;
+}
+
+/** user: played through the step-wise session and handed in with completeUserGame. sim: played headless. */
+export type PlayedBy = "user" | "sim";
+
+/**
+ * A final regular-season game as the franchise stores it (milestone E): what standings read, plus
+ * the game's seed, the overtime flag, who played it, both teams' box score and a digest of the
+ * record. No player lines and no event log.
+ */
+export interface SeasonResult extends GameResult {
+  readonly seed: number;
+  readonly overtime: boolean;
+  readonly playedBy: PlayedBy;
+  readonly box: { readonly home: StoredTeamBox; readonly away: StoredTeamBox };
+  /** 16 hex digits: a 64-bit hash of the record's JSON (designed, not cryptographic). */
+  readonly digest: string;
+}
+
+/** The season in the state. Game seeds, the open week and standings are derived, never stored. */
+export interface SeasonState {
+  readonly index: number;
+  /** Last season's division places (firstSeasonRanks for a new franchise). */
+  readonly priorRanks: PriorRanks;
+  /** Empty until the draft ends, then the regular-season schedule in week order. */
+  readonly schedule: readonly ScheduledGame[];
+  /** Final games, in schedule order whatever order they were played in. */
+  readonly results: readonly SeasonResult[];
+  /** The postseason (milestone F): empty until the regular season is final. */
+  readonly playoffs: PlayoffState;
+}
+
+/** A postseason game, created when the round before it is final (round 1 when the regular season is). */
+export interface PlayoffGame {
+  /** `post<round>:<away>@<home>`, never a regular-season id. */
+  readonly id: string;
+  /** The schedule's weeks plus the round. */
+  readonly week: number;
+  /** 1-based; the round after the conference rounds is the title game. */
+  readonly round: number;
+  /** The conference, or null for the title game. */
+  readonly conference: string | null;
+  /** The higher seed, or in the title game the listed home team. */
+  readonly home: TeamId;
+  readonly away: TeamId;
+}
+
+export interface PlayoffState {
+  /** In round order, then the bracket's order within a round. */
+  readonly games: readonly PlayoffGame[];
+  /** Final postseason games, in `games` order whatever order they were played in. Never counted in standings. */
+  readonly results: readonly SeasonResult[];
+}
+
+/** What standings are a pure function of. FranchiseState satisfies it. */
+export interface StandingsSource {
+  readonly seed: number;
+  readonly teams: readonly FranchiseTeam[];
+  readonly season: { readonly index: number; readonly results: readonly GameResult[] };
+}
+
+export interface WinLossTie {
+  readonly wins: number;
+  readonly losses: number;
+  readonly ties: number;
+}
+
+export interface Streak {
+  readonly kind: "W" | "L" | "T";
+  readonly length: number;
+}
+
+/**
+ * How a club got its place over the clubs level with it on percentage: `record` when none was level,
+ * else the list and step that separated it. The last club of a tied group shares the step that
+ * placed the club just above it.
+ */
+export type PlaceReason = { readonly by: "record" } | { readonly by: "tiebreak"; readonly kind: TiebreakKind; readonly clubs: keyof TiebreakLists; readonly step: string; readonly rule: TiebreakRule };
+
+export interface TeamStanding extends WinLossTie {
+  readonly teamId: TeamId;
+  readonly conference: string;
+  readonly division: string;
+  readonly games: number;
+  /** (wins + ties / 2) / games, a tie counting as half a win and half a loss. 0 with no game. */
+  readonly pct: number;
+  readonly pointsFor: number;
+  readonly pointsAgainst: number;
+  readonly netPoints: number;
+  readonly touchdownsFor: number;
+  readonly touchdownsAgainst: number;
+  readonly divisionRecord: WinLossTie;
+  readonly conferenceRecord: WinLossTie;
+  /** ((leader wins - wins) + (losses - leader losses)) / 2, against the club first in its division order. 0 for the leader. */
+  readonly gamesBack: number;
+  /** The current run of one result, in week order. Null with no game. */
+  readonly streak: Streak | null;
+}
+
+export interface Placed {
+  readonly teamId: TeamId;
+  /** 1-based. */
+  readonly place: number;
+  readonly decidedBy: PlaceReason;
+}
+
+export interface DivisionStanding {
+  readonly conference: string;
+  readonly division: string;
+  readonly order: readonly Placed[];
+}
+
+export interface PlayoffSeed {
+  readonly seed: number;
+  readonly teamId: TeamId;
+  readonly divisionWinner: boolean;
+  readonly decidedBy: PlaceReason;
+}
+
+export interface ConferenceStanding {
+  readonly conference: string;
+  /** Division winners ranked by the wild-card steps, then every other club ranked by them. */
+  readonly order: readonly Placed[];
+  /** The first `seedsPerConference` of `order`. */
+  readonly seeds: readonly PlayoffSeed[];
+}
+
+export interface Standings {
+  readonly season: number;
+  readonly gamesCounted: number;
+  /** By team id, which is league order. */
+  readonly teams: readonly TeamStanding[];
+  /** League order of conferences and divisions. */
+  readonly divisions: readonly DivisionStanding[];
+  readonly conferences: readonly ConferenceStanding[];
+}
+
+// ---------------------------------------------------------------- bracket (milestone F)
+
+export interface BracketSlot {
+  readonly teamId: TeamId;
+  /** The seed in its conference. */
+  readonly seed: number;
+}
+
+export interface BracketGame {
+  /** The game's id once both teams are known (the game exists in the state once its round is open). */
+  readonly gameId: string | null;
+  /** Null for the title game. */
+  readonly conference: string | null;
+  /** The host (the higher seed), or the listed home team in the title game. Null until known. */
+  readonly home: BracketSlot | null;
+  readonly away: BracketSlot | null;
+  /** No home-field edge: the title game when playoffs.json says so. */
+  readonly neutralSite: boolean;
+  /** From the stored result. */
+  readonly result: { readonly score: GameScore; readonly winner: TeamId; readonly overtime: boolean } | null;
+}
+
+export interface BracketRound {
+  readonly round: number;
+  readonly name: string;
+  readonly week: number;
+  readonly games: readonly BracketGame[];
+  /** Teams that skip this round (seed 1 in the first round). */
+  readonly byes: readonly (BracketSlot & { readonly conference: string })[];
+}
+
+export interface Bracket {
+  readonly season: number;
+  /** True before the regular season is final: the field is the current seeds and can still change. */
+  readonly provisional: boolean;
+  /** Each conference's seeds, as standings gives them. */
+  readonly seeds: readonly { readonly conference: string; readonly seeds: readonly PlayoffSeed[] }[];
+  /** Every round, finished and coming, the title game last. */
+  readonly rounds: readonly BracketRound[];
+  /** The title game's winner, once it is final. */
+  readonly champion: TeamId | null;
+}
+
+
+// ---------------------------------------------------------------- trades (milestone G)
+
+/** The user's offer to one AI team: equal numbers of players each way. */
+export interface TradeOffer {
+  /** The AI team. */
+  readonly partner: TeamId;
+  /** The user's players he sends. */
+  readonly give: readonly string[];
+  /** The partner's players he asks for. */
+  readonly get: readonly string[];
+}
+
+/**
+ * Why trading is closed. draft: the draft is not over. weekInProgress: a week has a final game and
+ * not all. deadlinePassed: a game after the deadline week is final. postseason: the regular season is over.
+ */
+export type TradeWindowReason = "draft" | "weekInProgress" | "deadlinePassed" | "postseason";
+
+/** A malformed offer. The counts are the offer's and the cap is trade-ai.json maxPerSide. */
+export type TradeOfferProblem = "unknownTeam" | "ownTeam" | "noPlayers" | "unequalCounts" | "tooManyPlayers" | "duplicatePlayer";
+
+/**
+ * The AI team's whole-roster model value before and after the trade (every player at the role he
+ * holds on that roster), the gap, and the margin it needs (accepted and valueTooLow).
+ */
+export interface TradeValueNumbers {
+  readonly valueBefore: number;
+  readonly valueAfter: number;
+  /** valueAfter - valueBefore. All three rounded to 6 decimals; the rounded gap is what is compared with the margin. */
+  readonly gap: number;
+  readonly margin: number;
+}
+
+/**
+ * The answer to an offer: one code and only the numbers behind it, all from the factors the model
+ * used. The screen writes the sentence.
+ */
+export type TradeAnswer =
+  | ({ readonly code: "accepted" } & TradeValueNumbers)
+  | ({ readonly code: "valueTooLow" } & TradeValueNumbers)
+  /**
+   * A position where the trade leaves the AI team's projected starters' mean overall more than
+   * maxDrop below its baseline (the mean at the end of the draft) and lower than before this trade.
+   * shortfall = baseline - startersAfter, rounded to 6 decimals before it is compared. The largest shortfall, ties in POSITIONS order.
+   */
+  | { readonly code: "createsNeed"; readonly teamId: TeamId; readonly position: Position; readonly baseline: number; readonly startersBefore: number; readonly startersAfter: number; readonly shortfall: number; readonly maxDrop: number }
+  /** A roster outside its limits after the trade: the user's team checked first, positions in POSITIONS order. */
+  | { readonly code: "invalidRoster"; readonly teamId: TeamId; readonly position: Position; readonly count: number; readonly min: number; readonly max: number }
+  /** `openWeek` is the open week (null when none); `afterWeek` the deadline week. */
+  | { readonly code: "windowClosed"; readonly reason: TradeWindowReason; readonly openWeek: number | null; readonly afterWeek: number }
+  | { readonly code: "gameInProgress"; readonly gameId: string }
+  /** A player in the offer who is not on the team stated for him: the user's for `give`, the partner's for `get`. */
+  | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
+  | { readonly code: "badOffer"; readonly reason: TradeOfferProblem; readonly give: number; readonly get: number; readonly maxPerSide: number }
+  /** No legal free number for a player on his new team (unreachable with shipped data: the loader holds each max to the numbers a position may wear). */
+  | { readonly code: "noJerseyNumber"; readonly teamId: TeamId; readonly playerId: string; readonly position: Position };
+
+export type TradeAnswerCode = TradeAnswer["code"];
+
+/** starter: one of the team's projected starters at his position (its top `min` by overall, ties by id) on the roster he is valued on. */
+export type TradeRole = "starter" | "bench";
+
+/** One player's value to one team: positionWeight x curve(overall) = base, times the need factor of his role. */
+export interface TradePlayerValue {
+  readonly playerId: string;
+  readonly position: Position;
+  readonly overall: number;
+  readonly role: TradeRole;
+  readonly base: number;
+  readonly factor: number;
+  readonly value: number;
+}
+
+/** A player whose value to the team changes in the trade: he arrives (before null), leaves (after null) or changes role. */
+export interface TradeValueChange {
+  readonly playerId: string;
+  readonly before: TradePlayerValue | null;
+  readonly after: TradePlayerValue | null;
+}
+
+/**
+ * One team's whole-roster model value before and after an offer. For the AI team these are the
+ * numbers its answer uses; for the user's team the same model is shown for comparison and decides
+ * nothing. The totals and gap are rounded to 6 decimals; the changes' value differences sum to the gap within that rounding.
+ */
+export interface TradeSideValue {
+  readonly teamId: TeamId;
+  readonly valueBefore: number;
+  readonly valueAfter: number;
+  readonly gap: number;
+  /** By player id. */
+  readonly changes: readonly TradeValueChange[];
+}
+
+/** evaluateTrade: the answer proposeTrade would give, without changing anything. */
+export interface TradePreview {
+  readonly answer: TradeAnswer;
+  /** Null when the offer names no valid set of players (badOffer, notYourPlayer). */
+  readonly values: { readonly user: TradeSideValue; readonly partner: TradeSideValue } | null;
+  /** Both teams' teamSummary after the trade, legal or not. Null when values are, or when a player gets no number. */
+  readonly after: { readonly user: TeamSummary; readonly partner: TeamSummary } | null;
+}
+
+/** An accepted trade, as the state logs it. */
+export interface TradeRecord {
+  readonly seasonIndex: number;
+  /** The open week when it was made: it applies from this week's games on. */
+  readonly week: number | null;
+  readonly partner: TeamId;
+  /** Sorted by id. */
+  readonly give: readonly string[];
+  readonly get: readonly string[];
+  readonly answer: { readonly code: "accepted" } & TradeValueNumbers;
+}
