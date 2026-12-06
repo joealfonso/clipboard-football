@@ -437,6 +437,8 @@ describe("F3: New franchise setup", () => {
     seed = (b.sent.at(-1) as { seed: number }).seed;
     b.reply({ op: "teams", seed, teams: [team("T00", "Ash", "Loons"), team("T01", "Birch", "Otters")], league: LEAGUE });
     expect((b.top()["f"] as { team: FranchiseTeam }).team.id).toBe("T00");
+    // The fallback on opening is silent: no "aren't in this league" line (that is FR23's redraw only).
+    expect(String(b.app["status"])).not.toContain("aren't in this league");
   });
 
   it("Left and Right on Draft position step Random, 1 ... 32; a number asks slotPicks, Random sends nothing", () => {
@@ -741,5 +743,66 @@ describe("FR17: no color, radius, shadow or duration literal in slice 1's new CS
   it("franchiseMenu.ts has no color or duration literal", () => {
     const t = src("packages/app/src/ui/franchiseMenu.ts").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(t.match(/#[0-9a-f]{6}\b|rgba?\(|\b\d+\s*ms\b|setTimeout/gi)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- re-check after the review fixes (b31e9ba)
+
+describe("F1 / FR2 within one session", () => {
+  it("the highlight follows each new write: a quick save after the franchise, then a franchise save after that", async () => {
+    const a = app({ storage: true });
+    Object.assign(a.app, { hasSave: true, peek: undefined, storageWarning: null, saveFailed: false });
+    const f = a.fr();
+    f["quickWrittenAt"] = "2020-01-01T00:00:00.000Z";
+    f["record"] = { writtenAt: "2020-01-02T00:00:00.000Z", save: {} };
+    f["stored"] = { seed: 1, phase: "draft", team: HERONS };
+    const label = (): string | undefined => a.model().rows[S.openingHighlight(a.model(), a.hh.call("laterSaveRow"))]?.label;
+    expect(label()).toBe("Franchise");
+    // A quick save written now, to a minimal IndexedDB stand-in that accepts every write.
+    const answer = (): Record<string, unknown> => {
+      const r: Record<string, unknown> = { result: undefined, error: null };
+      setTimeout(() => (r["onsuccess"] as (() => void) | undefined)?.(), 0);
+      return r;
+    };
+    const db = { createObjectStore: () => undefined, close: () => undefined, transaction: () => ({ objectStore: () => ({ put: answer, get: answer, delete: answer }) }) };
+    vi.stubGlobal("indexedDB", {
+      open: () => {
+        const r: Record<string, unknown> = { result: db, error: null };
+        setTimeout(() => (r["onsuccess"] as (() => void) | undefined)?.(), 0);
+        return r;
+      },
+    });
+    try {
+      a.hh.call("persist", { seed: 1 });
+      await new Promise((r) => setTimeout(r, 20));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(a.app["saveFailed"]).toBe(false);
+    expect(label()).toBe("Continue");
+    // Then the franchise is written (Start the draft's saved reply, storage off for the write itself).
+    a.app["storage"] = false;
+    a.hh.call("storeFranchise", { seed: 1, phase: "draft", settings: { userTeam: "T07" }, teams: [HERONS] });
+    a.app["storage"] = true;
+    expect(label()).toBe("Franchise");
+  });
+});
+
+describe("F3: draft position while a new seed's teams load", () => {
+  it("Left and Right keep stepping through the known count and ask slotPicks for the new slot; Random stays reachable", () => {
+    const a = app();
+    const teams = Array.from({ length: 32 }, (_, i) => team(`T${String(i).padStart(2, "0")}`, `P${i}`, `N${i}`));
+    openSetup(a, teams);
+    a.press("3");
+    expect((a.top()["f"] as { teams: unknown }).teams).toBeNull();
+    a.app["highlight"] = 1;
+    a.key("ArrowLeft");
+    expect(a.model().rows[1]?.note).toBe("32nd");
+    expect(a.sent.at(-1)).toEqual({ op: "slotPicks", slot: 32 });
+    a.key("ArrowRight");
+    expect(a.model().rows[1]?.note).toBe("Random");
+    a.key("ArrowRight");
+    expect(a.model().rows[1]?.note).toBe("1st");
+    expect(a.sent.at(-1)).toEqual({ op: "slotPicks", slot: 1 });
   });
 });
