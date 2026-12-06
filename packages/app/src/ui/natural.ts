@@ -7,7 +7,7 @@
 //   (NM-Open 1), each blended out before a fact anchor so anchors stay exact (NM3).
 // Every value comes from data/ui/motion.json `natural` (designed, not fitted).
 
-import { at, clampX, type Key, type Pt } from "./motion";
+import { clampX, cursorAt, type Key, type Pt } from "./motion";
 
 /** FNV-1a, 32 bit, over the string's UTF-16 code units. */
 export function fnv1a(s: string): number {
@@ -80,6 +80,24 @@ export interface DecorateOpts {
   readonly settleFrom: number;
   /** Anchor-demanded legs: no cap on the wobble there (N1 is the leg's own). */
   readonly demanded: readonly (readonly [number, number])[];
+  /**
+   * Stretches the drawn speed limit (`cap`) leaves alone (round 8): a run anchored at its end, such as
+   * the named tackler's run to the ball and a carrier's re-timed carry, is the anchor's to time.
+   */
+  readonly capFree?: readonly (readonly [number, number])[];
+  /**
+   * A fact anchor after which his wobble fades in again from nothing, as at a departure (round 9): the
+   * warp fades out into the anchor (NM3), and without this it came back whole on the key after it.
+   */
+  readonly wobbleFrom?: number;
+  /**
+   * His drawn speed limit (yd per ms), or none: off anchor-demanded legs and anchors, the offsets
+   * together (wobble, hand fight, sway, steering clear) never move him from one key to the next
+   * faster than this, or than his raw keys move there when that is faster.
+   */
+  readonly cap?: number;
+  /** From this time on, this limit in place of `cap` (round 10: the named tackler's, from his departure). */
+  readonly capFrom?: readonly [number, number];
 }
 
 /**
@@ -90,6 +108,8 @@ export interface DecorateOpts {
 const FLIGHT_AFTER_MS = 300;
 const FLIGHT_KEY_YARDS = 0.3;
 const FLIGHT_MARGIN = 0.45;
+/** While a lineman steps clear at his top, the smaller key margin he keeps past the flight ring (no touch between keys, A3). */
+const STEP_KEY_YARDS = 0.15;
 
 const inAny = (t: number, iv: readonly (readonly [number, number])[]): boolean => iv.some(([a, b]) => t >= a - 1e-9 && t <= b + 1e-9);
 
@@ -111,7 +131,33 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     for (const [a, b] of o.ring.flights)
       for (let t = Math.ceil(a / step) * step + step / 2; t < Math.min(b + FLIGHT_AFTER_MS, o.live, o.ring.to); t += step) if (t > a) set.add(t);
   const ts = [...set].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - (all[i - 1] as number) > 1e-6);
-  const R = (t: number): Pt => at(raw, t);
+  // His raw place at t: at() from the segment read last, as the reads mostly rise, and the last four reads
+  // kept by exact t, as each knot reads the same few times again (speed, round 12). Every answer is at()'s.
+  const Rc = cursorAt(raw);
+  let t0 = NaN;
+  let t1 = NaN;
+  let t2 = NaN;
+  let t3 = NaN;
+  let p0: Pt = { x: 0, y: 0 };
+  let p1 = p0;
+  let p2 = p0;
+  let p3 = p0;
+  const R = (t: number): Pt => {
+    if (t === t0) return p0;
+    if (t === t1) return p1;
+    if (t === t2) return p2;
+    if (t === t3) return p3;
+    const p = Rc(t);
+    t3 = t2;
+    p3 = p2;
+    t2 = t1;
+    p2 = p1;
+    t1 = t0;
+    p1 = p0;
+    t0 = t;
+    p0 = p;
+    return p;
+  };
   const rawV = (t: number): number => len(sub(R(t), R(t - step))) / step;
   // NM3: every offset fades out before an anchor (never before the departure for one after it).
   const keep = (t: number): number => {
@@ -124,6 +170,8 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     }
     return 1 - s;
   };
+  /** keep() at each knot, read several times a knot (speed, round 12). */
+  const keepAt = ts.map(keep);
   // NM5: the wobble, a time warp on steady stretches above half his top, off arcs; faded in slowly, out quickly.
   const delta: number[] = [];
   let m = 0;
@@ -136,14 +184,20 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     const dt = i === 0 ? step : t - (ts[i - 1] as number);
     const rs = o.wobble?.rampScale ?? 1;
     m = want > m ? Math.min(want, m + dt / (300 * rs)) : Math.max(want, m - dt / (100 * rs));
+    if (o.wobbleFrom !== undefined && Math.abs(t - o.wobbleFrom) < 1e-6) m = 0;
     const w = o.wobble;
-    // A mark already near 1.14 x his top (a carry anchored to the whistle) breathes less, never past it.
-    const room = w === null || v0 < 1e-9 || inAny(t, o.demanded) ? 1 : Math.max(0, Math.min(1, (1.145 * o.top - v0) / (w.share * v0)));
+    // A mark already near 1.14 x his top (a carry anchored to the whistle) breathes less, never past it:
+    // with a drawn speed limit (o.cap) the limit itself holds him under it, so off the anchor blends he
+    // keeps his whole wobble and near the limit still varies, slower on its slow half (2026-11-28, N4).
+    // Inside a blend before an anchor the wobble is still cut to the room he has, as before.
+    const limited = o.cap !== undefined && (keepAt[i] as number) >= 1 - 1e-9 && !inAny(t, o.capFree ?? []);
+    const room = w === null || v0 < 1e-9 || inAny(t, o.demanded) || limited ? 1 : Math.max(0, Math.min(1, (1.145 * o.top - v0) / (w.share * v0)));
     m = Math.min(m, room);
     delta.push(w === null ? 0 : ((w.share * w.period) / (2 * Math.PI)) * m * Math.sin((2 * Math.PI * t) / w.period + w.phase));
   });
   // A thrown or kicked ball: from the throw he eases out of where it will pass, and back.
-  const avoid: { a: number; tc: number; b: number; n: Pt; need: number }[] = [];
+  /** `pace` (yd/ms): an even-paced step clear that his top can't make in time, so it runs as a demanded leg at that pace (round 6). */
+  const avoid: { a: number; tc: number; b: number; n: Pt; need: number; lin: boolean; pace: number; land: number }[] = [];
   const rg = o.ring;
   if (rg !== null)
     for (const [a0, b] of rg.flights) {
@@ -160,6 +214,18 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         }
       }
       if (best >= FLIGHT_MARGIN || tc <= a + 1e-6) continue;
+      // His step clear has a speed budget (2026-11-28/29): when its smoothstep's peak (1.5 x need /
+      // (tc - a)) would pass his top, he steps at an even pace instead, at his top, and gets as far
+      // clear as that allows (the drawn limit below holds the rest).
+      const want = FLIGHT_MARGIN - best;
+      // When even that leaves the ball inside the flight ring, contract 3 wins and he steps clear in full.
+      const fast = (1.5 * want) / (tc - a) > o.top;
+      const lin = fast && best + o.top * (tc - a) >= (rg.sideways ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS);
+      const needMax = lin ? o.top * (tc - a) : want;
+      // Round 6 (code review 2026-11-30): when even his top can't clear it in time, he steps the full
+      // need at an even pace, the slowest that clears it, as an anchor-demanded leg (no cap at that pace),
+      // instead of a smoothstep whose peak the cap held back and contract 3 then made up in one key.
+      const pace = fast && !lin ? want / (tc - a) : 0;
       // Across the ball's line of flight (a mark on the line can't step clear along it).
       const bv = sub(rg.ball(tc + step / 2), rg.ball(tc - step / 2));
       const bl = len(bv);
@@ -173,9 +239,30 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       // A lineman steps clear across the line of flight too: sideways alone can put the ball on top of him.
       if (len(n) < 1e-9) n = { x: R(tc).x <= rg.ball(tc).x ? -1 : 1, y: 0 };
       const nl = len(n);
-      if (nl > 1e-9) avoid.push({ a, tc, b: tc + FLIGHT_AFTER_MS, n: { x: n.x / nl, y: n.y / nl }, need: FLIGHT_MARGIN - best });
+      if (nl > 1e-9) avoid.push({ a, tc, b: tc + FLIGHT_AFTER_MS, n: { x: n.x / nl, y: n.y / nl }, need: Math.min(want, needMax), lin: lin || pace > 0, pace, land: b });
     }
+  /** A step clear's weight at t: up to its closest pass at an even pace (or a smoothstep when his top allows it), then eased back. */
+  const avoidW = (v: (typeof avoid)[number], t: number): number => (t <= v.a || t >= v.b ? 0 : t <= v.tc ? (v.lin ? (t - v.a) / (v.tc - v.a) : smooth((t - v.a) / (v.tc - v.a))) : 1 - smooth((t - v.tc) / (v.b - v.tc)));
+  /**
+   * He has a ball in the air to step clear of (a lineman's step-clear speed limit applies through the
+   * flight). Not every pass near him: where his raw keys already run at a steady speed, a limit there
+   * holds him flat (N4, the field-goal rush).
+   */
+  const nearFlight = avoid.length > 0;
+  // Where his raw motion may start to depend on the result (his departure, a throw or kick): a knot
+  // just after one reads his speed one key back, so nothing before it changes (R-C9).
+  const cuts = [o.dep, ...(o.ring?.flights.map((f) => f[0]) ?? [])];
+  /** His side of the field at `from`, for the idle sway's mirror (R-C2), read once (speed, round 12). */
+  const sideFrom = R(o.from).x < 53.3 / 2 ? -1 : 1;
+  /**
+   * The knots, drawn once with every step clear held to his limit. Where the limit held a step clear
+   * back far enough that contract 3 then had to push him (an escape), that step clear is drawn again as
+   * a demanded move, its own step added to his limit (round 6, code review 2026-11-30): it is never
+   * held back to be made up in one key, and no other step clear loses its limit.
+   */
+  const drawKnots = (free: ReadonlySet<number>): { out: Key[]; escaped: Set<number> } => {
   const out: Key[] = raw.filter((q) => q.t < (ts[0] as number) - 1e-9);
+  const escaped = new Set<number>();
   let idleW = 0;
   let sideMem = 0;
   ts.forEach((t, i) => {
@@ -190,7 +277,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     }
     for (const v of avoid) {
       if (t <= v.a || t >= v.b) continue;
-      const w = t <= v.tc ? smooth((t - v.a) / (v.tc - v.a)) : 1 - smooth((t - v.tc) / (v.b - v.tc));
+      const w = avoidW(v, t);
       ox += v.n.x * v.need * w;
       oy += v.n.y * v.need * w;
     }
@@ -198,12 +285,19 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     // is never still; near the ball along the ring and outward only.
     if (o.idle !== null) {
       const I = o.idle;
-      const want = t >= I.from && !inAny(t, I.holds) && rawV(Math.min(t, o.settleFrom) - step) * 1000 < I.minYps ? 1 : 0;
-      idleW = want > idleW ? Math.min(1, idleW + dt / I.rampMs) : Math.max(0, idleW - dt / I.rampMs);
+      // His speed over the key that ends here (R-C5: the key after he comes to rest already sways),
+      // or one key back when a cut falls inside that key.
+      const tv = Math.min(t, o.settleFrom);
+      const tq = cuts.some((c) => c > tv - step + 1e-9 && c < tv - 1e-9) ? tv - step : tv;
+      const want = t >= I.from && !inAny(t, I.holds) && rawV(tq) * 1000 < I.minYps ? 1 : 0;
+      // Clamped at want both ways, as the wobble's fade is (it used to drop a step below 1 on every
+      // other key, a zigzag the settle replayed). Never above the anchor blend, so a sway faded out
+      // into an anchor (a catch) doesn't pop back in after it (2026-11-28).
+      idleW = Math.min(want > idleW ? Math.min(want, idleW + dt / I.rampMs) : Math.max(want, idleW - dt / I.rampMs), keepAt[i] as number);
       if (idleW > 0) {
         const ph = (2 * Math.PI * t) / I.period + I.phase;
         // Mirrored with his side of the field, so a mirrored formation sways as a mirror image (R-C2).
-        const sideX = R(o.from).x < 53.3 / 2 ? -1 : 1;
+        const sideX = sideFrom;
         let u: Pt = { x: Math.cos(I.phase), y: Math.sin(I.phase) };
         let near = false;
         // The ball one key back: the sway's direction never depends on a throw at most one key old (R-C9).
@@ -230,15 +324,21 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       }
     }
     // Inside a blend the wobble's warp fades with the offsets, so at the anchor he is exactly on his raw key.
-    const k = keep(t);
+    const k = keepAt[i] as number;
     const r = k < 1 ? R(t) : base;
     let x = clampX(r.x + (base.x + ox - r.x) * k);
     let y = r.y + (base.y + oy - r.y) * k;
-    // Contract 3 is a hard rule: no offset takes him inside the ring.
-    if (rg !== null && t >= rg.from && t <= rg.to) {
+    // Contract 3 is a hard rule: no offset takes him inside the ring. A ring that ends at the whistle
+    // (an offensive mark's) doesn't hold on the whistle key itself: the ball can be respotted there (an
+    // incompletion), and with the settle from the whistle that key is drawn (round 6).
+    const ringOn = (tt: number): boolean => rg !== null && tt >= rg.from && tt <= rg.to && !(tt >= o.live - 1e-9 && rg.to <= o.live + 1e-9);
+    if (rg !== null && ringOn(t)) {
       const b = rg.ball(t);
       const flying = rg.flights.some(([a, e]) => t >= a && t <= e);
-      const Rr = flying ? rg.radius + FLIGHT_KEY_YARDS : rg.heldRadius;
+      // While he steps clear at his top (a budgeted avoid), he keeps a smaller key margin past the flight
+      // ring: the full one would need more than his top (lead's call, 2026-11-29; test-writer round 3).
+      const stepping = rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b);
+      const Rr = flying ? rg.radius + (stepping ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : rg.heldRadius;
       const d = Math.hypot(x - b.x, y - b.y);
       if (d >= 1.5 * Rr) sideMem = 0;
       const bv = flying ? sub(rg.ball(t + step / 2), rg.ball(t - step / 2)) : { x: 0, y: 0 };
@@ -265,8 +365,51 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         }
       }
     }
+    // The offsets, the step clear of a ball in the air and contract 3's push included, add no speed past
+    // his limit (2026-11-28/29): the key is held within it of the one before, and catches up when they
+    // ask for less. While a ball he has to step clear of is in the air, and FLIGHT_AFTER_MS after, a
+    // lineman's limit is his top (his step clear may not take him past it, lead's call 2026-11-29). An anchor stays exact.
+    const prev = out[out.length - 1];
+    if (o.cap !== undefined && prev !== undefined && k > 0 && !inAny(t, o.demanded) && !inAny(t, o.capFree ?? [])) {
+      // From the key after the first one at or after the throw, as the avoid itself (a knot there would
+      // show the flight in frames before the throw, R-C9).
+      const inAir = rg !== null && rg.sideways && nearFlight && rg.flights.some(([a0, e0]) => t > Math.ceil(a0 / step - 1e-9) * step + 1e-9 && t <= e0 + FLIGHT_AFTER_MS + step);
+      // His step clear of a ball in the air is a demanded move (round 6): its own step this key is
+      // added to his limit, so the limit never holds it back for contract 3 to make up in one key.
+      const stepAdd = avoid.reduce((acc, v, vi) => acc + ((free.has(vi) || v.pace > 0) && t > v.a && t <= v.tc + 1e-9 ? v.need * Math.abs(avoidW(v, t) - avoidW(v, prev.t)) : 0), 0);
+      const capT = o.capFrom !== undefined && prev.t >= o.capFrom[0] - 1e-9 ? o.capFrom[1] : o.cap;
+      const L = Math.max((inAir ? Math.min(capT, o.top) : capT) * (t - prev.t), len(sub(R(t), R(prev.t)))) + stepAdd;
+      const d = Math.hypot(x - prev.x, y - prev.y);
+      if (d > L + 1e-12) {
+        const lx = clampX(prev.x + ((x - prev.x) * L) / d);
+        const ly = prev.y + ((y - prev.y) * L) / d;
+        // Contract 3 still wins (A3, N6): where the held key would be inside the ring itself (the
+        // flight ring and its key margin in the air, else the held ring), he takes the ring's push there instead.
+        const ringR = rg === null ? 0 : rg.flights.some(([a0, e0]) => t >= a0 && t <= e0) ? rg.radius + (rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b) ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : rg.heldRadius;
+        const bb = rg === null ? null : rg.ball(t);
+        const dl = bb === null ? Infinity : Math.hypot(lx - bb.x, ly - bb.y);
+        if (rg === null || bb === null || !ringOn(t) || dl >= ringR) {
+          x = lx;
+          y = ly;
+        } else if (dl > 1e-9) {
+          // Contract 3 still wins (A3, N6), with the smallest push (round 6): from the held key out to the
+          // ring's edge, not all the way to where the unheld offsets wanted him.
+          x = clampX(bb.x + ((lx - bb.x) / dl) * ringR);
+          y = bb.y + ((ly - bb.y) / dl) * ringR;
+          // Only escapes while the ball is still in the air count: after it comes down (a catch) the ball
+          // can go where the result says, and that must not change frames before (R-C9, round 6).
+          avoid.forEach((v, vi) => {
+            if (t > v.a && t < v.b && t <= v.land + 1e-9) escaped.add(vi);
+          });
+        }
+      }
+    }
     out.push({ t, x, y });
   });
+  return { out, escaped };
+  };
+  const first = drawKnots(new Set());
+  const out = first.escaped.size === 0 ? first.out : drawKnots(first.escaped).out;
   // His raw keys between knots (a key at an incompletion's throw, a leg's start) stay keys: there he
   // is his raw key plus the offsets interpolated between the knots, so a frame before a throw never
   // depends on the knot after it (R-C9, R-C20).

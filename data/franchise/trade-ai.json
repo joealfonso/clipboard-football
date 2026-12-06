@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Designed (M4 milestone G, 2026-11-29; decision value and createsNeed baseline per the lead's ruling of 2026-11-29), except tradeDeadline, which is cited. Every other number is a designed starting value set by hand, not fitted to any data; the playtester tunes them on simulated leagues only. The AI answers an offer with no randomness. A player's value to a team is positionWeight[position] x valueCurve(overall) x a need factor: need.starter when he is one of the team's projected starters at his position (its top min by overall, ties by id) on that roster, need.bench when he is not. A roster's value is the sum over all its players. The AI team's decision value is its roster's value after the trade minus before, every player at the role he holds on each roster (so a starter pushed to the bench and a backup promoted both count). It accepts when that gap is at least requiredMargin and the trade creates no need: no position's projected-starter mean overall is left more than need.maxStarterDrop below the team's baseline (its mean at the end of the draft) while getting worse in this trade. valueCurve: straight lines between the points, convex (the schema checks the slope never falls), so one star is worth more than two average players (90 is 64, two 65s are 19 each). maxPerSide: players per side, both sides send the same number (open question 4's default). The deadline: trading closes for good when the first game of week afterWeek + 1 is final; the NFL's 2026 deadline is the Tuesday after Week 9 (docs/RULES.md, Franchise trades).",
+  "maxPerSide": 3,
+  "positionWeight": { "QB": 1.5, "RB": 0.8, "WR": 1, "TE": 0.8, "OL": 0.9, "DL": 1, "LB": 0.85, "CB": 0.95, "S": 0.85, "K": 0.4, "P": 0.3 },
+  "valueCurve": [[0, 0], [40, 4], [50, 8], [60, 14], [70, 24], [80, 40], [90, 64], [99, 92]],
+  "need": { "starter": 1, "bench": 0.35, "maxStarterDrop": 5 },
+  "requiredMargin": 2,
+  "tradeDeadline": {
+    "afterWeek": 9,
+    "source": "NFL.com, 2026-27 National Football League important dates, https://www.nfl.com/news/2026-27-national-football-league-important-dates: November 10, 2026, all trading ends at 4:00 p.m. New York time, the Tuesday after Week 9 (the week is derived from the dates: Week 1's Sunday is September 13). Read 2026-11-23 by the spec author (spec source 5)."
+  }
+}

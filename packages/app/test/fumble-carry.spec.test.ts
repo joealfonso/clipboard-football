@@ -89,7 +89,6 @@
 // seed 2026, seeds 1 to FUMBLE_CARRY_GAMES (default 150, the games "LC5 as built" measured). Play N
 // is the N-th event with t === "play", counting from 1.
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -99,6 +98,7 @@ import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { KICKOFF_UNIT, PUNT_RETURNED, snap } from "./fixtures";
 import { KR_FUMBLE } from "./kickoff-return.fixtures";
+import { stableHash } from "./stable-digest";
 import { playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -462,16 +462,34 @@ function lcC5b(tl: Timeline, ev: PlayEvent, c: Carry = carryOf(tl, ev), c0: Time
   const dead = at(tl.ball, tl.liveEnd);
   if (Math.abs(dead.y - endOf(ev).spot) > C.deadYards) bad.push(`ball at y ${dead.y.toFixed(2)} at the whistle, the engine's dead spot is ${endOf(ev).spot}`);
   const top = rec.nat?.top ?? (motion.speed[rec.position] as number);
+  // Reworded at build (spec "Criteria reworded at build (none weakened)", LC-C5 (b); "Revision 2026-11-21:
+  // long fumble returns fit the cap", LR2, LR-C4, LR-C6), as strip-sack-ball's LC-C4 is: a return whose
+  // own-top whistle U = the pick-up + d / nat.top x 1000 + nat.accelMs / 2 + decelMs / 2 (raw) is more than
+  // one key over live.maxMs is fitted. It is held to s in place of nat.top, in the formula and in the peak
+  // bound (1.15 x s): s = d / (live.maxMs - the pick-up - that tail) x 1000, and at most
+  // max(nat.top, fumble.returnMaxSpeed) (vmax, when the room is gone or too short). Unfitted (at least one
+  // key under) keeps nat.top as written; within one key of the cap either reading passes.
+  const tail = (rec.nat?.accelMs ?? 0) / 2 + motion.decelMs / 2;
+  const dRet = dist(at(tl.ball, l.pickUp), dead);
+  const pickRaw = (l.pickUp - tl.snapAt) / k;
+  const U = pickRaw + (dRet / top) * 1000 + tail;
+  const vmax = Math.max(top, motion.fumble.returnMaxSpeed);
+  const room = motion.live.maxMs - pickRaw - tail;
+  const sFit = room > 0 && (dRet / room) * 1000 <= vmax ? (dRet / room) * 1000 : vmax;
+  const speeds = U > motion.live.maxMs + KEY ? [sFit] : U <= motion.live.maxMs - KEY ? [top] : [top, sFit];
+  const ok = (f: (v: number) => boolean): boolean => speeds.some(f);
+  const reading = speeds.length === 1 && speeds[0] !== top ? `fitted, s ${sFit.toFixed(2)}` : speeds.length === 2 ? `within a key of the cap, s ${sFit.toFixed(2)}` : "unfitted";
   for (const [name, peak] of [["central", l.returnPeak], ["forward", l.returnPeakForward]] as const)
-    if (!(peak * k <= C.topRatio * top + 1e-6)) bad.push(`return peak (${name}) ${peak.toFixed(2)} yd/s at k ${k.toFixed(3)}, own top ${top.toFixed(2)} (${((peak * k) / top).toFixed(3)} x on the raw clock, at most ${C.topRatio})`);
+    if (!ok((v) => peak * k <= C.topRatio * v + 1e-6)) bad.push(`return peak (${name}) ${peak.toFixed(2)} yd/s at k ${k.toFixed(3)}, own top ${top.toFixed(2)} (${((peak * k) / top).toFixed(3)} x on the raw clock, at most ${C.topRatio} x ${reading === "unfitted" ? "his top" : `the speed read (${reading})`})`);
   if ((ev.play as { outOfBounds?: boolean }).outOfBounds !== true) {
     if (rec.nat === undefined) bad.push("the recoverer has no nat record to read his top and accelMs from");
     else {
-      const d = dist(at(tl.ball, l.pickUp), dead);
-      const want = (d / rec.nat.top) * 1000 + rec.nat.accelMs / 2 + motion.decelMs / 2;
+      const d = dRet;
+      const wants = speeds.map((v) => (d / v) * 1000 + rec.nat!.accelMs / 2 + motion.decelMs / 2);
+      const want = wants[0] as number;
       const got = (tl.liveEnd - l.pickUp) / k;
       if (exact) {
-        if (!(Math.abs(got - want) <= KEY + 1e-6)) bad.push(`the return takes ${ms(got)} ms raw over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(got - want)} ms off, at most one ${KEY} ms key)`);
+        if (!wants.some((w) => Math.abs(got - w) <= KEY + 1e-6)) bad.push(`the return takes ${ms(got)} ms raw over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(got - want)} ms off, at most one ${KEY} ms key; ${reading})`);
       } else {
         // Ends in a tackle: the formula holds to his arrival at the dead spot, and he may then hold it there to the whistle.
         let arrive = tl.liveEnd;
@@ -480,7 +498,7 @@ function lcC5b(tl: Timeline, ev: PlayEvent, c: Carry = carryOf(tl, ev), c0: Time
           arrive = t;
         }
         const toSpot = (arrive - l.pickUp) / k;
-        if (!(Math.abs(toSpot - want) <= KEY + 1e-6)) bad.push(`the return reaches the dead spot ${ms(toSpot)} ms raw after the pick-up over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(toSpot - want)} ms off, at most one ${KEY} ms key; a hold at the spot may follow)`);
+        if (!wants.some((w) => Math.abs(toSpot - w) <= KEY + 1e-6)) bad.push(`the return reaches the dead spot ${ms(toSpot)} ms raw after the pick-up over ${d.toFixed(2)} yd, the formula gives ${ms(want)} (${ms(toSpot - want)} ms off, at most one ${KEY} ms key; a hold at the spot may follow)`);
       }
     }
   }
@@ -798,11 +816,8 @@ describe("LC-C5 (c) on built fumbled carries with a fumble spot and no known rec
 // ================================================================ (d) no fumble spot
 
 /** Every drawn key of a Timeline and what ends it, as one digest. */
-const digest = (tl: Timeline): string =>
-  createHash("sha256")
-    .update(JSON.stringify({ marks: tl.marks.map((m) => [m.side, m.slot, m.keys]), ball: tl.ball, scale: tl.ballScale, snapAt: tl.snapAt, liveEnd: tl.liveEnd, total: tl.total, holder: tl.holder, labels: tl.labels }))
-    .digest("hex")
-    .slice(0, 16);
+// Rounded to 1e-6 before hashing, so the digests hold across platforms (stable-digest.ts).
+const digest = (tl: Timeline): string => stableHash({ marks: tl.marks.map((m) => [m.side, m.slot, m.keys]), ball: tl.ball, scale: tl.ballScale, snapAt: tl.snapAt, liveEnd: tl.liveEnd, total: tl.total, holder: tl.holder, labels: tl.labels });
 
 describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5", () => {
   const base = { formation: "shotgun", preset: "nickelCover3", los: 40, end: 47, tackler: "O-OL3", forcer: "X-LB1" } as const;
@@ -842,26 +857,29 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
    * recapture it only when a change to plays with no fumble spot was meant, never to make (d) pass.
    */
   const BEFORE_LC5: Readonly<Record<string, string>> = {
-    "run lost, known recoverer": "b8fb2654f981359a",
-    "run lost, no recoverer": "98ed6b38115a3f5a",
-    "sneak lost, known recoverer": "4a265f9a87067f9b",
-    "scramble lost, no recoverer": "9bf1012da065300d",
-    "pass lost, known recoverer": "42a43b0c4b32fd58",
-    "pass lost, no recoverer": "b2993c9bd778332a",
-    "run fumble the offense keeps": "e56d5b0b368a3fd1",
+    // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): every value below is that tree's digest; the CI motion changes moved them all.
+    // Rounded 2026-12-05: re-recorded from commit f457edd under Node 24 with digest() rounding every number to 1e-6
+    // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
+    "run lost, known recoverer": "286150c0b8c61c74",
+    "run lost, no recoverer": "92b99d7402a5f5d1",
+    "sneak lost, known recoverer": "a26bdb67d8770816",
+    "scramble lost, no recoverer": "a9549853b214a695",
+    "pass lost, known recoverer": "9aaf8b4de03ec514",
+    "pass lost, no recoverer": "606781cb5acbc269",
+    "run fumble the offense keeps": "124584b5e2d81572",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"; DECISIONS.md, Plausible tackler): old value
     // 4ae9b3a2e584ca28. Drawn on the working tree (timeline.ts sha256 bbd7913c9726...); the same digest with the
     // OL-tackler fight-end hunk reverted, and the play names no tackler, so it is never extended.
-    "run fumble the offense keeps, no forcer named": "fa4489862e1e5cc9",
-    "pass fumble the offense keeps": "05f4aea3aa3bc66f",
-    "try lost on a run, known recoverer": "c593eddc88eea573",
-    "try lost on a pass, no recoverer": "66761f7236f4c366",
+    "run fumble the offense keeps, no forcer named": "3333c1ce7db76a10",
+    "pass fumble the offense keeps": "8375dd070574ee31",
+    "try lost on a run, known recoverer": "8ff25e0b1fa0d485",
+    "try lost on a pass, no recoverer": "b3fe704932abb707",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"): old values 24f6b01750aa6666 and
     // 6c98403392206cda. Kicks, never extended; the same digests with the OL-tackler fight-end hunk reverted.
-    "kickoff return fumble, kicking team recovers, known recoverer": "32a9034537d99fce",
-    "kickoff return fumble, no recoverer": "d716aced626c74f7",
-    "punt return fumble, kicking team recovers, known recoverer": "d089419360356eb1",
-    "punt return fumble, no recoverer": "9037721768ec4ff3",
+    "kickoff return fumble, kicking team recovers, known recoverer": "b22ea762a89cbb3c",
+    "kickoff return fumble, no recoverer": "59622439d9447e58",
+    "punt return fumble, kicking team recovers, known recoverer": "1ae9136ecf715f1e",
+    "punt return fumble, no recoverer": "bee50a8f92c02646",
   };
 
   /**
@@ -872,19 +890,22 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
    * make (d) pass.
    */
   const BEFORE_LC5_BUT_TACKLER: Readonly<Record<string, string>> = {
-    "run lost, known recoverer": "64afae8413507804",
-    "run lost, no recoverer": "883f6eb0874bc8eb",
-    "sneak lost, known recoverer": "640e7e927ed1d587",
-    "scramble lost, no recoverer": "e9062d9a2ca37d6c",
-    "pass lost, known recoverer": "e389d12323f8a988",
+    // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): every value below is that tree's digest; the CI motion changes moved them all.
+    // Rounded 2026-12-05: re-recorded from commit f457edd under Node 24 with digest() rounding every number to 1e-6
+    // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
+    "run lost, known recoverer": "d8d036ad8c8db01e",
+    "run lost, no recoverer": "ad1254bd4f6b18b9",
+    "sneak lost, known recoverer": "a74d9721ff03d46b",
+    "scramble lost, no recoverer": "25d8f4fe01df2dcc",
+    "pass lost, known recoverer": "3e9ccf3d44828d7d",
     // Recaptured 2026-11-28 by Joseph's decision, for the NM3 anchor correction in timeline.ts offRing
     // (an anchor key stays exact). Old value 3dc9f689b7310ded. A frame diff of this drawing with and
     // without that one guard showed one change only: carrier O-TE1's key at his leave anchor (t 2914.0 ms)
     // was pushed 1.5 yd off it (x 19.17) and now sits on it (x 20.67, y 55); every other mark key, every
     // ball key, the whistle and the total are unchanged. The ball no longer leaves him 14 ms early.
-    "pass lost, no recoverer": "2efe49b1aac7ae31",
-    "run fumble the offense keeps": "832b469c8f1bbb10",
-    "pass fumble the offense keeps": "0e38029e9a56c19b",
+    "pass lost, no recoverer": "64824ab7676692d7",
+    "run fumble the offense keeps": "8a0ddff8c3f478ed",
+    "pass fumble the offense keeps": "aad7eb3fd1c9e797",
   };
   const butTackler = (tl: Timeline): string => digest({ ...tl, marks: tl.marks.filter((m) => m.playerId !== tl.tackler) });
 

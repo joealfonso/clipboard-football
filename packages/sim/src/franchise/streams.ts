@@ -13,10 +13,19 @@ export const STREAMS = {
   numbers: 5,
   draftProfile: 6,
   draftEvaluation: 7,
+  coinToss: 8,
+  /** The first season's prior division places (C6), counter 0. */
+  priorRanks: 9,
+  /** A season's schedule, counter the season index. */
+  schedule: 10,
+  /** A scheduled game's seed (milestone E), counters the season index and idKey(game id). */
+  gameSeed: 11,
+  /** A traded player's new jersey number (milestone G), counters the trade's place in the log and the team's place in league order. */
+  tradeNumbers: 12,
 } as const;
 
 /** The 32-bit finalizer of MurmurHash3 (Appleby, public domain): every input bit reaches every output bit. */
-function fmix(h: number): number {
+export function fmix(h: number): number {
   h ^= h >>> 16;
   h = Math.imul(h, 0x85ebca6b);
   h ^= h >>> 13;

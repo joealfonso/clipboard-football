@@ -36,6 +36,17 @@ Tests that must change because the rule they check changed, and no others: a-dat
 
 One ruling for the lead: the reconciliation file's preview text has codes `target`, `need`, `value` and null off the clock. The build has `target`, `needStarter`, `needDepth`, `bestAvailable` and previews the next pick. I kept the build, since it carries strictly more.
 
+## Revision 2026-11-29 (trades, milestone G)
+
+Why: code review of the first G build found the AI valued only the traded players (a starter it pushed to the bench was not charged, a backup it promoted not credited), so accepted trades could lower its team's model value and a chain of them pumped the user's starters; and `createsNeed`, measured against the roster before each trade, could be dodged by splitting one trade into two. Lead's rulings, designed (Joseph may override). The text under Trades (G) and G5 is already revised.
+
+| What | From | To |
+| --- | --- | --- |
+| AI decision value | Value in (traded players on the roster after) minus value out (on the roster now) | Whole-roster model value after minus before, every player at his recomputed role; accept iff the gap is at least `requiredMargin` (gap rounded to 6 decimals) |
+| `createsNeed` | A position's projected starters fall by more than `maxStarterDrop` in this trade | A position would end more than `maxStarterDrop` below the team's end-of-draft projected starters (derived from the stored draft picks, not stored) and got worse in this trade |
+| Answer numbers | value in, value out, gap | value before, value after, gap, margin; createsNeed: baseline, before, after, shortfall |
+| G5 | "its own model value" | its whole-roster model value |
+
 ## Goal
 
 Add a Franchise mode behind the playable game: a 32-team fictional league whose rosters are built by a league-wide snake draft, then one NFL-shaped season (17 games in 18 weeks, 14-team playoffs, a title game) with standings, tiebreakers and player-for-player trades, all seeded and deterministic, with a versioned save.
@@ -203,8 +214,8 @@ Neutral site without touching the loop: `gamePlayers` reads home field from the 
 
 - **When.** From the end of the draft until the deadline, and only while the current week has no final game and the user has no game in progress (a resumed game rebuilds its pools from the rosters, so a trade mid-game would replay a different game). The NFL deadline in 2026 is the Tuesday after Week 9 (source 5; the week is derived from the dates). In the game: trading is open through the gap after week 9 and closes for good when the first week 10 game is final. `tradeDeadline.afterWeek` is 9 in trade-ai.json.
 - **What.** The user offers 1 to 3 of their players for the same number from one AI team (max per side designed). Equal counts keep both rosters at 53. The offer is valid only if both rosters stay inside min and max at every position.
-- **AI answer (designed, trade-ai.json, no randomness).** A player's value is position weight x a convex curve of overall, so one star is worth more than two average players. To a given team it is scaled by a need factor: more if he would start for them, less if he would sit. The AI accepts when what it gets, valued for its own roster after the trade, beats what it gives by at least the required margin. The same offer in the same state always gets the same answer.
-- **Reason.** Every answer carries one code and the numbers behind it, and only factors the model used: `accepted`, `valueTooLow` (their value in, value out, the gap), `createsNeed` (the position where their projected starters get worse and nothing coming back covers it), `invalidRoster` (team, position, count against min or max), `windowClosed`, `gameInProgress`, `notYourPlayer`. The screen writes the sentence.
+- **AI answer (designed, trade-ai.json, no randomness; revised 2026-11-29).** A player's value is position weight x a convex curve of overall, so one star is worth more than two average players. To a given team it is scaled by a need factor: more if he starts for them (one of their projected starters on that roster), less if he sits. A roster's model value is the sum over every player on it, each at the role he holds on that roster. The AI's decision value is its whole-roster model value after the trade minus before, every player's role recomputed on each roster, so a starter pushed to the bench is charged and a backup promoted is credited. It accepts if and only if that gap is at least the required margin and the trade creates no need (below). Each roster total is summed in player-id order and rounded to 6 decimals, the gap is the difference of the two rounded totals, and that gap is compared with the margin; `createsNeed`'s shortfall is rounded the same way before it is compared with `maxStarterDrop`. So the answer does not depend on summation order. The same offer in the same state always gets the same answer.
+- **Reason.** Every answer carries one code and the numbers behind it, and only factors the model used: `accepted` and `valueTooLow` (the AI team's whole-roster value before and after, the gap, the margin), `createsNeed` (a position whose projected starters would end more than `maxStarterDrop` below the team's baseline, its projected starters at the end of the draft, derived from the stored draft picks, and that got worse in this trade: position, baseline, starters before and after, the shortfall), `invalidRoster` (team, position, count against min or max), `windowClosed`, `gameInProgress`, `notYourPlayer`, plus `badOffer` and `noJerseyNumber` (docs/DECISIONS.md, Franchise trades). Measuring against the end-of-draft baseline, not the roster before this trade, means a drop can't be split into small trades; a trade that improves a position already below baseline is not blocked. The screen writes the sentence.
 - **Preview.** `evaluateTrade` returns the answer, both sides' values and both teams' `teamSummary` after the trade, without changing anything. The screens show the values, the summaries and legality, and the answer only after Propose. Repeat offers are not limited: the answer is deterministic, so probing is accepted. `proposeTrade` applies an accepted offer and logs it with the week.
 - **Numbers.** A traded player keeps his jersey number if it is free and legal on the new team. Otherwise he gets a seeded draw from the free legal numbers. A roster always has unique legal numbers and numbering never throws.
 
@@ -214,7 +225,7 @@ Neutral site without touching the loop: `gamePlayers` reads home field from the 
 
 Stored (anything a later code or data change could otherwise alter):
 
-- `schemaVersion` (1), franchise seed, the settings (user team, chosen draft slot, standout plays and close calls on or off, the M3 playbook switch and the coach styles flag, both off for a franchise created before they exist), and the data and code hashes at creation (for information).
+- `schemaVersion` (1), franchise seed, the settings (user team, chosen draft slot, standout plays and close calls on or off, the M3 playbook switch and the coach styles flag, both off for a franchise created before they exist), the data and code hashes at creation (for information), and the build of the last save (`lastBuild`; added 2026-11-29, Joseph: "Add lastBuild"), which decides whether loading treats the rule-dependent checks as refusals or warnings. A save stamps the current build only when the state meets every rule-dependent check of that build; otherwise it keeps the earlier `lastBuild` (or `createdWith`), so a franchise loaded with warnings keeps showing them rather than being refused after its first save, until the offending part is made again under the current rules.
 - League: the 32 teams with id, place, nickname, conference, division.
 - Every pool player in full (id, name, position, ratings, skills), drafted or not.
 - Rosters (team to player ids) and jersey numbers.
@@ -222,10 +233,12 @@ Stored (anything a later code or data change could otherwise alter):
 - Season: index, prior ranks, the schedule (id, week, home, away, kind), results as in E.
 - Playoff games and results.
 - Trades in order, each with its week and the answer given.
-- The phase (`draft`, `regularSeason`, `playoffs`, `complete`) and the open week.
+- The phase (`draft`, `regularSeason`, `playoffs`, `complete`). The open week is not stored: it is derived from the results (the lowest week with a game not yet final, milestone E).
 - The user's game in progress, if any: game id plus the existing answer log.
 
 Re-derived on load, never stored: standings, tiebreak order, playoff seeds, the bracket, team summaries and averages, trade values, game seeds, team pools, AI draft profiles. There is no clock and no "results seen" flag: the written-at time and status line live in the app's storage wrapper, and there is no `startSeason` or `advanceWeek` command. No generator state is stored: every stream is derived from the seed and a counter already in the state.
+
+Kit (from milestone E): `simGame`, `simWeek` and `simTo` take the game kit from the caller, and the app plays the user's game with a kit too. Until H adds the standout and close-call switches to the stored settings, E6 holds only by convention (one kit for the whole franchise). H builds that kit from the stored settings, `franchiseKit(data, settings)`, in one place, and every season and session call uses it.
 
 Hash rule: a franchise loads under any later build whose schema version it matches. Only the in-progress user game is tied to `dataHash` and `codeHash`; on a mismatch the franchise loads and that one game restarts from kickoff, and the load result says so. A change to a file under data/franchise must not change the `dataHash` that single-game saves pin. Expected size is well under 1 MB (about 1,871 players); H5 measures it.
 
@@ -344,7 +357,7 @@ Adds: data/franchise/trade-ai.json, packages/sim/src/franchise/{trade,trade-ai}.
 | G2 | Validity: unequal counts, more than the cap per side, a player not on the stated team, the user's own team as partner, and any roster outside min or max afterwards all return the matching code with the state unchanged. | Applied, or wrong code. |
 | G3 | Fixtures for each AI reason code; the numbers in the answer equal the model's own values; no code or number comes from a factor the model did not use. | Invented reason. |
 | G4 | `evaluateTrade` changes nothing and equals the answer `proposeTrade` then gives, and its two summaries equal `teamSummary` after an accepted trade. The same offer in the same state always gets the same answer. | Mismatch. |
-| G5 | No free value: over 1,000 seeded random valid offers, the AI never accepts one that lowers its own model value, and with a positive margin an accepted trade's exact reverse is rejected right after. | A value pump. |
+| G5 | No free value (revised 2026-11-29): over 1,000 seeded random valid offers, the AI never accepts one that lowers its own model value, meaning its whole-roster model value (every player at his recomputed role), and with a positive margin an accepted trade's exact reverse is rejected right after. | A value pump. |
 | G6 | After any accepted trade both rosters have 53 players inside min and max, unique legal numbers, and the players' ids are unchanged. 10,000 seeded trades never throw. | Broken roster. |
 | G7 | A trade changes later games only: results already stored are untouched, and the next game uses the new rosters. | History rewritten. |
 | G8 | The acceptance rate of random offers, by rating gap, and the change in the league's deployed means after a season's accepted trades, are in the playtest report (not gated). | Missing. |

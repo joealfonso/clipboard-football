@@ -25,6 +25,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readDetail, type PlayEvent } from "../../packages/app/src/engine/types";
 import { parseMotion, parseTemplates } from "../../packages/app/src/ui/templates";
 import { at, timeline, type MissKind } from "../../packages/app/src/ui/timeline";
+import { timingBudget } from "../../packages/app/test/timing-budget";
 import { sackTimeOf } from "../../packages/app/test/qb-throw-pace.checks";
 import { playGame } from "../../packages/app/test/support";
 
@@ -303,7 +304,6 @@ describe(`revision 2026-11-14 sweeps over ${GAMES} games`, () => {
     const q = (p: number): number => s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? 0;
     console.log(`[routes-pace] ${s.length} plays: timeline() median ${q(0.5).toFixed(2)} ms, p95 ${q(0.95).toFixed(2)} ms, max ${(s[s.length - 1] ?? 0).toFixed(2)} ms`);
     expect(s.length).toBeGreaterThan(100 * GAMES);
-    expect(q(0.5)).toBeLessThanOrEqual(20);
-    expect(q(0.95)).toBeLessThanOrEqual(20);
+    timingBudget("routes-pace R-C15", { median: q(0.5), p95: q(0.95) }, 20);
   });
 });

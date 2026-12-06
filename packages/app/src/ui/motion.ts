@@ -48,6 +48,53 @@ export function at(keys: readonly Key[], t: number): Pt {
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
 }
 
+/**
+ * at() on one key list read at times that mostly rise (speed, round 12): it starts its search from the
+ * segment it found last. The segment is the same one at()'s search finds (the last key at or before t),
+ * and the arithmetic is at()'s, so every answer is exactly at()'s.
+ */
+export function cursorAt(keys: readonly Key[]): (t: number) => Pt {
+  let lo = 0;
+  return (t: number): Pt => {
+    // A NaN t reads exactly as at() does (on a single-key list the segment walk below has no segment 1).
+    if (t !== t) return at(keys, t);
+    const first = keys[0];
+    if (first === undefined) return { x: MID_X, y: 0 };
+    if (t <= first.t) return { x: first.x, y: first.y };
+    const n = keys.length;
+    const last = keys[n - 1] as Key;
+    if (t >= last.t) return { x: last.x, y: last.y };
+    // Wanted: keys[lo].t <= t < keys[lo + 1].t (lo + 1 <= n - 1). NaN is handled above.
+    {
+      if (lo > n - 2) lo = n - 2;
+      let k = 0;
+      while (lo > 0 && (keys[lo] as Key).t > t && k < 4) {
+        lo--;
+        k++;
+      }
+      k = 0;
+      while ((keys[lo + 1] as Key).t <= t && k < 4) {
+        lo++;
+        k++;
+      }
+      if ((keys[lo] as Key).t > t || (keys[lo + 1] as Key).t <= t) {
+        let a = 0;
+        let b = n - 1;
+        while (b - a > 1) {
+          const mid = (a + b) >> 1;
+          if ((keys[mid] as Key).t <= t) a = mid;
+          else b = mid;
+        }
+        lo = a;
+      }
+    }
+    const ka = keys[lo] as Key;
+    const kb = keys[lo + 1] as Key;
+    const f = kb.t === ka.t ? 1 : (t - ka.t) / (kb.t - ka.t);
+    return { x: ka.x + (kb.x - ka.x) * f, y: ka.y + (kb.y - ka.y) * f };
+  };
+}
+
 export interface FilletOpts {
   readonly roundRadius: number;
   readonly sharpRadius: number;
@@ -296,7 +343,7 @@ export interface PursueOpts {
   readonly corridor?: { readonly half: number; readonly ms: number; readonly ease?: boolean };
   /** Yards added to the corridor's half-width at a point of the lane (a kick return's cut-invariant band); none when absent. */
   readonly corridorExtra?: (p: Pt) => number;
-  /** The ring moves him at most his top speed a key (an offensive mark, whose ring ringFix keeps at 1.5 yd anyway); else it places him outside it at once. */
+  /** The ring moves him at most his top speed a key (the default since 2026-11-28; ringFix keeps an unnamed mark off the ring after); false places him outside it at once. */
   readonly ringCap?: boolean;
   /** Never go below this y (a DL past the OL he faced) or above it (an OL). */
   readonly minY?: number;
@@ -390,7 +437,7 @@ export function pursue(o: PursueOpts): Key[] {
       y = b.y + uy * ringNow;
       const last = out[out.length - 1] as Key;
       const far = Math.hypot(x - last.x, y - last.y);
-      if (o.ringCap === true && far > o.topSpeed * step) {
+      if (o.ringCap !== false && far > o.topSpeed * step) {
         x = last.x + ((x - last.x) / far) * o.topSpeed * step;
         y = last.y + ((y - last.y) / far) * o.topSpeed * step;
       }
@@ -420,11 +467,31 @@ function pushOutOfSegment(p: Pt, a: Pt, b: Pt, h: number): Pt {
 }
 
 /**
+ * How the ring's push is eased (spec revision 2026-11-28, natural motion A2): the push and the way
+ * back are spread over keys so no key moves him farther than his own top speed allows, or than his
+ * own motion when that is faster.
+ */
+export interface RingEase {
+  /** His drawn speed limit, yards per ms (capOf in timeline.ts: just under 1.15 x his top). */
+  readonly vmax: number;
+  /** No key at or before this moves for a push after it (the key after the first at or after the event: the wobble reads a few ms ahead, R-C9 and TM-C4). */
+  readonly lock: number;
+  /**
+   * Later events (a catch, a kick landing, a fumble, a pick-up: each hold's and flight's ends, ms): the
+   * first key at or after each is never pulled by a later key either, so a push after
+   * one of them moves no key before it (R-C9; round 6, code review 2026-11-30).
+   */
+  readonly locks?: readonly number[];
+}
+
+/**
  * Keeps keys at least `ring` from the ball, key by key: pushed radially (turning at most 45
  * degrees a key, so never across the ball), or for linemen sideways only, holding their depth.
+ * With `ease`, the push starts early enough (ringEase) instead of in one key.
  */
-export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number): Key[] {
+export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number, ease?: RingEase): Key[] {
   const raw = ringFixRaw(keys, ball, ring, from, to, mode, away, radius);
+  if (ease !== undefined) return ringEase(keys, raw, ball, ring, from, to, mode, radius, ease);
   // A mark that was pushed eases back to his own path, at most `back` yards a key beyond his own
   // movement, so a ball that has just passed can't be clipped between two keys.
   const back = 0.25;
@@ -447,6 +514,110 @@ export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: num
     out.push({ t: k.t, x: clampX(nat.x + off.x), y: nat.y + off.y });
   });
   return out;
+}
+
+/** Out of the ring at the ball b, as ringFixRaw pushes: sideways for a lineman, else radially. */
+function placeOut(q: Pt, b: Pt, R: number, mode: "radial" | "sideways"): Pt {
+  if (mode === "sideways") {
+    const dy = q.y - b.y;
+    const side = q.x === b.x ? (q.x <= MID_X ? -1 : 1) : Math.sign(q.x - b.x);
+    return { x: b.x + side * Math.sqrt(Math.max(0, R * R - dy * dy)), y: q.y };
+  }
+  const d = dist(q, b);
+  const u = d < 1e-9 ? { x: q.x <= MID_X ? -1 : 1, y: 0 } : { x: (q.x - b.x) / d, y: (q.y - b.y) / d };
+  return { x: b.x + u.x * R, y: b.y + u.y * R };
+}
+
+/**
+ * The ring's push (ringFixRaw's keys) eased: from one key to the next he moves no farther than
+ * ease.vmax allows (or his own motion, when that is farther). Keys are pulled toward their
+ * neighbours, back from each push (he starts to step clear early, from `from` and never across
+ * ease.lock) and on after it (he eases back to his own path); a pushed key may end farther out than
+ * the push put it, and any key the pulling leaves inside the ring is pushed out there and the
+ * pulling runs again, so contract 3 holds on every key. Where the ring moves faster than he can (a
+ * ball sliding past), the pushed keys stay as pushed.
+ */
+function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) => Pt, ring: number, from: number, to: number, mode: "radial" | "sideways", radius: ((t: number) => number) | undefined, e: RingEase): Key[] {
+  const n = keys.length;
+  const first = keys.findIndex((q) => q.t >= from - 1e-9);
+  if (first < 0) return [...raw];
+  const p: Pt[] = raw.map((q) => ({ x: q.x, y: q.y }));
+  const lim = keys.map((q, i) => (i === 0 ? 0 : Math.max(e.vmax * (q.t - (keys[i - 1] as Key).t), dist(q, keys[i - 1] as Key))));
+  const ringed = (i: number): boolean => {
+    const t = (keys[i] as Key).t;
+    return t >= from && t <= to;
+  };
+  /** Pushed back out when he is inside the ring there; true if so. */
+  const keepOut = (i: number): boolean => {
+    if (!ringed(i)) return false;
+    const t = (keys[i] as Key).t;
+    const b = ball(Math.min(t, to - 1));
+    const R = radius?.(t) ?? ring;
+    if (dist(p[i] as Pt, b) >= R - 1e-9) return false;
+    p[i] = placeOut(p[i] as Pt, b, R, mode);
+    return true;
+  };
+  // A ball that comes down at the lock (a kick landing near him): by then he is clear of it by the
+  // ring that holds after, across its line of flight, so the step clear starts in time. Only what is
+  // known at the lock is used (where the ball is and where it came from).
+  const preClear = (iL: number): void => {
+  if (iL >= first && iL + 1 < n && ringed(iL) && ringed(iL + 1)) {
+    const tL = (keys[iL] as Key).t;
+    const b = ball(Math.min(tL, to - 1));
+    const R = radius?.((keys[iL + 1] as Key).t) ?? ring;
+    const q = p[iL] as Pt;
+    if (R > (radius?.(tL) ?? ring) + 1e-9 && dist(q, b) < R - 1e-9) {
+      // One key back (the key length here, not a fixed 25 ms).
+      const b0 = ball(Math.min(tL, to - 1) - ((keys[iL + 1] as Key).t - tL));
+      const L = dist(b, b0);
+      const ax = L < 1e-9 ? { x: 1, y: 0 } : { x: -(b.y - b0.y) / L, y: (b.x - b0.x) / L };
+      const c = (q.x - b.x) * ax.x + (q.y - b.y) * ax.y;
+      const side = Math.abs(c) > 1e-6 ? Math.sign(c) : (q.x <= MID_X ? -1 : 1) * (ax.x < 0 ? -1 : 1);
+      const along = L < 1e-9 ? 0 : ((q.x - b.x) * (b.x - b0.x) + (q.y - b.y) * (b.y - b0.y)) / L;
+      const need = Math.sqrt(Math.max(0, R * R - along * along));
+      p[iL] = mode === "sideways" ? placeOut(q, b, R, mode) : { x: b.x + ((b.x - b0.x) / Math.max(L, 1e-9)) * along + ax.x * side * need, y: b.y + ((b.y - b0.y) / Math.max(L, 1e-9)) * along + ax.y * side * need };
+    }
+  }
+  };
+  preClear(keys.findIndex((q, i) => q.t <= e.lock + 1e-9 && ((keys[i + 1] as Key | undefined)?.t ?? Infinity) > e.lock + 1e-9));
+  // Nothing is pulled across a later event (round 7, code review): neither the last key before it by
+  // the first key at or after it, nor that key by the one after. So no push after the event, which reads
+  // the ball as the result moves it, reaches a frame before it. (A pre-clear before each, as for the
+  // main lock, was tried and leaked: a hold's end, such as the whistle or a fumble, is a time the result sets.)
+  const lockedAt = new Set<number>();
+  for (const L of e.locks ?? []) {
+    const i = keys.findIndex((q) => q.t >= L - 1e-9);
+    if (i < 0) continue;
+    lockedAt.add(i);
+    if (i > 0) lockedAt.add(i - 1);
+  }
+  /** p[i] within the step limit of p[j], j its neighbour; true if it moved. */
+  const pull = (i: number, j: number): boolean => {
+    const L = lim[Math.max(i, j)] as number;
+    const a = p[i] as Pt;
+    const b = p[j] as Pt;
+    const d = dist(a, b);
+    if (d <= L + 1e-9) return false;
+    p[i] = { x: b.x + ((a.x - b.x) * L) / d, y: b.y + ((a.y - b.y) * L) / d };
+    return true;
+  };
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    for (let i = n - 2; i >= first; i--) {
+      if (((keys[i] as Key).t <= e.lock + 1e-9 && (keys[i + 1] as Key).t > e.lock + 1e-9) || lockedAt.has(i)) continue;
+      if (pull(i, i + 1)) {
+        keepOut(i);
+        moved = true;
+      }
+    }
+    for (let i = Math.max(first, 1); i < n; i++)
+      if (pull(i, i - 1)) {
+        keepOut(i);
+        moved = true;
+      }
+    if (!moved) break;
+  }
+  return keys.map((q, i) => ({ t: q.t, x: clampX((p[i] as Pt).x), y: (p[i] as Pt).y }));
 }
 
 function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number): Key[] {
@@ -862,7 +1033,23 @@ function smoothTimes(s: readonly number[], times: readonly number[], W: number):
   const gt: number[] = [];
   for (let t = tA; t < tB - 1e-9; t += dt) gt.push(t);
   gt.push(tB);
-  const gs = gt.map(sAt);
+  // sAt on the rising fine grid, its segment found by walking on (speed, round 12): the same segment and
+  // arithmetic as sAt's own search, on times that never fall.
+  const gs: number[] = new Array<number>(gt.length);
+  let jp = 0;
+  let rising = true;
+  for (let k = 1; k < N; k++) if ((times[k] as number) < (times[k - 1] as number)) rising = false;
+  for (let g = 0; g < gt.length; g++) {
+    const t = gt[g] as number;
+    if (!rising || t <= tA || t >= tB) {
+      gs[g] = sAt(t);
+      continue;
+    }
+    while (jp + 1 <= N - 2 && (times[jp + 1] as number) <= t) jp++;
+    const a = times[jp] as number;
+    const b = times[jp + 1] as number;
+    gs[g] = (s[jp] as number) + ((s[jp + 1] as number) - (s[jp] as number)) * (b - a < 1e-12 ? 1 : (t - a) / (b - a));
+  }
   const I: number[] = [0];
   for (let j = 1; j < gt.length; j++) I.push((I[j - 1] as number) + (((gs[j - 1] as number) + (gs[j] as number)) / 2) * ((gt[j] as number) - (gt[j - 1] as number)));
   const iAt = (t: number): number => {
@@ -915,7 +1102,59 @@ function resample(samples: readonly Sample[], step: number): Key[] {
  * Runs a route at its own pace (R5, R6): cruise at pace x top, a plant at every break, a drift at
  * each pause, and arriving at the last waypoint at endPace x top. Nothing is stretched to fill time.
  */
+/**
+ * runRoute's answers inside one timeline() call (speed, round 13): the extension search draws a play
+ * several times, and each drawing runs the same routes again. Keyed by every input, each number exactly
+ * (-0, NaN and the infinities kept apart), so a hit is the answer runRoute gives. Only while a call to
+ * withRouteMemo is running; nothing is kept between calls.
+ */
+let routeMemo: Map<string, RunOut> | null = null;
+export function withRouteMemo<T>(f: () => T): T {
+  if (routeMemo !== null) return f();
+  routeMemo = new Map();
+  try {
+    return f();
+  } finally {
+    routeMemo = null;
+  }
+}
+/**
+ * The memo's key: every input, each number exactly (String() round-trips a double; -0 kept apart), as
+ * JSON.stringify would list it but built directly, about twice as fast (speed, round 14). Undefined and
+ * function values are left out of an object, as JSON leaves them out.
+ */
+function keyOf(v: unknown): string {
+  if (typeof v === "number") return Object.is(v, -0) ? "-0" : String(v);
+  if (typeof v === "object" && v !== null) {
+    if (Array.isArray(v)) {
+      let s = "[";
+      for (let i = 0; i < v.length; i++) s += (i === 0 ? "" : ",") + keyOf(v[i]);
+      return s + "]";
+    }
+    let s = "{";
+    for (const k in v) {
+      const x = (v as Record<string, unknown>)[k];
+      if (x !== undefined && typeof x !== "function") s += k + ":" + keyOf(x) + ",";
+    }
+    return s + "}";
+  }
+  if (typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "boolean") return v ? "t" : "f";
+  return v === null ? "null" : "u";
+}
+
 export function runRoute(start: Pt, wps: readonly RouteWp[], t0: number, o: RunOpts): RunOut {
+  if (routeMemo === null) return runRouteOnce(start, wps, t0, o);
+  const key = keyOf([start, wps, t0, o]);
+  let r = routeMemo.get(key);
+  if (r === undefined) {
+    r = runRouteOnce(start, wps, t0, o);
+    routeMemo.set(key, r);
+  }
+  return r;
+}
+
+function runRouteOnce(start: Pt, wps: readonly RouteWp[], t0: number, o: RunOpts): RunOut {
   const top = o.top / 1000;
   const samples: Sample[] = [{ t: t0, p: start }];
   let cur = start;

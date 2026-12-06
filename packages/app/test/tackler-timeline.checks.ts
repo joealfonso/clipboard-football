@@ -10,7 +10,6 @@
 // - Raw clock: (t - snapAt) / k.
 // - "Off": the same build with the whistle extension off (the engineer's test hook, offCtx()).
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PlayResult } from "@clipboard-football/shared";
@@ -21,6 +20,7 @@ import { ALL_FIXTURES } from "./fixtures";
 import { build, ctxOf, dist, flightOf, KEY, markOf, measure, mk, motion, natOf, personnel, reactOf, SCRIMMAGE_KINDS, specRead, tableRatings, templates, topOf, unclamped, type Ratings, type Sample } from "./player-reactions.checks";
 import { prDigestOf } from "./pr-digest";
 import { simGame } from "./sim-games";
+import { stableHash } from "./stable-digest";
 
 export { build, dist, flightOf, markOf, natOf, reactOf, topOf, unclamped };
 
@@ -568,7 +568,8 @@ export function preHash(tl: Timeline, skip: string | null): string {
   const ts = [...Array.from({ length: Math.floor(E / KEY) + 1 }, (_, i) => i * KEY), E];
   const pts = (ks: readonly Key[]): string => ts.map((t) => at(ks, t)).map((p) => `${(p.x + 1e-12).toFixed(5)},${(p.y + 1e-12).toFixed(5)}`).join(";");
   const rows = [...tl.marks.filter((m) => m.playerId !== skip).map((m) => `${m.side}${m.slot}:${pts(m.keys)}`)].sort();
-  return createHash("sha256").update(JSON.stringify([E - tl.snapAt, rows, pts(tl.ball)])).digest("hex").slice(0, 16);
+  // Rounded to 1e-6 before hashing, so the digest holds across platforms (stable-digest.ts).
+  return stableHash([E - tl.snapAt, rows, pts(tl.ball)]);
 }
 export function digestPlay(ev: PlayEvent): Omit<FrozenPlay, "name" | "ev"> {
   const none = build(ev);

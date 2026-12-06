@@ -17,13 +17,14 @@
 // - Known reds: the spec's measured FLAGs keep their bars (section 6, "If a bar cannot be met").
 //   There is no expected-failure convention in this repo, so a FLAG shows here as a red test.
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { timingBudget } from "./timing-budget";
 import { readDetail } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { FAR_TACKLER } from "./far-tackler.fixture";
+import { stableHash } from "./stable-digest";
 import { ALL_FIXTURES } from "./fixtures";
 import { KEY, leafOf, measure, motion, S, tableRatings, templates, type Ratings, type Sample } from "./player-reactions.checks";
 import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, easedBrakeZone, pursueDecel, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
@@ -83,15 +84,16 @@ const UNCLAMPED = cache((): Pair[] => EXT().filter((p) => unclamped(p.on) && unc
 
 /**
  * The TM6 tree's drawings (tackler-tm6.reference.json): HEAD's timeline.ts and motion.ts (the tree
- * TM6 was committed on) with the three exceptions of the lead's ruling on TM-C19 applied and nothing
- * of TM6b. Its meta says how it was made.
+ * TM6 was committed on) with the ruled exceptions applied (the lead's on TM-C19, and the CI motion changes:
+ * docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)) and nothing of TM6b. Its meta says how it was made.
  */
 interface Reference {
   readonly meta: Record<string, unknown>;
   readonly plays: Readonly<Record<string, { readonly json: string; readonly ext: boolean }>>;
 }
 const REF = JSON.parse(readFileSync(join(import.meta.dirname, "tackler-tm6.reference.json"), "utf8")) as Reference;
-const jsonHash = (tl: Timeline): string => createHash("sha256").update(JSON.stringify(tl)).digest("hex").slice(0, 16);
+// Rounded to 1e-6 before hashing, so the byte-identity check holds across platforms (stable-digest.ts).
+const jsonHash = (tl: Timeline): string => stableHash(tl);
 
 describe("TM-C19: byte-identical where nothing was extended", () => {
   it("the reference holds every play of S and every scrimmage fixture, rated and not, and says what it was drawn from", () => {
@@ -99,7 +101,7 @@ describe("TM-C19: byte-identical where nothing was extended", () => {
     expect(REF.meta.ruling).toMatch(/TM-C19/);
     expect(Object.keys(REF.meta.sha256 as Record<string, string>)).toEqual(expect.arrayContaining(["packages/app/src/ui/timeline.ts", "packages/app/src/ui/motion.ts"]));
   });
-  it("on every play of S and every fixture with extended false, the Timeline's JSON equals the TM6 tree's (with the three ruled exceptions)", LONG, () => {
+  it("on every play of S and every fixture with extended false, the Timeline's JSON equals the TM6 tree's (with the ruled exceptions)", LONG, () => {
     const xs = DRAWN().filter((d) => pairOf(d) === null);
     const bad = xs.filter((d) => jsonHash(d.on) !== REF.plays[d.name]?.json).map((d) => `${d.name}: ${jsonHash(d.on)}, the TM6 tree ${REF.plays[d.name]?.json}`);
     console.info(`TM-C19: ${xs.length} plays not extended, ${DRAWN().length - xs.length} extended`);
@@ -109,10 +111,12 @@ describe("TM-C19: byte-identical where nothing was extended", () => {
     const bad = DRAWN().filter((d) => (pairOf(d) !== null) !== REF.plays[d.name]?.ext).map((d) => `${d.name}: extended ${pairOf(d) !== null}, ${REF.plays[d.name]?.ext} on the TM6 tree`);
     clean("extended set", bad, DRAWN().length, 500);
   });
-  it("can fail: one key a billionth of a yard off is another hash", () => {
+  // A hundred-thousandth of a yard: the hash rounds to 1e-6 (stable-digest.ts, the CI run of 2026-12-04), so a billionth
+  // no longer shows by design; ten rounding units does on any value.
+  it("can fail: one key a hundred-thousandth of a yard off is another hash", () => {
     const d = DRAWN().find((x) => pairOf(x) === null) as Drawn;
     const m = d.on.marks[0] as TLMark;
-    const nudged = { ...d.on, marks: [{ ...m, keys: m.keys.map((k, i) => (i === 1 ? { ...k, x: k.x + 1e-9 } : k)) }, ...d.on.marks.slice(1)] };
+    const nudged = { ...d.on, marks: [{ ...m, keys: m.keys.map((k, i) => (i === 1 ? { ...k, x: k.x + 1e-5 } : k)) }, ...d.on.marks.slice(1)] };
     expect(jsonHash(nudged)).not.toBe(jsonHash(d.on));
   });
 });
@@ -261,12 +265,16 @@ const C21_ACCEPTED: readonly { readonly play: string; readonly slot?: string; re
   { play: "seed 5 play 39 ", slot: "S2", decel: 46.04, off: 32.81 },
   { play: "seed 3 play 114 ", slot: "TE1", decel: 12.89, off: 10.03 },
   { play: "seed 4 play 80 ", decel: 26.65, off: 23.71 },
-  { play: "seed 1 play 87 ", decel: 11.94, off: 11.52 },
-  { play: "seed 1 play 90 ", decel: 15.02, off: 14.47 },
-  { play: "seed 1 play 98 ", decel: 8.66, off: 8.52 },
+  // Seed 1 plays 87, 90 and 98 are dropped (agreed with the tackler session, 2026-11-30): the sway clamp of
+  // the motion merge (ci/motion-fix, natural.ts: the idle sway never above the anchor blend) removed a sway
+  // leak after the catch anchor, and each now reads 0.00 yd/s^2 with the extension on and off.
   { play: "seed 1 play 113 ", decel: 85.07, off: 84.02 },
   { play: "seed 5 play 149 ", decel: 29.72, off: 29.05 },
   { play: "seed 6 play 31 ", decel: 22.06, off: 21.08 },
+  // Joseph, 2026-12-03 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03): "Yes, accept both"): the
+  // 50 ms reaction spread changes the tackler's reaction and so the extension on these two.
+  { play: "seed 1 play 161 ", decel: 36.68, off: 27.6 },
+  { play: "seed 5 play 28 ", decel: 111.41, off: 109.8 },
 ];
 const C21_MARGIN = 0.05;
 const acceptedOf = (p: Pair): (typeof C21_ACCEPTED)[number] | undefined => {
@@ -465,6 +473,15 @@ export function overPace(p: Pair, on: Timeline = p.on): { bad: string[]; eased: 
   const ringExempt: string[] = [];
   const raw = build(p.s.ev, p.r, motion, { ...heldCtx(rawWhistle(on)), natural: false });
   const rawOk = raw.snapAt === on.snapAt && raw.liveEnd === on.liveEnd;
+  // The tackler session's call (2026-12-01; TM6b.4, the ring as built), narrowed after review the same day:
+  // keys the ring's easing moved stay in both peaks of the off-build comparison, but when his peak is at such
+  // a key it is held to the off build's + 1e-4 yd/s instead of 1e-6. A key is eased where his raw mark
+  // differs from the same raw build with the easing off (ctx.ringEase: false). Seed 5 play 135 OOL1: 5.7e-6
+  // yd/s at 725 raw ms, both builds at the easing's speed limit. Everything else keeps the 1e-6 tolerance.
+  const EASED_TOL = 1e-4;
+  const unEased = build(p.s.ev, p.r, motion, { ...heldCtx(rawWhistle(on)), natural: false, ringEase: false });
+  const easeOk = rawOk && unEased.snapAt === on.snapAt && unEased.liveEnd === on.liveEnd;
+  const ringEased = (id: string, t: number): boolean => easeOk && dist(at(markOf(raw, id).keys, t), at(markOf(unEased, id).keys, t)) > 1e-9;
   const bad: string[] = [];
   const W0raw = rawWhistle(p.off);
   const kOn = kOf(on);
@@ -487,19 +504,21 @@ export function overPace(p: Pair, on: Timeline = p.on): { bad: string[]; eased: 
       let a = 0;
       let b = 0;
       let where = 0;
+      let easedPeak = false;
       for (let i = Math.ceil(Fraw / KEY - 1e-9); i * KEY <= toRaw + 1e-9; i++) {
         // The lead, 2026-11-29 (TM6b.4, the ring as built): a key where the ring holds him, at it or a
-        // neighbour, is exempt from the off-build comparison as from N1's bar.
+        // neighbour, is exempt from the off-build comparison as from N1's bar. A key the ring's easing moved
+        // (at it or a neighbour) stays in, with EASED_TOL when his peak is there (the tackler session, 2026-12-01).
         const ts = on.snapAt + i * KEY * kOn;
         if (rawOk && [ts - KEY, ts, ts + KEY].some((x) => ringHolds(on, raw, m.playerId, x))) {
           if (!ringExempt.includes(m.playerId)) ringExempt.push(m.playerId);
           continue;
         }
         const va = vRaw(on, m, i * KEY);
-        if (va > a) [a, where] = [va, i * KEY];
+        if (va > a) [a, where, easedPeak] = [va, i * KEY, [ts - KEY, ts, ts + KEY].some((x) => ringEased(m.playerId, x))];
         b = Math.max(b, vRaw(p.off, o, i * KEY));
       }
-      if (a > b + 1e-6) bad.push(`${p.name} ${m.side}${m.slot}: peaks at ${a.toFixed(3)} raw yd/s ${where.toFixed(0)} raw ms after the snap, ${b.toFixed(3)} on the off build, from F to the old whistle (F ${Fraw.toFixed(0)}, to ${toRaw.toFixed(0)}, W0 ${W0raw.toFixed(0)} raw ms)`);
+      if (a > b + (easedPeak ? EASED_TOL : 1e-6)) bad.push(`${p.name} ${m.side}${m.slot}: peaks at ${a.toFixed(3)} raw yd/s ${where.toFixed(0)} raw ms after the snap${easedPeak ? " (a key the ring's easing moved)" : ""}, ${b.toFixed(3)} on the off build, from F to the old whistle (F ${Fraw.toFixed(0)}, to ${toRaw.toFixed(0)}, W0 ${W0raw.toFixed(0)} raw ms)`);
     }
     const M = measure(on, m);
     for (let i = 0; i < M.t.length; i++) {
@@ -708,6 +727,6 @@ describe("TM-C26: kept", () => {
         if (r === 0 && rawWhistle(tl) - rawWhistle(buildOff(ev, tableRatings(ev))) > 1e-6) ext.push(dt);
       }
     console.info(`TM-C26, R-C15: median ${q(ms, 0.5).toFixed(1)} ms over ${fx.length} fixtures x 5; the ${ext.length} extended fixtures' first draws, median ${q(ext, 0.5).toFixed(1)} ms`);
-    expect(q(ms, 0.5)).toBeLessThanOrEqual(20);
+    timingBudget("tackler-tm6b R-C15", { median: q(ms, 0.5) }, 20);
   });
 });

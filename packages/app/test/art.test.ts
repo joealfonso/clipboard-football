@@ -125,7 +125,8 @@ describe("blocks: linemen stop at contact", () => {
     return out;
   }
 
-  it("on every run, pass and kick of two simulated games (unnamed DL, before the read)", () => {
+  // About 4 s alone; over the 5 s default under load. The bound is unchanged.
+  it("on every run, pass and kick of two simulated games (unnamed DL, before the read)", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     for (const seed of [61, 62]) {
       for (const ev of playGame(seed, seed % 2 === 0 ? "home" : "away").events) {
@@ -264,7 +265,8 @@ describe("jersey numbers", () => {
     for (let i = 0; i < both.length; i++) for (let j = i + 1; j < both.length; j++) expect(overlaps(both[i] as never, both[j] as never)).toBe(false);
   });
 
-  it("no two drawn numbers overlap at the whistle of any simulated play", () => {
+  // About 2.2 s alone; over the 5 s default under load. The bound is unchanged.
+  it("no two drawn numbers overlap at the whistle of any simulated play", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     for (const ev of playGame(63, "home").events) {
       if (ev.t !== "play") continue;

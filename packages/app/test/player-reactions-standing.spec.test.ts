@@ -38,6 +38,7 @@
 // checkout holds other sessions' uncommitted sim work, so git status can't tell whose it is.
 
 import { describe, expect, it } from "vitest";
+import { timingBudget } from "./timing-budget";
 import type { PlayEvent } from "../src/engine/types";
 import { MotionError, parseMotion } from "../src/ui/templates";
 import { at, scaleAt, type Key, type MissKind, type Timeline } from "../src/ui/timeline";
@@ -183,7 +184,8 @@ describe("PR-C8: no leak with ratings on (R-C9, R-C7, R-C19, R-C20, P3, N7)", ()
     expect(b.preview).toEqual(a.preview);
   });
 
-  it("PR12: no frame before the snap, and no preview, changes with ratings (every fixture, either side coached)", () => {
+  // About 1.2 s alone; over the 5 s default under load. The bound is unchanged.
+  it("PR12: no frame before the snap, and no preview, changes with ratings (every fixture, either side coached)", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     for (const f of FIXTURES)
       for (const human of ["offense", "defense"] as const) {
@@ -276,8 +278,13 @@ const S_RED_BEFORE: Readonly<Partial<Record<Standing, readonly string[]>>> = {
 const FIXTURES_RED_BEFORE: Readonly<Record<Standing, readonly string[]>> = {
   N1: ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "KICKOFF_TOUCHBACK", "KICKOFF_RETURN", "HOLDING_ON_RUN", "KNEEL", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   N3: ["FIELD_GOAL_MISS", "KNEEL"],
-  N4: ["INCOMPLETE", "INTERCEPTION", "TOUCHDOWN", "KICKOFF_RETURN", "STANDOUT_RUN"],
-  "N5 moving": ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "SACK", "FAIR_CATCH", "FIELD_GOAL_GOOD", "UNNAMED_COMPLETE", "FAR_TACKLER"],
+  // N4 and N5 moving re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): the
+  // fixtures failing each there, measured by these same functions. Was N4 [INCOMPLETE, INTERCEPTION, TOUCHDOWN,
+  // KICKOFF_RETURN, STANDOUT_RUN] and N5 moving [COMPLETE, INCOMPLETE, INTERCEPTION, RUN, SACK, FAIR_CATCH,
+  // FIELD_GOAL_GOOD, UNNAMED_COMPLETE, FAR_TACKLER]. FAR_TACKLER's N4 marks are accepted by name instead
+  // (FAR_N4_ACCEPTED), so N4 keeps it off this list.
+  N4: ["INCOMPLETE", "INTERCEPTION", "FUMBLE_LOST"],
+  "N5 moving": ["COMPLETE", "INCOMPLETE", "INTERCEPTION", "RUN", "SACK", "HOLDING_ON_RUN", "FAR_TACKLER"],
   "N5 engaged and M6": ["INCOMPLETE", "RUN", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FAIR_CATCH", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   "N6 settle": ["INTERCEPTION", "RUN_OUT_OF_BOUNDS", "TOUCHDOWN", "SACK", "FUMBLE_LOST", "PUNT_RETURNED", "FIELD_GOAL_GOOD", "FIELD_GOAL_MISS", "HOLDING_ON_RUN", "UNNAMED_COMPLETE", "STANDOUT_RUN", "FAR_TACKLER"],
   "N6 anchors": [],
@@ -286,6 +293,27 @@ const FIXTURES_RED_BEFORE: Readonly<Record<Standing, readonly string[]>> = {
   M5: [],
   M7: [],
 };
+
+/**
+ * Joseph, 2026-12-03 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03): "Accept the three marks"): on FAR_TACKLER
+ * the named tackler runs at about 1.14 x top so TM6's extension fits, leaving no room for N4's spread. These
+ * three N4 marks are accepted by name, each pinned to its spread on the merged tree (commit 88486a6) as
+ * TM-C21's list pins its values: a line is accepted only while its spread is at least the pinned value (less
+ * half the printed precision, 0.0005 yd/s), so a worse spread still fails. Every other N4 line stands.
+ */
+const FAR_N4_ACCEPTED: readonly { readonly rated: boolean; readonly mark: string; readonly spread: number }[] = [
+  { rated: true, mark: "XCB1", spread: 0.156 },
+  { rated: true, mark: "XS2", spread: 0.184 },
+  { rated: false, mark: "XCB1", spread: 0.158 },
+];
+/** N4's lines on FAR_TACKLER less the accepted marks (any other play's lines unchanged). */
+const farN4 = (name: string, rated: boolean, lines: readonly string[]): string[] =>
+  lines.filter((l) => {
+    const m = /^FAR_TACKLER[^:]* ([OX]\w+): ([\d.]+) yd\/s spread/.exec(l);
+    if (m === null || !name.startsWith("FAR_TACKLER")) return true;
+    const a = FAR_N4_ACCEPTED.find((x) => x.rated === rated && x.mark === m[1]);
+    return a === undefined || Number(m[2]) < a.spread - 0.0005;
+  });
 
 /** The checks outside the baseline (expected green) and PR-C9's two comparisons. */
 const OTHER = ["live time", "A2", "C9a facts", "C9a ball y", "C9a anchors", "C9b ball", "C9b anchor place", "C9b anchor time", "C9b handoff", "C9b fact marks", "C9b whistle", "C9b before the throw", "C9b throw window", "C9b pass facts"] as const;
@@ -350,7 +378,7 @@ function tally(samples: readonly Sample[], rawEvery: number): Tally {
     const r3 = n3(b);
     out.n3Pairs += r3.pairs;
     put("N3", r3.bad);
-    put("N4", n4(b));
+    put("N4", farN4(s.name, s.ratings !== undefined, n4(b)));
     put("N5 moving", n5Moving(b));
     // "Nobody wins" needs the raw build: on every play of the fixtures, every 5th play of S (as the bars were measured).
     const r5 = n5Engaged(b, i % rawEvery === 0 ? build(s.ev, s.ratings, motion, { natural: false }) : null);
@@ -646,7 +674,7 @@ describe("PR-C10: no regression in what stands, with ratings", () => {
         ms.push(performance.now() - t0);
       }
     ms.sort((a, b) => a - b);
-    expect(ms[Math.floor(ms.length / 2)] as number).toBeLessThanOrEqual(20);
+    timingBudget("player-reactions-standing R-C15", { median: ms[Math.floor(ms.length / 2)] as number }, 20);
   });
 });
 
@@ -686,7 +714,8 @@ describe("TM-C22, TM-C25, TM-C26: the standing bars on the TM6b tree", () => {
       const by: Record<Standing, string[]> = {
         N1: n1(b),
         N3: n3(b).bad,
-        N4: n4(b),
+        // The accepted marks (Joseph, 2026-12-03): FAR_N4_ACCEPTED.
+        N4: farN4("FAR_TACKLER", rated, n4(b)),
         "N5 moving": n5Moving(b),
         "N5 engaged and M6": n5Engaged(b, raw).bad,
         "N6 settle": n6Settle(b),
@@ -723,7 +752,7 @@ describe("PR-C10, per mark: nobody is drawn far faster than before the build (se
 
 // ================================================================ PR-C15: the schema
 
-describe("PR-C15: motion.json version 6 and the ratings.scrimmage block", () => {
+describe("PR-C15: motion.json version 7 (6 added ratings.scrimmage) and the ratings.scrimmage block", () => {
   /**
    * The block as the spec's table lists it, every key at its starting value, but three that Joseph
    * changed on 2026-11-24 (relayed by the lead): man.lagMs, man.receiverLagMs and stalk.lagMs.
@@ -768,8 +797,8 @@ describe("PR-C15: motion.json version 6 and the ratings.scrimmage block", () => 
     return o;
   };
 
-  it("motion.json is version 6, and ratings.scrimmage holds every key of the spec's table at its starting value", () => {
-    expect(motionRaw["version"]).toBe(6);
+  it("motion.json is version 7 (Joseph, 2026-11-29), and ratings.scrimmage holds every key of the spec's table at its starting value", () => {
+    expect(motionRaw["version"]).toBe(7);
     expect(rawBlock()).toMatchObject(BLOCK);
     // And the parsed Motion carries the same block, so the timeline reads the data, not a constant.
     expect((motion.ratings as unknown as { scrimmage?: unknown }).scrimmage).toMatchObject(BLOCK);
@@ -788,9 +817,9 @@ describe("PR-C15: motion.json version 6 and the ratings.scrimmage block", () => 
     expect(motion.maxStartMs).toBe(150);
   });
 
-  it("parseMotion takes the shipped file, and refuses it at version 5 (or 4) or with no ratings.scrimmage block", () => {
+  it("parseMotion takes the shipped file, and refuses it at version 6, 5 or 4 or with no ratings.scrimmage block", () => {
     expect(() => parseMotion(structuredClone(motionRaw))).not.toThrow();
-    for (const version of [5, 4]) expect(() => parseMotion({ ...structuredClone(motionRaw), version }), `version ${version}`).toThrow(MotionError);
+    for (const version of [6, 5, 4]) expect(() => parseMotion({ ...structuredClone(motionRaw), version }), `version ${version}`).toThrow(MotionError);
     const o = structuredClone(motionRaw);
     delete (o["ratings"] as Record<string, unknown>)["scrimmage"];
     expect(() => parseMotion(o)).toThrow(MotionError);

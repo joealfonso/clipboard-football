@@ -4,8 +4,16 @@
 // code or data existed (motion.json version 3, no kickReturn block). It is a fixed reference: it is
 // recaptured only by a person who has checked that a change to punts, touchbacks, fair catches,
 // kicks out of bounds or onside kicks was intended, never to make KR8 pass.
+//
+// Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (ci/motion-merge, clean), by
+// docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03): kr8Digest() written as is. The CI motion changes move 782 of the
+// 1,058 entries (all 46 plays); the keys are the same. The file holds digests only, so this comment is
+// its meta note.
+//
+// Rounded 2026-12-05: h() rounds every number to 1e-6 before hashing (stable-digest.ts): V8's C++ math can
+// differ by one ulp between arm64 and Linux x64, and the CI run of 2026-12-04 failed the full-precision
+// digests there. Re-recorded from commit f457edd under Node 24; the drawing is unchanged (same approval).
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PlayEvent } from "../src/engine/types";
@@ -13,6 +21,7 @@ import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { FAIR_CATCH, KICKOFF_TOUCHBACK, PUNT_RETURNED } from "./fixtures";
 import { KO_FAIR, KO_OOB, KO_SHORT, ONSIDE_KICKERS, ONSIDE_RECEIVERS } from "./kickoff-return.fixtures";
+import { stableHash } from "./stable-digest";
 import { playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
@@ -28,7 +37,8 @@ export function noReturn(ev: PlayEvent): boolean {
 export const KR8_FIXTURES: Readonly<Record<string, PlayEvent>> = { KICKOFF_TOUCHBACK, PUNT_RETURNED, FAIR_CATCH, KO_FAIR, KO_OOB, KO_SHORT, ONSIDE_KICKERS, ONSIDE_RECEIVERS };
 export const KR8_SEEDS = [1, 2, 3, 4];
 
-const h = (x: unknown): string => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+// Rounded to 1e-6 before hashing, so the digests hold across platforms (stable-digest.ts).
+const h = (x: unknown): string => stableHash(x);
 
 export function digestOf(tl: Timeline): Record<string, string> {
   const out: Record<string, string> = {};

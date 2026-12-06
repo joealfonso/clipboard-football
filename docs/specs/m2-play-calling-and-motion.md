@@ -691,6 +691,20 @@ Worked live times at 1x, for the engineer's sanity check:
 | Sack, intermediate | 950 + 600 + 300 = 1850 (1250 + 600 + 300 = 2150 after the 2026-11-16 revision) |
 | 60-yard touchdown run | about 7100, compressed 2% to 7000 (uncompressed since the 2026-11-16 cap of 14 s) |
 
+**Revision 2026-11-29 (Joseph's ruling): the onside hang is 675 ms.** This amends the Pace table's "kicks unchanged" for one key, and R-C13's pin. Joseph approved the lead's recommendation, to raise `onsideMs` to about 650 ms, on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings"). 675 is the value this revision chose within that recommendation, for the reason below, and the lead confirms it. Designed, display only. It is a value change in an existing key, with no schema change and no code change.
+
+- **Problem.** On the two onside fixtures the recoverer can't run his leg to the landing inside `kickoff.onsideMs` 600 within N1. The lead measured these on the leg counted as anchor-demanded: ONSIDE_KICKERS OLB1 peaks at 21.20 yd/s against the leg's cap of 21.06 (1.25 x its mean), and ONSIDE_RECEIVERS XWR1 peaks at 44.64 against 43.42.
+- **Decision.** `motion.json` `kickoff.onsideMs` is 675 (was 600). The ball still lands at `approachMs` + `onsideMs`, and his leg still ends there.
+- **Why 675 and not 650.** On that leg, N1's cap is 1.25 x the leg's own mean. A longer hang lowers the mean along with the peak, so the gap closes only through the share of the leg he spends speeding up. Today's peak / mean is 1.258 for OLB1 and 1.285 for XWR1, against 1.25. If he speeds up at a fixed acceleration, that excess falls with the square of the leg's length. XWR1 then needs a leg 5.3% longer. That is 632 ms if his leg starts at the kick, or 652 ms if it starts at his own start after the snap (about 30 ms). OLB1 needs about 608 to 611 ms. 650 doesn't clear the second reading for XWR1, and 675 clears both by 23 ms or more. These estimates come from two numbers, not from a run, and OK-C1 measures them. If 675 fails OK-C1, the engineer reports the measured peaks to the lead and doesn't pick another value.
+- **What changes.** Every onside kick's keys after the kick, and its raw live time, which grows by 75 ms. KR8 pins onside kicks, so their KR8 entries change by design. They go into the KR8 recapture listed by count (see "Revision 2026-11-29" under KR8). No other play changes.
+- **Not this ruling's gate.** The other KR1 entries on these two fixtures have their own causes: OK1's N1 and N4 (the kick legs, motion-diagnosis-2026-11-28.md, A1), the N5 "moving" shares on OLB1 and XWR1, and N3 OCB1/CB3 (see the N3 revision under N1 to N7). The engineer reports whether this change moves them.
+
+| # | Pass | Fail |
+|---|---|---|
+| OK-C1 | On ONSIDE_KICKERS and ONSIDE_RECEIVERS, KR1's N1 reports no entry for the recoverer (OLB1, XWR1). For margin, his peak on his leg to the landing is at most 0.98 x that leg's cap (1.25 x its mean). N1 itself is unchanged. | An N1 entry for either, or a peak within 2% of the cap. |
+| OK-C2 | R-C13's pin changes. In routes-pace.spec.test.ts, "the values the table keeps unchanged", the `motion.kickoff` deep-equal (near line 1765) reads `onsideMs: 675`. Every other kickoff value stays as it is. kickoff-return.spec's check of the kickoff key list is unchanged. | The old value, or any other kickoff value changed. |
+| OK-C3 | Every timeline that is not an onside kick is identical, key for key, before and after, over ALL_FIXTURES, the kickoff fixtures and app games seeds 1 to 50. | Any other play changes. |
+
 ### Schema change (ask first: Joseph to confirm)
 
 `data/ui/templates.json`, version 1 to 2:
@@ -768,6 +782,33 @@ Why this option: the misses come from how it was measured, not from bad behaviou
 Existing tests that change: M2's easing bound reads the new `accelMs`. M4's 55% becomes `fillet.sharpPace`. A4 and M9 read the new `live` bounds. Any test that relies on `routeKey()` returning `"run"`. None is weakened.
 
 Note on M5 (lead, 2026-11-15; designed): the M5 check that "at least half of the diagram defenders end the play closer to the ball than they were at the read" skips plays that end out of bounds. On those plays the carrier runs to the sideline, away from the defenders, after the read. Why: the neutral catch point (DECISIONS.md, 2026-11-15) now puts a real run after the catch. Defenders 10 to 40 yd off can't gain ground in 850 ms on a carrier heading for the sideline at about 10 yd/s. The rest of M5 (the 2.5 yd ring and the corridor) still applies to those plays.
+
+**Revision 2026-11-29 (Joseph's ruling): two tests that predate deliberate 2026-11-15 rules.** Joseph approved the lead's recommendations on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings"). Both are test-side changes. No drawing changes, and no unrated key changes.
+
+*(a) M5 counts only the defenders who can reach the ball.* This amends M5's second sentence and the note above. The likely trigger is DECISIONS.md "Incompletions drawn as misses" (Joseph, 2026-11-15; this spec's A2): the ball is aimed at the target's neutral catch point, so an incompletion can land well wide of the defenders. The debugger rates this LIKELY, not proven, because the b8a37eb build was not run. The failing play is seed 71-73 play 289 (screenPass vs nickelCover2, incomplete to RB1). The ball lands 12.3 yd from the throw point, and the whistle comes 1,106 ms after the read. LB2, CB2, CB3 and S2 each needed net gains of 5.6 to 9.7 yd in that time, so only 3 of 7 end closer.
+
+The half is now taken over the reachable set. An unnamed defender that M5 counts today (side X, not a fact, not a DL) is reachable when d - `pursuit.ringYards` <= v x t / 1000, where:
+- d is the distance from his drawn spot at the read to the ball at the whistle (the ball at `liveEnd` - 1 ms, as the test reads it today);
+- v is his own top, `nat.top` / k;
+- t = `liveEnd` - the read - his own reaction to the read - his own `accelMs` / 2, floored at 0. "Own" means the values the timeline used for him (NM4, and his ratings where he has them).
+
+- Not reachable (lead's call, 2026-11-29): a defender already within `pursuit.ringYards` + 0.25 yd of the ball at the read. The ring holds him there, so he can't end closer (seed 71-73 play 10: LB1 2.45 yd from the ball at the read, 2.74 at the whistle).
+- Not reachable (lead's call, 2026-11-30, agreed with the tackler session): a pursuer that TM6b.4 eases (docs/specs/m2-tackler-merged.md, TM6b.4; Joseph, 2026-11-28, "Yes, ease them"). On an extended drawing he can't reach the ball from the old whistle in the added time, so from it he jogs at `sit.pace` x his top by design (seed 71-73 play 108: XCB1 was the one reachable defender, 0 of 1 ended closer). The test reads the set from the build: drawn with the test hook `ctx.reportEased`, each pursuer the ease eased carries `react.easedAt`, the old whistle on the drawn clock. In M5's place, each such pursuer must be no farther from the ball at the whistle than at the old whistle. One already at the pile at the old whistle, within TM-C23's pile radius of the ball, is held by the ring, so instead he must still be at the pile at the whistle, within the same radius (`clearOfBallYards` + 0.5 yd; docs/specs/m2-tackler-merged.md, "Lead ruling, 2026-11-28, on TM-C23") (lead's call, 2026-11-30, as the 2026-11-29 ring call).
+
+At least ceil(n / 2) of the n reachable defenders must end closer, measured as M5 measures it now. When n = 0 the half check is skipped on that play, and the play doesn't count toward `plays`. The ring, the corridor and M5's existing skips are unchanged.
+
+| # | Pass | Fail |
+|---|---|---|
+| M5-C1 | motion.test M5 passes over its existing sample, seed 71-73 play 289 included, and `plays` is still over 50. | A failure, or 50 plays or fewer counted. |
+| M5-C2 | Not weakened. In a constructed case, one sampled play has its reachable defenders' drawn keys held at their read spots from the read on. That case fails the check. | The constructed case passes. |
+| M5-C3 | The test output reports how many plays left at least one counted defender out of the reachable set, and how many had none reachable. | Not reported. |
+
+*(b) oob-carry test 5 builds its own deep-and-wide carry.* This follows DECISIONS.md "Dead spot x follows the carrier" (Joseph, 2026-11-15). With no location sent, the dead spot's x is the catch x. In the sample, the widest in-bounds carry is 0.167 yd, and no sampled completion carries a location. So the precondition "some in-bounds carry is deep and wide" can't be met by the sample any more. The straight-line check itself has 0 problems over 143 carries. Test 5 keeps its sweep: more than 50 in-bounds completions with a carry of at least 0.5 yd, each one the straight line. It drops the sample precondition. In its place it builds an in-bounds completion whose drawn carry is deep and wide, and asserts that carry is the straight line. The existing constructed in-bounds case (`make(70, 8, "left", false)`) may serve if its drawn carry meets the geometry. The debugger reads it as deep and wide.
+
+| # | Pass | Fail |
+|---|---|---|
+| OC-C1 | Test 5 passes. The sweep is as today. The constructed carry, read from its drawn keys, has \|dy\| > \|dx\| + 4 and \|dx\| >= 4, and `straight()` finds no problem on it. | A failure, or a constructed carry that doesn't meet the geometry. |
+| OC-C2 | Not weakened. The 4 yd and +4 yd thresholds and the more-than-50 count stay. If no in-bounds event can give a 4 yd lateral carry under the current rules, the test-writer reports that to the lead, and the thresholds don't move. | A threshold lowered, or the geometry no longer asserted. |
 
 Art-director checks:
 - card legibility with five distinct routes at 160 × 120 px and at the 120 × 72 floor;
@@ -1019,6 +1060,164 @@ Two builds on 2026-11-20. The first took 350 ms off the carrier's time, as LC5 t
 - Not seen in this build: the first build's known miss on (b), a recoverer already standing on the ball who started his return at speed (1.18 to 1.26 x for one key in its note; 1 of the 3,624 built fixtures with a known recoverer here, at 1.220 x). In this build no return in those 3,624 peaks over 1.077 x.
 - Found, not fixed, the same in both builds: on 46 of the 51 plays read for it, the carrier's mark moves about 2 yd in one 25 ms key (6 to 9 x his top) in the 100 ms after the ball leaves him. It is after the ball is loose, so outside (a2). I did not trace the cause.
 
+## Revision 2026-11-21: long fumble returns fit the cap
+
+Specced 2026-11-21. Not built. Waiting on Joseph: the rule and the new key.
+
+Goal: a long fumble return is drawn so the whole play fits under the 14 s live cap at 1x, so nobody is drawn over his top speed before the pick-up. For Joseph and players like him, watching at 1x. Joseph asked for this spec on 2026-11-21: "Yes, spec it", to the question "should long fumble returns be drawn at a designed open-field speed so they fit under 14 s (it needs a new key in motion.json), or left as they are?". He approved the spec, not the build. This answers "Open for Joseph" in LC2 above. Author: spec-writer.
+
+Every rule and value here is **designed, not fitted**, and display only. No engine outcome, record, box score or why line changes.
+
+### Problem (measured by the lead, 2026-11-21)
+
+A fumble return is drawn at the recoverer's own top speed. Linemen (OL, DL) have a base top of 5 yd/s in `motion.json` `speed`, and the other positions 8 to 10.5. When the raw whistle passes `live.maxMs` the whole play is scaled by k < 1, which draws everyone over his top, the QB included (R-C30 is red on seed 747 play 129).
+
+Sample: the working tree on 2026-11-21, app games `playGame(seed, seed % 2 === 0 ? "home" : "away", seed)` from packages/app/test/support.ts, league seed 2026, seeds 1 to 400, play N = the N-th event with t === "play". The table is drawn with the app's ratings. "Need" is the return speed at which the whistle lands on 14,000 ms: return yd / ((14,000 - pick-up - 300) / 1000). The 300 ms stands for half his `accelMs` plus half `decelMs`. It is the lead's approximation: by the bands in `motion.json` the real term is about 290 to 360 ms for a lineman and 425 to 575 ms for a 650 ms position. "k today" and "on screen today" (his own top / k) are my arithmetic from the measured columns.
+
+| Seed/play | Kind, class | Raw whistle ms | Recoverer, own top yd/s | Pick-up ms | Return yd | Return ms | k today | On screen today yd/s | Need yd/s |
+|---|---|---|---|---|---|---|---|---|---|
+| 40/6 | sack | 22,020 | DL, 5.14 | 5,330 | 84.1 | 16,690 | 0.636 | 8.08 | 10.05 |
+| 248/118 | sack | 20,520 | DL, 5.03 | 5,065 | 76.1 | 15,455 | 0.682 | 7.37 | 8.82 |
+| 18/63 | sack | 20,101 | DL, 5.21 | 5,741 | 73.1 | 14,360 | 0.696 | 7.48 | 9.18 |
+| 307/80 | pass, fumbleCatch | 20,072 | DL, 5.16 | 4,262 | 80.0 | 15,810 | 0.697 | 7.40 | 8.48 |
+| 301/6 | pass, fumbleCatch | 20,015 | DL, 4.36 | 4,955 | 64.1 | 15,060 | 0.699 | 6.23 | 7.33 |
+| 269/133 | sack | 18,246 | DL, 5.10 | 6,306 | 59.1 | 11,940 | 0.767 | 6.65 | 8.00 |
+| 144/127 | sack | 14,761 | S, 8.55 | 3,306 | 94.1 | 11,455 | 0.948 | 9.01 | 9.05 |
+| 282/45 | pass, fumbleCatch | 14,351 | DL, 5.56 | 6,261 | 43.1 | 8,090 | 0.976 | 5.70 | 5.80 |
+| 747/129 (outside 1 to 400) | sack | 21,268 | DL, 5.23 | 3,703 | 90.0 | 17,565 (raw less pick-up) | 0.658 | 7.95 | 9.01 |
+| 502/34 (outside 1 to 400) | sack | 17,300 | DL, 5.27 | 4,405 | 66.1 | 12,895 (raw less pick-up) | 0.809 | 6.51 | 7.11 |
+
+- In 400 games, 8 plays pass the cap with the app's ratings: 5 strip-sacks and 3 completed passes fumbled and returned. All 8 are returns through `looseBall`. No interception, run, kickoff or punt in the 400 passes it. GAP: the number of plays in those 400 games, so no share is given.
+- This corrects LC2: "none was seen in 70 games" was true of 70 games, but a fumbled carry does pass the cap in games (3 in 400).
+- 144/127 is a safety, not a lineman: his own top does not fit either. His real term, read back from his return time, is about 449 ms, which puts his need at about 9.19, not 9.05.
+- With no ratings, the same plays: 40/6 22,052 ms (need 9.70), 18/63 21,511 (9.73), 248/118 20,806 (8.88), 307/80 20,557 (8.57), 269/133 18,671 (8.11), 301/6 17,805 (7.00), 282/45 15,848 (6.28). 144/127 is under the cap (13,183). So 7 plays pass it unrated. Outside seeds 1 to 400, unrated (the lead's measurement of 2026-11-21, added after the spec was drafted): 747/129 21,957 ms, pick-up 3,742, return 90.0 yd, need 9.04; 502/34 17,757 ms, pick-up 4,517, return 66.1 yd, need 7.20. Both fit at 10.5. The R-C30 heavy check draws with no ratings, so that is the reading its gate needs.
+- Under the cap, for scale (rated): 203/20 interception by a CB (own top 10.74), 13,431 ms, return path 111.0 yd (13,940 unrated); 371/55 interception by a CB, 12,854; 68/89 run fumble returned by a DL, 12,839; 139/117 sack returned by an LB, 12,539; 93/47 kickoff return touchdown, 12,527.
+- GAP: seeds 401 to 1,000 were swept for sacks only, so fumbled carries over the cap there are not known.
+
+### Decision (designed, display only)
+
+LR1. **Fit the return to the cap.** In `looseBall`, the recoverer returns the ball at his own top speed, as today, unless the whistle would then pass `live.maxMs`. In that case his return speed is the one that puts the whistle on `live.maxMs`, and never more than a designed bound. If even the bound does not fit, he runs at the bound and uniform scaling handles the rest (LC1). Only the return leg and the whistle change. The fumble spot, the pick-up's time and place, the recoverer, possession and the dead spot do not.
+
+LR2. **The formula**, in `looseBall`'s own terms. P = the pick-up, raw ms after the snap (`tRec`). L = the length of the return path, from where the ball rolled to, to the dead spot (by the out-of-bounds path when the play ends out of bounds). own = his own top (`speedOf`). A = half his own `accelMs` (`accOf`) + half `decelMs`. cap = `live.maxMs`. bound = `fumble.returnMaxSpeed`.
+
+1. U = P + L / own x 1000 + A. This is today's whistle.
+2. If U is at most cap: return speed s = own and the whistle is U. Nothing changes, to the byte (LR-C2, LR-C3).
+3. Otherwise vmax = max(own, bound) and room = cap - P - A.
+   - If room is above 0 and L / room x 1000 is at most vmax: s = L / room x 1000, and the whistle is cap itself, not a recomputed sum, so k is exactly 1.
+   - If not: s = vmax and the whistle is P + L / vmax x 1000 + A, which is over cap. The play is scaled uniformly as today, with a k nearer 1 than today's.
+4. The return leg, the ball's hold on him and the recovery label end at that whistle, as they end at `t2` today. His `accelMs` stays his own, and `nat.top` stays his own top.
+
+Three things here are mine, added to the lead's draft. The bound is max(own, bound), so it never slows a recoverer whose own top is above it (a rated CB at 10.74). The fitted whistle is the cap itself, so k = 1 exactly and the frames before the pick-up can be compared with no tolerance. And s rises smoothly from own as U passes the cap, so there is no jump between a 13.9 s play and a 14.1 s play.
+
+LR3. **New key `fumble.returnMaxSpeed`, yd/s, designed.** Proposed value 10.5, the fastest base position speed in `speed` (WR and CB), so no return is drawn faster than the fastest position's base top. It is a schema change to `data/ui/motion.json` and needs Joseph's yes before the build. `parseMotion` requires it: a number above 0. Note for the lead: R-C13 says `parseMotion` rejects a malformed new key. It does not reject unknown keys, and `parseMotion` has no such check today (`onlyKeys` in templates.ts is used for route and waypoint objects only).
+
+LR4. **Scope: every return drawn by `looseBall`, and nothing else.**
+- In: a strip-sack with a known recoverer (LC3), and a lost fumble with a fumble spot and a known recoverer on a run, sneak, scramble, catch and run or two-point try (LC5). A kickoff return with a fumble spot takes the same helper, so it takes the rule, but the engine sets no fumble on a kick today and it is reached only from a built fixture.
+- Out: interception returns. They do not go through `looseBall` (the branch times the return with `travel`). A lineman cannot be named interceptor with the shipped data: `interceptor` in data/engine/participants.json draws from CB, S and LB only and has no fallback list. None passed the cap in 400 games. The longest is 13,940 ms unrated, 60 ms under, so one over 14 s is possible and is left as it is (Open 4).
+- Out: an interception fumbled back to the offense (no return is drawn after the fumble), a fumble with no fumble spot (LC-C5 (d), kept key for key), a fumble with no known recoverer (no return is drawn), and kick and punt returns.
+
+LR5. **What else moves on a fitted play.** Read from timeline.ts, not measured.
+- On the raw clock, only the end of the return leg, the end of the ball's hold on the recoverer and the time of the recovery label move. Everything up to the pick-up keeps its raw time.
+- On the screen, k goes from under 1 to 1. Everything before the pick-up is drawn later and slower than today, at its raw time and at each mark's own speed. The whistle stays where it is today, at the snap + 14,000 ms. So `liveEnd`, the labels placed at the whistle (the recovery label, "Touchdown", "Standout", flags), the settle, the whistle hold and the turnover and touchdown `moments` holds all start when they do today, and the play's total time at 1x is the same.
+- Nobody but the ball is timed to the returner. Every other mark runs to `liveEnd` on his own rule: unnamed defenders and released linemen pursue the ball (aimed `pursuit.leadMs` ahead of it), marks whose own legs are over drift toward it at 0.6 x their top (`idleUntil`), template finishes and blocks run on, and the sacked QB and his sacker stay down. They now move at their own top during the return (today at top / k), so the returner pulls away from them faster than today. Their final spots differ from today's. The ball, the holder and the dead spot at the final frame do not.
+- A named tackler (a return that ends in a tackle, not a touchdown) still runs to the ball's last spot and arrives at the whistle (`tacklerRun`). See the edge cases.
+- The natural-motion record lists the fitted return as an anchor-demanded leg (NM3: its mean is over 1.15 x his own top), by the bookkeeping that exists today.
+
+LR6. **When it does not fit.** The return fits when L is at most vmax x (cap - P - A) / 1000. At 10.5 yd/s and A = 300 ms (the lineman approximation), the longest return that fits is 112.3 yd for a pick-up at 3,000 ms, 101.8 yd at 4,000, 91.3 at 5,000, 80.8 at 6,000 and 70.3 at 7,000. The longest fumble return the field allows is about 100 yd (a fumble spot of at most 99 and a defensive touchdown drawn at -1, docs/specs/m2-strip-sack-yards.md), and it fits only when the pick-up is at 4,176 ms or sooner. All ten measured plays fit at 10.5. The tightest is 40/6, which needs 10.05 (about 10.1 with his real term). A late pick-up and a long return will not fit: 269/133's pick-up (6,306 ms) with a return of 78 yd or more is one. Then he runs at the bound, the raw whistle is over the cap, the play is scaled as today, and R-C30 can still fail on such a sack. LR-C9 says how that is reported.
+
+### The cost, stated plainly
+
+On a fitted play a lineman is drawn on the return at 5.8 to 10.05 yd/s (the "need" column), which is 1.04 to 1.96 x his own top on the ten plays, and could reach about 2.4 x (10.5 against the slowest lineman seen, 4.36). It is the return leg compressed instead of the whole play. Against today's screen: the returner goes from 5.70 to 9.01 yd/s to 5.80 to 10.05 (the largest rise is 40/6, 8.08 to 10.05), and everyone else goes from 1.03 to 1.57 x his own top (1 / k) to exactly his own top. The same lineman is drawn at different speeds on different plays, by how long the return is.
+
+### Alternatives, with their measured outcome
+
+- **Recommended: LR1.** One rule, one key. Only plays over the cap change (8 in 400 games), which a hash of every timeline before and after can prove. Everything before the pick-up is at k = 1, so the QB is no longer drawn over his top.
+- **A. A fixed open-field floor for every fumble return** (he runs at max(own top, value)). It fits all ten plays only at 10.05 or more, so 10.5. Then every fumble return by a lineman, short ones included, is drawn at a wide receiver's speed. DL hold 35 of the 100 share points of `defenseRecoverer` in data/engine/participants.json. GAP: the count of lineman fumble returns in the 400 games.
+- **C. A realistic open-field speed for a lineman carrying the ball** (for example 8 yd/s, designed). At 8, by pick-up + return yd / 8 x 1000 + 300 ms: 40/6 about 16.1 s, 747/129 about 15.3 s, 18/63 about 15.2 s, 248/118 about 14.9 s, 307/80 about 14.6 s, 144/127 unchanged at 14.8 s (his own top is above 8), and 269/133 about 14.0 s, too close to call. Three fit (301/6, 502/34, 282/45). C alone does not meet the goal. It may be worth its own look at the G3 playtest (does a 5 yd/s lineman return read right?), outside this build. GAP: no primary source for a lineman's open-field speed was checked. `motion.json`'s note already says its speeds are unverified.
+- **Leave it, or raise the cap to about 22 s.** The cap of about 21 s is rejected in the 2026-11-16 revision. Leaving it keeps R-C30 red on 747/129.
+
+### Against the 2026-11-16 "Rejected" paragraph
+
+- "Capping each mark's drawn speed, which moves fact anchors (decision 10)." LR1 caps nobody's speed. It raises one mark's speed on one leg. No anchor's place moves, and no anchor's raw time moves except the whistle. The whistle time is not an engine fact: it is the timeline's own design, and everything timed to it reads `liveEnd`, which stays at the snap + 14,000 ms on screen (LR5). On screen the anchors that move are the ones before the pick-up, which go back to their raw times. That is the goal.
+- "Compressing only after the read ... rewrites a clock that every unnamed track in timeline.ts assumes is uniform." LR1 keeps one k for the whole play. It changes a planned time on the raw clock, as LC5 and QD3 did, and adds no second clock.
+- What is left of that objection: for the returner alone, the play does run at two rates. Pursuers chase him at their own top while he runs at up to about twice his. That is the cost above, and it is why the bound exists.
+
+### Edge cases and states
+
+| State | Behaviour |
+|---|---|
+| Own-top whistle at or under the cap | Unchanged, key for key (LR-C2, LR-C3). |
+| Over the cap, fits at or under the bound | Whistle on the cap, k = 1, return at the fitted speed. |
+| Over the cap, does not fit at the bound | Return at max(own top, bound), still scaled, k nearer 1 than today (LR6). |
+| Recoverer's own top at or above the bound | He runs at his own top. Same drawing as today. |
+| Pick-up so late that cap - P - A is 0 or less | Return at max(own top, bound), scaled. |
+| Return that ends out of bounds | L is the out-of-bounds path. Same rule. |
+| Return that ends in a tackle | The named tackler arrives at the whistle as today. He is now measured against his own top, not top / k, so the tackler gate of docs/specs/m2-plausible-tackler.md can read differently on that play. Reported by the playtester (LR-M3), not gated here. None of the ten plays ends in a tackle: each has `end.spot` -1, a defensive touchdown (the lead's measurement of 2026-11-21), so this state rests on built fixtures. |
+| Recoverer is also the sacker | Same rule. He goes on from the end of his own path, as today. |
+| With ratings, and with none | Same rule. Own top and A differ, so the same play can be fitted in one and not the other (144/127). |
+| `ctx.natural = false` | Same rule. It is in the plan, before natural motion. |
+| 2x | The same keys at double rate. |
+| Skip, reduced motion | The final frame. The ball and the holder are on the dead spot as today. Other marks' final spots can differ on a fitted play (LR5). |
+| `fumble.returnMaxSpeed` missing or bad | The existing "Game data failed its check: data/ui/motion.json". |
+
+### Acceptance criteria
+
+Readings shared by the rows. The raw clock is (t - snapAt) / k. The pick-up, d and "peak speed" are read as LC-C4 and LC-C5 (b) read them. The **own-top whistle** is U = pick-up (raw ms after the snap) + d / `nat.top` x 1000 + `nat.accelMs` / 2 + `decelMs` / 2. A return is **fitted** when U is more than one 25 ms key over `live.maxMs`, and **unfitted** when U is at least one key under it. Within one key of the cap either reading passes. The **return speed** s is d / (return ms - `nat.accelMs` / 2 - `decelMs` / 2) x 1000, with the return ms from the pick-up to the whistle on the raw clock. "The ten plays" are the table's, drawn with the app's ratings. With no ratings they are the seven listed plus 747/129 and 502/34, nine plays.
+
+| # | Pass | Fail |
+|---|---|---|
+| LR-C1 | `motion.json` holds `fumble` {rollYards 0.5, returnMaxSpeed 10.5}, or the value Joseph confirms. `parseMotion` throws when `fumble.returnMaxSpeed` is missing, is not a number, or is 0 or less. The shipped file parses. R-C13's malformed-file case gains the key. | A bad value loads. |
+| LR-C2 | Unfitted plays do not read the key. Every play with an unfitted return, and every play with no `looseBall` return, gives the same Timeline key for key when the test's motion object has `fumble.returnMaxSpeed` changed to another value above 0 (two test values, one below 10.5 and one above). Sample: the fumble-carry and strip-sack-ball tests' games and built fixtures, rated and unrated. | The key changes a play under the cap. |
+| LR-C3 | Before and after, once, by hashing whole timelines. Every timeline whose raw whistle is 14,000 ms or less before the build is byte-identical after it. Sample: app games seeds 1 to 400, each play drawn with the app's ratings and with none. The changed set is exactly the 8 rated and 7 unrated plays listed above. Among the timelines the spec tests draw (fumble-carry, strip-sack-ball, strip-sack-yards, timeline, oob-carry, kickoff-return), only fixtures whose raw whistle is over 14,000 ms before the build change. The counts go in PERF.md. | Any other timeline changes, or a listed one does not. |
+| LR-C4 | On each of the ten plays the raw whistle is `live.maxMs` (14,000 ms) within one 25 ms key, k is 1, and the live time is 14.0 s. | A play still over the cap, or one cut short of it. |
+| LR-C5 | On each of the ten plays, against the same event drawn with the same code and a test motion object whose `live.maxMs` is lifted (a test constant high enough that no return is fitted): (a) the passer's keys from the snap to the sack, or to the throw, are identical; (b) the ball's keys, the carrier's and the recoverer's are identical up to the pick-up; (c) every other mark's keys are identical up to the pick-up less `pursuit.leadMs` less `natural.smoothMs`. No tolerance, as R-C9 compares. The window in (c) is my reading of the code (pursuit aims `leadMs` ahead of the ball, and smoothing reaches back), not a measurement. GAP: whether any unnamed track depends on `liveEnd` before the pick-up. If the build shows a difference inside these windows, the engineer reports the mark, the time and the size. The window is not widened without the lead. | The fit leaks into the play before the pick-up. |
+| LR-C6 | On every fitted return, in games and in built fixtures: `nat.top` < s, and s is at most max(`nat.top`, `fumble.returnMaxSpeed`), within one key of return time. His peak speed on the return is at most 1.15 x s on the raw clock, measured as in LC-C4. When s is under that maximum by more than one key of return time, the raw whistle is `live.maxMs` within one key. `nat.top` and `nat.accelMs` are his own values, unchanged. | A return under his own top, over the bound, or with a pop. |
+| LR-C7 | The facts hold on every fitted play: LC-C4's and LC-C5 (b)'s ball checks pass unchanged (within 3 yd of where it came loose until the pick-up, the pick-up 400 ms or more after it came loose, he holds it from the pick-up to the whistle, the ball on the engine's dead spot at the whistle, he is the holder). The recovery label keeps its text and place and is at the whistle. No governor warning in `tl.warnings`. | A moved fact, a dropped ball, or a warning. |
+| LR-C8 | Does not fit, on a built fixture (a late pick-up and a long return, sized from LR6): s equals max(`nat.top`, bound) within one key of return time, the raw whistle is over `live.maxMs`, the live time is 14.0 s, and k is above the k of the same event drawn with the key set below his own top. A second fixture whose recoverer's own top is at or above the bound is drawn at his own top. | A return over the bound, or a cap that is passed on screen. |
+| LR-C9 | Heavy, 1,000 games, tests unchanged. R-C30 (QB on sacks) in test/game/routes-pace.heavy.test.ts passes with 0 over. If any sack is still over, it is a strip-sack whose return does not fit at the bound (LR6), and each is listed in PERF.md with seed/play, pick-up, return yards and k. Any other failing sack is a FLAG. A4 and R-C26 in test/game/qb-throw-pace.heavy.test.ts pass at their current bounds. R-C15 holds. Neither test is loosened. | A QB over his top on a play that fits, or a loosened test. |
+| LR-C10 | Out-of-scope branches are untouched: LC-C5 (c) and (d) pass unchanged, with (d)'s key-for-key digest. The timeline, kickoff-return and oob-carry spec tests pass unchanged. | A change outside `looseBall`'s returns. |
+| LR-C11 | No diff under `packages/sim` or `data/engine` (R-C14). The only `packages/app/src` changes are `looseBall` in timeline.ts, and the `Motion` type and `parseMotion` in templates.ts. `data/ui/motion.json` changes only by the new key and its note. | Any other. |
+| LR-C12 | R-C12 holds with its tests unchanged: live time 1.8 to 14.0 s, 2x halves every phase, skip and reduced motion show the final post-settle frame. | Out of range, or a change to 2x or skip. |
+| LR-C13 | `pnpm test && pnpm lint && pnpm typecheck` pass. `pnpm test:heavy` shows no new failure (run at LR-M3). The new checks can fail: a test shows that a fitted return drawn at 1.3 x its fitted speed, and a fitted play whose whistle is 100 ms past the cap, are both caught. | A check that cannot fail. |
+| LR-G1 | Joseph, or the lead at G3, watches at least three of the ten plays at 1x, a sack and a completion among them, and says whether the lineman's return reads right. | Not run. |
+
+### Criteria reworded at build (none weakened)
+
+These take effect when the build lands. The rows above this section are not edited until then. Plays under the cap are held to exactly the old bounds.
+
+- **LC-C4.** "His peak speed on the return is at most 1.15 x his own top at k = 1" stays as written for every unfitted return. On a fitted return the bound is 1.15 x s (LR-C6). Reads it: packages/app/test/strip-sack-ball.spec.test.ts, `lcC4()`, in the built-fixture test, the simulated-games tests (rated and unrated) and "the four reported plays" (502/34 and 747/129 are fitted). Its test "most fixtures are drawn on the raw clock" keeps its rule. Fixtures that were scaled by the cap move to k = 1 when they fit.
+- **LC-C5 (b).** The peak bound as LC-C4. The time from the pick-up to the whistle stays d / `nat.top` x 1000 + `nat.accelMs` / 2 + `decelMs` / 2 within one key on every unfitted return. On a fitted one it is that formula with s in place of `nat.top`, which is LR-C4 and LR-C6. Reads it: packages/app/test/fumble-carry.spec.test.ts, the (b) tests on built fixtures and on games.
+- **LC-C5 (a2).** No rewording. A fitted play is now at k = 1, so pairs that were "counted, not compared" for being over the cap are compared. That is stricter. The comment by `A2_COMPARED` ("in 50 the fumbled play is over the 14 s cap") goes out of date, and the floors may be raised, never lowered.
+- **LC-C2.** The criterion stands. Its status line changes: the listed sacks fit, and R-C30 is expected green over 1,000 games (LR-C9). Until the heavy run says so, it is not recorded as green.
+- **LC-C3.** Not reworded. It scopes the 2026-11-16 revision. This revision's files are LR-C11.
+- **R-C13.** `motion.json` also holds `fumble.returnMaxSpeed`, and `parseMotion` rejects it when missing, not a number or not above 0 (LR-C1).
+- **N1 and N2.** No rewording. A fitted return is an anchor-demanded leg under NM3 as worded. One conflict to know about: row 2.3 of docs/specs/m2-plausible-tackler.md (N1-cap) holds any demanded leg in the fixtures to 1.5 x own top. I found no test by that name, and ALL_FIXTURES holds no fumble with a fumble spot, so nothing fails today. A fitted lineman return in that fixture set would break 2.3 as worded (Open 6).
+
+### Milestones
+
+Each one can ship on its own. None starts before Joseph confirms (below).
+
+- **LR-M1, the key (engineer).** `fumble.returnMaxSpeed` in `motion.json`, with a line in the file's note, the `Motion` type and `parseMotion`. No drawing changes. Done when LR-C1 passes and every timeline is byte-identical.
+- **LR-M2, the rule (engineer, then code-reviewer on the diff and test-writer against LR-C1 to LR-C13, in parallel).** Before changing timeline.ts the engineer records the before hashes for LR-C3 from the working tree as it stands. timeline.ts holds uncommitted LC3 and LC5 work, so commit 59e1f6f is not the baseline. No stash and no reset: other sessions share this checkout. Done when LR-C1, LR-C2, LR-C4 to LR-C8 and LR-C10 to LR-C13 pass (the heavy part of LR-C13 aside) and both checks are clean. FLAGS go back to the engineer, then both check again. LR-C3 and LR-C9 are LR-M3's.
+- **LR-M3, playtest gate (playtester).** The 1,000-game heavy runs of routes-pace and qb-throw-pace (LR-C9), the hash comparison of LR-C3, the unrated readings for 747/129 and 502/34, any fitted return that ends in a tackle with the tackler's peak against his own top, and LR-G1. Results go in PERF.md. LC-C2's status and the DECISIONS.md entry are updated then.
+
+Dependencies and sequencing: Joseph's confirmation first. LR-M1 before LR-M2, or both in one pass. No new dependency and no engine change. The R-C30 heavy check is red today and stays red until LR-M2 lands.
+
+### Locked, and likely to change
+
+- Locked once Joseph confirms: display only, the engine's facts never move, the cap stays 14,000 ms, plays under the cap stay byte-identical, the bound never slows anyone below his own top, one k per play.
+- Likely to change: the value 10.5 (playtest), the key's name, whether interception returns join the rule, and a lineman's open-field speed if alternative C is taken up at G3. The seed and play lists move whenever an engine change shifts the games.
+
+### Open, and what Joseph has to confirm before the engineer starts
+
+1. **The rule (Joseph).** LR1, fit the return to the cap (recommended), or alternative A, or leave it as it is. C alone does not meet the goal.
+2. **The schema change (Joseph, ask-first).** A new key `fumble.returnMaxSpeed` in data/ui/motion.json, with its name and its value. At 10.5 all ten plays fit. At 10, 40/6 with ratings misses by about 40 ms by the 300 ms approximation (k about 0.997). A variant needs no key: take the bound as the highest value in `speed`. It avoids the schema change but cannot be tuned apart from WR and CB speed, and it moves if those do.
+3. **The file's `version` (Joseph or the lead).** Resolved 2026-11-29: Joseph set it to 7 ("Yes, use 7"); the file was at 6, not 4, when this was settled. Original text: It is 4. Versions 3 and 4 came with new top-level blocks (`natural`, `kickReturn`). `miss` and the new `throwHold.leafMaxMs` entries were added with no bump. Open: whether one new entry in `fumble` bumps it.
+4. **Scope (Joseph).** `looseBall` returns only. Interception returns are left out. None passed the cap in 400 games, and the longest is 60 ms under it unrated.
+5. **A look question for G3, not this build.** Does a lineman returning a fumble at 5 yd/s read right on plays under the cap (alternative C)?
+6. **N1-cap (lead).** Whether row 2.3 of docs/specs/m2-plausible-tackler.md exempts a fitted return, if a fixture ever holds one.
+7. **GAPs to fill at LR-M3 or before:** carries over the cap in seeds 401 to 1,000; the play count for seeds 1 to 400; the count of lineman fumble returns (for A); whether unnamed tracks depend on `liveEnd` before the pick-up (LR-C5).
+
 ## Revision 2026-11-15: natural motion
 
 Status: draft, for build after the lead confirms NM-Open 1 and 2. Amends "Motion" (contract 4, "Acceleration and deceleration", "Blocks engaging and holding", "The settle") and the 2026-11-14 revision where they conflict. Every value here is **designed, not fitted**, and none of it is derived from tracking data.
@@ -1059,6 +1258,8 @@ NM2. **The governor is causal.** Its output at t depends on raw keys up to t + `
 
 NM3. **Anchors are met by a blend, not a jump (decision 10 kept).** Over the last `anchorBlendMs` before each anchor, the governed offset from raw is blended to zero with smoothstep. The window starts no earlier than the mark's departure. At the anchor, time and place are exact. A leg whose anchors need a mean speed above 1.15 × top is **anchor-demanded**: the speed may rise as far as the anchor needs (the existing "speed rises with no cap" rule), with the limits in N1 and N2. The ball in a hold rides the holder's final keys, so "the engine's holder has the ball" holds on what is drawn. Build order (facts and holders, then the ball, then everyone else) is the engineer's call. Final.
 
+NM3 revision (2026-11-29, the engineer's build of the 2026-11-28 kick-leg fix, scoped after code review): a leg starts at the mark's departure, at an anchor, or at one of his own leg stops, as before. One start is added: for a mark that is a fact from the snap (a named mark whose departure is the snap: the kicker, a kick returner, an onside recoverer), the first leg runs from the snap to his first anchor, so a hurried run to a catch is listed as anchor-demanded when its mean is over 1.15 x top. No other mark gets the snap as a stop. Measured on ALL_FIXTURES plus the kickoff fixtures, the legs this lists that weren't listed before are exactly two: ONSIDE_KICKERS OLB1, snap to 1407 ms, mean 16.57 yd/s (top 7.44), and ONSIDE_RECEIVERS XWR1, snap to 1407 ms, mean 34.18 yd/s (top 7.82).
+
 NM4. **Per-player variation, deterministic, from the hash of the player id (amends contract 4).** For each mark, u = FNV-1a 32-bit of `${playerId}|${salt}` divided by 2^32. With no player id, the slot is used. The variation is **stratified within a group**: same side, same position, ranked by u, then r of n maps to −1 + 2r/(n − 1) (2u − 1 when n = 1). So no two marks in a group ever get the same value. It applies to:
 - top speed × (1 + `spread.topShare` × s);
 - `accelMs` × (1 + `spread.accelShare` × s′);
@@ -1083,7 +1284,57 @@ NM7. **Nobody is a statue, and nobody is drawn winning.**
 
 Rejected: a relative push between the OL and the DL, which implies a winner. Rejected: rendering facing ticks, stride bob or limbs. DESIGN.md keeps marks as X's and O's with no bounce, and speed, arcs and timing carry "natural" on their own. Final.
 
+**Revision 2026-11-29 (round 4, Joseph's ruling): engaged pairs move together under a push.** *Deferred, 2026-11-30: built, then taken out. It raised player-reactions-standing PR-C10 "Sample S, N4" from 88 plays to 95, past its bar of 88. Joseph chose "Track, land the rest", so EP-C1 to EP-C5 are deferred and tracked, and the N5 engaged entries below stay red until this comes back. The rule as written stays for that later build.* Amends NM6's ring push and NM7's "Engaged linemen". Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. No new key.
+
+- **Problem (engineer's trace).** 16 of the 24 N5 engaged entries on ALL_FIXTURES come from the 2.5 yd ball ring pushing one man of an engaged OL/DL pair and not the other. Contact breaks: the pair's distance goes to 1.42 to 1.85 yd, and the engaged mean rises from 3.0 to 4.3 yd/s, over N5's 3.0.
+- **Rule.** When a push moves one man of an engaged pair (paired as M6 pairs them), his opponent shifts by the same offset on the same keys. Their contact distance holds, and so does the pair's mean axis offset (N5's "nobody wins"). It applies with ratings and without.
+- **Pushes covered.** Three: contract 3's 2.5 yd ball ring (`pursuit.ringYards`) on a held or loose ball, the carrier corridor (`pursuit.corridorHalfYards` over `pursuit.corridorMs`), and the flight ring (`natural.flightRingYards`, 1.0 yd) while a pass is in the air. They are covered from engage end to the release, and through the settle for a pair still engaged at the whistle. Not covered: anything after the DL's release, when they are no longer a pair. The hand fight and the run drift are already shared (NM7).
+- **Speed caps.** Each man stays within his own N1 cap (1.15 × his own top, NM4) and his N2 limits. If the shared shift would put either man over his cap, it is spread over more keys, for both men alike, so contact holds on every key. Spreading never lets the pushed man inside the ring or the corridor on any key (contract 3 is Final; item 1 of "Open (round 4)" under N1 to N7).
+- **Named men.** A man who is a fact later (an engaged DL who becomes the tackler) shifts like anyone before his anchors. His anchors are still met exactly by the NM3 blend (N6).
+
+| # | Pass | Fail |
+|---|---|---|
+| EP-C1 | On ALL_FIXTURES, rated and unrated, every engaged pair keeps M6 contact (the distance it engaged at, within 0.3 yd) on every key from engage end to the release, or to the end of the settle for a pair still engaged at the whistle. N5's engaged mean is at most 3.0 yd/s. None of the 16 traced entries is reported. | One of the 16 still reported, or contact broken on any key. |
+| EP-C2 | Not weakened. A constructed play has the ring push the DL of an engaged pair by at least 0.5 yd. Over the push, the OL's displacement equals the DL's within 0.05 yd, and the OL moves at least 0.45 yd. The same case with the opponent left unshifted fails EP-C1. | The OL stays put, or the unshifted case passes. |
+| EP-C3 | Each covered push (ball ring, corridor, flight ring) acts on an engaged pair at least once in the sample or a constructed case. On every shifted pair, the ring, the corridor and the flight ring hold on every key (N6, A3, M5), and N1 and N2 report no entry for either man that they don't report with this ruling undone. The output lists any key where the ring, the caps and contact can't all hold, and any key where both men are pushed. | A push type never exercised, a ring or corridor breach, a new N1 or N2 entry, or no list. |
+| EP-C4 | N5's "nobody wins" holds on every shifted pair (mean axis offset within 0.15 yd of the designed drift). N7: two builds give identical keys. Every fact anchor is within 1e-6 yd (N6). | A pair drawn winning, nondeterminism, or a moved anchor. |
+
+Lead's call, 2026-11-29 (items 1 and 4 of "Settled" under the round 4 revision):
+- On a key where the ring, both caps and contact can't all hold, the ring wins first, then both caps, and contact gives way on that key only. EP-C1 doesn't count such a key as a contact failure if EP-C3 lists it, and contact must hold again on the next key that can hold all three.
+- When both men are pushed on one key, their offsets add, and each man stays within his own cap.
+
+| # | Pass | Fail |
+|---|---|---|
+| EP-C5 | In a constructed key where the ring and both caps leave no room for contact, the pushed man is outside the ring, both men are within their own caps, the key is listed by EP-C3, and contact holds again on the next key that allows it. In a constructed key where both men are pushed, each man's shift is the sum of the two offsets (within 0.05 yd), unless his cap stops it, and neither man is over his cap. | A ring breach, a man over his cap, contact lost on an unlisted key or past the next key that allows it, or offsets not added. |
+
 NM8. **The settle eases from the whistle speed.** Speed never rises in the settle and reaches 0.2 yd/s or less at its end. A defender comes to rest on the ring by decelerating into it, not by a placement. The sway amplitude fades to 0 over the settle, so the final frame (reduced motion, skip) is still. Final.
+
+**Revision 2026-11-29 (round 4, Joseph's ruling): for three kinds of mark the settle starts at the whistle.** Amends NM8 as built and "The settle at the whistle". Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. No new key.
+
+- **Problem (engineer's trace).** The build can start a mark's settle before the whistle: its slow-down window is at least `settleMs`, and twice `settleMs` for a lineman still fighting and for the incompletion's pass breaker. So they start slowing about 300 ms before the whistle, and their last keys fall under N5's 0.3 yd/s. On game plays, 27 QBs drop to 92 to 95% of keys moving after the throw for the same reason, under N5's 95%.
+- **Rule.** For these marks the settle starts at the whistle (`liveEnd`), and nothing slows them before it:
+  - an OL or DL still engaged at the whistle (paired as M6 pairs them, not yet released);
+  - the incompletion's pass breaker;
+  - the QB who threw, from the throw to the whistle, unless he is the engine's holder or tackler at the whistle.
+- Up to the whistle their keys are the live play's: the hand fight, the sway, the follow-through and the breaker's run. Every other mark keeps today's settle, including a fast mark who starts slowing before the whistle. NM8 as written already eases from the whistle speed, so this holds these three kinds of mark to NM8's text.
+- **N6.** N6's settle rules apply from the whistle, unchanged. Speed never rises (v_i ≤ v_{i−1} + 0.05 yd/s), and v ≤ 0.2 yd/s at `liveEnd` + `settleMs`. So the hand fight and the sway fade from the whistle and can't speed a lineman up in the settle, which was the reason for the early start. N2's slow-down limit holds in the settle too (see item 2 of "Open (round 4)" under N1 to N7).
+- **M7.** In a 300 ms settle that eases from whistle speed v to rest, a mark covers about v × 0.15 s. M7's 1.5 yd therefore holds for v up to about 10 yd/s. Engaged linemen fight at a mean of 0.8 to 3.0 yd/s (N5's bar), and from 3.0 yd/s the settle covers about 0.45 yd. The breaker's and the QB's whistle speeds are measured by WS-C3, not by this estimate. Holder, ball and tackler still don't move.
+- **States.** A lineman released before the whistle keeps today's settle. On a kneel or a spike nobody sways, as today. 2x halves the settle as today. Reduced motion and skip show the post-settle frame, which is still (NM8), at the new positions.
+
+| # | Pass | Fail |
+|---|---|---|
+| WS-C1 | On ALL_FIXTURES, rated and unrated, every mark of the three kinds has `settleFrom` equal to `liveEnd`. Every other mark's `settleFrom` is the same as with this ruling undone. | Earlier than the whistle for one of the three, or any other mark changed. |
+| WS-C2 | N5, with its bars and its window to the whistle unchanged, reports none of the entries traced to the early settle: the fighting linemen and the breaker on ALL_FIXTURES, and the 27 QBs on the game sample the engineer counted them in (the test uses that sample and names it). | One of those entries still reported. |
+| WS-C3 | For the three kinds of mark, N6's settle rows and M7 report no entry, rated and unrated. The test output reports how many reach the whistle above 0.7 × their own top, and the highest share. | An N6 or M7 entry, or the count not reported. |
+| WS-C4 | Outside the three kinds of mark, N1 to N7, M6 and M7 report no entry they don't report with this ruling undone. | A new entry. |
+
+Lead's call, 2026-11-29 (items 2 and 3 of "Settled" under the round 4 revision):
+- A breaker or QB faster than about 0.7 × his own top at the whistle starts his settle just early enough that his stop fits N2. It is the latest start that fits, and it applies only to him. In WS-C1, his `settleFrom` is that start, not `liveEnd`.
+- KR5 pairs keep today's behavior. WS-C1's "every other mark" includes them.
+
+| # | Pass | Fail |
+|---|---|---|
+| WS-C5 | For each breaker or QB whose `settleFrom` is before `liveEnd`, N2's slow-down limit holds over his settle, and with a start one key (25 ms) later it would not. Each such mark is listed with his whistle speed as a share of his own top. Every other mark of the three kinds has `settleFrom` equal to `liveEnd`. | An early start that isn't the latest that fits, an early start for anyone else of the three kinds, an N2 entry in his settle, or no list. |
 
 ### New `data/ui/motion.json` keys (designed starting values; schema change, NM-Open 2)
 
@@ -1101,6 +1352,21 @@ NM8. **The settle eases from the whistle speed.** Speed never rises in the settl
 Units: yd/s² for the accelerations, yards, and ms on the timeline clock. Under uniform live scaling (factor k), speeds and accelerations scale with top / k as today. Wobble and sway periods do not scale. The lateral acceleration values are designed, not looked up: [gap: primary source for NFL player lateral and braking acceleration]. `parseMotion` validates every key, rejects min > max, and rejects shares outside [0, 0.2].
 
 The acceptance multipliers below (1.15, 1.25, 1.5, 0.02, 0.3) are **test constants in this spec, not data**. Why: tuning data must never be able to loosen its own acceptance test.
+
+**Revision 2026-11-29 (round 4, Joseph's ruling): `natural.spread.reactionMs` goes from 25 to 50.** Amends the value in data/ui/motion.json. Joseph approved the lead's proposal on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. It is a value change, not a schema change: `parseMotion` and the file's `version` (7) are untouched.
+
+- **Problem.** N3 is still red on two pairs: RUN XCB2/CB3 at 0.185 yd/s and KNEEL XDL2/DL3 at 0.117 yd/s, against a bar of 0.2. The engineer traces both to a reaction spread too small to separate men in one group.
+- **The change.** Each mark's own reaction (NM4) is his group's `reactionMs` + 50 × s″ instead of + 25 × s″. In a group of three, neighbours are 50 ms apart instead of 25. Ratings add to it as they do today.
+- **Reach.** It moves every mark. Everything that reads a mark's own `reactionMs` (R8's throw timing, the pursuit start, the stalk bound, M5's reachable set) reads the new value, on every play, rated and unrated.
+- **History.** The 2026-11-15 starting values above had 50. The file has held 25 (with `topShare` 0.025, `accelShare` 0.08 and `startMs` 10, also under the starting values). I found no logged reason for the 25. [gap: when and why the spread values were lowered]
+- N3's bar stays at 0.2 yd/s.
+
+| # | Pass | Fail |
+|---|---|---|
+| RS-C1 | data/ui/motion.json has `natural.spread.reactionMs` 50. No other key or the `version` changes. `parseMotion` accepts the file. | Another key changed, or the file rejected. |
+| RS-C2 | N3 passes at 0.2 yd/s on RUN XCB2/CB3 and KNEEL XDL2/DL3, with the test's rating table and with none. The test output prints both RMS values, and OCB1/CB3's on the two onside fixtures. | Either pair under 0.2, either way. |
+| RS-C3 | On ALL_FIXTURES, rated and unrated, N1, N2, N3 (any other pair), N4, N5, N6, M5, M6, M7 and R-C12 report no entry they don't report with the value at 25. | A new entry. |
+| RS-C4 | N7: two builds give identical keys. Each mark's own reaction is within 50 ms of his group's value (before ratings), no two marks in one group share it, and it is unchanged when only the target, the result or the end spot changes. | Nondeterminism, a tie, a value out of range, or a value that reads the result. |
 
 ### States
 
@@ -1141,7 +1407,75 @@ Model output: the motion between anchors is a display guess. The variation carri
 | N6 | **Anchors exact, governor honest, settle eased.**<br>- Every fact anchor is at its time and place within 1e-6 yd (decision 10).<br>- At every key, \|governed − raw\| ≤ `maxOffYards`, where raw is from `ctx.natural = false`.<br>- In the settle, v_i ≤ v_{i−1} + 0.05 yd/s, and v ≤ 0.2 yd/s at its end.<br>- Contract 3's ring holds at every key (as amended by NM-Open 1).<br>- No `tl.warnings` entry from the governor. | A missed anchor, a governor masking a broken builder, or a settle jerk. |
 | N7 | **Deterministic, no leak, in budget.**<br>- Two runs of the same input give identical keys.<br>- For every mark, the NM4 values are unchanged when only target, result or end spot change.<br>- R-C7, R-C9, R-C19 and R-C20 pass with natural motion on.<br>- R-C15 holds: `timeline()` at 20 ms or less, median and p95 over 1,000 plays, reported in PERF.md. | Nondeterminism, a pre-read leak, or over budget. |
 
+**Revision 2026-11-28 (the lead's call, amended 2026-11-29): N4 and N5 and the QB holding the ball.** DECISIONS.md's 2026-11-16 code review (under "Deeper drops, shorter holds") says that on a pass or a sack the QB has no cruise wobble while he holds the ball, and NM7 gives no sway "with the ball". Those came after N4 and N5, and the lead ruled that they win for exactly that window. On a pass or a sack, the QB's window runs from the snap, while he receives the ball, to the last sample of his first hold with the ball on his mark (amended 2026-11-29: it used to be only the samples with the ball on him). Those samples are left out of N5's count, and an N4 window that contains one of them is not checked. Nothing else is exempt. The incompletion's pass breaker has no such rule, so his run from the throw to his hand at the ball is decorated like anyone's (his place at the throw and his hand at the ball stay exact) and N4 and N5 apply to him unchanged. This was first written here as "Joseph's ruling" citing R-C28 and R-C30. That was wrong: it is the lead's call, and the rule it follows is the 2026-11-16 code review and NM7.
+
+**Revision 2026-11-29 (Joseph's ruling): each man in the kick rush gets his own release and pace (`natural.kickRush`).** Amends NM4 (a new per-man variation, for the kick rush only) and the `natural` block of motion.json. This is a schema change. Joseph approved the lead's recommendation on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings"). Designed, not fitted. Display only.
+
+- **Problem.** On a field goal, every unnamed DL leaves at the same line release (529 ms for all four) and runs the same straight 4.5 yd rush at the same share of his own top (cruise / top 0.851). Kick plays keep `default.reactionMs`, so `ratings.scrimmage.read`'s release spread never reaches them. The NM4 spreads can't separate men at 5 yd/s. N3 measures, against a bar of 0.2 yd/s: FIELD_GOAL_GOOD DL2/DL3 0.164 and DL1/DL2 0.195, FIELD_GOAL_MISS DL2/DL3 0.163 and DL1/DL2 0.199. Neither existing knob passes alone: `topShare` 0.05 gives 0.187 / 0.190, and `wobble.share` 0.06 gives 0.196 / 0.198 (debugger, motion-diagnosis-2-2026-11-28.md, item 1).
+- **The key.** `data/ui/motion.json`, inside `natural`: `"kickRush": { "releaseMs": 80, "paceShare": 0.08 }`. It lives in motion.json, not templates.json, because it is timing and pace. templates.json holds the rush's path (`drops.kick`), which doesn't change.
+- **Who it applies to.** Every defender on a field goal or an extra point, the plays drawn with `drops.kick`. Kneels and spikes, which also read `drops.kick`, are excluded. It applies with or without ratings. The value comes only from the player id (the slot when there is none) and the on-field set, never from ratings, calls, target or result (N7). For a rated man it adds to whatever his ratings already do on a kick. Not covered: punts, kickoffs and onside kicks, whose units run `drops.return` and the kickoff lanes. So this key never touches KR8.
+- **Release.** He leaves `releaseMs` x (s + 1) / 2 after the line's release, so 0 to 80 ms later and never earlier. s is in [-1, 1], stratified within his group as in NM4 (same side, same position, ranked by an FNV-1a hash of his id with its own salt), so no two men in a group share a delay.
+- **Pace.** His rush runs at (1 + `paceShare` x s') times the pace it runs at today. s' is stratified the same way with a second salt, so the earliest man is not always the fastest.
+- **Ranges.** `parseMotion` requires the block. `releaseMs` must be a number in [0, 150], since 150 is `maxStartMs`, and `paceShare` must be in [0, 0.2], the existing rule for `natural` shares. Anything else gives "Game data failed its check: data/ui/motion.json".
+- **Why these values.** In a group of four, neighbours differ by about 27 ms of release and about 2/3 x 0.08 x 4.25 = 0.23 yd/s of cruise. Combined with today's 0.16, that puts the pair RMS near 0.28. This is an estimate, and KS-C1 measures it. The fastest rusher cruises at 0.851 x 1.08 = 0.92 x top, inside N1.
+- **Version.** motion.json goes from 6 to 7, together with `fumble.returnMaxSpeed` (Joseph, 2026-11-29, "Yes, use 7"; DECISIONS.md "Long fumble returns fit the cap"). `ratings.kick`, which had been promised 7, takes the next free number.
+- **Keys that change.** Field goals and extra points only. That is every defender's keys and the keys of the OL paired with them. Every other play is identical.
+
+| # | Pass | Fail |
+|---|---|---|
+| KS-C1 | N3, with its bar unchanged at 0.2 yd/s, passes on FIELD_GOAL_GOOD and FIELD_GOAL_MISS (every pair, DL2/DL3 and DL1/DL2 included) and on every other field-goal or extra-point fixture in ALL_FIXTURES. | Any pair under 0.2. |
+| KS-C2 | KS-C1 holds both with the test's rating table passed to `timeline()` and with no ratings. | A pair under 0.2 either way. |
+| KS-C3 | On those fixtures, N1, N2, N4, N5, N6 and M6 report no entry that they don't report before the change. Each man's delay is in [0, `releaseMs`] after the line's release. His pace multiplier is in [1 - `paceShare`, 1 + `paceShare`]. No two men in one group share a delay or a multiplier. | A new entry, an early release, a value out of range, or a tie. |
+| KS-C4 | N7: two builds give identical keys, and each man's delay and multiplier are unchanged when only the target, the result or the end spot changes. | Nondeterminism, or a value that reads the result. |
+| KS-C5 | Every timeline that is not a field goal or extra point is identical, key for key, before and after. Checked over ALL_FIXTURES, the kickoff and punt fixtures and app games seeds 1 to 50. Any baseline that pins field-goal or extra-point keys is recaptured once, with the count of changed entries reported. | Any other play changes. |
+| KS-C6 | `parseMotion` rejects a missing `kickRush`, a `releaseMs` outside [0, 150] and a `paceShare` outside [0, 0.2] (the layout.test "malformed file" case). | Malformed data accepted. |
+
+Built 2026-11-29 (the lead's call, same day): the key is applied to the defensive linemen only, the rush from the line. On a linebacker the release delay put him under the kick: timeline.test A3, seed 6 play 966, XLB2 0.85 yd from the ball in flight. KS-C1 holds with it on the DLs alone.
+
+Not reached by this key, and still red under N3: RUN XCB2/CB3 at 0.185 (0.136 raw), which is scrimmage corners, and OCB1/CB3 at 0.193 on the two onside fixtures, which is kickoff coverage. So natural-motion's N3 test goes fully green only when these have their own fix. Open, for the lead.
+
 Also run N1 to N5 over 1,000 simulated plays in the heavy suite, and report the worst value and the share of passing marks in PERF.md. No pass bar is set there until the fixtures pass.
+
+**Revision 2026-11-29 (round 4, Joseph's ruling): what is left of N1 to N7, the order, and the baselines.** Joseph approved the lead's proposal of three display rulings on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings, round 4"). Designed, not fitted. Display only. Each has its own block and criteria:
+- engaged pairs move together under a push, after NM7 (EP-C1 to EP-C5; deferred 2026-11-30, see that block);
+- the settle starts at the whistle for engaged linemen, the pass breaker and the QB after the throw, after NM8 (WS-C1 to WS-C5);
+- `natural.spread.reactionMs` goes from 25 to 50, after the `natural` keys (RS-C1 to RS-C4).
+
+This answers the "Open, for the lead" above for RUN XCB2/CB3. Onside OCB1/CB3 (0.193) is not a target of any of the three and stays open. No bar in N1 to N7, M5, M6 or M7 moves.
+
+- **Order.** Each ruling is measured on its own, then all three together. A "no new entry" criterion compares against the same build with that one ruling undone, as KS-C3 does. The build order is the engineer's call.
+- **Done when.** N1 to N7 on ALL_FIXTURES no longer report the entries the engineer traced to these three causes (the 16 pushed-pair N5 engaged entries, the settle entries on fighting linemen and the breaker, the two N3 pairs), and report nothing new. Amended 2026-11-30: with ruling 1 deferred, the 16 pushed-pair entries are out of this round and tracked; the round is done on the other two causes.
+
+Baselines that change. None is re-recorded in the round 4 build. They are re-recorded after a later merge. Until then the entries that change are listed as red with this revision cited, by ruling and count.
+
+| Test | Why it changes | When |
+|---|---|---|
+| KR8 (kr8-baseline.json, kr8-digest.ts) | Kick plays with no return: line pairs, the settle, every reaction | After the later merge, as KR8-R1's fifth group (see the round 4 note under KR8) |
+| The legacy pr-baseline digests (pr-baseline.json, player-reactions-legacy.spec) | Their key-for-key entries, rated and unrated | After the later merge |
+| TM-C8 and TM-C12 (docs/specs/m2-tackler-merged.md) | TM-C12 reads the recaptured pr-baseline.json key for key. TM-C8's frames up to E and its clamped-play counts move with the keys | After the same merge, with pr-baseline.json |
+
+player-reactions-standing's `S_BAR` counts are bars, not baselines, and stay. If a ruling raises one, the engineer reports it to the lead.
+
+| # | Pass | Fail |
+|---|---|---|
+| BL-C1 | Before any recapture, one run lists every changed entry in kr8-baseline.json and pr-baseline.json and gives each to one ruling, by undoing the rulings one at a time. The count per ruling is reported. | An entry no ruling explains, or no list. |
+| BL-C2 | In the round 4 build no baseline file is re-recorded and no test bar changes. | A recapture before the merge, or a bar moved. |
+
+Locked: the three rulings as worded, contract 3's ring and corridor (Final), and every N1 to N7, M5, M6 and M7 bar. Locked by the lead's call (2026-11-29): the five answers under "Settled" below, including no further raise of the `reactionMs` spread. Likely to change: whatever follows if RS-C2 misses, which needs a new ruling.
+
+Open (round 4). Note, 2026-11-30: items 1 and 4 concern ruling 1, which is deferred; they come back with it.
+1. **Ring, caps and contact on one key (lead).** If the ring, both men's caps and contact can't all hold on one key for a shifted pair, the ring wins, because contract 3 is Final. Which of contact and the cap gives way is open. The engineer's trace shows no such key. EP-C3 reports any.
+2. **A fast breaker or QB at the whistle (lead).** An eased stop in 300 ms from whistle speed v has a peak slow-down of about 5 × v per second. N2 allows 1.25 × top / `decelMs`, which is 3.57 × top per second at `decelMs` 350. So N2 holds in a settle that starts at the whistle only while v is at most about 0.7 × his own top. Engaged linemen are well under that. The breaker and the QB are not measured. Open: what a mark of the three kinds over 0.7 × top at the whistle does. WS-C3 reports the count.
+3. **Kickoff return block pairs (lead).** Ruling 1 names OL/DL pairs, and ruling 2 names engaged linemen. KR5 pairs keep today's push handling and today's settle. Open: whether either ruling extends to them.
+4. **Both men of a pair pushed on one key (lead).** Contract 3 pushes defenders only, but the build has pushed offense marks under the flight ring (COMPLETE OL5, the 2026-11-15 findings in NM-Open 4). Which offset the pair takes is open. EP-C3 reports any such key.
+5. **If 50 ms doesn't clear N3 on RUN or KNEEL (lead).** No further raise and no change to N3's 0.2 bar without a new ruling.
+
+Settled (lead's call, 2026-11-29; docs/DECISIONS.md, "CI motion rulings, round 4"):
+1. The ring wins first, then both men's caps. Contact gives way on that key only. EP-C1 and EP-C3 read this way (see the note after EP-C4).
+2. A breaker or QB faster than about 0.7 × his own top at the whistle starts his settle just early enough that his stop fits N2. It is the latest start that fits, and it applies only to him. Every other mark of the three kinds starts at the whistle. WS-C1 reads this way (see the note after WS-C4).
+3. KR5 pairs keep today's behavior: today's push handling and today's settle.
+4. When both men of a pair are pushed on one key, their offsets add, and each man stays within his own cap.
+5. If 50 doesn't clear N3, that is reported. There is no further raise. RS-C2 stays a fail in that case, and N3's bar stays at 0.2.
 
 Existing tests that change, none weakened:
 - Every "top" in M2, R-C5, R-C6, R-C7, R-C8 and R-C10 becomes the mark's own top.
@@ -1197,6 +1531,20 @@ These run headless on the Timeline from `timeline()` at 1x. Fixtures: KICKOFF_RE
 | KR7 | **He cuts toward the blocks, deterministically, with no leak.** Two builds of the same event give identical keys. Two events that differ only in the dead spot, the tackler or the result give identical returner and blocker positions from the kick to the catch. At his first KR6 heading change, the sign of his new heading's x points to the side (left or right of his own x) with more blockers engaged (as KR4 defines it) at that key. On a tie, it points to the id hash's side. Over the simulated returns, each cut direction (left, right) is at least 30% of returns. | A cut away from the blocks, the same side every time, or a pre-catch wall that knows the result. |
 | KR8 | **Unchanged where there is no return.** For touchbacks, fair catches, kicks out of bounds, onside kicks and every punt, keys are identical to the build before this pass. A return shorter than `cutMinReturnYards` doesn't need to cut (KR6 is exempt) but keeps KR2 to KR4. A return fumble: KR4 and KR6 run up to the fumble. After it, the existing R9 recovery rules apply. | A changed punt or touchback, or a fumble path broken. |
 | KR9 | **Coverage keeps out of the carrier's corridor.** From the catch to the whistle (to the fumble on a return fumble), at every 25 ms key, every coverage mark keeps at least `pursuit.corridorHalfYards` from the carrier's drawn path over [t, t + `pursuit.corridorMs`], cut off at the whistle. Engaged coverage counts too. This is the same corridor side X keeps on scrimmage plays (test floor: at least 2.0 yd and 1,000 ms, the contract 3 values). Only the engine's tackler comes to the ball. | Coverage swarming the returner before the tackler gets there. |
+
+**Revision 2026-11-29 (Joseph's ruling): KR8 is re-recorded for the traced, deliberate changes.** Amends KR8 only. Joseph approved the lead's recommendation on 2026-11-29 ("Yes, go ahead"; docs/DECISIONS.md, "CI motion rulings"). The ruling was to trace the punter change before any recapture. The trace is done (debugger, 2026-11-29; scratchpad motion-diagnosis-2-2026-11-28.md, "Addendum (2026-11-29)"). It matched the old baseline exactly, by hash, once the changes were reverted. At d63052d, 94 of the 1,058 KR8 entries differ from the 2026-11-15 baseline:
+- 67 come from two deliberate changes to `fit()` inside `drive()` (packages/app/src/ui/motion.ts): the stop share and the start-speed cap, from docs/DECISIONS.md "QB throw pace" (2026-11-15, code review 2026-11-16, landed in 59e1f6f). These are the punter P1 on all 27 punts, PUNT_RETURNED's 14, 13 on seed 4 play 78, 14 on seed 3 play 175, and seed 1 play 43 LB1. His follow-through and a punt returner's carry have the leg shape that rule targets.
+- 21 come from the deliberate out-of-bounds kickoff respot to the middle (KO_OOB; timeline.ts, the kickoff `endPt`, 59e1f6f).
+- 6 are plausible-tackler entries (seed 1 play 88 OL1/OL3, seed 2 play 122 OL3/OL4, seed 4 play 78 TE2/OL2). They follow K4 in docs/specs/m2-tackler-merged.md, not this ruling.
+
+So KR8 is re-recorded for the 88 deliberate entries. The 6 tackler entries are re-recorded when K4 is settled, not before. If the onside hang of the 2026-11-29 Pace revision has landed by then, its onside entries are a documented change too, and the recapture lists them by count.
+
+| # | Pass | Fail |
+|---|---|---|
+| KR8-R1 | One recapture, by a person, as kr8-digest.ts requires, on code whose only differences from the 2026-11-15 capture are the documented changes above. Before it, a run lists every changed entry. Each one is in the 67 `drive()` entries, the 21 KO_OOB entries, the 6 tackler entries or (if landed) the onside entries, and the counts match. | An entry in none of the groups, or a different count. |
+| KR8-R2 | After the recapture, KR8 passes on the new baseline. The 6 tackler entries are either in it with K4 settled, or still listed as red with K4 cited. KR8's own rule (keys identical for touchbacks, fair catches, kicks out of bounds, onside kicks and every punt) is unchanged. | KR8 red for any other entry, or the 6 taken in before K4. |
+
+**Revision 2026-11-29 (round 4): more KR8 entries change, and they are recaptured after a later merge.** Amended 2026-11-30: ruling 1 (engaged pairs) is deferred and not in the build, so only the settle at the whistle and `natural.spread.reactionMs` 50 can change KR8 entries now. Any of the round 4 rulings (the settle at the whistle, `natural.spread.reactionMs` 50, and later engaged pairs moving together; see the round 4 revision under N1 to N7) can change the keys of a kick play with no return. Their entries are a fifth group for KR8-R1, listed by ruling and count (BL-C1). KR8 is not re-recorded in the round 4 build. It is re-recorded after a later merge, in the one recapture KR8-R1 describes. Until then its round 4 entries are listed as red with this revision cited. KR8's own rule is unchanged.
 
 **States that are reachable.**
 - A long return or a return touchdown: live time may exceed the live cap (7.0 s then, 14 s since 2026-11-16). Uniform scaling applies as it does today, and KR runs on the scaled clock.

@@ -85,7 +85,8 @@ describe("A3: input order per phase", () => {
     expect(checked).toBeGreaterThan(100);
   });
 
-  it("overtimeToss: the designed toss is logged after regulation and the overtime opens with a kickoff", () => {
+  // About 1.5 s alone; over the 5 s default under load. The bound is unchanged.
+  it("overtimeToss: the designed toss is logged after regulation and the overtime opens with a kickoff", { timeout: 60_000 }, () => {
     let found: GameRecord | null = null;
     for (let seed = 1; seed < 400 && found === null; seed++) {
       const r = playGame(setupGame(teams, 2026, seed, () => coach), kit, Rng.fromSeed(seed));

@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { timingBudget } from "./timing-budget";
 import type { PlayEvent } from "../src/engine/types";
 import { fnv1a, hashUnit, stratify } from "../src/ui/natural";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
@@ -67,6 +68,22 @@ const natOf = (m: TLMark): NonNullable<TLMark["nat"]> => {
 const topOf = (m: TLMark): number => natOf(m).top / natOf(m).k;
 const demandedAt = (m: TLMark, t: number): { mean: number } | undefined => natOf(m).demanded.find((d) => t >= d.t0 - 1e-9 && t <= d.t1 + 1e-9);
 const label = (name: string, m: TLMark): string => `${name} ${m.side}${m.slot}`;
+/**
+ * The lead's call (2026-11-28, amended 2026-11-29; spec "Revision 2026-11-28" under "Revision
+ * 2026-11-15: natural motion"), following DECISIONS.md's 2026-11-16 code review (no cruise wobble
+ * while he holds the ball) and NM7 (no sway "with the ball"): on a pass or a sack the QB is exempt
+ * from N4 and N5 from the snap, while he receives the ball, until it leaves him: every sample from
+ * the snap to the last one of his first hold with the ball on his mark.
+ */
+const qbHolding = (ev: PlayEvent, tl: Timeline, m: TLMark, M: Meas): boolean[] => {
+  if (m.position !== "QB" || (ev.play.kind !== "pass" && ev.play.kind !== "sack")) return M.t.map(() => false);
+  const on = M.t.map((t, i) => t <= tl.liveEnd + 1e-9 && dist(at(tl.ball, t), M.p[i] as Pt) < 1e-6);
+  const first = on.indexOf(true);
+  if (first < 0) return on;
+  let last = first;
+  while (last + 1 < on.length && on[last + 1] === true) last++;
+  return M.t.map((_, i) => i <= last);
+};
 
 describe("N1: no teleports", () => {
   it("every mark at every key outside anchor-demanded legs: v <= 1.15 x top (on those legs 1.25 x its required mean)", () => {
@@ -126,9 +143,11 @@ describe("N4: no cruise plateau", () => {
       for (const m of tl.marks) {
         const M = measure(tl, m);
         const top = topOf(m);
+        const held = qbHolding(ev, tl, m, M);
         for (let i = 0; i + W < M.v.length; i++) {
           const win = M.v.slice(i, i + W + 1);
           if (win.some((v) => Number.isNaN(v) || v <= 0.5 * top)) continue;
+          if (held.slice(i, i + W + 1).some((h) => h)) continue;
           const span = Math.max(...win) - Math.min(...win);
           if (span < 0.02 * top) {
             bad.push(`${label(name, m)}: ${span.toFixed(3)} yd/s spread from ${((M.t[i] as number) - tl.snapAt).toFixed(0)} ms (v about ${(win[0] as number).toFixed(2)})`);
@@ -142,7 +161,7 @@ describe("N4: no cruise plateau", () => {
 });
 
 describe("N5: never frozen", () => {
-  /** States: the sacked QB and his sacker after the sack, the holder and the tackler in the last convergeMs. */
+  /** States: the sacked QB and his sacker after the sack, the holder and the tackler in the last convergeMs; the QB holding the ball on a pass or a sack (qbHolding). */
   function exemptFrom(tl: Timeline, ev: PlayEvent, m: TLMark): number {
     let t = Infinity;
     if (ev.play.kind === "sack" && (m.roles.includes("sacker") || m.roles.includes("passer"))) t = Math.min(t, ...natOf(m).anchors.map((a) => a.t).filter((x) => x < tl.liveEnd - 1e-6), tl.liveEnd);
@@ -162,11 +181,12 @@ describe("N5: never frozen", () => {
           continue;
         }
         const t1 = Math.min(tl.liveEnd, exemptFrom(tl, ev, m));
+        const held = qbHolding(ev, tl, m, M);
         let n = 0;
         let ok = 0;
         M.v.forEach((v, i) => {
           const t = M.t[i] as number;
-          if (i < i0 || t > t1 || Number.isNaN(v)) return;
+          if (i < i0 || t > t1 || Number.isNaN(v) || held[i] === true) return;
           n++;
           if (v >= 0.3) ok++;
         });
@@ -332,7 +352,7 @@ describe("N7: deterministic, no leak, in budget", () => {
         ms.push(performance.now() - t0);
       }
     ms.sort((a, b) => a - b);
-    expect(ms[Math.floor(ms.length / 2)] as number).toBeLessThanOrEqual(20);
+    timingBudget("natural-motion R-C15", { median: ms[Math.floor(ms.length / 2)] as number }, 20);
   });
 });
 

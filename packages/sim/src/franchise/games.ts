@@ -1,0 +1,216 @@
+// One franchise game (M4 milestone E): the setup the engine plays from, and what is kept from the
+// record it returns. The franchise layer builds GameSetups and reads GameRecords; it never builds
+// or alters a play result, a score or a game state (Locked 3). Every score, touchdown count and
+// box score stored here is read from a record.
+//
+// Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
+// overall descending, ties by id), with its jersey numbers, so the first players at a position
+// are its best by overall and they are the ones who play (open question 3's default). Every team
+// gets the average coach, passed per team as quick play does, so M3 can replace it.
+
+import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
+import type { TeamPool } from "../../../shared/src/engine";
+import type { FranchiseData, FranchiseState, GameScore, PlayedBy, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
+import type { GameType } from "../game/types";
+import type { RuleSet } from "../../../shared/src/rules";
+import { boxScore } from "../loop/box";
+import type { TeamBox } from "../loop/box";
+import type { CoachPolicies } from "../loop/coach";
+import { averageCoachFor, teamLabel } from "../loop/league";
+import type { GameRecord, GameSetup } from "../loop/play";
+import { fmix, idKey, STREAMS, streamSeed } from "./streams";
+import { depthChart } from "./summary";
+
+/** E1: a scheduled game's seed, a pure function of the franchise seed, the season index and the game id. */
+export function gameSeed(seed: number, seasonIndex: number, gameId: string): number {
+  return streamSeed(seed, STREAMS.gameSeed, seasonIndex, idKey(gameId));
+}
+
+/** A team's name as its pool and the game record carry it. */
+export function teamName(state: FranchiseState, teamId: TeamId): string {
+  const t = state.teams.find((x) => x.id === teamId);
+  return t === undefined ? teamId : teamLabel(t);
+}
+
+/** The pool handed to the engine for a team: its roster in depth order, with its numbers. */
+export function teamPool(state: FranchiseState, data: FranchiseData, teamId: TeamId): TeamPool {
+  const chart = depthChart(state, data, teamId);
+  return {
+    schemaVersion: PLAYER_SCHEMA_VERSION,
+    name: teamName(state, teamId),
+    players: POSITIONS.flatMap((p) => chart[p]).map((p) => ({ schemaVersion: PLAYER_SCHEMA_VERSION, id: p.id, name: p.name, position: p.position, number: p.number as number, ratings: p.ratings, skills: p.skills })),
+  };
+}
+
+const coachCache = new WeakMap<FranchiseData["game"], CoachPolicies>();
+function coachFor(data: FranchiseData["game"]): CoachPolicies {
+  let c = coachCache.get(data);
+  if (c === undefined) {
+    c = averageCoachFor(data);
+    coachCache.set(data, c);
+  }
+  return c;
+}
+
+/** The setup of a scheduled game, from the rosters as they stand: a regular-season game unless told otherwise (a playoff game is `postseason`). */
+export function gameSetup(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "id" | "home" | "away">, gameType: GameType = "regularSeason"): GameSetup {
+  const coach = coachFor(data.game);
+  const side = (teamId: TeamId): GameSetup["home"] => {
+    const pool = teamPool(state, data, teamId);
+    return { name: pool.name, pool, coach };
+  };
+  return { gameType, seed: gameSeed(state.seed, state.season.index, game.id), leagueSeed: state.seed, home: side(game.home), away: side(game.away) };
+}
+
+/**
+ * Touchdowns per team, counted from the record's play events: a play outside a try on which a
+ * team's score rises by at least the touchdown value. That covers offensive, defensive and return
+ * touchdowns and a walk-off with no try; a field goal, a safety or a try never rises that far.
+ */
+export function countTouchdowns(record: GameRecord, rules: RuleSet): GameScore {
+  const td = rules.scoring.touchdown;
+  let home = 0;
+  let away = 0;
+  for (const e of record.events) {
+    if (e.t !== "play" || e.before.phase === "try") continue;
+    if (e.after.score.home - e.before.score.home >= td) home++;
+    if (e.after.score.away - e.before.score.away >= td) away++;
+  }
+  return { home, away };
+}
+
+/**
+ * Whether a record's final score is the score its own events reach: the running score after the
+ * last play (0-0 before any), which every end-of-period event must also show, and which each
+ * team's box score by period must add up to. The box's `points` are copied from the final score,
+ * so a final score edited on its own is caught here.
+ */
+export function scoreConsistent(record: GameRecord, rules: RuleSet): boolean {
+  let home = 0;
+  let away = 0;
+  for (const e of record.events) {
+    if (e.t === "play") ({ home, away } = e.after.score);
+    else if (e.t === "endPeriod" && (e.score.home !== home || e.score.away !== away)) return false;
+  }
+  const { score } = record.final;
+  if (score.home !== home || score.away !== away) return false;
+  const box = boxScore(record, rules);
+  const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
+  return sum(box.home.byPeriod) === score.home && sum(box.away.byPeriod) === score.away;
+}
+
+const hex8 = (x: number): string => (x >>> 0).toString(16).padStart(8, "0");
+
+/**
+ * A digest of the record: two 32-bit FNV-1a style chains over its JSON, each finished with the
+ * MurmurHash3 finalizer, 16 hex digits (designed). Not cryptographic: it tells whether a replayed or
+ * re-read record is the one stored, and it costs far less than a pure-JS sha256 of half a megabyte.
+ */
+export function recordDigest(record: GameRecord): string {
+  const s = JSON.stringify(record);
+  let a = 0x811c9dc5;
+  let b = 0x9747b28c;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return hex8(fmix(a ^ s.length)) + hex8(fmix(b ^ Math.imul(s.length, 0x9e3779b9)));
+}
+
+/** Compile-time check that the stored box has exactly TeamBox's keys (shared cannot import the sim's type). */
+type BoxKeysDiffer = Exclude<keyof TeamBox, keyof StoredTeamBox> | Exclude<keyof StoredTeamBox, keyof TeamBox>;
+type Stored = [BoxKeysDiffer] extends [never] ? StoredTeamBox : { readonly boxKeysDiffer: BoxKeysDiffer };
+const stored = (b: TeamBox): Stored => b;
+
+/** What the franchise keeps of a final record. The caller has checked it is final and is this game's. */
+export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "away">, record: GameRecord, rules: RuleSet, playedBy: PlayedBy): SeasonResult {
+  const box = boxScore(record, rules);
+  return {
+    gameId: game.id,
+    week: game.week,
+    home: game.home,
+    away: game.away,
+    score: { home: record.final.score.home, away: record.final.score.away },
+    touchdowns: countTouchdowns(record, rules),
+    seed: record.seed,
+    overtime: box.overtime,
+    playedBy,
+    box: { home: stored(box.home), away: stored(box.away) },
+    digest: recordDigest(record),
+  };
+}
+
+/**
+ * The state without the user's game in progress once that game is final, however it got there
+ * (handed in, or simmed headless by simGame, simWeek, simTo or the playoff runs), so a finished
+ * game never keeps trading closed (milestone H). Any other state is returned as it is.
+ */
+export function finishUserGame(state: FranchiseState, gameId: string): FranchiseState {
+  return state.userGameInProgress?.gameId === gameId ? withoutUserGame(state) : state;
+}
+
+/** The state with no game in progress: the key removed, not set to null, so a saved state lists only the stored keys. */
+export function withoutUserGame(state: FranchiseState): FranchiseState {
+  if (!Object.hasOwn(state, "userGameInProgress")) return state;
+  const out = { ...state };
+  Reflect.deleteProperty(out, "userGameInProgress");
+  return out;
+}
+
+export interface SimProgress {
+  readonly result: SeasonResult;
+  /** The state with this game committed: safe to save. */
+  readonly state: FranchiseState;
+  /** Games finished in this run so far, this one included, of `total`. */
+  readonly played: number;
+  readonly total: number;
+}
+
+export interface SimOptions {
+  /** Called once per finished game, after it is committed. */
+  readonly onGame?: (progress: SimProgress) => void;
+  /** Asked before each game; true stops the run there, with every finished game final. */
+  readonly shouldStop?: () => boolean;
+}
+
+export interface SimRun {
+  readonly state: FranchiseState;
+  /** The games finished in this run, in the order played. */
+  readonly played: readonly SeasonResult[];
+  /** The run stopped at a shouldStop request before its last game. */
+  readonly stopped: boolean;
+  /** The game that threw, if one did. The games before it are final in `state`; the rest are not played. */
+  readonly failed: { readonly gameId: string; readonly message: string } | null;
+}
+
+/**
+ * Plays games in the order given, committing each as it finishes: the progress callback gets the
+ * state after each one, a stop request is honored between games, and a game that throws stops the
+ * run with every game before it final. `done` and `total` count games finished before this run and
+ * the run's whole size, for a caller that runs several lists as one (the playoffs, round by round).
+ */
+export function runGames<G extends { readonly id: string }>(
+  state: FranchiseState,
+  games: readonly G[],
+  play: (state: FranchiseState, game: G) => SeasonResult,
+  commit: (state: FranchiseState, result: SeasonResult) => FranchiseState,
+  options: SimOptions,
+  count: { readonly done: number; readonly total: number } = { done: 0, total: games.length },
+): SimRun {
+  let cur = state;
+  const played: SeasonResult[] = [];
+  for (const game of games) {
+    if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
+    let result: SeasonResult;
+    try {
+      result = play(cur, game);
+    } catch (e) {
+      return { state: cur, played, stopped: false, failed: { gameId: game.id, message: e instanceof Error ? e.message : String(e) } };
+    }
+    cur = commit(cur, result);
+    played.push(result);
+    options.onGame?.({ result, state: cur, played: count.done + played.length, total: count.total });
+  }
+  return { state: cur, played, stopped: false, failed: null };
+}

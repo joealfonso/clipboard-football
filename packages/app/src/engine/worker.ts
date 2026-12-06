@@ -1,8 +1,10 @@
-// The sim's Web Worker. Loads and checks the data, then hands every message to a Session. The UI
+// The sim's Web Worker. Loads and checks the data, then hands every message to a Session (quick
+// play) or the FranchiseSession (Franchise mode, franchise.ts). The UI
 // thread never imports the sim; it only sees what this worker posts. Incoming messages are
 // checked (messages.ts) before anything reads them.
 
 import { DataError, loadData } from "./data";
+import { FranchiseSession, prepareFranchise } from "./franchise";
 import { isToWorker } from "./messages";
 import type { FromWorker, ToWorker } from "./protocol";
 import { DEFAULT_LEAGUE_SEED, Session, prepare, uiDataOf } from "./session";
@@ -15,15 +17,22 @@ const scope = self as unknown as { postMessage(m: FromWorker): void; onmessage: 
 const send = (m: FromWorker): void => scope.postMessage(m);
 
 let session: Session | null = null;
+let franchise: FranchiseSession | null = null;
 const queue: ToWorker[] = [];
+
+function route(m: ToWorker): void {
+  if (m.t === "franchise") franchise?.handle(m.req);
+  else session?.handle(m);
+}
 
 async function init(): Promise<void> {
   try {
     const loaded = await loadData((file, done, total) => send({ t: "progress", file, done, total }));
     const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__);
     session = new Session(p, send);
+    franchise = new FranchiseSession(prepareFranchise(loaded.franchise, loaded.dataHash, __SIM_CODE_HASH__), send);
     send({ t: "ready", ui: uiDataOf(p, loaded.uiTemplates, loaded.uiMotion), leagueSeed: DEFAULT_LEAGUE_SEED });
-    for (const m of queue.splice(0)) session.handle(m);
+    for (const m of queue.splice(0)) route(m);
   } catch (e) {
     const file = e instanceof DataError ? e.file : "unknown";
     send({ t: "dataError", file, message: (e as Error).message });
@@ -41,5 +50,5 @@ scope.onmessage = (e) => {
     return;
   }
   if (session === null) queue.push(m);
-  else session.handle(m);
+  else route(m);
 };

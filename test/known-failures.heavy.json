@@ -1,0 +1,15 @@
+[
+  {
+    "file": "test/game/kickoff-return.heavy.test.ts",
+    "name": "kickoff return pass over 1000 simulated returns KR1 passes on at least 95% of the returns it applies to",
+    "reason": "KR1 over 1000 simulated returns: 743 pass against the 95% bar (0 of 1000 on the tackler tree), the same kickoff motion goal as the tracked KR1 fixtures",
+    "since": "2026-12-04",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected 0.743 to be greater than or equal to 0.95",
+      "actualLines": [
+        "0.743"
+      ]
+    }
+  }
+]

@@ -138,9 +138,11 @@ describe("PR-C1: legacy, key for key", () => {
     expect(prDigestOf({ ...tl, marks: [...tl.marks].reverse() })).toBe(d);
 
     const last = tl.marks.length - 1;
-    const nudge = <K extends { readonly x: number }>(keys: readonly K[]): K[] => keys.map((k, i) => (i === keys.length - 1 ? { ...k, x: k.x + 1e-9 } : k));
+    // A hundred-thousandth of a yard: the digest rounds to 1e-6 (stable-digest.ts, the CI run of 2026-12-04), so a
+    // billionth no longer shows by design; ten rounding units does on any value.
+    const nudge = <K extends { readonly x: number }>(keys: readonly K[]): K[] => keys.map((k, i) => (i === keys.length - 1 ? { ...k, x: k.x + 1e-5 } : k));
     const variants: Record<string, typeof tl> = {
-      "one mark's last key, by a billionth of a yard": { ...tl, marks: tl.marks.map((m, i) => (i === last ? { ...m, keys: nudge(m.keys) } : m)) },
+      "one mark's last key, by a hundred-thousandth of a yard": { ...tl, marks: tl.marks.map((m, i) => (i === last ? { ...m, keys: nudge(m.keys) } : m)) },
       "one mark's key dropped": { ...tl, marks: tl.marks.map((m, i) => (i === 0 ? { ...m, keys: m.keys.slice(1) } : m)) },
       "two marks' keys swapped": { ...tl, marks: tl.marks.map((m, i) => (i === 0 ? { ...m, keys: (tl.marks[1] as typeof m).keys } : i === 1 ? { ...m, keys: (tl.marks[0] as typeof m).keys } : m)) },
       "the ball": { ...tl, ball: nudge(tl.ball) },
@@ -154,7 +156,8 @@ describe("PR-C1: legacy, key for key", () => {
     for (const [what, v] of Object.entries(variants)) expect(prDigestOf(v), what).not.toBe(d);
   });
 
-  it("the comparison catches a small change to unrated motion (self-check: every reaction 10 ms later moves COMPLETE, RUN and SACK off the baseline)", () => {
+  // About 1.1 s alone; over the 5 s default under load. The bound is unchanged.
+  it("the comparison catches a small change to unrated motion (self-check: every reaction 10 ms later moves COMPLETE, RUN and SACK off the baseline)", { timeout: 60_000 }, () => {
     const motion = prMotion();
     const later = { ...motion, reactionMs: Object.fromEntries(Object.entries(motion.reactionMs).map(([pos, ms]) => [pos, ms + 10])) };
     const got = prDigest({ motion: later, only: isFixture });
