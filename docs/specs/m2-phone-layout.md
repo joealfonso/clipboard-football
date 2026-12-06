@@ -1,0 +1,507 @@
+# M2: the phone, as a first-class way to play
+
+Status: draft, revision 1, 2026-12-05. Owner: Joseph. Author: designer. Branch: m2/phone-layout (from m2/playable at 128fb6d). Not built.
+
+Source, Joseph's words, after the test site on his phone showed "Make the window larger to play": "This 100% needs to not only accommodate a phone. It needs to thrive on it."
+
+Scope: layout, input and feel for phones (about 320 to 430 CSS px wide, upright and sideways), and the rule that decides between phone and desktop layouts, for every screen the game has or has specced. No sim change, no save change, no new choice on any screen. Where this file says nothing, DESIGN.md and the screen specs stand. DESIGN.md changes are proposed in "DESIGN.md delta" and wait on art-director.
+
+Final means decided here, change only with a reason. Open means waiting on Joseph, art-director, a measurement on a real phone, or the scrubber merge (PR #4). Every pixel figure for a real phone's visible height is an example, not a measurement: the browser's bars take a share I have not measured (Platform facts).
+
+## Problem
+
+1. The game refuses phones. `layoutFor` sets `tooSmall` under 800x536 (`MIN_WIDTH`, `MIN_HEIGHT` in `packages/app/src/ui/layout.ts`) and `#too-small` covers everything. Every phone, in either orientation, is under that.
+2. Even with the gate removed, the desktop layout can't be squeezed. The calling screen's two columns need 760 px of content; the board needs 529 px; the play rail needs 300 px beside the field; the score bug needs about 476 px in one row; the 14 px mark floor was proved only at 9.44 px per yard. A 390 px phone is about 7 px per yard.
+3. Input is keyboard first. Hover previews a call on the board, and many actions exist only as keys (D, L, M, S, R, the scrubber's `,` `.` `<` `>`). On touch there is no hover, no keys, no right edge for key hints, and the browser itself takes gestures (back swipe, pull to refresh, double-tap zoom).
+4. A phone is interrupted. Calls, notifications and app switches happen mid-play, and iOS discards background tabs. Today nothing pauses the timeline when the tab is hidden, and a resumed game has no replay of the play you missed.
+
+## User
+
+There is no `docs/research/personas/` folder, so I can't point to a persona. Working user, as in every M2 spec: Joseph and players like him, who know football. New here: the same player on his own phone, often one-handed, in shorter and interrupted sittings. I have no evidence for the last part. Assumptions that carry decisions, each with its test:
+
+- **P1. Upright and one-handed is the common phone posture for a turn-based game.** It drives the stacked layout, calling rows in the bottom of the screen, and Skip at the bottom. Test: in the phone playtest, note how Joseph holds the phone for a full game, and whether he reaches for the top of the screen. If he plays sideways most of the time, the short layout (sideways) becomes the one to polish first.
+- **P2. A press-and-hold preview is found and used without a tutorial when one help line names it.** It drives Decision 5 (tap picks, hold previews). Test: ask Joseph after 20 dead balls whether he previewed a play before calling it, and how he found out. If he never found it, the help line is not enough; Open question 2 has the fallback.
+- **P3. Phone sessions get interrupted mid-play.** It drives the freeze on hidden and the replay rebuild on resume. Cheap and good on desktop too, so no test gates it.
+- **P4. A phone player still reads the why line.** The phone shows less text at once. Test: after a phone game, ask Joseph whether he read why plays went the way they did. If not, the state 1 fit steps (below) are hiding the why too early.
+
+## What the viewer reads first
+
+On a phone game screen, top to bottom, which is also the order they matter:
+
+1. The score bug: score, clock, period. On screen the whole game, as on desktop.
+2. The situation strip: down and distance, spot, your side. On the play screen the same down line stays, and the two calls sit under it, the thing you are watching.
+3. The field. On a phone it is the biggest and brightest thing at every moment of a game, calling included, because it never leaves (Decision 2).
+4. The call sheet at the bottom, under the thumb: what you choose next. It is read last because it answers "what now", which only matters once the eye has the situation and the picture.
+
+The Last play line sits between the strip and the field: what just changed, read once, then ignored while you call.
+
+## Decisions
+
+1. **The layout is chosen by window size, never by device.** Three modes, from the window's CSS size less the safe-area insets:
+   - **Desktop:** width at least 800 and height at least 536. Exactly today's layout and rules. Nothing in this spec changes it.
+   - **Stacked:** not desktop, height at least width, width at least 320 and height at least 480. Phones held upright, narrow tablets upright (iPad portrait is 768 wide), narrow laptop windows.
+   - **Short:** not desktop, height under width, and the short field scale (Decision 4) at least 5.75 px per yard. With the 320 px side column and no side insets that needs a width of at least 654 px and a field at least 230 px tall (40 yards at 5.75). Phones held sideways, short laptop windows. (Art-director review: the draft's 640x300 floor gave a scale of 5.50, under its own 5.75 floor, and turned away every 360-class Android held sideways.)
+   - Anything smaller shows the too-small screen with new copy: "This window is too small for the field. Make it larger, or turn your phone."
+
+   Why: a size rule is testable, covers tablets and odd laptop windows with no extra case, and can't misdetect a device. Input (touch, mouse, keys) is a separate question (Decision 6). Rejected: user-agent or `pointer: coarse` detection for layout, which breaks on touch laptops and iPads with keyboards. Rejected: a separate cut-down phone mode, which Joseph ruled out. Final.
+
+2. **On a phone the field never leaves.** In stacked and short modes the calling screen's board and the play screen's field are one canvas at one scale. Calling and playing differ only in what sits under or beside the field: the call sheet, or the play bar. At the snap the sheet goes and the field grows into its space (stacked) or stays put (short). Why: on desktop the screen switch exists because the board is small and beside the call sheet; on a phone the field is width-bound in both screens (stacked) or the same column (short), so both screens draw it at the same px per yard and there is nothing to switch. The player keeps his eye on one picture from the call to the whistle. Scope: this holds whenever the calling screen shows the board. When it can't (stacked fit step 5, or text over 125%), the field appears at the snap by DESIGN.md's "Without the board" transition and leaves by its return, as on desktop. Rejected: porting the desktop switch (a board shown at one scale, then a separate field), which costs a rescale on a small screen and gains nothing. Final.
+
+3. **Every screen works in both orientations. The game never rotates its content, never locks orientation and never asks you to turn the phone** (except the too-small floor). Game screens are designed upright first (stacked), because a portrait field fills a portrait phone and the thumb reaches the bottom. Sideways (short) is the desktop arrangement, field left and sheet right, at phone sizes. Menu screens reflow in either. Why: WCAG 2.2 SC 1.3.4 Orientation (AA) says content must not be restricted to one orientation unless one is essential, and the desktop plays fine in landscape windows, so portrait is not essential. Rejected: a "turn your phone upright" gate (a gate is what Joseph objected to, and it fails 1.3.4); turning the field left to right on a sideways phone (Joseph's portrait field, M2 design decision 4, is Final; the team with the ball always attacks up); CSS-rotating the page (fights the OS and the user). Final.
+
+4. **The field keeps its rules and gets a phone floor.**
+   - Stacked: the column is the full window width less side insets, edge to edge, so `s = (width - insets) / 55.3` (`COLUMN_YARDS`). Scale depends only on width, so the browser's bars growing or shrinking never rescale a mark. At 320: 5.79 px per yard. 360: 6.51. 375: 6.78. 390: 7.05. 393: 7.11. 412: 7.45. 430: 7.78. 768: 13.9.
+   - Short: `s = min(fieldHeight / 50, (width - insets - sideColumn - 16) / 55.3)` with the side column at least 320 px (Layout, Short). If the height term puts `s` under 5.75 but the field is at least 230 px tall, `s` is raised to `min(5.75, widthTerm)` and the field shows `fieldHeight / s` yards, never under 40, the same guard as stacked. Why: a 360-class Android held sideways has about 280 px of field once the status and URL bars take their share (example, to measure), and the page never scrolls, so the URL bar never collapses (Decision 11). Without this, the commonest Android width can't play sideways, which breaks Decision 3.
+   - Phone floor: 5.75 px per yard (`PHONE_MIN_S`). Below it the mode is too small. It sits above the 5.25 px per yard floor art-director approved for the main menu's field (docs/specs/m2-main-menu-booth.md, Open 4), where every fixed floor (24 px yard numbers, 28 px end zone names, 14 px marks) was shown to fit. The desktop floor stays 9.44 for desktop.
+   - Marks: unchanged rule, 1.4 yards never under 14 px. Every phone is under the 10 px per yard where 1.4 yards passes 14, so every phone draws 14 px marks, about 2 yards wide. I don't raise the floor: a CSS px on a phone is meant to look about as big as one on a laptop at their usual distances (the CSS reference pixel; check on device), and bigger marks crowd the line more.
+   - Labels: unchanged at 100% (12 px tags, 14 px tall). In stacked and short modes, mark labels and on-field tags scale with `min(textScale, 1.25)`, the cap the bug already uses (`--bar-scale`), not the full text scale. Why: at 200% a two-digit label is about 38 px wide, so an eight-man goal-line front needs about 300 px of a 307 px field at 320 wide; the spacing rule can't hold. Sentence text still follows the full scale, and every name is a tap away on the mark. The spacing rule (center to center at least the wider of mark and label plus 4 px) spreads the line further at phone scale. It must be proved again at 5.75 and at 125% (PH4). If two labels collide at the set, the existing live-play rule applies at the set too on phones: the named player's label stays, the other hides, the mark never hides.
+   - Visible yards: `VISIBLE_YARDS` (50) stays the desktop and short minimum. Stacked shows more than 50 on most phones, because the column is width-bound and the phone is tall: about 64 yards on the play screen at 390 wide with 660 px of visible height (example). Stacked minimum on the play screen: 40 yards, a guard for large text, not a target (the 320x480 floor gives about 47 at 100%). Why accept 40 there: no overlay sits over the phone field, which is the reason desktop keeps 50, and the camera pans as it does today.
+   - Camera: unchanged. Line of scrimmage 70% of the way down at the snap, pans only when the ball nears an edge, follows `followCamera` (scrubber spec) on the board. Full width always visible. Rejected: cropping the width to zoom in (receivers split wide would leave the screen, and DESIGN.md's camera rule shows sideline to sideline always). Rejected: pinch zoom on the field (the play must read at a glance with no hand on the glass).
+   Final, except the 5.75 floor and the label rule at the set, which art-director confirms on screenshots.
+
+5. **Calling with a thumb: the call sheet docks at the bottom, rows are big tiles, a tap calls, and holding a row previews it.**
+   - The sheet is the bottom of the screen in stacked mode, so every row is in the easy reach of one thumb. Hoober's field study of how people hold phones ("How Do Users Really Hold Mobile Devices?", UXmatters, 2013) is the usual source for the lower half being easiest to reach; I have not re-read it for figures, and I quote none.
+   - Rows are tiles at least 48 px tall (Apple's minimum hit target is 44 by 44 pt, Material's 48 by 48 dp; Platform facts). Tiles sit two to a line (three from 600 px of sheet width) when a row's label fits half the sheet on one line at the current text scale; otherwise the row spans the line. Order is always key order, left to right, top to bottom, so a row is always in the same place for the same menu.
+   - Row notes move to one note line under the tiles, which shows the note of the row under your finger. Two kinds of note stay on the tile because they are what you choose by: an off row's reason ("Kick (4th down or last 2:00 only)") and a call spelled out ("Same call: Shotgun, Short pass"). Notes stay in the row's accessible description.
+   - No card art on phone tiles: the board is the picture, as at 1024x600 on desktop today (U1's compact fallback; "two small pictures read worse than one").
+   - Tap: press and lift on the same row picks it, the same path as its key (`ClickPicker`, unchanged). Hold: on press, the row takes the highlight and the board shows it at once, exactly the desktop hover preview. Slide the finger to another row and the preview follows; lift on a row you did not press, or off the sheet, and nothing is picked. No timer: the preview starts on press, not after a delay. Why: preview is what made the board worth having (U1), touch has no hover, and this adds no tap to any call. M2 decision 7 (the last key snaps, no confirm) holds.
+   - The note line, at rest, teaches it once: "Hold a row to see it on the field. Lift to call it, slide off to cancel." It shows until the first hold preview, then never again (a `touchHintSeen` flag in the stored settings, default false; not the save).
+   - Esc Menu leaves the sheet on first screens and becomes a "Menu" text button at the right end of the situation strip. Back rows stay in the sheet as rows, because going back is frequent and belongs under the thumb; Menu is rare, and the top of the screen keeps it away from stray taps.
+   - The seven-choice cap is unchanged: no row is added or removed. Moving Esc Menu to the strip moves a choice, it does not add one. The Last play line, Replay, Skip, Speed and tapping a mark open read-only views or are the existing play-screen keys, which the cap never counted (lead ruling, 2026-11-12, and scrubber decision 8).
+   - Keys per call are the desktop counts, as taps: Same call 1, a new run or pass 3, a kick or defense call 2.
+   - Rejected: tap to preview, tap again to call (a second tap on about 150 calls a game). Rejected: swipe gestures to call plays (hidden, and a swipe is a path-based gesture WCAG 2.5.1 says needs a single-tap alternative anyway). Rejected: reversing row order so row 1 is nearest the thumb (breaks the key-order rule, and the rows people repeat, Same call and Earlier call, are already low). Rejected: a separate phone menu tree. Final, except P2's test.
+
+6. **Input mode is separate from layout.** The last input sets it: a touch `pointerdown` sets touch mode; a key press without a modifier, or a `pointermove` whose `pointerType` is "mouse", sets keyboard and mouse mode. Legacy `mousemove` events never switch the mode, because a tap fires them too and would flip a phone back to keyboard mode after every tap. In touch mode:
+   - Key hints (the chips on rows, the legend, the bar's hints) are hidden. Labels keep their alignment.
+   - The resting highlight is not drawn. It draws while a finger holds a row, and comes back the moment a key moves it. Why: a gold bar resting on row 1 means "this is where Enter goes", which means nothing without a keyboard, and gold must stay the one cursor.
+   - Hover does nothing. Hover styles apply only under `@media (hover: hover)`, and the JS hover paths (`mouseenter`, `pointermove` on rows and on board marks) run only for `pointerType` "mouse". Today a tap fires compatibility mouse events, which would move the highlight and arm a preview.
+
+   A phone with a Bluetooth keyboard gets keys and hints back on the first key press. A touch laptop gets touch affordances on the first touch. Final.
+
+7. **The Last play line, and one Last play sheet.** Stacked and short calling screens show the last play as a line, not a card: the label "Last play", the result line's text, the why headline, and a "Replay" button at the right end of the label line. The whole text block is one target that opens the Last play sheet: the full Last play card (U2: result, calls, why, event lines, "Before that"), the drive tracker and drive line, then the Details groups (U3), then rows 1 Copy details, 2 Game log, Back. It merges D's details sheet into the card because a phone scrolls a sheet natively and a second overlay is one more step. Choices on it: 3. Desktop keeps D and its separate sheet. Final.
+
+8. **Replay on a phone is a mode, not a bar.** The desktop scrub bar sits under the board on every dead ball. On a phone it would take about 52 px of a board that is often under 250 px, on every call, for a feature used on the odd big play (scrubber assumption). So the phone has one "Replay" button on the Last play line. It opens replay mode: the call sheet goes, the field takes the play screen's height, the replay plays from the set, and a scrub panel sits where the sheet was (Layout, Replay mode). Done goes back to the calling screen with the resting frame. The scrubber spec's Decision 1 rejected a separate replay view on desktop because it adds a key; on a phone the trade flips, and the replay is bigger than the desktop's. Everything else in docs/specs/m2-play-scrubber.md holds: the record, `followCamera`, markers, no side effects (PS9), reduced motion. Waits on PR #4 merging. Final.
+
+9. **The play screen on a phone.** The strip keeps its down line, and under it sit the "This play" lines: both calls with their side glyphs, the rail's first block, in the band the Last play line used. Under the field, a play bar: two half-width 48 px buttons, "Speed 1x" (left) and "Skip" (right). Half width, so either thumb reaches Skip. A tap on a mark opens the player card and pauses, as M does. A tap on empty field does nothing. Why: tapping the field to skip collides with tapping a mark, and a skip habit must never become a call. Misfire guard: a call-sheet row ignores a press that starts within `touch.rowGuardMs` (designed 300 ms, `data/ui/motion.json`) of the calling screen appearing, in touch mode only. Why: the Skip button and the call rows share the bottom of the screen, and a third tap on Skip must not land on Timeout. Keys are not guarded. This is the one place input waits, and only for a touch that began as a skip. Final, the 300 ms is designed and tuned in playtest.
+
+10. **Overlays on a phone are sheets from the bottom, and the player card never covers its mark.** Pause, settings, controls, box score and game log, the Last play sheet, review and notice screens open as full-width sheets (`color.overlay`, top corners `radius.lg`, `shadow.3`) under the bug, with their rows pinned at the bottom and their content scrolling above. The player card opens from the bottom, up to the tapped mark's top less 16 px; if that leaves under 240 px (`CARD_MIN_HEIGHT`), it opens from under the strip instead and runs down to 16 px above the mark. Prev and Next are buttons in the card's footer; a sideways swipe on the card pages too, except one that starts within 32 px of a screen edge, which belongs to the system's back gesture on both Android and iOS. Why: the actions stay under the thumb, and the card is read against the mark it belongs to (Q3's reason on desktop). Final.
+
+11. **The browser's gestures can't throw a game away.**
+    - System back (Android's back, iOS Safari's edge swipe, a desktop browser's Back) does what Esc does on the current screen. In game mode the app keeps one history entry and handles `popstate` as Esc. In menu mode before a game it adds no entry, so Back leaves the site as the user expects; nothing traps him.
+    - The page never scrolls or bounces in game mode (fixed root, `overscroll-behavior: none` on `html` and `body`), so pull to refresh can't reload mid-play. Cost, both browsers: the browser's bars collapse only when the page scrolls, so in game mode they stay at full size for the whole game. Every visible height in this spec is the bars-up height; the installed app (Open question 1) is the way to get that room back.
+    - Pinch zoom of the page stays allowed: no `maximum-scale` or `user-scalable=no` in the viewport meta (WCAG 1.4.4). Double-tap zoom is off on controls (`touch-action: manipulation`).
+    - No text-selection callout on rows, buttons or the canvas (`-webkit-touch-callout: none`, `user-select: none` there only). Text in sheets stays selectable.
+    Final.
+
+12. **Interruptions freeze the play and lose nothing.**
+    - Tab hidden (`visibilitychange`): the timeline clock stops at its current t, and so do moment holds and the toss's auto beats. On return it carries on from that t at once. Why: nothing ran while you were away, so there is nothing to replay and nothing to wait for. Rejected: opening the pause menu on return (a tap on every interruption, and it covers the field).
+    - The page discarded in the background (iOS does this): the save was already written when the step arrived, before the animation (`persist` in `app.ts`), so Continue lands on the calling screen after that play. New: on resume, the replay record for the last play is rebuilt from the event log, since `timeline()` is pure, so Replay shows the play you missed. If the stored event lacks something `timeline()` needs, the record stays empty, as today (engineer confirms which).
+    - Rotation mid-play: the play keeps running on the same t; the layout recomputes; the camera is `followCamera(t)` at the new visible yards, so the ball stays in view; a banner is placed again by its rule. A finger held on a row or the scrub track is cancelled (`pointercancel`), and nothing picks.
+    - Notification banners that don't hide the page change nothing.
+    - No screen wake lock. Rejected: it drains the battery while a player thinks, and the save makes a screen lock harmless.
+    These hold on desktop too. Final.
+
+13. **No haptics in this pass, because there is no room for an off switch.** The Vibration API is the only way to buzz from a web page. Chrome on Android supports it and Safari on iOS, as far as I know, does not (check both: MDN's compatibility table for `Navigator.vibrate`; Chrome also requires a user gesture before a page may vibrate, check whether that blocks a buzz on a moment that follows a tap). Joseph plays on Android, so "half of phones get nothing" is no longer a reason against it (art-director review). The reason that stands: Settings is at its 7 choices, and buzzes a user can't turn off fail the accessibility baseline. If Joseph wants them, any buzz fires only where a pick lands or a moment fires (Principle 9's rule for motion), never loops, and never carries meaning on its own. Open question 3.
+
+14. **The phone bug is one row, its down moves to the strip, and team names become short codes only when they must.** At 320 to 430 px the full bug (about 476 px) can't fit. The fit steps continue past step 9 (DESIGN.md delta), in this order (art-director review): 10, the down segment leaves the bug for the situation strip, which sits flush under it on every phone game screen, play screen included, and keeps its down line there (Layout, Stacked play screen); 11, team names become `team.<id>.code`, a designed three-letter code (not a cut word); 12, timeout bars 10 by 4 px with 2 px gaps. Why this order: the strip already prints the down in larger type, so the bug's down is a duplicate on a phone, while a real nickname is worth keeping wherever it fits (at 430 wide, real names fit once the down is out, by estimate). Score, clock, period, a team name, and the down and distance are never dropped: the down is always in the strip on the calling and play screens. Replay mode replaces the strip's down with its own line, because a replay is of the play before the current down.
+    - `team.<id>.code` is new data. Today `abbrev()` (`packages/app/src/ui/text.ts`) returns the nickname in caps, and the midfield name uses it, so the codes can't reuse `abbrev` without shrinking the midfield name. The codes are a new designed field in `data/teams/names.json` (a schema change, ask first) and a new slot; the pipeline's real-name check covers them too, because three-letter city codes are a real league's marks (Cinder Hill as "CIN" is Cincinnati's). Codes come from the nickname, not the place ("EMB" for the Embers), so they match the plate's usual word.
+    - If the bug still overflows at 320 wide after step 12 with the widest codes, two-digit scores and the possession glyph, report the width to art-director (DESIGN.md's rule); don't add a step. My estimate puts it within about 10 px of 304, so measure it (PH25).
+    Final, needs art-director (done, with the changes above) and Joseph (the codes).
+
+What I chose not to do, and why:
+
+- A native app or wrapper: not asked, and a deploy and store question.
+- An Add to Home Screen manifest: it would give a standalone window with no browser bars, but it needs icons (art-director, docs/ASSETS.md). Open question 1.
+- The Fullscreen API: not available for page elements on iPhone Safari (check: MDN). Chrome on Android supports it, but a fullscreen toggle is one more control, and the installed app (Open question 1) gives the same room with none.
+- A bottom tab bar or a hamburger navigation: the game already has one Menu.
+- Orientation lock: not supported in iOS Safari, and Android Chrome requires fullscreen for it (check: MDN `ScreenOrientation.lock`). Decision 3 makes it unnecessary.
+- Sound: none exists in the game.
+
+## Layout
+
+### Stacked (upright phone)
+
+Top to bottom, full width:
+
+```
++--------------------------------------+
+| [AWY | 7 | HOM | 10 | 2ND 14:53 ]    |  top band: inset + 56 (bug 48)
+| (O) 3RD & 4   OPP 38           Menu  |  situation strip, 44
+| Last play                    Replay  |
+| #22 R. Vance runs for 7, tackled by  |  Last play line
+| #54 T. Ruiz. Short run on 3rd and 4. |
+|======================================|
+|                                      |
+|  the field, edge to edge             |  board: what is left,
+|  your lineup, LOS 70% down           |  at least 19 yards tall
+|                                      |
+|======================================|
+| Play type                            |
+| [ Formation      ] [ Kick (4th..)  ] |  call sheet, bottom
+| [ Clock          ] [ Timeout (3)   ] |  tiles 48 px, 6 px apart
+| [ Same call: Shotgun, Short pass   ] |
+| [ Earlier call: Pistol, Inside run ] |
+| Hold a row to see it on the field... |  note line
++--------------------------------------+  + bottom inset
+```
+
+- Top band: `env(safe-area-inset-top)` plus 8 px, the bug (48 px) 12 px from the left (8 px under 360 px wide), plus 0 below. The band has no fill.
+- Situation strip, 44 px, 12 px side padding, on the stage: your side glyph (24 px, DESIGN.md's situation-line size), the down in display 700 28 px, the spot in display 600 22 px, then "You're on offense" (or defense, kicking off, receiving) in `type.note` `chalkSoft` (its DESIGN.md token) when it fits on the line, else visually hidden and still read by screen readers. Menu button at the right end on first screens: "Menu" in Inter 600 15 px `chalk`, 44 by 44 px target, no fill. The drive tracker shows on its own 28 px line under the strip only when the board stays at least 19 yards tall with it; otherwise it lives in the Last play sheet.
+- Last play line, 12 px side padding: `type.label` "Last play" with the "Replay" text button (44 px target) at the right end; the result line's text in Inter 600 17 px `chalk`; the why headline in `type.note` `chalk`. Team chips as on desktop. State 2 (once you're past the first screen of a call) shows the result's first sentence only. Fit steps below.
+- The field: full bleed, no radius, no side border, 1 px `hairline` top and bottom. Height: everything left. Board camera as built (`boardCamera`, `followCamera` for the whistle frame).
+- Call sheet: `color.surface`, top corners `radius.lg`, 1 px `hairline` top edge, padding 12 px, bottom padding 12 px plus `env(safe-area-inset-bottom)`. Breadcrumb (`type.label`), tiles, then the note line (`type.note`): the status text if any, else the held row's note, else the one-time help. Its height is set when the menu opens, to the tallest text it can show on that menu (every row's note, the status, the help) at the sheet's width, and never changes while the menu is up. Why: the sheet is docked at the bottom, so a note that wrapped on hold would push every tile up under the finger and turn a hold into a slide.
+- Tiles: the Rows component (DESIGN.md Rows) as a grid cell, with the play card tile's states (DESIGN.md Play cards): `radius.md`, min height 48 px, padding 10 px 12 px, 6 px row gap, 8 px column gap. At rest: `color.surfaceRaised` fill, label `type.row` `chalk` (11.28 on the sheet, the play card label figure). Selected while held: `color.select` fill, the gold bar, weight 600. Pressed: `scale(0.98)`. Off: no fill, label `chalkSoft`, the reason on the tile (play card Off), so an off tile differs by fill, color and words. Why a fill at rest, unlike desktop rows: with key hints hidden in touch mode, nothing else says where one target ends and the next begins, and two unfilled labels 8 px apart read as one line ("Formation Kick"). The play card tile is the existing, approved form for a choice drawn as a tile on the sheet (Principle 6's exception), so this extends it rather than adding a surface.
+- Text over 125%: one tile per line, no board (desktop rule), the sheet scrolls inside itself, nothing truncates.
+
+Example budgets at 390 px wide (s 7.05), Play type with tiles on 4 lines (sheet about 288 px), state 1 with the why line (Last play about 90 px), state 2 (about 44 px). Visible heights are examples, not measurements:
+
+| Visible height | Board, state 1 | Board, state 2 | Play screen field |
+|---|---|---|---|
+| 560 | under 19 yd (fit steps) | about 156 px, 22 yd, with the Last play line hidden | about 354 px, 50 yd |
+| 660 | about 166 px, 24 yd | about 212 px, 30 yd | about 454 px, 64 yd |
+| 760 | about 266 px, 38 yd | about 312 px, 44 yd | about 554 px, 79 yd |
+
+The play screen column is the visible height less the top band (56), the strip (44), the This play lines (42) and the play bar (64). At the 320x480 floor that leaves about 274 px, 47 yards.
+
+Stacked calling fit steps, in order, stopping at the first that leaves the board at least 19 yards tall (`BOARD.minH` 180 px over 9.44 px per yard, the desktop board minimum in yards):
+1. The drive tracker line hides (default on most phones).
+2. The why headline leaves the line (it is in the Last play sheet).
+3. The Last play line shows the result's first sentence only.
+4. The Last play line hides; the strip gains a "Last play" text button beside Menu that opens the same sheet.
+5. The board hides; the calling screen is the strip and the sheet. The play screen still has the field.
+
+### Stacked play screen
+
+```
++--------------------------------------+
+| [LAN | 7 | HER | 10 | 2ND 14:53 ]    |
+| (O) 3RD & 4   OPP 38                 |  strip: the same down line
+| (O) You: Shotgun, Short pass.        |  This play lines, 42
+| (X) They: Nickel Cover 1 Blitz.      |
+|======================================|
+|                                      |
+|  the field: same scale, taller,      |
+|  LOS 70% down at the snap            |
+|                                      |
+|======================================|
+| [   Speed 1x    ]  [     Skip      ] |  play bar 48 + 16 + inset
++--------------------------------------+
+```
+
+- The strip keeps the calling screen's down line unchanged (glyph, down, spot; the Menu button hides during the play, as Esc Menu does on desktop). Under it, 12 px side padding, the rail's "This play" block in `type.note` `chalk` (two lines, 42 px), each call led by its side glyph at 14 px. "This play (auto)" under auto-advance, as on desktop, replaces the side words on the down line. Why: DESIGN.md never drops the down and distance, and the bug and its HUD should not change shape at the snap; this costs about 42 px of field (6 yards at 390 wide).
+- Play bar on the stage, no surface: the two buttons as tiles (`color.surfaceRaised` fill at rest, `color.select` pressed), "Speed 1x" cycling 1x, 2x, skip as S does, and "Skip" doing what Space does.
+- Moment banners: on the field, by their rules. For columns under 480 px the word shrinks to fit, never under 36 px; a word still too wide at 36 breaks at the space nearest its middle onto two lines ("TURNOVER" over "ON DOWNS"), inside the existing 88 px block (delta). Why not the draft's 44 px floor on one line: "TURNOVER ON DOWNS" is about 7.5 em in Barlow 700 by my estimate, about 330 px at 44, and the block at 320 wide is about 260 px, so it can't fit; at 390 it shrinks to about 39 px and stays on one line.
+
+### The snap and the return, stacked
+
+- Snap: the call sheet and the Last play line hide in one frame (DESIGN.md: outgoing content hides in one frame). The field's bottom edge moves down to the play bar's top, and its top edge moves to the This play lines' bottom, both over `dur.snap` `ease.standard`, while the camera moves the line of scrimmage from its board position to 70% of the new height on the same curve. Scale never changes. The board's full-strength routes drop to 40% over `dur.fast`. The play bar and the This play lines fade in over `dur.screen`; the strip's down line does not move. The set phase runs during it and is never delayed (DESIGN.md "Calling to play" rule).
+- Return: the play bar hides in one frame; the field shrinks back to the board height over `dur.snap` while the camera eases to the board camera; then the Last play line and the sheet fade in and rise 8 px over `dur.screen`, 40 ms apart, as on desktop. The strip's down line stays put and swaps its down by the bug's down-change motion (DESIGN.md HUD).
+- Without the board (fit step 5, text over 125%): DESIGN.md's "Without the board" transitions, both ways.
+- Reduced motion: cuts.
+
+### Short (sideways phone)
+
+```
++-----------------------------------------------------------------+
+| inset |  +--------------------+   [AWY | 7 | HOM | 10 | 2ND ]   | inset
+|       |  |                    |   (O) 3RD & 4  OPP 38     Menu   |
+|       |  |  the field column  |   Last play: #22 R. Vance ...    |
+|       |  |  full height,      |   +----------------------------+ |
+|       |  |  same in calling   |   | Play type                  | |
+|       |  |  and play          |   | [Formation ] [Kick (4th.. )| |
+|       |  |                    |   | [Clock     ] [Timeout (3) ]| |
+|       |  |                    |   | [Same call: Shotgun, Short]| |
+|       |  +--------------------+   +----------------------------+ |
++-----------------------------------------------------------------+
+```
+
+- Field column on the left, full height (top and bottom insets respected), `s = min(fieldHeight / 50, (usableWidth - sideColumn - 16) / 55.3)`, the side column `clamp(320px, 42% of the usable width, 420px)`. If the field is height-bound, the leftover width centers the group, like `playStage` today. Field left, sheet right is M2 design decision 5's order.
+- Side column, top to bottom: the bug, the strip, the Last play line (one or two lines), the call sheet. On the play screen: the bug, the strip's down line, "This play", and the play bar at the bottom of the column.
+- The field is the same column on both screens: at the snap nothing on the field moves except the content's own transitions; the side column swaps in one frame and fades in.
+- Short calling fit steps, in order: the Last play line becomes the "Last play" button in the strip; the note line hides (status replaces the breadcrumb for the moment it shows); tiles drop to 44 px tall with 4 px gaps (still at the 44 px target minimum); the sheet scrolls inside itself. The field never hides in short mode, because it is the column.
+- Example: 844x390 less 47 px insets each side (inset and visible height to measure): usable 750 wide; field height-bound at about 7.2 px per yard if the visible height is about 360, column about 398 px, side column about 336.
+- Example, a 360x800-class Android sideways in Chrome (to measure): about 800 by 280 visible; the height term gives 5.6, so `s` is raised to 5.75 and the field shows about 49 yards; side column about 336.
+- At the smallest short windows the side column is about 320 px: the bug's phone fit steps (Decision 14) and the tile pairing rule apply there exactly as in stacked mode at 320.
+
+### Replay mode (stacked and short)
+
+```
+| [bug]                                |
+| Replay: last play               Done |  strip
+|======================================|
+|  the field at play-screen height,    |
+|  followCamera(t), carrier trail      |
+|======================================|
+| Fumble                               |  readout (type.note chalk)
+| ====|=======o------|---|============ |  track, 44 px touch height
+|  [|<]  [<]  [ > / || ]  [>]  [>|]    |  44 px buttons, 12 px apart
++--------------------------------------+
+```
+
+- Entered by the Replay button (R on a keyboard keeps working as on desktop, and opens replay mode when the layout is stacked or short). It starts from `setAt` at the speed setting, as R does.
+- Into and out of the mode: the field's edges move to the play screen's rect (and back to the board's) over `dur.snap` `ease.standard`, the snap and return motion with the scale unchanged; the call sheet and Last play line hide in one frame going in, and fade back with the return's stagger coming out. Reduced motion: cuts.
+- The strip line: "Replay: last play" in `type.row` `chalk`, Done at the right end. The scrub panel sits on the stage with no surface, as the desktop bar does.
+- Track: the desktop track's look (`color.track`, played part `chalkSoft`, `chalk` ticks, Flag tick `signal`, the playhead bar), full width less 32 px each side, with a 44 px tall touch area. Why 32, not the draft's 12: Android's back gesture and iOS Safari's back swipe start at the screen's side edges, and after a replay the playhead rests at the right end, exactly where a finger starts a drag. Ends 32 px in keep a drag from turning into system back, which would leave replay mode (Decision 11). Drag uses pointer capture with `touch-action: none` on the track only. On release, if the playhead is within 8 px of a marker tick, it settles on the marker (phone only: a fingertip can't hit a 2 px tick).
+- Buttons: previous marker (`<`), step back 100 ms (`,`), play or pause (R), step forward (`.`), next marker (`>`). Step buttons repeat every 100 ms while held after 400 ms (designed). Glyphs are flat code-drawn SVG, 16 px in a 44 px button, in `chalk` on `color.surfaceRaised`, and every one has a distinct shape, because the draft's `<` `>` steps would read as the play triangle: play, a filled triangle pointing right; pause, two filled bars; next and previous marker, a filled triangle against a 2 px bar (the skip convention); step forward and back, an open chevron stroked 2 px with round caps and joins (the diagram's line, never butt caps, a banned retro tell). No disc anywhere: off the field a chalk disc is the offense mark. Glyph contrast is the scrubber's figure, `chalk` on `surfaceRaised` over the stage, about 15.3. With `aria-label`s "Previous marker", "Step back", "Replay" or "Pause", "Step forward", "Next marker" (ASSETS rows).
+- Done (strip, right end, 44 px target) and system back return to the calling screen with the exact resting frame and the board camera.
+- In replay mode the call sheet is not reachable. Not a choice screen (scrubber decision 8): nothing changes the game.
+- Reduced motion: no replay (PS17); the play button is off with its reason in the readout line; stepping, markers and dragging work as stills.
+
+## Touch for every key
+
+Every key the app reads (`onKey` in `app.ts`, the scrubber in PR #4, and the specced M3 and M4 keys), with its touch path. A gesture appears only where it beats a visible control, and is never the only way.
+
+| Key | Where | Touch |
+|---|---|---|
+| 1 to 7 | any menu | Tap the tile |
+| T | first screen of a call | Tap the Timeout tile |
+| Esc, Backspace (back one menu) | deeper call screens, menu screens | Tap the Back tile; system back |
+| Esc (pause menu) | first screen of a call | Menu button in the strip; system back |
+| Esc (close) | overlays, player card | The Back row pinned at the sheet's bottom; system back |
+| Enter (pick the highlight) | menus | Tap: the finger is the highlight |
+| Up, Down, Left, Right (move the highlight, arm the preview) | menus, card grids | Hold a tile and slide (preview follows). Not needed to pick |
+| Left, Right | player card | Previous and Next buttons; sideways swipe on the card (extra) |
+| Space (Continue rows) | "They line up to punt", toss, notices | Tap the Continue tile |
+| Space, Enter (skip) | play screen, toss auto beats | Skip button (play bar, or the toss card) |
+| S | play screen, toss auto beats | Speed button, shows the value |
+| D | calling | Tap the Last play line (opens the Last play sheet with the details) |
+| L | calling, pause | Last play sheet row 2, Game log; or pause, Box score, Game log |
+| M | game | Tap a mark (hit circle `max(22 px, markPx / 2 + 8 px)` radius, the nearer center wins where two overlap, the rule from M3 "At the line") |
+| Any key | matchup intro | Tap anywhere |
+| Up, Down, PageUp, PageDown, Home, End | game log | Native scroll and flick; tapping the iOS status bar scrolls to the top (newest), the platform's own behavior |
+| R | calling | Replay button (opens replay mode); Play or Pause in replay mode |
+| `,` `.` | replay | Step back and Step forward buttons |
+| `<` `>` | replay | Previous and Next marker buttons |
+| Arrows, Home, End, PageUp, PageDown on the focused track | replay | Drag or tap the track |
+| Tab | focus order | Not needed; VoiceOver and TalkBack swipe through the same order |
+| Q, W, digits at the line, Z, X, N (M3, specced, not built) | M3 calling | Tiles for Q and W where M3 puts their keys; at the line, tap a mark or its row; M3's pointer drawing already covers touch |
+| A, T, S, C, V, U, P, Tab, Space (M4 franchise, specced, not built) | franchise screens | Every Screen, franchise rows below |
+
+## Every screen
+
+Built screens first, then specced ones. "Rows at the bottom" means: when the content is shorter than the screen, rows sit at the bottom (under the thumb); otherwise they follow the content and the screen scrolls. Menu-mode screens have no bug and no strip.
+
+| Screen | Stacked | Short | Phone-specific states |
+|---|---|---|---|
+| Main menu | Wordmark in display 700 44 px (`type.screenTitle`'s size), on one line when "CLIPBOARD FOOTBALL" fits the frame, else on two lines, "CLIPBOARD" over "FOOTBALL", `type.hero`'s break (one line needs about 360 px by my estimate, so most phones take two; never shrunk under 44); accent bar, tagline; then the field, full bleed, running up the screen as in a game, the splash loop in portrait framing, shown when at least 30 yards tall (about 210 px at 390), else hidden; then the rows at the bottom. The portrait field follows the game's Field rules (the team with the ball attacks up, the view flips on a change of possession with the 200 ms crossfade) and every other `menu.splashArt` rule (no line of scrimmage, first-down line, down tag, label or score; no mark enters an end zone; neutral end zones and `color.line` marks with no save; the matchup's colors with one). With a save, the end zone at the top is the defending team's, as in a game | Brand left, rows right, no field when the turned field's width rule hides it (as built) | Field hidden at 150% text and above, or without Canvas 2D (as built); the loop pauses when the tab is hidden; Continue's mini-bug note wraps |
+| Team select (specced, not built) | The list full width, each row with its three unit averages (team select decision 2); no compare pane (its 150% rule); rows (Sort, Random matchup, Your roster, Back) as tiles at the bottom, the list scrolling above | List left, rows right | 44 px list rows in touch mode; letter jump is keyboard only (an accelerator, not a choice) |
+| Pregame | Face-off band 140 px, each half's padding 16 px (32 on desktop), the seam's offset scaled with the height as DESIGN.md says; nicknames shrink to fit their half, never wrap; tale of the tape as built (values at the ends, bars between); rows at the bottom | Band across the top, tape and rows side by side | Long nicknames: shrink, floor 22 px (display 22, on the scale). The draft's 28 px floor fails at 320: "BADGERHOUNDS" or "THUNDERBIRDS" at 28 is about 150 px by my estimate, and a half at 320 leaves about 117. If 22 still fails for the longest nickname at 320, report it to art-director; never wrap or cut it |
+| Matchup intro | Band 200 px across the full width, shrinks into the phone bug's plates | The same | Tap anywhere skips |
+| Coin toss stage | The field from the first frame, the 50 at 40% from the top of the field area; the ceremony card where the call sheet goes, rows as tiles, Skip button on auto beats | Field column left, the card in the side column | Card taller than the space: the card scrolls inside itself, the field keeps at least 19 yards (replaces the "calling layout fallback" in stacked and short) |
+| Calling (every call screen: Play type, Formation, Run, Pass, Kick, Clock, Try, Package, defense plays, penalty choice, challenge, review, run-off, They line up) | Layout, Stacked | Layout, Short | Fit steps above; text over 125%: no board, tiles one per line, sheet scrolls |
+| Play | Layout, Stacked play screen | Field column, side column with This play and the play bar | Rotation mid-play (Decision 12); player card pauses |
+| Last play sheet and details | Full-height sheet: card, tracker, details groups, rows pinned at the bottom | Sheet over the side column, full height | No play yet: "No plays yet." and Copy off with its reason (as built) |
+| Replay | Layout, Replay mode | Field column, scrub panel in the side column | No record (first play, resumed with no rebuild): no Replay button; rest-away: the first touch cuts to the record (PS6) |
+| Player card and rating detail | Decision 10 | Over the side column, the scrubber's and Q3's rule | Card open during replay: replay pauses (PS16) |
+| Pause | Sheet, seven 48 px rows, the seed line on top | Sheet over the side column | As built |
+| Settings, Controls | Sheet, rows with notes under the label; Controls shows the touch table first in touch mode, then the keys | The same in the side column, or centered sheet in menu mode | Settings stored or not, as built |
+| Box score, game log | Sheet: tabs wrap to two lines rather than scroll sideways (no tab is ever off screen); tables follow the dense-table rule below; the game log scrolls natively | Sheet | 200% text: tables become stacked lines |
+| Halftime, end of game | Band 160 px, 16 px padding as Pregame, each half: city, nickname (fits its half, floor 22 as Pregame), score in display 700 56 px under it; line score as built, with `team.<id>.code` in place of the nickname when the nickname doesn't fit; rows at the bottom | Band across the top, line score and rows side by side | Overtime column in the line score fits at 320 |
+| Notice, save error, sim error, data error, loading | One sheet, rows at the bottom | The same | Copy details uses the clipboard as built |
+| Too small | The new copy (Decision 1) | The same | Only under the floors |
+| Franchise entry, setup, pick your team (specced) | Rows screens at full width; F4's team block hides (its 150% rule) | Rows right | F3 draft-position cycling: tap cycles, as Enter |
+| Draft room (specced) | Draft bug at the top (A6 fit steps, then abbreviations); digest line; the tracker as its one-line needs summary (F5's fit step 3); Position as one control "Position: WR" with Previous and Next buttons (Left and Right); Sort as a tappable "Sorted by Overall" line (S); the board table with rank, target diamond, name, Pos, OVR, Use; tapping a row selects it and shows his detail in a sheet from the bottom; an action bar at the bottom: Draft (names the player), Target, Auto-pick; Compare teams and Menu in the bug row | Board right, tracker hidden behind Compare, the action bar under the board | Draft guard (decision 6) unchanged: a second tap on Draft for an unusual pick. Tap then Draft is the same two actions as arrows then Enter |
+| Picks in, draft menu, compare, recap (specced) | Feed list; Skip to my pick and Pause at the bottom; compare as a sheet; recap table as stacked lines | Side by side | As specced |
+| Hub (specced) | Header line, band 140 px, rows at the bottom, the division table above them with W, L, T only | Band top, rows and table side by side | As specced |
+| League, roster, trade, week results, champion (specced) | Tab strip of 4 fits at 320; tables by the dense-table rule; trade shows one roster at a time (its under-1100 rule) with Propose in a bottom bar; week results band 120 px | Side by side where the spec's own wide rules allow | As specced |
+
+Dense tables on a phone (box score, game log headers, every franchise table): row height 44 px in touch mode (32 with a mouse, as A2 proposes). Columns drop right to left in each table's own priority order, never the sorted column, never the name; when the remaining columns still overflow at the current text size, each row becomes two lines: the name line, then the values as "label value" pairs. No table scrolls sideways, because a column off screen is a fact you can't see.
+
+## States
+
+Phone-specific states, beyond each screen's own table:
+
+| State | What the player sees | Status |
+|---|---|---|
+| Window at or above 800x536 | Desktop, unchanged | Final |
+| Stacked, short, or too small | Decision 1 | Final |
+| Browser bars grow or shrink | Layout recomputes; in stacked mode the scale is unchanged, only heights move; fit steps reapply | Final |
+| Rotation on any screen | Mode recomputes; menu state, highlight and scroll position kept; a held finger is cancelled | Final |
+| Rotation mid-play, mid-transition, in replay | Same t; the transition finishes at the new size, or cuts if the mode changed | Final |
+| Tab hidden mid-play, mid-hold, mid-toss | Frozen; resumes from the same frame on return | Final |
+| Page discarded in the background | Main menu with Continue; Continue lands on the calling screen after the committed play; Replay shows it when the record rebuilds | Final; rebuild depends on the event's contents |
+| Keyboard attached to a phone or tablet | Key hints return on the first key press; the layout does not change | Final |
+| Touch on a desktop-size touch laptop | Desktop layout, touch affordances (Decision 6) | Final |
+| Text 150% and 200% on a phone | No board, tiles one per line, sheets scroll, nothing truncates | Final |
+| Reduced motion | Every phone transition is a cut; replay off; the main menu shows its still | Final |
+| Storage blocked | As built; the one-time hold hint shows again on every page load | Final |
+| Clipboard blocked on Copy details | As built: "Couldn't copy: the browser blocked the clipboard." | Final |
+| Loading, data error, sim error | The existing screens as phone sheets | Final |
+| Permission denied | Not applicable: no permission is asked (no vibration, no wake lock, no orientation lock) | Final |
+
+## Motion and feel
+
+- No new motion tokens and no new durations except `touch.rowGuardMs`. Phone transitions reuse `dur.snap` (the field's height change), `dur.screen` (sheets and the play bar), `dur.fast` and `dur.base` (rows). Nothing loops on a game screen. Replay never loops.
+- Budget: the canvas draws only while something moves (a play, a preview glide, a transition, a replay, the main menu loop). Idle screens draw nothing per frame. Target: 60 frames a second for the play animation on Joseph's phone, recorded in docs/PERF.md. If it misses: first cache mark sprites (DESIGN.md already allows it), then cap the canvas backing store at a device pixel ratio of 2 on phones. I set no other number.
+- One-handed: every input a call needs (tiles, Back, Skip, Speed, Replay controls) sits in the bottom part of the screen in stacked mode. The only top-of-screen targets are Menu, the Last play line and Replay, all optional.
+- Haptics: none (Decision 13).
+- Interruptions: Decision 12.
+
+## Accessibility baseline
+
+- Targets: every tappable thing at least 44 by 44 CSS px; tiles 48 tall; 6 px between targets. WCAG 2.2 SC 2.5.8 (24 px, AA) is met with room; SC 2.5.5 (44 px, AAA) is met.
+- Pointer: picking happens on release over the same target and can be abandoned by sliding off (SC 2.5.2 Pointer Cancellation). The only path gestures (dragging the scrub track, swiping the player card) have tap or button alternatives (SC 2.5.1).
+- Orientation: both work (SC 1.3.4). Reflow: everything works at 320 CSS px wide (SC 1.4.10). Zoom stays allowed (SC 1.4.4).
+- Screen readers: rows stay real buttons with their notes as descriptions; the hold preview adds nothing a screen reader needs, since the board canvas is `aria-hidden` and the call is named in text. VoiceOver's double tap activates, which picks. The replay track keeps the slider role and its value text.
+- Color and shape: unchanged; every phone form uses existing token pairs, so the contrast and colorblind figures in DESIGN.md hold. Selection on a held tile is fill, bar and weight; the gold key hint is hidden in touch mode, so three cues remain, never color alone.
+- Text size: the in-game setting is the control (100 to 200%). iOS Safari does not apply the system text size to web text by default, and text autosizing on rotation is switched off with `-webkit-text-size-adjust: 100%` (check both on device). Chrome on Android may follow the phone's system font size by zooming the page, which would shrink the CSS width: a 360 px phone at a 115% system size would be about 313 CSS px, under the stacked floor and the 5.75 field floor, and would show the too-small screen (to check on device; I have not confirmed how current Chrome applies it). If it does, the floors must be checked against the system font sizes Android offers, and that is a Joseph decision (below), not a silent floor change.
+- Reduced motion: as States.
+
+## Model output: uncertainty, wrong results, correction
+
+The engine's results don't change on a phone. What does change is how much text shows at once.
+
+- The result and the why stay on the calling screen as long as the fit steps allow, and are always one tap away in the Last play sheet. The why is never replaced by anything shorter, and nothing on the phone invents a summary of the engine's factors.
+- The board and replay show only engine facts and designed diagram, as on desktop. If a frame disagrees with the text, the text wins and it's a bug; Copy details in the Last play sheet carries the seed and the event.
+- Wrong calls by the player: a slide-off cancels a pick before it lands, Back is under the thumb, and the misfire guard stops a skip habit from calling a timeout. A snapped play can't be taken back, as on desktop (M2 decision 7).
+- The phone adds no model output and no uncertainty display.
+
+## Platform facts relied on
+
+Each is something to check against the source named before the build depends on it. I quote no figures I have not verified.
+
+| Fact | Source to check |
+|---|---|
+| 44 by 44 pt minimum hit target | Apple Human Interface Guidelines, Accessibility and Layout |
+| 48 by 48 dp touch target | Material Design 3, Accessibility, touch target size |
+| Target size 24 px (AA), 44 px (AAA); Orientation; Pointer Gestures; Pointer Cancellation; Reflow at 320 px; Resize text | W3C, WCAG 2.2 (SC 2.5.8, 2.5.5, 1.3.4, 2.5.1, 2.5.2, 1.4.10, 1.4.4) |
+| `viewport-fit=cover` and `env(safe-area-inset-*)`; the inset values per device and orientation | W3C CSS Environment Variables Level 1; WebKit blog, "Designing Websites for iPhone X" (2017); measure the values on the test phones |
+| Visible height with the browser bars, upright and sideways | Measure on the test phones (`visualViewport.height`); no figure in this spec is a measurement |
+| `dvh` units and `visualViewport` support | CSS Values and Units Level 4; MDN compatibility tables |
+| No Vibration API in Safari on iOS; supported in Chrome on Android, with a user-gesture requirement | MDN, `Navigator.vibrate` compatibility; Chrome Platform Status |
+| Chrome on Android installs a web app from a manifest and opens it without the browser bars (`display: standalone`); iOS Safari's Add to Home Screen does the same | web.dev and MDN, Web app manifest `display`; Apple's Safari release notes for Home Screen web apps |
+| Chrome on Android's text scaling follows the system font size, and whether it zooms the page (changing the CSS width) | Chrome release notes for Android accessibility page zoom; check on device |
+| Safe-area insets on Android Chrome with `viewport-fit=cover` (edge-to-edge, gesture navigation bar) | Chrome developer blog on edge-to-edge; measure on device |
+| Side-edge back gestures: Android gesture navigation (both edges) and iOS Safari (left edge) | Android developer docs, gesture navigation; check on device |
+| No `ScreenOrientation.lock` in iOS Safari; Android Chrome needs fullscreen | MDN, `ScreenOrientation.lock` |
+| No element Fullscreen API on iPhone Safari | MDN, Fullscreen API compatibility |
+| `overscroll-behavior` stops pull to refresh and bounce | CSS Overscroll Behavior Module; MDN compatibility (Safari version) |
+| `(hover: hover)` and `(pointer: coarse)` media features | Media Queries Level 4 |
+| A tap fires compatibility mouse events; `:hover` can stick after a tap on iOS | Pointer Events Level 3; WebKit behavior, check on device |
+| `visibilitychange` on tab switch, app switch and full-screen calls | HTML, Page Visibility; check the incoming-call case on device |
+| iOS discards background tabs | Observed behavior, not a documented guarantee; design for it either way |
+| `-webkit-text-size-adjust` stops autosizing on rotation | MDN `text-size-adjust`; check on device |
+| `meta name="theme-color"` tints the browser chrome | HTML living standard; MDN compatibility |
+| Common phone CSS widths 320 (Display Zoom), 360, 375, 390, 393, 412, 430 | Commonly reported device viewports; confirm on the test phones |
+| The lower half of the screen is easiest for one thumb | Hoober, "How Do Users Really Hold Mobile Devices?", UXmatters, 2013 (the field study; re-read before quoting) |
+
+## DESIGN.md delta (proposed, for art-director)
+
+Not applied. Nothing here adds a color, a font, a radius, a shadow or a gradient. Each item carries art-director's ruling of 2026-12-05 in brackets; the item text is already amended to match.
+
+1. **Layout, three modes.** Add Stacked and Short beside the desktop layout, chosen by window size (Decision 1). "Window minimum: 800x536" becomes the desktop minimum; add the phone floors (stacked 320x480; short by scale, `PHONE_MIN_S` 5.75 px per yard, about 654 px wide with the 320 px side column, field at least 230 px tall, with the 40-yard raise) and the new too-small copy. [Changed: the draft's 640x300 short floor contradicted its own 5.75 floor.]
+2. **The field never leaves on a phone** whenever the board shows (Decision 2), and the stacked snap and return motion (Layout, The snap and the return), both edges of the field moving. Without the board, DESIGN.md's "Without the board" transitions. [Changed: scoped to when the board shows; top edge motion stated.]
+3. **Field, phone floor.** 5.75 px per yard, every fixed floor checked there; at the set on phones, a colliding label hides (named player's label wins), never a mark. On phones, mark labels and on-field tags scale with `min(textScale, 1.25)`. Camera: stacked, and short when raised, show at least 40 yards on the play screen; the full-width rule is unchanged. [Changed: the label cap.]
+4. **Score bug fit steps 10 to 12:** 10, the down segment leaves the bug for the situation strip; 11, team names become `team.<id>.code` (a new slot and data field, three designed letters); 12, 10 by 4 px timeout bars. The "never dropped" list gains: on a phone the down and distance lives in the strip, which is on every game screen but replay mode. [Changed: order, and a new code slot instead of `abbrev`, which is the nickname today and drives the midfield name.]
+5. **Situation strip** (`hud.situation`, phone form): one 44 px line, side glyph 24, display 28 down, display 22 spot, side words in `type.note` `chalkSoft` when they fit, Menu at the right. On the play screen the same line stays, with the "This play" lines under it. The tracker on its own line only when it fits. [Changed: glyph size and side-word token back to DESIGN.md's; the play screen keeps the down.]
+6. **Call sheet, phone form:** docked at the bottom, top corners `radius.lg`, safe-area padding; Rows as tiles in 2 or 3 columns with the pairing rule, with the play card tile's states (`surfaceRaised` at rest, `select` with the gold bar and weight 600 while held, no fill when off); notes on a note line of fixed height per menu, except off reasons and call texts; no card art. [Changed: the rest fill and the fixed note line.]
+7. **Touch mode:** key hints and the legend hidden; no resting highlight; hover styles only under `(hover: hover)`; only a mouse pointer's move returns keyboard and mouse mode. Selection cues on touch are fill, bar and weight. [Accepted, with the mouse-only switch.]
+8. **Touch targets:** 44 px minimum for every target; tiles and the play bar 48 px; dense table rows 44 px in touch mode. `color.surfaceRaised` gains one job: the rest fill of the phone's standalone buttons (play bar, replay controls) and call tiles, which have no key hint to show they can be pressed. [Accepted, with the token job named.]
+9. **Overlays on a phone:** bottom sheets with rows pinned at the bottom; the player card placement rule (Decision 10); swipes that start within 32 px of a screen edge belong to the system. [Accepted.]
+10. **Last play line and Last play sheet** (Decision 7) on phones. [Accepted.]
+11. **Replay mode** (scrubber phone form): the panel on the stage, the five glyphs, 16 px in 44 px buttons, each a distinct shape (filled triangle, two bars, triangle against a bar, open round-capped chevron), as new code-drawn slots `scrub.prevMarker`, `scrub.stepBack`, `scrub.stepForward`, `scrub.nextMarker` beside `scrub.button` and `scrub.track` (both added with the scrubber's own delta if it lands first); the track 32 px in from each edge; marker settling within 8 px on release; in and out by the snap motion. Principle 9 gains: "A replay of the last play that you start yourself may move the field. It plays once, from the set to the whistle, never loops, shows no moments, and any input that changes the screen stops it." [Changed: glyph shapes and size, track inset, the exception's wording.]
+12. **Moments:** under 480 px of column, `type.momentWord` shrinks to fit, never under 36 px, and a word still too wide breaks at the space nearest its middle onto two lines in the 88 px block. [Changed: the 44 px one-line floor can't fit "TURNOVER ON DOWNS" at 320.]
+13. **Main menu on a phone:** the field runs up the screen in game framing under the brand, shown when at least 30 yards tall, following the game's Field rules and every other `menu.splashArt` rule; the wordmark at 44 px, on one line where it fits, else on two. Field's first line ("The one exception is the main menu") gains: "on a wide frame". [Changed: the two-line fallback, and the field rules spelled out.]
+14. **Face-off band on a phone:** 140 px (pregame), 160 px (halftime and final, score at display 56 under the nickname), 120 px (week results), each half's padding 16 px, nickname floor 22 px. [Changed: padding and floor; 28 px can't fit a twelve-letter nickname at 320.]
+15. **Dense tables:** the column-drop then stacked-lines rule; never a sideways scroll. [Accepted.]
+16. **Viewport and chrome:** `viewport-fit=cover`; `theme-color` set to `color.bg` (#0A0D14), so the browser chrome reads as the stage. If the app manifest lands (Open question 1), its `theme_color` and `background_color` are `color.bg` too. [Accepted.]
+
+## Desktop: what changes and what doesn't
+
+Unchanged: every layout figure, rule and test at 800x536 and up. `layoutFor`, `playStage` and `boardLayout` give today's output for every desktop window (PH2).
+
+Changes that reach desktop because they fix something there too:
+- Hover only for a mouse (touch laptops today get stuck highlights and armed previews from taps).
+- Key hints hide after a touch, return on a key (touch laptops).
+- The browser's Back button does Esc in a game instead of leaving the page.
+- The timeline freezes while the tab is hidden, and the replay record rebuilds on resume.
+- Short laptop windows (under 536 px tall) and narrow ones (under 800 px wide) now play, in short or stacked mode, instead of showing the too-small screen.
+
+Proposal, not decided (Open question 4): desktop layouts with no board (1024x600 in state 1, text over 125%, one column) could use replay mode too, which answers the scrubber's Open question 3.
+
+## Acceptance criteria
+
+Pure and jsdom tests (test-writer) unless marked manual. "Phone sizes" means 320x480, 360x560, 360x700, 375x548, 390x660, 390x760, 412x780, 430x740, 430x860, 673x841 (a foldable opened) (upright) and 656x300, 667x330, 750x360, 800x280, 860x330 (sideways, after insets): example sizes for tests, not device measurements. Joseph's rule is that the game fits any phone, so every PH figure below holds at every one of these sizes unless it names one, and both Android Chrome and iOS Safari are test targets.
+
+- **PH1 Mode.** `layoutMode(width, height, insets)` returns desktop iff width at least 800 and height at least 536; stacked iff not desktop, height at least width, width at least 320 and height at least 480; short iff not desktop, height under width, and the short field scale (with the 40-yard raise, Decision 4) at least 5.75; else too small. Pinned at every phone size, 800x536, 799x536, 800x535, 768x1024, 1024x768 and 1000x500.
+- **PH2 Desktop unchanged.** For every window at least 800x536, `layoutFor`, `playStage`, `boardLayout` and `callingCardBox` return exactly today's values (golden cases at 800x536, 1024x600, 1280x720, 1440x900, 1920x1080), and every existing layout, board, scrubber and card-anchor test passes unchanged.
+- **PH3 Stacked scale.** `s` equals (width less side insets) / 55.3; changing only the height never changes `s`; `markPx` is 14 at every phone size.
+- **PH4 Spacing at the floor.** At s 5.75, at 100% and at 125% text, the art tests pass for every formation, defense package and kick unit, goal-line fronts included: no marks overlap at the set, rings included; every mark stays inside the sidelines after the line is spread; colliding labels resolve by the named-player rule; huddles don't overlap (CB4 at 5.75). At 150% and 200% text in stacked and short modes, field labels draw at the 125% size.
+- **PH5 Paint floors.** At s 5.75: yard numbers fit inside their 4-yard inset, end zone names at least 28 px fit inside the end zone, the down tag clears the yard numbers.
+- **PH6 Visible yards.** Stacked play screen at least 40 yards at every phone size at 100% text; short at least 50, or at least 40 where the 40-yard raise applies (800x280).
+- **PH7 One field.** In stacked and short modes, whenever the calling screen shows the board, through a scripted call, snap, play, hold and return: the field canvas is never hidden, its `s` never changes, and the line of scrimmage stays inside the field's visible rect on every frame of both transitions.
+- **PH8 Board and fit steps.** Stacked calling shows the board iff its height is at least 19 yards at its `s` and text is at most 125%; when it doesn't fit, the fit steps apply in the listed order and stop at the first that fits (each step tested by forcing heights).
+- **PH9 Targets.** On every phone screen state at every phone size, every element that takes a pointer has a hit area at least 44 by 44 CSS px; call tiles are at least 48 px tall.
+- **PH10 Tiles.** Pairing: a row shares a line iff its one-line label (with its kept note) fits half the sheet; order is key order; no tile has `scrollWidth > clientWidth`; at 150% and 200% one tile per line. Tiles at rest have the `surfaceRaised` fill, off tiles none. The note line's height is the same before, during and after a hold on every menu (no tile moves while a finger is down).
+- **PH11 Thumb.** In stacked calling at every upright phone size, every tile of every call screen lies in the bottom 55% of the visible height (a designed proxy for reach, not a research figure).
+- **PH12 Tap and hold.** A touch press and release on one tile picks it through the same path as its key; release on another tile or off the sheet picks nothing; `pointercancel` picks nothing; while held, the board's frame equals the desktop hover preview for that row (CB2 parity).
+- **PH13 Misfire guard.** In touch mode, a press starting within `touch.rowGuardMs` of the calling screen appearing picks nothing; a press after it picks; keys are never guarded; the value comes from `data/ui/motion.json`, not a literal.
+- **PH14 No touch hover.** With `pointerType` "touch", no compatibility mouse event moves the highlight or arms a preview; hover CSS rules live only under `(hover: hover)`.
+- **PH15 Input mode.** After a touch press, key hints, the legend and the resting highlight are hidden; after a non-modifier key press they return; neither changes the layout mode.
+- **PH16 Touch-only game.** A scripted game with only touch pointer events at 390x660 and at 750x360 goes from the main menu to the box score through: both toss outcomes, a kickoff each way, a penalty choice, a challenge, a timeout, Same call and Earlier call, the Last play sheet, Copy details, the game log, a player card with paging, replay (play, pause, both steps, both marker jumps, drag, Done), speed, skip, pause, settings, Quit and Continue. Extends M2 F1.
+- **PH17 System back.** In game mode, `popstate` does exactly what Esc does on that screen; with no game, the app pushes no history entry.
+- **PH18 No traps.** In game mode the document doesn't scroll (`scrollHeight == clientHeight`); `html` and `body` have `overscroll-behavior: none`; the viewport meta contains `viewport-fit=cover` and contains neither `maximum-scale` nor `user-scalable=no`.
+- **PH19 Safe areas.** The top band, the call sheet's bottom padding, the play bar and short mode's side padding include the matching `env(safe-area-inset-*)`. Manual: checked on a notched iPhone upright and sideways both ways.
+- **PH20 Rotation mid-play.** A resize from 390x660 to 750x360 at time t of a live play: the timeline's t continues without restarting or jumping more than one frame; the ball stays inside the field rect (`followCamera` at the new visible yards); no game state changes; a held tile picks nothing.
+- **PH21 Hidden tab.** `visibilitychange` to hidden at t, 10 s hidden, then visible: the play resumes from t (the timeline advanced by under one frame across the gap). The same for a moment hold and a toss auto beat. On desktop too.
+- **PH22 Replay rebuild.** After a reload and Continue, when the last play event carries what `timeline()` needs, the replay record exists and its frames at sampled t equal the uninterrupted session's frames (golden).
+- **PH23 Replay mode.** Replay opens the mode and starts at `setAt`; the buttons do exactly R, `,`, `.`, `<` and `>`; a release within 8 px of a tick settles on its marker; Done and system back restore the exact resting frame and board camera; PS9 (no side effects) and PS17 (reduced motion) hold in the mode.
+- **PH24 Player card.** At every phone size the card's rect never intersects the tapped mark's rect, is at least 240 px tall, and has working Previous, Next and Back; a sideways swipe pages.
+- **PH25 Phone bug.** At every phone width, and in the short side column at its minimum, the bug fits one 48 px row, with the worst case (the widest `team.<id>.code` pair, two-digit scores, the possession glyph, "OT"); the fit steps run in the order 10 (down out), 11 (codes), 12 (bars) and stop at the first that fits; score, period, clock and both team names are always visible and never cut; full nicknames are used whenever they fit; the down and distance shows in the strip on every phone calling and play screen. If 320 overflows, the test reports the width (DESIGN.md's rule).
+- **PH26 Moment words.** At every phone width every moment word, "TURNOVER ON DOWNS" included, fits its block at 36 px or more without clipping, on one line or broken at the space nearest its middle, inside the 88 px block.
+- **PH27 Floors.** At 320x480, 656x300 and 800x280 a full scripted game plays; one pixel under the stacked floor, or a short window whose scale falls under 5.75, shows the too-small screen with the new copy.
+- **PH28 Look.** No gradient (the `under-the-lights` gradient test passes); every phone form uses only tokens; no literal duration (PH13 included).
+- **PH29 Menu screens.** At every phone size and text size, no menu-mode screen has horizontal overflow; rows sit at the bottom when the content is shorter than the screen; the main menu field shows in stacked mode iff it is at least 30 yards tall and text is under 150%, and its loop attacks up; the wordmark is one line only where it fits at 44 px, else two lines at 44 px, never smaller; the face-off nickname is never under 22 px, never wrapped or cut, at 320 with the longest nickname in the league.
+- **PH30 Tables.** No dense table scrolls sideways at any phone size or text size; overflow becomes stacked lines.
+- **PH31 Reduced motion.** Every phone transition is 0 ms; the field's height change and camera move are cuts.
+- **PH32 Perf (manual, engineer).** Frame times of a play and of a replay drag on Joseph's phone go in docs/PERF.md, against 60 frames a second.
+- **PH33 Device playtest (manual, playtester).** On Joseph's Android phone in Chrome: one full game upright and one-handed, one half sideways, one call taken mid-play and one app switch mid-play, and one half with the phone's system font size at its largest setting. On an iPhone in Safari (a borrowed phone, or the simulator for layout only): one half. Chrome's device emulation at 320, 360 and 430 wide for layout, never for feel. The checklist: every PH16 action by thumb; no accidental pick; no text cut; the field reads at a glance; back, pull to refresh and rotation never cost a play. Notes go in the playtest log.
+
+## Build order
+
+Each chunk ships on its own, passes the tests, and gets an art-director look on phone screenshots (390 upright, 750 sideways, 320 upright, at 100% and 200%, grayscale and the three simulations).
+
+1. Foundations (helps desktop too): viewport meta, `layoutMode`, safe areas, no page scroll, hover scoping, input mode, system back, the hidden-tab freeze, the replay rebuild.
+2. Stacked game screens: phone bug, strip, the persistent field and its snap motion, the docked sheet with tiles and hold preview, the play bar and misfire guard, the Last play line and sheet, player card placement, overlays as sheets, the toss stage.
+3. Short game screens: the same parts in the side column.
+4. Replay mode, after PR #4 merges.
+5. Menu-mode screens: main menu field, pregame, intro, halftime and final, box score and log tables, settings and controls.
+6. Franchise and team select phone rules land with those screens' builds; their specs gain a line pointing here.
+
+Gate: PH33 on real phones, then Joseph plays.
+
+Docs to follow: DESIGN.md (the delta, art-director); docs/ASSETS.md rows for the four new glyphs (and `app.icon` if Open question 1 is yes); `data/teams/names.json` and the pipeline's real-name check for `team.<id>.code` (ask first, schema); the scrubber spec (phone replay mode, and its Open question 3 if Joseph says yes to question 4); m2-calling-screen-pass.md U1 (the board minimum is 19 yards, stated in yards); m2-game-entry-and-coin-toss.md (the stacked and short card replaces its calling-layout fallback); docs/PERF.md (PH32). Whether `touch.rowGuardMs` in `data/ui/motion.json` is an ask-first schema change is the lead's call, as with the `entry` block before it.
+
+## Open questions for Joseph
+
+1. **Install as an app?** A web app manifest lets the game run from the home screen with no browser bars. On Android, Chrome offers to install it from the menu and opens it in its own window (to check, Platform facts); iOS Safari's Add to Home Screen does the same. Because the game page never scrolls, the browser's bars never collapse (Decision 11), so this is the only way to get their room back: about 100 px more field (my estimate, to measure). It needs an icon set (art-director, ASSETS: one new `app.icon` slot, flat, no gradient, on `color.bg`, with Android's maskable safe zone) and touches deploy. Recommendation (art-director review): yes, and raise it from "after chunk 2" to part of this milestone's phone gate, since Joseph's phone is Android, where installing is a first-class path.
+2. **How a phone previews a play before calling it.** My design: a tap calls at once, holding a row shows it on the field first, sliding off cancels. The alternative: the first tap previews and a second tap calls, which is safer and easier to discover but adds a tap to every call (about 150 a game). Recommendation: hold to preview, checked by P2 in the playtest. If you don't find it on your own, the fallback is a setting for "tap twice to call", not a default.
+3. **Haptics.** Your phone is Android, where Chrome can vibrate (to confirm), so you would feel them; iPhones would not. The blocker is Settings: it has no room for an off switch, so adding one means merging two settings rows. Recommendation: none for this pass; in the phone playtest, say whether a tap that calls a play feels flat without a buzz. If yes, a short buzz on a pick and on a score, with an off switch, as a small follow-up.
+4. **Bring replay mode to desktop windows that have no board?** It answers the scrubber's open question 3 (1024x600 and large text get no replay today). Recommendation: yes, after chunk 4, as a small follow-up.
+5. **Does the M2 gate include a phone?** Recommendation: yes. Passing needs PH33 and one full game you play on your phone and call fun, in the playtest log.
+6. **Which phones?** Answered 2026-12-05: Joseph plays on an Android phone, and the rule is "It shouldn't matter. It should fit any phone." There is no target model. The PH sizes cover 320 to 673 upright and 656 to 860 sideways, and PH33 runs on his Android in Chrome with one iPhone half. Still open: whether anyone can lend an iPhone for PH33, or the simulator stands in for layout only.
+7. **Short team codes** (added by art-director). The phone bug needs a three-letter code per team ("LAN" for the Lanterns), because twelve-letter nicknames can't fit at 320 wide. The game has none today. Adding them is a data change to `data/teams/names.json` (ask first), and the codes must pass the real-league check. Recommendation: yes, designed from the nickname.
+8. **Large system font on Android** (added by art-director). If Chrome on Android zooms the page to follow the phone's font size, a 360 px phone at a larger font becomes narrower than 320 CSS px and would get "This window is too small". Measure first (PH33). If it happens, the choice is: lower the phone field floor toward the 5.25 px per yard the main menu field already uses (marks get more crowded, PH4 reruns there), or accept the too-small screen at the largest Android font sizes. Recommendation: lower the floor if PH4 passes at 5.25, because "fits any phone" includes phones set to large text.
+
+## Art-director review (2026-12-05)
+
+Verdict: approved with changes. The direction is right and stays inside DESIGN.md: one field that never leaves, chalk and flat surfaces, gold only as the cursor, no gradient, no new color, font, radius or shadow, and the seven-choice cap intact. At 390 wide a 14 px mark is about the size, at arm's length, of an 18 px mark on a laptop, so the field reads at a glance if the spacing rule holds at the floor (PH4). Edits I made, each named by the rule it serves:
+
+1. Short floor (Decision 1, 4, PH1, PH6, PH27, delta 1): the draft's 640x300 gave 5.50 px per yard, under its own 5.75 floor. The short floor is now set by scale, and the field may show down to 40 yards so 360-class Androids can play sideways (Decision 3, WCAG 1.3.4).
+2. "The field never leaves" (Decision 2, PH7, snap section): scoped to when the board shows; fit step 5 and large text use DESIGN.md's "Without the board" transitions; the field's top edge motion is stated.
+3. Field labels (Decision 4, PH4, delta 3): on phones, mark labels and tags cap at 125% text, like the bug's `--bar-scale`; at 200% the spacing rule can't fit a goal-line front. PH4 now runs at 125% and checks marks stay inside the sidelines.
+4. Bug fit order (Decision 14, PH25, delta 4): the down leaves first, then codes, then smaller bars, so real nicknames survive where they fit. Codes are a new `team.<id>.code`, because `abbrev()` is the nickname today and draws the midfield name.
+5. Play-screen strip (Decision 9, layout, budgets, delta 5): keeps the down line, with the This play lines under it, so the down and distance is never off screen (DESIGN.md HUD, "never dropped"). Costs about 6 yards of field.
+6. Strip details (delta 5): side glyph 24 px and side words in `type.note`, DESIGN.md's existing sizes, not new ones.
+7. Tiles (layout, PH10, delta 6): `surfaceRaised` at rest with the play card tile's states, because without key hints nothing marks where a target ends (Principle 6's play card exception, extended, not a new surface).
+8. Note line (layout, PH10, delta 6): fixed height per menu, so a wrapping note can't move tiles under a held finger.
+9. Input mode (Decision 6, delta 7): only a mouse-type pointer move returns keyboard mode; legacy mouse events from a tap would flip it back.
+10. Token job (delta 8): `surfaceRaised` gains the phone's button and tile rest fill, named, not implied.
+11. Moments (play screen, PH26, delta 12): floor 36 px with a two-line break; the 44 px one-line floor can't fit "TURNOVER ON DOWNS" at 320.
+12. Replay (layout, delta 11): five distinct glyph shapes (the draft's step `>` read as play), 16 px, round caps; track 32 px from the edges so a drag isn't taken as the system back swipe; mode in and out by the snap motion; strip line type; Principle 9 exception worded.
+13. Player card swipe (Decision 10, delta 9): swipes from the screen edge belong to the system.
+14. Main menu (screen table, PH29, delta 13): wordmark on two lines when one doesn't fit (one line needs about 360 px); the portrait field's rules spelled out.
+15. Face-off (screen table, PH29, delta 14): 16 px padding and a 22 px nickname floor; "BADGERHOUNDS" at 28 can't fit a half at 320.
+16. Android (Decisions 11 and 13, accessibility, platform facts, PH33, Open questions 1, 3, 6, 7, 8): Joseph's phone is Android. The haptics answer stays "none in this pass", but the reason is now the missing off switch, not iOS. Installing as an app moves up, because the never-scrolling page keeps the browser bars up all game. PH33 runs on his Android first. Phone sizes now span 320 to a 673 px foldable and five sideways sizes.
+
+Figures marked "my estimate" (wordmark, moment word and nickname widths, the bug at 320) come from Barlow Condensed's rough cap width, not from measuring the font. The PH tests measure them; where a test fails, report to art-director rather than add a fit step.
