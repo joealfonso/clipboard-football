@@ -15,11 +15,13 @@ import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from ".
 import { pendingKey, pendingPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
-import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, layoutFor, layoutMode, NO_INSETS, playStage, type BoardLayout, type Layout, type LayoutMode } from "./layout";
+import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, followCamera, layoutFor, layoutMode, NO_INSETS, playStage, type BoardLayout, type Layout, type LayoutMode } from "./layout";
 import { callingReturn, canvasCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
 import { readInsets, tooSmallText } from "./viewport";
+import { jumpT, replayFrom, replaySpeed, SCRUB, stepT } from "./scrub";
+import { ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
@@ -338,6 +340,12 @@ export class App {
   private boardCompact = false;
   /** The open player card was opened by hovering the board (mouse-off closes it), not with M (N4). */
   private markCardHovered = false;
+  /** The scrub bar under the board (docs/specs/m2-play-scrubber.md), built on its first show and kept across renders. */
+  private scrubBar: ScrubBar | null = null;
+  /** The bar shows now (fitBoard decides, PS2). */
+  private scrubOn = false;
+  /** A drag on the track: its pointer, and the t waiting for the next animation frame (PS10, coalesced). */
+  private scrubDrag: { readonly id: number; next: number | null; raf: number; readonly off: () => void } | null = null;
   /** The calling screen's cards row as last measured (plate bottom + 16 to the legend's top). */
   private cardsRow: { readonly top: number; readonly legendTop: number } | null = null;
   /** The call menu screen whose cards didn't fit even with small art: it shows the text rows (K5). */
@@ -468,7 +476,11 @@ export class App {
     });
     this.layoutNow = layoutFor(window.innerWidth, window.innerHeight);
     this.animator = new Animator(root.canvas, () => this.fieldLayout(), () => this.templates as Templates, () => this.frameOpts());
-    this.animator.onRedraw = () => this.drawBoard();
+    this.animator.onRedraw = () => {
+      this.drawBoard();
+      // The bar follows whatever the board now shows (restoreLast, a still, a scrub).
+      this.syncScrub();
+    };
     // Stacked mode draws the calling board on the field itself, at the board's camera (Decision 2).
     this.animator.cameraOverride = () => this.phoneCamera();
     this.touchHintSeen = loadTouchHintSeen();
@@ -791,6 +803,8 @@ export class App {
     if (fresh) {
       this.game = { matchup: m.matchup, human: m.human, state: m.state, request: null, menu: null, events: [], lastPlay: null, result: "", cardResult: "", before: [], autoChain: [], calls: "", eventLines: [], why: null, save: null, framePossession: null, shownPending: null, requestAt: 0, runoffShown: 0, lastSame: false, drive: null };
       this.flights.clear();
+      // The scrub bar: no last play until this game's first (scrub spec, States).
+      this.animator.clearRecord?.();
       // S2: no box score or log from the last game.
       this.box = null;
       this.logCache = null;
@@ -1308,6 +1322,8 @@ export class App {
       e.preventDefault();
       return;
     }
+    // The scrub bar's keys (PS11, PS12): none of them moves the highlight or arms a preview.
+    if (this.scrubKey(e)) return;
     const list = this.currentRows();
     let key: string | null = null;
     if (/^[1-7]$/.test(k)) key = k;
@@ -1994,6 +2010,8 @@ export class App {
    */
   private updatePreview(): void {
     const g = this.game;
+    // A state 2 input that didn't rebuild the panel (hovering a card): the scrub bar goes, back to the resting frame (PS6).
+    if (this.scrubOn === true && g !== null && this.callingState2(g)) this.hideScrub();
     if (g === null || g.menu === null || g.request === null || this.animating || this.templates === null || this.motion === null || g.state === null) return;
     const req = g.request;
     // Before a kickoff, theirs or yours: both units lined up from the moment the dead ball shows (U8).
@@ -2830,6 +2848,8 @@ export class App {
     const oldLog = p.querySelector<HTMLElement>(".game-log");
     const logFocused = oldLog !== null && document.activeElement === oldLog;
     const logScroll = oldLog?.scrollTop ?? 0;
+    // The scrub bar keeps focus through a rebuild (PS12): it leaves the page with the old panel for a moment.
+    const scrubFocus = this.scrubFocus();
     p.replaceChildren(...this.panelContent());
     const newLog = p.querySelector<HTMLElement>(".game-log");
     if (newLog !== null && newLog === oldLog) newLog.scrollTop = logScroll;
@@ -2838,11 +2858,14 @@ export class App {
     this.placeOverlays();
     // The board first: the calling previews line up at its scale when it shows (U1).
     this.fitBoard();
+    if (scrubFocus !== null && scrubFocus.isConnected && document.activeElement !== scrubFocus) scrubFocus.focus({ preventScroll: true });
     if (this.fitCallCard()) return;
     // Stacked: the fit steps, then the one field's window for this screen (the snap and the return).
     this.fitPhone();
     this.placePhoneField();
     this.updatePreview();
+    // fitBoard drew the bar before updatePreview set the frame (Esc back from state 2 restores the whistle frame here).
+    this.syncScrub();
     this.placeCallingCard();
     this.fitTracker();
     this.placeHighlights();
@@ -2852,7 +2875,7 @@ export class App {
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
     // player card keeps focus while it is open.
     const btn = p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
-    if (btn !== null && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused) btn.focus({ preventScroll: true });
+    if (btn !== null && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
     // Q2: on opening the game log, focus goes to the list (it scrolls with the arrows, Page Up and Down, Home and End).
     const log = p.querySelector<HTMLElement>(".game-log");
     if (log !== null && (this.focusLog || logFocused)) log.focus({ preventScroll: true });
@@ -3634,6 +3657,7 @@ export class App {
     const possible = boardLayout(win, ts, 0, { top: 0, legendTop: Number.MAX_SAFE_INTEGER });
     if (left === null || g === null || g.state === null || this.animating || this.autoAdvancing || panel.hidden || !panel.classList.contains("wide") || !this.canvas2d || possible === null || this.templates === null) {
       this.board.remove();
+      this.hideScrub();
       return;
     }
     panel.style.gridTemplateColumns = `${possible.boardW}px minmax(0, 1fr)`;
@@ -3643,10 +3667,11 @@ export class App {
     if (plate === null || report === null || foot === null) {
       panel.style.gridTemplateColumns = "";
       this.board.remove();
+      this.hideScrub();
       return;
     }
     const pr = panel.getBoundingClientRect();
-    const row = { top: plate.getBoundingClientRect().bottom + BOARD.rowGap, legendTop: pr.bottom - foot.getBoundingClientRect().height };
+    let row = { top: plate.getBoundingClientRect().bottom + BOARD.rowGap, legendTop: pr.bottom - foot.getBoundingClientRect().height };
     this.cardsRow = row;
     let lay = boardLayout(win, ts, report.getBoundingClientRect().height, row);
     // The compact card was chosen from the last measurement; with no room after all, the full card comes back.
@@ -3657,8 +3682,23 @@ export class App {
     if (lay === null) {
       panel.style.gridTemplateColumns = "";
       this.board.remove();
+      this.hideScrub();
       return;
     }
+    // The scrub bar (PS2, PS3): 8 px under the board in a 32 px row, both taken from the board's
+    // height, and only when the board keeps at least 180 px. The legend's two keys came with the
+    // footer; without the bar they go and the legend is measured again.
+    const rec = this.scrubRecord(g);
+    const cut = SCRUB.gap + SCRUB.rowH;
+    const bar = rec !== null && lay.boardH - cut >= SCRUB.minBoardH ? this.scrubDom() : null;
+    if (bar === null) {
+      this.hideScrub();
+      if (rec !== null) {
+        row = { top: row.top, legendTop: panel.getBoundingClientRect().bottom - foot.getBoundingClientRect().height };
+        this.cardsRow = row;
+        lay = boardLayout(win, ts, report.getBoundingClientRect().height, row) ?? lay;
+      }
+    } else lay = { ...lay, boardH: lay.boardH - cut };
     const dpr = window.devicePixelRatio || 1;
     if (this.board.width !== Math.round(lay.boardW * dpr) || this.board.height !== Math.round(lay.boardH * dpr)) {
       this.board.width = Math.round(lay.boardW * dpr);
@@ -3667,6 +3707,13 @@ export class App {
     this.board.style.width = `${lay.boardW}px`;
     this.board.style.height = `${lay.boardH}px`;
     if (this.board.parentElement !== left) left.append(this.board);
+    if (bar !== null && rec !== null) {
+      bar.setRecord(rec);
+      bar.el.style.width = `${lay.boardW}px`;
+      if (bar.el.parentElement !== left) left.append(bar.el);
+      this.scrubOn = true;
+      this.recapture(bar);
+    }
     // The compact switch crossfades in the left column only (dur.base; reduced motion: a cut).
     const compact = report.querySelector(".compact-card") !== null;
     if (was !== null && (this.boardCompact !== compact) && !this.reducedMotion()) restartAnimation(left, "swap-in");
@@ -3674,6 +3721,7 @@ export class App {
     lay = { ...lay };
     this.boardShown = lay;
     this.drawBoard();
+    this.syncScrub();
   }
 
   /**
@@ -3724,11 +3772,244 @@ export class App {
     const dpr = window.devicePixelRatio || 1;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lay.boardW, lay.boardH);
-    const view = boardViewOf(lay, f, g.framePossession === null || g.framePossession === g.human ? "O" : "X", t);
+    // The last play's frame (at rest on the whistle or scrubbed) follows the ball as the live play did,
+    // at the board's own visible length (scrub spec decision 4, PS7); previews and lineups keep boardCamera.
+    const rec = this.animator.replayRecord?.() ?? null;
+    const cam = rec !== null && f.tl === rec.tl ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards) : undefined;
+    const view = boardViewOf(lay, f, g.framePossession === null || g.framePossession === g.human ? "O" : "X", t, cam);
     this.boardView = view;
     drawField(c, view, f.scene, this.settings.textSize / 100);
+    // The carrier trail only while a replay runs, as it did live; never on a still (PS8).
+    const live = this.animator.replaySpeed?.() ?? null;
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
-    drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA });
+    drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, ...(live === null ? {} : { live: { speed: live } }) });
+  }
+
+  // ------------------------------------------------------------ the scrub bar (docs/specs/m2-play-scrubber.md)
+  // Look only: it shows the record at a t you pick and never touches the sim, the worker, the save,
+  // the clock, the bug or onMoment, and never sets animating (PS9).
+
+  /** The record the bar scrubs when every PS2 condition but the board's height holds (the calling screen's first screen); else null. */
+  private scrubRecord(g: GameView | null): Timeline | null {
+    // Desktop only: on phones (stacked, short) replay is its own mode (phone layout spec, Replay mode, chunk 4).
+    if (this.layoutModeNow === "stacked" || this.layoutModeNow === "short") return null;
+    if (g === null ||g.menu === null || g.request === null || this.animating || this.autoAdvancing || this.top()?.id !== "game" || this.callingState2(g)) return null;
+    const rec = this.animator?.replayRecord?.() ?? null;
+    return rec !== null && rec.tl.total > rec.tl.setAt ? rec.tl : null;
+  }
+
+  /** The legend's "R Replay" and ", . Step" while the bar can show (PS18); fitBoard drops them when it doesn't. */
+  private scrubKeys(): HTMLElement[] {
+    if (this.scrubRecord(this.game) === null) return [];
+    return [keyHint("R", "Replay"), keyHint(", .", "Step")].map((c) => {
+      c.classList.add("scrub-key");
+      return c;
+    });
+  }
+
+  /** The bar's elements, built once with their pointer input (PS10). */
+  private scrubDom(): ScrubBar {
+    if (this.scrubBar != null) return this.scrubBar;
+    const bar = new ScrubBar();
+    const tr = bar.track;
+    const release = (e: PointerEvent, at: boolean): void => {
+      const d = this.scrubDrag;
+      if (d === null || d.id !== e.pointerId) return;
+      const t = at ? bar.tAt(e.clientX) : null;
+      if (t !== null) this.scrubAt(t);
+      this.endDrag();
+      this.focusSelectedRow();
+    };
+    tr.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || this.scrubOn !== true) return;
+      // No focus or text selection from the press: focus stays on the selected row (PS10).
+      e.preventDefault();
+      this.closeHoverCard();
+      this.endDrag();
+      const t = bar.tAt(e.clientX);
+      if (t === null) return;
+      tr.setPointerCapture(e.pointerId);
+      // A rebuild takes the track out of the page for a moment and the browser drops the capture: a
+      // release anywhere still ends the drag (fitBoard takes the capture back while the button is
+      // down). Bubble phase, so the track's own pointerup, with its final t, runs first.
+      const up = (ev: PointerEvent): void => release(ev, false);
+      window.addEventListener?.("pointerup", up);
+      window.addEventListener?.("pointercancel", up);
+      const off = (): void => {
+        window.removeEventListener?.("pointerup", up);
+        window.removeEventListener?.("pointercancel", up);
+      };
+      this.scrubDrag = { id: e.pointerId, next: null, raf: 0, off };
+      bar.el.classList.add("dragging");
+      // A press during a replay pauses it; from rest-away it cuts to the record at the pressed t (PS6).
+      this.scrubAt(t);
+    });
+    tr.addEventListener("pointermove", (e) => {
+      const d = this.scrubDrag;
+      if (d === null || d.id !== e.pointerId) return;
+      // The button came up where the track never heard it: plain hover never scrubs.
+      if (e.buttons === 0) {
+        this.endDrag();
+        return;
+      }
+      d.next = bar.tAt(e.clientX);
+      if (d.raf !== 0) return;
+      d.raf = requestAnimationFrame(() => {
+        d.raf = 0;
+        const t = d.next;
+        d.next = null;
+        if (this.scrubDrag === d && t !== null) this.scrubAt(t);
+      });
+    });
+    tr.addEventListener("pointerup", (e) => release(e, true));
+    tr.addEventListener("pointercancel", (e) => release(e, false));
+    tr.addEventListener("lostpointercapture", (e) => {
+      if (this.scrubDrag?.id === e.pointerId) this.endDrag();
+    });
+    bar.button.addEventListener("pointerdown", (e) => {
+      if (e.button === 0) this.closeHoverCard();
+    });
+    bar.button.addEventListener("click", (e) => {
+      // A keyboard click (detail 0) was the key's already (scrubKey).
+      if (e.detail === 0 || this.scrubOn !== true) return;
+      this.scrubToggle();
+      this.focusSelectedRow();
+    });
+    this.scrubBar = bar;
+    return bar;
+  }
+
+  /** Takes the bar off the screen. Under an overlay the replay stops and the position stays; anything else ends scrubbing (back to the resting frame). */
+  private hideScrub(): void {
+    this.scrubBar?.el.remove();
+    for (const k of this.root.panel.querySelectorAll<HTMLElement>(".scrub-key")) k.remove();
+    this.scrubOn = false;
+    this.endDrag();
+    if ((this.animator?.scrubState?.() ?? null) === null) return;
+    if (this.top()?.id !== "game") this.animator.pauseReplay();
+    else this.animator.endScrub();
+  }
+
+  /** The bar shows what the animator holds: the record at rest, another frame (rest-away), or the record at the playhead. */
+  private syncScrub(): void {
+    const bar = this.scrubBar;
+    if (bar == null || this.scrubOn !== true) return;
+    const rec = this.animator.replayRecord();
+    if (rec === null) return;
+    const st = this.animator.scrubState();
+    const mode = st !== null ? "scrubbed" : this.animator.shown()?.tl === rec.tl ? "rest" : "away";
+    bar.update({ mode, t: st?.t ?? rec.tl.total, replaying: st?.replaying ?? false, reduced: this.reducedMotion() });
+  }
+
+  /** The playhead's t: scrubbed, or the end at rest; null when rest-away (the board shows another frame). */
+  private scrubT(): number | null {
+    const rec = this.animator.replayRecord();
+    if (rec === null) return null;
+    const st = this.animator.scrubState();
+    if (st !== null) return st.t;
+    return this.animator.shown()?.tl === rec.tl ? rec.tl.total : null;
+  }
+
+  /** The record's frame at t, still. */
+  private scrubAt(t: number): void {
+    this.animator.scrubTo(t);
+    this.syncScrub();
+  }
+
+  /** A key's move from the playhead; the first key from rest-away goes to the end (PS6). */
+  private scrubMove(to: (tl: Timeline, t: number) => number): void {
+    const rec = this.animator.replayRecord();
+    if (rec === null) return;
+    const now = this.scrubT();
+    this.scrubAt(now === null ? rec.tl.total : to(rec.tl, now));
+  }
+
+  /** R, Space or Enter on the bar, or the button: replay from the playhead (the set from the end or rest-away), or pause (PS13, PS17). */
+  private scrubToggle(): void {
+    const rec = this.animator.replayRecord();
+    if (rec === null) return;
+    if (this.reducedMotion()) {
+      this.status = REPLAY_OFF;
+      this.renderStatus();
+      return;
+    }
+    if (this.animator.scrubState()?.replaying === true) {
+      this.animator.pauseReplay();
+      this.syncScrub();
+      return;
+    }
+    const now = this.scrubT();
+    this.animator.replay(now === null ? rec.tl.setAt : replayFrom(rec.tl, now), replaySpeed(this.settings.speed), () => this.syncScrub());
+  }
+
+  /** The scrub bar's keys (PS11, PS12), true when the key was the bar's. A player card or an overlay leaves them to the rest of onKey. */
+  private scrubKey(e: KeyboardEvent): boolean {
+    const bar = this.scrubBar;
+    if (bar == null || this.scrubOn !== true || this.markCard !== null || this.top()?.id !== "game") return false;
+    const k = e.key;
+    let done = true;
+    const focused = bar.el.contains(document.activeElement);
+    const step = (ms: number): void => this.scrubMove((tl, t) => stepT(tl, t, ms));
+    // Esc during a drag ends the drag only.
+    if (k === "Escape" && this.scrubDrag != null) this.endDrag();
+    else if (k === "," || k === ".") step(k === "," ? -SCRUB.stepMs : SCRUB.stepMs);
+    else if (k === "<" || k === ">") this.scrubMove((tl, t) => jumpT(tl, bar.markers, t, k === ">" ? 1 : -1));
+    else if (k === "r" || k === "R") {
+      if (!e.repeat) this.scrubToggle();
+    } else if (!focused) done = false;
+    // Focused (the ARIA slider): the arrows, pages, Home, End, Space and Enter drive the bar, never the menu.
+    else if (k === "ArrowLeft" || k === "ArrowDown") step(-SCRUB.stepMs);
+    else if (k === "ArrowRight" || k === "ArrowUp") step(SCRUB.stepMs);
+    else if (k === "PageDown" || k === "PageUp") step(k === "PageDown" ? -SCRUB.pageMs : SCRUB.pageMs);
+    else if (k === "Home" || k === "End") this.scrubMove((tl) => (k === "Home" ? tl.setAt : tl.total));
+    else if (k === " " || k === "Enter") this.scrubToggle();
+    else if (k === "Escape" || k === "Backspace") {
+      // Ends scrubbing: the resting frame and playhead, focus back on the menu; no pause menu, no Back.
+      this.animator.endScrub();
+      this.syncScrub();
+      this.focusSelectedRow();
+    } else done = false;
+    if (done) e.preventDefault();
+    return done;
+  }
+
+  /** A drag through a rebuild: the track left the page and lost its capture; take it back while the button is still down. */
+  private recapture(bar: ScrubBar): void {
+    const d = this.scrubDrag;
+    if (d == null || typeof bar.track.setPointerCapture !== "function" || bar.track.hasPointerCapture(d.id)) return;
+    try {
+      bar.track.setPointerCapture(d.id);
+    } catch {
+      // The pointer is no longer down.
+      this.endDrag();
+    }
+  }
+
+  private endDrag(): void {
+    const d = this.scrubDrag;
+    if (d == null) return;
+    this.scrubDrag = null;
+    d.off();
+    cancelAnimationFrame(d.raf);
+    this.scrubBar?.el.classList.remove("dragging");
+    const tr = this.scrubBar?.track;
+    if (tr?.hasPointerCapture?.(d.id) === true) tr.releasePointerCapture(d.id);
+  }
+
+  /** The element in the scrub bar that has focus, or null. */
+  private scrubFocus(): HTMLElement | null {
+    const a = document.activeElement;
+    const bar = this.scrubBar;
+    return bar != null && a instanceof HTMLElement && bar.el.contains(a) ? a : null;
+  }
+
+  private focusSelectedRow(): void {
+    this.root.panel.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Pressing on the bar closes a player card that hovering the board opened (PS16). */
+  private closeHoverCard(): void {
+    if (this.markCard !== null && this.markCardHovered) this.closeMarkCard();
   }
 
   /**
@@ -3980,7 +4261,7 @@ export class App {
   private footer(game: boolean): HTMLElement {
     const chip = (key: string, label: string): HTMLElement => keyHint(key, label);
     const keys = game
-      ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards")]
+      ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), ...this.scrubKeys()]
       : this.top()?.id === "title"
         ? [chip("Arrows", "Move"), chip("Enter", "Pick")]
         : [chip("Esc", "Back"), chip("Enter", "Pick")];
@@ -4304,6 +4585,9 @@ export class App {
     return spans !== null && spans.some((s) => inSpan(s, i));
   }
 }
+
+/** PS17: the status line when Replay is pressed under reduced motion. */
+const REPLAY_OFF = "Replay is off with reduced motion. Step with , and .";
 
 /** Side glyph sizes (DESIGN.md Marks, hud.sideGlyph): 24 px in the situation line, 14 px in the calls line and the rail. */
 const SIDE_GLYPH = { situation: 24, calls: 14 } as const;

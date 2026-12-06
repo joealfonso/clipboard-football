@@ -7,7 +7,7 @@
 
 import { drawField, drawFrame, markPositions, viewOf, type FieldScene, type FrameOpts, type SideInk } from "./field";
 import { BANNER_T, momentEnd, type Moment } from "./moments";
-import { cameraAt, panCamera, screenX, type Layout } from "./layout";
+import { cameraAt, followCamera, panCamera, screenX, type Layout } from "./layout";
 import { at, type Timeline } from "./timeline";
 import type { Templates } from "./templates";
 import type { SpeedSetting } from "./screens";
@@ -70,6 +70,16 @@ export class Animator {
    * `holdMs` its whole hold in wall ms, `still` the end state at once (reduced motion, Skip).
    */
   private moment: { readonly moment: Moment; readonly ink: SideInk | null; bt: number; holdMs: number; still: boolean } | null = null;
+  /**
+   * The replay record (docs/specs/m2-play-scrubber.md, PS1): the last play() timeline and scene,
+   * kept until the next play(). idle, still, restoreLast and replayMoment never clear it.
+   */
+  private record: { readonly tl: Timeline; readonly scene: FieldScene } | null = null;
+  /** While the scrub bar holds a frame: what the field showed before its first touch (the resting frame); null at rest. */
+  private scrubRest: { readonly current: { tl: Timeline; scene: FieldScene } | null; readonly idleScene: FieldScene | null; readonly t: number; readonly camera: number } | null = null;
+  private scrubRaf = 0;
+  /** A replay is running (paused by a player card included). */
+  private replaying = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -132,6 +142,7 @@ export class Animator {
    * brings it back in the old orientation.
    */
   idle(scene: FieldScene, keepLast: boolean, crossfade: boolean): void {
+    this.dropScrub();
     const before = crossfade ? this.snapshot() : null;
     this.idleScene = scene;
     if (this.finish === null) this.liveSpeed = null;
@@ -213,6 +224,7 @@ export class Animator {
    * from the frame shown before (the timeline already carries the glide keys); 0 cuts.
    */
   still(tl: Timeline, scene: FieldScene, glideMs: number): void {
+    this.dropScrub();
     cancelAnimationFrame(this.stillRaf);
     this.liveSpeed = null;
     this.current = { tl, scene };
@@ -235,6 +247,7 @@ export class Animator {
 
   /** Back to the last play's whistle frame (Esc to a first screen, or the mouse leaving the cards). */
   restoreLast(scene: FieldScene): void {
+    this.dropScrub();
     cancelAnimationFrame(this.stillRaf);
     this.liveSpeed = null;
     if (this.last === null) {
@@ -317,6 +330,7 @@ export class Animator {
   /** Plays one timeline; resolves at the end of the hold. */
   play(tl: Timeline, scene: FieldScene, o: PlayOpts): Promise<void> {
     this.stop();
+    this.record = { tl, scene };
     this.current = { tl, scene };
     this.camera = this.startCamera(tl.los);
     this.skipRequested = false;
@@ -407,9 +421,10 @@ export class Animator {
     const tl = cur.tl;
     if (tl.runoff !== null) o.onClock(tl.runoff.to);
     o.onSnap?.();
-    // Cut the camera to where a pan would have left it.
-    let cam = this.startCamera(tl.los);
-    for (let t = tl.snapAt; t <= tl.liveEnd; t += 50) cam = this.follow(cam, at(tl.ball, t).y);
+    const l = this.layout();
+    // Cut the camera to where a pan would have left it (the 50 ms fold; the scrub bar's camera at the end, PS7), inside the layout's view.
+    const f = this.templates().field;
+    const cam = followCamera(tl, tl.total, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l);
     this.camera = cam;
     this.t = tl.total;
     this.last = { tl, scene: cur.scene, t: tl.total, camera: cam };
@@ -544,7 +559,127 @@ export class Animator {
     return next;
   }
 
+  // ------------------------------------------------------------ the scrub bar (docs/specs/m2-play-scrubber.md)
+  // The bar reads the record and shows it at a t the player picks. It never sets `last`, never calls
+  // onClock, onSnap or onMoment, and never draws a moment. Its frames repaint the calling screen's
+  // board only (onRedraw): the play canvas is hidden on the calling screen, and endScrub repaints it.
+
+  /** The replay record (PS1), or null before the first play() of this page. */
+  replayRecord(): { readonly tl: Timeline; readonly scene: FieldScene } | null {
+    return this.record;
+  }
+
+  /** A new or resumed game: no last play on record until its first play() (the bar shows nothing). */
+  clearRecord(): void {
+    this.dropScrub();
+    this.record = null;
+  }
+
+  /** The playhead while the bar holds a frame, and whether a replay runs; null at rest. */
+  scrubState(): { readonly t: number; readonly replaying: boolean } | null {
+    return this.scrubRest === null ? null : { t: this.t, replaying: this.replaying };
+  }
+
+  /** Timeline ms per wall ms while a replay runs (the board draws the carrier trail then); null otherwise. */
+  replaySpeed(): number | null {
+    return this.replaying ? this.liveSpeed : null;
+  }
+
+  /** The record's frame at t (clamped to the track), still. The first touch keeps the resting frame for endScrub (a cut). */
+  scrubTo(t: number): void {
+    const r = this.record;
+    if (r === null) return;
+    this.haltReplay();
+    if (this.scrubRest === null) {
+      cancelAnimationFrame(this.stillRaf);
+      this.scrubRest = { current: this.current, idleScene: this.idleScene, t: this.t, camera: this.camera };
+    }
+    this.current = { tl: r.tl, scene: r.scene };
+    this.moment = null;
+    this.setScrubT(Math.max(r.tl.setAt, Math.min(r.tl.total, t)));
+    this.onRedraw?.();
+  }
+
+  /**
+   * Replays the record from `from` at `speed` timeline ms per wall ms, timed by requestAnimationFrame
+   * like play(), with the carrier trail; a player card's pause() and a hidden tab (setHidden) hold it. It ends paused at total.
+   * `onFrame` follows every frame (the bar's playhead), the last one included.
+   */
+  replay(from: number, speed: number, onFrame: (t: number) => void): void {
+    const r = this.record;
+    if (r === null) return;
+    this.scrubTo(from);
+    const tl = r.tl;
+    this.replaying = true;
+    this.liveSpeed = speed;
+    this.onRedraw?.();
+    onFrame(this.t);
+    let prev = performance.now();
+    let woke = this.wakes;
+    const frame = (now: number): void => {
+      // Back from a hidden tab: the time away is not replay time (Decision 12).
+      if (woke !== this.wakes) {
+        woke = this.wakes;
+        prev = now;
+      }
+      const wall = this.stopped ? 0 : now - prev;
+      prev = now;
+      this.setScrubT(Math.min(tl.total, this.t + wall * speed));
+      if (this.t >= tl.total) {
+        // The end is a still: the whistle frame with no trail.
+        this.replaying = false;
+        this.liveSpeed = null;
+      }
+      this.onRedraw?.();
+      onFrame(this.t);
+      if (this.replaying) this.scrubRaf = requestAnimationFrame(frame);
+    };
+    this.scrubRaf = requestAnimationFrame(frame);
+  }
+
+  /** Stops a replay where it is: the still frame at that t (no trail). */
+  pauseReplay(): void {
+    if (!this.replaying) return;
+    this.haltReplay();
+    this.onRedraw?.();
+  }
+
+  /** Ends scrubbing: back to exactly the resting frame shown before the first touch. */
+  endScrub(): void {
+    const rest = this.scrubRest;
+    this.haltReplay();
+    if (rest === null) return;
+    this.scrubRest = null;
+    this.current = rest.current;
+    this.idleScene = rest.idleScene;
+    this.t = rest.t;
+    this.camera = rest.camera;
+    this.redraw();
+  }
+
+  private setScrubT(t: number): void {
+    this.t = t;
+    const r = this.record;
+    if (r === null) return;
+    const l = this.layout();
+    const f = this.templates().field;
+    this.camera = followCamera(r.tl, t, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l);
+  }
+
+  private haltReplay(): void {
+    cancelAnimationFrame(this.scrubRaf);
+    if (this.replaying) this.liveSpeed = null;
+    this.replaying = false;
+  }
+
+  /** Something else takes the field (a play, a still, an idle field, restoreLast): the scrub ends with no restore. */
+  private dropScrub(): void {
+    this.haltReplay();
+    this.scrubRest = null;
+  }
+
   stop(): void {
+    this.dropScrub();
     cancelAnimationFrame(this.raf);
     this.clearHoldTimer();
     this.holding = false;

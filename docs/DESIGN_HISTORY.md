@@ -91,6 +91,10 @@ Not done yet: the parts of delta 11 that build on the scrubber's DESIGN.md text 
 
 Added to, not replaced: Principle 9, `color.surfaceRaised`, `type.momentWord`, `type.faceoffName`, `mark.label` and tags, Field, Camera, Marks, Spacing, Layout, Calling screen (the matchup strip order, the legend), the score bug's fit steps and down segment, Rows, Main menu, the window-too-small line, Pregame, Screen transitions, Art slots, Still open.
 
+## 2026-12-05, art-director: the scrub bar
+
+From docs/specs/m2-play-scrubber.md (designer, draft), after Joseph asked for "a timeline at the bottom after each play that you can scrub back and fourth through": Layout, Calling screen, gains the scrub bar under the board (drawing, bullet and legend keys "R Replay" and ", . Step"), Motion gains the replay, the slot list gains `scrub.button` and `scrub.track`, and Principle 9's "nothing moves while you read a menu" gains its one exception, a replay you start yourself that stops at the whistle; three look rules differ from the spec draft (playhead a bar, not a disc; readout in `chalk`; no tween on the playhead), and Joseph has not seen the bar.
+
 ## 2026-12-05, Joseph: "color code the names and references if they have team relationships"
 
 His words: "color code the names and references if they have team relationships", about the Last play card on the calling screen. The example headline, all plain chalk text at the time: "Standout: #5 M. Ashgrove to #48 A. Sedgewick for 22. Touchdown." He chose the team chip: each player and team reference on a flat block in that team's fill, text in the slot's outline color, with the tier's inset ring, like the score bug's name plates. Not taken: colored text, because dark-tier fills fail contrast as text on the dark stage and DESIGN.md puts team color only in flat solid blocks; and side glyphs beside each name. The rule is DESIGN.md Report text, `text.teamChip`. He has not seen a built chip.
