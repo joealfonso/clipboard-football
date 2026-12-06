@@ -1102,6 +1102,33 @@ kbd,
 .calls {
   color: var(--chalk);
 }
+/* text.teamChip (DESIGN.md Report text): a player or nickname on the Last play card on its team's
+   flat slot fill, in the slot's outline color (both set inline), with the tier's 1 px inset ring.
+   The line's own type. No vertical padding and line-height normal, so the fill is the font's
+   content box (about 1.21 em in Inter) and a line with a chip is as tall as one without. An
+   inline-block never breaks across lines: the whole reference moves down. It wraps at its own
+   spaces only when it is wider than the whole line (max-width), never overflowing. */
+.team-chip {
+  display: inline-block;
+  max-width: 100%;
+  line-height: normal;
+  padding: 0 0.25em;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.team-chip.dark {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+/* Forced colors: the fill, ring and padding drop and the line reads as plain text. */
+@media (forced-colors: active) {
+  .team-chip,
+  .team-chip.dark {
+    background: none !important;
+    color: inherit !important;
+    box-shadow: none;
+    padding: 0;
+  }
+}
 .hint {
   white-space: nowrap;
   color: var(--chalk-soft);
