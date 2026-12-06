@@ -65,7 +65,8 @@
     }
    }
   },
-  "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03). json is now the first 16 hex of sha256(stableJson(timeline)) for every play, the extended ones included (the 2026-12-03 file carried their older full-precision hashes over; TM-C19 reads only their extended flag). The extended set is unchanged."
+  "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03). json is now the first 16 hex of sha256(stableJson(timeline)) for every play, the extended ones included (the 2026-12-03 file carried their older full-precision hashes over; TM-C19 reads only their extended flag). The extended set is unchanged.",
+  "recaptured2026-12-06": "Recaptured 2026-12-06 with the ring fix (docs/specs/m2-sideline-ring-fix.md, section \"Recapturing TM-C12 and TM-C19\"; docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix): with this file's own readings (sampleOf, build, pairOf's extended test and jsonHash = stableHash of the Timeline) on the working tree of branch ace/m2-ring-fix-ae0514, with the lead's 2026-12-06 amendment to the fall-back (the best drawing kept) (timeline.ts sha256 ccca47e51135..., motion.ts 6aac78b06a50..., natural.ts 5285ec3c5590..., sideline.ts d1b9d3327d2b...), json re-saved for every play not extended whose hash changed: 50 of 452, every one out of bounds. ext unchanged on all 639; the extended plays' json untouched."
  },
  "plays": {
   "S seed 1 play 5 pass deepPass": {
@@ -89,7 +90,7 @@
    "ext": false
   },
   "S seed 1 play 11 pass shortPass": {
-   "json": "8fe8a206e029f533",
+   "json": "4407799de426c2b6",
    "ext": false
   },
   "S seed 1 play 12 run insideRun": {
@@ -129,7 +130,7 @@
    "ext": false
   },
   "S seed 1 play 38 run outsideRun": {
-   "json": "4d0782a28b5e3d4b",
+   "json": "9f41855611004313",
    "ext": false
   },
   "S seed 1 play 39 pass screenPass": {
@@ -149,7 +150,7 @@
    "ext": false
   },
   "S seed 1 play 46 pass screenPass": {
-   "json": "f67a80791fe455e5",
+   "json": "23f5d28930f8ae41",
    "ext": false
   },
   "S seed 1 play 48 run insideRun": {
@@ -213,7 +214,7 @@
    "ext": true
   },
   "S seed 1 play 82 pass playAction": {
-   "json": "d17d1a6b3244bee5",
+   "json": "d0bfa36c44825953",
    "ext": false
   },
   "S seed 1 play 84 run qbSneak": {
@@ -237,7 +238,7 @@
    "ext": true
   },
   "S seed 1 play 92 run outsideRun": {
-   "json": "7e600495b10a4b49",
+   "json": "d2cd6214b857479e",
    "ext": false
   },
   "S seed 1 play 93 pass deepPass": {
@@ -269,11 +270,11 @@
    "ext": true
   },
   "S seed 1 play 103 run outsideRun": {
-   "json": "1db53a9eb3c3e73f",
+   "json": "cc9feb425b03ffcb",
    "ext": false
   },
   "S seed 1 play 105 run outsideRun": {
-   "json": "06ac1884b0c032ab",
+   "json": "6b84d2465d9669d7",
    "ext": false
   },
   "S seed 1 play 106 pass playAction": {
@@ -469,7 +470,7 @@
    "ext": true
   },
   "S seed 2 play 12 pass playAction": {
-   "json": "1431ee19afd6e32b",
+   "json": "a8f54414fae2e19b",
    "ext": false
   },
   "S seed 2 play 13 pass shortPass": {
@@ -569,7 +570,7 @@
    "ext": false
   },
   "S seed 2 play 54 pass playAction": {
-   "json": "2e9195c719a5a64f",
+   "json": "c966a65965bcbdc1",
    "ext": false
   },
   "S seed 2 play 55 run insideRun": {
@@ -617,7 +618,7 @@
    "ext": false
   },
   "S seed 2 play 71 pass screenPass": {
-   "json": "54d732ac5f07e604",
+   "json": "16c2fa3fa0a7aa1f",
    "ext": false
   },
   "S seed 2 play 77 run outsideRun": {
@@ -657,7 +658,7 @@
    "ext": false
   },
   "S seed 2 play 99 pass shortPass": {
-   "json": "5177a97d77c7e2fe",
+   "json": "295d0679d9839520",
    "ext": false
   },
   "S seed 2 play 100 run outsideRun": {
@@ -669,7 +670,7 @@
    "ext": false
   },
   "S seed 2 play 104 pass shortPass": {
-   "json": "e148f638e61c803d",
+   "json": "b7df9d98143745de",
    "ext": false
   },
   "S seed 2 play 111 run insideRun": {
@@ -697,7 +698,7 @@
    "ext": false
   },
   "S seed 2 play 123 pass playAction": {
-   "json": "d484bbdabb6edc6d",
+   "json": "afc7859f4de85e72",
    "ext": false
   },
   "S seed 2 play 124 pass shortPass": {
@@ -713,7 +714,7 @@
    "ext": false
   },
   "S seed 2 play 130 run outsideRun": {
-   "json": "4845ec3787c9c52b",
+   "json": "0ac1deabbd5de861",
    "ext": false
   },
   "S seed 2 play 131 pass deepPass": {
@@ -805,7 +806,7 @@
    "ext": false
   },
   "S seed 2 play 164 pass shortPass": {
-   "json": "eaa7cccce7f4058f",
+   "json": "5f33899580006599",
    "ext": false
   },
   "S seed 2 play 165 run outsideRun": {
@@ -821,7 +822,7 @@
    "ext": false
   },
   "S seed 2 play 175 pass playAction": {
-   "json": "825d32839aac9eb4",
+   "json": "bf7857b0bd4b6fd0",
    "ext": false
   },
   "S seed 3 play 5 pass deepPass": {
@@ -901,7 +902,7 @@
    "ext": false
   },
   "S seed 3 play 41 pass playAction": {
-   "json": "811a69e0f86f84eb",
+   "json": "e576512d853ca684",
    "ext": false
   },
   "S seed 3 play 43 pass screenPass": {
@@ -913,7 +914,7 @@
    "ext": false
   },
   "S seed 3 play 46 run outsideRun": {
-   "json": "571fb493803d35a0",
+   "json": "49586df657cd52d4",
    "ext": false
   },
   "S seed 3 play 47 pass intermediatePass": {
@@ -921,7 +922,7 @@
    "ext": false
   },
   "S seed 3 play 49 pass shortPass": {
-   "json": "f1c63a0cb704942e",
+   "json": "aebafda69efdc09c",
    "ext": false
   },
   "S seed 3 play 56 run outsideRun": {
@@ -981,11 +982,11 @@
    "ext": false
   },
   "S seed 3 play 86 pass shortPass": {
-   "json": "03604e182508de70",
+   "json": "67aed4de70924003",
    "ext": false
   },
   "S seed 3 play 87 pass shortPass": {
-   "json": "0ffc437da16bbaee",
+   "json": "f4c45ac44cffb6c8",
    "ext": false
   },
   "S seed 3 play 88 pass shortPass": {
@@ -1009,7 +1010,7 @@
    "ext": true
   },
   "S seed 3 play 94 run outsideRun": {
-   "json": "a30407b89f6ceb46",
+   "json": "197ecc753cb2224d",
    "ext": false
   },
   "S seed 3 play 95 run outsideRun": {
@@ -1021,7 +1022,7 @@
    "ext": true
   },
   "S seed 3 play 99 pass shortPass": {
-   "json": "008371a380d87a93",
+   "json": "6dcb0c1506ea81d9",
    "ext": false
   },
   "S seed 3 play 100 pass shortPass": {
@@ -1041,7 +1042,7 @@
    "ext": false
   },
   "S seed 3 play 109 run outsideRun": {
-   "json": "ea7ca2d34adb4bb6",
+   "json": "7478c916f4647d20",
    "ext": false
   },
   "S seed 3 play 110 run outsideRun": {
@@ -1077,7 +1078,7 @@
    "ext": false
   },
   "S seed 3 play 118 pass playAction": {
-   "json": "8c68f6c791feb0d0",
+   "json": "f5347c412f6be0ff",
    "ext": false
   },
   "S seed 3 play 119 run outsideRun": {
@@ -1097,7 +1098,7 @@
    "ext": false
   },
   "S seed 3 play 125 pass shortPass": {
-   "json": "d84b33a5690c259e",
+   "json": "551ba6759f9e06d9",
    "ext": false
   },
   "S seed 3 play 130 run insideRun": {
@@ -1165,7 +1166,7 @@
    "ext": true
   },
   "S seed 3 play 151 pass playAction": {
-   "json": "5d25809fbfec67fc",
+   "json": "948eac49449449b3",
    "ext": false
   },
   "S seed 3 play 152 run outsideRun": {
@@ -1269,7 +1270,7 @@
    "ext": false
   },
   "S seed 4 play 32 pass screenPass": {
-   "json": "b9672d85455b26a8",
+   "json": "0c55bcf139357553",
    "ext": false
   },
   "S seed 4 play 33 pass screenPass": {
@@ -1317,7 +1318,7 @@
    "ext": false
   },
   "S seed 4 play 53 pass playAction": {
-   "json": "62650f0ee705fc53",
+   "json": "7e5dcc18271f6efd",
    "ext": false
   },
   "S seed 4 play 54 pass shortPass": {
@@ -1349,7 +1350,7 @@
    "ext": false
   },
   "S seed 4 play 69 pass deepPass": {
-   "json": "9bcd3d207ec05264",
+   "json": "341cd937e69c989b",
    "ext": false
   },
   "S seed 4 play 70 pass playAction": {
@@ -1389,7 +1390,7 @@
    "ext": false
   },
   "S seed 4 play 79 pass shortPass": {
-   "json": "f21977a3c8909a8b",
+   "json": "852372edcfc4c349",
    "ext": false
   },
   "S seed 4 play 80 pass shortPass": {
@@ -1421,7 +1422,7 @@
    "ext": true
   },
   "S seed 4 play 88 pass playAction": {
-   "json": "84b9da7a7998c5ec",
+   "json": "5f17c4f3dab85c30",
    "ext": false
   },
   "S seed 4 play 90 pass intermediatePass": {
@@ -1437,7 +1438,7 @@
    "ext": false
   },
   "S seed 4 play 95 pass playAction": {
-   "json": "944ef615de5550cc",
+   "json": "da5ba47c0730b60a",
    "ext": false
   },
   "S seed 4 play 97 pass deepPass": {
@@ -1461,7 +1462,7 @@
    "ext": false
   },
   "S seed 4 play 104 run outsideRun": {
-   "json": "59bfe72d3a4be710",
+   "json": "1ecb4a60aa5130b9",
    "ext": false
   },
   "S seed 4 play 105 run insideRun": {
@@ -1497,7 +1498,7 @@
    "ext": true
   },
   "S seed 4 play 116 pass intermediatePass": {
-   "json": "e8c0f2d740d8d1c0",
+   "json": "07f97c5a36bad093",
    "ext": false
   },
   "S seed 4 play 117 pass intermediatePass": {
@@ -1553,7 +1554,7 @@
    "ext": false
   },
   "S seed 4 play 134 pass deepPass": {
-   "json": "379e655ab885599f",
+   "json": "1f86f5eca7d3d302",
    "ext": false
   },
   "S seed 4 play 135 pass deepPass": {
@@ -1609,7 +1610,7 @@
    "ext": true
   },
   "S seed 5 play 14 run outsideRun": {
-   "json": "74298cb0404aa200",
+   "json": "21eb9cd5a94f7cfb",
    "ext": false
   },
   "S seed 5 play 18 pass screenPass": {
@@ -1701,7 +1702,7 @@
    "ext": false
   },
   "S seed 5 play 52 pass shortPass": {
-   "json": "7cbd9ea51eac5245",
+   "json": "20878572af2151d9",
    "ext": false
   },
   "S seed 5 play 53 pass playAction": {
@@ -1729,15 +1730,15 @@
    "ext": false
   },
   "S seed 5 play 69 run outsideRun": {
-   "json": "0741b347ef02e8ac",
+   "json": "efaa034efdc3cc00",
    "ext": false
   },
   "S seed 5 play 70 run outsideRun": {
-   "json": "62eac7cdc2ee27b7",
+   "json": "6ab55f910b4c7944",
    "ext": false
   },
   "S seed 5 play 71 pass screenPass": {
-   "json": "d6a9456aa9511471",
+   "json": "6b03c086ea3408b9",
    "ext": false
   },
   "S seed 5 play 75 pass shortPass": {
@@ -1749,7 +1750,7 @@
    "ext": false
   },
   "S seed 5 play 77 pass shortPass": {
-   "json": "4ae564d541747b20",
+   "json": "1c812dde49fb88f9",
    "ext": false
   },
   "S seed 5 play 80 pass playAction": {
@@ -1765,7 +1766,7 @@
    "ext": false
   },
   "S seed 5 play 86 pass screenPass": {
-   "json": "21c0ea97eb333515",
+   "json": "78c6151d15f9b939",
    "ext": false
   },
   "S seed 5 play 87 run insideRun": {
@@ -1885,7 +1886,7 @@
    "ext": true
   },
   "S seed 5 play 147 pass shortPass": {
-   "json": "2f3766b6bc593a4a",
+   "json": "8bf84f746cbbf2e2",
    "ext": false
   },
   "S seed 5 play 148 run insideRun": {
@@ -1917,7 +1918,7 @@
    "ext": false
   },
   "S seed 5 play 160 pass shortPass": {
-   "json": "05f12c9eb40cd62f",
+   "json": "868e4dc497ae1b2c",
    "ext": false
   },
   "S seed 5 play 161 run outsideRun": {
@@ -1981,7 +1982,7 @@
    "ext": false
   },
   "S seed 6 play 11 pass playAction": {
-   "json": "5fec3cb0a4f1c55a",
+   "json": "ee6aa1b6f2307a82",
    "ext": false
   },
   "S seed 6 play 12 run outsideRun": {
@@ -2177,7 +2178,7 @@
    "ext": false
   },
   "S seed 6 play 84 pass shortPass": {
-   "json": "b3bb3c929ec1dd89",
+   "json": "27c942899e945c90",
    "ext": false
   },
   "S seed 6 play 86 pass playAction": {
@@ -2229,7 +2230,7 @@
    "ext": false
   },
   "S seed 6 play 104 pass shortPass": {
-   "json": "3a6bf77e19aafe95",
+   "json": "2ebe8f355a27339d",
    "ext": false
   },
   "S seed 6 play 105 pass shortPass": {
@@ -2385,11 +2386,11 @@
    "ext": false
   },
   "fixture RUN_OUT_OF_BOUNDS, rated": {
-   "json": "f46f36568435c2fa",
+   "json": "44a1b00b2b2326b3",
    "ext": false
   },
   "fixture RUN_OUT_OF_BOUNDS, no ratings": {
-   "json": "a1bd7f797c9adfdc",
+   "json": "5ff5d9cab6a8d7cc",
    "ext": false
   },
   "fixture TOUCHDOWN, rated": {
