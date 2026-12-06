@@ -28,9 +28,9 @@ Source: the engineer's headless Chrome measurements of chunk 2 of docs/specs/m2-
    - Why: during the return the tiles are not yet visible, and they must not take a press.
 8. **Layout, Phones, Overlays: the player card.** Never covering the mark wins over the 240 px minimum. When neither side has 240 px, the card takes the taller side, with the top side measured from under the bug, and its body scrolls between a pinned header and a pinned footer.
    - Why: at 320x480, a mark in the middle of the field leaves about 167 px on each side, so the two rules can't both hold.
-9. **Still open.** The bug item now carries the measured width. New items: the strip at 320 (to measure), the restated PH11 (Joseph to confirm), and the 390x660 first screen running at fit step 3 or 4 (P4 decides).
+9. **Still open.** The bug item now carries the measured width. New items: the strip at 320 (to measure), the restated PH11 (Joseph confirmed it on 2026-12-06), and the 390x660 first screen running at fit step 3 or 4 (P4 decides).
 
-In the spec, PH10, PH11, PH24, PH25 and fit step 5 are amended, and PH11 is restated. PH11 now reads: the bottom 55%, or within 363 px of the bottom, whichever reaches higher. Why: a thumb reaches a distance, not a share of the screen. At 480 px tall, seven choices of 44 px or more plus a note line can't fit in the bottom 55%. From 660 px tall and up, the figures are unchanged. This restatement needs Joseph, because PH11 is part of the spec he approved.
+In the spec, PH10, PH11, PH24, PH25 and fit step 5 are amended, and PH11 is restated. PH11 now reads: the bottom 55%, or within 363 px of the bottom, whichever reaches higher. Why: a thumb reaches a distance, not a share of the screen. At 480 px tall, seven choices of 44 px or more plus a note line can't fit in the bottom 55%. From 660 px tall and up, the figures are unchanged. Joseph confirmed this restatement on 2026-12-06: thumb reach is a fixed distance from the bottom, not a share of the screen.
 
 ### Moved from DESIGN.md on 2026-12-06, word for word
 
