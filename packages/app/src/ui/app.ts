@@ -190,11 +190,13 @@ interface NewFranchise {
   picks: readonly number[] | null;
   /** create was sent and hasn't answered. */
   building: boolean;
+  /** The seed was redrawn on this screen: a team that drops out is named in the status line (FR23); on opening the fallback is silent (F3 row 1). */
+  reseeded: boolean;
 }
 
 /**
- * Which franchise request a reply answers. The worker answers every franchise request with exactly
- * one reply, in order, so the intents queue in the order sent (a sim error clears them).
+ * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
+ * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
 type FrIntent = "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave";
 
@@ -214,8 +216,13 @@ interface FranchiseFront {
   off: string | null;
   /** The last `opened` carried warnings: the hub (slice 3) says so once. */
   warnings: boolean;
-  intents: FrIntent[];
+  /** Requests sent and not yet answered, by id. */
+  intents: Map<number, FrIntent>;
+  /** The last request id used. */
+  lastId: number;
   league: LeagueFacts | null;
+  /** The league's team count from the last teams reply, for the draft position while a new seed's teams load. */
+  teamCount: number | null;
   /** F3 while it is open. */
   setup: NewFranchise | null;
 }
@@ -690,13 +697,16 @@ export class App {
         this.render();
         return;
       case "simError":
-        // A sim error answers a franchise request in place of its reply: nothing waits on the rest.
-        this.fr.intents = [];
-        if (this.fr.setup !== null) this.fr.setup.building = false;
+        // A sim error in place of a franchise reply ends that request only.
+        if (m.franchiseId !== undefined) {
+          const intent = this.fr.intents.get(m.franchiseId);
+          this.fr.intents.delete(m.franchiseId);
+          if ((intent === "create" || intent === "createSave") && this.fr.setup !== null) this.fr.setup.building = false;
+        }
         this.showSimError(m.error);
         return;
       case "franchise":
-        this.onFranchise(m.res);
+        this.onFranchise(m.res, m.id);
         return;
     }
   }
@@ -706,14 +716,15 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: [], league: null, setup: null };
+    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null };
     return self.frState;
   }
 
   /** Sends one franchise request and notes what its reply is for. */
   private frSend(req: FranchiseRequest, intent: FrIntent): void {
-    this.fr.intents.push(intent);
-    this.client.send({ t: "franchise", req });
+    const id = ++this.fr.lastId;
+    this.fr.intents.set(id, intent);
+    this.client.send({ t: "franchise", id, req });
   }
 
   /** Reads the stored franchise and asks the worker for its full status (F1); the short form shows meanwhile. */
@@ -769,13 +780,18 @@ export class App {
     return true;
   }
 
-  private onFranchise(res: FranchiseReply): void {
+  private onFranchise(res: FranchiseReply, id: number | undefined): void {
     const fr = this.fr;
-    const intent = fr.intents.shift();
+    // A reply with no id, or one no request is waiting for, is nobody's: it changes nothing.
+    const intent = id === undefined ? undefined : fr.intents.get(id);
+    if (id !== undefined) fr.intents.delete(id);
     const f = fr.setup;
     switch (intent) {
       case "probe":
-        if (res.op === "teams") fr.league = res.league;
+        if (res.op === "teams") {
+          fr.league = res.league;
+          fr.teamCount = res.teams.length;
+        }
         else if (res.op === "error") this.franchiseDataOff(res.error);
         break;
       case "note":
@@ -801,10 +817,11 @@ export class App {
         if (f === null) break;
         if (res.op === "teams" && res.seed === f.seed) {
           fr.league = res.league;
+          fr.teamCount = res.teams.length;
           f.teams = [...res.teams];
           const kept = keepTeam(f.team, res.teams);
           f.team = kept.team;
-          if (kept.moved !== null) this.status = kept.moved;
+          if (kept.moved !== null && f.reseeded) this.status = kept.moved;
         } else if (res.op === "error" && !this.franchiseDataOff(res.error)) {
           console.error(`Couldn't make the league for seed ${f.seed}: ${JSON.stringify(res.error)}`);
           this.status = "Couldn't build the league. Try another seed.";
@@ -884,7 +901,7 @@ export class App {
   /** F3, with a fresh seed; the team opens on the last one coached in a franchise when the new league has it (F3). */
   private openFranchiseSetup(): void {
     const fr = this.fr;
-    const f: NewFranchise = { seed: randomSeed(), teams: null, team: fr.stored?.team ?? null, slot: "random", picks: null, building: false };
+    const f: NewFranchise = { seed: randomSeed(), teams: null, team: fr.stored?.team ?? null, slot: "random", picks: null, building: false, reseeded: false };
     fr.setup = f;
     this.openOverlay({ id: "franchiseNew", f });
     this.frSend({ op: "teams", seed: f.seed }, "setupTeams");
@@ -915,7 +932,7 @@ export class App {
   }
 
   private stepDraftSlot(f: NewFranchise, d: 1 | -1): void {
-    f.slot = stepSlot(f.slot, f.teams?.length ?? 0, d);
+    f.slot = stepSlot(f.slot, f.teams?.length ?? this.fr.teamCount ?? 0, d);
     f.picks = null;
     if (f.slot !== "random") this.frSend({ op: "slotPicks", slot: f.slot }, "slotPicks");
     this.render();
@@ -1375,10 +1392,13 @@ export class App {
 
   private persist(save: SaveData): void {
     if (!this.storage) return;
-    writeSave(save)
+    const at = new Date();
+    writeSave(save, at)
       .then(() => {
         const first = !this.hasSave;
         this.hasSave = true;
+        // FR2 within a session: the main menu's later-save rule reads this write, not the startup time.
+        this.fr.quickWrittenAt = at.toISOString();
         this.saveFailed = false;
         if (this.storageWarning !== null) {
           this.storageWarning = null;
@@ -1745,6 +1765,7 @@ export class App {
         if (top.id === "franchiseNew") {
           top.f.seed = randomSeed();
           top.f.teams = null;
+          top.f.reseeded = true;
           this.frSend({ op: "teams", seed: top.f.seed }, "setupTeams");
           this.render();
         }

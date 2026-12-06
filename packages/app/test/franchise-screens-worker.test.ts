@@ -104,3 +104,22 @@ describe("W1 and W4 over a season", () => {
     expect(peek).toMatchObject({ gameId: last.gameId, human: last.human, home: game?.home, away: game?.away, score: shown.score, period: shown.period, clock: shown.clock, started: true, regulation: data.game.engine.rules.game.regulationPeriods });
   });
 });
+
+describe("reply ids: the worker echoes a franchise request's id on its reply", () => {
+  it("with an id the reply carries it; without one it carries none", () => {
+    const sent: FromWorker[] = [];
+    const fs = new FranchiseSession(prepared, (m) => sent.push(structuredClone(m)));
+    fs.handle({ op: "slotPicks", slot: 3 }, 7);
+    fs.handle({ op: "seasonView" }, 8);
+    fs.handle({ op: "slotPicks", slot: 3 });
+    expect(sent.map((m) => (m.t === "franchise" ? [m.id, m.res.op] : [m.t]))).toEqual([
+      [7, "slotPicks"],
+      [8, "error"],
+      [undefined, "slotPicks"],
+    ]);
+    expect("id" in (sent[2] as object)).toBe(false);
+    for (const m of sent) expect(isFromWorker(m)).toBe(true);
+    expect(isToWorker({ t: "franchise", id: 3, req: { op: "peekUserGame" } })).toBe(true);
+    expect(isToWorker({ t: "franchise", id: "3", req: { op: "peekUserGame" } })).toBe(false);
+  });
+});

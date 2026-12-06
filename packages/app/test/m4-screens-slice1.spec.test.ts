@@ -214,10 +214,17 @@ function app(o: { storage?: boolean; textSize?: Settings["textSize"] } = {}) {
   const g = simGame(1, "away");
   const hh = appHarness({ matchup: g.matchup, human: g.human, ...(o.textSize === undefined ? {} : { settings: { textSize: o.textSize } }) });
   const sent: FranchiseRequest[] = [];
+  const ids: (number | undefined)[] = [];
   Object.assign(hh.app, {
     game: null,
     stack: [{ id: "title" }],
-    client: { send: (m: { t: string; req?: FranchiseRequest }) => (m.t === "franchise" && m.req !== undefined ? sent.push(m.req) : undefined) },
+    client: {
+      send: (m: { t: string; id?: number; req?: FranchiseRequest }) => {
+        if (m.t !== "franchise" || m.req === undefined) return;
+        sent.push(m.req);
+        ids.push(m.id);
+      },
+    },
     storage: o.storage ?? false,
     hasSave: false,
     checking: false,
@@ -232,7 +239,8 @@ function app(o: { storage?: boolean; textSize?: Settings["textSize"] } = {}) {
     hh.call("franchiseNote");
     return (hh.app as unknown as { frState: Record<string, unknown> }).frState;
   };
-  const reply = (res: FranchiseReply): void => hh.call("onWorker", { t: "franchise", res });
+  // The worker answers in the order asked and echoes each request's id: a reply carries the oldest unanswered one.
+  const reply = (res: FranchiseReply): void => hh.call("onWorker", { t: "franchise", id: ids.shift(), res });
   const top = (): Top => (hh.app["stack"] as Top[]).at(-1) as Top;
   const model = (): S.ScreenModel => hh.call<S.ScreenModel>("screenModel");
   const press = (key: string): void => hh.call("pick", key);

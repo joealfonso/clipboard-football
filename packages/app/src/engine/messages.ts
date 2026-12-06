@@ -112,7 +112,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "ranks":
       return isStr(v["playerId"]) && isInt(v["leagueSeed"]);
     case "franchise":
-      return isFranchiseRequest(v["req"]);
+      return (v["id"] === undefined || isInt(v["id"])) && isFranchiseRequest(v["req"]);
     default:
       return false;
   }
@@ -154,7 +154,7 @@ export function isFromWorker(v: unknown): v is FromWorker {
     case "simError":
       return isObj(v["error"]) && isStr(v["error"]["message"]);
     case "franchise":
-      return isObj(v["res"]) && isStr(v["res"]["op"]);
+      return (v["id"] === undefined || isInt(v["id"])) && isObj(v["res"]) && isStr(v["res"]["op"]);
     default:
       return false;
   }

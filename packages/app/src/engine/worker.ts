@@ -21,7 +21,7 @@ let franchise: FranchiseSession | null = null;
 const queue: ToWorker[] = [];
 
 function route(m: ToWorker): void {
-  if (m.t === "franchise") franchise?.handle(m.req);
+  if (m.t === "franchise") franchise?.handle(m.req, m.id);
   else session?.handle(m);
 }
 

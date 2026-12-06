@@ -2,7 +2,7 @@
 // screen models (pure), and the app's flow from the main menu's Franchise row to the draft-room
 // route, driven through the App's own handlers with the worker's replies fed in.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FranchiseTeam } from "@clipboard-football/shared";
 import type { FranchiseReply, FranchiseRequest, LeagueFacts } from "../src/engine/protocol";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../src/engine/playSettings";
@@ -161,14 +161,24 @@ describe("FR1 (slice 1): the new screens' choice and decision caps", () => {
 
 installFakeDom();
 
+// The quick save's write resolves at once here (no IndexedDB in Node): persist() then records its time.
+vi.mock("../src/ui/storage", async (orig) => ({ ...(await orig<typeof import("../src/ui/storage")>()), writeSave: () => Promise.resolve() }));
+
 function frontApp(o: { storage?: boolean } = {}) {
   const g = simGame(1, "away");
   const hh = appHarness({ matchup: g.matchup, human: g.human });
   const sent: FranchiseRequest[] = [];
+  const ids: (number | undefined)[] = [];
   Object.assign(hh.app, {
     game: null,
     stack: [{ id: "title" }],
-    client: { send: (m: { t: string; req?: FranchiseRequest }) => (m.t === "franchise" && m.req !== undefined ? sent.push(m.req) : undefined) },
+    client: {
+      send: (m: { t: string; id?: number; req?: FranchiseRequest }) => {
+        if (m.t !== "franchise" || m.req === undefined) return;
+        sent.push(m.req);
+        ids.push(m.id);
+      },
+    },
     storage: o.storage ?? false,
     hasSave: false,
     checking: false,
@@ -176,7 +186,8 @@ function frontApp(o: { storage?: boolean } = {}) {
     renderStatus: () => undefined,
     screenTrail: { open: () => undefined, close: () => 0 },
   });
-  const reply = (res: FranchiseReply): void => hh.call("onWorker", { t: "franchise", res });
+  // The worker answers in the order asked and echoes each request's id: a reply carries the oldest unanswered one.
+  const reply = (res: FranchiseReply): void => hh.call("onWorker", { t: "franchise", id: ids.shift(), res });
   const top = (): { id: string } & Record<string, unknown> => (hh.app["stack"] as ({ id: string } & Record<string, unknown>)[]).at(-1) as { id: string } & Record<string, unknown>;
   const model = (): S.ScreenModel => hh.call<S.ScreenModel>("screenModel");
   const press = (key: string): void => hh.call("pick", key);
@@ -273,5 +284,68 @@ describe("slice 1 flow: Franchise, setup, Start the draft, the draft-room route"
     (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "teams", seed: 1 }, "probe");
     a.reply({ op: "error", request: "teams", error: { code: "noFranchiseData", file: "data/franchise/league.json", message: "bad" } });
     expect(a.model().rows[2]).toMatchObject({ label: "Franchise", on: false, reason: "franchise data didn't load" });
+  });
+});
+
+describe("review fixes: FR2 across a quick-save write, reply ids, the draft position while a seed loads, the silent first fallback", () => {
+  it("FR2: a quick save written this session takes the highlight back from an older franchise", async () => {
+    const a = frontApp({ storage: true });
+    a.app["hasSave"] = true;
+    const fr = (a.app as unknown as { fr: Record<string, unknown> }).fr;
+    fr["record"] = { writtenAt: "2026-12-05T00:00:00.000Z", save: {} };
+    fr["stored"] = { seed: 1, phase: "draft", team: HERONS };
+    fr["quickWrittenAt"] = "2026-11-28T00:00:00.000Z";
+    const highlightRow = (): string | undefined => a.model().rows[S.openingHighlight(a.model(), (a.app as unknown as { laterSaveRow: () => "continue" | "franchise" | null }).laterSaveRow())]?.label;
+    expect(highlightRow()).toBe("Franchise");
+    (a.app as unknown as { persist: (s: unknown) => void }).persist({ seed: 1 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(highlightRow()).toBe("Continue");
+  });
+
+  it("a reply finds its own request by id: a sim error for one request leaves the others waiting; an unknown id changes nothing", () => {
+    const a = frontApp();
+    const ids: number[] = [];
+    (a.app as unknown as { client: { send: (m: { id?: number }) => void } }).client.send = (m) => ids.push(m.id as number);
+    const send = (req: FranchiseRequest, intent: string): void => (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend(req, intent);
+    send({ op: "teams", seed: 1 }, "probe");
+    send({ op: "load", save: {} }, "note");
+    expect(new Set(ids).size).toBe(2);
+    const onWorker = (m: unknown): void => (a.app as unknown as { onWorker: (m: unknown) => void }).onWorker(m);
+    Object.assign(a.app, { showSimError: () => undefined });
+    onWorker({ t: "simError", error: { name: "Error", message: "x", seed: null, playCount: null }, franchiseId: ids[1] });
+    onWorker({ t: "franchise", id: 999, res: { op: "error", request: "teams", error: { code: "noFranchiseData", file: "f", message: "m" } } });
+    expect(a.model().rows[2]?.on).toBe(true);
+    onWorker({ t: "franchise", id: ids[0], res: { op: "error", request: "teams", error: { code: "noFranchiseData", file: "f", message: "m" } } });
+    expect(a.model().rows[2]).toMatchObject({ on: false, reason: "franchise data didn't load" });
+  });
+
+  it("Left and Right while a new seed's teams load step through the known team count, not back to Random", () => {
+    const a = frontApp();
+    (a.app as unknown as { fr: { record: null } }).fr.record = null;
+    a.press("3");
+    const seed = (a.sent.at(-1) as { seed: number }).seed;
+    a.reply({ op: "teams", seed, teams: LEAGUE_TEAMS, league: LEAGUE });
+    a.press("2");
+    a.press("2");
+    const f = a.top()["f"] as { slot: unknown; teams: unknown };
+    expect(f.slot).toBe(2);
+    a.press("3");
+    expect(f.teams).toBeNull();
+    a.press("2");
+    expect(f.slot).toBe(3);
+  });
+
+  it("F3 row 1: on opening, a last-coached team missing from the league falls back to the first team silently", () => {
+    const a = frontApp();
+    const fr = (a.app as unknown as { fr: Record<string, unknown> }).fr;
+    fr["record"] = null;
+    fr["stored"] = { seed: 1, phase: "complete", team: team("T09", "Gone", "Ghosts") };
+    a.app["status"] = "";
+    a.press("3");
+    const seed = (a.sent.at(-1) as { seed: number }).seed;
+    a.reply({ op: "teams", seed, teams: LEAGUE_TEAMS, league: LEAGUE });
+    expect((a.top()["f"] as { team: FranchiseTeam }).team.nickname).toBe("Loons");
+    expect(a.app["status"]).toBe("");
   });
 });

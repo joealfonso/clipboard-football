@@ -76,6 +76,8 @@ type Failure = Extract<FranchiseReply, { op: "error" }>["error"];
 
 export class FranchiseSession {
   private state: FranchiseState | null = null;
+  /** The id of the request being handled, echoed on its reply (protocol ToWorker franchise). */
+  private replyId: number | undefined = undefined;
   private game: UserGame | null = null;
 
   constructor(
@@ -89,7 +91,7 @@ export class FranchiseSession {
   }
 
   private reply(res: FranchiseReply): void {
-    this.send({ t: "franchise", res });
+    this.send(this.replyId === undefined ? { t: "franchise", res } : { t: "franchise", id: this.replyId, res });
   }
 
   private fail(request: FranchiseOp, error: Failure): void {
@@ -190,13 +192,17 @@ export class FranchiseSession {
     });
   }
 
-  handle(req: FranchiseRequest): void {
+  handle(req: FranchiseRequest, id?: number): void {
+    this.replyId = id;
     try {
       this.dispatch(req);
     } catch (e) {
       const known = e instanceof GameRuleError || e instanceof GameLoopError || e instanceof EngineError;
       const err = e as Error;
-      this.send({ t: "simError", error: { name: known ? err.name : "Error", message: err.message ?? String(e), seed: this.game?.cur.setup.seed ?? null, playCount: this.game?.session.run?.state.playCount ?? null } });
+      const error = { name: known ? err.name : "Error", message: err.message ?? String(e), seed: this.game?.cur.setup.seed ?? null, playCount: this.game?.session.run?.state.playCount ?? null };
+      this.send(id === undefined ? { t: "simError", error } : { t: "simError", error, franchiseId: id });
+    } finally {
+      this.replyId = undefined;
     }
     // A game the state no longer holds in progress (handed in, simmed, abandoned, another franchise) is not resumed from memory.
     if (this.game !== null && this.state?.userGameInProgress?.gameId !== this.game.cur.gameId) this.game = null;

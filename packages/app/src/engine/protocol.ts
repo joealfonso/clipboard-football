@@ -116,7 +116,11 @@ export type ToWorker =
   | { readonly t: "box"; readonly tag?: BoxTag }
   | { readonly t: "ranks"; readonly playerId: string; readonly leagueSeed: number }
   /** Franchise mode (M4 milestone H): one request, answered with one `franchise` reply. */
-  | { readonly t: "franchise"; readonly req: FranchiseRequest };
+  /**
+   * `id`: the UI's number for this request, echoed on its reply (or on the sim error that replaces
+   * it), so each reply is matched to its request and nothing else. Absent: the reply carries none.
+   */
+  | { readonly t: "franchise"; readonly id?: number; readonly req: FranchiseRequest };
 
 // ---------------------------------------------------------------- Franchise mode (M4 milestone H)
 
@@ -298,5 +302,7 @@ export type FromWorker =
   | { readonly t: "savePeek"; readonly peek: SavePeek | null }
   | { readonly t: "box"; readonly box: BoxScore; readonly players: PlayerBoxScore; readonly tag?: BoxTag }
   | { readonly t: "ranks"; readonly playerId: string; readonly ranks: Readonly<Record<string, RatingRank>> }
-  | { readonly t: "simError"; readonly error: SimErrorInfo }
-  | { readonly t: "franchise"; readonly res: FranchiseReply };
+  /** `franchiseId`: set when the error answers a franchise request that carried an id (in place of its reply). */
+  | { readonly t: "simError"; readonly error: SimErrorInfo; readonly franchiseId?: number }
+  /** `id`: the request's, when it carried one. */
+  | { readonly t: "franchise"; readonly id?: number; readonly res: FranchiseReply };
