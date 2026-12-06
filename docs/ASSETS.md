@@ -7,7 +7,7 @@ AI use: write "none", or name the tool and say what it did.
 | asset | source | license | AI use | date | notes |
 |---|---|---|---|---|---|
 | `hud.sideGlyph` | Designed in-repo (DESIGN.md Marks, "Under the Lights"): the field's disc and X drawn as inline SVG by `sideGlyphSvg` in `packages/app/src/ui/marks.ts`, same geometry as `drawMark` in field.ts, team colors from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the drawing code from DESIGN.md; no generated image | 2026-11-27 | 24 px in the situation line, 14 px before each call in the calls line and the play rail. No shadow, no label. Waits on art-director ACCEPT (intake checklist 8). |
-| `scrub.button` glyph | Designed in-repo (DESIGN.md Layout, scrub bar): the play and pause glyphs drawn as inline SVG in `packages/app/src/ui/scrubbar.ts`, `chalk` (off: `chalkSoft`) from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the drawing code from the spec; no generated image | 2026-12-05 | In the 32 px scrub button under the calling-screen board. No shadow, no label. Waits on art-director ACCEPT (intake checklist 8). |
+| `scrub.button` glyph | Designed in-repo (DESIGN.md Layout, scrub bar): the play and pause glyphs drawn as inline SVG in `packages/app/src/ui/scrubbar.ts`, `chalk` (off: `chalkSoft`) from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the drawing code from the spec; no generated image | 2026-12-05 | In the 32 px scrub button under the calling-screen board. No shadow, no label. Waits on art-director ACCEPT (intake checklist 8). Phone form (replay mode): 16 px glyph in a 44 px button, play and pause as in DESIGN.md Layout, Phones (to be made with chunk 4 of docs/specs/m2-phone-layout.md). |
 
 ## Planned slots (not built)
 
@@ -50,7 +50,7 @@ Elite pip and matchup slots (added 2026-12-05, art-director; DESIGN.md Marks and
 
 The mockup image itself (docs/screens/2026-12-05-elite-pip-mockup.png) is a review screenshot, not a shipped asset.
 
-Phone slots (added 2026-12-05, art-director; DESIGN.md Layout, Phones and Art slots, docs/specs/m2-phone-layout.md; Joseph approved the spec on 2026-12-05). All to be made; nothing here is in the build. The play and pause glyphs of the phone replay panel are `scrub.button`'s, whose row arrives with PR #4 (the spec's "Waits on PR #4", item 11).
+Phone slots (added 2026-12-05, art-director; DESIGN.md Layout, Phones and Art slots, docs/specs/m2-phone-layout.md; Joseph approved the spec on 2026-12-05). All to be made; nothing here is in the build. The play and pause glyphs of the phone replay panel are `scrub.button`'s, in its phone form; see that row in the table above (added with PR #4; its phone note added 2026-12-06, the spec's "Waits on PR #4", item 11).
 
 | slot | added because | source | license | AI use | date |
 |---|---|---|---|---|---|

@@ -5,6 +5,8 @@ Source, Joseph's words: "have a timeline at the bottom after each play that you 
 
 Scope: a scrub bar under the calling screen's board that replays the play just run. No sim change, no timeline change, no save change. Out of scope: scrubbing any play before the last one, saving or sharing replays, replay on the play screen.
 
+Phones (added 2026-12-06, art-director): phones have no scrub bar. The same record, `followCamera`, markers, PS9 and PS17 drive a replay mode, specced in docs/specs/m2-phone-layout.md (Decision 8, Layout, "Replay mode"; chunk 4). The track takes `touch-action: pinch-zoom` in both forms, never `none` (that spec's PH18 and "Chunk 3 rulings" R7).
+
 ## Problem
 
 A play runs once, 1.8 to 14 s at 1x, and then the screen switches to calling. The core loop is call, watch, understand why, adjust (M2 design, Problem). Today the only way to look again is the board's whistle frame. That frame is still, and its camera keeps the line of scrimmage 70% down, so on a long gain the ball is often off the top of the board. A player who missed the moment the play turned (the break, the throw, where the pursuit came from) can't see it again.
@@ -186,6 +188,7 @@ Settled 2026-12-05 for this build: the defaults below, except 6 (no counter). Th
 1. **Should Replay work under reduced motion? Default: no.** The button stays visible but off, with the reason, and stepping works. The setting promises final frames only, but a replay you start yourself is arguably fine. Joseph's call.
 2. **Does the lead count the bar as a choice under the 7 cap? Default: no** (decision 8). If it does count, Defense Package goes to 8. The fallback would be keys only, with no button.
 3. **What about layouts with no board (1024x600 in state 1, text over 125%, one column)? Default: no scrubbing there for now.** The alternative is a `R` key that opens the full play-screen field for review. That is a new screen state.
+   Answered 2026-12-05 (Joseph, docs/specs/m2-phone-layout.md, Open question 4): yes. Desktop layouts with no board get the phone's replay mode, as a small follow-up after that spec's chunk 4.
 4. **Named beats on the track (handoff, throw, catch, kick, landing)? Default: not in this pass, but worth a follow-up.** `timeline()` would export its fact anchors with their kind. That is pure UI data with no sim change, and the most useful marker a coach could get.
 5. **Where should the track end? Default: at `total`.** That is exact parity with today's whistle frame. The cost is up to about 0.8 s of near-still track after a score.
 6. **Count engagements per game in the local playtest log?** Settled 2026-12-05: no. Not asked for, and it would change the log's shape.

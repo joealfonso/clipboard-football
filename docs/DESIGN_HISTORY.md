@@ -2,9 +2,53 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action
+
+Source: PR #4 (the play scrubber) merged into m2/playable, and the lead merged that into m2/phone-layout (2ba8567). The merge kept both branches' DESIGN.md text without rewriting rules. The lead also asked for two rulings for chunks 3 and 4 of docs/specs/m2-phone-layout.md. The full rulings are in the spec's "Chunk 3 rulings (2026-12-06)", R6 and R7. Nothing here adds a color, font, radius, shadow, motion token or gradient. Joseph has not seen these changes.
+
+### What changed and why
+
+1. **"Waits on PR #4", items 1 to 11, applied.** The phone spec's list from 2026-12-05 is done, and the spec marks it done.
+   - Principle 9 takes the approved replay sentence: the replay plays once, from the playhead (the set when it rests at the whistle), never loops, shows no moments, and any input that changes the screen stops it.
+   - The misfire guard's sentence now names "input never waits" in words. "One exception to the last" stopped pointing at it once the replay sentences sat between them.
+   - The board's height runs to 8 px above the scrub bar when it shows, else 12 px above the matchup strip.
+   - `scrub.button` and `scrub.track` gain their phone forms, and replay mode points at them.
+   - The legend reads in the listed order: scrub keys, the pip entry, then the touch-mode sentence.
+   - Motion's replay bullet says phones replay in replay mode.
+   - The art slots are on one line.
+   - The board, bar and strip item in Still open now waits on the strip's build, since PR #4 is in.
+   - docs/ASSETS.md: the `scrub.button` row gains its phone form note.
+   - Already done by the merge: the scrub bar's bullet sits between the board and the strip, and the stale "arrive with PR #4" art-slot note is gone.
+2. **The scrub track's `touch-action` (spec R7).** It is `pinch-zoom` on the track in both forms, never `none`. The Gestures bullet now states the rule for any control that takes a one-finger drag.
+   - Why: the spec's item 5 asked for `none` on the phone track. PH18's test forbids `none` in any rule, because pinch zoom of the page must stay (WCAG 1.4.4). `pinch-zoom` already gives a drag the one finger it needs, as the merged desktop track and chunk 2's call tiles show. `none` would only add the loss of a pinch.
+   - PH18 now says this in words, as its test already did.
+3. **The matchup strip on phones (spec R6).** This was open since 2026-12-05, and is now placed.
+   - Its rows always take the rail's wrapped form, at a fixed height.
+   - Stacked: it is fit step 1b, after the tracker line and before the why leaves the Last play line. Short: it is the side column's first fit step.
+   - Without the board, it gets the board's space after the Last play line, and only if it fits whole.
+   - In touch mode with no finger down, it shows "Hold a formation or play to see the matchup." and holds its space. A held tile's matchup shows on the next frame.
+   - Why: the why is the engine's own account of the last play and has no other place on a phone screen. The strip is the tallest block above the sheet, about 140 px by my estimate against a 134 px board minimum at 390. In touch mode it has something to show only under a finger.
+   - Why not show row 1's matchup at rest: touch mode draws no resting highlight, so it would describe a row nothing points at.
+   - Chunk 2 built no strip (it isn't built on any branch). With the strip hidden, every phone layout is exactly chunk 2's.
+   - Cost, by my estimate: at 390x660 it never shows beside the board. The phone playtest notes whether Joseph misses it.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- Status: "The parts of the phone replay mode that build on the play scrubber's text wait on PR #4 (the spec's "Waits on PR #4")."
+- Principles, 9: "Nothing loops on a game screen, nothing moves while you read a menu except a replay of the last play that you start yourself, which stops at the whistle, every moment can be skipped and has a still version, and input never waits. One exception to the last: on a phone, ..."
+- Layout, Calling screen, board: "Height: what is left down to 12 px above the matchup strip."
+- Layout, Calling screen, legend: "In touch mode its key hints hide; the pip entry below stays, because it is a key to a glyph, not a key hint." (It sat before the pip entry; it now follows it.)
+- Layout, Phones, Matchup strip: "Where it falls in the stacked fit steps, and what it shows in touch mode with no finger down, are Still open."
+- Layout, Phones, Replay mode: "The track, the playhead and the play or pause button take their look from `scrub.track` and `scrub.button`, which arrive with PR #4 (docs/specs/m2-phone-layout.md, "Waits on PR #4")."
+- Art slots: "- `calling.board`, `scrub.button`, `scrub.track`" and "- `scrub.prevMarker`, `scrub.stepBack`, `scrub.stepForward`, `scrub.nextMarker` (phone replay mode's glyphs)", as two lines.
+- Still open, Phones: "The matchup strip on phones: where it falls in the stacked fit steps (by my estimate, at 390x660 the strip's 98 px and a 19-yard board can't both fit in state 1 without hiding the Last play line), and what it shows in touch mode with no finger down. It must yield before the board does, because the field never leaves. Designer, before chunk 2 builds."
+- Still open, Code checks: "The board, the scrub bar and the matchup strip together on the first screen of a call (AC 19 with PR #4 merged)."
+
+Added to, not replaced: the status paragraph, `scrub.button` and `scrub.track` (phone forms, `touch-action`), Motion's replay bullet, Layout, Phones (Gestures).
 
 ## 2026-12-06, art-director: phone chunk 2 build rulings
 
@@ -80,6 +124,8 @@ Source: the "DESIGN.md delta" in docs/specs/m2-phone-layout.md, items 1 to 16, w
 13. Still open gains: the phone screenshot checks (the 5.75 floor, the bug at 320, the moment word and nickname at 320), the Android large-font floor, the matchup strip's place in the phone fit steps and its touch-mode resting content, the pip's meaning on a phone with no legend, the haptics and tap-twice playtest questions, `app.icon`, and the board, scrub bar and strip together at 1280x720 (my estimate puts the state-1 board under 180 px there).
 
 Not done yet: the parts of delta 11 that build on the scrubber's DESIGN.md text (Principle 9's replay exception, `scrub.button` and `scrub.track` and their phone forms, the scrub bar's place in the calling screen and the legend). They wait on PR #4; the list is in the phone spec, "Waits on PR #4".
+
+Items 1 to 11 of "Waits on PR #4" applied on 2026-12-06, when PR #4 merged into this branch (2ba8567); see "2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action".
 
 ### Moved from DESIGN.md on 2026-12-05 (phones), word for word
 
