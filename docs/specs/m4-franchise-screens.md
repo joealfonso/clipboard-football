@@ -858,7 +858,7 @@ Not applied. Each is for art-director to accept, change or reject. Nothing here 
 - **Live region (polite).** Your turn: "Pick 71. You're on the clock. 12 picks since your last. Targets taken: D. Hale." After your pick: "You drafted Jalen Smith, wide receiver, 84." Sort and Position changes: "Wide receivers, sorted by speed, 212 available." The Picks in feed is not announced pick by pick; the digest covers it. Trade answers and week progress ("All 16 games are final.") are announced.
 - **Targets.** Every pointer target is at least 24 by 24 px (WCAG 2.2 AA): table lines 32 px tall and full width, tabs 28 px tall and at least 28 wide, legend buttons 32 px, tracker rows 28 px.
 - **Text.** The smallest text is 13 px, used for headings, the ticker and slot numbers; every sentence is 15 px or larger. All sizes scale with `--text-scale`; layouts at 125, 150 and 200% are given per screen.
-- **Contrast.** Only token pairs DESIGN.md already checks: `chalk` and `chalkSoft` on stage, sheet and overlay; `chalk` on `color.select`; text on team blocks in the outline color with the inset ring. The 1 px `chalkSoft` pip outline on the stage is 8.61 or better. No new figure is introduced.
+- **Contrast.** Only token pairs DESIGN.md already checks: `chalk` and `chalkSoft` on stage, sheet and overlay; `chalk` on `color.select`; text on team blocks in the outline color with the inset ring. The 1 px `chalkSoft` pip outline on the stage is 9.09 or better. No new figure is introduced.
 - **Timing.** Nothing times out. The draft waits on the player. The reveal is skippable, pausable and absent with reduced motion.
 - **Keyboard and pointer** each complete every flow alone.
 
