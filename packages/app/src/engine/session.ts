@@ -25,6 +25,7 @@ import {
   type LeagueTeam,
   type Session as EngineSession,
 } from "@clipboard-football/sim";
+import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, RatingRanks, Team } from "./types";
 
@@ -36,17 +37,9 @@ export const DEFAULT_LEAGUE_SEED = 2026;
  */
 export const SAVE_SCHEMA_VERSION = 6;
 
-/**
- * M2 F (lead's call): the playable game runs with standout plays, a centered designed layer that
- * F1 checked against the calibrated baseline (which has them off; data/engine/standouts.json).
- */
-export const PLAY_STANDOUTS = true;
-
-/**
- * M2 G (Joseph, 2026-11-14): the playable game plays close calls, challenges and reviews; the
- * calibrated baseline does not (data/game/challenge-policy.json enabled false). The save records it.
- */
-export const PLAY_CLOSE_CALLS = true;
+// The playable game's standout plays and close calls (M2 F and G) live in playSettings.ts, so the
+// UI thread can pass the same two settings to a new franchise without importing this worker file.
+export { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 
 /** Everything that rebuilds a game: plain JSON for IndexedDB. */
 export interface SaveData {

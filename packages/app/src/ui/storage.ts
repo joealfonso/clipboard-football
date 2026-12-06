@@ -114,8 +114,26 @@ export async function readSave(): Promise<unknown> {
   return tx("readonly", (s) => s.get(KEY));
 }
 
-export async function writeSave(save: unknown): Promise<void> {
+export async function writeSave(save: unknown, now: Date = new Date()): Promise<void> {
   await tx("readwrite", (s) => s.put(save, KEY));
+  // When it was written, beside the save (not in it: the save format is unchanged), so the main
+  // menu opens on whichever of this and the franchise was written last (franchise screens F1, FR2).
+  try {
+    localStorage.setItem(QUICK_WRITTEN_KEY, now.toISOString());
+  } catch {
+    // Without the time the quick save counts as the older one; nothing else reads it.
+  }
+}
+
+const QUICK_WRITTEN_KEY = "clipboard-football.saveWrittenAt";
+
+/** When the quick game's save was last written (ISO), or null when this browser never stored the time. */
+export function quickSaveWrittenAt(): string | null {
+  try {
+    return localStorage.getItem(QUICK_WRITTEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export async function deleteSave(): Promise<void> {

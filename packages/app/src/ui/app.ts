@@ -3,12 +3,13 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { PlayResult, Position, TeamPool } from "@clipboard-football/shared";
+import type { FranchiseTeam, PlayResult, Position, TeamPool } from "@clipboard-football/shared";
 import type { BoxScore, TeamBox } from "@clipboard-football/sim";
 import type { SaveData } from "../engine/session";
+import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
 import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
-import type { FromWorker, Matchup, OpenDrive, SavePeek, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
+import type { FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
@@ -34,6 +35,14 @@ import {
   cardScreen,
   continueNote,
   controlsScreen,
+  franchiseEntryScreen,
+  franchiseReplaceScreen,
+  franchiseRouteScreen,
+  franchiseSaveErrorScreen,
+  franchiseSeedLine,
+  newFranchiseScreen,
+  pickTeamScreen,
+  type DraftSlotChoice,
   detailsScreen,
   endScreen,
   halftimeScreen,
@@ -53,7 +62,38 @@ import {
   type ScreenRow,
   type Unit,
 } from "./screens";
-import { DEFAULT_SETTINGS, bumpLog, deleteSave, loadSettings, readSave, saveSettings, setSaveAside, storageAvailable, writeSave, type Settings } from "./storage";
+import {
+  DEFAULT_SETTINGS,
+  bumpLog,
+  deleteSave,
+  loadSettings,
+  quickSaveWrittenAt,
+  readFranchiseSave,
+  readSave,
+  saveSettings,
+  setSaveAside,
+  storageAvailable,
+  writeFranchiseSave,
+  writeSave,
+  type FranchiseRecord,
+  type Settings,
+} from "./storage";
+import {
+  divisionGroups,
+  fullFranchiseNote,
+  jumpToLetter,
+  keepTeam,
+  laterSave,
+  readStoredFranchise,
+  replaceBody,
+  setupLines,
+  shortFranchiseNote,
+  stepSlot,
+  teamLine,
+  teamSlot,
+  type FranchiseNoteFacts,
+  type StoredFranchise,
+} from "./franchiseMenu";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
   callsLine,
@@ -95,7 +135,7 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
 import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro } from "./intro";
-import { BUG_MOTION, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, type TeamInk } from "./tokens";
+import { BUG_MOTION, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
@@ -105,7 +145,9 @@ import { MENU_LAYOUT, menuLayout, menuScene, PEEK_WAIT_MS, PEEK_TEAMS_ONLY, spla
 import type { SplashCall } from "./splashSim";
 
 /** Menu-mode screens with rows only: the frame is at most 640 px wide (main menu spec). */
-const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "controls", "saveError", "simError"]);
+const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
+/** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
+const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
 const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last save that was written.";
 
@@ -128,7 +170,55 @@ type Overlay =
   | { readonly id: "halftime"; readonly done: () => void }
   | { readonly id: "end" }
   | { readonly id: "saveError"; readonly reason: "older" | "damaged" }
-  | { readonly id: "simError"; readonly info: SimErrorInfo };
+  | { readonly id: "simError"; readonly info: SimErrorInfo }
+  // Franchise mode, slice 1 (docs/specs/m4-franchise-screens.md F2 to F4) and the route slice 2 builds on.
+  | { readonly id: "franchise" }
+  | { readonly id: "franchiseReplace" }
+  | { readonly id: "franchiseSaveError"; readonly reason: "unknownVersion" | "damaged"; readonly message: string }
+  | { readonly id: "franchiseNew"; readonly f: NewFranchise }
+  | { readonly id: "franchiseTeam"; readonly f: NewFranchise; sel: number }
+  | { readonly id: "franchiseRoute"; readonly phase: "draft" | "season" };
+
+/** F3's choices while it is open: nothing is saved until Start the draft. */
+interface NewFranchise {
+  seed: number;
+  /** The league's teams for `seed` (the worker's teams reply), null while asked. */
+  teams: FranchiseTeam[] | null;
+  team: FranchiseTeam | null;
+  slot: DraftSlotChoice;
+  /** The slotPicks reply for `slot` (W3), null while asked or for Random. */
+  picks: readonly number[] | null;
+  /** create was sent and hasn't answered. */
+  building: boolean;
+}
+
+/**
+ * Which franchise request a reply answers. The worker answers every franchise request with exactly
+ * one reply, in order, so the intents queue in the order sent (a sim error clears them).
+ */
+type FrIntent = "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave";
+
+/** What the main menu and the franchise front door know about the stored franchise. */
+interface FranchiseFront {
+  /** The stored record: undefined until the save check resolves, null with none. */
+  record: FranchiseRecord | null | undefined;
+  stored: StoredFranchise | null;
+  /** The quick game's save time (storage.quickSaveWrittenAt), for the opening highlight. */
+  quickWrittenAt: string | null;
+  /** The phase the worker's `opened` gave, and the replies read for the full note (F1). */
+  phase: StoredFranchise["phase"] | null;
+  facts: FranchiseNoteFacts;
+  /** The stored franchise didn't load (loadError): F2 shows the save error. */
+  loadError: { readonly reason: "unknownVersion" | "damaged"; readonly message: string } | null;
+  /** Franchise data failed to load: the main menu's row is off with this reason. */
+  off: string | null;
+  /** The last `opened` carried warnings: the hub (slice 3) says so once. */
+  warnings: boolean;
+  intents: FrIntent[];
+  league: LeagueFacts | null;
+  /** F3 while it is open. */
+  setup: NewFranchise | null;
+}
 
 interface GameView {
   readonly matchup: Matchup;
@@ -449,7 +539,10 @@ export class App {
         this.hasSave = save !== undefined;
         // The main menu's Continue note and field: ask the worker what the save holds.
         if (save !== undefined) this.askPeek(save);
+        // The Franchise row's note (franchise screens F1): the stored record, then the worker's view of it.
+        await this.checkFranchise();
       }
+      if (!ok) this.fr.record = null;
       this.checking = false;
       this.render();
     });
@@ -541,6 +634,8 @@ export class App {
         for (const s of m.ui.catalog.screens) if (s.id === "offense.pass") for (const c of s.choices) this.labels[c.id] = `${c.label} pass`;
         this.loading = null;
         this.stack = [{ id: "title" }];
+        // Whether franchise data loaded (the Franchise row is off if not), and the league facts (W2).
+        this.frSend({ op: "teams", seed: this.leagueSeed }, "probe");
         // A save peek asked before the data loaded is answered now; the menu waits for it at most 1 s.
         if (this.peek === undefined) this.armPeekWait();
         this.render();
@@ -595,9 +690,235 @@ export class App {
         this.render();
         return;
       case "simError":
+        // A sim error answers a franchise request in place of its reply: nothing waits on the rest.
+        this.fr.intents = [];
+        if (this.fr.setup !== null) this.fr.setup.building = false;
         this.showSimError(m.error);
         return;
+      case "franchise":
+        this.onFranchise(m.res);
+        return;
     }
+  }
+
+  // ------------------------------------------------------------ franchise mode (slice 1: F1 to F4)
+
+  /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
+  private get fr(): FranchiseFront {
+    const self = this as unknown as { frState?: FranchiseFront };
+    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: [], league: null, setup: null };
+    return self.frState;
+  }
+
+  /** Sends one franchise request and notes what its reply is for. */
+  private frSend(req: FranchiseRequest, intent: FrIntent): void {
+    this.fr.intents.push(intent);
+    this.client.send({ t: "franchise", req });
+  }
+
+  /** Reads the stored franchise and asks the worker for its full status (F1); the short form shows meanwhile. */
+  private async checkFranchise(): Promise<void> {
+    const fr = this.fr;
+    fr.quickWrittenAt = quickSaveWrittenAt();
+    const rec = await readFranchiseSave().catch(() => undefined);
+    fr.record = rec ?? null;
+    fr.stored = rec === undefined ? null : readStoredFranchise(rec.save);
+    fr.phase = null;
+    fr.facts = {};
+    fr.loadError = null;
+    if (rec !== undefined) this.frSend({ op: "load", save: rec.save }, "note");
+  }
+
+  /** The replies F1's full note reads after a franchise opens in `phase`. */
+  private askNoteFacts(phase: StoredFranchise["phase"]): void {
+    const fr = this.fr;
+    fr.phase = phase;
+    fr.facts = {};
+    if (phase === "draft") this.frSend({ op: "draftView" }, "noteDraft");
+    if (phase === "regularSeason" || phase === "playoffs") this.frSend({ op: "seasonView" }, "noteSeason");
+    if (phase === "regularSeason") this.frSend({ op: "standings" }, "noteStandings");
+    if (phase === "playoffs") this.frSend({ op: "bracket" }, "noteBracket");
+  }
+
+  /** The Franchise row's note: the full form once the worker answered, else the short form from the record. */
+  private franchiseNote(): string | undefined {
+    const fr = this.fr;
+    if (fr.stored === null) return undefined;
+    return fr.phase === null ? shortFranchiseNote(fr.stored) : fullFranchiseNote(fr.stored, fr.phase, fr.facts);
+  }
+
+  private franchiseRow(): { checking?: boolean; note?: string; off?: string } {
+    const fr = this.fr;
+    if (fr.off !== null) return { off: fr.off };
+    if (this.checking) return { checking: true };
+    const note = this.franchiseNote();
+    return note === undefined ? {} : { note };
+  }
+
+  /** Which save the main menu opens on (FR2): the one written later. */
+  private laterSaveRow(): "continue" | "franchise" | null {
+    const fr = this.fr;
+    const rec = fr.record;
+    return laterSave(this.hasSave ? (fr.quickWrittenAt ?? "") : null, rec === null || rec === undefined ? null : rec.writtenAt);
+  }
+
+  private franchiseDataOff(error: Extract<FranchiseReply, { op: "error" }>["error"]): boolean {
+    if (error.code !== "noFranchiseData") return false;
+    this.fr.off = "franchise data didn't load";
+    console.error(`Franchise data failed to load: ${error.file}: ${error.message}`);
+    return true;
+  }
+
+  private onFranchise(res: FranchiseReply): void {
+    const fr = this.fr;
+    const intent = fr.intents.shift();
+    const f = fr.setup;
+    switch (intent) {
+      case "probe":
+        if (res.op === "teams") fr.league = res.league;
+        else if (res.op === "error") this.franchiseDataOff(res.error);
+        break;
+      case "note":
+        if (res.op === "opened") {
+          fr.warnings = res.warnings.length > 0;
+          this.askNoteFacts(res.phase);
+        } else if (res.op === "loadError") fr.loadError = { reason: res.reason, message: res.message };
+        else if (res.op === "error") this.franchiseDataOff(res.error);
+        break;
+      case "noteDraft":
+        if (res.op === "draft") fr.facts = { ...fr.facts, draft: res.view };
+        break;
+      case "noteSeason":
+        if (res.op === "season") fr.facts = { ...fr.facts, season: res.view };
+        break;
+      case "noteStandings":
+        if (res.op === "standings") fr.facts = { ...fr.facts, standings: res.standings };
+        break;
+      case "noteBracket":
+        if (res.op === "bracket") fr.facts = { ...fr.facts, bracket: res.bracket };
+        break;
+      case "setupTeams":
+        if (f === null) break;
+        if (res.op === "teams" && res.seed === f.seed) {
+          fr.league = res.league;
+          f.teams = [...res.teams];
+          const kept = keepTeam(f.team, res.teams);
+          f.team = kept.team;
+          if (kept.moved !== null) this.status = kept.moved;
+        } else if (res.op === "error" && !this.franchiseDataOff(res.error)) {
+          console.error(`Couldn't make the league for seed ${f.seed}: ${JSON.stringify(res.error)}`);
+          this.status = "Couldn't build the league. Try another seed.";
+        }
+        break;
+      case "slotPicks":
+        if (f !== null && res.op === "slotPicks" && res.slot === f.slot) f.picks = res.picks;
+        break;
+      case "continue":
+        if (res.op === "opened") {
+          fr.warnings = res.warnings.length > 0;
+          this.askNoteFacts(res.phase);
+          this.openFranchiseRoute(res.phase);
+          return;
+        }
+        if (res.op === "loadError") {
+          fr.loadError = { reason: res.reason, message: res.message };
+          this.stack = [{ id: "title" }, { id: "franchiseSaveError", reason: res.reason, message: res.message }];
+          this.highlight = 0;
+        } else if (res.op === "error" && !this.franchiseDataOff(res.error)) this.status = "The franchise couldn't be opened.";
+        break;
+      case "create":
+        if (f === null) break;
+        if (res.op === "opened") {
+          // Saved at once, before the draft room opens (F3): the worker hands the state over to store.
+          this.frSend({ op: "save" }, "createSave");
+          return;
+        }
+        f.building = false;
+        if (res.op === "error" && !this.franchiseDataOff(res.error)) {
+          console.error(`Couldn't build the league: seed ${f.seed}, ${res.error.code}`, res.error);
+          this.status = "Couldn't build the league. Try another seed.";
+        }
+        break;
+      case "createSave":
+        if (res.op === "saved") {
+          if (f !== null) f.building = false;
+          fr.setup = null;
+          this.storeFranchise(res.save);
+          this.askNoteFacts(res.save.phase);
+          this.openFranchiseRoute(res.save.phase);
+          return;
+        }
+        if (f !== null) f.building = false;
+        break;
+      case undefined:
+        break;
+    }
+    this.render();
+  }
+
+  /** Keeps the franchise the worker handed over, in IndexedDB when storage works and in memory for this page either way. */
+  private storeFranchise(save: unknown): void {
+    const fr = this.fr;
+    const now = new Date();
+    fr.record = { writtenAt: now.toISOString(), save };
+    fr.stored = readStoredFranchise(save);
+    fr.loadError = null;
+    if (!this.storage) return;
+    writeFranchiseSave(save, now).catch(() => {
+      this.status = "Couldn't save the franchise in this browser window.";
+      this.renderStatus();
+    });
+  }
+
+  /**
+   * Where Continue and Start the draft land (slice 1 ends here): the draft-room route for a draft,
+   * the season route otherwise. Slice 2 puts the draft room behind the first, slice 3 the hub behind the second.
+   */
+  private openFranchiseRoute(phase: StoredFranchise["phase"]): void {
+    this.stack = [{ id: "title" }, { id: "franchiseRoute", phase: phase === "draft" ? "draft" : "season" }];
+    this.highlight = 0;
+    this.autoHighlight = false;
+    this.render();
+  }
+
+  /** F3, with a fresh seed; the team opens on the last one coached in a franchise when the new league has it (F3). */
+  private openFranchiseSetup(): void {
+    const fr = this.fr;
+    const f: NewFranchise = { seed: randomSeed(), teams: null, team: fr.stored?.team ?? null, slot: "random", picks: null, building: false };
+    fr.setup = f;
+    this.openOverlay({ id: "franchiseNew", f });
+    this.frSend({ op: "teams", seed: f.seed }, "setupTeams");
+  }
+
+  /** F3's keys beyond its rows: Left and Right step the draft position while its row is highlighted. F4's list keys. True when handled. */
+  private franchiseKey(e: KeyboardEvent): boolean {
+    const top = this.top();
+    const k = e.key;
+    if (top?.id === "franchiseNew" && (k === "ArrowLeft" || k === "ArrowRight")) {
+      if (this.screenModel()?.rows[this.highlight]?.action !== "draftSlot") return false;
+      this.stepDraftSlot(top.f, k === "ArrowRight" ? 1 : -1);
+      e.preventDefault();
+      return true;
+    }
+    if (top?.id !== "franchiseTeam") return false;
+    const n = top.f.teams?.length ?? 0;
+    if (n === 0) return false;
+    const page = 8;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + page : k === "PageUp" ? top.sel - page : k === "Home" ? 0 : k === "End" ? n - 1 : /^[a-z]$/i.test(k) ? jumpToLetter(top.f.teams ?? [], top.sel, k) : null;
+    if (to === null) return false;
+    top.sel = Math.max(0, Math.min(n - 1, to));
+    this.highlight = 0;
+    this.revealPending = true;
+    e.preventDefault();
+    this.render();
+    return true;
+  }
+
+  private stepDraftSlot(f: NewFranchise, d: 1 | -1): void {
+    f.slot = stepSlot(f.slot, f.teams?.length ?? 0, d);
+    f.picks = null;
+    if (f.slot !== "random") this.frSend({ op: "slotPicks", slot: f.slot }, "slotPicks");
+    this.render();
   }
 
   private showSimError(info: SimErrorInfo): void {
@@ -1108,6 +1429,8 @@ export class App {
       e.preventDefault();
       return;
     }
+    // Franchise setup and team list keys (F3, F4), before the game's letter keys (M, L, D, T).
+    if (this.game === null && this.franchiseKey(e)) return;
     // Q2: the focused game log scrolls natively (a line, a screen, Home newest, End oldest).
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k) && this.top()?.id === "box" && this.root.panel.querySelector(".game-log") === document.activeElement) return;
     if (k === "m" || k === "M") {
@@ -1188,7 +1511,7 @@ export class App {
       this.render();
       e.preventDefault();
       return;
-    } else if (k === "Enter") key = this.top()?.id === "roster" ? "Enter" : (list[this.highlight]?.key ?? null);
+    } else if (k === "Enter") key = this.top()?.id === "roster" || this.top()?.id === "franchiseTeam" ? "Enter" : (list[this.highlight]?.key ?? null);
     if (key === null) return;
     e.preventDefault();
     // A key that picks can move the highlight on the same screen (a number with no row sends it to
@@ -1380,6 +1703,68 @@ export class App {
         return;
       case "settings":
         this.openOverlay({ id: "settings" });
+        return;
+      case "franchise": {
+        // F1: with no franchise the row opens the setup directly; with one, the entry screen (F2),
+        // or the save error when the stored franchise didn't load. Never a new franchise in one key (FR3).
+        const fr = this.fr;
+        if (this.checking) {
+          this.status = "Still checking for a saved franchise.";
+          this.renderStatus();
+          return;
+        }
+        if (fr.record === null || fr.record === undefined) return this.openFranchiseSetup();
+        if (fr.loadError !== null) return this.openOverlay({ id: "franchiseSaveError", reason: fr.loadError.reason, message: fr.loadError.message });
+        this.openOverlay({ id: "franchise" });
+        return;
+      }
+      case "franchiseContinue": {
+        const rec = this.fr.record;
+        if (rec === null || rec === undefined) return;
+        this.frSend({ op: "load", save: rec.save }, "continue");
+        return;
+      }
+      case "franchiseReplace":
+        this.openOverlay({ id: "franchiseReplace" });
+        // F2c opens on Esc Back (FR3).
+        this.highlight = Math.max(0, (this.screenModel()?.rows.length ?? 1) - 1);
+        this.render();
+        return;
+      case "franchiseNew":
+        // From F2c or the save error: the confirm leaves the stack, Esc on the setup goes back past it.
+        if (top.id === "franchiseReplace" || top.id === "franchiseSaveError") this.stack.pop();
+        this.openFranchiseSetup();
+        return;
+      case "franchiseTeam":
+        if (top.id === "franchiseNew" && top.f.teams !== null) this.openOverlay({ id: "franchiseTeam", f: top.f, sel: Math.max(0, top.f.teams.findIndex((t) => t.id === top.f.team?.id)) });
+        return;
+      case "draftSlot":
+        if (top.id === "franchiseNew") this.stepDraftSlot(top.f, 1);
+        return;
+      case "franchiseSeed":
+        if (top.id === "franchiseNew") {
+          top.f.seed = randomSeed();
+          top.f.teams = null;
+          this.frSend({ op: "teams", seed: top.f.seed }, "setupTeams");
+          this.render();
+        }
+        return;
+      case "startDraft":
+        if (top.id === "franchiseNew" && top.f.team !== null && !top.f.building) {
+          const f = top.f;
+          const team = top.f.team;
+          f.building = true;
+          // The app's quick-play settings, as session.ts plays them (F3).
+          this.frSend({ op: "create", seed: f.seed, userTeam: team.id, draftSlot: f.slot, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }, "create");
+          this.render();
+        }
+        return;
+      case "chooseTeam":
+        if (top.id === "franchiseTeam") {
+          const t = top.f.teams?.[top.sel];
+          if (t !== undefined) top.f.team = t;
+          this.back();
+        }
         return;
       case "start":
         this.client.send({ t: "newGame", leagueSeed: this.leagueSeed, seed: this.seed, human: this.human });
@@ -1952,7 +2337,7 @@ export class App {
     if (top === undefined) return null;
     switch (top.id) {
       case "title":
-        return titleScreen({ hasSave: this.hasSave, storage: this.storage, checking: this.checking, ...this.continueNote() });
+        return titleScreen({ hasSave: this.hasSave, storage: this.storage, checking: this.checking, ...this.continueNote(), franchise: this.franchiseRow() });
       case "pregame":
         return pregameScreen();
       case "roster":
@@ -1981,6 +2366,32 @@ export class App {
         return saveErrorScreen(top.reason);
       case "simError":
         return simErrorScreen();
+      case "franchise": {
+        const st = this.fr.stored;
+        return franchiseEntryScreen({ ...(this.franchiseNote() === undefined ? {} : { note: this.franchiseNote() as string }), nickname: st?.team.nickname ?? "current", seed: st?.seed ?? 0 });
+      }
+      case "franchiseReplace": {
+        const st = this.fr.stored;
+        const nick = st?.team.nickname ?? "current";
+        return franchiseReplaceScreen({ nickname: nick, body: replaceBody(this.franchiseNote() ?? "", nick) });
+      }
+      case "franchiseSaveError":
+        return franchiseSaveErrorScreen(top.reason);
+      case "franchiseNew": {
+        const t = top.f.team;
+        return newFranchiseScreen({
+          team: t === null ? null : teamLine(t, this.fr.league),
+          ...(t === null ? {} : { swatch: teamInk(teamSlot(t.id)).fill }),
+          slot: top.f.slot,
+          seed: top.f.seed,
+          ready: top.f.teams !== null && t !== null,
+          building: top.f.building,
+        });
+      }
+      case "franchiseTeam":
+        return pickTeamScreen({ empty: (top.f.teams?.length ?? 0) === 0 });
+      case "franchiseRoute":
+        return franchiseRouteScreen({ phase: top.phase });
       case "game":
         return null;
     }
@@ -2065,7 +2476,7 @@ export class App {
   /** Menu mode (no game): the screen fills #main-menu; no top bar, no field, no frame loop. */
   private renderMenu(): void {
     const top = this.top();
-    if (top?.id === "title" && this.autoHighlight) this.highlight = openingHighlight(this.screenModel() as ScreenModel);
+    if (top?.id === "title" && this.autoHighlight) this.highlight = openingHighlight(this.screenModel() as ScreenModel, this.laterSaveRow());
     const menu = this.root.menu;
     this.captureHighlight();
     const frame = this.menuFrame();
@@ -2235,7 +2646,9 @@ export class App {
     const el = box.querySelector<HTMLElement>(".status");
     // In menu mode the storage line shows once, in the main menu's body (main menu spec decision 11).
     const warning = uiMode(this.game) === "menu" ? "" : (this.storageWarning ?? "");
-    if (el !== null) el.textContent = [this.working ? "Working..." : "", this.status === "" ? this.offReason() : this.status, warning].filter((x) => x !== "").join(" ");
+    const top = this.top();
+    const working = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : "Working...";
+    if (el !== null) el.textContent = [this.working ? working : "", this.status === "" ? this.offReason() : this.status, warning].filter((x) => x !== "").join(" ");
     // Settings: what the highlighted row changes (decision 7).
     const desc = box.querySelector<HTMLElement>(".setting-desc");
     if (desc !== null) desc.textContent = SETTINGS_DESCRIPTION[this.screenModel()?.rows[this.highlight]?.action ?? ""] ?? "";
@@ -2243,6 +2656,13 @@ export class App {
 
   /** Lines under a screen's rows: on Settings, the highlighted row's description and the not-stored line. */
   private afterRows(top: Overlay): HTMLElement[] {
+    if (top.id === "franchise") return [h("p", { class: "soft mono seeds" }, franchiseSeedLine(this.fr.stored?.seed ?? 0))];
+    if (top.id === "franchiseNew") {
+      const f = top.f;
+      const league = this.fr.league;
+      if (league === null || f.teams === null) return [];
+      return setupLines({ teams: f.teams.length, league, slot: f.slot, picks: f.picks }).map((l) => h("p", { class: "soft" }, l));
+    }
     if (top.id !== "settings") return [];
     return [h("p", { class: "setting-desc soft" }), this.settingsStored ? null : h("p", { class: "soft" }, SETTINGS_NOT_STORED)].filter((x): x is HTMLElement => x !== null);
   }
@@ -2472,7 +2892,7 @@ export class App {
     el.replaceChildren(...parts, keys);
   }
 
-  private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string; swatches?: ScreenRow["swatches"] }, i: number, onClick: () => void): HTMLElement {
+  private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string; swatches?: ScreenRow["swatches"]; swatch?: string }, i: number, onClick: () => void): HTMLElement {
     const keyText = r.key === "Esc" ? "Esc" : r.key === "Space" ? "Space" : r.key === "Left" ? "←" : r.key === "Right" ? "→" : r.key;
     const bug = r.note !== undefined && r.swatches !== undefined;
     const b = h(
@@ -2482,7 +2902,7 @@ export class App {
       { class: `row${r.on ? "" : " off"}${i === this.highlight ? " hl" : ""}`, type: "button", "data-i": String(i), "data-key": r.key, "aria-disabled": r.on ? undefined : "true", "aria-label": r.option === EARLIER_CALL ? `${r.key}, ${r.label}${r.on ? "" : ` (${r.reason ?? "not now"})`}` : bug ? `${r.label}, ${r.note ?? ""}` : undefined },
       h("span", { class: "key" }, keyText),
       h("span", { class: "label" }, r.label),
-      r.note === undefined ? null : r.swatches === undefined ? h("span", { class: "note" }, `(${r.note})`) : bugNote(r.note, r.swatches),
+      r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : h("span", { class: "note" }, `(${r.note})`),
       r.on ? null : h("span", { class: "reason" }, `(${r.reason ?? "not now"})`),
     );
     const pr = this.pressed;
@@ -2661,7 +3081,7 @@ export class App {
    * A menu's rows, with its travelling highlight (placeHighlights). `menu`: the game menu these rows
    * show, so a pick or Back that just opened it plays the menu change entrance.
    */
-  private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"] }[], menu: MenuState | null = null): HTMLElement {
+  private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"]; swatch?: string }[], menu: MenuState | null = null): HTMLElement {
     const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     list.forEach((r, i) => {
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)));
@@ -3418,6 +3838,15 @@ export class App {
         ];
       case "saveError":
         return [h("p", {}, top.reason === "older" ? "This save is from an older version and can't be resumed." : "This save is damaged and can't be resumed.")];
+      case "franchiseSaveError":
+        return [h("p", {}, top.reason === "unknownVersion" ? "This franchise was saved by another version and can't be continued." : "This franchise save is damaged and can't be continued.")];
+      case "franchiseNew":
+        return this.storage ? [] : [h("p", {}, FRANCHISE_STORAGE_BLOCKED)];
+      case "franchiseTeam":
+        return this.pickTeamBody(top);
+      case "franchiseReplace":
+      case "franchiseRoute":
+        return (this.screenModel()?.body ?? []).map((l) => h("p", {}, l));
       case "simError":
         return [h("p", {}, `Seed ${top.info.seed ?? "unknown"}, play ${top.info.playCount ?? "unknown"}.`), h("p", { class: "soft mono" }, `${top.info.name}: ${top.info.message}`)];
       default:
@@ -3437,6 +3866,41 @@ export class App {
     const teams = this.faceoffTeams(m);
     const rows = UNITS.map((u) => ({ label: u, away: this.unitAverage(m.away.pool, u), home: this.unitAverage(m.home.pool, u) }));
     return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill })];
+  }
+
+  /**
+   * F4: the 32 teams in one table, grouped under their division headings in league order (swatch,
+   * place and nickname, never truncated), and on the stage the highlighted team as a flat team block
+   * with its three division rivals by name. The block hides at 150% text and above.
+   */
+  private pickTeamBody(top: Extract<Overlay, { id: "franchiseTeam" }>): HTMLElement[] {
+    const teams = top.f.teams ?? [];
+    if (teams.length === 0) return [h("p", { class: "soft" }, "Loading the league...")];
+    const league = this.fr.league;
+    const table = h("table", { class: "roster team-list", "aria-label": "Teams by division" });
+    let i = 0;
+    for (const g of divisionGroups(teams, league)) {
+      table.append(h("tr", { class: "group" }, h("th", { colspan: "2", scope: "colgroup" }, g.heading)));
+      for (const t of g.teams) {
+        const idx = i++;
+        const fill = teamInk(teamSlot(t.id)).fill;
+        const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${t.place} ${t.nickname}`));
+        tr.addEventListener("click", () => {
+          top.sel = idx;
+          this.pick("Enter");
+        });
+        table.append(tr);
+      }
+    }
+    const t = teams[top.sel];
+    if (t === undefined || this.settings.textSize >= 150) return [h("div", { class: "team-pick" }, table)];
+    const ink = teamInk(teamSlot(t.id));
+    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
+    block.style.setProperty("--team-fill", ink.fill);
+    block.style.color = ink.ring;
+    const rivals = teams.filter((x) => x.id !== t.id && x.conference === t.conference && x.division === t.division);
+    const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${r.place} ${r.nickname}`)));
+    return [h("div", { class: "team-pick" }, table, aside)];
   }
 
   private rosterBody(top: Extract<Overlay, { id: "roster" }>): HTMLElement[] {

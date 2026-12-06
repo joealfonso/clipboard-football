@@ -1844,11 +1844,12 @@ describe("MB19: under a turn every mark's shadow still falls 2 px down the scree
 // ================================================================= MB20 and Decision 16: the rows and the other screens
 
 describe("MB20, Decision 16: the rows behave as built; other menu screens show no field", () => {
-  it("MB20: four rows, 1 Quick play, 2 Continue, 3 Settings, 4 Controls; highlight on Continue with a save; the storage line once under the tagline when storage is blocked", { timeout: 120_000 }, () => {
+  // Five rows since docs/specs/m4-franchise-screens.md F1 added 3 Franchise.
+  it("MB20: five rows, 1 Quick play, 2 Continue, 3 Franchise, 4 Settings, 5 Controls; highlight on Continue with a save; the storage line once under the tagline when storage is blocked", { timeout: 120_000 }, () => {
     const m = menuApp({ hasSave: true });
     m.call("onWorker", { t: "savePeek", peek: PEEK });
     const rows = rowButtons(m.frame());
-    expect(rows.map((b) => b.attrs.get("data-key"))).toEqual(["1", "2", "3", "4"]);
+    expect(rows.map((b) => b.attrs.get("data-key"))).toEqual(["1", "2", "3", "4", "5"]);
     expect(rows[0]?.textContent).toContain("Quick play");
     expect(rows[0]?.textContent).toContain("replaces your saved game");
     expect(rows[1]?.has("hl")).toBe(true);

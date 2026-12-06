@@ -151,7 +151,8 @@ describe("a click picks on the overlay screens (title, settings)", () => {
   it("Quick play and Settings act on one click", () => {
     const t = titleScreen({ hasSave: true, storage: true });
     expect(clickScreen(t, "1")).toMatchObject({ t: "act", row: { action: "newGame" } });
-    expect(clickScreen(t, "3")).toMatchObject({ t: "act", row: { action: "settings" } });
+    // Settings is row 4 since the main menu gained Franchise as row 3 (docs/specs/m4-franchise-screens.md F1).
+    expect(clickScreen(t, "4")).toMatchObject({ t: "act", row: { action: "settings" } });
     const s = settingsScreen({ textSize: 100, reducedMotion: "system", markLabels: "involved" });
     const first = s.rows[0];
     expect(clickScreen(s, first?.key as string)).toEqual({ t: "act", row: first });
