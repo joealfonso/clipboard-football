@@ -59,23 +59,28 @@ import {
   catalogLabels,
   clockText,
   eventLine,
-  requestEventLine,
+  eventLineRefs,
+  requestEventLineRefs,
   continueText,
   other,
   penaltyChoiceText,
-  penaltyText,
+  penaltyTextRefs,
   periodText,
+  plainText,
+  playResultRefs,
   playResultText,
-  playText,
-  resultHead,
+  playTextRefs,
+  resultHeadRefs,
   reasonText,
   resultLine,
   sideText,
   situationText,
   tempoText,
+  textSegs,
   yardLineText,
   type CallPart,
   type PlayerText,
+  type RefText,
   type TextCtx,
 } from "./text";
 import { timeline, type Timeline, type TimelineCtx } from "./timeline";
@@ -134,8 +139,8 @@ interface GameView {
   lastPlay: PlayEvent | null;
   /** The live region's result line (with where things stand). */
   result: string;
-  /** The Last play card's result line (U2): the result without the "Your ball, ..." tail. */
-  cardResult: string;
+  /** The Last play card's result line (U2): the result without the "Your ball, ..." tail, its team references marked (text.teamChip). */
+  cardResult: RefText;
   /** Q1: the auto-advanced plays just before the last play (at most 2), for "Before that:". */
   before: PlayEvent[];
   /** Q1: the auto-advanced plays since the last decision the player saw. */
@@ -145,7 +150,8 @@ interface GameView {
   /** The request in view is the first after resuming a save (Q1 never skips it). */
   firstAfterResume?: boolean;
   calls: string;
-  eventLines: string[];
+  /** The Last play card's event lines, team references marked (text.teamChip); the live region reads them through plainText. */
+  eventLines: RefText[];
   why: string | null;
   save: SaveData | null;
   /** Possession of the frame on the field, for the flip at the next dead ball. */
@@ -591,7 +597,7 @@ export class App {
 
   private textCtx(g: GameView): TextCtx {
     const players = new Map<string, PlayerText>();
-    for (const t of [g.matchup.home, g.matchup.away]) for (const p of t.pool.players) players.set(p.id, { name: p.name, number: p.number });
+    for (const team of ["home", "away"] as const) for (const p of g.matchup[team].pool.players) players.set(p.id, { name: p.name, number: p.number, team });
     return {
       human: g.human,
       teams: { home: g.matchup.home, away: g.matchup.away },
@@ -697,7 +703,7 @@ export class App {
     } else {
       let prev = before;
       let runoff = 0;
-      let pre: string[] = [];
+      let pre: RefText[] = [];
       // The drive line waits for the step's drive: the plays in between would show the old one.
       if (m.events.some((e) => e.t === "play")) g.drive = null;
       for (const ev of m.events) {
@@ -705,12 +711,12 @@ export class App {
         const ctx = this.textCtx(g);
         if (ev.t === "runoff") {
           runoff += ev.seconds;
-          pre.push(eventLine(ev, ctx) ?? "");
+          pre.push(eventLineRefs(ev, ctx) ?? "");
           continue;
         }
         if (ev.t === "timeout") {
           // Timeouts come before the snap of their dead ball; they show with that play.
-          pre.push(eventLine(ev, ctx) ?? "");
+          pre.push(eventLineRefs(ev, ctx) ?? "");
           continue;
         }
         if (ev.t === "play") {
@@ -740,7 +746,7 @@ export class App {
           this.render();
           continue;
         }
-        const line = eventLine(ev, ctx);
+        const line = eventLineRefs(ev, ctx);
         if (line !== null) g.eventLines.push(line);
         // moment.periodEnd: the end of the 1st and 3rd quarters (the half and the game have their own screens).
         if (ev.t === "endPeriod" && this.ui !== null && ev.period < this.ui.rules.game.regulationPeriods && ev.period % this.ui.rules.game.periodsPerHalf !== 0) {
@@ -766,7 +772,7 @@ export class App {
     // the two-minute warning. A human defense is asked after the run-off, so it shows before the snap.
     if (m.request !== null && m.request.events.length > 0) {
       const ctx = this.textCtx(g);
-      const lines = m.request.events.map((e) => requestEventLine(e, ctx));
+      const lines = m.request.events.map((e) => requestEventLineRefs(e, ctx));
       g.eventLines = [...g.eventLines, ...lines.filter((l) => !g.eventLines.includes(l))];
       g.runoffShown = m.request.events.reduce((a, e) => a + (e.t === "runoff" ? e.seconds : 0), 0);
     }
@@ -895,7 +901,7 @@ export class App {
     const ctx = this.textCtx(g);
     g.lastPlay = ev;
     g.result = resultLine(ev, ctx);
-    g.cardResult = playResultText(ev, ctx);
+    g.cardResult = playResultRefs(ev, ctx);
     g.calls = callsLine(ev, ctx);
     g.why = whyHeadline(ev.play, ev.standout);
     if (g.why === null) console.warn(`No explanation for play ${ev.after.period}:${ev.before.clock} (seed ${g.matchup.seed}, event ${g.events.length - 1}).`);
@@ -903,7 +909,7 @@ export class App {
   }
 
   private announce(g: GameView): void {
-    this.root.live.textContent = [g.result, g.calls, ...g.eventLines, g.why ?? "No explanation for this play."].filter((x) => x !== "").join(" ");
+    this.root.live.textContent = [g.result, g.calls, ...g.eventLines.map(plainText), g.why ?? "No explanation for this play."].filter((x) => x !== "").join(" ");
   }
 
   /** The bug shows this committed play's state from now on (the banner's sub line, or the play's commit). */
@@ -1006,14 +1012,16 @@ export class App {
     const ev: PlayEvent = { t: "play", before, offense: req.offenseCall, defense: req.defenseCall, play: req.play, penalty: null, runoffTimeout: false, after: before };
     g.eventLines = [];
     const ctx = this.textCtx(g);
-    const flag = penaltyText(ev, ctx);
-    const result = `${playText(ev, ctx).replace(/^./, (c) => c.toUpperCase())}.${flag === "" ? "" : ` ${flag}`}`;
+    const flag = penaltyTextRefs(ev, ctx);
+    // Marked for the card's chips. A leading mark has no case and a player reference starts with "#", so the words are unchanged.
+    const marked = `${playTextRefs(ev, ctx).replace(/^./, (c) => c.toUpperCase())}.${flag === "" ? "" : ` ${flag}`}`;
+    const result = plainText(marked);
     const why = whyHeadline(ev.play);
     await this.animate(g, ev, 0, g.state, false);
     g.shownPending = key;
     g.lastPlay = ev;
     g.result = result;
-    g.cardResult = result;
+    g.cardResult = marked;
     g.before = [];
     g.calls = callsLine(ev, ctx);
     g.why = why;
@@ -2717,15 +2725,17 @@ export class App {
     if (ev === null || g.cardResult === "") return h("div", { class: "report" }, label, h("p", { class: "result soft" }, "No plays yet."));
     const ctx = this.textCtx(g);
     // The label and the D hint share one line, so the compact card is the result's first sentence plus one line.
-    if (compact) return h("div", { class: "report compact-card" }, h("div", { class: "compact-head" }, label, hint), h("p", { class: "result" }, resultHead(ev, ctx)));
-    const before = g.before.length === 0 ? [] : [h("p", { class: "before-label" }, "Before that:"), ...g.before.map((b) => h("p", { class: "event before" }, playResultText(b, ctx))), h("p", { class: "key-hints" }, keyHint("L", "Game log"))];
+    // text.teamChip: each player and nickname the text builders marked sits on its team's chip.
+    const inks = this.inks(g.matchup);
+    if (compact) return h("div", { class: "report compact-card" }, h("div", { class: "compact-head" }, label, hint), h("p", { class: "result" }, ...teamChips(resultHeadRefs(ev, ctx), inks)));
+    const before = g.before.length === 0 ? [] : [h("p", { class: "before-label" }, "Before that:"), ...g.before.map((b) => h("p", { class: "event before" }, ...teamChips(playResultRefs(b, ctx), inks))), h("p", { class: "key-hints" }, keyHint("L", "Game log"))];
     return h(
       "div",
       { class: "report" },
       label,
-      h("p", { class: "result" }, g.cardResult),
+      h("p", { class: "result" }, ...teamChips(g.cardResult, inks)),
       hint,
-      ...g.eventLines.map((l) => h("p", { class: "event" }, l)),
+      ...g.eventLines.map((l) => h("p", { class: "event" }, ...teamChips(l, inks))),
       ...before,
     );
   }
@@ -3417,6 +3427,22 @@ function sideGlyph(mark: "O" | "X", ink: TeamInk, px: number): HTMLElement {
 /** The calls line's parts (hud.callsLine): each team's call led by that team's side glyph at 14 px. */
 function callParts(parts: readonly CallPart[], inks: { readonly away: TeamInk; readonly home: TeamInk }): Node[] {
   return parts.flatMap((p, i) => [...(i > 0 ? [document.createTextNode(" ")] : []), h("span", { class: "call" }, sideGlyph(p.mark, inks[p.team], SIDE_GLYPH.calls), p.text)]);
+}
+
+/**
+ * A Last play line with its references on chips (DESIGN.md Report text, text.teamChip): each
+ * reference's words on its team's flat slot fill, in the slot's outline color, with the tier's
+ * inset ring. The words are unchanged, so the line reads the same; the chip adds no role or label.
+ */
+function teamChips(t: RefText, inks: { readonly away: TeamInk; readonly home: TeamInk }): (HTMLElement | string)[] {
+  return textSegs(t).map((s) => {
+    if (s.team === undefined) return s.text;
+    const ink = inks[s.team];
+    const el = h("span", { class: darkTier(ink.fill) ? "team-chip dark" : "team-chip" }, s.text);
+    el.style.background = ink.fill;
+    el.style.color = ink.ring;
+    return el;
+  });
 }
 
 /** A player card's header band: the team fill with its outline color for text, or plain without a team. The name comes first, in the DOM too, so screen readers read it first. */

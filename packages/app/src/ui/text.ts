@@ -14,6 +14,8 @@ export interface TeamText {
 export interface PlayerText {
   readonly name: string;
   readonly number: number;
+  /** The team whose pool he is in, for his chip on the Last play card (text.teamChip). Absent: his name is plain text. */
+  readonly team?: Team;
 }
 
 /** What the text needs to name things. */
@@ -78,6 +80,55 @@ export function sideText(s: Snapshot, human: Team): string {
   return s.possession === human ? "You're on offense" : "You're on defense";
 }
 
+/**
+ * A piece of a Last play line (DESIGN.md Report text, text.teamChip): words, or one reference to a
+ * team (a player in its pool, or its nickname), which the card sets on that team's chip.
+ */
+export interface TextSeg {
+  readonly text: string;
+  readonly team?: Team;
+}
+
+/**
+ * Text with its references marked. Each builder below wraps a player or a nickname it inserts from
+ * team data in private-use characters as it writes the sentence, so a reference is never a word
+ * found later in the finished text. `plainText` drops the marks (the words every other place
+ * shows, byte for byte); `textSegs` splits on them for the chips.
+ */
+export type RefText = string;
+
+const OPEN: Readonly<Record<Team, string>> = { home: "\uE000", away: "\uE001" };
+const CLOSE = "\uE002";
+const MARK = /[\uE000-\uE002]/g;
+const MARKED_REF = /([\uE000\uE001])([^\uE000-\uE002]*)\uE002/g;
+
+function refTo(team: Team, text: string): RefText {
+  return `${OPEN[team]}${text}${CLOSE}`;
+}
+
+/** A team's nickname as a reference. */
+function nick(team: Team, ctx: TextCtx): RefText {
+  return refTo(team, ctx.teams[team].nickname);
+}
+
+/** The words of a marked text, with no marks. */
+export function plainText(t: RefText): string {
+  return t.replace(MARK, "");
+}
+
+/** A marked text in pieces: words, and each reference with its team. A plain string is one piece. */
+export function textSegs(t: RefText): TextSeg[] {
+  const out: TextSeg[] = [];
+  let at = 0;
+  for (const m of t.matchAll(MARKED_REF)) {
+    if (m.index > at) out.push({ text: plainText(t.slice(at, m.index)) });
+    out.push({ text: m[2] ?? "", team: m[1] === OPEN.home ? "home" : "away" });
+    at = m.index + m[0].length;
+  }
+  if (at < t.length) out.push({ text: plainText(t.slice(at)) });
+  return out;
+}
+
 /** Ids playerRef couldn't find, each warned about once (U2 States: role left out, one console warning per id). */
 const unknownIds = new Set<string>();
 
@@ -96,6 +147,13 @@ export function playerRef(id: string | undefined, ctx: TextCtx): string | undefi
   const last = parts.slice(1).join(" ") || p.name;
   const first = parts.length > 1 ? `${(parts[0] ?? "").charAt(0)}. ` : "";
   return `#${p.number} ${first}${last}`;
+}
+
+/** playerRef as a reference to his team; plain when his pool's team is unknown. */
+function playerRefOf(id: string | undefined, ctx: TextCtx): RefText | undefined {
+  const r = playerRef(id, ctx);
+  const team = id === undefined ? undefined : ctx.players.get(id)?.team;
+  return r === undefined || team === undefined ? r : refTo(team, r);
 }
 
 function yardsPhrase(y: number): string {
@@ -138,13 +196,18 @@ function fieldSpot(play: PlayEvent["play"]): number | null {
  * sentence, never guessed (M2 design H2).
  */
 export function playText(ev: PlayEvent, ctx: TextCtx): string {
+  return plainText(playTextRefs(ev, ctx));
+}
+
+/** playText with its references marked. */
+export function playTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
   const { play, before, after } = ev;
   const off = before.possession;
   const def = other(off);
   const lost = "end" in play && play.end !== undefined && play.end.possession === "defense";
   const d = readDetail(play);
   const parts = d.participants ?? {};
-  const P = (role: keyof typeof parts): string | undefined => (role === "foulers" ? undefined : playerRef(parts[role] as string | undefined, ctx));
+  const P = (role: keyof typeof parts): string | undefined => (role === "foulers" ? undefined : playerRefOf(parts[role] as string | undefined, ctx));
   const at = (spot: number): string => yardLineText(spot, off, ctx.human);
   const tackled = (): string => {
     const t = P("tackler");
@@ -155,7 +218,7 @@ export function playText(ev: PlayEvent, ctx: TextCtx): string {
     if (!fumbled) return base;
     const forcer = P("fumbleForcer");
     const rec = P("fumbleRecoverer");
-    const team = ctx.teams[lost ? def : off].nickname;
+    const team = nick(lost ? def : off, ctx);
     return `${base}, fumble${forcer === undefined ? "" : ` forced by ${forcer}`}, recovered by ${rec === undefined ? `the ${team}` : `${rec} (${team})`}`;
   };
   const y = (): string => yardsPhrase(gainOf(ev));
@@ -240,7 +303,7 @@ export function playText(ev: PlayEvent, ctx: TextCtx): string {
       const head = `${play.kind === "onsideKick" ? "Onside kick" : "Kickoff"}${k === undefined ? "" : ` by ${k}`}`;
       const cls = d.class ?? ("outcome" in play ? play.outcome : "");
       const spot = fieldSpot(play);
-      const recoveredBy = (team: Team): string => `recovered by the ${ctx.teams[team].nickname}`;
+      const recoveredBy = (team: Team): string => `recovered by the ${nick(team, ctx)}`;
       if (play.kind === "onsideKick" || cls.startsWith("onside")) {
         if (cls === "onsideOutOfBounds" || ("outcome" in play && play.outcome === "outOfBounds")) return `${head}, out of bounds`;
         if (after.phase !== "scrimmage") return head;
@@ -282,12 +345,12 @@ function foulTeam(ev: PlayEvent, by: "offense" | "defense"): Team {
 }
 
 /** "holding on #74 B. Smith (Cranes) and ...": each foul, its fouler named when the engine named him, else the team. */
-function foulsPhrase(ev: PlayEvent, ctx: TextCtx): string {
+function foulsPhrase(ev: PlayEvent, ctx: TextCtx): RefText {
   const foulers = readDetail(ev.play).participants?.foulers ?? [];
   return (ev.play.fouls ?? [])
     .map((f, i) => {
-      const team = ctx.teams[foulTeam(ev, f.by)].nickname;
-      const who = playerRef(foulers[i], ctx);
+      const team = nick(foulTeam(ev, f.by), ctx);
+      const who = playerRefOf(foulers[i], ctx);
       return `${(ctx.labels[f.penalty] ?? f.penalty).toLowerCase()} on ${who === undefined ? `the ${team}` : `${who} (${team})`}`;
     })
     .join(" and ");
@@ -295,6 +358,11 @@ function foulsPhrase(ev: PlayEvent, ctx: TextCtx): string {
 
 /** "Flag: holding on #74 B. Smith (Lanterns), accepted." The fouler when the engine named him, else the team. */
 export function penaltyText(ev: PlayEvent, ctx: TextCtx): string {
+  return plainText(penaltyTextRefs(ev, ctx));
+}
+
+/** penaltyText with its references marked. */
+export function penaltyTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
   const fouls = ev.play.fouls ?? [];
   if (fouls.length === 0) return "";
   const names = foulsPhrase(ev, ctx);
@@ -322,7 +390,12 @@ export function nextText(after: Snapshot, ctx: TextCtx): string {
 
 /** The result's first sentence: what physically happened, "Standout: " first on a standout (the compact Last play card, U1). */
 export function resultHead(ev: PlayEvent, ctx: TextCtx): string {
-  const head = cap(playText(ev, ctx)) + ".";
+  return plainText(resultHeadRefs(ev, ctx));
+}
+
+/** resultHead with its references marked. A leading mark has no case and a player reference starts with "#", so `cap` leaves the words as they were. */
+export function resultHeadRefs(ev: PlayEvent, ctx: TextCtx): RefText {
+  const head = cap(playTextRefs(ev, ctx)) + ".";
   // M2 F (code review): the loop's final standout, never a candidate a flag took away.
   return (ev.standout ?? readDetail(ev.play).standout) === undefined ? head : `Standout: ${head}`;
 }
@@ -332,22 +405,27 @@ export function resultHead(ev: PlayEvent, ctx: TextCtx): string {
  * The Last play card and the game log show this; the plate already says the next situation.
  */
 export function playResultText(ev: PlayEvent, ctx: TextCtx): string {
+  return plainText(playResultRefs(ev, ctx));
+}
+
+/** playResultText with its references marked (the Last play card's result and "Before that:" lines). */
+export function playResultRefs(ev: PlayEvent, ctx: TextCtx): RefText {
   const { before, after, play } = ev;
   const off = before.possession;
   const def = other(off);
-  const out: string[] = [resultHead(ev, ctx)];
+  const out: RefText[] = [resultHeadRefs(ev, ctx)];
   const gOff = after.score[off] - before.score[off];
   const gDef = after.score[def] - before.score[def];
   if (play.kind !== "extraPoint" && play.kind !== "twoPoint" && play.kind !== "fieldGoal") {
     if (gOff >= 6) out.push("Touchdown.");
-    if (gDef >= 6) out.push(`Touchdown, ${ctx.teams[def].nickname}.`);
+    if (gDef >= 6) out.push(`Touchdown, ${nick(def, ctx)}.`);
     if (gDef === 2 && after.safetyKick) out.push("Safety.");
   }
   // A score the physical play reached that a penalty took away.
   const reached = "end" in play && play.end !== undefined && play.end.possession === "offense" && play.end.spot >= 100 && before.phase === "scrimmage";
   if (reached && gOff < 6) out.push("The touchdown doesn't count.");
   // A no-play's sentence is already its flag.
-  const p = play.kind === "noPlay" ? "" : penaltyText(ev, ctx);
+  const p = play.kind === "noPlay" ? "" : penaltyTextRefs(ev, ctx);
   if (p !== "") out.push(p);
   return out.join(" ");
 }
@@ -397,9 +475,15 @@ export function callsLine(ev: PlayEvent, ctx: TextCtx): string {
 
 /** Lines for loop events that need no key; null for play events. */
 export function eventLine(ev: GameEvent, ctx: TextCtx): string | null {
+  const line = eventLineRefs(ev, ctx);
+  return line === null ? null : plainText(line);
+}
+
+/** eventLine with its references marked. */
+export function eventLineRefs(ev: GameEvent, ctx: TextCtx): RefText | null {
   switch (ev.t) {
     case "timeout":
-      return `Timeout, ${ctx.teams[ev.team].nickname} (${ev.left} left).`;
+      return `Timeout, ${nick(ev.team, ctx)} (${ev.left} left).`;
     case "runoff":
       return `Clock ran ${ev.seconds} s before the snap.`;
     case "twoMinuteWarning":
@@ -407,10 +491,10 @@ export function eventLine(ev: GameEvent, ctx: TextCtx): string | null {
     case "endPeriod":
       return ev.period < ctx.regulationPeriods ? `End of the ${periodText(ev.period, ctx.regulationPeriods)} quarter.` : ev.period === ctx.regulationPeriods ? "End of regulation." : "End of overtime.";
     case "toss":
-      return `${ev.period > ctx.regulationPeriods ? "Overtime coin toss" : "Coin toss"}: the ${ctx.teams[ev.winner].nickname} win and choose to ${ev.choice}. The ${ctx.teams[ev.receiver].nickname} receive.`;
+      return `${ev.period > ctx.regulationPeriods ? "Overtime coin toss" : "Coin toss"}: the ${nick(ev.winner, ctx)} win and choose to ${ev.choice}. The ${nick(ev.receiver, ctx)} receive.`;
     case "review": {
       // M2 G: "They throw the challenge flag" (design: an event line with no key), then the verdict.
-      const who = ev.by === "booth" ? "Under review by the replay official" : ev.by === ctx.human ? "You throw the challenge flag" : `The ${ctx.teams[ev.by].nickname} throw the challenge flag`;
+      const who = ev.by === "booth" ? "Under review by the replay official" : ev.by === ctx.human ? "You throw the challenge flag" : `The ${nick(ev.by, ctx)} throw the challenge flag`;
       return `${who}. Ruling ${ev.verdict === "reversed" ? "reversed" : "stands"}.${ev.timeoutCharged ? " The challenge cost a timeout." : ""}`;
     }
     case "play":
@@ -421,11 +505,16 @@ export function eventLine(ev: GameEvent, ctx: TextCtx): string | null {
 
 /** Lines for the events a request says happened before it in this dead ball. */
 export function requestEventLine(ev: RequestEvent, ctx: TextCtx): string {
+  return plainText(requestEventLineRefs(ev, ctx));
+}
+
+/** requestEventLine with its references marked. */
+export function requestEventLineRefs(ev: RequestEvent, ctx: TextCtx): RefText {
   switch (ev.t) {
     case "runoff":
       return `Clock ran ${ev.seconds} s before the snap.`;
     case "timeout":
-      return `Timeout, ${ctx.teams[ev.team].nickname} (${ev.left} left).`;
+      return `Timeout, ${nick(ev.team, ctx)} (${ev.left} left).`;
     case "twoMinuteWarning":
       return "Two-minute warning.";
     case "endPeriod":

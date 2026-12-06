@@ -6,6 +6,10 @@ Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (202
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
+## 2026-12-05, Joseph: "color code the names and references if they have team relationships"
+
+His words: "color code the names and references if they have team relationships", about the Last play card on the calling screen. The example headline, all plain chalk text at the time: "Standout: #5 M. Ashgrove to #48 A. Sedgewick for 22. Touchdown." He chose the team chip: each player and team reference on a flat block in that team's fill, text in the slot's outline color, with the tier's inset ring, like the score bug's name plates. Not taken: colored text, because dark-tier fills fail contrast as text on the dark stage and DESIGN.md puts team color only in flat solid blocks; and side glyphs beside each name. The rule is DESIGN.md Report text, `text.teamChip`. He has not seen a built chip.
+
 ## 2026-11-29, Joseph: "the plain black landing screen is really poor"
 
 His words, as the designer recorded them: "the plain black landing screen is really poor. take inspiration from other games and create something nice". He was shown three mockups and picked direction C, "From the Booth" (docs/screens/2026-11-28-menu-direction-c.jpg; the screen before it, docs/screens/2026-11-28-menu-before.jpg). That pick is the approval for the amendment below. He has seen the mockup, not the spec's details or a built screen. Two questions are with him and still open in docs/specs/m2-main-menu-booth.md: Open 1 (on a first visit, the neutral field or the matchup Quick play will start) and Open 2 (what to drop if the save peek is slow). The rules below are written for the neutral default. His playtest of the built screen is MB22 in the spec.

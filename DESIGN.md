@@ -183,6 +183,7 @@ Dark surfaces:
 - Selected row or card (`color.select` over the level under it), everything on it in `chalk`: 9.9 on a sheet, 8.61 on an overlay, 13.66 on the stage (flat). The gold bar against that fill: 7.32, 6.37 and 10.10 (flat). Selected key hint: `ink` on gold 9.95 (carried).
 - Score box: `chalk` on `color.scoreBox` 17.9. The `signal` possession glyph on it 13.22.
 - Name plate (flat team fill): name and timeout bars in the slot's outline color, 5.06 or better (red and cobalt lowest, the "fill vs outline" column, carried). Spent timeout bars are the outline color at 0.30 on purpose: they should read as gone. The count is in the DOM for screen readers.
+- Team chip in text (`text.teamChip`): the name in the slot's outline color on the flat team fill, 5.06 or better (red and cobalt lowest, the "fill vs outline" column, carried), which clears 4.5 on the 15 px event lines as well as the 24 px result line. Under simulation the lowest is 4.28 (red, deuteranopia; Colorblind simulation, "Lowest fill vs ring"), the figure the player card's 15 px header line already carries. Its edge against the stage is the inset ring below, black the worst case at 6.89 (flat). The sentence is printed in full, so the chip is never the only team cue.
 - Team chip, swatch, plate and block edges: black (1.10 on a sheet) and purple, red and cobalt (2.61 to 2.77) fall under 3:1 on the dark, so every team block next to a dark surface has a 1 px inset ring. Dark-tier fills: rgba(255, 255, 255, 0.55). Light-tier fills: rgba(255, 255, 255, 0.35). Black, the worst case, keeps 4.67 against an overlay, 5.36 against a sheet, 6.89 against the stage (flat) and 7.10 against a score box. The team name is always beside or on the block, so color is never the only team cue.
 - Bug game and down segments (`color.surface`): `chalk` 13.49, `chalkSoft` 7.07, the `signal` clock under 2:00 9.98. The "Under 2:00" tag (`signal` text on gold at 0.16 over the stage) 9.25 (flat).
 - First-down flash in the bug: `ink` on `signal` 9.95 (carried).
@@ -515,6 +516,17 @@ A row is a line in a list, not a box. At most seven per screen.
 - Calls line (`hud.callsLine`): `type.note`, `chalk`. Each team's call led by that team's side glyph at 14 px: a disc before the offense's call, an X before the defense's, in that team's colors. "You: Shotgun, Short pass. They: Nickel Cover 1 Blitz."
 - Why line (`hud.whyLine`): `type.body`, `chalk`. Only factors the engine used. Stays until the next snap.
 - Order on the calling screen: result, calls, why (docs/specs/m2-calling-screen-pass.md, U2).
+- Team chip in text (`text.teamChip`): on the Last play card, each player and team reference sits on a small flat block in that team's color, the way the bug's name plate carries a name. Job: which side each name is on, at a glance, without matching jersey numbers to a roster.
+  - A reference is a span the text builder inserted from a team's data, never a word found by searching the finished text. Two kinds: a player ("#5 M. Ashgrove") found in one of the two teams' pools, in that player's team's color, not the color of the team with the ball (a penalty on a defender takes the defense's chip); and a team's nickname wherever the text puts it ("the Cranes", "(Cranes)", "Touchdown, Cranes.", "Cranes ball", "the Cranes' challenge"). "You" and "your" are not references: they already name your side, and chipping them would put a block in most sentences.
+  - Inside the chip: the name only, with the jersey number ("#5 M. Ashgrove" is one chip). "The", parentheses, the possessive ("'s", "'") and the sentence's punctuation stay outside in the line's own color. Why: the chip is the name as the bug plate shows it; grammar belongs to the sentence.
+  - Color: the team's slot fill, flat and opaque, from the slot the game's matchup resolves (`matchupSlots`), the same slot as the bug plate and the marks. Text in the slot's outline color (`TEAM_OUTLINE`). Edge: the tier's 1 px inset ring (`CHIP_RING`). No tint, no alpha on the fill, no gradient, no shadow.
+  - Type: the line's own token, unchanged: `type.result` 600 on the result line and the compact headline, `type.note` on the event and "Before that:" lines. Inter, not display caps: the name is part of a sentence.
+  - Shape: `radius.sm`, padding 0 top and bottom, 0.25em left and right (6 px on the result line, scaling with text size). With no vertical padding the fill is the font's content box (about 1.21 em in Inter), inside every line height these lines use (1.25 and up), so a line with a chip is as tall as one without and chips on two lines never touch. Inline, `white-space: nowrap`: a chip never breaks across lines, the whole reference moves down. Only if one reference is wider than its whole line may it wrap at its own spaces, never overflow or be cut.
+  - Where: the Last play card only, full and compact: the result line, the compact headline, the event lines and the "Before that:" lines. Not the game log, Details, the calls line, the rail or moment banners.
+  - Unresolved: a player in neither pool is plain text in the line's color. No guessing.
+  - Not a control: no hover, focus, key or cursor. It arrives with its line and never animates on its own.
+  - Accessibility: the words are unchanged, so screen readers and the live region read the same sentence; the chip adds no role, label or hidden text. The name is always printed, so color is never the only cue. Under `forced-colors: active` the fill and ring drop and the line reads as plain text.
+  - It is a team block (Color: text and accent), not a box around text: the one block allowed inside a line on the stage.
 
 ## Play cards and the player card
 
@@ -866,6 +878,7 @@ Code checks:
 - Bar width at 800 px: which fit steps run with the fused bug at the minimum window.
 - Label pills at 800x536 with a 5-man line and a goal-line formation: line spacing and label collisions. Not confirmed since the pills replaced stroked labels.
 - Mark shadows at 60 fps with the larger `shadow.mark`: if they cost frames, cache sprites.
+- Team chips in text (`text.teamChip`), to measure: that chips on two consecutive lines clear each other at 100% to 200% text, and whether any reference is ever wider than its line (800 px window, 200% text, the longest name in the league).
 - Jersey numbers: the result line prints them ("#15 T. Deverell"), so the player data has them now. Engineer to confirm the mark label setting uses the same field, then close the old "needs a schema change" item.
 
 Docs to bring in line:
