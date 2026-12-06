@@ -39,6 +39,16 @@ Main menu slots (approved 2026-11-15, art-director; DESIGN.md Main menu, docs/sp
 | `menu.rule` | The 2 px gold rule under the main menu wordmark (main menu only, not under other screen titles) | not built (CSS, designed in-repo) | to log at intake | to log at intake | 2026-11-15 |
 | `menu.splashArt` | The main menu's field, "From the Booth" (docs/specs/m2-main-menu-booth.md, 2026-11-29): the game's own field turned a quarter (field.ts drawField with `turn`), the saved game's teams in their end zones or a neutral field, and a generated play from the play-card templates drawn on by progress (splash.ts, splashSim.ts); the still frame is Shotgun play action against Nickel Cover 3 at the set | built in code, no image asset (designed in-repo) | to log at intake | to log at intake | 2026-11-15 |
 
+Elite pip and matchup slots (added 2026-12-05, art-director; DESIGN.md Marks and Layout, docs/specs/m2-star-pip-and-matchups.md; Joseph chose the star pip on 2026-12-05 from docs/screens/2026-12-05-elite-pip-mockup.png):
+
+| slot | added because | source | license | AI use | date |
+|---|---|---|---|---|---|
+| `mark.elitePip` | A white five-point star with a dark edge on the right edge of every mark whose player is elite by the engine's standout rule; the same star at 12 px in the legend and on the player card | not built (to be drawn in code from DESIGN.md Marks; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `hud.matchups` | The matchup strip under the board and the "On the field" rows in the play rail: up to two group-against-group rating edges, in words | not built (DOM text, designed in-repo) | to log at intake | to log at intake | 2026-12-05 |
+| `hud.matchupMeter` | The meter in each matchup row: side glyphs at both ends, a track, a team-color fill in thirds | not built (to be drawn in code from DESIGN.md Layout; no image file) | to log at intake | to log at intake | 2026-12-05 |
+
+The mockup image itself (docs/screens/2026-12-05-elite-pip-mockup.png) is a review screenshot, not a shipped asset.
+
 Planned for intake (proposed 2026-11-14, art-director):
 
 | slot | proposed asset | source to fetch | license | AI use | date |
