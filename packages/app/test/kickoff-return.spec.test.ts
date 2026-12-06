@@ -35,9 +35,9 @@ const CUTTING = R.filter((x) => x.r.returnYards >= T.cutMinReturnYards);
 describe("kickReturn data (KR-Open 1: a required kickReturn block; motion.json is version 7 since 2026-11-29, natural.kickRush and fumble.returnMaxSpeed)", () => {
   const NAMED = ["wallDepthYards", "setupYards", "laneSpreadYards", "engageYards", "behindToleranceYards", "whistleWindowMs", "upfieldYards", "cutYards", "cutMinReturnYards"];
 
-  // Version 4 became 5 with the approved ratings.scrimmage block (docs/specs/m2-player-reactions.md, "Existing tests"), 6 with ratings.scrimmage.stalk.clearYards, and 7 with natural.kickRush and fumble.returnMaxSpeed (Joseph, 2026-11-29).
-  it("motion.json is version 7 with a kickReturn block holding every value the spec names, and kickoff unchanged", () => {
-    expect(motionRaw["version"]).toBe(7);
+  // Version 4 became 5 with the approved ratings.scrimmage block (docs/specs/m2-player-reactions.md, "Existing tests"), 6 with ratings.scrimmage.stalk.clearYards, and 7 with natural.kickRush and fumble.returnMaxSpeed (Joseph, 2026-11-29), and 8 with the draft block (docs/specs/m4-franchise-screens.md Decision 4, 2026-12-06).
+  it("motion.json is version 8 with a kickReturn block holding every value the spec names, and kickoff unchanged", () => {
+    expect(motionRaw["version"]).toBe(8);
     expect(typeof motionRaw["kickReturn"]).toBe("object");
     for (const k of NAMED) expect(typeof KRD[k], `kickReturn.${k}`).toBe("number");
     // The new keys live in their own block, not inside kickoff (routes-pace 1519 deep-equals kickoff).

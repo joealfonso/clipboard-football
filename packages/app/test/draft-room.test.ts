@@ -12,6 +12,7 @@ import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, ToWorker } from "../src/engine/protocol";
 import * as D from "../src/ui/draftRoom";
 import * as S from "../src/ui/screens";
+import { parseMotion } from "../src/ui/templates";
 import { DASHBOARD } from "../src/ui/tokens";
 import { FakeEl, MOTION, TEMPLATES, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
@@ -157,6 +158,16 @@ describe("F5 words", () => {
   it("Decision 4: the reveal pace at 1x, 2x, Skip and with reduced motion", () => {
     const m = MOTION.draft;
     expect(m).toMatchObject({ revealMs: 200, revealMaxMs: 6000 });
+    // Version 8 adds the required draft block; parseMotion refuses it missing, not a number, 0 or less, or revealMs above revealMaxMs.
+    const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
+    expect(raw["version"]).toBe(8);
+    const withDraft = (d: unknown): unknown => ({ ...raw, draft: d });
+    const without = { ...raw };
+    delete without["draft"];
+    expect(() => parseMotion(without)).toThrow(/draft must be an object/);
+    for (const bad of [{ revealMs: "200", revealMaxMs: 6000 }, { revealMs: 0, revealMaxMs: 6000 }, { revealMs: 200, revealMaxMs: -1 }]) expect(() => parseMotion(withDraft(bad))).toThrow(/draft\.reveal/);
+    expect(() => parseMotion(withDraft({ revealMs: 7000, revealMaxMs: 6000 }))).toThrow(/revealMs is above/);
+    expect(() => parseMotion({ ...raw, version: 7 })).toThrow(/needs version 8/);
     expect(D.revealStep(12, "1x", false, m)).toBe(200);
     expect(D.revealStep(60, "1x", false, m) * 60).toBeLessThanOrEqual(6000);
     expect(D.revealStep(60, "2x", false, m) * 60).toBeLessThanOrEqual(3000);
@@ -288,12 +299,18 @@ function roomApp(o: { reduced?: boolean } = {}) {
   };
   const room = (): Record<string, unknown> & { view: DraftView } => (hh.app as unknown as { fr: { room: Record<string, unknown> & { view: DraftView } } }).fr.room;
   const top = (): { id: string } & Record<string, unknown> => (hh.app["stack"] as ({ id: string } & Record<string, unknown>)[]).at(-1) as { id: string } & Record<string, unknown>;
-  const key = (k: string, extra: Partial<KeyboardEvent> = {}): void => {
+  /** One queued request answered (the worker is a step behind the keys). */
+  const pumpOne = (): void => {
+    const q = queue.shift();
+    if (q !== undefined) fs.handle(structuredClone(q.req), q.id);
+  };
+  /** A key; `hold` leaves its requests unanswered, as when the next key comes before the worker replies. */
+  const key = (k: string, extra: Partial<KeyboardEvent> = {}, hold = false): void => {
     hh.call("onKey", { key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined, ...extra });
-    pump();
+    if (!hold) pump();
   };
   const reqs = (op: string): FranchiseRequest[] => sent.filter((m): m is Extract<ToWorker, { t: "franchise" }> => m.t === "franchise" && m.req.op === op).map((m) => m.req);
-  return { hh, app: hh.app, pump, room, top, key, sent, reqs, fs };
+  return { hh, app: hh.app, pump, pumpOne, room, top, key, sent, reqs, fs };
 }
 
 /** Builds a franchise in the App: Start the draft from F3 with seed 2026 and slot 6, then the room opens. */
@@ -616,5 +633,137 @@ describe("FR15 and FR17 (slice 2): no real names, no literals in the new code", 
       if (/\d+ms\b/.test(d)) bad.push(`duration literal: ${d}`);
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe("review fixes: T waits for draft requests, stale choices recover, held keys, the menu holds the draft", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("T while a pick is out sends nothing and says so; two quick T presses send one setTarget", () => {
+    const a = roomApp();
+    startDraft(a);
+    const name = D.shortName((D.boardRows(a.room().view, "All", "overall")[0] as AvailablePlayer).name);
+    a.key("Enter", {}, true);
+    a.key("t", {}, true);
+    expect(a.reqs("setTarget")).toHaveLength(0);
+    expect(a.hh.call<string>("roomStatus")).toBe(`Still drafting ${name}...`);
+    a.pump();
+    a.key("ArrowDown");
+    a.key("t", {}, true);
+    a.key("t", {}, true);
+    expect(a.reqs("setTarget")).toHaveLength(1);
+    a.pump();
+    expect(a.room().view.user.targets).toHaveLength(1);
+    a.key("t");
+    expect(a.reqs("setTarget")).toHaveLength(2);
+    expect(a.room().view.user.targets).toHaveLength(0);
+  });
+
+  it("a target or pick the board moved past (alreadyDrafted) is a status line and a fresh view, not the error screen", () => {
+    const a = roomApp();
+    startDraft(a);
+    const gone = a.room().view.picks[0];
+    if (gone === undefined) throw new Error("no pick");
+    const send = (req: FranchiseRequest, intent: string): void => (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend(req, intent);
+    // As if T had been pressed on a player an AI team took before the reply.
+    a.room()["targetOut"] = true;
+    send({ op: "setTarget", playerId: gone.playerId, on: true }, "roomTarget");
+    a.pump();
+    expect(a.top().id).toBe("draft");
+    expect(a.hh.call<string>("roomStatus")).toBe("That player was just drafted. The board is up to date.");
+    expect(a.room()["targetOut"]).toBe(false);
+    expect(a.reqs("draftView").length).toBeGreaterThanOrEqual(2);
+    // And a pick of him.
+    a.room()["busy"] = "X";
+    send({ op: "pick", playerId: gone.playerId }, "roomPick");
+    a.pump();
+    expect(a.top().id).toBe("draft");
+    expect(a.room()["busy"]).toBeNull();
+    expect(a.hh.call<string>("roomStatus")).toBe("That player was just drafted. The board is up to date.");
+    // The board still works.
+    a.key("Enter");
+    expect(a.room().view.userPicksMade).toBe(1);
+  });
+
+  it("held arrows, Page Down and End move the highlight; a held Enter, A or T does nothing", () => {
+    const a = roomApp();
+    startDraft(a);
+    const r = a.room();
+    a.key("ArrowDown", { repeat: true });
+    a.key("ArrowDown", { repeat: true });
+    expect(r["sel"]).toBe(2);
+    a.key("PageDown", { repeat: true });
+    expect(r["sel"]).toBe(12);
+    a.key("Home", { repeat: true });
+    expect(r["sel"]).toBe(0);
+    a.key("End", { repeat: true });
+    expect(r["sel"]).toBe(a.hh.call<{ rows: unknown[] }>("roomBoard").rows.length - 1);
+    for (const k of ["Enter", "a", "t"]) a.key(k, { repeat: true });
+    expect(a.reqs("pick")).toHaveLength(0);
+    expect(a.reqs("autoPick")).toHaveLength(0);
+    expect(a.reqs("setTarget")).toHaveLength(0);
+  });
+
+  it("Esc while a pick is out: no runDraft goes out until the menu closes", () => {
+    const a = roomApp();
+    startDraft(a);
+    const runs = a.reqs("runDraft").length;
+    a.key("Enter", {}, true);
+    a.key("Escape", {}, true);
+    expect(a.top().id).toBe("draftMenu");
+    a.pump();
+    expect(a.room().view.userPicksMade).toBe(1);
+    expect(a.reqs("runDraft")).toHaveLength(runs);
+    a.key("Escape");
+    expect(a.top().id).toBe("draft");
+    expect(a.reqs("runDraft")).toHaveLength(runs + 1);
+    expect(a.room().view.userOnClock).toBe(true);
+  });
+
+  it("a beat that starts under the menu starts paused and runs when the menu closes", () => {
+    vi.useFakeTimers();
+    const a = roomApp({ reduced: false });
+    startDraft(a);
+    vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+    a.pump();
+    a.key("Enter", {}, true);
+    a.pumpOne();
+    // The pick is in; its save and the AI picks' run are still out when Esc opens the menu.
+    a.key("Escape", {}, true);
+    a.pump();
+    const r = a.room();
+    const beat = r["beat"] as { paused: boolean; shown: number } | null;
+    expect(beat?.paused).toBe(true);
+    vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+    expect((r["beat"] as { shown: number }).shown).toBe(1);
+    a.key("Escape");
+    vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+    a.pump();
+    expect(r["beat"]).toBeNull();
+    expect(r.view.userOnClock).toBe(true);
+  });
+
+  it("auto-draft: with the menu open no new batch goes out", () => {
+    vi.useFakeTimers();
+    const a = roomApp({ reduced: false });
+    startDraft(a);
+    vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+    a.pump();
+    a.key("Escape");
+    a.key("2");
+    a.key("1");
+    expect(a.room()["auto"]).toBe("running");
+    const runs = a.reqs("runDraft").length;
+    a.key("Escape");
+    expect(a.top().id).toBe("draftMenu");
+    for (let i = 0; i < 4; i++) {
+      vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+      a.pump();
+    }
+    expect(a.reqs("runDraft")).toHaveLength(runs);
+    a.key("1");
+    vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+    a.pump();
+    expect(a.reqs("runDraft").length).toBeGreaterThan(runs);
   });
 });

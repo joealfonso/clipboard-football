@@ -111,6 +111,7 @@ import {
   autoDraftedCount,
   autoPickLine,
   boardAnnouncement,
+  blockedSentence,
   boardRows,
   bugText,
   compareOrder,
@@ -267,6 +268,10 @@ interface DraftRoom {
   recap: readonly FranchiseTeamSummary[] | null;
   /** The draft's pick count at the last save written to storage, for the save-failed line. */
   savedPick: number;
+  /** A setTarget is out: T waits for its reply, so a second press never reads the old view. */
+  targetOut: boolean;
+  /** advance() was held back while a screen was open over the room: it runs when the room is on top again. */
+  deferred: boolean;
   /** The board's table as last built, reused while its view, tab, sort and columns hold (only the highlight moves). */
   cache: { readonly key: string; readonly view: DraftView; readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } | null;
 }
@@ -301,7 +306,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -434,6 +439,28 @@ function bugNote(text: string, sw: { readonly away: string; readonly home: strin
     el.append(h("span", { class: "bug-group" }, i === 0 ? swatch(sw.away) : i === 1 ? swatch(sw.home) : null, i < parts.length - 1 ? `${p},` : p));
   });
   return el;
+}
+
+/**
+ * The words for a draft request the worker refused because the board had moved past it (a player
+ * just drafted, a pick that isn't the user's yet): the room says so and takes a fresh view. Null for
+ * any other error: those are real failures and open the sim error screen.
+ */
+function recoverableDraftError(error: Extract<FranchiseReply, { op: "error" }>["error"]): string | null {
+  switch (error.code) {
+    case "alreadyDrafted":
+      return "That player was just drafted. The board is up to date.";
+    case "notOnClock":
+      return "It isn't your pick yet.";
+    case "illegalPick":
+      return blockedSentence(error.rule, error.position);
+    case "unknownPlayer":
+      return "That player isn't in this draft.";
+    case "draftComplete":
+      return "The draft is over.";
+    default:
+      return null;
+  }
 }
 
 /** Runs a one-shot CSS entrance again (the class is removed, the style flushed, the class put back). */
@@ -976,6 +1003,7 @@ export class App {
         if (f !== null) f.building = false;
         break;
       case "roomView":
+      case "roomRefresh":
       case "roomTeams":
       case "roomPick":
       case "roomTarget":
@@ -1075,7 +1103,7 @@ export class App {
   private openDraftRoom(): void {
     const fr = this.fr;
     this.stopBeat();
-    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null };
+    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false };
     fr.phase = "draft";
     this.stack = [{ id: "title" }, { id: "draft" }];
     this.highlight = 0;
@@ -1144,10 +1172,27 @@ export class App {
     }
     if (room === null) return false;
     if (res.op === "error") {
-      this.roomError(res);
-      return true;
+      const text = (intent === "roomPick" || intent === "roomTarget" || intent === "roomPreview") ? recoverableDraftError(res.error) : null;
+      if (text === null) {
+        this.roomError(res);
+        return true;
+      }
+      // A choice the board had moved past (a player just drafted, a pick that isn't yours yet): say
+      // so, take a fresh view and carry on. The franchise is unchanged (the worker refused it whole).
+      if (intent === "roomPick") room.busy = null;
+      if (intent === "roomTarget") room.targetOut = false;
+      room.note = text;
+      console.warn(`Franchise ${res.request} refused: ${JSON.stringify(res.error)}`);
+      this.frSend({ op: "draftView" }, "roomRefresh");
+      return false;
     }
     switch (intent) {
+      case "roomRefresh":
+        if (res.op !== "draft") return false;
+        this.setRoomView(res.view, true);
+        room.cache = null;
+        if (room.busy === null && room.beat === null) this.advance();
+        return false;
       case "roomView":
         if (res.op !== "draft") return false;
         room.busy = null;
@@ -1179,6 +1224,7 @@ export class App {
       }
       case "roomTarget":
         if (res.op !== "draft") return false;
+        room.targetOut = false;
         this.setRoomView(res.view, true);
         room.cache = null;
         this.saveRoom();
@@ -1238,6 +1284,13 @@ export class App {
     const room = this.fr.room;
     const v = room?.view;
     if (room === null || v === null || v === undefined || room.busy !== null || room.beat !== null) return;
+    // A screen over the room (the draft menu, its log, Settings, Compare) holds the draft: nothing new
+    // goes out until the room is on top again (back() runs it then).
+    if (this.roomHeld()) {
+      room.deferred = true;
+      return;
+    }
+    room.deferred = false;
     if (v.done) return this.openRecap();
     if (room.auto === "running") {
       const instant = this.revealMs(1) === 0;
@@ -1249,6 +1302,11 @@ export class App {
       return this.runRoom({ op: "runDraft", through: "end" });
     }
     this.runRoom({ op: "runDraft", through: "nextUserPick" });
+  }
+
+  /** A screen is open over the draft room. */
+  private roomHeld(): boolean {
+    return this.fr.room !== null && this.top()?.id !== "draft" && this.stack.some((o) => o.id === "draft");
   }
 
   private runRoom(req: FranchiseRequest): void {
@@ -1289,7 +1347,9 @@ export class App {
     const room = this.fr.room;
     const step = this.revealMs(picks.length);
     if (room === null || step === 0) return then();
-    room.beat = { picks, shown: 1, step, paused: false, menuPaused: false, timer: undefined, then };
+    // A beat that starts while a screen is over the room starts paused, and runs when the room is back on top.
+    const held = this.roomHeld();
+    room.beat = { picks, shown: 1, step, paused: held, menuPaused: held, timer: undefined, then };
     this.render();
     this.beatNext();
   }
@@ -1408,10 +1468,17 @@ export class App {
         break;
       }
       case "draftTarget":
+        // Like Enter and A, T waits while a draft request is out (the board may be about to change
+        // under it), and while its own last press is unanswered (it reads the view it changes).
+        if (room.busy !== null || room.targetOut) {
+          room.note = room.busy === null || room.busy === "" ? "Working..." : `Still drafting ${room.busy}...`;
+          break;
+        }
         if (p === undefined) {
           room.note = emptyBoardText(tab);
           break;
         }
+        room.targetOut = true;
         this.frSend({ op: "setTarget", playerId: p.id, on: !v.user.targets.includes(p.id) }, "roomTarget");
         break;
       case "draftAuto":
@@ -1497,7 +1564,7 @@ export class App {
 
   /**
    * Keys of the slice 2 screens with lists or their own keys (F5, F5b, F5c3, F5d, F9). True when
-   * handled. A held key never acts in the room (Decision 6: event.repeat is ignored).
+   * handled. A held key never drafts in the room (Decision 6); the highlight's keys repeat.
    */
   private draftKey(e: KeyboardEvent): boolean {
     const top = this.top();
@@ -1511,7 +1578,9 @@ export class App {
     if (top?.id === "draft") {
       const room = this.fr.room;
       if (room === null) return false;
-      if (e.repeat) return done();
+      // A held key never drafts, targets or opens anything (Decision 6); held arrows, Page Up and
+      // Down, Home and End still move the highlight, and held Left and Right or S still step.
+      if (e.repeat && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "ArrowLeft", "ArrowRight", "s", "S"].includes(k)) return done();
       if (room.beat !== null) {
         if (k === " ") this.roomAction("feedSkip");
         else if (k === "p" || k === "P") this.roomAction("feedPause");
@@ -2413,6 +2482,7 @@ export class App {
     this.highlight = closed === undefined ? 0 : (this.screenTrail.close(closed) ?? 0);
     // Back in the draft room from its menu: a beat the menu paused runs on (F5b).
     if (this.top()?.id === "draft" && this.fr.room?.beat?.menuPaused === true) this.pauseBeat(false);
+    else if (this.top()?.id === "draft" && this.fr.room?.deferred === true) this.advance();
     // Back on the main menu by any path: the highlight follows Continue again (decision 4).
     if (this.top()?.id === "title") this.autoHighlight = true;
     this.render();

@@ -204,6 +204,7 @@ export function matchupInk(awayIndex: number, homeIndex: number): { readonly awa
  * board's least width beside the detail pane (scaled by the text size); oneColumnUnder: the frame width
  * under which the room is one column; boardFixed and boardCol: the board's fixed columns and one
  * rating column, for how many rating columns fit; trackerFullHeight and tickerHeight: the window
- * heights (scaled) under which the tracker's header collapses and the ticker hides.
+ * heights (scaled) under which the tracker's header collapses and the ticker hides: chosen from a
+ * render, not derived (docs/specs/m4-franchise-screens.md F5 Responsive, steps 2 and 4).
  */
 export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280, gap: 24, boardMin: 520, oneColumnUnder: 960, boardFixed: 340, boardCol: 46, trackerFullHeight: 820, tickerHeight: 640 } as const;

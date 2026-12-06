@@ -490,9 +490,9 @@ Note for the playtest, not a screen change: round-1 picks under 65 overall happe
 Fit steps, applied in order, stopping at the first that fits:
 
 1. The detail pane shows only while the board is at least 520 px wide. When it hides, the highlighted player's position skills print in the status line's place when the Auto-pick preview is not needed ("Route running 85, Hands 81, Release 77"), and the base ratings are already in the row. This is the case at 1280 px wide with 125% text.
-2. The tracker's header collapses to two lines (nickname with average and rank; units) when the 11 rows would not fit the column height.
+2. The tracker's header collapses to two lines (nickname with average and rank; units) when the 11 rows would not fit the column height. As built: it collapses when the window is under 820 px tall at 100% text (scaled by the text size; `DASHBOARD.trackerFullHeight` in packages/app/src/ui/tokens.ts). Chosen from a headless Chrome render at 1280x720, where the full header cut the S row and the collapsed one fit all 11; 820 leaves room for the full header's lines. Not derived from tokens, since the band, digest, ticker and legend heights aren't tokens. Re-measure at the art-director gate.
 3. Under 960 px of frame, or at 150% text and above: one column. The tracker becomes one needs line above the board in `type.note` ("Open: QB 2, RB 3, WR 6 ... Starters open: 22"), the ticker hides, the digest stays. The full tracker is the first thing in Compare teams, with your row highlighted on open.
-4. Under 10 visible board rows at 100% text the ticker hides before the board loses another row.
+4. Under 10 visible board rows at 100% text the ticker hides before the board loses another row. As built: the ticker hides when the window is under 640 px tall at 100% text (scaled; `DASHBOARD.tickerHeight`). Estimated, not measured: 1280x720 showed 10 board rows with the ticker, and 640 is about 80 px less (two and a half rows). Re-measure at the art-director gate.
 
 At 1440x900 the board is about 700 px wide and shows 15 or more rows, and with a position tab all of that position's skills fit.
 

@@ -2153,3 +2153,9 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Defaults settled: reveal 200 ms a pick, 6 s cap, no speed control; a tab strip counts as one choice; no pick undo; team average over projected starters; no typed seed; one franchise at a time; no sim of a half-played game; one week at a time; season complete and browsable after the champion; no trades from another team's roster; ranks, not grades; art-director reviews the draft room before the other screens are built. "Building the player pool" keeps its words and drops its bar. The Franchise menu joins the screen table and the cap test.
 - Build order: four slices (worker additions and setup; draft room, roster and recap, then the art-director gate; hub, league, week results and champion; trade). F9 moves into slice 2 and F11 and F12 into slice 3, because Compare teams opens a roster and the hub cannot advance a week without week results.
 - The findings in "Open: M4 franchise findings for Joseph" above stay unfixed. The screens note them where they show, and their playtest questions are in the spec's FR18 log.
+
+### motion.json version 8: the draft block (2026-12-06; designed)
+
+- Date: 2026-12-06. Designed, not fitted. data/ui/motion.json gains a required `draft` block, `revealMs` 200 and `revealMaxMs` 6000: the draft room's Picks in beat shows each pick for revealMs at 1x, the whole beat at most revealMaxMs, both halved at 2x, none at Skip speed or with reduced motion.
+- The values and their place in motion.json come from Joseph's settled O1 (docs/specs/m4-franchise-screens.md Decision 4; "Settled 2026-12-06: M4 franchise screens reconciliation" above). This entry records the build, not a new approval.
+- The block is required, so the file's version goes from 7 to 8 and parseMotion checks it (both numbers above 0, revealMs not above revealMaxMs), as with earlier required blocks (natural, kickReturn). The version tests that read 7 now read 8.
