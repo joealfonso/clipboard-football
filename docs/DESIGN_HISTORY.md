@@ -56,7 +56,17 @@ Source: code review of chunk 3, passed on by the lead. To keep tiles still under
 1. **Short: the status in the breadcrumb's place shows one part at a time**, by priority: "Working...", then the last press's status (else, by keyboard, the off row's reason), then the storage warning as the resting status. The place holds the tallest single part, the storage warning always counted. Layout, Phones, Short gains the rule; nothing was replaced.
    - Why: about 42 px by estimate instead of 63, and the failed-save warning still always reaches a sighted player. Leaving it out would let a game go unsaved with nothing on screen; the side column has no other place for it (the strip has no width, the Last play line is the why's only place, text over the field would be a new element on the board).
    - Cost: while the game can't save, the warning hides the menu's path in short mode. Accepted; the tiles still say which menu it is.
-   - Noted for the lead, not ruled: stacked's note line shows the joined status, and a set storage warning there blanks every hold note.
+   - Noted for the lead, not ruled: stacked's note line shows the joined status, and a set storage warning there blanks every hold note. (Ruled the same day, R14 below.)
+
+### Follow-up the same day: the stacked note line, one text at a time (spec R14)
+
+Source: the lead, after R13, asked for the stacked note line to get the same treatment. The storage warning lasts until a save succeeds, and as a status it outranked every held tile's note and the help, so in a game that couldn't save no hold note showed again.
+
+1. **Call sheet, phone form: the note line shows one text at a time**, the first that applies: "Working...", the last press's status (else, by keyboard, the off row's reason), the held tile's note or blank while a finger is down, the storage warning at rest, then the one-time help. Status parts are never joined on the line; `role=status` still carries them all. The held height is the tallest single text, the storage warning always counted.
+   - Why: a hold is the player's own act under the finger, so it outranks the lasting warning, and the warning never shows under a hold, where it would read as that tile's note. At rest the warning outranks the help, because a player who never holds would otherwise never see it, and an unsaved game costs more than a missed gesture tip.
+   - Cost: in a game that can't save, the help waits until the warning clears or the player's first hold; on a menu whose texts were all one line, the line may gain one line (about 21 px at 320 wide, by estimate) for the warning.
+
+Replaced in DESIGN.md, Layout, Phones, Call sheet, word for word: "the status text if any, else the held tile's note, else the one-time help ("Hold a row to see it on the field. Lift to call it, slide off to cancel."), shown until the first hold preview and never again. The note line's height is set when the menu opens, to the tallest text it can show on that menu at the sheet's width, and never changes while the menu is up."
 
 ## 2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action
 
