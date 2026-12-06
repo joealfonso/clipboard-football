@@ -21,9 +21,9 @@ export const TOO_SMALL_TEXT = "This window is too small for the field. Make it l
 export const TOO_SMALL_DESKTOP_ONLY = "Make the window larger to play.";
 
 /**
- * The too-small screen's words for a mode. Until the stacked and short screens are built (phone
- * layout spec, build order chunks 2 and 3), those modes still show the too-small screen with the
- * words it has today.
+ * The too-small screen's words for a mode. Stacked and short have their game screens (phone layout
+ * spec, chunks 2 and 3), so the App shows the too-small screen only under the floors; the other
+ * modes' words are the ones index.html ships for the first paint.
  */
 export function tooSmallText(mode: LayoutMode): string {
   return mode === "tooSmall" ? TOO_SMALL_TEXT : TOO_SMALL_DESKTOP_ONLY;

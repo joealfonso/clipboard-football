@@ -168,6 +168,24 @@ export class Animator {
     return null;
   }
 
+  /**
+   * The layout changed its view under the field (a phone turned between stacked and short, phone
+   * layout spec Decision 12, PH20): the camera becomes followCamera at the same t at the new visible
+   * yards, so the ball stays in view; the t, the play and its record are untouched. Idle: the line of
+   * scrimmage goes back to its place in the new view. The saved whistle frame's camera is recomputed the same way.
+   */
+  relayout(): void {
+    const l = this.layout();
+    // Before the game data loads there is no field to place (the App asks for its templates late).
+    const f = (this.templates() as Templates | null)?.field;
+    if (f === undefined) return;
+    if (this.current !== null) this.camera = followCamera(this.current.tl, this.t, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l);
+    else if (this.idleScene !== null) this.camera = this.startCamera(this.idleScene.los);
+    // The saved whistle frame too: restoreLast and replayMoment draw it at this camera, so it must be
+    // the new view's, or a penalty, challenge or review moment after a turn draws the old one.
+    if (this.last !== null) this.last = { ...this.last, camera: followCamera(this.last.tl, this.last.t, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l) };
+  }
+
   /** Redraws whatever is on the field now (after a resize or a settings change). */
   redraw(): void {
     this.paint();

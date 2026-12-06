@@ -595,13 +595,18 @@ describe("PH2 and Decision 1: no stacked behaviour leaks at 800x536 and up", () 
     expect(r.app["phoneGeo"]).toBeNull();
   });
 
-  it("the class follows the mode both ways: set only while stacked, cleared on the way back to desktop (and not set by short or too small)", () => {
+  // Chunk 3 (short game screens) changed this pin: short builds its side column from the same phone
+  // parts, so html.layout-stacked is set in both phone modes and html.layout-short marks short; the
+  // stacked geometry is still stacked's alone. Desktop and too small get neither class.
+  it("the class follows the mode both ways: set only in the phone modes, cleared on the way back to desktop (and not set by too small)", () => {
     const hh = stackedGame(390, 660).hh;
     const html = (document as unknown as { documentElement: FakeEl }).documentElement;
-    for (const [w, h, want] of [[390, 660, true], [1280, 720, false], [320, 480, true], [800, 536, false], [667, 330, false], [300, 300, false], [768, 1024, true], [1024, 768, false]] as const) {
+    for (const [w, h, want, short] of [[390, 660, true, false], [1280, 720, false, false], [320, 480, true, false], [800, 536, false, false], [667, 330, false, true], [300, 300, false, false], [768, 1024, true, false], [1024, 768, false, false]] as const) {
       const r = resized(w, h, hh);
-      expect(r.html.has("layout-stacked"), `${w}x${h}`).toBe(want);
+      expect(r.html.has("layout-stacked"), `${w}x${h}`).toBe(want || short);
+      expect(r.html.has("layout-short"), `${w}x${h}`).toBe(short);
       expect(r.app["phoneGeo"] !== null, `${w}x${h}`).toBe(want);
+      expect(r.app["shortGeo"] !== null, `${w}x${h}`).toBe(short);
       void html;
     }
   });

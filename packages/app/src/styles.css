@@ -2956,6 +2956,22 @@ html.layout-stacked .panel-foot {
 .panel.phone-last-hidden .strip-btn.strip-last {
   display: inline-flex;
 }
+/* Chunk 3 rulings, R8 (ui/phone.ts STRIP_FIT_MORE): the side padding drops to 8 px plus the insets,
+   then everything in the strip drops to 100% text, the down staying at the spot's 22 px. */
+.phone-strip.strip-fit-4 {
+  padding: 0 calc(var(--safe-right) + 8px) 0 calc(var(--safe-left) + 8px);
+}
+.phone-strip.strip-fit-5 .sit-dd,
+.phone-strip.strip-fit-5 .sit-dd-old,
+.phone-strip.strip-fit-5 .sit-yard {
+  font-size: calc(22px * min(var(--text-scale), 1));
+}
+.phone-strip.strip-fit-5 .sit-side {
+  font-size: calc(15px * min(var(--text-scale), 1));
+}
+.phone-strip.strip-fit-5 .strip-btn {
+  font-size: calc(15px * min(var(--text-scale), 1));
+}
 
 /* The drive tracker's own 28 px line (fit step 1 hides it). */
 .phone-tracker {
@@ -3187,6 +3203,19 @@ html.layout-stacked .rows.tiles > .row.off .label {
 .note-line > .on {
   visibility: visible;
 }
+/* R14: one text at a time. The role=status line stays in the tree with every status part (screen
+   readers hear the whole status); only the part renderNoteLine picks (.vis) is drawn. */
+.note-line > .status {
+  visibility: visible;
+}
+.note-line > .status > .part:not(.vis) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* The play screen: the strip's same down line, "This play" (two lines, 42 px), the play bar. */
 html.layout-stacked .play-rail {
@@ -3218,6 +3247,11 @@ html.layout-stacked .play-rail {
 }
 .fade-once {
   animation: fade-in var(--dur-screen) var(--ease-out) both;
+}
+/* Chunk 3 rulings, R11: at the snap the "This play" lines and the play bar fade in together, from the
+   snap's first frame, no rise; a rebuild during it resumes it --since ms in (app.ts renderPhoneRail). */
+.screen-fade {
+  animation: fade-in var(--dur-screen) var(--ease-out) calc(-1 * var(--since)) both;
 }
 .play-bar {
   display: flex;
@@ -3304,4 +3338,116 @@ html.layout-stacked .phone-card .mark-card {
   bottom: 0;
   padding: 12px 0 calc(var(--safe-bottom));
   background: var(--overlay);
+}
+
+/* ================================================================ short: the sideways phone
+   Phone layout spec (docs/specs/m2-phone-layout.md), Layout (Short), chunk 3. In short mode html carries
+   layout-stacked too, so every phone part above (the bug's phone steps, the strip, the Last play line,
+   the tiles, the note line, the sheets, the play bar) is the same in the side column; layout-short adds
+   only what differs here. app.ts onResize sets both classes. */
+
+/* The side column sits inside the usable width (the side insets are outside it, app.ts shortGeometry),
+   so the parts in it take no side inset of their own. */
+html.layout-short .top-bar,
+html.layout-short .panel,
+html.layout-short .play-rail,
+html.layout-short .mark-card-overlay {
+  --safe-left: 0px;
+  --safe-right: 0px;
+}
+/* The bug's band at the top of the side column (app.ts placeTopBar sets its left and width): the top
+   inset, 8 px, the 48 px bug, 12 px a side, 8 px in a column under 360 px (--bug-pad). */
+html.layout-short .top-bar {
+  right: auto;
+  padding: calc(var(--safe-top) + 8px) var(--bug-pad, 12px) 0;
+}
+/* The call sheet fills the side column under the Last play line; measured at its own height
+   (app.ts fitShort) for the fit steps, and scrolls inside itself when nothing else is left to give. */
+html.layout-short .phone-call {
+  flex: 1 1 auto;
+}
+html.layout-short .panel.short-measuring .phone-call {
+  flex: none;
+}
+/* Short fit step 2: the note line hides, its status still read by screen readers (it is the sheet's
+   role=status), and the status shows in the breadcrumb's place while it is set (.crumb-cell). */
+html.layout-short .phone-call.note-off > .note-line {
+  position: absolute;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The cell never paints past its held height (app.ts fitShort): a status that wouldn't fit isn't shown
+   in it at all (renderNoteLine), and nothing in it can reach the tiles under it. */
+.crumb-cell {
+  display: grid;
+  margin: 0 0 8px;
+  overflow: hidden;
+}
+.panel .crumb-cell > .crumbs,
+.crumb-cell > .crumb-status,
+.crumb-cell > .crumb-cand {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+.crumb-cell > .crumb-status,
+.crumb-cell > .crumb-cand {
+  visibility: hidden;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  color: var(--chalk-soft);
+}
+/* Every status the cell can show on this menu, never seen: they give the cell its height only while
+   the note line is hidden (app.ts fitShort holds it there), so no tile moves when one shows (PH10). */
+.crumb-cell > .crumb-cand {
+  display: none;
+}
+.phone-call.note-off .crumb-cell > .crumb-cand {
+  display: block;
+}
+/* Hidden by sight only: the breadcrumb stays a heading for screen readers while a status covers it. */
+.crumb-cell.status-on > .crumbs {
+  opacity: 0;
+}
+.crumb-cell.status-on > .crumb-status {
+  visibility: visible;
+}
+
+/* The Last play sheet in short mode (Chunk 3 rulings, R9): one sheet over the full usable width under
+   the bug's band, in short mode's order. The content scrolls on the left in the field column's width,
+   the rows sit on the right in the side column's place, pinned at the bottom, 16 px apart, no divider.
+   app.ts placeOverlays sets the column widths and the field column's left. */
+html.layout-short .panel.phone-sheet.short-split {
+  display: grid;
+  grid-template-columns: var(--split-content-w, 1fr) var(--split-rows-w, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 0 0 0 var(--split-left, 0px);
+  overflow: hidden;
+}
+html.layout-short .short-split > .split-content {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 0 calc(16px + var(--safe-bottom)) 16px;
+}
+html.layout-short .short-split > .split-content > * {
+  flex: none;
+}
+html.layout-short .short-split > .split-rows {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 16px calc(8px + var(--safe-bottom)) 0;
+}
+/* The content's section is no surface of its own: the overlay is the one surface (as .panel:not(.screen) > .sheet). */
+html.layout-short .panel.short-split:not(.screen) > .split-content > .sheet {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }

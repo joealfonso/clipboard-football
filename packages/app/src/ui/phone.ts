@@ -8,7 +8,7 @@
 // covers both rects (their union) and a clip shows the visible one, so the snap and the return move
 // the field's edges without ever hiding the canvas or changing its scale.
 
-import { BOARD, CARD_MIN_HEIGHT, COLUMN_YARDS, cameraAt, type FieldStyle, type Insets, type Layout } from "./layout";
+import { BOARD, CARD_MIN_HEIGHT, COLUMN_YARDS, cameraAt, SHORT_SIDE, shortScale, shortSideWidth, type FieldStyle, type Insets, type Layout } from "./layout";
 
 /** Stacked mode's fixed figures, CSS px (Layout, Stacked; DESIGN.md Layout, Phones). */
 export const PHONE = {
@@ -67,6 +67,8 @@ export const PHONE = {
   markHitPad: 8,
   /** The coin toss stage: the 50 at 40% from the top of the field area. */
   tossFromTop: 0.4,
+  /** Short mode's Last play line: "one or two lines" of text under its label (Layout, Short). */
+  shortLastLines: 2,
 } as const;
 
 /**
@@ -87,6 +89,14 @@ export const PHONE_BAR_FIT_STEPS = ["fit-10", "fit-11", "fit-12", "fit-13", "fit
  * display 28 to 22. The down, the spot, Menu and the Last play button never hide.
  */
 export const STRIP_FIT_STEPS = ["strip-fit-1", "strip-fit-2", "strip-fit-3"] as const;
+
+/**
+ * The strip's steps after STRIP_FIT_STEPS (Chunk 3 rulings, R8), in order, on every phone strip: 4,
+ * the side padding drops from 12 to 8 px plus the insets; 5, everything in the strip drops to 100%
+ * text (min(text scale, 1) in place of the 125% cap), the down staying at the spot's 22 px. Menu is
+ * never the thing that gives.
+ */
+export const STRIP_FIT_MORE = ["strip-fit-4", "strip-fit-5"] as const;
 
 /** A vertical stretch of the window, CSS px from the window's top. */
 export interface Span {
@@ -222,6 +232,121 @@ export function stackedFit(o: {
   const forms: readonly LastPlayForm[] = o.state2 ? ["first"] : ["full", "noWhy", "first"];
   const room = o.sheetTop - o.stripBottom;
   return { step: 5, tracker: false, lastPlay: forms.find((f) => tall(f) <= room) ?? "hidden", board: null };
+}
+
+// ---------------------------------------------------------------- short (sideways phone), chunk 3
+
+/**
+ * Short mode (spec, Layout, Short; DESIGN.md Layout, Phones, Short). The usable window is the window
+ * less every safe-area inset. The field column sits on the left at the usable height, at shortScale's
+ * s (the 40-yard raise included); the side column, clamp(320, 42%, 420), sits 16 px to its right; when
+ * the field is height-bound the leftover width centers the group. The side column holds the bug's
+ * band, the strip, and the call sheet (calling) or "This play" and the play bar (play). The field is
+ * the same column on both screens: its rect and s never change at the snap or the return.
+ */
+export interface ShortGeometry {
+  readonly width: number;
+  readonly height: number;
+  readonly insets: Insets;
+  readonly s: number;
+  /** The field column, window px: 55.3 yards at s, whole px. */
+  readonly column: { readonly left: number; readonly width: number };
+  /** The field's vertical span: inside the top and bottom insets. */
+  readonly field: Span;
+  /** The side column, window px. */
+  readonly side: { readonly left: number; readonly width: number };
+  /** The bug's side padding in the side column: 12 px, 8 px under 360 (the stacked band's rule, at the column's width). */
+  readonly bugPad: number;
+  /** The bug's band (inset, 8 px, the 48 px bug) and the strip under it, as stacked. */
+  readonly bandBottom: number;
+  readonly stripBottom: number;
+}
+
+export function shortGeometry(width: number, height: number, insets: Insets): ShortGeometry {
+  const w = Math.max(0, width - insets.left - insets.right);
+  const h = Math.max(0, height - insets.top - insets.bottom);
+  const side = shortSideWidth(w);
+  const s = Math.max(0, shortScale(w, h));
+  const colW = Math.floor(COLUMN_YARDS * s);
+  const left = insets.left + Math.floor(Math.max(0, w - (colW + SHORT_SIDE.gap + side)) / 2);
+  const bandBottom = insets.top + PHONE.bandPad + PHONE.bug;
+  return {
+    width,
+    height,
+    insets,
+    s,
+    column: { left, width: colW },
+    field: { top: insets.top, bottom: height - insets.bottom },
+    side: { left: left + colW + SHORT_SIDE.gap, width: side },
+    bugPad: side < PHONE.narrowBelow ? PHONE.bugLeftNarrow : PHONE.bugLeft,
+    bandBottom,
+    stripBottom: bandBottom + PHONE.strip,
+  };
+}
+
+/** The canvas in short mode: the field column at its full height; no view (the whole canvas is the field). */
+export function shortLayout(geo: ShortGeometry, style: FieldStyle): Layout {
+  const h = Math.max(0, geo.field.bottom - geo.field.top);
+  return {
+    tooSmall: false,
+    field: { left: 0, top: geo.field.top, width: geo.column.left + geo.column.width, height: h },
+    column: { left: geo.column.left, top: 0, width: geo.column.width, height: h },
+    side: null,
+    s: geo.s,
+    visibleYards: geo.s > 0 ? h / geo.s : 0,
+    markPx: Math.max(style.markMinPx, style.markYards * geo.s),
+  };
+}
+
+/**
+ * The Last play line in the side column, "one or two lines" (Layout, Short): the largest form whose
+ * text (result and why, under the label) takes at most two lines; in state 2 the first sentence. When
+ * not even the first sentence fits two lines it still shows whole: words are never cut.
+ */
+export function shortLastForm(lines: { readonly full: number; readonly noWhy: number; readonly first: number }, state2: boolean): LastPlayForm {
+  const forms: readonly ("full" | "noWhy" | "first")[] = state2 ? ["first"] : ["full", "noWhy", "first"];
+  return forms.find((f) => lines[f] <= PHONE.shortLastLines) ?? "first";
+}
+
+export interface ShortFit {
+  /** The first step at which the side column fits (0: the Last play line shows, in `lastPlay`; 4: the sheet scrolls). */
+  readonly step: 0 | 1 | 2 | 3 | 4;
+  /** The Last play line's form: its own, or a smaller one (R10); "hidden" from step 1, when the strip's Last play button shows. */
+  readonly lastPlay: LastPlayForm;
+  /** The note line shows (else the status takes the breadcrumb's place while it shows). */
+  readonly note: boolean;
+  /** Tiles 44 px tall with 4 px between lines (the reach step's compaction). */
+  readonly compact: boolean;
+}
+
+/**
+ * The short calling fit steps (Layout, Short; Chunk 3 rulings, R10), in order, stopping at the first
+ * at which the side column's content fits its height: the Last play line takes its next smaller form,
+ * one at a time, down to the first sentence (step 0 in each); 1, the line becomes the strip's "Last
+ * play" button; 2, the note line hides; 3, tiles drop to 44 px with 4 px gaps; 4, the sheet scrolls
+ * inside itself. The matchup strip's step comes first once it is built (R6); it is not built, so it
+ * takes no space and has no step here. The field never hides. `room`: the side column's height under
+ * the strip; `last`: the Last play line's height in `lastPlay`; `smaller`: its smaller forms in order,
+ * each with its height (none when `lastPlay` is already the first sentence); `sheet(note, compact)`:
+ * the call sheet's own height so.
+ */
+export function shortFit(o: {
+  readonly room: number;
+  readonly lastPlay: LastPlayForm;
+  readonly last: number;
+  readonly smaller?: readonly { readonly form: LastPlayForm; readonly height: number }[];
+  readonly sheet: (note: boolean, compact: boolean) => number;
+}): ShortFit {
+  const lines: readonly { readonly form: LastPlayForm; readonly height: number }[] = [{ form: o.lastPlay, height: o.last }, ...(o.smaller ?? [])];
+  const full = o.sheet(true, false);
+  for (const l of lines) if ((l.form === "hidden" ? 0 : l.height) + full <= o.room + 0.5) return { step: 0, lastPlay: l.form, note: true, compact: false };
+  const tries: readonly ShortFit[] = [
+    { step: 1, lastPlay: "hidden", note: true, compact: false },
+    { step: 2, lastPlay: "hidden", note: false, compact: false },
+    { step: 3, lastPlay: "hidden", note: false, compact: true },
+  ];
+  for (const t of tries) if (o.sheet(t.note, t.compact) <= o.room + 0.5) return t;
+  return { step: 4, lastPlay: "hidden", note: false, compact: true };
 }
 
 // ---------------------------------------------------------------- the canvas, its clip and its camera

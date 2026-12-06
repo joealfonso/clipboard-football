@@ -108,6 +108,11 @@ export const PHONE_MIN_YARDS = 40;
 /** Short mode's side column: clamp(320, 42% of the usable width, 420), 16 px from the field (Layout, Short). */
 export const SHORT_SIDE = { min: 320, share: 0.42, max: 420, gap: 16 } as const;
 
+/** Short mode's side column for a usable width (insets already taken off): clamp(320, 42%, 420). */
+export function shortSideWidth(width: number): number {
+  return Math.min(SHORT_SIDE.max, Math.max(SHORT_SIDE.min, SHORT_SIDE.share * width));
+}
+
 /**
  * Short mode's field scale (Decision 4) for a usable window (insets already taken off):
  * min(height / 50, (width - side column - 16) / 55.3). When the height term is under PHONE_MIN_S but
@@ -115,7 +120,7 @@ export const SHORT_SIDE = { min: 320, share: 0.42, max: 420, gap: 16 } as const;
  * min(PHONE_MIN_S, width term) and the field shows height / s yards, never under 40.
  */
 export function shortScale(width: number, height: number): number {
-  const side = Math.min(SHORT_SIDE.max, Math.max(SHORT_SIDE.min, SHORT_SIDE.share * width));
+  const side = shortSideWidth(width);
   const widthTerm = (width - side - SHORT_SIDE.gap) / COLUMN_YARDS;
   const s = Math.min(height / VISIBLE_YARDS, widthTerm);
   if (s < PHONE_MIN_S && height >= PHONE_MIN_S * PHONE_MIN_YARDS) return Math.min(PHONE_MIN_S, widthTerm);
