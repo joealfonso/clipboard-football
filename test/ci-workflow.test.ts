@@ -19,6 +19,8 @@ const VERIFIED_FLOATING: Record<string, string> = {
   "actions/setup-node": "v7",
   "pnpm/action-setup": "v6",
   "gitleaks/gitleaks-action": "v3",
+  "actions/upload-artifact": "v7",
+  "actions/download-artifact": "v8",
 };
 const FULL_TAG_ONLY = new Set(["astral-sh/setup-uv"]);
 
