@@ -7,6 +7,9 @@
 // a yard of margin each side) and at least VISIBLE_YARDS of field length. With a wide enough margin
 // the column sits flush left and overlays go in the margin (SIDE_MARGIN_MIN); otherwise it is centered.
 
+import { at } from "./motion";
+import type { Timeline } from "./timeline";
+
 /**
  * The smallest window the field still fits in: at 800x536 the scale is 9.44 px per yard, so marks
  * stay 14 px with a gap on the line (layout.test, art.test), and an overlay still has room.
@@ -122,6 +125,25 @@ export function panCamera(cameraY: number, ballY: number, visibleYards: number, 
   if (ballY > cameraY - edge) return ballY + edge;
   if (ballY < cameraY - visibleYards + edge) return ballY - edge + visibleYards;
   return cameraY;
+}
+
+/** The ball's sample step for the camera fold (the jump to the end's, and the scrub bar's), ms. */
+export const FOLLOW_STEP_MS = 50;
+
+/**
+ * The live play's camera as a function of t (docs/specs/m2-play-scrubber.md, decision 4, PS7): at or
+ * before the snap the line of scrimmage `losFromTop` down; after it, panCamera folded over the ball
+ * at the snap and then every 50 ms up to min(t, liveEnd), then over the ball at t itself while the
+ * play is live. From the whistle on it is exactly the fold the jump to the end uses, so it is
+ * constant after liveEnd. Pure: the same t always gives the same camera, whichever way you got there.
+ */
+export function followCamera(tl: Pick<Timeline, "los" | "snapAt" | "liveEnd" | "ball">, t: number, visibleYards: number, losFromTop: number, panEdgeYards: number): number {
+  let cam = cameraAt(tl.los, visibleYards, losFromTop);
+  if (t <= tl.snapAt) return cam;
+  const end = Math.min(t, tl.liveEnd);
+  for (let s = tl.snapAt; s <= end; s += FOLLOW_STEP_MS) cam = panCamera(cam, at(tl.ball, s).y, visibleYards, panEdgeYards);
+  if (t < tl.liveEnd) cam = panCamera(cam, at(tl.ball, t).y, visibleYards, panEdgeYards);
+  return cam;
 }
 
 // ---------------------------------------------------------------- the calling screen's board (U1)
