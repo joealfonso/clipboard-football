@@ -47,9 +47,17 @@ jobs:
       - run: pnpm test:ci
 
   # The heavy simulation checks (D1/D2 home field, 2 x 10,000 games; F3 calibration slice,
-  # 1,000 games), one file at a time.
-  test-heavy:
+  # 1,000 games; the M2 and franchise soak runs), in four shards on their own runners, one file
+  # at a time within each. test/heavy-shards.json says which files each shard runs; its shard
+  # numbers and this matrix must match (test/heavy-shards.test.ts). A shard fails only when
+  # vitest crashes; test-heavy decides pass or fail on the whole run.
+  # See docs/DECISIONS.md, "Heavy tests in shards on CI".
+  test-heavy-shard:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -58,8 +66,42 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Checked against test/known-failures.heavy.json, the heavy project's own list.
-      - run: pnpm test:heavy:ci
+      - run: node scripts/test/run-heavy-shard.mjs --shard ${{ matrix.shard }} --out-dir heavy-shard-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: heavy-shard-${{ matrix.shard }}
+          path: heavy-shard-out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Merges the shards' reports and checks the whole heavy run against
+  # test/known-failures.heavy.json, the heavy project's own list, as an unsharded
+  # `pnpm test:heavy:ci` would. Fails if any shard failed, is missing, or ran other files.
+  test-heavy:
+    needs: test-heavy-shard
+    # Runs whatever the shards ended with (not on a cancelled run), so a failed shard still
+    # shows here as a failed test-heavy rather than a skipped one.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The merge and the checker are Node built-ins only, so no install, but the same Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: heavy-shard-*
+          path: heavy-shards
+      - run: node scripts/test/merge-heavy-shards.mjs --out-dir heavy-merged heavy-shards/*
+      - run: >-
+          node scripts/test/check-known-failures.mjs heavy-merged/vitest-report.json
+          --run-end heavy-merged/vitest-run-end.json --list test/known-failures.heavy.json
+      - if: ${{ !cancelled() && needs.test-heavy-shard.result != 'success' }}
+        run: |
+          echo "::error title=Heavy shard failed::A heavy shard ended ${{ needs.test-heavy-shard.result }}, so the heavy run is not whole."
+          exit 1
 
   pipeline-tests:
     runs-on: ubuntu-latest

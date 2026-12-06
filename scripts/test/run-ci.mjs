@@ -10,7 +10,8 @@
 // project has its own list, so a run's stale check only sees its own entries: `pnpm test:heavy:ci`
 // passes `--config vitest.heavy.config.ts --known-failures test/known-failures.heavy.json`.
 // The report is written to a fresh temp directory, so a report left over from an earlier run is
-// never read.
+// never read. On CI the heavy project runs in shards instead (scripts/test/run-heavy-shard.mjs and
+// scripts/test/merge-heavy-shards.mjs); `pnpm test:heavy:ci` still runs it whole, here.
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -18,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { describeExit, runVitest } from "./vitest-run.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(scriptDir, "..", "..");
@@ -44,26 +46,8 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 
-const vitestBin = join(root, "node_modules", "vitest", "vitest.mjs");
-const vitest = spawnSync(
-  process.execPath,
-  [
-    vitestBin,
-    "run",
-    "--reporter=default",
-    "--reporter=json",
-    `--outputFile.json=${report}`,
-    "--reporter=./scripts/test/run-end-reporter.mjs",
-    ...vitestArgs,
-  ],
-  { cwd: root, stdio: "inherit", env: { ...process.env, KNOWN_FAILURES_RUN_END: runEnd } },
-);
-
-const crashed =
-  vitest.error !== undefined || vitest.signal !== null || (vitest.status !== 0 && vitest.status !== 1);
-process.stdout.write(
-  `\nvitest exited with ${vitest.signal ? `signal ${vitest.signal}` : `code ${vitest.status}`}; report: ${report}\n\n`,
-);
+const { result: vitest, crashed } = runVitest({ root, report, runEnd, args: vitestArgs });
+process.stdout.write(`\nvitest exited with ${describeExit(vitest)}; report: ${report}\n\n`);
 
 const check = spawnSync(
   process.execPath,
@@ -80,7 +64,7 @@ const check = spawnSync(
 let code = check.status ?? 1;
 if (crashed) {
   process.stdout.write(
-    `test:ci: vitest did not exit cleanly (${vitest.error?.message ?? vitest.signal ?? `code ${vitest.status}`}), failing the run.\n`,
+    `test:ci: vitest did not exit cleanly (${describeExit(vitest)}), failing the run.\n`,
   );
   code = 1;
 }
