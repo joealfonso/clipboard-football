@@ -1,0 +1,320 @@
+// The worker's side of Franchise mode (M4 milestone H), without the worker: it takes franchise
+// requests and sends replies through a callback, as session.ts does for quick play, so tests drive
+// it in Node and read every message the UI would get. It holds one franchise state at a time and
+// maps each request onto one sim function. It never touches storage: `save` hands the state to the
+// UI thread, which keeps it in its own IndexedDB record (ui/storage.ts), and `load` takes it back.
+//
+// No request carries a game kit. Every game is played through the sim's play.ts, which builds the
+// kit from the franchise's stored settings, and the user's game is played through the step-wise
+// session with the kit `beginUserGame` hands back (the neutral-site copy for the title game).
+// The user's game in progress and its answer log are kept in the state after every answer, so a
+// save taken at any point resumes there. A game the session finishes is handed in at once.
+
+import { decisionRequestSchema, parseFranchiseSave } from "@clipboard-football/shared";
+import type { DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState } from "@clipboard-football/shared";
+import {
+  EngineError,
+  GameLoopError,
+  GameRuleError,
+  abandonUserGame,
+  answerSession,
+  autoPick,
+  autoPickPreview,
+  beginUserGame,
+  bracket,
+  completeCurrentUserGame,
+  createFranchiseSave,
+  currentUserGame,
+  draftLog,
+  draftView,
+  evaluateTrade,
+  leagueSummaries,
+  leagueTeams,
+  makePick,
+  openRound,
+  openWeek,
+  proposeTrade,
+  recordUserGameLog,
+  replaySession,
+  restoreFranchise,
+  runDraft,
+  sessionRecord,
+  setAutoDraft,
+  setTarget,
+  simFranchiseGame,
+  simFranchiseTo,
+  simFranchiseWeek,
+  standings,
+  stampBuild,
+  startSession,
+  teamSummary,
+  tradeWindow,
+  type CurrentUserGame,
+  type Session as EngineSession,
+  type SimRun,
+} from "@clipboard-football/sim";
+import type { LoadedFranchise } from "./data";
+import type { FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, SeasonView } from "./protocol";
+
+/** The franchise data and the build it runs under, or why Franchise mode is off. */
+export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
+
+export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string): PreparedFranchise {
+  return loaded.ok ? { ok: true, data: loaded.data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash } } : loaded;
+}
+
+interface UserGame {
+  readonly cur: CurrentUserGame;
+  session: EngineSession;
+  /** Events already sent to the UI. */
+  reported: number;
+}
+
+type Failure = Extract<FranchiseReply, { op: "error" }>["error"];
+
+export class FranchiseSession {
+  private state: FranchiseState | null = null;
+  private game: UserGame | null = null;
+
+  constructor(
+    private readonly p: PreparedFranchise,
+    private readonly send: (m: FromWorker) => void,
+  ) {}
+
+  /** The franchise as it stands (for tests and the worker); null before create or load. */
+  get current(): FranchiseState | null {
+    return this.state;
+  }
+
+  private reply(res: FranchiseReply): void {
+    this.send({ t: "franchise", res });
+  }
+
+  private fail(request: FranchiseOp, error: Failure): void {
+    this.reply({ op: "error", request, error });
+  }
+
+  private seasonView(state: FranchiseState, data: FranchiseData): SeasonView {
+    const cur = currentUserGame(state, data);
+    const user = cur.ok ? cur.value : null;
+    const held = state.userGameInProgress;
+    return {
+      phase: state.phase,
+      seasonIndex: state.season.index,
+      weeks: data.schedule.weeks,
+      openWeek: openWeek(state),
+      openRound: openRound(state),
+      schedule: state.season.schedule,
+      results: state.season.results,
+      playoffGames: state.season.playoffs.games,
+      playoffResults: state.season.playoffs.results,
+      userGame: user === null ? null : { gameId: user.gameId, side: user.side, gameType: user.gameType },
+      inProgress: held === undefined || held === null ? null : held.gameId,
+      tradeClosed: tradeWindow(state, data),
+    };
+  }
+
+  private simReply(run: SimRun, data: FranchiseData): void {
+    this.state = run.state;
+    this.reply({ op: "sim", played: run.played, stopped: run.stopped, failed: run.failed, view: this.seasonView(run.state, data) });
+  }
+
+  /** Sends the user's game as it stands; when the session has ended, hands the record in first. */
+  private step(op: FranchiseOp, data: FranchiseData, resumed: boolean, restarted: boolean): void {
+    const g = this.game as UserGame;
+    const run = g.session.run;
+    const events = run === null ? [] : resumed ? run.events : run.events.slice(g.reported);
+    g.reported = run?.events.length ?? 0;
+    const req = g.session.request;
+    if (req !== null) {
+      const r = decisionRequestSchema.safeParse(req);
+      if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
+    }
+    let result = null;
+    if (req === null) {
+      const done = completeCurrentUserGame(this.state as FranchiseState, data, sessionRecord(g.session, g.cur.setup, g.cur.kit));
+      if (!done.ok) return this.fail(op, done.error);
+      this.state = done.value;
+      const all = [...done.value.season.results, ...done.value.season.playoffs.results];
+      result = all.find((r) => r.gameId === g.cur.gameId) ?? null;
+      this.game = null;
+    }
+    this.reply({
+      op: "userGame",
+      gameId: g.cur.gameId,
+      gameType: g.cur.gameType,
+      human: g.cur.side,
+      home: g.cur.setup.home.name,
+      away: g.cur.setup.away.name,
+      events,
+      request: req,
+      state: run?.state ?? null,
+      resumed,
+      restarted,
+      result,
+    });
+  }
+
+  handle(req: FranchiseRequest): void {
+    try {
+      this.dispatch(req);
+    } catch (e) {
+      const known = e instanceof GameRuleError || e instanceof GameLoopError || e instanceof EngineError;
+      const err = e as Error;
+      this.send({ t: "simError", error: { name: known ? err.name : "Error", message: err.message ?? String(e), seed: this.game?.cur.setup.seed ?? null, playCount: this.game?.session.run?.state.playCount ?? null } });
+    }
+    // A game the state no longer holds in progress (handed in, simmed, abandoned, another franchise) is not resumed from memory.
+    if (this.game !== null && this.state?.userGameInProgress?.gameId !== this.game.cur.gameId) this.game = null;
+  }
+
+  private dispatch(req: FranchiseRequest): void {
+    const p = this.p;
+    if (!p.ok) return this.fail(req.op, { code: "noFranchiseData", file: p.file, message: p.message });
+    const { data, build } = p;
+
+    switch (req.op) {
+      case "teams": {
+        const r = leagueTeams(data, req.seed);
+        return r.ok ? this.reply({ op: "teams", seed: req.seed, teams: r.value }) : this.fail(req.op, r.error);
+      }
+      case "create": {
+        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls }, build);
+        if (!r.ok) return this.fail(req.op, r.error);
+        this.state = r.value;
+        this.game = null;
+        return this.reply({ op: "opened", seed: r.value.seed, userTeam: r.value.settings.userTeam, phase: r.value.phase, userGame: "none", warnings: [] });
+      }
+      case "load": {
+        const parsed = parseFranchiseSave(req.save);
+        if (!parsed.ok) return this.reply({ op: "loadError", reason: parsed.reason, message: parsed.message });
+        const r = restoreFranchise(parsed.state, data, build);
+        if (!r.ok) return this.reply({ op: "loadError", reason: "damaged", message: describe(r.error), error: r.error });
+        this.state = r.value.state;
+        this.game = null;
+        const s = r.value.state;
+        return this.reply({ op: "opened", seed: s.seed, userTeam: s.settings.userTeam, phase: s.phase, userGame: r.value.userGame, warnings: r.value.warnings });
+      }
+      default:
+        break;
+    }
+
+    const state = this.state;
+    if (state === null) return this.fail(req.op, { code: "noFranchise" });
+    const draftReply = (next: FranchiseState, picks: readonly DraftPickEntry[]): void => {
+      this.state = next;
+      this.reply({ op: "draft", view: draftView(next, data), picks });
+    };
+
+    switch (req.op) {
+      case "save": {
+        // The save records the build it is written under only when the state meets this build's rules (stampBuild).
+        const written = stampBuild(state, data, build);
+        this.state = written;
+        return this.reply({ op: "saved", save: written });
+      }
+      case "draftView":
+        return this.reply({ op: "draft", view: draftView(state, data), picks: [] });
+      case "pick": {
+        const r = makePick(state, data, req.playerId);
+        return r.ok ? draftReply(r.value, draftLog(r.value, data, state.draft.picks.length)) : this.fail(req.op, r.error);
+      }
+      case "autoPick": {
+        const r = autoPick(state, data);
+        return r.ok ? draftReply(r.value.state, [r.value.pick]) : this.fail(req.op, r.error);
+      }
+      case "setAutoDraft": {
+        const r = setAutoDraft(state, req.on);
+        return r.ok ? draftReply(r.value, []) : this.fail(req.op, r.error);
+      }
+      case "setTarget": {
+        const r = setTarget(state, req.playerId, req.on);
+        return r.ok ? draftReply(r.value, []) : this.fail(req.op, r.error);
+      }
+      case "autoPickPreview":
+        return this.reply({ op: "autoPickPreview", preview: autoPickPreview(state, data) });
+      case "runDraft": {
+        const r = runDraft(state, data, { ...(req.through === undefined ? {} : { through: req.through }), ...(req.maxPicks === undefined ? {} : { maxPicks: req.maxPicks }) });
+        return r.ok ? draftReply(r.value.state, r.value.picks) : this.fail(req.op, r.error);
+      }
+      case "teamSummary": {
+        const r = teamSummary(state, data, req.teamId);
+        return r.ok ? this.reply({ op: "teamSummary", summary: r.value }) : this.fail(req.op, r.error);
+      }
+      case "leagueSummaries":
+        return this.reply({ op: "leagueSummaries", summaries: leagueSummaries(state, data) });
+      case "seasonView":
+        return this.reply({ op: "season", view: this.seasonView(state, data) });
+      case "standings": {
+        const r = standings(state, data);
+        return r.ok ? this.reply({ op: "standings", standings: r.value }) : this.fail(req.op, r.error);
+      }
+      case "bracket": {
+        const r = bracket(state, data);
+        return r.ok ? this.reply({ op: "bracket", bracket: r.value }) : this.fail(req.op, r.error);
+      }
+      case "startUserGame": {
+        const r = beginUserGame(state, data, build);
+        if (!r.ok) return this.fail(req.op, r.error);
+        const { game, log } = r.value;
+        let next = r.value.state;
+        let session: EngineSession;
+        let restarted = false;
+        if (log.length === 0) session = startSession(game.setup, game.kit, game.side);
+        else {
+          try {
+            session = replaySession(game.setup, game.kit, game.side, log);
+          } catch {
+            // A log this build can't replay: the game starts again from kickoff, and the reply says so.
+            restarted = true;
+            const cleared = recordUserGameLog(next, []);
+            if (!cleared.ok) return this.fail(req.op, cleared.error);
+            next = cleared.value;
+            session = startSession(game.setup, game.kit, game.side);
+          }
+        }
+        this.state = next;
+        this.game = { cur: game, session, reported: 0 };
+        return this.step(req.op, data, log.length > 0 && !restarted, restarted);
+      }
+      case "answerUserGame": {
+        const g = this.game;
+        if (g === null || state.userGameInProgress?.gameId !== g.cur.gameId) return this.fail(req.op, { code: "noUserGame", week: openWeek(state) });
+        const r = answerSession(g.session, g.cur.setup, g.cur.kit, req.answer);
+        if (!r.ok) return this.reply({ op: "answerError", code: r.error.code, message: r.error.message });
+        const logged = recordUserGameLog(state, r.session.inputs);
+        if (!logged.ok) return this.fail(req.op, logged.error);
+        g.session = r.session;
+        this.state = logged.value;
+        return this.step(req.op, data, false, false);
+      }
+      case "abandonUserGame": {
+        this.state = abandonUserGame(state);
+        this.game = null;
+        return this.reply({ op: "season", view: this.seasonView(this.state, data) });
+      }
+      case "simGame": {
+        const r = simFranchiseGame(state, data, req.gameId);
+        return r.ok ? this.simReply({ state: r.value.state, played: [r.value.result], stopped: false, failed: null }, data) : this.fail(req.op, r.error);
+      }
+      case "simWeek": {
+        const r = simFranchiseWeek(state, data, { includeUser: req.includeUser });
+        return r.ok ? this.simReply(r.value, data) : this.fail(req.op, r.error);
+      }
+      case "simTo": {
+        const r = simFranchiseTo(state, data, req.week);
+        return r.ok ? this.simReply(r.value, data) : this.fail(req.op, r.error);
+      }
+      case "evaluateTrade":
+        return this.reply({ op: "trade", preview: evaluateTrade(state, data, req.offer) });
+      case "proposeTrade": {
+        const r = proposeTrade(state, data, req.offer);
+        this.state = r.state;
+        return this.reply({ op: "tradeProposed", answer: r.answer, trade: r.trade });
+      }
+    }
+  }
+}
+
+function describe(e: FranchiseError): string {
+  return e.code === "badSave" ? e.reason : JSON.stringify(e);
+}
