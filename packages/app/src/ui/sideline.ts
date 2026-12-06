@@ -140,6 +140,12 @@ export interface CatchOpts {
   readonly accel: number;
   readonly pace: number;
   readonly maxTurnDeg: number;
+  /**
+   * The fall-back's next candidate (docs/specs/m2-sideline-ring-fix.md, change 4): pass over this many
+   * legal points, cheapest first, before choosing; the base when none is left. 0 when absent. The
+   * caller draws each and decides; nothing here draws.
+   */
+  readonly skip?: number;
 }
 
 /** The cost terms (S6): a catch's lateral to the lane past half its depth, its backward yards x 4. */
@@ -156,8 +162,9 @@ function sideCost(c: Pt, o: CatchOpts): number {
  * when its cost is under 0.5; else the cheapest legal point (cost plus 0.1 x its distance from the
  * base) on a 1 yd grid around the base (x +-12, y -2 to +1) and around his track's throw-window
  * points (x +-9, y -3 to +9), inside the lane and the depth band. Legal: his bend from where he is
- * at that throw turns at most maxTurnDeg and needs at most pace x top, within his acceleration, or
- * turns no more and needs no more speed than the base's own bend.
+ * at that throw needs at least pace x his speed there (the ring fix's pace floor), and turns at most
+ * maxTurnDeg and needs at most pace x top, within his acceleration, or turns no more and needs no
+ * more speed than the base's own bend. With `skip`, the legal point after the first `skip` of them.
  */
 export function chooseCatch(o: CatchOpts): Pt {
   const base = o.base;
@@ -175,6 +182,9 @@ export function chooseCatch(o: CatchOpts): Pt {
   const b0 = bend(base);
   const legal = (c: Pt): boolean => {
     const r = bend(c);
+    // The pace floor (docs/specs/m2-sideline-ring-fix.md, change 3): the drawn bend's own rule
+    // (timeline.ts, need >= continuePace x v), so he never brakes into the catch.
+    if (r.need < o.pace * r.v - 1e-12) return false;
     if (r.turn <= o.maxTurnDeg + 1e-9 && r.need <= o.pace * o.top + 1e-12 && Math.abs(r.need - r.v) <= (o.accel * r.tau) / 2 + 1e-12) return true;
     return r.turn <= b0.turn + 1e-9 && r.need <= b0.need + 1e-12;
   };
@@ -196,9 +206,12 @@ export function chooseCatch(o: CatchOpts): Pt {
       for (let j = Math.ceil(q.y - 3 - base.y); j <= Math.floor(q.y + 9 - base.y); j++) add(i, j);
   const baseCost = sideCost(base, o);
   cands.sort((a, b) => a.cost - b.cost || a.c.y - b.c.y || a.c.x - b.c.x);
+  let skip = o.skip ?? 0;
   for (const { c, cost } of cands) {
     if (cost >= baseCost - 1e-9) break;
-    if (legal(c)) return c;
+    if (!legal(c)) continue;
+    if (skip <= 0) return c;
+    skip--;
   }
   return base;
 }

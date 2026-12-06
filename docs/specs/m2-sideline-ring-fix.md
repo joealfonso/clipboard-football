@@ -43,6 +43,8 @@ A candidate is legal only if need >= continuePace x v (v his speed at the throw,
 
 After the chooser moves a catch, draw the play. If any unnamed mark (not the tackler, not a named player) has a peak speed over TOP_SHARE (1.15, timeline.ts:443) x max(1, his peak with the base catch, as a share of his top), try the chooser's next legal candidate. At most 3 tries, then the base catch. Only moved OOB completions pay (about 2% of plays; measured extra cost a median 16 ms on those plays, none on others). A pure function stays pure (SR13): the redraw is the caller's loop, not inside `chooseCatch`.
 
+Amended 2026-12-06 (lead, from the build): (a) when every candidate in the 3 tries fails the test, the drawing kept is whichever of the tried candidates and the base catch has the lowest worst unnamed-mark peak over his top, not always the base; (b) ratings shouldn't change which catch is chosen, since the engine's facts don't depend on them. Not built yet: every route tried leaves a failure (judged without ratings: 10 PR-C10 marks with ratings; without awareness: 1, and motion-fix 9; on the worse of both: 3, and SR12 at 20.2 ms). The build judges on the rated drawing, which fails PR3 heavy on seed 6 play 104, until a ruling.
+
 ## Acceptance criteria
 
 Each must fail on the current branch and pass after. Do not weaken, delete or re-pin any test to get there; remove a known-failures entry only when its test passes.

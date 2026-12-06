@@ -7,7 +7,7 @@
 //   (NM-Open 1), each blended out before a fact anchor so anchors stay exact (NM3).
 // Every value comes from data/ui/motion.json `natural` (designed, not fitted).
 
-import { clampX, cursorAt, type Key, type Pt } from "./motion";
+import { acrossOut, clampX, cursorAt, type Across, type Key, type Pt } from "./motion";
 
 /** FNV-1a, 32 bit, over the string's UTF-16 code units. */
 export function fnv1a(s: string): number {
@@ -55,6 +55,8 @@ export interface DecorateRing {
   /** A lineman only steps sideways. */
   readonly sideways: boolean;
   readonly flights: readonly (readonly [number, number])[];
+  /** A lineman on an out-of-bounds play: the ring fix's push instead of the sideways one (motion.ts, Across). */
+  readonly across?: Across;
 }
 
 export interface DecorateOpts {
@@ -353,7 +355,12 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         x = clampX(b.x + bh.x * along + ax.x * side * need);
         y = b.y + bh.y * along + ax.y * side * need;
       } else if (d < Rr) {
-        if (rg.sideways) {
+        if (rg.sideways && rg.across !== undefined) {
+          // The ring fix's push, as ringFix's: on the field, and in depth on a lateral ball.
+          const q = acrossOut({ x, y }, b, Rr, t, rg.ball, rg.across);
+          x = q.x;
+          y = q.y;
+        } else if (rg.sideways) {
           const dy = y - b.y;
           // He keeps the side he was pushed to (as ringFix does), never across the ball.
           const rs = R(t).x - b.x;

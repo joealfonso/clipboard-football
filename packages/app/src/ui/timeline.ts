@@ -39,7 +39,7 @@
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
-import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
+import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, acrossOut, type Across, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
 import { chooseCatch, sidelinePath, type SidelineOpts } from "./sideline";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
@@ -441,6 +441,12 @@ interface Plan {
 
 /** N1 and NM3: a mark runs at most this share of his own top speed; a leg whose mean is above it is anchor-demanded. */
 const TOP_SHARE = 1.15;
+/**
+ * The ring fix (docs/specs/m2-sideline-ring-fix.md, change 1): on an out-of-bounds play the ball counts
+ * as carried laterally when it moves faster than this (yd/s, screen clock) over one key, more across the
+ * field than up it. A designed shape constant, display only: no data key holds a speed like it.
+ */
+const LATERAL_BALL_YPS = 2;
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 /** The distance from p to the segment a-b. */
@@ -497,6 +503,97 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
     const choices = drawCore(input, templates, ctx, [], { planOnly: true });
     if (Array.isArray(choices) && choices.length > 0) return drawReturn(input, templates, ctx, choices);
   }
+  const first = drawPlay(input, templates, ctx);
+  const seen = CHOSE.get(first);
+  if (seen === undefined) return first;
+  // S6's catch is chosen once, on the drawing without ratings, and the rated drawing keeps it: the
+  // engine's facts don't depend on ratings, so neither does the catch point or the read (spec, section 4).
+  const at = catchChoice(input, templates, ctx, first);
+  return at.x === seen.x && at.y === seen.y ? first : drawPlay(input, templates, { ...ctx, catchPick: { at } } satisfies DrawCtx);
+}
+
+/**
+ * How a drawing picks S6's catch (internal: only timelineOnce and catchChoice set it): skip the
+ * chooser's first n legal points, keep the base catch, or catch at a given point.
+ */
+type CatchPick = number | "base" | { readonly at: Pt };
+/** The context a drawing reads: the caller's, and the fall-back's pick (absent: the chooser's first choice). */
+interface DrawCtx extends TimelineCtx {
+  readonly catchPick?: CatchPick;
+}
+/** The drawings whose catch S6's chooser moved off the base (the fall-back checks only those). */
+const MOVED = new WeakSet<Timeline>();
+/** The catch point S6 drew, on each drawing that ran S6's choice. */
+const CHOSE = new WeakMap<Timeline, Pt>();
+/** S6's fall-back: at most this many of the chooser's legal points are drawn (docs/specs/m2-sideline-ring-fix.md, change 4). */
+const CATCH_TRIES = 3;
+/** PR-C10's peak reading: speeds over keys at least this far apart (ms), so a respot's pair of keys is never read as a speed. */
+const PEAK_GAP_MS = 5;
+
+/**
+ * Each unnamed mark's (not the tackler, not a named player) fastest drawn speed from the snap to the
+ * whistle, as a share of his own top, read as PR-C10 reads it. A mark with no natural-motion record is left out.
+ */
+function unnamedPeaks(tl: Timeline): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of tl.marks) {
+    if (m.playerId === tl.tackler || tl.involved.includes(m.playerId) || m.nat === undefined) continue;
+    const ks = m.keys.filter((q) => q.t >= tl.snapAt - 1e-9 && q.t <= tl.liveEnd + 1e-9);
+    let v = 0;
+    let j = 0;
+    for (let i = 0; i < ks.length; i++) {
+      const a = ks[i] as Key;
+      j = Math.max(j, i);
+      while (j < ks.length && (ks[j] as Key).t - a.t < PEAK_GAP_MS - 1e-9) j++;
+      if (j >= ks.length) break;
+      const b = ks[j] as Key;
+      v = Math.max(v, (dist(a, b) / (b.t - a.t)) * 1000);
+    }
+    out.set(m.playerId, v / (m.nat.top / m.nat.k));
+  }
+  return out;
+}
+
+/**
+ * S6's catch and its fall-back (docs/specs/m2-sideline-ring-fix.md, change 4 as amended 2026-12-06;
+ * display only). The choice is judged on the natural drawing with the caller's ratings, so the raw
+ * drawing catches where the natural one does. A drawing whose catch the chooser moved stands only if
+ * no unnamed mark is drawn faster than TOP_SHARE x max(1, his peak with the base catch) of his top.
+ * Else the chooser's next legal point is drawn, at most CATCH_TRIES in all; when none stands, the
+ * drawing (those tried and the base catch's) whose worst unnamed mark over his top is slowest is kept.
+ * chooseCatch stays pure: this loop is the redraw.
+ */
+function catchChoice(input: TimelineInput, templates: Templates, ctx: TimelineCtx, first: Timeline): Pt {
+  const plain: TimelineCtx = { ...ctx, natural: true };
+  const same = ctx.natural !== false;
+  const draw = (pick: CatchPick): Timeline => drawPlay(input, templates, { ...plain, catchPick: pick } satisfies DrawCtx);
+  const chose = (tl: Timeline): Pt => CHOSE.get(tl) as Pt;
+  const tl0 = same ? first : draw(0);
+  if (!MOVED.has(tl0)) return chose(tl0);
+  const base = draw("base");
+  const before = unnamedPeaks(base);
+  const fits = (pk: Map<string, number>): boolean => [...pk].every(([id, v]) => v <= TOP_SHARE * Math.max(1, before.get(id) ?? 0) + 1e-9);
+  // The worst unnamed mark's peak over his top.
+  const worst = (pk: Map<string, number>): number => Math.max(0, ...pk.values());
+  let best = base;
+  let bestW = worst(before);
+  for (let i = 0; i < CATCH_TRIES; i++) {
+    const tl = i === 0 ? tl0 : draw(i);
+    // No legal point left: the chooser gave the base.
+    if (!MOVED.has(tl)) break;
+    const pk = unnamedPeaks(tl);
+    if (fits(pk)) return chose(tl);
+    const w = worst(pk);
+    if (w < bestW) {
+      best = tl;
+      bestW = w;
+    }
+  }
+  return chose(best);
+}
+
+/** One drawing of a play that is not a kickoff return: the tackler's extension (TM6) or the incompletion's redraws (A3). */
+function drawPlay(input: TimelineInput, templates: Templates, ctx: DrawCtx): Timeline {
   const ext = tackleExt(input, templates, ctx);
   if (ext !== null) return ext.draw();
   const seen: MissSeen[] = [];
@@ -572,7 +669,7 @@ const EXT_KEYS = 1200;
  * is at or under TOP_SHARE x his own top speed from his departure to the whistle. Null on every play
  * with no tackler, on every kick, and when the sacker is the tackler: those are drawn as before.
  */
-function tackleExt(input: TimelineInput, templates: Templates, ctx: TimelineCtx): { readonly draw: () => Timeline } | null {
+function tackleExt(input: TimelineInput, templates: Templates, ctx: DrawCtx): { readonly draw: () => Timeline } | null {
   const parts = readDetail(input.event.play).participants;
   if (parts?.tackler === undefined || ctx.whistle === "planned") return null;
   const step = ctx.motion.keyMs;
@@ -600,7 +697,12 @@ function tackleExt(input: TimelineInput, templates: Templates, ctx: TimelineCtx)
   const probe = (n: number): TackleProbe | null => drawCore(input, templates, ctx, [], undefined, { ext: n * step, probe: true, ...(offBall === undefined ? {} : { offBall }) }) as TackleProbe | null;
   const draw = (n: number, warn?: string, cap?: number): Timeline => {
     const tl = n === 0 ? full0() : (drawCore(input, templates, ctx, [], undefined, { ext: n * step, ...(cap !== undefined ? { carrierCap: cap } : {}), ...(offBall !== undefined ? { offBall } : {}) }) as Timeline);
-    return warn === undefined ? tl : { ...tl, warnings: [...(tl.warnings ?? []), warn] };
+    if (warn === undefined) return tl;
+    const w: Timeline = { ...tl, warnings: [...(tl.warnings ?? []), warn] };
+    if (MOVED.has(tl)) MOVED.add(w);
+    const at = CHOSE.get(tl);
+    if (at !== undefined) CHOSE.set(w, at);
+    return w;
   };
   const cap = p0.carrierPeak;
   // `lo` doesn't fit, `hi` does. His speed goes as one over his time less a fixed part (his speed-up and
@@ -722,12 +824,12 @@ export function cutCount(tl: Timeline, M: Motion): { t: number; more: -1 | 0 | 1
   return { t: tc, more: right > left ? 1 : left > right ? -1 : 0, got: after.x >= here.x ? 1 : -1 };
 }
 
-function drawTimeline(input: TimelineInput, templates: Templates, ctx: TimelineCtx, missSeen: readonly MissSeen[], krOpt?: KrOpt): Timeline {
+function drawTimeline(input: TimelineInput, templates: Templates, ctx: DrawCtx, missSeen: readonly MissSeen[], krOpt?: KrOpt): Timeline {
   return drawCore(input, templates, ctx, missSeen, krOpt) as Timeline;
 }
 
 /** The whole drawing, or with krOpt.planOnly the kickoff return's cut choices only (no marks are built), or with tackle.probe the tackler's run only. */
-function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, missSeen: readonly MissSeen[], krOpt?: KrOpt, tackle?: TackleOpt): Timeline | KrChoice[] | TackleProbe | null {
+function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, missSeen: readonly MissSeen[], krOpt?: KrOpt, tackle?: TackleOpt): Timeline | KrChoice[] | TackleProbe | null {
   const M = ctx.motion;
   const { event } = input;
   const { play, before, after } = event;
@@ -964,6 +1066,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   let windAt: number | null = null;
   /** The unnamed pursuers eased() eased on this drawing (reported only with ctx.reportEased). */
   const easedIds = new Set<string>();
+  /** S6's chooser moved the catch off the base on this drawing (the fall-back's test, catchChoice). */
+  let catchMoved = false;
+  /** The catch S6 drew (absent when S6's choice didn't run). */
+  let catchAt: Pt | undefined;
   const plan: Plan = { whistle: 0, fixed: null, read: 0, legs: new Map(), ball: [], holder: null, labels: [], releaseAt: 0, event: null, arrive: null, target: null, sitAfter: new Set(), converge: new Map(), miss: null };
   // Kickoff return pass (KR1 to KR9): the returner on a return, his cut (raw clock), and the tie-break side.
   const KR = M.kickReturn;
@@ -1620,6 +1726,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       // an out-of-bounds completion whose catch point the engine left to the drawing, the catch is
       // moved, when it must be, to where the sideline run is possible, inside R8's window and the depth band.
       let rcvTrack: Key[] | undefined;
+      const pick = ctx.catchPick ?? 0;
       if (ob && !fumbled && known(rcv) && slotOf.get(rcv)?.side === "O" && d.airYards === undefined && d.passLocation === undefined) {
         const track = drawnTrack(rcv, latest);
         rcvTrack = track;
@@ -1627,24 +1734,32 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         const last = drop + holdMs + M.flight.maxMs;
         const top = speedOf(rcv) / 1000;
         const classDepth = templates.passDepth[unit.leaf];
-        c = chooseCatch({
-          base: c,
-          deadY: e.y,
-          ...(d.runLocation === "left" ? { side: -1 as const } : d.runLocation === "right" ? { side: 1 as const } : {}),
-          laneYards: M.sidelineMarginYards,
-          // The floor onRoute used (a screen's screenFloorYards, every other class at or past the line,
-          // or the dead spot on a loss), raised to B1's on a deep pass (lead, 2026-12-05, from code review).
-          yLo: catchFloor !== undefined ? Math.max(routeLo, los + Math.min(catchFloor, e.y - los)) : routeLo,
-          yHi: Math.min(e.y, Math.max(c.y, classDepth === undefined ? c.y : los + classDepth)),
-          track,
-          window: track.filter((q) => q.t <= last && q.t >= first && q.t - flight(q) <= drop + holdMs),
-          throwAt: (cc) => throwFor(rcv, cc, track),
-          flight,
-          top,
-          accel: top / Math.max(1, accOf(rcv)),
-          pace: M.continuePace,
-          maxTurnDeg: M.fillet.sharpDeg,
-        });
+        const base = c;
+        // The fall-back (catchChoice) may ask for the chooser's next legal point or the base catch, and the
+        // drawing it serves for its chosen point.
+        if (typeof pick === "object") c = pick.at;
+        else if (pick !== "base")
+          c = chooseCatch({
+            base: c,
+            deadY: e.y,
+            ...(d.runLocation === "left" ? { side: -1 as const } : d.runLocation === "right" ? { side: 1 as const } : {}),
+            laneYards: M.sidelineMarginYards,
+            // The floor onRoute used (a screen's screenFloorYards, every other class at or past the line,
+            // or the dead spot on a loss), raised to B1's on a deep pass (lead, 2026-12-05, from code review).
+            yLo: catchFloor !== undefined ? Math.max(routeLo, los + Math.min(catchFloor, e.y - los)) : routeLo,
+            yHi: Math.min(e.y, Math.max(c.y, classDepth === undefined ? c.y : los + classDepth)),
+            track,
+            window: track.filter((q) => q.t <= last && q.t >= first && q.t - flight(q) <= drop + holdMs),
+            throwAt: (cc) => throwFor(rcv, cc, track),
+            flight,
+            top,
+            accel: top / Math.max(1, accOf(rcv)),
+            pace: M.continuePace,
+            maxTurnDeg: M.fillet.sharpDeg,
+            skip: pick,
+          });
+        catchMoved = c.x !== base.x || c.y !== base.y;
+        catchAt = c;
       }
       const throwT = throwFor(rcv, c, rcvTrack);
       const rel = release(throwT);
@@ -2230,8 +2345,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const driftHeld = new Map<string, number>();
   /** A released lineman's jog (TM-C23): from when, so his idle sway stays off while he jogs. */
   const jogFrom = new Map<string, number>();
-  const selfUntil = new Map<string, { readonly settleAt: number; readonly keys: Key[]; readonly ring: { readonly R: number; readonly to: number; readonly sideways: boolean } }>();
-  const ringOf = new Map<string, { readonly R: number; readonly to: number; readonly sideways: boolean }>();
+  /** A mark's ring: its radius, to when it holds, a lineman's sideways push, and on an out-of-bounds play the ring fix's push (acrossOf). */
+  type RingRec = { readonly R: number; readonly to: number; readonly sideways: boolean; readonly across?: Across };
+  const selfUntil = new Map<string, { readonly settleAt: number; readonly keys: Key[]; readonly ring: RingRec }>();
+  const ringOf = new Map<string, RingRec>();
   const lineInfo = new Map<string, { readonly contact: Pt; readonly engageEnd: number }>();
   const settleFromOf = new Map<string, number>();
   /** A breaker or a QB after his throw: his settle's earliest start (WS-C1, WS-C5); the latest start that fits N2 is found in naturalPass. */
@@ -2418,8 +2535,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
    * fumble, a kick's landing): nothing is pulled across one (round 7: neither the last key before it
    * nor the first at or after it).
    */
-  /** The ring's easing for a mark of this top (screen clock), or none with the test hook off. */
-  const easeOf = (top: number): RingEase | undefined => (ctx.ringEase === false ? undefined : { vmax: top / 1000, lock: afterEvent + step, locks: easeLocks });
+  /**
+   * The ring's easing for a mark of this top (screen clock), or none with the test hook off. A defender
+   * on an out-of-bounds play also clears the held ring at each catch point before the catch (the ring
+   * fix's pre-clear, docs/specs/m2-sideline-ring-fix.md, change 2): in the last pursuit.leadMs, the ring
+   * growing from nothing two keys inside that window to the full ring two keys before the catch.
+   */
+  const easeOf = (top: number, sd: "O" | "X"): RingEase | undefined =>
+    ctx.ringEase === false ? undefined : { vmax: top / 1000, lock: afterEvent + step, locks: easeLocks, ...(ob && sd === "X" ? { catchClear: { flights, windowMs: M.pursuit.leadMs, rampMs: 2 * step } } : {}) };
   // On a play the extension can stretch (TM6b: a scrimmage play with a tackler), its own two times too:
   // the key after F, from which the extension may move a key, and the old whistle (windAt), up to which a
   // mark that doesn't pursue is held to the off build (TM-C20). Locked whether or not this drawing is
@@ -2429,6 +2552,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   // the raw keys aren't pushed then at all: decorate steers clear of the ball's path from the throw,
   // so nobody is shoved aside at the ball's speed.
   const flightR = (R: number): ((t: number) => number) => (t) => (inFlight(t) ? (natural || ctx.rawFlightRingOff === true ? 0 : Math.min(R, NAT.flightRingYards)) : R);
+  /**
+   * The ring fix's push for a lineman of ring R (docs/specs/m2-sideline-ring-fix.md, change 1): on an
+   * out-of-bounds play only, from the read, yielding within the lane plus his ring of a sideline.
+   */
+  const acrossOf = (R: number): Across | undefined => (ob ? { read, edgeYards: M.sidelineMarginYards + R, lateralYards: (LATERAL_BALL_YPS * step) / 1000, keyMs: step } : undefined);
 
   // NM6: the target's run after the catch starts at the speed he caught it with. It is re-driven
   // here, before anyone is built against the ball, and the ball's hold follows it. (A target whose
@@ -3048,14 +3176,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
        * The mark as he is drawn unnamed, kept off the ball: a lineman's step to contact, his hold and
        * (a DL) his release at his own time, or anyone else's route or drop and his pursuit.
        */
-      const unnamedSelf = (): { keys: Key[]; free: Key[]; ring: { R: number; to: number; sideways: boolean }; pathEnd: number; lineman: boolean } => {
+      const unnamedSelf = (): { keys: Key[]; free: Key[]; ring: RingRec; pathEnd: number; lineman: boolean } => {
         const lineman = (pos === "OL" || pos === "DL") && contactFamily !== null;
         if (lineman) {
           const { engaged, engageEnd } = linemanSteps(s, side, setPts, set, start, top, accel, contactFamily);
           let ks = join(at0, engaged);
           const rel = pos === "DL" ? relOf(s.id) : releaseT;
           const R1 = side === "X" ? ring : lineRingO;
-          const ease = easeOf(top);
+          const ease = easeOf(top, side);
           if (pos === "DL" && rel < lineCutEnd - 3 * step) {
             // His pursuit leaves from his own track; pursue's ring moves him at most his top a key (its
             // default since 2026-11-28), so his track doesn't jump there, and ringFix below eases the push.
@@ -3070,14 +3198,15 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           // The ring may have released him before his own read: the delay applied is what he waited.
           if (pos === "DL") delayOf.set(s.id, rel - releaseT);
           const free = atThrow(ks);
-          return { keys: ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, flightR(R1), ease), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true }, pathEnd: Math.min(rel, engageEnd), lineman };
+          const across = acrossOf(R1);
+          return { keys: ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, flightR(R1), ease, across), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
         }
         const { ks, readFor } = krPlan?.keys.get(s.id) ?? unnamedTrack(s, side, set, at0, start, top, accel);
         const R0 = side === "X" ? ring : krCoverR(s.id);
         const free = atThrow(ks);
         // The defense's 2.5 yd ring is eased (A2, 2026-11-28); the offense's 1.5 yd clearance keeps its
         // one-key push: eased, a stalker running near his limit leaves his man long before the carrier comes by (R-C8).
-        return { keys: ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, flightR(R0), side === "X" ? easeOf(top) : undefined), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
+        return { keys: ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, flightR(R0), side === "X" ? easeOf(top, side) : undefined), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
       };
       /**
        * TM2 to TM5: the engine's tackler on a scrimmage play is his unnamed self (kept off the ball as
@@ -3085,7 +3214,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
        * his own reaction (0 without the rating), then runs to the ball. Nothing but the ball's ring
        * makes him earlier (TM4): the whistle waits for him (TM6). `late`: he can't have left by the whistle.
        */
-      const selfTackle = (): { keys: Key[]; self: Key[]; selfRing: { R: number; to: number; sideways: boolean }; cut: number; ring: { R: number; to: number; sideways: boolean }; settleAt: number } => {
+      const selfTackle = (): { keys: Key[]; self: Key[]; selfRing: RingRec; cut: number; ring: RingRec; settleAt: number } => {
         const self = unnamedSelf();
         // TM4: he departs no later than the key before the ball's ring would first push his unnamed self
         // at or after the event (never before the event), so he goes to the ball without being thrown away
@@ -3159,12 +3288,13 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           );
         }
         // Natural motion: the raw keys keep the ring push; the governor smooths it and slides along the ring (NM6).
-        const fixed = ringFix(atThrow(raw), ringBallRaw, side === "X" ? ring : 1.5, snapWindowEnd, liveEnd, lineman ? "sideways" : "radial", side === "O" ? -1 : 1, flightR(side === "X" ? ring : 1.5), easeOf(top));
+        const across = lineman ? acrossOf(side === "X" ? ring : 1.5) : undefined;
+        const fixed = ringFix(atThrow(raw), ringBallRaw, side === "X" ? ring : 1.5, snapWindowEnd, liveEnd, lineman ? "sideways" : "radial", side === "O" ? -1 : 1, flightR(side === "X" ? ring : 1.5), easeOf(top, side), across);
         const tr = Math.min(Math.max(T(conv.read), start + step), T(conv.t) - step);
         const pre = join(fixed.filter((q) => q.t < tr), [{ t: tr, ...at(fixed, tr) }]);
         const p = at(pre, tr);
         depOf.set(s.id, tr);
-        ringOf.set(s.id, { R: side === "X" ? ring : 1.5, to: tr, sideways: lineman });
+        ringOf.set(s.id, { R: side === "X" ? ring : 1.5, to: tr, sideways: lineman, ...(across === undefined ? {} : { across }) });
         // A sacker comes around his blocker's outside shoulder, never through him.
         const out = p.x <= MID_X ? -1 : 1;
         const pts = conv.around === true && dist(p, conv.at) > M.sackArc.minYards ? [p, { x: clampX(p.x + out * M.sackArc.outYards), y: Math.min(p.y, conv.at.y + (p.y - conv.at.y) * M.sackArc.depthShare) }, conv.at] : [p, conv.at];
@@ -4600,6 +4730,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
           const R = inFlight(q.t) ? Math.min(rg.R, NAT.flightRingYards) : rg.R;
           const d = dist(q, b);
           if (d >= R) return q;
+          // An out-of-bounds play's lineman: the ring fix's push, as ringFix's (on the field, in depth on a lateral ball).
+          if (rg.sideways && rg.across !== undefined) return { ...q, ...acrossOut(q, b, R, q.t, ringBall, rg.across) };
           if (rg.sideways) {
             const dy = q.y - b.y;
             if (Math.abs(dy) >= R) return q;
@@ -4682,7 +4814,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat: fitNat() };
         continue;
       }
-      const ringWith = (r: { readonly R: number; readonly to: number; readonly sideways: boolean }): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights });
+      const ringWith = (r: RingRec): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights, ...(r.across === undefined ? {} : { across: r.across }) });
       // Round 9 (LC-C5 b, LC-C4): a fumble recoverer's run to the loose ball is anchored at the pick-up, so the
       // cap leaves it alone as it does the tackler's run (a capped run falls behind and makes it up in the key
       // before the pick-up). His return keeps the cap.
@@ -4855,6 +4987,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     PROBED.set(out, probeOf(tk));
     RAW_BALL.set(out, ball);
   }
+  if (catchMoved) MOVED.add(out);
+  if (catchAt !== undefined) CHOSE.set(out, catchAt);
   return out;
 }
 
