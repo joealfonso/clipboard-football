@@ -2,13 +2,61 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth").
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
 ## 2026-12-05, Joseph: "color code the names and references if they have team relationships"
 
 His words: "color code the names and references if they have team relationships", about the Last play card on the calling screen. The example headline, all plain chalk text at the time: "Standout: #5 M. Ashgrove to #48 A. Sedgewick for 22. Touchdown." He chose the team chip: each player and team reference on a flat block in that team's fill, text in the slot's outline color, with the tier's inset ring, like the score bug's name plates. Not taken: colored text, because dark-tier fills fail contrast as text on the dark stage and DESIGN.md puts team color only in flat solid blocks; and side glyphs beside each name. The rule is DESIGN.md Report text, `text.teamChip`. He has not seen a built chip.
+
+## 2026-12-05, Joseph: the star pip
+
+Earlier, Joseph had said the X's and O's feel generic, with no connection to the players. From the options the designer put to him he picked two: a pip on elite players' marks, and matchup callouts under the calling screen's board (docs/specs/m2-star-pip-and-matchups.md). On 2026-12-05 he was shown docs/screens/2026-12-05-elite-pip-mockup.png: the board with star pips and with diamond pips side by side, the matchup strip, and a 6x zoom of both glyphs at 10 and 12 px. The lead first relayed that he approved the diamond, then, the same day, that he wants the star. His decision is the star. I have his choice through the lead, not in his own words.
+
+## 2026-12-05, art-director: the elite pip and the matchup strip
+
+Source: docs/specs/m2-star-pip-and-matchups.md (designer, revision 1), its 14 "DESIGN.md changes needed", and my review of them, which changed several and added three.
+
+### What I recommended and what Joseph chose
+
+I recommended the diamond. At the 10 px minimum, the star's points sit 4.25 px from its center and are about 2.5 px wide at the base. The 1.5 px dark edge reaches 0.75 px inside the outline, so it eats the white out of every point, and round joins blunt the tips. I expected what's left to read as a white core in a lumpy dark ring, which is the main menu's no-team offense disc (`color.line` over `color.outlineDark`, principle 2) and the "small dot" the spec rejects because a disc means offense (principle 5). A diamond keeps four sharp corners at any size from 8 px and shares no shape with the disc, X, arrowhead, defense dot, ball or flag marker. Joseph chose the star after seeing both. DESIGN.md now specifies the star with round joins, so its points stay inside the stated footprint (a miter at a 36-degree tip would reach about 2.4 px past it). Still open gains the check that decides it: AC 28 screenshots must show the 10 px star reads as a star, not a ringed white dot, and if it doesn't it goes back to Joseph (a bigger pip or the diamond).
+
+### What changed and why
+
+1. Marks gains the elite pip (`mark.elitePip`): a white five-point star with a dark edge, centered on the mark's right edge, on marks bound to real players who are elite by the engine's standout rule, when standouts are on. Why: it ties a mark to a player by a rule the engine uses, and every standout the player sees comes from a pipped player. Right, because the label is under an O and over an X.
+2. Marks, Spacing: a second minimum, `markPx + pipPx / 2 + 4`, when the left mark of a pair carries a pip. Why: a later mark covers the pip, so the pip has to clear its neighbor. It equals today's spacing at the 14 px floor and widens a pipped pair at larger scales; lines with no pip don't move. The spec proposed rewriting the bullet as a sum of half-footprints; I kept the pinned rule, because that rewrite would also have loosened pairs whose labels differ in width.
+3. Marks, Spacing, stacked players: a label moved right of a pipped mark starts 2 px right of the pip.
+4. Marks, Side glyph: "no pip". Why: a side glyph names a team and a side, not a player.
+5. Field, paint order: marks are drawn each with its carrier ring and elite pip.
+6. Tokens, Color: field: `color.line` and `color.outlineDark` gain the pip's fill and edge.
+7. Contrast checks, Field: the pip's pairs. Every one is a pair already listed. The spec said the simulations change nothing; that was wrong, because the team fills under the pip shift. The lowest are 4.28 against team fills (red, deuteranopia) and 3.66 for the white fill on a red end zone (deuteranopia). All pass 3:1. Added the dark edge against a white ring and under the carrier glow.
+8. Contrast checks, Dark surfaces: the matchup meter, by the drive tracker's figures.
+9. Layout, Calling screen: the board ends 12 px above the new matchup strip (`hud.matchups`) instead of 16 px above the legend, and it draws your elites' pips, never one on the huddle. The strip is words on the stage, no surface, fixed height, and nothing in it animates. Why the stage: principle 6, text that can sit on the stage is not boxed.
+10. Layout, Calling screen: the matchup meter (`hud.matchupMeter`). Three changes from the spec:
+    - Offense always on the left and defense on the right, the drive tracker's frame, instead of "you always on the left". On defense the two team-colored bars on one screen would otherwise run opposite ways.
+    - The fill is square at the center and rounded only at its outer end, and each third is at least 16 px. A short pill-shaped third in team color, next to a disc glyph, would read as a mark.
+    - The center tick is the tracker's midfield tick (1 px `chalkSoft`, 16 px), because `hairlineStrong` over `color.track` barely shows.
+11. Layout, Calling screen, legend: ends with the pip and "Elite: can make standout plays (a rating of 90 or more)". The spec's "a key rating" sat among keyboard key hints, where "key" reads as a keyboard key.
+12. Layout, Play screen, rail: a new block between "This play" and the key hints, "On the field", with up to two matchup rows from the real calls, always wrapped. Why wrapped: at the 300 px minimum rail, three columns leave the meter about 30 px. The key block ends with the pip key when a pip is on the field.
+13. Play cards and the player card: the header pip, an "Elite" section and the pip on the qualifying rating row. The spec also led each Elite line with a pip; I dropped that one, because three pips for one fact on one card breaks principle 8.
+14. Art slots: `mark.elitePip`, `hud.matchups`, `hud.matchupMeter`. docs/ASSETS.md has planned rows for all three.
+15. Do: mark a player as special only by a rule the engine uses, never by the overall.
+16. Still open: the AC 28 screenshots (the star at 10 px, and the ball still the first small thing the eye finds on a deep pass at 1x with 3 or more pips), the pip count per unit (A3, AC 25), and the board's height at 1024x600 with the strip (AC 19).
+
+Not changed: the calling and play screen diagrams in Layout, which are sketches and don't show the strip; every token value; no new color, shadow, glow or motion.
+
+## Moved from DESIGN.md on 2026-12-05, word for word
+
+- Tokens, Color: field, `color.line` use: "All white paint, the ball outline, the white ring of dark-tier marks, text on tags"
+- Tokens, Color: field, `color.outlineDark` use, first sentence: "The dark ring of light-tier marks, the casing of both lines, the flag marker and first-down chip outlines."
+- Field, paint order: "... pre-snap art, trail, paths, marks, ball, labels and tags, chips and banners."
+- Marks, Side glyph: "a mark drawn off the field, exactly as on it (fill, ring, no shadow, no label), in a team's colors."
+- Layout, Calling screen, board: "Height: what is left down to 16 px above the legend."
+- Layout, Calling screen, What it draws, ending: "marks with labels."
+- Layout, Play screen, rail, item 2: "Bottom: Space Skip, S Speed (value), M Player card, as key hints with `type.small` labels. Job: the controls that work right now." (now item 3, with the pip key sentence added)
+
+Added to, not replaced: Marks (the pip bullet), Marks, Spacing (both bullets), Contrast checks (Field and Dark surfaces), Layout, Calling screen (the strip, the meter, the legend), Play cards and the player card, Art slots, Do, Still open.
 
 ## 2026-11-29, Joseph: "the plain black landing screen is really poor"
 
