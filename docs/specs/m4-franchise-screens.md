@@ -476,7 +476,8 @@ An overlay. Rows: 1 Resume, 2 Auto-draft the rest (note: "your 41 picks left are
 | Target taken by another team | He leaves the Targets tab. The digest names him |
 | Auto-pick has no preview (`preview` null) | Status line "Auto-pick isn't available." and A is off with the reason. Should never happen while a legal player exists; logged |
 | Worker slow | "Working..." in the status line after 300 ms. The highlight still moves. Enter and A are ignored until the reply and the status line says "Still drafting J. Smith..." |
-| Worker or draft error (`error` reply, or `simError`) | The existing sim error screen, "Esc Franchise menu". The save holds the last committed pick, so Continue returns there |
+| Refused draft request (`error` reply with `alreadyDrafted`, `notOnClock`, `illegalPick`, `unknownPlayer` or `draftComplete`) | A status line naming the reason, and a fresh `draftView`. The room stays open and the save is unchanged |
+| Any other worker or draft error (`error` reply, or `simError`) | The existing sim error screen, "Esc Franchise menu". The save holds the last committed pick, so Continue returns there |
 | Save failed | Status line "Couldn't save this pick. The last saved point is pick 70." Drafting continues |
 | Long names | In the table, first initial and last name. If still wider than the name column, it ends in an ellipsis: allowed only here, because the highlighted row's full name is always in the detail pane and in the row's accessible name. The pane, the ticker, the feed and the log never cut a name: the pane wraps, the others show fewer columns or entries |
 | Roster full (your last pick made, `userNextPick` null) | Status "Your roster is full." The rest of the league's picks are applied (`runDraft { through: "end" }`, the beat, or at once), then the recap |
