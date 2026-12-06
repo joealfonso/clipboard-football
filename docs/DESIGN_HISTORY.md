@@ -2,9 +2,36 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-06, art-director: phone chunk 3 build rulings
+
+Source: the engineer's headless Chrome runs of chunk 3 of docs/specs/m2-phone-layout.md (short, the sideways game screens), with screenshots at five sideways sizes, passed on by the lead with four questions. The full rulings, with figures, are in the spec's "Chunk 3 rulings", R8 to R11. Nothing here adds a color, font, radius, shadow, motion token or gradient, and no screen gains a choice. Joseph has not seen these changes.
+
+### What changed and why
+
+1. **Situation strip, fit steps 4 and 5 (spec R8).** Step 4: the strip's side padding drops to 8 px plus the insets. Step 5: everything in the strip drops to 100% text, the bug's step 7. The bullet also says the strip at 150% and 200% is the 125% strip, and that Menu is never the thing that gives.
+   - Why: at 125% text, with both buttons, the strip measured 365 px after step 3, 45 px over a 320 strip and about 5 over 360, and Menu was cut. Short mode hits this at every phone size, because the side column is 320 to 420 px. My 2026-12-06 estimate (about 280 of 296) held only at 100%.
+   - Padding goes first because nothing gets smaller. Text at 100% goes second because the strip is the bug's band and that is the bug's own step. A shorter word or a glyph was not taken: a cut word is gibberish, and a glyph would be a new asset for a meaning a word already carries.
+2. **Overlays on a phone: the short Last play sheet (spec R9).** In short mode it spans the full usable width under the bug's band, content on the left in the field column's width, rows on the right in the side column's place, pinned at the bottom.
+   - Why: over the side column it measured 320 by 304 px, and its title and three pinned rows left the card about one line, with 1012 px of content to scroll. The card is the sheet's job.
+   - It covers the field, which an overlay may do and the stacked sheet already does. "The field never hides in short mode" is a rule about the fit steps, not about an overlay you open and close.
+3. **Short: the Last play line's forms (spec R10).** The engineer's reading of "one or two lines" is now written down: the largest form that fits two lines of text under the label, the first sentence in state 2, a long first sentence shown whole. One correction: the smaller forms are fit steps, so the line steps down before it becomes the strip's button, as stacked steps 2 and 3 do.
+   - Why: on a phone the line is the only place on screen for the result and the why.
+4. **The snap's fade (spec R11).** Stacked: the play bar and the "This play" lines fade in together over `dur.screen` `ease.out` from the snap's first frame, with no rise, and take presses from that frame. Short: the same, named instead of "the side column fades in".
+   - Why: the spec's snap text already asked stacked for the fade, and chunk 2 missed it. The fade starts at once, not after the field's motion as desktop's rail does, because the bar is a control and a control must be seen from the first frame it takes a press. No rise, because the bar comes in under the thumb that just called.
+5. **Still open.** The strip item carries the measurement. New items: the short Last play sheet's form on screenshots (and whether chunk 5's sheets want it), and replay by touch when the Last play line is hidden, for the lead and designer before chunk 4.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- Layout, Phones, Situation strip: "the down drops to display 700 22 px, the spot's size. The down, the spot and both buttons are never hidden or cut; if a strip still overflows, report the width to art-director."
+- Layout, Phones, The snap and the return, stacked: "The play bar and the "This play" lines fade in over `dur.screen`; the strip's down line doesn't move."
+- Layout, Phones, Short: "At the snap the field doesn't move; the side column swaps in one frame and fades in."
+- Still open, Phones: "The strip at 320 with Menu and the Last play button: by my estimate its third fit step leaves the realistic worst cases at about 280 px of 296. To measure."
+
+Added to, not replaced: Layout, Phones, Overlays on a phone (the short Last play sheet).
 
 ## 2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action
 
