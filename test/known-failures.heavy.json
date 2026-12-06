@@ -11,5 +11,38 @@
         "0.743"
       ]
     }
+  },
+  {
+    "file": "test/game/player-reactions.heavy.test.ts",
+    "name": "PR-C10, heavy, per mark: nobody is drawn far faster than before the build every unnamed mark and every tackler, seeds 1 to 12: at most 1.5 x his top, or 1.10 x the same mark's peak before the build",
+    "reason": "PR-C10 per mark over seeds 1 to 12 (sideline run): 16 offense and 14 defense marks over the bar, all 30 on out-of-bounds plays (0 on the base), the same marks the fast entries track: linemen stepping clear of a ball whose catch the chooser moved, linemen the ring pushes ahead of a level run, and seed 12 play 23 XCB2 at 4.58 x his top. Waits on the ring and flight-clear fix (own branch)",
+    "since": "2026-12-06",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix (Joseph, 2026-12-05; heavy entries 2026-12-06)",
+    "expect": {
+      "message": "expected { offense: 16, defense: 14, …(2) } to deeply equal { offense: +0, defense: +0, …(2) }",
+      "actualLines": [
+        "{",
+        "  \"defense\": 14,",
+        "  \"offense\": 16,",
+        "  \"otherGames\": [],",
+        "  \"tackler\": 0,",
+        "}"
+      ]
+    }
+  },
+  {
+    "file": "test/game/qb-throw-pace.heavy.test.ts",
+    "name": "QB throw pace over 200 games A3 playAction: at most 5% of non-exempt completions under 0.69 x into the catch",
+    "reason": "A3 playAction over 200 games (sideline run): 50 of 628 completions under 0.69 x into the catch against the 5% bar (14 of 569 on the base); all 37 new ones are out-of-bounds completions whose catch point the S6 chooser moved. Waits on the ring and flight-clear fix (own branch)",
+    "since": "2026-12-06",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix (Joseph, 2026-12-05; heavy entries 2026-12-06)",
+    "expect": {
+      "message": "expected [ Array(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"50 of 628 (8.0%) under 0.69: seed 4 play 90 underCenter playAction vs goalLine: 0.59 (5.13 vs 8.71 yd/s, continue); seed 5 play 58 shotgun playAction vs prevent: 0.39 (2.76 vs 7.15 yd/s, continue); seed 5 play 124 pistol playAction vs nickelCover3: 0.53 (4.62 vs 8.76 yd/s, continue); seed 16 play 117 underCenter playAction vs dimeCover4: 0.50 (4.09 vs 8.12 yd/s, continue); seed 16 play 166 pistol playAction vs dimeCover0Blitz: 0.19 (1.26 vs 6.58 yd/s, continue); seed 17 play 10 shotgun playAction vs dimeCover4: 0.25 (2.42 vs 9.80 yd/s, continue); seed 20 play 147 underCenter playAction vs nickelCover1: 0.42 (2.93 vs 6.95 yd/s, continue); seed 22 play 24 underCenter playAction vs nickelCover3: 0.41 (2.91 vs 7.10 yd/s, continue)\",",
+        "]"
+      ]
+    }
   }
 ]
