@@ -8,19 +8,31 @@
 // somewhere. A named file that is not a heavy test file, or a file named twice, is an error, so
 // the plan can't go stale quietly. No dependencies: Node built-ins only.
 
-import { existsSync, globSync, readFileSync } from "node:fs";
-import { join, sep } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 /** The heavy project's include glob; test/heavy-shards.test.ts checks it equals HEAVY in vitest.config.ts. */
 export const HEAVY_GLOB = "test/**/*.heavy.test.ts";
 
 export const SHARDS_FILE = "test/heavy-shards.json";
 
-/** Every heavy test file under `root`, repo-relative with forward slashes, sorted. */
+/**
+ * Every file HEAVY_GLOB matches under `root`, repo-relative with forward slashes, sorted. A walk,
+ * not fs.globSync: vitest's glob matches inside dot-directories and fs.globSync skips them, so a
+ * heavy file there would run unsharded but in no shard. A file vitest itself excludes (under
+ * node_modules, say) still lands in a shard, whose report then lacks it, and the merge fails.
+ */
 export function listHeavyFiles(root) {
-  return globSync(HEAVY_GLOB, { cwd: root })
-    .map((f) => f.split(sep).join("/"))
-    .sort();
+  const found = [];
+  const walk = (rel) => {
+    for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
+      const path = `${rel}/${e.name}`;
+      if (e.isDirectory()) walk(path);
+      else if (e.isFile() && e.name.endsWith(".heavy.test.ts")) found.push(path);
+    }
+  };
+  if (existsSync(join(root, "test"))) walk("test");
+  return found.sort();
 }
 
 /**

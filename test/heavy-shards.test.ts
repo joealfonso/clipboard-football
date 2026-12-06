@@ -64,6 +64,22 @@ describe("this repo's heavy shard plan", () => {
     for (const s of shards) expect(s.files.length, `shard ${s.shard}`).toBeGreaterThan(0);
   });
 
+  it("runs the same files vitest's heavy project does", () => {
+    const r = spawnSync(
+      process.execPath,
+      [join(root, "node_modules", "vitest", "vitest.mjs"), "list", "--filesOnly", "--config", "vitest.heavy.config.ts"],
+      { cwd: root, encoding: "utf8", env: { ...process.env, VITE_CONFIG_NATIVE_IGNORE_WARNING: "true" } },
+    );
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    const listed = r.stdout
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.endsWith(".heavy.test.ts"))
+      .sort();
+    expect(listed.length).toBeGreaterThan(0);
+    expect(shards.flatMap((s) => s.files).sort()).toEqual(listed);
+  }, 60_000);
+
   it("matches the workflow's matrix", () => {
     const block = job("test-heavy-shard");
     const matrix = /\n\s+shard: \[([^\]]*)\]/.exec(block)?.[1];
@@ -121,12 +137,18 @@ function fakeRoot(shardList: unknown, heavyFiles: string[]): string {
 describe("the shard plan's checks", () => {
   const files = ["test/a.heavy.test.ts", "test/b.heavy.test.ts", "test/c/d.heavy.test.ts"];
 
-  it("gives the rest shard every heavy file no shard names", () => {
-    const r = plan(fakeRoot({ shards: [{ name: "one", files: ["test/b.heavy.test.ts"] }, { name: "rest", rest: true, files: [] }] }, files));
+  it("gives the rest shard every heavy file no shard names, dot-directories included as vitest does", () => {
+    const r = plan(
+      fakeRoot({ shards: [{ name: "one", files: ["test/b.heavy.test.ts"] }, { name: "rest", rest: true, files: [] }] }, [
+        ...files,
+        "test/.x/e.heavy.test.ts",
+        "test/c/not-heavy.test.ts",
+      ]),
+    );
     expect(r.code, r.out).toBe(0);
     expect(r.plan).toEqual([
       { shard: 1, name: "one", files: ["test/b.heavy.test.ts"] },
-      { shard: 2, name: "rest", files: ["test/a.heavy.test.ts", "test/c/d.heavy.test.ts"] },
+      { shard: 2, name: "rest", files: ["test/.x/e.heavy.test.ts", "test/a.heavy.test.ts", "test/c/d.heavy.test.ts"] },
     ]);
   });
 
@@ -216,6 +238,8 @@ interface ShardOpts extends Outcome {
   crashed?: boolean;
   shardRoot?: string;
   omit?: string;
+  /** Edits a written file's JSON before it is saved, keyed by file name. */
+  edit?: Record<string, (value: Record<string, unknown>) => void>;
 }
 
 /** What run-heavy-shard.mjs writes for shard `n`, in a new directory under `dir`. */
@@ -223,7 +247,8 @@ function writeShard(dir: string, n: number, opts: ShardOpts = {}): string {
   const out = mkdtempSync(join(dir, `shard-${n}-`));
   const files = opts.files ?? PLAN[n] ?? [];
   const { report, runEnd } = reportFor(dir, opts.reportFiles ?? files, opts);
-  const write = (name: string, value: unknown) => {
+  const write = (name: string, value: Record<string, unknown>) => {
+    opts.edit?.[name]?.(value);
     if (opts.omit !== name) writeFileSync(join(out, name), JSON.stringify(value));
   };
   write("shard.json", {
@@ -328,6 +353,14 @@ describe("test-heavy's merge and check", () => {
     ["a shard without its report", (dir) => [writeShard(dir, 1, { omit: "vitest-report.json" }), writeShard(dir, 2)], "vitest-report.json not found"],
     ["a shard without its run-end record", (dir) => [writeShard(dir, 1), writeShard(dir, 2, { omit: "vitest-run-end.json" })], "vitest-run-end.json not found"],
     ["a shard without shard.json", (dir) => [writeShard(dir, 1, { omit: "shard.json" }), writeShard(dir, 2)], "shard.json not found"],
+    ["a shard.json with no vitest exit", (dir) => [writeShard(dir, 1, { edit: { "shard.json": (m) => delete m.vitest } }), writeShard(dir, 2)], "vitest did not exit cleanly"],
+    ["a report with no testResults", (dir) => [writeShard(dir, 1), writeShard(dir, 2, { edit: { "vitest-report.json": (r) => delete r.testResults } })], "its report has no testResults array"],
+    ["a run-end record with no reason", (dir) => [writeShard(dir, 1, { edit: { "vitest-run-end.json": (e) => delete e.reason } }), writeShard(dir, 2)], "its run-end record has no reason"],
+    ...["unhandledErrors", "suiteErrors", "notRun", "failures"].map((field): [string, (dir: string) => string[], string] => [
+      `a run-end record with no ${field}`,
+      (dir) => [writeShard(dir, 1), writeShard(dir, 2, { edit: { "vitest-run-end.json": (e) => delete e[field] } })],
+      `its run-end record has no ${field} array`,
+    ]),
   ])("refuses %s and writes nothing", (_label, shards, message) => {
     const dir = shardRoot();
     const list = trackedList(dir, []);
