@@ -166,7 +166,8 @@ export function boardTable(o: {
       "tr",
       { id: `board-${p.id}`, class: p.legal ? "" : "off", role: "row", "aria-label": rowName(p, target) },
       h("td", { class: "num" }, String(i + 1)),
-      h("td", { class: "mark" }, target ? h("span", { class: "diamond", "aria-hidden": "true" }) : null),
+      // A8: the diamond always with the word, in the row.
+      h("td", { class: "mark" }, target ? targetMark() : null),
       h("td", { class: "name" }, shortName(p.name)),
       o.showPos ? h("td", { class: "pos" }, p.position) : null,
       h("td", { class: "num" }, String(p.overall)),

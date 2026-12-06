@@ -3115,9 +3115,6 @@ hr.hairline {
   border: 1px dashed var(--chalk-soft);
   cursor: default;
 }
-.esc-hint {
-  margin-left: 16px;
-}
 /* F5b feed: the newest pick enters at the top; rows below move down over dur.base. */
 .feed-table tbody tr:first-child {
   animation: feed-in var(--dur-base) var(--ease-out);
@@ -3289,4 +3286,106 @@ hr.hairline {
 }
 .board-table .use {
   width: 100%;
+}
+
+/* Art-director re-check (2026-12-06) on slices 1 and 2. */
+/* Esc Menu in the band (spec F5 Legend): a 32 px pointer button. The band is last in the room's DOM
+   (Esc Menu last in the tab order) and drawn first. */
+.menu-frame.draft-room > .draft-band {
+  order: -1;
+}
+.esc-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-left: 16px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--chalk-soft);
+  font: inherit;
+  font-size: calc(13px * var(--text-scale));
+  cursor: pointer;
+}
+/* Legend (DESIGN.md Layout, Legend; A1): where a screen scrolls its legend is sticky on a color.bg
+   backing at 0.85; inside an overlay it is pinned to the overlay's bottom edge on color.overlay. */
+.menu-frame:not(.draft-room) .key-legend {
+  position: sticky;
+  bottom: 0;
+  margin-top: 12px;
+  padding: 10px 0;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+}
+.draft-overlay-panel.wide {
+  padding-bottom: 0;
+}
+.draft-overlay-panel.wide > .status {
+  margin: 8px 0 0;
+}
+.draft-overlay-panel .key-legend {
+  position: sticky;
+  bottom: 0;
+  margin-top: 12px;
+  padding: 10px 0 20px;
+  background: var(--overlay);
+}
+/* The selected line is the keyboard focus (DESIGN.md Rows, Keyboard focus): no ring of its own. */
+.main-menu tr.sel:focus-visible {
+  outline: none;
+}
+/* F4: 14 px before the swatch, so the 3 px gold bar never covers it (Rows, padding 10 px 14 px). */
+.main-menu .team-list tr:not(.group) > td:first-child {
+  padding-left: 14px;
+}
+/* An off line selected (Rows, Off): the dashed outline inset 2 px only, no select fill, no gold bar. */
+.board-table tr.off.sel > * {
+  background: transparent;
+  font-weight: inherit;
+}
+.board-table tr.off.sel > :first-child {
+  box-shadow: none;
+}
+.board-table tr.off.sel {
+  outline: 1px dashed color-mix(in srgb, var(--chalk-soft) 60%, transparent);
+  outline-offset: -2px;
+}
+/* A8 in the board: the diamond with the word, in the mark column. */
+.board-table td.mark .target-mark {
+  margin-left: 0;
+}
+/* The short-window step: no tracker column; the needs line sits above the board. */
+.menu-frame.draft-room.no-tracker .draft-cols {
+  grid-template-columns: minmax(0, 1fr) var(--dashboard-detail);
+}
+.menu-frame.draft-room.no-tracker.cols-2 .draft-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* draft.bug (A6): the plate's second line at line height 1 and 2 px under the name, so the plate fits 48 px at 125%. */
+.dbug-plate {
+  gap: 2px;
+}
+.dbug-plate .plate-sub {
+  line-height: 1;
+}
+/* The skills line reads as the status line's second line. */
+.draft-status + .draft-skills {
+  margin-top: 0;
+  color: var(--chalk-soft);
+}
+/* The bug's own line heights (DESIGN.md Typography: type.bugPeriod 1, bug small 1.2), so the next-pick segment fits 48 px at 125% too. */
+.dbug-label {
+  line-height: 1;
+}
+.dbug-next .dbug-small {
+  line-height: 1.2;
+}
+/* A1 under an overlay: the inert room keeps its select fill but not the gold bar; the overlay's line is the one gold. */
+.draft-room[inert] .roster tr.sel > :first-child {
+  box-shadow: none;
+}
+/* The short-window step's needs line reads with the digest as one two-line note, so the board keeps its row floor. */
+.menu-frame.draft-room > .draft-digest + .draft-needs {
+  margin-top: -8px;
 }

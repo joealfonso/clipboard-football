@@ -207,6 +207,8 @@ export function matchupInk(awayIndex: number, homeIndex: number): { readonly awa
  * heights (scaled) under which the tracker's header collapses and the ticker hides: chosen from a
  * render, not derived (docs/specs/m4-franchise-screens.md F5 Responsive, steps 2 and 4; the ticker's
  * re-measured at the art-director gate, 2026-12-06: the board keeps 10 rows down to 720). tabsTightUnder:
- * the board width under which the position tabs lose their gap (A3).
+ * the board width under which the position tabs lose their gap (A3). boardRowFloor: by text size, the
+ * least whole board rows the second status line (the skills line, fit step 1) may leave; at a size
+ * with no floor (200%) the line is left out (art-director re-check, 2026-12-06: 10, 8 and 6 rows).
  */
-export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280, gap: 24, boardMin: 520, oneColumnUnder: 960, boardFixed: 340, boardCol: 46, trackerFullHeight: 820, tickerHeight: 720, tabsTightUnder: 600 } as const;
+export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280, gap: 24, boardMin: 520, oneColumnUnder: 960, boardFixed: 340, boardCol: 46, trackerFullHeight: 820, tickerHeight: 720, tabsTightUnder: 600, boardRowFloor: { 100: 10, 125: 8, 150: 6 } } as const;

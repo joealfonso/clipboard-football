@@ -274,6 +274,12 @@ interface DraftRoom {
   deferred: boolean;
   /** The board's table as last built, reused while its view, tab, sort and columns hold (only the highlight moves). */
   cache: { readonly key: string; readonly view: DraftView; readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } | null;
+  /**
+   * The fit steps measured after layout (F5 Responsive), for one window size and text size (`key`):
+   * the tracker's 11 rows don't fit, so it becomes the one-line needs summary; the skills line would
+   * cost the board a row under its floor, so it is left out.
+   */
+  fit: { readonly key: string; shortTracker: boolean; noSkills: boolean } | null;
 }
 
 interface Beat {
@@ -1103,7 +1109,7 @@ export class App {
   private openDraftRoom(): void {
     const fr = this.fr;
     this.stopBeat();
-    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false };
+    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false, fit: null };
     fr.phase = "draft";
     this.stack = [{ id: "title" }, { id: "draft" }];
     this.highlight = 0;
@@ -2257,6 +2263,16 @@ export class App {
       e.preventDefault();
       return;
     }
+    // Enter or Space on a legend key the keyboard reached (Tab) presses that key, as a click does (A1).
+    if ((k === "Enter" || k === " ") && this.game === null) {
+      const f = document.activeElement;
+      if (f instanceof HTMLElement && this.root.menu.contains(f) && f.matches(".legend-key, .esc-menu") && f.closest("[inert]") === null) {
+        e.preventDefault();
+        const key = f.dataset["key"];
+        if (key !== undefined) this.pick(key);
+        return;
+      }
+    }
     // Franchise setup and team list keys (F3, F4), before the game's letter keys (M, L, D, T).
     if (this.game === null && this.franchiseKey(e)) return;
     // The draft room, its overlays and the franchise roster (slice 2): their lists and letter keys.
@@ -3339,12 +3355,16 @@ export class App {
   }
 
   /** Menu mode (no game): the screen fills #main-menu; no top bar, no field, no frame loop. */
-  private renderMenu(): void {
+  private renderMenu(kept: string | null = null): void {
     const top = this.top();
     if (top?.id === "title" && this.autoHighlight) this.highlight = openingHighlight(this.screenModel() as ScreenModel, this.laterSaveRow());
     const menu = this.root.menu;
     this.captureHighlight();
     this.captureRoomScroll();
+    // A legend key the keyboard reached keeps focus through the rebuild on the same screen.
+    const was = document.activeElement;
+    const same = this.menuShown !== null && this.menuShown.top === top;
+    const keep = kept ?? (same && was instanceof HTMLElement && menu.contains(was) && was.matches(".legend-key, .esc-menu") ? (was.dataset["key"] ?? null) : null);
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     this.fitMenuField(frame);
@@ -3355,9 +3375,33 @@ export class App {
     this.renderStatus();
     this.drawMenuArt();
     this.placeRoomScroll();
+    if (this.fitRoom()) return this.renderMenu(keep);
+    this.focusMenuScreen(keep);
+  }
+
+  /**
+   * Keyboard focus on a menu-mode screen: the highlighted row; on a table screen (F4, F5c3, F5d,
+   * F9) the selected line, so screen readers land on it (the unit tab when the table is empty).
+   * `keep`: the data-key of a legend key that had focus before the rebuild. The draft room keeps
+   * its board focus (placeRoomScroll).
+   */
+  private focusMenuScreen(keep: string | null): void {
+    const menu = this.root.menu;
+    const scope = menu.querySelector<HTMLElement>(".draft-overlay") ?? menu;
+    const kept = keep === null ? undefined : scope.querySelectorAll<HTMLElement>(`button[data-key="${keep}"]`)[0];
+    const focus = (el: HTMLElement | null | undefined): void => {
+      if (el !== null && el !== undefined && document.activeElement !== el) el.focus({ preventScroll: true });
+    };
+    if (kept !== undefined && (kept.classList.contains("legend-key") || kept.classList.contains("esc-menu"))) return focus(kept);
     if (this.top()?.id === "draft") return;
-    const btn = menu.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
-    if (btn !== null && document.activeElement !== btn) btn.focus({ preventScroll: true });
+    const btn = scope.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
+    if (btn !== null) return focus(btn);
+    const line = [...scope.querySelectorAll<HTMLElement>("tr")].find((tr) => tr.classList.contains("sel"));
+    if (line !== undefined) {
+      line.setAttribute("tabindex", "-1");
+      return focus(line);
+    }
+    focus([...scope.querySelectorAll<HTMLElement>("button")].find((b) => b.classList.contains("tab") && b.classList.contains("sel")) ?? scope.querySelector<HTMLElement>(".legend-key"));
   }
 
   /**
@@ -3453,8 +3497,8 @@ export class App {
           ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
           ...(model.body ?? []).map((l) => h("p", {}, l)),
           ...(top.id === "compare" ? this.compareBody(top) : top.id === "draftLog" ? this.logBody(top) : []),
-          top.id === "compare" || top.id === "draftLog" ? this.keyLegend(model, model.title) : this.rowsGroup(model.title, model.rows),
-          h("p", { class: "status", role: "status" }),
+          // A table overlay's legend is last, pinned to the overlay's bottom edge (CSS): the status line sits above it.
+          ...(wide ? [h("p", { class: "status", role: "status" }), this.keyLegend(model, model.title)] : [this.rowsGroup(model.title, model.rows), h("p", { class: "status", role: "status" })]),
         );
         return h("div", { class: "draft-stack" }, frame, h("div", { class: "draft-overlay" }, panel));
       }
@@ -3501,16 +3545,24 @@ export class App {
     const beat = room.beat;
     const at = beat === null ? null : (beat.picks[beat.shown] ?? null);
     const nick = (id: TeamId): string => this.nick(id);
-    const band = h("div", { class: "draft-band" }, draftBug(bugText(v, at), nick), h("span", { class: "chip esc-hint" }, h("kbd", {}, "Esc"), h("span", { class: "chip-label" }, "Menu")));
+    // Esc Menu at the right of the band is a pointer button too, last in the tab order (spec F5
+    // Accessibility, focus order): the band comes last in the frame and CSS draws it first.
+    const esc = model.rows.find((r) => r.key === "Esc");
+    const band = h("div", { class: "draft-band" }, draftBug(bugText(v, at), nick), esc === undefined ? null : h("button", { class: "esc-menu", type: "button", "data-key": "Esc", "aria-label": `Draft ${esc.label.toLowerCase()}`, "aria-keyshortcuts": "Escape" }, h("kbd", {}, "Esc"), h("span", { class: "chip-label" }, esc.label)));
     const mine = v.summaries.find((s) => s.teamId === v.userTeam);
     const teams = v.summaries.length;
     const tab = DRAFT_TABS[room.tab] ?? "All";
+    const fit = this.roomFit();
+    // The short-window step (measured, fitRoom): the tracker's 11 rows don't fit, so it becomes step 3's needs line.
+    const shortTracker = lay.columns > 1 && fit?.shortTracker === true;
+    if (shortTracker) frame.classList.add("no-tracker");
     const digest = h("p", { class: "note draft-digest" }, beat === null ? room.digest : `${beat.shown} of ${beat.picks.length} picks revealed.`);
-    frame.append(band, digest);
+    frame.append(digest);
     if (lay.columns === 1 && mine !== undefined) frame.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
     if (lay.columns > 1 && lay.ticker) frame.append(ticker(tickerEntries(beat === null ? v.picks : v.picks.slice(0, v.picks.length - beat.picks.length + beat.shown), 12), v.userTeam, nick));
+    if (shortTracker && mine !== undefined) frame.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
     const cols = h("div", { class: "draft-cols" });
-    if (lay.columns > 1 && mine !== undefined) cols.append(tracker({ summary: mine, view: v, nickname: this.nick(v.userTeam), teams, tab, compact: lay.compactTracker, onPosition: (p) => this.roomSetTab(p) }));
+    if (lay.columns > 1 && !shortTracker && mine !== undefined) cols.append(tracker({ summary: mine, view: v, nickname: this.nick(v.userTeam), teams, tab, compact: lay.compactTracker, onPosition: (p) => this.roomSetTab(p) }));
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
     if (beat !== null) {
       const header = room.auto === "running" ? "Auto-drafting your picks too" : "Picks since yours";
@@ -3537,13 +3589,56 @@ export class App {
         if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
         sheet.append(scroll);
       }
-      // One status line: with no detail pane (fit step 1) the highlighted player's skills take its place (roomStatus).
+      // The status line keeps the Auto-pick preview at every size. With no detail pane (fit step 1) the
+      // highlighted player's skills are a second line while the board keeps its row floor (fitRoom).
       sheet.append(h("p", { class: statusClass, role: "status" }));
+      const skills = lay.columns < 3 && fit?.noSkills !== true && DASHBOARD.boardRowFloor[this.settings.textSize as keyof typeof DASHBOARD.boardRowFloor] !== undefined ? this.roomSkills() : "";
+      if (skills !== "") sheet.append(h("p", { class: "note draft-skills" }, skills));
     }
     cols.append(sheet);
     if (lay.columns === 3) cols.append(this.detailElement(v, beat));
-    frame.append(cols, this.roomLegend(model));
+    frame.append(cols, this.roomLegend(model), band);
     return frame;
+  }
+
+  /** The room's measured fit for this window and text size, or null when not measured yet. */
+  private roomFit(): DraftRoom["fit"] {
+    const fit = this.fr.room?.fit ?? null;
+    return fit !== null && fit.key === this.fitKey() ? fit : null;
+  }
+
+  private fitKey(): string {
+    return `${window.innerWidth}x${window.innerHeight}@${this.settings.textSize}`;
+  }
+
+  /**
+   * F5 Responsive, measured after layout (the short-window step and the skills line): when the
+   * tracker's rows overflow its column, it becomes the needs line; when the skills line leaves the
+   * board fewer whole rows than its floor at this text size, it goes. True when the room must be
+   * drawn again (each flag only turns on, so at most twice per window size).
+   */
+  private fitRoom(): boolean {
+    const room = this.fr.room;
+    const frame = this.root.menu.querySelector<HTMLElement>(".draft-room");
+    if (room === null || room.view === null || frame === null) return false;
+    let fit = this.roomFit();
+    if (fit === null) {
+      fit = { key: this.fitKey(), shortTracker: false, noSkills: false };
+      room.fit = fit;
+    }
+    const t = frame.querySelector<HTMLElement>(".draft-tracker");
+    if (t !== null && !fit.shortTracker && t.scrollHeight > t.clientHeight + 1) {
+      fit.shortTracker = true;
+      return true;
+    }
+    const floor = DASHBOARD.boardRowFloor[this.settings.textSize as keyof typeof DASHBOARD.boardRowFloor];
+    const scroll = [...frame.querySelectorAll<HTMLElement>(".board-scroll")].find((el) => !el.classList.contains("feed"));
+    const row = scroll === undefined ? undefined : [...scroll.querySelectorAll<HTMLElement>("tr")].find((tr) => tr.parentElement?.tagName.toLowerCase() === "tbody");
+    if (fit.noSkills || frame.querySelector(".draft-skills") === null || scroll === undefined || row === undefined || row.offsetHeight <= 0 || floor === undefined) return false;
+    const head = scroll.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
+    if (Math.floor((scroll.clientHeight - head) / row.offsetHeight) >= floor) return false;
+    fit.noSkills = true;
+    return true;
   }
 
   /** The room's model regardless of what is on top (for the legend under an overlay). */
@@ -3911,10 +4006,17 @@ export class App {
     if (room.note !== null) return room.note;
     const v = room.view;
     if (room.beat !== null || v === null || !v.userOnClock || room.busy !== null) return "";
-    // Fit step 1: with no detail pane the highlighted player's position skills print in the status line's place.
-    const p = this.roomLayout().columns < 3 ? this.roomBoard().rows[room.sel] : undefined;
-    if (p !== undefined) return positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => `${ratingLabel(k)} ${p.skills[k] ?? ""}`).join(", ");
+    // The preview keeps the status line at every size (spec Model output: shown before you commit).
     return room.preview === undefined ? "" : autoPickLine(room.preview);
+  }
+
+  /** Fit step 1's second line: the highlighted player's position skills, or "" (no board, no player). */
+  private roomSkills(): string {
+    const room = this.fr.room;
+    if (room === null || room.beat !== null || room.view === null) return "";
+    const p = this.roomBoard().rows[room.sel];
+    if (p === undefined) return "";
+    return positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => `${ratingLabel(k)} ${p.skills[k] ?? ""}`).join(", ");
   }
 
   /** Lines under a screen's rows: on Settings, the highlighted row's description and the not-stored line. */
