@@ -191,12 +191,17 @@ function frontApp(o: { storage?: boolean } = {}) {
   const top = (): { id: string } & Record<string, unknown> => (hh.app["stack"] as ({ id: string } & Record<string, unknown>)[]).at(-1) as { id: string } & Record<string, unknown>;
   const model = (): S.ScreenModel => hh.call<S.ScreenModel>("screenModel");
   const press = (key: string): void => hh.call("pick", key);
-  return { app: hh.app, sent, reply, top, model, press };
+  // Slice 2: the draft room asks for more on opening (teams, the preview); a test that moves on drops them unanswered.
+  const drop = (): void => void ids.splice(0);
+  return { app: hh.app, sent, reply, top, model, press, drop };
 }
+
+/** The draft room's least view: the user on the clock at the first pick, an empty board (slice 2 opens on it). */
+const roomView = (round: number): never => ({ done: false, round, userOnClock: true, overallPick: 1, pickInRound: 1, seed: 2026, userTeam: "T00", picks: [], available: [], availableCount: 0, summaries: [], user: { targets: [], targetsAvailable: [], mustFill: [], everyPickMustFill: false, requiredLeft: 0, positions: {} } }) as never;
 
 const LEAGUE_TEAMS = [team("T00", "Ash", "Loons"), team("T01", "Birch", "Otters"), HERONS];
 
-describe("slice 1 flow: Franchise, setup, Start the draft, the draft-room route", () => {
+describe("slice 1 flow: Franchise, setup, Start the draft, the draft room", () => {
   it("with no franchise, 3 opens the setup; Start sends create with the quick-play settings, then save, then the route", () => {
     const a = frontApp();
     a.app["frState"] = undefined;
@@ -220,9 +225,10 @@ describe("slice 1 flow: Franchise, setup, Start the draft, the draft-room route"
     expect(a.sent.at(-1)).toEqual({ op: "save" });
     const state = { seed, phase: "draft", settings: { userTeam: "T00" }, teams: LEAGUE_TEAMS };
     a.reply({ op: "saved", save: state as never });
-    expect(a.top()).toMatchObject({ id: "franchiseRoute", phase: "draft" });
+    // Slice 2: the draft phase lands in the draft room (F5), which asks for the draft view.
+    expect(a.top()).toMatchObject({ id: "draft" });
     expect(a.sent.at(-1)).toEqual({ op: "draftView" });
-    a.reply({ op: "draft", view: { done: false, round: 1 } as never, picks: [] });
+    a.reply({ op: "draft", view: roomView(1), picks: [] });
     a.app["stack"] = [{ id: "title" }];
     expect(a.model().rows[2]).toMatchObject({ label: "Franchise", note: "Loons, draft, round 1" });
   });
@@ -259,7 +265,7 @@ describe("slice 1 flow: Franchise, setup, Start the draft, the draft-room route"
     expect((a.app["stack"] as { id: string }[]).map((x) => x.id)).toEqual(["title", "franchise", "franchiseNew"]);
   });
 
-  it("Continue sends load and lands on the draft-room route; a loadError shows the franchise save error", () => {
+  it("Continue sends load and lands in the draft room; a loadError shows the franchise save error", () => {
     const a = frontApp();
     const fr = (a.app as unknown as { fr: Record<string, unknown> }).fr;
     fr["record"] = { writtenAt: "", save: { x: 1 } };
@@ -268,10 +274,11 @@ describe("slice 1 flow: Franchise, setup, Start the draft, the draft-room route"
     a.press("1");
     expect(a.sent.at(-1)).toEqual({ op: "load", save: { x: 1 } });
     a.reply({ op: "opened", seed: 2026, userTeam: "T07", phase: "draft", userGame: "none", warnings: [] });
-    expect(a.top()).toMatchObject({ id: "franchiseRoute", phase: "draft" });
-    // The note's draftView, answered in order before the next request's reply.
+    // Slice 2: the draft room; its draftView also feeds the note.
+    expect(a.top()).toMatchObject({ id: "draft" });
     expect(a.sent.at(-1)).toEqual({ op: "draftView" });
-    a.reply({ op: "draft", view: { done: false, round: 3 } as never, picks: [] });
+    a.reply({ op: "draft", view: roomView(3), picks: [] });
+    a.drop();
     a.app["stack"] = [{ id: "title" }, { id: "franchise" }];
     a.press("1");
     a.reply({ op: "loadError", reason: "damaged", message: "bad" });

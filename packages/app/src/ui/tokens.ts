@@ -196,3 +196,14 @@ export function matchupInk(awayIndex: number, homeIndex: number): { readonly awa
   const s = matchupSlots(awayIndex, homeIndex);
   return { away: teamInk(s.away), home: teamInk(s.home) };
 }
+
+/**
+ * The dashboard frame (docs/specs/m4-franchise-screens.md A1) and the draft room's columns, px at 100%
+ * text, mirrored in styles.css (--dashboard-*). frameMax: the frame's width cap; gutter: the window
+ * margin it keeps; tracker and detail: the two reference columns; gap: between columns; boardMin: the
+ * board's least width beside the detail pane (scaled by the text size); oneColumnUnder: the frame width
+ * under which the room is one column; boardFixed and boardCol: the board's fixed columns and one
+ * rating column, for how many rating columns fit; trackerFullHeight and tickerHeight: the window
+ * heights (scaled) under which the tracker's header collapses and the ticker hides.
+ */
+export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280, gap: 24, boardMin: 520, oneColumnUnder: 960, boardFixed: 340, boardCol: 46, trackerFullHeight: 700, tickerHeight: 640 } as const;

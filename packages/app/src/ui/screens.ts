@@ -193,6 +193,98 @@ export function franchiseRouteScreen(o: { readonly phase: "draft" | "season" }):
   };
 }
 
+// ---------------------------------------------------------------- Franchise mode, slice 2 (F5 to F6, F9)
+
+/**
+ * F5. The draft room, your pick: the board (Enter drafts), Target, Auto-pick, Position (one tab
+ * strip: Left and Right), Sort, Compare teams, Esc Draft menu. 7 choices, 3 decisions (draft, target,
+ * auto-pick). `busy`: a draft request is out, so Enter and A wait (the status line says so).
+ */
+export function draftRoomScreen(o: { readonly empty: boolean; readonly emptyReason?: string; readonly preview: boolean; readonly busy?: boolean }): ScreenModel {
+  const off = o.empty ? { on: false, reason: o.emptyReason ?? "no player highlighted" } : o.busy === true ? { on: false, reason: "still drafting" } : {};
+  return {
+    id: "draftRoom",
+    title: "Draft room",
+    rows: [
+      row("Enter", "Draft", "draftPick", off),
+      row("T", "Target", "draftTarget", o.empty ? { on: false, reason: o.emptyReason ?? "no player highlighted" } : {}),
+      o.busy === true ? row("A", "Auto-pick", "draftAuto", { on: false, reason: "still drafting" }) : o.preview ? row("A", "Auto-pick", "draftAuto") : row("A", "Auto-pick", "draftAuto", { on: false, reason: "auto-pick isn't available" }),
+      row("Left", "Position", "draftTab"),
+      row("S", "Sort", "draftSort"),
+      row("C", "Compare teams", "draftCompare"),
+      row("Esc", "Menu", "draftMenu"),
+    ],
+  };
+}
+
+/** F5b. Picks in: Skip to my pick (or Stop at my next pick while auto-drafting), Pause or Resume, Esc Draft menu. Nothing here is a decision. */
+export function draftFeedScreen(o: { readonly paused: boolean; readonly auto: boolean }): ScreenModel {
+  return {
+    id: "draftFeed",
+    title: o.auto ? "Auto-drafting your picks too" : "Picks since yours",
+    rows: [row("Space", o.auto ? "Stop at my next pick" : "Skip to my pick", "feedSkip"), row("P", o.paused ? "Resume" : "Pause", "feedPause"), row("Esc", "Menu", "draftMenu")],
+  };
+}
+
+/** F5c. The draft menu (Esc): Resume, Auto-draft the rest, Draft log, Settings, Save and exit. Esc is Resume. */
+export function draftMenuScreen(o: { readonly picksLeft: number; readonly seed: number; readonly canAuto: boolean }): ScreenModel {
+  return {
+    id: "draftMenu",
+    title: "Draft menu",
+    lines: [franchiseSeedLine(o.seed)],
+    rows: [
+      row("1", "Resume", "resume"),
+      o.canAuto ? row("2", "Auto-draft the rest", "draftAutoAsk", { note: `your ${o.picksLeft} ${o.picksLeft === 1 ? "pick" : "picks"} left are made for you` }) : row("2", "Auto-draft the rest", "draftAutoAsk", { on: false, reason: "you have no picks left" }),
+      row("3", "Draft log", "draftLog"),
+      row("4", "Settings", "settings"),
+      row("5", "Save and exit to main menu", "draftExit", { note: "saved after every pick" }),
+    ],
+  };
+}
+
+/** F5c2. Auto-draft confirm: "Auto-draft your 41 remaining picks?", one body line, Auto-draft, Esc. */
+export function autoDraftConfirmScreen(o: { readonly picksLeft: number; readonly instant: boolean }): ScreenModel {
+  return {
+    id: "draftAutoConfirm",
+    title: `Auto-draft your ${o.picksLeft} remaining ${o.picksLeft === 1 ? "pick" : "picks"}?`,
+    body: [`Targets are taken first when the roster can use them. ${o.instant ? "The draft will finish at once." : "Space stops it at your next pick."}`],
+    rows: [row("1", "Auto-draft", "draftAutoGo"), row("Esc", "Back", "back")],
+  };
+}
+
+/** F5c3. The draft log: the list, Show (All picks, My picks), Esc. */
+export function draftLogScreen(o: { readonly mine: boolean }): ScreenModel {
+  return { id: "draftLog", title: "Draft log", rows: [row("1", "Show", "logShow", { note: o.mine ? "My picks" : "All picks" }), row("Esc", "Back", "back")] };
+}
+
+/** F5d. Compare teams: the list, Sort, Enter Roster, Esc Close. */
+export function compareTeamsScreen(o: { readonly sort: string }): ScreenModel {
+  return { id: "compareTeams", title: "Compare teams", rows: [row("S", "Sort", "compareSort", { note: o.sort }), row("Enter", "Roster", "compareRoster"), row("Esc", "Close", "back")] };
+}
+
+/** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), the list (Enter opens the card), Esc. */
+export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean }): ScreenModel {
+  return {
+    id: "franchiseRoster",
+    title: `${o.team}: roster`,
+    rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.empty ? row("Enter", "Player card", "fCard", { on: false, reason: "no players" }) : row("Enter", "Player card", "fCard"), row("Esc", "Back", "back")],
+  };
+}
+
+/** The franchise player card: previous, next, Esc. No rating-detail row: franchise cards show no rating ranks (Decision 13). */
+export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean }): ScreenModel {
+  return {
+    id: "franchiseCard",
+    title: "Player card",
+    rows: [row("Left", "Previous player", "fPrev", o.hasPrev ? {} : { on: false, reason: "first player" }), row("Right", "Next player", "fNext", o.hasNext ? {} : { on: false, reason: "last player" }), row("Esc", "Back", "back")],
+  };
+}
+
+/** F6 in slice 2: the draft recap with Roster and Esc to the main menu only (Start the season and League come with slice 3). */
+export function draftRecapScreen(): ScreenModel {
+  return { id: "draftRecap", title: "Draft complete", rows: [row("2", "Roster", "recapRoster"), row("Esc", "Main menu", "title")] };
+}
+
 export function pregameScreen(): ScreenModel {
   return {
     id: "pregame",

@@ -2638,3 +2638,551 @@ td.mono {
 .ov-menu.tight .status:empty {
   display: none;
 }
+
+/* Franchise screens, slice 2 (docs/specs/m4-franchise-screens.md F5, F5b, F5c, F5d, F6, F9; proposed
+   A1 to A9, art-director's gate pending). Tokens only: no color, radius, shadow or duration literal.
+   The px widths mirror ui/tokens.ts DASHBOARD. */
+:root {
+  --dashboard-frame-max: 1400px;
+  --dashboard-gutter: 48px;
+  --dashboard-tracker: 320px;
+  --dashboard-detail: 280px;
+  --dashboard-gap: 24px;
+  --dashboard-board-min: 520px;
+  /* F5d's overlay: min(1100px, 100vw - 96px). */
+  --dashboard-overlay-max: 1100px;
+}
+/* A1 dashboard frame: menu mode, content width min(1400px, 100vw - 48px); the page never scrolls as a
+   whole in the draft room, only the board's rows inside the sheet. */
+.menu-frame.dashboard {
+  width: min(var(--dashboard-frame-max), 100vw - var(--dashboard-gutter));
+  padding: 16px 0;
+}
+.menu-frame.draft-room {
+  height: 100vh;
+  gap: 8px;
+}
+.menu-frame.draft-room > .draft-cols {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.draft-stack {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+/* The draft menu, its confirm and log, and Compare teams float over the room (color.overlay, shadow.3). */
+.draft-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.draft-overlay-panel {
+  width: min(var(--menu-narrow-max), 100vw - 96px);
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding: 20px 24px;
+  background: var(--overlay);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+}
+.draft-overlay-panel.wide {
+  width: min(var(--dashboard-overlay-max), 100vw - 96px);
+}
+/* The 64 px top band: the draft bug (A6) and the Esc Menu hint at the right edge. */
+.draft-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+}
+.draft-bug {
+  display: flex;
+  align-items: stretch;
+  height: 48px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+  background: var(--surface);
+  --bar-scale: var(--text-scale);
+}
+.draft-bug.empty {
+  width: 480px;
+}
+.draft-bug > .cell + .cell {
+  border-left: 1px solid var(--hairline);
+}
+.dbug-seg {
+  gap: 6px;
+}
+.dbug-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(15px * var(--text-scale));
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--chalk-soft);
+}
+.dbug-num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(26px * var(--text-scale));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+}
+.dbug-small {
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 500;
+  color: var(--chalk-soft);
+}
+.dbug-small.strong {
+  font-weight: 600;
+  color: inherit;
+}
+.dbug-next {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+.dbug-plate {
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  background: var(--team-fill, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--chip-ring-light);
+}
+.dbug-plate.dark {
+  box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
+}
+.dbug-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(22px * var(--text-scale));
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.you {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--score-box);
+  color: var(--chalk);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1;
+}
+.draft-digest,
+.draft-needs {
+  margin: 0;
+  color: var(--chalk);
+}
+/* draft.ticker: one line; an entry that would wrap is hidden whole, never cut. */
+.draft-ticker {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  height: calc(20px * var(--text-scale));
+  overflow: hidden;
+  margin: 0;
+  font-size: calc(13px * var(--text-scale));
+  line-height: calc(20px * var(--text-scale));
+  white-space: nowrap;
+}
+.draft-ticker .swatch {
+  vertical-align: middle;
+}
+/* Three columns, gap 24: tracker 320, board the rest, detail 280 (two or one at the fit steps). */
+.draft-cols {
+  display: grid;
+  gap: var(--dashboard-gap);
+  grid-template-columns: var(--dashboard-tracker) minmax(0, 1fr) var(--dashboard-detail);
+  align-items: stretch;
+}
+.cols-2 .draft-cols {
+  grid-template-columns: var(--dashboard-tracker) minmax(0, 1fr);
+}
+.cols-1 .draft-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* draft.tracker: type on the stage, no surface. Rows 28 px; 8 px between the three units. */
+.draft-tracker {
+  min-height: 0;
+  overflow: hidden;
+}
+.draft-tracker p {
+  margin: 0 0 4px;
+}
+.tracker-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(28px * var(--text-scale));
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.big-num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(44px * var(--text-scale));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+hr.hairline {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 8px 0;
+}
+.tracker-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tracker-table tbody.unit-gap tr:first-child > * {
+  padding-top: 8px;
+}
+.tracker-table tr {
+  height: calc(28px * var(--text-scale));
+  cursor: pointer;
+}
+.tracker-table tr.on > * {
+  background: var(--select);
+  font-weight: 600;
+}
+.main-menu .tracker-table th.pos {
+  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+/* A4 slot strip: 20 px cells; a filled cell is the overall (Inter 600 13 px tabular); an open depth
+   slot a hollow 10 px square in a 1 px chalkSoft line; an open starting slot the same in 2 px chalk. */
+.slot-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.slot.extra {
+  width: auto;
+}
+.slot.pip::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--chalk-soft);
+  border-radius: calc(var(--radius-sm) / 3);
+}
+.slot.pip.start::before {
+  border: 2px solid var(--chalk);
+}
+.slot-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--hairline-strong);
+}
+/* draft.board: the one sheet. */
+.draft-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 20px 16px;
+  border-radius: var(--radius-lg);
+}
+.board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 4px;
+}
+.small {
+  font-size: calc(13px * var(--text-scale));
+  color: var(--chalk-soft);
+}
+.board-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.board-scroll:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+.board-empty {
+  flex: 1 1 auto;
+}
+.draft-status,
+.draft-skills {
+  margin: 8px 0 0;
+  min-height: 1.4em;
+}
+/* A3 tab strip: type.small 600 chalk, 28 px, radius.sm, 4 px apart; the selected tab has the select fill and 700. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tab {
+  min-height: calc(28px * var(--text-scale));
+  min-width: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--chalk);
+  font: inherit;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.sel {
+  background: var(--select);
+  font-weight: 700;
+}
+/* A2 dense table: 32 px rows, type.note cells, tabular numbers right aligned, no zebra, no cell borders;
+   the heading row type.small chalkSoft, fixed while the body scrolls. */
+.main-menu table.dense {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(15px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+}
+.main-menu table.dense tr + tr > * {
+  border-top: 0;
+}
+.main-menu table.dense tbody tr {
+  height: calc(32px * var(--text-scale));
+}
+.main-menu table.dense thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  cursor: default;
+}
+.draft-overlay-panel table.dense thead th {
+  background: var(--overlay);
+}
+.main-menu table.dense .num {
+  text-align: right;
+  padding-right: 8px;
+}
+.main-menu table.dense th.sorted {
+  color: var(--chalk);
+}
+.board-table thead th[title] {
+  cursor: pointer;
+}
+.board-table td.name {
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-table tbody tr {
+  cursor: pointer;
+}
+/* The selected line in a table (DESIGN.md Rows): color.select across, the 3 px gold bar, weight 600. */
+.board-table tr.sel > *,
+.compare-table tr.sel > *,
+.draft-log tr.sel > * {
+  background: var(--select);
+  font-weight: 600;
+}
+.board-table tr.sel > :first-child,
+.compare-table tr.sel > :first-child,
+.draft-log tr.sel > :first-child {
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+/* An off line (Rows, Off): chalkSoft label; a dashed outline when highlighted. */
+.board-table tr.off > * {
+  color: var(--chalk-soft);
+}
+.board-table tr.off.sel {
+  outline: 1px dashed var(--chalk-soft);
+  outline-offset: -1px;
+}
+/* A8 target mark: a 10 px filled diamond in chalk, always with the word. */
+.diamond {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  background: var(--chalk);
+  transform: rotate(45deg);
+}
+.target-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+/* draft.detail: the player card's content on the stage, no surface. */
+.draft-detail {
+  min-height: 0;
+  overflow-y: auto;
+}
+.draft-detail p {
+  margin: 0 0 4px;
+}
+.detail-name {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(28px * var(--text-scale));
+  line-height: 1.05;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+.detail-ovr {
+  margin: 8px 0;
+}
+/* hud.legend: each key is also a button, 32 px tall at least. */
+.draft-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  flex: none;
+}
+.legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--chalk-soft);
+  font: inherit;
+  font-size: calc(13px * var(--text-scale));
+  cursor: pointer;
+}
+.legend-key.off {
+  border: 1px dashed var(--chalk-soft);
+  cursor: default;
+}
+.esc-hint {
+  margin-left: 16px;
+}
+/* F5b feed: the newest pick enters at the top; rows below move down over dur.base. */
+.feed-table tbody tr:first-child {
+  animation: feed-in var(--dur-base) var(--ease-out);
+}
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.feed-table tr.mine > * {
+  font-weight: 600;
+}
+/* F5d Compare teams: the table left, your team against the highlighted one right. */
+.compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.compare-scroll,
+.log-scroll {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.compare-table tr.mine > *,
+.compare-side .higher {
+  font-weight: 600;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* F6 recap and F9 roster headers: the team block and the average on the stage. */
+.recap-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.recap-block,
+.roster-block {
+  padding: 16px 24px;
+}
+.recap-block .fo-name,
+.roster-block .fo-name {
+  font-size: calc(44px * var(--text-scale));
+}
+.recap-units {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.recap-unit {
+  display: grid;
+  grid-template-columns: 9em 4em 7em minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.recap-unit-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(28px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+}
+.recap-bar .bar {
+  grid-template-columns: 0 1fr 0;
+  margin: 0;
+}
+.recap-bar .bar-label,
+.recap-bar .bar-value {
+  visibility: hidden;
+}
+.recap-table .list {
+  text-align: left;
+}
+.roster-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+/* F9: under 1100 px the Skills column drops (it is on the card); at 150% text and above SPD to AWR drop too. */
+@media (max-width: 1099px) {
+  .franchise-roster .skills {
+    display: none;
+  }
+}
+:root[style*="--text-scale: 1.5"] .franchise-roster .skills,
+:root[style*="--text-scale: 2"] .franchise-roster .skills,
+:root[style*="--text-scale: 1.5"] .franchise-roster .base,
+:root[style*="--text-scale: 2"] .franchise-roster .base,
+:root[style*="--text-scale: 1.5"] .recap-bar,
+:root[style*="--text-scale: 2"] .recap-bar {
+  display: none;
+}
+.reduce-motion .feed-table tbody tr:first-child {
+  animation: none;
+}
