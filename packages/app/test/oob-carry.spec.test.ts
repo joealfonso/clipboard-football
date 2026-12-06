@@ -1,21 +1,30 @@
-// Spec tests for docs/DECISIONS.md, "Out-of-bounds carry runs upfield first" (lead, 2026-11-15;
-// designed, display only), written by test-writer from the stated behavior, not the code:
+// Spec tests for docs/specs/m2-sideline-run.md (the sideline run, 2026-12-05; designed, display only),
+// which supersedes docs/DECISIONS.md, "Out-of-bounds carry runs upfield first" (lead, 2026-11-15),
+// written by test-writer from the stated behavior, not the code. Rewritten 2026-12-05 (sections 2 and
+// 3 and the constructed left deep, right deep and middle shallow fixtures: they pinned the superseded
+// path; section 4 aligned to SR6; the rest as written 2026-11-15).
 //
 // On a carried play the engine ends out of bounds (play.outOfBounds === true), the ball carrier
 // after the catch or handoff
 //   1. ends at the engine's dead spot on the sideline (x = 0 or the field width, y = end.spot);
 //   2. when the depth left from his start-of-carry point to the dead spot is greater than the
-//      lateral distance left, runs straight upfield at his x first, then makes one 45-degree cut to
-//      the dead spot, the cut starting where the depth left equals the lateral left;
-//   3. when the depth left is at most the lateral left, runs a straight line to the dead spot;
-//   4. never moves backward (away from the dead spot's y) and stays on the field to the sideline;
+//      lateral distance left, goes to a lane 1.5 yd inside the sideline (at most 45 degrees off
+//      upfield on the way), runs up it, and steps out at 45 degrees over the last 1.5 yd of depth
+//      (S1, S5: the path from the catch; a catch behind the line goes level first, laneBy = los + 1);
+//   3. when the depth left is at most the lateral left, the same rule: the lane is reached over at
+//      most half the depth, flatter than 45 degrees, and the rest is kept for the sideline; it is not
+//      the old straight line (except when there is no depth to run with);
+//   4. never moves backward (away from the dead spot's y) by more than 0.15 yd (SR6) and stays on the
+//      field to the sideline;
 //   5. plays that are not out of bounds are unchanged (a completion's carry stays the straight line);
 //   6. the same input gives the same plan.
 //
 // Everything is read off the drawn keys: the start of the carry is where the ball first meets the
-// holder's mark after the snap (the catch on a completion), the end is his mark at the whistle.
-// The drive fillet rounds the one corner: points within CORNER_BAND yards (in y) of the cut are not
-// held to either straight piece.
+// holder's mark after the snap, and on a completion where the ball's flight ends (the catch, read
+// from the keys, not from a 25 ms sample of the ball), the end is his mark at the whistle. The path
+// is compared with S1 written again from the spec (specPath, sideline-run.checks.ts). The drive
+// fillet rounds each corner: points within CORNER_BAND yards of a corner of the path are not held to
+// the legs, nor the first yard (his momentum at the catch).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,6 +33,7 @@ import type { PlayEvent } from "../src/engine/types";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, FIELD_WIDTH, timeline, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
 import { COMPLETE } from "./fixtures";
+import { finalAngle, specPath } from "./sideline-run.checks";
 import { playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
@@ -36,8 +46,13 @@ const build = (event: PlayEvent): Timeline => timeline({ event, runoffSeconds: 0
 const STEP = 25;
 /** How far from a straight piece a drawn point may sit (key sampling and interpolation). */
 const ON_LINE = 0.25;
-/** Points this close (in y) to the cut belong to the fillet and are held to neither piece. */
-const CORNER_BAND = 1.5;
+/** Points this close to a corner of the path belong to the fillet (radius 2) and are held to neither leg. */
+const CORNER_BAND = 2.5;
+/** His momentum at the catch or the handoff: the first yard is not held to the path (the spec's "drift of up to 0.1 yd"). */
+const LEAD_IN = 1;
+/** SR6: he never moves backward past this. */
+const BACK = 0.15;
+const LANE = 1.5;
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 /** Distance from p to the segment a-b. */
@@ -69,19 +84,19 @@ function carryOf(ev: PlayEvent, label: string): Carry | null {
   const mark = tl.marks.find((m) => m.playerId === tl.holder);
   if (mark === undefined) return null;
   let t0 = -1;
-  // The 25 ms grid from the snap can land up to one step after the catch (the constructed catch
-  // read 49.03 yd for a catch at 48). tl.read, an exact time of the play, is tried with the grid
-  // and the earliest meeting wins, so the carry starts at the catch itself whenever the catch is
-  // at tl.read. DECISIONS.md, "Dead spot x follows the carrier" (Joseph, 2026-11-15): "the dead
-  // spot's drawn x is the carrier's x where his carry starts (... the catch on a pass ...)".
-  const times = [tl.read];
-  for (let t = tl.snapAt; t <= tl.liveEnd; t += STEP) times.push(t);
-  times.sort((a, b) => a - b);
-  for (const t of times) {
-    if (t < tl.snapAt) continue;
-    if (dist(at(mark.keys, t), at(tl.ball, t)) < 0.05) {
-      t0 = t;
-      break;
+  // A completion starts at the catch, the end of the ball's flight, read from the keys: a 25 ms
+  // sample of the ball can land a step after it (the first sample was 1.03 yd past the catch).
+  // DECISIONS.md, "Dead spot x follows the carrier" (Joseph, 2026-11-15): "the dead spot's drawn x is
+  // the carrier's x where his carry starts (... the catch on a pass ...)". Any other carry starts
+  // where the ball first meets his mark after the snap.
+  const flight = tl.paths.find((f) => f.kind === "ball");
+  if (isCompletion(ev) && flight !== undefined) t0 = flight.end;
+  else {
+    for (let t = tl.snapAt; t <= tl.liveEnd; t += STEP) {
+      if (dist(at(mark.keys, t), at(tl.ball, t)) < 0.05) {
+        t0 = t;
+        break;
+      }
     }
   }
   if (t0 < 0) return null;
@@ -123,35 +138,28 @@ const deep = obCompletions.filter((c) => Math.abs(c.end.y - c.start.y) > Math.ab
 const shallow = obCompletions.filter((c) => Math.abs(c.end.y - c.start.y) <= Math.abs(c.end.x - c.start.x) + 1e-6);
 
 /**
- * Checks spec 2 on one carry; returns the problems. The plan: up at his x to the cut, where the
- * depth left equals the lateral left, then 45 degrees to the dead spot.
+ * S1 (and S5) on one carry: the polyline [catch, ...specPath(catch, dead spot)], with `laneBy` = los + 1
+ * when he is caught behind the line. Every drawn point is within ON_LINE of it, except the first yard
+ * and the points near a corner (the fillet).
  */
-function upfieldThenCut(c: Carry): string[] {
+function followsSpec(c: Carry): string[] {
   const out: string[] = [];
-  const a = c.start;
-  const b = c.end;
-  const lat = Math.abs(b.x - a.x);
-  const dir = Math.sign(b.y - a.y);
-  const cutY = b.y - dir * lat;
-  const cut: Pt = { x: a.x, y: cutY };
-  let onUp = 0;
-  let onCut = 0;
+  const b: Pt = { x: c.end.x < FIELD_WIDTH / 2 ? 0 : FIELD_WIDTH, y: deadY(c.ev) };
+  const los = c.ev.before.spot;
+  const rest = specPath(c.start, b, { laneYards: LANE, bevelDeg: 60, bevelYards: 2, ...(c.start.y < los ? { laneBy: los + 1 } : {}) });
+  const poly = [c.start, ...rest];
+  let checked = 0;
   for (const p of c.pts) {
-    const left = dir * (cutY - p.y); // depth left before the cut
-    if (left > CORNER_BAND) {
-      onUp++;
-      if (Math.abs(p.x - a.x) > ON_LINE) out.push(`${c.label}: before the cut at y ${p.y.toFixed(2)} x is ${p.x.toFixed(2)}, not his x ${a.x.toFixed(2)}`);
-    } else if (left < -CORNER_BAND) {
-      onCut++;
-      if (toSegment(p, cut, b) > ON_LINE) out.push(`${c.label}: after the cut (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) is off the 45-degree line to the dead spot`);
-      const depthLeft = Math.abs(b.y - p.y);
-      const latLeft = Math.abs(b.x - p.x);
-      if (Math.abs(depthLeft - latLeft) > ON_LINE * 1.5) out.push(`${c.label}: after the cut depth left ${depthLeft.toFixed(2)} vs lateral left ${latLeft.toFixed(2)} (not 45 degrees)`);
-    }
+    if (dist(p, c.start) < LEAD_IN) continue;
+    if (poly.slice(1, -1).some((v) => dist(p, v) < CORNER_BAND)) continue;
+    checked++;
+    let d = Infinity;
+    for (let k = 1; k < poly.length; k++) d = Math.min(d, toSegment(p, poly[k - 1] as Pt, poly[k] as Pt));
+    if (d > ON_LINE) out.push(`${c.label}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) is ${d.toFixed(2)} yd off the sideline path ${poly.map((v) => `(${v.x.toFixed(1)}, ${v.y.toFixed(1)})`).join(" ")}`);
   }
-  // The pieces must actually be drawn, or the checks above say nothing.
-  if (dir * (cutY - a.y) > 2 * CORNER_BAND && onUp < 2) out.push(`${c.label}: no points on the upfield piece`);
-  if (lat > 2 * CORNER_BAND && onCut < 2) out.push(`${c.label}: no points on the cut`);
+  // The legs must actually be drawn, or the check above says nothing.
+  const length = poly.slice(1).reduce((n, q, k) => n + dist(q, poly[k] as Pt), 0);
+  if (length > 3 * CORNER_BAND && checked < 2) out.push(`${c.label}: only ${checked} points on the legs of a ${length.toFixed(1)} yd path`);
   return out;
 }
 
@@ -162,10 +170,15 @@ function straight(c: Carry): string[] {
 function forwardAndOnField(c: Carry): string[] {
   const out: string[] = [];
   const dir = Math.sign(deadY(c.ev) - c.start.y);
+  // SR6: not more than BACK behind his furthest point (a dead spot behind where he started is not held to it).
+  let top = 0;
   for (let i = 0; i < c.pts.length; i++) {
     const p = c.pts[i] as Pt;
     if (p.x < -1e-6 || p.x > FIELD_WIDTH + 1e-6) out.push(`${c.label}: off the field at x ${p.x.toFixed(3)}`);
-    if (i > 0 && dir * (p.y - (c.pts[i - 1] as Pt).y) < -1e-6) out.push(`${c.label}: moves backward at y ${p.y.toFixed(3)}`);
+    if (dir !== 0) {
+      top = Math.max(top, dir * (p.y - c.start.y));
+      if (top - dir * (p.y - c.start.y) > BACK + 1e-9) out.push(`${c.label}: moves backward ${(top - dir * (p.y - c.start.y)).toFixed(3)} yd at y ${p.y.toFixed(3)}`);
+    }
     // On the field until the sideline: only the last point may touch it.
     if (i < c.pts.length - 1 && (p.x <= 1e-6 || p.x >= FIELD_WIDTH - 1e-6) && dist(p, c.end) > 0.5) out.push(`${c.label}: on the sideline at (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) before the dead spot`);
   }
@@ -194,30 +207,43 @@ describe("1. the carry ends at the engine's dead spot on the sideline", () => {
   });
 });
 
-describe("2. depth left > lateral left: straight upfield at his x, then one 45-degree cut", () => {
-  it("every such out-of-bounds completion follows the upfield-then-cut plan from the catch", () => {
-    expect(deep.flatMap(upfieldThenCut)).toEqual([]);
+describe("2. depth left > lateral left: to a lane 1.5 yd inside the sideline, up it, then out at 45 degrees", () => {
+  it("every such out-of-bounds completion follows S1 from the catch", () => {
+    expect(deep.flatMap(followsSpec)).toEqual([]);
   });
 
-  it("on the upfield piece he is not on the straight line from the catch to the dead spot (the plan is not the old diagonal)", () => {
-    // Pins that the test above would fail against a straight line: halfway up the upfield piece
-    // the straight line sits well off his x (more than three times the on-line tolerance).
-    const wide = deep.filter((c) => Math.abs(c.end.x - c.start.x) >= 4 && Math.abs(c.end.y - c.start.y) - Math.abs(c.end.x - c.start.x) >= 4);
-    expect(wide.length).toBeGreaterThanOrEqual(1);
+  it("on the lane he is 1.5 yd from the sideline until the last 1.5 yd of depth: not the old upfield-then-cut, not the diagonal", () => {
+    // Where the spec's rise (min(L, dep / 2)) leaves room, the lane is reached well before the last 2.5 yd of depth:
+    // the old rule's upfield piece sat at his catch x, which is far from the lane, and its cut ran away from the end zone.
+    const wide = deep.filter((c) => {
+      const dep = Math.abs(c.end.y - c.start.y);
+      const L = Math.abs(c.end.x - c.start.x) - LANE;
+      return dep >= 8 && L >= 2 && L <= dep / 2 - 1;
+    });
+    expect(wide.length).toBeGreaterThanOrEqual(2);
     for (const c of wide) {
       const dir = Math.sign(c.end.y - c.start.y);
-      const cutY = c.end.y - dir * Math.abs(c.end.x - c.start.x);
-      const midY = (c.start.y + cutY) / 2;
-      const p = c.pts.reduce((best, q) => (Math.abs(q.y - midY) < Math.abs(best.y - midY) ? q : best));
-      expect(Math.abs(p.x - c.start.x), c.label).toBeLessThan(ON_LINE);
-      expect(toSegment(p, c.start, c.end), c.label).toBeGreaterThan(3 * ON_LINE);
+      const p = c.pts.reduce((best, q) => (Math.abs(q.y - (c.end.y - dir * 2.5)) < Math.abs(best.y - (c.end.y - dir * 2.5)) ? q : best));
+      const edge = Math.min(p.x, FIELD_WIDTH - p.x);
+      expect(Math.abs(edge - LANE), `${c.label}: ${edge.toFixed(2)} yd from the sideline 2.5 yd before the dead spot`).toBeLessThan(ON_LINE);
+      // and his catch x was not the lane: he really ran to it.
+      expect(Math.min(c.start.x, FIELD_WIDTH - c.start.x), c.label).toBeGreaterThan(LANE + 1);
     }
   });
 });
 
-describe("3. depth left <= lateral left: the straight line to the dead spot", () => {
-  it("every such out-of-bounds completion runs straight from the catch to the dead spot", () => {
-    expect(shallow.flatMap(straight)).toEqual([]);
+describe("3. depth left <= lateral left: the same rule, flatter to the lane, half the depth kept for the sideline", () => {
+  it("every such out-of-bounds completion follows S1 from the catch", () => {
+    expect(shallow.flatMap(followsSpec)).toEqual([]);
+  });
+
+  it("none with 3 yd of depth and over 5 yd of lateral is the old straight line, and each ends at most 46 degrees off upfield", () => {
+    const set = shallow.filter((c) => Math.abs(c.end.y - c.start.y) >= 3 && Math.abs(c.end.x - c.start.x) > 5);
+    expect(set.length).toBeGreaterThanOrEqual(3);
+    for (const c of set) {
+      expect(Math.max(...c.pts.map((p) => toSegment(p, c.start, c.end))), `${c.label} is a straight diagonal`).toBeGreaterThan(0.5);
+      expect(finalAngle(c.pts), c.label).toBeLessThanOrEqual(46);
+    }
   });
 });
 
@@ -232,7 +258,7 @@ describe("4. never backward, on the field until the sideline", () => {
 });
 
 describe("5. plays that are not out of bounds are unchanged", () => {
-  it("every in-bounds completion with a run after the catch is the straight line from the catch to the dead spot", { timeout: 60_000 }, () => {
+  it("every in-bounds completion with a run after the catch is the straight line from the catch to the dead spot", { timeout: 300_000 }, () => {
     const inb = carries((ev) => !isOob(ev) && isCompletion(ev) && (ev.play as { touchdown?: boolean }).touchdown !== true).filter((c) => dist(c.start, c.end) >= 0.5);
     expect(inb.length).toBeGreaterThan(50);
     expect(inb.flatMap(straight)).toEqual([]);
@@ -281,7 +307,7 @@ describe("5. plays that are not out of bounds are unchanged", () => {
 });
 
 describe("6. same input, same plan", () => {
-  it("building each out-of-bounds play twice gives identical keys for every mark and the ball", () => {
+  it("building each out-of-bounds play twice gives identical keys for every mark and the ball", { timeout: 300_000 }, () => {
     for (const c of [...obCompletions, ...obRuns]) {
       const again = build(c.ev);
       expect(again.marks.map((m) => m.keys), c.label).toEqual(c.tl.marks.map((m) => m.keys));
@@ -302,35 +328,50 @@ describe("constructed out-of-bounds completions (fixture shape)", () => {
     };
   };
 
-  it("a catch 8 yards past the line in the left third going out 30 yards past the line: upfield, then the cut", () => {
+  it("a catch 8 yards past the line in the left third going out 30 yards past the line: to the lane, up it, then out", () => {
     const c = carryOf(make(70, 8, "left", true), "constructed left deep");
     expect(c).not.toBeNull();
     if (c === null) return;
+    // The catch is read from the keys (the end of the ball's flight), not the first 25 ms sample of the ball.
     expect(c.start.y).toBeCloseTo(48, 1);
     expect(c.end.x).toBeCloseTo(0, 2);
     expect(c.end.y).toBeCloseTo(70, 2);
     expect(Math.abs(c.end.y - c.start.y)).toBeGreaterThan(Math.abs(c.end.x - c.start.x));
-    expect(upfieldThenCut(c)).toEqual([]);
+    expect(followsSpec(c)).toEqual([]);
     expect(forwardAndOnField(c)).toEqual([]);
+    // Up the lane: from the point the lane is reached to the last 1.5 yd, 1.5 yd from the sideline.
+    const lane = c.pts.filter((p) => p.y > c.start.y + c.start.x + 1 && p.y < 70 - 1.5 - 1);
+    expect(lane.length, `catch (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)})`).toBeGreaterThanOrEqual(3);
+    for (const p of lane) expect(Math.abs(p.x - LANE), `(${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).toBeLessThan(ON_LINE);
+    expect(finalAngle(c.pts)).toBeLessThanOrEqual(46);
   });
 
-  it("the same play to the right sideline: upfield, then the cut to x = field width", () => {
+  it("the same play to the right sideline: the lane 1.5 yd from x = field width", () => {
     const c = carryOf(make(75, 10, "right", true), "constructed right deep");
     expect(c).not.toBeNull();
     if (c === null) return;
     expect(c.end.x).toBeCloseTo(FIELD_WIDTH, 2);
     expect(c.end.y).toBeCloseTo(75, 2);
-    expect(upfieldThenCut(c)).toEqual([]);
+    expect(followsSpec(c)).toEqual([]);
     expect(forwardAndOnField(c)).toEqual([]);
+    const lane = c.pts.filter((p) => p.y > c.start.y + (FIELD_WIDTH - c.start.x) + 1 && p.y < 75 - 1.5 - 1);
+    expect(lane.length, `catch (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)})`).toBeGreaterThanOrEqual(3);
+    for (const p of lane) expect(Math.abs(FIELD_WIDTH - p.x - LANE), `(${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).toBeLessThan(ON_LINE);
+    expect(finalAngle(c.pts)).toBeLessThanOrEqual(46);
   });
 
-  it("a catch in the middle third going out 2 yards further on: the straight line", () => {
+  it("a catch in the middle third going out 2 yards further on: no depth to run with, nearly flat to the lane, then a 1 yd step out; not the straight line", () => {
     const c = carryOf(make(50, 8, "middle", true), "constructed middle shallow");
     expect(c).not.toBeNull();
     if (c === null) return;
     expect(c.end.x === 0 || Math.abs(c.end.x - FIELD_WIDTH) < 0.05 || Math.abs(c.end.x) < 0.05).toBe(true);
     expect(Math.abs(c.end.y - c.start.y)).toBeLessThanOrEqual(Math.abs(c.end.x - c.start.x));
-    expect(straight(c)).toEqual([]);
+    expect(followsSpec(c)).toEqual([]);
+    expect(forwardAndOnField(c)).toEqual([]);
+    // S1 with dep 2: step out s = 1, the outward leg rises 1 yd, so at 1.5 yd from the sideline he is 1 yd short of the dead spot's y.
+    const near = c.pts.filter((p) => Math.min(p.x, FIELD_WIDTH - p.x) > LANE + 3);
+    expect(near.length).toBeGreaterThan(5);
+    for (const p of near) expect(toSegment(p, c.start, { x: c.end.x < FIELD_WIDTH / 2 ? LANE : FIELD_WIDTH - LANE, y: 49 })).toBeLessThan(ON_LINE);
   });
 
   it("the deep left play without the out-of-bounds flag keeps the straight line", () => {

@@ -175,13 +175,13 @@ describe("timeline purity (A1)", () => {
 
   it("imports no Rng, no sim and no DOM, and never calls Math.random", () => {
     // Amended: also the motion builder and playArt; and natural.ts (natural motion revision, 2026-11-15).
-    for (const f of ["timeline.ts", "templates.ts", "motion.ts", "art.ts", "natural.ts"]) {
+    for (const f of ["timeline.ts", "templates.ts", "motion.ts", "art.ts", "natural.ts", "sideline.ts"]) {
       // Code only: comments may say "window" or "Rng" in plain words.
       const src = readFileSync(join(import.meta.dirname, "../src/ui", f), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/.*$/gm, "");
       const imports = ts.preProcessFile(src, true, true).importedFiles.map((x) => x.fileName);
-      for (const i of imports) expect(["@clipboard-football/shared", "../engine/types", "./templates", "./art", "./motion", "./natural"], `${f} imports ${i}`).toContain(i);
+      for (const i of imports) expect(["@clipboard-football/shared", "../engine/types", "./templates", "./art", "./motion", "./natural", "./sideline"], `${f} imports ${i}`).toContain(i);
       expect(src).not.toMatch(/Math\.random|document\.|window\.|performance\.|Date\./);
     }
   });
