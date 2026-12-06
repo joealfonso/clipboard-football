@@ -33,6 +33,22 @@ Source: the engineer's headless Chrome runs of chunk 3 of docs/specs/m2-phone-la
 
 Added to, not replaced: Layout, Phones, Overlays on a phone (the short Last play sheet).
 
+### Follow-up the same day: the short camera at the snap (spec R12)
+
+Source: code review of chunk 3, passed on by the lead. The build kept the short field's window fixed at the snap but tweened the camera from the board's camera to the play's; the two differ only when the board's deepest-mark move engages.
+
+1. **Short: the board's camera is the play's camera at the set** (the line of scrimmage 70% down, no deepest-mark move). Layout, Phones, The field on a phone and Short now say so, and Still open, Phones gains the cost as a playtest item.
+   - Why: Decision 2 and the Short rule say the field stays put at the snap, and a camera move shifts the whole picture, so it is not one of the content's own transitions; a cut is worse. In short the board is the play's own window at the play's scale, so the board takes the play's camera rather than the play taking the board's. The play's camera is Decision 4's ("unchanged", Final) and the Camera section's, and the deepest-mark move would push the kick spot toward or past the bottom edge on a kick you receive, against PH7.
+   - Cost: a punter about 15 yards deep is cut or off the board at 40 to 50 yards of view, and deep returners on kicks you receive are off the top (by estimate). The phone playtest notes whether Joseph misses them.
+   - Stacked keeps the desktop board camera; its snap already moves the camera with the field's edges.
+
+Moved from DESIGN.md, word for word:
+
+- Layout, Phones, The field on a phone: "Board camera as on desktop."
+- Layout, Phones, Short: "At the snap the field doesn't move; the side column swaps in one frame,"
+
+Spec-only corrections the same day, from test-writer (no DESIGN.md change): the short 844x390 example's side column is 320, not about 336 (42% of 750 is 315, under the clamp's floor), and PH19 now states the requirement (each safe-area inset counted once, nothing placed inside one) instead of a CSS mechanism.
+
 ## 2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action
 
 Source: PR #4 (the play scrubber) merged into m2/playable, and the lead merged that into m2/phone-layout (2ba8567). The merge kept both branches' DESIGN.md text without rewriting rules. The lead also asked for two rulings for chunks 3 and 4 of docs/specs/m2-phone-layout.md. The full rulings are in the spec's "Chunk 3 rulings (2026-12-06)", R6 and R7. Nothing here adds a color, font, radius, shadow, motion token or gradient. Joseph has not seen these changes.
