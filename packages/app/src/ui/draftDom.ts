@@ -177,7 +177,7 @@ export function boardTable(o: {
     body.append(tr);
     return tr;
   });
-  const table = h("table", { class: "board-table dense", role: "grid", "aria-label": "Available players" }, h("thead", {}, head), body);
+  const table = h("table", { class: "board-table dense roster", role: "grid", "aria-label": "Available players" }, h("thead", {}, head), body);
   return { table, rows };
 }
 

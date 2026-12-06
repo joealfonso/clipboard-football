@@ -2731,13 +2731,13 @@ td.mono {
 .dbug-num {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(26px * var(--text-scale));
+  font-size: calc(26px * var(--bar-scale));
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--chalk);
 }
 .dbug-small {
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(12px * var(--bar-scale));
   font-weight: 500;
   color: var(--chalk-soft);
 }
@@ -2775,9 +2775,12 @@ td.mono {
   border-radius: var(--radius-pill);
   background: var(--score-box);
   color: var(--chalk);
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   line-height: 1;
+}
+.draft-bug .you {
+  font-size: calc(12px * var(--bar-scale));
 }
 .draft-digest,
 .draft-needs {
@@ -2789,11 +2792,11 @@ td.mono {
   display: flex;
   flex-wrap: wrap;
   column-gap: 24px;
-  height: calc(20px * var(--text-scale));
+  height: calc(var(--text-scale) * 20px);
   overflow: hidden;
   margin: 0;
   font-size: calc(13px * var(--text-scale));
-  line-height: calc(20px * var(--text-scale));
+  line-height: calc(var(--text-scale) * 20px);
   white-space: nowrap;
 }
 .draft-ticker .swatch {
@@ -2854,7 +2857,7 @@ hr.hairline {
   border-top: 0;
 }
 .tracker-table tr {
-  height: calc(28px * var(--text-scale));
+  height: calc(var(--text-scale) * 28px);
   cursor: pointer;
 }
 .main-menu .tracker-table th,
@@ -2950,7 +2953,7 @@ hr.hairline {
   gap: 4px;
 }
 .tab {
-  min-height: calc(28px * var(--text-scale));
+  min-height: calc(var(--text-scale) * 28px);
   min-width: 28px;
   padding: 0 10px;
   border: 0;
@@ -2978,7 +2981,7 @@ hr.hairline {
   border-top: 0;
 }
 .main-menu table.dense tbody tr {
-  height: calc(32px * var(--text-scale));
+  height: calc(var(--text-scale) * 32px);
 }
 .main-menu table.dense thead th {
   position: sticky;
@@ -3011,18 +3014,8 @@ hr.hairline {
 .board-table tbody tr {
   cursor: pointer;
 }
-/* The selected line in a table (DESIGN.md Rows): color.select across, the 3 px gold bar, weight 600. */
-.board-table tr.sel > *,
-.compare-table tr.sel > *,
-.draft-log tr.sel > * {
-  background: var(--select);
-  font-weight: 600;
-}
-.board-table tr.sel > :first-child,
-.compare-table tr.sel > :first-child,
-.draft-log tr.sel > :first-child {
-  box-shadow: inset 3px 0 0 var(--gold);
-}
+/* The selected line in a table (DESIGN.md Rows: color.select across, the 3 px gold bar, weight 600)
+   is the roster's rule: the board, compare and log tables carry .roster. */
 /* An off line (Rows, Off): chalkSoft label; a dashed outline when highlighted. */
 .board-table tr.off > * {
   color: var(--chalk-soft);
