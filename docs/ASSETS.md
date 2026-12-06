@@ -49,6 +49,16 @@ Elite pip and matchup slots (added 2026-12-05, art-director; DESIGN.md Marks and
 
 The mockup image itself (docs/screens/2026-12-05-elite-pip-mockup.png) is a review screenshot, not a shipped asset.
 
+Phone slots (added 2026-12-05, art-director; DESIGN.md Layout, Phones and Art slots, docs/specs/m2-phone-layout.md; Joseph approved the spec on 2026-12-05). All to be made; nothing here is in the build. The play and pause glyphs of the phone replay panel are `scrub.button`'s, whose row arrives with PR #4 (the spec's "Waits on PR #4", item 11).
+
+| slot | added because | source | license | AI use | date |
+|---|---|---|---|---|---|
+| `scrub.prevMarker` | Replay mode's "Previous marker" button: a filled triangle against a 2 px bar, 16 px, `chalk` on `color.surfaceRaised` in a 44 px button | to be made (code-drawn flat SVG from DESIGN.md Layout, Phones, Replay mode; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `scrub.stepBack` | Replay mode's "Step back" button (100 ms): an open chevron pointing left, stroked 2 px, round caps and joins, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `scrub.stepForward` | Replay mode's "Step forward" button (100 ms): an open chevron pointing right, stroked 2 px, round caps and joins, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `scrub.nextMarker` | Replay mode's "Next marker" button: a filled triangle against a 2 px bar, mirrored from `scrub.prevMarker`, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `app.icon` | The installed app's icon set (web app manifest), part of the M2 phone gate (Joseph, 2026-12-05): flat, tokens only, no gradient, on `color.bg`, its subject inside Android's maskable safe zone, at least one maskable icon; no real league's mark. The subject is designed at intake | to be made (designed in-repo; an image file set, sizes per the manifest docs, to confirm at intake) | to log at intake | to log at intake | 2026-12-05 |
+
 Planned for intake (proposed 2026-11-14, art-director):
 
 | slot | proposed asset | source to fetch | license | AI use | date |

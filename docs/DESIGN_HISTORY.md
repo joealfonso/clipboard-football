@@ -2,9 +2,45 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-05, Joseph: "It needs to thrive on it"
+
+After the test site on his phone showed "Make the window larger to play", Joseph said: "This 100% needs to not only accommodate a phone. It needs to thrive on it." On phones, his rule was "It shouldn't matter. It should fit any phone." He plays on an Android phone. The designer wrote docs/specs/m2-phone-layout.md, art-director reviewed it (16 edits, in the spec's "Art-director review"), and on 2026-12-05 Joseph approved the spec, the recommendation on each of its eight open questions, and the delta's rule changes: the down and distance moves to the strip on phones, call tiles get a resting fill, and player labels cap at 125% text on phones. What he approved, by question: install as an app, as part of this milestone's phone gate; hold to preview and tap to call, with "tap twice to call" only as a fallback setting if the playtest shows he doesn't find the hold; no haptics this pass, asked again in the phone playtest; replay mode on desktop windows with no board, as a small follow-up; a phone in the M2 gate (PH33 and one full game he plays on his phone and calls fun); any phone, PH33 on his Android in Chrome first; three-letter team codes designed from the nickname, a schema change he approved; and a lower phone field floor, toward 5.25 px per yard, if Android's large system font needs it and PH4 passes there. I have his approval through the lead, not in his own words. He has seen no phone screenshot; nothing is built.
+
+## 2026-12-05, art-director: phones
+
+Source: the "DESIGN.md delta" in docs/specs/m2-phone-layout.md, items 1 to 16, with my rulings already folded into them. Nothing in this revision adds a color, font, radius, shadow, motion token or gradient.
+
+### What changed and why
+
+1. Layout gains "Layout modes": desktop (800x536 and up, unchanged), stacked and short, picked by the window's size less the safe-area insets, never by the device; and the too-small screen's new copy. Why: a size rule is testable, covers tablets and odd laptop windows, and can't misdetect a device. The short floor is set by scale (5.75 px per yard, a field at least 230 px tall), because the draft's 640x300 gave 5.50.
+2. Layout gains "Phones (stacked and short)": one field that never leaves when the board shows, with both of its edges moving at the snap and the return and the scale held; the situation strip's phone form; the Last play line and sheet; the call sheet docked at the bottom with tiles and a fixed-height note line; tap to call and hold to preview; input mode; the stacked play screen and play bar with the misfire guard; short mode's side column; replay mode; overlays as bottom sheets and the player card's placement; targets; dense tables; gestures; viewport and chrome; no haptics.
+3. Field, Camera: the 5.75 px per yard phone floor, and at least 40 yards on the stacked play screen and in raised short mode. Marks, Spacing: on phones, labels and tags cap at `min(textScale, 1.25)`, and the named-player rule applies at the set. Why the cap: at 200% a goal-line front can't fit a 307 px field.
+4. HUD, Score bug: fit steps 10 to 12, phones only (the down segment leaves for the strip, team names become `team.<id>.code`, smaller timeout bars), in that order so real nicknames survive where they fit. The "never dropped" rule says where the down lives on a phone. New slot `team.<id>.code`, because `abbrev` is the nickname and draws the midfield name.
+5. Tokens: `color.surfaceRaised` gains the rest fill of phone call tiles and of the play bar and replay buttons. Principle 6 and Do not name the phone call tiles beside play card tiles. Why: with key hints hidden on touch, nothing else marks where one target ends, and the play card tile is the approved form for a choice drawn as a tile.
+6. Principle 9 names its one exception to "input never waits": the misfire guard (`touch.rowGuardMs`). This was not a delta item, but the spec's Decision 9, which Joseph approved, needs it, or the guard would break a principle.
+7. Rows gains touch mode; the legend hides its key hints in touch mode and keeps the pip entry.
+8. Typography: `type.momentWord` under 480 px of column, floor 36 with a two-line break ("TURNOVER ON DOWNS" can't fit at 320 on one line at 44); `type.faceoffName` floor 22 on phones; field label rows note the phone cap.
+9. Main menu: the phone's upright form (the field running up the screen in game framing, the wordmark at 44 on one or two lines); Field's first line says the left-to-right exception is for a wide frame. Pregame: the phone face-off band heights, 16 px padding.
+10. Motion, Screen transitions: a pointer to the phone snap and return.
+11. Calling screen, Matchup strip: its vertical order with the scrub bar, settled for desktop and phone (board, 8 px, scrub bar, 12 px, strip, 16 px, legend; on phones there is no bar). Why: the bar is the board's transport control and must touch the picture it moves; the strip is about the next call and stays still while the bar comes and goes. No gap figure changes. The reasoning is in the phone spec, "Matchup strip and scrub bar order".
+12. Art slots: `scrub.prevMarker`, `scrub.stepBack`, `scrub.stepForward`, `scrub.nextMarker` (replay mode's glyphs), `team.<id>.code`, `app.icon`. docs/ASSETS.md has to-be-made rows for the four glyphs and the icon.
+13. Still open gains: the phone screenshot checks (the 5.75 floor, the bug at 320, the moment word and nickname at 320), the Android large-font floor, the matchup strip's place in the phone fit steps and its touch-mode resting content, the pip's meaning on a phone with no legend, the haptics and tap-twice playtest questions, `app.icon`, and the board, scrub bar and strip together at 1280x720 (my estimate puts the state-1 board under 180 px there).
+
+Not done yet: the parts of delta 11 that build on the scrubber's DESIGN.md text (Principle 9's replay exception, `scrub.button` and `scrub.track` and their phone forms, the scrub bar's place in the calling screen and the legend). They wait on PR #4; the list is in the phone spec, "Waits on PR #4".
+
+### Moved from DESIGN.md on 2026-12-05 (phones), word for word
+
+- Principles, 6: "No surface sits inside another, except play card tiles and key hints."
+- Field, first paragraph: "The one exception is the main menu, where the whole field runs left to right"
+- Layout: "Window minimum: 800x536. That keeps the floor at 9.44 px per yard, the scale every spacing test is checked at."
+- HUD, Score bug: "Score, clock, down and distance and the team names are never dropped, cut or hidden. A cut name ("Outri") is not a real word, and a hidden name leaves the plate's color as the only team cue. If the bar still overflows after step 9 at 800 px wide with the longest nickname at 125% text, report the width to art-director rather than add a step."
+- Do not: "and do not put a surface inside a surface (play card tiles and key hints are the only exceptions)."
+
+Added to, not replaced: Principle 9, `color.surfaceRaised`, `type.momentWord`, `type.faceoffName`, `mark.label` and tags, Field, Camera, Marks, Spacing, Layout, Calling screen (the matchup strip order, the legend), the score bug's fit steps and down segment, Rows, Main menu, the window-too-small line, Pregame, Screen transitions, Art slots, Still open.
 
 ## 2026-12-05, Joseph: "color code the names and references if they have team relationships"
 

@@ -2069,6 +2069,23 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Unchanged: the why headline is still in Last play details (D) and the game log; the calls line is still in the game log and on the play screen; the live region still announces the result, calls and why for screen readers.
 - Where in code: `packages/app/src/ui/app.ts` (`lastPlayCard`), `.why-line` out of `packages/app/src/styles.css`. Tests moved: `result-line.spec.test.ts` RL4, `calling-screen-pass.gaps.spec.test.ts` U2 order, `under-the-lights.test.ts` side glyph (now checked on the game log's calls lines).
 
+### Phone layout: the game thrives on any phone (Joseph, 2026-12-05)
+
+- Date: 2026-12-05. Joseph approved docs/specs/m2-phone-layout.md, with the recommendation on each of its eight open questions and the DESIGN.md delta's rule changes. Source, his words after the test site on his phone showed "Make the window larger to play": "This 100% needs to not only accommodate a phone. It needs to thrive on it." On which phones: "It shouldn't matter. It should fit any phone."
+- The rule: the layout is picked by window size, never by device (desktop at 800x536 and up, unchanged; stacked upright; short sideways), every screen works in both orientations, and on a phone the field never leaves between calling and playing. No sim change, no save change, no new choice on any screen.
+- 1. Install as an app: yes, and part of this milestone's phone gate. A web app manifest and an `app.icon` slot (DESIGN.md Art slots, docs/ASSETS.md, to be made). Spec PH34.
+- 2. Hold to preview, tap to call. "Tap twice to call" only as a fallback setting, if the playtest shows he doesn't find the hold.
+- 3. No haptics this pass. The phone playtest asks whether calls feel flat without a buzz.
+- 4. Replay mode on desktop windows with no board: yes, as a small follow-up after the spec's chunk 4. It answers the scrubber spec's Open question 3.
+- 5. The M2 gate includes a phone: PH33, plus one full game he plays on his phone and calls fun, in the playtest log.
+- 6. Any phone, no target model. PH33 runs on his Android in Chrome first.
+- 7. Three-letter team codes, designed from the nickname.
+- 8. On Android's large system font: lower the phone field floor toward 5.25 px per yard if PH4 passes there.
+- Delta rule changes approved: on phones the down and distance moves from the score bug to the situation strip, call tiles get a resting fill (`color.surfaceRaised`), and player labels on the field cap at 125% text.
+- Schema and data changes approved with the spec: `touch.rowGuardMs` in `data/ui/motion.json` (designed, 300 ms, the call tiles' misfire guard after the play screen's Skip), and `team.<id>.code` in `data/teams/names.json` (a designed three-letter code per team, which must pass the pipeline's real-league name check, because three-letter city codes are a real league's marks).
+- Settled the same day by art-director: the scrub bar sits between the board and the matchup strip (board, 8 px, bar, 12 px, strip, 16 px, legend), and on phones the strip sits right under the field. Reason and figures in the spec, "Matchup strip and scrub bar order".
+- Where it is written down: DESIGN.md (Layout modes, Layout, Phones, and the other delta items; the parts that build on the scrubber's text wait on PR #4, listed in the spec's "Waits on PR #4"), docs/DESIGN_HISTORY.md (2026-12-05, phones). Not built.
+
 ## CI on PR 1: motion tests (2026-11-29)
 
 ### CI motion rulings (Joseph, 2026-11-29; designed)
