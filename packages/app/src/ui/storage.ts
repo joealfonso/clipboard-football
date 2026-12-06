@@ -53,6 +53,29 @@ export function loadSettings(): Settings {
   }
 }
 
+/**
+ * The stacked call sheet's one-time help ("Hold a row to see it on the field..."), phone layout spec,
+ * Layout (Stacked): seen once a row has been held. Kept beside the settings, not in them: it is a
+ * note the app keeps, not a choice on the Settings screen.
+ */
+const TOUCH_HINT_KEY = "clipboard-football.touchHintSeen";
+
+export function loadTouchHintSeen(): boolean {
+  try {
+    return localStorage.getItem(TOUCH_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveTouchHintSeen(): void {
+  try {
+    localStorage.setItem(TOUCH_HINT_KEY, "1");
+  } catch {
+    // Blocked storage: the help shows again next time.
+  }
+}
+
 /** Stores the settings; false when the browser refused (they last for this page: Settings says so). */
 export function saveSettings(s: Settings): boolean {
   try {

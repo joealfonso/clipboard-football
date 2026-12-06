@@ -100,7 +100,30 @@ export class Animator {
 
   private startCamera(los: number): number {
     const l = this.layout();
-    return cameraAt(los, l.visibleYards, this.templates().field.losFromTop);
+    return cameraAt(los, viewYards(l), this.templates().field.losFromTop) + viewOffset(l);
+  }
+
+  /** The play's camera following the ball, inside the layout's view (the whole canvas on desktop). */
+  private follow(camera: number, ballY: number): number {
+    const l = this.layout();
+    const off = viewOffset(l);
+    return panCamera(camera - off, ballY, viewYards(l), this.templates().field.panEdgeYards) + off;
+  }
+
+  /**
+   * Stacked mode (phone layout spec, The snap and the return): the camera the frame is drawn at, in
+   * place of the play's own, while the calling board shows and through the snap and the return. The
+   * animator still keeps its own camera (rawCamera) and decides nothing from this one. Null: its own.
+   */
+  cameraOverride: (() => number | null) | null = null;
+
+  private shownCamera(): number {
+    return this.cameraOverride?.() ?? this.camera;
+  }
+
+  /** The play's own camera (field y at the canvas's top), whatever the override draws. */
+  rawCamera(): number {
+    return this.camera;
   }
 
   /**
@@ -144,7 +167,7 @@ export class Animator {
     const g = this.ctx();
     if (g === null) return;
     const l = this.layout();
-    const v = viewOf(l, this.camera);
+    const v = viewOf(l, this.shownCamera());
     if (this.current !== null) {
       drawField(g, v, this.current.scene, this.frameOpts().textScale);
       const o = withScene(this.frameOpts(), this.current.scene);
@@ -228,7 +251,7 @@ export class Animator {
 
   /** The camera now (field y at the canvas's top edge), for placing overlays. */
   cameraY(): number {
-    return this.camera;
+    return this.shownCamera();
   }
 
   /** The ball's canvas x in the frame shown, or null with no play on the field. */
@@ -240,7 +263,7 @@ export class Animator {
   /** The current frame's marks in canvas px, for hovering a mark. */
   marks(): { id: string; x: number; y: number }[] {
     if (this.current === null) return [];
-    return markPositions(viewOf(this.layout(), this.camera), this.current.tl, this.t);
+    return markPositions(viewOf(this.layout(), this.shownCamera()), this.current.tl, this.t);
   }
 
   /** The play's clock is stopped: a player card is open, or the tab is hidden. */
@@ -354,10 +377,7 @@ export class Animator {
           const f = tl.runoffMs === 0 ? 1 : this.t / tl.runoffMs;
           o.onClock(Math.round(tl.runoff.from - (tl.runoff.from - tl.runoff.to) * f));
         }
-        if (this.t >= tl.snapAt) {
-          const l = this.layout();
-          this.camera = panCamera(this.camera, at(tl.ball, Math.min(this.t, tl.liveEnd)).y, l.visibleYards, this.templates().field.panEdgeYards);
-        }
+        if (this.t >= tl.snapAt) this.camera = this.follow(this.camera, at(tl.ball, Math.min(this.t, tl.liveEnd)).y);
         // The moment's own clock is wall time (Motion (UI) durations never scale); only the hold halves at 2x.
         const mm = this.moment;
         if (mm !== null && this.t >= tl.liveEnd) {
@@ -387,10 +407,9 @@ export class Animator {
     const tl = cur.tl;
     if (tl.runoff !== null) o.onClock(tl.runoff.to);
     o.onSnap?.();
-    const l = this.layout();
     // Cut the camera to where a pan would have left it.
     let cam = this.startCamera(tl.los);
-    for (let t = tl.snapAt; t <= tl.liveEnd; t += 50) cam = panCamera(cam, at(tl.ball, t).y, l.visibleYards, this.templates().field.panEdgeYards);
+    for (let t = tl.snapAt; t <= tl.liveEnd; t += 50) cam = this.follow(cam, at(tl.ball, t).y);
     this.camera = cam;
     this.t = tl.total;
     this.last = { tl, scene: cur.scene, t: tl.total, camera: cam };
@@ -531,6 +550,16 @@ export class Animator {
     this.holding = false;
     if (this.finish !== null) this.finish();
   }
+}
+
+/** Canvas px down to the layout's view, in yards (0 on desktop). */
+function viewOffset(l: Layout): number {
+  return l.view === undefined || l.s <= 0 ? 0 : l.view.top / l.s;
+}
+
+/** Yards of field the layout's view shows (the whole canvas on desktop). */
+function viewYards(l: Layout): number {
+  return l.view === undefined || l.s <= 0 ? l.visibleYards : l.view.height / l.s;
 }
 
 function emptyTimeline(los: number): Timeline {

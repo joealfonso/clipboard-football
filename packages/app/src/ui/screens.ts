@@ -237,6 +237,14 @@ export function detailsScreen(): ScreenModel {
   return { id: "details", title: "Last play details", rows: [row("1", "Copy details", "copy"), row("Esc", "Back", "back")] };
 }
 
+/**
+ * The Last play sheet on a phone (phone layout spec, Decision 7): D's details merged into the Last
+ * play card. Copy details is off with its reason before any play; Game log is L's touch path.
+ */
+export function lastPlaySheetScreen(o: { readonly hasPlay: boolean }): ScreenModel {
+  return { id: "details", title: "Last play", rows: [row("1", "Copy details", "copy", o.hasPlay ? {} : { on: false, reason: "no play yet" }), row("2", "Game log", "log"), row("Esc", "Back", "back")] };
+}
+
 export function saveErrorScreen(reason: "older" | "damaged"): ScreenModel {
   // Starting new keeps the bad save aside (storage.setSaveAside); Delete removes it for good.
   return { id: `save-${reason}`, title: "Saved game", rows: [row("1", "Start a new game", "newGameAside", { note: "the old save is kept aside" }), row("2", "Delete save", "deleteSave"), row("Esc", "Back", "back")] };

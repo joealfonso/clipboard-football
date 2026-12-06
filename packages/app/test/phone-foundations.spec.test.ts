@@ -230,10 +230,11 @@ describe("PH1 and PH2 through the App's own resize", () => {
     expect(r.small.hidden, "the too-small screen shows").toBe(false);
     expect(r.app["layoutModeNow"]).toBe("tooSmall");
     expect(r.words()).toBe("This window is too small for the field. Make it larger, or turn your phone.");
-    // A window that is the stacked mode today still shows a too-small screen in this chunk, but never the "turn your phone" words.
+    // Chunk 2 changed this pin: a stacked window has its game screens now, so the too-small screen stays hidden.
     const s = resized(390, 660, NONE);
     expect(s.app["layoutModeNow"]).toBe("stacked");
-    expect(s.words()).not.toContain("turn your phone");
+    expect(s.small.hidden, "the too-small screen is hidden on a stacked window").toBe(true);
+    expect((s.app["layoutNow"] as { tooSmall: boolean }).tooSmall).toBe(false);
   });
 });
 

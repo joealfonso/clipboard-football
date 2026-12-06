@@ -47,6 +47,12 @@ export interface Layout {
   readonly visibleYards: number;
   /** Mark diameter in px: 1.4 yards, never under 14 px. */
   readonly markPx: number;
+  /**
+   * Stacked mode only (phone layout spec, Decision 2): the play screen's part of the canvas, in canvas
+   * px from its top. The canvas also covers the calling board's window, and the play's camera puts the
+   * line of scrimmage in this part. Absent: the whole canvas (desktop).
+   */
+  readonly view?: { readonly top: number; readonly height: number };
 }
 
 export interface FieldStyle {

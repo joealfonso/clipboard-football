@@ -187,9 +187,11 @@ describe("PH1: layoutMode chooses by window size less the safe-area insets", () 
     expect(html).toContain(`<p>${TOO_SMALL_DESKTOP_ONLY}</p>`);
   });
 
-  it("the App shows the too-small screen for every mode but desktop, with the mode's words", () => {
+  // Chunk 2 (stacked game screens) changed this pin: stacked has its screens now, so only short and
+  // the windows under the floors show the too-small screen.
+  it("the App shows the too-small screen for every mode but desktop and stacked, with the mode's words", () => {
     expect(appSource).toMatch(/this\.layoutModeNow = layoutMode\(window\.innerWidth, window\.innerHeight, insets\)/);
-    expect(appSource).toMatch(/this\.layoutNow = this\.layoutModeNow === "desktop" \? l : \{ \.\.\.l, tooSmall: true \}/);
+    expect(appSource).toMatch(/this\.layoutNow = this\.phoneGeo !== null \? stackedLayout\(this\.phoneGeo, [^)]*\) : this\.layoutModeNow === "desktop" \? l : \{ \.\.\.l, tooSmall: true \}/);
     expect(appSource).toMatch(/words\.textContent = tooSmallText\(this\.layoutModeNow\)/);
   });
 });

@@ -333,6 +333,11 @@ export interface Motion {
   readonly kickTrail: { readonly fadeMs: number };
   /** Kickoff returns (version 4, spec KR1 to KR9), designed: the wall, the blocks and the returner's cut. */
   readonly kickReturn: KickReturn;
+  /**
+   * Touch input (docs/specs/m2-phone-layout.md, Decision 9), designed: in touch mode a call-sheet
+   * row ignores a press that starts within rowGuardMs of the calling screen appearing.
+   */
+  readonly touch: { readonly rowGuardMs: number };
 }
 
 /** motion.json `kickReturn` (version 4): yards in the kicking team's frame, paces as shares of top speed, times in ms. */
@@ -650,5 +655,8 @@ export function parseMotion(v: unknown): Motion {
   const kt = o["kickTrail"];
   if (!isObj(kt) || !isNum((kt as Record<string, unknown>)["fadeMs"]) || ((kt as Record<string, number>)["fadeMs"] as number) <= 0) bad("kickTrail.fadeMs must be a number of ms above 0");
   parseKickReturn(o["kickReturn"], bad);
+  // The misfire guard (phone layout spec, Decision 9): a number of ms, not negative.
+  const touch = o["touch"];
+  if (!isObj(touch) || !isNum((touch as Record<string, unknown>)["rowGuardMs"]) || ((touch as Record<string, number>)["rowGuardMs"] as number) < 0) bad("touch.rowGuardMs must be a number of ms, not negative");
   return v as unknown as Motion;
 }

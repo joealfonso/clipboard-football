@@ -36,6 +36,11 @@ export interface TeamSummary {
   readonly name: string;
   readonly place: string;
   readonly nickname: string;
+  /**
+   * The phone score bug's team code (data/teams/codes.json, phone layout spec Decision 14). Every
+   * team the worker builds has one; optional so test matchups made by hand still type-check.
+   */
+  readonly code?: string;
   /** Players carry their jersey `number` (player schema version 2). */
   readonly pool: TeamPool;
 }

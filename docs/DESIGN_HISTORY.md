@@ -2,9 +2,58 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-06, art-director: phone chunk 2 build rulings
+
+Source: the engineer's headless Chrome measurements of chunk 2 of docs/specs/m2-phone-layout.md (the stacked game screens), passed on by the lead. They showed four failures and seven places where the spec left the engineer to guess. The full rulings, with figures, are in the spec's new section "Chunk 2 build rulings (2026-12-06)". Joseph's bar for this work is that the game must thrive on any phone, 320 px wide included. He has not seen these rulings. Nothing here adds a color, font, radius, shadow, motion token or gradient. Every size used is already on the type scale or the spacing rules.
+
+### What changed and why
+
+1. **HUD, Score bug: phone fit steps 13 to 15.** Step 13 moves the period under the clock. Step 14 sets 6 px cell padding and 8 by 4 px timeout bars. Step 15 sets the score at display 28. The overflow report now runs after step 15, and the worst case includes the widest period word. (Step 15 was dropped later the same day; see "Follow-up the same day" below.)
+   - Why: at 320 the bug measured 352 px after step 12, against 304. DESIGN.md's rule says to report the overflow to art-director, and this is the answer.
+   - The order runs from no loss, to quiet chrome, to the loudest fact last. Joseph's steps 10 to 12 keep their order; the new ones only append.
+2. **Layout, Phones, Situation strip.** Menu is pinned at the right end. The Last play button shows only while the Last play line is hidden. Everything in the strip caps at 125%. The strip gets its own fit order: the side words go, then the side glyph, then the down drops to 22 px.
+   - Why: at 320 the Last play button pushed Menu off the screen. The down and distance is a fact and stays as loud as the strip allows. The side glyph says what the board and the breadcrumb already say.
+3. **Layout, Phones, Situation strip: the quarter-end line score.** On phones it takes the tracker's line until the next snap. When the line doesn't fit, it heads the Last play sheet instead.
+   - Why: the desktop puts it in the situation line, and the phone had no place for it.
+4. **Layout, Phones, Call tiles.** Formation, package and off tiles take the play card's two-part form, with a bottom line in `type.small` that turns `chalk` when the tile is held. Pairing is judged on each line separately. A line is as tall as its tallest tile. When a tile sits above the reach line, tiles compact to 44 px with 4 px gaps, short mode's existing step.
+   - Why: off reasons and personnel lines sat on the label's line, so each of those tiles took a full line. At 390x660 the Play type tiles then rose above PH11's reach limit (280 px against 297), and the board fell to fit step 4.
+5. **Layout, Phones, Call sheet.** When the held tile has no description, the note line stays blank at its fixed height. A held off tile shows its description, not its reason again.
+6. **Layout, Phones, Stacked play screen.** The "This play" lines wrap with a hanging indent, take their measured height at the snap, and cap at 125%. They drop to 100% before the field would go under 40 yards. The play bar's padding is stated: 12 px plus the side insets.
+   - Why: the lines were clipped after two lines, and DESIGN.md never cuts words.
+7. **Layout, Phones, Stacked play screen: the misfire guard.** The guard's window is stated. It runs from the switch until `touch.rowGuardMs` after the sheet starts to fade in.
+   - Why: during the return the tiles are not yet visible, and they must not take a press.
+8. **Layout, Phones, Overlays: the player card.** Never covering the mark wins over the 240 px minimum. When neither side has 240 px, the card takes the taller side, with the top side measured from under the bug, and its body scrolls between a pinned header and a pinned footer.
+   - Why: at 320x480, a mark in the middle of the field leaves about 167 px on each side, so the two rules can't both hold.
+9. **Still open.** The bug item now carries the measured width. New items: the strip at 320 (to measure), the restated PH11 (Joseph to confirm), and the 390x660 first screen running at fit step 3 or 4 (P4 decides).
+
+In the spec, PH10, PH11, PH24, PH25 and fit step 5 are amended, and PH11 is restated. PH11 now reads: the bottom 55%, or within 363 px of the bottom, whichever reaches higher. Why: a thumb reaches a distance, not a share of the screen. At 480 px tall, seven choices of 44 px or more plus a note line can't fit in the bottom 55%. From 660 px tall and up, the figures are unchanged. This restatement needs Joseph, because PH11 is part of the spec he approved.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- HUD, Score bug: "If the bar still overflows after step 9 at 800 px wide with the longest nickname at 125% text, or after step 12 at 320 px wide with the widest codes, two-digit scores and the possession glyph, report the width to art-director rather than add a step."
+- Layout, Phones, Call tiles: "Rest: `color.surfaceRaised` fill, label `type.row` `chalk` (11.28 on the sheet, the play card figure). Held: `color.select` fill, the 3 px gold bar, label weight 600. Pressed: `scale(0.98)` for `dur.fast`. Off: no fill, label `chalkSoft`, the reason on the tile, so an off tile differs by fill, color and words. Two to a line (three from 600 px of sheet width) when the tile's one-line label fits half the line at the current text scale, else the full line; always in key order, left to right, top to bottom."
+- Layout, Phones, Stacked play screen: "then the "This play" lines (12 px side padding, `type.note` `chalk`, two lines in 42 px, each call led by its side glyph at 14 px), the field, then the play bar. Play bar: on the stage, no surface, two half-width 48 px buttons, "Speed 1x" on the left and "Skip" on the right, as tiles (`color.surfaceRaised` at rest, `color.select` pressed), the bottom inset under them."
+- Still open, Phones: "The phone bug at 320 px with the widest `team.<id>.code` pair, two-digit scores and the possession glyph (PH25); my estimate is within about 10 px of 304."
+
+### Follow-up the same day, after the build measured
+
+1. **Step 15 dropped.** The worst cases measured after the build fit at step 14 at 320 (288.8 of 304 px) and at step 13 at 360 and 390, so nothing reaches step 15. It would also break two pinned tests that hold DESIGN.md rules: no fit step shrinks the score, and bar fonts follow `--bar-scale`. A reserve step that contradicts two rules and never runs has no job. DESIGN.md now says "No fit step shrinks the score", and the overflow report runs after step 14. The step's text, which was in DESIGN.md for part of a day, word for word: "15. Phones only: the score at display 700 28 px, tabular, still the largest type in the bug. Last, because the score is the bug's loudest fact."
+2. **Phone call tiles in touch mode.** A hidden key hint gives up its space, and the tile keeps its height. Rows, "Touch mode", names the exception.
+   - Why: at 320 the empty slot (about 32 px) left about 88 px of text width against a personnel line of about 100, so Formation tiles didn't pair and the sheet scrolled. "Labels keep their alignment" exists so desktop rows don't jump. A phone tile reflows only when the input mode flips, and never under a held finger.
+
+### Wording corrections the same day, from test-writer
+
+These are three places where the phone spec contradicted itself or the approved rules. None changes a rule; each makes the words say what the rule and the build already did.
+
+1. **PH3 and Decision 4: mark size.** They said every phone draws 14 px marks. The unchanged rule is `max(14, 1.4 * s)`, which is 14 wherever `s` is under 10 and 17.04 px at the 673x841 foldable (`s` 12.17). DESIGN.md already states the rule correctly, so it doesn't change.
+2. **Decision 10 and DESIGN.md, Layout, Phones, Overlays: the player card.** DESIGN.md said, word for word: "The player card opens from the bottom up to the tapped mark's top less 16 px; if that leaves under 240 px, it opens from under the strip and runs down to 16 px above the mark." Read literally, a card from the bottom up to the mark's top covers the mark. It now says the card's top sits 16 px below the mark's bottom, and that the card from above stops 16 px above the mark's top, as in PH24 and the build.
+3. **Decision 5 and DESIGN.md, Call tiles: three columns.** DESIGN.md said "(three from 600 px of sheet width)". It now says 600 px of the sheet's inner width, measured on the sheet after the safe-area insets and its padding, never a viewport width. The build had used a 624 px viewport media query.
+
+Added to, not replaced: the status paragraph, the bug's fit steps (13 and 14, and the rule that no step shrinks the score), the situation strip (Menu pinned, the Last play button, the 125% cap, the strip's fit order, the line score), the call sheet's note line, the misfire guard's window, the player card's fallback, and Still open.
 
 ## 2026-12-05, Joseph: "It needs to thrive on it"
 
