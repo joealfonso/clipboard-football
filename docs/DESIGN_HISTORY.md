@@ -49,6 +49,15 @@ Moved from DESIGN.md, word for word:
 
 Spec-only corrections the same day, from test-writer (no DESIGN.md change): the short 844x390 example's side column is 320, not about 336 (42% of 750 is 315, under the clamp's floor), and PH19 now states the requirement (each safe-area inset counted once, nothing placed inside one) instead of a CSS mechanism.
 
+### Follow-up the same day: the status in the short breadcrumb's place (spec R13)
+
+Source: code review of chunk 3, passed on by the lead. To keep tiles still under a finger (PH10), the build held the short breadcrumb cell at the height of the tallest joined status ("Working...", a press's status and the storage warning together): three lines, 63 px at a 320 column, moving the first tile from 137 to 184 px at 656x300. The engineer's cheaper option was to leave the failed-save warning out of the held height.
+
+1. **Short: the status in the breadcrumb's place shows one part at a time**, by priority: "Working...", then the last press's status (else, by keyboard, the off row's reason), then the storage warning as the resting status. The place holds the tallest single part, the storage warning always counted. Layout, Phones, Short gains the rule; nothing was replaced.
+   - Why: about 42 px by estimate instead of 63, and the failed-save warning still always reaches a sighted player. Leaving it out would let a game go unsaved with nothing on screen; the side column has no other place for it (the strip has no width, the Last play line is the why's only place, text over the field would be a new element on the board).
+   - Cost: while the game can't save, the warning hides the menu's path in short mode. Accepted; the tiles still say which menu it is.
+   - Noted for the lead, not ruled: stacked's note line shows the joined status, and a set storage warning there blanks every hold note.
+
 ## 2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action
 
 Source: PR #4 (the play scrubber) merged into m2/playable, and the lead merged that into m2/phone-layout (2ba8567). The merge kept both branches' DESIGN.md text without rewriting rules. The lead also asked for two rulings for chunks 3 and 4 of docs/specs/m2-phone-layout.md. The full rulings are in the spec's "Chunk 3 rulings (2026-12-06)", R6 and R7. Nothing here adds a color, font, radius, shadow, motion token or gradient. Joseph has not seen these changes.
