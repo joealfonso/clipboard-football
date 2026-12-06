@@ -33,7 +33,7 @@ export function simGames(n: number, from = 1): SimGame[] {
 
 /** The text context the App builds for a game (app.ts textCtx). */
 export function ctxOf(g: { readonly matchup: Matchup; readonly human: Team }, labels: Readonly<Record<string, string>>): TextCtx {
-  const players = new Map<string, { name: string; number: number }>();
-  for (const t of [g.matchup.home, g.matchup.away]) for (const p of t.pool.players) players.set(p.id, { name: p.name, number: p.number });
+  const players = new Map<string, { name: string; number: number; team: Team }>();
+  for (const team of ["home", "away"] as const) for (const p of g.matchup[team].pool.players) players.set(p.id, { name: p.name, number: p.number, team });
   return { human: g.human, teams: { home: g.matchup.home, away: g.matchup.away }, players, labels, regulationPeriods: 4, endZoneYards: 10 };
 }
