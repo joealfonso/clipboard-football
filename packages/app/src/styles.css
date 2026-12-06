@@ -2709,7 +2709,8 @@ td.mono {
   overflow: hidden;
   box-shadow: 0 0 0 1px var(--hairline-strong);
   background: var(--surface);
-  --bar-scale: var(--text-scale);
+  /* The score bug's capped scale (DESIGN.md Bar type scale, A6): type follows the text size up to 125%. */
+  --bar-scale: min(var(--text-scale), 1.25);
 }
 .draft-bug.empty {
   width: 480px;
@@ -2723,7 +2724,7 @@ td.mono {
 .dbug-label {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(15px * var(--text-scale));
+  font-size: calc(15px * var(--bar-scale));
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--chalk-soft);
@@ -2765,7 +2766,7 @@ td.mono {
 .dbug-name {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(22px * var(--text-scale));
+  font-size: calc(22px * var(--bar-scale));
   line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -2934,9 +2935,9 @@ hr.hairline {
   min-height: 0;
   overflow-y: auto;
 }
+/* The highlighted line is the board's focus (DESIGN.md Rows, Keyboard focus): no ring of its own. */
 .board-scroll:focus-visible {
-  outline: 2px solid var(--chalk);
-  outline-offset: 2px;
+  outline: none;
 }
 .board-empty {
   flex: 1 1 auto;
@@ -2947,15 +2948,21 @@ hr.hairline {
   min-height: 1.4em;
 }
 /* A3 tab strip: type.small 600 chalk, 28 px, radius.sm, 4 px apart; the selected tab has the select fill and 700. */
+/* A3: one line, never wraps; where it would, the gap between tabs goes to 0 (.tight, set by the app). */
 .tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
 }
+.tabs.tight {
+  gap: 0;
+}
 .tab {
+  flex: none;
+  white-space: nowrap;
   min-height: calc(var(--text-scale) * 28px);
   min-width: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -2995,9 +3002,31 @@ hr.hairline {
 .draft-overlay-panel table.dense thead th {
   background: var(--overlay);
 }
+/* A2: 16 px between columns, 24 px where a right-aligned number meets a left-aligned text column;
+   a column only as wide as its content. */
+.main-menu table.dense th,
+.main-menu table.dense td {
+  padding: 0 16px 0 0;
+}
+/* Heading cells stay pointer targets of 24 px or more (sortable headings on the board). */
+.main-menu table.dense thead th {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
 .main-menu table.dense .num {
   text-align: right;
-  padding-right: 8px;
+}
+.main-menu table.dense .num + :not(.num) {
+  padding-left: 8px;
+}
+.main-menu table.dense .team {
+  white-space: nowrap;
+}
+.main-menu table.recap-table,
+.main-menu table.franchise-roster,
+.main-menu table.draft-log,
+.main-menu table.compare-side {
+  width: auto;
 }
 .main-menu table.dense th.sorted {
   color: var(--chalk);
@@ -3193,4 +3222,71 @@ hr.hairline {
 }
 .reduce-motion .feed-table tbody tr:first-child {
   animation: none;
+}
+
+/* Art-director gate (2026-12-06) on slices 1 and 2. */
+/* The franchise player card's header band: the flat team fill and the tier's inset ring (DESIGN.md Player card). */
+.card-head.team-band {
+  background: var(--team-fill);
+  box-shadow: inset 0 0 0 1px var(--chip-ring-light);
+}
+.card-head.team-band.dark {
+  box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
+}
+/* A1: the choices beside a table's cursor are key hints in a legend line, each a 32 px pointer button. */
+.key-legend {
+  margin-top: 12px;
+}
+/* F4: the team block and rivals stay beside the list; a hairline only above each division heading. */
+.team-side {
+  position: sticky;
+  top: 0;
+}
+.main-menu .team-list tr + tr > * {
+  border-top: 0;
+}
+.main-menu .team-list tr.group + tr > *,
+.main-menu .team-list tr + tr.group > * {
+  border-top: 0;
+}
+.main-menu .team-list tr.group:not(:first-child) > th {
+  border-top: 1px solid var(--hairline);
+}
+/* F5c3: a round heading is type.label chalkSoft. */
+.main-menu .draft-log tr.group > th {
+  padding-top: 12px;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+/* The tracker's header: display type only for the nickname and a number; ranks and words in type.note. */
+.tracker-head-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.tracker-head-line .big-num.mid {
+  font-size: calc(28px * var(--text-scale));
+}
+.tracker-units {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+/* F6: unit bars at most 400 px. */
+.recap-unit {
+  grid-template-columns: 9em 4em 7em minmax(0, 400px);
+}
+.board-head.one-line {
+  margin-top: 0;
+}
+.board-head.one-line .board-head {
+  margin: 0;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.board-table .use {
+  width: 100%;
 }

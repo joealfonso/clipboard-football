@@ -178,6 +178,8 @@ describe("F5 words", () => {
 
   it("the layout's fit steps: three columns at 1280 x 720, no detail at 125% text there, one column at 150%", () => {
     expect(D.draftLayout(1280, 720, 100, DASHBOARD)).toMatchObject({ columns: 3, board: 584, ticker: true, compactTracker: true });
+    // The ticker is on at 720 and off at 700 (measured at the art-director gate).
+    expect(D.draftLayout(1280, 700, 100, DASHBOARD).ticker).toBe(false);
     expect(D.draftLayout(1440, 900, 100, DASHBOARD).compactTracker).toBe(false);
     expect(D.draftLayout(1280, 720, 125, DASHBOARD).columns).toBe(2);
     expect(D.draftLayout(1440, 900, 125, DASHBOARD).columns).toBe(3);
@@ -603,7 +605,10 @@ describe("F5 in the App: a draft by hand, then auto-draft to the recap", () => {
     expect(frame.querySelector(".draft-ticker")?.querySelectorAll(".tick").length).toBeGreaterThanOrEqual(3);
     expect(frame.querySelectorAll(".board-table .sel")).toHaveLength(1);
     expect(frame.querySelector(".draft-detail")?.textContent).toMatch(/Would be your 1st|Would be your \d+(st|nd|rd|th)/);
-    expect(frame.querySelectorAll(".legend-key")).toHaveLength(7);
+    // Esc Menu sits in the top band, so the legend has the other six (art-director gate, spec F5 Legend).
+    expect(frame.querySelectorAll(".legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["Enter", "T", "A", "Left", "S", "C"]);
+    // One status line.
+    expect(frame.querySelectorAll(".draft-skills")).toHaveLength(0);
   });
 });
 
@@ -765,5 +770,61 @@ describe("review fixes: T waits for draft requests, stale choices recover, held 
     vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
     a.pump();
     expect(a.reqs("runDraft").length).toBeGreaterThan(runs);
+  });
+});
+
+describe("art-director gate: one cursor, the card header, the tracker's type", () => {
+  it("F4, F5c3, F5d and F9 draw their choices as legend key hints, not menu rows; the table line is the cursor", () => {
+    const a = roomApp();
+    startDraft(a);
+    a.key("Enter");
+    a.key("c");
+    let frame = a.hh.call<FakeEl>("menuFrame");
+    expect(frame.querySelectorAll(".draft-overlay .rows")).toHaveLength(0);
+    expect(frame.querySelectorAll(".draft-overlay .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["S", "Enter", "Esc"]);
+    // Two headed columns per team on the comparison side.
+    a.key("ArrowDown");
+    frame = a.hh.call<FakeEl>("menuFrame");
+    expect(frame.querySelector(".compare-side thead")?.textContent).toContain("CountAvgCountAvg");
+    a.key("Enter");
+    expect(a.top().id).toBe("fRoster");
+    frame = a.hh.call<FakeEl>("menuFrame");
+    expect(frame.querySelectorAll(".rows")).toHaveLength(0);
+    expect(frame.querySelectorAll(".key-legend .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["1", "Enter", "Esc"]);
+    a.key("Escape");
+    a.key("Escape");
+    a.key("Escape");
+    a.key("3");
+    expect(a.top().id).toBe("draftLog");
+    frame = a.hh.call<FakeEl>("menuFrame");
+    expect(frame.querySelectorAll(".draft-overlay .rows")).toHaveLength(0);
+    expect(frame.querySelectorAll(".draft-overlay .legend-key")).toHaveLength(2);
+  });
+
+  it("the franchise card's header band is a team plate (fill and ring from CSS on .card-head.team-band)", () => {
+    const a = roomApp();
+    startDraft(a);
+    a.key("Enter");
+    a.key("Escape");
+    a.key("2");
+    a.key("1");
+    a.key("2");
+    a.key("Enter");
+    const body = a.hh.call<FakeEl[]>("franchiseCardBody", a.top());
+    const head = body[0]?.querySelector(".card-head");
+    expect(head?.classes).toContain("team-band");
+    expect(head?.style["--team-fill"]).toMatch(/^#/);
+    const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+    expect(css).toMatch(/\.card-head\.team-band \{\s*background: var\(--team-fill\);/);
+    expect(css).not.toMatch(/--bar-scale: var\(--text-scale\)/);
+  });
+
+  it("the tracker sets only the nickname and numbers in display type; a missing average is words", () => {
+    const a = roomApp();
+    startDraft(a);
+    const frame = a.hh.call<FakeEl>("menuFrame");
+    const t = frame.querySelector(".draft-tracker");
+    expect(t?.textContent).toContain("No average yet");
+    for (const el of t?.querySelectorAll(".big-num") ?? []) expect(el.textContent).toMatch(/^\d+\.\d$/);
   });
 });

@@ -1259,7 +1259,11 @@ export class App {
         if (res.view.autoDraft && room.busy === null && room.beat === null) this.advance();
         return false;
       case "recapSummaries":
-        if (res.op === "leagueSummaries") room.recap = res.summaries;
+        if (res.op === "leagueSummaries") {
+          room.recap = res.summaries;
+          // The recap opens at the top, then shows its selected row (DESIGN.md Legend): it grew under it.
+          this.revealPending = true;
+        }
         return false;
       default:
         return false;
@@ -3423,7 +3427,7 @@ export class App {
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: "menu-title" }, model.title),
-      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
+      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), top.id === "franchiseTeam" ? this.keyLegend(model, model.title) : this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
     );
   }
@@ -3449,7 +3453,7 @@ export class App {
           ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
           ...(model.body ?? []).map((l) => h("p", {}, l)),
           ...(top.id === "compare" ? this.compareBody(top) : top.id === "draftLog" ? this.logBody(top) : []),
-          this.rowsGroup(model.title, model.rows),
+          top.id === "compare" || top.id === "draftLog" ? this.keyLegend(model, model.title) : this.rowsGroup(model.title, model.rows),
           h("p", { class: "status", role: "status" }),
         );
         return h("div", { class: "draft-stack" }, frame, h("div", { class: "draft-overlay" }, panel));
@@ -3465,10 +3469,19 @@ export class App {
 
   /** The room's legend (hud.legend): one button per choice, the key and its label; off ones say why in their name. */
   private roomLegend(model: ScreenModel): HTMLElement {
+    // Esc Menu is already at the right of the top band: the legend leaves it out (spec F5 Legend).
+    return this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "Esc") }, "Draft room keys");
+  }
+
+  /**
+   * A1: the choices beside a table's cursor as key hints, each also a pointer button (32 px tall at
+   * least), never menu rows under the table: the table line is the one gold cursor.
+   */
+  private keyLegend(model: ScreenModel, label: string): HTMLElement {
     const keyText: Readonly<Record<string, string>> = { Left: "Left Right", Space: "Space" };
     return h(
       "div",
-      { class: "draft-legend", role: "group", "aria-label": "Draft room keys" },
+      { class: "draft-legend key-legend", role: "group", "aria-label": label },
       ...model.rows.map((r) => h("button", { class: `legend-key${r.on ? "" : " off"}`, type: "button", "data-key": r.key, "aria-disabled": r.on ? "false" : "true", "aria-label": `${r.label}${r.on ? "" : `, off: ${r.reason ?? ""}`}` }, h("kbd", {}, keyText[r.key] ?? r.key), h("span", { class: "chip-label" }, r.label))),
     );
   }
@@ -3509,10 +3522,13 @@ export class App {
     } else {
       const b = this.roomBoard();
       const tabs = DRAFT_TABS.map((t) => ({ label: t === "Targets" ? `Targets ${v.user.targetsAvailable.length}` : t, name: t === "All" ? "All positions" : t === "Targets" ? `Targets, ${v.user.targetsAvailable.length}` : positionTitle(t as Position) }));
-      sheet.append(
-        tabStrip(tabs, room.tab, "Position", (i) => this.roomSetTab(DRAFT_TABS[i] as string)),
-        h("div", { class: "board-head" }, h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}`), h("span", { class: "small" }, `${count(v.availableCount)} available`)),
-      );
+      const strip = tabStrip(tabs, room.tab, "Position", (i) => this.roomSetTab(DRAFT_TABS[i] as string));
+      // A3: one line; on a narrow board the gap between tabs goes to 0 first.
+      if (lay.board < DASHBOARD.tabsTightUnder * (this.settings.textSize / 100)) strip.classList.add("tight");
+      const head = h("div", { class: "board-head" }, h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}`), h("span", { class: "small" }, `${count(v.availableCount)} available`));
+      // One column: the sort line shares the tab strip's line, so the board keeps a row.
+      if (lay.columns === 1) sheet.append(h("div", { class: "board-head one-line" }, strip, head));
+      else sheet.append(strip, head);
       if (b.rows.length === 0) sheet.append(h("p", { class: "soft board-empty" }, emptyBoardText(b.tab)));
       else {
         const table = this.boardElement(b.tab, b.columns, b.rows);
@@ -3521,10 +3537,8 @@ export class App {
         if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
         sheet.append(scroll);
       }
+      // One status line: with no detail pane (fit step 1) the highlighted player's skills take its place (roomStatus).
       sheet.append(h("p", { class: statusClass, role: "status" }));
-      // Fit step 1: no detail pane, so the highlighted player's skills print under the status line.
-      const p = b.rows[room.sel];
-      if (lay.columns < 3 && p !== undefined) sheet.append(h("p", { class: "note draft-skills" }, positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => `${ratingLabel(k)} ${p.skills[k] ?? ""}`).join(", ")));
     }
     cols.append(sheet);
     if (lay.columns === 3) cols.append(this.detailElement(v, beat));
@@ -3672,6 +3686,7 @@ export class App {
       sel: top.sel,
       userTeam: v.userTeam,
       nickname: nick,
+      ...(this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}),
       onRow: (i) => {
         top.sel = i;
         this.render();
@@ -3740,7 +3755,7 @@ export class App {
     const team = this.fr.room?.teams.find((t) => t.id === top.teamId);
     const frame = h("div", { class: "menu-frame dashboard franchise-roster-frame" });
     if (s === null) {
-      frame.append(h("h1", { class: "menu-title" }, model.title), h("p", { class: "soft" }, "Loading the roster..."), this.rowsGroup(model.title, model.rows), h("p", { class: "status", role: "status" }));
+      frame.append(h("h1", { class: "menu-title" }, model.title), h("p", { class: "soft" }, "Loading the roster..."), this.keyLegend(model, model.title), h("p", { class: "status", role: "status" }));
       return frame;
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
@@ -3778,7 +3793,7 @@ export class App {
         this.render();
       }),
       sheet,
-      this.rowsGroup(model.title, model.rows),
+      this.keyLegend(model, model.title),
       h("p", { class: "status", role: "status" }),
     );
     return frame;
@@ -3896,6 +3911,9 @@ export class App {
     if (room.note !== null) return room.note;
     const v = room.view;
     if (room.beat !== null || v === null || !v.userOnClock || room.busy !== null) return "";
+    // Fit step 1: with no detail pane the highlighted player's position skills print in the status line's place.
+    const p = this.roomLayout().columns < 3 ? this.roomBoard().rows[room.sel] : undefined;
+    if (p !== undefined) return positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => `${ratingLabel(k)} ${p.skills[k] ?? ""}`).join(", ");
     return room.preview === undefined ? "" : autoPickLine(room.preview);
   }
 
@@ -4230,10 +4248,10 @@ export class App {
     this.revealPending = false;
     this.revealedScreen = screen;
     const shown = this.top();
-    const roster = shown?.id === "roster" ? shown : null;
+    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" ? shown : null;
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
-    // it shows.
+    // it shows. A table's selected line is its cursor (A1): it is what comes into view.
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     const el = roster !== null ? box.querySelector<HTMLElement>(".roster .sel") : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;

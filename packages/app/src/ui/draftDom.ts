@@ -89,18 +89,21 @@ export function tracker(o: { readonly summary: TeamSummary; readonly view: Draft
   const { summary: s, view } = o;
   const a = s.averages;
   const r = s.ranks;
-  const unit = (label: string, v: number | null, rank: number | null): string => (v === null ? `${label} none yet` : `${label} ${v.toFixed(1)} ${rank === null ? "" : ordinal(rank)}`.trim());
   const table = h("table", { class: "tracker-table", "aria-label": "Your roster by position" });
   POSITION_GROUPS.forEach((g, gi) => {
     const body = h("tbody", { class: gi > 0 ? "unit-gap" : "" });
     for (const p of g) body.append(trackerRow(s.positions[p], o.tab === p, () => o.onPosition(p)));
     table.append(body);
   });
-  const teamAvg = h("p", { class: "tracker-avg", "aria-label": `Team average, the average of your projected starters: ${avg(a.team)}${r.team === null ? "" : `, ${rankOf(r.team, o.teams)}`}` }, h("span", { class: "big-num" }, avg(a.team)), " ", h("span", { class: "note" }, r.team === null ? "" : rankOf(r.team, o.teams)));
-  const units = [unit("Off", a.offense, r.offense), unit("Def", a.defense, r.defense), unit("ST", a.specialTeams, r.specialTeams)];
+  // Display type only for the nickname and a number; a missing average is words, every rank type.note.
+  const avgLabel = `Team average, the average of your projected starters: ${a.team === null ? "none yet" : a.team.toFixed(1)}${r.team === null ? "" : `, ${rankOf(r.team, o.teams)}`}`;
+  const avgParts = (cls: string): (HTMLElement | null)[] =>
+    a.team === null ? [h("span", { class: "note" }, "No average yet")] : [h("span", { class: cls }, a.team.toFixed(1)), r.team === null ? null : h("span", { class: "note" }, rankOf(r.team, o.teams))];
+  const unit = (label: string, v: number | null, rank: number | null): HTMLElement => h("span", {}, v === null ? `${label} none yet` : `${label} ${v.toFixed(1)}${rank === null ? "" : ` ${ordinal(rank)}`}`);
+  const units = h("p", { class: "note tracker-units" }, unit("Off", a.offense, r.offense), unit("Def", a.defense, r.defense), unit("ST", a.specialTeams, r.specialTeams));
   const head = o.compact
-    ? [h("p", { class: "tracker-name" }, `${o.nickname} ${avg(a.team)} ${r.team === null ? "" : rankOf(r.team, o.teams)}`), h("p", { class: "note" }, units.join("   "))]
-    : [h("p", { class: "section-label" }, "Your team"), h("p", { class: "tracker-name" }, o.nickname), teamAvg, ...units.map((u) => h("p", { class: "note" }, u))];
+    ? [h("p", { class: "tracker-head-line", "aria-label": `${o.nickname}. ${avgLabel}` }, h("span", { class: "tracker-name" }, o.nickname), ...avgParts("big-num mid")), units]
+    : [h("p", { class: "section-label" }, "Your team"), h("p", { class: "tracker-name" }, o.nickname), h("p", { class: "tracker-head-line tracker-avg", "aria-label": avgLabel }, ...avgParts("big-num")), units];
   return h(
     "section",
     { class: "draft-tracker", "aria-label": "Your team" },
@@ -224,12 +227,15 @@ export function feedTable(picks: readonly DraftPickEntry[], o: { readonly userTe
 
 /** F5d's right side: your team and the highlighted one, one line per position (count of target, starters' average); the higher average in weight 600 and words. */
 export function compareSide(mine: TeamSummary, other: TeamSummary | null, names: { readonly mine: string; readonly other: string }, teams: number): HTMLElement {
-  const head = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", colspan: "2" }, h("span", { class: "you" }, "You"), ` ${names.mine}`), other === null ? null : h("th", { scope: "col", colspan: "2" }, names.other));
+  // Each team has two headed columns, Count and Avg, with its name spanning both (A2: a heading over its columns).
+  const names2 = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "colgroup", colspan: "2", class: "team" }, h("span", { class: "you" }, "You"), ` ${names.mine}`), other === null ? null : h("th", { scope: "colgroup", colspan: "2", class: "team" }, names.other));
+  const sub = (): HTMLElement[] => [h("th", { scope: "col", class: "num" }, "Count"), h("th", { scope: "col", class: "num" }, "Avg")];
+  const head = h("tr", {}, h("th", { scope: "col" }, ""), ...sub(), ...(other === null ? [] : sub()));
   const line = (label: string, a: { c: string; v: number | null }, b: { c: string; v: number | null } | null, rank?: [number | null, number | null]): HTMLElement => {
     const win = b === null ? null : a.v === b.v ? "level" : a.v === null ? "b" : b.v === null ? "a" : a.v > b.v ? "a" : "b";
     const cell = (x: { c: string; v: number | null }, side: "a" | "b", r: number | null | undefined): HTMLElement[] => [
-      h("td", { class: "mono" }, x.c),
-      h("td", { class: `mono${win === side ? " higher" : ""}` }, x.v === null ? "" : x.v.toFixed(1), r === undefined || r === null ? "" : ` ${ordinal(r)}`, win === side ? h("span", { class: "sr-only" }, " higher") : win === "level" && x.v !== null ? h("span", { class: "sr-only" }, " level") : null),
+      h("td", { class: "num" }, x.c),
+      h("td", { class: `num${win === side ? " higher" : ""}` }, x.v === null ? "" : x.v.toFixed(1), r === undefined || r === null ? "" : ` ${ordinal(r)}`, win === side ? h("span", { class: "sr-only" }, " higher") : win === "level" && x.v !== null ? h("span", { class: "sr-only" }, " level") : null),
     ];
     return h("tr", {}, h("th", { scope: "row" }, label), ...cell(a, "a", rank?.[0]), ...(b === null ? [] : cell(b, "b", rank?.[1])));
   };
@@ -239,11 +245,13 @@ export function compareSide(mine: TeamSummary, other: TeamSummary | null, names:
     const b = other?.positions[p] ?? null;
     body.append(line(p, { c: `${a.count}/${a.target}`, v: a.startersAverage }, b === null ? null : { c: `${b.count}/${b.target}`, v: b.startersAverage }));
   }
-  return h("table", { class: "compare-side dense", "aria-label": `Your team against ${other === null ? "itself" : names.other}, of ${teams} teams` }, h("thead", {}, head), body);
+  return h("table", { class: "compare-side dense", "aria-label": `Your team against ${other === null ? "itself" : names.other}, of ${teams} teams` }, h("thead", {}, names2, head), body);
 }
 
 /** F5d's and the Teams tab's table: rank, swatch and nickname (You tag), Picks, Avg, Off, Def, ST. */
-export function compareTable(order: readonly TeamSummary[], o: { readonly sel: number; readonly userTeam: TeamId; readonly nickname: (id: TeamId) => string; readonly onRow: (i: number) => void }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
+export function compareTable(order: readonly TeamSummary[], o: { readonly sel: number; readonly userTeam: TeamId; readonly nickname: (id: TeamId) => string; readonly onRow: (i: number) => void; readonly keep?: readonly ("offense" | "defense" | "specialTeams")[] }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
+  // At large text the list keeps #, Team, Picks, Avg and the sorted unit column (`keep`); the sorted column is never dropped.
+  const units = (["offense", "defense", "specialTeams"] as const).filter((u) => o.keep === undefined || o.keep.includes(u));
   const cell = (v: number | null): HTMLElement => h("td", { class: "num" }, v === null ? "-" : v.toFixed(1));
   const body = h("tbody", {});
   const rows = order.map((s, i) => {
@@ -255,15 +263,14 @@ export function compareTable(order: readonly TeamSummary[], o: { readonly sel: n
       h("td", { class: "team" }, swatch(fillOf(s.teamId)), ` ${o.nickname(s.teamId)}`, mine ? you() : null),
       h("td", { class: "num" }, String(s.playerCount)),
       cell(s.averages.team),
-      cell(s.averages.offense),
-      cell(s.averages.defense),
-      cell(s.averages.specialTeams),
+      ...units.map((u) => cell(s.averages[u])),
     );
     tr.addEventListener("click", () => o.onRow(i));
     body.append(tr);
     return tr;
   });
-  const head = h("tr", {}, ...["#", "Team", "Picks", "Avg", "Off", "Def", "ST"].map((c) => h("th", { scope: "col" }, c)));
+  const label: Readonly<Record<string, string>> = { offense: "Off", defense: "Def", specialTeams: "ST" };
+  const head = h("tr", {}, ...[["#", "num"], ["Team", "team"], ["Picks", "num"], ["Avg", "num"], ...units.map((u) => [label[u] as string, "num"])].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   return { table: h("table", { class: "compare-table dense roster", "aria-label": "Teams" }, h("thead", {}, head), body), rows };
 }
 
