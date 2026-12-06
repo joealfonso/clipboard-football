@@ -66,12 +66,17 @@ function roomApp(o: { reduced?: boolean; speed?: "1x" | "2x" | "skip" } = {}) {
   };
   /** A key with the worker not yet answering. */
   const keyNoReply = (k: string): void => hh.call("onKey", ev(k));
+  /** Answers only the oldest queued request. */
+  const pumpOne = (): void => {
+    const q = queue.shift();
+    if (q !== undefined) fs.handle(structuredClone(q.req), q.id);
+  };
   const franchiseReqs = (): FranchiseRequest[] => sent.filter((m): m is Extract<ToWorker, { t: "franchise" }> => m.t === "franchise").map((m) => m.req);
   const reqs = (op: string): FranchiseRequest[] => franchiseReqs().filter((r) => r.op === op);
   const model = (): S.ScreenModel => hh.call<S.ScreenModel>("screenModel");
   const status = (): string => hh.call<string>("roomStatus");
   const frameText = (): string => hh.call<FakeEl>("menuFrame").textContent;
-  return { hh, app: hh.app, pump, fr, room, top, key, keyNoReply, sent, reqs, franchiseReqs, model, status, frameText, fs };
+  return { hh, app: hh.app, pump, pumpOne, fr, room, top, key, keyNoReply, sent, reqs, franchiseReqs, model, status, frameText, fs };
 }
 type RoomApp = ReturnType<typeof roomApp>;
 
@@ -398,7 +403,7 @@ describe("F5 words: bug, tracker, board rows, live region", () => {
 
   it("Starters open: a count, then words once five or fewer positions have one", () => {
     expect(D.startersOpenText({ requiredLeft: 22, mustFill: Array.from({ length: 8 }, (_, i) => ({ position: D.DRAFT_POSITIONS[i] as Position, count: 1 })) })).toBe("Starters open: 22");
-    expect(D.startersOpenText({ requiredLeft: 4, mustFill: [{ position: "OL", count: 2 }, { position: "CB", count: 1 }, { position: "K", count: 1 }] })).toMatch(/^Starters open: OL 2, CB( 1)?, K$/);
+    expect(D.startersOpenText({ requiredLeft: 4, mustFill: [{ position: "OL", count: 2 }, { position: "CB", count: 1 }, { position: "K", count: 1 }] })).toBe("Starters open: OL 2, CB, K");
   });
 
   it("a board row's accessible name carries the row, positions in full", () => {
@@ -570,5 +575,98 @@ describe("F6 recap (slice 2) and F9 roster", () => {
     expect(a.top().id).toBe("fRoster");
     expect(a.frameText()).toContain("No players in this unit yet.");
     expect(a.model().rows.find((r) => r.key === "Enter")).toMatchObject({ on: false, reason: "no players" });
+  });
+});
+
+// ---------------------------------------------------------------- re-check after the review fixes (61e6fec)
+
+describe("re-check: busy T, refused requests, held keys, the menu holds the draft", () => {
+  it("T while the post-pick batch is out sends nothing and shows the busy line", () => {
+    const a = roomApp();
+    startDraft(a);
+    a.keyNoReply("Enter");
+    // The pick's reply is in; its save and the league's runDraft are still out.
+    a.pumpOne();
+    expect(a.franchiseReqs().slice(-2).map((r) => r.op).sort()).toEqual(["runDraft", "save"]);
+    a.keyNoReply("ArrowDown");
+    a.keyNoReply("t");
+    a.keyNoReply("T");
+    expect(a.reqs("setTarget")).toHaveLength(0);
+    expect(a.status()).toMatch(/^(Working\.\.\.|Still drafting .+\.\.\.)$/);
+    a.pump();
+    expect(a.room().view.userOnClock).toBe(true);
+    expect(a.room().view.user.targets).toEqual([]);
+  });
+
+  it("a refused pick keeps the room and the stored franchise; the next Enter drafts", () => {
+    const a = roomApp();
+    startDraft(a);
+    const stored = structuredClone(a.fr().record.save);
+    const gone = a.room().view.picks[0];
+    if (gone === undefined) throw new Error("no pick");
+    a.room()["busy"] = "X";
+    (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "pick", playerId: gone.playerId }, "roomPick");
+    a.pump();
+    expect(a.top().id).toBe("draft");
+    expect(a.status()).not.toBe("");
+    expect(a.fr().record.save).toEqual(stored);
+    const p = D.boardRows(a.room().view, "All", "overall")[0] as AvailablePlayer;
+    a.key("Enter");
+    expect(userPicks(a.room().view).map((e) => e.playerId)).toEqual([p.id]);
+  });
+
+  it("any other refused draft request is a real failure: the sim error screen (spec F5 States, worker or draft error)", () => {
+    const a = roomApp();
+    startDraft(a);
+    Object.assign(a.app, { showSimError: Object.getPrototypeOf(a.app).showSimError });
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    a.room()["busy"] = "";
+    (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "runDraft", through: "end", maxPicks: -3 }, "roomRun");
+    a.pump();
+    err.mockRestore();
+    expect(a.top().id).toBe("simError");
+  });
+
+  it("Decision 6: with the extra guard armed, a held Enter still never drafts", () => {
+    const a = roomApp();
+    startDraft(a);
+    const r = a.room();
+    a.key("ArrowLeft");
+    a.key("ArrowLeft");
+    expect(D.DRAFT_TABS[r["tab"] as number]).toBe("K");
+    for (let i = 0; i < r.view.user.positions.K.target; i++) a.key("Enter");
+    const sent = a.reqs("pick").length;
+    a.key("Enter");
+    expect(a.status()).toBe(D.extraGuard(r.view.user.positions.K));
+    a.key("Enter", { repeat: true });
+    a.key("Enter", { repeat: true });
+    expect(a.reqs("pick")).toHaveLength(sent);
+    // Held Page Up and Up still move the highlight.
+    a.key("End");
+    const end = r["sel"] as number;
+    a.key("ArrowUp", { repeat: true });
+    expect(r["sel"]).toBe(Math.max(0, end - 1));
+    a.key("PageUp", { repeat: true });
+    expect(r["sel"]).toBe(Math.max(0, end - 11));
+  });
+
+  it("the draft log opened from the menu mid-batch also holds the draft: no runDraft until the room is back on top", () => {
+    const a = roomApp();
+    startDraft(a);
+    const runs = a.reqs("runDraft").length;
+    a.keyNoReply("Enter");
+    a.keyNoReply("Escape");
+    a.key("3");
+    expect(a.top().id).toBe("draftLog");
+    a.pump();
+    expect(a.reqs("runDraft")).toHaveLength(runs);
+    expect(a.room().view.userOnClock).toBe(false);
+    a.key("Escape");
+    expect(a.top().id).toBe("draftMenu");
+    expect(a.reqs("runDraft")).toHaveLength(runs);
+    a.key("Escape");
+    expect(a.top().id).toBe("draft");
+    expect(a.reqs("runDraft")).toHaveLength(runs + 1);
+    expect(a.room().view.userOnClock).toBe(true);
   });
 });
