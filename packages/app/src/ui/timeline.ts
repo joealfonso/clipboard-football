@@ -468,6 +468,12 @@ interface MissSeen {
 const MISS_REDRAWS = 4;
 
 /**
+ * The id-hash spreads (NM4) inside one timeline() call, by salt (speed, round 14): every drawing of the
+ * play has the same players on the field, so the same spreads. Nothing is kept between calls.
+ */
+let spreadMemo: Map<string, Map<string, number>> | null = null;
+
+/**
  * The clear check (A3) on where defenders are actually drawn: a miss that is not a break-up is
  * drawn again, with P and the nearest defender recorded, when a defender's drawn mark is within
  * miss.clearYards of P at the arrival. The redraw applies A3 with what was seen: that defender
@@ -476,7 +482,13 @@ const MISS_REDRAWS = 4;
  * what happens after the throw changes: frames up to it never depend on P (R-C20).
  */
 export function timeline(input: TimelineInput, templates: Templates, ctx: TimelineCtx): Timeline {
-  return withRouteMemo(() => timelineOnce(input, templates, ctx));
+  if (spreadMemo !== null) return withRouteMemo(() => timelineOnce(input, templates, ctx));
+  spreadMemo = new Map();
+  try {
+    return withRouteMemo(() => timelineOnce(input, templates, ctx));
+  } finally {
+    spreadMemo = null;
+  }
 }
 
 function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineCtx): Timeline {
@@ -760,10 +772,13 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
   const NAT = M.natural;
   const natural = ctx.natural !== false;
   const spreadOf = (salt: string): Map<string, number> => {
+    const hit = spreadMemo?.get(salt);
+    if (hit !== undefined) return hit;
     const out = new Map<string, number>();
     const groups = new Map<string, string[]>();
     for (const [id, sl] of slotOf) groups.set(`${sl.side}|${sl.position}`, [...(groups.get(`${sl.side}|${sl.position}`) ?? []), id]);
     for (const ids of groups.values()) for (const [id, v] of stratify(ids, salt)) out.set(id, v);
+    spreadMemo?.set(salt, out);
     return out;
   };
   const sTop = spreadOf("top");
@@ -3007,7 +3022,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     return out;
   }
 
-  const build = (slots: readonly OnFieldSlot[], side: "O" | "X", setPts: readonly Pt[], huddlePts: readonly Pt[], into: TLMark[], only: ReadonlySet<string> | null): void => {
+  const build = (slots: readonly OnFieldSlot[], side: "O" | "X", setPts: readonly Pt[], huddlePts: readonly Pt[], into: TLMark[], only: ReadonlySet<string> | null, contactOnly?: string): void => {
     slots.forEach((s, i) => {
       if (only !== null && !only.has(s.id)) return;
       const set = setPts[i] as Pt;
@@ -3241,6 +3256,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
         // his route or drop to the read, then flows to the ball; a stalk block holds to the whistle.
         // On a kickoff return the return unit sets its wall and blocks, and blocked coverage holds
         // its block (krPlan).
+        if (s.id === contactOnly) {
+          // A probe reads the tackler's unnamed line partner only for their hand fight's contact (lineInfo,
+          // which linemanSteps records): he is not drawn (speed, round 14).
+          if ((pos === "OL" || pos === "DL") && contactFamily !== null) linemanSteps(s, side, setPts, set, start, top, accel, contactFamily);
+          return;
+        }
         const self = unnamedSelf();
         keys = self.keys;
         ringOf.set(s.id, self.ring);
@@ -4469,8 +4490,15 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     const firstHold = (id: string): number => Math.min(...(holdsOf.get(id) ?? []).map((h) => h[0]));
     const order = raw.map((m, i) => ({ m, i, h: holdsOf.has(m.playerId) ? firstHold(m.playerId) : Infinity })).sort((a, b) => a.h - b.h || a.i - b.i);
     const out: TLMark[] = new Array<TLMark>(raw.length);
+    // A probe reads only the tackler's drawing (with `setup`, the holder's too) and the ball the holders
+    // carry: nobody else is drawn, and another holder only as far as the ball (speed, round 14).
+    const drawn = (id: string): boolean => tackle?.probe !== true || id === tackler || (tackle.setup === true && id === plan.holder);
     for (const { m, i } of order) {
       const id = m.playerId;
+      if (!drawn(id) && (!natural || !holdsOf.has(id))) {
+        out[i] = m;
+        continue;
+      }
       const topS = topOf(id) / k;
       const accMs = accOf(id);
       const factMark = depOf.has(id) ? false : m.fact;
@@ -4715,8 +4743,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
       const gFree = g;
       if (tackle?.carrierCap !== undefined && id === plan.holder && !fumbled) g = capCarry(g, tackle.carrierCap);
       const gk = arcT === null || arcT.size === 0 ? g : g.map((q) => (arcT.has(Math.round(q.t * 1000)) ? { ...q, arc: true as const } : q));
-      fitSettle(gk);
-      out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitNat() };
+      if (drawn(id)) {
+        fitSettle(gk);
+        out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitNat() };
+      } else out[i] = m;
       // The ball rides its holder's final keys.
       if (holdsOf.has(id)) {
         ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
@@ -4726,10 +4756,22 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: TimelineCtx, 
     return { marks: out, ball: ballG };
   }
 
-  // A probe builds only the marks his run is drawn from: him, the ball's holders and the man he fights on the line.
-  const only = tackle?.probe === true && slotOf.get(tackler as string)?.side === "X" && (plan.target === null || routeFor(slotOf.get(plan.target.id) as OnFieldSlot)?.finish !== "stalk") ? new Set([tackler as string, ...holdsOf.keys(), ...(pairPre.has(tackler as string) ? [pairPre.get(tackler as string) as string] : [])]) : null;
-  build(defSlots, "X", defStart, defHuddle, defMarks, only);
-  build(offSlots, "O", offStart, offHuddle, offMarks, only);
+  // A probe builds only the marks his run is drawn from: him, the ball's holders and the man he fights on the line
+  // (on either side). One of those on offense whose finish is a stalk shadows his man as that man is built
+  // (stalkOf): the man is built too (speed, round 14; defense is built first, and no one else's keys read his).
+  let only: Set<string> | null = null;
+  if (tackle?.probe === true) {
+    const core = [tackler as string, ...holdsOf.keys(), ...(pairPre.has(tackler as string) ? [pairPre.get(tackler as string) as string] : [])];
+    only = new Set(core);
+    for (const id of core) {
+      const sl = slotOf.get(id);
+      const st = sl?.side === "O" && routeFor(sl)?.finish === "stalk" ? stalkTarget(id) : undefined;
+      if (st !== undefined) only.add(st.id);
+    }
+  }
+  const contactOnly = only === null ? undefined : pairPre.get(tackler as string);
+  build(defSlots, "X", defStart, defHuddle, defMarks, only, contactOnly);
+  build(offSlots, "O", offStart, offHuddle, offMarks, only, contactOnly);
   const { marks, ball: ballOut } = naturalPass([...offMarks, ...defMarks]);
   if (tackle?.probe === true) {
     const pr = probeOf(marks.find((m) => m.playerId === tackler) as TLMark);

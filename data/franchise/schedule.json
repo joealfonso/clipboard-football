@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "M4 milestone C. Counts cited, tables and limits designed. Cited (docs/RULES.md, Franchise schedule): 17 games per team in 18 weeks with one bye (NFL Football Operations, Creating the NFL Schedule, https://operations.nfl.com/gameday/nfl-schedule/creating-the-nfl-schedule/), the five-part formula, a three-year conference rotation, four-year rotations for the other-conference division and the extra game, the extra game's host conference rotating (NFL.com, 2026 NFL season: Team-by-team opponents for every game), and byes in weeks 5 to 14 (NFL Communications, 2026 NFL Schedule Announced). Designed: the rotation tables for the fictional divisions, each indexed by season number mod its cycle, with division indexes into league.json divisions (0 North, 1 South, 2 East, 3 West); conference[s][d] is the division of its own conference that division d plays, otherConference[s][d] and extra[s][d] the division of the second conference (frontier) that first-conference (founders) division d plays as a whole and in the same-place extra game. extraGameHost lists, by season index mod its length, the conference (index into league.json conferences) that hosts all extra games. maxPerWeek is the cap on teams resting in one week, even because teams rest in pairs. solver.maxAttempts bounds the seeded week search before it returns noSchedule.",
+  "weeks": 18,
+  "gamesPerTeam": 17,
+  "byes": { "firstWeek": 5, "lastWeek": 14, "maxPerWeek": 6 },
+  "rotations": {
+    "conference": [
+      [1, 0, 3, 2],
+      [2, 3, 0, 1],
+      [3, 2, 1, 0]
+    ],
+    "otherConference": [
+      [0, 1, 2, 3],
+      [1, 2, 3, 0],
+      [2, 3, 0, 1],
+      [3, 0, 1, 2]
+    ],
+    "extra": [
+      [2, 3, 0, 1],
+      [3, 0, 1, 2],
+      [0, 1, 2, 3],
+      [1, 2, 3, 0]
+    ]
+  },
+  "extraGameHost": [0, 1],
+  "solver": { "maxAttempts": 200 }
+}

@@ -1118,11 +1118,34 @@ export function withRouteMemo<T>(f: () => T): T {
     routeMemo = null;
   }
 }
-const exactNumbers = (_k: string, v: unknown): unknown => (typeof v === "number" ? (Object.is(v, -0) ? "-0" : Number.isFinite(v) ? v : String(v)) : v);
+/**
+ * The memo's key: every input, each number exactly (String() round-trips a double; -0 kept apart), as
+ * JSON.stringify would list it but built directly, about twice as fast (speed, round 14). Undefined and
+ * function values are left out of an object, as JSON leaves them out.
+ */
+function keyOf(v: unknown): string {
+  if (typeof v === "number") return Object.is(v, -0) ? "-0" : String(v);
+  if (typeof v === "object" && v !== null) {
+    if (Array.isArray(v)) {
+      let s = "[";
+      for (let i = 0; i < v.length; i++) s += (i === 0 ? "" : ",") + keyOf(v[i]);
+      return s + "]";
+    }
+    let s = "{";
+    for (const k in v) {
+      const x = (v as Record<string, unknown>)[k];
+      if (x !== undefined && typeof x !== "function") s += k + ":" + keyOf(x) + ",";
+    }
+    return s + "}";
+  }
+  if (typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "boolean") return v ? "t" : "f";
+  return v === null ? "null" : "u";
+}
 
 export function runRoute(start: Pt, wps: readonly RouteWp[], t0: number, o: RunOpts): RunOut {
   if (routeMemo === null) return runRouteOnce(start, wps, t0, o);
-  const key = JSON.stringify([start, wps, t0, o], exactNumbers);
+  const key = keyOf([start, wps, t0, o]);
   let r = routeMemo.get(key);
   if (r === undefined) {
     r = runRouteOnce(start, wps, t0, o);

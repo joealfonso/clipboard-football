@@ -152,7 +152,9 @@ describe("A1, A4 and B15 schema fixtures of the revision", () => {
     for (const p of POSITIONS) for (const r of Object.keys(d.pool.adjust[p])) expect(Object.keys(d.overallWeights[p] ?? {}), `${p} ${r}`).toContain(r);
   });
   it("stream 4 is retired, 6 and 7 are new, no other id changed", () => {
-    expect(STREAMS).toEqual({ league: 1, pool: 2, draftOrder: 3, numbers: 5, draftProfile: 6, draftEvaluation: 7 });
+    // Milestones C and D add coinToss 8, priorRanks 9 and schedule 10 (new ids, none reused or renumbered; lead's ruling 2026-11-28).
+    // Milestone G adds tradeNumbers 12 (new id, none reused or renumbered).
+    expect(STREAMS).toEqual({ league: 1, pool: 2, draftOrder: 3, numbers: 5, draftProfile: 6, draftEvaluation: 7, coinToss: 8, priorRanks: 9, schedule: 10, gameSeed: 11, tradeNumbers: 12 });
   });
   it("leagueTeams gives the identities createFranchise then uses", () => {
     expect(value(leagueTeams(shippedData(), 77))).toEqual(create(shippedData(), 77).teams);

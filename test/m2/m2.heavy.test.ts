@@ -55,19 +55,22 @@ function run(k: GameKit): Pass {
 let first: Pass | null = null;
 
 describe("M2 A-E, the full in-sample run against the pre-M2 baseline", () => {
-  it("A4, B2, D5: every league's players and all 10,000 outcome digests are the baseline's", () => {
+  // Plays 10,000 games: 193 s on the f457edd CI run, 305 s on a slower runner on 2026-12-05 (every heavy file 1.3 to 1.55 x slower), over the 300 s default. The bound is unchanged.
+  it("A4, B2, D5: every league's players and all 10,000 outcome digests are the baseline's", { timeout: 900_000 }, () => {
     first = run(kit);
     expect(first.leagues).toEqual(baseline.leagues);
     expect(first.slice).toEqual(baseline.slice);
   });
 
-  it("B7: the same 10,000 games played again credit the same participants", () => {
+  // Plays 10,000 games: 193 s on the f457edd CI run, 305 s on a slower runner on 2026-12-05 (every heavy file 1.3 to 1.55 x slower), over the 300 s default. The bound is unchanged.
+  it("B7: the same 10,000 games played again credit the same participants", { timeout: 900_000 }, () => {
     expect(first).not.toBeNull();
     const again = run(kit);
     expect(again.participants).toEqual(first?.participants);
   });
 
-  it("B7: with the credit stream swapped, all 10,000 outcome digests are still the baseline's", () => {
+  // Plays 10,000 games: 193 s on the f457edd CI run, 305 s on a slower runner on 2026-12-05 (every heavy file 1.3 to 1.55 x slower), over the 300 s default. The bound is unchanged.
+  it("B7: with the credit stream swapped, all 10,000 outcome digests are still the baseline's", { timeout: 900_000 }, () => {
     const swapped = run({ data, resolve: createEngine(data.engine, { creditStream: () => Rng.fromSeed(8675309) }) });
     expect(swapped.leagues).toEqual(baseline.leagues);
     expect(swapped.slice).toEqual(baseline.slice);

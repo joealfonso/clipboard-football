@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { timingBudget } from "./timing-budget";
 import type { PlayEvent } from "../src/engine/types";
 import { fnv1a, hashUnit, stratify } from "../src/ui/natural";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
@@ -351,7 +352,7 @@ describe("N7: deterministic, no leak, in budget", () => {
         ms.push(performance.now() - t0);
       }
     ms.sort((a, b) => a - b);
-    expect(ms[Math.floor(ms.length / 2)] as number).toBeLessThanOrEqual(20);
+    timingBudget("natural-motion R-C15", { median: ms[Math.floor(ms.length / 2)] as number }, 20);
   });
 });
 
