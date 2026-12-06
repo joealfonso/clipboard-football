@@ -33,6 +33,7 @@ import {
   makePick,
   openRound,
   openWeek,
+  picksForSlot,
   proposeTrade,
   recordUserGameLog,
   replaySession,
@@ -48,13 +49,14 @@ import {
   stampBuild,
   startSession,
   teamSummary,
+  teamCount,
   tradeWindow,
   type CurrentUserGame,
   type Session as EngineSession,
   type SimRun,
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
-import type { FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, SeasonView } from "./protocol";
+import type { FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
 export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
@@ -111,6 +113,39 @@ export class FranchiseSession {
       userGame: user === null ? null : { gameId: user.gameId, side: user.side, gameType: user.gameType },
       inProgress: held === undefined || held === null ? null : held.gameId,
       tradeClosed: tradeWindow(state, data),
+      afterWeek: data.tradeAi.tradeDeadline.afterWeek,
+    };
+  }
+
+  /** W4: the game in progress replayed in a throwaway session; the state, the held game and the log are untouched. */
+  private peekUserGame(state: FranchiseState, data: FranchiseData): FranchiseGamePeek | null {
+    const held = state.userGameInProgress;
+    if (held === undefined || held === null) return null;
+    const cur = currentUserGame(state, data);
+    if (!cur.ok || cur.value === null || cur.value.gameId !== held.gameId) return null;
+    const g = cur.value;
+    const listed = [...state.season.schedule, ...state.season.playoffs.games].find((x) => x.id === g.gameId);
+    if (listed === undefined) return null;
+    let session: EngineSession;
+    try {
+      session = held.log.length === 0 ? startSession(g.setup, g.kit, g.side) : replaySession(g.setup, g.kit, g.side, held.log);
+    } catch {
+      // A log this build can't replay: Resume restarts it, and userGame.restarted says so on Start.
+      return null;
+    }
+    const rules = data.game.engine.rules.game;
+    const run = session.run;
+    const st = run === null ? null : { ...run.state, ...(session.request?.state ?? {}) };
+    return {
+      gameId: g.gameId,
+      home: listed.home,
+      away: listed.away,
+      human: g.side,
+      score: { away: st?.score.away ?? 0, home: st?.score.home ?? 0 },
+      period: st?.period ?? 1,
+      clock: st?.clock ?? rules.periodSeconds,
+      started: st !== null,
+      regulation: rules.regulationPeriods,
     };
   }
 
@@ -175,7 +210,14 @@ export class FranchiseSession {
     switch (req.op) {
       case "teams": {
         const r = leagueTeams(data, req.seed);
-        return r.ok ? this.reply({ op: "teams", seed: req.seed, teams: r.value }) : this.fail(req.op, r.error);
+        const league: LeagueFacts = { rounds: data.roster.rosterSize, conferences: data.league.conferences, units: data.roster.units, maxPerSide: data.tradeAi.maxPerSide };
+        return r.ok ? this.reply({ op: "teams", seed: req.seed, teams: r.value, league }) : this.fail(req.op, r.error);
+      }
+      case "slotPicks": {
+        const teams = teamCount(data.league);
+        const slot = req.slot;
+        if (!(Number.isInteger(slot) && slot >= 1 && slot <= teams)) return this.fail(req.op, { code: "badDraftSlot", slot, teams });
+        return this.reply({ op: "slotPicks", slot, picks: picksForSlot(slot, teams, data.roster.rosterSize) });
       }
       case "create": {
         const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls }, build);
@@ -287,6 +329,8 @@ export class FranchiseSession {
         this.state = logged.value;
         return this.step(req.op, data, false, false);
       }
+      case "peekUserGame":
+        return this.reply({ op: "userGamePeek", peek: this.peekUserGame(state, data) });
       case "abandonUserGame": {
         this.state = abandonUserGame(state);
         this.game = null;

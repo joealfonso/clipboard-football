@@ -8,6 +8,7 @@ import type {
   Catalog,
   DraftPickEntry,
   DraftView,
+  FranchiseConference,
   FranchiseError,
   FranchiseLoadWarning,
   FranchisePhase,
@@ -15,6 +16,8 @@ import type {
   FranchiseTeam,
   GameData,
   PlayoffGame,
+  Position,
+  RosterUnit,
   ScheduledGame,
   SeasonResult,
   Standings,
@@ -153,7 +156,14 @@ export type FranchiseRequest =
   /** Every game before `week`, the user's included. In the playoffs a round's week is the schedule's weeks plus the round. */
   | { readonly op: "simTo"; readonly week: number }
   | { readonly op: "evaluateTrade"; readonly offer: TradeOffer }
-  | { readonly op: "proposeTrade"; readonly offer: TradeOffer };
+  | { readonly op: "proposeTrade"; readonly offer: TradeOffer }
+  /**
+   * W3 (docs/specs/m4-franchise-screens.md): the overall picks a round 1 slot holds, one per round
+   * (the sim's picksForSlot), for the new franchise screen's preview. Works with or without a franchise.
+   */
+  | { readonly op: "slotPicks"; readonly slot: number }
+  /** W4: a read-only look at the user's game in progress, for the hub's Resume note. Changes nothing. */
+  | { readonly op: "peekUserGame" };
 
 export type FranchiseOp = FranchiseRequest["op"];
 
@@ -174,10 +184,48 @@ export interface SeasonView {
   readonly inProgress: string | null;
   /** Why trading is closed now, or null when it is open. */
   readonly tradeClosed: Extract<TradeAnswer, { readonly code: "windowClosed" | "gameInProgress" }> | null;
+  /** W1: trade-ai.json tradeDeadline.afterWeek: trading closes for good once a game after this week is final. */
+  readonly afterWeek: number;
+}
+
+/** W2: the league's static facts, on every `teams` reply, with or without a franchise open. */
+export interface LeagueFacts {
+  /** roster.json rosterSize: the draft's rounds (equal to DraftView.rounds once a franchise exists). */
+  readonly rounds: number;
+  /** league.json conferences in league order; FranchiseTeam.conference is an id here. */
+  readonly conferences: readonly FranchiseConference[];
+  /** roster.json units: the positions each unit average is taken over. */
+  readonly units: Readonly<Record<RosterUnit, readonly Position[]>>;
+  /** trade-ai.json maxPerSide: the most players on each side of an offer. */
+  readonly maxPerSide: number;
+}
+
+/**
+ * W4: the user's game in progress as resuming it would show it, read by replaying its stored log in a
+ * throwaway session (as quick play's SavePeek). A protocol answer, not part of the save.
+ */
+export interface FranchiseGamePeek {
+  readonly gameId: string;
+  readonly home: TeamId;
+  readonly away: TeamId;
+  /** The user's side. */
+  readonly human: Team;
+  readonly score: { readonly away: number; readonly home: number };
+  readonly period: number;
+  /** Seconds left in the period. */
+  readonly clock: number;
+  /** False before the opening toss is settled ("Coin toss", 0 to 0). */
+  readonly started: boolean;
+  /** Regulation periods, for periodText. */
+  readonly regulation: number;
 }
 
 export type FranchiseReply =
-  | { readonly op: "teams"; readonly seed: number; readonly teams: readonly FranchiseTeam[] }
+  | { readonly op: "teams"; readonly seed: number; readonly teams: readonly FranchiseTeam[]; readonly league: LeagueFacts }
+  /** W3: `picks` is picksForSlot(slot, teams, rounds), round 1 first. */
+  | { readonly op: "slotPicks"; readonly slot: number; readonly picks: readonly number[] }
+  /** W4: null with no game in progress, or when its log does not replay under this build. */
+  | { readonly op: "userGamePeek"; readonly peek: FranchiseGamePeek | null }
   /**
    * After create or load. `userGame` says what loading did with a game in progress (H4). `warnings`:
    * the rule-dependent checks a save written under another build no longer meets (empty after create).
