@@ -2154,6 +2154,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Build order: four slices (worker additions and setup; draft room, roster and recap, then the art-director gate; hub, league, week results and champion; trade). F9 moves into slice 2 and F11 and F12 into slice 3, because Compare teams opens a roster and the hub cannot advance a week without week results.
 - The findings in "Open: M4 franchise findings for Joseph" above stay unfixed. The screens note them where they show, and their playtest questions are in the spec's FR18 log.
 
+### Quitting a franchise game sims it at once (2026-12-07; designed, pending Joseph's review)
+
+- Found in review of F13: after "Quit this game" (`abandonUserGame`) the hub turned Play this game back on, and the deterministic engine let a player replay the same game from kickoff and change the call that went wrong. That is the re-roll O7 and Decision 14 exist to prevent.
+- Built: quitting sims that game from kickoff straight away (`simGame`, its seed comes from the game id, so the result equals a later sim) and saves; the game is then final and Play is off. Keeping Play off without simming would live only in memory and a reload would undo it; storing it would need a save change.
+- Remaining narrow path: if that sim fails (`failed` or an `error` reply), the game is saved as dropped, not final, and Play comes back on with the same seed. It needs an engine failure on that exact game, which also blocks Sim, so playing it is the only way forward. Accepted.
+- Joseph asked to confirm: this is stricter than "Sim turns back on". Decision 14 still lets a player who is losing quit and take the from-kickoff sim result instead; closing that would mean removing Quit this game.
+
 ### motion.json version 8: the draft block (2026-12-06; designed)
 
 - Date: 2026-12-06. Designed, not fitted. data/ui/motion.json gains a required `draft` block, `revealMs` 200 and `revealMaxMs` 6000: the draft room's Picks in beat shows each pick for revealMs at 1x, the whole beat at most revealMaxMs, both halved at 2x, none at Skip speed or with reduced motion.
