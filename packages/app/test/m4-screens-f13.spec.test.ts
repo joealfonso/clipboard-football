@@ -267,3 +267,149 @@ describe("F13 in the App: gaps", () => {
     expect(a.model().rows.map((r) => r.label)).toEqual(["Box score", "Continue"]);
   });
 });
+
+// ---------------------------------------------------------------- re-check after 2c9ffc1
+
+/** A reload: a new App and worker given the stored record (F2 Continue). */
+function reload(a: A): A {
+  const b = gameApp();
+  const save = structuredClone(a.fr().record.save);
+  b.hh.call("storeFranchise", save);
+  (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "load", save }, "continue");
+  b.pump();
+  expect(b.top().id).toBe("hub");
+  return b;
+}
+
+describe("re-check: quit after a reload, restart, the F11 hold under Settings, the bracket's champion, Final's Esc", () => {
+  it("Decision 14 after a reload: quit there, the game is simmed from kickoff, Play is off and stays off after another reload", async () => {
+    const a = gameApp();
+    toHub(a);
+    const before = structuredClone(a.fr().record.save);
+    const mine = a.fr().season.view.userGame?.gameId as string;
+    a.key("1");
+    a.key("1");
+    await a.settle();
+    await play(a, 10);
+    a.hh.call("openOverlay", { id: "pause" });
+    a.key("7");
+    const b = reload(a);
+    b.key("1");
+    expect(b.top().id).toBe("pregame");
+    b.key("4");
+    b.key("4");
+    await b.settle();
+    expect(b.top().id).toBe("hub");
+    expect(b.model().rows[0]).toMatchObject({ on: false, reason: "your game is final" });
+    const stored = b.fr().record.save;
+    expect(stored.userGameInProgress ?? null).toBeNull();
+    // From kickoff: the result equals simming the game from the save before it was started.
+    const last: { m: FromWorker | null } = { m: null };
+    const fs = new FranchiseSession(prepared, (m) => (last.m = structuredClone(m)));
+    ask(fs, last, { op: "load", save: before });
+    const r = ask(fs, last, { op: "simGame", gameId: mine });
+    if (r.op !== "sim") throw new Error("sim");
+    expect(stored.season.results.find((x) => x.gameId === mine)?.digest).toBe(r.played.find((x) => x.gameId === mine)?.digest);
+    const c = reload(b);
+    expect(c.model().rows[0]).toMatchObject({ on: false, reason: "your game is final" });
+    c.key("1");
+    expect(c.top().id).toBe("hub");
+    expect(c.reqs("startUserGame")).toHaveLength(0);
+  });
+
+  it("Restart from last save after a sim error resumes the franchise game at the stored play, never the quick-play save", async () => {
+    store.delete("clipboard-football.saveWrittenAt");
+    const a = gameApp();
+    toHub(a);
+    a.key("1");
+    a.key("1");
+    await a.settle();
+    await play(a, 8);
+    const stood = a.game()?.state;
+    const log = a.fr().record.save.userGameInProgress?.log.length;
+    expect(log).toBe(8);
+    a.hh.call("showSimError", { name: "Error", message: "boom", seed: null, playCount: null });
+    a.key("2");
+    await a.settle();
+    expect(a.top().id).toBe("hub");
+    expect(a.sent.some((m) => m.t === "resume" || m.t === "newGame")).toBe(false);
+    a.key("1");
+    a.key("1");
+    await a.settle();
+    expect(a.top().id).toBe("game");
+    expect(a.game()?.state?.playCount).toBe(stood?.playCount);
+    expect(a.game()?.state?.score).toEqual(stood?.score);
+    expect(store.has("clipboard-football.saveWrittenAt")).toBe(false);
+  });
+
+  it("F11 holds while Settings is open from the Franchise menu over week results, and runs the rest once back", () => {
+    const a = gameApp();
+    toHub(a);
+    const ev = (k: string): Record<string, unknown> => ({ key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+    a.hh.call("onKey", ev("2"));
+    expect(a.top().id).toBe("weekResults");
+    a.hh.call("onKey", ev("Escape"));
+    expect(a.top().id).toBe("franchiseMenu");
+    a.hh.call("onKey", ev("1"));
+    expect(a.top().id).toBe("settings");
+    a.pump();
+    a.pump();
+    expect(a.reqs("simGame")).toHaveLength(1);
+    a.key("Escape");
+    expect(a.top().id).toBe("franchiseMenu");
+    expect(a.reqs("simGame")).toHaveLength(1);
+    a.key("Escape");
+    expect(a.top().id).toBe("weekResults");
+    a.pump();
+    expect(a.reqs("simGame").length).toBeGreaterThan(1);
+    expect(a.fr().season.week?.done).toBe(true);
+  });
+
+  it("the bracket's champion block: none before the title game; after it, a team block with the champion's nickname, and a Champion group in the table view", () => {
+    const a = gameApp();
+    toHub(a);
+    a.key("4");
+    a.key("3");
+    expect(a.frame().querySelectorAll(".br-champion")).toHaveLength(0);
+    a.key("Escape");
+    for (let n = 0; n < 40 && a.top().id === "hub"; n++) {
+      const sim = a.model().rows.find((r) => r.action === "hubSim");
+      if (sim === undefined || !sim.on) break;
+      a.key("2");
+      a.key(" ");
+    }
+    expect(a.top().id).toBe("champion");
+    const b = (a.fr().season as unknown as { bracket: { champion: string | null } }).bracket;
+    const teams = (a.fr().season as unknown as { teams: { id: string; nickname: string }[] }).teams;
+    const nick = teams.find((t) => t.id === b.champion)?.nickname as string;
+    a.key("2");
+    expect(a.top().id).toBe("league");
+    const block = a.frame().querySelectorAll(".br-champion");
+    expect(block).toHaveLength(1);
+    expect(block[0]?.classes).toContain("team-block");
+    expect(block[0]?.textContent).toContain(nick);
+    expect(block[0]?.style["--team-fill"]).toMatch(/^#/);
+    // The table view (150% text): a Champion group with the team.
+    (a.app["settings"] as { textSize: number }).textSize = 150;
+    const f = a.frame();
+    expect(f.querySelectorAll(".br-champion")).toHaveLength(0);
+    const groups = f.querySelectorAll("tr").filter((tr) => tr.classes.includes("group")).map((tr) => tr.textContent.trim());
+    expect(groups).toContain("Champion");
+    expect(f.querySelectorAll("tr").find((tr) => tr.classes.includes("champion"))?.textContent).toContain(nick);
+  });
+
+  it("Final in a franchise: the key hints have no Esc, and Esc leaves Final where it is", async () => {
+    const a = gameApp();
+    toHub(a);
+    a.key("1");
+    a.key("1");
+    await a.settle();
+    await play(a);
+    expect(a.top().id).toBe("end");
+    const foot = a.hh.call<FakeEl>("footer", false);
+    expect(foot.textContent).not.toContain("Esc");
+    expect(foot.textContent).toContain("Enter");
+    a.key("Escape");
+    expect(a.top().id).toBe("end");
+  });
+});
