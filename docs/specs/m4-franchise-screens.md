@@ -119,7 +119,7 @@ House counting, as in screens.ts: every key-bound row counts, Esc counts, a scro
 | F10 | Trade | Partner, Your players, Their players, Propose, Unit, Esc (6) | 1: Propose |
 | F11 | Week results | Continue, the list (Enter opens a box score), Standings, Esc Franchise menu (4) | 0 |
 | F12 | Champion | Continue, Bracket (2) | 0 |
-| F13 | Pregame and Final in a franchise | Pregame: Start, Your roster, Their roster, Esc (4). Final: Box score, Continue (2) | Pregame 1: Start |
+| F13 | Pregame and Final in a franchise | Pregame: Start (Resume the game when one is in progress), Your roster, Their roster, Esc (4); on resume also 4 Quit this game (5). Final: Box score, Continue (2) | Pregame 1: Start; on resume 2: Resume, Quit this game |
 
 Revision 1 counted F10's decisions as 4 and F7's as 3. By this table's own definition only Propose changes the save on F10 (building an offer changes nothing until Propose), and on F7 the Trades row opens a screen. Neither count was over the cap either way. The Sim row is a decision (it commits results), Play is (it starts a game in the save).
 
