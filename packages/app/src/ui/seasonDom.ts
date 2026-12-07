@@ -160,7 +160,7 @@ function slotWords(s: BracketGameText["top"], nick: (id: TeamId) => string): str
 /** F8 Bracket on the stage (A5): one column per round, a game as two 24 px lines, connectors only for decided pairings. */
 export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { readonly provisional: boolean; readonly conferenceName: (id: string) => string }): HTMLElement {
   let i = 0;
-  const grid = h("div", { class: "bracket", role: "grid", "aria-label": o.provisional ? "Bracket, if the season ended today" : "Bracket" });
+  const grid = h("div", { class: "bracket roster", role: "grid", "aria-label": o.provisional ? "Bracket, if the season ended today" : "Bracket" });
   // One conference flows in from the left, the other from the right, the title game in the middle: their names head the three parts.
   const left = cols[0]?.conference ?? null;
   const right = cols.at(-1)?.conference ?? null;

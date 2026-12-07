@@ -3574,7 +3574,8 @@ hr.hairline {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.br-game.sel {
+/* The selected game is the bracket's cursor (the roster's selected-line rule: select fill, 3 px gold bar, weight 600). */
+.bracket.roster .br-game.sel {
   background: var(--select);
   box-shadow: inset 3px 0 0 var(--gold);
 }
