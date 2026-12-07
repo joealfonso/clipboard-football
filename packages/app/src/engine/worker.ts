@@ -22,6 +22,8 @@ const queue: ToWorker[] = [];
 
 function route(m: ToWorker): void {
   if (m.t === "franchise") franchise?.handle(m.req, m.id);
+  // F13: a franchise game's box score comes from the franchise session; quick play's from its own.
+  else if (m.t === "box" && m.franchise === true) franchise?.box(m.tag);
   else session?.handle(m);
 }
 

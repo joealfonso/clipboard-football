@@ -10,7 +10,7 @@ import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
 import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
 import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SeasonView, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
-import { readDetail, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
+import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
 import { pendingKey, pendingPlay, type PendingPlay } from "./pending";
@@ -61,12 +61,14 @@ import {
   type DraftSlotChoice,
   detailsScreen,
   endScreen,
+  franchiseGameSeedLine,
   halftimeScreen,
   noticeScreen,
   openingHighlight,
   pauseScreen,
   pickRow,
   pregameScreen,
+  QUIT_GAME_ASK,
   ratingDetailScreen,
   rosterScreen,
   saveErrorScreen,
@@ -160,6 +162,8 @@ import {
   conferenceGroups,
   divisionGroups as standingsDivisions,
   divisionPlaceText,
+  franchiseGameTeam,
+  franchiseMatchup,
   gameStatus,
   hubState,
   lastResultLine,
@@ -325,6 +329,27 @@ interface SeasonFront {
   peek: FranchiseGamePeek | null | undefined;
   /** F11 while a week runs or its results are on screen. */
   week: WeekRun | null;
+  /** F13: Pregame and the game in a franchise, from Play this game until Final's Continue. */
+  play: FranchisePlay | null;
+  /** F13: Final's Continue is waiting for the season's replies to open the rest of this game's week (F11). */
+  afterGame: string | null;
+}
+
+/** F13 while Pregame or the user's franchise game is open. */
+interface FranchisePlay {
+  readonly game: WeekGame;
+  readonly human: Team;
+  /** A game in progress: Start resumes it (startUserGame replays its log), and Quit this game is offered. */
+  readonly resume: boolean;
+  /** Both teams' teamSummary replies, by team id; the matchup is built when both are in. */
+  readonly summaries: Map<TeamId, FranchiseTeamSummary>;
+  matchup: Matchup | null;
+  /** startUserGame is out: Start waits. */
+  starting: boolean;
+  /** Quit this game was pressed once: the next press abandons (QUIT_GAME_ASK). */
+  quitArmed: boolean;
+  /** The handed-in result, once the game is final. */
+  result: SeasonResult | null;
 }
 
 /** The draft room while it is open (F5, F5b): the worker's latest view and what the screen shows of it. */
@@ -403,7 +428,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -438,6 +463,8 @@ interface FranchiseFront {
 
 interface GameView {
   readonly matchup: Matchup;
+  /** F13: a franchise game's id; answers and box scores go to the franchise session. Absent in quick play. */
+  readonly franchise?: string;
   readonly human: Team;
   /** null until the opening toss is settled. */
   state: GameState | null;
@@ -481,6 +508,12 @@ interface GameView {
    */
   committed?: boolean;
 }
+
+/**
+ * One step of a game for onStep: quick play's `step` message, or a franchise `userGame` reply in the
+ * same shape (F13), which carries no quick-play save and names its franchise game.
+ */
+type StepIn = Omit<Extract<FromWorker, { t: "step" }>, "t" | "save"> & { readonly t?: "step"; readonly save: SaveData | null; readonly franchise?: string };
 
 /** What the score bug showed at its last build: a change from it starts the bug's motion. */
 interface BugShown {
@@ -911,19 +944,7 @@ export class App {
         this.queue = this.queue.then(() => this.onStep(m)).catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: this.seed, playCount: this.game?.state?.playCount ?? null }));
         return;
       case "answerError":
-        // The run is unchanged: put the same request's menu back.
-        if (this.game !== null && this.game.request !== null) this.game.menu = openMenu(this.game.request);
-        // The menu is back on its first screen: Pre-snap state 1, and no auto-advance in flight (N1).
-        this.autoAdvancing = false;
-        this.autoPlay = false;
-        this.previewArmed = false;
-        // U5: an Earlier call the engine rejects (should be unreachable): the menu reopens on the first screen.
-        if (this.game?.earlierSent === true) {
-          console.warn(`Earlier call rejected by the engine: ${m.code} ${m.message}`);
-          this.status = "That call isn't allowed now.";
-        } else this.status = `That choice wasn't accepted (${m.message}).`;
-        if (this.game !== null) this.game.earlierSent = false;
-        this.render();
+        this.onAnswerError(m.code, m.message);
         return;
       case "saveError":
         this.stack = [{ id: "title" }, { id: "saveError", reason: m.reason }];
@@ -951,6 +972,23 @@ export class App {
         this.onFranchise(m.res, m.id);
         return;
     }
+  }
+
+  /** The engine refused an answer (quick play's answerError, or a franchise game's, F13): the run is unchanged. */
+  private onAnswerError(code: string, message: string): void {
+    // The run is unchanged: put the same request's menu back.
+    if (this.game !== null && this.game.request !== null) this.game.menu = openMenu(this.game.request);
+    // The menu is back on its first screen: Pre-snap state 1, and no auto-advance in flight (N1).
+    this.autoAdvancing = false;
+    this.autoPlay = false;
+    this.previewArmed = false;
+    // U5: an Earlier call the engine rejects (should be unreachable): the menu reopens on the first screen.
+    if (this.game?.earlierSent === true) {
+      console.warn(`Earlier call rejected by the engine: ${code} ${message}`);
+      this.status = "That call isn't allowed now.";
+    } else this.status = `That choice wasn't accepted (${message}).`;
+    if (this.game !== null) this.game.earlierSent = false;
+    this.render();
   }
 
   // ------------------------------------------------------------ franchise mode (slice 1: F1 to F4)
@@ -1136,6 +1174,13 @@ export class App {
       case "weekSave":
       case "seasonExitSave":
         if (this.onSeasonReply(intent, res)) return;
+        break;
+      case "pregameTeam":
+      case "gameStart":
+      case "gameAnswer":
+      case "gameSave":
+      case "gameAbandon":
+        if (this.onGameReply(intent, res)) return;
         break;
       case undefined:
         break;
@@ -1887,7 +1932,7 @@ export class App {
   /** The season's state, made on first use (the room's teams carry over). */
   private ensureSeason(): SeasonFront {
     const fr = this.fr;
-    fr.season ??= { view: null, standings: null, bracket: null, summaries: null, teams: [...(fr.room?.teams ?? [])], peek: undefined, week: null };
+    fr.season ??= { view: null, standings: null, bracket: null, summaries: null, teams: [...(fr.room?.teams ?? [])], peek: undefined, week: null, play: null, afterGame: null };
     return fr.season;
   }
 
@@ -1909,6 +1954,7 @@ export class App {
     const s = this.ensureSeason();
     fr.room = null;
     s.week = null;
+    s.play = null;
     this.stack = [{ id: "title" }, { id: "hub" }];
     this.highlight = 0;
     this.autoHighlight = false;
@@ -1934,15 +1980,18 @@ export class App {
     return hubState(s.view, me, byes);
   }
 
-  /** F7's model: Play and Sim worded by state. Play is off until F13 (Pregame and the game in a franchise) is built. */
+  /** F7's model: Play (or Resume the game, with the peek's note) and Sim worded by state. */
   private hubModel(): ScreenModel {
     const st = this.hubNow();
-    const s = this.fr.season;
     if (st === null) return hubScreen({ state: "loading", playoffs: false });
-    const peek = s?.peek;
-    const model = hubScreen({ state: st.kind, playoffs: st.playoffs, ...(peek === null || peek === undefined ? {} : { resumeNote: peekNote(peek, (id) => this.seasonNick(id)) }) });
-    // F13 (Pregame and Final in a franchise) is not in this build: Play is drawn, off, with the reason.
-    return { ...model, rows: model.rows.map((r) => (r.action === "hubPlay" && r.on ? { ...r, on: false, reason: "playing a franchise game isn't in this build yet" } : r)) };
+    const note = this.resumeNote();
+    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }) });
+  }
+
+  /** W4's note for the game in progress ("Comets 7, Herons 10, 2nd 14:53"); none while the peek is out or null. */
+  private resumeNote(): string | undefined {
+    const peek = this.fr.season?.peek;
+    return peek === null || peek === undefined ? undefined : peekNote(peek, (id) => this.seasonNick(id));
   }
 
   /** The season's replies. True when the reply rendered itself. */
@@ -2008,6 +2057,8 @@ export class App {
       case "seasonBracket":
         if (res.op === "bracket") s.bracket = res.bracket;
         this.noteSeason();
+        // F13: the bracket is the last of the replies Final's Continue asked for; the view and standings are in.
+        if (s.afterGame !== null) this.afterGame();
         return false;
       case "seasonTeams":
         if (res.op === "teams") {
@@ -2121,6 +2172,174 @@ export class App {
     const s = this.fr.season;
     if (s?.view?.phase === "complete" && s.bracket?.champion !== null && s.bracket?.champion !== undefined) return this.openChampion();
     this.openHub();
+  }
+
+  // ---------------------------------------------------------------- F13 Pregame and Final in a franchise
+
+  /**
+   * F7 row 1, Play this game (or Resume the game): Pregame as built over the hub, with the franchise's
+   * two teams. Their rosters come from teamSummary; Start waits for both.
+   */
+  private openPregame(): void {
+    const s = this.fr.season;
+    const st = this.hubNow();
+    const me = this.userTeamId();
+    if (s === null || st === null || st.game === null || me === null || (st.kind !== "game" && st.kind !== "inProgress")) return;
+    const game = st.game;
+    s.play = { game, human: game.home === me ? "home" : "away", resume: st.kind === "inProgress", summaries: new Map(), matchup: null, starting: false, quitArmed: false, result: null };
+    // The quick-play Pregame reads this.matchup and this.human (its band, tale of the tape and rosters).
+    this.matchup = null;
+    this.human = s.play.human;
+    this.frSend({ op: "teamSummary", teamId: game.away }, "pregameTeam");
+    this.frSend({ op: "teamSummary", teamId: game.home }, "pregameTeam");
+    this.openOverlay({ id: "pregame" });
+  }
+
+  /** The franchise game's play, while Pregame or the game is open. */
+  private franchisePlay(): FranchisePlay | null {
+    return this.fr.season?.play ?? null;
+  }
+
+  /** Builds Pregame's matchup when both teams' rosters are in. */
+  private buildFranchiseMatchup(play: FranchisePlay): void {
+    const { home, away } = play.game;
+    const hs = play.summaries.get(home);
+    const as = play.summaries.get(away);
+    if (hs === undefined || as === undefined) return;
+    const inks = (id: TeamId): number => teamSlot(id);
+    play.matchup = franchiseMatchup({
+      seed: 0,
+      franchiseSeed: this.fr.stored?.seed ?? 0,
+      playoffs: this.fr.season?.view?.phase === "playoffs",
+      home: franchiseGameTeam(home, this.seasonTeam(home), hs, inks(home)),
+      away: franchiseGameTeam(away, this.seasonTeam(away), as, inks(away)),
+    });
+    this.matchup = play.matchup;
+  }
+
+  /** Sends a game answer to the session that plays this game: the franchise's (answerUserGame) or quick play's. */
+  private sendAnswer(g: GameView, answer: DecisionAnswer): void {
+    if (g.franchise !== undefined) this.frSend({ op: "answerUserGame", answer }, "gameAnswer");
+    else this.client.send({ t: "answer", answer });
+  }
+
+  /** The franchise game's replies (F13). True when the reply rendered itself. */
+  private onGameReply(intent: FrIntent, res: FranchiseReply): boolean {
+    const play = this.franchisePlay();
+    if (intent === "gameSave") {
+      // Saved after every answer, so a reload resumes where you were (H4), and after the game ends.
+      if (res.op === "saved") this.storeFranchise(res.save, () => "Couldn't save the franchise. The game goes on; the last saved play is kept.");
+      return true;
+    }
+    if (intent === "gameAbandon") {
+      if (res.op !== "season") {
+        this.status = "Couldn't quit the game.";
+        return false;
+      }
+      this.frSend({ op: "save" }, "gameSave");
+      this.openHub();
+      this.status = "Your game was dropped. Sim plays it from kickoff with the rest of the week.";
+      this.renderStatus();
+      return true;
+    }
+    if (intent === "pregameTeam") {
+      if (play !== null && res.op === "teamSummary" && (res.summary.teamId === play.game.home || res.summary.teamId === play.game.away)) {
+        play.summaries.set(res.summary.teamId, res.summary);
+        this.buildFranchiseMatchup(play);
+      } else if (res.op === "error") this.status = "Couldn't load the teams.";
+      return false;
+    }
+    // gameStart and gameAnswer: the game, step by step.
+    if (res.op === "answerError") {
+      this.onAnswerError(res.code, res.message);
+      return true;
+    }
+    if (res.op === "error") {
+      if (play !== null) play.starting = false;
+      console.error(`Franchise ${res.request} failed: ${JSON.stringify(res.error)}`);
+      this.showSimError({ name: res.error.code, message: `${res.request}: ${JSON.stringify(res.error)}`, seed: this.game?.matchup.seed ?? null, playCount: this.game?.state?.playCount ?? null });
+      return true;
+    }
+    if (res.op !== "userGame" || play === null || play.matchup === null) return false;
+    play.starting = false;
+    if (res.seed !== undefined && play.matchup.seed !== res.seed) play.matchup = { ...play.matchup, seed: res.seed };
+    if (res.result !== null) play.result = res.result;
+    if (res.restarted) this.status = "Your game couldn't be resumed in this version. It starts again from kickoff.";
+    const step: StepIn = { matchup: play.matchup, human: res.human, events: res.events, request: res.request, state: res.state, save: null, resumed: res.resumed, drive: res.drive ?? null, franchise: res.gameId };
+    this.queue = this.queue.then(() => this.onStep(step)).catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: play.matchup?.seed ?? null, playCount: this.game?.state?.playCount ?? null }));
+    // The state now holds this answer (or the handed-in game): store it.
+    this.frSend({ op: "save" }, "gameSave");
+    return true;
+  }
+
+  /** Pregame's Start (or Resume the game): the worker starts the game, or replays the one in progress. */
+  private startFranchiseGame(): void {
+    const play = this.franchisePlay();
+    if (play === null || play.matchup === null || play.starting) return;
+    play.starting = true;
+    play.quitArmed = false;
+    this.frSend({ op: "startUserGame" }, "gameStart");
+    this.render();
+  }
+
+  /**
+   * Pregame's Quit this game (a game in progress only): the first press says what it means, the
+   * second drops the game (abandonUserGame). It is never simmed from where you stopped (O7); Sim
+   * plays it from kickoff with the rest of the week (Decision 14).
+   */
+  private quitFranchiseGame(): void {
+    const play = this.franchisePlay();
+    if (play === null || !play.resume || play.starting) return;
+    if (!play.quitArmed) {
+      play.quitArmed = true;
+      this.status = QUIT_GAME_ASK;
+      this.render();
+      return;
+    }
+    play.quitArmed = false;
+    this.frSend({ op: "abandonUserGame" }, "gameAbandon");
+  }
+
+  /** The game screens close (franchise): back to menu mode with no game. */
+  private closeFranchiseGame(): void {
+    this.dropMarkCard();
+    this.intro?.skip();
+    this.animator.stop();
+    this.animating = false;
+    this.autoAdvancing = false;
+    this.game = null;
+    this.matchup = null;
+  }
+
+  /** The Esc menu's Quit to the hub: the game stays in progress and saved; the hub offers Resume the game (O7). */
+  private leaveFranchiseGame(): void {
+    this.closeFranchiseGame();
+    this.openHub();
+    this.root.live.textContent = "Franchise. Your game is saved; Resume the game picks it up.";
+  }
+
+  /** Final's Continue: the week continues (F11 opens with your game final and the rest simulating) once the season's replies are in. */
+  private finalContinue(): void {
+    const s = this.fr.season;
+    const play = s?.play ?? null;
+    if (s === null || s === undefined || play === null) return;
+    this.closeFranchiseGame();
+    this.openHub();
+    s.afterGame = play.game.id;
+  }
+
+  /**
+   * After Final's Continue, with the season's replies in: F11 for this game's week or round (your
+   * game final, the rest simulating); if the week or round already closed with it, the champion
+   * after the title game, else the hub.
+   */
+  private afterGame(): void {
+    const s = this.fr.season;
+    const id = s?.afterGame ?? null;
+    if (s === null || s === undefined || id === null || s.view === null) return;
+    s.afterGame = null;
+    if (weekGames(s.view).some((g) => g.id === id)) return this.startWeek();
+    this.weekContinue();
   }
 
   private openChampion(): void {
@@ -2377,6 +2596,16 @@ export class App {
         this.frSend({ op: "save" }, "seasonExitSave");
         return true;
       case "hubPlay":
+        this.openPregame();
+        return true;
+      case "frQuitGame":
+        this.quitFranchiseGame();
+        return true;
+      case "frQuit":
+        this.leaveFranchiseGame();
+        return true;
+      case "frFinalContinue":
+        this.finalContinue();
         return true;
       case "hubSim":
         this.startWeek();
@@ -2510,10 +2739,10 @@ export class App {
 
   // ------------------------------------------------------------ the game loop on this side
 
-  private async onStep(m: Extract<FromWorker, { t: "step" }>): Promise<void> {
+  private async onStep(m: StepIn): Promise<void> {
     const fresh = this.game === null || m.resumed || this.game.matchup.seed !== m.matchup.seed;
     if (fresh) {
-      this.game = { matchup: m.matchup, human: m.human, state: m.state, request: null, menu: null, events: [], lastPlay: null, result: "", cardResult: "", before: [], autoChain: [], calls: "", eventLines: [], why: null, save: null, framePossession: null, shownPending: null, requestAt: 0, runoffShown: 0, lastSame: false, drive: null };
+      this.game = { matchup: m.matchup, ...(m.franchise === undefined ? {} : { franchise: m.franchise }), human: m.human, state: m.state, request: null, menu: null, events: [], lastPlay: null, result: "", cardResult: "", before: [], autoChain: [], calls: "", eventLines: [], why: null, save: null, framePossession: null, shownPending: null, requestAt: 0, runoffShown: 0, lastSame: false, drive: null };
       this.flights.clear();
       // The scrub bar: no last play until this game's first (scrub spec, States).
       this.animator.clearRecord?.();
@@ -2536,7 +2765,8 @@ export class App {
     const g = this.game as GameView;
     const before = g.state;
     g.save = m.save;
-    this.persist(m.save);
+    // A franchise game is kept in the franchise's own record (saved after every answer), not the quick-play save.
+    if (m.save !== null) this.persist(m.save);
     if (m.resumed) {
       g.events = [...m.events];
       g.state = m.state;
@@ -2634,7 +2864,7 @@ export class App {
       this.autoAdvancing = true;
       g.menu = null;
       bumpLog((l) => (l.autoAdvanced = (l.autoAdvanced ?? 0) + 1));
-      this.client.send({ t: "answer", answer: auto });
+      this.sendAnswer(g, auto);
       this.render();
       return;
     }
@@ -3152,7 +3382,7 @@ export class App {
           bumpLog((l) => l.deadBallSeconds.push(Math.round(secs * 10) / 10));
         }
         g.menu = null;
-        this.client.send({ t: "answer", answer: effect.answer });
+        this.sendAnswer(g, effect.answer);
         break;
       }
       case "none":
@@ -3164,7 +3394,7 @@ export class App {
   /** Asks the worker for the box score, tagged with the game and its event count now (S2, R1). */
   private requestBox(): void {
     const g = this.game;
-    this.client.send(g === null ? { t: "box" } : { t: "box", tag: { seed: g.matchup.seed, events: g.events.length } });
+    this.client.send(g === null ? { t: "box" } : { t: "box", tag: { seed: g.matchup.seed, events: g.events.length }, ...(g.franchise === undefined ? {} : { franchise: true }) });
   }
 
   private openOverlay(o: Overlay): void {
@@ -3214,6 +3444,11 @@ export class App {
     switch (a) {
       case "back":
         if (top.id === "saveError") this.stack = [{ id: "title" }];
+        // F13: Esc from a franchise Pregame returns to the hub; nothing was started.
+        if (top.id === "pregame" && this.fr.season !== null && this.fr.season.play !== null) {
+          this.fr.season.play = null;
+          this.matchup = null;
+        }
         this.back();
         return;
       case "newGame":
@@ -3299,6 +3534,7 @@ export class App {
         }
         return;
       case "start":
+        if (this.franchisePlay() !== null) return this.startFranchiseGame();
         this.client.send({ t: "newGame", leagueSeed: this.leagueSeed, seed: this.seed, human: this.human });
         return;
       case "swap":
@@ -3325,6 +3561,9 @@ export class App {
       case "yourRoster":
       case "theirRoster": {
         const team = a === "yourRoster" ? this.human : other(this.human);
+        // F13: Pregame in a franchise opens the franchise roster (F9, reached from Pregame), whose cards show no ranks (Decision 13).
+        const play = this.franchisePlay();
+        if (play !== null) return this.openRoster(play.game[team]);
         this.openOverlay({ id: "roster", team, unit: "Offense", sel: 0 });
         return;
       }
@@ -3874,8 +4113,12 @@ export class App {
     switch (top.id) {
       case "title":
         return titleScreen({ hasSave: this.hasSave, storage: this.storage, checking: this.checking, ...this.continueNote(), franchise: this.franchiseRow() });
-      case "pregame":
-        return pregameScreen();
+      case "pregame": {
+        const play = this.franchisePlay();
+        if (play === null) return pregameScreen();
+        const note = play.resume ? this.resumeNote() : undefined;
+        return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, ...(note === undefined ? {} : { resumeNote: note }) });
+      }
       case "roster":
         return rosterScreen({ team: this.teamOf(top.team)?.name ?? "", unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
       case "card":
@@ -3883,7 +4126,7 @@ export class App {
       case "ratingDetail":
         return ratingDetailScreen();
       case "pause":
-        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, speed: this.settings.speed, ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }) });
+        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, speed: this.settings.speed, ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
       case "settings":
         return settingsScreen({ ...this.settings, systemReduced: this.reducedQuery.matches });
       case "controls":
@@ -3897,7 +4140,7 @@ export class App {
       case "halftime":
         return halftimeScreen();
       case "end":
-        return endScreen();
+        return endScreen(this.game?.franchise === undefined ? {} : { franchise: true });
       case "saveError":
         return saveErrorScreen(top.reason);
       case "simError":
@@ -6280,7 +6523,7 @@ export class App {
   /** pregame.faceoff (DESIGN.md Prime Time): the face-off band, then the tale of the tape by unit. */
   private pregameBody(): HTMLElement[] {
     const m = this.matchup;
-    if (m === null) return [h("p", { class: "soft" }, "Drawing a matchup...")];
+    if (m === null) return [h("p", { class: "soft" }, this.franchisePlay() === null ? "Drawing a matchup..." : "Loading the teams...")];
     const teams = this.faceoffTeams(m);
     const rows = UNITS.map((u) => ({ label: u, away: this.unitAverage(m.away.pool, u), home: this.unitAverage(m.home.pool, u) }));
     return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill })];
@@ -6419,7 +6662,7 @@ export class App {
       this.topPlayers(3),
       h("h3", {}, "Standout plays"),
       standouts.length === 0 ? h("p", { class: "soft" }, "None this game.") : h("div", {}, ...standouts.map((e) => h("p", {}, resultLine(e, this.textCtx(g))))),
-      h("p", { class: "soft mono" }, `Seed ${t.seed}, league seed ${t.leagueSeed}.`),
+      h("p", { class: "soft mono" }, g.franchise === undefined ? `Seed ${t.seed}, league seed ${t.leagueSeed}.` : franchiseGameSeedLine(t.seed, t.leagueSeed)),
     ];
   }
 

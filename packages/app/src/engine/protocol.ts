@@ -113,7 +113,11 @@ export type ToWorker =
   | { readonly t: "peekSave"; readonly save: unknown }
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
-  | { readonly t: "box"; readonly tag?: BoxTag }
+  /**
+   * `franchise`: the franchise user game's box score (F13), the one in progress or the one just
+   * finished, from the FranchiseSession; absent: quick play's game.
+   */
+  | { readonly t: "box"; readonly tag?: BoxTag; readonly franchise?: boolean }
   | { readonly t: "ranks"; readonly playerId: string; readonly leagueSeed: number }
   /** Franchise mode (M4 milestone H): one request, answered with one `franchise` reply. */
   /**
@@ -262,6 +266,10 @@ export type FranchiseReply =
       readonly resumed: boolean;
       readonly restarted: boolean;
       readonly result: SeasonResult | null;
+      /** F13: the game's seed (the franchise's gameSeed), logged with the game as quick play's is. */
+      readonly seed?: number;
+      /** F13: the drive in progress, as quick play's `step` carries it (session.ts openDrive). */
+      readonly drive?: OpenDrive | null;
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */

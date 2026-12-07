@@ -97,7 +97,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "init":
       return true;
     case "box":
-      return v["tag"] === undefined || isTag(v["tag"]);
+      return (v["tag"] === undefined || isTag(v["tag"])) && (v["franchise"] === undefined || isBool(v["franchise"]));
     case "matchup":
     case "rematch":
       return isInt(v["leagueSeed"]) && isInt(v["seed"]);

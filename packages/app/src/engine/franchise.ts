@@ -21,6 +21,7 @@ import {
   autoPick,
   autoPickPreview,
   beginUserGame,
+  boxScore,
   bracket,
   completeCurrentUserGame,
   createFranchiseSave,
@@ -34,6 +35,7 @@ import {
   openRound,
   openWeek,
   picksForSlot,
+  playerBoxScore,
   proposeTrade,
   recordUserGameLog,
   replaySession,
@@ -56,7 +58,8 @@ import {
   type SimRun,
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
-import type { FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
+import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
+import { openDrive } from "./session";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
 export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
@@ -79,6 +82,11 @@ export class FranchiseSession {
   /** The id of the request being handled, echoed on its reply (protocol ToWorker franchise). */
   private replyId: number | undefined = undefined;
   private game: UserGame | null = null;
+  /**
+   * F13: the user's game the box score reads: the one in progress, or the one just handed in (the
+   * Final screen's box score). Dropped when another franchise opens.
+   */
+  private boxGame: UserGame | null = null;
 
   constructor(
     private readonly p: PreparedFranchise,
@@ -167,6 +175,8 @@ export class FranchiseSession {
       const r = decisionRequestSchema.safeParse(req);
       if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
     }
+    this.boxGame = g;
+    const drive = req === null ? null : openDrive(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
     let result = null;
     if (req === null) {
       const done = completeCurrentUserGame(this.state as FranchiseState, data, sessionRecord(g.session, g.cur.setup, g.cur.kit));
@@ -189,7 +199,21 @@ export class FranchiseSession {
       resumed,
       restarted,
       result,
+      seed: g.cur.setup.seed,
+      drive,
     });
+  }
+
+  /**
+   * F13: the box score of the user's game, in progress or just finished, as quick play's `box` reply
+   * (session.ts); nothing without one. `tag` is echoed (R1).
+   */
+  box(tag?: BoxTag): void {
+    const g = this.boxGame;
+    if (!this.p.ok || g === null || g.session.run === null) return;
+    const record = sessionRecord(g.session, g.cur.setup, g.cur.kit);
+    const rules = this.p.data.game.engine.rules;
+    this.send({ t: "box", box: boxScore(record, rules), players: playerBoxScore(record, rules), ...(tag === undefined ? {} : { tag }) });
   }
 
   handle(req: FranchiseRequest, id?: number): void {
@@ -230,6 +254,7 @@ export class FranchiseSession {
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
         this.game = null;
+        this.boxGame = null;
         return this.reply({ op: "opened", seed: r.value.seed, userTeam: r.value.settings.userTeam, phase: r.value.phase, userGame: "none", warnings: [] });
       }
       case "load": {
@@ -239,6 +264,7 @@ export class FranchiseSession {
         if (!r.ok) return this.reply({ op: "loadError", reason: "damaged", message: describe(r.error), error: r.error });
         this.state = r.value.state;
         this.game = null;
+        this.boxGame = null;
         const s = r.value.state;
         return this.reply({ op: "opened", seed: s.seed, userTeam: s.settings.userTeam, phase: s.phase, userGame: r.value.userGame, warnings: r.value.warnings });
       }

@@ -291,8 +291,10 @@ describe("the App: recap, hub, week results, league, champion", () => {
     const rows = a.model().rows;
     expect(rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Franchise menu"]);
     expect(rows[1]?.on).toBe(true);
-    // The hub opens on its first row that is on.
-    expect(a.hh.app["highlight"]).toBe(1);
+    // F13 built: Play this game is on in week 1, and the hub opens on its first row that is on.
+    expect(rows[0]?.on).toBe(true);
+    expect(a.hh.app["highlight"]).toBe(rows.findIndex((r) => r.on));
+    expect(a.hh.app["highlight"]).toBe(0);
     const text = a.frameText();
     expect(text).toMatch(/Week 1 of 18/);
     expect(text).toMatch(/If the season ended today: /);

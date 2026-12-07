@@ -405,7 +405,46 @@ export function franchiseBoxScreen(): ScreenModel {
   return { id: "franchiseBox", title: "Box score", rows: [row("Esc", "Back", "back")] };
 }
 
-export function pregameScreen(): ScreenModel {
+/** F13: Pregame in a franchise: a game to start, or the one in progress to resume. */
+export interface FranchisePregame {
+  /** A game is in progress (SeasonView.inProgress): Start resumes it and Quit this game is offered. */
+  readonly resume: boolean;
+  /** Both rosters have arrived (teamSummary): Start waits for them (the rosters open F9, which loads its own). */
+  readonly ready: boolean;
+  /** startUserGame was sent and hasn't answered. */
+  readonly starting?: boolean;
+  /** The resume row's note, from the peek (W4). */
+  readonly resumeNote?: string;
+}
+
+/**
+ * The words for quitting a franchise game in progress (Decision 14, O7): it isn't simmed from where
+ * you stopped; it is dropped, and Sim plays it from kickoff with the rest of the week.
+ */
+export const QUIT_GAME_NOTE = "Sim then plays it from kickoff";
+export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, and Sim plays the game from kickoff with the rest of the week. Press 4 again to quit.";
+
+/**
+ * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
+ * (F13): 1 Start (Resume with a game in progress), 2 Your roster, 3 Their roster, Esc Back; with a game
+ * in progress also 4 Quit this game (abandonUserGame). No Coach the other team or New matchup.
+ */
+export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
+  if (franchise !== undefined) {
+    const f = franchise;
+    const start = f.starting === true ? { on: false, reason: "starting the game" } : !f.ready ? { on: false, reason: "loading the teams" } : f.resume && f.resumeNote !== undefined && f.resumeNote !== "" ? { note: f.resumeNote } : {};
+    return {
+      id: "pregame",
+      title: "Pregame",
+      rows: [
+        row("1", f.resume ? "Resume the game" : "Start", "start", start),
+        row("2", "Your roster", "yourRoster"),
+        row("3", "Their roster", "theirRoster"),
+        ...(f.resume ? [row("4", "Quit this game", "frQuitGame", f.starting === true ? { on: false, reason: "starting the game" } : { note: QUIT_GAME_NOTE })] : []),
+        row("Esc", "Back", "back"),
+      ],
+    };
+  }
   return {
     id: "pregame",
     title: "Pregame",
@@ -453,7 +492,9 @@ export function halftimeScreen(): ScreenModel {
   return { id: "halftime", title: "Halftime", rows: [row("1", "Continue", "continue"), row("2", "Box score", "box"), row("Esc", "Menu", "pause")] };
 }
 
-export function endScreen(): ScreenModel {
+/** The Final screen. In a franchise (F13): Box score and Continue (to the rest of the week, F11); no Rematch, New matchup or Esc. */
+export function endScreen(o: { readonly franchise?: boolean } = {}): ScreenModel {
+  if (o.franchise === true) return { id: "end", title: "Final", rows: [row("1", "Box score", "box"), row("2", "Continue", "frFinalContinue")] };
   return { id: "end", title: "Final", rows: [row("1", "Box score", "box"), row("2", "Rematch", "rematch"), row("3", "New matchup", "newMatchup"), row("Esc", "Main menu", "title")] };
 }
 
@@ -476,11 +517,21 @@ export function seedLine(seed: number, leagueSeed: number): string {
   return `Seed ${seed}, league seed ${leagueSeed}.`;
 }
 
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: SpeedSetting; readonly seed?: number; readonly leagueSeed?: number }): ScreenModel {
+/** F13: a franchise game's seeds in the Esc menu: the game's own seed, then the franchise's ("Seed", as C6). */
+export function franchiseGameSeedLine(seed: number, franchiseSeed: number): string {
+  return `Game seed ${seed}, franchise seed ${franchiseSeed}.`;
+}
+
+/**
+ * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
+ * (resumed, never re-rolled, O7) and the hub offers Resume the game.
+ */
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: SpeedSetting; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean }): ScreenModel {
+  const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
     title: "Paused",
-    ...(o.seed === undefined || o.leagueSeed === undefined ? {} : { lines: [seedLine(o.seed, o.leagueSeed)] }),
+    ...(seeds === null ? {} : { lines: [seeds] }),
     rows: [
       row("1", "Resume", "resume"),
       o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
@@ -488,7 +539,7 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: Spee
       row("4", "Animation speed", "speed", { note: o.speed }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),
-      row("7", "Quit to main menu", "quit", { note: "save kept" }),
+      o.franchise === true ? row("7", "Quit to the hub", "frQuit", { note: "your game is kept to resume" }) : row("7", "Quit to main menu", "quit", { note: "save kept" }),
     ],
   };
 }

@@ -4,8 +4,8 @@
 // standings table: the core sends those (SeasonView, Standings, Bracket); this file only picks and
 // words them.
 
-import type { Bracket, BracketGame, BracketRound, FranchiseTeam, SeasonResult, StoredTeamBox, Standings, TeamId, TeamStanding, TeamSummary, WinLossTie } from "@clipboard-football/shared";
-import type { FranchiseGamePeek, LeagueFacts, SeasonView } from "../engine/protocol";
+import type { Bracket, BracketGame, BracketRound, FranchiseTeam, Position, SeasonResult, StoredTeamBox, Standings, TeamId, TeamStanding, TeamSummary, WinLossTie } from "@clipboard-football/shared";
+import type { FranchiseGamePeek, LeagueFacts, Matchup, SeasonView, TeamSummary as GameTeam } from "../engine/protocol";
 import { conferenceName, ordinal, recordText } from "./franchiseMenu";
 import { clockText, periodText } from "./text";
 
@@ -467,4 +467,32 @@ export function championLine(bracket: Bracket, nick: (id: TeamId) => string): st
   const g = bracket.rounds.at(-1)?.games[0];
   if (g === undefined || g.result === null || g.home === null || g.away === null) return null;
   return `${scoreLine({ home: g.home.teamId, away: g.away.teamId, score: g.result.score }, nick)}${g.result.overtime ? " (OT)" : ""}`;
+}
+
+// ---------------------------------------------------------------- F13 Pregame and Final in a franchise
+
+/** Position order for a franchise roster handed to the game screens (the sim's POSITIONS, as teamPool orders it). */
+const POSITION_ORDER: readonly Position[] = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"];
+
+/**
+ * F13: a franchise team as the game screens read a matchup's team (protocol TeamSummary): its color
+ * slot (teamSlot), its names, and its roster from the `teamSummary` reply in depth order, so the
+ * marks, the player cards and the rosters show the franchise's players. Words and numbers only: the
+ * worker plays the game from its own copy of the rosters.
+ */
+export function franchiseGameTeam(id: TeamId, team: Pick<FranchiseTeam, "place" | "nickname"> | undefined, summary: TeamSummary, slot: number): GameTeam {
+  const place = team?.place ?? id;
+  const nickname = team?.nickname ?? id;
+  const name = `${place} ${nickname}`;
+  // Player schema version 2 (shared PLAYER_SCHEMA_VERSION): every rostered player has his number once the draft ends.
+  const players = POSITION_ORDER.flatMap((pos) => summary.positions[pos]?.players ?? []).map((p) => ({ schemaVersion: 2, id: p.id, name: p.name, position: p.position, number: p.number ?? 0, ratings: p.ratings, skills: p.skills }));
+  return { index: slot, name, place, nickname, pool: { schemaVersion: 2, name, players } };
+}
+
+/**
+ * F13: the matchup the game screens show for a franchise game. `seed` is the game's seed once the
+ * worker has sent it (0 before Start); `leagueSeed` is the franchise's seed.
+ */
+export function franchiseMatchup(o: { readonly seed: number; readonly franchiseSeed: number; readonly playoffs: boolean; readonly home: GameTeam; readonly away: GameTeam }): Matchup {
+  return { leagueSeed: o.franchiseSeed, seed: o.seed, gameType: o.playoffs ? "postseason" : "regularSeason", home: o.home, away: o.away };
 }
