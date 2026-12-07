@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradePreview } from "@clipboard-football/shared";
 import type { BoxScore, TeamBox } from "@clipboard-football/sim";
 import type { SaveData } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -75,7 +75,10 @@ import {
   settingsScreen,
   simErrorScreen,
   titleScreen,
+  tradePartnerScreen,
+  tradeScreen,
   type BoxTab,
+  type HubTrades,
   type ScreenModel,
   type ScreenRow,
   type Unit,
@@ -95,6 +98,7 @@ import {
   writeSave,
   type FranchiseRecord,
   type Settings,
+  type TradeLogEntry,
 } from "./storage";
 import {
   divisionGroups,
@@ -195,6 +199,34 @@ import {
   type TeamsSort,
   type WeekGame,
 } from "./season";
+import {
+  PROPOSABLE,
+  TRADE_UNIT_WORD,
+  TRADE_UNITS,
+  afterLine,
+  afterParts,
+  answerLines,
+  answerOff,
+  appFault,
+  changePartner,
+  emptyOffer,
+  keepOnRoster,
+  meterValues,
+  offerEmpty,
+  offerPositions,
+  playersById,
+  proposeOff,
+  toggleOffer,
+  tradeClosedReason,
+  tradeHeaderLine,
+  tradeLines,
+  tradeOffer,
+  tradeOpenNote,
+  type OfferDraft,
+  type TradeLine,
+  type TradeSide,
+} from "./trade";
+import { offerSide, partnerLine, tradeTable, valueMeter } from "./tradeDom";
 import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
@@ -237,7 +269,7 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
 import { faceoffBand, fitFaceoffNames, lineScoreTable, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
@@ -297,7 +329,34 @@ type Overlay =
   | { readonly id: "league"; tab: number; readonly views: number[]; sel: number; week: number }
   | { readonly id: "weekResults"; sel: number }
   | { readonly id: "champion" }
-  | { readonly id: "fBox"; readonly result: SeasonResult };
+  | { readonly id: "fBox"; readonly result: SeasonResult }
+  // Slice 4 (F10): the trade screen and its partner list over it.
+  | { readonly id: "trade"; readonly t: TradeFront }
+  | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront };
+
+/** F10 while the trade screen is open: the offer as built, both rosters and the worker's latest replies. */
+interface TradeFront {
+  offer: OfferDraft;
+  /** The focused roster: Enter, U and the highlight act on it. */
+  side: TradeSide;
+  /** Per side: the unit shown (TRADE_UNITS index), the highlighted line, the list's scroll. */
+  readonly unit: Record<TradeSide, number>;
+  readonly sel: Record<TradeSide, number>;
+  readonly scroll: Record<TradeSide, number>;
+  /** The teamSummary replies: each roster as it stands. */
+  user: FranchiseTeamSummary | null;
+  partner: FranchiseTeamSummary | null;
+  /** The evaluateTrade reply for the offer as it stands: undefined while asked, null with nothing to ask (or no answer). */
+  preview: TradePreview | null | undefined;
+  /** The request id of the evaluateTrade whose reply is current; older replies are dropped. */
+  previewId: number;
+  /** The answer after Propose: it replaces the after lines until the offer next changes. */
+  answer: { readonly answer: TradeAnswer; readonly partner: TeamId } | null;
+  /** proposeTrade is out: every key waits ("Waiting for the Comets..." after the client's slow mark). */
+  waiting: boolean;
+  /** FR18: the code of the no just given; what he does next is logged once. */
+  afterNo: string | null;
+}
 
 /** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS). */
 const LEAGUE_VIEWS: readonly (readonly string[])[] = [["Division", "Conference", "Playoff picture"], ["My team", "By week"], ["Bracket"], TEAMS_SORTS.map((s) => TEAMS_SORT_LABEL[s])];
@@ -431,7 +490,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1007,11 +1066,12 @@ export class App {
     return self.frState;
   }
 
-  /** Sends one franchise request and notes what its reply is for. */
-  private frSend(req: FranchiseRequest, intent: FrIntent): void {
+  /** Sends one franchise request and notes what its reply is for; returns the request's id. */
+  private frSend(req: FranchiseRequest, intent: FrIntent): number {
     const id = ++this.fr.lastId;
     this.fr.intents.set(id, intent);
     this.client.send({ t: "franchise", id, req });
+    return id;
   }
 
   /** Reads the stored franchise and asks the worker for its full status (F1); the short form shows meanwhile. */
@@ -1189,6 +1249,14 @@ export class App {
       case "gameAbandon":
       case "gameQuitSim":
         if (this.onGameReply(intent, res)) return;
+        break;
+      case "tradeUserSummary":
+      case "tradePartnerSummary":
+      case "tradeSummaries":
+      case "tradePreview":
+      case "tradePropose":
+      case "tradeSave":
+        if (this.onTradeReply(intent, res, id)) return;
         break;
       case undefined:
         break;
@@ -1991,9 +2059,17 @@ export class App {
   /** F7's model: Play (or Resume the game, with the peek's note) and Sim worded by state. */
   private hubModel(): ScreenModel {
     const st = this.hubNow();
-    if (st === null) return hubScreen({ state: "loading", playoffs: false });
+    if (st === null) return hubScreen({ state: "loading", playoffs: false, trades: this.hubTrades() });
     const note = this.resumeNote();
-    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }) });
+    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), trades: this.hubTrades() });
+  }
+
+  /** F7's Trades row (slice 4): open until the deadline (W1), else off with the reason for `tradeClosed` (FR21). */
+  private hubTrades(): HubTrades {
+    const v = this.fr.season?.view ?? null;
+    if (v === null) return { open: false, reason: "loading the season" };
+    const reason = tradeClosedReason(v.tradeClosed, v.phase, v.afterWeek);
+    return reason === null ? { open: true, note: tradeOpenNote(v.afterWeek) } : { open: false, reason };
   }
 
   /** W4's note for the game in progress ("Comets 7, Herons 10, 2nd 14:53"); none while the peek is out or null. */
@@ -2604,6 +2680,8 @@ export class App {
     const top = this.top();
     if (top?.id === "league") return this.leagueKey(e, top);
     if (top?.id === "weekResults") return this.weekKey(e, top);
+    if (top?.id === "trade") return this.tradeKey(e, top.t);
+    if (top?.id === "tradePartner") return this.tradePartnerKey(e, top);
     return false;
   }
 
@@ -2679,9 +2757,460 @@ export class App {
       case "championBracket":
         this.openLeague(2);
         return true;
+      case "hubTrades":
+        this.openTrade();
+        return true;
+      default:
+        return this.tradeAct(top, a);
+    }
+  }
+
+  // ---------------------------------------------------------------- slice 4: F10 trade
+
+  /** F10 from the hub's Trades row: the screen with no partner, so the partner list opens over it first. */
+  private openTrade(): void {
+    const me = this.userTeamId();
+    const s = this.fr.season;
+    if (me === null || s === null) return;
+    const t: TradeFront = { offer: emptyOffer(null), side: "user", unit: { user: 0, partner: 0 }, sel: { user: 0, partner: 0 }, scroll: { user: 0, partner: 0 }, user: null, partner: null, preview: null, previewId: 0, answer: null, waiting: false, afterNo: null };
+    this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
+    // The partner list's averages: the league's summaries as they stand (an accepted trade asks again).
+    this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
+    this.tradeLog({ event: "open" });
+    this.openOverlay({ id: "trade", t });
+    this.openOverlay({ id: "tradePartner", sel: 0, t });
+  }
+
+  /** FR18's trade log: one entry, stamped with the franchise's seed and where the season stands. */
+  private tradeLog(e: Omit<TradeLogEntry, "at" | "seed" | "phase" | "week">): void {
+    const v = this.fr.season?.view ?? null;
+    const entry: TradeLogEntry = { at: new Date().toISOString(), seed: this.fr.stored?.seed ?? null, phase: v?.phase ?? null, week: v?.openWeek ?? null, ...e };
+    bumpLog((l) => (l.trades ??= []).push(entry));
+  }
+
+  /** FR18: after a no, the first thing he does next (changes the offer, changes partner, proposes again, leaves), once. */
+  private tradeAfterNo(t: TradeFront, next: NonNullable<TradeLogEntry["next"]>): void {
+    if (t.afterNo === null) return;
+    this.tradeLog({ event: "afterNo", answer: t.afterNo, next });
+    t.afterNo = null;
+  }
+
+  /** FR18: Trades on the hub, or Propose on the trade screen, pressed while trading is closed. */
+  private noteClosedPress(top: Overlay, key: string): void {
+    const v = this.fr.season?.view ?? null;
+    if (v === null) return;
+    const reason = tradeClosedReason(v.tradeClosed, v.phase, v.afterWeek);
+    if (reason === null) return;
+    if ((top.id === "hub" && key === "5") || (top.id === "trade" && key === "Space")) this.tradeLog({ event: "closed", reason: `${top.id === "hub" ? "Trades" : "Propose"}: ${reason}` });
+  }
+
+  /** The partner list's order: every other team, by team average (F8 Teams' default), from the league's summaries. */
+  private partnerOrder(): FranchiseTeamSummary[] {
+    const s = this.fr.season;
+    const me = this.userTeamId();
+    if (s === null || s.summaries === null) return [];
+    return teamsOrder(s.summaries.filter((x) => x.teamId !== me), s.standings, s.teams, "team");
+  }
+
+  /** The lines a side shows now: its unit's players in depth order, those in the offer marked. */
+  private tradeSideLines(t: TradeFront, side: TradeSide): TradeLine[] {
+    return tradeLines(side === "user" ? t.user : t.partner, this.fr.league, t.unit[side], side === "user" ? t.offer.give : t.offer.get);
+  }
+
+  /** Why Propose is off now (trade.ts proposeOff), or null. */
+  private tradeProposeOff(t: TradeFront): string | null {
+    const v = this.fr.season?.view ?? null;
+    const me = this.userTeamId() ?? "";
+    const closed = v === null ? "loading the season" : tradeClosedReason(v.tradeClosed, v.phase, v.afterWeek);
+    return proposeOff({ offer: t.offer, closed, preview: t.preview, userTeam: me, nick: (id) => this.seasonNick(id), rounds: this.fr.league?.rounds ?? 0 });
+  }
+
+  private tradeModel(t: TradeFront): ScreenModel {
+    const unit = TRADE_UNIT_WORD[TRADE_UNITS[t.unit[t.side]] ?? "offense"];
+    const lines = this.tradeSideLines(t, t.side);
+    const roster = t.side === "user" ? t.user : t.partner;
+    const toggleOff = t.offer.partner === null && t.side === "partner" ? "choose a team to trade with" : roster === null ? "loading the roster" : lines.length === 0 ? "no players in this unit" : null;
+    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: this.tradeProposeOff(t), toggleOff });
+  }
+
+  /** Asks evaluateTrade for the offer as it stands (F10: after each change); nothing to ask with no partner or an empty offer. */
+  private requestPreview(t: TradeFront): void {
+    const offer = tradeOffer(t.offer);
+    if (offer === null || offerEmpty(t.offer)) {
+      t.preview = null;
+      t.previewId = 0;
+      return;
+    }
+    t.preview = undefined;
+    t.previewId = this.frSend({ op: "evaluateTrade", offer }, "tradePreview");
+  }
+
+  /** A new partner from the list: his side of the offer clears (and the status line says so), his roster is asked for. */
+  private choosePartner(t: TradeFront, teamId: TeamId): void {
+    const was = t.offer.partner;
+    const c = changePartner(t.offer, teamId, this.seasonNick(teamId));
+    if (was !== teamId) {
+      if (was !== null) this.tradeAfterNo(t, "partner");
+      t.offer = c.offer;
+      t.partner = null;
+      t.sel.partner = 0;
+      t.scroll.partner = 0;
+      t.answer = null;
+      this.frSend({ op: "teamSummary", teamId }, "tradePartnerSummary");
+      this.requestPreview(t);
+    }
+    // Back to the trade screen (the list closes).
+    if (this.top()?.id === "tradePartner") this.back();
+    this.status = c.note ?? "";
+    this.renderStatus();
+  }
+
+  /** The trade screen's row actions (pickRow, legend buttons). True when handled. */
+  private tradeAct(top: Overlay, a: string): boolean {
+    if (top.id === "tradePartner") {
+      if (a !== "tradePartnerPick") return false;
+      const p = this.partnerOrder()[top.sel];
+      if (p !== undefined) this.choosePartner(top.t, p.teamId);
+      return true;
+    }
+    if (top.id !== "trade") return false;
+    const t = top.t;
+    switch (a) {
+      case "tradePartner": {
+        const sel = Math.max(0, this.partnerOrder().findIndex((x) => x.teamId === t.offer.partner));
+        this.openOverlay({ id: "tradePartner", sel, t });
+        return true;
+      }
+      case "tradeToggle": {
+        const line = this.tradeSideLines(t, t.side)[t.sel[t.side]];
+        if (line === undefined) return true;
+        const r = toggleOffer(t.offer, t.side, line.p.id, this.fr.league?.maxPerSide ?? 0);
+        if (r.offer !== t.offer) {
+          this.tradeAfterNo(t, "changed");
+          t.offer = r.offer;
+          t.answer = null;
+          this.requestPreview(t);
+        }
+        this.status = r.note ?? "";
+        this.render();
+        return true;
+      }
+      case "tradeSide":
+        t.side = t.side === "user" ? "partner" : "user";
+        this.revealPending = true;
+        this.render();
+        return true;
+      case "tradeUnit":
+        t.unit[t.side] = (t.unit[t.side] + 1) % TRADE_UNITS.length;
+        t.sel[t.side] = 0;
+        t.scroll[t.side] = 0;
+        this.render();
+        return true;
+      case "tradePropose": {
+        const offer = tradeOffer(t.offer);
+        if (t.waiting || offer === null || this.tradeProposeOff(t) !== null) return true;
+        this.tradeAfterNo(t, "proposedAgain");
+        t.waiting = true;
+        this.frSend({ op: "proposeTrade", offer }, "tradePropose");
+        this.render();
+        return true;
+      }
       default:
         return false;
     }
+  }
+
+  /** F10's keys beyond the generic ones (Space and Esc): the list, Enter, Tab and Left/Right, U, P. True when handled. */
+  private tradeKey(e: KeyboardEvent, t: TradeFront): boolean {
+    const k = e.key;
+    const done = (): boolean => {
+      e.preventDefault();
+      return true;
+    };
+    // Waiting for the answer: keys are ignored (F10 States).
+    if (t.waiting) return k === "Tab" ? false : done();
+    const n = this.tradeSideLines(t, t.side).length;
+    const sel = t.sel[t.side];
+    const to = k === "ArrowDown" ? sel + 1 : k === "ArrowUp" ? sel - 1 : k === "PageDown" ? sel + 10 : k === "PageUp" ? sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      t.sel[t.side] = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.status = "";
+      this.revealPending = true;
+      this.render();
+      return done();
+    }
+    if (k === "Tab") {
+      // Tab moves between the two rosters (your roster, their roster), then on to the legend; Shift+Tab back.
+      const at = document.activeElement;
+      const inLists = at === null || at === document.body || (at instanceof HTMLElement && at.closest(".trade-sheet") !== null);
+      if (!inLists || (e.shiftKey ? t.side === "user" : t.side === "partner")) return false;
+      this.pick("Tab");
+      return done();
+    }
+    if (e.repeat && k !== "ArrowLeft" && k !== "ArrowRight") return k === "Enter" || k === "u" || k === "U" || k === "p" || k === "P" ? done() : false;
+    if (k === "Enter") this.pick("Enter");
+    else if (k === "ArrowLeft" || k === "ArrowRight") this.pick("Tab");
+    else if (k === "u" || k === "U") this.pick("U");
+    else if (k === "p" || k === "P") this.pick("P");
+    else return false;
+    return done();
+  }
+
+  /** The partner list's keys: the list and Enter. True when handled. */
+  private tradePartnerKey(e: KeyboardEvent, top: Extract<Overlay, { id: "tradePartner" }>): boolean {
+    const k = e.key;
+    const n = this.partnerOrder().length;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.revealPending = true;
+      this.render();
+      e.preventDefault();
+      return true;
+    }
+    if (k === "Enter") {
+      if (!e.repeat) this.pick("Enter");
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  }
+
+  /** The trade screen's replies. True when the reply rendered itself. */
+  private onTradeReply(intent: FrIntent, res: FranchiseReply, id: number | undefined): boolean {
+    const top = this.stack.find((o): o is Extract<Overlay, { id: "trade" }> => o.id === "trade");
+    const t = top?.t ?? null;
+    const s = this.fr.season;
+    if (intent === "tradeSave") {
+      if (res.op === "saved") this.storeFranchise(res.save, () => "The trade is made, but it couldn't be saved in this browser window.");
+      else console.error(`Franchise save after a trade failed: ${JSON.stringify(res)}`);
+      return false;
+    }
+    if (intent === "tradeSummaries") {
+      if (res.op === "leagueSummaries" && s !== null) s.summaries = res.summaries;
+      return false;
+    }
+    if (t === null) return false;
+    const me = this.userTeamId();
+    switch (intent) {
+      case "tradeUserSummary":
+      case "tradePartnerSummary": {
+        if (res.op !== "teamSummary") {
+          console.error(`Franchise teamSummary for the trade failed: ${JSON.stringify(res)}`);
+          this.status = "Couldn't load the roster.";
+          return false;
+        }
+        if (res.summary.teamId === me) t.user = res.summary;
+        else if (res.summary.teamId === t.offer.partner) t.partner = res.summary;
+        else return false;
+        // A player in the offer who has left the roster comes out of it (F10 States).
+        const kept = keepOnRoster(t.offer, t.user, t.partner);
+        if (kept.gone.length > 0) {
+          t.offer = kept.offer;
+          this.status = `${kept.gone.length === 1 ? "A player is" : "Players are"} no longer on the roster: removed from the offer.`;
+          this.requestPreview(t);
+        }
+        return false;
+      }
+      case "tradePreview": {
+        if (id !== t.previewId) return false;
+        if (res.op !== "trade") {
+          console.error(`Franchise evaluateTrade failed: ${JSON.stringify(res)}`);
+          t.preview = null;
+          return false;
+        }
+        t.preview = res.preview;
+        const a = res.preview.answer;
+        if (appFault(a)) console.error(`Trade offer the screen should not build: ${JSON.stringify(a)}`);
+        // Not legal: the sentence in the status line too (F10 States).
+        const off = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0);
+        if (off !== null) this.status = off;
+        return false;
+      }
+      case "tradePropose": {
+        t.waiting = false;
+        const offer = t.offer;
+        if (res.op !== "tradeProposed") {
+          console.error(`Franchise proposeTrade failed: ${JSON.stringify(res)}`);
+          this.status = "No answer came back. Nothing changed. Try again.";
+          this.tradeLog({ event: "offer", ...(offer.partner === null ? {} : { partner: offer.partner }), give: offer.give.length, get: offer.get.length, answer: "noAnswer" });
+          return false;
+        }
+        const a = res.answer;
+        const partner = offer.partner ?? "";
+        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap };
+        this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: a.code, ...gaps });
+        const lines = answerLines(a, this.seasonNick(partner));
+        if (lines === null) {
+          // Closed or not legal between the preview and the press: the sentence, nothing changed.
+          this.status = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0) ?? "Nothing changed.";
+          return false;
+        }
+        t.answer = { answer: a, partner };
+        // Polite live region: both lines (Accessibility).
+        this.root.live.textContent = `${lines.result} ${lines.body}`;
+        if (a.code === "accepted") {
+          t.offer = emptyOffer(offer.partner);
+          t.side = "user";
+          t.preview = null;
+          t.previewId = 0;
+          if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
+          this.frSend({ op: "teamSummary", teamId: partner }, "tradePartnerSummary");
+          this.frSend({ op: "save" }, "tradeSave");
+          this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
+        } else if (PROPOSABLE.has(a.code)) t.afterNo = a.code;
+        return false;
+      }
+      default:
+        return false;
+    }
+  }
+
+  /** Before a rebuild: each roster list's scroll. */
+  private captureTradeScroll(): void {
+    const t = this.stack.find((o): o is Extract<Overlay, { id: "trade" }> => o.id === "trade")?.t;
+    if (t === undefined) return;
+    for (const side of ["user", "partner"] as const) {
+      const el = this.root.menu.querySelector<HTMLElement>(`.trade-scroll[data-side="${side}"]`);
+      if (el !== null) t.scroll[side] = el.scrollTop;
+    }
+  }
+
+  /** After a rebuild: each roster's scroll back, the focused side's highlighted line in view (clear of the table head). */
+  private placeTradeScroll(): void {
+    const top = this.top();
+    const t = top?.id === "trade" || top?.id === "tradePartner" ? top.t : undefined;
+    if (t !== undefined)
+      for (const side of ["user", "partner"] as const) {
+        const box = this.root.menu.querySelector<HTMLElement>(`.trade-scroll[data-side="${side}"]`);
+        if (box === null) continue;
+        box.scrollTop = t.scroll[side];
+        const row = top?.id === "trade" && side === t.side ? box.querySelector<HTMLElement>("tr.sel") : null;
+        if (row === null) continue;
+        const head = box.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
+        if (row.offsetTop - head < box.scrollTop) box.scrollTop = Math.max(0, row.offsetTop - head);
+        else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+        t.scroll[side] = box.scrollTop;
+      }
+    const list = top?.id === "tradePartner" ? this.root.menu.querySelector<HTMLElement>(".draft-overlay .compare-scroll") : null;
+    const line = list?.querySelector<HTMLElement>("tr.sel") ?? null;
+    if (list !== null && list !== undefined && line !== null) {
+      if (line.offsetTop < list.scrollTop) list.scrollTop = line.offsetTop;
+      else if (line.offsetTop + line.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = line.offsetTop + line.offsetHeight - list.clientHeight;
+    }
+  }
+
+  /** One roster or both at once: under TRADE_LAYOUT.oneRosterUnder px of frame, or at 150% text and up, one (F10 Responsive). */
+  private tradeOneRoster(): boolean {
+    const frame = Math.min(DASHBOARD.frameMax, window.innerWidth - DASHBOARD.gutter);
+    return frame < TRADE_LAYOUT.oneRosterUnder || this.settings.textSize >= 150;
+  }
+
+  /** F10. `live`: the trade screen is on top (else it is drawn inert under the partner list). */
+  private tradeFrame(t: TradeFront, live: boolean): HTMLElement {
+    const s = this.fr.season;
+    const v = s?.view ?? null;
+    const model = this.tradeModel(t);
+    const one = this.tradeOneRoster();
+    const frame = h("div", { class: `menu-frame dashboard trade-frame${one ? " one-roster" : ""}` });
+    const partnerId = t.offer.partner;
+    const pnick = partnerId === null ? "" : this.seasonNick(partnerId);
+    const team = partnerId === null ? undefined : this.seasonTeam(partnerId);
+    const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
+    frame.append(
+      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))),
+      partnerLine({ id: partnerId, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
+    );
+    const users = playersById(t.user);
+    const theirs = playersById(t.partner);
+    const give = t.offer.give.map((id) => users.get(id)).filter((p): p is PlayerView => p !== undefined);
+    const get = t.offer.get.map((id) => theirs.get(id)).filter((p): p is PlayerView => p !== undefined);
+    const offer = h("div", { class: "trade-offer" });
+    if (offerEmpty(t.offer)) offer.append(h("p", { class: "note trade-empty" }, "Add players from each roster."));
+    else {
+      const m = meterValues(t.preview);
+      offer.append(offerSide("You give", give, "give"), m === null ? h("div", { class: "trade-meter none", "aria-hidden": "true" }) : valueMeter(m, pnick), offerSide("You get", get, "get"));
+    }
+    const off = this.tradeProposeOff(t);
+    const notes = h("div", { class: "trade-notes" });
+    // Beside Propose: the note, or why it is off (the empty offer's sentence is already where the offer goes).
+    if (!offerEmpty(t.offer)) notes.append(h("p", { class: `note trade-propose${off === null ? "" : " off"}` }, off ?? "If they accept, the trade is made."));
+    // The answer replaces the after lines until the offer next changes (F10).
+    const lines = t.answer === null ? null : answerLines(t.answer.answer, this.seasonNick(t.answer.partner));
+    if (lines !== null) notes.append(h("p", { class: "trade-answer" }, lines.result), h("p", { class: "trade-answer-body" }, lines.body));
+    else {
+      const after = t.preview?.after ?? null;
+      if (after !== null && t.user !== null && t.partner !== null) {
+        const both = new Map([...users, ...theirs]);
+        const moved = offerPositions([...t.offer.give, ...t.offer.get], both, this.fr.league);
+        const you = afterLine("you", afterParts(t.user, after.user, moved));
+        const them = afterLine("they", afterParts(t.partner, after.partner, moved));
+        for (const l of [you, them]) if (l !== null) notes.append(h("p", { class: "note trade-after" }, l));
+      }
+    }
+    frame.append(offer, notes);
+    const sheet = h("section", { class: "sheet trade-sheet" });
+    const side = (which: TradeSide): HTMLElement => {
+      const summary = which === "user" ? t.user : t.partner;
+      const unit = TRADE_UNIT_WORD[TRADE_UNITS[t.unit[which]] ?? "offense"];
+      const name = which === "user" ? "Your roster" : partnerId === null ? "Their roster" : `${pnick} roster`;
+      const col = h("div", { class: `trade-side${which === t.side ? " focused" : ""}` }, h("p", { class: "section-label" }, `${name}: ${unit}`));
+      const lines = this.tradeSideLines(t, which);
+      if (which === "partner" && partnerId === null) col.append(h("p", { class: "soft" }, "Choose a team to trade with: P."));
+      else if (summary === null) col.append(h("p", { class: "soft" }, "Loading the roster..."));
+      else if (lines.length === 0) col.append(h("p", { class: "soft" }, "No players in this unit."));
+      else
+        col.append(
+          h(
+            "div",
+            { class: "trade-scroll", "data-side": which },
+            tradeTable(lines, {
+              side: which,
+              sel: live && which === t.side ? t.sel[which] : -1,
+              label: `${name}, ${unit}`,
+              onRow: (i) => {
+                if (t.waiting) return;
+                t.side = which;
+                t.sel[which] = i;
+                this.pick("Enter");
+              },
+            }),
+          ),
+        );
+      return col;
+    };
+    if (one) sheet.append(side(t.side));
+    else sheet.append(side("user"), side("partner"));
+    const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
+    legend.append(h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. Your side is shown for comparison; their side is what they decide on."));
+    frame.append(sheet, h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
+    if (!live) return inertBelow(frame);
+    return frame;
+  }
+
+  /** F10's partner list: the Teams table (record, team and unit averages; no Needs, C12) over the trade screen. */
+  private tradePartnerFrame(top: Extract<Overlay, { id: "tradePartner" }>): HTMLElement {
+    const below = this.tradeFrame(top.t, false);
+    const model = this.screenModel() as ScreenModel;
+    const s = this.fr.season;
+    const order = this.partnerOrder();
+    const panel = h("section", { class: "draft-overlay-panel partner-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title }, h("h2", { class: "menu-title" }, model.title));
+    if (order.length === 0) panel.append(h("p", { class: "soft" }, "Working..."));
+    else {
+      panel.append(h("p", { class: "note" }, "Averages are of each team's projected starters."));
+      const table = teamsTable(order, s?.standings ?? null, {
+        sel: top.sel,
+        userTeam: this.userTeamId() ?? "",
+        nick: (id) => this.seasonNick(id),
+        onRow: (i) => {
+          top.sel = i;
+          this.pick("Enter");
+        },
+      });
+      panel.append(h("div", { class: "compare-scroll" }, table));
+    }
+    panel.append(h("p", { class: "status", role: "status" }), this.keyLegend(model, "Trade with keys"));
+    return h("div", { class: "draft-stack" }, below, h("div", { class: "draft-overlay" }, panel));
   }
 
   private showSimError(info: SimErrorInfo): void {
@@ -3367,6 +3896,7 @@ export class App {
     if (picked.t === "none") return;
     this.status = "";
     if (picked.t === "reason") {
+      this.noteClosedPress(top, key);
       this.status = picked.text;
       this.renderStatus();
       return;
@@ -3478,6 +4008,9 @@ export class App {
     switch (a) {
       case "back":
         if (top.id === "saveError") this.stack = [{ id: "title" }];
+        // F10: the partner list closed with no partner chosen leaves the trade screen too; leaving after a no is logged (FR18).
+        if (top.id === "tradePartner" && top.t.offer.partner === null) this.stack.pop();
+        if (top.id === "trade" || (top.id === "tradePartner" && top.t.offer.partner === null)) this.tradeAfterNo(top.t, "left");
         // F13: Esc from a franchise Pregame returns to the hub; nothing was started.
         if (top.id === "pregame" && this.fr.season !== null && this.fr.season.play !== null) {
           this.fr.season.play = null;
@@ -4260,6 +4793,10 @@ export class App {
         return championScreen();
       case "fBox":
         return franchiseBoxScreen();
+      case "trade":
+        return this.tradeModel(top.t);
+      case "tradePartner":
+        return tradePartnerScreen({ empty: this.partnerOrder().length === 0 });
       case "game":
         return null;
     }
@@ -4348,6 +4885,7 @@ export class App {
     const menu = this.root.menu;
     this.captureHighlight();
     this.captureRoomScroll();
+    this.captureTradeScroll();
     // A legend key the keyboard reached keeps focus through the rebuild on the same screen.
     const was = document.activeElement;
     const same = this.menuShown !== null && this.menuShown.top === top;
@@ -4363,6 +4901,7 @@ export class App {
     this.renderStatus();
     this.drawMenuArt();
     this.placeRoomScroll();
+    this.placeTradeScroll();
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     drawBracketLinks(menu);
@@ -4519,6 +5058,10 @@ export class App {
         return this.championFrame();
       case "fBox":
         return this.boxFrame(top);
+      case "trade":
+        return this.tradeFrame(top.t, true);
+      case "tradePartner":
+        return this.tradePartnerFrame(top);
       case "franchiseMenu": {
         // An overlay, like the pause menu, over the screen it was opened from (the hub, the recap or week results).
         const under = this.stack.at(-2);
@@ -5318,7 +5861,7 @@ export class App {
     // In menu mode the storage line shows once, in the main menu's body (main menu spec decision 11).
     const warning = uiMode(this.game) === "menu" ? "" : (this.storageWarning ?? "");
     const top = this.top();
-    const working = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : "Working...";
+    const working = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : "Working...";
     if (el !== null && top?.id === "draft") el.textContent = [this.working ? working : "", this.roomStatus()].filter((x) => x !== "").join(" ");
     else if (el !== null) el.textContent = [this.working ? working : "", this.status === "" ? this.offReason() : this.status, warning, this.status === "" ? this.seasonNote() : ""].filter((x) => x !== "").join(" ");
     // Settings: what the highlighted row changes (decision 7).
@@ -5694,6 +6237,17 @@ export class App {
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
+    // F10: the trade screen's cursor is the focused roster's selected line (the rosters scroll inside the sheet too, placeTradeScroll).
+    if (shown?.id === "trade") {
+      if (fresh) box.scrollTop = 0;
+      const line = box.querySelector<HTMLElement>(".trade-table .sel");
+      if (line === null || line.offsetHeight === 0) return;
+      const r = line.getBoundingClientRect();
+      const port = box.getBoundingClientRect().top + box.clientTop;
+      const d = r.top < port ? r.top - port : r.bottom > port + box.clientHeight - clear ? Math.min(r.bottom - (port + box.clientHeight - clear), r.top - port) : 0;
+      if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
+      return;
+    }
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     const el = roster !== null ? (box.querySelector<HTMLElement>(".roster .sel") ?? box.querySelector<HTMLElement>(".bracket .sel")) : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;

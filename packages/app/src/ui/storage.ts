@@ -209,6 +209,30 @@ export interface PlayLog {
   escBackOuts: number;
   /** Seconds from a request appearing to the answer, last 500. */
   deadBallSeconds: number[];
+  /**
+   * FR18 (docs/specs/m4-franchise-screens.md): the trade screen's events, last 500; absent in an
+   * older log. `open`: the screen opened; `offer`: a Propose and its answer (with both value changes
+   * when the answer carries them); `closed`: Trades or Propose pressed while trading is closed, with
+   * the reason; `afterNo`: what he did next after a no (changed the offer, changed partner, proposed
+   * again, or left).
+   */
+  trades?: TradeLogEntry[];
+}
+
+export interface TradeLogEntry {
+  readonly at: string;
+  readonly event: "open" | "offer" | "closed" | "afterNo";
+  readonly seed: number | null;
+  readonly phase: string | null;
+  readonly week: number | null;
+  readonly partner?: string;
+  readonly give?: number;
+  readonly get?: number;
+  readonly answer?: string;
+  readonly userGap?: number;
+  readonly partnerGap?: number;
+  readonly reason?: string;
+  readonly next?: "changed" | "partner" | "proposedAgain" | "left";
 }
 
 /** The stored log, its counters from later passes defaulted to 0 (an old log has none); null with no log or blocked storage. */
@@ -229,6 +253,7 @@ export function bumpLog(f: (l: PlayLog) => void): void {
     f(l);
     if (l.deadBallSeconds.length > 500) l.deadBallSeconds = l.deadBallSeconds.slice(-500);
     if (l.games !== undefined && l.games.length > 200) l.games = l.games.slice(-200);
+    if (l.trades !== undefined && l.trades.length > 500) l.trades = l.trades.slice(-500);
     localStorage.setItem(LOG_KEY, JSON.stringify(l));
   } catch {
     // The log is a convenience for the playtest; losing it never blocks play.

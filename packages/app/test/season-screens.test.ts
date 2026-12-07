@@ -289,7 +289,9 @@ describe("the App: recap, hub, week results, league, champion", () => {
     expect(a.top().id).toBe("hub");
     expect(a.reqs("seasonView").length).toBeGreaterThan(0);
     const rows = a.model().rows;
-    expect(rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Franchise menu"]);
+    // Slice 4: the Trades row, open until the deadline (W1).
+    expect(rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Trades", "Franchise menu"]);
+    expect(rows[4]?.note).toBe(`Open until after week ${(a.fr()["season"] as { view: SeasonView }).view.afterWeek}`);
     expect(rows[1]?.on).toBe(true);
     // F13 built: Play this game is on in week 1, and the hub opens on its first row that is on.
     expect(rows[0]?.on).toBe(true);

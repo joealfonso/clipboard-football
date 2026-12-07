@@ -294,11 +294,18 @@ export function draftRecapScreen(): ScreenModel {
 export type HubRowState = "loading" | "game" | "bye" | "ownFinal" | "inProgress" | "out" | "firstRoundBye" | "complete";
 
 /**
- * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
- * Esc Franchise menu. Slice 3 has no Trades row (slice 4 adds it). Decisions: Play and Sim.
- * `resumeNote`: the peek's note for Resume (W4), none while it is pending or null.
+ * The hub's Trades row (slice 4, F7): open with "Open until after week 9" (W1), off with the closed
+ * reason (F7's table, trade.ts tradeClosedReason), or off while the season loads.
  */
-export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string }): ScreenModel {
+export type HubTrades = { readonly open: true; readonly note: string } | { readonly open: false; readonly reason: string };
+
+/**
+ * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
+ * Trades, Esc Franchise menu. Decisions: Play and Sim (Trades opens a screen). `resumeNote`: the
+ * peek's note for Resume (W4), none while it is pending or null. `trades`: the Trades row (slice 4);
+ * without it the row is not drawn (the slice 3 hub).
+ */
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades }): ScreenModel {
   const s = o.state;
   const play = ((): ScreenRow => {
     switch (s) {
@@ -342,8 +349,42 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
   return {
     id: "franchiseHub",
     title: "Franchise",
-    rows: [play, sim, row("3", "Roster", "hubRoster"), row("4", "League", "hubLeague", { note: "Standings, schedule" }), row("Esc", "Franchise menu", "franchiseMenu")],
+    rows: [
+      play,
+      sim,
+      row("3", "Roster", "hubRoster"),
+      row("4", "League", "hubLeague", { note: "Standings, schedule" }),
+      ...(o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
+      row("Esc", "Franchise menu", "franchiseMenu"),
+    ],
   };
+}
+
+/**
+ * F10. Trade: Partner (P), the focused roster (Enter adds or removes the highlighted player), the
+ * other roster (Tab), Unit (U, the focused roster's), Propose (Space), Esc. Six choices; one decision,
+ * Propose (building an offer changes nothing until it). `proposeOff`: why Propose is off, or null.
+ * `toggleOff`: why Enter does nothing on the focused roster (no players in its unit), or null.
+ */
+export function tradeScreen(o: { readonly partner: string | null; readonly unit: string; readonly proposeOff: string | null; readonly toggleOff?: string | null }): ScreenModel {
+  const off = (reason: string | null | undefined): Partial<ScreenRow> => (reason === null || reason === undefined ? {} : { on: false, reason: reason.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) });
+  return {
+    id: "trade",
+    title: "Trade",
+    rows: [
+      row("P", "Partner", "tradePartner", o.partner === null ? {} : { note: o.partner }),
+      row("Enter", "Add or remove", "tradeToggle", off(o.toggleOff)),
+      row("Tab", "Other side", "tradeSide"),
+      row("U", "Unit", "tradeUnit", { note: o.unit }),
+      row("Space", "Propose", "tradePropose", { note: "If they accept, the trade is made.", ...off(o.proposeOff) }),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/** F10's partner list (an overlay over the trade screen): the list (Enter picks the team), Esc. No decision. */
+export function tradePartnerScreen(o: { readonly empty: boolean }): ScreenModel {
+  return { id: "tradePartner", title: "Trade with", rows: [o.empty ? row("Enter", "Choose", "tradePartnerPick", { on: false, reason: "loading the teams" }) : row("Enter", "Choose", "tradePartnerPick"), row("Esc", "Back", "back")] };
 }
 
 /** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */

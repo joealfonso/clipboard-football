@@ -219,3 +219,10 @@ export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280
  * (F8 Bracket), and the hub drops its table's PF, PA and Strk under `hubNarrowUnder` px of content (F7 Responsive).
  */
 export const SEASON_LAYOUT = { bracketTableUnder: 1100, hubNarrowUnder: 900 } as const;
+
+/**
+ * The trade screen (docs/specs/m4-franchise-screens.md F10 Responsive), px at 100% text, mirrored in
+ * styles.css media queries: under `oneRosterUnder` px of frame one roster shows at a time (Tab
+ * switches) and the offer's two sides stack.
+ */
+export const TRADE_LAYOUT = { oneRosterUnder: 1100 } as const;
