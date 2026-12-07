@@ -360,7 +360,7 @@ export const LEAGUE_TABS = ["Standings", "Schedule", "Bracket", "Teams"] as cons
 export type LeagueTab = (typeof LEAGUE_TABS)[number];
 
 /**
- * F8. League: the tab strip (keys 1 to 4, one choice), View (V; "Sort" on Teams), the list (Enter
+ * F8. League: the tab strip (keys 1 to 4, one choice), View (V; "Sort" on Teams; none on Bracket, which has one view), the list (Enter
  * opens), Week (Left and Right, Schedule's By week only), Esc. At most five choices, no decision.
  * `open`: what Enter opens on the highlighted line, or off with its reason.
  */
@@ -370,7 +370,8 @@ export function leagueScreen(o: { readonly tab: LeagueTab; readonly view: string
     title: "League",
     rows: [
       row("1", "Tab", "leagueTab", { note: o.tab }),
-      row("V", o.tab === "Teams" ? "Sort" : "View", "leagueView", o.viewOff === undefined ? { note: o.view } : { on: false, reason: o.viewOff }),
+      // A tab with one view (Bracket) has no V: a key that does nothing is not a key hint (DESIGN.md HUD).
+      ...(o.viewOff === undefined ? [row("V", o.tab === "Teams" ? "Sort" : "View", "leagueView", { note: o.view })] : []),
       "reason" in o.open ? row("Enter", o.open.label, "leagueOpen", { on: false, reason: o.open.reason }) : row("Enter", o.open.label, "leagueOpen"),
       ...(o.byWeek ? [row("Left", "Week", "leagueWeek")] : []),
       row("Esc", "Back", "back"),
@@ -419,10 +420,10 @@ export interface FranchisePregame {
 
 /**
  * The words for quitting a franchise game in progress (Decision 14, O7): it isn't simmed from where
- * you stopped; it is dropped, and Sim plays it from kickoff with the rest of the week.
+ * you stopped; it is dropped and simmed from kickoff, and it can't be played again (no re-roll).
  */
-export const QUIT_GAME_NOTE = "Sim then plays it from kickoff";
-export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, and Sim plays the game from kickoff with the rest of the week. Press 4 again to quit.";
+export const QUIT_GAME_NOTE = "it is simmed from kickoff";
+export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
 
 /**
  * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise

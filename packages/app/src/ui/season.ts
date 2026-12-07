@@ -379,9 +379,57 @@ export function bracketColumns(bracket: Bracket, league: LeagueFacts | null): Br
   return [...left, ...mid, ...right];
 }
 
+/** One connector (A5): from a feeding game (or a first-round bye) to the next-round game its team plays in. Element ids as bracketView draws them. */
+export interface BracketLink {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** The element id of a game in bracketView (its index in column order) and of a first-round bye. */
+export const bracketGameId = (i: number): string => `br-${i}`;
+export const bracketByeId = (teamId: TeamId): string => `br-bye-${teamId}`;
+
+/**
+ * F8's connectors (DESIGN.md Bracket, A5): drawn only for a next-round game whose two teams are both
+ * known, from the game each team won in the round before (or its first-round bye) to that game.
+ * Nothing before that: later rounds reseed, so no line may point at a slot not yet filled.
+ */
+export function bracketLinks(cols: readonly BracketColumn[]): BracketLink[] {
+  const index = new Map<BracketGameText, number>();
+  let i = 0;
+  for (const c of cols) for (const g of c.games) index.set(g, i++);
+  const out: BracketLink[] = [];
+  for (const c of cols) {
+    for (const g of c.games) {
+      if (!g.decided || g.top === null || g.bottom === null) continue;
+      const teams = new Set([g.top.teamId, g.bottom.teamId]);
+      const to = bracketGameId(index.get(g) as number);
+      // The round before, in this conference; for the title game, both conferences' finals.
+      for (const sc of cols.filter((x) => x.round === g.round - 1 && (c.conference === null || x.conference === c.conference))) {
+        for (const s of sc.games) if (s.game.result !== null && teams.has(s.game.result.winner)) out.push({ from: bracketGameId(index.get(s) as number), to });
+        for (const b of sc.byes) if (teams.has(b.teamId)) out.push({ from: bracketByeId(b.teamId), to });
+      }
+    }
+  }
+  return out;
+}
+
 /** The narrow table's order (one group per round): round 1 of each conference, then round 2, ..., the title game last. */
 export function tableColumns(cols: readonly BracketColumn[]): BracketColumn[] {
   return [...cols].sort((a, b) => a.round - b.round);
+}
+
+/**
+ * The same game's index when the bracket switches between the stage (column order) and the table
+ * (round order), so the highlight stays on it (a resize or text-size change across the fit step).
+ */
+export function bracketSelAcross(cols: readonly BracketColumn[], sel: number, fromTable: boolean, toTable: boolean): number {
+  if (fromTable === toTable) return sel;
+  const order = (table: boolean): BracketGameText[] => bracketGames(table ? tableColumns(cols) : cols);
+  const game = order(fromTable)[sel];
+  if (game === undefined) return sel;
+  const i = order(toTable).indexOf(game);
+  return i < 0 ? sel : i;
 }
 
 /** The bracket as a list, for the keyboard and the narrow table: every game in column order. */

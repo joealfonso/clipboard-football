@@ -41,6 +41,36 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
   return el;
 }
 
+/**
+ * type.faceoffName "shrinks to fit its half, never wraps" (DESIGN.md Typography): after layout, each
+ * face-off nickname wider than the room on its half (from its own edge to the VS disc, or to its
+ * score when one is shown, with an 8 px gap) gets a smaller font size, in proportion. Every band
+ * on `root`: Pregame (quick play and a franchise), the hub's and week results' bands.
+ */
+export function fitFaceoffNames(root: ParentNode): void {
+  for (const band of Array.from(root.querySelectorAll<HTMLElement>(".faceoff"))) {
+    const vs = band.querySelector<HTMLElement>(".fo-vs");
+    if (vs === null || typeof vs.getBoundingClientRect !== "function") continue;
+    const disc = vs.getBoundingClientRect();
+    for (const half of Array.from(band.querySelectorAll<HTMLElement>(".fo-half"))) {
+      const name = half.querySelector<HTMLElement>(".fo-name");
+      if (name === null) continue;
+      name.style.fontSize = "";
+      const away = half.classList.contains("away");
+      const score = half.querySelector<HTMLElement>(".fo-score")?.getBoundingClientRect() ?? null;
+      const r = name.getBoundingClientRect();
+      const width = Math.max(r.width || 0, name.scrollWidth || 0);
+      if (width <= 0) continue;
+      // The name starts at its own edge (left for away, right for home) and runs toward the seam.
+      const limit = away ? Math.min(disc.left, score?.left ?? Infinity) - 8 - r.left : r.right - (Math.max(disc.right, score?.right ?? -Infinity) + 8);
+      if (width <= limit) continue;
+      const px = parseFloat(getComputedStyle(name).fontSize);
+      if (!(px > 0)) continue;
+      name.style.fontSize = `${Math.max(12, Math.floor((px * Math.max(0, limit)) / width))}px`;
+    }
+  }
+}
+
 export interface TapeRow {
   readonly label: string;
   readonly away: number;

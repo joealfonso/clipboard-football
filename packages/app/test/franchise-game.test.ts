@@ -365,9 +365,11 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     expect(result.score).toEqual(uninterrupted.score);
   });
 
-  it("Quit this game: the first press says what it means, the second drops it; the hub offers Play and Sim again, and the save holds no game in progress", async () => {
+  it("Quit this game: the first press says what it means, the second drops it and sims it from kickoff; Play stays off for it (no re-roll, even after a reload)", async () => {
     const a = gameApp();
     toHub(a);
+    const before = structuredClone(a.fr().record.save);
+    const mine = a.fr().season.view.userGame?.gameId as string;
     a.key("1");
     a.key("1");
     await a.settle();
@@ -382,9 +384,78 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     a.key("4");
     expect(a.reqs("abandonUserGame")).toHaveLength(1);
     expect(a.top().id).toBe("hub");
-    expect(a.fr().record.save.userGameInProgress ?? null).toBeNull();
+    expect(a.app["status"]).toMatch(/^You quit the game\. Simmed from kickoff: .+ \d+, .+ \d+\.$/);
+    const saved = a.fr().record.save;
+    expect(saved.userGameInProgress ?? null).toBeNull();
+    // The quit game is final, simmed from kickoff: the same result as simming it before it was ever started.
+    let reply: FromWorker | null = null;
+    const ref = new FranchiseSession(prepared, (m) => (reply = structuredClone(m)));
+    ref.handle({ op: "load", save: before });
+    ref.handle({ op: "simGame", gameId: mine });
+    const r = reply as FromWorker | null;
+    if (r === null || r.t !== "franchise" || r.res.op !== "sim") throw new Error("sim");
+    const fresh = r.res.played[0] as SeasonResult;
+    expect(saved.season.results.find((x) => x.gameId === mine)?.digest).toBe(fresh.digest);
+    // Play is off for it; only the sim played it. Pressing 1 starts nothing.
     const rows = a.model().rows;
-    expect(rows[0]).toMatchObject({ label: "Play this game", on: true });
-    expect(rows[1]).toMatchObject({ label: "Sim this week", on: true, note: "your game is simmed too" });
+    expect(rows[0]).toMatchObject({ label: "Play this game", on: false, reason: "your game is final" });
+    expect(rows[1]).toMatchObject({ label: "Sim the rest of the week", on: true });
+    const starts = a.reqs("startUserGame").length;
+    a.key("1");
+    expect(a.top().id).toBe("hub");
+    expect(a.reqs("startUserGame")).toHaveLength(starts);
+    // A reload keeps it final: the stored record holds the result.
+    const b = gameApp();
+    b.hh.call("storeFranchise", structuredClone(saved));
+    (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "load", save: structuredClone(saved) }, "continue");
+    b.pump();
+    expect(b.model().rows[0]).toMatchObject({ on: false, reason: "your game is final" });
+  });
+
+  it("a sim error during a franchise game: Restart from last save reloads the franchise (the hub with Resume the game), never the quick-play save; quick play's Start never reaches the franchise", async () => {
+    const a = gameApp();
+    toHub(a);
+    a.key("1");
+    a.key("1");
+    await a.settle();
+    await play(a, 6);
+    a.hh.call("showSimError", { name: "Error", message: "boom", seed: null, playCount: null });
+    expect(a.top()).toMatchObject({ id: "simError", franchise: true });
+    expect(a.fr().season.play).toBeNull();
+    const loads = a.reqs("load").length;
+    a.key("2");
+    expect(a.sent.some((m) => m.t === "resume")).toBe(false);
+    expect(a.reqs("load")).toHaveLength(loads + 1);
+    await a.settle();
+    expect(a.game()).toBeNull();
+    expect(a.top().id).toBe("hub");
+    expect(a.model().rows[0]?.label).toBe("Resume the game");
+    // Quick play's Pregame Start after leaving the franchise sends newGame, not startUserGame.
+    a.key("Escape");
+    a.key("3");
+    expect(a.top().id).toBe("title");
+    const starts = a.reqs("startUserGame").length;
+    (a.app as unknown as { stack: unknown[] }).stack = [{ id: "title" }, { id: "pregame" }];
+    a.key("1");
+    expect(a.reqs("startUserGame")).toHaveLength(starts);
+    expect(a.sent.at(-1)).toMatchObject({ t: "newGame" });
+  });
+
+  it("F11: while the Franchise menu is open over week results no new simGame goes out; closing it runs the rest", () => {
+    const a = gameApp();
+    toHub(a);
+    // Open the menu over week results before the first sim reply lands: the queue holds.
+    a.hh.call("pick", "2");
+    expect(a.top().id).toBe("weekResults");
+    a.hh.call("openOverlay", { id: "franchiseMenu" });
+    a.pump();
+    const w = a.fr().season.week as unknown as { held?: boolean; done: boolean; queue: string[]; results: Map<string, SeasonResult> };
+    expect(w.held).toBe(true);
+    expect(a.reqs("simGame")).toHaveLength(1);
+    expect(w.results.size).toBe(1);
+    a.key("Escape");
+    expect(a.top().id).toBe("weekResults");
+    expect(w.done).toBe(true);
+    expect(a.reqs("simGame").length).toBeGreaterThan(1);
   });
 });

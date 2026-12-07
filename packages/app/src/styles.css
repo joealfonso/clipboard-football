@@ -2396,6 +2396,10 @@ td.mono {
   text-transform: uppercase;
   overflow-wrap: break-word;
 }
+/* A face-off nickname never wraps: it shrinks to fit its half (faceoff.ts fitFaceoffNames). */
+.faceoff .fo-name {
+  white-space: nowrap;
+}
 /* 56 px under 900 px of content (the 32 px menu frame padding each side: windows under 964 px). */
 @media (max-width: 963px) {
   .fo-name {
@@ -3582,24 +3586,44 @@ hr.hairline {
 .br-game.sel .br-name {
   font-weight: 600;
 }
-.br-game.decided::after {
-  content: "";
+/* The connectors (seasonDom drawBracketLinks): one SVG under the games, 1 px hairlineStrong, square
+   corners, only from a played game (or a bye) to the next-round game once both its teams are known. */
+.bracket {
+  position: relative;
+}
+.bracket > svg.br-links {
   position: absolute;
-  top: 12px;
-  bottom: 12px;
-  right: -8px;
-  width: 8px;
-  border: 1px solid var(--hairline-strong);
-  border-left: 0;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
 }
-.br-col.right .br-game.decided::after {
-  right: auto;
-  left: -8px;
-  border-left: 1px solid var(--hairline-strong);
-  border-right: 0;
+.br-links path {
+  fill: none;
+  stroke: var(--hairline-strong);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
 }
-.br-col.title .br-game.decided::after {
-  display: none;
+.br-col {
+  position: relative;
+  z-index: 1;
+}
+/* The champion under the title game: a flat team block (inset ring), its nickname in the outline color. */
+.br-champion {
+  margin-top: 12px;
+  padding: 12px 14px;
+  gap: 2px;
+}
+.br-champion-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+.br-champion .fo-name {
+  font-size: calc(28px * var(--text-scale));
+  white-space: nowrap;
 }
 .br-slot,
 .br-bye {
@@ -3737,6 +3761,13 @@ hr.hairline {
 }
 .main-menu table.franchise-line .total {
   font-weight: 700;
+}
+/* hud.lineScore (display 700 22 px tabular): quarters chalkSoft, totals chalk; never the dense table's size. */
+.main-menu table.franchise-line td.num {
+  color: var(--chalk-soft);
+}
+.main-menu table.franchise-line td.num.total {
+  color: var(--chalk);
 }
 /* F8 Bracket: each column as wide as its widest line (names are never cut), spare width between them;
    the conference names head the left and right parts, the title game's the middle. No ring on the

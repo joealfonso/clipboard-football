@@ -157,6 +157,7 @@ import {
   bracketColumns,
   bracketGames,
   bracketMove,
+  bracketSelAcross,
   byeCount,
   championLine,
   conferenceGroups,
@@ -194,7 +195,7 @@ import {
   type TeamsSort,
   type WeekGame,
 } from "./season";
-import { boxView, bracketTable, bracketView, championBlock, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
+import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
   callsLine,
@@ -234,7 +235,7 @@ const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPo
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
-import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { faceoffBand, fitFaceoffNames, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro } from "./intro";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
@@ -271,7 +272,7 @@ type Overlay =
   | { readonly id: "halftime"; readonly done: () => void }
   | { readonly id: "end" }
   | { readonly id: "saveError"; readonly reason: "older" | "damaged" }
-  | { readonly id: "simError"; readonly info: SimErrorInfo }
+  | { readonly id: "simError"; readonly info: SimErrorInfo; readonly franchise?: boolean }
   // Franchise mode, slice 1 (docs/specs/m4-franchise-screens.md F2 to F4) and the route slice 2 builds on.
   | { readonly id: "franchise" }
   | { readonly id: "franchiseReplace" }
@@ -316,6 +317,8 @@ interface WeekRun {
   readonly failed: Set<string>;
   /** Every game is final, or the run stopped on a failure. */
   done: boolean;
+  /** The Franchise menu is open over week results: no new simGame goes out until it closes (Save and exit saves what is final). */
+  held?: boolean;
 }
 
 /** The season while a franchise past its draft is open (slice 3): the worker's latest replies. */
@@ -428,7 +431,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -748,6 +751,8 @@ export class App {
   private intro: { skip(): void } | null = null;
   /** F8: the stage bracket measured too wide for its frame (fitBracket), for one bracketKey. */
   private bracketFit: { readonly key: string; readonly table: boolean } | null = null;
+  /** F8: whether the bracket was drawn as the table at its last build (null: not shown), so a switch keeps the highlight on the same game. */
+  private bracketShownTable: boolean | null = null;
   /** F12: when the champion block's one wipe started (null: not yet shown). */
   private champAt: number | null = null;
   /** The halftime and final score hero: when its count-up started (Flights would forget it on a rebuild). */
@@ -1180,6 +1185,7 @@ export class App {
       case "gameAnswer":
       case "gameSave":
       case "gameAbandon":
+      case "gameQuitSim":
         if (this.onGameReply(intent, res)) return;
         break;
       case undefined:
@@ -2124,6 +2130,11 @@ export class App {
   private simNext(): void {
     const w = this.fr.season?.week;
     if (w === null || w === undefined || w.running !== null || w.done) return;
+    if (this.stack.some((o) => o.id === "franchiseMenu")) {
+      w.held = true;
+      return;
+    }
+    w.held = false;
     const id = w.queue.shift();
     if (id === undefined) return this.finishWeek();
     w.running = id;
@@ -2232,13 +2243,27 @@ export class App {
       return true;
     }
     if (intent === "gameAbandon") {
-      if (res.op !== "season") {
+      if (res.op !== "season" || play === null) {
         this.status = "Couldn't quit the game.";
         return false;
       }
+      // Decision 14 and O7: a quit game is simmed from kickoff, and only the sim plays it. It is simmed
+      // now, so the hub's Play is off for it ("your game is final") and no reload can start it again.
+      this.frSend({ op: "simGame", gameId: play.game.id }, "gameQuitSim");
+      return true;
+    }
+    if (intent === "gameQuitSim") {
       this.frSend({ op: "save" }, "gameSave");
       this.openHub();
-      this.status = "Your game was dropped. Sim plays it from kickoff with the rest of the week.";
+      if (res.op === "sim" && res.played.length > 0) {
+        const r = res.played[0] as SeasonResult;
+        this.status = `You quit the game. Simmed from kickoff: ${scoreLine(r, (id) => this.seasonNick(id))}.`;
+      } else {
+        // The game is dropped and not final: Sim this week plays it from kickoff with the rest.
+        if (res.op === "sim" && res.failed !== null) console.error(`A quit franchise game couldn't be simmed: ${res.failed.gameId}: ${res.failed.message}`);
+        else if (res.op === "error") console.error(`A quit franchise game couldn't be simmed: ${JSON.stringify(res.error)}`);
+        this.status = "You quit the game. Sim this week plays it from kickoff.";
+      }
       this.renderStatus();
       return true;
     }
@@ -2284,8 +2309,8 @@ export class App {
 
   /**
    * Pregame's Quit this game (a game in progress only): the first press says what it means, the
-   * second drops the game (abandonUserGame). It is never simmed from where you stopped (O7); Sim
-   * plays it from kickoff with the rest of the week (Decision 14).
+   * second drops the game (abandonUserGame) and sims it from kickoff (simGame). It is never simmed
+   * from where you stopped (O7), and it can't be played again from kickoff (no re-roll, Decision 14).
    */
   private quitFranchiseGame(): void {
     const play = this.franchisePlay();
@@ -2660,7 +2685,10 @@ export class App {
   private showSimError(info: SimErrorInfo): void {
     this.animator.stop();
     this.animating = false;
-    this.stack = [{ id: "title" }, { id: "simError", info: { ...info, seed: info.seed ?? this.game?.matchup.seed ?? null, playCount: info.playCount ?? this.game?.state?.playCount ?? null } }];
+    // In a franchise (its draft, season or game), Restart reloads the franchise, not the quick-play save.
+    const franchise = this.fr.season !== null || this.fr.room !== null || this.game?.franchise !== undefined;
+    if (this.fr.season !== null) this.fr.season.play = null;
+    this.stack = [{ id: "title" }, { id: "simError", info: { ...info, seed: info.seed ?? this.game?.matchup.seed ?? null, playCount: info.playCount ?? this.game?.state?.playCount ?? null }, ...(franchise ? { franchise: true } : {}) }];
     this.render();
   }
 
@@ -3410,6 +3438,8 @@ export class App {
   private back(): void {
     const closed = this.stack.length > 1 ? this.stack.pop() : undefined;
     this.highlight = closed === undefined ? 0 : (this.screenTrail.close(closed) ?? 0);
+    // Back on week results from the Franchise menu: the held sim runs on (F11).
+    if (this.top()?.id === "weekResults" && this.fr.season?.week?.held === true) this.simNext();
     // Back in the draft room from its menu: a beat the menu paused runs on (F5b).
     if (this.top()?.id === "draft" && this.fr.room?.beat?.menuPaused === true) this.pauseBeat(false);
     else if (this.top()?.id === "draft" && this.fr.room?.deferred === true) this.advance();
@@ -3428,6 +3458,8 @@ export class App {
 
   /** Quick play: a fresh random matchup with you as the home side, started at once. */
   private quickPlay(): void {
+    // Leaving a franchise for quick play: no franchise Pregame or game may answer quick play's Start.
+    if (this.fr.season !== null) this.fr.season.play = null;
     this.seed = randomSeed();
     this.human = "home";
     this.matchup = null;
@@ -3667,6 +3699,7 @@ export class App {
         });
         return;
       case "restart":
+        if (top.id === "simError" && top.franchise === true) return this.restartFranchise();
         void readSave()
           .then((save) => (save === undefined ? Promise.reject(new Error("no save")) : this.client.send({ t: "resume", save })))
           .catch(() => {
@@ -3683,6 +3716,21 @@ export class App {
     this.settingsStored = saveSettings(this.settings);
     this.animator.redraw();
     this.render();
+  }
+
+  /** Restart from last save after a sim error in a franchise: the stored franchise loads and lands by its phase (the hub offers Resume the game). */
+  private restartFranchise(): void {
+    const rec = this.fr.record;
+    this.closeFranchiseGame();
+    this.stopBeat();
+    this.fr.room = null;
+    this.fr.season = null;
+    if (rec === null || rec === undefined) {
+      this.status = "There is no saved franchise to restart from.";
+      this.renderStatus();
+      return;
+    }
+    this.frSend({ op: "load", save: rec.save }, "continue");
   }
 
   private applyTextSize(): void {
@@ -4314,6 +4362,9 @@ export class App {
     this.drawMenuArt();
     this.placeRoomScroll();
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
+    // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
+    drawBracketLinks(menu);
+    fitFaceoffNames(menu);
     this.focusMenuScreen(keep);
   }
 
@@ -4578,6 +4629,7 @@ export class App {
     const s = this.fr.season;
     const me = this.userTeamId();
     const model = this.leagueModel(top);
+    if (top.tab !== 2) this.bracketShownTable = null;
     const frame = h("div", { class: "menu-frame dashboard league-frame" }, h("h1", { class: "menu-title" }, "League"));
     frame.append(
       tabStrip(
@@ -4623,11 +4675,16 @@ export class App {
       if (b === null) body.push(h("p", { class: "soft" }, "Working..."));
       else {
         const cols = bracketColumns(b, this.fr.league);
+        const asTable = this.bracketAsTable();
+        // A switch between the stage and the table (a resize, the text size, the fit step) keeps the highlight on the same game.
+        if (this.bracketShownTable !== null && this.bracketShownTable !== asTable) top.sel = bracketSelAcross(cols, top.sel, this.bracketShownTable, asTable);
+        this.bracketShownTable = asTable;
+        const champion = b.champion === null ? null : { id: b.champion, team: this.seasonTeam(b.champion) };
         const title = titleGameName(b);
         const heading = b.provisional ? "If the season ended today" : title === null ? "Playoffs" : `Playoffs: ${title}`;
         body.push(
           h("p", { class: "section-label bracket-head" }, heading),
-          this.bracketAsTable() ? h("section", { class: "sheet league-sheet" }, bracketTable(tableColumns(cols), { ...pick, conferenceName: (id) => conferenceNameOf(this.fr.league, id) })) : bracketView(cols, { ...pick, provisional: b.provisional, conferenceName: (id) => conferenceNameOf(this.fr.league, id) }),
+          asTable ? h("section", { class: "sheet league-sheet" }, bracketTable(tableColumns(cols), { ...pick, sel: top.sel, conferenceName: (id) => conferenceNameOf(this.fr.league, id), champion })) : bracketView(cols, { ...pick, sel: top.sel, provisional: b.provisional, conferenceName: (id) => conferenceNameOf(this.fr.league, id), champion }),
         );
       }
     } else {
@@ -6448,8 +6505,9 @@ export class App {
     const chip = (key: string, label: string): HTMLElement => keyHint(key, label);
     const keys = game
       ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), ...this.scrubKeys()]
-      : this.top()?.id === "title"
-        ? [chip("Arrows", "Move"), chip("Enter", "Pick")]
+      : this.top()?.id === "title" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
+        ? // The main menu, and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
+          [chip("Arrows", "Move"), chip("Enter", "Pick")]
         : [chip("Esc", "Back"), chip("Enter", "Pick")];
     const legend = game || this.top()?.id === "settings" ? h("p", { class: "legend" }, LABEL_LEGEND[this.settings.labelContent]) : null;
     return h("footer", { class: "panel-foot" }, h("p", { class: "keys-line" }, ...keys), legend);

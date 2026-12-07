@@ -432,3 +432,93 @@ describe("the App: recap, hub, week results, league, champion", () => {
     expect(a.fr().record.save.phase).toBe("complete");
   });
 });
+
+describe("SEASON_LAYOUT matches styles.css", () => {
+  it("the hub's narrow media query is hubNarrowUnder px of content plus the dashboard gutter; bracketTableUnder is read in app.ts only (no media query claims it)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { DASHBOARD, SEASON_LAYOUT } = await import("../src/ui/tokens");
+    const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+    const m = /SEASON_LAYOUT\.hubNarrowUnder[^\n]*\*\/\s*@media \(max-width: (\d+)px\)\s*\{\s*\.hub-table \.wide/.exec(css);
+    expect(m, "the hub's narrow media query").not.toBeNull();
+    expect(Number(m?.[1])).toBe(SEASON_LAYOUT.hubNarrowUnder + DASHBOARD.gutter - 1);
+    expect(css).not.toMatch(/SEASON_LAYOUT\.bracketTableUnder/);
+  });
+});
+
+describe("F8 Bracket (art-director slice 3): connectors, the champion, one-view tab, the switch to the table", () => {
+  let early: Bracket;
+  let final: Bracket;
+  beforeAll(() => {
+    const w = drafted();
+    const start = viewOf(w.ask({ op: "seasonView" }));
+    w.ask({ op: "simTo", week: start.weeks + 1 });
+    const b1 = w.ask({ op: "bracket" });
+    if (b1.op !== "bracket") throw new Error("bracket");
+    early = b1.bracket;
+    for (let n = 0; n < 10; n++) {
+      const v = viewOf(w.ask({ op: "seasonView" }));
+      if (v.phase === "complete") break;
+      w.ask({ op: "simWeek", includeUser: true });
+    }
+    const b2 = w.ask({ op: "bracket" });
+    if (b2.op !== "bracket") throw new Error("bracket");
+    final = b2.bracket;
+  });
+
+  it("connectors run only to games with both teams known, from the game each team won (or its bye); none at the playoffs' start", () => {
+    const league = { rounds: 53, conferences: data.league.conferences, units: data.roster.units, maxPerSide: 3 };
+    const earlyCols = SE.bracketColumns(early, league);
+    // Round 1 has both teams but nothing feeds it yet except nothing (no earlier round): no links.
+    expect(SE.bracketLinks(earlyCols)).toEqual([]);
+    const cols = SE.bracketColumns(final, league);
+    const links = SE.bracketLinks(cols);
+    const games = SE.bracketGames(cols);
+    const later = games.filter((g) => g.round > 1);
+    // Every later game has exactly two feeders (a game or a bye per team), and every link ends at a decided game.
+    for (const g of later) {
+      const id = SE.bracketGameId(games.indexOf(g));
+      expect(links.filter((l) => l.to === id), id).toHaveLength(2);
+    }
+    for (const l of links) {
+      const to = games[Number(l.to.slice(3))];
+      expect(to?.decided).toBe(true);
+    }
+    // A feeding game's winner plays in the game it links to.
+    for (const l of links.filter((x) => !x.from.startsWith("br-bye-"))) {
+      const from = games[Number(l.from.slice(3))] as SE.BracketGameText;
+      const to = games[Number(l.to.slice(3))] as SE.BracketGameText;
+      expect([to.top?.teamId, to.bottom?.teamId]).toContain(from.game.result?.winner);
+    }
+    expect(final.champion).not.toBeNull();
+  });
+
+  it("the highlight stays on the same game across the stage and table orders; the Bracket tab has no V row; the box score's line score is not a dense table", () => {
+    const league = { rounds: 53, conferences: data.league.conferences, units: data.roster.units, maxPerSide: 3 };
+    const cols = SE.bracketColumns(final, league);
+    const stage = SE.bracketGames(cols);
+    const table = SE.bracketGames(SE.tableColumns(cols));
+    for (let i = 0; i < stage.length; i++) {
+      const t = SE.bracketSelAcross(cols, i, false, true);
+      expect(table[t]).toBe(stage[i]);
+      expect(SE.bracketSelAcross(cols, t, true, false)).toBe(i);
+    }
+    expect(S.leagueScreen({ tab: "Bracket", view: "Bracket", open: { label: "Box score" }, byWeek: false, viewOff: "the bracket has one view" }).rows.map((r) => r.key)).toEqual(["1", "Enter", "Esc"]);
+    expect(S.leagueScreen({ tab: "Standings", view: "Division", open: { label: "Roster" }, byWeek: false }).rows.map((r) => r.key)).toEqual(["1", "V", "Enter", "Esc"]);
+  });
+});
+
+describe("the franchise box score's line score (hud.lineScore)", () => {
+  it("is a line-score table without the dense class", async () => {
+    const { boxView } = await import("../src/ui/seasonDom");
+    const w = drafted();
+    const v = viewOf(w.ask({ op: "seasonView" }));
+    const g = v.schedule.find((x) => x.week === 1) as { id: string };
+    const r = w.ask({ op: "simGame", gameId: g.id });
+    if (r.op !== "sim") throw new Error("sim");
+    const [ls, stats] = boxView(r.played[0] as SeasonResult, ["1st", "2nd", "3rd", "4th"], (id) => id) as unknown as FakeEl[];
+    expect(ls?.classes).toContain("line-score");
+    expect(ls?.classes).not.toContain("dense");
+    expect(stats?.classes).toContain("dense");
+  });
+});

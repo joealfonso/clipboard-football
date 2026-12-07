@@ -7,7 +7,7 @@
 import type { FranchiseTeam, SeasonResult, Standings, TeamId, TeamStanding, TeamSummary } from "@clipboard-football/shared";
 import { h, swatch } from "./dom";
 import { fillOf, teamPlate } from "./draftDom";
-import { boxLines, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
+import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
@@ -158,9 +158,11 @@ function slotWords(s: BracketGameText["top"], nick: (id: TeamId) => string): str
 }
 
 /** F8 Bracket on the stage (A5): one column per round, a game as two 24 px lines, connectors only for decided pairings. */
-export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { readonly provisional: boolean; readonly conferenceName: (id: string) => string }): HTMLElement {
+export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { readonly provisional: boolean; readonly conferenceName: (id: string) => string; readonly champion?: { readonly id: TeamId; readonly team: FranchiseTeam | undefined } | null }): HTMLElement {
   let i = 0;
   const grid = h("div", { class: "bracket roster", role: "grid", "aria-label": o.provisional ? "Bracket, if the season ended today" : "Bracket" });
+  // The connectors, drawn after layout by drawBracketLinks (they need the games' measured places).
+  grid.dataset["links"] = JSON.stringify(bracketLinks(cols));
   // One conference flows in from the left, the other from the right, the title game in the middle: their names head the three parts.
   const left = cols[0]?.conference ?? null;
   const right = cols.at(-1)?.conference ?? null;
@@ -168,20 +170,62 @@ export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { read
   const wrap = h("div", { class: "bracket-wrap" }, h("div", { class: "br-confs", "aria-hidden": "true" }, h("span", { class: "br-conf" }, left === null ? "" : o.conferenceName(left)), h("span", { class: "br-conf title" }, title), h("span", { class: "br-conf right" }, right === null ? "" : o.conferenceName(right))), grid);
   cols.forEach((c, ci) => {
     const col = h("div", { class: `br-col${c.conference === null ? " title" : ""}${ci > cols.length / 2 ? " right" : ""}`, role: "rowgroup", "aria-label": c.name }, h("p", { class: "section-label br-round" }, c.name));
-    for (const b of c.byes) col.append(h("div", { class: "br-bye" }, h("span", { class: "br-seed" }, String(b.seed)), swatch(fillOf(b.teamId)), h("span", { class: "br-name" }, o.nick(b.teamId), b.teamId === o.userTeam ? you() : null), h("span", { class: "note soft" }, "bye")));
+    for (const b of c.byes) col.append(h("div", { id: bracketByeId(b.teamId), class: "br-bye" }, h("span", { class: "br-seed" }, String(b.seed)), swatch(fillOf(b.teamId)), h("span", { class: "br-name" }, o.nick(b.teamId), b.teamId === o.userTeam ? you() : null), h("span", { class: "note soft" }, "bye")));
     for (const g of c.games) {
       const at = i++;
       const el = h("div", { id: `br-${at}`, class: `br-game${g.decided ? " decided" : ""}${at === o.sel ? " sel" : ""}`, role: "row", "aria-selected": at === o.sel ? "true" : "false", "aria-label": `${c.name}: ${slotWords(g.top, o.nick)} at ${slotWords(g.bottom, o.nick)}` }, bracketSlot(g.top, o.userTeam, o.nick), bracketSlot(g.bottom, o.userTeam, o.nick));
       el.addEventListener("click", () => o.onRow(at));
       col.append(el);
     }
+    // The champion (DESIGN.md Bracket): a flat team block under the title game once it is played.
+    if (c.conference === null && o.champion !== undefined && o.champion !== null) col.append(bracketChampion(o.champion.id, o.champion.team, o.champion.id === o.userTeam));
     grid.append(col);
   });
   return wrap;
 }
 
+/** The bracket's champion: a flat team block (inset ring, the outline color's nickname), the You tag when his. */
+function bracketChampion(id: TeamId, t: FranchiseTeam | undefined, mine: boolean): HTMLElement {
+  return teamPlate(id, "team-block br-champion", h("span", { class: "br-champion-label" }, "Champion", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+}
+
+/**
+ * After layout: the bracket's connectors as one SVG over the grid, 1 px hairlineStrong with square
+ * corners, from each feeding game's outer edge out, along and into the game it feeds (A5).
+ */
+export function drawBracketLinks(root: ParentNode): void {
+  const grid = root.querySelector<HTMLElement>(".bracket[data-links]");
+  if (grid === null || typeof document.createElementNS !== "function") return;
+  grid.querySelector(":scope > svg.br-links")?.remove();
+  const links = JSON.parse(grid.dataset["links"] ?? "[]") as { from: string; to: string }[];
+  if (links.length === 0) return;
+  const box = grid.getBoundingClientRect();
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "br-links");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", String(Math.ceil(grid.scrollWidth)));
+  svg.setAttribute("height", String(Math.ceil(grid.scrollHeight)));
+  const px = (n: number): number => Math.round(n) + 0.5;
+  for (const l of links) {
+    const a = grid.querySelector<HTMLElement>(`#${l.from}`)?.getBoundingClientRect();
+    const b = grid.querySelector<HTMLElement>(`#${l.to}`)?.getBoundingClientRect();
+    if (a === undefined || b === undefined) continue;
+    const ay = a.top + a.height / 2 - box.top;
+    const by = b.top + b.height / 2 - box.top;
+    const rightward = a.left < b.left;
+    const sx = (rightward ? a.right : a.left) - box.left;
+    const ex = (rightward ? b.left : b.right) - box.left;
+    const mx = (sx + ex) / 2;
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", `M${px(sx)} ${px(ay)}H${px(mx)}V${px(by)}H${px(ex)}`);
+    svg.append(path);
+  }
+  grid.prepend(svg);
+}
+
 /** F8 Bracket as a dense table (under 1100 px of frame, or at 150% text and up): one group per round, the same data. */
-export function bracketTable(cols: readonly BracketColumn[], o: PickOpts & { readonly conferenceName: (id: string) => string }): HTMLElement {
+export function bracketTable(cols: readonly BracketColumn[], o: PickOpts & { readonly conferenceName: (id: string) => string; readonly champion?: { readonly id: TeamId } | null }): HTMLElement {
   const body = h("tbody", {});
   let i = 0;
   for (const c of cols) {
@@ -198,6 +242,9 @@ export function bracketTable(cols: readonly BracketColumn[], o: PickOpts & { rea
       body.append(line(`br-${at}`, at === o.sel, false, () => o.onRow(at), ...cellOf(g.top), h("td", { class: "at" }, "at"), ...cellOf(g.bottom)));
     }
   }
+  // The champion: its own group line, then the team with its swatch (DESIGN.md Bracket).
+  const champ = o.champion ?? null;
+  if (champ !== null) body.append(group("Champion", 5), h("tr", { class: "champion" }, teamCell(champ.id, o.nick(champ.id), champ.id === o.userTeam), h("td", { colspan: "4" }, "")));
   return h("table", { class: "bracket-table dense roster", "aria-label": "Bracket" }, head([["Away", "team"], ["", "num"], ["", ""], ["Home", "team"], ["", "num"]]), body);
 }
 
@@ -230,7 +277,7 @@ export function progressBar(done: number, total: number, words: string): HTMLEle
 export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: TeamId) => string): HTMLElement[] {
   const pad = (a: readonly number[]): number[] => heads.map((_, i) => a[i] ?? 0);
   const lineRow = (side: "away" | "home"): HTMLElement => h("tr", {}, teamCell(r[side], nick(r[side]), false, "th"), ...pad(r.box[side].byPeriod).map((n) => num(String(n))), h("td", { class: "num total" }, String(r.score[side])));
-  const ls = h("table", { class: "line-score franchise-line dense", "aria-label": "Score by quarter" }, head([["", "team"], ...heads.map((x) => [x, "num"] as const), ["T", "num"]]), h("tbody", {}, lineRow("away"), lineRow("home")));
+  const ls = h("table", { class: "line-score franchise-line", "aria-label": "Score by quarter" }, head([["", "team"], ...heads.map((x) => [x, "num"] as const), ["T", "num"]]), h("tbody", {}, lineRow("away"), lineRow("home")));
   const stats = h("table", { class: "box-team dense", "aria-label": "Team stats" }, head([["", ""], [nick(r.away), "num"], [nick(r.home), "num"]]), h("tbody", {}, ...boxLines(r.box).map(([label, a, b]) => h("tr", {}, h("th", { scope: "row" }, label), num(a), num(b)))));
   return [ls, stats];
 }
