@@ -1374,6 +1374,11 @@ kbd,
   background: transparent;
   color: var(--chalk-soft);
 }
+/* An off legend key (franchise screens, A1) with keyboard focus: the same dashed off outline. */
+.legend-key.off:focus-visible {
+  outline: 1px dashed rgba(169, 179, 184, 0.6);
+  outline-offset: -2px;
+}
 .row.off.hl,
 .row.off:hover,
 .row.off:focus-visible {
@@ -3121,17 +3126,14 @@ hr.hairline {
   cursor: pointer;
 }
 /* DESIGN.md Rows, Off: an off key at rest has a chalkSoft label and a key hint with no fill, no outline; the
-   reason is in words (its name and the status line). The dashed outline only when the key itself has keyboard focus. */
+   reason is in words (its name and the status line). The dashed outline only when the key itself has keyboard
+   focus (.legend-key.off:focus-visible, with the rows' off rule above). */
 .legend-key.off {
   color: var(--chalk-soft);
   cursor: default;
 }
 .legend-key.off kbd {
   background: transparent;
-}
-.legend-key.off:focus-visible {
-  outline: 1px dashed color-mix(in srgb, var(--chalk-soft) 60%, transparent);
-  outline-offset: -2px;
 }
 /* F5b feed: the newest pick enters at the top; rows below move down over dur.base. */
 .feed-table tbody tr:first-child {
