@@ -217,6 +217,24 @@ export interface PlayLog {
    * again, or left).
    */
   trades?: TradeLogEntry[];
+  /** FR18: one entry per franchise draft (by seed and team); absent in an older log. */
+  drafts?: DraftLogEntry[];
+}
+
+/**
+ * FR18's draft questions the app can count: when the draft started (first opened) and ended (wall
+ * clock), the round of the first Auto-pick, the rounds where Auto-draft the rest was turned on (the
+ * hand-off), and per user pick how it was made, the position-tab changes since his last pick, and
+ * whether it went through the extra-player guard (a likely wrong pick, asked about in the playtest).
+ */
+export interface DraftLogEntry {
+  readonly seed: number;
+  readonly userTeam: string;
+  readonly startedAt: string;
+  endedAt?: string;
+  firstAutoPickRound?: number;
+  handOffRounds?: number[];
+  readonly picks: { readonly overallPick: number; readonly round: number; readonly by: "hand" | "autoPick" | "autoDraft"; readonly tabChanges: number; readonly extra?: boolean; readonly at: string }[];
 }
 
 export interface TradeLogEntry {
@@ -254,6 +272,7 @@ export function bumpLog(f: (l: PlayLog) => void): void {
     if (l.deadBallSeconds.length > 500) l.deadBallSeconds = l.deadBallSeconds.slice(-500);
     if (l.games !== undefined && l.games.length > 200) l.games = l.games.slice(-200);
     if (l.trades !== undefined && l.trades.length > 500) l.trades = l.trades.slice(-500);
+    if (l.drafts !== undefined && l.drafts.length > 20) l.drafts = l.drafts.slice(-20);
     localStorage.setItem(LOG_KEY, JSON.stringify(l));
   } catch {
     // The log is a convenience for the playtest; losing it never blocks play.

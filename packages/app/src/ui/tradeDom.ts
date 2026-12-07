@@ -22,10 +22,11 @@ export function offerSide(heading: string, players: readonly PlayerView[], cls: 
 /**
  * The value meter (A7): "Change in roster value", each team's signed change in display 28 at its end
  * with the team's name, two bars growing out from the center on color.track filled chalkSoft. No
- * difference sentence, no sum, no margin (N1, FR20). The values are always printed.
+ * difference sentence, no sum, no margin (N1, FR20). The values are always printed. `max`: the
+ * designed full-bar value (motion.json trade.meterMax).
  */
-export function valueMeter(m: { readonly user: number; readonly partner: number }, partnerNick: string): HTMLElement {
-  const f = meterFill(m);
+export function valueMeter(m: { readonly user: number; readonly partner: number }, partnerNick: string, max: number): HTMLElement {
+  const f = meterFill(m, max);
   const half = (side: "user" | "partner", fill: number): HTMLElement => {
     const el = h("span", { class: "meter-fill" });
     el.style.width = `${Math.round(fill * 100)}%`;

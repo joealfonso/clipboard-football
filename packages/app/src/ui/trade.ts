@@ -150,13 +150,13 @@ export function meterValues(preview: TradePreview | null | undefined): { readonl
 }
 
 /**
- * The bars' lengths, 0 to 1 of each half: each change against the larger of the two, so the larger
- * fills its half. Decorative: the signed values are always printed (A7).
+ * The bars' lengths, 0 to 1 of each half: each team's |gap| against one designed scale, `max`
+ * (motion.json trade.meterMax), so a small change looks small; a gap past it fills its half. The
+ * two gaps are independent. Decorative: the signed values are always printed (A7).
  */
-export function meterFill(m: { readonly user: number; readonly partner: number }): { readonly user: number; readonly partner: number } {
-  const top = Math.max(Math.abs(m.user), Math.abs(m.partner));
-  if (!(top > 0)) return { user: 0, partner: 0 };
-  return { user: Math.abs(m.user) / top, partner: Math.abs(m.partner) / top };
+export function meterFill(m: { readonly user: number; readonly partner: number }, max: number): { readonly user: number; readonly partner: number } {
+  const f = (g: number): number => (max > 0 ? Math.min(1, Math.abs(g) / max) : 0);
+  return { user: f(m.user), partner: f(m.partner) };
 }
 
 /**

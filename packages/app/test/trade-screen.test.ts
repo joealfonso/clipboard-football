@@ -94,12 +94,16 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
     expect(T.changePartner(T.emptyOffer("T02"), "T03", "Comets").note).toBeNull();
   });
 
-  it("signed one-decimal gaps; the meter's fill is decorative and relative; Propose's off sentences per code", () => {
+  it("signed one-decimal gaps; the meter's fill is decorative, on one designed scale; Propose's off sentences per code", () => {
     expect(T.gapText(3.44)).toBe("+3.4");
     expect(T.gapText(-1.75)).toBe("-1.8");
     expect(T.gapText(0.01)).toBe("0.0");
-    expect(T.meterFill({ user: -2, partner: 4 })).toEqual({ user: 0.5, partner: 1 });
-    expect(T.meterFill({ user: 0, partner: 0 })).toEqual({ user: 0, partner: 0 });
+    // One designed scale (motion.json trade.meterMax): each gap on its own, a gap past it clamps.
+    const two = T.meterFill({ user: -8.48, partner: 15.5 }, 20);
+    expect(two.user).toBeCloseTo(0.424, 9);
+    expect(two.partner).toBeCloseTo(0.775, 9);
+    expect(T.meterFill({ user: 2, partner: -45 }, 20)).toEqual({ user: 0.1, partner: 1 });
+    expect(T.meterFill({ user: 0, partner: 0 }, 20)).toEqual({ user: 0, partner: 0 });
     const nick = (id: string): string => (id === "T03" ? "Comets" : "Herons");
     const off = (a: TradeAnswer): string | null => T.answerOff(a, "T01", nick, 53);
     expect(off({ code: "badOffer", reason: "noPlayers", give: 1, get: 0, maxPerSide: 3 })).toBe("Add a player from each side.");
@@ -458,5 +462,120 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(readLog()?.trades?.filter((e) => e.event === "closed" && e.reason?.startsWith("Propose")).length).toBe(before + 1);
     (a.hh.app["stack"] as Top[]).pop();
     s.view = open;
+  });
+});
+
+describe("the Propose lock and the answer always handled (review fix round)", () => {
+  let a: ReturnType<typeof seasonApp>;
+  let user: string;
+  let ask: (r: FranchiseRequest) => FranchiseReply;
+  beforeAll(() => {
+    store.clear();
+    a = seasonApp();
+    toHub(a);
+    user = (a.fr()["stored"] as { team: { id: string } }).team.id;
+    const w = session();
+    w.ask({ op: "load", save: structuredClone(a.fr().record.save) });
+    ask = w.ask;
+    a.key("5");
+  });
+  /** Space without letting the worker answer: the proposeTrade request is queued, not handled. */
+  const proposeHeld = (): void => {
+    a.hh.call("onKey", { key: " ", repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+  };
+
+  it("A: Esc Back clicked (a legend key) while the answer is out does nothing but say so; the accepted trade is saved, rosters and summaries asked again", () => {
+    const yes = findOffer(ask, user, "accepted") as TradeOffer;
+    const t = build(a, yes);
+    proposeHeld();
+    expect((t as unknown as { waiting: boolean }).waiting).toBe(true);
+    // A pointer press on a legend key goes through pick -> act.
+    a.hh.call("pick", "Esc");
+    expect(a.top().id).toBe("trade");
+    expect(a.hh.app["status"]).toBe("Waiting for the answer...");
+    a.hh.call("pick", "Enter");
+    a.hh.call("pick", "U");
+    expect(t.offer.give).toEqual(yes.give);
+    const saves = a.reqs("save").length;
+    const sums = a.reqs("teamSummary").length;
+    const leagues = a.reqs("leagueSummaries").length;
+    a.pump();
+    expect(a.reqs("save").length).toBe(saves + 1);
+    expect(a.reqs("teamSummary").slice(sums).map((r) => (r as { teamId: string }).teamId).sort()).toEqual([user, yes.partner].sort());
+    expect(a.reqs("leagueSummaries").length).toBe(leagues + 1);
+    expect(a.fr().record.save.trades.at(-1)?.partner).toBe(yes.partner);
+    expect(readLog()?.trades?.filter((e) => e.event === "offer").at(-1)).toMatchObject({ partner: yes.partner, answer: "accepted" });
+  });
+
+  it("B: P clicked while the answer is out opens nothing; the answer logs and refreshes the partner it went to", () => {
+    // Refresh the finder on the traded league.
+    const w = session();
+    w.ask({ op: "load", save: structuredClone(a.fr().record.save) });
+    ask = w.ask;
+    const yes = findOffer(ask, user, "accepted") as TradeOffer;
+    const t = build(a, yes);
+    proposeHeld();
+    a.hh.call("pick", "P");
+    expect(a.top().id).toBe("trade");
+    expect(a.hh.app["status"]).toBe("Waiting for the answer...");
+    const sums = a.reqs("teamSummary").length;
+    a.pump();
+    expect(a.reqs("teamSummary").slice(sums).map((r) => (r as { teamId: string }).teamId)).toContain(yes.partner);
+    expect(readLog()?.trades?.filter((e) => e.event === "offer").at(-1)).toMatchObject({ partner: yes.partner, answer: "accepted" });
+    expect(T.offerEmpty(t.offer)).toBe(true);
+  });
+
+  it("the answer is handled even when the screen has closed: saved, both rosters and the summaries asked again", () => {
+    const w = session();
+    w.ask({ op: "load", save: structuredClone(a.fr().record.save) });
+    const yes = findOffer(w.ask, user, "accepted") as TradeOffer;
+    build(a, yes);
+    proposeHeld();
+    const trades = a.fr().record.save.trades.length;
+    // The screen goes away by a path the lock doesn't cover (a sim error, say): the reply still lands.
+    (a.hh.app["stack"] as Top[]).splice(-1, 1);
+    expect(a.top().id).toBe("hub");
+    const saves = a.reqs("save").length;
+    const sums = a.reqs("teamSummary").length;
+    a.pump();
+    expect(a.reqs("save").length).toBe(saves + 1);
+    expect(a.reqs("teamSummary").slice(sums).map((r) => (r as { teamId: string }).teamId).sort()).toEqual([user, yes.partner].sort());
+    expect(a.fr().record.save.trades.length).toBe(trades + 1);
+    expect(readLog()?.trades?.filter((e) => e.event === "offer").at(-1)).toMatchObject({ partner: yes.partner, answer: "accepted" });
+  });
+});
+
+describe("FR18's draft log: picks by hand, by Auto-pick and auto-drafted, tab changes, the hand-off and the times", () => {
+  it("one entry per draft in the play log", () => {
+    store.clear();
+    const a = seasonApp();
+    (a.fr() as Record<string, unknown>)["record"] = null;
+    a.key("3");
+    const f = a.top()["f"] as { seed: number; slot: number | "random" };
+    f.seed = 2026;
+    (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "teams", seed: 2026 }, "setupTeams");
+    a.pump();
+    f.slot = 1;
+    a.key("4");
+    expect(a.top().id).toBe("draft");
+    // Pick 1 by hand after two tab changes, then Auto-pick at his next turn, then hand off.
+    a.key("ArrowRight");
+    a.key("ArrowRight");
+    a.key("ArrowLeft");
+    a.key("ArrowLeft");
+    a.key("Enter");
+    a.key("a");
+    a.key("Escape");
+    a.key("2");
+    a.key("1");
+    expect(a.top().id).toBe("draftRecap");
+    const d = readLog()?.drafts?.at(-1);
+    expect(d).toMatchObject({ seed: 2026, firstAutoPickRound: 2, handOffRounds: [3] });
+    expect(d?.picks).toHaveLength(facts.rounds);
+    expect(d?.picks[0]).toMatchObject({ round: 1, by: "hand", tabChanges: 4 });
+    expect(d?.picks[1]).toMatchObject({ round: 2, by: "autoPick", tabChanges: 0 });
+    expect(d?.picks.slice(2).every((p) => p.by === "autoDraft")).toBe(true);
+    expect(typeof d?.startedAt).toBe("string");
+    expect(typeof d?.endedAt).toBe("string");
   });
 });

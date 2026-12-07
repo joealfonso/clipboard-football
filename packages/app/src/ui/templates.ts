@@ -333,6 +333,8 @@ export interface Motion {
   readonly kickTrail: { readonly fadeMs: number };
   /** Version 8: the draft room's Picks in beat (docs/specs/m4-franchise-screens.md Decision 4), designed: each pick shows revealMs at 1x, the whole beat at most revealMaxMs. */
   readonly draft: { readonly revealMs: number; readonly revealMaxMs: number };
+  /** The trade value meter's scale (docs/specs/m4-franchise-screens.md F10, A7), designed: a bar is full at meterMax value points. */
+  readonly trade: { readonly meterMax: number };
   /** Kickoff returns (version 4, spec KR1 to KR9), designed: the wall, the blocks and the returner's cut. */
   readonly kickReturn: KickReturn;
 }
@@ -659,5 +661,7 @@ export function parseMotion(v: unknown): Motion {
     if (!isNum(n) || (n as number) <= 0) bad(`draft.${x} must be a number of ms above 0`);
   }
   if (((dr as Record<string, number>)["revealMs"] as number) > ((dr as Record<string, number>)["revealMaxMs"] as number)) bad("draft.revealMs is above draft.revealMaxMs");
+  const tr = o["trade"];
+  if (!isObj(tr) || !isNum((tr as Record<string, unknown>)["meterMax"]) || ((tr as Record<string, number>)["meterMax"] as number) <= 0) bad("trade.meterMax must be a number above 0");
   return v as unknown as Motion;
 }

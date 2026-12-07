@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradePreview } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
 import type { BoxScore, TeamBox } from "@clipboard-football/sim";
 import type { SaveData } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -98,6 +98,7 @@ import {
   writeSave,
   type FranchiseRecord,
   type Settings,
+  type DraftLogEntry,
   type TradeLogEntry,
 } from "./storage";
 import {
@@ -458,6 +459,9 @@ interface DraftRoom {
   fit: { readonly key: string; shortTracker: boolean; noSkills: boolean; done: boolean } | null;
   /** fitBoardWidth: rating columns dropped (`n`) so the table fits its sheet, for one window, text size, tab and target mark (`key`). */
   trim: { readonly key: string; n: number; done: boolean } | null;
+  /** FR18: position-tab changes since the user's last pick, and whether the pick sent passed the extra-player guard. */
+  tabChanges?: number;
+  pickExtra?: boolean;
 }
 
 interface Beat {
@@ -1438,6 +1442,8 @@ export class App {
         return false;
       case "roomView":
         if (res.op !== "draft") return false;
+        // FR18: the draft's log entry starts the first time its room opens.
+        this.draftLog(res.view, () => undefined);
         room.busy = null;
         this.setRoomView(res.view, false);
         this.frSend({ op: "teams", seed: res.view.seed }, "roomTeams");
@@ -1456,6 +1462,7 @@ export class App {
         if (res.op !== "draft") return false;
         room.busy = null;
         this.setRoomView(res.view, false);
+        this.logDraftPicks(res.view, res.picks);
         const mine = res.picks.find((e) => e.teamId === res.view.userTeam);
         if (mine !== undefined) {
           room.note = draftedLine(mine);
@@ -1483,6 +1490,7 @@ export class App {
         if (res.op !== "draft") return false;
         room.busy = null;
         this.setRoomView(res.view, false);
+        this.logDraftPicks(res.view, res.picks);
         this.saveRoom();
         this.startBeat(res.picks, () => this.advance());
         return false;
@@ -1511,6 +1519,45 @@ export class App {
       default:
         return false;
     }
+  }
+
+  /** FR18's draft log: the entry for this draft (seed and team), made on first use, changed by `f`. */
+  private draftLog(view: DraftView, f: (d: DraftLogEntry) => void): void {
+    bumpLog((l) => {
+      l.drafts ??= [];
+      let d = l.drafts.find((x) => x.seed === view.seed && x.userTeam === view.userTeam);
+      if (d === undefined) {
+        d = { seed: view.seed, userTeam: view.userTeam, startedAt: new Date().toISOString(), picks: [] };
+        l.drafts.push(d);
+      }
+      f(d);
+    });
+  }
+
+  /**
+   * FR18: the user's picks in a draft reply (by hand, by Auto-pick, or auto-drafted), each with the
+   * position-tab changes since his last pick and whether it passed the extra-player guard; the round
+   * of his first Auto-pick; the time the draft ended.
+   */
+  private logDraftPicks(view: DraftView, picks: readonly DraftPickEntry[]): void {
+    const room = this.fr.room;
+    const mine = picks.filter((e) => e.teamId === view.userTeam);
+    if (mine.length === 0 && !view.done) return;
+    const auto = room?.auto === "running" || room?.auto === "stopping";
+    const at = new Date().toISOString();
+    this.draftLog(view, (d) => {
+      for (const e of mine) {
+        if (d.picks.some((p) => p.overallPick === e.overallPick)) continue;
+        const handPicked = e.by === "user";
+        d.picks.push({ overallPick: e.overallPick, round: e.round, by: e.by === "user" ? "hand" : auto ? "autoDraft" : "autoPick", tabChanges: room?.tabChanges ?? 0, ...(handPicked && room?.pickExtra === true ? { extra: true } : {}), at });
+        if (e.by !== "user" && !auto && d.firstAutoPickRound === undefined) d.firstAutoPickRound = e.round;
+        if (room !== null) {
+          room.tabChanges = 0;
+          room.pickExtra = false;
+        }
+      }
+      if (view.done && d.endedAt === undefined) d.endedAt = at;
+    });
   }
 
   /** A draft request the worker refused: the sim error screen (the save holds the last committed pick). */
@@ -1710,6 +1757,7 @@ export class App {
           room.armed = p.id;
         } else {
           room.busy = shortName(p.name);
+          room.pickExtra = armed === p.id;
           this.frSend({ op: "pick", playerId: p.id }, "roomPick");
         }
         break;
@@ -1739,6 +1787,7 @@ export class App {
         break;
       case "draftTab": {
         room.tab = (room.tab + d + DRAFT_TABS.length) % DRAFT_TABS.length;
+        room.tabChanges = (room.tabChanges ?? 0) + 1;
         room.sel = 0;
         room.scroll = 0;
         const next = this.roomBoard();
@@ -1929,6 +1978,10 @@ export class App {
         this.stopBeat();
         room.auto = "running";
         room.note = null;
+        if (room.view !== null && !room.view.done) {
+          const round = room.view.round;
+          this.draftLog(room.view, (d) => (d.handOffRounds = [...(d.handOffRounds ?? []), round]));
+        }
         this.frSend({ op: "setAutoDraft", on: true }, "roomAuto");
         this.render();
         return true;
@@ -2865,8 +2918,24 @@ export class App {
     this.renderStatus();
   }
 
+  /** proposeTrade requests out, by request id: the offer as sent, the screen state it came from, the previewed gaps. */
+  private tradeOut(): Map<number, { readonly offer: TradeOffer; readonly t: TradeFront; readonly userGap?: number; readonly partnerGap?: number }> {
+    const self = this as unknown as { tradeOutMap?: Map<number, { readonly offer: TradeOffer; readonly t: TradeFront; readonly userGap?: number; readonly partnerGap?: number }> };
+    self.tradeOutMap ??= new Map();
+    return self.tradeOutMap;
+  }
+
+  /** A trade action pressed while the answer is out: nothing happens, the status line says why. */
+  private tradeWaiting(): true {
+    this.status = "Waiting for the answer...";
+    this.renderStatus();
+    return true;
+  }
+
   /** The trade screen's row actions (pickRow, legend buttons). True when handled. */
   private tradeAct(top: Overlay, a: string): boolean {
+    // While proposeTrade is out every trade action waits, keys and pointer alike (F10 States).
+    if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting && a.startsWith("trade")) return this.tradeWaiting();
     if (top.id === "tradePartner") {
       if (a !== "tradePartnerPick") return false;
       const p = this.partnerOrder()[top.sel];
@@ -2908,10 +2977,13 @@ export class App {
         return true;
       case "tradePropose": {
         const offer = tradeOffer(t.offer);
-        if (t.waiting || offer === null || this.tradeProposeOff(t) !== null) return true;
+        if (offer === null || this.tradeProposeOff(t) !== null) return true;
         this.tradeAfterNo(t, "proposedAgain");
         t.waiting = true;
-        this.frSend({ op: "proposeTrade", offer }, "tradePropose");
+        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap };
+        const id = this.frSend({ op: "proposeTrade", offer }, "tradePropose");
+        // The offer as sent: its answer is handled from this, whatever the screen shows by then.
+        this.tradeOut().set(id, { offer, t, ...gaps });
         this.render();
         return true;
       }
@@ -2928,7 +3000,11 @@ export class App {
       return true;
     };
     // Waiting for the answer: keys are ignored (F10 States).
-    if (t.waiting) return k === "Tab" ? false : done();
+    if (t.waiting) {
+      if (k === "Tab") return false;
+      this.tradeWaiting();
+      return done();
+    }
     const n = this.tradeSideLines(t, t.side).length;
     const sel = t.sel[t.side];
     const to = k === "ArrowDown" ? sel + 1 : k === "ArrowUp" ? sel - 1 : k === "PageDown" ? sel + 10 : k === "PageUp" ? sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
@@ -2990,6 +3066,7 @@ export class App {
       if (res.op === "leagueSummaries" && s !== null) s.summaries = res.summaries;
       return false;
     }
+    if (intent === "tradePropose") return this.onTradeAnswer(res, id);
     if (t === null) return false;
     const me = this.userTeamId();
     switch (intent) {
@@ -3027,43 +3104,58 @@ export class App {
         if (off !== null) this.status = off;
         return false;
       }
-      case "tradePropose": {
-        t.waiting = false;
-        const offer = t.offer;
-        if (res.op !== "tradeProposed") {
-          console.error(`Franchise proposeTrade failed: ${JSON.stringify(res)}`);
-          this.status = "No answer came back. Nothing changed. Try again.";
-          this.tradeLog({ event: "offer", ...(offer.partner === null ? {} : { partner: offer.partner }), give: offer.give.length, get: offer.get.length, answer: "noAnswer" });
-          return false;
-        }
-        const a = res.answer;
-        const partner = offer.partner ?? "";
-        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap };
-        this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: a.code, ...gaps });
-        const lines = answerLines(a, this.seasonNick(partner));
-        if (lines === null) {
-          // Closed or not legal between the preview and the press: the sentence, nothing changed.
-          this.status = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0) ?? "Nothing changed.";
-          return false;
-        }
-        t.answer = { answer: a, partner };
-        // Polite live region: both lines (Accessibility).
-        this.root.live.textContent = `${lines.result} ${lines.body}`;
-        if (a.code === "accepted") {
-          t.offer = emptyOffer(offer.partner);
-          t.side = "user";
-          t.preview = null;
-          t.previewId = 0;
-          if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
-          this.frSend({ op: "teamSummary", teamId: partner }, "tradePartnerSummary");
-          this.frSend({ op: "save" }, "tradeSave");
-          this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
-        } else if (PROPOSABLE.has(a.code)) t.afterNo = a.code;
-        return false;
-      }
       default:
         return false;
     }
+  }
+
+  /**
+   * The answer to Propose, always handled from the offer as sent (tradeOut), even when the trade
+   * screen has closed or shows another partner since: an acceptance is saved, both rosters and the
+   * league's summaries are asked for again and the log names the partner it went to. The answer
+   * lines show only on the screen it came from, while that screen is open.
+   */
+  private onTradeAnswer(res: FranchiseReply, id: number | undefined): boolean {
+    const out = id === undefined ? undefined : this.tradeOut().get(id);
+    if (id !== undefined) this.tradeOut().delete(id);
+    if (out === undefined) return false;
+    const { offer, t } = out;
+    t.waiting = false;
+    const open = this.stack.some((o) => o.id === "trade" && o.t === t);
+    const me = this.userTeamId();
+    const partner = offer.partner;
+    if (res.op !== "tradeProposed") {
+      console.error(`Franchise proposeTrade failed: ${JSON.stringify(res)}`);
+      if (open) this.status = "No answer came back. Nothing changed. Try again.";
+      this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: "noAnswer" });
+      return false;
+    }
+    const a = res.answer;
+    this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: a.code, ...(out.userGap === undefined ? {} : { userGap: out.userGap }), ...(out.partnerGap === undefined ? {} : { partnerGap: out.partnerGap }) });
+    if (a.code === "accepted") {
+      if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
+      this.frSend({ op: "teamSummary", teamId: partner }, "tradePartnerSummary");
+      this.frSend({ op: "save" }, "tradeSave");
+      this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
+    }
+    const lines = answerLines(a, this.seasonNick(partner));
+    // Polite live region: both lines (Accessibility), wherever the player is.
+    if (lines !== null) this.root.live.textContent = `${lines.result} ${lines.body}`;
+    if (!open) return false;
+    if (lines === null) {
+      // Closed or not legal between the preview and the press: the sentence, nothing changed.
+      this.status = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0) ?? "Nothing changed.";
+      return false;
+    }
+    t.answer = { answer: a, partner };
+    if (a.code === "accepted") {
+      // The offer empties only if it still names this partner (it can't change while waiting).
+      if (t.offer.partner === partner) t.offer = emptyOffer(partner);
+      t.side = "user";
+      t.preview = null;
+      t.previewId = 0;
+    } else if (PROPOSABLE.has(a.code)) t.afterNo = a.code;
+    return false;
   }
 
   /** Before a rebuild: each roster list's scroll. */
@@ -3129,7 +3221,7 @@ export class App {
     if (offerEmpty(t.offer)) offer.append(h("p", { class: "note trade-empty" }, "Add players from each roster."));
     else {
       const m = meterValues(t.preview);
-      offer.append(offerSide("You give", give, "give"), m === null ? h("div", { class: "trade-meter none", "aria-hidden": "true" }) : valueMeter(m, pnick), offerSide("You get", get, "get"));
+      offer.append(offerSide("You give", give, "give"), m === null ? h("div", { class: "trade-meter none", "aria-hidden": "true" }) : valueMeter(m, pnick, this.motion?.trade.meterMax ?? 0), offerSide("You get", get, "get"));
     }
     const off = this.tradeProposeOff(t);
     const notes = h("div", { class: "trade-notes" });
@@ -3169,7 +3261,10 @@ export class App {
               sel: live && which === t.side ? t.sel[which] : -1,
               label: `${name}, ${unit}`,
               onRow: (i) => {
-                if (t.waiting) return;
+                if (t.waiting) {
+                  this.tradeWaiting();
+                  return;
+                }
                 t.side = which;
                 t.sel[which] = i;
                 this.pick("Enter");
@@ -4008,6 +4103,11 @@ export class App {
     switch (a) {
       case "back":
         if (top.id === "saveError") this.stack = [{ id: "title" }];
+        // F10: nothing leaves the trade screen while its answer is out (the pointer included).
+        if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting) {
+          this.tradeWaiting();
+          return;
+        }
         // F10: the partner list closed with no partner chosen leaves the trade screen too; leaving after a no is logged (FR18).
         if (top.id === "tradePartner" && top.t.offer.partner === null) this.stack.pop();
         if (top.id === "trade" || (top.id === "tradePartner" && top.t.offer.partner === null)) this.tradeAfterNo(top.t, "left");
@@ -5597,6 +5697,7 @@ export class App {
     if (room === null || room.beat !== null) return;
     const i = DRAFT_TABS.indexOf(tab);
     if (i < 0) return;
+    if (i !== room.tab) room.tabChanges = (room.tabChanges ?? 0) + 1;
     room.tab = i;
     room.sel = 0;
     room.scroll = 0;

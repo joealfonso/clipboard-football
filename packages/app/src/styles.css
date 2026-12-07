@@ -2321,9 +2321,10 @@ td.mono {
   --fo-h: 200px;
   --seam: calc(var(--fo-h) * 0.105);
   /* fitFaceoffNames: the gap a shrunk nickname keeps from the VS disc or its score (spacing scale
-     8), and the least size it shrinks to (the type scale's smallest, 13, scaled with the text). */
+     8), and the least size it shrinks to: display type's smallest, 22, scaled with the text (DESIGN.md
+     Typography: facts are display caps 22 px and up). A name that won't fit at it is reported, not shrunk. */
   --fo-name-gap: 8px;
-  --fo-name-min: calc(13px * var(--text-scale));
+  --fo-name-min: 22px;
   position: relative;
   height: var(--fo-h);
   border-radius: var(--radius-lg);
@@ -3119,9 +3120,18 @@ hr.hairline {
   font-size: calc(13px * var(--text-scale));
   cursor: pointer;
 }
+/* DESIGN.md Rows, Off: an off key at rest has a chalkSoft label and a key hint with no fill, no outline; the
+   reason is in words (its name and the status line). The dashed outline only when the key itself has keyboard focus. */
 .legend-key.off {
-  border: 1px dashed var(--chalk-soft);
+  color: var(--chalk-soft);
   cursor: default;
+}
+.legend-key.off kbd {
+  background: transparent;
+}
+.legend-key.off:focus-visible {
+  outline: 1px dashed color-mix(in srgb, var(--chalk-soft) 60%, transparent);
+  outline-offset: -2px;
 }
 /* F5b feed: the newest pick enters at the top; rows below move down over dur.base. */
 .feed-table tbody tr:first-child {

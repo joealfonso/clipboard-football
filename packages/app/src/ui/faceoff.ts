@@ -52,7 +52,8 @@ export type FaceoffFit = Map<string, readonly [away: string, home: string]>;
  * type.faceoffName "shrinks to fit its half, never wraps" (DESIGN.md Typography): after layout, each
  * face-off nickname wider than the room on its half (from its own edge to the VS disc, or to its
  * score when one is shown, less `--fo-name-gap`) gets a smaller font size, in proportion, never
- * under `--fo-name-min` (styles.css .faceoff). Every band on `root`: Pregame (quick play and a
+ * under `--fo-name-min` (styles.css .faceoff, 22 px times `--text-scale`; a name that needs
+ * less is warned about, not shrunk). Every band on `root`: Pregame (quick play and a
  * franchise), the hub's and week results' bands. Measures only a band whose key is not in `fit`
  * (its content, the window size or the text size changed); otherwise reapplies the stored sizes.
  */
@@ -71,7 +72,8 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
     if (vs === null || typeof vs.getBoundingClientRect !== "function") continue;
     const tokens = getComputedStyle(band);
     const gap = parseFloat(tokens.getPropertyValue("--fo-name-gap")) || 0;
-    const min = parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0;
+    // Custom properties come back unresolved: the floor is a plain px token, scaled here by the text size.
+    const min = (parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0) * (parseFloat(tokens.getPropertyValue("--text-scale")) || 1);
     const disc = vs.getBoundingClientRect();
     // Not laid out yet (no width to measure): measure again on the next render, store nothing.
     let laidOut = disc.width > 0;
@@ -91,7 +93,10 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
       if (width <= limit) return "";
       const px = parseFloat(getComputedStyle(name).fontSize);
       if (!(px > 0)) return "";
-      const size = `${Math.max(min, Math.floor((px * Math.max(0, limit)) / width))}px`;
+      const want = Math.floor((px * Math.max(0, limit)) / width);
+      // Never under display type's smallest size: a name that still doesn't fit is reported to art-director, not shrunk further.
+      if (want < min) console.warn(`Face-off name "${name.textContent ?? ""}" needs ${want}px to fit its half (${Math.round(limit)}px); kept at the ${min}px floor.`);
+      const size = `${Math.max(min, want)}px`;
       name.style.fontSize = size;
       return size;
     });
