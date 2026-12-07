@@ -10,6 +10,9 @@ import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView, ToWorker } from "../src/engine/protocol";
 import * as S from "../src/ui/screens";
 import { readLog } from "../src/ui/storage";
+import { parseMotion } from "../src/ui/templates";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as T from "../src/ui/trade";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
@@ -154,6 +157,18 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
     const line = T.afterLine("you", parts);
     expect(line).toMatch(/^After the trade, you: [A-Z]+ \d+\/\d+/);
     expect(T.afterLine("you", [])).toBeNull();
+  });
+});
+
+describe("motion.json version 9: the trade meter's scale", () => {
+  it("trade.meterMax is 20, required, and refused missing, not a number, 0 or less", () => {
+    const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
+    expect(raw["version"]).toBe(9);
+    expect(parseMotion(raw).trade.meterMax).toBe(20);
+    const without = { ...raw };
+    delete without["trade"];
+    expect(() => parseMotion(without)).toThrow(/trade\.meterMax/);
+    for (const bad of [{ meterMax: "20" }, { meterMax: 0 }, { meterMax: -5 }]) expect(() => parseMotion({ ...raw, trade: bad })).toThrow(/trade\.meterMax/);
   });
 });
 

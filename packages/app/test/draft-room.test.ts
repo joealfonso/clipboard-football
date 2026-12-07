@@ -158,16 +158,16 @@ describe("F5 words", () => {
   it("Decision 4: the reveal pace at 1x, 2x, Skip and with reduced motion", () => {
     const m = MOTION.draft;
     expect(m).toMatchObject({ revealMs: 200, revealMaxMs: 6000 });
-    // Version 8 adds the required draft block; parseMotion refuses it missing, not a number, 0 or less, or revealMs above revealMaxMs.
+    // Version 8 added the required draft block (version 9 the trade block); parseMotion refuses it missing, not a number, 0 or less, or revealMs above revealMaxMs.
     const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
-    expect(raw["version"]).toBe(8);
+    expect(raw["version"]).toBe(9);
     const withDraft = (d: unknown): unknown => ({ ...raw, draft: d });
     const without = { ...raw };
     delete without["draft"];
     expect(() => parseMotion(without)).toThrow(/draft must be an object/);
     for (const bad of [{ revealMs: "200", revealMaxMs: 6000 }, { revealMs: 0, revealMaxMs: 6000 }, { revealMs: 200, revealMaxMs: -1 }]) expect(() => parseMotion(withDraft(bad))).toThrow(/draft\.reveal/);
     expect(() => parseMotion(withDraft({ revealMs: 7000, revealMaxMs: 6000 }))).toThrow(/revealMs is above/);
-    expect(() => parseMotion({ ...raw, version: 7 })).toThrow(/needs version 8/);
+    expect(() => parseMotion({ ...raw, version: 8 })).toThrow(/needs version 9/);
     expect(D.revealStep(12, "1x", false, m)).toBe(200);
     expect(D.revealStep(60, "1x", false, m) * 60).toBeLessThanOrEqual(6000);
     expect(D.revealStep(60, "2x", false, m) * 60).toBeLessThanOrEqual(3000);

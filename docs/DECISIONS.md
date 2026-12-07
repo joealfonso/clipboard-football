@@ -2166,3 +2166,11 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Date: 2026-12-06. Designed, not fitted. data/ui/motion.json gains a required `draft` block, `revealMs` 200 and `revealMaxMs` 6000: the draft room's Picks in beat shows each pick for revealMs at 1x, the whole beat at most revealMaxMs, both halved at 2x, none at Skip speed or with reduced motion.
 - The values and their place in motion.json come from Joseph's settled O1 (docs/specs/m4-franchise-screens.md Decision 4; "Settled 2026-12-06: M4 franchise screens reconciliation" above). This entry records the build, not a new approval.
 - The block is required, so the file's version goes from 7 to 8 and parseMotion checks it (both numbers above 0, revealMs not above revealMaxMs), as with earlier required blocks (natural, kickReturn). The version tests that read 7 now read 8.
+
+### motion.json version 9: the trade meter scale (2026-12-07; designed, pending Joseph)
+
+- Date: 2026-12-07. Designed, not fitted. data/ui/motion.json gains a required `trade` block, `meterMax` 20 (value points): each center-out bar of the trade value meter (`trade.valueMeter`, docs/specs/m4-franchise-screens.md F10 and A7) fills |gap| / meterMax of its half, clamped at full, each team's gap on its own. Asked for at the slice 4 art-director gate (a designed maximum in data, so a small change looks small).
+- How 20 was chosen: 18,228 sampled `evaluateTrade` previews (one-for-one at the starter, second and last depth slots, and two-for-two starters, every position and partner, league seeds 2026, 7 and 99, after an all-AI draft) give |values.user.gap| and |values.partner.gap| a median of 6.3, a 95th percentile of 21.9 and a maximum of 51.1; 20 sits near the 93rd percentile.
+- Display only: the bars are decorative, the signed values are always printed, and nothing in the sim or the trade model reads it.
+- The block is required, so the file's version goes from 8 to 9 and parseMotion checks it (a number above 0), as with the draft block; the version tests that read 8 now read 9.
+- Needs Joseph's OK as a data-shape change (CLAUDE.md: schema changes ask first).

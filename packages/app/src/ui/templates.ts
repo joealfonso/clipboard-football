@@ -333,7 +333,7 @@ export interface Motion {
   readonly kickTrail: { readonly fadeMs: number };
   /** Version 8: the draft room's Picks in beat (docs/specs/m4-franchise-screens.md Decision 4), designed: each pick shows revealMs at 1x, the whole beat at most revealMaxMs. */
   readonly draft: { readonly revealMs: number; readonly revealMaxMs: number };
-  /** The trade value meter's scale (docs/specs/m4-franchise-screens.md F10, A7), designed: a bar is full at meterMax value points. */
+  /** Version 9: the trade value meter's scale (docs/specs/m4-franchise-screens.md F10, A7), designed: a bar is full at meterMax value points. */
   readonly trade: { readonly meterMax: number };
   /** Kickoff returns (version 4, spec KR1 to KR9), designed: the wall, the blocks and the returner's cut. */
   readonly kickReturn: KickReturn;
@@ -536,7 +536,7 @@ export function parseMotion(v: unknown): Motion {
   const bad = (m: string): never => {
     throw new MotionError(m);
   };
-  if (!isObj(v) || v["designed"] !== true || v["version"] !== 8) bad("needs version 8 and designed: true");
+  if (!isObj(v) || v["designed"] !== true || v["version"] !== 9) bad("needs version 9 and designed: true");
   const o = v as Record<string, unknown>;
   for (const k of ["keyMs", "decelMs", "slotOffsetMs", "maxStartMs", "hitchMs", "handoffMs", "convergeMs", "settleMs", "settleMaxYards", "fakeMs", "sidelineMarginYards"]) if (!isNum(o[k])) bad(`${k} must be a number`);
   for (const k of ["routePace", "continuePace"]) if (!isNum(o[k]) || (o[k] as number) <= 0 || (o[k] as number) > 1) bad(`${k} must be a pace in (0, 1]`);
