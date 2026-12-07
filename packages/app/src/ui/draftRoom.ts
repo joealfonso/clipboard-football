@@ -120,6 +120,16 @@ export function ratingColumns(tab: string, weights: Readonly<Record<string, Read
   return cols;
 }
 
+/** The rating columns less `n` from the right (the sorted column kept), at least two. */
+export function dropColumns(columns: readonly string[], n: number, sortBy: string): string[] {
+  const cols = [...columns];
+  for (let k = 0; k < n && cols.length > 2; k++) {
+    const at = cols.length - 1 - (cols[cols.length - 1] === sortBy ? 1 : 0);
+    cols.splice(at, 1);
+  }
+  return cols;
+}
+
 /** The sort cycle (S forward, Shift+S back): Overall, the visible skill columns, then the base ratings. */
 export function sortKeys(columns: readonly string[]): string[] {
   return ["overall", ...columns.filter((c) => !BASE.includes(c)), ...BASE];

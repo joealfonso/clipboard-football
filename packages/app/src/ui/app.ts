@@ -130,6 +130,7 @@ import {
   positionSkills,
   positionTitle,
   rankOf,
+  dropColumns,
   ratingColumns,
   ratingLabel,
   recapRows,
@@ -279,7 +280,9 @@ interface DraftRoom {
    * the tracker's 11 rows don't fit, so it becomes the one-line needs summary; the skills line would
    * cost the board a row under its floor, so it is left out.
    */
-  fit: { readonly key: string; shortTracker: boolean; noSkills: boolean } | null;
+  fit: { readonly key: string; shortTracker: boolean; noSkills: boolean; done: boolean } | null;
+  /** fitBoardWidth: rating columns dropped (`n`) so the table fits its sheet, for one window, text size, tab and target mark (`key`). */
+  trim: { readonly key: string; n: number; done: boolean } | null;
 }
 
 interface Beat {
@@ -476,6 +479,14 @@ function restartAnimation(el: HTMLElement, cls: string): void {
   el.classList.add(cls);
 }
 
+/** The legend key or Esc Menu button `el` is or sits in, outside an inert screen; else null. */
+function legendButtonOf(el: unknown): HTMLElement | null {
+  let b: HTMLElement | null = el instanceof HTMLElement ? el : null;
+  while (b !== null && !(b.tagName.toLowerCase() === "button" && (b.classList.contains("legend-key") || b.classList.contains("esc-menu")))) b = b.parentElement;
+  for (let p = b; p !== null; p = p.parentElement) if (p.getAttribute("inert") !== null) return null;
+  return b;
+}
+
 export class App {
   private readonly client: SimClient;
   private readonly animator: Animator;
@@ -606,6 +617,8 @@ export class App {
   private heroEnter: number | null | undefined = undefined;
   /** The menu-mode screen shown last and the stack depth then, for the screen push (Back enters from the left). */
   private menuShown: { readonly top: unknown; readonly depth: number } | null = null;
+  /** Focus last moved by Tab (not a pointer press): a focused legend key then takes Enter and Space. */
+  private tabFocus = false;
   /** The game-mode overlay shown last, so a sheet (pause, details, box score) rises in once when it opens. */
   private sheetShown: unknown = null;
   /** moment.matchupIntro while it runs: any key or click skips it. */
@@ -656,11 +669,8 @@ export class App {
     // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
     // The same rule on the main menu (main menu spec MM21).
     for (const el of [root.panel, root.menu]) {
-      el.addEventListener("pointerdown", (e) => this.clicks.down(e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e), this.clickScreen(), e.button));
-      el.addEventListener("pointerup", (e) => {
-        const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
-        if (key !== null && !this.animating) this.pick(key);
-      });
+      el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
+      el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
       el.addEventListener("pointercancel", () => this.clicks.cancel());
     }
     window.addEventListener("resize", () => this.onResize());
@@ -1109,7 +1119,7 @@ export class App {
   private openDraftRoom(): void {
     const fr = this.fr;
     this.stopBeat();
-    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false, fit: null };
+    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false, fit: null, trim: null };
     fr.phase = "draft";
     this.stack = [{ id: "title" }, { id: "draft" }];
     this.highlight = 0;
@@ -1134,8 +1144,12 @@ export class App {
     if (room === null || v === null || v === undefined) return { tab: "All", columns: [], rows: [] };
     const tab = DRAFT_TABS[room.tab] ?? "All";
     const lay = this.roomLayout();
+    const rows = boardRows(v, tab, room.sort);
     const columns = ratingColumns(tab, this.templates?.overallWeights ?? {}, lay.ratingCols, room.sort);
-    return { tab, columns, rows: boardRows(v, tab, room.sort) };
+    // A target's mark ("◆ Target", A8) widens the mark column. Its width is measured with the table
+    // (fitBoardWidth): rating columns drop from the right (AWR, then AGI) before Use is cut.
+    const trim = room.trim !== null && room.trim.key === this.trimKey(tab, rows) ? room.trim.n : 0;
+    return { tab, columns: dropColumns(columns, trim, room.sort), rows };
   }
 
   private roomLayout(): ReturnType<typeof draftLayout> {
@@ -2246,6 +2260,8 @@ export class App {
 
   private onKey(e: KeyboardEvent): void {
     this.keyedSinceMove = true;
+    // Tab moves focus by keyboard: only then may Enter or Space press a focused legend key.
+    if (e.key === "Tab") this.tabFocus = true;
     // moment.matchupIntro: any key skips to the coin toss with the bug in place, at once.
     // Modifier shortcuts and Tab still skip it but keep their browser meaning (no preventDefault).
     if (this.intro != null) {
@@ -2264,9 +2280,9 @@ export class App {
       return;
     }
     // Enter or Space on a legend key the keyboard reached (Tab) presses that key, as a click does (A1).
-    if ((k === "Enter" || k === " ") && this.game === null) {
-      const f = document.activeElement;
-      if (f instanceof HTMLElement && this.root.menu.contains(f) && f.matches(".legend-key, .esc-menu") && f.closest("[inert]") === null) {
+    if ((k === "Enter" || k === " ") && this.game === null && this.tabFocus) {
+      const f = legendButtonOf(document.activeElement);
+      if (f !== null && this.root.menu.contains(f)) {
         e.preventDefault();
         const key = f.dataset["key"];
         if (key !== undefined) this.pick(key);
@@ -3364,7 +3380,8 @@ export class App {
     // A legend key the keyboard reached keeps focus through the rebuild on the same screen.
     const was = document.activeElement;
     const same = this.menuShown !== null && this.menuShown.top === top;
-    const keep = kept ?? (same && was instanceof HTMLElement && menu.contains(was) && was.matches(".legend-key, .esc-menu") ? (was.dataset["key"] ?? null) : null);
+    const held = legendButtonOf(was);
+    const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? null) : null);
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     this.fitMenuField(frame);
@@ -3375,7 +3392,7 @@ export class App {
     this.renderStatus();
     this.drawMenuArt();
     this.placeRoomScroll();
-    if (this.fitRoom()) return this.renderMenu(keep);
+    if (this.fitRoom() || this.fitBoardWidth()) return this.renderMenu(keep);
     this.focusMenuScreen(keep);
   }
 
@@ -3601,6 +3618,36 @@ export class App {
     return frame;
   }
 
+  /** What the board's width fit depends on: the window, the text size, the tab and whether a target's mark shows. */
+  private trimKey(tab: string, rows: readonly AvailablePlayer[]): string {
+    const targets = this.fr.room?.view?.user.targets ?? [];
+    return `${this.fitKey()}|${tab}|${rows.some((p) => targets.includes(p.id)) ? "marked" : ""}`;
+  }
+
+  /**
+   * The board's width, measured (A8 with A2): when the table is wider than its sheet (the target's
+   * "◆ Target" widens the mark column), one more rating column drops from the right and the room is
+   * drawn again; never below two. Once the table fits, nothing is read until the window, text size,
+   * tab or target mark changes. True when the room must be drawn again.
+   */
+  private fitBoardWidth(): boolean {
+    const room = this.fr.room;
+    if (room === null || room.view === null || room.beat !== null) return false;
+    const b = this.roomBoard();
+    const key = this.trimKey(b.tab, b.rows);
+    if (room.trim === null || room.trim.key !== key) room.trim = { key, n: 0, done: false };
+    if (room.trim.done) return false;
+    const scroll = [...this.root.menu.querySelectorAll<HTMLElement>(".draft-room .board-scroll")].find((el) => !el.classList.contains("feed") && el.closest("[inert]") === null);
+    const table = scroll?.querySelector<HTMLElement>(".board-table");
+    if (scroll === undefined || table === null || table === undefined || !(scroll.clientWidth > 0)) return false;
+    if (table.scrollWidth <= scroll.clientWidth + 0.5 || b.columns.length <= 2) {
+      room.trim.done = true;
+      return false;
+    }
+    room.trim.n++;
+    return true;
+  }
+
   /** The room's measured fit for this window and text size, or null when not measured yet. */
   private roomFit(): DraftRoom["fit"] {
     const fit = this.fr.room?.fit ?? null;
@@ -3615,15 +3662,17 @@ export class App {
    * F5 Responsive, measured after layout (the short-window step and the skills line): when the
    * tracker's rows overflow its column, it becomes the needs line; when the skills line leaves the
    * board fewer whole rows than its floor at this text size, it goes. True when the room must be
-   * drawn again (each flag only turns on, so at most twice per window size).
+   * drawn again (each flag only turns on, so at most twice per window size). Measured once per window
+   * size and text size: after a full measure (the board live) later renders read nothing.
    */
   private fitRoom(): boolean {
     const room = this.fr.room;
     const frame = this.root.menu.querySelector<HTMLElement>(".draft-room");
     if (room === null || room.view === null || frame === null) return false;
     let fit = this.roomFit();
+    if (fit?.done === true) return false;
     if (fit === null) {
-      fit = { key: this.fitKey(), shortTracker: false, noSkills: false };
+      fit = { key: this.fitKey(), shortTracker: false, noSkills: false, done: false };
       room.fit = fit;
     }
     const t = frame.querySelector<HTMLElement>(".draft-tracker");
@@ -3634,10 +3683,16 @@ export class App {
     const floor = DASHBOARD.boardRowFloor[this.settings.textSize as keyof typeof DASHBOARD.boardRowFloor];
     const scroll = [...frame.querySelectorAll<HTMLElement>(".board-scroll")].find((el) => !el.classList.contains("feed"));
     const row = scroll === undefined ? undefined : [...scroll.querySelectorAll<HTMLElement>("tr")].find((tr) => tr.parentElement?.tagName.toLowerCase() === "tbody");
+    // Done once the room is settled and everything was there to measure: the board live (not Picks in),
+    // the digest written, no request out, and the skills line drawn wherever it applies.
+    const skillsApply = this.roomLayout().columns < 3 && floor !== undefined;
+    const settled = room.beat === null && room.busy === null && room.digest !== "" && room.teams.length > 0;
+    fit.done = settled && scroll !== undefined && row !== undefined && row.offsetHeight > 0 && (!skillsApply || fit.noSkills || frame.querySelector(".draft-skills") !== null);
     if (fit.noSkills || frame.querySelector(".draft-skills") === null || scroll === undefined || row === undefined || row.offsetHeight <= 0 || floor === undefined) return false;
     const head = scroll.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
     if (Math.floor((scroll.clientHeight - head) / row.offsetHeight) >= floor) return false;
     fit.noSkills = true;
+    fit.done = false;
     return true;
   }
 
@@ -4430,6 +4485,19 @@ export class App {
    * target: a touch keeps its pressed button as the target, so lifting over another row would pick
    * the first.
    */
+  private onRowPointerDown(e: PointerEvent): void {
+    this.tabFocus = false;
+    // A press on a legend key or Esc Menu takes no focus (as PS10 for the scrub bar): Enter and Space
+    // afterwards stay the screen's keys, never a repeat of the clicked key.
+    if (legendButtonOf(e.target) !== null) e.preventDefault();
+    this.clicks.down(e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e), this.clickScreen(), e.button);
+  }
+
+  private onRowPointerUp(e: PointerEvent): void {
+    const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
+    if (key !== null && !this.animating) this.pick(key);
+  }
+
   private rowKeyAt(e: PointerEvent): string | null {
     const at = document.elementFromPoint(e.clientX, e.clientY);
     const b = at !== null && this.container().contains(at) ? at.closest<HTMLElement>("button[data-key]") : null;

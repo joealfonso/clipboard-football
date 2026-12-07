@@ -13,6 +13,7 @@ import { loadFranchise } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseRequest, ToWorker } from "../src/engine/protocol";
 import * as D from "../src/ui/draftRoom";
+import { ClickPicker } from "../src/ui/click";
 import { boardTable } from "../src/ui/draftDom";
 import { DASHBOARD } from "../src/ui/tokens";
 import { FakeEl, MOTION, appHarness, installFakeDom } from "./fake-dom";
@@ -59,6 +60,7 @@ function roomApp(o: { reduced?: boolean } = {}) {
     screenTrail: { open: () => undefined, close: () => 0 },
     reducedQuery: { matches: o.reduced !== false },
     animator: { stop: () => undefined, resume: () => undefined },
+    clicks: new ClickPicker<unknown>(),
   });
   const pump = (): void => {
     for (let n = 0; queue.length > 0 && n < 10_000; n++) {
@@ -145,6 +147,78 @@ describe("Esc Menu in the draft room's band is a pointer button, last in the tab
     a.click(esc);
     expect(a.top().id).toBe("draftMenu");
     expect((a.room()["beat"] as { paused: boolean }).paused).toBe(true);
+  });
+});
+
+describe("a pointer press on a legend key leaves Enter and Space to the screen (code review)", () => {
+  const press = (a: A, b: FakeEl | undefined): { prevented: boolean } => {
+    if (b === undefined) throw new Error("no button");
+    const out = { prevented: false };
+    const label = b.querySelector(".chip-label") ?? b;
+    // The press lands on the button's label; the pointer path reads the button under the point.
+    (globalThis as unknown as { document: Record<string, unknown> }).document["elementFromPoint"] = () => label;
+    const e = { target: label, button: 0, ctrlKey: false, metaKey: false, altKey: false, clientX: 1, clientY: 1, preventDefault: () => void (out.prevented = true) };
+    a.hh.call("onRowPointerDown", e);
+    a.hh.call("onRowPointerUp", e);
+    a.pump();
+    // As if the browser had left focus on the clicked button anyway.
+    (globalThis as unknown as { document: Record<string, unknown> }).document["activeElement"] = b;
+    return out;
+  };
+  afterEach(() => {
+    const d = (globalThis as unknown as { document: Record<string, unknown> }).document;
+    d["activeElement"] = null;
+    delete d["elementFromPoint"];
+  });
+
+  it("click A (Auto-pick), the AI picks run, arrow to another player, Enter drafts him, not the preview", () => {
+    const a = roomApp();
+    startDraft(a);
+    a.mount();
+    const before = a.room().view.userPicksMade;
+    const preview = a.room()["preview"] as { playerId: string };
+    const legend = a.menu.querySelectorAll(".draft-legend .legend-key");
+    const auto = press(a, legend.find((b) => b.getAttribute("data-key") === "A"));
+    // The press takes no focus.
+    expect(auto.prevented).toBe(true);
+    const r = a.room();
+    expect(r.view.userPicksMade).toBe(before + 1);
+    expect(r.view.picks.filter((e) => e.teamId === r.view.userTeam).at(-1)?.playerId).toBe(preview.playerId);
+    expect(r.view.userOnClock).toBe(true);
+    a.key("ArrowDown");
+    a.key("ArrowDown");
+    const want = D.boardRows(r.view, "All", r["sort"] as string)[r["sel"] as number] as AvailablePlayer;
+    const next = (r["preview"] as { playerId: string }).playerId;
+    expect(want.id).not.toBe(next);
+    a.key("Enter");
+    const mine = r.view.picks.filter((e) => e.teamId === r.view.userTeam);
+    expect(mine.at(-1)?.playerId).toBe(want.id);
+    expect(mine.at(-1)?.by).not.toBe("auto");
+  });
+
+  it("click T, then Enter drafts; only a Tab-reached legend key takes Enter", () => {
+    const a = roomApp();
+    startDraft(a);
+    a.mount();
+    const targets = (): number => a.room().view.user.targets.length;
+    const tBtn = (): FakeEl | undefined => a.menu.querySelectorAll(".draft-legend .legend-key").find((b) => b.getAttribute("data-key") === "T");
+    press(a, tBtn());
+    expect(targets()).toBe(1);
+    const made = a.room().view.userPicksMade;
+    a.key("ArrowDown");
+    a.key("Enter");
+    expect(targets()).toBe(1);
+    expect(a.room().view.userPicksMade).toBe(made + 1);
+    // Tab to the T key (focus by keyboard), then Enter presses T.
+    a.mount();
+    a.key("Tab");
+    (globalThis as unknown as { document: Record<string, unknown> }).document["activeElement"] = tBtn();
+    const picks = a.room().view.userPicksMade;
+    const t0 = targets();
+    a.key("Enter");
+    expect(a.room().view.userPicksMade).toBe(picks);
+    // T toggled the highlighted player (the first row, a target or not).
+    expect(targets()).not.toBe(t0);
   });
 });
 
@@ -284,10 +358,52 @@ describe("the draft board: off rows, target rows, the preview at large text", ()
     lay(8);
     expect(a.hh.call<boolean>("fitRoom")).toBe(false);
     expect(a.frame().querySelector(".draft-skills")).not.toBeNull();
+    // Measured once per window and text size: a later render with less room reads nothing.
+    lay(7);
+    expect(a.hh.call<boolean>("fitRoom")).toBe(false);
+    expect(a.frame().querySelector(".draft-skills")).not.toBeNull();
+    // A new window size (here: the record cleared) measures again.
+    a.room()["fit"] = null;
     lay(7);
     expect(a.hh.call<boolean>("fitRoom")).toBe(true);
     expect(a.frame().querySelector(".draft-skills")).toBeNull();
     expect(a.hh.call<string>("roomStatus")).toMatch(/^Auto-pick would take /);
+  });
+});
+
+describe("A8 on a narrow board: the target's mark is counted before Use is cut", () => {
+  it("while the table is wider than its sheet, rating columns drop from the right (AWR, then AGI), never Use or the word", () => {
+    expect(D.dropColumns(["speed", "strength", "agility", "awareness"], 2, "overall")).toEqual(["speed", "strength"]);
+    expect(D.dropColumns(["speed", "strength", "agility", "awareness"], 1, "awareness")).toEqual(["speed", "strength", "awareness"]);
+    expect(D.dropColumns(["speed", "strength", "agility"], 5, "overall")).toEqual(["speed", "strength"]);
+    const a = roomApp();
+    startDraft(a);
+    a.key("ArrowDown");
+    a.key("t");
+    const cols = (): string[] => a.hh.call<{ columns: string[] }>("roomBoard").columns;
+    expect(cols()).toEqual(["speed", "strength", "agility", "awareness"]);
+    const lay = (over: number): void => {
+      const f = a.mount();
+      const scroll = f.querySelector(".board-scroll") as FakeEl;
+      Object.assign(scroll, { clientWidth: 550 });
+      Object.assign(scroll.querySelector(".board-table") as FakeEl, { scrollWidth: 550 + over });
+    };
+    lay(58);
+    expect(a.hh.call<boolean>("fitBoardWidth")).toBe(true);
+    expect(cols()).toEqual(["speed", "strength", "agility"]);
+    lay(3);
+    expect(a.hh.call<boolean>("fitBoardWidth")).toBe(true);
+    expect(cols()).toEqual(["speed", "strength"]);
+    lay(0);
+    expect(a.hh.call<boolean>("fitBoardWidth")).toBe(false);
+    // Fitted: later renders read nothing, and the word stays in the row.
+    lay(40);
+    expect(a.hh.call<boolean>("fitBoardWidth")).toBe(false);
+    expect(a.frame().querySelectorAll(".board-table .mark .target-mark").map((m) => m.textContent)).toEqual(["Target"]);
+    expect(a.frame().querySelector(".board-table thead")?.textContent).toContain("Use");
+    // Untargeted, the table is laid out afresh with all four.
+    a.key("t");
+    expect(cols()).toEqual(["speed", "strength", "agility", "awareness"]);
   });
 });
 

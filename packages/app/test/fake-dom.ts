@@ -134,6 +134,13 @@ export class FakeEl {
     for (const p of parts) set = [...new Set(set.flatMap((e) => e.all().filter((d) => matches(d, p))))];
     return set;
   }
+  /** The nearest of this element and its ancestors matching one compound (as querySelectorAll's parts). */
+  closest(sel: string): FakeEl | null {
+    const hit = (e: FakeEl): boolean => e.parentElement !== null && e.parentElement.querySelectorAll(sel).includes(e);
+    if (hit(this)) return this;
+    for (let e = this.parentElement; e !== null; e = e.parentElement) if (hit(e)) return e;
+    return null;
+  }
   querySelector(sel: string): FakeEl | null {
     return this.querySelectorAll(sel)[0] ?? null;
   }
