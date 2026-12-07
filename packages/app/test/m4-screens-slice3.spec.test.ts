@@ -124,13 +124,16 @@ const digest = (r: SeasonResult): string => JSON.stringify({ id: r.gameId, score
 // ---------------------------------------------------------------- F7 and F7m
 
 describe("F7 hub and F7m Franchise menu", () => {
-  it("Sim's note says your game is simmed too; there is no Trades row in slice 3; the header has record, division place and week", () => {
+  it("Sim's note says your game is simmed too; row 5 Trades (slice 4) is open until after the deadline week; the header has record, division place and week", () => {
     const a = seasonApp();
     toHub(a);
     const rows = a.model().rows;
     expect(rows.find((r) => r.action === "hubSim")?.note).toBe("your game is simmed too");
-    expect(rows.some((r) => /trade/i.test(r.label))).toBe(false);
-    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "Esc"]);
+    // Spec F7 (revision 2): "[5] Trades    Open until after week 9" and "5 Trades: while open, the note
+    // reads "Open until after week 9" (`SeasonView.afterWeek`, W1)". "Choices: 6." Build order: slice 4
+    // adds "F10 trade, the hub's Trades row" (slice 3's hub had five choices and no Trades row).
+    expect(rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Play this game", "2 Sim this week", "3 Roster", "4 League", "5 Trades", "Esc Franchise menu"]);
+    expect(rows[4]).toMatchObject({ on: true, note: `Open until after week ${data.tradeAi.tradeDeadline.afterWeek}` });
     const head = a.frame().querySelector(".hub-head")?.textContent ?? "";
     expect(head).toMatch(/0-0/);
     expect(head).toMatch(/\d(st|nd|rd|th) in the .+ Conference .+/);
