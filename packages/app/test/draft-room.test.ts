@@ -250,7 +250,7 @@ describe("FR1 (slice 2): the draft screens' choice and decision caps", () => {
     for (const r of m.rows) if (!r.on) expect(r.reason, `${m.id} ${r.label}`).toBeTruthy();
   });
 
-  it("the screen table's rows: F5 7 (3 decisions), F5b 3, F5c 5, F5c2 2, F5c3 2, F5d 3, F6 2 in slice 2, F9 3", () => {
+  it("the screen table's rows: F5 7 (3 decisions), F5b 3, F5c 5, F5c2 2, F5c3 2, F5d 3, F6 4 from slice 3, F9 3", () => {
     const room = S.draftRoomScreen({ empty: false, preview: true });
     expect(room.rows.map((r) => r.label)).toEqual(["Draft", "Target", "Auto-pick", "Position", "Sort", "Compare teams", "Menu"]);
     expect(room.rows.filter((r) => DECISIONS.has(r.action))).toHaveLength(3);
@@ -259,8 +259,8 @@ describe("FR1 (slice 2): the draft screens' choice and decision caps", () => {
     expect(S.draftMenuScreen({ picksLeft: 41, seed: 1, canAuto: true }).rows.map((r) => r.label)).toEqual(["Resume", "Auto-draft the rest", "Draft log", "Settings", "Save and exit to main menu"]);
     expect(S.draftMenuScreen({ picksLeft: 41, seed: 1, canAuto: true }).rows[1]?.note).toBe("your 41 picks left are made for you");
     expect(S.autoDraftConfirmScreen({ picksLeft: 41, instant: false }).title).toBe("Auto-draft your 41 remaining picks?");
-    // F6 in slice 2: Roster and Esc only (Start the season and League come with the hub, slice 3).
-    expect(S.draftRecapScreen().rows.map((r) => r.label)).toEqual(["Roster", "Main menu"]);
+    // F6 from slice 3 (spec Build order): Start the season, Roster, League, Esc Franchise menu; no decision.
+    expect(S.draftRecapScreen().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Start the season", "2 Roster", "3 League", "Esc Franchise menu"]);
     expect(S.franchiseCardScreen({ hasPrev: true, hasNext: true }).rows.map((r) => r.action)).not.toContain("ratingDetail");
   });
 });
@@ -475,8 +475,8 @@ describe("F5 in the App: a draft by hand, then auto-draft to the recap", () => {
     expect(r.view.done).toBe(true);
     expect(r["recap"]).not.toBeNull();
     expect(D.autoDraftedCount(r.view)).toBe(r.view.userPicksTotal);
-    // F6 rows in slice 2: Roster and Esc.
-    expect(a.hh.call<S.ScreenModel>("screenModel").rows.map((x) => x.label)).toEqual(["Roster", "Main menu"]);
+    // F6 rows from slice 3: Start the season, Roster, League, Esc Franchise menu.
+    expect(a.hh.call<S.ScreenModel>("screenModel").rows.map((x) => x.label)).toEqual(["Start the season", "Roster", "League", "Franchise menu"]);
     // The stored record is the finished draft.
     expect(((a.app as unknown as { fr: { record: { save: { phase: string } } } }).fr.record.save.phase)).toBe("regularSeason");
     a.key("2");

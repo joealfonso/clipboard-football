@@ -18,6 +18,7 @@ AI use: write "none", or name the tool and say what it did.
 | `draft.detail` | Designed in-repo (spec F5, Detail pane): `detailPane` in `draftDom.ts`, the player card's content on the stage with `card.ratingBar`. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the code from the spec; no generated image | 2026-12-06 | Gate 2026-12-06: ACCEPT. |
 | `draft.target` | Designed in-repo (DESIGN.md Franchise screens; spec A8): a 10 px `chalk` diamond with the word "Target", in `draftDom.ts`. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the code from the spec; no generated image | 2026-12-06 | Not seen at the 2026-12-06 gate (no shot with a target); waits on art-director ACCEPT. |
 | `roster.slotStrip` | Designed in-repo (DESIGN.md Franchise screens; spec A4): the tracker's slot cells in `draftDom.ts`, styled in `styles.css`. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the code from the spec; no generated image | 2026-12-06 | Gate 2026-12-06: accepted with the tracker's notes. |
+| `league.bracket` | Designed in-repo (DESIGN.md Franchise screens, Bracket; spec F8 and A5): `bracketView` and `bracketTable` in `packages/app/src/ui/seasonDom.ts`, `.bracket` and `.br-*` in `styles.css`, team swatches from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the code from the spec; no generated image | 2026-12-07 | League's Bracket tab (slice 3). Connectors are CSS borders drawn only for decided pairings; undecided slots read "To be decided". Becomes a dense table under 1100 px of frame, at 150% text and up, or when measured wider than the frame. Awaiting the slice 3 art-director gate. |
 
 ## Planned slots (not built)
 
@@ -60,11 +61,10 @@ Elite pip and matchup slots (added 2026-12-05, art-director; DESIGN.md Marks and
 
 The mockup image itself (docs/screens/2026-12-05-elite-pip-mockup.png) is a review screenshot, not a shipped asset.
 
-Franchise slots not built yet (added 2026-12-06, art-director; DESIGN.md Franchise screens, docs/specs/m4-franchise-screens.md A5 and A7):
+Franchise slots not built yet (added 2026-12-06, art-director; DESIGN.md Franchise screens, docs/specs/m4-franchise-screens.md A7; `league.bracket` was built in slice 3 and moved to the table above):
 
 | slot | added because | source | license | AI use | date |
 |---|---|---|---|---|---|
-| `league.bracket` | The playoff bracket on League (F8): seeds, swatches, nicknames, scores, "To be decided" | not built (DOM and CSS, designed in-repo) | to log at intake | to log at intake | 2026-12-06 |
 | `trade.valueMeter` | The trade screen's center-out bars for each team's roster value change (F10) | not built (DOM and CSS, designed in-repo) | to log at intake | to log at intake | 2026-12-06 |
 
 Planned for intake (proposed 2026-11-14, art-director):

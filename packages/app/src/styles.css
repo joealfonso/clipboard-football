@@ -3389,3 +3389,398 @@ hr.hairline {
 .menu-frame.draft-room > .draft-digest + .draft-needs {
   margin-top: -8px;
 }
+
+/* Franchise screens, slice 3 (docs/specs/m4-franchise-screens.md F7 hub, F7m, F8 league, F11 week
+   results, F12 champion; DESIGN.md Franchise screens A1 to A10). Tokens only: no color, radius,
+   shadow or duration literal. These dashboard screens may scroll as a page; their key legend is
+   sticky (the rule above for .menu-frame:not(.draft-room) .key-legend). */
+/* F7 header: nickname and record in type.screenTitle, the division place in type.note, the week at the right in type.plateSpot. */
+.hub-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  row-gap: 4px;
+  margin-bottom: 16px;
+}
+.hub-head .menu-title {
+  margin: 0;
+}
+.hub-week {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: calc(28px * var(--text-scale));
+  line-height: 1;
+  text-transform: uppercase;
+}
+/* F7's band: pregame.faceoff at 160 px; the nickname shrinks to fit and never wraps. */
+.hub-band {
+  margin-bottom: 24px;
+}
+.hub-band .faceoff,
+.hub-frame .faceoff {
+  --fo-h: 160px;
+  margin: 0;
+}
+.hub-frame .fo-half,
+.week-frame .fo-half {
+  padding: 16px 32px;
+}
+.hub-frame .fo-name {
+  font-size: calc(56px * min(var(--text-scale), 1.25));
+  white-space: nowrap;
+}
+.hub-frame .fo-words,
+.week-frame .fo-words {
+  overflow: hidden;
+}
+.hub-champion {
+  display: grid;
+  gap: 8px;
+}
+.hub-champion .champion-block {
+  min-height: 0;
+}
+/* type.result: the stage line in the band's place (Bye week., Your game: ..., Your season is over. ...). */
+.hub-result {
+  margin: 0 0 24px;
+  font-size: calc(24px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.25;
+}
+/* Rows on the stage, left; the division table (the one sheet) and its two lines, right. */
+.hub-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.hub-side > .section-label:first-child {
+  margin-top: 0;
+}
+.hub-line {
+  margin: 8px 0 0;
+}
+.hub-sheet {
+  padding: 12px 16px;
+}
+.main-menu table.hub-table tbody tr {
+  cursor: default;
+}
+.hub-table tr.mine > *,
+.standings-table tr.mine > *,
+.teams-table tr.mine > *,
+.week-table tr.mine > *,
+.schedule-table tr.mine > * {
+  font-weight: 600;
+}
+/* Under 900 px of content the hub's table drops PF, PA and Strk (F7 Responsive, SEASON_LAYOUT.hubNarrowUnder + the frame gutter). */
+@media (max-width: 947px) {
+  .hub-table .wide {
+    display: none;
+  }
+}
+/* At 150% text and above: one column, rows first, then the table. The band stays. */
+:root[style*="--text-scale: 1.5"] .hub-cols,
+:root[style*="--text-scale: 2"] .hub-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 899px) {
+  .hub-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* F8 and F11 tables: a group heading is type.label chalkSoft with a hairline above it (A2: hairlines only between groups). */
+.main-menu .standings-table tr.group > th,
+.main-menu .bracket-table tr.group > th {
+  padding-top: 12px;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.main-menu .standings-table tr.group:not(:first-child) > th,
+.main-menu .bracket-table tr.group:not(:first-child) > th {
+  border-top: 1px solid var(--hairline);
+}
+.main-menu .standings-table tr.group + tr > *,
+.main-menu .bracket-table tr.group + tr > * {
+  border-top: 0;
+}
+/* The playoff line: a hairline labelled in type.label after the last seed. */
+.main-menu .standings-table tr.playoff-line > th {
+  border-top: 1px solid var(--hairline-strong);
+  padding-top: 4px;
+}
+.main-menu .standings-table tr.group.playoff-line:not(:first-child) > th {
+  border-top: 1px solid var(--hairline-strong);
+}
+.main-menu table.standings-table,
+.main-menu table.schedule-table,
+.main-menu table.week-table,
+.main-menu table.teams-table,
+.main-menu table.bracket-table,
+.main-menu table.hub-table,
+.main-menu table.box-team,
+.main-menu table.franchise-line {
+  width: auto;
+}
+/* A team cell's swatch sits 14 px in from the line's left edge, clear of the 3 px gold bar (as F4). */
+.main-menu .roster tr:not(.group) > td.team:first-child,
+.main-menu .roster tr:not(.group) > td.num:first-child {
+  padding-left: 14px;
+}
+.week-table .won,
+.bracket-table .won {
+  font-weight: 600;
+}
+.week-table .game-status,
+.schedule-table .sched-result,
+.standings-table .holds {
+  white-space: nowrap;
+}
+.league-frame .tabs {
+  margin-bottom: 8px;
+}
+.league-sheet,
+.week-sheet,
+.box-sheet {
+  padding: 12px 16px;
+}
+/* F8 Bracket on the stage (A5): one column per round, a game as two 24 px lines, the winner weight 600
+   chalk and the loser chalkSoft, "To be decided" in type.note chalkSoft; connectors 1 px hairlineStrong,
+   square, only for decided pairings. */
+.bracket {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+.br-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.br-col .br-round {
+  margin: 0 0 4px;
+}
+.br-game {
+  position: relative;
+  padding: 2px 8px 2px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.br-game.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.br-game.sel .br-name {
+  font-weight: 600;
+}
+.br-game.decided::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  right: -8px;
+  width: 8px;
+  border: 1px solid var(--hairline-strong);
+  border-left: 0;
+}
+.br-col.right .br-game.decided::after {
+  right: auto;
+  left: -8px;
+  border-left: 1px solid var(--hairline-strong);
+  border-right: 0;
+}
+.br-col.title .br-game.decided::after {
+  display: none;
+}
+.br-slot,
+.br-bye {
+  display: grid;
+  grid-template-columns: 2ch auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--text-scale) * 24px);
+  font-size: calc(15px * var(--text-scale));
+}
+.br-slot.tbd {
+  grid-template-columns: minmax(0, 1fr);
+}
+.br-seed {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  text-align: right;
+}
+.br-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.br-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(22px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.br-slot.won .br-name,
+.br-slot.won .br-score {
+  font-weight: 700;
+  color: var(--chalk);
+}
+.br-slot.lost .br-name,
+.br-slot.lost .br-score,
+.br-tbd {
+  color: var(--chalk-soft);
+}
+.br-tbd {
+  font-size: calc(15px * var(--text-scale));
+}
+.bracket-head {
+  margin-top: 4px;
+}
+/* F11: the title and the progress at the right; your game in menu.scoreHero at 120 px, scores display 72. */
+.week-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+}
+.week-head .menu-title {
+  margin: 0;
+}
+.week-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.week-progress .bar-track {
+  width: 160px;
+}
+.faceoff.week-hero {
+  --fo-h: 120px;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+.week-hero .fo-name {
+  font-size: calc(44px * min(var(--text-scale), 1.25));
+  white-space: nowrap;
+}
+.week-hero .fo-city {
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+}
+.week-hero .fo-score {
+  font-size: calc(72px * min(var(--text-scale), 1.25));
+}
+.week-hero .fo-vs.final {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 6px 12px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  font-size: calc(22px * min(var(--text-scale), 1.25));
+}
+/* F12: the champion's flat team block full width at 200 px; it wipes in once (dur.wipe, ease.out). */
+.champion-block {
+  min-height: 200px;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.champion-block .fo-city {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.champion-frame .champion-title {
+  font-size: calc(44px * var(--text-scale));
+}
+.champion-score {
+  margin: 0 0 24px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(28px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+}
+.champion-block.champ-wipe {
+  animation: champ-wipe var(--dur-wipe) var(--ease-out) calc(-1 * var(--since)) both;
+}
+@keyframes champ-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.reduce-motion .champion-block.champ-wipe {
+  animation: none;
+}
+/* A screen under the Franchise menu (F7m) keeps no cursor: the menu's row is the one gold. */
+.menu-frame[inert] .roster tr.sel > :first-child {
+  box-shadow: none;
+}
+/* The franchise box score: the line score, then the Team tab's lines. */
+.box-sheet > table + table {
+  margin-top: 16px;
+}
+.main-menu table.franchise-line .total {
+  font-weight: 700;
+}
+/* F8 Bracket: each column as wide as its widest line (names are never cut), spare width between them;
+   the conference names head the left and right parts, the title game's the middle. No ring on the
+   selected game: it is the cursor (DESIGN.md Rows, Keyboard focus). */
+.bracket {
+  grid-auto-columns: max-content;
+  justify-content: space-between;
+}
+.br-game:focus-visible {
+  outline: none;
+}
+.br-confs {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(22px * var(--text-scale));
+  text-transform: uppercase;
+}
+.br-name {
+  overflow: visible;
+}
+.league-status {
+  margin: 0 0 8px;
+  min-height: 1.4em;
+}
+/* League keeps its place on the page as the tabs change (no vertical recentring between tabs). */
+.menu-frame.league-frame,
+.menu-frame.box-frame {
+  margin-top: 0;
+}
+/* F7, season complete: the champion's block, its title line under it, then the one stage line. */
+.hub-champion {
+  margin-bottom: 8px;
+}
+.hub-champion .champion-block {
+  margin-bottom: 0;
+}
+.hub-champion .hub-result {
+  margin: 0;
+}
+.hub-frame > p.note {
+  margin: 0 0 16px;
+}
+.main-menu .bracket-table .won {
+  font-weight: 600;
+}

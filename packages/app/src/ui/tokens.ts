@@ -212,3 +212,10 @@ export function matchupInk(awayIndex: number, homeIndex: number): { readonly awa
  * with no floor (200%) the line is left out (art-director re-check, 2026-12-06: 10, 8 and 6 rows).
  */
 export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280, gap: 24, boardMin: 520, oneColumnUnder: 960, boardFixed: 340, boardCol: 46, trackerFullHeight: 820, tickerHeight: 720, tabsTightUnder: 600, boardRowFloor: { 100: 10, 125: 8, 150: 6 } } as const;
+
+/**
+ * The season's screens (docs/specs/m4-franchise-screens.md, slice 3), px at 100% text, mirrored in
+ * styles.css media queries: the bracket becomes a dense table under `bracketTableUnder` px of frame
+ * (F8 Bracket), and the hub drops its table's PF, PA and Strk under `hubNarrowUnder` px of content (F7 Responsive).
+ */
+export const SEASON_LAYOUT = { bracketTableUnder: 1100, hubNarrowUnder: 900 } as const;

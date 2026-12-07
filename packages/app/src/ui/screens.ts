@@ -280,9 +280,129 @@ export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly has
   };
 }
 
-/** F6 in slice 2: the draft recap with Roster and Esc to the main menu only (Start the season and League come with slice 3). */
+/**
+ * F6, the draft recap: Start the season (navigation to the hub, C1), Roster, League (on its Teams
+ * tab), Esc Franchise menu. No decision: the schedule already exists.
+ */
 export function draftRecapScreen(): ScreenModel {
-  return { id: "draftRecap", title: "Draft complete", rows: [row("2", "Roster", "recapRoster"), row("Esc", "Main menu", "title")] };
+  return { id: "draftRecap", title: "Draft complete", rows: [row("1", "Start the season", "seasonHub"), row("2", "Roster", "recapRoster"), row("3", "League", "recapLeague"), row("Esc", "Franchise menu", "franchiseMenu")] };
+}
+
+// ---------------------------------------------------------------- Franchise mode, slice 3 (F7, F7m, F8, F11, F12)
+
+/** What the hub's Play and Sim rows know (F7 States), from season.ts hubState. */
+export type HubRowState = "loading" | "game" | "bye" | "ownFinal" | "inProgress" | "out" | "firstRoundBye" | "complete";
+
+/**
+ * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
+ * Esc Franchise menu. Slice 3 has no Trades row (slice 4 adds it). Decisions: Play and Sim.
+ * `resumeNote`: the peek's note for Resume (W4), none while it is pending or null.
+ */
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string }): ScreenModel {
+  const s = o.state;
+  const play = ((): ScreenRow => {
+    switch (s) {
+      case "loading":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "loading the season" });
+      case "game":
+        return row("1", "Play this game", "hubPlay");
+      case "inProgress":
+        return row("1", "Resume the game", "hubPlay", o.resumeNote === undefined || o.resumeNote === "" ? {} : { note: o.resumeNote });
+      case "bye":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "no game this week" });
+      case "firstRoundBye":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "no game this round" });
+      case "ownFinal":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "your game is final" });
+      case "out":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "your season is over" });
+      case "complete":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "the season is complete" });
+    }
+  })();
+  const sim = ((): ScreenRow => {
+    const unit = o.playoffs ? "round" : "week";
+    switch (s) {
+      case "loading":
+        return row("2", `Sim this ${unit}`, "hubSim", { on: false, reason: "loading the season" });
+      case "game":
+        return row("2", `Sim this ${unit}`, "hubSim", { note: "your game is simmed too" });
+      case "inProgress":
+        return row("2", `Sim this ${unit}`, "hubSim", { on: false, reason: "finish or quit your game first" });
+      case "bye":
+      case "firstRoundBye":
+      case "out":
+        return row("2", `Sim the ${unit}`, "hubSim");
+      case "ownFinal":
+        return row("2", `Sim the rest of the ${unit}`, "hubSim");
+      case "complete":
+        return row("2", "Sim this week", "hubSim", { on: false, reason: "the season is complete" });
+    }
+  })();
+  return {
+    id: "franchiseHub",
+    title: "Franchise",
+    rows: [play, sim, row("3", "Roster", "hubRoster"), row("4", "League", "hubLeague", { note: "Standings, schedule" }), row("Esc", "Franchise menu", "franchiseMenu")],
+  };
+}
+
+/** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */
+export function franchiseMenuScreen(o: { readonly seed: number }): ScreenModel {
+  return {
+    id: "franchiseMenu",
+    title: "Franchise menu",
+    lines: [franchiseSeedLine(o.seed)],
+    rows: [row("1", "Settings", "settings"), row("2", "Controls", "controls"), row("3", "Save and exit to main menu", "franchiseExit", { note: "saved after every change" }), row("Esc", "Back", "back")],
+  };
+}
+
+export const LEAGUE_TABS = ["Standings", "Schedule", "Bracket", "Teams"] as const;
+export type LeagueTab = (typeof LEAGUE_TABS)[number];
+
+/**
+ * F8. League: the tab strip (keys 1 to 4, one choice), View (V; "Sort" on Teams), the list (Enter
+ * opens), Week (Left and Right, Schedule's By week only), Esc. At most five choices, no decision.
+ * `open`: what Enter opens on the highlighted line, or off with its reason.
+ */
+export function leagueScreen(o: { readonly tab: LeagueTab; readonly view: string; readonly open: { readonly label: string } | { readonly label: string; readonly reason: string }; readonly byWeek: boolean; readonly viewOff?: string }): ScreenModel {
+  return {
+    id: "league",
+    title: "League",
+    rows: [
+      row("1", "Tab", "leagueTab", { note: o.tab }),
+      row("V", o.tab === "Teams" ? "Sort" : "View", "leagueView", o.viewOff === undefined ? { note: o.view } : { on: false, reason: o.viewOff }),
+      "reason" in o.open ? row("Enter", o.open.label, "leagueOpen", { on: false, reason: o.open.reason }) : row("Enter", o.open.label, "leagueOpen"),
+      ...(o.byWeek ? [row("Left", "Week", "leagueWeek")] : []),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/**
+ * F11. Week results: Continue (navigation; off while games run), the list (Enter opens a box score),
+ * Standings, Esc Franchise menu. No decision: the sim is the hub's.
+ */
+export function weekResultsScreen(o: { readonly running: boolean; readonly canOpen: boolean; readonly openReason?: string }): ScreenModel {
+  return {
+    id: "weekResults",
+    title: "Week results",
+    rows: [
+      o.running ? row("Space", "Continue", "weekContinue", { on: false, reason: "games still running" }) : row("Space", "Continue", "weekContinue"),
+      o.canOpen ? row("Enter", "Box score", "weekBox") : row("Enter", "Box score", "weekBox", { on: false, reason: o.openReason ?? "not played yet" }),
+      row("2", "Standings", "weekStandings"),
+      row("Esc", "Franchise menu", "franchiseMenu"),
+    ],
+  };
+}
+
+/** F12. The champion: Continue (to the hub, season complete) and Bracket. */
+export function championScreen(): ScreenModel {
+  return { id: "champion", title: "Champions", rows: [row("1", "Continue", "championContinue"), row("2", "Bracket", "championBracket")] };
+}
+
+/** A franchise game's box score (F8, F11): the Team tab and the line score only (core FC1), Esc. */
+export function franchiseBoxScreen(): ScreenModel {
+  return { id: "franchiseBox", title: "Box score", rows: [row("Esc", "Back", "back")] };
 }
 
 export function pregameScreen(): ScreenModel {

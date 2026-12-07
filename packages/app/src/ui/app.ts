@@ -3,13 +3,13 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary } from "@clipboard-football/shared";
 import type { BoxScore, TeamBox } from "@clipboard-football/sim";
 import type { SaveData } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
 import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
-import type { FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
+import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SeasonView, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
@@ -42,6 +42,13 @@ import {
   draftMenuScreen,
   draftRecapScreen,
   draftRoomScreen,
+  championScreen,
+  franchiseBoxScreen,
+  franchiseMenuScreen,
+  hubScreen,
+  leagueScreen,
+  weekResultsScreen,
+  LEAGUE_TABS,
   franchiseCardScreen,
   franchiseEntryScreen,
   franchiseReplaceScreen,
@@ -144,6 +151,46 @@ import {
   type CompareSort,
 } from "./draftRoom";
 import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, recapTable, recapUnits, rosterTable, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import {
+  bracketColumns,
+  bracketGames,
+  bracketMove,
+  byeCount,
+  championLine,
+  conferenceGroups,
+  divisionGroups as standingsDivisions,
+  divisionPlaceText,
+  gameStatus,
+  hubState,
+  lastResultLine,
+  myScheduleLines,
+  peekNote,
+  periodHeads,
+  playoffPicture,
+  progressText,
+  resultsById,
+  scheduleWeek,
+  scoreLine,
+  seasonOverLine,
+  tableColumns,
+  seedOf,
+  seedTodayLine,
+  standingOf,
+  teamsOrder,
+  titleGameName,
+  userFirst,
+  weekGames,
+  weekResultsTitle,
+  weekScheduleLines,
+  weekText,
+  wlt,
+  TEAMS_SORTS,
+  TEAMS_SORT_LABEL,
+  type HubState,
+  type TeamsSort,
+  type WeekGame,
+} from "./season";
+import { boxView, bracketTable, bracketView, championBlock, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
   callsLine,
@@ -185,7 +232,7 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
 import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
@@ -237,7 +284,48 @@ type Overlay =
   | { readonly id: "compare"; sort: number; sel: number; readonly teamId: TeamId | null }
   | { readonly id: "draftRecap" }
   | { readonly id: "fRoster"; readonly teamId: TeamId; unit: number; sel: number; summary: FranchiseTeamSummary | null }
-  | { readonly id: "fCard"; readonly players: readonly PlayerView[]; index: number; readonly teamId: TeamId };
+  | { readonly id: "fCard"; readonly players: readonly PlayerView[]; index: number; readonly teamId: TeamId }
+  // Slice 3 (F7, F7m, F8, F11, F12): the hub, the Franchise menu, League, week results, the champion and
+  // a franchise game's box score. The season's data is fr.season.
+  | { readonly id: "hub" }
+  | { readonly id: "franchiseMenu" }
+  | { readonly id: "league"; tab: number; readonly views: number[]; sel: number; week: number }
+  | { readonly id: "weekResults"; sel: number }
+  | { readonly id: "champion" }
+  | { readonly id: "fBox"; readonly result: SeasonResult };
+
+/** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS). */
+const LEAGUE_VIEWS: readonly (readonly string[])[] = [["Division", "Conference", "Playoff picture"], ["My team", "By week"], ["Bracket"], TEAMS_SORTS.map((s) => TEAMS_SORT_LABEL[s])];
+
+/** F11 while it is open: the week's games as they were when the sim started, and each one's result as it lands. */
+interface WeekRun {
+  /** The regular-season week, or null in the playoffs. */
+  readonly week: number | null;
+  /** The round's name in the playoffs. */
+  readonly round: string | null;
+  /** Your game first, then schedule order. */
+  readonly games: readonly WeekGame[];
+  readonly results: Map<string, SeasonResult>;
+  /** Games still to sim, in order; one simGame is out at a time (`running`). */
+  queue: string[];
+  running: string | null;
+  readonly failed: Set<string>;
+  /** Every game is final, or the run stopped on a failure. */
+  done: boolean;
+}
+
+/** The season while a franchise past its draft is open (slice 3): the worker's latest replies. */
+interface SeasonFront {
+  view: SeasonView | null;
+  standings: Standings | null;
+  bracket: Bracket | null;
+  summaries: readonly FranchiseTeamSummary[] | null;
+  teams: FranchiseTeam[];
+  /** W4's peek at the game in progress: undefined while asked, null with none. */
+  peek: FranchiseGamePeek | null | undefined;
+  /** F11 while a week runs or its results are on screen. */
+  week: WeekRun | null;
+}
 
 /** The draft room while it is open (F5, F5b): the worker's latest view and what the screen shows of it. */
 interface DraftRoom {
@@ -315,7 +403,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -344,6 +432,8 @@ interface FranchiseFront {
   setup: NewFranchise | null;
   /** The draft room (slice 2) while a franchise in its draft is open. */
   room: DraftRoom | null;
+  /** The season (slice 3) while a franchise past its draft is open. */
+  season: SeasonFront | null;
 }
 
 interface GameView {
@@ -623,6 +713,10 @@ export class App {
   private sheetShown: unknown = null;
   /** moment.matchupIntro while it runs: any key or click skips it. */
   private intro: { skip(): void } | null = null;
+  /** F8: the stage bracket measured too wide for its frame (fitBracket), for one bracketKey. */
+  private bracketFit: { readonly key: string; readonly table: boolean } | null = null;
+  /** F12: when the champion block's one wipe started (null: not yet shown). */
+  private champAt: number | null = null;
   /** The halftime and final score hero: when its count-up started (Flights would forget it on a rebuild). */
   private heroAt: { readonly id: string; readonly at: number } | null = null;
   /** The menu a pick or Back just opened: its rows enter (DESIGN.md Rows, Menu change). */
@@ -864,7 +958,7 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null };
+    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
     return self.frState;
   }
 
@@ -1032,6 +1126,17 @@ export class App {
       case "exitSave":
         if (this.onRoomReply(intent, res)) return;
         break;
+      case "seasonView":
+      case "seasonStandings":
+      case "seasonBracket":
+      case "seasonTeams":
+      case "seasonSummaries":
+      case "seasonPeek":
+      case "weekSim":
+      case "weekSave":
+      case "seasonExitSave":
+        if (this.onSeasonReply(intent, res)) return;
+        break;
       case undefined:
         break;
     }
@@ -1065,12 +1170,9 @@ export class App {
    * the season route otherwise. Slice 2 puts the draft room behind the first, slice 3 the hub behind the second.
    */
   private openFranchiseRoute(phase: StoredFranchise["phase"]): void {
-    // Slice 2: the draft phase lands in the draft room (F5); the season route stays until slice 3's hub.
+    // The draft phase lands in the draft room (F5); any other phase on the hub (F7, slice 3).
     if (phase === "draft") return this.openDraftRoom();
-    this.stack = [{ id: "title" }, { id: "franchiseRoute", phase: "season" }];
-    this.highlight = 0;
-    this.autoHighlight = false;
-    this.render();
+    this.openHub();
   }
 
   /** F3, with a fresh seed; the team opens on the last one coached in a franchise when the new league has it (F3). */
@@ -1766,6 +1868,566 @@ export class App {
     }
   }
 
+  // ------------------------------------------------------------ franchise mode (slice 3: the season, F7 to F12)
+
+  /** The user's team: the stored record's, or the draft room's while it is open. */
+  private userTeamId(): TeamId | null {
+    return this.fr.stored?.team.id ?? this.fr.room?.view?.userTeam ?? null;
+  }
+
+  /** A team's nickname: the season's teams reply, the room's, or its id until one lands. */
+  private seasonNick(id: TeamId): string {
+    return this.fr.season?.teams.find((t) => t.id === id)?.nickname ?? this.fr.room?.teams.find((t) => t.id === id)?.nickname ?? (this.fr.stored?.team.id === id ? this.fr.stored.team.nickname : id);
+  }
+
+  private seasonTeam(id: TeamId): FranchiseTeam | undefined {
+    return this.fr.season?.teams.find((t) => t.id === id) ?? this.fr.room?.teams.find((t) => t.id === id) ?? (this.fr.stored?.team.id === id ? this.fr.stored.team : undefined);
+  }
+
+  /** The season's state, made on first use (the room's teams carry over). */
+  private ensureSeason(): SeasonFront {
+    const fr = this.fr;
+    fr.season ??= { view: null, standings: null, bracket: null, summaries: null, teams: [...(fr.room?.teams ?? [])], peek: undefined, week: null };
+    return fr.season;
+  }
+
+  /** Asks the worker for the season view, standings and bracket (the teams once, the summaries when asked or held). */
+  private refreshSeason(o: { readonly summaries?: boolean } = {}): void {
+    const s = this.ensureSeason();
+    this.frSend({ op: "seasonView" }, "seasonView");
+    this.frSend({ op: "standings" }, "seasonStandings");
+    this.frSend({ op: "bracket" }, "seasonBracket");
+    const seed = this.fr.stored?.seed ?? this.fr.room?.view?.seed;
+    if ((s.teams.length === 0 || this.fr.league === null) && seed !== undefined) this.frSend({ op: "teams", seed }, "seasonTeams");
+    if (o.summaries === true || s.summaries !== null) this.frSend({ op: "leagueSummaries" }, "seasonSummaries");
+  }
+
+  /** F7: the hub ("Start the season" on the recap, Continue on F2 or F11). The draft room closes. */
+  private openHub(): void {
+    const fr = this.fr;
+    this.stopBeat();
+    const s = this.ensureSeason();
+    fr.room = null;
+    s.week = null;
+    this.stack = [{ id: "title" }, { id: "hub" }];
+    this.highlight = 0;
+    this.autoHighlight = false;
+    this.refreshSeason();
+    this.render();
+  }
+
+  /** F1's note follows the season the screens read. */
+  private noteSeason(): void {
+    const s = this.fr.season;
+    if (s === null || s.view === null) return;
+    this.fr.phase = s.view.phase;
+    this.fr.facts = { season: s.view, ...(s.standings === null ? {} : { standings: s.standings }), ...(s.bracket === null ? {} : { bracket: s.bracket }) };
+  }
+
+  /** The hub's state from the latest replies; null while the season view is out. */
+  private hubNow(): HubState | null {
+    const s = this.fr.season;
+    const me = this.userTeamId();
+    if (s === null || s.view === null || me === null) return null;
+    const round = s.view.openRound;
+    const byes = s.bracket?.rounds.find((r) => r.round === round)?.byes.map((b) => b.teamId) ?? [];
+    return hubState(s.view, me, byes);
+  }
+
+  /** F7's model: Play and Sim worded by state. Play is off until F13 (Pregame and the game in a franchise) is built. */
+  private hubModel(): ScreenModel {
+    const st = this.hubNow();
+    const s = this.fr.season;
+    if (st === null) return hubScreen({ state: "loading", playoffs: false });
+    const peek = s?.peek;
+    const model = hubScreen({ state: st.kind, playoffs: st.playoffs, ...(peek === null || peek === undefined ? {} : { resumeNote: peekNote(peek, (id) => this.seasonNick(id)) }) });
+    // F13 (Pregame and Final in a franchise) is not in this build: Play is drawn, off, with the reason.
+    return { ...model, rows: model.rows.map((r) => (r.action === "hubPlay" && r.on ? { ...r, on: false, reason: "playing a franchise game isn't in this build yet" } : r)) };
+  }
+
+  /** The season's replies. True when the reply rendered itself. */
+  private onSeasonReply(intent: FrIntent, res: FranchiseReply): boolean {
+    const fr = this.fr;
+    if (intent === "seasonExitSave") {
+      if (res.op !== "saved") {
+        this.status = "Couldn't save the franchise.";
+        return false;
+      }
+      const last = this.franchiseNote() ?? "";
+      const leave = (): void => this.leaveSeason();
+      if (!this.storage) {
+        this.storeFranchise(res.save);
+        leave();
+        return true;
+      }
+      this.storeFranchise(res.save, () => `Couldn't save. The last saved point is ${last === "" ? "the last one written" : last}.`, leave);
+      return false;
+    }
+    const s = fr.season;
+    if (s === null) return false;
+    if (res.op === "error") {
+      if (intent === "seasonPeek") {
+        s.peek = null;
+        return false;
+      }
+      if (intent === "weekSim") {
+        const w = s.week;
+        const id = w?.running ?? "";
+        if (w !== null) w.running = null;
+        this.weekFailed(id, JSON.stringify(res.error));
+        return false;
+      }
+      if (this.franchiseDataOff(res.error)) return false;
+      // Any other refused season request: the sim error screen (F7 States, Error). The save is untouched.
+      console.error(`Franchise ${res.request} failed: ${JSON.stringify(res.error)}`);
+      this.showSimError({ name: res.error.code, message: `${res.request}: ${JSON.stringify(res.error)}`, seed: fr.stored?.seed ?? null, playCount: null });
+      return true;
+    }
+    switch (intent) {
+      case "seasonView":
+        if (res.op !== "season") return false;
+        s.view = res.view;
+        this.noteSeason();
+        if (res.view.inProgress !== null) {
+          s.peek = undefined;
+          this.frSend({ op: "peekUserGame" }, "seasonPeek");
+        } else s.peek = null;
+        // The hub opens on its first row that is on (Play is off on a bye, after your game, and so on).
+        if (this.top()?.id === "hub" && this.highlight === 0) {
+          const first = this.hubModel().rows.findIndex((r) => r.on);
+          if (first > 0) {
+            this.highlight = first;
+            this.revealPending = true;
+          }
+        }
+        return false;
+      case "seasonStandings":
+        if (res.op === "standings") s.standings = res.standings;
+        this.noteSeason();
+        return false;
+      case "seasonBracket":
+        if (res.op === "bracket") s.bracket = res.bracket;
+        this.noteSeason();
+        return false;
+      case "seasonTeams":
+        if (res.op === "teams") {
+          s.teams = [...res.teams];
+          fr.league = res.league;
+          fr.teamCount = res.teams.length;
+        }
+        return false;
+      case "seasonSummaries":
+        if (res.op === "leagueSummaries") s.summaries = res.summaries;
+        return false;
+      case "seasonPeek":
+        if (res.op === "userGamePeek") s.peek = res.peek;
+        return false;
+      case "weekSim":
+        this.onWeekSim(res);
+        return false;
+      case "weekSave":
+        // Saved after each game (F11); a failed write is a status line and the results stay on screen.
+        if (res.op === "saved") this.storeFranchise(res.save, () => "Couldn't save the latest results. They stay on screen; the last saved game is kept.");
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** Save and exit, or the main menu by any path: the season closes. */
+  private leaveSeason(): void {
+    this.stopBeat();
+    this.fr.room = null;
+    this.fr.season = null;
+    this.stack = [{ id: "title" }];
+    this.autoHighlight = true;
+    this.highlight = 0;
+    this.render();
+  }
+
+  // ---------------------------------------------------------------- F11 week results
+
+  /** Sim this week (F7 row 2): F11 opens and the week's games are simmed one simGame at a time, your game first (FR14). */
+  private startWeek(): void {
+    const s = this.fr.season;
+    const v = s?.view;
+    const me = this.userTeamId();
+    if (s === null || s === undefined || v === null || v === undefined || me === null) return;
+    const games = userFirst(weekGames(v), me);
+    if (games.length === 0) return;
+    const done = resultsById(v);
+    const results = new Map<string, SeasonResult>();
+    for (const g of games) {
+      const r = done.get(g.id);
+      if (r !== undefined) results.set(g.id, r);
+    }
+    const round = v.phase === "playoffs" ? (s.bracket?.rounds.find((r) => r.round === v.openRound)?.name ?? null) : null;
+    s.week = { week: v.phase === "regularSeason" ? v.openWeek : null, round, games, results, queue: games.filter((g) => !results.has(g.id)).map((g) => g.id), running: null, failed: new Set(), done: false };
+    this.stack = [{ id: "title" }, { id: "hub" }, { id: "weekResults", sel: 0 }];
+    this.highlight = 0;
+    this.simNext();
+    this.render();
+  }
+
+  /** Sends the next game's simGame, or ends the week. One request is out at a time. */
+  private simNext(): void {
+    const w = this.fr.season?.week;
+    if (w === null || w === undefined || w.running !== null || w.done) return;
+    const id = w.queue.shift();
+    if (id === undefined) return this.finishWeek();
+    w.running = id;
+    this.frSend({ op: "simGame", gameId: id }, "weekSim");
+  }
+
+  /** A `sim` reply: its game fills in, the franchise is saved, the next game goes out. */
+  private onWeekSim(res: FranchiseReply): void {
+    const s = this.fr.season;
+    const w = s?.week;
+    if (s === null || s === undefined || w === null || w === undefined || res.op !== "sim") return;
+    const id = w.running;
+    w.running = null;
+    s.view = res.view;
+    this.noteSeason();
+    for (const r of res.played) w.results.set(r.gameId, r);
+    if (res.played.length > 0) this.frSend({ op: "save" }, "weekSave");
+    if (res.failed !== null) return this.weekFailed(res.failed.gameId, res.failed.message);
+    if (res.played.length === 0 && id !== null) return this.weekFailed(id, "no game was played");
+    this.simNext();
+  }
+
+  /** A game couldn't be simmed: the finished games stay final and saved; the run stops (F11 States). */
+  private weekFailed(gameId: string, message: string): void {
+    const w = this.fr.season?.week;
+    if (w === null || w === undefined) return;
+    w.failed.add(gameId);
+    w.queue = [];
+    console.error(`A franchise game couldn't be simmed: game ${gameId}, franchise seed ${this.fr.stored?.seed ?? "?"}: ${message}`);
+    this.status = "A game couldn't be simmed. The finished games are saved.";
+    this.finishWeek();
+  }
+
+  /** Every game is final (or the run stopped): the hub's and the champion's data are asked again. */
+  private finishWeek(): void {
+    const w = this.fr.season?.week;
+    if (w === null || w === undefined) return;
+    w.done = true;
+    this.refreshSeason();
+    const final = w.games.filter((g) => w.results.has(g.id)).length;
+    if (w.failed.size === 0) this.say(progressText(final, w.games.length));
+  }
+
+  /** F11 Continue: the champion after the title game, else the hub (C1: navigation, the next week is open). */
+  private weekContinue(): void {
+    const s = this.fr.season;
+    if (s?.view?.phase === "complete" && s.bracket?.champion !== null && s.bracket?.champion !== undefined) return this.openChampion();
+    this.openHub();
+  }
+
+  private openChampion(): void {
+    this.ensureSeason().week = null;
+    this.stack = [{ id: "title" }, { id: "champion" }];
+    this.highlight = 0;
+    this.champAt = null;
+    this.render();
+  }
+
+  // ---------------------------------------------------------------- F8 league
+
+  /** F8 on a tab (0 Standings, 1 Schedule, 2 Bracket, 3 Teams). */
+  private openLeague(tab: number): void {
+    const s = this.ensureSeason();
+    const v = s.view;
+    const week = v === null ? 1 : scheduleWeek(v);
+    const top: Extract<Overlay, { id: "league" }> = { id: "league", tab, views: [0, 0, 0, 0], sel: 0, week };
+    this.leagueSelOnTab(top);
+    this.openOverlay(top);
+    this.refreshSeason({ summaries: true });
+  }
+
+  /** League from the hub or the champion: Standings in the regular season, Bracket in the playoffs and after. */
+  private leagueHomeTab(): number {
+    const p = this.fr.season?.view?.phase;
+    return p === "playoffs" || p === "complete" ? 2 : 0;
+  }
+
+  /** The highlight a tab opens on: the current week on My team, the user's team elsewhere when shown, else the first line. */
+  private leagueSelOnTab(top: Extract<Overlay, { id: "league" }>): void {
+    const s = this.fr.season;
+    top.sel = 0;
+    if (top.tab === 1 && top.views[1] === 0 && s?.view !== null && s?.view !== undefined) top.sel = Math.max(0, scheduleWeek(s.view) - 1);
+  }
+
+  private leagueTabName(top: Extract<Overlay, { id: "league" }>): (typeof LEAGUE_TABS)[number] {
+    return LEAGUE_TABS[top.tab] ?? "Standings";
+  }
+
+  private teamsSort(top: Extract<Overlay, { id: "league" }>): TeamsSort {
+    return TEAMS_SORTS[top.views[3] ?? 0] ?? "team";
+  }
+
+  /** The lines the highlight moves over on the tab as it shows now: what each opens (a team's roster, a game's result), or why not. */
+  private leagueLines(top: Extract<Overlay, { id: "league" }>): ({ readonly roster: TeamId } | { readonly result: SeasonResult } | { readonly note: string })[] {
+    const s = this.fr.season;
+    const me = this.userTeamId();
+    if (s === null || me === null) return [];
+    const st = s.standings;
+    const v = s.view;
+    const done = v === null ? new Map<string, SeasonResult>() : resultsById(v);
+    switch (top.tab) {
+      case 0: {
+        if (st === null) return [];
+        const view = top.views[0] ?? 0;
+        if (view === 2) return playoffPicture(st, this.fr.league, byeCount(s.bracket)).flatMap((p) => [...p.seeds, ...p.outside]).map((l) => ({ roster: l.teamId }));
+        const groups = view === 1 ? conferenceGroups(st, this.fr.league) : standingsDivisions(st, me, this.fr.league);
+        return groups.flatMap((g) => g.lines).map((l) => ({ roster: l.teamId }));
+      }
+      case 1: {
+        if (v === null) return [];
+        if ((top.views[1] ?? 0) === 0) return myScheduleLines(v, me).map((l) => (l.gameId === null ? { note: "No game this week." } : (done.get(l.gameId) ?? null) === null ? { note: "Not played yet." } : { result: done.get(l.gameId) as SeasonResult }));
+        return weekScheduleLines(v, top.week).map((l) => (l.result === null ? { note: "Not played yet." } : { result: l.result }));
+      }
+      case 2: {
+        if (s.bracket === null) return [];
+        const cols = bracketColumns(s.bracket, this.fr.league);
+        return bracketGames(this.bracketAsTable() ? tableColumns(cols) : cols).map((g) => {
+          const r = g.game.gameId === null ? undefined : done.get(g.game.gameId);
+          return r === undefined ? { note: g.decided ? "Not played yet." : "The teams aren't decided yet." } : { result: r };
+        });
+      }
+      default: {
+        if (s.summaries === null) return [];
+        return teamsOrder(s.summaries, st, s.teams, this.teamsSort(top)).map((t) => ({ roster: t.teamId }));
+      }
+    }
+  }
+
+  /** F8's model for the tab and view showing. */
+  private leagueModel(top: Extract<Overlay, { id: "league" }>): ScreenModel {
+    const tab = this.leagueTabName(top);
+    const views = LEAGUE_VIEWS[top.tab] ?? [];
+    const view = views[top.views[top.tab] ?? 0] ?? "";
+    const open = top.tab === 0 || top.tab === 3 ? { label: "Roster" } : { label: "Box score" };
+    return leagueScreen({ tab, view, open, byWeek: top.tab === 1 && (top.views[1] ?? 0) === 1, ...(views.length < 2 ? { viewOff: "the bracket has one view" } : {}) });
+  }
+
+  /** Enter on a League line: a team's roster (F9), a played game's box score, or the status line's words. */
+  private leagueOpen(top: Extract<Overlay, { id: "league" }>): void {
+    const l = this.leagueLines(top)[top.sel];
+    if (l === undefined) return;
+    if ("roster" in l) return this.openRoster(l.roster);
+    if ("result" in l) return this.openOverlay({ id: "fBox", result: l.result });
+    this.status = l.note;
+    this.renderStatus();
+  }
+
+  /** F8's keys: 1 to 4 the tab, V the view (the sort on Teams), the list, Left and Right (the week on By week, between games on the bracket, else the tab), Enter. True when handled. */
+  private leagueKey(e: KeyboardEvent, top: Extract<Overlay, { id: "league" }>): boolean {
+    const k = e.key;
+    const done = (): boolean => {
+      e.preventDefault();
+      this.status = "";
+      this.revealPending = true;
+      this.render();
+      return true;
+    };
+    if (/^[1-4]$/.test(k)) {
+      this.leagueSetTab(top, Number(k) - 1);
+      return done();
+    }
+    if (k === "v" || k === "V") {
+      this.status = "";
+      this.leagueCycleView(top);
+      e.preventDefault();
+      this.revealPending = true;
+      this.render();
+      return true;
+    }
+    const n = this.leagueLines(top).length;
+    const s = this.fr.season;
+    const cols = top.tab === 2 && s?.bracket !== null && s?.bracket !== undefined ? bracketColumns(s.bracket, this.fr.league) : null;
+    const byWeek = top.tab === 1 && (top.views[1] ?? 0) === 1;
+    if (k === "ArrowLeft" || k === "ArrowRight") {
+      const d = k === "ArrowRight" ? 1 : -1;
+      if (byWeek) this.leagueStepWeek(top, d);
+      else if (cols !== null && !this.bracketAsTable()) top.sel = bracketMove(cols, top.sel, d > 0 ? "right" : "left");
+      else this.leagueSetTab(top, (top.tab + d + LEAGUE_TABS.length) % LEAGUE_TABS.length);
+      return done();
+    }
+    if ((k === "ArrowUp" || k === "ArrowDown") && cols !== null && !this.bracketAsTable()) {
+      top.sel = bracketMove(cols, top.sel, k === "ArrowDown" ? "down" : "up");
+      return done();
+    }
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      return done();
+    }
+    if (k === "Enter" && !e.repeat) {
+      e.preventDefault();
+      this.status = "";
+      this.leagueOpen(top);
+      return true;
+    }
+    return false;
+  }
+
+  private leagueSetTab(top: Extract<Overlay, { id: "league" }>, tab: number): void {
+    top.tab = tab;
+    this.leagueSelOnTab(top);
+    this.say(`${this.leagueTabName(top)}.`);
+  }
+
+  private leagueCycleView(top: Extract<Overlay, { id: "league" }>): void {
+    const views = LEAGUE_VIEWS[top.tab] ?? [];
+    if (views.length < 2) {
+      this.status = "The bracket has one view.";
+      return;
+    }
+    if (top.tab === 3) {
+      // Teams: V is the sort; the highlight keeps its team.
+      const s = this.fr.season;
+      const was = s?.summaries === null || s?.summaries === undefined ? undefined : teamsOrder(s.summaries, s.standings, s.teams, this.teamsSort(top))[top.sel]?.teamId;
+      top.views[3] = ((top.views[3] ?? 0) + 1) % views.length;
+      if (s?.summaries !== null && s?.summaries !== undefined) top.sel = Math.max(0, teamsOrder(s.summaries, s.standings, s.teams, this.teamsSort(top)).findIndex((t) => t.teamId === was));
+      this.say(`Sorted by ${TEAMS_SORT_LABEL[this.teamsSort(top)]}.`);
+      return;
+    }
+    top.views[top.tab] = ((top.views[top.tab] ?? 0) + 1) % views.length;
+    this.leagueSelOnTab(top);
+    this.say(`${views[top.views[top.tab] ?? 0] ?? ""}.`);
+  }
+
+  private leagueStepWeek(top: Extract<Overlay, { id: "league" }>, d: 1 | -1): void {
+    const weeks = this.fr.season?.view?.weeks ?? 1;
+    top.week = Math.max(1, Math.min(weeks, top.week + d));
+    top.sel = 0;
+    this.say(`Week ${top.week} of ${weeks}.`);
+  }
+
+  /**
+   * F8 Bracket as a dense table: under 1100 px of frame, or at 150% text and above; also when the
+   * bracket drawn on the stage is measured wider than the frame (its names never truncate), as the
+   * draft board measures its width (fitBracket).
+   */
+  private bracketAsTable(): boolean {
+    const frame = Math.min(DASHBOARD.frameMax, window.innerWidth - DASHBOARD.gutter);
+    const fit = this.bracketFit;
+    return frame < SEASON_LAYOUT.bracketTableUnder || this.settings.textSize >= 150 || (fit?.key === this.bracketKey() && fit.table);
+  }
+
+  /** What the bracket's width depends on: the window, the text size and how many playoff games are final. */
+  private bracketKey(): string {
+    return `${window.innerWidth}x${window.innerHeight}:${this.settings.textSize}:${this.fr.season?.view?.playoffResults.length ?? 0}`;
+  }
+
+  /** After layout: a stage bracket wider than its frame becomes the table, once per bracketKey. True when it changed. */
+  private fitBracket(): boolean {
+    const top = this.top();
+    if (top?.id !== "league" || top.tab !== 2) return false;
+    const grid = this.root.menu.querySelector<HTMLElement>(".bracket");
+    const key = this.bracketKey();
+    if (grid === null || this.bracketFit?.key === key) return false;
+    const wide = grid.scrollWidth > grid.clientWidth + 1;
+    this.bracketFit = { key, table: wide };
+    return wide;
+  }
+
+  /** F11's keys: the list and Enter (a box score). True when handled. */
+  private weekKey(e: KeyboardEvent, top: Extract<Overlay, { id: "weekResults" }>): boolean {
+    const k = e.key;
+    const n = this.fr.season?.week?.games.length ?? 0;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.status = "";
+      this.revealPending = true;
+      e.preventDefault();
+      this.render();
+      return true;
+    }
+    if (k === "Enter" && !e.repeat) {
+      e.preventDefault();
+      this.pick("Enter");
+      return true;
+    }
+    return false;
+  }
+
+  /** The slice 3 screens' keys beyond their rows (F8, F11). True when handled. */
+  private seasonKey(e: KeyboardEvent): boolean {
+    const top = this.top();
+    if (top?.id === "league") return this.leagueKey(e, top);
+    if (top?.id === "weekResults") return this.weekKey(e, top);
+    return false;
+  }
+
+  /** The slice 3 screens' row actions (pickRow, legend buttons). True when handled. */
+  private seasonAct(top: Overlay, a: string): boolean {
+    switch (a) {
+      case "seasonHub":
+        this.openHub();
+        return true;
+      case "recapLeague":
+        this.openLeague(3);
+        return true;
+      case "franchiseMenu":
+        this.openOverlay({ id: "franchiseMenu" });
+        return true;
+      case "franchiseExit":
+        this.frSend({ op: "save" }, "seasonExitSave");
+        return true;
+      case "hubPlay":
+        return true;
+      case "hubSim":
+        this.startWeek();
+        return true;
+      case "hubRoster": {
+        const me = this.userTeamId();
+        if (me !== null) this.openRoster(me);
+        return true;
+      }
+      case "hubLeague":
+        this.openLeague(this.leagueHomeTab());
+        return true;
+      case "leagueTab":
+        if (top.id === "league") this.leagueSetTab(top, (top.tab + 1) % LEAGUE_TABS.length);
+        this.render();
+        return true;
+      case "leagueView":
+        if (top.id === "league") this.leagueCycleView(top);
+        this.render();
+        return true;
+      case "leagueOpen":
+        if (top.id === "league") this.leagueOpen(top);
+        return true;
+      case "leagueWeek":
+        if (top.id === "league") this.leagueStepWeek(top, 1);
+        this.render();
+        return true;
+      case "weekContinue":
+        this.weekContinue();
+        return true;
+      case "weekBox": {
+        const w = this.fr.season?.week;
+        const g = top.id === "weekResults" ? w?.games[top.sel] : undefined;
+        const r = g === undefined ? undefined : w?.results.get(g.id);
+        if (r !== undefined) this.openOverlay({ id: "fBox", result: r });
+        return true;
+      }
+      case "weekStandings":
+        this.openLeague(0);
+        return true;
+      case "championContinue":
+        this.openHub();
+        return true;
+      case "championBracket":
+        this.openLeague(2);
+        return true;
+      default:
+        return false;
+    }
+  }
+
   private showSimError(info: SimErrorInfo): void {
     this.animator.stop();
     this.animating = false;
@@ -2293,6 +2955,8 @@ export class App {
     if (this.game === null && this.franchiseKey(e)) return;
     // The draft room, its overlays and the franchise roster (slice 2): their lists and letter keys.
     if (this.game === null && this.draftKey(e)) return;
+    // League and week results (slice 3): their lists, tabs, V and Enter.
+    if (this.game === null && this.seasonKey(e)) return;
     // Q2: the focused game log scrolls natively (a line, a screen, Home newest, End oldest).
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k) && this.top()?.id === "box" && this.root.panel.querySelector(".game-log") === document.activeElement) return;
     if (k === "m" || k === "M") {
@@ -2544,6 +3208,7 @@ export class App {
   private act(top: Overlay, row: ScreenRow): void {
     const a = row.action;
     if (this.draftAct(top, a)) return;
+    if (this.seasonAct(top, a)) return;
     // A pick on the main menu ends the highlight following Continue; coming back restores his row.
     if (top.id === "title") this.autoHighlight = false;
     switch (a) {
@@ -2710,6 +3375,7 @@ export class App {
         // Leaving a franchise screen for the main menu closes the draft room (its beat stops).
         this.stopBeat();
         this.fr.room = null;
+        this.fr.season = null;
         this.animator.stop();
         this.animating = false;
         this.game = null;
@@ -3286,9 +3952,21 @@ export class App {
       case "draftRecap":
         return draftRecapScreen();
       case "fRoster":
-        return franchiseRosterScreen({ team: this.fr.room?.teams.find((t) => t.id === top.teamId)?.nickname ?? (this.fr.stored?.team.id === top.teamId ? this.fr.stored.team.nickname : top.teamId), unit: UNITS[top.unit] ?? "Offense", empty: this.rosterLines(top).length === 0 });
+        return franchiseRosterScreen({ team: this.seasonNick(top.teamId), unit: UNITS[top.unit] ?? "Offense", empty: this.rosterLines(top).length === 0 });
       case "fCard":
         return franchiseCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1 });
+      case "hub":
+        return this.hubModel();
+      case "franchiseMenu":
+        return franchiseMenuScreen({ seed: this.fr.stored?.seed ?? this.fr.room?.view?.seed ?? 0 });
+      case "league":
+        return this.leagueModel(top);
+      case "weekResults":
+        return this.weekModel(top);
+      case "champion":
+        return championScreen();
+      case "fBox":
+        return franchiseBoxScreen();
       case "game":
         return null;
     }
@@ -3392,7 +4070,7 @@ export class App {
     this.renderStatus();
     this.drawMenuArt();
     this.placeRoomScroll();
-    if (this.fitRoom() || this.fitBoardWidth()) return this.renderMenu(keep);
+    if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     this.focusMenuScreen(keep);
   }
 
@@ -3411,9 +4089,11 @@ export class App {
     };
     if (kept !== undefined && (kept.classList.contains("legend-key") || kept.classList.contains("esc-menu"))) return focus(kept);
     if (this.top()?.id === "draft") return;
+    // The franchise box score has no cursor: no legend key takes focus (it would draw a ring as a second mark).
+    if (this.top()?.id === "fBox") return;
     const btn = scope.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
     if (btn !== null) return focus(btn);
-    const line = [...scope.querySelectorAll<HTMLElement>("tr")].find((tr) => tr.classList.contains("sel"));
+    const line = [...scope.querySelectorAll<HTMLElement>("tr"), ...scope.querySelectorAll<HTMLElement>(".br-game")].find((tr) => tr.classList.contains("sel"));
     if (line !== undefined) {
       line.setAttribute("tabindex", "-1");
       return focus(line);
@@ -3524,8 +4204,301 @@ export class App {
       case "fRoster":
         return this.rosterFrame(top);
       default:
+        return this.seasonFrame(top);
+    }
+  }
+
+  // ------------------------------------------------------------ slice 3 rendering (the season, F7 to F12)
+
+  /** The slice 3 screens' frames; null for any other screen. */
+  private seasonFrame(top: Overlay): HTMLElement | null {
+    switch (top.id) {
+      case "hub":
+        return this.hubFrame();
+      case "league":
+        return this.leagueFrame(top);
+      case "weekResults":
+        return this.weekFrame(top);
+      case "champion":
+        return this.championFrame();
+      case "fBox":
+        return this.boxFrame(top);
+      case "franchiseMenu": {
+        // An overlay, like the pause menu, over the screen it was opened from (the hub, the recap or week results).
+        const under = this.stack.at(-2);
+        const below = under === undefined ? null : under.id === "draftRecap" ? this.recapFrame() : this.seasonFrame(under);
+        const model = this.screenModel() as ScreenModel;
+        const panel = h(
+          "section",
+          { class: "draft-overlay-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title },
+          h("h2", { class: "menu-title" }, model.title),
+          ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
+          this.rowsGroup(model.title, model.rows),
+          h("p", { class: "status", role: "status" }),
+        );
+        return h("div", { class: "draft-stack" }, below === null ? null : inertBelow(below), h("div", { class: "draft-overlay" }, panel));
+      }
+      default:
         return null;
     }
+  }
+
+  /** A franchise team as the face-off draws it: its matchup colors, the city with the record (or the seed and record in the playoffs). */
+  private seasonFaceoff(game: WeekGame, playoffs: boolean): Record<Side, FaceoffTeam> {
+    const s = this.fr.season;
+    const inks = matchupInk(teamSlot(game.away), teamSlot(game.home));
+    const t = (side: Side): FaceoffTeam => {
+      const id = game[side];
+      const team = this.seasonTeam(id);
+      const st = standingOf(s?.standings ?? null, id);
+      const seed = playoffs ? seedOf(s?.standings ?? null, id) : null;
+      const place = [seed === null ? "" : `Seed ${seed},`, team?.place ?? "", st === undefined ? "" : wlt(st)].filter((x) => x !== "").join(" ");
+      return { fill: inks[side].fill, ring: inks[side].ring, place, nickname: team?.nickname ?? id };
+    };
+    return { away: t("away"), home: t("home") };
+  }
+
+  /** F7: the hub. */
+  private hubFrame(): HTMLElement {
+    const s = this.fr.season;
+    const v = s?.view ?? null;
+    const me = this.userTeamId();
+    const model = this.hubModel();
+    const st = this.hubNow();
+    const frame = h("div", { class: "menu-frame dashboard hub-frame" });
+    const nick = me === null ? "" : this.seasonNick(me);
+    const mine = me === null ? undefined : standingOf(s?.standings ?? null, me);
+    const place = me === null || s?.standings === null || s?.standings === undefined ? "" : divisionPlaceText(s.standings, me, this.fr.league);
+    frame.append(
+      h(
+        "div",
+        { class: "hub-head" },
+        h("h1", { class: "menu-title hub-title" }, nick, mine === undefined ? null : h("span", { class: "hub-record" }, ` ${wlt(mine)}`)),
+        place === "" ? null : h("span", { class: "note" }, place),
+        v === null ? null : h("span", { class: "hub-week" }, weekText(v, s?.bracket ?? null)),
+      ),
+    );
+    if (st !== null && v !== null && me !== null) frame.append(...this.hubBand(st, me));
+    const side = h("div", { class: "hub-side" });
+    const standings = s?.standings ?? null;
+    if (standings !== null && me !== null && v !== null) {
+      if (v.phase === "playoffs") {
+        const conf = standings.conferences.find((c) => c.order.some((p) => p.teamId === me))?.conference;
+        const part = playoffPicture(standings, this.fr.league, byeCount(s?.bracket ?? null)).find((p) => p.heading === (conf === undefined ? "" : conferenceNameOf(this.fr.league, conf)));
+        if (part !== undefined) side.append(h("p", { class: "section-label" }, `${part.heading} seeds`), h("section", { class: "sheet hub-sheet" }, hubSeedsTable(part, me, (id) => this.seasonNick(id))));
+      } else {
+        const g = standingsDivisions(standings, me, this.fr.league)[0];
+        if (g !== undefined) side.append(h("p", { class: "section-label" }, g.heading), h("section", { class: "sheet hub-sheet" }, hubDivisionTable(g, me, (id) => this.seasonNick(id))));
+      }
+      const last = lastResultLine(v, me, (id) => this.seasonNick(id));
+      if (last !== null) side.append(h("p", { class: "note hub-line" }, last));
+      if (v.phase === "regularSeason") side.append(h("p", { class: "note hub-line" }, seedTodayLine(standings, me)));
+    } else side.append(h("p", { class: "soft" }, "Loading the season..."));
+    frame.append(h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, this.rowsGroup(model.title, model.rows)), side), h("p", { class: "status", role: "status" }));
+    return frame;
+  }
+
+  /** F7's band or its stage line, by state (F7 States). */
+  private hubBand(st: HubState, me: TeamId): HTMLElement[] {
+    const s = this.fr.season;
+    const v = s?.view;
+    if (s === null || s === undefined || v === null || v === undefined) return [];
+    const nick = (id: TeamId): string => this.seasonNick(id);
+    switch (st.kind) {
+      case "game":
+      case "inProgress": {
+        if (st.game === null) return [];
+        const side: Side = st.game.home === me ? "home" : "away";
+        return [h("div", { class: "hub-band" }, faceoffBand(this.seasonFaceoff(st.game, st.playoffs), { you: side }))];
+      }
+      case "bye":
+        return [h("p", { class: "hub-result" }, "Bye week.")];
+      case "firstRoundBye":
+        return [h("p", { class: "hub-result" }, "First-round bye.")];
+      case "ownFinal":
+        return [h("p", { class: "hub-result" }, st.result === null ? "Your game is final." : `Your game: ${scoreLine(st.result, nick)}.`)];
+      case "out":
+        return [h("p", { class: "hub-result" }, s.standings === null ? "Your season is over." : seasonOverLine(s.standings, me, this.fr.league))];
+      case "complete": {
+        const champ = s.bracket?.champion ?? null;
+        const title = titleGameName(s.bracket);
+        return [
+          champ === null ? null : h("div", { class: "hub-band hub-champion" }, championBlock(this.seasonTeam(champ), champ, champ === me), title === null ? null : h("p", { class: "hub-result" }, `${title} champions`)),
+          h("p", { class: "note" }, "More seasons come with a later update."),
+        ].filter((x): x is HTMLElement => x !== null);
+      }
+    }
+  }
+
+  /** F8: League, four tabs in one frame; the page may scroll, the legend is sticky (A1). */
+  private leagueFrame(top: Extract<Overlay, { id: "league" }>): HTMLElement {
+    const s = this.fr.season;
+    const me = this.userTeamId();
+    const model = this.leagueModel(top);
+    const frame = h("div", { class: "menu-frame dashboard league-frame" }, h("h1", { class: "menu-title" }, "League"));
+    frame.append(
+      tabStrip(
+        LEAGUE_TABS.map((t, i) => ({ label: t, name: `${i + 1} ${t}` })),
+        top.tab,
+        "League tabs",
+        (i) => {
+          this.leagueSetTab(top, i);
+          this.render();
+        },
+      ),
+    );
+    const nick = (id: TeamId): string => this.seasonNick(id);
+    const views = LEAGUE_VIEWS[top.tab] ?? [];
+    const viewName = views[top.views[top.tab] ?? 0] ?? "";
+    const onRow = (i: number): void => {
+      if (top.sel === i) return this.leagueOpen(top);
+      top.sel = i;
+      this.render();
+    };
+    const pick = { sel: top.sel, userTeam: me ?? "", nick, onRow };
+    const head = (left: string, right = ""): HTMLElement => h("div", { class: "board-head" }, h("span", { class: "small" }, left), right === "" ? null : h("span", { class: "small" }, right));
+    const body: (HTMLElement | null)[] = [];
+    const v = s?.view ?? null;
+    const st = s?.standings ?? null;
+    if (s === null || me === null) body.push(h("p", { class: "soft" }, "Working..."));
+    else if (top.tab === 0) {
+      if (st === null) body.push(h("p", { class: "soft" }, "Working..."));
+      else {
+        const view = top.views[0] ?? 0;
+        const t = view === 2 ? pictureTable(playoffPicture(st, this.fr.league, byeCount(s.bracket)), pick) : standingsTable(view === 1 ? conferenceGroups(st, this.fr.league) : standingsDivisions(st, me, this.fr.league), pick);
+        body.push(head(`View: ${viewName}`), h("section", { class: "sheet league-sheet" }, t.table));
+      }
+    } else if (top.tab === 1) {
+      if (v === null) body.push(h("p", { class: "soft" }, "Working..."));
+      else if ((top.views[1] ?? 0) === 0) body.push(head(`View: ${viewName}`), h("section", { class: "sheet league-sheet" }, myScheduleTable(myScheduleLines(v, me), st, pick)));
+      else {
+        const lines = weekScheduleLines(v, top.week);
+        body.push(head(`View: ${viewName}`, `Week ${top.week} of ${v.weeks}`), h("section", { class: "sheet league-sheet" }, lines.length === 0 ? h("p", { class: "soft" }, "No games this week.") : weekScheduleTable(lines, pick)));
+      }
+    } else if (top.tab === 2) {
+      const b = s.bracket;
+      if (b === null) body.push(h("p", { class: "soft" }, "Working..."));
+      else {
+        const cols = bracketColumns(b, this.fr.league);
+        const title = titleGameName(b);
+        const heading = b.provisional ? "If the season ended today" : title === null ? "Playoffs" : `Playoffs: ${title}`;
+        body.push(
+          h("p", { class: "section-label bracket-head" }, heading),
+          this.bracketAsTable() ? h("section", { class: "sheet league-sheet" }, bracketTable(tableColumns(cols), { ...pick, conferenceName: (id) => conferenceNameOf(this.fr.league, id) })) : bracketView(cols, { ...pick, provisional: b.provisional, conferenceName: (id) => conferenceNameOf(this.fr.league, id) }),
+        );
+      }
+    } else {
+      if (s.summaries === null) body.push(h("p", { class: "soft" }, "Working..."));
+      else {
+        const sort = this.teamsSort(top);
+        const order = teamsOrder(s.summaries, st, s.teams, sort);
+        body.push(head(`Sort: ${TEAMS_SORT_LABEL[sort]}`, "Averages are of each team's projected starters."), h("section", { class: "sheet league-sheet" }, teamsTable(order, st, { ...pick, ...(this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}) })));
+      }
+    }
+    // The status line sits under the view line, above the sheet, so it shows without scrolling the page.
+    const parts = body.filter((x): x is HTMLElement => x !== null);
+    const at = parts.findIndex((x) => x.classList.contains("sheet") || x.classList.contains("bracket-wrap"));
+    parts.splice(at < 0 ? parts.length : at, 0, h("p", { class: "status league-status", role: "status" }));
+    frame.append(...parts, this.keyLegend(model, "League keys", { "1": "1 to 4" }));
+    return frame;
+  }
+
+  /** F11: week results. */
+  private weekFrame(top: Extract<Overlay, { id: "weekResults" }>): HTMLElement {
+    const s = this.fr.season;
+    const w = s?.week ?? null;
+    const me = this.userTeamId();
+    const model = this.weekModel(top);
+    const frame = h("div", { class: "menu-frame dashboard week-frame" });
+    if (s === null || w === null || me === null) {
+      frame.append(h("h1", { class: "menu-title" }, "Week results"), h("p", { class: "soft" }, "Working..."), h("p", { class: "status", role: "status" }), this.keyLegend(model, "Week results keys"));
+      return frame;
+    }
+    const final = w.games.filter((g) => w.results.has(g.id)).length;
+    const words = progressText(final, w.games.length);
+    frame.append(h("div", { class: "week-head" }, h("h1", { class: "menu-title" }, weekResultsTitle({ week: w.week, round: w.round })), progressBar(final, w.games.length, words)));
+    const mine = w.games.find((g) => g.home === me || g.away === me);
+    if (mine === undefined) frame.append(h("p", { class: "hub-result" }, w.round === null ? "Bye week." : "No game of yours this round."));
+    else {
+      const r = w.results.get(mine.id);
+      const band = faceoffBand(this.seasonFaceoff(mine, w.round !== null), { you: mine.home === me ? "home" : "away", ...(r === undefined ? {} : { scores: r.score }) });
+      const vs = band.querySelector<HTMLElement>(".fo-vs");
+      if (vs !== null && r !== undefined) {
+        vs.textContent = r.overtime ? "FINAL OT" : "FINAL";
+        vs.classList.add("final");
+      }
+      band.classList.add("week-hero");
+      // The band is read only; a click is a pointer shortcut to your game's box score (the table's first line has it too).
+      if (r !== undefined) band.addEventListener("click", () => this.openOverlay({ id: "fBox", result: r }));
+      frame.append(band);
+    }
+    const nick = (id: TeamId): string => this.seasonNick(id);
+    const table = weekResultsTable(w.games, {
+      sel: top.sel,
+      userTeam: me,
+      nick,
+      results: w.results,
+      status: (g) => gameStatus(w.results.get(g.id), { running: w.running === g.id || (!w.done && w.queue.includes(g.id)), failed: w.failed.has(g.id) }),
+      onRow: (i) => {
+        if (top.sel === i) return this.pick("Enter");
+        top.sel = i;
+        this.render();
+      },
+    });
+    frame.append(h("section", { class: "sheet week-sheet" }, table), h("p", { class: "status", role: "status" }), this.keyLegend(model, "Week results keys"));
+    return frame;
+  }
+
+  /** F11's model: Continue is off while games run; Box score is off on a game not final. */
+  private weekModel(top: Extract<Overlay, { id: "weekResults" }>): ScreenModel {
+    const w = this.fr.season?.week;
+    const g = w?.games[top.sel];
+    const r = g === undefined ? undefined : w?.results.get(g.id);
+    return weekResultsScreen({ running: w === null || w === undefined || !w.done, canOpen: r !== undefined, openReason: g === undefined ? "no games" : w?.failed.has(g.id) === true ? "this game couldn't be simmed" : "not played yet" });
+  }
+
+  /** F12: the champion's block full width, the title game's name above it, the final score under it; rows Continue and Bracket. */
+  private championFrame(): HTMLElement {
+    const s = this.fr.season;
+    const b = s?.bracket ?? null;
+    const model = this.screenModel() as ScreenModel;
+    const frame = h("div", { class: "menu-frame dashboard champion-frame" });
+    const champ = b?.champion ?? null;
+    if (b === null || champ === null) {
+      frame.append(h("h1", { class: "menu-title" }, "Champions"), h("p", { class: "soft" }, "Working..."), this.rowsGroup(model.title, model.rows), h("p", { class: "status", role: "status" }));
+      return frame;
+    }
+    const title = titleGameName(b) ?? "";
+    const block = championBlock(this.seasonTeam(champ), champ, champ === this.userTeamId());
+    block.setAttribute("role", "img");
+    block.setAttribute("aria-label", `${this.seasonTeam(champ)?.place ?? ""} ${this.seasonNick(champ)}, ${title} champions`);
+    // The block wipes in once (dur.wipe, ease.out), as a moment banner does; static with reduced motion.
+    const now = performance.now();
+    this.champAt ??= now;
+    if (!this.reducedMotion() && now - this.champAt < DUR.wipe) resume(block, "champ-wipe", now - this.champAt);
+    const line = championLine(b, (id) => this.seasonNick(id));
+    frame.append(h("h1", { class: "menu-title champion-title" }, `${title} champions`), block, line === null ? "" : h("p", { class: "champion-score" }, line), this.rowsGroup(model.title, model.rows), h("p", { class: "status", role: "status" }));
+    return frame;
+  }
+
+  /** A franchise game's box score: the line score and the Team tab's lines (core FC1: no player lines, no drives). */
+  private boxFrame(top: Extract<Overlay, { id: "fBox" }>): HTMLElement {
+    const r = top.result;
+    const model = this.screenModel() as ScreenModel;
+    const reg = this.ui?.rules.game.regulationPeriods ?? 4;
+    const periods = Math.max(r.box.home.byPeriod.length, r.box.away.byPeriod.length);
+    const nick = (id: TeamId): string => this.seasonNick(id);
+    const playoff = r.gameId.startsWith("post");
+    const where = playoff ? (this.fr.season?.bracket?.rounds.find((x) => x.week === r.week)?.name ?? "Playoffs") : `Week ${r.week}`;
+    return h(
+      "div",
+      { class: "menu-frame dashboard box-frame" },
+      h("h1", { class: "menu-title" }, "Box score"),
+      h("p", { class: "note" }, `${nick(r.away)} at ${nick(r.home)}, ${where}. ${r.overtime ? "Final, OT." : "Final."}`),
+      h("section", { class: "sheet box-sheet" }, ...boxView(r, periodHeads(periods, reg), nick)),
+      h("p", { class: "status", role: "status" }),
+      this.keyLegend(model, "Box score keys"),
+    );
   }
 
   /** The room's legend (hud.legend): one button per choice, the key and its label; off ones say why in their name. */
@@ -3538,8 +4511,8 @@ export class App {
    * A1: the choices beside a table's cursor as key hints, each also a pointer button (32 px tall at
    * least), never menu rows under the table: the table line is the one gold cursor.
    */
-  private keyLegend(model: ScreenModel, label: string): HTMLElement {
-    const keyText: Readonly<Record<string, string>> = { Left: "Left Right", Space: "Space" };
+  private keyLegend(model: ScreenModel, label: string, keys: Readonly<Record<string, string>> = {}): HTMLElement {
+    const keyText: Readonly<Record<string, string>> = { Left: "Left Right", Space: "Space", ...keys };
     return h(
       "div",
       { class: "draft-legend key-legend", role: "group", "aria-label": label },
@@ -3871,7 +4844,8 @@ export class App {
   private recapFrame(): HTMLElement {
     const room = this.fr.room;
     const v = room?.view;
-    const model = this.screenModel() as ScreenModel;
+    // Its own model: the recap is also drawn under the Franchise menu (F7m).
+    const model = draftRecapScreen();
     const summaries = room?.recap ?? null;
     const frame = h("div", { class: "menu-frame dashboard draft-recap" }, h("h1", { class: "menu-title" }, model.title));
     if (room === null || v === null || v === undefined || summaries === null) {
@@ -3902,7 +4876,7 @@ export class App {
   private rosterFrame(top: Extract<Overlay, { id: "fRoster" }>): HTMLElement {
     const model = this.screenModel() as ScreenModel;
     const s = top.summary;
-    const team = this.fr.room?.teams.find((t) => t.id === top.teamId);
+    const team = this.seasonTeam(top.teamId);
     const frame = h("div", { class: "menu-frame dashboard franchise-roster-frame" });
     if (s === null) {
       frame.append(h("h1", { class: "menu-title" }, model.title), h("p", { class: "soft" }, "Loading the roster..."), this.keyLegend(model, model.title), h("p", { class: "status", role: "status" }));
@@ -3953,7 +4927,7 @@ export class App {
   private franchiseCardBody(top: Extract<Overlay, { id: "fCard" }>): HTMLElement[] {
     const p = top.players[top.index];
     if (p === undefined) return [];
-    const team = this.fr.room?.teams.find((t) => t.id === top.teamId);
+    const team = this.seasonTeam(top.teamId);
     return [franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}))];
   }
 
@@ -4044,10 +5018,18 @@ export class App {
     const top = this.top();
     const working = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : "Working...";
     if (el !== null && top?.id === "draft") el.textContent = [this.working ? working : "", this.roomStatus()].filter((x) => x !== "").join(" ");
-    else if (el !== null) el.textContent = [this.working ? working : "", this.status === "" ? this.offReason() : this.status, warning].filter((x) => x !== "").join(" ");
+    else if (el !== null) el.textContent = [this.working ? working : "", this.status === "" ? this.offReason() : this.status, warning, this.status === "" ? this.seasonNote() : ""].filter((x) => x !== "").join(" ");
     // Settings: what the highlighted row changes (decision 7).
     const desc = box.querySelector<HTMLElement>(".setting-desc");
     if (desc !== null) desc.textContent = SETTINGS_DESCRIPTION[this.screenModel()?.rows[this.highlight]?.action ?? ""] ?? "";
+  }
+
+  /** The season screens' standing status words: the load warnings on the hub (F2, F7), "No games played yet." on Standings before week 1 (F8). */
+  private seasonNote(): string {
+    const top = this.top();
+    if (top?.id === "hub" && this.fr.warnings) return "This franchise was saved by another version. Some checks were skipped.";
+    if (top?.id === "league" && top.tab === 0 && this.fr.season?.standings?.gamesCounted === 0) return "No games played yet.";
+    return "";
   }
 
   /**
@@ -4396,7 +5378,8 @@ export class App {
     // The sticky legend's height, measured each build (it changes with wrapped lines and the text
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.
-    const foot = box.querySelector<HTMLElement>(".panel-foot");
+    // In menu mode a table screen's sticky key legend (A1) is the legend to clear.
+    const foot = box.querySelector<HTMLElement>(".panel-foot") ?? [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null && k.closest(".draft-overlay-panel") === null) ?? null;
     const clear = foot !== null && window.getComputedStyle(foot).position === "sticky" ? foot.getBoundingClientRect().height : 0;
     box.style.setProperty("--legend-clear", `${clear}px`);
     const screen = this.clickScreen();
@@ -4405,12 +5388,12 @@ export class App {
     this.revealPending = false;
     this.revealedScreen = screen;
     const shown = this.top();
-    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" ? shown : null;
+    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
-    const el = roster !== null ? box.querySelector<HTMLElement>(".roster .sel") : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
+    const el = roster !== null ? (box.querySelector<HTMLElement>(".roster .sel") ?? box.querySelector<HTMLElement>(".bracket .sel")) : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
     const port = box.getBoundingClientRect();
     const top = port.top + box.clientTop;
@@ -5634,6 +6617,26 @@ function teamHead(ink: TeamInk | null, ...children: HTMLElement[]): HTMLElement 
     el.style.color = ink.ring;
   }
   return el;
+}
+
+/**
+ * A screen drawn under an overlay (F7m over the hub, the recap or week results): inert and hidden from
+ * screen readers, with no cursor of its own (A1: the overlay's row is the one gold) and no row the
+ * overlay's keys or focus could find.
+ */
+function inertBelow(frame: HTMLElement): HTMLElement {
+  frame.setAttribute("inert", "");
+  frame.setAttribute("aria-hidden", "true");
+  for (const el of frame.querySelectorAll<HTMLElement>(".row-hl")) el.remove();
+  for (const el of frame.querySelectorAll<HTMLElement>(".row.hl")) el.classList.remove("hl");
+  for (const el of frame.querySelectorAll<HTMLElement>("[data-i]")) el.removeAttribute("data-i");
+  for (const el of frame.querySelectorAll<HTMLElement>(".status")) el.classList.remove("status");
+  return frame;
+}
+
+/** A conference's display name (W2), or its id. */
+function conferenceNameOf(league: LeagueFacts | null, id: string): string {
+  return league?.conferences.find((c) => c.id === id)?.name ?? id;
 }
 
 function ordinalRank(n: number): string {
