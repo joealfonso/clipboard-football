@@ -772,20 +772,29 @@ describe("F1 / FR2 within one session", () => {
         return r;
       },
     });
+    // Time is controlled, not waited on: the clock is set for each write, and the stand-in's queued
+    // callbacks (open, then put) run to the end before anything is read. On a loaded CI runner a
+    // 20 ms wall-clock sleep didn't always cover them, so the write had not landed yet.
+    const T1 = new Date("2026-12-07T10:00:00.000Z");
+    const T2 = new Date("2026-12-07T10:00:01.000Z");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
+      vi.setSystemTime(T1);
       a.hh.call("persist", { seed: 1 });
-      await new Promise((r) => setTimeout(r, 20));
+      await vi.runAllTimersAsync();
+      expect(f["quickWrittenAt"]).toBe(T1.toISOString());
+      expect(a.app["saveFailed"]).toBe(false);
+      expect(label()).toBe("Continue");
+      // Then the franchise is written later by the clock (Start the draft's saved reply, storage off for the write itself).
+      vi.setSystemTime(T2);
+      a.app["storage"] = false;
+      a.hh.call("storeFranchise", { seed: 1, phase: "draft", settings: { userTeam: "T07" }, teams: [HERONS] });
+      a.app["storage"] = true;
+      expect((f["record"] as { writtenAt: string }).writtenAt).toBe(T2.toISOString());
     } finally {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
-    expect(a.app["saveFailed"]).toBe(false);
-    expect(label()).toBe("Continue");
-    // Then the franchise is written (Start the draft's saved reply, storage off for the write itself),
-    // later by the clock: both times are ISO milliseconds, so the same millisecond would be a tie.
-    await new Promise((r) => setTimeout(r, 5));
-    a.app["storage"] = false;
-    a.hh.call("storeFranchise", { seed: 1, phase: "draft", settings: { userTeam: "T07" }, teams: [HERONS] });
-    a.app["storage"] = true;
     expect(label()).toBe("Franchise");
   });
 });
