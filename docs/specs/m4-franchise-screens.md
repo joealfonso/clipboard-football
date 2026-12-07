@@ -680,7 +680,7 @@ First round      Second round   Conf. final                          Conf. final
 - A game whose teams are not yet known (`BracketGame.home` or `away` null) reads "To be decided" in `type.note` `chalkSoft` in each empty slot (C11), and connectors are drawn only once both teams exist. Rounds 2 and 3 reseed, so the screen does not say which seed an empty slot will hold.
 - Before the playoffs (`Bracket.provisional` true): the bracket is drawn from the seeds as they stand, under the heading "If the season ended today". No scores.
 - Up, Down, Left, Right move between games. Enter opens a played game's box score (`BracketGame.gameId`, its `SeasonResult` in `SeasonView.playoffResults`).
-- Under 1100 px of frame, or at 150% text and above: the bracket becomes a dense table, one group per round, the same data.
+- Under 1100 px of frame, at 150% text and above, or when the stage bracket measures wider than its frame (rounds 16 px apart): the bracket becomes a dense table, one group per round, the same data. The measured trigger was accepted at the slice 3 art-director gate (2026-12-07): it replaces sideways scrolling or cut names.
 
 ### Teams (4)
 
