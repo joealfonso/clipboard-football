@@ -9,7 +9,7 @@ import { loadFranchise } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseRequest, ToWorker } from "../src/engine/protocol";
 import * as SE from "../src/ui/season";
-import { DRAFT_IDLE_MS, readLog } from "../src/ui/storage";
+import { DRAFT_IDLE_MS, bumpLog, readLog } from "../src/ui/storage";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
@@ -124,6 +124,31 @@ describe("announcements belong to their screen; F11's one-game wording", () => {
     expect(a.top().id).toBe("hub");
     a.hh.call("clearStaleLive");
     expect(a.live.textContent).toBe("");
+    // And it doesn't come back on the screens after (League, the hub again).
+    a.key("4");
+    a.hh.call("clearStaleLive");
+    expect(a.live.textContent).not.toContain("Draft complete.");
+  });
+
+  it("the play that ends the game or the half stays announced on Final and Halftime (screens the app opens in the same turn)", () => {
+    const a = roomApp();
+    const stack = a.hh.app["stack"] as Top[];
+    for (const next of [{ id: "end" }, { id: "halftime", done: () => undefined }]) {
+      stack.splice(0, stack.length, { id: "game" });
+      a.hh.call("pick", "9");
+      // onStep: the last play is announced, then the app pushes Final (or waits on Halftime) and renders.
+      a.hh.call("say", "Touchdown. Comets 24, Herons 21.");
+      stack.push(next);
+      a.hh.call("clearStaleLive");
+      expect(a.live.textContent, next.id).toBe("Touchdown. Comets 24, Herons 21.");
+      // Still there on a later render of the same screen; gone once a later choice opens another screen.
+      a.hh.call("clearStaleLive");
+      expect(a.live.textContent, next.id).toBe("Touchdown. Comets 24, Herons 21.");
+      a.hh.call("nextTurn");
+      stack.push({ id: "pause" });
+      a.hh.call("clearStaleLive");
+      expect(a.live.textContent, next.id).toBe("");
+    }
   });
 
   it("one game: 'The game is final.'; more: 'All 16 games are final.'", () => {
@@ -175,5 +200,15 @@ describe("FR18: what the draft log can now answer", () => {
     // Before his first pick his team has no average, so no rank is logged; the recap shows one.
     expect(l?.rankViews?.find((r) => r.screen === "compare")?.rank).toBeUndefined();
     expect(typeof l?.rankViews?.find((r) => r.screen === "recap")?.rank).toBe("number");
+  });
+});
+
+describe("FR18: the log stays bounded", () => {
+  it("a draft's views keep the last 500", () => {
+    store.clear();
+    bumpLog((l) => (l.drafts = [{ seed: 1, userTeam: "T01", startedAt: "x", picks: [], views: Array.from({ length: 510 }, (_, i) => ({ what: "compare" as const, round: i, at: "x" })) }]));
+    const v = readLog()?.drafts?.[0]?.views ?? [];
+    expect(v).toHaveLength(500);
+    expect(v[0]?.round).toBe(10);
   });
 });

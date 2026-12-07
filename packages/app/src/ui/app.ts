@@ -1369,20 +1369,36 @@ export class App {
     if (text !== "" && this.root?.live !== undefined) {
       this.root.live.textContent = text;
       this.liveFor = this.top();
+      this.liveSaidTurn = this.liveTurn ?? 0;
     }
   }
 
-  /** The screen the live region's last announcement was made on (say). */
+  /** The screen the live region's last announcement was made on (say), and the input or worker turn it was made in. */
   private liveFor: Overlay | undefined;
+  private liveSaidTurn: number | undefined;
+  /** Counts the player's choices (pick: a key or click on a row or legend key); screens the game opens itself (Final, Halftime) come in the same turn as the play announced before them. */
+  private liveTurn: number | undefined;
+
+  /** A new choice begins (clearStaleLive's turn). */
+  private nextTurn(): void {
+    this.liveTurn = (this.liveTurn ?? 0) + 1;
+  }
 
   /**
-   * An announcement belongs to the screen it was made on: once another screen is up, the live
-   * region is emptied, so "Draft complete." or a week's progress never lingers on the hub, Pregame,
-   * a game or the main menu (playtest).
+   * An announcement belongs to the screen it was made on: once another screen is up in a later turn,
+   * (a later choice) the live region is emptied, so "Draft complete." or a week's progress never
+   * lingers on the hub, Pregame, a game or the main menu (playtest). A screen the app opens itself in
+   * the same turn as the announcement (the game's last play, then Final; the half's last play, then
+   * Halftime) takes the announcement with it.
    */
   private clearStaleLive(): void {
     const live = this.root?.live;
-    if (live === undefined || this.liveFor === undefined || this.liveFor === this.top()) return;
+    const top = this.top();
+    if (live === undefined || this.liveFor === undefined || this.liveFor === top) return;
+    if (this.liveSaidTurn === (this.liveTurn ?? 0)) {
+      this.liveFor = top;
+      return;
+    }
     this.liveFor = undefined;
     if (live.textContent !== "") live.textContent = "";
   }
@@ -4096,6 +4112,7 @@ export class App {
   }
 
   private pick(key: string): void {
+    this.nextTurn();
     const top = this.top();
     if (top === undefined) return;
     if (top.id === "game") {

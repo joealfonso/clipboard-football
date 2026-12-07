@@ -245,7 +245,7 @@ export interface DraftLogEntry {
   handOffRounds?: number[];
   /** Active time in the draft room, ms: time hidden is not counted, and a gap between inputs counts at most DRAFT_IDLE_MS. */
   activeMs?: number;
-  /** Compare teams and roster screens opened during the draft, with the round open then ("did he check needs at round 10"). */
+  /** Compare teams and roster screens opened during the draft, with the round open then ("did he check needs at round 10"). Last 500 per draft. */
   views?: { readonly what: "compare" | "roster"; readonly round: number; readonly teamId?: string; readonly at: string }[];
   readonly picks: { readonly overallPick: number; readonly round: number; readonly by: "hand" | "autoPick" | "autoDraft"; readonly tabChanges: number; readonly extra?: boolean; readonly at: string }[];
 }
@@ -287,6 +287,7 @@ export function bumpLog(f: (l: PlayLog) => void): void {
     if (l.trades !== undefined && l.trades.length > 500) l.trades = l.trades.slice(-500);
     if (l.drafts !== undefined && l.drafts.length > 20) l.drafts = l.drafts.slice(-20);
     if (l.rankViews !== undefined && l.rankViews.length > 500) l.rankViews = l.rankViews.slice(-500);
+    for (const d of l.drafts ?? []) if (d.views !== undefined && d.views.length > 500) d.views = d.views.slice(-500);
     localStorage.setItem(LOG_KEY, JSON.stringify(l));
   } catch {
     // The log is a convenience for the playtest; losing it never blocks play.
