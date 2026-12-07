@@ -15,6 +15,7 @@ import * as D from "../src/ui/draftRoom";
 import { teamSlot } from "../src/ui/franchiseMenu";
 import type { ScreenModel } from "../src/ui/screens";
 import { DASHBOARD, darkTier, teamInk } from "../src/ui/tokens";
+import { ClickPicker } from "../src/ui/click";
 import { FakeEl, MOTION, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
@@ -458,5 +459,58 @@ describe("A1 under an overlay: one gold mark on screen while F5d or F5c3 is open
       expect(f.querySelector(".draft-overlay")?.contains(gold[0]), a.top().id).toBe(true);
     }
     expect(CSS).toMatch(/\.draft-room\[inert\] \.roster tr\.sel > :first-child\s*\{[^}]*box-shadow:\s*none/);
+  });
+});
+
+// ---------------------------------------------------------------- re-check after 3cc7f4b: mixed keyboard and pointer
+
+describe("Accessibility: keyboard and pointer mixed; a pointer press never hands Enter to the clicked key", () => {
+  const doc = (): Record<string, unknown> => (globalThis as unknown as { document: Record<string, unknown> }).document;
+  afterEach(() => {
+    doc()["activeElement"] = null;
+    delete doc()["elementFromPoint"];
+  });
+  /** A pointer press on `b`, through the app's pointer path; the browser leaves focus on it anyway. */
+  const press = (a: A, b: FakeEl | undefined): void => {
+    if (b === undefined) throw new Error("no button");
+    const label = b.querySelector(".chip-label") ?? b;
+    doc()["elementFromPoint"] = () => label;
+    const e = { target: label, button: 0, ctrlKey: false, metaKey: false, altKey: false, clientX: 1, clientY: 1, preventDefault: () => undefined };
+    a.hh.call("onRowPointerDown", e);
+    a.hh.call("onRowPointerUp", e);
+    a.pump();
+    doc()["activeElement"] = b;
+  };
+  const mount = (a: A): FakeEl => {
+    const f = a.frame();
+    (a.app["root"] as unknown as { menu: FakeEl }).menu.replaceChildren(f);
+    return f;
+  };
+
+  it("click Esc Menu, then Enter acts on the draft menu's highlighted row (Draft log), not Esc; Tab to C, then Enter opens Compare", () => {
+    const a = roomApp();
+    // What the App's constructor would set: the click tracker, no row pressed.
+    Object.assign(a.app, { pressed: null, clicks: new ClickPicker<unknown>() });
+    startDraft(a);
+    const esc = mount(a).querySelector(".draft-band .esc-menu");
+    press(a, esc ?? undefined);
+    expect(a.top().id).toBe("draftMenu");
+    // Highlight row 3, Draft log. Enter must open it; a repeat of the clicked Esc would resume the room.
+    a.key("ArrowDown");
+    a.key("ArrowDown");
+    expect(a.model().rows[a.app["highlight"] as number]?.label).toBe("Draft log");
+    a.key("Enter");
+    expect(a.top().id).toBe("draftLog");
+    a.key("Escape");
+    a.key("Escape");
+    expect(a.top().id).toBe("draft");
+    // Keyboard focus on a legend key: Tab reaches C, Enter presses it (and drafts nobody).
+    const picks = a.room().view.userPicksMade;
+    const f = mount(a);
+    a.key("Tab");
+    doc()["activeElement"] = f.querySelectorAll(".draft-legend .legend-key").find((b) => b.getAttribute("data-key") === "C");
+    a.key("Enter");
+    expect(a.top().id).toBe("compare");
+    expect(a.room().view.userPicksMade).toBe(picks);
   });
 });
