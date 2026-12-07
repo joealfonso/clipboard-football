@@ -98,6 +98,7 @@ import {
   writeSave,
   type FranchiseRecord,
   type Settings,
+  DRAFT_IDLE_MS,
   type DraftLogEntry,
   type TradeLogEntry,
 } from "./storage";
@@ -859,6 +860,10 @@ export class App {
       },
     );
     window.addEventListener("keydown", (e) => this.onKey(e));
+    // FR18: hiding the page ends a stretch of active draft time.
+    document.addEventListener("visibilitychange", () => {
+      if (this.fr.room !== null) this.draftActivity(document.visibilityState === "hidden");
+    });
     // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
     window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
     // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
@@ -1361,7 +1366,25 @@ export class App {
   }
 
   private say(text: string): void {
-    if (text !== "" && this.root?.live !== undefined) this.root.live.textContent = text;
+    if (text !== "" && this.root?.live !== undefined) {
+      this.root.live.textContent = text;
+      this.liveFor = this.top();
+    }
+  }
+
+  /** The screen the live region's last announcement was made on (say). */
+  private liveFor: Overlay | undefined;
+
+  /**
+   * An announcement belongs to the screen it was made on: once another screen is up, the live
+   * region is emptied, so "Draft complete." or a week's progress never lingers on the hub, Pregame,
+   * a game or the main menu (playtest).
+   */
+  private clearStaleLive(): void {
+    const live = this.root?.live;
+    if (live === undefined || this.liveFor === undefined || this.liveFor === this.top()) return;
+    this.liveFor = undefined;
+    if (live.textContent !== "") live.textContent = "";
   }
 
   /** The board as the room shows it now: the tab, its columns, the sort, the rows. */
@@ -1521,6 +1544,56 @@ export class App {
     }
   }
 
+  /** FR18: Compare teams or a roster opened while the draft is open, with the round then. */
+  private logDraftView(what: "compare" | "roster", teamId?: TeamId): void {
+    const v = this.fr.room?.view;
+    if (v === null || v === undefined || v.done) return;
+    const round = v.round;
+    const at = new Date().toISOString();
+    this.draftLog(v, (d) => (d.views = [...(d.views ?? []), { what, round, ...(teamId === undefined ? {} : { teamId }), at }]));
+  }
+
+  /** FR18: a screen showing the user's team average rank opened (exposure). `rank`: the rank shown, when the app holds it. */
+  private logRankView(screen: "recap" | "roster" | "compare" | "leagueTeams", rank: number | null): void {
+    const known = rank ?? this.fr.season?.summaries?.find((x) => x.teamId === this.userTeamId())?.ranks.team ?? null;
+    const phase = this.fr.room?.view?.done === false ? "draft" : (this.fr.season?.view?.phase ?? this.fr.phase ?? null);
+    const entry = { at: new Date().toISOString(), seed: this.fr.stored?.seed ?? this.fr.room?.view?.seed ?? null, screen, phase, ...(known === null ? {} : { rank: known }) };
+    bumpLog((l) => (l.rankViews ??= []).push(entry));
+  }
+
+  /**
+   * FR18's active draft time. Each input while the draft room is open adds the time since the last
+   * input, at most DRAFT_IDLE_MS (he stepped away); hiding the page ends the stretch (visibilitychange).
+   * Kept in memory and added to the log at each of his picks, when the page hides and when the draft ends.
+   */
+  private draftClock(): { last: number | null; pending: number } {
+    const self = this as unknown as { draftClockState?: { last: number | null; pending: number } };
+    self.draftClockState ??= { last: null, pending: 0 };
+    return self.draftClockState;
+  }
+
+  /** An input (key or pointer) or the page hiding (`hidden`) while the draft is open. */
+  private draftActivity(hidden = false, now: number = performance.now()): void {
+    const v = this.fr.room?.view;
+    const c = this.draftClock();
+    if (v === null || v === undefined || v.done) {
+      c.last = null;
+      return;
+    }
+    if (c.last !== null) c.pending += Math.min(Math.max(0, now - c.last), DRAFT_IDLE_MS);
+    c.last = hidden ? null : now;
+    if (hidden) this.flushDraftClock(v);
+  }
+
+  /** Adds the active time held in memory to this draft's log entry. */
+  private flushDraftClock(view: DraftView): void {
+    const c = this.draftClock();
+    if (c.pending <= 0) return;
+    const ms = Math.round(c.pending);
+    c.pending = 0;
+    this.draftLog(view, (d) => (d.activeMs = (d.activeMs ?? 0) + ms));
+  }
+
   /** FR18's draft log: the entry for this draft (seed and team), made on first use, changed by `f`. */
   private draftLog(view: DraftView, f: (d: DraftLogEntry) => void): void {
     bumpLog((l) => {
@@ -1545,6 +1618,8 @@ export class App {
     if (mine.length === 0 && !view.done) return;
     const auto = room?.auto === "running" || room?.auto === "stopping";
     const at = new Date().toISOString();
+    if (mine.length > 0) this.draftActivity();
+    this.flushDraftClock(view);
     this.draftLog(view, (d) => {
       for (const e of mine) {
         if (d.picks.some((p) => p.overallPick === e.overallPick)) continue;
@@ -1703,6 +1778,7 @@ export class App {
     this.frSend({ op: "leagueSummaries" }, "recapSummaries");
     this.askNoteFacts("regularSeason");
     if (room !== null) this.say("Draft complete.");
+    this.logRankView("recap", room?.view?.summaries.find((x) => x.teamId === room.view?.userTeam)?.ranks.team ?? null);
     this.render();
   }
 
@@ -1821,7 +1897,45 @@ export class App {
     room.armed = null;
     room.note = null;
     this.revealPending = true;
+    if (this.patchRoomMove()) return;
     this.render();
+  }
+
+  /**
+   * The cheap path for a highlight move on the live board (playtest: ~200 ms a Down on All, where the
+   * full rebuild re-attached and re-laid out ~1,800 rows): the board table stays in the page; only the
+   * old and new selected lines, the table's active row, the detail pane, the skills line and the status
+   * line change, and the new line scrolls into view. Nothing is re-sorted or rebuilt. False when the
+   * page doesn't hold the cached board (another screen, the beat, a rebuild pending): render as before.
+   */
+  private patchRoomMove(): boolean {
+    const room = this.fr.room;
+    const v = room?.view ?? null;
+    const c = room?.cache ?? null;
+    if (room === null || v === null || c === null || room.beat !== null || this.top()?.id !== "draft" || c.view !== v || !c.table.isConnected) return false;
+    const frame = this.root.menu.querySelector<HTMLElement>(".draft-room");
+    if (frame === null || frame.getAttribute("inert") !== null || !frame.contains(c.table)) return false;
+    const p = this.roomBoard().rows[room.sel];
+    const tr = c.rows[room.sel];
+    if (p === undefined || tr === undefined) return false;
+    this.captureRoomScroll();
+    const was = c.rows.find((x) => x.classList.contains("sel"));
+    if (was !== tr) {
+      if (was !== undefined) {
+        was.classList.remove("sel");
+        was.setAttribute("aria-selected", "false");
+      }
+      tr.classList.add("sel");
+      tr.setAttribute("aria-selected", "true");
+    }
+    c.table.setAttribute("aria-activedescendant", `board-${p.id}`);
+    const detail = frame.querySelector<HTMLElement>(".draft-detail");
+    if (detail !== null) detail.replaceWith(this.detailElement(v, null));
+    const skills = frame.querySelector<HTMLElement>(".draft-skills");
+    if (skills !== null) skills.textContent = this.roomSkills();
+    this.renderStatus();
+    this.placeRoomScroll();
+    return true;
   }
 
   private openDraftMenu(): void {
@@ -1833,6 +1947,8 @@ export class App {
     const room = this.fr.room;
     const v = room?.view;
     if (room === null || v === null || v === undefined) return;
+    this.logDraftView("compare");
+    this.logRankView("compare", v.summaries.find((x) => x.teamId === v.userTeam)?.ranks.team ?? null);
     const order = compareOrder(v.summaries, room.teams, "team");
     // With the room in one column the full tracker is here first: your row opens highlighted.
     const mine = Math.max(0, order.findIndex((s) => s.teamId === v.userTeam));
@@ -1841,6 +1957,8 @@ export class App {
 
   /** A team's roster (F9), from the recap, Compare teams or (later) the hub. */
   private openRoster(teamId: TeamId): void {
+    this.logDraftView("roster", teamId);
+    if (teamId === this.userTeamId()) this.logRankView("roster", null);
     this.openOverlay({ id: "fRoster", teamId, unit: 0, sel: 0, summary: null });
     this.frSend({ op: "teamSummary", teamId }, "rosterSummary");
   }
@@ -2471,7 +2589,7 @@ export class App {
   private leaveFranchiseGame(): void {
     this.closeFranchiseGame();
     this.openHub();
-    this.root.live.textContent = "Franchise. Your game is saved; Resume the game picks it up.";
+    this.say("Franchise. Your game is saved; Resume the game picks it up.");
   }
 
   /** Final's Continue: the week continues (F11 opens with your game final and the rest simulating) once the season's replies are in. */
@@ -2514,6 +2632,7 @@ export class App {
     const v = s.view;
     const week = v === null ? 1 : scheduleWeek(v);
     const top: Extract<Overlay, { id: "league" }> = { id: "league", tab, views: [0, 0, 0, 0], sel: 0, week };
+    if (tab === 3) this.logRankView("leagueTeams", null);
     this.leagueSelOnTab(top);
     this.openOverlay(top);
     this.refreshSeason({ summaries: true });
@@ -2647,6 +2766,7 @@ export class App {
   }
 
   private leagueSetTab(top: Extract<Overlay, { id: "league" }>, tab: number): void {
+    if (tab === 3 && top.tab !== 3) this.logRankView("leagueTeams", null);
     top.tab = tab;
     this.leagueSelOnTab(top);
     this.say(`${this.leagueTabName(top)}.`);
@@ -3140,7 +3260,7 @@ export class App {
     }
     const lines = answerLines(a, this.seasonNick(partner));
     // Polite live region: both lines (Accessibility), wherever the player is.
-    if (lines !== null) this.root.live.textContent = `${lines.result} ${lines.body}`;
+    if (lines !== null) this.say(`${lines.result} ${lines.body}`);
     if (!open) return false;
     if (lines === null) {
       // Closed or not legal between the preview and the press: the sentence, nothing changed.
@@ -3635,7 +3755,7 @@ export class App {
   }
 
   private announce(g: GameView): void {
-    this.root.live.textContent = [g.result, g.calls, ...g.eventLines.map(plainText), g.why ?? "No explanation for this play."].filter((x) => x !== "").join(" ");
+    this.say([g.result, g.calls, ...g.eventLines.map(plainText), g.why ?? "No explanation for this play."].filter((x) => x !== "").join(" "));
   }
 
   /** The bug shows this committed play's state from now on (the banner's sub line, or the play's commit). */
@@ -3806,6 +3926,7 @@ export class App {
 
   private onKey(e: KeyboardEvent): void {
     this.keyedSinceMove = true;
+    if (this.fr.room !== null) this.draftActivity();
     // Tab moves focus by keyboard: only then may Enter or Space press a focused legend key.
     if (e.key === "Tab") this.tabFocus = true;
     // moment.matchupIntro: any key skips to the coin toss with the bug in place, at once.
@@ -4287,7 +4408,7 @@ export class App {
         this.game = null;
         this.stack = [{ id: "title" }];
         this.autoHighlight = true;
-        this.root.live.textContent = this.hasSave && !this.saveFailed && this.storageWarning === null ? "Main menu. Your game is saved." : "Main menu.";
+        this.say(this.hasSave && !this.saveFailed && this.storageWarning === null ? "Main menu. Your game is saved." : "Main menu.");
         this.peekStored();
         this.render();
         return;
@@ -4927,6 +5048,7 @@ export class App {
   }
 
   private render(): void {
+    this.clearStaleLive();
     // The in-game reduced-motion setting turns UI transitions off like the system setting does.
     document.documentElement.classList.toggle("reduce-motion", this.reducedMotion());
     this.applyMode();
@@ -5662,6 +5784,7 @@ export class App {
     const room = this.fr.room;
     if (room === null || room.sel === i || this.keyedSinceMove) return;
     room.sel = i;
+    if (this.patchRoomMove()) return;
     this.render();
   }
 
@@ -6427,6 +6550,7 @@ export class App {
    */
   private onRowPointerDown(e: PointerEvent): void {
     this.tabFocus = false;
+    if (this.fr.room !== null) this.draftActivity();
     // A press on a legend key or Esc Menu takes no focus (as PS10 for the scrub bar): Enter and Space
     // afterwards stay the screen's keys, never a repeat of the clicked key.
     if (legendButtonOf(e.target) !== null) e.preventDefault();

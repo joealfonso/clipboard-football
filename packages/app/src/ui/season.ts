@@ -183,9 +183,10 @@ export function winnerOf(r: Pick<SeasonResult, "score">): "home" | "away" | "tie
   return r.score.home === r.score.away ? "tie" : r.score.home > r.score.away ? "home" : "away";
 }
 
-/** F11's header while simulating: "Simulating: 9 of 16 games"; when every game is final, "All 16 games are final." */
+/** F11's header while simulating: "Simulating: 9 of 16 games"; when every game is final, "All 16 games are final." ("The game is final." for a round of one). */
 export function progressText(done: number, total: number): string {
-  return done >= total ? `All ${total} ${total === 1 ? "game is" : "games are"} final.` : `Simulating: ${done} of ${total} ${total === 1 ? "game" : "games"}`;
+  if (done >= total) return total === 1 ? "The game is final." : `All ${total} games are final.`;
+  return `Simulating: ${done} of ${total} ${total === 1 ? "game" : "games"}`;
 }
 
 /** F11's title: "Week 5 results", or the round's name in the playoffs. */

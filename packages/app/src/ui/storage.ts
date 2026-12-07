@@ -219,6 +219,12 @@ export interface PlayLog {
   trades?: TradeLogEntry[];
   /** FR18: one entry per franchise draft (by seed and team); absent in an older log. */
   drafts?: DraftLogEntry[];
+  /**
+   * FR18 ("does he notice his auto-drafted team ranks near the top"): each time a screen that shows
+   * his team's average rank opens (the recap, his roster, Compare teams, League's Teams tab), with
+   * the rank shown when known. Exposure, not attention. Last 500.
+   */
+  rankViews?: { readonly at: string; readonly seed: number | null; readonly screen: "recap" | "roster" | "compare" | "leagueTeams"; readonly phase: string | null; readonly rank?: number }[];
 }
 
 /**
@@ -227,6 +233,9 @@ export interface PlayLog {
  * hand-off), and per user pick how it was made, the position-tab changes since his last pick, and
  * whether it went through the extra-player guard (a likely wrong pick, asked about in the playtest).
  */
+/** FR18's active draft time: a gap between inputs in the draft room counts at most this (the player stepped away). */
+export const DRAFT_IDLE_MS = 60_000;
+
 export interface DraftLogEntry {
   readonly seed: number;
   readonly userTeam: string;
@@ -234,6 +243,10 @@ export interface DraftLogEntry {
   endedAt?: string;
   firstAutoPickRound?: number;
   handOffRounds?: number[];
+  /** Active time in the draft room, ms: time hidden is not counted, and a gap between inputs counts at most DRAFT_IDLE_MS. */
+  activeMs?: number;
+  /** Compare teams and roster screens opened during the draft, with the round open then ("did he check needs at round 10"). */
+  views?: { readonly what: "compare" | "roster"; readonly round: number; readonly teamId?: string; readonly at: string }[];
   readonly picks: { readonly overallPick: number; readonly round: number; readonly by: "hand" | "autoPick" | "autoDraft"; readonly tabChanges: number; readonly extra?: boolean; readonly at: string }[];
 }
 
@@ -273,6 +286,7 @@ export function bumpLog(f: (l: PlayLog) => void): void {
     if (l.games !== undefined && l.games.length > 200) l.games = l.games.slice(-200);
     if (l.trades !== undefined && l.trades.length > 500) l.trades = l.trades.slice(-500);
     if (l.drafts !== undefined && l.drafts.length > 20) l.drafts = l.drafts.slice(-20);
+    if (l.rankViews !== undefined && l.rankViews.length > 500) l.rankViews = l.rankViews.slice(-500);
     localStorage.setItem(LOG_KEY, JSON.stringify(l));
   } catch {
     // The log is a convenience for the playtest; losing it never blocks play.

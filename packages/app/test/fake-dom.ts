@@ -87,7 +87,15 @@ export class FakeEl {
     if (this.parentElement !== null) this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
     this.parentElement = null;
   }
-  get isConnected(): boolean {
+  replaceWith(...nodes: FakeNode[]): void {
+    const parent = this.parentElement;
+    if (parent === null) return;
+    const at = parent.children.indexOf(this);
+    for (const n of nodes) if (n instanceof FakeEl) n.parentElement = parent;
+    parent.children.splice(at, 1, ...nodes);
+    this.parentElement = null;
+  }
+    get isConnected(): boolean {
     return this.parentElement !== null;
   }
   contains(n: unknown): boolean {
