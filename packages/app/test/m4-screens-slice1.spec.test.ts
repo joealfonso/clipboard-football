@@ -780,7 +780,9 @@ describe("F1 / FR2 within one session", () => {
     }
     expect(a.app["saveFailed"]).toBe(false);
     expect(label()).toBe("Continue");
-    // Then the franchise is written (Start the draft's saved reply, storage off for the write itself).
+    // Then the franchise is written (Start the draft's saved reply, storage off for the write itself),
+    // later by the clock: both times are ISO milliseconds, so the same millisecond would be a tie.
+    await new Promise((r) => setTimeout(r, 5));
     a.app["storage"] = false;
     a.hh.call("storeFranchise", { seed: 1, phase: "draft", settings: { userTeam: "T07" }, teams: [HERONS] });
     a.app["storage"] = true;

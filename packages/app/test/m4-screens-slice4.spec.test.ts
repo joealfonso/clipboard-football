@@ -13,7 +13,9 @@ import { positionName } from "../src/ui/draftRoom";
 import * as S from "../src/ui/screens";
 import { readLog } from "../src/ui/storage";
 import * as T from "../src/ui/trade";
-import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { FakeEl, MOTION, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
@@ -498,5 +500,117 @@ describe("FR20: the meter's two numbers are each team's own whole-roster change"
     const preview = reply(ask({ op: "evaluateTrade", offer: (found as { offer: TradeOffer }).offer }), "trade").preview;
     expect(T.meterValues(preview)).toEqual({ user: found?.user, partner: found?.partner });
     expect(T.gapText(found?.user as number)).not.toBe(T.gapText(-(found?.partner as number)));
+  });
+});
+
+// ---------------------------------------------------------------- re-check after 892d2f9 and 67d1339
+
+const CSS = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+describe("re-check: the Propose lock, off legend keys, the meter's designed scale, FR18's draft log", () => {
+  it("while the answer is out, every trade key and a roster click change nothing and send nothing; the answer then lands", () => {
+    const a = seasonApp();
+    toHub(a);
+    const ask = askerOn(a);
+    const no = findOffer(ask, userOf(a), "valueTooLow") as TradeOffer;
+    a.key("5");
+    const t = build(a, no);
+    const ev = (k: string): Record<string, unknown> => ({ key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+    a.hh.call("onKey", ev(" "));
+    expect(a.reqs("proposeTrade")).toHaveLength(1);
+    const evals = a.reqs("evaluateTrade").length;
+    const snapshot = JSON.stringify({ offer: t.offer, side: t.side, unit: t.unit, sel: t.sel });
+    for (const k of ["Enter", "Tab", "ArrowRight", "ArrowDown", "u", "U", "p", "P", " ", "Escape"]) a.hh.call("onKey", ev(k));
+    // A roster line clicked.
+    a.hh.call<FakeEl>("menuFrame").querySelectorAll(".trade-table tbody tr")[2]?.fire("click");
+    expect(a.top().id).toBe("trade");
+    expect(JSON.stringify({ offer: t.offer, side: t.side, unit: t.unit, sel: t.sel })).toBe(snapshot);
+    expect(a.reqs("proposeTrade")).toHaveLength(1);
+    expect(a.reqs("evaluateTrade")).toHaveLength(evals);
+    expect(a.hh.app["status"]).toBe("Waiting for the answer...");
+    a.pump();
+    expect(a.frameText()).toMatch(/say no\./);
+  });
+
+  it("DESIGN.md Rows, Off: an off legend key (Propose on an empty offer) has no outline at rest; dashed only with keyboard focus", () => {
+    const a = seasonApp();
+    toHub(a);
+    a.key("5");
+    a.key("Enter");
+    const prop = a.hh.call<FakeEl>("menuFrame").querySelectorAll(".legend-key").find((b) => b.getAttribute("data-key") === "Space");
+    expect(prop?.classes).toContain("off");
+    const blocks = [...CSS.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ sels: (m[1] as string).split(",").map((x) => x.trim()), body: m[2] as string }));
+    const atRest = blocks.filter((b) => b.sels.some((x) => /\.legend-key\.off\b/.test(x) && !/:focus|:hover/.test(x)));
+    expect(atRest.length).toBeGreaterThan(0);
+    for (const b of atRest) expect(b.body, b.sels.join(", ")).not.toMatch(/(outline|border)[^:;]*:\s*[^;]*dashed/);
+    const focused = blocks.filter((b) => b.sels.some((x) => /\.legend-key\.off:focus-visible/.test(x)));
+    expect(focused.some((b) => /outline:\s*1px dashed/.test(b.body))).toBe(true);
+  });
+
+  it("the meter's bars fill |gap| / trade.meterMax from motion.json: a different value in the data changes the fill", () => {
+    expect(typeof (MOTION as unknown as { trade: { meterMax: number } }).trade.meterMax).toBe("number");
+    const a = seasonApp();
+    toHub(a);
+    const ask = askerOn(a);
+    const no = findOffer(ask, userOf(a), "valueTooLow") as TradeOffer;
+    a.key("5");
+    build(a, no);
+    const v = reply(ask({ op: "evaluateTrade", offer: no }), "trade").preview.values;
+    const fills = (max: number): string[] => {
+      a.app["motion"] = { ...MOTION, trade: { ...(MOTION as unknown as { trade: object }).trade, meterMax: max } };
+      return a.hh.call<FakeEl>("menuFrame").querySelectorAll(".meter-fill").map((e) => e.style["width"] ?? "");
+    };
+    const big = Math.max(Math.abs(v?.user.gap ?? 0), Math.abs(v?.partner.gap ?? 0)) * 4;
+    const wide = fills(big);
+    const narrow = fills(big * 2);
+    expect(wide).toEqual([`${Math.round((Math.abs(v?.user.gap ?? 0) / big) * 100)}%`, `${Math.round((Math.abs(v?.partner.gap ?? 0) / big) * 100)}%`]);
+    expect(narrow).not.toEqual(wide);
+    // Past the scale a bar fills its half and no more.
+    expect(fills(0.001)).toEqual(["100%", "100%"]);
+  });
+
+  it("FR18's draft log: a guarded extra pick is marked, a tab clicked counts as a tab change, and a resumed draft keeps its one entry", () => {
+    store.clear();
+    const a = seasonApp();
+    (a.fr() as Record<string, unknown>)["record"] = null;
+    a.key("3");
+    const f = a.top()["f"] as { seed: number; slot: number | "random" };
+    f.seed = 2026;
+    (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "teams", seed: 2026 }, "setupTeams");
+    a.pump();
+    f.slot = 1;
+    a.key("4");
+    expect(a.top().id).toBe("draft");
+    // A tab by click (the pointer), then a hand pick.
+    a.hh.call<FakeEl>("menuFrame").querySelectorAll(".tabs .tab")[3]?.fire("click");
+    a.pump();
+    a.key("Enter");
+    // Kickers to their target by hand, then one more through the guard. K is second from the end of the tabs.
+    const room = (a.app as unknown as { fr: { room: { tab: number; view: { user: { positions: { K: { target: number; count: number } } } } } } }).fr.room;
+    for (let k = 0; k < 14 && room.tab !== 11; k++) a.key("ArrowRight");
+    expect(room.tab).toBe(11);
+    for (let k = 0; k < 10 && room.view.user.positions.K.count < room.view.user.positions.K.target; k++) a.key("Enter");
+    expect(room.view.user.positions.K.count).toBe(room.view.user.positions.K.target);
+    a.key("Enter");
+    a.key("Enter");
+    let d = readLog()?.drafts?.at(-1);
+    expect(d?.picks[0]).toMatchObject({ by: "hand", tabChanges: 1 });
+    expect(d?.picks.at(-1)).toMatchObject({ by: "hand", extra: true });
+    expect(d?.picks.slice(0, -1).every((p) => p.extra !== true)).toBe(true);
+    expect(d?.endedAt).toBeUndefined();
+    const made = d?.picks.length ?? 0;
+    // Save and exit, then a reload continues the same draft: the same log entry.
+    a.key("Escape");
+    a.key("5");
+    const b = seasonApp();
+    const save = structuredClone(a.fr().record.save);
+    b.hh.call("storeFranchise", save);
+    (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "load", save }, "continue");
+    b.pump();
+    expect(b.top().id).toBe("draft");
+    b.key("Enter");
+    expect(readLog()?.drafts?.filter((x) => x.seed === 2026)).toHaveLength(1);
+    d = readLog()?.drafts?.at(-1);
+    expect(d?.picks).toHaveLength(made + 1);
   });
 });
