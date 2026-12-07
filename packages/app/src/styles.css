@@ -1374,7 +1374,14 @@ kbd,
   background: transparent;
   color: var(--chalk-soft);
 }
-/* An off legend key (franchise screens, A1) with keyboard focus: the same dashed off outline. */
+/* Rows, Off, selected or focused: the one dashed off outline, inset 2 px, for rows, play cards and
+   franchise legend keys (A1). The only place its color is written. */
+.row.off.hl,
+.row.off:hover,
+.row.off:focus-visible,
+.play-card.off.hl,
+.play-card.off:hover,
+.play-card.off:focus-visible,
 .legend-key.off:focus-visible {
   outline: 1px dashed rgba(169, 179, 184, 0.6);
   outline-offset: -2px;
@@ -1384,8 +1391,6 @@ kbd,
 .row.off:focus-visible {
   background: transparent;
   color: var(--chalk-soft);
-  outline: 1px dashed rgba(169, 179, 184, 0.6);
-  outline-offset: -2px;
 }
 .row.off.hl::before,
 .row.off:hover::before {
@@ -1803,13 +1808,11 @@ td.mono {
   color: var(--chalk-soft);
   cursor: not-allowed;
 }
-/* Selected while off: the dashed outline from Rows, inset 2 px, no fill, no gold. */
+/* Selected while off: the dashed outline from Rows (the shared rule above), inset 2 px, no fill, no gold. */
 .play-card.off.hl,
 .play-card.off:hover,
 .play-card.off:focus-visible {
   background: transparent;
-  outline: 1px dashed rgba(169, 179, 184, 0.6);
-  outline-offset: -2px;
 }
 .play-card.off::before {
   transform: scaleY(0);
@@ -3127,7 +3130,7 @@ hr.hairline {
 }
 /* DESIGN.md Rows, Off: an off key at rest has a chalkSoft label and a key hint with no fill, no outline; the
    reason is in words (its name and the status line). The dashed outline only when the key itself has keyboard
-   focus (.legend-key.off:focus-visible, with the rows' off rule above). */
+   focus (.legend-key.off:focus-visible, in the Rows, Off outline rule above). */
 .legend-key.off {
   color: var(--chalk-soft);
   cursor: default;
