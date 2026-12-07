@@ -510,7 +510,7 @@ describe("F5c draft menu, F5c3 draft log, F5d compare", () => {
 // ---------------------------------------------------------------- F6 recap and F9 roster
 
 describe("F6 recap (slice 2) and F9 roster", () => {
-  it("F6: ranks as 'Nth of 32', the auto-drafted line, no grade, no hub, league or trade links; Esc to the main menu", () => {
+  it("F6: ranks as 'Nth of 32', the auto-drafted line, no grade; slice 3's rows with no Trades link; Esc to the Franchise menu", () => {
     const a = roomApp();
     startDraft(a);
     a.key("Enter");
@@ -525,11 +525,14 @@ describe("F6 recap (slice 2) and F9 roster", () => {
     // No letter grade: no lone A to F (with + or -) as a cell.
     const cells = a.hh.call<FakeEl>("menuFrame").querySelectorAll("td").map((c) => c.textContent.trim());
     for (const c of cells) expect(c).not.toMatch(/^[A-F][+-]?$/);
-    const labels = a.model().rows.map((r) => r.label);
-    expect(labels).toEqual(["Roster", "Main menu"]);
-    expect(t).not.toMatch(/Start the season|Trades?\b|\bLeague\b|\bHub\b/);
+    // Spec F6 (revision 2): "[1] Start the season   [2] Roster   [3] League   [Esc] Franchise menu".
+    // Build order: "F6 in slice 2 shows only Roster and Esc (to the main menu). Start the season and
+    // League need the hub and League, which come in slice 3." Slice 3: "F6 gains Start the season and
+    // League". Trades arrive in slice 4 ("F10 trade, the hub's Trades row"), so no Trades link yet.
+    expect(a.model().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Start the season", "2 Roster", "3 League", "Esc Franchise menu"]);
+    expect(t).not.toMatch(/Trades?\b|\bHub\b/);
     a.key("Escape");
-    expect(a.top().id).toBe("title");
+    expect(a.top().id).toBe("franchiseMenu");
   });
 
   it("F6: the position table's starters and depth follow the user's summary; strongest and thinnest are stated as ranks", () => {
