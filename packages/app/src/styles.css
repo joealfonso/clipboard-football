@@ -2320,6 +2320,10 @@ td.mono {
 .faceoff {
   --fo-h: 200px;
   --seam: calc(var(--fo-h) * 0.105);
+  /* fitFaceoffNames: the gap a shrunk nickname keeps from the VS disc or its score (spacing scale
+     8), and the least size it shrinks to (the type scale's smallest, 13, scaled with the text). */
+  --fo-name-gap: 8px;
+  --fo-name-min: calc(13px * var(--text-scale));
   position: relative;
   height: var(--fo-h);
   border-radius: var(--radius-lg);

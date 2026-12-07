@@ -42,32 +42,62 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
 }
 
 /**
+ * Measured face-off name sizes, by band: the key is the caller's layout key (window size, text
+ * size, screen) and the band's sentence (its teams and scores); the value is each half's font size
+ * ("" when the name fits). A band rebuilt with the same key takes its sizes without a layout read.
+ */
+export type FaceoffFit = Map<string, readonly [away: string, home: string]>;
+
+/**
  * type.faceoffName "shrinks to fit its half, never wraps" (DESIGN.md Typography): after layout, each
  * face-off nickname wider than the room on its half (from its own edge to the VS disc, or to its
- * score when one is shown, with an 8 px gap) gets a smaller font size, in proportion. Every band
- * on `root`: Pregame (quick play and a franchise), the hub's and week results' bands.
+ * score when one is shown, less `--fo-name-gap`) gets a smaller font size, in proportion, never
+ * under `--fo-name-min` (styles.css .faceoff). Every band on `root`: Pregame (quick play and a
+ * franchise), the hub's and week results' bands. Measures only a band whose key is not in `fit`
+ * (its content, the window size or the text size changed); otherwise reapplies the stored sizes.
  */
-export function fitFaceoffNames(root: ParentNode): void {
+export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: string): void {
   for (const band of Array.from(root.querySelectorAll<HTMLElement>(".faceoff"))) {
+    const names = (["away", "home"] as const).map((side) => band.querySelector<HTMLElement>(`.fo-half.${side} .fo-name`));
+    const key = `${layoutKey}|${band.getAttribute("aria-label") ?? ""}`;
+    const known = fit.get(key);
+    if (known !== undefined) {
+      names.forEach((name, i) => {
+        if (name !== null) name.style.fontSize = known[i] ?? "";
+      });
+      continue;
+    }
     const vs = band.querySelector<HTMLElement>(".fo-vs");
     if (vs === null || typeof vs.getBoundingClientRect !== "function") continue;
+    const tokens = getComputedStyle(band);
+    const gap = parseFloat(tokens.getPropertyValue("--fo-name-gap")) || 0;
+    const min = parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0;
     const disc = vs.getBoundingClientRect();
-    for (const half of Array.from(band.querySelectorAll<HTMLElement>(".fo-half"))) {
-      const name = half.querySelector<HTMLElement>(".fo-name");
-      if (name === null) continue;
+    // Not laid out yet (no width to measure): measure again on the next render, store nothing.
+    let laidOut = disc.width > 0;
+    const sizes = names.map((name, i): string => {
+      if (name === null) return "";
       name.style.fontSize = "";
-      const away = half.classList.contains("away");
-      const score = half.querySelector<HTMLElement>(".fo-score")?.getBoundingClientRect() ?? null;
+      const away = i === 0;
+      const score = name.closest(".fo-half")?.querySelector<HTMLElement>(".fo-score")?.getBoundingClientRect() ?? null;
       const r = name.getBoundingClientRect();
       const width = Math.max(r.width || 0, name.scrollWidth || 0);
-      if (width <= 0) continue;
+      if (width <= 0) {
+        laidOut = false;
+        return "";
+      }
       // The name starts at its own edge (left for away, right for home) and runs toward the seam.
-      const limit = away ? Math.min(disc.left, score?.left ?? Infinity) - 8 - r.left : r.right - (Math.max(disc.right, score?.right ?? -Infinity) + 8);
-      if (width <= limit) continue;
+      const limit = away ? Math.min(disc.left, score?.left ?? Infinity) - gap - r.left : r.right - (Math.max(disc.right, score?.right ?? -Infinity) + gap);
+      if (width <= limit) return "";
       const px = parseFloat(getComputedStyle(name).fontSize);
-      if (!(px > 0)) continue;
-      name.style.fontSize = `${Math.max(12, Math.floor((px * Math.max(0, limit)) / width))}px`;
-    }
+      if (!(px > 0)) return "";
+      const size = `${Math.max(min, Math.floor((px * Math.max(0, limit)) / width))}px`;
+      name.style.fontSize = size;
+      return size;
+    });
+    if (!laidOut) continue;
+    if (fit.size > 32) fit.clear();
+    fit.set(key, [sizes[0] ?? "", sizes[1] ?? ""]);
   }
 }
 

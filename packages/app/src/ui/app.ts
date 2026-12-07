@@ -235,7 +235,7 @@ const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPo
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
-import { faceoffBand, fitFaceoffNames, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { faceoffBand, fitFaceoffNames, lineScoreTable, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro } from "./intro";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
@@ -751,6 +751,8 @@ export class App {
   private intro: { skip(): void } | null = null;
   /** F8: the stage bracket measured too wide for its frame (fitBracket), for one bracketKey. */
   private bracketFit: { readonly key: string; readonly table: boolean } | null = null;
+  /** Face-off name sizes measured once per band, window and text size (fitFaceoffNames). */
+  private faceoffFit: FaceoffFit | undefined;
   /** F8: whether the bracket was drawn as the table at its last build (null: not shown), so a switch keeps the highlight on the same game. */
   private bracketShownTable: boolean | null = null;
   /** F12: when the champion block's one wipe started (null: not yet shown). */
@@ -4364,7 +4366,7 @@ export class App {
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     drawBracketLinks(menu);
-    fitFaceoffNames(menu);
+    fitFaceoffNames(menu, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${top?.id ?? ""}|${document.fonts?.status ?? ""}`);
     this.focusMenuScreen(keep);
   }
 
