@@ -65,7 +65,8 @@
     }
    }
   },
-  "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03). json is now the first 16 hex of sha256(stableJson(timeline)) for every play, the extended ones included (the 2026-12-03 file carried their older full-precision hashes over; TM-C19 reads only their extended flag). The extended set is unchanged."
+  "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03). json is now the first 16 hex of sha256(stableJson(timeline)) for every play, the extended ones included (the 2026-12-03 file carried their older full-precision hashes over; TM-C19 reads only their extended flag). The extended set is unchanged.",
+  "rerecorded2026-12-07": "Re-recorded 2026-12-07 by docs/DECISIONS.md, \"R-C8 stalk fallback on miss\" (Joseph, 2026-12-07; \"Yes, re-record\"): (7) the R-C8 stalk fallback on miss is a ruled exception too. One entry changed, 1 of the 452 plays not extended: fixture SNEAK, no ratings (was a78a11e2a2b6e65a), whose unrated WR1 never locks on his shadow and takes the fallback engagement after the read. Its json is jsonHash of its drawing on the working tree of branch m2/fix-rc8-stalk off commit 8e7b66d (timeline.ts sha256 769d1827ea0b2a8ac4083f341d7ecfda59d6928604a5aa7ce8fe13ba0de98714; captured on cdd4e36e442c, a comment-only edit since), the file's own reading; its ext is unchanged (false). No other entry changed. The rest of this meta block describes the 2026-12-03 capture."
  },
  "plays": {
   "S seed 1 play 5 pass deepPass": {
@@ -2509,7 +2510,7 @@
    "ext": false
   },
   "fixture SNEAK, no ratings": {
-   "json": "a78a11e2a2b6e65a",
+   "json": "07de5628e7715526",
    "ext": false
   },
   "fixture SNEAK_FAR_S, rated": {
