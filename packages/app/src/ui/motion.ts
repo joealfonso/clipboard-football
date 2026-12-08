@@ -532,6 +532,26 @@ function onEdge(p: Pt, q: Pt, b: Pt, R: number): Pt {
   return { x, y: q.y >= b.y ? b.y + dy : b.y - dy };
 }
 
+/**
+ * The catch pre-clear's ring (docs/specs/m2-sideline-ring-fix.md, change 2) around a catch at `c` at
+ * time t: 0 up to windowMs - rampMs before the catch, growing to the full held ring rampMs before it and
+ * held to the catch. Null outside its window or when the held ring is no larger than the flight ring.
+ */
+export function preClearRing(t: number, flights: readonly (readonly [number, number])[], windowMs: number, rampMs: number, held: (c: number) => number, flightR: (t: number) => number): { readonly c: number; readonly R: number } | null {
+  for (const [a0, c] of flights) {
+    if (t > a0 + 1e-9 && t <= c + 1e-9 && t >= c - windowMs) {
+      const Rh = held(c);
+      if (Rh > flightR(t) + 1e-9) return { c, R: Rh * Math.max(0, Math.min(1, (windowMs - rampMs - (c - t)) / (windowMs - 2 * rampMs))) };
+    }
+  }
+  return null;
+}
+
+/** Out of the pre-clear's ring around P: radially (sideways for a lineman), and on the field. */
+export function clearOut(q: Pt, P: Pt, R: number, sideways: boolean): Pt {
+  return onEdge(placeOut(q, P, R, sideways ? "sideways" : "radial"), q, P, R);
+}
+
 /** The depth push: x held, up or back off the ball's line onto the ring, on his side of it. */
 function placeDepth(q: Pt, b: Pt, R: number): Pt {
   const dx = q.x - b.x;
@@ -631,26 +651,20 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   /** The catch pre-clear's ring at t: the catch point and its radius, or null outside its window. */
   const clearAt = (t: number): { P: Pt; R: number } | null => {
     if (cc === undefined) return null;
-    for (const [a0, c] of cc.flights) {
-      if (t > a0 + 1e-9 && t < c - 1e-9 && t >= c - cc.windowMs && c >= from && c <= to) {
-        const Rh = radius?.(c + 1) ?? ring;
-        if (Rh > (radius?.(t) ?? ring) + 1e-9) return { P: ball(Math.min(c, to - 1)), R: Rh * Math.max(0, Math.min(1, (cc.windowMs - cc.rampMs - (c - t)) / (cc.windowMs - 2 * cc.rampMs))) };
-      }
-    }
-    return null;
+    const r = preClearRing(t, cc.flights.filter(([, c]) => c >= from && c <= to), cc.windowMs, cc.rampMs, (c) => radius?.(c + 1) ?? ring, (tt) => radius?.(tt) ?? ring);
+    return r === null ? null : { P: ball(Math.min(r.c, to - 1)), R: r.R };
   };
   /** Pushed back out when he is inside the ring there (or the catch pre-clear's); true if so. */
   const keepOut = (i: number): boolean => {
     if (!ringed(i)) return false;
     const t = (keys[i] as Key).t;
     const pc = clearAt(t);
-    if (pc !== null && dist(p[i] as Pt, pc.P) < pc.R - 1e-9) {
-      p[i] = onEdge(placeOut(p[i] as Pt, pc.P, pc.R, mode), p[i] as Pt, pc.P, pc.R);
-      return true;
-    }
+    const cleared = pc !== null && dist(p[i] as Pt, pc.P) < pc.R - 1e-9;
+    if (cleared) p[i] = clearOut(p[i] as Pt, pc.P, pc.R, mode === "sideways");
+    // The flight ring is checked after the pre-clear's push too: contract 3 wins.
     const b = ball(Math.min(t, to - 1));
     const R = radius?.(t) ?? ring;
-    if (dist(p[i] as Pt, b) >= R - 1e-9) return false;
+    if (dist(p[i] as Pt, b) >= R - 1e-9) return cleared;
     p[i] = ax === undefined ? placeOut(p[i] as Pt, b, R, mode) : acrossOut(p[i] as Pt, b, R, Math.min(t, to - 1), ball, ax.a, ax.after, ax.kinds[i] ?? 0);
     return true;
   };

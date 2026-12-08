@@ -506,8 +506,8 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
   const first = drawPlay(input, templates, ctx);
   const seen = CHOSE.get(first);
   if (seen === undefined) return first;
-  // S6's catch is chosen once, on the drawing without ratings, and the rated drawing keeps it: the
-  // engine's facts don't depend on ratings, so neither does the catch point or the read (spec, section 4).
+  // S6's catch is chosen once by the fall-back (catchChoice), judged on the natural drawing with the
+  // caller's ratings, and this drawing catches there (the raw drawing too). Spec, section 4.
   const at = catchChoice(input, templates, ctx, first);
   return at.x === seen.x && at.y === seen.y ? first : drawPlay(input, templates, { ...ctx, catchPick: { at } } satisfies DrawCtx);
 }
@@ -4814,7 +4814,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat: fitNat() };
         continue;
       }
-      const ringWith = (r: RingRec): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights, ...(r.across === undefined ? {} : { across: r.across }) });
+      const ringWith = (r: RingRec): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights, ...(r.across === undefined ? {} : { across: r.across }), ...(ob && m.side === "X" && ctx.ringEase !== false ? { catchClear: { windowMs: M.pursuit.leadMs, rampMs: 2 * step } } : {}) });
       // Round 9 (LC-C5 b, LC-C4): a fumble recoverer's run to the loose ball is anchored at the pick-up, so the
       // cap leaves it alone as it does the tackler's run (a capped run falls behind and makes it up in the key
       // before the pick-up). His return keeps the cap.

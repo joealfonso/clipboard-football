@@ -66,7 +66,7 @@
    }
   },
   "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03). json is now the first 16 hex of sha256(stableJson(timeline)) for every play, the extended ones included (the 2026-12-03 file carried their older full-precision hashes over; TM-C19 reads only their extended flag). The extended set is unchanged.",
-  "recaptured2026-12-06": "Recaptured 2026-12-06 with the ring fix (docs/specs/m2-sideline-ring-fix.md, section \"Recapturing TM-C12 and TM-C19\"; docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix): with this file's own readings (sampleOf, build, pairOf's extended test and jsonHash = stableHash of the Timeline) on the working tree of branch ace/m2-ring-fix-ae0514, with the lead's 2026-12-06 amendment to the fall-back (the best drawing kept) (timeline.ts sha256 ccca47e51135..., motion.ts 6aac78b06a50..., natural.ts 5285ec3c5590..., sideline.ts d1b9d3327d2b...), json re-saved for every play not extended whose hash changed: 50 of 452, every one out of bounds. ext unchanged on all 639; the extended plays' json untouched."
+  "recaptured2026-12-06": "Recaptured 2026-12-06 with the ring fix (docs/specs/m2-sideline-ring-fix.md, section \"Recapturing TM-C12 and TM-C19\"; docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix): with this file's own readings (sampleOf, build, pairOf's extended test and jsonHash = stableHash of the Timeline) on the working tree of branch ace/m2-ring-fix-ae0514, with the lead's 2026-12-06 amendment to the fall-back (the best drawing kept) (timeline.ts sha256 ccca47e51135..., motion.ts 6aac78b06a50..., natural.ts 5285ec3c5590..., sideline.ts d1b9d3327d2b...), json re-saved for every play not extended whose hash changed: 50 of 452, every one out of bounds. ext unchanged on all 639; the extended plays' json untouched. Re-saved again 2026-12-06 after code review (the catch pre-clear held through natural motion, docs/specs/m2-sideline-ring-fix.md change 2; timeline.ts sha256 21214c8f3e31..., motion.ts f3dbd24fe0df..., natural.ts a49430d04880..., sideline.ts d1b9d3327d2b...): 7 more plays' json, every one out of bounds; against d92f9ac still 50 of 452, all out of bounds; ext unchanged."
  },
  "plays": {
   "S seed 1 play 5 pass deepPass": {
@@ -470,7 +470,7 @@
    "ext": true
   },
   "S seed 2 play 12 pass playAction": {
-   "json": "a8f54414fae2e19b",
+   "json": "afd9f121cfcf78ab",
    "ext": false
   },
   "S seed 2 play 13 pass shortPass": {
@@ -698,7 +698,7 @@
    "ext": false
   },
   "S seed 2 play 123 pass playAction": {
-   "json": "afc7859f4de85e72",
+   "json": "9f8ed2d0ee3a619d",
    "ext": false
   },
   "S seed 2 play 124 pass shortPass": {
@@ -1022,7 +1022,7 @@
    "ext": true
   },
   "S seed 3 play 99 pass shortPass": {
-   "json": "6dcb0c1506ea81d9",
+   "json": "06e1e96df681991f",
    "ext": false
   },
   "S seed 3 play 100 pass shortPass": {
@@ -1078,7 +1078,7 @@
    "ext": false
   },
   "S seed 3 play 118 pass playAction": {
-   "json": "f5347c412f6be0ff",
+   "json": "891aba0434e654f2",
    "ext": false
   },
   "S seed 3 play 119 run outsideRun": {
@@ -1318,7 +1318,7 @@
    "ext": false
   },
   "S seed 4 play 53 pass playAction": {
-   "json": "7e5dcc18271f6efd",
+   "json": "29662be7483e7016",
    "ext": false
   },
   "S seed 4 play 54 pass shortPass": {
@@ -1750,7 +1750,7 @@
    "ext": false
   },
   "S seed 5 play 77 pass shortPass": {
-   "json": "1c812dde49fb88f9",
+   "json": "b572b96a174b0253",
    "ext": false
   },
   "S seed 5 play 80 pass playAction": {
@@ -1982,7 +1982,7 @@
    "ext": false
   },
   "S seed 6 play 11 pass playAction": {
-   "json": "ee6aa1b6f2307a82",
+   "json": "d2ad4eda7198f4dc",
    "ext": false
   },
   "S seed 6 play 12 run outsideRun": {

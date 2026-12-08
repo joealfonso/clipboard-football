@@ -7,7 +7,7 @@
 //   (NM-Open 1), each blended out before a fact anchor so anchors stay exact (NM3).
 // Every value comes from data/ui/motion.json `natural` (designed, not fitted).
 
-import { acrossOut, clampX, cursorAt, type Across, type Key, type Pt } from "./motion";
+import { acrossOut, clampX, clearOut, cursorAt, preClearRing, type Across, type Key, type Pt } from "./motion";
 
 /** FNV-1a, 32 bit, over the string's UTF-16 code units. */
 export function fnv1a(s: string): number {
@@ -57,6 +57,8 @@ export interface DecorateRing {
   readonly flights: readonly (readonly [number, number])[];
   /** A lineman on an out-of-bounds play: the ring fix's push instead of the sideways one (motion.ts, Across). */
   readonly across?: Across;
+  /** A defender on an out-of-bounds play: the catch pre-clear's ring (motion.ts, preClearRing), held through the offsets too. */
+  readonly catchClear?: { readonly windowMs: number; readonly rampMs: number };
 }
 
 export interface DecorateOpts {
@@ -334,6 +336,16 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     // (an offensive mark's) doesn't hold on the whistle key itself: the ball can be respotted there (an
     // incompletion), and with the settle from the whistle that key is drawn (round 6).
     const ringOn = (tt: number): boolean => rg !== null && tt >= rg.from && tt <= rg.to && !(tt >= o.live - 1e-9 && rg.to <= o.live + 1e-9);
+    // The catch pre-clear's ring at t (ringEase's), or null: no offset takes him back inside it.
+    const clearAt = (tt: number): { P: Pt; R: number } | null => {
+      if (rg === null || rg.catchClear === undefined || !ringOn(tt)) return null;
+      const r = preClearRing(tt, rg.flights.filter(([, c]) => c >= rg.from && c <= rg.to), rg.catchClear.windowMs, rg.catchClear.rampMs, () => rg.heldRadius, () => rg.radius);
+      return r === null ? null : { P: rg.ball(Math.min(r.c, rg.to - 1)), R: r.R };
+    };
+    const outOfClear = (q: Pt, tt: number): Pt => {
+      const pc = clearAt(tt);
+      return pc === null || Math.hypot(q.x - pc.P.x, q.y - pc.P.y) >= pc.R - 1e-9 ? q : clearOut(q, pc.P, pc.R, rg?.sideways === true);
+    };
     if (rg !== null && ringOn(t)) {
       const b = rg.ball(t);
       const flying = rg.flights.some(([a, e]) => t >= a && t <= e);
@@ -372,6 +384,11 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         }
       }
     }
+    {
+      const q = outOfClear({ x, y }, t);
+      x = q.x;
+      y = q.y;
+    }
     // The offsets, the step clear of a ball in the air and contract 3's push included, add no speed past
     // his limit (2026-11-28/29): the key is held within it of the one before, and catches up when they
     // ask for less. While a ball he has to step clear of is in the air, and FLIGHT_AFTER_MS after, a
@@ -396,8 +413,9 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         const bb = rg === null ? null : rg.ball(t);
         const dl = bb === null ? Infinity : Math.hypot(lx - bb.x, ly - bb.y);
         if (rg === null || bb === null || !ringOn(t) || dl >= ringR) {
-          x = lx;
-          y = ly;
+          const q = outOfClear({ x: lx, y: ly }, t);
+          x = q.x;
+          y = q.y;
         } else if (dl > 1e-9) {
           // Contract 3 still wins (A3, N6), with the smallest push (round 6): from the held key out to the
           // ring's edge, not all the way to where the unheld offsets wanted him.
