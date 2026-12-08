@@ -2,9 +2,76 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-07, art-director: the stacked board's camera at the return (spec R15)
+
+Source: the engineer's chunk 4 measurement, passed on by the lead. At 390x660 the stacked board shows 25.8 yards. Of seed 1's 134 plays that keep possession and don't score, 4 (a 24-yard pass, a 25-yard run, two deep incompletions) end the return with the line of scrimmage off the board, because the whistle frame's camera follows the ball, as this file asks. The spec's PH7 asked for the line on every frame of both transitions. The full ruling is in docs/specs/m2-phone-layout.md, "Chunk 3 rulings" R15. Nothing here adds a color, font, radius, shadow, motion token or gradient, and no camera rule changes: the build already does what the ruling asks. Joseph has not seen this change.
+
+### What changed and why
+
+1. **Layout, Phones, The snap and the return, stacked.** The return's camera is named: it eases to the camera of the board's resting frame, which on the whistle frame is the follow camera. A sentence says what each transition keeps in view: the snap the line of scrimmage, the return the ball, and the line too whenever both ends of the return show it.
+   - Why: "the board camera" could be read as the lineup camera (`boardCamera`), which would cut the ball off the board at rest on every gain longer than about 18 yards at 390x660. At the whistle the eye is on the ball, and the whistle frame's job is the play's end. No camera holds both the ball and the line once the ball ends more than the board's view past the line, and the play's own camera drops the line on a long enough play on every phone, so the old PH7 clause could never hold in general.
+   - Cost: after a long play the board at rest doesn't show the line the play left; after a deep incompletion the next play's line is off it until a hold. Added to Still open, Phones, as a playtest item.
+2. **Layout, Phones, Replay mode.** Done returns "with the exact resting frame and its camera (the whistle frame's follow camera, or the board's own camera on a lineup)", for the same reason.
+3. **Still open, Phones.** New item: the stacked board after a long play.
+
+Replaced in DESIGN.md, word for word:
+
+- Layout, Phones, The snap and the return, stacked: "the field shrinks back to the board's height over `dur.snap` while the camera eases to the board camera;"
+- Layout, Phones, Replay mode: "Done and system back return to the calling screen, not to the Last play sheet, with the exact resting frame and the board camera, by the snap's return motion;"
+
+### Follow-up the same day: the respotted ball and the stacked deepest-mark limit (spec R16)
+
+Source: test-writer's tests of R15, passed on by the lead. (1) On an incompletion the timeline draws the ball where it fell until the whistle, then jumps it to the spot (the line of scrimmage). The follow camera stops folding at `liveEnd`, so on seed 1 plays 24 and 92 at 390x660 (falls 33.1 and 33.6 yards past the line) the board at rest showed where the ball fell and drew the ball off the bottom. (2) At 320x480, seed 1 play 10, the stacked board's deepest-mark move put the line of scrimmage about 9 px below the board's bottom on the calling frame itself.
+
+1. **Camera.** New bullet: "the ball" is the ball as drawn, and a respot after the whistle counts. If the spot would leave the view, the camera pans to it over `dur.snap` `ease.standard` from the jump, in the play's own time.
+   - Why: this file's rule is that the camera follows the ball so the ball is always on the board, and a reader sees only the drawn ball. Resting the board on the frame before the jump would draw the ball where it no longer is. Dropping the jump would lose the picture of an incompletion's ball going back to the line. A cut moves the whole picture in one frame.
+   - The same on desktop: it is the same camera code, and the desktop board and play screen had the same case. On every play with no respot out of view, nothing changes.
+   - Cost: after a deep incompletion, where the pass fell may be off the top of the board at rest. It replaces R15's cost: the next play's line is now on the board.
+2. **Layout, Calling screen, scrub bar.** The whistle frame bullet says the ball is the ball as drawn.
+3. **Layout, Phones, The field on a phone.** Stacked: the deepest-mark move stops where the line of scrimmage would come within 1 yard of the board's edge or its down tag would leave the board.
+   - Why: every depth on the board reads from the line, and a line on the board's hairline edge reads as the border. The deepest man is one player.
+   - Desktop not changed, because the phone spec's Decision 1 keeps desktop as built and the limit would change desktop frames Joseph has played (kicks you receive). It is a new Still open item.
+4. **Still open, Phones.** The R15 item is amended, and two items are added: the stacked deepest-mark cost, and the desktop question.
+
+Replaced in DESIGN.md, word for word:
+
+- Layout, Phones, The field on a phone: "Board camera: as on desktop in stacked mode; in short mode, the play's camera at the set (Short)."
+- Still open, Phones, the R15 item: "and after a deep incompletion the line the next play starts from stays off until a hold. The phone playtest notes whether that reads wrong;"
+
+Added to, not replaced: Camera, and Layout, Calling screen, scrub bar (the whistle frame bullet).
+
+Spec-only the same day (no DESIGN.md change): Decision 12, PH22 and the States row for the page discarded in the background now follow Joseph's 2026-12-07 approval to store the last play's replay inputs in the save (docs/DECISIONS.md).
+
+## 2026-12-06, Joseph: replay lives on the Last play sheet
+
+Source: docs/specs/m2-phone-layout.md, "Open question 9: getting into replay when the Last play line is hidden" (written as Open question 5 and renamed 9, because the spec's questions 1 to 8 were already taken). The phone's only touch way into replay mode was a "Replay" button on the Last play line's label row, and the line is a fit step: it hides at stacked step 4 and in short mode on most phones, where the strip has no width for a third button (R8). The designer put three options to him: A, a Replay row on the Last play sheet plus the line's button; B, the row only; C, a Replay button on the call sheet's label line. The designer recommended B. Joseph decided on 2026-12-06:
+
+1. B. Replay lives only on the Last play sheet, as a row after Game log: Copy details, Game log, Replay, Back. The R key opens it. The Last play line loses its Replay button on phones, in stacked and short, so its label row goes back to the label alone.
+2. Done in replay mode returns to the calling screen.
+3. With no replay record (for example a resumed game whose event can't rebuild it) the row is off with the reason "No replay for this play." Under reduced motion the row works and replay mode shows stills.
+
+Applied by art-director the same day. Nothing here adds a color, font, radius, shadow, motion token or gradient, and no calling screen gains a choice; the Last play sheet goes from 3 choices to 4.
+
+### What changed and why
+
+1. **Layout, Phones, Last play line.** The label row is the label alone; the sheet's rows are Copy details, Game log, Replay, Back; the Replay row's key chip, off reason and reduced-motion state are stated.
+   - Why: the 44 px button made the line's label row about 28 px taller on every form (by estimate), so the line and the why, whose only place on a phone screen it is, hid sooner on the first screen of a call; and the button went away with the line. The sheet reaches the last play at every size and fit step, so one path, two taps, the same everywhere.
+   - Cost: a second tap on a feature used on the odd big play, and nothing on the calling screen says replay exists. The phone playtest asks whether he found it.
+2. **Layout, Phones, Replay mode.** Entered by the sheet's Replay row or R; the sheet leaves in one frame; Done returns to the calling screen, not the sheet, with focus on the Last play line or the strip's Last play button.
+3. **Layout, Phones, Overlays on a phone.** The short sheet's rows column holds four rows: 48 px with 6 px gaps, or 44 px with 4 px gaps when that doesn't fit, Back never scrolled out of reach.
+4. **Still open.** The item "Replay by touch when the Last play line is hidden" is closed by the decision and replaced by its checks: the playtest question, chunk 4's measurement of the line's forms, and the four short rows at 800x280.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- Layout, Phones, Last play line: "`type.label` "Last play" with a "Replay" text button (44 px target) at the right end of that line;" and "The text block is one target that opens the Last play sheet: the full Last play card, the drive tracker and drive line, the Details groups, then the rows Copy details, Game log, Back."
+- Layout, Phones, Replay mode: "The phone has no scrub bar: the "Replay" button on the Last play line, or R on a keyboard, opens replay mode." and "Done and system back return to the calling screen with the exact resting frame and the board camera, by the snap's return motion."
+- Still open, Phones: "Replay by touch when the Last play line is hidden (stacked step 4, short mode on most phones): the line's Replay button is the phone's only way into replay mode. Lead and designer, before chunk 4 builds (docs/specs/m2-phone-layout.md, "Chunk 3 rulings" R10)."
+
+Added to, not replaced: Layout, Phones, Overlays on a phone (the four short rows), and the Status line.
 
 ## 2026-12-06, art-director: phone chunk 3 build rulings
 

@@ -19,6 +19,8 @@ export interface ScrubView {
   readonly replaying: boolean;
   /** Reduced motion: the button is off (PS17). */
   readonly reduced: boolean;
+  /** Phone form: a line the readout shows in place of the marker name (the replay-off reason, PS17). */
+  readonly note?: string | null;
 }
 
 /** The play and pause glyphs, 12 px, flat, in currentColor (the button's chalk or chalkSoft). */
@@ -28,6 +30,36 @@ const GLYPH = {
 } as const;
 
 export const SCRUB_LABEL = { replay: "Replay from here (R)", pause: "Pause (R)", track: "Last play replay" } as const;
+
+/**
+ * The phone form's glyphs (replay mode; DESIGN.md Layout, Phones, Replay mode; docs/ASSETS.md
+ * scrub.button, scrub.prevMarker, scrub.stepBack, scrub.stepForward, scrub.nextMarker): flat, 16 px,
+ * currentColor, each a distinct shape. Play a filled triangle pointing right; pause two filled bars;
+ * the marker jumps a filled triangle against a 2 px bar; the steps an open chevron stroked 2 px with
+ * round caps and joins. No disc anywhere.
+ */
+const svg16 = (body: string): string => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${body}</svg>`;
+const chevron = (points: string): string => svg16(`<polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
+export const PHONE_GLYPH = {
+  play: svg16('<path d="M4 2 L14 8 L4 14 Z" fill="currentColor"/>'),
+  pause: svg16('<rect x="3" y="2" width="4" height="12" fill="currentColor"/><rect x="9" y="2" width="4" height="12" fill="currentColor"/>'),
+  prevMarker: svg16('<rect x="2" y="2" width="2" height="12" fill="currentColor"/><path d="M14 2 L5 8 L14 14 Z" fill="currentColor"/>'),
+  nextMarker: svg16('<path d="M2 2 L11 8 L2 14 Z" fill="currentColor"/><rect x="12" y="2" width="2" height="12" fill="currentColor"/>'),
+  stepBack: chevron("10,3 5,8 10,13"),
+  stepForward: chevron("6,3 11,8 6,13"),
+} as const;
+
+/** The phone form's button names (Layout, Replay mode). */
+export const PHONE_SCRUB_LABEL = { prevMarker: "Previous marker", stepBack: "Step back", replay: "Replay", pause: "Pause", stepForward: "Step forward", nextMarker: "Next marker" } as const;
+
+/** The phone form's five buttons, left to right. */
+export interface PhoneScrubButtons {
+  readonly prevMarker: HTMLElement;
+  readonly stepBack: HTMLElement;
+  readonly play: HTMLElement;
+  readonly stepForward: HTMLElement;
+  readonly nextMarker: HTMLElement;
+}
 
 export class ScrubBar {
   readonly el: HTMLElement;
@@ -39,18 +71,39 @@ export class ScrubBar {
   private readonly head: HTMLElement;
   private readonly readout: HTMLElement;
   private tl: Timeline | null = null;
+  private notesKey = "";
   private markersNow: ScrubMarker[] = [];
   private glyph: "play" | "pause" | null = null;
+  /** The phone form (replay mode): the readout over the track, the five buttons under it; null on desktop. */
+  readonly buttons: PhoneScrubButtons | null;
 
-  constructor() {
-    this.button = h("button", { class: "scrub-button", type: "button", "aria-label": SCRUB_LABEL.replay });
+  constructor(phone = false) {
+    this.button = h("button", { class: "scrub-button", type: "button", "aria-label": phone ? PHONE_SCRUB_LABEL.replay : SCRUB_LABEL.replay });
     this.fill = h("span", { class: "scrub-fill" });
     this.ticks = h("span", { class: "scrub-ticks" });
     this.head = h("span", { class: "scrub-head" });
     this.rail = h("span", { class: "scrub-rail", "aria-hidden": "true" }, this.fill, this.ticks, this.head);
     this.track = h("div", { class: "scrub-track", role: "slider", tabindex: "0", "aria-label": SCRUB_LABEL.track, "aria-valuemin": "0" }, this.rail);
     this.readout = h("span", { class: "scrub-readout", "aria-hidden": "true" });
-    this.el = h("div", { class: "scrub" }, this.button, this.track, this.readout);
+    if (!phone) {
+      this.buttons = null;
+      this.el = h("div", { class: "scrub" }, this.button, this.track, this.readout);
+      return;
+    }
+    const btn = (glyph: keyof typeof PHONE_GLYPH, label: string): HTMLElement => {
+      const b = h("button", { class: "scrub-button", type: "button", "aria-label": label });
+      b.innerHTML = PHONE_GLYPH[glyph];
+      return b;
+    };
+    this.buttons = {
+      prevMarker: btn("prevMarker", PHONE_SCRUB_LABEL.prevMarker),
+      stepBack: btn("stepBack", PHONE_SCRUB_LABEL.stepBack),
+      play: this.button,
+      stepForward: btn("stepForward", PHONE_SCRUB_LABEL.stepForward),
+      nextMarker: btn("nextMarker", PHONE_SCRUB_LABEL.nextMarker),
+    };
+    const b = this.buttons;
+    this.el = h("section", { class: "scrub phone-scrub", "aria-label": "Replay controls" }, this.readout, this.track, h("div", { class: "scrub-buttons" }, b.prevMarker, b.stepBack, b.play, b.stepForward, b.nextMarker));
   }
 
   /** This play's markers (computed once per record, PS14). */
@@ -63,9 +116,11 @@ export class ScrubBar {
   }
 
   /** A new record: its ticks and the readout's names, once per play (the widest name sets the readout's width). */
-  setRecord(tl: Timeline): void {
-    if (tl === this.tl) return;
+  setRecord(tl: Timeline, notes: readonly string[] = []): void {
+    const notesKey = notes.join("\n");
+    if (tl === this.tl && notesKey === this.notesKey) return;
     this.tl = tl;
+    this.notesKey = notesKey;
     this.markersNow = scrubMarkers(tl);
     this.ticks.replaceChildren(
       ...this.markersNow.map((m) => {
@@ -75,7 +130,8 @@ export class ScrubBar {
       }),
     );
     // Every name stacks in one grid cell; only the current one is visible, so the cell is as wide as the widest.
-    this.readout.replaceChildren(...readoutNames(this.markersNow).map((n) => h("span", { class: n === SCRUB_NAMES.away ? "name away" : "name", "data-name": n }, n)));
+    // Phone form: the notes it may show (the replay-off reason) stack in the cell too, so showing one never moves the track.
+    this.readout.replaceChildren(...[...readoutNames(this.markersNow), ...notes].map((n) => h("span", { class: n === SCRUB_NAMES.away ? "name away" : "name", "data-name": n }, n)));
     this.track.setAttribute("aria-valuemax", String(Math.round(tl.total - tl.setAt)));
   }
 
@@ -89,18 +145,24 @@ export class ScrubBar {
     this.fill.style.width = away ? "0%" : pct(share);
     this.head.hidden = away;
     this.head.style.left = pct(share);
-    const name = away ? SCRUB_NAMES.away : readoutAt(this.markersNow, t);
+    const name = away ? SCRUB_NAMES.away : (v.note ?? null) !== null && v.note !== "" ? (v.note as string) : readoutAt(this.markersNow, t);
     for (const n of this.readout.querySelectorAll<HTMLElement>(".name")) n.classList.toggle("on", n.getAttribute("data-name") === name);
     this.track.setAttribute("aria-valuenow", String(Math.round(t - tl.setAt)));
     this.track.setAttribute("aria-valuetext", away ? SCRUB_NAMES.away : scrubValueText(tl, this.markersNow, t));
     const glyph = v.replaying ? "pause" : "play";
+    const phone = this.buttons !== null;
     if (glyph !== this.glyph) {
-      this.button.innerHTML = GLYPH[glyph];
+      this.button.innerHTML = phone ? PHONE_GLYPH[glyph] : GLYPH[glyph];
       this.glyph = glyph;
     }
-    this.button.setAttribute("aria-label", v.replaying ? SCRUB_LABEL.pause : SCRUB_LABEL.replay);
+    this.button.setAttribute("aria-label", phone ? (v.replaying ? PHONE_SCRUB_LABEL.pause : PHONE_SCRUB_LABEL.replay) : v.replaying ? SCRUB_LABEL.pause : SCRUB_LABEL.replay);
     this.button.classList.toggle("off", v.reduced);
     this.button.setAttribute("aria-disabled", v.reduced ? "true" : "false");
+  }
+
+  /** The track's drawn length, px (the rail inside the touch area). */
+  trackWidth(): number {
+    return this.rail.getBoundingClientRect().width;
   }
 
   /** The t under a pointer's window x on the track (PS4), or null with no record. */

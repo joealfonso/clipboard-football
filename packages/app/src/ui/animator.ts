@@ -7,7 +7,8 @@
 
 import { drawField, drawFrame, markPositions, viewOf, type FieldScene, type FrameOpts, type SideInk } from "./field";
 import { BANNER_T, momentEnd, type Moment } from "./moments";
-import { cameraAt, followCamera, panCamera, screenX, type Layout } from "./layout";
+import { cameraAt, followCamera, panCamera, respotCamera, respotOf, screenX, type Layout, type RespotPan } from "./layout";
+import { DUR } from "./tokens";
 import { at, type Timeline } from "./timeline";
 import type { Templates } from "./templates";
 import type { SpeedSetting } from "./screens";
@@ -120,6 +121,18 @@ export class Animator {
     return panCamera(camera - off, ballY, viewYards(l), this.templates().field.panEdgeYards) + off;
   }
 
+  /** The camera a pan would have left at the end (the 50 ms fold and the respot's pan; the scrub bar's camera at the end, PS7), inside the layout's view. */
+  private endCamera(tl: Timeline, reduced: boolean): number {
+    const l = this.layout();
+    const f = this.templates().field;
+    return followCamera(tl, tl.total, viewYards(l), f.losFromTop, f.panEdgeYards, this.respotPan(reduced)) + viewOffset(l);
+  }
+
+  /** The respot's pan (R16): dur.snap, a cut under reduced motion (the last play's setting, or the App's). */
+  private respotPan(reduced = this.reduceCamera): RespotPan {
+    return { ms: DUR.snap, reduced };
+  }
+
   /**
    * Stacked mode (phone layout spec, The snap and the return): the camera the frame is drawn at, in
    * place of the play's own, while the calling board shows and through the snap and the return. The
@@ -179,11 +192,15 @@ export class Animator {
     // Before the game data loads there is no field to place (the App asks for its templates late).
     const f = (this.templates() as Templates | null)?.field;
     if (f === undefined) return;
-    if (this.current !== null) this.camera = followCamera(this.current.tl, this.t, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l);
+    if (this.current !== null) {
+      this.camera = followCamera(this.current.tl, this.t, viewYards(l), f.losFromTop, f.panEdgeYards, this.respotPan()) + viewOffset(l);
+      const r = this.respotFrom === null ? null : respotOf(this.current.tl);
+      if (r !== null) this.respotFrom = followCamera(this.current.tl, r.t, viewYards(l), f.losFromTop, f.panEdgeYards, null);
+    }
     else if (this.idleScene !== null) this.camera = this.startCamera(this.idleScene.los);
     // The saved whistle frame too: restoreLast and replayMoment draw it at this camera, so it must be
     // the new view's, or a penalty, challenge or review moment after a turn draws the old one.
-    if (this.last !== null) this.last = { ...this.last, camera: followCamera(this.last.tl, this.last.t, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l) };
+    if (this.last !== null) this.last = { ...this.last, camera: followCamera(this.last.tl, this.last.t, viewYards(l), f.losFromTop, f.panEdgeYards, this.respotPan()) + viewOffset(l) };
   }
 
   /** Redraws whatever is on the field now (after a resize or a settings change). */
@@ -353,6 +370,7 @@ export class Animator {
     this.camera = this.startCamera(tl.los);
     this.skipRequested = false;
     this.speedFactor = o.speed === "2x" ? 2 : 1;
+    this.reduceCamera = o.reducedMotion;
     const toEnd = o.reducedMotion || o.speed === "skip";
     this.liveSpeed = toEnd ? null : this.speedFactor;
     const mo = o.moment;
@@ -381,6 +399,10 @@ export class Animator {
       let woke = this.wakes;
       this.t = 0;
       let snapped = false;
+      // R16: a respot at the whistle the ball would leave the view by: the camera pans to it from
+      // where it was at the jump, over dur.snap in the timeline's t, as followCamera does.
+      const respot = respotOf(tl);
+      this.respotFrom = null;
       const frame = (now: number): void => {
         // Back from a hidden tab: the time away is not play time (Decision 12).
         if (woke !== this.wakes) {
@@ -393,6 +415,10 @@ export class Animator {
         if (this.skipRequested) {
           // Space during the whistle hold ends it at once (moments included); during the live play it jumps to the whistle.
           if (this.t >= tl.liveEnd) {
+            // The camera cuts to where the respot's pan ends (R16), as jumpToEnd does, so the resting
+            // board and the saved whistle frame never keep a half-panned view.
+            this.camera = this.endCamera(tl, o.reducedMotion);
+            this.t = tl.total;
             this.last = { tl, scene, t: tl.total, camera: this.camera };
             this.finish?.();
             return;
@@ -409,7 +435,12 @@ export class Animator {
           const f = tl.runoffMs === 0 ? 1 : this.t / tl.runoffMs;
           o.onClock(Math.round(tl.runoff.from - (tl.runoff.from - tl.runoff.to) * f));
         }
-        if (this.t >= tl.snapAt) this.camera = this.follow(this.camera, at(tl.ball, Math.min(this.t, tl.liveEnd)).y);
+        if (respot !== null && this.t >= respot.t) {
+          const l = this.layout();
+          const off = viewOffset(l);
+          this.respotFrom ??= this.camera - off;
+          this.camera = respotCamera(this.respotFrom, respot, this.t, viewYards(l), this.templates().field.panEdgeYards, this.respotPan(o.reducedMotion), tl.total) + off;
+        } else if (this.t >= tl.snapAt) this.camera = this.follow(this.camera, at(tl.ball, Math.min(this.t, tl.liveEnd)).y);
         // The moment's own clock is wall time (Motion (UI) durations never scale); only the hold halves at 2x.
         const mm = this.moment;
         if (mm !== null && this.t >= tl.liveEnd) {
@@ -439,10 +470,7 @@ export class Animator {
     const tl = cur.tl;
     if (tl.runoff !== null) o.onClock(tl.runoff.to);
     o.onSnap?.();
-    const l = this.layout();
-    // Cut the camera to where a pan would have left it (the 50 ms fold; the scrub bar's camera at the end, PS7), inside the layout's view.
-    const f = this.templates().field;
-    const cam = followCamera(tl, tl.total, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l);
+    const cam = this.endCamera(tl, o.reducedMotion);
     this.camera = cam;
     this.t = tl.total;
     this.last = { tl, scene: cur.scene, t: tl.total, camera: cam };
@@ -593,6 +621,36 @@ export class Animator {
     this.record = null;
   }
 
+  /**
+   * A resumed game's last play, rebuilt from its event (phone layout spec, Decision 12, PH22): the
+   * record a play() of it would have kept. Nothing on the field changes, and `last` stays as it is.
+   */
+  setRecord(tl: Timeline, scene: FieldScene): void {
+    this.dropScrub();
+    this.record = { tl, scene };
+  }
+
+  /**
+   * Phone replay mode (phone layout spec, Replay mode): the record's frames are drawn on the field
+   * itself, so a scrub or a replay repaints the canvas too. Desktop leaves it off: there the play
+   * canvas is hidden on the calling screen and the board draws the frame (onRedraw).
+   */
+  scrubPaints = false;
+  /** The camera's cut for a respot under reduced motion (R16): set by each play and by the App as the setting changes. */
+  reduceCamera = false;
+  /**
+   * The live play's camera at the respot's jump (R16), without the layout's view offset: where its
+   * pan starts. Null before the jump. relayout() puts it in the new view, so a turn or a resize
+   * during the pan doesn't finish it from the old view's camera.
+   */
+  private respotFrom: number | null = null;
+
+  /** A scrub or replay frame: the field when it shows the replay (scrubPaints), then the board. */
+  private scrubDrawn(): void {
+    if (this.scrubPaints) this.paint();
+    this.onRedraw?.();
+  }
+
   /** The playhead while the bar holds a frame, and whether a replay runs; null at rest. */
   scrubState(): { readonly t: number; readonly replaying: boolean } | null {
     return this.scrubRest === null ? null : { t: this.t, replaying: this.replaying };
@@ -615,7 +673,7 @@ export class Animator {
     this.current = { tl: r.tl, scene: r.scene };
     this.moment = null;
     this.setScrubT(Math.max(r.tl.setAt, Math.min(r.tl.total, t)));
-    this.onRedraw?.();
+    this.scrubDrawn();
   }
 
   /**
@@ -630,7 +688,7 @@ export class Animator {
     const tl = r.tl;
     this.replaying = true;
     this.liveSpeed = speed;
-    this.onRedraw?.();
+    this.scrubDrawn();
     onFrame(this.t);
     let prev = performance.now();
     let woke = this.wakes;
@@ -648,7 +706,7 @@ export class Animator {
         this.replaying = false;
         this.liveSpeed = null;
       }
-      this.onRedraw?.();
+      this.scrubDrawn();
       onFrame(this.t);
       if (this.replaying) this.scrubRaf = requestAnimationFrame(frame);
     };
@@ -659,7 +717,7 @@ export class Animator {
   pauseReplay(): void {
     if (!this.replaying) return;
     this.haltReplay();
-    this.onRedraw?.();
+    this.scrubDrawn();
   }
 
   /** Ends scrubbing: back to exactly the resting frame shown before the first touch. */
@@ -681,7 +739,7 @@ export class Animator {
     if (r === null) return;
     const l = this.layout();
     const f = this.templates().field;
-    this.camera = followCamera(r.tl, t, viewYards(l), f.losFromTop, f.panEdgeYards) + viewOffset(l);
+    this.camera = followCamera(r.tl, t, viewYards(l), f.losFromTop, f.panEdgeYards, this.respotPan()) + viewOffset(l);
   }
 
   private haltReplay(): void {

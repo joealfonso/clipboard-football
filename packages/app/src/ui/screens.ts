@@ -241,8 +241,17 @@ export function detailsScreen(): ScreenModel {
  * The Last play sheet on a phone (phone layout spec, Decision 7): D's details merged into the Last
  * play card. Copy details is off with its reason before any play; Game log is L's touch path.
  */
-export function lastPlaySheetScreen(o: { readonly hasPlay: boolean }): ScreenModel {
-  return { id: "details", title: "Last play", rows: [row("1", "Copy details", "copy", o.hasPlay ? {} : { on: false, reason: "no play yet" }), row("2", "Game log", "log"), row("Esc", "Back", "back")] };
+/** The Replay row's off reason when the last play has no replay record (Joseph, 2026-12-06, in the sheet's off-row form). */
+export const NO_REPLAY_REASON = "no replay for this play";
+
+/**
+ * The phone's Last play sheet (phone layout spec, Decision 7; Open question 9): Copy details, Game
+ * log, Replay (key R), Back. Replay is off, never hidden, without a record: before the first play
+ * with Copy details' reason, else "no replay for this play". `hasReplay`: a record exists.
+ */
+export function lastPlaySheetScreen(o: { readonly hasPlay: boolean; readonly hasReplay?: boolean }): ScreenModel {
+  const replay = !o.hasPlay ? { on: false, reason: "no play yet" } : o.hasReplay === true ? {} : { on: false, reason: NO_REPLAY_REASON };
+  return { id: "details", title: "Last play", rows: [row("1", "Copy details", "copy", o.hasPlay ? {} : { on: false, reason: "no play yet" }), row("2", "Game log", "log"), row("R", "Replay", "replay", replay), row("Esc", "Back", "back")] };
 }
 
 export function saveErrorScreen(reason: "older" | "damaged"): ScreenModel {
