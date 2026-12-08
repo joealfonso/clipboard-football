@@ -508,8 +508,12 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
   if (seen === undefined) return first;
   // S6's catch is chosen once by the fall-back (catchChoice), judged on the natural drawing with the
   // caller's ratings, and this drawing catches there (the raw drawing too). Spec, section 4.
-  const at = catchChoice(input, templates, ctx, first);
-  return at.x === seen.x && at.y === seen.y ? first : drawPlay(input, templates, { ...ctx, catchPick: { at } } satisfies DrawCtx);
+  const chosen = catchChoice(input, templates, ctx, first);
+  const at = CHOSE.get(chosen) as Pt;
+  if (at.x === seen.x && at.y === seen.y) return first;
+  // With natural motion on (the caller's drawing), the fall-back's drawing is the one that catches
+  // there: the same play and ctx, and the pick only sets the catch point (speed: no redraw).
+  return ctx.natural !== false ? chosen : drawPlay(input, templates, { ...ctx, catchPick: { at } } satisfies DrawCtx);
 }
 
 /**
@@ -561,35 +565,38 @@ function unnamedPeaks(tl: Timeline): Map<string, number> {
  * no unnamed mark is drawn faster than TOP_SHARE x max(1, his peak with the base catch) of his top.
  * Else the chooser's next legal point is drawn, at most CATCH_TRIES in all; when none stands, the
  * drawing (those tried and the base catch's) whose worst unnamed mark over his top is slowest is kept.
- * chooseCatch stays pure: this loop is the redraw.
+ * Returns the natural drawing kept (its catch: CHOSE). chooseCatch stays pure: this loop is the redraw.
  */
-function catchChoice(input: TimelineInput, templates: Templates, ctx: TimelineCtx, first: Timeline): Pt {
+function catchChoice(input: TimelineInput, templates: Templates, ctx: TimelineCtx, first: Timeline): Timeline {
   const plain: TimelineCtx = { ...ctx, natural: true };
   const same = ctx.natural !== false;
   const draw = (pick: CatchPick): Timeline => drawPlay(input, templates, { ...plain, catchPick: pick } satisfies DrawCtx);
-  const chose = (tl: Timeline): Pt => CHOSE.get(tl) as Pt;
   const tl0 = same ? first : draw(0);
-  if (!MOVED.has(tl0)) return chose(tl0);
+  if (!MOVED.has(tl0)) return tl0;
+  // The worst unnamed mark's peak over his top.
+  const worst = (pk: Map<string, number>): number => Math.max(0, ...pk.values());
+  const pk0 = unnamedPeaks(tl0);
+  // The bar is never under TOP_SHARE, so a drawing with every unnamed mark at or under it stands
+  // whatever the base catch draws: the base drawing is made only when one is over (speed).
+  if (worst(pk0) <= TOP_SHARE + 1e-9) return tl0;
   const base = draw("base");
   const before = unnamedPeaks(base);
   const fits = (pk: Map<string, number>): boolean => [...pk].every(([id, v]) => v <= TOP_SHARE * Math.max(1, before.get(id) ?? 0) + 1e-9);
-  // The worst unnamed mark's peak over his top.
-  const worst = (pk: Map<string, number>): number => Math.max(0, ...pk.values());
   let best = base;
   let bestW = worst(before);
   for (let i = 0; i < CATCH_TRIES; i++) {
     const tl = i === 0 ? tl0 : draw(i);
     // No legal point left: the chooser gave the base.
     if (!MOVED.has(tl)) break;
-    const pk = unnamedPeaks(tl);
-    if (fits(pk)) return chose(tl);
+    const pk = i === 0 ? pk0 : unnamedPeaks(tl);
+    if (fits(pk)) return tl;
     const w = worst(pk);
     if (w < bestW) {
       best = tl;
       bestW = w;
     }
   }
-  return chose(best);
+  return best;
 }
 
 /** One drawing of a play that is not a kickoff return: the tackler's extension (TM6) or the incompletion's redraws (A3). */

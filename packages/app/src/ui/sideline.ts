@@ -190,14 +190,15 @@ export function chooseCatch(o: CatchOpts): Pt {
   };
   const lo = o.laneYards;
   const hi = FIELD_WIDTH - o.laneYards;
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   const cands: { c: Pt; cost: number }[] = [];
   const add = (i: number, j: number): void => {
-    const key = `${i},${j}`;
-    if (seen.has(key)) return;
-    seen.add(key);
     const c = { x: base.x + i, y: base.y + j };
     if (c.x < lo - 1e-9 || c.x > hi + 1e-9 || c.y < o.yLo - 1e-9 || c.y > o.yHi + 1e-9) return;
+    // Speed: one number per grid point (i and j are whole yards, on the field, so |j| < 2048).
+    const key = i * 4096 + j;
+    if (seen.has(key)) return;
+    seen.add(key);
     cands.push({ c, cost: sideCost(c, o) + 0.1 * dist(c, base) });
   };
   for (let i = -12; i <= 12; i++) for (let j = -2; j <= 1; j++) add(i, j);
