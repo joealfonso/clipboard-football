@@ -15,7 +15,7 @@ import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from ".
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
-import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, followCamera, layoutFor, layoutMode, NO_INSETS, playStage, type BoardLayout, type Layout, type LayoutMode } from "./layout";
+import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, followCamera, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLastForm, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type LastPlayForm, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
@@ -98,7 +98,8 @@ const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPo
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
-import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { fitDenseTable, tableOver } from "./denseTable";
+import { faceoffBand, fitFaceoffBand, lineScoreTable, nameCode, PHONE_FACEOFF, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { BUG_MOTION, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
@@ -106,8 +107,25 @@ import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
 import { Flights, resume } from "./flights";
 import { whenCanvasFontsReady } from "./fonts";
-import { MENU_LAYOUT, menuLayout, menuScene, PEEK_WAIT_MS, PEEK_TEAMS_ONLY, splashFrame, SplashLoop } from "./splash";
+import { MENU_LAYOUT, menuLayout, menuScene, PEEK_WAIT_MS, PEEK_TEAMS_ONLY, phoneMenuField, splashFrame, SplashLoop, wordmarkOneLine, type PortraitFrame } from "./splash";
 import type { SplashCall } from "./splashSim";
+
+/**
+ * Controls' touch table on a phone in touch mode (phone layout spec, Chunk 5 rulings, R20 c, word for
+ * word): what to do, then the touch for it.
+ */
+export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
+  ["Pick a row", "Tap it"],
+  ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
+  ["Go back", "Tap Back, or use your phone's back gesture or button"],
+  ["Pause", "Tap Menu at the top right"],
+  ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
+  ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
+  ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
+  ["Replay", "Play, step or jump with the buttons; drag or tap the bar"],
+  ["Game log", "Scroll it with a finger"],
+  ["Matchup intro", "Tap anywhere to skip it"],
+];
 
 /** Menu-mode screens with rows only: the frame is at most 640 px wide (main menu spec). */
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "controls", "saveError", "simError"]);
@@ -269,6 +287,14 @@ function fitStrip(strip: HTMLElement): void {
     if (strip.scrollWidth <= strip.clientWidth) break;
     strip.classList.add(step);
   }
+}
+
+/** The phone wordmark (Every screen, Main menu): on one line only where "CLIPBOARD FOOTBALL" fits the frame at 44 px, else two. */
+function fitWordmark(frame: HTMLElement): void {
+  const wm = frame.querySelector<HTMLElement>(".wordmark");
+  if (wm === null) return;
+  wm.classList.add("one-line");
+  if (!wordmarkOneLine(wm.scrollWidth, wm.clientWidth)) wm.classList.remove("one-line");
 }
 
 function restartAnimation(el: HTMLElement, cls: string): void {
@@ -433,6 +459,10 @@ export class App {
   private bandHeight = 0;
   /** The main menu field's width from menuLayout at the last build, or null: hidden. */
   private menuFieldWidth: number | null = null;
+  /** The upright phone's menu field height (fitPhoneMenu), or null: the turned field, or none. */
+  private menuFieldHeight: number | null = null;
+  /** Whether the Controls screen last drawn led with the touch table (controlsFollowInput). */
+  private controlsTouch: boolean | undefined;
   private storageWarning: string | null = null;
   private leagueSeed = 2026;
   private seed = randomSeed();
@@ -515,7 +545,7 @@ export class App {
   /** The game-mode overlay shown last, so a sheet (pause, details, box score) rises in once when it opens. */
   private sheetShown: unknown = null;
   /** moment.matchupIntro while it runs: any key or click skips it. */
-  private intro: { skip(): void; setHidden(hidden: boolean): void } | null = null;
+  private intro: { readonly el: HTMLElement; skip(): void; setHidden(hidden: boolean): void } | null = null;
   /** The bug's intro animation, paused while the tab is hidden (onVisibility). */
   private barPaused: Animation[] = [];
   /** The halftime and final score hero: when its count-up started (Flights would forget it on a rebuild). */
@@ -643,6 +673,7 @@ export class App {
     window.addEventListener("pointerup", () => {
       this.releaseTile();
       this.applyTileKeyless();
+      this.controlsFollowInput();
     });
     window.addEventListener("pointercancel", () => {
       this.releaseTile();
@@ -1118,13 +1149,35 @@ export class App {
       intro.skip();
     });
     document.body.append(intro.el);
+    this.placeIntro(intro.el);
     requestAnimationFrame(() => intro.land());
+  }
+
+  /**
+   * On a phone (Every screen, Matchup intro): under the bug's band, the band 200 px across the full
+   * width, its words fitted as every phone face-off's are. Again on a layout change while it runs (a turn).
+   */
+  private placeIntro(el: HTMLElement): void {
+    const chrome = this.phoneChrome();
+    const band = el.querySelector<HTMLElement>(".intro-band");
+    if (chrome === null) {
+      el.style.removeProperty("--intro-top");
+      band?.style.removeProperty("--fo-h");
+      return;
+    }
+    el.style.setProperty("--intro-top", `${chrome.bandBottom}px`);
+    if (band !== null) fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
   }
 
   /** Both teams as the face-off shows them: the matchup's resolved slots (fill, outline) and their words. */
   private faceoffTeams(m: Matchup): Record<Side, FaceoffTeam> {
     const inks = this.inks(m);
-    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: m[side].place, nickname: m[side].nickname });
+    // On a phone each half carries its team code, for when a nickname doesn't fit (R18, fitFaceoffBand).
+    const code = (side: Side): { code?: string } => {
+      const c = this.phone() ? m[side].code : undefined;
+      return c === undefined ? {} : { code: c };
+    };
+    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: m[side].place, nickname: m[side].nickname, ...code(side) });
     return { away: t("away"), home: t("home") };
   }
 
@@ -1151,7 +1204,12 @@ export class App {
         requestAnimationFrame(() => this.countUp());
       }
     }
-    const row = (side: Side) => ({ fill: teams[side].fill, nickname: teams[side].nickname, byPeriod: box[side], total: s.score[side] });
+    // On a phone the line score carries each team's code for when the nickname doesn't fit (fitPhoneTables).
+    const code = (side: Side): { code?: string } => {
+      const c = this.phone() ? g.matchup[side].code : undefined;
+      return c === undefined ? {} : { code: c };
+    };
+    const row = (side: Side) => ({ fill: teams[side].fill, nickname: teams[side].nickname, ...code(side), byPeriod: box[side], total: s.score[side] });
     return [band, lineScoreTable({ heads: Array.from({ length: periods }, (_, i) => periodText(i + 1, reg)), rows: { away: row("away"), home: row("home") } })];
   }
 
@@ -1373,6 +1431,8 @@ export class App {
     this.root.small.hidden = !this.layoutNow.tooSmall;
     const words = this.root.small.querySelector("p");
     if (words !== null) words.textContent = tooSmallText(this.layoutModeNow);
+    // A matchup intro running through a turn or resize is placed and fitted again for the new layout.
+    if (this.intro != null) this.placeIntro(this.intro.el);
     // Turned between stacked and short (Decision 12, PH20): a held finger picks nothing, a snap or
     // return in flight cuts, "This play" is measured again for the new column, and a play keeps its
     // t with the camera at followCamera for the new view.
@@ -1407,9 +1467,19 @@ export class App {
     if (next === (this.inputMode ?? "keys")) return;
     this.inputMode = next;
     document.documentElement.classList.toggle("input-touch", next === "touch");
+    if (e.type !== "pointerdown") this.controlsFollowInput();
     // The flip that comes with a press waits for its release (the window's pointerup), as does one
     // while a tile is held.
     if (e.type !== "pointerdown") this.applyTileKeyless();
+  }
+
+  /**
+   * Controls on a phone leads with the touch table in touch mode (Every screen, Controls): an open
+   * Controls screen follows a flip, after the press that made it (a press keeps its rows).
+   */
+  private controlsFollowInput(): void {
+    if (this.top()?.id !== "controls" || this.controlsTouch === undefined) return;
+    if (this.controlsTouch !== (this.phone() && this.inputMode === "touch")) this.render();
   }
 
   /** Tiles take the input mode's key slot (with or without the chip) when no tile is held, refit at once. */
@@ -1427,6 +1497,8 @@ export class App {
   private onVisibility(hidden: boolean): void {
     this.animator.setHidden(hidden);
     this.intro?.setHidden(hidden);
+    // The main menu's loop pauses too and carries on from the same moment (phone layout spec, Main menu).
+    this.splashLoop?.setHidden(hidden);
     const bar = this.root.topBar;
     bar.classList.toggle("intro-frozen", hidden && this.intro != null);
     // The bug's own intro animation (intro-bug on .top-bar.intro-wait), paused through the Web
@@ -2315,7 +2387,11 @@ export class App {
 
   /** Short mode's Last play sheet: the two-part form over the full usable width (Chunk 3 rulings, R9). */
   private shortSplit(): boolean {
-    return this.short() && this.top()?.id === "details";
+    const id = this.top()?.id;
+    // Chunk 5 (R20 a): the box score and game log, halftime, final and Controls take the same form:
+    // content to read and a few rows, which don't both fit the side column. Settings and Pause, rows
+    // only, stay over the side column; in menu mode Controls stays a centered sheet.
+    return this.short() && (id === "details" || id === "box" || id === "halftime" || id === "end" || (id === "controls" && uiMode(this.game) === "game"));
   }
 
   /** The phone canvas's span on the window: stacked, the strip to the play bar; short, the field column. */
@@ -3656,7 +3732,9 @@ export class App {
     this.sheetMotion(p);
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
+    this.fitPhoneTables(p);
     this.fitSplitRows();
+    this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
     this.fitBoard();
     if (scrubFocus !== null && scrubFocus.isConnected && document.activeElement !== scrubFocus) scrubFocus.focus({ preventScroll: true });
@@ -3681,6 +3759,68 @@ export class App {
     const log = p.querySelector<HTMLElement>(".game-log");
     if (log !== null && (this.focusLog || logFocused)) log.focus({ preventScroll: true });
     this.focusLog = false;
+  }
+
+  /**
+   * A phone sheet's pinned rows (Decision 10) follow the content instead when they would take more
+   * than half the sheet (large text, the box score's tabs): "rows at the bottom" when the content is
+   * short, "otherwise they follow the content and the screen scrolls" (Every screen), so no content
+   * sits unreachable behind them. Short's split form has its own rule (fitSplitRows). Chunk 5's
+   * sheets (box score and log, halftime, final, settings, controls) and Pause (R20 e: measured at
+   * 320x480, its seed line sits under its pinned rows at 100% and 200% text); the others keep Decision 10.
+   * The choice is made when the sheet opens and again on a resize or a text size change, never on a
+   * box score tab change (R20 e), so the rows don't jump between tabs.
+   */
+  /** fitSheetRows' choice for the open sheet (the overlay itself, the window and text size it was made at). */
+  private sheetRowsChoice: { readonly top: Overlay; readonly key: string; readonly follow: boolean } | null = null;
+
+  private fitSheetRows(p: HTMLElement): void {
+    const top = this.top();
+    const id = top?.id;
+    const mine = id === "box" || id === "halftime" || id === "end" || id === "settings" || id === "controls" || id === "pause";
+    const rows = mine && this.phone() && !this.shortSplit() && p.classList.contains("phone-sheet") ? p.querySelector<HTMLElement>(":scope > section > .rows") : null;
+    if (rows === null || top === undefined) return;
+    const key = `${window.innerWidth}x${window.innerHeight}@${this.settings.textSize}`;
+    const kept = this.sheetRowsChoice;
+    if (kept != null && kept.top === top && kept.key === key) {
+      rows.classList.toggle("follow", kept.follow);
+      return;
+    }
+    rows.classList.remove("follow");
+    const follow = rows.offsetHeight > p.clientHeight / 2;
+    rows.classList.toggle("follow", follow);
+    this.sheetRowsChoice = { top, key, follow };
+  }
+
+  /** A team's nickname in a table header: on a phone with its code too, for fitPhoneTables. */
+  private teamWord(t: { readonly nickname: string; readonly code?: string }): (HTMLElement | string)[] {
+    return this.phone() && t.code !== undefined ? nameCode(t.nickname, t.code) : [t.nickname];
+  }
+
+  /**
+   * The phone's face-off bands and tables (phone layout spec, Every screen; chunk 5), measured on the
+   * live DOM after placement: each band at its phone height (pregame 140, halftime and final 160)
+   * with its nicknames fitted (faceoff.ts fitFaceoffBand); then every table that carries codes shows
+   * them where a nickname doesn't fit; then the dense tables (Dense tables on a phone). Desktop: none.
+   */
+  private fitPhoneTables(root: HTMLElement): void {
+    if (!this.phone()) return;
+    // The band's words cap at 125% text (styles.css --fo-ts).
+    const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+    for (const table of root.querySelectorAll<HTMLElement>("table")) {
+      if (table.querySelector(".nick") !== null) {
+        table.classList.remove("codes");
+        if (tableOver(table)) table.classList.add("codes");
+      }
+      if (table.classList.contains("box")) fitDenseTable(table, this.settings.textSize >= 200);
+      // Controls' two-column tables: when wider than the column, each row becomes two lines, the key or
+      // action, then what it does (the dense-table rule's two-line form; no sideways scroll).
+      if (table.classList.contains("keys")) {
+        table.classList.remove("lines");
+        if (tableOver(table)) table.classList.add("lines");
+      }
+    }
   }
 
   /**
@@ -3722,6 +3862,7 @@ export class App {
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     this.fitMenuField(frame);
+    this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
     this.placeHighlights();
     this.revealHighlight();
@@ -3769,13 +3910,31 @@ export class App {
     return menuLayout({ windowWidth: window.innerWidth, windowHeight: window.innerHeight, textSize: this.settings.textSize, canvas2d: this.canvas2d, bandHeight: this.bandHeight ?? 0 });
   }
 
+  /**
+   * The main menu's layout on a phone (phone layout spec, Every screen, Main menu). Upright: brand,
+   * the field in game framing, then the rows at the bottom; the wordmark at 44 px (styles.css), and
+   * the field sized by fitMenuField. Sideways: brand left, the rows right in the side column's width
+   * (one column, brand then rows, at 150% text and up, as on desktop), the turned field by its width
+   * rule as built. The wordmark is the phone's 44 px one in both (styles.css), whatever menuLayout's
+   * hero rule says. Null on desktop.
+   */
+  private phoneMenuLayout(): { readonly mode: "stacked" | "short"; readonly band: "one" | "two"; readonly side: number } | null {
+    if (this.stacked()) return { mode: "stacked", band: "one", side: 0 };
+    const geo = this.short() ? this.shortGeo : null;
+    if (geo == null) return null;
+    const side = shortSideWidth(geo.width - geo.insets.left - geo.insets.right);
+    return { mode: "short", band: this.settings.textSize >= MENU_LAYOUT.maxText ? "one" : "two", side };
+  }
+
   private menuFrame(): HTMLElement {
     if (this.splashScreen()) {
       // One rule (menuLayout) sets the band's columns, the wordmark's size and whether the field shows.
       const lay = this.menuLayoutNow();
-      return h(
+      const ph = this.phoneMenuLayout();
+      const band = ph?.band ?? lay.band;
+      const frame = h(
         "div",
-        { class: `menu-frame splash${lay.band === "one" ? " band-one" : ""}${lay.fieldWidth === null ? " no-art" : ""}` },
+        { class: `menu-frame splash${band === "one" ? " band-one" : ""}${lay.fieldWidth === null && ph?.mode !== "stacked" ? " no-art" : ""}` },
         h(
           "div",
           { class: "menu-band" },
@@ -3785,6 +3944,8 @@ export class App {
         // The field box, 32 px under the band; fitMenuField drops it when the field can't fit.
         this.canvas2d && this.settings.textSize < MENU_LAYOUT.maxText ? h("div", { class: "menu-art-col" }, this.menuArt) : null,
       );
+      if (ph?.mode === "short") frame.style.setProperty("--menu-side", `${ph.side}px`);
+      return frame;
     }
     const top = this.top();
     if (this.fatal !== null || top === undefined) {
@@ -3797,7 +3958,8 @@ export class App {
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: "menu-title" }, model.title),
-      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
+      // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
+      h("section", { class: top.id === "pregame" ? "sheet pregame-sheet" : "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
     );
   }
@@ -3829,6 +3991,8 @@ export class App {
     }
     const model = this.screenModel() as ScreenModel;
     const rows = this.rowsGroup("Main menu", model.rows);
+    // On a phone the notes sit under the labels, so Continue's mini bug wraps under its row's label.
+    if (this.phone()) rows.classList.add("notes-under");
     // With a save, Continue keeps room for its two-line note from the start, so the band's height
     // and the field's width don't change when the note lands (booth spec Decisions 12 and 15).
     if (this.hasSave && this.storage && !this.checking) rows.querySelector<HTMLElement>('button[data-key="2"]')?.classList.add("bug-slot");
@@ -3843,13 +4007,39 @@ export class App {
    */
   private fitMenuField(frame: HTMLElement): void {
     this.menuFieldWidth = null;
+    this.menuFieldHeight = null;
     const band = frame.querySelector<HTMLElement>(".menu-band");
     if (!this.splashScreen() || band === null) return;
+    if (this.phone()) fitWordmark(frame);
+    if (this.stacked()) return this.fitPhoneMenu(frame);
     this.bandHeight = Math.ceil(band.getBoundingClientRect().height);
     const lay = this.menuLayoutNow();
     frame.classList.toggle("no-art", lay.fieldWidth === null);
     if (lay.fieldWidth === null) frame.querySelector<HTMLElement>(".menu-art-col")?.remove();
     else this.menuFieldWidth = lay.fieldWidth;
+  }
+
+  /**
+   * The upright phone's main menu (phone layout spec, Every screen, Main menu; DESIGN.md Main menu,
+   * stacked): the field takes the room between the brand and the rows (styles.css: flex), full bleed, and
+   * shows only when that is at least 30 yards at the stacked scale, under 150% text, with Canvas 2D.
+   * Without it the rows still sit at the bottom.
+   */
+  private fitPhoneMenu(frame: HTMLElement): void {
+    const col = frame.querySelector<HTMLElement>(".menu-art-col");
+    const geo = this.phoneGeo;
+    if (col === null || geo === null) {
+      frame.classList.add("no-art");
+      return;
+    }
+    const f = phoneMenuField({ width: geo.width, room: col.clientHeight, insetLeft: geo.insets.left, insetRight: geo.insets.right, textSize: this.settings.textSize, canvas2d: this.canvas2d });
+    frame.classList.toggle("no-art", !f.show);
+    if (!f.show) {
+      col.remove();
+      return;
+    }
+    this.menuFieldWidth = geo.width;
+    this.menuFieldHeight = col.clientHeight;
   }
 
   /**
@@ -3870,7 +4060,11 @@ export class App {
     const peek = settled && this.hasSave ? (this.peek ?? null) : null;
     const scene = menuScene(peek);
     const human: Team = peek?.human ?? "away";
-    const key = JSON.stringify([width, this.settings.textSize, settled, window.devicePixelRatio, still, still || !settled ? [scene, human] : null]);
+    // Upright phone: the field in game framing, as tall as fitPhoneMenu measured (phone layout spec, Main menu).
+    const height = this.menuFieldHeight;
+    const f = t?.field;
+    const portrait: PortraitFrame | null = height === null || this.phoneGeo === null ? null : { height, insetLeft: this.phoneGeo.insets.left, insetRight: this.phoneGeo.insets.right, losFromTop: f?.losFromTop ?? 0.7, panEdge: f?.panEdgeYards ?? 5, crossfadeMs: t?.timing.crossfadeMs ?? 0 };
+    const key = JSON.stringify([width, height, this.settings.textSize, settled, window.devicePixelRatio, still, still || !settled ? [scene, human] : null]);
     if (key === this.menuArtKey && (this.splashLoop.running || still || !settled)) {
       // A running loop takes the teams at its next boundary, never mid-play (Decision 12).
       if (this.splashLoop.running) this.splashLoop.setScene(scene, human);
@@ -3878,7 +4072,7 @@ export class App {
     }
     this.menuArtKey = key;
     const art = settled ? (call: SplashCall, s: number) => splashFrame(t, { offense: ui.personnel.offense[call.formation] ?? {}, defense: ui.personnel.packages[call.pkg] ?? {} }, s, call) : null;
-    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human);
+    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human, portrait);
   }
 
   /** The status line's text: working, the status (else the highlighted off row's reason), the storage warning. */
@@ -4287,6 +4481,9 @@ export class App {
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows.
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
+    // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
+    // scroll to, and the content (Controls' touch table, say) comes first.
+    if (this.phone() && this.inputMode === "touch" && uiMode(this.game) === "menu") return;
     const el = roster !== null ? box.querySelector<HTMLElement>(".roster .sel") : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
     const port = box.getBoundingClientRect();
@@ -4322,6 +4519,11 @@ export class App {
     for (const group of this.container().querySelectorAll<HTMLElement>(".rows")) {
       const hl = group.querySelector<HTMLElement>(":scope > .row-hl");
       if (hl === null) continue;
+      // The box score's tab strip (phone) wraps across: its rows paint their own selection, no travel.
+      if (group.classList.contains("tab-strip")) {
+        group.classList.remove("travel");
+        continue;
+      }
       const row = group.querySelector<HTMLElement>(":scope > .row.hl");
       if (row === null || row.offsetHeight === 0) {
         group.classList.remove("travel");
@@ -4394,6 +4596,22 @@ export class App {
     return group;
   }
 
+  /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
+  private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
+    const rows = this.rowsGroup(model.title, model.rows);
+    if (this.phone() && top.id === "settings") rows.classList.add("notes-under");
+    // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
+    if (this.phone() && top.id === "box") {
+      rows.classList.add("tab-strip");
+      const buttons = rows.querySelectorAll<HTMLElement>(".row");
+      model.rows.forEach((r, i) => {
+        if (r.action === "back") buttons[i]?.classList.add("back-row");
+        if (r.note === "shown") buttons[i]?.classList.add("shown-tab");
+      });
+    }
+    return rows;
+  }
+
   private panelContent(): HTMLElement[] {
     if (this.fatal !== null) return [h("h1", {}, this.fatal.title), ...this.fatal.lines.map((l) => h("p", { class: "soft" }, l))];
     if (this.loading !== null) {
@@ -4421,10 +4639,10 @@ export class App {
     if (this.shortSplit())
       return [
         h("div", { class: "split-content" }, title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), ...this.afterRows(top), h("p", { class: "status", role: "status" }))),
-        h("div", { class: "split-rows" }, this.rowsGroup(model.title, model.rows)),
+        h("div", { class: "split-rows" }, this.screenRows(top, model)),
         this.footer(false),
       ];
-    return [title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
+    return [title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
   }
 
   private gamePanel(): HTMLElement[] {
@@ -5154,8 +5372,12 @@ export class App {
         return this.boxBody(top.tab);
       case "details":
         return this.phone() ? this.lastPlaySheetBody() : this.detailsBody();
-      case "controls":
+      case "controls": {
+        // In touch mode on a phone the touch table comes first, then the keys (Every screen, Controls).
+        const touch = this.phone() && this.inputMode === "touch";
+        this.controlsTouch = touch;
         return [
+          ...(touch ? [h("h3", {}, "Touch"), h("table", { class: "keys touch-keys" }, ...TOUCH_CONTROLS.map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))), h("h3", {}, "Keys")] : []),
           h(
             "table",
             { class: "keys" },
@@ -5174,6 +5396,7 @@ export class App {
             ].map(([k, v]) => h("tr", {}, h("th", { class: "mono" }, k as string), h("td", {}, v as string))),
           ),
         ];
+      }
       case "saveError":
         return [h("p", {}, top.reason === "older" ? "This save is from an older version and can't be resumed." : "This save is damaged and can't be resumed.")];
       case "simError":
@@ -5259,7 +5482,7 @@ export class App {
     if (this.box !== null) {
       const b = this.box.box;
       const stat = (name: string, f: (x: TeamBox) => string): HTMLElement => h("tr", {}, h("th", {}, name), h("td", { class: "mono" }, f(b.away)), h("td", { class: "mono" }, f(b.home)));
-      out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, t.away.nickname), h("th", {}, t.home.nickname)), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
+      out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, ...this.teamWord(t.away)), h("th", {}, ...this.teamWord(t.home))), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
     } else out.push(h("p", { class: "soft" }, "Loading the box score..."));
     out.push(this.topPlayers(3));
     out.push(h("p", {}, receiver === g.human ? "You receive the second-half kickoff." : `The ${t[receiver].nickname} receive the second-half kickoff.`));
@@ -5312,20 +5535,21 @@ export class App {
       "table",
       { class: "box" },
       h("tr", {}, h("th", {}, ""), ...Array.from({ length: box.periods }, (_, i) => h("th", {}, periodText(i + 1, reg))), h("th", {}, "Final")),
-      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side]), ` ${t[side].nickname}`), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
+      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side]), " ", ...this.teamWord(t[side])), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
     );
     const out: HTMLElement[] = [teams, byQ];
     if (!g.events.some((e) => e.t === "play")) return [...out, h("p", { class: "soft" }, "No plays yet.")];
     const dash = (v: number | undefined): string => (v === undefined ? "-" : String(v));
-    const table = (head: readonly string[], rows: readonly (readonly string[])[]): HTMLElement =>
-      rows.length === 0 ? h("p", { class: "soft" }, "No player stats yet.") : h("table", { class: "box" }, h("tr", {}, ...head.map((c) => h("th", {}, c))), ...rows.map((r) => h("tr", {}, ...r.map((c, i) => h(i === 0 ? "th" : "td", { class: i === 0 ? "" : "mono" }, c)))));
+    // `drop`: the columns a phone drops first when the table is too wide, in order (denseTable.ts).
+    const table = (head: readonly (string | readonly (HTMLElement | string)[])[], rows: readonly (readonly string[])[], drop = ""): HTMLElement =>
+      rows.length === 0 ? h("p", { class: "soft" }, "No player stats yet.") : h("table", { class: "box", ...(drop === "" ? {} : { "data-drop": drop }) }, h("tr", {}, ...head.map((c) => h("th", {}, ...(typeof c === "string" ? [c] : c)))), ...rows.map((r) => h("tr", {}, ...r.map((c, i) => h(i === 0 ? "th" : "td", { class: i === 0 ? "" : "mono" }, c)))));
     const who = (l: PlayerLine): string => `${this.nameOf(l.id)} (${t[l.team].nickname})`;
     switch (tab) {
       case "Team": {
         const stat = (name: string, f: (x: TeamBox) => string): readonly string[] => [name, f(box.away), f(box.home)];
         out.push(
           table(
-            ["", t.away.nickname, t.home.nickname],
+            ["", this.teamWord(t.away), this.teamWord(t.home)],
             [
               stat("First downs", (x) => String(x.firstDowns)),
               stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)),
@@ -5345,16 +5569,16 @@ export class App {
         break;
       }
       case "Offense players":
-        out.push(h("h3", {}, "Passing"), table(["Player", "C/A", "Yds", "TD", "INT", "Sk"], players.filter((l) => l.passing !== undefined).map((l) => [who(l), `${l.passing?.completions}/${l.passing?.attempts}`, dash(l.passing?.yards), dash(l.passing?.touchdowns), dash(l.passing?.interceptions), dash(l.passing?.sacked)])));
-        out.push(h("h3", {}, "Rushing"), table(["Player", "Att", "Yds", "TD", "Long"], players.filter((l) => l.rushing !== undefined).map((l) => [who(l), dash(l.rushing?.attempts), dash(l.rushing?.yards), dash(l.rushing?.touchdowns), dash(l.rushing?.long)])));
-        out.push(h("h3", {}, "Receiving"), table(["Player", "Tgt", "Rec", "Yds", "TD", "Long"], players.filter((l) => l.receiving !== undefined).map((l) => [who(l), dash(l.receiving?.targets), dash(l.receiving?.catches), dash(l.receiving?.yards), dash(l.receiving?.touchdowns), dash(l.receiving?.long)])));
+        out.push(h("h3", {}, "Passing"), table(["Player", "C/A", "Yds", "TD", "INT", "Sk"], players.filter((l) => l.passing !== undefined).map((l) => [who(l), `${l.passing?.completions}/${l.passing?.attempts}`, dash(l.passing?.yards), dash(l.passing?.touchdowns), dash(l.passing?.interceptions), dash(l.passing?.sacked)]), "5"));
+        out.push(h("h3", {}, "Rushing"), table(["Player", "Att", "Yds", "TD", "Long"], players.filter((l) => l.rushing !== undefined).map((l) => [who(l), dash(l.rushing?.attempts), dash(l.rushing?.yards), dash(l.rushing?.touchdowns), dash(l.rushing?.long)]), "4"));
+        out.push(h("h3", {}, "Receiving"), table(["Player", "Tgt", "Rec", "Yds", "TD", "Long"], players.filter((l) => l.receiving !== undefined).map((l) => [who(l), dash(l.receiving?.targets), dash(l.receiving?.catches), dash(l.receiving?.yards), dash(l.receiving?.touchdowns), dash(l.receiving?.long)]), "5,1"));
         break;
       case "Defense players":
-        out.push(table(["Player", "Tkl", "Sk", "INT", "FF", "FR"], players.filter((l) => l.defense !== undefined).map((l) => [who(l), dash(l.defense?.tackles), dash(l.defense?.sacks), dash(l.defense?.interceptions), dash(l.defense?.forcedFumbles), dash(l.defense?.recoveries)])));
+        out.push(table(["Player", "Tkl", "Sk", "INT", "FF", "FR"], players.filter((l) => l.defense !== undefined).map((l) => [who(l), dash(l.defense?.tackles), dash(l.defense?.sacks), dash(l.defense?.interceptions), dash(l.defense?.forcedFumbles), dash(l.defense?.recoveries)]), "5,4"));
         break;
       case "Kicking":
-        out.push(h("h3", {}, "Kicking"), table(["Player", "FG", "Long", "XP"], players.filter((l) => l.kicking !== undefined).map((l) => [who(l), `${l.kicking?.fieldGoalsMade}/${l.kicking?.fieldGoalAttempts}`, dash(l.kicking?.long), `${l.kicking?.extraPointsMade}/${l.kicking?.extraPointAttempts}`])));
-        out.push(h("h3", {}, "Punting"), table(["Player", "Punts", "Yds", "Avg"], players.filter((l) => l.punting !== undefined).map((l) => [who(l), dash(l.punting?.punts), dash(l.punting?.yards), l.punting === undefined ? "-" : l.punting.average.toFixed(1)])));
+        out.push(h("h3", {}, "Kicking"), table(["Player", "FG", "Long", "XP"], players.filter((l) => l.kicking !== undefined).map((l) => [who(l), `${l.kicking?.fieldGoalsMade}/${l.kicking?.fieldGoalAttempts}`, dash(l.kicking?.long), `${l.kicking?.extraPointsMade}/${l.kicking?.extraPointAttempts}`]), "2"));
+        out.push(h("h3", {}, "Punting"), table(["Player", "Punts", "Yds", "Avg"], players.filter((l) => l.punting !== undefined).map((l) => [who(l), dash(l.punting?.punts), dash(l.punting?.yards), l.punting === undefined ? "-" : l.punting.average.toFixed(1)]), "2"));
         break;
       case "Game log":
         out.push(...this.gameLogBody(g));

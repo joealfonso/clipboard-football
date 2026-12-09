@@ -468,8 +468,17 @@ describe("Every sheet has the spec's padding wherever it sits (DESIGN.md Main me
     expect(callingPlacement(layoutFor(1280, 720)).where).toBe("screen");
     // Every rule that can reach a sheet on the calling screen (.panel.screen > .sheet) keeps the padding.
     expect(declsFor(".sheet")["padding"]).toBe("20px 24px");
-    const reaching = rules.filter((r) => r.selectors.some((x) => /\.sheet\b/.test(x) && !/:not\(\.screen\)/.test(x)) && r.decls["padding"] !== undefined);
+    // Phone layout spec R21.2 (and DESIGN.md Pregame, "On a phone"): the phone pregame sheet takes the phone
+    // sheet's 16 px plus the insets. Its rule is scoped to html.layout-stacked or html.layout-short and sits
+    // under .menu-frame, so it can't reach the desktop calling screen's sheet; those selectors are left out.
+    // Every other rule that sets a sheet's padding is still checked.
+    const phoneOrMenu = (x: string): boolean => /^html\.layout-(stacked|short)\b/.test(x.trim()) || /\.menu-frame\b/.test(x);
+    const reaching = rules.filter((r) => r.selectors.some((x) => /\.sheet\b/.test(x) && !/:not\(\.screen\)/.test(x) && !phoneOrMenu(x)) && r.decls["padding"] !== undefined);
+    expect(reaching.length).toBeGreaterThan(0);
     for (const r of reaching) expect(r.decls["padding"], r.selectors.join(", ")).toBe("20px 24px");
+    // The desktop calling screen's sheet (.panel.screen > .sheet) is still 20px 24px: no phone-scoped rule changes it.
+    expect(declsFor(".sheet")["padding"]).toBe("20px 24px");
+    expect(rules.filter((r) => r.selectors.some((x) => /^\.panel\.screen > \.sheet$/.test(x.trim())) && r.decls["padding"] !== undefined).every((r) => r.decls["padding"] === "20px 24px")).toBe(true);
     // Only a panel placed as an overlay drops it (the overlay is the surface).
     expect(declsFor(".panel:not(.screen) > .sheet")["padding"]).toBe("0");
   });

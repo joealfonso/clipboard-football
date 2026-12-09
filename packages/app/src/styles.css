@@ -3520,3 +3520,415 @@ html.layout-short .short-split > .split-rows.rows-over {
 html.layout-short .short-split > .split-rows.rows-over > .rows {
   margin-top: auto;
 }
+
+/* ================================================================ phone menu screens (chunk 5)
+   Phone layout spec (docs/specs/m2-phone-layout.md), Every screen: the main menu, pregame, the intro,
+   halftime and final, the box score and game log, settings and controls. html.layout-stacked is on in
+   both phone modes; html.layout-short adds the sideways forms. Desktop windows get none of these. */
+
+/* Menu mode: the frame fills the window less 16 px a side plus the insets, at least the window's
+   height, so rows sit at the bottom when the content is shorter than the screen and follow it (the
+   menu scrolls) when it is taller. */
+html.layout-stacked .menu-frame {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  align-self: flex-start;
+  padding: calc(var(--safe-top) + 24px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
+}
+html.layout-stacked .menu-frame > .sheet {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+html.layout-stacked .menu-frame > .sheet > .rows {
+  margin-top: auto;
+}
+/* Sideways, every screen but the main menu is a centered sheet (Every screen, Settings and Controls). */
+html.layout-short .menu-frame:not(.splash) {
+  max-width: var(--menu-narrow-max);
+  margin: 0 auto;
+}
+/* Pregame on a phone (R21 2): the halftime and final sheets' geometry, so its band is theirs (288 px at
+   320, 358 at 390): the window's width, 16 px side padding plus the insets, top corners radius.lg, down
+   to the window's bottom. It stays a menu-mode sheet in color.surface; the "Pregame" label above it
+   keeps the frame's 16 px. */
+html.layout-stacked .menu-frame > .sheet.pregame-sheet {
+  margin: 0 calc(-1 * (var(--safe-right) + 16px)) calc(-1 * (var(--safe-bottom) + 16px)) calc(-1 * (var(--safe-left) + 16px));
+  padding: 16px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+/* The tale of the tape on a phone (R21 1): each row on two lines, the unit name centered first, then
+   4 px under it the away value, the two bars meeting under the name, the home value; the built 16 px
+   gaps, values and label at the full text size. Desktop keeps its one-line row. */
+html.layout-stacked .tape-row {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label label label label"
+    "away-val away-bar home-bar home-val";
+  row-gap: 4px;
+}
+html.layout-stacked .tape-row > .tape-label {
+  grid-area: label;
+}
+html.layout-stacked .tape-row > .tape-val {
+  grid-area: away-val;
+}
+html.layout-stacked .tape-row > .tape-bar.away {
+  grid-area: away-bar;
+}
+html.layout-stacked .tape-row > .tape-bar.home {
+  grid-area: home-bar;
+}
+html.layout-stacked .tape-row > .tape-val.home {
+  grid-area: home-val;
+  text-align: right;
+}
+/* A city wraps at its spaces only, never inside a word (R21 2; fitFaceoffBand steps its size down). */
+html.layout-stacked .fo-city {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* The side label and the You tag keep to the half's room too (R21 2: no word meets the disc): at large
+   text the tag goes under the label rather than past the room's edge. */
+html.layout-stacked .fo-side {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+html.layout-stacked .fo-half.home .fo-side {
+  justify-content: flex-end;
+}
+
+/* Pregame sideways (Every screen, Pregame): the band across the top, then the tape left and the rows
+   right, side by side; anything else on the sheet (the status line) spans both. */
+html.layout-short .menu-frame > .sheet.pregame-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 24px;
+  align-content: start;
+}
+html.layout-short .menu-frame > .sheet.pregame-sheet > * {
+  grid-column: 1 / -1;
+}
+html.layout-short .menu-frame > .sheet.pregame-sheet > .tape {
+  grid-column: 1;
+}
+html.layout-short .menu-frame > .sheet.pregame-sheet > .rows {
+  grid-column: 2;
+  margin-top: 0;
+}
+
+/* The main menu, upright: the brand, the field in game framing (full bleed, the room between the
+   brand and the rows; app.ts fitPhoneMenu shows it only at 30 yards or more), the rows at the bottom.
+   The band's two parts become the frame's own items so the field can sit between them. Written for
+   both phone modes; the sideways form below puts the band back. */
+html.layout-stacked .menu-frame.splash > .menu-band {
+  display: contents;
+}
+html.layout-stacked .menu-frame.splash > .menu-band > .menu-brand {
+  order: 1;
+}
+html.layout-stacked .menu-frame.splash > .menu-art-col {
+  order: 2;
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  margin: 24px calc(-16px - var(--safe-right)) 0 calc(-16px - var(--safe-left));
+}
+html.layout-stacked .menu-frame.splash > .menu-art-col > .menu-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+html.layout-stacked .menu-frame.splash > .menu-band > .menu-rows-col {
+  order: 3;
+  margin-top: auto;
+  padding-top: 24px;
+}
+/* The wordmark on a phone: display 700 44 px (type.screenTitle's size) with type.hero's break,
+   "CLIPBOARD" over "FOOTBALL", on one line only where it fits the frame (.one-line, app.ts
+   fitPhoneMenu). PH29 and R17: a fixed 44 px at every text size, the one fixed font size off the
+   field. It is the game's name set as a logotype, live text a screen reader reads at any size; at
+   88 px "CLIPBOARD" alone is wider than a 320 px phone's frame, and a word can't break. Pinch zoom
+   still enlarges it. */
+html.layout-stacked .menu-frame.splash .wordmark,
+html.layout-stacked .menu-frame.splash .wordmark.small {
+  font-size: var(--menu-title-size);
+  line-height: 0.92;
+  letter-spacing: 0.005em;
+  overflow-wrap: normal;
+}
+html.layout-stacked .menu-frame.splash .wordmark .wm-line {
+  display: block;
+  white-space: nowrap;
+}
+html.layout-stacked .menu-frame.splash .wordmark.one-line {
+  white-space: nowrap;
+}
+html.layout-stacked .menu-frame.splash .wordmark.one-line .wm-line {
+  display: inline;
+}
+/* Screen titles on a phone (R19; type.screenTitle): 44 px times min(text scale, 1.5), so 66 px at
+   150% and up. A one-word title can't wrap, and at 88 px "HALFTIME", "CONTROLS" and "SETTINGS" are
+   wider than a 320 px sheet or a sideways column; 66 px fits the narrowest. Menu mode and game sheets alike. */
+html.layout-stacked .panel h1,
+html.layout-stacked .menu-title {
+  font-size: calc(44px * min(var(--text-scale), 1.5));
+}
+/* Sideways: brand left, the rows right in the side column's width (--menu-side), at the bottom of
+   their column; one column (brand, then rows) at 150% text and up, as on desktop; the turned field
+   under the band by its width rule, as built. */
+html.layout-short .menu-frame.splash > .menu-band {
+  display: grid;
+  flex: 1 0 auto;
+}
+html.layout-short .menu-frame.splash:not(.band-one) > .menu-band {
+  grid-template-columns: minmax(0, 1fr) var(--menu-side, 320px);
+  column-gap: 16px;
+  align-items: stretch;
+}
+html.layout-short .menu-frame.splash.band-one > .menu-band {
+  max-width: none;
+}
+html.layout-short .menu-frame.splash > .menu-band > .menu-rows-col {
+  margin-top: 0;
+  padding-top: 0;
+  justify-content: flex-end;
+}
+html.layout-short .menu-frame.splash > .menu-art-col {
+  flex: none;
+  position: static;
+  margin: var(--menu-field-gap) 0 0;
+}
+html.layout-short .menu-frame.splash > .menu-art-col > .menu-art {
+  position: static;
+}
+
+/* Controls on a phone: the touch and key tables' first column wraps at its spaces (R20 c's longer
+   lines), so neither table is wider than its column (PH30); app.ts fitPhoneTables adds .lines when
+   one still is. */
+html.layout-stacked .keys th {
+  white-space: normal;
+}
+/* Still wider than the column (200% text): each row on two lines, the key or action, then what it does. */
+html.layout-stacked table.keys.lines,
+html.layout-stacked table.keys.lines tbody,
+html.layout-stacked table.keys.lines tr,
+html.layout-stacked table.keys.lines th,
+html.layout-stacked table.keys.lines td {
+  display: block;
+}
+html.layout-stacked table.keys.lines tr {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+html.layout-stacked table.keys.lines th,
+html.layout-stacked table.keys.lines td {
+  padding: 0;
+  border: 0;
+}
+
+/* Rows with their notes under the label (Every screen, Settings; the main menu's Continue note wraps
+   there too): the key hint, then the label over the note. */
+html.layout-stacked .rows.notes-under > .row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 0;
+  align-items: center;
+}
+html.layout-stacked .rows.notes-under > .row > .key {
+  grid-row: 1 / span 2;
+}
+html.layout-stacked .rows.notes-under > .row > .label,
+html.layout-stacked .rows.notes-under > .row > .note,
+html.layout-stacked .rows.notes-under > .row > .reason {
+  grid-column: 2;
+}
+/* Continue's slot holds its label and the note's two lines, so the field doesn't move when it lands. */
+html.layout-stacked .rows.notes-under > .row.bug-slot {
+  min-height: calc(20px + 22px * var(--text-scale) + 42px * var(--text-scale));
+}
+
+/* The face-off on a phone (DESIGN.md Pregame, "On a phone"; Halftime and end of game): the band 140
+   px tall for pregame, 160 for halftime and final, 200 for the intro (app.ts fitPhoneTables sets
+   --fo-h, and grows it only when the words need more); each half's padding 16 px, its words to its
+   outer edge, the seam's offset scaled with the height as on desktop. The nickname on one line,
+   fitted by faceoff.ts fitFaceoffBand (56 px times the text scale at most, never under 22); the score
+   in display 700 56 px under it. */
+/* The band is a graphic, as the bug is: its words follow the text size up to 125% (the cap the strip
+   and the player labels take on a phone, min(text scale, 1.25) below), so the nickname keeps its
+   room; the band grows only past that. */
+html.layout-stacked .faceoff {
+  --fo-h: 140px;
+}
+html.layout-stacked .fo-side,
+html.layout-stacked .fo-side .you {
+  font-size: calc(13px * min(var(--text-scale), 1.25));
+}
+html.layout-stacked .fo-city {
+  font-size: calc(17px * min(var(--text-scale), 1.25));
+}
+html.layout-stacked .fo-vs {
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+/* The hero line score on a phone takes the same cap (DESIGN.md hud.lineScore, display 700 22 px), so its
+   overtime column fits at 320 with the team codes. Its headers, the period columns and the team rows
+   (13 px from .panel table th), cap at 125% as well (R20 b). */
+html.layout-stacked .line-score.hero {
+  font-size: calc(22px * min(var(--text-scale), 1.25));
+}
+html.layout-stacked .line-score.hero th[scope="col"],
+html.layout-stacked .line-score.hero th[scope="row"] {
+  font-size: calc(13px * min(var(--text-scale), 1.25));
+}
+html.layout-stacked .faceoff.scored {
+  --fo-h: 160px;
+}
+html.layout-stacked .intro-band {
+  --fo-h: 200px;
+}
+html.layout-stacked .fo-half {
+  padding: 16px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+}
+html.layout-stacked .fo-half.home {
+  flex-direction: column;
+  align-items: flex-end;
+}
+html.layout-stacked .fo-name {
+  font-size: calc(56px * min(var(--text-scale), 1.25));
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+html.layout-stacked .fo-score {
+  font-size: calc(56px * min(var(--text-scale), 1.25));
+  min-width: 0;
+  text-align: inherit;
+}
+html.layout-stacked .faceoff + .tape,
+html.layout-stacked .faceoff {
+  margin-bottom: 16px;
+}
+/* The intro on a phone: under the bug's band (app.ts startIntro sets --intro-top), the band across the
+   full width; a tap anywhere skips it. */
+html.layout-stacked .intro {
+  top: var(--intro-top, 64px);
+}
+
+/* A team's name in a phone table: the nickname, or its code where the nickname doesn't fit (app.ts
+   fitPhoneTables adds .codes). The line score's overtime column then fits at 320. Desktop tables carry
+   no code. */
+html.layout-stacked table .code {
+  display: none;
+}
+html.layout-stacked table.codes .code {
+  display: inline;
+}
+html.layout-stacked table.codes .nick {
+  display: none;
+}
+
+/* Dense tables on a phone (Every screen): 44 px rows in touch mode, 32 with a mouse; no sideways
+   scroll: columns drop (.drop), then each row becomes two lines (.lines): the name, then "label
+   value" pairs (denseTable.ts). */
+html.layout-stacked table.box tr {
+  height: 32px;
+}
+html.layout-stacked.input-touch table.box tr {
+  height: 44px;
+}
+html.layout-stacked table.box .drop {
+  display: none;
+}
+html.layout-stacked table.box.lines,
+html.layout-stacked table.box.lines tbody,
+html.layout-stacked table.box.lines tr {
+  display: block;
+  height: auto;
+}
+html.layout-stacked table.box.lines tr {
+  min-height: 32px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+html.layout-stacked.input-touch table.box.lines tr {
+  min-height: 44px;
+}
+html.layout-stacked table.box.lines tr.head {
+  display: none;
+}
+html.layout-stacked table.box.lines th,
+html.layout-stacked table.box.lines td {
+  border: 0;
+}
+html.layout-stacked table.box.lines th {
+  display: block;
+  padding: 0;
+  color: var(--chalk);
+  font-size: calc(17px * var(--text-scale));
+}
+html.layout-stacked table.box.lines td {
+  display: inline-block;
+  padding: 0 16px 0 0;
+  text-align: left;
+}
+html.layout-stacked table.box.lines td::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+  font-family: var(--font-ui);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+/* The game log: no sideways scroll either; it scrolls natively in its own box. */
+html.layout-stacked .game-log {
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The box score's tabs on a phone (Every screen, Box score): a strip that wraps to a second line
+   rather than scrolling sideways, so no tab is ever off screen; Back on its own line under it. The
+   tab shown carries the gold bar and weight 600 with no fill (the fill is the cursor's), its "shown"
+   note left to screen readers. */
+html.layout-stacked .rows.tab-strip,
+html.layout-stacked .panel.compact .rows.tab-strip {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html.layout-stacked .rows.tab-strip > .row {
+  width: auto;
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+html.layout-stacked .rows.tab-strip > .row.back-row {
+  flex-basis: 100%;
+}
+/* In touch mode a tab gives up the hidden key hint's space, as a tile does, so the strip takes fewer lines. */
+html.layout-stacked.input-touch .rows.tab-strip > .row > .key {
+  display: none;
+}
+html.layout-stacked .rows.tab-strip > .row.shown-tab::before {
+  transform: scaleY(1);
+}
+html.layout-stacked .rows.tab-strip > .row.shown-tab .label {
+  font-weight: 600;
+}
+html.layout-stacked .rows.tab-strip > .row > .note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A phone sheet's rows that would take more than half the sheet follow the content (app.ts fitSheetRows). */
+html.layout-stacked .panel.phone-sheet > section > .rows.follow {
+  position: static;
+}

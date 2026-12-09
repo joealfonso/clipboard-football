@@ -2,9 +2,48 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-08, art-director: phone chunk 5 rulings (spec R17 to R20)
+
+Source: the chunk 5 engineer's build of the phone menu-mode screens (the main menu, halftime and final, the matchup intro, the box score and game log, settings and controls), his measurements and his readings of the spec, passed on by the lead. The full rulings are in docs/specs/m2-phone-layout.md, "Chunk 5 rulings". Nothing here adds a color, font, radius, shadow, motion token or gradient. Joseph has not seen these changes.
+
+### What changed and why
+
+1. **Typography.** Two new bullets. The phone wordmark is the one fixed font size off the field, 44 px at every text size (R17). Capped sizes are listed in one place: 1.25 for the bug and the phone's fixed-height bands, the face-off band and hero line score among them; 1.5 for phone sheet and menu titles (R19). `type.screenTitle` gains its phone cap, and `type.faceoffName` its code rule (R18).
+   - Why the wordmark: the build wrote `calc(44px * min(var(--text-scale), 1))`, always 44 px, so it passed two "every font scales" tests by their wording only. The wordmark is a logotype, and "CLIPBOARD" at 88 px is wider than a 320 px phone's frame by estimate. A fixed size, named as the one exception in both tests, says what the screen does.
+   - Why the title cap: measured, "HALFTIME" at 88 px (200% text) is about 10 px wider than the 304 px short split column, and by estimate "CONTROLS" and "SETTINGS" overflow a 320 px phone too. A one-word title can't wrap. 150% is the largest step that fits.
+2. **Pregame, "On a phone".** When either nickname fails at display 22 px, both halves show `team.<id>.code`; the band's words and the hero line score cap at 125%; the intro band's 200 px is named.
+   - Why: measured at 22 px, BADGERHOUNDS 124 px, THUNDERBIRDS 119, PROSPECTORS 111 and KINGFISHERS 102, against 90 px of room in the 320 sheet and 106 in the intro; they ran under the VS disc. The code is the bug's step 11 answer, a designed name. Two lines would cut the word, a smaller disc can't recover 34 px, and a lower floor (about 16 px) is off the type scale.
+3. **Layout, Phones, Overlays.** The box score and log, halftime, final and Controls take the Last play sheet's short split form; Settings and Pause stay over the side column. Rows that would take over half a sheet follow its content on chunk 5's sheets.
+   - Why: they are mostly content to read with a few rows, the Last play sheet's shape. The spec's "band across the top" for sideways halftime left about 84 px for the title, line score and rows at 656x300 (by estimate). Pinned rows over half a sheet leave the content a slit.
+4. **Layout, Phones, Dense tables.** The two-line form shows every column, the dropped ones back too, and 200% text always takes it. Why: once rows are two lines width no longer limits them, and a dropped column is a fact you can't see.
+5. **Main menu.** The phone wordmark sentence says "at every text size"; the sideways form names the same 44 px wordmark.
+6. **Still open.** The short-sheet item and the nickname item are updated; pregame (built in CSS only) and the title cap are added.
+
+Replaced in DESIGN.md, word for word:
+
+- Typography, `type.faceoffName`: "On phones it may shrink to display 22, never under; if 22 fails for the longest nickname at 320 px, report it to art-director, never wrap or cut it"
+- Still open, Phones: "To check on screenshots, and whether the box score, game log and settings sheets in short mode want the same form (chunk 5)."
+- Still open, Phones: "\"TURNOVER ON DOWNS\" at 320 px (PH26), and the longest nickname at display 22 in a 320 px face-off half (PH29)."
+
+Added to, not replaced: the status line, Typography (two bullets and the `type.screenTitle` row), Layout, Phones (Overlays and Dense tables), Main menu (the phone bullet), Pregame ("On a phone").
+
+Spec-only the same day (no DESIGN.md change): the Controls touch table's wording (R20 (c)), the per-table drop orders (R20 (d)), and pregame's test path (R20 (g)).
+
+### Follow-up the same day: pregame on a phone (spec R21)
+
+Source: the chunk 5 engineer's browser checks of pregame, rendered from the stack. Measured: at 200% text the tape's bars go to 0 px and its rows overflow, by 28 to 41 px upright at 320x480 and 3 to 12 px in the 267 px sideways column; at 320 wide the pregame sheet's padding leaves the band 238 px, not halftime's 288, so "Prairie Rock" wraps and "Westerly" runs to the VS disc. Neither is new in chunk 5. Nothing here adds a color, font, radius, shadow, motion token or gradient.
+
+1. **Pregame, "Tale of the tape".** On a phone each row is two lines: the unit name, then the values with the bars meeting at the center. The values and names keep the full text size, and each bar is at least 32 px wide (designed).
+   - Why: three texts and two bars on one line was the cause, not any one size. A cap at 125% still left the bars about 0 to 20 px (by estimate), and the values are the screen's facts.
+2. **Pregame, "On a phone".** The pregame sheet takes the halftime and final sheets' geometry, so the three bands are one width. Every word on a half fits the measured room and never meets the disc. A city wraps at its spaces only, and when one word doesn't fit, both cities step down Inter 17, 15, 13.
+   - Why: one band on one kind of sheet should give a pair the same names everywhere, and the menu card's 24 px inside the frame's 16 px had no job on a phone. Full bleed, the intro's form, would break the sheet's edge. The city is sentence type, so it keeps to the scale's sizes.
+3. **Still open.** The pregame item gains R21's estimates to measure.
+
+Added to, not replaced: Pregame ("Tale of the tape" and "On a phone"), Still open.
 
 ## 2026-12-07, art-director: the stacked board's camera at the return (spec R15)
 

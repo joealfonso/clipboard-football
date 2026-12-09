@@ -12,7 +12,7 @@ import type { SavePeek } from "../engine/protocol";
 import type { Team } from "../engine/types";
 import { defenseArt, offenseArt, slotsFromCounts, type Art } from "./art";
 import { drawBall, drawBallFlight, drawField, drawMark, drawPaths, NEUTRAL_INK, teamScene, withTurn, type FieldInk, type FieldScene, type FrameOpts, type View } from "./field";
-import { COLUMN_YARDS } from "./layout";
+import { cameraAt, COLUMN_YARDS, panCamera } from "./layout";
 import { blockTick, previewFade, trimEnd, type PathPrim } from "./marks";
 import { MID_X, type Key, type Pt } from "./motion";
 import { DT, fitShift, pointAtDistance, randomCall, rng, simulateSplash, type SimMark, type SplashCall, type SplashScript } from "./splashSim";
@@ -48,6 +48,66 @@ export const SPLASH = {
  * and the text size from which the band is one column with no field.
  */
 export const MENU_LAYOUT = { rowsCol: 400, gap: 48, heroWord: 390, smallWord: 230, fieldGap: 32, minField: 640, maxText: 150 } as const;
+
+/**
+ * The main menu on an upright phone (phone layout spec, Every screen, Main menu; DESIGN.md Main menu,
+ * stacked): the field in game framing shows only when it is at least 30 yards tall; 24 px between it
+ * and the brand above and the rows below (the one-column band's row gap).
+ */
+export const PHONE_MENU = { minYards: 30, gap: 24 } as const;
+
+/** The phone wordmark, display 700 44 px (type.screenTitle's size), on one line only where "CLIPBOARD FOOTBALL" fits the frame. */
+export function wordmarkOneLine(oneLineWidth: number, frameInner: number): boolean {
+  return oneLineWidth <= frameInner + 0.5;
+}
+
+/**
+ * The upright phone's menu field: full bleed, s = (width - side insets) / 55.3 as in a stacked game
+ * (Decision 4), as tall as the room between the brand and the rows. Shown iff at least 30 yards
+ * tall, text under 150% and Canvas 2D (DESIGN.md Main menu, stacked).
+ */
+export function phoneMenuField(o: { readonly width: number; readonly room: number; readonly insetLeft: number; readonly insetRight: number; readonly textSize: number; readonly canvas2d: boolean }): { readonly s: number; readonly yards: number; readonly show: boolean } {
+  const s = Math.max(0, o.width - o.insetLeft - o.insetRight) / COLUMN_YARDS;
+  const yards = s > 0 ? Math.max(0, o.room) / s : 0;
+  return { s, yards, show: o.canvas2d && o.textSize < MENU_LAYOUT.maxText && yards >= PHONE_MENU.minYards };
+}
+
+/**
+ * The menu scene (menuScene, away attacking) as the game frames it for `offense` attacking up: the
+ * offense's end zone at the bottom, the defending team's at the top, the offense's ink as O. The home
+ * name stays at midfield. The neutral scene is the same either way.
+ */
+export function portraitScene(scene: FieldScene, offense: Team): FieldScene {
+  if (offense === "away") return scene;
+  const out: FieldScene = { ...scene, bottomName: scene.topName, topName: scene.bottomName };
+  return { ...out, ...(scene.endZones === undefined ? {} : { endZones: { bottom: scene.endZones.top, top: scene.endZones.bottom } }), ...(scene.ink === undefined ? {} : { ink: { O: scene.ink.X, X: scene.ink.O } }) };
+}
+
+/**
+ * The portrait menu field's camera at each step of a snap, as in a game (DESIGN.md Camera): the line
+ * of scrimmage `losFromTop` down at the set, then a pan only when the ball comes within `panEdge`
+ * yards of an edge (panCamera, folded over the ball's steps).
+ */
+export function portraitCameras(script: Pick<SplashScript, "steps" | "ball">, yards: number, losFromTop: number, panEdge: number): Float64Array {
+  const out = new Float64Array(Math.max(1, script.steps));
+  let cam = cameraAt(script.ball[1] ?? SPLASH.los, yards, losFromTop);
+  out[0] = cam;
+  for (let i = 1; i < script.steps; i++) {
+    cam = panCamera(cam, script.ball[i * 3 + 1] ?? 0, yards, panEdge);
+    out[i] = cam;
+  }
+  return out;
+}
+
+/** The portrait field's frame (SplashLoop.run): its height, the side insets, the game's camera rule and the possession crossfade. */
+export interface PortraitFrame {
+  readonly height: number;
+  readonly insetLeft: number;
+  readonly insetRight: number;
+  readonly losFromTop: number;
+  readonly panEdge: number;
+  readonly crossfadeMs: number;
+}
 
 /** How long the menu waits for the save peek after the worker is ready before its first loop starts neutral (booth spec Decision 12). */
 export const PEEK_WAIT_MS = 1000;
@@ -330,6 +390,9 @@ export function paintSplash(g: CanvasRenderingContext2D, v: View, script: Splash
  * (league data still loading, or the save check not settled): the field alone, no marks. `still`
  * (reduced motion): the designed play at the set, no loop. `scene` (menuScene) and `human` pick the
  * teams and who has the ball first; a new pair from setScene applies only at a loop boundary.
+ * `portrait` (an upright phone): the field in game framing, `portrait.height` tall, the team with the
+ * ball attacking up and the camera by the game's rule; the view flips at each change of possession
+ * with the game's crossfade. A hidden tab pauses the loop where it is (setHidden).
  */
 export class SplashLoop {
   private raf = 0;
@@ -340,13 +403,19 @@ export class SplashLoop {
   /** The scene the loop shows now, and the one waiting for the next loop boundary. */
   private shown = "";
   private next: { readonly scene: FieldScene; readonly human: Team } | null = null;
+  /** When the current loop started (performance.now), moved on by the time the tab was hidden. */
+  private born = 0;
+  private hiddenAt: number | null = null;
+  /** The possession flip's crossfade (upright only): the field before the flip, fading out over the new one. */
+  private fade: { readonly tv: View; readonly fs: FieldScene; readonly at: number } | null = null;
 
-  run(canvas: HTMLCanvasElement, width: number, style: { readonly markYards: number; readonly markMinPx: number }, art: ((call: SplashCall, pxPerYard: number) => Timeline) | null, still: boolean, scene: FieldScene = menuScene(null), human: Team = "away"): void {
+  run(canvas: HTMLCanvasElement, width: number, style: { readonly markYards: number; readonly markMinPx: number }, art: ((call: SplashCall, pxPerYard: number) => Timeline) | null, still: boolean, scene: FieldScene = menuScene(null), human: Team = "away", portrait: PortraitFrame | null = null): void {
     this.stop();
     this.next = null;
     // A new run repaints the field (the fonts may have arrived since the last one).
     this.cache = null;
-    const v = menuFieldView(width, (s) => Math.max(style.markMinPx, style.markYards * s), 90);
+    const markFn = (s: number): number => Math.max(style.markMinPx, style.markYards * s);
+    const v = portrait === null ? menuFieldView(width, markFn, 90) : portraitView(width, portrait, markFn);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(v.width * dpr));
     canvas.height = Math.max(1, Math.round(v.height * dpr));
@@ -358,35 +427,48 @@ export class SplashLoop {
     let sc = scene;
     let hu = human;
     this.shown = sceneKey(sc, hu);
-    const field = (): void => {
+    // The view a loop draws in: turned on a wide frame; upright, the offense attacking up, its scene.
+    const frame = (s: FieldScene, side: ReturnType<typeof loopSide>): { readonly tv: View; readonly fs: FieldScene } => (portrait === null ? { tv: { ...v, turn: side.turn }, fs: s } : { tv: v, fs: portraitScene(s, side.offense) });
+    const field = (tv: View, fs: FieldScene): void => {
       g.clearRect(0, 0, v.width, v.height);
-      this.paintField(g, v, sc, dpr);
+      if (portrait === null) this.paintField(g, v, fs, dpr);
+      else this.paintTall(g, tv, fs, dpr, 1);
     };
     if (art === null) {
-      field();
+      const f0 = frame(sc, loopSide(0, hu, sc));
+      field(f0.tv, f0.fs);
       return;
     }
+    const camerasFor = (script: SplashScript): Float64Array | null => (portrait === null ? null : portraitCameras(script, v.height / v.s, portrait.losFromTop, portrait.panEdge));
     if (still) {
       const side = loopSide(0, hu, sc);
-      const tv: View = { ...v, turn: side.turn };
-      field();
-      paintSplash(g, tv, splashPlay(art, tv, 1, SPLASH_CALL), 0, 1, side.ink);
+      const f = frame(sc, side);
+      const script = splashPlay(art, f.tv, 1, SPLASH_CALL);
+      const cams = camerasFor(script);
+      const tv = cams === null ? f.tv : { ...f.tv, cameraY: cams[0] ?? f.tv.cameraY };
+      field(tv, f.fs);
+      paintSplash(g, tv, script, 0, 1, side.ink);
       return;
     }
     this.running = true;
     let loop = 0;
     let side = loopSide(loop, hu, sc);
-    let tv: View = { ...v, turn: side.turn };
-    let script = splashPlay(art, tv, this.seed++);
-    let born = performance.now();
+    let f = frame(sc, side);
+    let script = splashPlay(art, f.tv, this.seed++);
+    let cams = camerasFor(script);
+    this.born = performance.now();
+    // A restart while the tab is hidden keeps the loop held: its clock starts from here on return.
+    if (this.hiddenAt !== null) this.hiddenAt = this.born;
+    this.fade = null;
     const tick = (now: number): void => {
       if (!this.running) return;
       if (!canvas.isConnected) {
         this.stop();
         return;
       }
-      let c = splashClock(now - born, script);
+      let c = splashClock(now - this.born, script);
       if (c.done) {
+        const before = { tv: { ...f.tv, cameraY: cams?.[cams.length - 1] ?? f.tv.cameraY }, fs: f.fs };
         // A loop boundary: the save's teams, when they arrived during the play, apply only here.
         if (this.next !== null) {
           sc = this.next.scene;
@@ -396,16 +478,25 @@ export class SplashLoop {
           loop = 0;
         } else loop++;
         side = loopSide(loop, hu, sc);
-        tv = { ...v, turn: side.turn };
-        script = splashPlay(art, tv, this.seed++);
-        born = now;
+        f = frame(sc, side);
+        script = splashPlay(art, f.tv, this.seed++);
+        cams = camerasFor(script);
+        this.born = now;
+        if (portrait !== null && portrait.crossfadeMs > 0 && JSON.stringify(before.fs) !== JSON.stringify(f.fs)) this.fade = { ...before, at: now };
         c = splashClock(0, script);
       }
-      field();
+      const tv = cams === null ? f.tv : { ...f.tv, cameraY: cams[Math.max(0, Math.min(cams.length - 1, c.step))] ?? f.tv.cameraY };
+      field(tv, f.fs);
+      const fade = this.fade;
+      if (fade !== null && portrait !== null) {
+        const k = (now - fade.at) / portrait.crossfadeMs;
+        if (k >= 1) this.fade = null;
+        else this.paintTall(g, fade.tv, fade.fs, dpr, 1 - k);
+      }
       paintSplash(g, tv, script, c.step, c.alpha, side.ink);
       this.raf = requestAnimationFrame(tick);
     };
-    field();
+    field(cams === null ? f.tv : { ...f.tv, cameraY: cams[0] ?? f.tv.cameraY }, f.fs);
     this.raf = requestAnimationFrame(tick);
   }
 
@@ -414,6 +505,24 @@ export class SplashLoop {
     if (!this.running) return;
     const key = sceneKey(scene, human);
     this.next = key === this.shown ? null : { scene, human };
+  }
+
+  /**
+   * The tab was hidden or shown (phone layout spec, Decision 12; Every screen, Main menu): the loop
+   * stops where it is and carries on from the same moment on return, never skipping ahead.
+   */
+  setHidden(hidden: boolean, now: number = performance.now()): void {
+    if (hidden) {
+      if (this.hiddenAt === null) this.hiddenAt = now;
+      return;
+    }
+    if (this.hiddenAt !== null) {
+      // The play and a running crossfade both carry on from where they stopped.
+      const away = now - this.hiddenAt;
+      this.born += away;
+      if (this.fade !== null) this.fade = { ...this.fade, at: this.fade.at + away };
+    }
+    this.hiddenAt = null;
   }
 
   stop(): void {
@@ -442,6 +551,52 @@ export class SplashLoop {
     }
     g.drawImage(this.cache.canvas, 0, 0, v.width, v.height);
   }
+
+  /**
+   * The portrait field at `v`'s camera, at `alpha`: the whole field, end line to end line plus a yard,
+   * painted once per (width, device pixel ratio, scene) into a tall offscreen canvas and copied from
+   * the camera's place. One canvas per scene is kept, so the crossfade's old field costs no repaint.
+   */
+  private paintTall(g: CanvasRenderingContext2D, v: View, scene: FieldScene, dpr: number, alpha: number): void {
+    const top = 50 + MENU_FIELD.lengthYards / 2;
+    const tall: View = { ...v, height: Math.ceil(MENU_FIELD.lengthYards * v.s), cameraY: top };
+    const key = JSON.stringify([v.width, v.s, dpr, scene]);
+    let off = this.tall.get(key) ?? null;
+    if (off === null) {
+      off = document.createElement("canvas");
+      off.width = Math.max(1, Math.round(tall.width * dpr));
+      off.height = Math.max(1, Math.round(tall.height * dpr));
+      const og = off.getContext("2d");
+      if (og === null) {
+        drawField(g, v, scene, 1);
+        return;
+      }
+      og.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawField(og, tall, scene, 1);
+      // The upright field shows two scenes (each side attacking up): keep those, drop older ones.
+      if (this.tall.size >= 2) this.tall.clear();
+      this.tall.set(key, off);
+    }
+    const sy = Math.max(0, (top - v.cameraY) * v.s * dpr);
+    const sh = Math.min(off.height - sy, v.height * dpr);
+    if (sh <= 0) return;
+    g.save();
+    g.globalAlpha = alpha;
+    g.drawImage(off, 0, sy, off.width, sh, 0, 0, v.width, sh / dpr);
+    g.restore();
+  }
+
+  private readonly tall = new Map<string, HTMLCanvasElement>();
+}
+
+/**
+ * The upright menu field's view (phone layout spec, Main menu): the game's portrait frame, full
+ * bleed, s = (width - side insets) / 55.3, `frame.height` tall, no turn. The camera is set per step.
+ */
+export function portraitView(width: number, frame: Pick<PortraitFrame, "height" | "insetLeft" | "insetRight">, markPx: (s: number) => number): View {
+  const columnWidth = Math.max(0, width - frame.insetLeft - frame.insetRight);
+  const s = columnWidth / COLUMN_YARDS;
+  return { s, ox: frame.insetLeft, width, columnWidth, height: Math.round(frame.height), cameraY: cameraAt(SPLASH.los, s > 0 ? frame.height / s : 0), markPx: markPx(s) };
 }
 
 const sceneKey = (scene: FieldScene, human: Team): string => JSON.stringify([scene, human]);
