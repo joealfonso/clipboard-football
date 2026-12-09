@@ -15,11 +15,11 @@ import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from ".
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
-import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, followCamera, layoutFor, layoutMode, NO_INSETS, playStage, type BoardLayout, type Layout, type LayoutMode } from "./layout";
+import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, type BoardLayout, type Layout, type LayoutMode } from "./layout";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLastForm, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type LastPlayForm, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
-import { readInsets, tooSmallText } from "./viewport";
+import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
@@ -539,6 +539,12 @@ export class App {
   private systemBack: SystemBack | undefined;
   /** The element whose padding is the safe-area insets (styles.css .safe-probe). */
   private insetProbe: HTMLElement | undefined;
+  /** PH41's test hook (Decision 15): the `fitScale` query parameter, read once at load; null without one. */
+  private readonly forcedScale: number | null = typeof location === "undefined" ? null : fitScaleParam(location.search);
+  /** The page as drawn at the last resize (Decision 15): the layout window, its scale k and its corner. */
+  private fitNow: PageFit | undefined;
+  /** The page root carries the scale's declarations (Decision 15); never set on a window that plays unscaled. */
+  private pageStyled = false;
   /** Stacked mode's geometry (phone layout spec, Layout, Stacked); null in every other mode. */
   private phoneGeo: StackedGeometry | null = null;
   /** Short mode's geometry (phone layout spec, Layout, Short); null in every other mode. */
@@ -609,8 +615,9 @@ export class App {
     this.board.addEventListener("mouseleave", (e) => {
       if (this.markCardHovered && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
     });
-    this.layoutNow = layoutFor(window.innerWidth, window.innerHeight);
-    this.animator = new Animator(root.canvas, () => this.fieldLayout(), () => this.templates as Templates, () => this.frameOpts());
+    const win = this.layoutWindow();
+    this.layoutNow = layoutFor(win.width, win.height);
+    this.animator = new Animator(root.canvas, () => this.fieldLayout(), () => this.templates as Templates, () => this.frameOpts(), () => this.pageK());
     this.animator.onRedraw = () => {
       this.drawBoard();
       // The bar follows whatever the board now shows (restoreLast, a still, a scrub).
@@ -655,7 +662,9 @@ export class App {
     document.addEventListener("visibilitychange", () => this.onVisibility(document.hidden));
     this.onVisibility(document.hidden);
     this.insetProbe = h("div", { class: "safe-probe", "aria-hidden": "true" });
-    document.body.append(this.insetProbe);
+    // On the root, outside body: under Decision 15's scale body sets --safe-* to env() / k, and the
+    // probe must read env() itself, in window px, since k is computed from it.
+    document.documentElement.append(this.insetProbe);
     // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
     window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
     // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
@@ -683,7 +692,7 @@ export class App {
     });
     // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
     root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
-    root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = { x: e.clientX, y: e.clientY }));
+    root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = this.pointOf(e)));
     root.markCard.addEventListener("pointerup", (e) => this.onCardSwipe(e));
     root.markCard.addEventListener("pointercancel", () => (this.swipeFrom = null));
     this.fieldFrame = h("div", { class: "field-frame", "aria-hidden": "true", hidden: true });
@@ -1108,6 +1117,7 @@ export class App {
         if (g.menu !== null && !this.reducedMotion()) this.menuEnter = { menu: g.menu, back: false, at: performance.now() };
         this.render();
       },
+      () => this.pageK(),
     );
     this.intro = intro;
     restartAnimation(bar, "intro-wait");
@@ -1350,18 +1360,97 @@ export class App {
     return this.stack[this.stack.length - 1];
   }
 
+  /**
+   * The layout window (phone layout spec, Decision 15): the one place the App reads the window's size.
+   * The window and its safe-area insets (the probe, window px) are fitted: wherever Decision 1 plays,
+   * or shows the too-small screen, k is 1 and the layout window is the window itself; under a floor,
+   * down to FIT_SCALE_MIN, it is the floor's layout window, drawn at k. The `fitScale` test hook (PH41)
+   * forces k and centers the page.
+   */
+  private layoutWindow(): PageFit {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const insets = this.insetProbe === undefined ? NO_INSETS : readInsets(getComputedStyle(this.insetProbe));
+    const forced = this.forcedScale ?? null;
+    const fit = forced === null ? fitWindow(width, height, insets) : forcedFit(width, height, insets, forced);
+    const at = forced === null ? { x: 0, y: 0 } : { x: (width - fit.width * fit.k) / 2, y: (height - fit.height * fit.k) / 2 };
+    return { ...fit, window: { width, height }, at };
+  }
+
+  /**
+   * The page as fitted at the last resize (Decision 15), for every read outside onResize, so they all
+   * agree with the scale the page root carries; the window read live only before the first resize.
+   */
+  private pageNow(): PageFit {
+    return this.fitNow ?? this.layoutWindow();
+  }
+
+  /** The page's scale k at the last resize (Decision 15); 1 on every window that plays unscaled. */
+  private pageK(): number {
+    return this.fitNow?.k ?? 1;
+  }
+
+  /**
+   * An element's box in layout px (Decision 15): getBoundingClientRect is in window px, so it is
+   * taken from the page's corner and divided by k before it meets a layout figure. The rect itself
+   * wherever the page is drawn unscaled.
+   */
+  private rectOf(el: Element): { readonly left: number; readonly top: number; readonly width: number; readonly height: number; readonly right: number; readonly bottom: number } {
+    const r = el.getBoundingClientRect();
+    const f = this.fitNow;
+    if (f === undefined || pageUnscaled(f)) return r;
+    const left = (r.left - f.at.x) / f.k;
+    const top = (r.top - f.at.y) / f.k;
+    const width = r.width / f.k;
+    const height = r.height / f.k;
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+
+  /** A pointer's window point in layout px (Decision 15): a touch at (x, y) picks what one at (x / k, y / k) picks. */
+  private pointOf(e: { readonly clientX: number; readonly clientY: number }): { readonly x: number; readonly y: number } {
+    const f = this.fitNow;
+    if (f === undefined || pageUnscaled(f)) return { x: e.clientX, y: e.clientY };
+    return { x: (e.clientX - f.at.x) / f.k, y: (e.clientY - f.at.y) / f.k };
+  }
+
+  /** The call card art's drawn height in layout px; 0 with none. */
+  private artHeight(menu: HTMLElement): number {
+    const art = menu.querySelector<HTMLElement>(".play-card-art svg");
+    return art === null ? 0 : this.rectOf(art).height;
+  }
+
+  /**
+   * Decision 15, "One scale, applied once": under a floor the page root (body) is drawn at k from its
+   * top left and sized to the layout window, with --safe-* at env() / k and the layout window's size
+   * for styles.css's vw and vh sizes. A window that plays unscaled gets none of it (PH37), and a
+   * window that stops being scaled has every declaration taken off again.
+   */
+  private applyPageScale(fit: PageFit): void {
+    const body = (document as Partial<Document>).body;
+    if (body == null) return;
+    const scaled = !pageUnscaled(fit);
+    if (!scaled && this.pageStyled !== true) return;
+    this.pageStyled = scaled;
+    for (const [name, value] of Object.entries(pageStyle(fit))) body.style.setProperty(name, scaled ? value : "");
+    if (!scaled && body.getAttribute("style") === "") body.removeAttribute("style");
+  }
+
   private onResize(): void {
-    const insets = this.insetProbe === undefined ? undefined : readInsets(getComputedStyle(this.insetProbe));
+    const win = this.layoutWindow();
+    this.fitNow = win;
+    this.applyPageScale(win);
+    const insets = win.insets;
     const was = this.layoutModeNow;
     const viewWas = this.layoutNow as Layout | undefined;
-    this.layoutModeNow = layoutMode(window.innerWidth, window.innerHeight, insets);
-    const l = layoutFor(window.innerWidth, window.innerHeight, this.templates?.field);
+    // Everything from here runs on the layout window (Decision 15): the window itself unless it is drawn at a scale.
+    this.layoutModeNow = layoutMode(win.width, win.height, insets);
+    const l = layoutFor(win.width, win.height, this.templates?.field);
     // Stacked and short have their screens (phone layout spec, chunks 2 and 3). Stacked: one canvas
     // from the strip to the play bar at s = (width - side insets) / 55.3. Short: the field column on
     // the left at its full height, the side column on the right. Every window under the floors shows
     // the too-small screen.
-    this.phoneGeo = this.layoutModeNow === "stacked" ? stackedGeometry(window.innerWidth, window.innerHeight, insets ?? NO_INSETS, this.thisPlayH ?? PHONE.thisPlay) : null;
-    this.shortGeo = this.layoutModeNow === "short" ? shortGeometry(window.innerWidth, window.innerHeight, insets ?? NO_INSETS) : null;
+    this.phoneGeo = this.layoutModeNow === "stacked" ? stackedGeometry(win.width, win.height, insets, this.thisPlayH ?? PHONE.thisPlay) : null;
+    this.shortGeo = this.layoutModeNow === "short" ? shortGeometry(win.width, win.height, insets) : null;
     const style = this.templates?.field ?? { markYards: 1.4, markMinPx: 14 };
     this.layoutNow = this.phoneGeo !== null ? stackedLayout(this.phoneGeo, style) : this.shortGeo !== null ? shortLayout(this.shortGeo, style) : this.layoutModeNow === "desktop" ? l : { ...l, tooSmall: true };
     // html.layout-stacked carries the phone screens' shared parts (strip, tiles, sheets, the bug's
@@ -1372,7 +1461,8 @@ export class App {
     this.placeTopBar();
     this.root.small.hidden = !this.layoutNow.tooSmall;
     const words = this.root.small.querySelector("p");
-    if (words !== null) words.textContent = tooSmallText(this.layoutModeNow);
+    // Decision 15: the turn copy only when the window turned would play.
+    if (words !== null) words.textContent = tooSmallText(this.layoutModeNow, turnWouldPlay(win.window.width, win.window.height));
     // Turned between stacked and short (Decision 12, PH20): a held finger picks nothing, a snap or
     // return in flight cuts, "This play" is measured again for the new column, and a play keeps its
     // t with the camera at followCamera for the new view.
@@ -2108,7 +2198,7 @@ export class App {
       el.style.bottom = "auto";
     } else {
       el.style.top = "auto";
-      el.style.bottom = `${window.innerHeight - (top + maxHeight)}px`;
+      el.style.bottom = `${this.pageNow().height - (top + maxHeight)}px`;
     }
   }
 
@@ -2418,8 +2508,9 @@ export class App {
   /** Stacked: a tap on a mark opens his player card (the M key's touch path); a tap on empty field does nothing. */
   private onFieldTap(e: PointerEvent): void {
     if (!this.phone() || uiMode(this.game) !== "game" || e.button !== 0) return;
-    const rect = this.root.canvas.getBoundingClientRect();
-    const hit = markAt(this.phoneMarks(), e.clientX - rect.left, e.clientY - rect.top, this.layoutNow.markPx);
+    const rect = this.rectOf(this.root.canvas);
+    const p = this.pointOf(e);
+    const hit = markAt(this.phoneMarks(), p.x - rect.left, p.y - rect.top, this.layoutNow.markPx);
     if (hit === null) return;
     this.openMarkCard(hit.id);
     this.markCardHovered = false;
@@ -2438,7 +2529,8 @@ export class App {
     const from = this.swipeFrom;
     this.swipeFrom = null;
     if (from === null || !this.phone() || this.markCard === null) return;
-    const d = swipePage(from, { x: e.clientX, y: e.clientY }, window.innerWidth);
+    // The system's back-gesture zone is window px (32), so in layout px it is 32 / k.
+    const d = swipePage(from, this.pointOf(e), this.pageNow().width, PHONE.edgeSwipe / this.pageK());
     if (d !== 0) this.stepMarkCard(d);
   }
 
@@ -2678,7 +2770,7 @@ export class App {
     // the sheet is docked at its bottom.
     const sheetTop = (): number => {
       const hgt = sheet.offsetHeight;
-      return typeof hgt === "number" ? panel.getBoundingClientRect().bottom - hgt : sheet.getBoundingClientRect().top;
+      return typeof hgt === "number" ? this.rectOf(panel).bottom - hgt : this.rectOf(sheet).top;
     };
     if (tiles !== null) {
       const list = [...tiles.querySelectorAll<HTMLElement>(":scope > button[data-key]")];
@@ -2701,7 +2793,7 @@ export class App {
           label: label?.scrollWidth ?? 0,
           room: label?.clientWidth ?? 0,
           ...(personnel === null ? {} : { personnel: personnel.scrollWidth }),
-          ...(reason === null || !(lineH > 0) ? {} : { reasonLines: Math.round(reason.getBoundingClientRect().height / lineH) }),
+          ...(reason === null || !(lineH > 0) ? {} : { reasonLines: Math.round(this.rectOf(reason).height / lineH) }),
         };
       });
       tiles.classList.remove("measuring");
@@ -2710,15 +2802,15 @@ export class App {
       // Reach (R3; PH11 restated): a tile's top above the reach line drops the tiles to 44 px.
       if (geo !== null && ts <= PHONE.maxBoardText && list.length > 0) {
         if (last !== null) last.dataset["form"] = "hidden";
-        const sheetBox = sheet.getBoundingClientRect();
-        const top = sheetTop() + Math.min(...list.map((b) => b.getBoundingClientRect().top - sheetBox.top));
+        const sheetBox = this.rectOf(sheet);
+        const top = sheetTop() + Math.min(...list.map((b) => this.rectOf(b).top - sheetBox.top));
         tiles.classList.toggle("reach", top < reachLine(geo.height));
       }
     }
     const height = (form: string): number => {
       if (last === null) return 0;
       last.dataset["form"] = form;
-      return last.getBoundingClientRect().height;
+      return this.rectOf(last).height;
     };
     if (geo === null) this.fitShort(g, panel, sheet, tiles, last, height);
     else this.fitStacked(g, geo, panel, last, tracker, ts, sheetTop, height);
@@ -2735,7 +2827,7 @@ export class App {
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
     const heights = { full: height("full"), noWhy: height("noWhy"), first: height("first") };
     height("hidden");
-    const trackerHeight = tracker === null ? undefined : tracker.getBoundingClientRect().height;
+    const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
     const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, state2: this.callingState2(g), heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
     if (last !== null) last.dataset["form"] = fit.lastPlay;
     if (tracker !== null) tracker.hidden = !fit.tracker;
@@ -2764,7 +2856,7 @@ export class App {
       let n = 0;
       for (const p of last.querySelectorAll<HTMLElement>(".lp-result, .lp-why")) {
         const lh = parseFloat(getComputedStyle(p).lineHeight);
-        const ph = p.getBoundingClientRect().height;
+        const ph = this.rectOf(p).height;
         if (lh > 0 && ph > 0) n += Math.round(ph / lh);
       }
       return n;
@@ -2779,7 +2871,7 @@ export class App {
       sheet.classList.toggle("note-off", !note);
       tiles?.classList.toggle("reach", compact);
       panel.classList.add("short-measuring");
-      const hgt = sheet.getBoundingClientRect().height;
+      const hgt = this.rectOf(sheet).height;
       panel.classList.remove("short-measuring");
       return hgt;
     };
@@ -3006,7 +3098,7 @@ export class App {
       crumbStatus.textContent = part;
       // A status that doesn't fit the cell's held height (one no candidate covered) never paints over
       // the tiles or moves them: the breadcrumb stays, and the note line's role=status still reads it.
-      const fits = !over || crumbStatus.getBoundingClientRect().height <= cell.getBoundingClientRect().height + 0.5;
+      const fits = !over || this.rectOf(crumbStatus).height <= this.rectOf(cell).height + 0.5;
       if (!fits) crumbStatus.textContent = "";
       cell.classList.toggle("status-on", over && fits);
     }
@@ -3089,14 +3181,14 @@ export class App {
       lines.style.height = "auto";
       lines.classList.remove("at-100");
       this.thisPlayAt100 = false;
-      this.thisPlayH = Math.max(PHONE.thisPlay, Math.ceil(lines.getBoundingClientRect().height));
+      this.thisPlayH = Math.max(PHONE.thisPlay, Math.ceil(this.rectOf(lines).height));
       lines.style.height = `${this.thisPlayH}px`;
       return;
     }
     lines.style.height = "auto";
     const fit = thisPlayFit(geo, this.settings.textSize / 100, (capped) => {
       lines.classList.toggle("at-100", !capped);
-      return lines.getBoundingClientRect().height;
+      return this.rectOf(lines).height;
     });
     const h = Math.max(PHONE.thisPlay, Math.ceil(fit.height));
     lines.classList.toggle("at-100", fit.at100);
@@ -3327,7 +3419,7 @@ export class App {
       const rec = this.replayTl();
       this.endReplayDrag();
       // Phone only: a release within 8 px of a tick settles on its marker (a fingertip can't hit 2 px).
-      if (t !== null && rec !== null) this.replayAt(settleT(rec, bar.markers, t, bar.trackWidth()));
+      if (t !== null && rec !== null) this.replayAt(settleT(rec, bar.markers, t, bar.trackWidth() / this.pageK()));
     });
     tr.addEventListener("pointercancel", (e) => {
       if (this.replayDrag?.id === e.pointerId) this.endReplayDrag();
@@ -3358,7 +3450,7 @@ export class App {
     const sg = this.phoneGeo;
     const canvas = this.phoneCanvas();
     if (!this.stacked() || sg === null || canvas === null) return;
-    const measured = c.bar.el.getBoundingClientRect().height;
+    const measured = this.rectOf(c.bar.el).height;
     const panelH = measured > 0 ? measured : replayPanelEstimate(this.settings.textSize / 100, sg.insets.bottom);
     const win = { top: sg.stripBottom, bottom: Math.max(sg.stripBottom, sg.height - panelH) };
     this.replayWin = win;
@@ -3468,9 +3560,10 @@ export class App {
   private onFieldHover(e: MouseEvent): void {
     // A tap's compatibility mousemove is not a hover (Decision 6).
     if (!hoverAllowed(this.inputMode, this.lastPointer)) return;
-    const rect = this.root.canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const rect = this.rectOf(this.root.canvas);
+    const p = this.pointOf(e);
+    const x = p.x - rect.left;
+    const y = p.y - rect.top;
     const r = this.layoutNow.markPx / 2 + 4;
     const hit = this.animator.marks().find((m) => Math.hypot(m.x - x, m.y - y) <= r);
     if (hit === undefined) {
@@ -3696,7 +3789,7 @@ export class App {
     col.classList.remove("rows-44", "rows-over");
     if (rows === null) return;
     const pad = parseFloat(getComputedStyle(col).paddingTop) || 0;
-    const over = (): boolean => rows.getBoundingClientRect().top < col.getBoundingClientRect().top + pad - 0.5;
+    const over = (): boolean => this.rectOf(rows).top < this.rectOf(col).top + pad - 0.5;
     if (!over()) return;
     col.classList.add("rows-44");
     if (!over()) return;
@@ -3766,7 +3859,8 @@ export class App {
 
   /** The main menu's layout (booth spec Decisions 2 and 4) for this window and text size, at the band's last measured height. */
   private menuLayoutNow(): ReturnType<typeof menuLayout> {
-    return menuLayout({ windowWidth: window.innerWidth, windowHeight: window.innerHeight, textSize: this.settings.textSize, canvas2d: this.canvas2d, bandHeight: this.bandHeight ?? 0 });
+    const win = this.pageNow();
+    return menuLayout({ windowWidth: win.width, windowHeight: win.height, textSize: this.settings.textSize, canvas2d: this.canvas2d, bandHeight: this.bandHeight ?? 0 });
   }
 
   private menuFrame(): HTMLElement {
@@ -3845,7 +3939,7 @@ export class App {
     this.menuFieldWidth = null;
     const band = frame.querySelector<HTMLElement>(".menu-band");
     if (!this.splashScreen() || band === null) return;
-    this.bandHeight = Math.ceil(band.getBoundingClientRect().height);
+    this.bandHeight = Math.ceil(this.rectOf(band).height);
     const lay = this.menuLayoutNow();
     frame.classList.toggle("no-art", lay.fieldWidth === null);
     if (lay.fieldWidth === null) frame.querySelector<HTMLElement>(".menu-art-col")?.remove();
@@ -3870,7 +3964,7 @@ export class App {
     const peek = settled && this.hasSave ? (this.peek ?? null) : null;
     const scene = menuScene(peek);
     const human: Team = peek?.human ?? "away";
-    const key = JSON.stringify([width, this.settings.textSize, settled, window.devicePixelRatio, still, still || !settled ? [scene, human] : null]);
+    const key = JSON.stringify([width, this.settings.textSize, settled, window.devicePixelRatio, this.pageK(), still, still || !settled ? [scene, human] : null]);
     if (key === this.menuArtKey && (this.splashLoop.running || still || !settled)) {
       // A running loop takes the teams at its next boundary, never mid-play (Decision 12).
       if (this.splashLoop.running) this.splashLoop.setScene(scene, human);
@@ -3878,7 +3972,7 @@ export class App {
     }
     this.menuArtKey = key;
     const art = settled ? (call: SplashCall, s: number) => splashFrame(t, { offense: ui.personnel.offense[call.formation] ?? {}, defense: ui.personnel.packages[call.pkg] ?? {} }, s, call) : null;
-    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human);
+    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human, this.pageK());
   }
 
   /** The status line's text: working, the status (else the highlighted off row's reason), the storage warning. */
@@ -4074,7 +4168,7 @@ export class App {
       const from = slot(pf.data["from"]);
       const dot = to?.querySelector<HTMLElement>(".dot") ?? null;
       if (dot !== null && to !== undefined && from !== undefined) {
-        dot.style.setProperty("--poss-dx", `${Math.round(from.getBoundingClientRect().left - to.getBoundingClientRect().left)}px`);
+        dot.style.setProperty("--poss-dx", `${Math.round(this.rectOf(from).left - this.rectOf(to).left)}px`);
         resume(dot, "slide", pf.elapsed);
       }
     }
@@ -4274,7 +4368,7 @@ export class App {
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.
     const foot = box.querySelector<HTMLElement>(".panel-foot");
-    const clear = foot !== null && window.getComputedStyle(foot).position === "sticky" ? foot.getBoundingClientRect().height : 0;
+    const clear = foot !== null && window.getComputedStyle(foot).position === "sticky" ? this.rectOf(foot).height : 0;
     box.style.setProperty("--legend-clear", `${clear}px`);
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
@@ -4289,10 +4383,10 @@ export class App {
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     const el = roster !== null ? box.querySelector<HTMLElement>(".roster .sel") : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
-    const port = box.getBoundingClientRect();
+    const port = this.rectOf(box);
     const top = port.top + box.clientTop;
     const bottom = top + box.clientHeight - clear;
-    const r = el.getBoundingClientRect();
+    const r = this.rectOf(el);
     // Like block "nearest": up to its top when above, down to its bottom when below. One difference:
     // a row taller than the visible area lines up its top (native nearest would leave it alone).
     // Rounded outward, so a fractional box still ends fully clear; float noise moves nothing.
@@ -4305,8 +4399,8 @@ export class App {
     const hl = this.container().querySelector<HTMLElement>(".rows.travel > .row-hl:not([hidden])");
     const group = hl?.parentElement ?? null;
     if (hl === null || group === null || this.hlShown === null) return;
-    const a = hl.getBoundingClientRect();
-    const b = group.getBoundingClientRect();
+    const a = this.rectOf(hl);
+    const b = this.rectOf(group);
     if (a.height > 0) this.hlShown = { ...this.hlShown, top: a.top - b.top, height: a.height };
   }
 
@@ -4497,7 +4591,7 @@ export class App {
   /** The compact card only where the board then fits (else the full card alone, as before U1). */
   private compactCard(g: GameView): boolean {
     if (!this.callingState2(g) || this.animating || this.autoAdvancing) return false;
-    const win = { width: window.innerWidth, height: window.innerHeight };
+    const win = this.pageNow();
     const ts = this.settings.textSize / 100;
     return boardLayout(win, ts, Math.round(COMPACT_CARD_PX * ts), this.cardsRow ?? undefined) !== null;
   }
@@ -4515,7 +4609,7 @@ export class App {
     const was = this.boardShown;
     this.boardShown = null;
     this.boardView = null;
-    const win = { width: window.innerWidth, height: window.innerHeight };
+    const win = this.pageNow();
     const ts = this.settings.textSize / 100;
     const possible = boardLayout(win, ts, 0, { top: 0, legendTop: Number.MAX_SAFE_INTEGER });
     if (left === null || g === null || g.state === null || this.animating || this.autoAdvancing || panel.hidden || !panel.classList.contains("wide") || !this.canvas2d || possible === null || this.templates === null) {
@@ -4533,10 +4627,10 @@ export class App {
       this.hideScrub();
       return;
     }
-    const pr = panel.getBoundingClientRect();
-    let row = { top: plate.getBoundingClientRect().bottom + BOARD.rowGap, legendTop: pr.bottom - foot.getBoundingClientRect().height };
+    const pr = this.rectOf(panel);
+    let row = { top: this.rectOf(plate).bottom + BOARD.rowGap, legendTop: pr.bottom - this.rectOf(foot).height };
     this.cardsRow = row;
-    let lay = boardLayout(win, ts, report.getBoundingClientRect().height, row);
+    let lay = boardLayout(win, ts, this.rectOf(report).height, row);
     // The compact card was chosen from the last measurement; with no room after all, the full card comes back.
     if (lay === null && report.querySelector(".compact-card") !== null) {
       report.classList.remove("compact");
@@ -4557,12 +4651,12 @@ export class App {
     if (bar === null) {
       this.hideScrub();
       if (rec !== null) {
-        row = { top: row.top, legendTop: panel.getBoundingClientRect().bottom - foot.getBoundingClientRect().height };
+        row = { top: row.top, legendTop: this.rectOf(panel).bottom - this.rectOf(foot).height };
         this.cardsRow = row;
-        lay = boardLayout(win, ts, report.getBoundingClientRect().height, row) ?? lay;
+        lay = boardLayout(win, ts, this.rectOf(report).height, row) ?? lay;
       }
     } else lay = { ...lay, boardH: lay.boardH - cut };
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = (window.devicePixelRatio || 1) * this.pageK();
     if (this.board.width !== Math.round(lay.boardW * dpr) || this.board.height !== Math.round(lay.boardH * dpr)) {
       this.board.width = Math.round(lay.boardW * dpr);
       this.board.height = Math.round(lay.boardH * dpr);
@@ -4600,8 +4694,8 @@ export class App {
     const foot = panel.querySelector<HTMLElement>(".panel-foot");
     const g = this.game;
     if (menu === null || foot === null || g === null || g.menu === null || panel.hidden || this.top()?.id !== "game") return false;
-    const limit = (): number => panel.getBoundingClientRect().bottom - foot.getBoundingClientRect().height - BOARD.rowGap;
-    const over = (): number => menu.getBoundingClientRect().bottom - limit();
+    const limit = (): number => this.rectOf(panel).bottom - this.rectOf(foot).height - BOARD.rowGap;
+    const over = (): number => this.rectOf(menu).bottom - limit();
     const cards = [...menu.querySelectorAll<HTMLElement>(".play-card")];
     // Text rows that still run past: the tight spacing (smaller padding, gaps and row height).
     if (cards.length === 0) {
@@ -4610,12 +4704,12 @@ export class App {
     }
     // Rows by layout position (offsetTop), one per distinct card top.
     const rows = new Set(cards.map((c) => c.offsetTop)).size;
-    const art = menu.querySelector<HTMLElement>(".play-card-art svg")?.getBoundingClientRect().height ?? 0;
+    const art = this.artHeight(menu);
     const fit = callCardFit(over(), rows, art);
     if (fit === null) return false;
     if (fit !== "rows") {
       menu.style.setProperty("--card-art-max", `${fit}px`);
-      if (callCardFit(over(), rows, menu.querySelector<HTMLElement>(".play-card-art svg")?.getBoundingClientRect().height ?? 0) === null) return false;
+      if (callCardFit(over(), rows, this.artHeight(menu)) === null) return false;
     }
     if (this.textRowsFor === g.menu) return false;
     this.textRowsFor = g.menu;
@@ -4632,7 +4726,7 @@ export class App {
     if (lay === null || f === null || g === null || t === null || !this.board.isConnected) return;
     const c = this.board.getContext("2d");
     if (c === null) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = (window.devicePixelRatio || 1) * this.pageK();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lay.boardW, lay.boardH);
     // The last play's frame (at rest on the whistle or scrubbed) follows the ball as the live play did,
@@ -4913,9 +5007,10 @@ export class App {
     const v = this.boardView;
     const f = this.animator.shown();
     if (v === null || f === null) return;
-    const rect = this.board.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const rect = this.rectOf(this.board);
+    const p = this.pointOf(e);
+    const x = p.x - rect.left;
+    const y = p.y - rect.top;
     const hit = markPositions(v, f.tl, f.t).find((m) => Math.hypot(m.x - x, m.y - y) <= v.markPx / 2 + 4);
     if (hit === undefined) {
       // Only a card hovering opened closes when the mouse leaves the marks; one opened with M stays (N4).
@@ -4946,10 +5041,10 @@ export class App {
     // Stacked: placeOverlays places the card by its mark (Decision 10).
     if (!open || menu === null || this.root.panel.hidden || this.phone()) return;
     const foot = this.root.panel.querySelector<HTMLElement>(".panel-foot");
-    const pr = this.root.panel.getBoundingClientRect();
-    const legendTop = foot === null ? pr.bottom : pr.bottom - foot.getBoundingClientRect().height;
-    const r = menu.getBoundingClientRect();
-    const box = callingCardBox({ left: r.left, top: r.top, width: r.width }, legendTop, window.innerHeight);
+    const pr = this.rectOf(this.root.panel);
+    const legendTop = foot === null ? pr.bottom : pr.bottom - this.rectOf(foot).height;
+    const r = this.rectOf(menu);
+    const box = callingCardBox({ left: r.left, top: r.top, width: r.width }, legendTop, this.pageNow().height);
     this.position(this.root.markCard, box.left, box.width, box.top, box.maxHeight, "top");
   }
 

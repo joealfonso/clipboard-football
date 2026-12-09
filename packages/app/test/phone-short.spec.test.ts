@@ -478,15 +478,34 @@ describe("PH27: floors, the too-small screen and its new copy", () => {
     expect(tooSmallText("tooSmall")).toBe(TOO_SMALL_TEXT);
   });
 
+  // Amended 2026-12-08 (Decision 15; PH27 as amended): these six windows showed the too-small
+  // screen. They now play, laid out at the floor and drawn at k under 1. PH1 is unchanged: layoutMode
+  // on the window itself still says too small; the App runs it on the layout window.
   it.each([
-    [653, 300],
-    [640, 300],
-    [800, 229],
-    [600, 280],
-    [319, 480],
-    [320, 479],
-  ])("%ix%i shows the too-small screen with the new copy and no phone classes", (w, h) => {
+    [653, 300, "short", 653 / 654, 654, 300.46],
+    [640, 300, "short", 640 / 654, 654, 306.56],
+    [800, 229, "short", 229 / 230, 803.49, 230],
+    [600, 280, "short", 600 / 654, 654, 305.2],
+    [319, 480, "stacked", 319 / 320, 320, 481.5],
+    [320, 479, "stacked", 479 / 480, 320.67, 480],
+  ] as const)("%ix%i plays %s at k %s, laid out at %sx%s, with no too-small screen", (w, h, mode, k, lw, lh) => {
+    expect(layoutMode(w, h)).toBe("tooSmall");
     const r = appAt(w, h);
+    expect(r.app["layoutModeNow"]).toBe(mode);
+    expect(r.small.hidden).toBe(true);
+    const fit = r.app["fitNow"] as { k: number; width: number; height: number };
+    expect(fit.k).toBeCloseTo(k, 6);
+    expect(fit.width).toBeCloseTo(w / k, 6);
+    expect(fit.height).toBeCloseTo(h / k, 6);
+    expect(fit.width).toBeCloseTo(lw, 1);
+    expect(fit.height).toBeCloseTo(lh, 1);
+    expect(layoutMode(fit.width, fit.height)).toBe(mode);
+    expect(r.html.has("layout-stacked")).toBe(true);
+    expect(r.html.has("layout-short")).toBe(mode === "short");
+  });
+
+  it("a window under Decision 15's last floor shows the too-small screen with its copy and no phone classes (523x300: turned, it would play)", () => {
+    const r = appAt(523, 300);
     expect(r.app["layoutModeNow"]).toBe("tooSmall");
     expect(r.small.hidden).toBe(false);
     expect(r.small.querySelector("p")?.textContent).toBe(TOO_SMALL_TEXT);
@@ -506,9 +525,13 @@ describe("PH27: floors, the too-small screen and its new copy", () => {
     }
   });
 
-  it("one pixel under the scale floor (653 wide) is too small, 654 plays", () => {
+  // Amended 2026-12-08 (Decision 15, PH27): 653 wide was too small; it now plays short at k 653 / 654.
+  it("one pixel under the scale floor (653 wide) plays short drawn at k 653 / 654; 654 plays at k 1", () => {
     expect(appAt(654, 300).app["layoutModeNow"]).toBe("short");
-    expect(appAt(653, 300).app["layoutModeNow"]).toBe("tooSmall");
+    expect((appAt(654, 300).app["fitNow"] as { k: number }).k).toBe(1);
+    const r = appAt(653, 300);
+    expect(r.app["layoutModeNow"]).toBe("short");
+    expect((r.app["fitNow"] as { k: number }).k).toBeCloseTo(653 / 654, 6);
   });
 });
 

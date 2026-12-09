@@ -142,6 +142,111 @@ export function layoutMode(width: number, height: number, insets: Insets = NO_IN
   return shortScale(w, h) >= PHONE_MIN_S ? "short" : "tooSmall";
 }
 
+// ---------------------------------------------------------------- under the floors (Decision 15)
+
+/**
+ * docs/specs/m2-phone-layout.md, Decision 15: the smallest scale a window under a floor is drawn at
+ * (`FIT_SCALE_MIN`, designed; P5, Open question 10). Under it the too-small screen stays.
+ */
+export const FIT_SCALE_MIN = 0.8;
+/** Short mode's floor for the fit (Decision 15): Decision 4's 653.98 rounded up to 654, so the width term clears 5.75; 40 yards at 5.75 tall. */
+export const SHORT_FLOOR = { width: 654, height: 230 } as const;
+
+/**
+ * A window fitted to the layout (Decision 15): its mode, the scale k the page is drawn at, and the
+ * layout window and its insets (the window's divided by k). k is exactly 1, and the window and
+ * insets are the inputs themselves, wherever Decision 1 already plays or shows the too-small screen.
+ */
+export interface FitWindow {
+  readonly mode: LayoutMode;
+  readonly k: number;
+  readonly width: number;
+  readonly height: number;
+  readonly insets: Insets;
+}
+
+/**
+ * The usable window's orientation, decided once (upright: height at least width, a tie included, as
+ * Decision 1 has it), its floor (upright: stacked's; sideways: short's) and each side's share of it.
+ */
+function floorOf(width: number, height: number, insets: Insets): { readonly upright: boolean; readonly floor: { readonly width: number; readonly height: number }; readonly kw: number; readonly kh: number } {
+  const w = width - insets.left - insets.right;
+  const h = height - insets.top - insets.bottom;
+  const upright = h >= w;
+  const floor = upright ? STACKED_MIN : SHORT_FLOOR;
+  return { upright, floor, kw: w / floor.width, kh: h / floor.height };
+}
+
+/** The next float up from a positive side. */
+function stepUp(s: number): number {
+  return s + Math.max(Math.abs(s) * Number.EPSILON, Number.MIN_VALUE);
+}
+
+/**
+ * A layout side: `usable` (never under `floor`) plus its two insets, raised by float steps until the
+ * usable part as layoutMode takes it (side - a - b) is at least the floor, so rounding never drops a
+ * fitted window an ulp under its floor.
+ */
+function layoutSide(usable: number, floor: number, a: number, b: number): number {
+  let s = Math.max(usable, floor) + a + b;
+  while (s - a - b < floor) s = stepUp(s);
+  return s;
+}
+
+/**
+ * The window laid out at its floor and drawn at k (k at most the window's own floor scale): the side
+ * that binds lands on its floor, the other is its usable length over k, never past the bound side
+ * the orientation allows (a forced k can't turn a sideways window upright, or the reverse); insets
+ * are over k. The orientation is the usable window's, kept through rounding: a near-square window's
+ * sides can come out an ulp the wrong way round, so the side that keeps it grows by float steps
+ * (upright: the height; sideways: the width) until layoutMode reads the same orientation. Null if
+ * Decision 1 on that layout window still says too small (it can't, by the floors' arithmetic).
+ */
+function fitAt(width: number, height: number, insets: Insets, k: number): FitWindow | null {
+  const { upright, floor, kw, kh } = floorOf(width, height, insets);
+  const ins: Insets = { top: insets.top / k, right: insets.right / k, bottom: insets.bottom / k, left: insets.left / k };
+  const byWidth = kw <= kh;
+  const freeW = (width - insets.left - insets.right) / k;
+  const freeH = (height - insets.top - insets.bottom) / k;
+  const uw = byWidth ? floor.width : upright ? Math.min(freeW, floor.height) : freeW;
+  const uh = byWidth ? (upright ? freeH : Math.min(freeH, floor.width)) : floor.height;
+  let w = layoutSide(uw, floor.width, ins.left, ins.right);
+  let h = layoutSide(uh, floor.height, ins.top, ins.bottom);
+  if (upright) while (h - ins.top - ins.bottom < w - ins.left - ins.right) h = stepUp(h);
+  else while (!(h - ins.top - ins.bottom < w - ins.left - ins.right)) w = stepUp(w);
+  const mode = layoutMode(w, h, ins);
+  return mode === "tooSmall" ? null : { mode, k, width: w, height: h, insets: ins };
+}
+
+/**
+ * Decision 15 (PH35): where Decision 1 says too small, the usable window takes its orientation's
+ * floor (upright 320x480, sideways 654x230), k = min(usable width / floor width, usable height /
+ * floor height), and the layout window and insets are the inputs over k, in the mode Decision 1
+ * gives that layout window. Under FIT_SCALE_MIN, and wherever Decision 1 doesn't say too small, k is
+ * 1 and the window is the input.
+ */
+export function fitWindow(width: number, height: number, insets: Insets = NO_INSETS): FitWindow {
+  const mode = layoutMode(width, height, insets);
+  const same: FitWindow = { mode, k: 1, width, height, insets };
+  if (mode !== "tooSmall") return same;
+  const { kw, kh } = floorOf(width, height, insets);
+  const k = Math.min(kw, kh);
+  if (!(k >= FIT_SCALE_MIN)) return same;
+  return fitAt(width, height, insets, k) ?? same;
+}
+
+/**
+ * PH41's test hook (the `fitScale` query parameter): the page laid out at the floor and drawn at
+ * `k`, whatever the window, so a phone shows the game at the size a smaller one would. The side that
+ * binds is on its floor, the other fills the window as far as the window's orientation allows. k is
+ * cut to what the window holds; a window under FIT_SCALE_MIN of its floor gets fitWindow's answer.
+ */
+export function forcedFit(width: number, height: number, insets: Insets, k: number): FitWindow {
+  const { kw, kh } = floorOf(width, height, insets);
+  if (!(Math.min(kw, kh) >= FIT_SCALE_MIN) || !(k > 0)) return fitWindow(width, height, insets);
+  return fitAt(width, height, insets, Math.min(k, kw, kh)) ?? fitWindow(width, height, insets);
+}
+
 /** The play rail (DESIGN.md Play screen): width clamp(300, 340 * text scale, 420), gap and stage padding. */
 export const RAIL = { min: 300, base: 340, max: 420, gap: 24, pad: 24, inset: 16 } as const;
 

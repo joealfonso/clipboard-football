@@ -189,11 +189,14 @@ describe("PH1: layoutMode chooses by window size less the safe-area insets", () 
 
   // Chunk 2 (stacked game screens) changed this pin: stacked has its screens now. Chunk 3 (short game
   // screens) changed it again: short has its screens too, so only the windows under the floors show
-  // the too-small screen.
+  // the too-small screen. Decision 15 (2026-12-08; PH27, PH38, PH40) changed it again: the mode is
+  // run on the layout window (the window itself unless it is drawn at a scale), and the too-small
+  // words name turning only when the turned window would play.
   it("the App shows the too-small screen for every mode but desktop, stacked and short, with the mode's words", () => {
-    expect(appSource).toMatch(/this\.layoutModeNow = layoutMode\(window\.innerWidth, window\.innerHeight, insets\)/);
+    expect(appSource).toMatch(/const win = this\.layoutWindow\(\);\n\s*this\.fitNow = win;/);
+    expect(appSource).toMatch(/this\.layoutModeNow = layoutMode\(win\.width, win\.height, insets\)/);
     expect(appSource).toMatch(/this\.layoutNow = this\.phoneGeo !== null \? stackedLayout\(this\.phoneGeo, [^)]*\) : this\.shortGeo !== null \? shortLayout\(this\.shortGeo, [^)]*\) : this\.layoutModeNow === "desktop" \? l : \{ \.\.\.l, tooSmall: true \}/);
-    expect(appSource).toMatch(/words\.textContent = tooSmallText\(this\.layoutModeNow\)/);
+    expect(appSource).toMatch(/words\.textContent = tooSmallText\(this\.layoutModeNow, turnWouldPlay\(win\.window\.width, win\.window\.height\)\)/);
   });
 });
 

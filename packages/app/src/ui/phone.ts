@@ -495,10 +495,12 @@ export function phoneCardBox(mark: Span, o: { readonly windowHeight: number; rea
 /**
  * A sideways swipe on the player card pages it (Decision 10): -1 back, 1 on, 0 none. It must travel
  * at least a target's width (44 px) and more sideways than up or down, and one that starts within
- * 32 px of a screen edge belongs to the system's back gesture.
+ * 32 px of a screen edge belongs to the system's back gesture. `edge`: that zone in the points' px
+ * (under Decision 15's scale the points are layout px and the zone, measured in window px by the
+ * system, is PHONE.edgeSwipe / k).
  */
-export function swipePage(start: { readonly x: number; readonly y: number }, end: { readonly x: number; readonly y: number }, windowWidth: number): -1 | 0 | 1 {
-  if (start.x <= PHONE.edgeSwipe || start.x >= windowWidth - PHONE.edgeSwipe) return 0;
+export function swipePage(start: { readonly x: number; readonly y: number }, end: { readonly x: number; readonly y: number }, windowWidth: number, edge: number = PHONE.edgeSwipe): -1 | 0 | 1 {
+  if (start.x <= edge || start.x >= windowWidth - edge) return 0;
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   if (Math.abs(dx) < PHONE.target || Math.abs(dx) <= Math.abs(dy)) return 0;

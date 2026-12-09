@@ -131,6 +131,11 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  /* The layout window's size, for every vw and vh size below (phone layout spec, Decision 15): the
+     window itself, except under the floors, where the app sets them on body (the page root, drawn at
+     a scale) to the layout window, and sets --safe-* there to env() over the scale. */
+  --layout-w: 100vw;
+  --layout-h: 100vh;
   font-family: var(--font-ui);
   /* Inter's tailed l and seriffed I, so l, I and 1 read apart (cv05, cv08 in Inter 4.x; not yet
      confirmed in the shipped subset, docs/ASSETS.md). */
@@ -2056,14 +2061,14 @@ td.mono {
 /* Centered both ways; scrolls vertically when it doesn't fit (margin: auto keeps the top reachable). */
 .menu-frame {
   margin: auto;
-  width: min(var(--menu-frame-max), 100vw - 64px);
+  width: min(var(--menu-frame-max), var(--layout-w) - 64px);
   padding: var(--menu-frame-padding);
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 .menu-frame.narrow {
-  width: min(var(--menu-narrow-max), 100vw - 64px);
+  width: min(var(--menu-narrow-max), var(--layout-w) - 64px);
 }
 .menu-frame > * {
   flex: none;
@@ -2419,7 +2424,7 @@ td.mono {
 }
 /* Q2: the game log, one scrollable list, newest first. */
 .game-log {
-  max-height: 60vh;
+  max-height: calc(0.6 * var(--layout-h));
   overflow-y: auto;
   padding-right: 8px;
 }
