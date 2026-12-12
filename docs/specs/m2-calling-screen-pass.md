@@ -75,7 +75,7 @@ Assumptions that carry decisions:
   1. two-column layout;
   2. text scale 125% or less;
   3. the call column, `content - 24 - boardW`, is at least 400 px, so the rows and their reasons fit on one line (content at least 953 px; at 1024x600 the board takes 529 px and the call column 423);
-  4. `boardH >= 180` px (about 19 yards at 9.44: your lineup, the line, and the near half of their huddle).
+  4. `boardH >= 180` px (about 19 yards at 9.44: your lineup, the line, and the near half of their huddle). The minimum is 19 yards of field, stated in yards; 180 px is its desktop figure at 9.44 px per yard. Phones apply the same 19 yards at their own scale (docs/specs/m2-phone-layout.md, approved 2026-12-05).
 
   | Window (100% text) | Content | Board W / sB | Call column | Cards row, my estimate from styles.css | Board H, state 1 / state 2 |
   |---|---|---|---|---|---|

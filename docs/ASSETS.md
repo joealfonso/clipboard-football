@@ -7,7 +7,7 @@ AI use: write "none", or name the tool and say what it did.
 | asset | source | license | AI use | date | notes |
 |---|---|---|---|---|---|
 | `hud.sideGlyph` | Designed in-repo (DESIGN.md Marks, "Under the Lights"): the field's disc and X drawn as inline SVG by `sideGlyphSvg` in `packages/app/src/ui/marks.ts`, same geometry as `drawMark` in field.ts, team colors from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the drawing code from DESIGN.md; no generated image | 2026-11-27 | 24 px in the situation line, 14 px before each call in the calls line and the play rail. No shadow, no label. Waits on art-director ACCEPT (intake checklist 8). |
-| `scrub.button` glyph | Designed in-repo (DESIGN.md Layout, scrub bar): the play and pause glyphs drawn as inline SVG in `packages/app/src/ui/scrubbar.ts`, `chalk` (off: `chalkSoft`) from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the drawing code from the spec; no generated image | 2026-12-05 | In the 32 px scrub button under the calling-screen board. No shadow, no label. Waits on art-director ACCEPT (intake checklist 8). |
+| `scrub.button` glyph | Designed in-repo (DESIGN.md Layout, scrub bar): the play and pause glyphs drawn as inline SVG in `packages/app/src/ui/scrubbar.ts`, `chalk` (off: `chalkSoft`) from tokens.ts. No image file. | n/a (code and designed values, no third-party source) | Claude Code (engineer agent) wrote the drawing code from the spec; no generated image | 2026-12-05 | In the 32 px scrub button under the calling-screen board. No shadow, no label. Waits on art-director ACCEPT (intake checklist 8). Phone form (replay mode): 16 px glyph in a 44 px button, play and pause as in DESIGN.md Layout, Phones (to be made with chunk 4 of docs/specs/m2-phone-layout.md). |
 
 ## Planned slots (not built)
 
@@ -49,6 +49,16 @@ Elite pip and matchup slots (added 2026-12-05, art-director; DESIGN.md Marks and
 | `hud.matchupMeter` | The meter in each matchup row: side glyphs at both ends, a track, a team-color fill in thirds | not built (to be drawn in code from DESIGN.md Layout; no image file) | to log at intake | to log at intake | 2026-12-05 |
 
 The mockup image itself (docs/screens/2026-12-05-elite-pip-mockup.png) is a review screenshot, not a shipped asset.
+
+Phone slots (added 2026-12-05, art-director; DESIGN.md Layout, Phones and Art slots, docs/specs/m2-phone-layout.md; Joseph approved the spec on 2026-12-05). All to be made; nothing here is in the build. The play and pause glyphs of the phone replay panel are `scrub.button`'s, in its phone form; see that row in the table above (added with PR #4; its phone note added 2026-12-06, the spec's "Waits on PR #4", item 11).
+
+| slot | added because | source | license | AI use | date |
+|---|---|---|---|---|---|
+| `scrub.prevMarker` | Replay mode's "Previous marker" button: a filled triangle against a 2 px bar, 16 px, `chalk` on `color.surfaceRaised` in a 44 px button | to be made (code-drawn flat SVG from DESIGN.md Layout, Phones, Replay mode; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `scrub.stepBack` | Replay mode's "Step back" button (100 ms): an open chevron pointing left, stroked 2 px, round caps and joins, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `scrub.stepForward` | Replay mode's "Step forward" button (100 ms): an open chevron pointing right, stroked 2 px, round caps and joins, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `scrub.nextMarker` | Replay mode's "Next marker" button: a filled triangle against a 2 px bar, mirrored from `scrub.prevMarker`, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
+| `app.icon` | The installed app's icon set (web app manifest), part of the M2 phone gate (Joseph, 2026-12-05): flat, tokens only, no gradient, on `color.bg`, its subject inside Android's maskable safe zone, at least one maskable icon; no real league's mark. The subject is designed at intake | to be made (designed in-repo; an image file set, sizes per the manifest docs, to confirm at intake) | to log at intake | to log at intake | 2026-12-05 |
 
 Planned for intake (proposed 2026-11-14, art-director):
 

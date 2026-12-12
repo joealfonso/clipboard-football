@@ -12,6 +12,7 @@ import pytest
 from pipeline.caller.config import REPO
 from pipeline.game import actuals
 from pipeline.game import decisions as dec
+from pipeline.game import team_codes
 
 CFG = json.loads((REPO / "data/game/config.json").read_text())
 
@@ -117,6 +118,54 @@ def test_a_real_nickname_or_city_fails_the_check():
     assert collisions([{"place": "Harborview", "nickname": plural.title()}])
     assert collisions([{"place": city.title(), "nickname": "Lanterns"}])
     assert collisions([{"place": "Harborview", "nickname": plural.title()[:-1]}])
+
+
+CODES = REPO / "data/teams/codes.json"
+NAMES = REPO / "data/teams/names.json"
+
+
+def test_team_codes_are_three_designed_letters_one_per_team_and_unique():
+    # Phone layout spec, Decision 14: runs everywhere (CI too); it names no real mark.
+    codes = json.loads(CODES.read_text())["codes"]
+    nicknames = [t["nickname"] for t in json.loads(NAMES.read_text())["teams"]]
+    assert team_codes.check_file(CODES, NAMES, None) == []
+    assert sorted(codes) == sorted(nicknames)
+    assert len(codes) == len(set(codes.values()))
+    # Malformed, shared and missing codes, and a code for a team that isn't there, each fail.
+    assert team_codes.form_problems({"Lanterns": "La"}, ["Lanterns"])
+    assert team_codes.form_problems({"Lanterns": "lan"}, ["Lanterns"])
+    assert team_codes.form_problems({"Lanterns": "LAN", "Lynx": "LAN"}, ["Lanterns", "Lynx"])
+    assert team_codes.form_problems({"Lanterns": "LAN"}, ["Lanterns", "Lynx"])
+    assert team_codes.form_problems({"Lanterns": "LAN", "Lynx": "LYN"}, ["Lanterns"])
+
+
+def test_the_codes_file_check_fails_on_a_missing_or_shared_code(tmp_path):
+    data = json.loads(CODES.read_text())
+    first, second = list(data["codes"])[:2]
+    missing = json.loads(CODES.read_text())
+    del missing["codes"][first]
+    (tmp_path / "missing.json").write_text(json.dumps(missing))
+    assert team_codes.check_file(tmp_path / "missing.json", NAMES, None)
+    shared = json.loads(CODES.read_text())
+    shared["codes"][second] = shared["codes"][first]
+    (tmp_path / "shared.json").write_text(json.dumps(shared))
+    assert team_codes.check_file(tmp_path / "shared.json", NAMES, None)
+
+
+def test_team_codes_are_not_real_nfl_abbreviations(tmp_path):
+    # The real abbreviations are local only (real_names.ABBREVIATIONS); CI skips this test. A local
+    # list without ABBREVIATIONS fails it, so the code check can't be skipped by accident.
+    real_names = pytest.importorskip("pipeline.game.real_names")
+    assert hasattr(real_names, "ABBREVIATIONS"), "pipeline/game/real_names.py needs ABBREVIATIONS (real NFL team abbreviations)"
+    assert team_codes.check_file(CODES, NAMES, real_names.ABBREVIATIONS) == []
+    # A real abbreviation, read from the local list itself, fails the check, in any case.
+    real = sorted(a for a in real_names.ABBREVIATIONS if len(a) == 3)[0]
+    assert team_codes.real_collisions({"Lanterns": real.upper()}, real_names.ABBREVIATIONS)
+    assert team_codes.real_collisions({"Lanterns": real.lower()}, real_names.ABBREVIATIONS)
+    codes = json.loads(CODES.read_text())
+    codes["codes"]["Lanterns"] = real.upper()
+    (tmp_path / "codes.json").write_text(json.dumps(codes))
+    assert team_codes.check_file(tmp_path / "codes.json", NAMES, real_names.ABBREVIATIONS)
 
 
 def test_kickoff_fouls_count_only_as_the_designed_kickoff_fouls():

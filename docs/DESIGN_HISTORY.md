@@ -2,9 +2,269 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-07, art-director: the stacked board's camera at the return (spec R15)
+
+Source: the engineer's chunk 4 measurement, passed on by the lead. At 390x660 the stacked board shows 25.8 yards. Of seed 1's 134 plays that keep possession and don't score, 4 (a 24-yard pass, a 25-yard run, two deep incompletions) end the return with the line of scrimmage off the board, because the whistle frame's camera follows the ball, as this file asks. The spec's PH7 asked for the line on every frame of both transitions. The full ruling is in docs/specs/m2-phone-layout.md, "Chunk 3 rulings" R15. Nothing here adds a color, font, radius, shadow, motion token or gradient, and no camera rule changes: the build already does what the ruling asks. Joseph has not seen this change.
+
+### What changed and why
+
+1. **Layout, Phones, The snap and the return, stacked.** The return's camera is named: it eases to the camera of the board's resting frame, which on the whistle frame is the follow camera. A sentence says what each transition keeps in view: the snap the line of scrimmage, the return the ball, and the line too whenever both ends of the return show it.
+   - Why: "the board camera" could be read as the lineup camera (`boardCamera`), which would cut the ball off the board at rest on every gain longer than about 18 yards at 390x660. At the whistle the eye is on the ball, and the whistle frame's job is the play's end. No camera holds both the ball and the line once the ball ends more than the board's view past the line, and the play's own camera drops the line on a long enough play on every phone, so the old PH7 clause could never hold in general.
+   - Cost: after a long play the board at rest doesn't show the line the play left; after a deep incompletion the next play's line is off it until a hold. Added to Still open, Phones, as a playtest item.
+2. **Layout, Phones, Replay mode.** Done returns "with the exact resting frame and its camera (the whistle frame's follow camera, or the board's own camera on a lineup)", for the same reason.
+3. **Still open, Phones.** New item: the stacked board after a long play.
+
+Replaced in DESIGN.md, word for word:
+
+- Layout, Phones, The snap and the return, stacked: "the field shrinks back to the board's height over `dur.snap` while the camera eases to the board camera;"
+- Layout, Phones, Replay mode: "Done and system back return to the calling screen, not to the Last play sheet, with the exact resting frame and the board camera, by the snap's return motion;"
+
+### Follow-up the same day: the respotted ball and the stacked deepest-mark limit (spec R16)
+
+Source: test-writer's tests of R15, passed on by the lead. (1) On an incompletion the timeline draws the ball where it fell until the whistle, then jumps it to the spot (the line of scrimmage). The follow camera stops folding at `liveEnd`, so on seed 1 plays 24 and 92 at 390x660 (falls 33.1 and 33.6 yards past the line) the board at rest showed where the ball fell and drew the ball off the bottom. (2) At 320x480, seed 1 play 10, the stacked board's deepest-mark move put the line of scrimmage about 9 px below the board's bottom on the calling frame itself.
+
+1. **Camera.** New bullet: "the ball" is the ball as drawn, and a respot after the whistle counts. If the spot would leave the view, the camera pans to it over `dur.snap` `ease.standard` from the jump, in the play's own time.
+   - Why: this file's rule is that the camera follows the ball so the ball is always on the board, and a reader sees only the drawn ball. Resting the board on the frame before the jump would draw the ball where it no longer is. Dropping the jump would lose the picture of an incompletion's ball going back to the line. A cut moves the whole picture in one frame.
+   - The same on desktop: it is the same camera code, and the desktop board and play screen had the same case. On every play with no respot out of view, nothing changes.
+   - Cost: after a deep incompletion, where the pass fell may be off the top of the board at rest. It replaces R15's cost: the next play's line is now on the board.
+2. **Layout, Calling screen, scrub bar.** The whistle frame bullet says the ball is the ball as drawn.
+3. **Layout, Phones, The field on a phone.** Stacked: the deepest-mark move stops where the line of scrimmage would come within 1 yard of the board's edge or its down tag would leave the board.
+   - Why: every depth on the board reads from the line, and a line on the board's hairline edge reads as the border. The deepest man is one player.
+   - Desktop not changed, because the phone spec's Decision 1 keeps desktop as built and the limit would change desktop frames Joseph has played (kicks you receive). It is a new Still open item.
+4. **Still open, Phones.** The R15 item is amended, and two items are added: the stacked deepest-mark cost, and the desktop question.
+
+Replaced in DESIGN.md, word for word:
+
+- Layout, Phones, The field on a phone: "Board camera: as on desktop in stacked mode; in short mode, the play's camera at the set (Short)."
+- Still open, Phones, the R15 item: "and after a deep incompletion the line the next play starts from stays off until a hold. The phone playtest notes whether that reads wrong;"
+
+Added to, not replaced: Camera, and Layout, Calling screen, scrub bar (the whistle frame bullet).
+
+Spec-only the same day (no DESIGN.md change): Decision 12, PH22 and the States row for the page discarded in the background now follow Joseph's 2026-12-07 approval to store the last play's replay inputs in the save (docs/DECISIONS.md).
+
+## 2026-12-06, Joseph: replay lives on the Last play sheet
+
+Source: docs/specs/m2-phone-layout.md, "Open question 9: getting into replay when the Last play line is hidden" (written as Open question 5 and renamed 9, because the spec's questions 1 to 8 were already taken). The phone's only touch way into replay mode was a "Replay" button on the Last play line's label row, and the line is a fit step: it hides at stacked step 4 and in short mode on most phones, where the strip has no width for a third button (R8). The designer put three options to him: A, a Replay row on the Last play sheet plus the line's button; B, the row only; C, a Replay button on the call sheet's label line. The designer recommended B. Joseph decided on 2026-12-06:
+
+1. B. Replay lives only on the Last play sheet, as a row after Game log: Copy details, Game log, Replay, Back. The R key opens it. The Last play line loses its Replay button on phones, in stacked and short, so its label row goes back to the label alone.
+2. Done in replay mode returns to the calling screen.
+3. With no replay record (for example a resumed game whose event can't rebuild it) the row is off with the reason "No replay for this play." Under reduced motion the row works and replay mode shows stills.
+
+Applied by art-director the same day. Nothing here adds a color, font, radius, shadow, motion token or gradient, and no calling screen gains a choice; the Last play sheet goes from 3 choices to 4.
+
+### What changed and why
+
+1. **Layout, Phones, Last play line.** The label row is the label alone; the sheet's rows are Copy details, Game log, Replay, Back; the Replay row's key chip, off reason and reduced-motion state are stated.
+   - Why: the 44 px button made the line's label row about 28 px taller on every form (by estimate), so the line and the why, whose only place on a phone screen it is, hid sooner on the first screen of a call; and the button went away with the line. The sheet reaches the last play at every size and fit step, so one path, two taps, the same everywhere.
+   - Cost: a second tap on a feature used on the odd big play, and nothing on the calling screen says replay exists. The phone playtest asks whether he found it.
+2. **Layout, Phones, Replay mode.** Entered by the sheet's Replay row or R; the sheet leaves in one frame; Done returns to the calling screen, not the sheet, with focus on the Last play line or the strip's Last play button.
+3. **Layout, Phones, Overlays on a phone.** The short sheet's rows column holds four rows: 48 px with 6 px gaps, or 44 px with 4 px gaps when that doesn't fit, Back never scrolled out of reach.
+4. **Still open.** The item "Replay by touch when the Last play line is hidden" is closed by the decision and replaced by its checks: the playtest question, chunk 4's measurement of the line's forms, and the four short rows at 800x280.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- Layout, Phones, Last play line: "`type.label` "Last play" with a "Replay" text button (44 px target) at the right end of that line;" and "The text block is one target that opens the Last play sheet: the full Last play card, the drive tracker and drive line, the Details groups, then the rows Copy details, Game log, Back."
+- Layout, Phones, Replay mode: "The phone has no scrub bar: the "Replay" button on the Last play line, or R on a keyboard, opens replay mode." and "Done and system back return to the calling screen with the exact resting frame and the board camera, by the snap's return motion."
+- Still open, Phones: "Replay by touch when the Last play line is hidden (stacked step 4, short mode on most phones): the line's Replay button is the phone's only way into replay mode. Lead and designer, before chunk 4 builds (docs/specs/m2-phone-layout.md, "Chunk 3 rulings" R10)."
+
+Added to, not replaced: Layout, Phones, Overlays on a phone (the four short rows), and the Status line.
+
+## 2026-12-06, art-director: phone chunk 3 build rulings
+
+Source: the engineer's headless Chrome runs of chunk 3 of docs/specs/m2-phone-layout.md (short, the sideways game screens), with screenshots at five sideways sizes, passed on by the lead with four questions. The full rulings, with figures, are in the spec's "Chunk 3 rulings", R8 to R11. Nothing here adds a color, font, radius, shadow, motion token or gradient, and no screen gains a choice. Joseph has not seen these changes.
+
+### What changed and why
+
+1. **Situation strip, fit steps 4 and 5 (spec R8).** Step 4: the strip's side padding drops to 8 px plus the insets. Step 5: everything in the strip drops to 100% text, the bug's step 7. The bullet also says the strip at 150% and 200% is the 125% strip, and that Menu is never the thing that gives.
+   - Why: at 125% text, with both buttons, the strip measured 365 px after step 3, 45 px over a 320 strip and about 5 over 360, and Menu was cut. Short mode hits this at every phone size, because the side column is 320 to 420 px. My 2026-12-06 estimate (about 280 of 296) held only at 100%.
+   - Padding goes first because nothing gets smaller. Text at 100% goes second because the strip is the bug's band and that is the bug's own step. A shorter word or a glyph was not taken: a cut word is gibberish, and a glyph would be a new asset for a meaning a word already carries.
+2. **Overlays on a phone: the short Last play sheet (spec R9).** In short mode it spans the full usable width under the bug's band, content on the left in the field column's width, rows on the right in the side column's place, pinned at the bottom.
+   - Why: over the side column it measured 320 by 304 px, and its title and three pinned rows left the card about one line, with 1012 px of content to scroll. The card is the sheet's job.
+   - It covers the field, which an overlay may do and the stacked sheet already does. "The field never hides in short mode" is a rule about the fit steps, not about an overlay you open and close.
+3. **Short: the Last play line's forms (spec R10).** The engineer's reading of "one or two lines" is now written down: the largest form that fits two lines of text under the label, the first sentence in state 2, a long first sentence shown whole. One correction: the smaller forms are fit steps, so the line steps down before it becomes the strip's button, as stacked steps 2 and 3 do.
+   - Why: on a phone the line is the only place on screen for the result and the why.
+4. **The snap's fade (spec R11).** Stacked: the play bar and the "This play" lines fade in together over `dur.screen` `ease.out` from the snap's first frame, with no rise, and take presses from that frame. Short: the same, named instead of "the side column fades in".
+   - Why: the spec's snap text already asked stacked for the fade, and chunk 2 missed it. The fade starts at once, not after the field's motion as desktop's rail does, because the bar is a control and a control must be seen from the first frame it takes a press. No rise, because the bar comes in under the thumb that just called.
+5. **Still open.** The strip item carries the measurement. New items: the short Last play sheet's form on screenshots (and whether chunk 5's sheets want it), and replay by touch when the Last play line is hidden, for the lead and designer before chunk 4.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- Layout, Phones, Situation strip: "the down drops to display 700 22 px, the spot's size. The down, the spot and both buttons are never hidden or cut; if a strip still overflows, report the width to art-director."
+- Layout, Phones, The snap and the return, stacked: "The play bar and the "This play" lines fade in over `dur.screen`; the strip's down line doesn't move."
+- Layout, Phones, Short: "At the snap the field doesn't move; the side column swaps in one frame and fades in."
+- Still open, Phones: "The strip at 320 with Menu and the Last play button: by my estimate its third fit step leaves the realistic worst cases at about 280 px of 296. To measure."
+
+Added to, not replaced: Layout, Phones, Overlays on a phone (the short Last play sheet).
+
+### Follow-up the same day: the short camera at the snap (spec R12)
+
+Source: code review of chunk 3, passed on by the lead. The build kept the short field's window fixed at the snap but tweened the camera from the board's camera to the play's; the two differ only when the board's deepest-mark move engages.
+
+1. **Short: the board's camera is the play's camera at the set** (the line of scrimmage 70% down, no deepest-mark move). Layout, Phones, The field on a phone and Short now say so, and Still open, Phones gains the cost as a playtest item.
+   - Why: Decision 2 and the Short rule say the field stays put at the snap, and a camera move shifts the whole picture, so it is not one of the content's own transitions; a cut is worse. In short the board is the play's own window at the play's scale, so the board takes the play's camera rather than the play taking the board's. The play's camera is Decision 4's ("unchanged", Final) and the Camera section's, and the deepest-mark move would push the kick spot toward or past the bottom edge on a kick you receive, against PH7.
+   - Cost: a punter about 15 yards deep is cut or off the board at 40 to 50 yards of view, and deep returners on kicks you receive are off the top (by estimate). The phone playtest notes whether Joseph misses them.
+   - Stacked keeps the desktop board camera; its snap already moves the camera with the field's edges.
+
+Moved from DESIGN.md, word for word:
+
+- Layout, Phones, The field on a phone: "Board camera as on desktop."
+- Layout, Phones, Short: "At the snap the field doesn't move; the side column swaps in one frame,"
+
+Spec-only corrections the same day, from test-writer (no DESIGN.md change): the short 844x390 example's side column is 320, not about 336 (42% of 750 is 315, under the clamp's floor), and PH19 now states the requirement (each safe-area inset counted once, nothing placed inside one) instead of a CSS mechanism.
+
+### Follow-up the same day: the status in the short breadcrumb's place (spec R13)
+
+Source: code review of chunk 3, passed on by the lead. To keep tiles still under a finger (PH10), the build held the short breadcrumb cell at the height of the tallest joined status ("Working...", a press's status and the storage warning together): three lines, 63 px at a 320 column, moving the first tile from 137 to 184 px at 656x300. The engineer's cheaper option was to leave the failed-save warning out of the held height.
+
+1. **Short: the status in the breadcrumb's place shows one part at a time**, by priority: "Working...", then the last press's status (else, by keyboard, the off row's reason), then the storage warning as the resting status. The place holds the tallest single part, the storage warning always counted. Layout, Phones, Short gains the rule; nothing was replaced.
+   - Why: about 42 px by estimate instead of 63, and the failed-save warning still always reaches a sighted player. Leaving it out would let a game go unsaved with nothing on screen; the side column has no other place for it (the strip has no width, the Last play line is the why's only place, text over the field would be a new element on the board).
+   - Cost: while the game can't save, the warning hides the menu's path in short mode. Accepted; the tiles still say which menu it is.
+   - Noted for the lead, not ruled: stacked's note line shows the joined status, and a set storage warning there blanks every hold note. (Ruled the same day, R14 below.)
+
+### Follow-up the same day: the stacked note line, one text at a time (spec R14)
+
+Source: the lead, after R13, asked for the stacked note line to get the same treatment. The storage warning lasts until a save succeeds, and as a status it outranked every held tile's note and the help, so in a game that couldn't save no hold note showed again.
+
+1. **Call sheet, phone form: the note line shows one text at a time**, the first that applies: "Working...", the last press's status (else, by keyboard, the off row's reason), the held tile's note or blank while a finger is down, the storage warning at rest, then the one-time help. Status parts are never joined on the line; `role=status` still carries them all. The held height is the tallest single text, the storage warning always counted.
+   - Why: a hold is the player's own act under the finger, so it outranks the lasting warning, and the warning never shows under a hold, where it would read as that tile's note. At rest the warning outranks the help, because a player who never holds would otherwise never see it, and an unsaved game costs more than a missed gesture tip.
+   - Cost: in a game that can't save, the help waits until the warning clears or the player's first hold; on a menu whose texts were all one line, the line may gain one line (about 21 px at 320 wide, by estimate) for the warning.
+
+Replaced in DESIGN.md, Layout, Phones, Call sheet, word for word: "the status text if any, else the held tile's note, else the one-time help ("Hold a row to see it on the field. Lift to call it, slide off to cancel."), shown until the first hold preview and never again. The note line's height is set when the menu opens, to the tallest text it can show on that menu at the sheet's width, and never changes while the menu is up."
+
+## 2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action
+
+Source: PR #4 (the play scrubber) merged into m2/playable, and the lead merged that into m2/phone-layout (2ba8567). The merge kept both branches' DESIGN.md text without rewriting rules. The lead also asked for two rulings for chunks 3 and 4 of docs/specs/m2-phone-layout.md. The full rulings are in the spec's "Chunk 3 rulings (2026-12-06)", R6 and R7. Nothing here adds a color, font, radius, shadow, motion token or gradient. Joseph has not seen these changes.
+
+### What changed and why
+
+1. **"Waits on PR #4", items 1 to 11, applied.** The phone spec's list from 2026-12-05 is done, and the spec marks it done.
+   - Principle 9 takes the approved replay sentence: the replay plays once, from the playhead (the set when it rests at the whistle), never loops, shows no moments, and any input that changes the screen stops it.
+   - The misfire guard's sentence now names "input never waits" in words. "One exception to the last" stopped pointing at it once the replay sentences sat between them.
+   - The board's height runs to 8 px above the scrub bar when it shows, else 12 px above the matchup strip.
+   - `scrub.button` and `scrub.track` gain their phone forms, and replay mode points at them.
+   - The legend reads in the listed order: scrub keys, the pip entry, then the touch-mode sentence.
+   - Motion's replay bullet says phones replay in replay mode.
+   - The art slots are on one line.
+   - The board, bar and strip item in Still open now waits on the strip's build, since PR #4 is in.
+   - docs/ASSETS.md: the `scrub.button` row gains its phone form note.
+   - Already done by the merge: the scrub bar's bullet sits between the board and the strip, and the stale "arrive with PR #4" art-slot note is gone.
+2. **The scrub track's `touch-action` (spec R7).** It is `pinch-zoom` on the track in both forms, never `none`. The Gestures bullet now states the rule for any control that takes a one-finger drag.
+   - Why: the spec's item 5 asked for `none` on the phone track. PH18's test forbids `none` in any rule, because pinch zoom of the page must stay (WCAG 1.4.4). `pinch-zoom` already gives a drag the one finger it needs, as the merged desktop track and chunk 2's call tiles show. `none` would only add the loss of a pinch.
+   - PH18 now says this in words, as its test already did.
+3. **The matchup strip on phones (spec R6).** This was open since 2026-12-05, and is now placed.
+   - Its rows always take the rail's wrapped form, at a fixed height.
+   - Stacked: it is fit step 1b, after the tracker line and before the why leaves the Last play line. Short: it is the side column's first fit step.
+   - Without the board, it gets the board's space after the Last play line, and only if it fits whole.
+   - In touch mode with no finger down, it shows "Hold a formation or play to see the matchup." and holds its space. A held tile's matchup shows on the next frame.
+   - Why: the why is the engine's own account of the last play and has no other place on a phone screen. The strip is the tallest block above the sheet, about 140 px by my estimate against a 134 px board minimum at 390. In touch mode it has something to show only under a finger.
+   - Why not show row 1's matchup at rest: touch mode draws no resting highlight, so it would describe a row nothing points at.
+   - Chunk 2 built no strip (it isn't built on any branch). With the strip hidden, every phone layout is exactly chunk 2's.
+   - Cost, by my estimate: at 390x660 it never shows beside the board. The phone playtest notes whether Joseph misses it.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- Status: "The parts of the phone replay mode that build on the play scrubber's text wait on PR #4 (the spec's "Waits on PR #4")."
+- Principles, 9: "Nothing loops on a game screen, nothing moves while you read a menu except a replay of the last play that you start yourself, which stops at the whistle, every moment can be skipped and has a still version, and input never waits. One exception to the last: on a phone, ..."
+- Layout, Calling screen, board: "Height: what is left down to 12 px above the matchup strip."
+- Layout, Calling screen, legend: "In touch mode its key hints hide; the pip entry below stays, because it is a key to a glyph, not a key hint." (It sat before the pip entry; it now follows it.)
+- Layout, Phones, Matchup strip: "Where it falls in the stacked fit steps, and what it shows in touch mode with no finger down, are Still open."
+- Layout, Phones, Replay mode: "The track, the playhead and the play or pause button take their look from `scrub.track` and `scrub.button`, which arrive with PR #4 (docs/specs/m2-phone-layout.md, "Waits on PR #4")."
+- Art slots: "- `calling.board`, `scrub.button`, `scrub.track`" and "- `scrub.prevMarker`, `scrub.stepBack`, `scrub.stepForward`, `scrub.nextMarker` (phone replay mode's glyphs)", as two lines.
+- Still open, Phones: "The matchup strip on phones: where it falls in the stacked fit steps (by my estimate, at 390x660 the strip's 98 px and a 19-yard board can't both fit in state 1 without hiding the Last play line), and what it shows in touch mode with no finger down. It must yield before the board does, because the field never leaves. Designer, before chunk 2 builds."
+- Still open, Code checks: "The board, the scrub bar and the matchup strip together on the first screen of a call (AC 19 with PR #4 merged)."
+
+Added to, not replaced: the status paragraph, `scrub.button` and `scrub.track` (phone forms, `touch-action`), Motion's replay bullet, Layout, Phones (Gestures).
+
+## 2026-12-06, art-director: phone chunk 2 build rulings
+
+Source: the engineer's headless Chrome measurements of chunk 2 of docs/specs/m2-phone-layout.md (the stacked game screens), passed on by the lead. They showed four failures and seven places where the spec left the engineer to guess. The full rulings, with figures, are in the spec's new section "Chunk 2 build rulings (2026-12-06)". Joseph's bar for this work is that the game must thrive on any phone, 320 px wide included. He has not seen these rulings. Nothing here adds a color, font, radius, shadow, motion token or gradient. Every size used is already on the type scale or the spacing rules.
+
+### What changed and why
+
+1. **HUD, Score bug: phone fit steps 13 to 15.** Step 13 moves the period under the clock. Step 14 sets 6 px cell padding and 8 by 4 px timeout bars. Step 15 sets the score at display 28. The overflow report now runs after step 15, and the worst case includes the widest period word. (Step 15 was dropped later the same day; see "Follow-up the same day" below.)
+   - Why: at 320 the bug measured 352 px after step 12, against 304. DESIGN.md's rule says to report the overflow to art-director, and this is the answer.
+   - The order runs from no loss, to quiet chrome, to the loudest fact last. Joseph's steps 10 to 12 keep their order; the new ones only append.
+2. **Layout, Phones, Situation strip.** Menu is pinned at the right end. The Last play button shows only while the Last play line is hidden. Everything in the strip caps at 125%. The strip gets its own fit order: the side words go, then the side glyph, then the down drops to 22 px.
+   - Why: at 320 the Last play button pushed Menu off the screen. The down and distance is a fact and stays as loud as the strip allows. The side glyph says what the board and the breadcrumb already say.
+3. **Layout, Phones, Situation strip: the quarter-end line score.** On phones it takes the tracker's line until the next snap. When the line doesn't fit, it heads the Last play sheet instead.
+   - Why: the desktop puts it in the situation line, and the phone had no place for it.
+4. **Layout, Phones, Call tiles.** Formation, package and off tiles take the play card's two-part form, with a bottom line in `type.small` that turns `chalk` when the tile is held. Pairing is judged on each line separately. A line is as tall as its tallest tile. When a tile sits above the reach line, tiles compact to 44 px with 4 px gaps, short mode's existing step.
+   - Why: off reasons and personnel lines sat on the label's line, so each of those tiles took a full line. At 390x660 the Play type tiles then rose above PH11's reach limit (280 px against 297), and the board fell to fit step 4.
+5. **Layout, Phones, Call sheet.** When the held tile has no description, the note line stays blank at its fixed height. A held off tile shows its description, not its reason again.
+6. **Layout, Phones, Stacked play screen.** The "This play" lines wrap with a hanging indent, take their measured height at the snap, and cap at 125%. They drop to 100% before the field would go under 40 yards. The play bar's padding is stated: 12 px plus the side insets.
+   - Why: the lines were clipped after two lines, and DESIGN.md never cuts words.
+7. **Layout, Phones, Stacked play screen: the misfire guard.** The guard's window is stated. It runs from the switch until `touch.rowGuardMs` after the sheet starts to fade in.
+   - Why: during the return the tiles are not yet visible, and they must not take a press.
+8. **Layout, Phones, Overlays: the player card.** Never covering the mark wins over the 240 px minimum. When neither side has 240 px, the card takes the taller side, with the top side measured from under the bug, and its body scrolls between a pinned header and a pinned footer.
+   - Why: at 320x480, a mark in the middle of the field leaves about 167 px on each side, so the two rules can't both hold.
+9. **Still open.** The bug item now carries the measured width. New items: the strip at 320 (to measure), the restated PH11 (Joseph confirmed it on 2026-12-06), and the 390x660 first screen running at fit step 3 or 4 (P4 decides).
+
+In the spec, PH10, PH11, PH24, PH25 and fit step 5 are amended, and PH11 is restated. PH11 now reads: the bottom 55%, or within 363 px of the bottom, whichever reaches higher. Why: a thumb reaches a distance, not a share of the screen. At 480 px tall, seven choices of 44 px or more plus a note line can't fit in the bottom 55%. From 660 px tall and up, the figures are unchanged. Joseph confirmed this restatement on 2026-12-06: thumb reach is a fixed distance from the bottom, not a share of the screen.
+
+### Moved from DESIGN.md on 2026-12-06, word for word
+
+- HUD, Score bug: "If the bar still overflows after step 9 at 800 px wide with the longest nickname at 125% text, or after step 12 at 320 px wide with the widest codes, two-digit scores and the possession glyph, report the width to art-director rather than add a step."
+- Layout, Phones, Call tiles: "Rest: `color.surfaceRaised` fill, label `type.row` `chalk` (11.28 on the sheet, the play card figure). Held: `color.select` fill, the 3 px gold bar, label weight 600. Pressed: `scale(0.98)` for `dur.fast`. Off: no fill, label `chalkSoft`, the reason on the tile, so an off tile differs by fill, color and words. Two to a line (three from 600 px of sheet width) when the tile's one-line label fits half the line at the current text scale, else the full line; always in key order, left to right, top to bottom."
+- Layout, Phones, Stacked play screen: "then the "This play" lines (12 px side padding, `type.note` `chalk`, two lines in 42 px, each call led by its side glyph at 14 px), the field, then the play bar. Play bar: on the stage, no surface, two half-width 48 px buttons, "Speed 1x" on the left and "Skip" on the right, as tiles (`color.surfaceRaised` at rest, `color.select` pressed), the bottom inset under them."
+- Still open, Phones: "The phone bug at 320 px with the widest `team.<id>.code` pair, two-digit scores and the possession glyph (PH25); my estimate is within about 10 px of 304."
+
+### Follow-up the same day, after the build measured
+
+1. **Step 15 dropped.** The worst cases measured after the build fit at step 14 at 320 (288.8 of 304 px) and at step 13 at 360 and 390, so nothing reaches step 15. It would also break two pinned tests that hold DESIGN.md rules: no fit step shrinks the score, and bar fonts follow `--bar-scale`. A reserve step that contradicts two rules and never runs has no job. DESIGN.md now says "No fit step shrinks the score", and the overflow report runs after step 14. The step's text, which was in DESIGN.md for part of a day, word for word: "15. Phones only: the score at display 700 28 px, tabular, still the largest type in the bug. Last, because the score is the bug's loudest fact."
+2. **Phone call tiles in touch mode.** A hidden key hint gives up its space, and the tile keeps its height. Rows, "Touch mode", names the exception.
+   - Why: at 320 the empty slot (about 32 px) left about 88 px of text width against a personnel line of about 100, so Formation tiles didn't pair and the sheet scrolled. "Labels keep their alignment" exists so desktop rows don't jump. A phone tile reflows only when the input mode flips, and never under a held finger.
+
+### Wording corrections the same day, from test-writer
+
+These are three places where the phone spec contradicted itself or the approved rules. None changes a rule; each makes the words say what the rule and the build already did.
+
+1. **PH3 and Decision 4: mark size.** They said every phone draws 14 px marks. The unchanged rule is `max(14, 1.4 * s)`, which is 14 wherever `s` is under 10 and 17.04 px at the 673x841 foldable (`s` 12.17). DESIGN.md already states the rule correctly, so it doesn't change.
+2. **Decision 10 and DESIGN.md, Layout, Phones, Overlays: the player card.** DESIGN.md said, word for word: "The player card opens from the bottom up to the tapped mark's top less 16 px; if that leaves under 240 px, it opens from under the strip and runs down to 16 px above the mark." Read literally, a card from the bottom up to the mark's top covers the mark. It now says the card's top sits 16 px below the mark's bottom, and that the card from above stops 16 px above the mark's top, as in PH24 and the build.
+3. **Decision 5 and DESIGN.md, Call tiles: three columns.** DESIGN.md said "(three from 600 px of sheet width)". It now says 600 px of the sheet's inner width, measured on the sheet after the safe-area insets and its padding, never a viewport width. The build had used a 624 px viewport media query.
+
+Added to, not replaced: the status paragraph, the bug's fit steps (13 and 14, and the rule that no step shrinks the score), the situation strip (Menu pinned, the Last play button, the 125% cap, the strip's fit order, the line score), the call sheet's note line, the misfire guard's window, the player card's fallback, and Still open.
+
+## 2026-12-05, Joseph: "It needs to thrive on it"
+
+After the test site on his phone showed "Make the window larger to play", Joseph said: "This 100% needs to not only accommodate a phone. It needs to thrive on it." On phones, his rule was "It shouldn't matter. It should fit any phone." He plays on an Android phone. The designer wrote docs/specs/m2-phone-layout.md, art-director reviewed it (16 edits, in the spec's "Art-director review"), and on 2026-12-05 Joseph approved the spec, the recommendation on each of its eight open questions, and the delta's rule changes: the down and distance moves to the strip on phones, call tiles get a resting fill, and player labels cap at 125% text on phones. What he approved, by question: install as an app, as part of this milestone's phone gate; hold to preview and tap to call, with "tap twice to call" only as a fallback setting if the playtest shows he doesn't find the hold; no haptics this pass, asked again in the phone playtest; replay mode on desktop windows with no board, as a small follow-up; a phone in the M2 gate (PH33 and one full game he plays on his phone and calls fun); any phone, PH33 on his Android in Chrome first; three-letter team codes designed from the nickname, a schema change he approved; and a lower phone field floor, toward 5.25 px per yard, if Android's large system font needs it and PH4 passes there. I have his approval through the lead, not in his own words. He has seen no phone screenshot; nothing is built.
+
+## 2026-12-05, art-director: phones
+
+Source: the "DESIGN.md delta" in docs/specs/m2-phone-layout.md, items 1 to 16, with my rulings already folded into them. Nothing in this revision adds a color, font, radius, shadow, motion token or gradient.
+
+### What changed and why
+
+1. Layout gains "Layout modes": desktop (800x536 and up, unchanged), stacked and short, picked by the window's size less the safe-area insets, never by the device; and the too-small screen's new copy. Why: a size rule is testable, covers tablets and odd laptop windows, and can't misdetect a device. The short floor is set by scale (5.75 px per yard, a field at least 230 px tall), because the draft's 640x300 gave 5.50.
+2. Layout gains "Phones (stacked and short)": one field that never leaves when the board shows, with both of its edges moving at the snap and the return and the scale held; the situation strip's phone form; the Last play line and sheet; the call sheet docked at the bottom with tiles and a fixed-height note line; tap to call and hold to preview; input mode; the stacked play screen and play bar with the misfire guard; short mode's side column; replay mode; overlays as bottom sheets and the player card's placement; targets; dense tables; gestures; viewport and chrome; no haptics.
+3. Field, Camera: the 5.75 px per yard phone floor, and at least 40 yards on the stacked play screen and in raised short mode. Marks, Spacing: on phones, labels and tags cap at `min(textScale, 1.25)`, and the named-player rule applies at the set. Why the cap: at 200% a goal-line front can't fit a 307 px field.
+4. HUD, Score bug: fit steps 10 to 12, phones only (the down segment leaves for the strip, team names become `team.<id>.code`, smaller timeout bars), in that order so real nicknames survive where they fit. The "never dropped" rule says where the down lives on a phone. New slot `team.<id>.code`, because `abbrev` is the nickname and draws the midfield name.
+5. Tokens: `color.surfaceRaised` gains the rest fill of phone call tiles and of the play bar and replay buttons. Principle 6 and Do not name the phone call tiles beside play card tiles. Why: with key hints hidden on touch, nothing else marks where one target ends, and the play card tile is the approved form for a choice drawn as a tile.
+6. Principle 9 names its one exception to "input never waits": the misfire guard (`touch.rowGuardMs`). This was not a delta item, but the spec's Decision 9, which Joseph approved, needs it, or the guard would break a principle.
+7. Rows gains touch mode; the legend hides its key hints in touch mode and keeps the pip entry.
+8. Typography: `type.momentWord` under 480 px of column, floor 36 with a two-line break ("TURNOVER ON DOWNS" can't fit at 320 on one line at 44); `type.faceoffName` floor 22 on phones; field label rows note the phone cap.
+9. Main menu: the phone's upright form (the field running up the screen in game framing, the wordmark at 44 on one or two lines); Field's first line says the left-to-right exception is for a wide frame. Pregame: the phone face-off band heights, 16 px padding.
+10. Motion, Screen transitions: a pointer to the phone snap and return.
+11. Calling screen, Matchup strip: its vertical order with the scrub bar, settled for desktop and phone (board, 8 px, scrub bar, 12 px, strip, 16 px, legend; on phones there is no bar). Why: the bar is the board's transport control and must touch the picture it moves; the strip is about the next call and stays still while the bar comes and goes. No gap figure changes. The reasoning is in the phone spec, "Matchup strip and scrub bar order".
+12. Art slots: `scrub.prevMarker`, `scrub.stepBack`, `scrub.stepForward`, `scrub.nextMarker` (replay mode's glyphs), `team.<id>.code`, `app.icon`. docs/ASSETS.md has to-be-made rows for the four glyphs and the icon.
+13. Still open gains: the phone screenshot checks (the 5.75 floor, the bug at 320, the moment word and nickname at 320), the Android large-font floor, the matchup strip's place in the phone fit steps and its touch-mode resting content, the pip's meaning on a phone with no legend, the haptics and tap-twice playtest questions, `app.icon`, and the board, scrub bar and strip together at 1280x720 (my estimate puts the state-1 board under 180 px there).
+
+Not done yet: the parts of delta 11 that build on the scrubber's DESIGN.md text (Principle 9's replay exception, `scrub.button` and `scrub.track` and their phone forms, the scrub bar's place in the calling screen and the legend). They wait on PR #4; the list is in the phone spec, "Waits on PR #4".
+
+Items 1 to 11 of "Waits on PR #4" applied on 2026-12-06, when PR #4 merged into this branch (2ba8567); see "2026-12-06, art-director: PR #4 merged, matchup strip on phones, the replay track's touch-action".
+
+### Moved from DESIGN.md on 2026-12-05 (phones), word for word
+
+- Principles, 6: "No surface sits inside another, except play card tiles and key hints."
+- Field, first paragraph: "The one exception is the main menu, where the whole field runs left to right"
+- Layout: "Window minimum: 800x536. That keeps the floor at 9.44 px per yard, the scale every spacing test is checked at."
+- HUD, Score bug: "Score, clock, down and distance and the team names are never dropped, cut or hidden. A cut name ("Outri") is not a real word, and a hidden name leaves the plate's color as the only team cue. If the bar still overflows after step 9 at 800 px wide with the longest nickname at 125% text, report the width to art-director rather than add a step."
+- Do not: "and do not put a surface inside a surface (play card tiles and key hints are the only exceptions)."
+
+Added to, not replaced: Principle 9, `color.surfaceRaised`, `type.momentWord`, `type.faceoffName`, `mark.label` and tags, Field, Camera, Marks, Spacing, Layout, Calling screen (the matchup strip order, the legend), the score bug's fit steps and down segment, Rows, Main menu, the window-too-small line, Pregame, Screen transitions, Art slots, Still open.
 
 ## 2026-12-05, art-director: the scrub bar
 

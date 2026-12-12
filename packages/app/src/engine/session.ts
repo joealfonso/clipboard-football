@@ -25,6 +25,7 @@ import {
   type LeagueTeam,
   type Session as EngineSession,
 } from "@clipboard-football/sim";
+import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, RatingRanks, Team } from "./types";
 
@@ -67,6 +68,50 @@ export interface SaveData {
   readonly human: Team;
   readonly gameType: GameType;
   readonly log: readonly DecisionAnswer[];
+  /**
+   * What the UI drew for the last logged play that the log can't carry (isSaveReplay; added
+   * 2026-12-07, docs/DECISIONS.md "Save: the last play's replay inputs"). Optional: saves without it
+   * load as before. Written by the UI, never read by the engine; the worker hands it back on resume.
+   */
+  readonly replay?: SaveReplay;
+}
+
+/** The save's replay hint: timeline()'s inputs for the last logged play beyond the event itself. */
+export interface SaveReplay {
+  /** How many play events the log held with this play last. */
+  readonly plays: number;
+  readonly runoffSeconds: number;
+  readonly tryKickSpot?: number;
+  readonly ownStart: "lined" | "huddle";
+  /** Drawn from the request that showed the ruled play before it was committed. */
+  readonly pending: boolean;
+  /** That showing's game clock, when it differs from the event's (a run-off came between). */
+  readonly clock?: number;
+}
+
+/**
+ * The replay hint's check: exactly these keys, each of its type (a strict object, as the save's
+ * zod schemas). Here and not in packages/shared, whose sources are in the save's code hash
+ * (vite.config.ts simCodeHash): a change there would turn every earlier save "older". Plain code,
+ * since this package doesn't depend on zod.
+ */
+export function isSaveReplay(v: unknown): v is SaveReplay {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const r = v as Record<string, unknown>;
+  const keys = ["plays", "runoffSeconds", "tryKickSpot", "ownStart", "pending", "clock"];
+  if (Object.keys(r).some((k) => !keys.includes(k))) return false;
+  const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+  const opt = (k: string, ok: (x: unknown) => boolean): boolean => !(k in r) || ok(r[k]);
+  return (
+    Number.isSafeInteger(r["plays"]) &&
+    (r["plays"] as number) > 0 &&
+    num(r["runoffSeconds"]) &&
+    r["runoffSeconds"] >= 0 &&
+    (r["ownStart"] === "lined" || r["ownStart"] === "huddle") &&
+    typeof r["pending"] === "boolean" &&
+    opt("tryKickSpot", num) &&
+    opt("clock", (x) => num(x) && x >= 0)
+  );
 }
 
 /** The data, the engine and the generated leagues: built once per data load. */
@@ -75,11 +120,13 @@ export interface Prepared {
   readonly kit: GameKit;
   readonly dataHash: string;
   readonly codeHash: string;
+  /** data/teams/codes.json by nickname: display only, in no hash (engine/data.ts). */
+  readonly teamCodes: TeamCodes;
   league(leagueSeed: number): readonly LeagueTeam[];
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, dataHash: string, codeHash: string): Prepared {
+export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}): Prepared {
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
   const league = (seed: number): readonly LeagueTeam[] => {
@@ -95,6 +142,7 @@ export function prepare(data: GameData, dataHash: string, codeHash: string): Pre
     kit: prepareGame(data, { standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }),
     dataHash,
     codeHash,
+    teamCodes,
     league,
     ranks(seed) {
       let r = ranks.get(seed);
@@ -131,7 +179,7 @@ function summary(teams: readonly LeagueTeam[], name: string, p: Prepared): TeamS
   const index = teams.findIndex((t) => t.name === name);
   const t = teams[index] as LeagueTeam;
   const nm = p.data.teamNames.teams.find((n) => `${n.place} ${n.nickname}` === t.name);
-  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, pool: t.pool };
+  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, ...codeOf(nm, p.teamCodes), pool: t.pool };
 }
 
 /** What a stored save is: older (another version, data or code), damaged (unreadable), or usable. */
@@ -153,7 +201,14 @@ export function checkSave(v: unknown, dataHash: string, codeHash: string): { ok:
     Array.isArray(s["log"]) &&
     // Every answer through the shared zod schema.
     s["log"].every((a) => decisionAnswerSchema.safeParse(a).success);
-  return shapeOk ? { ok: true, save: v as SaveData } : { ok: false, reason: "damaged" };
+  if (!shapeOk) return { ok: false, reason: "damaged" };
+  // The replay hint is display only: one that doesn't check is dropped, and the game still resumes.
+  if (s["replay"] !== undefined && !isSaveReplay(s["replay"])) {
+    const { replay: _bad, ...rest } = s;
+    void _bad;
+    return { ok: true, save: rest as unknown as SaveData };
+  }
+  return { ok: true, save: v as SaveData };
 }
 
 interface Game {
@@ -163,6 +218,8 @@ interface Game {
   session: EngineSession;
   /** Events already sent to the UI. */
   reported: number;
+  /** A resumed save's replay hint, handed back with the resumed step (the UI keeps it from there). */
+  replay?: SaveReplay;
 }
 
 export class Session {
@@ -193,7 +250,8 @@ export class Session {
       const r = decisionRequestSchema.safeParse(req);
       if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
     }
-    this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save: this.save(g), resumed, drive: this.openDrive(g) });
+    const save = resumed && g.replay !== undefined ? { ...this.save(g), replay: g.replay } : this.save(g);
+    this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g) });
   }
 
   /**
@@ -297,6 +355,7 @@ export class Session {
             // this save can't be resumed: damaged, never a sim error the UI would retry forever.
             return this.send({ t: "saveError", reason: "damaged" });
           }
+          if (s.replay !== undefined) g.replay = s.replay;
           this.game = g;
           this.step(g, true);
           return;
@@ -334,3 +393,9 @@ export class Session {
 }
 
 export type { TeamPool };
+
+/** A team's three-letter code (phone layout spec, Decision 14), from data/teams/codes.json by nickname. */
+function codeOf(nm: { readonly nickname: string } | undefined, codes: TeamCodes): { readonly code?: string } {
+  const c = nm === undefined ? undefined : codes[nm.nickname];
+  return c === undefined ? {} : { code: c };
+}
