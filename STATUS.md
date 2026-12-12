@@ -24,7 +24,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. As of 2
 - Pushed 2026-12-11 from local branches whose sessions were archived; none re-tested against current `m2/playable`:
   - [PR 12](https://github.com/joealfonso/clipboard-football/pull/12): plain-http load fix. [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale, stacked on PR 12.
   - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout (conflicts with PR 13 in 2 files). [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec; uncommitted edits stay in its local worktree.
-  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16): result tag and replay row. [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix, conflicts in two test reference files that both it and the ring fix re-recorded; needs a re-record on the merged code and Joseph's approval of the diff.
+  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16): result tag and replay row. [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix. On 2026-12-12 `m2/playable` was merged in (374b603) and Joseph approved three re-records: TM-C12 (5 plays), TM-C19 (fixture SNEAK) and SR10 (249 of 2,035 no-ratings plays, traced to R-C8 alone by backing its code out). test:ci, lint and typecheck pass locally; ready to review and merge.
   - PRs 18 (catch readable), 19 (stadium look) and 20 (local timing gate) were closed as superseded on 2026-12-11; their branches stay on GitHub.
 - [PR 6](https://github.com/joealfonso/clipboard-football/pull/6): M4 franchise screens, into `m2/playable`.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
@@ -33,7 +33,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. As of 2
 ## Next
 
 - Review and land PR 9 and PR 10.
-- Review PRs 12 to 17. For PR 17, decide on the re-record.
+- Review PRs 12 to 17.
 - Pass the M1 calibration gate.
 - Finish the M4 screens and their playtest, then M3 in the build order in docs/ROADMAP.md.
 
