@@ -296,12 +296,18 @@ describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splas
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk-soft"]));
   });
 
-  it("every font size set in the menu frame scales with var(--text-scale) (Accessibility)", () => {
+  it("every font size set in the menu frame scales with var(--text-scale) (Accessibility), except the phone wordmark, a fixed 44 px (phone spec R17)", () => {
     // inherit and parent-relative units (em, %) scale with the parent, which scales; px and rem don't.
     const menuSelectors = /main-menu|wordmark|menu-|tagline/;
     const scales = (v: string): boolean => v.includes("--text-scale") || v === "inherit" || /^[\d.]+(em|%)$/.test(v);
     const fixed = rules.filter((r) => r.selectors.some((s) => menuSelectors.test(s)) && r.decls["font-size"] !== undefined && !scales(resolve(r.decls["font-size"])));
-    expect(fixed.map((r) => `${r.selectors.join(", ")}: ${r.decls["font-size"]}`)).toEqual([]);
+    // Phone layout spec R17 and PH29: one fixed size is allowed, named by selector and value, and nothing else.
+    // The phone wordmark (stacked and short, both forms) is display 700 44 px at every text size, written as a
+    // fixed size with no text-scale term. Any other fixed size, or another value on this rule, fails.
+    expect(fixed.map((r) => `${r.selectors.join(", ")}: ${norm(resolve(r.decls["font-size"] ?? ""))}`)).toEqual([
+      "html.layout-stacked .menu-frame.splash .wordmark, html.layout-stacked .menu-frame.splash .wordmark.small: 44px",
+    ]);
+    expect(fixed[0]?.decls["font-size"]?.trim()).toBe("var(--menu-title-size)");
   });
 
   // Under the Lights (DESIGN.md Main menu): "Window too small: flat color.bg with chalk text in type.body, either mode."
@@ -359,14 +365,16 @@ describe("MM5: the main menu's four rows", () => {
     { hasSave: false, storage: false, checking: false },
   ];
 
-  it("exactly 1 Quick play, 2 Continue, 3 Settings, 4 Controls in every save state", () => {
+  // Amended by docs/specs/m4-franchise-screens.md F1 and FR2: Franchise is row 3, after the two play rows.
+  it("exactly 1 Quick play, 2 Continue, 3 Franchise, 4 Settings, 5 Controls in every save state", () => {
     for (const s of states) {
       const m = titleScreen(s);
       expect(m.rows.map((r) => [r.key, r.label])).toEqual([
         ["1", "Quick play"],
         ["2", "Continue"],
-        ["3", "Settings"],
-        ["4", "Controls"],
+        ["3", "Franchise"],
+        ["4", "Settings"],
+        ["5", "Controls"],
       ]);
     }
   });
@@ -386,9 +394,10 @@ describe("MM5: the main menu's four rows", () => {
     }
   });
 
-  it("no Quit, Season, Franchise, Online or Load slot row (decision 3)", () => {
+  // Franchise left this list when docs/specs/m4-franchise-screens.md F1 added its row.
+  it("no Quit, Season, Online or Load slot row (decision 3)", () => {
     const labels = titleScreen({ hasSave: true, storage: true, checking: false }).rows.map((r) => r.label.toLowerCase());
-    for (const banned of ["quit", "season", "franchise", "online", "load"]) expect(labels.some((l) => l.includes(banned)), banned).toBe(false);
+    for (const banned of ["quit", "season", "online", "load"]) expect(labels.some((l) => l.includes(banned)), banned).toBe(false);
   });
 });
 
@@ -615,9 +624,10 @@ describe("MM19, decision 9: the way back says Main menu, never title", () => {
 });
 
 // Calling screen pass Q1: Settings gains row 6, Auto-advance, so 7 with Back (still at the cap).
-describe("MM23: the screen cap includes the main menu (4) and Settings (7)", () => {
-  it("main menu 4, Settings 7, Controls 1, all at most 7", () => {
-    expect(titleScreen({ hasSave: true, storage: true, checking: false }).rows).toHaveLength(4);
+// The main menu has 5 rows since docs/specs/m4-franchise-screens.md F1 added Franchise.
+describe("MM23: the screen cap includes the main menu (5) and Settings (7)", () => {
+  it("main menu 5, Settings 7, Controls 1, all at most 7", () => {
+    expect(titleScreen({ hasSave: true, storage: true, checking: false }).rows).toHaveLength(5);
     expect(settingsOf().rows).toHaveLength(7);
     expect(controlsScreen().rows.map((r) => [r.key, r.label])).toEqual([["Esc", "Back"]]);
     for (const m of [titleScreen({ hasSave: false, storage: false, checking: true }), settingsOf(), controlsScreen()]) expect(m.rows.length).toBeLessThanOrEqual(7);
