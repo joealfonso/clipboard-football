@@ -364,6 +364,27 @@ export interface PursueOpts {
   readonly ahead?: (t: number, u: number) => Pt;
   /** TM6b (Joseph, 2026-11-28, "ease them"): after `at` his speed eases to `top` (yd/s), his own pace, at his own deceleration. */
   readonly ease?: { readonly at: number; readonly top: number };
+  /** F1 (docs/specs/m2-motion-playtest-fixes.md): the fan, the escort, the give-up and the separation; none when absent. */
+  readonly spread?: PursueSpread;
+}
+
+/**
+ * F1, pile-up and single file (docs/specs/m2-motion-playtest-fixes.md, designed): what pursuit adds when
+ * the ball has a carrier. The carrier's track is read from the ball's place at t and at t + leadMs.
+ */
+export interface PursueSpread {
+  /** At t: -1 the other team holds the ball (he pursues), 1 his own team (he escorts), 0 nobody holds it (in the air, loose). */
+  readonly role: (t: number) => -1 | 0 | 1;
+  /** Pursuit: his own signed offset off the carrier's track (yards, + to the left of it), from 0 at the ring to whole `widenYards` behind it. */
+  readonly fan: number;
+  readonly widenYards: number;
+  /** Escort: he steers this far to the side of the carrier's track he is on (`sign` when he is on it). */
+  readonly escortYards: number;
+  readonly sign: -1 | 1;
+  /** Behind by gapYards past the ring and not gaining for afterMs: his pace eases to `jog` (yd/s: jogShare x his own top) over easeMs, then stays there; a pace already at or under it is kept. */
+  readonly giveUp?: { readonly gapYards: number; readonly afterMs: number; readonly easeMs: number; readonly jog: number };
+  /** Marks already drawn: he keeps `yards` from each where it is at t (the hard ring still wins). */
+  readonly apart?: { readonly yards: number; readonly others: (t: number) => readonly Pt[] };
 }
 
 /**
@@ -381,11 +402,49 @@ export function pursue(o: PursueOpts): Key[] {
   const accel = (o.topSpeed / Math.max(1, o.accelMs)) * dt;
   const ball = o.ball;
   const look: (t: number, u: number) => Pt = o.ahead ?? ((_t, u) => ball(u));
+  const sp = o.spread;
+  // F1: the carrier's last readable direction, the escort's side, the give-up's start and his distances to the ball.
+  let dir: Pt | null = null;
+  let escortSide: -1 | 1 | null = null;
+  let gaveUp: number | null = null;
+  const gaps: number[] = [];
+  const back = sp?.giveUp === undefined ? 0 : Math.max(1, Math.round(sp.giveUp.afterMs / dt));
   for (const t of grid(o.t0, o.t1, dt).slice(1)) {
     const step = (t - (out[out.length - 1] as Key).t) / 1000;
     const tb = look(t, Math.min(t + o.leadMs, o.t1));
     const off = o.aim?.(t, { x, y });
-    const tgt = off === undefined ? tb : { x: clampX(tb.x + off.x), y: tb.y + off.y };
+    let tgt = off === undefined ? tb : { x: clampX(tb.x + off.x), y: tb.y + off.y };
+    const role = sp === undefined ? 0 : sp.role(t);
+    if (sp !== undefined && off === undefined) {
+      const b0 = o.ball(t);
+      const cl = Math.hypot(tb.x - b0.x, tb.y - b0.y);
+      // His track's direction where the carrier moves (a 0.3 yd look ahead at least), else the last one read.
+      if (cl > 0.3) dir = { x: (tb.x - b0.x) / cl, y: (tb.y - b0.y) / cl };
+      if (role !== 1) escortSide = null;
+      if (dir !== null && role !== 0) {
+        const nx = -dir.y;
+        const ny = dir.x;
+        let lane: number;
+        if (role === -1) {
+          // Pursuit: his own lane, growing from nothing at the ring to the whole of it widenYards behind.
+          const w = Math.max(0, Math.min(1, (Math.hypot(x - b0.x, y - b0.y) - (o.ringAt?.(t) ?? o.ring)) / Math.max(1e-9, sp.widenYards)));
+          lane = sp.fan * w;
+        } else {
+          // Escort: beside the carrier's track on the side he is on, never in his wake.
+          if (escortSide === null) {
+            const c = (x - b0.x) * nx + (y - b0.y) * ny;
+            escortSide = Math.abs(c) > 1e-6 ? (c > 0 ? 1 : -1) : sp.sign;
+          }
+          lane = escortSide * sp.escortYards;
+        }
+        // Far behind, he steers for his lane widenYards ahead of where he is, so he is in it soon and runs on in
+        // it, rather than for the carrier's lead point, which a man far behind would close on only at the end.
+        const mine = (x - b0.x) * dir.x + (y - b0.y) * dir.y;
+        const lead = (tb.x - b0.x) * dir.x + (tb.y - b0.y) * dir.y;
+        const ahead = mine + sp.widenYards;
+        tgt = ahead < lead ? { x: clampX(b0.x + dir.x * ahead + nx * lane), y: b0.y + dir.y * ahead + ny * lane } : { x: clampX(tgt.x + nx * lane), y: tgt.y + ny * lane };
+      }
+    }
     const want = Math.atan2(tgt.y - y, tgt.x - x);
     const diff = ((want - heading + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     // A player turns faster as he slows (he plants and turns), and slows when facing the wrong way.
@@ -409,6 +468,23 @@ export function pursue(o: PursueOpts): Key[] {
       const d = Math.hypot(b.x - x, b.y - y);
       const away = d < 1e-9 || t - tp < 1e-9 ? 0 : (((b.x - bp.x) * (b.x - x) + (b.y - bp.y) * (b.y - y)) / d / (t - tp)) * 1000;
       target = Math.min(o.topSpeed * facing * Math.max(0, Math.min(1, gap / o.brakeYards)), Math.max(target, away));
+    }
+    const gu = sp?.giveUp;
+    if (gu !== undefined) {
+      // F1 give-up: behind by gapYards and not gaining over afterMs (his distance to the ball no less than it
+      // was then), he eases to his jog over easeMs and stays at it, gradually, never a stop.
+      const far = Math.hypot(b.x - x, b.y - y);
+      gaps.push(far);
+      const was = gaps.length > back ? (gaps[gaps.length - 1 - back] as number) : Infinity;
+      if (gaveUp === null && role !== 0 && gap >= gu.gapYards && far >= was - 1e-9) gaveUp = t;
+      if (gaveUp !== null) {
+        const f = Math.max(0, Math.min(1, (t - gaveUp) / Math.max(1e-9, gu.easeMs)));
+        const end = Math.min(o.topSpeed, gu.jog);
+        const jog = o.topSpeed - (o.topSpeed - end) * f * f * (3 - 2 * f);
+        target = gap >= o.brakeYards ? Math.min(target, jog) : target;
+        // Off the pile, a man who gave up keeps his jog: no slower than it while he faces the ball's way.
+        if (gap >= o.brakeYards && facing >= 0.99 && f >= 1) target = Math.max(target, end);
+      }
     }
     speed = speed < target ? Math.min(target, speed + accel) : Math.max(target, speed - 2 * accel);
     x += Math.cos(heading) * speed * step;
@@ -438,6 +514,55 @@ export function pursue(o: PursueOpts): Key[] {
       const last = out[out.length - 1] as Key;
       const far = Math.hypot(x - last.x, y - last.y);
       if (o.ringCap !== false && far > o.topSpeed * step) {
+        x = last.x + ((x - last.x) / far) * o.topSpeed * step;
+        y = last.y + ((y - last.y) / far) * o.topSpeed * step;
+      }
+    }
+    const ap = sp?.apart;
+    if (sp !== undefined && ap !== undefined && ap.yards > 0) {
+      // F1 separation: off each mark already drawn by `yards`, then back off the ring if that put him inside it;
+      // the whole move from his last key stays within his top, as the ring's push does.
+      const last = out[out.length - 1] as Key;
+      const others = ap.others(t);
+      for (let pass = 0; pass < 4; pass++) {
+        for (const q of others) {
+          const dq = Math.hypot(x - q.x, y - q.y);
+          if (dq >= ap.yards) continue;
+          const ux = dq > 1e-9 ? (x - q.x) / dq : -Math.sin(heading) * sp.sign;
+          const uy = dq > 1e-9 ? (y - q.y) / dq : Math.cos(heading) * sp.sign;
+          x = q.x + ux * ap.yards;
+          y = q.y + uy * ap.yards;
+        }
+        const rr = Math.hypot(x - b.x, y - b.y);
+        if (rr < ringNow && o.hardRing !== false && rr > 1e-9) {
+          x = b.x + ((x - b.x) / rr) * ringNow;
+          y = b.y + ((y - b.y) / rr) * ringNow;
+        }
+      }
+      // Still inside someone's room (a crowd at the ring): the nearest free place around the ball, off the ring.
+      const crowded = (px: number, py: number): boolean => others.some((q) => Math.hypot(px - q.x, py - q.y) < ap.yards - 1e-9);
+      if (crowded(x, y)) {
+        const r0 = Math.max(ringNow, Math.hypot(x - b.x, y - b.y));
+        let best: Pt | null = null;
+        let bd = Infinity;
+        for (let ring2 = 0; ring2 < 5; ring2++)
+          for (let a = 0; a < 24; a++) {
+            const th = (a * Math.PI) / 12;
+            const px = clampX(b.x + Math.cos(th) * (r0 + ring2 * 0.5 * ap.yards));
+            const py = b.y + Math.sin(th) * (r0 + ring2 * 0.5 * ap.yards);
+            const dd = Math.hypot(px - x, py - y);
+            if (dd < bd && !crowded(px, py)) {
+              bd = dd;
+              best = { x: px, y: py };
+            }
+          }
+        if (best !== null) {
+          x = best.x;
+          y = best.y;
+        }
+      }
+      const far = Math.hypot(x - last.x, y - last.y);
+      if (far > o.topSpeed * step) {
         x = last.x + ((x - last.x) / far) * o.topSpeed * step;
         y = last.y + ((y - last.y) / far) * o.topSpeed * step;
       }

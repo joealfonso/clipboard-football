@@ -39,7 +39,7 @@
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
-import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, acrossOut, type Across, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
+import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, acrossOut, type Across, type FollowOpts, type Key, type PursueSpread, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
 import { chooseCatch, sidelinePath, type SidelineOpts } from "./sideline";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
@@ -441,6 +441,10 @@ interface Plan {
 
 /** N1 and NM3: a mark runs at most this share of his own top speed; a leg whose mean is above it is anchor-demanded. */
 const TOP_SHARE = 1.15;
+
+// TEMPORARY (measuring only, removed before the branch is done): MD_OFF=F1,F2 turns those fixes off.
+const MD_OFF = ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.["MD_OFF"] ?? "").split(",").filter((x) => x !== "");
+const mdOn = (f: string): boolean => !MD_OFF.includes(f);
 /**
  * The ring fix (docs/specs/m2-sideline-ring-fix.md, change 1): on an out-of-bounds play the ball counts
  * as carried laterally when it moves faster than this (yd/s, screen clock) over one key, more across the
@@ -2235,6 +2239,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
 
   // ------------------------------------------------------------ every mark
   const ring = templates.field.clearOfBallYards;
+  /** F1 (docs/specs/m2-motion-playtest-fixes.md) applies on scrimmage plays and punts: not a kickoff return, a field goal's or extra point's rush, a kneel or a spike. */
+  const f1On = mdOn("F1") && live > 0 && krReturner === null && !fieldKick && plan.fixed === null;
   /** An offensive lineman's ring off the ball (his unnamed keys and his jog keep the same one). */
   const lineRingO = 1.5;
   /** TM-C23's pile radius (the lead's ruling of 2026-11-28): clearOfBallYards + 0.5 yd. */
@@ -2722,7 +2728,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     }
     pursueAtOf.set(s.id, pursueFrom ? readFor : null);
     if (!pursueFrom || readFor >= liveEnd - 3 * step) {
-      const ks0 = join(at0, dk.filter((q) => q.t <= liveEnd), [{ t: liveEnd, ...at(dk, liveEnd) }]);
+      const ks0 = apartKeys(join(at0, dk.filter((q) => q.t <= liveEnd), [{ t: liveEnd, ...at(dk, liveEnd) }]), s.id, side, read, top);
       return { ks: pursueFrom && (finish === "sit" || finish === "block" || finish === "sink") ? sitJog(ks0, s.id, side) : ks0, readFor: readFor - rushDelay };
     }
     const cut = join(at0, dk.filter((q) => q.t < readFor), [{ t: readFor, ...at(dk, readFor) }]);
@@ -2751,7 +2757,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // marks; for everyone since 2026-11-29, as the ring's push: a one-key push there was a pop, and a
         // stalker locked on him copied it).
         ...(lane !== null ? { corridor: { half: lane, ms: M.pursuit.corridorMs, ease: true } } : {}),
-        ...(cover ? { aim: containAim(s.id, p, krEnv.at(readFor), lane), corridorExtra: krEnv.extra } : {}),
+        ...(cover ? { aim: containAim(s.id, p, krEnv.at(readFor), lane), corridorExtra: krEnv.extra } : spreadOpt(s.id, side)),
         ...aheadOpt,
         keyMs: step,
         lateral: latOf(s.id),
@@ -3144,6 +3150,127 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     return cursorAt(offKeys);
   }
 
+  /**
+   * F1, pile-up and single file (docs/specs/m2-motion-playtest-fixes.md; pursuit.fan, apartYards, giveUp and
+   * escort, designed). On scrimmage plays and punts (not a kickoff return, whose coverage contains and whose
+   * blocks are planned, KR9; not a field goal's or extra point's rush, a kneel or a spike), an unnamed mark's
+   * pursuit, a released lineman's jog and a fact mark's idle after his legs: a pursuer steers for his own lane
+   * off the carrier's track (the fan), a man of the carrier's own team keeps beside it (the escort), one who
+   * can't close eases to a jog (the give-up), and each keeps apartYards off every mark drawn before him (the
+   * separation). Never the engine's tackler. The men a tackle probe draws (the tackler, the ball's holders, the
+   * tackler's line partner and the men a stalker among them shadows) keep the fan and give-up, which read only
+   * the ball, but not the separation, so a probe draws them as the full drawing does.
+   */
+  /** Who holds the ball when (holdsOf), with his side. */
+  const holdSpans: { readonly a: number; readonly b: number; readonly side: "O" | "X"; readonly id: string }[] = [];
+  for (const [id, l] of holdsOf) for (const [a, b] of l) holdSpans.push({ a, b, side: slotOf.get(id)?.side ?? "O", id });
+  const holderAt = (t: number): { readonly side: "O" | "X"; readonly id: string } | null => holdSpans.find((h) => t >= h.a - 1e-9 && t <= h.b + 1e-9) ?? null;
+  /** The fan: every mark of a side ranked by his id hash, a pair to a lane, the lanes even from minYards to maxYards, sides alternating by rank. */
+  const fanOf = new Map<string, number>();
+  for (const sideSlots of [offSlots, defSlots]) {
+    const ranked = sideSlots.map((x) => ({ id: x.id, u: hashUnit(x.id, "pursuit:fan") })).sort((a, b) => a.u - b.u || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const lanes = Math.max(1, Math.ceil(ranked.length / 2));
+    const F = M.pursuit.fan;
+    ranked.forEach((r, i) => fanOf.set(r.id, (i % 2 === 0 ? 1 : -1) * (F.minYards + (lanes === 1 ? 0 : ((F.maxYards - F.minYards) * Math.floor(i / 2)) / (lanes - 1)))));
+  }
+  /** The men a tackle probe draws (as `only` below): no separation for them. */
+  const probeCore = new Set<string>([...(tackler === null ? [] : [tackler, ...(pairPre.has(tackler) ? [pairPre.get(tackler) as string] : [])]), ...holdsOf.keys()]);
+  for (const id of [...probeCore]) {
+    const sl = slotOf.get(id);
+    const st = sl?.side === "O" && routeFor(sl)?.finish === "stalk" ? stalkTarget(id) : undefined;
+    if (st !== undefined) probeCore.add(st.id);
+  }
+  /** Every mark drawn so far, in the order build() draws them (defense first), for the separation. */
+  const drawnSoFar: { readonly id: string; readonly keys: readonly Key[] }[] = [];
+  const f1Spread = (id: string, side: "O" | "X"): PursueSpread | undefined => {
+    if (!f1On || id === tackler) return undefined;
+    const P = M.pursuit;
+    const apart = probeCore.has(id) || P.apartYards <= 0 ? undefined : ((): PursueSpread["apart"] => {
+      const list = drawnSoFar.map((d) => ({ id: d.id, at: cursorAt(d.keys) }));
+      const tDep = tackler === null ? Infinity : (depOf.get(tackler) ?? Infinity);
+      return {
+        // Kept on his raw keys with his idle sway's room to spare, so the drawn marks keep apartYards.
+        yards: P.apartYards + NAT.idle.swayYards,
+        others: (t) => {
+          const h = holderAt(t);
+          const out: Pt[] = [];
+          // Not the ball's holder (the ring keeps him off) nor the tackler once he goes to the ball (the pile at the tackle).
+          for (const d of list) if (d.id !== h?.id && !(d.id === tackler && t >= tDep - 1e-9)) out.push(d.at(t));
+          // The escort: the carrier's own track behind him is kept clear too (never in his wake), every 4 keys from
+          // pursuit.leadMs behind him (nearer, his ring keeps them off) back to where his hold began.
+          if (h !== null && h.side === side && h.id !== id) {
+            const a = (holdSpans.find((x) => x.id === h.id && t >= x.a - 1e-9 && t <= x.b + 1e-9) as { a: number }).a;
+            for (let u = t - P.leadMs; u >= a; u -= 4 * step) out.push(ballAt(u));
+          }
+          return out;
+        },
+      };
+    })();
+    return {
+      role: (t) => {
+        const h = holderAt(t);
+        return h === null || h.id === id ? 0 : h.side === side ? 1 : -1;
+      },
+      fan: fanOf.get(id) ?? 0,
+      widenYards: P.fan.widenYards,
+      escortYards: P.escort.sideYards,
+      sign: hashUnit(id, "pursuit:escort") < 0.5 ? -1 : 1,
+      giveUp: { gapYards: P.giveUp.gapYards, afterMs: P.giveUp.afterMs, easeMs: P.giveUp.easeMs, jog: (P.giveUp.jogShare * topOf(id)) / k },
+      ...(apart === undefined ? {} : { apart }),
+    };
+  };
+  /**
+   * F1 separation for a mark that doesn't pursue (a stalk block held to the whistle, a sit): from `from` his
+   * keys keep pursuit.apartYards off every mark drawn before him, as pursue's separation does. The push is
+   * carried from key to key and comes back to his own track when he is clear, changing by at most half his
+   * top a key, so it reads as a step aside and never a jump.
+   */
+  const apartKeys = (keys: Key[], id: string, side: "O" | "X", from: number, top: number): Key[] => {
+    const ap = f1Spread(id, side)?.apart;
+    if (ap === undefined) return keys;
+    let dx = 0;
+    let dy = 0;
+    let moved = false;
+    const out = keys.map((q) => {
+      if (q.t < from - 1e-9 || q.t > liveEnd + 1e-9) return q;
+      const lim = (0.5 * top * step) / 1000;
+      let x = q.x + dx;
+      let y = q.y + dy;
+      for (const o of ap.others(q.t)) {
+        const d = Math.hypot(x - o.x, y - o.y);
+        if (d >= ap.yards) continue;
+        const ux = d > 1e-9 ? (x - o.x) / d : 1;
+        const uy = d > 1e-9 ? (y - o.y) / d : 0;
+        x = o.x + ux * ap.yards;
+        y = o.y + uy * ap.yards;
+      }
+      // Toward his own track again when nothing holds him off it.
+      let nx = x - q.x;
+      let ny = y - q.y;
+      if (nx === dx && ny === dy) {
+        const r = Math.hypot(dx, dy);
+        const k0 = r <= lim ? 0 : (r - lim) / r;
+        nx = dx * k0;
+        ny = dy * k0;
+      }
+      const ch = Math.hypot(nx - dx, ny - dy);
+      if (ch > lim) {
+        nx = dx + ((nx - dx) * lim) / ch;
+        ny = dy + ((ny - dy) * lim) / ch;
+      }
+      dx = nx;
+      dy = ny;
+      if (Math.abs(dx) + Math.abs(dy) < 1e-12) return q;
+      moved = true;
+      return { ...q, x: clampX(q.x + dx), y: q.y + dy };
+    });
+    return moved ? out : keys;
+  };
+  const spreadOpt = (id: string, side: "O" | "X"): { spread?: PursueSpread } => {
+    const sp = f1Spread(id, side);
+    return sp === undefined ? {} : { spread: sp };
+  };
+
   let krBlocksOut: KrBlocks | null = null;
   const krPlan = planKickReturn();
   if (krOpt?.planOnly === true) return krChoices(krPlan).map((c) => (krBlocksOut === null ? c : { ...c, blocks: krBlocksOut }));
@@ -3253,6 +3380,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       const base = { slot: s.slot, side, position: pos, playerId: s.id, roles: roleOf(s.id), huddle };
       const push = (m: TLMark): void => {
         into.push(m);
+        drawnSoFar.push({ id: s.id, keys: m.keys });
         if (side === "X") defKeysById.set(s.id, stalkedKeys(s.id, m.keys));
       };
       if (live <= 0) {
@@ -3279,7 +3407,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
             const kp = kickPace(s.id);
             ks = join(
               ks.filter((q) => q.t <= rel),
-              eased(s.id, top, accel, { start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kp, accelMs: accel * kp, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring), ...aheadOpt }),
+              eased(s.id, top, accel, { start: p, vel: velocity(ks, rel, step), t0: rel, t1: liveEnd, ball: ballAt, topSpeed: top * kp, accelMs: accel * kp, leadMs: pursuitLead(s.id), turnDegPerS: pursuitTurn(s.id), ring, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(s.id), ringAt: flightR(ring), ...aheadOpt, ...spreadOpt(s.id, side) }),
             );
           }
           pursueAtOf.set(s.id, pos === "DL" ? rel : null);
@@ -3649,6 +3777,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   }
 
   /** The receiver a man defender trails, from his man spot. */
+  /** F1: his place among the defenders in man on the same receiver, centred (-0.5 and 0.5 for two, 0 alone). */
+  function manShare(id: string, rcv: string): number {
+    const mates = defSlots.filter((x) => {
+      const ms = coverPlan(x, startOf.get(x.id) as Pt).manSpot;
+      return ms !== undefined && manReceiver(ms) === rcv;
+    });
+    const i = mates.findIndex((x) => x.id === id);
+    return i < 0 ? 0 : i - (mates.length - 1) / 2;
+  }
+
   function manReceiver(manSpot: Pair): string | undefined {
     return nearestReceiver({ x: MID_X + manSpot[0], y: los - manSpot[1] });
   }
@@ -3728,10 +3866,21 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const lag = manLagOf(s.id, rcv);
         const holdY = r.at.y;
         let cur: ((t: number) => Pt) | null = null;
+        const share = f1On ? manShare(s.id, rcv) : 0;
         const trail = (t: number): Pt => {
           cur ??= cursorAt(tpl(rcv));
           const q = cur(t - lag);
-          return { x: Math.max(bounds.margin, Math.min(FIELD_WIDTH - bounds.margin, q.x)), y: Math.min(bounds.maxY, Math.max(q.y + cushion, holdY)) };
+          const p0 = { x: Math.max(bounds.margin, Math.min(FIELD_WIDTH - bounds.margin, q.x)), y: Math.min(bounds.maxY, Math.max(q.y + cushion, holdY)) };
+          if (!f1On) return p0;
+          // F1 separation: two men on one receiver trail him side by side, pursuit.apartYards apart (slot order,
+          // left to right), and he trails his man, never on top of him (apartYards from where his man is now).
+          p0.x += share * M.pursuit.apartYards;
+          const now = cur(t);
+          const dn = dist(p0, now);
+          const A = M.pursuit.apartYards;
+          if (dn >= A) return p0;
+          const u = dn > 1e-9 ? { x: (p0.x - now.x) / dn, y: (p0.y - now.y) / dn } : { x: 0, y: 1 };
+          return { x: now.x + u.x * A, y: now.y + u.y * A };
         };
         return underBackLine(join(head, follow({ start: r.at, vel, t0: r.end, t1: horizon, target: trail, top, accelMs: accel, brakeYards: M.pursuit.brakeYards, keyMs: step })), set);
       }
@@ -4444,7 +4593,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   function idleUntil(from: Key, t1: number, id: string, side: "O" | "X", pos: string): Key[] {
     if (id === plan.holder) return [{ t: t1, x: from.x, y: from.y }];
     void pos;
-    return pursue({ start: from, vel: { x: 0, y: 0 }, t0: from.t, t1, ball: ballAt, topSpeed: (topOf(id) * 0.6) / k, accelMs: 400, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: side === "X" ? ring : 2, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(), ringAt: flightR(side === "X" ? ring : 2), ...aheadOpt }).slice(1);
+    return pursue({ start: from, vel: { x: 0, y: 0 }, t0: from.t, t1, ball: ballAt, topSpeed: (topOf(id) * 0.6) / k, accelMs: 400, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: side === "X" ? ring : 2, brakeYards: M.pursuit.brakeYards, keyMs: step, lateral: latOf(), ringAt: flightR(side === "X" ? ring : 2), ...aheadOpt, ...spreadOpt(id, side) }).slice(1);
   }
 
   /**
@@ -4471,7 +4620,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     // To the old whistle he jogs at the ball as drawn without the extension, as the extension-off build does (TM-C20).
     const ballJ = (u: number): Pt => (u < lineCutEnd - 1e-9 ? unextendedBall(u) : ballAt(u));
     const aheadJ = ahead === undefined ? {} : { ahead: (t: number, u: number): Pt => (t < lineCutEnd - 1e-9 ? unextendedBall(u) : ballAt(u)) };
-    const jog = pursue({ start: from, vel: velocity(keys, w, step), t0: w, t1: liveEnd, ball: ballJ, topSpeed: jogPace, accelMs, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: R, brakeYards: brake, keyMs: step, lateral: latOf(), ringAt: flightR(R), ...aheadJ });
+    const jog = pursue({ start: from, vel: velocity(keys, w, step), t0: w, t1: liveEnd, ball: ballJ, topSpeed: jogPace, accelMs, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: R, brakeYards: brake, keyMs: step, lateral: latOf(), ringAt: flightR(R), ...aheadJ, ...spreadOpt(id, side) });
     return join(keys.filter((q) => q.t < w - 1e-9), jog);
   }
 
@@ -5028,8 +5177,21 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     }
   }
   const contactOnly = only === null ? undefined : pairPre.get(tackler as string);
-  build(defSlots, "X", defStart, defHuddle, defMarks, only, contactOnly);
-  build(offSlots, "O", offStart, offHuddle, offMarks, only, contactOnly);
+  if (f1On && only === null) {
+    // F1: the men a tackle probe draws first, as the probe draws them (no separation, nobody else drawn yet),
+    // then everyone else, who keeps apart from them too. Each side's marks stay in slot order.
+    build(defSlots, "X", defStart, defHuddle, defMarks, probeCore);
+    build(offSlots, "O", offStart, offHuddle, offMarks, probeCore);
+    const rest = new Set([...slotOf.keys()].filter((id) => !probeCore.has(id)));
+    build(defSlots, "X", defStart, defHuddle, defMarks, rest);
+    build(offSlots, "O", offStart, offHuddle, offMarks, rest);
+    const bySlot = (a: TLMark, b: TLMark): number => (slotOf.get(a.playerId)?.index ?? 0) - (slotOf.get(b.playerId)?.index ?? 0);
+    defMarks.sort(bySlot);
+    offMarks.sort(bySlot);
+  } else {
+    build(defSlots, "X", defStart, defHuddle, defMarks, only, contactOnly);
+    build(offSlots, "O", offStart, offHuddle, offMarks, only, contactOnly);
+  }
   const { marks, ball: ballOut } = naturalPass([...offMarks, ...defMarks]);
   if (tackle?.probe === true) {
     const pr = probeOf(marks.find((m) => m.playerId === tackler) as TLMark);
