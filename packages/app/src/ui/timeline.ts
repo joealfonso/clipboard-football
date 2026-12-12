@@ -2542,6 +2542,26 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   const playDep = Math.min(read, ...flights.map((f) => f[0]));
   const inFlight = (t: number): boolean => flights.some(([a, b]) => t >= a && t <= b);
   /**
+   * F3 (PF-C13): the line's release. Every hand fight (each pair and an unpaired lineman) ends on the first key
+   * at or after the earlier of: the ball held natural.line.release.farYards past the line after the read, or
+   * afterReadMs after the read. Never before the read (R-C9). Infinity when that is the play's last key or later.
+   */
+  // On a play with a tackler (one TM6b may extend) the ball is read only up to F, which every build of the
+  // play draws alike, so the release is the same with the extension on and off (TM-C20, TM-C25).
+  const unextendedBall = (u: number): Pt => (ahead === undefined ? ballAt(u) : ahead(-Infinity, u));
+  const lineEnd = ((): number => {
+    const LR = NAT.line.release;
+    if (!pfOn("F3") || live <= 0) return Infinity;
+    let end = Math.ceil((read + LR.afterReadMs) / step - 1e-9) * step;
+    const farTo = tackler === null ? end : Math.min(end, changeFrom);
+    for (let t = Math.ceil(read / step - 1e-9) * step; t < farTo; t += step)
+      if (!inFlight(t) && Math.abs(ballAt(t).y - los) >= LR.farYards) {
+        end = t;
+        break;
+      }
+    return end < lineCutEnd - step ? end : Infinity;
+  })();
+  /**
    * Round 6 (code review 2026-11-30): the ring's eased push never pulls a key back across a later engine
    * event either (each ball hold's start and end, each flight's start and end: a catch, a pick-up, a
    * fumble, a kick's landing): nothing is pulled across one (round 7: neither the last key before it
@@ -3225,7 +3245,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           let ks = join(at0, engaged);
           const rel = pos === "DL" ? relOf(s.id) : releaseT;
           const R1 = side === "X" ? ring : lineRingO;
-          const ease = easeOf(top, side);
+          let ease = easeOf(top, side);
           if (pos === "DL" && rel < lineCutEnd - 3 * step) {
             // His pursuit leaves from his own track; pursue's ring moves him at most his top a key (its
             // default since 2026-11-28), so his track doesn't jump there, and ringFix below eases the push.
@@ -3239,6 +3259,13 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           pursueAtOf.set(s.id, pos === "DL" ? rel : null);
           // The ring may have released him before his own read: the delay applied is what he waited.
           if (pos === "DL") delayOf.set(s.id, rel - releaseT);
+          // F3: from the line's release an unnamed lineman jogs toward the play; the ring below eases him clear.
+          // His ring's eased push never pulls a key back across the release (a lock), so his keys before it are
+          // the fight's on every build, the extension's off build included (TM-C25).
+          const jogged = named.has(s.id) ? ks : lineJog(ks, s.id, side);
+          if (jogged !== ks && ease !== undefined) ease = { ...ease, locks: [...(ease.locks ?? []), lineEnd] };
+          ks = jogged;
+          if (pos === "DL" && rel < lineCutEnd - 3 * step) pursueAtOf.set(s.id, rel);
           const free = atThrow(ks);
           const across = acrossOf(R1);
           return { keys: giveRing(give && side === "X", free, R1, flightR(R1), (radius) => ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, radius, ease, across)), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
@@ -4400,6 +4427,30 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * the ball (idleUntil's pursuit, clear of the ring) at sit.pace x top instead of 0.6 x top. One already at
    * rest by the old whistle stays at rest: his designed motion already stood.
    */
+  /**
+   * F3 (PF-C13): from the line's release (lineEnd) an unnamed lineman slower than natural.line.release.jogShare x
+   * his top eases to that jog toward the play, at his own acceleration, keeping his own ring (2.5 yd on defense,
+   * lineRingO on offense) and braking inside the pile radius as a released lineman does (TM-C23). One already
+   * moving faster (a DL released into pursuit) keeps his keys.
+   */
+  function lineJog(keys: Key[], id: string, side: "O" | "X"): Key[] {
+    if (!Number.isFinite(lineEnd)) return keys;
+    const w = lineEnd;
+    const jogPace = (NAT.line.release.jogShare * topOf(id)) / k;
+    if (speedAt(keys, w) * 1000 >= jogPace) return keys;
+    const R = side === "X" ? ring : lineRingO;
+    const brake = Math.max(step / 1000, pileYards - R);
+    const accelMs = (accOf(id) * jogPace) / Math.max(1e-9, topOf(id) / k);
+    const from: Key = { t: w, ...at(keys, w) };
+    // To the old whistle he jogs at the ball as drawn without the extension, as the extension-off build does (TM-C20).
+    const ballJ = (u: number): Pt => (u < lineCutEnd - 1e-9 ? unextendedBall(u) : ballAt(u));
+    const aheadJ = ahead === undefined ? {} : { ahead: (t: number, u: number): Pt => (t < lineCutEnd - 1e-9 ? unextendedBall(u) : ballAt(u)) };
+    // He pursues from here (pursueAt), so on an extended drawing he eases as TM6b's pursuers do (eased()).
+    const jog = eased(id, jogPace, accelMs, { start: from, vel: velocity(keys, w, step), t0: w, t1: liveEnd, ball: ballJ, topSpeed: jogPace, accelMs, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: R, brakeYards: brake, keyMs: step, lateral: latOf(), ringAt: flightR(R), ...aheadJ });
+    pursueAtOf.set(id, w);
+    return join(keys.filter((q) => q.t < w - 1e-9), jog);
+  }
+
   function sitJog(keys: Key[], id: string, side: "O" | "X", notBefore = -Infinity, lineman = false): Key[] {
     // `notBefore`: a fact mark's last leg's end, so a leg that runs past the old whistle is never cut.
     if (windAt === null || Math.max(windAt, notBefore) >= liveEnd - step) return keys;
@@ -4611,8 +4662,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // a fade would carry him off toward or away from the ball after the read), and fades only in
         // the NM3 blend before his anchors. The hold starts on the first key at or after the later of
         // the release and E, so no knot before either changes.
-        const r0 = Math.min(rel, mate === undefined ? Infinity : releaseOf(m === id ? mate : id));
-        const faded = (t: number): Pt => { const q = f(Math.min(t, r0)); const w = t <= r0 ? 1 : 1 - smoothstepT((t - r0) / NAT.line.rampMs); return { x: q.x * w, y: q.y * w }; };
+        const r1 = Math.min(rel, mate === undefined ? Infinity : releaseOf(m === id ? mate : id));
+        // F3 (PF-C13): the line's release ends it for both on the same key, faded over release.easeMs.
+        const r0 = Math.min(r1, lineEnd);
+        const fadeMs = lineEnd < r1 ? NAT.line.release.easeMs : NAT.line.rampMs;
+        const faded = (t: number): Pt => { const q = f(Math.min(t, r0)); const w = t <= r0 ? 1 : 1 - smoothstepT((t - r0) / fadeMs); return { x: q.x * w, y: q.y * w }; };
         const h = (m === tackler || (tackler === null && m === sacker)) && slotOf.get(m)?.position === "DL" ? Math.ceil(Math.max(r0, eventT) / step - 1e-9) * step : Infinity;
         // The sacker's hold ends at the sack (plan.converge's time for him): it fades out over rampMs from
         // there, as the fight's own fade does, so a strip-sack return starts from where he is drawn, with no
