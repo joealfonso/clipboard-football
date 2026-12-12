@@ -331,14 +331,22 @@ describe("F10 and the rules around it", () => {
     const nick = a.hh.call<string>("seasonNick", no.partner);
     const f = a.frame();
     const meter = f.querySelector(".trade-meter");
-    expect(meter?.getAttribute("aria-label")).toBe(`Change in roster value: you ${T.gapText(preview.values?.user.gap as number)}, ${nick} ${T.gapText(preview.values?.partner.gap as number)}`);
+    // Revision 3, F10: 'The meter's accessible name reads "Change in roster value. You: minus 1.8.
+    // Comets: they gain."' and the partner's side is "one word from the sign of values.partner.gap
+    // rounded to one decimal: "They gain" above 0.0, "They lose" below, "No change" at 0.0. No number".
+    const ug = Math.round((preview.values?.user.gap as number) * 10) / 10;
+    const pg = Math.round((preview.values?.partner.gap as number) * 10) / 10;
+    expect(ug, "this offer's own change is not 0.0").not.toBe(0);
+    const word = pg > 0 ? "they gain" : pg < 0 ? "they lose" : "no change";
+    expect(meter?.getAttribute("aria-label")).toBe(`Change in roster value. You: ${ug < 0 ? "minus" : "plus"} ${Math.abs(ug).toFixed(1)}. ${nick}: ${word}.`);
     const words = [f.textContent, ...f.all().flatMap((e) => [...e.attrs.values()])].join("\n");
     expect(words).not.toMatch(/margin|required|needs at least|in total|sum of|you get more/i);
     expect(words).not.toMatch(/say no|accept\.|Not enough for them/);
     const margin = (preview.answer as { margin?: number }).margin;
     expect(margin).toBeDefined();
-    const shownGaps = [preview.values?.user.gap, preview.values?.partner.gap].map((g) => T.gapText(g as number));
-    if (!shownGaps.includes(T.gapText(margin as number))) expect(words).not.toContain(T.gapText(margin as number));
+    // FR20 (revision 3): the meter shows values.user.gap; the margin is never shown. Only the user's
+    // figure is on screen now (FR27), so the margin's figure is absent unless it is that one.
+    if (T.gapText(preview.values?.user.gap as number) !== T.gapText(margin as number)) expect(words).not.toContain(T.gapText(margin as number));
   });
 
   it("createsNeed: no answer before Propose; after it 'The <team> say no.' and 'It leaves them short at <position>.', and the offer stays", () => {
@@ -547,7 +555,10 @@ describe("re-check: the Propose lock, off legend keys, the meter's designed scal
     expect(focused.some((b) => /outline:\s*1px dashed/.test(b.body))).toBe(true);
   });
 
-  it("the meter's bars fill |gap| / trade.meterMax from motion.json: a different value in the data changes the fill", () => {
+  it("the meter's one bar, yours, fills |gap| / trade.meterMax from motion.json: a different value in the data changes the fill", () => {
+    // Revision 3, F10: "Your side: values.user.gap ... with one bar growing from the center toward your
+    // end on color.track, filled chalkSoft, scaled by trade.meterMax"; "Their side: ... No number and no
+    // bar." (FR27: "draws no bar").
     expect(typeof (MOTION as unknown as { trade: { meterMax: number } }).trade.meterMax).toBe("number");
     const a = seasonApp();
     toHub(a);
@@ -560,13 +571,14 @@ describe("re-check: the Propose lock, off legend keys, the meter's designed scal
       a.app["motion"] = { ...MOTION, trade: { ...(MOTION as unknown as { trade: object }).trade, meterMax: max } };
       return a.hh.call<FakeEl>("menuFrame").querySelectorAll(".meter-fill").map((e) => e.style["width"] ?? "");
     };
+    expect(Math.abs(v?.user.gap ?? 0), "this offer moves the user's value").toBeGreaterThanOrEqual(0.05);
     const big = Math.max(Math.abs(v?.user.gap ?? 0), Math.abs(v?.partner.gap ?? 0)) * 4;
     const wide = fills(big);
     const narrow = fills(big * 2);
-    expect(wide).toEqual([`${Math.round((Math.abs(v?.user.gap ?? 0) / big) * 100)}%`, `${Math.round((Math.abs(v?.partner.gap ?? 0) / big) * 100)}%`]);
+    expect(wide).toEqual([`${Math.round((Math.abs(v?.user.gap ?? 0) / big) * 100)}%`]);
     expect(narrow).not.toEqual(wide);
-    // Past the scale a bar fills its half and no more.
-    expect(fills(0.001)).toEqual(["100%", "100%"]);
+    // Past the scale the bar fills its half and no more.
+    expect(fills(0.001)).toEqual(["100%"]);
   });
 
   it("FR18's draft log: a guarded extra pick is marked, a tab clicked counts as a tab change, and a resumed draft keeps its one entry", () => {

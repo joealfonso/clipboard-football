@@ -322,18 +322,30 @@ describe("F5: saved after every pick; auto-draft only through its confirm", () =
     for (const r of a.reqs("runDraft")) expect((r as { through?: string }).through).toBe("nextUserPick");
   });
 
-  it("F5c2 copy: what it does, the stop key or 'finishes at once', never 'weaker' or 'rough'", () => {
-    const slow = S.autoDraftConfirmScreen({ picksLeft: 41, instant: false });
-    expect(slow.body).toEqual(["Targets are taken first when the roster can use them. Space stops it at your next pick."]);
-    const fast = S.autoDraftConfirmScreen({ picksLeft: 41, instant: true });
-    expect(fast.body).toEqual(["Targets are taken first when the roster can use them. The draft will finish at once."]);
-    for (const m of [slow, fast]) expect(JSON.stringify(m)).not.toMatch(/weak|rough|worse|best pick/i);
-    // The app picks the variant from the motion setting.
-    const a = roomApp();
-    startDraft(a);
-    a.key("Escape");
-    a.key("2");
-    expect(a.model().body).toEqual(fast.body);
+  it("F5c2 copy (revision 3): what it does and that it can't be stopped, the same at every Animation speed, never 'weaker' or 'rough'", () => {
+    // Spec revision 3, F5c2: 'a body line "Targets are taken first when the roster can use them. The
+    // draft will finish at once and can't be stopped." ... The body line is the same at every Animation
+    // speed (amended 2026-12-12; revision 2 promised "Space stops it at your next pick" below Skip).'
+    // FR10: "Auto-draft the rest passes F5c2, whose body line is the same at 1x, 2x and Skip and says it
+    // can't be stopped." Fails on "the old 'Space stops it' line".
+    const body = ["Targets are taken first when the roster can use them. The draft will finish at once and can't be stopped."];
+    const confirm = S.autoDraftConfirmScreen as (o: { picksLeft: number; instant?: boolean }) => S.ScreenModel;
+    for (const m of [confirm({ picksLeft: 41 }), confirm({ picksLeft: 41, instant: false }), confirm({ picksLeft: 41, instant: true })]) {
+      expect(m.body).toEqual(body);
+      expect(JSON.stringify(m)).not.toMatch(/weak|rough|worse|best pick/i);
+      expect(JSON.stringify(m)).not.toMatch(/Space stops|stops it/i);
+    }
+    // The app shows that line at every speed, with and without reduced motion.
+    for (const o of [{}, { reduced: false, speed: "1x" as const }, { reduced: false, speed: "2x" as const }, { reduced: false, speed: "skip" as const }]) {
+      vi.useFakeTimers();
+      const a = roomApp(o);
+      startDraft(a);
+      a.key("Escape");
+      a.key("2");
+      expect(a.top().id).toBe("draftAutoConfirm");
+      expect(a.model().body, JSON.stringify(o)).toEqual(body);
+      vi.useRealTimers();
+    }
   });
 });
 
