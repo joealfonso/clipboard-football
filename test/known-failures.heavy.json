@@ -11,5 +11,20 @@
         "0.743"
       ]
     }
+  },
+  {
+    "file": "test/game/player-reactions.heavy.test.ts",
+    "name": "PR3 round 3, heavy: a DL's release never comes later as his awareness rises every 4th play of S: each unnamed DL at awareness 40 to 90 by 2",
+    "reason": "PR3 heavy: one rise, seed 6 play 104, where DL2's awareness changes which out-of-bounds catch the rated fall-back keeps, and with it the read",
+    "since": "2026-12-07",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Ring fix, Joseph 2026-12-07 (option A)",
+    "expect": {
+      "message": "expected [ Array(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 6 play 104 pass shortPass DL2, awareness 80 to 82: pursueAt -90 to -83 ms after the read\",",
+        "]"
+      ]
+    }
   }
 ]

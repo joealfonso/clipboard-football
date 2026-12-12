@@ -14,14 +14,6 @@
         "  \"RUN XDL3 5.81 yd/s > 5.65 at 1175 ms\",",
         "  \"RUN XDL3 6.20 yd/s > 5.65 at 1200 ms\",",
         "  \"RUN XDL3 5.95 yd/s > 5.65 at 1225 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS OWR1 12.10 yd/s > 12.07 at 2275 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS OWR1 12.78 yd/s > 12.07 at 2300 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS OWR1 15.98 yd/s > 12.07 at 2325 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS OWR1 26.99 yd/s > 12.07 at 2350 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS OWR1 32.44 yd/s > 12.07 at 2375 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS OWR1 20.87 yd/s > 12.07 at 2400 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS XDL1 6.57 yd/s > 5.70 at 1625 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS XDL1 6.35 yd/s > 5.70 at 1650 ms\",",
         "  \"TOUCHDOWN XDL1 6.46 yd/s > 5.70 at 1650 ms\",",
         "  \"TOUCHDOWN XDL1 8.01 yd/s > 5.70 at 1675 ms\",",
         "  \"TOUCHDOWN XDL1 7.31 yd/s > 5.70 at 1700 ms\",",
@@ -39,6 +31,14 @@
         "  \"FUMBLE_LOST ORB1 16.66 yd/s > 11.76 at 1100 ms\",",
         "  \"FUMBLE_LOST ORB1 16.46 yd/s > 11.76 at 1125 ms\",",
         "  \"FUMBLE_LOST ORB1 15.74 yd/s > 11.76 at 1150 ms\",",
+        "  \"FUMBLE_LOST ORB1 14.63 yd/s > 11.76 at 1175 ms\",",
+        "  \"FUMBLE_LOST ORB1 13.44 yd/s > 11.76 at 1200 ms\",",
+        "  \"FUMBLE_LOST ORB1 12.25 yd/s > 11.76 at 1225 ms\",",
+        "  \"FUMBLE_LOST OOL4 5.71 yd/s > 5.68 at 925 ms\",",
+        "  \"FUMBLE_LOST OOL4 8.35 yd/s > 5.68 at 950 ms\",",
+        "  \"FUMBLE_LOST OOL4 8.25 yd/s > 5.68 at 975 ms\",",
+        "  \"FUMBLE_LOST XDL1 7.23 yd/s > 5.70 at 3325 ms\",",
+        "  \"FUMBLE_LOST XDL1 8.79 yd/s > 5.70 at 3350 ms\",",
         "]"
       ]
     }
@@ -88,7 +88,7 @@
     "since": "2026-11-30",
     "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
     "expect": {
-      "message": "expected [ …(24) ] to deeply equal []",
+      "message": "expected [ …(23) ] to deeply equal []",
       "actualLines": [
         "[",
         "  \"INCOMPLETE OOL2 and DL2: contact 1.42 to 1.09 yd at 2829 ms\",",
@@ -97,7 +97,6 @@
         "  \"RUN OOL4 and DL3: contact 1.42 to 1.75 yd at 1322 ms\",",
         "  \"RUN XDL3: engaged mean 4.28 yd/s\",",
         "  \"RUN XDL3 and OL4: contact 1.42 to 1.75 yd at 1322 ms\",",
-        "  \"RUN_OUT_OF_BOUNDS XDL1: engaged mean 3.02 yd/s\",",
         "  \"SACK OOL4: v >= 0.4 on 86% of the engaged window\",",
         "  \"SACK XDL3: v >= 0.4 on 86% of the engaged window\",",
         "  \"FUMBLE_LOST OOL4: engaged mean 3.29 yd/s\",",
@@ -186,7 +185,6 @@
         "  \"seed 1 play 163 run insideRun XDL3: 5.41 yd/s onto the ring (top 4.44) from 1575 ms to 1600 ms\",",
         "  \"seed 2 play 41 run insideRun XDL2: 6.95 yd/s onto the ring (top 4.68) from 1200 ms to 1225 ms\",",
         "  \"seed 2 play 159 run insideRun XDL3: 6.69 yd/s onto the ring (top 5.13) from 1425 ms to 1450 ms\",",
-        "  \"seed 3 play 46 run outsideRun XDL1: 6.33 yd/s onto the ring (top 5.01) from 1675 ms to 1700 ms\",",
         "  \"seed 3 play 79 run insideRun XDL2: 5.69 yd/s onto the ring (top 4.90) from 1250 ms to 1275 ms\",",
         "  \"seed 3 play 130 run insideRun XDL3: 6.83 yd/s onto the ring (top 4.85) from 1225 ms to 1250 ms\",",
         "  \"seed 4 play 86 run insideRun XDL1: 6.54 yd/s onto the ring (top 5.00) from 1250 ms to 1275 ms\",",
@@ -206,6 +204,7 @@
         "  \"seed 5 play 174 run insideRun XDL2: 5.92 yd/s onto the ring (top 4.80) from 1445 ms to 1450 ms\",",
         "  \"seed 5 play 175 run insideRun XDL3: 6.75 yd/s onto the ring (top 4.96) from 1200 ms to 1225 ms\",",
         "  \"seed 6 play 26 run outsideRun XDL4: 7.86 yd/s onto the ring (top 5.48) from 1275 ms to 1300 ms\",",
+        "  \"seed 6 play 58 run insideRun XDL3: 4.77 yd/s onto the ring (top 4.13) from 1300 ms to 1325 ms\",",
         "]"
       ]
     }
@@ -325,7 +324,7 @@
     "since": "2026-11-30",
     "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
     "expect": {
-      "message": "expected [ …(28) ] to deeply equal []",
+      "message": "expected [ …(27) ] to deeply equal []",
       "actualLines": [
         "[",
         "  \"seed 1 play 9 pass intermediatePass: N5 {\\\"n\\\":56,\\\"ok\\\":53}\",",
@@ -338,7 +337,6 @@
         "  \"seed 2 play 124 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
         "  \"seed 2 play 139 pass playAction: N5 {\\\"n\\\":58,\\\"ok\\\":54}\",",
         "  \"seed 2 play 151 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
-        "  \"seed 3 play 49 pass shortPass: N5 {\\\"n\\\":77,\\\"ok\\\":73}\",",
         "  \"seed 3 play 100 pass shortPass: N5 {\\\"n\\\":55,\\\"ok\\\":52}\",",
         "  \"seed 3 play 102 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
         "  \"seed 3 play 163 pass deepPass: N5 {\\\"n\\\":68,\\\"ok\\\":63}\",",
@@ -378,15 +376,16 @@
   {
     "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
     "name": "9. the eased ring push doesn't leak across a later event every play with a dead spot, the dead spot moved +8 and -3: no mark differs before the ball does earlier or by more than with the easing off",
-    "reason": "Fix 9 ring leak: two plays still differ before the ball with the dead spot moved",
+    "reason": "Fix 9 ring leak: three plays now differ before the ball with the dead spot moved (seed 3 play 99 dy -3 XDL4 added 2026-12-07: moving the dead spot changes the out-of-bounds catch the rated fall-back keeps)",
     "since": "2026-11-30",
-    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest); seed 3 play 99: docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Ring fix, Joseph 2026-12-07 (option A)",
     "expect": {
-      "message": "expected [ …(2) ] to deeply equal []",
+      "message": "expected [ …(3) ] to deeply equal []",
       "actualLines": [
         "[",
         "  \"STRIP_SACK_RETURN rated dy 8 XDL3: from 385 ms before the ball differs, up to 0.169 yd; with the easing off from 135 ms, up to 0.177 yd\",",
         "  \"STRIP_SACK_RETURN rated dy -3 XDL3: from 385 ms before the ball differs, up to 0.004 yd; with the easing off from 135 ms, up to 0.032 yd\",",
+        "  \"seed 3 play 99 pass shortPass dy -3 XDL4: from 140 ms before the ball differs, up to 0.026 yd; with the easing off identical\",",
         "]"
       ]
     }
@@ -575,6 +574,72 @@
         "    \"9, under 20\",",
         "  ],",
         "}"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions-legacy.spec.test.ts",
+    "name": "PR-C1: legacy, key for key no ratings: every fixture and every play of sim games seeds 1 to 4 gives its baseline digest (PR1)",
+    "reason": "PR-C1: the 37 out-of-bounds digests the sideline run and the ring fix change on purpose (re-pinned 2026-12-07: seed 2 play 42 left the list, seed 2 play 123, out of bounds, joined); pr-baseline.json not recaptured",
+    "since": "2026-12-05",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix (Joseph, 2026-12-05); re-pin: docs/DECISIONS.md, same section, Ring fix, Joseph 2026-12-07",
+    "expect": {
+      "message": "37 of 722 plays drawn with no ratings changed: expected [ …(37) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"fixture RUN_OUT_OF_BOUNDS run\",",
+        "  \"seed 1 play 11 pass\",",
+        "  \"seed 1 play 38 run\",",
+        "  \"seed 1 play 46 pass\",",
+        "  \"seed 1 play 82 pass\",",
+        "  \"seed 1 play 92 run\",",
+        "  \"seed 1 play 103 run\",",
+        "  \"seed 1 play 105 run\",",
+        "  \"seed 2 play 12 pass\",",
+        "  \"seed 2 play 54 pass\",",
+        "  \"seed 2 play 71 pass\",",
+        "  \"seed 2 play 99 pass\",",
+        "  \"seed 2 play 104 pass\",",
+        "  \"seed 2 play 123 pass\",",
+        "  \"seed 2 play 130 run\",",
+        "  \"seed 2 play 164 pass\",",
+        "  \"seed 2 play 175 pass\",",
+        "  \"seed 3 play 41 pass\",",
+        "  \"seed 3 play 46 run\",",
+        "  \"seed 3 play 49 pass\",",
+        "  \"seed 3 play 86 pass\",",
+        "  \"seed 3 play 87 pass\",",
+        "  \"seed 3 play 94 run\",",
+        "  \"seed 3 play 99 pass\",",
+        "  \"seed 3 play 109 run\",",
+        "  \"seed 3 play 118 pass\",",
+        "  \"seed 3 play 125 pass\",",
+        "  \"seed 3 play 151 pass\",",
+        "  \"seed 4 play 32 pass\",",
+        "  \"seed 4 play 53 pass\",",
+        "  \"seed 4 play 69 pass\",",
+        "  \"seed 4 play 79 pass\",",
+        "  \"seed 4 play 88 pass\",",
+        "  \"seed 4 play 95 pass\",",
+        "  \"seed 4 play 104 run\",",
+        "  \"seed 4 play 116 pass\",",
+        "  \"seed 4 play 134 pass\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions-legacy.spec.test.ts",
+    "name": "PR-C1: legacy, key for key the comparison catches a small change to rated motion on kicks, and only with ratings (self-check: a wider speed band)",
+    "reason": "PR-C1 kicks self-check: reports the out-of-bounds fixture RUN_OUT_OF_BOUNDS the sideline run changes on purpose; awaiting Joseph's recapture of pr-baseline.json after he has watched it",
+    "since": "2026-12-05",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix (Joseph, 2026-12-05)",
+    "expect": {
+      "message": "expected [ 'fixture RUN_OUT_OF_BOUNDS run' ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"fixture RUN_OUT_OF_BOUNDS run\",",
+        "]"
       ]
     }
   }
