@@ -2327,3 +2327,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Change: `parseGameData` (packages/shared/src/game-schema.ts) stores the hashes keyed by repo path in code-unit order, whatever order they came in. Hashes, files and outcomes are unchanged; only the key order in the record moves. test/game/data-hash-order.test.ts checks two load orders give the same keys and the same record digest.
 - What it changes: every record digest (the `digest` of each stored game). Saves made before this keep their old digests; nothing re-checks a stored digest on load, and the save schema is unchanged.
 - Re-recorded, each only for this reordering: test/fixtures/franchise-season-digests.json (`regularSeason` and `final` of the three CI franchises; `drafted` holds no game and is unchanged; with every game's `digest` left out, the three franchises' states hash the same before and after), and the CLI snapshot test/game/__snapshots__/cli.test.ts.snap (its `data` line lists the same file hashes, now in path order). Corrected 2026-12-12 (code review): this entry first said nothing else needed regenerating, which was wrong. The calibration summaries' `fileHashes` are compared by key, not order, and did not change, but the summaries' code hash covers game-schema.ts and their CI slice digests hash each whole record, key order included, so test:heavy's G4 and F3 failed. Re-pinned by step 5 game run 22 (both summaries, pins only, every metric, diagnostic and invariant count identical to run 21); see the run table under "Holdout runs for step 5b".
+
+### Settled 2026-12-12: the QB in the AI draft (Joseph, 2026-12-12)
+
+- Asked in session after the PR #9 playtest; spec docs/specs/m4-ai-draft-qb.md. Joseph took every recommended answer.
+- Path: (a) the sharp teams value the QB, in data only, plus (c) re-gate on the QB-aware careful human (needQB1). (e), relabeling the recap's team-average number, goes ahead if the designer finds wording that fits; the wording comes back to Joseph before it ships. (b), a value-weighted measure, only if W3 still shows rank not tracking wins after (a). (d) not now.
+- H1 (QB-blind need-first) is reported only, with no guard band.
+- Bands accepted as proposed: Q4 (sharp teams' QB1 within 1.0 of the non-sharp AI mean), W1 (needQB1 has the league's best record in at most 25% of seasons), W2 (needQB1's win% not below auto's by more than 2 paired SE).
+- Round-1 QB reaches by high-error teams stay as flavor; R1 reports the rate.
+- Seeds for win%: 200 for the gate, 100 for tuning passes.
+- Approved with that: T1 and T2 read needQB1 instead of need; W1, W2 and Q4 become gate rows; the franchise season digests are re-recorded after the data change.

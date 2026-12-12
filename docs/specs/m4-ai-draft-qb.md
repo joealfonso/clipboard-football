@@ -159,6 +159,8 @@ Milestone 3's criteria (if chosen): the number and rank are unchanged on every s
 
 ## Open questions
 
+Settled 2026-12-12: Joseph took every recommended answer below (docs/DECISIONS.md, "Settled 2026-12-12: the QB in the AI draft").
+
 1. Which path: (a) + (c), with or without (e)? Recommended: (a) + (c) now; (e) if the designer finds wording that fits; (b) only if W3 still shows rank not tracking wins after (a).
 2. Should H1 (QB-blind need) keep any guard once it is reported only, for example Joseph's earlier fallback band of mean rank 2 to 4? Recommended: no guard, report only; it is no longer the careful human the gate stands for.
 3. The proposed bands: Q4 (sharp QB1 within 1.0 of non-sharp), W1 (best record at most 25%), W2 (not worse than auto by more than 2 paired SE). Recommended: accept them as set; they are loose on purpose because luck caps explained variance at about 23%.
