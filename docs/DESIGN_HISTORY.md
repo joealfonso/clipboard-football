@@ -2,9 +2,21 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; franchise screens added 2026-12-06).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-12, art-director: the trade meter's partner side, and auto-draft with no beat
+
+Source: docs/DECISIONS.md, "Settled 2026-12-12: M4 screens playtest calls and pending approvals", and docs/specs/m4-franchise-screens.md revision 3 (N1, F10, A7, Decision 4, F5b). The playtest (docs/M4_SCREENS_PLAYTEST.md, finding 4) found the partner's printed value change was the AI's acceptance line: at +2.0 or more, 773 of 775 offers were accepted on seed 300. The designer proposed the replacement line; I took it with two additions. No color, font size, radius or shadow was added.
+
+### What changed and why
+
+1. Franchise screens, Trade value meter. Was: "not built yet", two center-out bars, each team's signed value change in display 28 at its end with the team's name. Now: one bar, the user's, scaled by `trade.meterMax`, with the signed number and "You"; the partner's half has no track, no bar and no number, only the partner's nickname and "They gain", "They lose" or "No change" in `type.result`, `chalk`, where the number sat. Why: the number gave away the line, and the partner's bar would too (its length is |gap| / `meterMax`). "Not built yet" was out of date: slice 4 built the meter and it passed the gate. My additions to the designer's line: no empty track on the partner's half, because an empty track reads as a zero; and `chalk`, so the word reads as information, not as the trailing side.
+2. Franchise screens, Motion. Added: "Auto-draft the rest" has no beat at any speed, only the "Auto-drafting your N picks..." line in `type.note` in the sheet's place, then the recap. Why: the motion line described the Picks in beat alone, and an engineer could read it as applying to auto-draft. Revision 3 runs auto-draft at Skip pace with one request.
+3. Still open: a shot of the rebuilt meter with each of the three words, at 100% and 200% text and in grayscale.
+
+Not changed: K and P leaving the board's All tab. Which players a tab lists is the spec's call; the tab strip rule (A3) and the dense table rule are unchanged, and the visible label stays "All".
 
 ## 2026-12-06, art-director: the franchise screens
 
