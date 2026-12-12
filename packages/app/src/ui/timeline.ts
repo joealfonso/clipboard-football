@@ -5477,7 +5477,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         ring: rg === undefined ? null : ringWith(rg),
         settleFrom: selfSlow ?? S0,
         demanded: demanded.map((d) => [d.t0, d.t1] as const),
-        cap: capOf(id),
+        // PF-C9 (F5): on a kneel or spike a lineman's offsets ride on his step clear of the QB at his top, so his
+        // limit there is his top, leaving contract 3's push the room under 1.15 x it.
+        cap: clockStep && (slotOf.get(id)?.position === "OL" || slotOf.get(id)?.position === "DL") ? Math.min(capOf(id), topS / 1000) : capOf(id),
         // Round 10: from his departure the named tackler's limit is the N1 bar TM6's search reads (TOP_SHARE x
         // his top), so his wobble keeps its swing under it and the search's extension is the drawing's.
         // Before it he is his unnamed self, with the unnamed limit (TM-C3).
