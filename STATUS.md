@@ -13,8 +13,8 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. As of 2
 - M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. The calibration gate is not yet passed (docs/GAME_REPORT.md).
 - M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
 - M2 play scrubber: merged into `m2/playable` (PR 4).
-- M2 sideline run (PR 5) and its ring fix (PR 7): merged 2026-12-11. `m2/playable` reached `m1/full-game` through PR 1 the same day, and STATUS.md through PR 8.
 - M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
+- Merged into `m1/full-game` (seen in its history 2026-12-11): [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable`), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PR 8 (this file).
 - CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
 
 ## In progress
@@ -28,6 +28,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. As of 2
   - PRs 18 (catch readable), 19 (stadium look) and 20 (local timing gate) were closed as superseded on 2026-12-11; their branches stay on GitHub.
 - [PR 6](https://github.com/joealfonso/clipboard-football/pull/6): M4 franchise screens, into `m2/playable`.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
+- Player figures exploration (2026-12-11, PR from `ace/8bit-player-sprites-5beec8`): Joseph asked for player figures that animate and show facing, 8-bit to start. Research note docs/research/2026-12-11-player-sprites.md (art-director; sections 8 and 9 are the 8-bit redraw brief and pixel pass). Throwaway prototype docs/research/prototypes/2026-12-11-player-sprites.html, also a private artifact: https://claude.ai/artifact/4AGvBXakk4hdfFNtXvt5GJ. Joseph keeps two directions: the heading notch (disc and X with a white facing notch) and 8-bit players alone, no disc or X, slight 3/4 view, 1x size (about 14 px on a phone). Up, down and side facings read at phone size; the four diagonals don't yet. Paused at Joseph's word ("Good for now"); next options are another diagonal pass or 4-direction art. Dropped: vector figures, 8-bit on a disc or X, 1.5x and 2x sizes. Not in DESIGN.md, a spec, docs/ASSETS.md or the game.
 
 ## Next
 
@@ -37,6 +38,8 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. As of 2
 - Finish the M4 screens and their playtest, then M3 in the build order in docs/ROADMAP.md.
 
 ## Open questions for Joseph
+
+- Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
 
 - M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
   - auto-draft builds the league's best roster;
