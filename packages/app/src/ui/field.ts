@@ -575,6 +575,11 @@ export interface PxBox {
 
 const hits = (a: PxBox, b: PxBox): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
+/** How far above the line of scrimmage's center the down tag's pill reaches, px (drawDownTag's height at `textScale`; downTagBox's place). */
+export function downTagReachPx(textScale: number): number {
+  return LINE_HALF + DOWN_TAG.gapPx + Math.round(DOWN_TAG.px * textScale) + DOWN_TAG.extraH;
+}
+
 /**
  * The down tag's box, canvas px: its bottom 4 px above the line of scrimmage's casing, its left
  * edge 1 yard inside the left sideline; moved right past any yard number it would overlap.

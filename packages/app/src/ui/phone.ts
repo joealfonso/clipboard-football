@@ -372,6 +372,24 @@ export function rebaseCamera(camera: number, fromTop: number, toTop: number, s: 
   return s > 0 ? camera - (toTop - fromTop) / s : camera;
 }
 
+/**
+ * The stacked board's limit on the deepest-mark move ("Chunk 3 rulings" R16; PH7): the board camera
+ * (field y at its top edge) nearest `camera` (boardCamera's, unlimited) that keeps the line of
+ * scrimmage's center at least 1 yard (`s` px) inside the board's top and bottom edges and the down
+ * tag's pill, which reaches `tagReachPx` above the line, wholly on the board. Unchanged when it
+ * already does.
+ */
+export function stackedBoardCamera(camera: number, los: number, yards: number, s: number, tagReachPx: number): number {
+  if (s <= 0) return camera;
+  const lo = los + Math.max(s, tagReachPx) / s;
+  const hi = los + yards - 1;
+  // An empty range can't happen on a stacked board: it is at least PHONE.boardMinYards (19) tall, so
+  // hi - los is at least 18 yards, and the tag's reach (32.5 px at the 125% label cap) is under 18
+  // yards at any s above 1.8 px a yard. Kept as a fallback to the unlimited camera, not an error.
+  if (lo > hi) return camera;
+  return Math.min(hi, Math.max(lo, camera));
+}
+
 /** The coin toss stage's camera for a field `yards` tall: the 50 at 40% from the top. */
 export function tossCamera(yards: number): number {
   return cameraAt(50, yards, PHONE.tossFromTop);

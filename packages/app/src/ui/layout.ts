@@ -9,6 +9,7 @@
 
 import { at } from "./motion";
 import type { Timeline } from "./timeline";
+import { DUR, EASE, ease } from "./tokens";
 
 /**
  * The smallest window the field still fits in: at 800x536 the scale is 9.44 px per yard, so marks
@@ -197,19 +198,62 @@ export function panCamera(cameraY: number, ballY: number, visibleYards: number, 
 export const FOLLOW_STEP_MS = 50;
 
 /**
+ * The camera's pan to a respotted ball (phone layout spec, "Chunk 3 rulings" R16; DESIGN.md Camera):
+ * `ms` is dur.snap (tokens DUR.snap), on ease.standard; under reduced motion the camera cuts.
+ */
+export interface RespotPan {
+  readonly ms: number;
+  readonly reduced: boolean;
+}
+
+/**
+ * The ball's respot the live fold never sees: a jump (timeline.ts keeps one as a pair of keys 1
+ * microsecond apart) at or after liveEnd, where the ball is drawn on its new spot. Every respot the
+ * timeline draws is at the whistle (an incompletion's, a spike's); a jump inside the live span is
+ * folded as the ball moving, as before. Null: none.
+ */
+export function respotOf(tl: Pick<Timeline, "ball" | "liveEnd">): { readonly t: number; readonly y: number } | null {
+  const k = tl.ball;
+  for (let i = k.length - 1; i > 0; i--) {
+    const a = k[i - 1] as (typeof k)[number];
+    const b = k[i] as (typeof k)[number];
+    if (b.t < tl.liveEnd - 1e-6) return null;
+    if (b.t - a.t < 0.01 && Math.hypot(b.x - a.x, b.y - a.y) > 1e-6) return { t: b.t, y: b.y };
+  }
+  return null;
+}
+
+/**
  * The live play's camera as a function of t (docs/specs/m2-play-scrubber.md, decision 4, PS7): at or
  * before the snap the line of scrimmage `losFromTop` down; after it, panCamera folded over the ball
  * at the snap and then every 50 ms up to min(t, liveEnd), then over the ball at t itself while the
  * play is live. From the whistle on it is exactly the fold the jump to the end uses, so it is
- * constant after liveEnd. Pure: the same t always gives the same camera, whichever way you got there.
+ * constant after liveEnd, unless the ball is respotted where it would leave the view ("Chunk 3
+ * rulings" R16): then, given `pan`, it pans from its value at the jump to panCamera(that value, the
+ * spot) over pan.ms (or to `total`, if the hold is shorter) on ease.standard, in the timeline's t, and
+ * stays there; under reduced motion it takes the end value at the jump. `pan` defaults to dur.snap
+ * with motion; null gives the camera with no respot pan (the value before R16, for comparison).
+ * Pure: the same t always gives the same camera, whichever way you got there.
  */
-export function followCamera(tl: Pick<Timeline, "los" | "snapAt" | "liveEnd" | "ball">, t: number, visibleYards: number, losFromTop: number, panEdgeYards: number): number {
+export function followCamera(tl: Pick<Timeline, "los" | "snapAt" | "liveEnd" | "ball"> & { readonly total?: number }, t: number, visibleYards: number, losFromTop: number, panEdgeYards: number, pan: RespotPan | null = { ms: DUR.snap, reduced: false }): number {
   let cam = cameraAt(tl.los, visibleYards, losFromTop);
   if (t <= tl.snapAt) return cam;
   const end = Math.min(t, tl.liveEnd);
   for (let s = tl.snapAt; s <= end; s += FOLLOW_STEP_MS) cam = panCamera(cam, at(tl.ball, s).y, visibleYards, panEdgeYards);
   if (t < tl.liveEnd) cam = panCamera(cam, at(tl.ball, t).y, visibleYards, panEdgeYards);
-  return cam;
+  if (pan === null) return cam;
+  const r = respotOf(tl);
+  if (r === null || t < r.t) return cam;
+  return respotCamera(cam, r, t, visibleYards, panEdgeYards, pan, tl.total);
+}
+
+/** The camera at t on the respot's pan from `from`, its value at the jump (R16); `from` itself when the spot is in view. */
+export function respotCamera(from: number, r: { readonly t: number; readonly y: number }, t: number, visibleYards: number, panEdgeYards: number, pan: RespotPan, total?: number): number {
+  const to = panCamera(from, r.y, visibleYards, panEdgeYards);
+  if (to === from) return from;
+  const span = total === undefined ? pan.ms : Math.min(pan.ms, total - r.t);
+  const f = pan.reduced || span <= 0 ? 1 : Math.min(1, Math.max(0, (t - r.t) / span));
+  return from + (to - from) * ease(EASE.standard, f);
 }
 
 // ---------------------------------------------------------------- the calling screen's board (U1)

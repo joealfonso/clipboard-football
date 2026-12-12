@@ -80,7 +80,19 @@ export function fitSlotNeed(target: Readonly<Record<Position, number>>): Record<
 
 /** The roster and draft-ai files for a set of targets and maximums. */
 export function rosterFiles(rosterSize: number, target: Readonly<Record<Position, number>>, max: Readonly<Record<Position, number>>): { roster: Record<string, unknown>; draftAi: Record<string, unknown> } {
-  return { roster: rosterFile(rosterSize, target, max), draftAi: { ...rawFiles().draftAi, slotNeed: fitSlotNeed(target) } };
+  return { roster: rosterFile(rosterSize, target, max), draftAi: { ...rawFiles().draftAi, slotNeed: fitSlotNeed(target), styles: fitStyles(target) } };
+}
+
+/** The shipped styles, a style's own need lists (AI draft tuning, milestone 3) cut or padded with zeros to the fixture's targets the same way. */
+function fitStyles(target: Readonly<Record<Position, number>>): Record<string, unknown> {
+  const styles = rawFiles().draftAi["styles"] as Record<string, { slotNeed?: Partial<Record<Position, number[]>> }>;
+  return Object.fromEntries(
+    Object.entries(styles).map(([name, style]) => {
+      const own = style.slotNeed;
+      if (own === undefined) return [name, style];
+      return [name, { ...style, slotNeed: Object.fromEntries(Object.entries(own).map(([p, list]) => [p, Array.from({ length: target[p as Position] }, (_, i) => (list as number[])[i] ?? 0)])) }];
+    }),
+  );
 }
 
 /**

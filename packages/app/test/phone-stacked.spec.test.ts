@@ -667,11 +667,15 @@ describe("PH26: every moment word fits its block at 36 px or more on a phone, on
 // ---------------------------------------------------------------- the Last play sheet and the team codes
 
 describe("Decision 7: the Last play sheet's rows", () => {
-  it("Copy details, Game log, Back: three choices; Copy is off with its reason before any play", () => {
-    const m = lastPlaySheetScreen({ hasPlay: true });
+  // Updated 2026-12-06 for Open question 9 (decided by Joseph): the sheet is now four choices, Copy
+  // details, Game log, Replay, Back (Decision 7). A spec change, not a weaker test: the three-row form
+  // is retired, Copy keeps its off reason, and Replay is the third row, on when a record exists.
+  it("Copy details, Game log, Replay, Back: four choices (Open question 9); Copy is off with its reason before any play", () => {
+    const m = lastPlaySheetScreen({ hasPlay: true, hasReplay: true });
     expect(m.rows.map((r) => [r.key, r.label, r.on])).toEqual([
       ["1", "Copy details", true],
       ["2", "Game log", true],
+      ["R", "Replay", true],
       ["Esc", "Back", true],
     ]);
     expect(lastPlaySheetScreen({ hasPlay: false }).rows[0]).toMatchObject({ on: false, reason: "no play yet" });
