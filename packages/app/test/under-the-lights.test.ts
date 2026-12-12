@@ -283,7 +283,8 @@ describe("Surfaces (DESIGN.md Color: stage and surfaces): three levels and one w
     expect(declsFor(".sheet")["box-shadow"]).toBeUndefined();
     // shadow.3 is for overlays and the VS disc only.
     const users = rules.filter((r) => Object.values(r.decls).some((v) => v.includes("var(--shadow-3)"))).flatMap((r) => r.selectors);
-    expect(users.sort()).toEqual([".fo-vs", ".mark-card", ".panel"]);
+    // .draft-overlay-panel: the draft room's overlays (docs/specs/m4-franchise-screens.md F5c, F5d: color.overlay, shadow.3).
+    expect(users.sort()).toEqual([".draft-overlay-panel", ".fo-vs", ".mark-card", ".panel"]);
   });
 
   it("team blocks are flat: the face-off halves are the team fill alone", () => {

@@ -21,6 +21,7 @@ import {
   autoPick,
   autoPickPreview,
   beginUserGame,
+  boxScore,
   bracket,
   completeCurrentUserGame,
   createFranchiseSave,
@@ -33,6 +34,8 @@ import {
   makePick,
   openRound,
   openWeek,
+  picksForSlot,
+  playerBoxScore,
   proposeTrade,
   recordUserGameLog,
   replaySession,
@@ -48,13 +51,15 @@ import {
   stampBuild,
   startSession,
   teamSummary,
+  teamCount,
   tradeWindow,
   type CurrentUserGame,
   type Session as EngineSession,
   type SimRun,
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
-import type { FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, SeasonView } from "./protocol";
+import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
+import { openDrive } from "./session";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
 export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
@@ -74,7 +79,14 @@ type Failure = Extract<FranchiseReply, { op: "error" }>["error"];
 
 export class FranchiseSession {
   private state: FranchiseState | null = null;
+  /** The id of the request being handled, echoed on its reply (protocol ToWorker franchise). */
+  private replyId: number | undefined = undefined;
   private game: UserGame | null = null;
+  /**
+   * F13: the user's game the box score reads: the one in progress, or the one just handed in (the
+   * Final screen's box score). Dropped when another franchise opens.
+   */
+  private boxGame: UserGame | null = null;
 
   constructor(
     private readonly p: PreparedFranchise,
@@ -87,7 +99,7 @@ export class FranchiseSession {
   }
 
   private reply(res: FranchiseReply): void {
-    this.send({ t: "franchise", res });
+    this.send(this.replyId === undefined ? { t: "franchise", res } : { t: "franchise", id: this.replyId, res });
   }
 
   private fail(request: FranchiseOp, error: Failure): void {
@@ -111,6 +123,39 @@ export class FranchiseSession {
       userGame: user === null ? null : { gameId: user.gameId, side: user.side, gameType: user.gameType },
       inProgress: held === undefined || held === null ? null : held.gameId,
       tradeClosed: tradeWindow(state, data),
+      afterWeek: data.tradeAi.tradeDeadline.afterWeek,
+    };
+  }
+
+  /** W4: the game in progress replayed in a throwaway session; the state, the held game and the log are untouched. */
+  private peekUserGame(state: FranchiseState, data: FranchiseData): FranchiseGamePeek | null {
+    const held = state.userGameInProgress;
+    if (held === undefined || held === null) return null;
+    const cur = currentUserGame(state, data);
+    if (!cur.ok || cur.value === null || cur.value.gameId !== held.gameId) return null;
+    const g = cur.value;
+    const listed = [...state.season.schedule, ...state.season.playoffs.games].find((x) => x.id === g.gameId);
+    if (listed === undefined) return null;
+    let session: EngineSession;
+    try {
+      session = held.log.length === 0 ? startSession(g.setup, g.kit, g.side) : replaySession(g.setup, g.kit, g.side, held.log);
+    } catch {
+      // A log this build can't replay: Resume restarts it, and userGame.restarted says so on Start.
+      return null;
+    }
+    const rules = data.game.engine.rules.game;
+    const run = session.run;
+    const st = run === null ? null : { ...run.state, ...(session.request?.state ?? {}) };
+    return {
+      gameId: g.gameId,
+      home: listed.home,
+      away: listed.away,
+      human: g.side,
+      score: { away: st?.score.away ?? 0, home: st?.score.home ?? 0 },
+      period: st?.period ?? 1,
+      clock: st?.clock ?? rules.periodSeconds,
+      started: st !== null,
+      regulation: rules.regulationPeriods,
     };
   }
 
@@ -130,6 +175,8 @@ export class FranchiseSession {
       const r = decisionRequestSchema.safeParse(req);
       if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
     }
+    this.boxGame = g;
+    const drive = req === null ? null : openDrive(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
     let result = null;
     if (req === null) {
       const done = completeCurrentUserGame(this.state as FranchiseState, data, sessionRecord(g.session, g.cur.setup, g.cur.kit));
@@ -152,16 +199,34 @@ export class FranchiseSession {
       resumed,
       restarted,
       result,
+      seed: g.cur.setup.seed,
+      drive,
     });
   }
 
-  handle(req: FranchiseRequest): void {
+  /**
+   * F13: the box score of the user's game, in progress or just finished, as quick play's `box` reply
+   * (session.ts); nothing without one. `tag` is echoed (R1).
+   */
+  box(tag?: BoxTag): void {
+    const g = this.boxGame;
+    if (!this.p.ok || g === null || g.session.run === null) return;
+    const record = sessionRecord(g.session, g.cur.setup, g.cur.kit);
+    const rules = this.p.data.game.engine.rules;
+    this.send({ t: "box", box: boxScore(record, rules), players: playerBoxScore(record, rules), ...(tag === undefined ? {} : { tag }) });
+  }
+
+  handle(req: FranchiseRequest, id?: number): void {
+    this.replyId = id;
     try {
       this.dispatch(req);
     } catch (e) {
       const known = e instanceof GameRuleError || e instanceof GameLoopError || e instanceof EngineError;
       const err = e as Error;
-      this.send({ t: "simError", error: { name: known ? err.name : "Error", message: err.message ?? String(e), seed: this.game?.cur.setup.seed ?? null, playCount: this.game?.session.run?.state.playCount ?? null } });
+      const error = { name: known ? err.name : "Error", message: err.message ?? String(e), seed: this.game?.cur.setup.seed ?? null, playCount: this.game?.session.run?.state.playCount ?? null };
+      this.send(id === undefined ? { t: "simError", error } : { t: "simError", error, franchiseId: id });
+    } finally {
+      this.replyId = undefined;
     }
     // A game the state no longer holds in progress (handed in, simmed, abandoned, another franchise) is not resumed from memory.
     if (this.game !== null && this.state?.userGameInProgress?.gameId !== this.game.cur.gameId) this.game = null;
@@ -175,13 +240,21 @@ export class FranchiseSession {
     switch (req.op) {
       case "teams": {
         const r = leagueTeams(data, req.seed);
-        return r.ok ? this.reply({ op: "teams", seed: req.seed, teams: r.value }) : this.fail(req.op, r.error);
+        const league: LeagueFacts = { rounds: data.roster.rosterSize, conferences: data.league.conferences, units: data.roster.units, maxPerSide: data.tradeAi.maxPerSide };
+        return r.ok ? this.reply({ op: "teams", seed: req.seed, teams: r.value, league }) : this.fail(req.op, r.error);
+      }
+      case "slotPicks": {
+        const teams = teamCount(data.league);
+        const slot = req.slot;
+        if (!(Number.isInteger(slot) && slot >= 1 && slot <= teams)) return this.fail(req.op, { code: "badDraftSlot", slot, teams });
+        return this.reply({ op: "slotPicks", slot, picks: picksForSlot(slot, teams, data.roster.rosterSize) });
       }
       case "create": {
         const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls }, build);
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
         this.game = null;
+        this.boxGame = null;
         return this.reply({ op: "opened", seed: r.value.seed, userTeam: r.value.settings.userTeam, phase: r.value.phase, userGame: "none", warnings: [] });
       }
       case "load": {
@@ -191,6 +264,7 @@ export class FranchiseSession {
         if (!r.ok) return this.reply({ op: "loadError", reason: "damaged", message: describe(r.error), error: r.error });
         this.state = r.value.state;
         this.game = null;
+        this.boxGame = null;
         const s = r.value.state;
         return this.reply({ op: "opened", seed: s.seed, userTeam: s.settings.userTeam, phase: s.phase, userGame: r.value.userGame, warnings: r.value.warnings });
       }
@@ -287,6 +361,8 @@ export class FranchiseSession {
         this.state = logged.value;
         return this.step(req.op, data, false, false);
       }
+      case "peekUserGame":
+        return this.reply({ op: "userGamePeek", peek: this.peekUserGame(state, data) });
       case "abandonUserGame": {
         this.state = abandonUserGame(state);
         this.game = null;

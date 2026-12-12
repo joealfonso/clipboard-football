@@ -8,6 +8,7 @@ import type {
   Catalog,
   DraftPickEntry,
   DraftView,
+  FranchiseConference,
   FranchiseError,
   FranchiseLoadWarning,
   FranchisePhase,
@@ -15,6 +16,8 @@ import type {
   FranchiseTeam,
   GameData,
   PlayoffGame,
+  Position,
+  RosterUnit,
   ScheduledGame,
   SeasonResult,
   Standings,
@@ -110,10 +113,18 @@ export type ToWorker =
   | { readonly t: "peekSave"; readonly save: unknown }
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
-  | { readonly t: "box"; readonly tag?: BoxTag }
+  /**
+   * `franchise`: the franchise user game's box score (F13), the one in progress or the one just
+   * finished, from the FranchiseSession; absent: quick play's game.
+   */
+  | { readonly t: "box"; readonly tag?: BoxTag; readonly franchise?: boolean }
   | { readonly t: "ranks"; readonly playerId: string; readonly leagueSeed: number }
   /** Franchise mode (M4 milestone H): one request, answered with one `franchise` reply. */
-  | { readonly t: "franchise"; readonly req: FranchiseRequest };
+  /**
+   * `id`: the UI's number for this request, echoed on its reply (or on the sim error that replaces
+   * it), so each reply is matched to its request and nothing else. Absent: the reply carries none.
+   */
+  | { readonly t: "franchise"; readonly id?: number; readonly req: FranchiseRequest };
 
 // ---------------------------------------------------------------- Franchise mode (M4 milestone H)
 
@@ -153,7 +164,14 @@ export type FranchiseRequest =
   /** Every game before `week`, the user's included. In the playoffs a round's week is the schedule's weeks plus the round. */
   | { readonly op: "simTo"; readonly week: number }
   | { readonly op: "evaluateTrade"; readonly offer: TradeOffer }
-  | { readonly op: "proposeTrade"; readonly offer: TradeOffer };
+  | { readonly op: "proposeTrade"; readonly offer: TradeOffer }
+  /**
+   * W3 (docs/specs/m4-franchise-screens.md): the overall picks a round 1 slot holds, one per round
+   * (the sim's picksForSlot), for the new franchise screen's preview. Works with or without a franchise.
+   */
+  | { readonly op: "slotPicks"; readonly slot: number }
+  /** W4: a read-only look at the user's game in progress, for the hub's Resume note. Changes nothing. */
+  | { readonly op: "peekUserGame" };
 
 export type FranchiseOp = FranchiseRequest["op"];
 
@@ -174,10 +192,48 @@ export interface SeasonView {
   readonly inProgress: string | null;
   /** Why trading is closed now, or null when it is open. */
   readonly tradeClosed: Extract<TradeAnswer, { readonly code: "windowClosed" | "gameInProgress" }> | null;
+  /** W1: trade-ai.json tradeDeadline.afterWeek: trading closes for good once a game after this week is final. */
+  readonly afterWeek: number;
+}
+
+/** W2: the league's static facts, on every `teams` reply, with or without a franchise open. */
+export interface LeagueFacts {
+  /** roster.json rosterSize: the draft's rounds (equal to DraftView.rounds once a franchise exists). */
+  readonly rounds: number;
+  /** league.json conferences in league order; FranchiseTeam.conference is an id here. */
+  readonly conferences: readonly FranchiseConference[];
+  /** roster.json units: the positions each unit average is taken over. */
+  readonly units: Readonly<Record<RosterUnit, readonly Position[]>>;
+  /** trade-ai.json maxPerSide: the most players on each side of an offer. */
+  readonly maxPerSide: number;
+}
+
+/**
+ * W4: the user's game in progress as resuming it would show it, read by replaying its stored log in a
+ * throwaway session (as quick play's SavePeek). A protocol answer, not part of the save.
+ */
+export interface FranchiseGamePeek {
+  readonly gameId: string;
+  readonly home: TeamId;
+  readonly away: TeamId;
+  /** The user's side. */
+  readonly human: Team;
+  readonly score: { readonly away: number; readonly home: number };
+  readonly period: number;
+  /** Seconds left in the period. */
+  readonly clock: number;
+  /** False before the opening toss is settled ("Coin toss", 0 to 0). */
+  readonly started: boolean;
+  /** Regulation periods, for periodText. */
+  readonly regulation: number;
 }
 
 export type FranchiseReply =
-  | { readonly op: "teams"; readonly seed: number; readonly teams: readonly FranchiseTeam[] }
+  | { readonly op: "teams"; readonly seed: number; readonly teams: readonly FranchiseTeam[]; readonly league: LeagueFacts }
+  /** W3: `picks` is picksForSlot(slot, teams, rounds), round 1 first. */
+  | { readonly op: "slotPicks"; readonly slot: number; readonly picks: readonly number[] }
+  /** W4: null with no game in progress, or when its log does not replay under this build. */
+  | { readonly op: "userGamePeek"; readonly peek: FranchiseGamePeek | null }
   /**
    * After create or load. `userGame` says what loading did with a game in progress (H4). `warnings`:
    * the rule-dependent checks a save written under another build no longer meets (empty after create).
@@ -210,6 +266,10 @@ export type FranchiseReply =
       readonly resumed: boolean;
       readonly restarted: boolean;
       readonly result: SeasonResult | null;
+      /** F13: the game's seed (the franchise's gameSeed), logged with the game as quick play's is. */
+      readonly seed?: number;
+      /** F13: the drive in progress, as quick play's `step` carries it (session.ts openDrive). */
+      readonly drive?: OpenDrive | null;
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */
@@ -250,5 +310,7 @@ export type FromWorker =
   | { readonly t: "savePeek"; readonly peek: SavePeek | null }
   | { readonly t: "box"; readonly box: BoxScore; readonly players: PlayerBoxScore; readonly tag?: BoxTag }
   | { readonly t: "ranks"; readonly playerId: string; readonly ranks: Readonly<Record<string, RatingRank>> }
-  | { readonly t: "simError"; readonly error: SimErrorInfo }
-  | { readonly t: "franchise"; readonly res: FranchiseReply };
+  /** `franchiseId`: set when the error answers a franchise request that carried an id (in place of its reply). */
+  | { readonly t: "simError"; readonly error: SimErrorInfo; readonly franchiseId?: number }
+  /** `id`: the request's, when it carried one. */
+  | { readonly t: "franchise"; readonly id?: number; readonly res: FranchiseReply };

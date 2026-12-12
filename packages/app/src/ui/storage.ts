@@ -114,8 +114,26 @@ export async function readSave(): Promise<unknown> {
   return tx("readonly", (s) => s.get(KEY));
 }
 
-export async function writeSave(save: unknown): Promise<void> {
+export async function writeSave(save: unknown, now: Date = new Date()): Promise<void> {
   await tx("readwrite", (s) => s.put(save, KEY));
+  // When it was written, beside the save (not in it: the save format is unchanged), so the main
+  // menu opens on whichever of this and the franchise was written last (franchise screens F1, FR2).
+  try {
+    localStorage.setItem(QUICK_WRITTEN_KEY, now.toISOString());
+  } catch {
+    // Without the time the quick save counts as the older one; nothing else reads it.
+  }
+}
+
+const QUICK_WRITTEN_KEY = "clipboard-football.saveWrittenAt";
+
+/** When the quick game's save was last written (ISO), or null when this browser never stored the time. */
+export function quickSaveWrittenAt(): string | null {
+  try {
+    return localStorage.getItem(QUICK_WRITTEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export async function deleteSave(): Promise<void> {
@@ -191,6 +209,65 @@ export interface PlayLog {
   escBackOuts: number;
   /** Seconds from a request appearing to the answer, last 500. */
   deadBallSeconds: number[];
+  /**
+   * FR18 (docs/specs/m4-franchise-screens.md): the trade screen's events, last 500; absent in an
+   * older log. `open`: the screen opened; `offer`: a Propose and its answer (with both value changes
+   * when the answer carries them); `closed`: Trades or Propose pressed while trading is closed, with
+   * the reason; `afterNo`: what he did next after a no (changed the offer, changed partner, proposed
+   * again, or left).
+   */
+  trades?: TradeLogEntry[];
+  /** FR18: one entry per franchise draft (by seed and team); absent in an older log. */
+  drafts?: DraftLogEntry[];
+  /**
+   * FR18 ("does he notice his auto-drafted team ranks near the top"): each time a screen that shows
+   * his team's average rank opens (the recap, his roster, Compare teams, League's Teams tab), with
+   * the rank shown when known. Exposure, not attention. Last 500.
+   */
+  rankViews?: { readonly at: string; readonly seed: number | null; readonly screen: "recap" | "roster" | "compare" | "leagueTeams"; readonly phase: string | null; readonly rank?: number }[];
+}
+
+/**
+ * FR18's draft questions the app can count: when the draft started (first opened) and ended (wall
+ * clock), the round of the first Auto-pick, the rounds where Auto-draft the rest was turned on (the
+ * hand-off), and per user pick how it was made, the position-tab changes since his last pick, and
+ * whether it went through the extra-player guard (a likely wrong pick, asked about in the playtest).
+ */
+/** FR18's active draft time: a gap between inputs in the draft room counts at most this (the player stepped away). */
+export const DRAFT_IDLE_MS = 60_000;
+
+export interface DraftLogEntry {
+  readonly seed: number;
+  readonly userTeam: string;
+  readonly startedAt: string;
+  endedAt?: string;
+  firstAutoPickRound?: number;
+  handOffRounds?: number[];
+  /** Active time in the draft room, ms: time hidden is not counted, and a gap between inputs counts at most DRAFT_IDLE_MS. */
+  activeMs?: number;
+  /** Compare teams and roster screens opened during the draft, with the round open then ("did he check needs at round 10"). Last 500 per draft. */
+  views?: { readonly what: "compare" | "roster"; readonly round: number; readonly teamId?: string; readonly at: string }[];
+  /** Each of the user's picks: how it was made, his position and the board's tab then (FR18: the first K and P pick and how). */
+  readonly picks: { readonly overallPick: number; readonly round: number; readonly by: "hand" | "autoPick" | "autoDraft"; readonly position?: string; readonly tab?: string; readonly tabChanges: number; readonly extra?: boolean; readonly at: string }[];
+}
+
+export interface TradeLogEntry {
+  readonly at: string;
+  readonly event: "open" | "offer" | "closed" | "afterNo";
+  readonly seed: number | null;
+  readonly phase: string | null;
+  readonly week: number | null;
+  readonly partner?: string;
+  readonly give?: number;
+  readonly get?: number;
+  readonly answer?: string;
+  readonly userGap?: number;
+  /** Logged, never shown (F10): the partner's gap, so the playtest can see whether he finds the acceptance line. */
+  readonly partnerGap?: number;
+  /** The meter's word for the partner when the offer was proposed: "They gain", "They lose" or "No change". */
+  readonly meterWord?: string;
+  readonly reason?: string;
+  readonly next?: "changed" | "partner" | "proposedAgain" | "left";
 }
 
 /** The stored log, its counters from later passes defaulted to 0 (an old log has none); null with no log or blocked storage. */
@@ -211,6 +288,10 @@ export function bumpLog(f: (l: PlayLog) => void): void {
     f(l);
     if (l.deadBallSeconds.length > 500) l.deadBallSeconds = l.deadBallSeconds.slice(-500);
     if (l.games !== undefined && l.games.length > 200) l.games = l.games.slice(-200);
+    if (l.trades !== undefined && l.trades.length > 500) l.trades = l.trades.slice(-500);
+    if (l.drafts !== undefined && l.drafts.length > 20) l.drafts = l.drafts.slice(-20);
+    if (l.rankViews !== undefined && l.rankViews.length > 500) l.rankViews = l.rankViews.slice(-500);
+    for (const d of l.drafts ?? []) if (d.views !== undefined && d.views.length > 500) d.views = d.views.slice(-500);
     localStorage.setItem(LOG_KEY, JSON.stringify(l));
   } catch {
     // The log is a convenience for the playtest; losing it never blocks play.

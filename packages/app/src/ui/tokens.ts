@@ -196,3 +196,33 @@ export function matchupInk(awayIndex: number, homeIndex: number): { readonly awa
   const s = matchupSlots(awayIndex, homeIndex);
   return { away: teamInk(s.away), home: teamInk(s.home) };
 }
+
+/**
+ * The dashboard frame (docs/specs/m4-franchise-screens.md A1) and the draft room's columns, px at 100%
+ * text, mirrored in styles.css (--dashboard-*). frameMax: the frame's width cap; gutter: the window
+ * margin it keeps; tracker and detail: the two reference columns; gap: between columns; boardMin: the
+ * board's least width beside the detail pane (scaled by the text size); oneColumnUnder: the frame width
+ * under which the room is one column; boardFixed and boardCol: the board's fixed columns and one
+ * rating column, for how many rating columns fit; trackerFullHeight and tickerHeight: the window
+ * heights (scaled) under which the tracker's header collapses and the ticker hides: chosen from a
+ * render, not derived (docs/specs/m4-franchise-screens.md F5 Responsive, steps 2 and 4; the ticker's
+ * re-measured at the art-director gate, 2026-12-06: the board keeps 10 rows down to 720). tabsTightUnder:
+ * the board width under which the position tabs lose their gap (A3). boardRowFloor: by text size, the
+ * least whole board rows the second status line (the skills line, fit step 1) may leave; at a size
+ * with no floor (200%) the line is left out (art-director re-check, 2026-12-06: 10, 8 and 6 rows).
+ */
+export const DASHBOARD = { frameMax: 1400, gutter: 48, tracker: 320, detail: 280, gap: 24, boardMin: 520, oneColumnUnder: 960, boardFixed: 340, boardCol: 46, trackerFullHeight: 820, tickerHeight: 720, tabsTightUnder: 600, boardRowFloor: { 100: 10, 125: 8, 150: 6 } } as const;
+
+/**
+ * The season's screens (docs/specs/m4-franchise-screens.md, slice 3), px at 100% text, mirrored in
+ * styles.css media queries: the bracket becomes a dense table under `bracketTableUnder` px of frame
+ * (F8 Bracket), and the hub drops its table's PF, PA and Strk under `hubNarrowUnder` px of content (F7 Responsive).
+ */
+export const SEASON_LAYOUT = { bracketTableUnder: 1100, hubNarrowUnder: 900 } as const;
+
+/**
+ * The trade screen (docs/specs/m4-franchise-screens.md F10 Responsive), px at 100% text, mirrored in
+ * styles.css media queries: under `oneRosterUnder` px of frame one roster shows at a time (Tab
+ * switches) and the offer's two sides stack.
+ */
+export const TRADE_LAYOUT = { oneRosterUnder: 1100 } as const;

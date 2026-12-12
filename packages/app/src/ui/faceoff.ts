@@ -41,6 +41,71 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
   return el;
 }
 
+/**
+ * Measured face-off name sizes, by band: the key is the caller's layout key (window size, text
+ * size, screen) and the band's sentence (its teams and scores); the value is each half's font size
+ * ("" when the name fits). A band rebuilt with the same key takes its sizes without a layout read.
+ */
+export type FaceoffFit = Map<string, readonly [away: string, home: string]>;
+
+/**
+ * type.faceoffName "shrinks to fit its half, never wraps" (DESIGN.md Typography): after layout, each
+ * face-off nickname wider than the room on its half (from its own edge to the VS disc, or to its
+ * score when one is shown, less `--fo-name-gap`) gets a smaller font size, in proportion, never
+ * under `--fo-name-min` (styles.css .faceoff, 22 px times `--text-scale`; a name that needs
+ * less is warned about, not shrunk). Every band on `root`: Pregame (quick play and a
+ * franchise), the hub's and week results' bands. Measures only a band whose key is not in `fit`
+ * (its content, the window size or the text size changed); otherwise reapplies the stored sizes.
+ */
+export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: string): void {
+  for (const band of Array.from(root.querySelectorAll<HTMLElement>(".faceoff"))) {
+    const names = (["away", "home"] as const).map((side) => band.querySelector<HTMLElement>(`.fo-half.${side} .fo-name`));
+    const key = `${layoutKey}|${band.getAttribute("aria-label") ?? ""}`;
+    const known = fit.get(key);
+    if (known !== undefined) {
+      names.forEach((name, i) => {
+        if (name !== null) name.style.fontSize = known[i] ?? "";
+      });
+      continue;
+    }
+    const vs = band.querySelector<HTMLElement>(".fo-vs");
+    if (vs === null || typeof vs.getBoundingClientRect !== "function") continue;
+    const tokens = getComputedStyle(band);
+    const gap = parseFloat(tokens.getPropertyValue("--fo-name-gap")) || 0;
+    // Custom properties come back unresolved: the floor is a plain px token, scaled here by the text size.
+    const min = (parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0) * (parseFloat(tokens.getPropertyValue("--text-scale")) || 1);
+    const disc = vs.getBoundingClientRect();
+    // Not laid out yet (no width to measure): measure again on the next render, store nothing.
+    let laidOut = disc.width > 0;
+    const sizes = names.map((name, i): string => {
+      if (name === null) return "";
+      name.style.fontSize = "";
+      const away = i === 0;
+      const score = name.closest(".fo-half")?.querySelector<HTMLElement>(".fo-score")?.getBoundingClientRect() ?? null;
+      const r = name.getBoundingClientRect();
+      const width = Math.max(r.width || 0, name.scrollWidth || 0);
+      if (width <= 0) {
+        laidOut = false;
+        return "";
+      }
+      // The name starts at its own edge (left for away, right for home) and runs toward the seam.
+      const limit = away ? Math.min(disc.left, score?.left ?? Infinity) - gap - r.left : r.right - (Math.max(disc.right, score?.right ?? -Infinity) + gap);
+      if (width <= limit) return "";
+      const px = parseFloat(getComputedStyle(name).fontSize);
+      if (!(px > 0)) return "";
+      const want = Math.floor((px * Math.max(0, limit)) / width);
+      // Never under display type's smallest size: a name that still doesn't fit is reported to art-director, not shrunk further.
+      if (want < min) console.warn(`Face-off name "${name.textContent ?? ""}" needs ${want}px to fit its half (${Math.round(limit)}px); kept at the ${min}px floor.`);
+      const size = `${Math.max(min, want)}px`;
+      name.style.fontSize = size;
+      return size;
+    });
+    if (!laidOut) continue;
+    if (fit.size > 32) fit.clear();
+    fit.set(key, [sizes[0] ?? "", sizes[1] ?? ""]);
+  }
+}
+
 export interface TapeRow {
   readonly label: string;
   readonly away: number;

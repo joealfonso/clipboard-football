@@ -2167,3 +2167,44 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Round-1 picks no GM would make. Over 50 drafts (seeds 1001 to 1050), 21 of 1,600 round-1 picks were under 65 overall; most are QBs, defensible when every team needs a starter (550 of the 1,600 were QBs). The outliers: seed 1049 pick 7, a CB 60 ranked 714th of 1,696 drafted; seed 1030 pick 6, a QB 62 ranked 528th; seed 1011 pick 31, a QB 57 ranked 955th; `pnpm sim:season -- --seed 300` pick 2, an S 70 with players rated 83 left. Cause not traced; the AI's misread (draft-ai.json) is the first place to look.
 - Unverified on arm64: the soak's CI slice digests (test/fixtures/franchise-season-digests.json) were recorded on Linux x64. Since 2026-12-05 they round every number to 1e-6 before hashing, as the motion references do (packages/app/test/stable-digest.ts), but the sim calls Math.log, exp, cos and hypot, and a last-bit difference that flips a decision would change a game, which rounding can't hide. Check on the Mac: `pnpm vitest run test/franchise/i-season.test.ts`. If it fails there, the alternative weighed for the motion references was a digest per chip (process.arch), each recorded on its own machine.
 - For the screens' playtest (the playtester couldn't judge these headless): do players open the trade screen after the draft, and how many offers do they send before they stop; after a "value too low" answer do they change the offer or leave; do they notice their auto-drafted team ranks first, and does it change whether they trade; do they use the deadline week, or are they surprised when trading closes (log offers tried after it closes).
+
+### Settled 2026-12-06: M4 franchise screens reconciliation (Joseph, 2026-12-06)
+
+- Asked in session: the designer's reconciliation of docs/specs/m4-franchise-screens.md against the built franchise core, with a recommendation for each open item. Joseph's answer: "go with the recommendations". The spec is now revision 2; its "Settled 2026-12-06" list is the full record.
+- Where the screens and the core disagreed (C1 to C12), the core wins and the screens changed: "Start the season" and "Continue" after a week are navigation (no `startSeason` or `advanceWeek`); finished games stay final when a week errors; the Trades row gives a reason for each closed-window code; copy says "Seed"; the partner list drops "Needs"; the bracket's undecided slots read "To be decided" (no `BracketRound` change).
+- Trade meter: each team's whole-roster value change (`values.user.gap`, `values.partner.gap`), not summed player values; the AI's margin is never shown, and its answer comes only after Propose.
+- Four worker additions in packages/app/src/engine/protocol.ts, no shared type, zod schema or save change: `afterWeek` on `SeasonView`; league facts (rounds, conference names, units, per-side cap) on the `teams` reply; `slotPicks`; a read-only `peekUserGame`. Franchise player cards hide rating ranks instead of adding a ranks message.
+- Defaults settled: reveal 200 ms a pick, 6 s cap, no speed control; a tab strip counts as one choice; no pick undo; team average over projected starters; no typed seed; one franchise at a time; no sim of a half-played game; one week at a time; season complete and browsable after the champion; no trades from another team's roster; ranks, not grades; art-director reviews the draft room before the other screens are built. "Building the player pool" keeps its words and drops its bar. The Franchise menu joins the screen table and the cap test.
+- Build order: four slices (worker additions and setup; draft room, roster and recap, then the art-director gate; hub, league, week results and champion; trade). F9 moves into slice 2 and F11 and F12 into slice 3, because Compare teams opens a roster and the hub cannot advance a week without week results.
+- The findings in "Open: M4 franchise findings for Joseph" above stay unfixed. The screens note them where they show, and their playtest questions are in the spec's FR18 log.
+
+### Settled 2026-12-12: M4 screens playtest calls and pending approvals (Joseph, 2026-12-12)
+
+- Asked in session after the headless playtest (docs/M4_SCREENS_PLAYTEST.md); Joseph took every recommendation.
+- Approved as built: `trade.meterMax` 20 in data/ui/motion.json (version 9); quitting a franchise game sims it at once and locks the result; the `clipboard-football.saveWrittenAt` localStorage key beside the quick save (save format unchanged).
+- Draft strength (playtest finding 1, extends "Open: M4 franchise findings for Joseph"): tune the AI teams' draft mistakes in data so a careful human lands in the top 8, not 1st. Sim and balance work: spec-writer, then engineer, then playtester, on its own branch.
+- Kickers and punters (finding 2): the draft board's All tab leaves out K and P; they stay on their own tab. The All tab still sorts by overall. Amends spec assumption 2.
+- Auto-draft pace (finding 3): "Auto-draft the rest" runs at Skip pace; the reveal still plays between your own picks. Amends settled O1 (Decision 4) for auto-draft only.
+- Trade meter (finding 4): your side keeps its number; the partner's side shows a word ("they gain" or "they lose"), not a number, so the AI's acceptance line is not read off the screen. Amends N1.
+- Digest order (finding 7, pre-existing): fix the `dataHashes` key order so app, CLI, soak and test digests compare; its own branch and PR, since every stored digest changes.
+
+### Quitting a franchise game sims it at once (2026-12-07; designed; approved by Joseph 2026-12-12)
+
+- Found in review of F13: after "Quit this game" (`abandonUserGame`) the hub turned Play this game back on, and the deterministic engine let a player replay the same game from kickoff and change the call that went wrong. That is the re-roll O7 and Decision 14 exist to prevent.
+- Built: quitting sims that game from kickoff straight away (`simGame`, its seed comes from the game id, so the result equals a later sim) and saves; the game is then final and Play is off. Keeping Play off without simming would live only in memory and a reload would undo it; storing it would need a save change.
+- Remaining narrow path: if that sim fails (`failed` or an `error` reply), the game is saved as dropped, not final, and Play comes back on with the same seed. It needs an engine failure on that exact game, which also blocks Sim, so playing it is the only way forward. Accepted.
+- Joseph asked to confirm: this is stricter than "Sim turns back on". Decision 14 still lets a player who is losing quit and take the from-kickoff sim result instead; closing that would mean removing Quit this game.
+
+### motion.json version 8: the draft block (2026-12-06; designed)
+
+- Date: 2026-12-06. Designed, not fitted. data/ui/motion.json gains a required `draft` block, `revealMs` 200 and `revealMaxMs` 6000: the draft room's Picks in beat shows each pick for revealMs at 1x, the whole beat at most revealMaxMs, both halved at 2x, none at Skip speed or with reduced motion.
+- The values and their place in motion.json come from Joseph's settled O1 (docs/specs/m4-franchise-screens.md Decision 4; "Settled 2026-12-06: M4 franchise screens reconciliation" above). This entry records the build, not a new approval.
+- The block is required, so the file's version goes from 7 to 8 and parseMotion checks it (both numbers above 0, revealMs not above revealMaxMs), as with earlier required blocks (natural, kickReturn). The version tests that read 7 now read 8.
+
+### motion.json version 9: the trade meter scale (2026-12-07; designed; approved by Joseph 2026-12-12)
+
+- Date: 2026-12-07. Designed, not fitted. data/ui/motion.json gains a required `trade` block, `meterMax` 20 (value points): each center-out bar of the trade value meter (`trade.valueMeter`, docs/specs/m4-franchise-screens.md F10 and A7) fills |gap| / meterMax of its half, clamped at full, each team's gap on its own (amended 2026-12-12: the partner's bar is removed, spec revision 3 N1, so meterMax now scales only your bar). Asked for at the slice 4 art-director gate (a designed maximum in data, so a small change looks small).
+- How 20 was chosen: 18,228 sampled `evaluateTrade` previews (one-for-one at the starter, second and last depth slots, and two-for-two starters, every position and partner, league seeds 2026, 7 and 99, after an all-AI draft) give |values.user.gap| and |values.partner.gap| a median of 6.3, a 95th percentile of 21.9 and a maximum of 51.1; 20 sits near the 93rd percentile.
+- Display only: the bars are decorative, the signed values are always printed, and nothing in the sim or the trade model reads it.
+- The block is required, so the file's version goes from 8 to 9 and parseMotion checks it (a number above 0), as with the draft block; the version tests that read 8 now read 9.
+- Needs Joseph's OK as a data-shape change (CLAUDE.md: schema changes ask first).

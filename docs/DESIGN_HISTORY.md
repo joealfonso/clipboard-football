@@ -2,9 +2,44 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-12, art-director: the trade meter's partner side, and auto-draft with no beat
+
+Source: docs/DECISIONS.md, "Settled 2026-12-12: M4 screens playtest calls and pending approvals", and docs/specs/m4-franchise-screens.md revision 3 (N1, F10, A7, Decision 4, F5b). The playtest (docs/M4_SCREENS_PLAYTEST.md, finding 4) found the partner's printed value change was the AI's acceptance line: at +2.0 or more, 773 of 775 offers were accepted on seed 300. The designer proposed the replacement line; I took it with two additions. No color, font size, radius or shadow was added.
+
+### What changed and why
+
+1. Franchise screens, Trade value meter. Was: "not built yet", two center-out bars, each team's signed value change in display 28 at its end with the team's name. Now: one bar, the user's, scaled by `trade.meterMax`, with the signed number and "You"; the partner's half has no track, no bar and no number, only the partner's nickname and "They gain", "They lose" or "No change" in `type.result`, `chalk`, where the number sat. Why: the number gave away the line, and the partner's bar would too (its length is |gap| / `meterMax`). "Not built yet" was out of date: slice 4 built the meter and it passed the gate. My additions to the designer's line: no empty track on the partner's half, because an empty track reads as a zero; and `chalk`, so the word reads as information, not as the trailing side.
+2. Franchise screens, Motion. Added: "Auto-draft the rest" has no beat at any speed, only the "Auto-drafting your N picks..." line in `type.note` in the sheet's place, then the recap. Why: the motion line described the Picks in beat alone, and an engineer could read it as applying to auto-draft. Revision 3 runs auto-draft at Skip pace with one request.
+3. Still open: a shot of the rebuilt meter with each of the three words, at 100% and 200% text and in grayscale.
+
+Not changed: K and P leaving the board's All tab. Which players a tab lists is the spec's call; the tab strip rule (A3) and the dense table rule are unchanged, and the visible label stays "All".
+
+## 2026-12-06, art-director: the franchise screens
+
+Source: docs/specs/m4-franchise-screens.md revision 2, "Proposed DESIGN.md additions" A1 to A10, which Joseph approved with the spec on 2026-12-06 ("go with the recommendations"; docs/DECISIONS.md, "Settled 2026-12-06"). Settled O12 had art-director review the built draft room before slice 3, and I changed some of the proposals at that gate. The review is the gate report for slices 1 and 2 (screenshots at 1280x720 and 1440x900, at 100%, 150% and 200% text). Joseph has not seen the built screens. No color, font size, radius or shadow was added.
+
+### What changed and why
+
+1. Principle 6 gains one sentence: on a dashboard screen the sheet is the table you act on, and reference columns are type on the stage (A1, as proposed).
+2. Layout: the menu-mode list names the franchise screens (A10). The window minimum gains a line saying dashboard screens fit 800x536 by their fit steps. Main menu, Rows, lists the five rows with Franchise third (A10).
+3. New section "Franchise screens (menu mode)":
+   - Dashboard frame (A1). Added at the gate: a chosen table line is the one cursor, and the screen's other choices are legend key hints, never rows under the table. Why: F4, F5c3, F5d and F9 were built with menu rows under their tables, so two gold bars showed at once and the rows pushed choices off screen.
+   - Dense table (A2). Added at the gate: column gaps of 16 px, 24 px where a right-aligned number column is followed by text; columns only as wide as their content; a team cell never wraps between swatch and name. Why: "AWR Use", "Rank Depth" and "1 75.0 75.0" ran together, F6's Starters column was 600 px wide, and at 200% the Compare teams swatch wrapped away from its name.
+   - Tab strip (A3). Changed at the gate: padding 0 8 px (proposed 0 10 px), one line, never wraps, with the gap going to 0 first. Why: the 13 tabs wrapped at the 584 px board and cost a row of board.
+   - Slot strip (A4), as proposed.
+   - Draft bug (A6). Added at the gate: it uses the score bug's capped `--bar-scale` and must fit 48 px at 125%. Why: the build set `--bar-scale` from `--text-scale`, and the bug clipped at 150% and 200%.
+   - Draft room fit thresholds, as measured at the gate: tracker header 820 px (kept), ticker 720 px (built at 640, which left the board at 7 to 9 rows between 700 and 640 px with the ticker still on).
+   - Bracket (A5), trade value meter (A7) and target mark (A8), as proposed, marked not built yet. No shot showed a target.
+   - Motion (A9). Added at the gate: the new pick's fade-in at the top of the feed, which the build shows.
+4. Motion's "Nothing else animates" sentence and Banned looks' allowed wipes and staggers now name the franchise screens' motion, so the three lists agree.
+5. Art slots gain the twelve franchise slots.
+6. Still open gains the franchise shots the gate did not see.
+
+To revert: remove the section and the six lines above. The spec's A1 to A10 text is unchanged in docs/specs/m4-franchise-screens.md, and the review is the gate report for slices 1 and 2.
 
 ## 2026-12-05, art-director: the scrub bar
 
