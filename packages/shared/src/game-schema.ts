@@ -206,8 +206,17 @@ export function parseGameData(files: GameFiles, engine: EngineData, rulesHash: s
     tempoModes: tempoModesSchema.parse(files.tempoModes) as unknown as TempoModes,
     challengePolicy: challengePolicySchema.parse(files.challengePolicy) as unknown as ChallengePolicy,
     rulesHash,
-    dataHashes,
+    dataHashes: sortedHashes(dataHashes),
   };
+}
+
+/**
+ * The data-file hashes keyed by repo path in code-unit order, whatever order the files were read in,
+ * so a game record (and its digest) is the same from the app, which reads its files in its own order,
+ * and from the CLI (docs/DECISIONS.md, Data hashes in a fixed key order).
+ */
+function sortedHashes(dataHashes: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+  return Object.fromEntries(Object.keys(dataHashes).sort().map((f) => [f, dataHashes[f] as string]));
 }
 
 // ---------------------------------------------------------------- M2 F: pre-registered standout tolerances
