@@ -227,7 +227,24 @@ export interface Motion {
   readonly kickoff: { readonly approachMs: number; readonly hangBaseMs: number; readonly hangPerYardMs: number; readonly hangMaxMs: number; readonly apex: number; readonly onsideMs: number; readonly onsideApex: number };
   readonly fieldGoal: { readonly holdMs: number; readonly kickMs: number; readonly flightBaseMs: number; readonly flightPerYardMs: number; readonly flightMaxMs: number; readonly apex: number; readonly endScale: number };
   readonly reactionMs: Readonly<Record<string, number>>;
-  readonly pursuit: { readonly leadMs: number; readonly turnDegPerS: number; readonly ringYards: number; readonly corridorHalfYards: number; readonly corridorMs: number; readonly brakeYards: number };
+  /**
+   * Pursuit. fan, apartYards, giveUp and escort (docs/specs/m2-motion-playtest-fixes.md, F1; designed): each
+   * pursuer's own offset off the carrier's track (stratified by id hash, widening from 0 at the ring to full
+   * widenYards behind), the distance marks keep apart, a pursuer who can't close easing to a jog, and the
+   * carrier's teammates holding to his side.
+   */
+  readonly pursuit: {
+    readonly leadMs: number;
+    readonly turnDegPerS: number;
+    readonly ringYards: number;
+    readonly corridorHalfYards: number;
+    readonly corridorMs: number;
+    readonly brakeYards: number;
+    readonly fan: { readonly minYards: number; readonly maxYards: number; readonly widenYards: number };
+    readonly apartYards: number;
+    readonly giveUp: { readonly gapYards: number; readonly afterMs: number; readonly easeMs: number; readonly jogShare: number };
+    readonly escort: { readonly sideYards: number };
+  };
   readonly release: { readonly carrierPastLineYards: number; readonly afterThrowMs: number };
   readonly convergeMs: number;
   readonly settleMs: number;
@@ -305,11 +322,16 @@ export interface Motion {
     readonly smoothMs: number;
     readonly lateralAccel: number;
     readonly anchorBlendMs: number;
-    readonly line: { readonly pushYards: number; readonly shuffleYards: number; readonly periodMinMs: number; readonly periodMaxMs: number; readonly rampMs: number };
+    /** release (F3, docs/specs/m2-motion-playtest-fixes.md): the fight ends when the carrier is farYards past the line or afterReadMs after the read, eased out over easeMs, then a jog at jogShare x top. */
+    readonly line: { readonly pushYards: number; readonly shuffleYards: number; readonly periodMinMs: number; readonly periodMaxMs: number; readonly rampMs: number; readonly release: { readonly farYards: number; readonly afterReadMs: number; readonly easeMs: number; readonly jogShare: number } };
     readonly idle: { readonly swayYards: number; readonly minYps: number; readonly periodMinMs: number; readonly periodMaxMs: number; readonly rampMs: number };
     readonly flightRingYards: number;
     /** Version 7 (spec "Revision 2026-11-29", KS-C1 to KS-C6): each field-goal and extra-point defender's own release delay (ms, 0 to releaseMs) and rush pace share. */
     readonly kickRush: { readonly releaseMs: number; readonly paceShare: number };
+    /** F2 (docs/specs/m2-motion-playtest-fixes.md): a carrier's weave on x once he has run minRunYards straight, amplitude and period from the id hash, ramped in over rampMs and out to 0 endMs before the dead spot. */
+    readonly weave: { readonly minRunYards: number; readonly amplitudeYards: Pair; readonly periodMinMs: number; readonly periodMaxMs: number; readonly rampMs: number; readonly endMs: number };
+    /** F6 (ruling 2, 2026-12-11): after a catch on a non-OOB completion the ring may give way for ms, at most insideYards inside it, the push spread at pace x top. */
+    readonly catchGive: { readonly ms: number; readonly insideYards: number; readonly pace: number };
   };
   /**
    * Ratings drive motion (Joseph, 2026-11-15, decision 12 reversed), designed: a rating from lo to
@@ -532,7 +554,7 @@ export function parseMotion(v: unknown): Motion {
   const bad = (m: string): never => {
     throw new MotionError(m);
   };
-  if (!isObj(v) || v["designed"] !== true || v["version"] !== 7) bad("needs version 7 and designed: true");
+  if (!isObj(v) || v["designed"] !== true || v["version"] !== 8) bad("needs version 8 and designed: true");
   const o = v as Record<string, unknown>;
   for (const k of ["keyMs", "decelMs", "slotOffsetMs", "maxStartMs", "hitchMs", "handoffMs", "convergeMs", "settleMs", "settleMaxYards", "fakeMs", "sidelineMarginYards"]) if (!isNum(o[k])) bad(`${k} must be a number`);
   for (const k of ["routePace", "continuePace"]) if (!isNum(o[k]) || (o[k] as number) <= 0 || (o[k] as number) > 1) bad(`${k} must be a pace in (0, 1]`);
@@ -626,6 +648,32 @@ export function parseMotion(v: unknown): Motion {
   const kickRush = block("kickRush", ["releaseMs", "paceShare"]);
   if ((kickRush["releaseMs"] as number) > 150) bad("natural.kickRush.releaseMs must be in [0, 150]");
   if ((kickRush["paceShare"] as number) > 0.2) bad("natural.kickRush.paceShare must be a share in [0, 0.2]");
+  // Motion playtest fixes (docs/specs/m2-motion-playtest-fixes.md, 2026-12-11): every key a number, none negative.
+  const lr = line["release"] as unknown;
+  if (!isObj(lr)) bad("natural.line.release must be an object");
+  for (const x of ["farYards", "afterReadMs", "easeMs", "jogShare"]) if (!isNum((lr as Record<string, unknown>)[x]) || ((lr as Record<string, number>)[x] as number) < 0) bad(`natural.line.release.${x} must be a number, not negative`);
+  if (((lr as Record<string, number>)["jogShare"] as number) <= 0 || ((lr as Record<string, number>)["jogShare"] as number) > 1) bad("natural.line.release.jogShare must be a pace in (0, 1]");
+  const weave = N["weave"];
+  if (!isObj(weave)) bad("natural.weave must be an object");
+  const wv = weave as Record<string, unknown>;
+  for (const x of ["minRunYards", "periodMinMs", "periodMaxMs", "rampMs", "endMs"]) if (!isNum(wv[x]) || (wv[x] as number) < 0) bad(`natural.weave.${x} must be a number, not negative`);
+  if (!isPair(wv["amplitudeYards"]) || (wv["amplitudeYards"] as Pair).some((n) => n < 0) || (wv["amplitudeYards"] as Pair)[0] > (wv["amplitudeYards"] as Pair)[1]) bad("natural.weave.amplitudeYards must be a pair [lo, hi] of yards, not negative, lo not above hi");
+  if ((wv["periodMinMs"] as number) <= 0 || (wv["periodMinMs"] as number) > (wv["periodMaxMs"] as number)) bad("natural.weave.periodMinMs must be above 0 and not above periodMaxMs");
+  const cg = block("catchGive", ["ms", "insideYards", "pace"]);
+  if ((cg["pace"] as number) <= 0) bad("natural.catchGive.pace must be above 0");
+  const pu = o["pursuit"] as Record<string, unknown>;
+  const pblock = (k: string, keys: readonly string[]): Record<string, number> => {
+    const b = pu[k];
+    if (!isObj(b)) bad(`pursuit.${k} must be an object`);
+    for (const x of keys) if (!isNum((b as Record<string, unknown>)[x]) || ((b as Record<string, number>)[x] as number) < 0) bad(`pursuit.${k}.${x} must be a number, not negative`);
+    return b as Record<string, number>;
+  };
+  const fan = pblock("fan", ["minYards", "maxYards", "widenYards"]);
+  if ((fan["minYards"] as number) > (fan["maxYards"] as number)) bad("pursuit.fan.minYards is above maxYards");
+  const gu = pblock("giveUp", ["gapYards", "afterMs", "easeMs", "jogShare"]);
+  if ((gu["jogShare"] as number) <= 0 || (gu["jogShare"] as number) > 1) bad("pursuit.giveUp.jogShare must be a pace in (0, 1]");
+  pblock("escort", ["sideYards"]);
+  if (!isNum(pu["apartYards"]) || (pu["apartYards"] as number) < 0) bad("pursuit.apartYards must be a number, not negative");
   for (const [k, b] of [["spread.topShare", spread["topShare"]], ["spread.accelShare", spread["accelShare"]], ["wobble.share", wobble["share"]]] as const) if ((b as number) > 0.2) bad(`natural.${k} must be a share in [0, 0.2]`);
   for (const [k, b] of [["wobble", wobble], ["line", line], ["idle", idle]] as const) if ((b["periodMinMs"] as number) > (b["periodMaxMs"] as number)) bad(`natural.${k}.periodMinMs is above periodMaxMs`);
   for (const [k, x] of [["wobble", "periodMinMs"], ["line", "periodMinMs"], ["idle", "periodMinMs"], ["line", "rampMs"], ["idle", "rampMs"]] as const) if ((({ wobble, line, idle })[k][x] as number) <= 0) bad(`natural.${k}.${x} must be above 0`);

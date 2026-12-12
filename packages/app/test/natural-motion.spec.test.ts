@@ -14,6 +14,7 @@ import type { PlayEvent } from "../src/engine/types";
 import { fnv1a, hashUnit, stratify } from "../src/ui/natural";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
+import { ringWithGive } from "./catch-give";
 import { ALL_FIXTURES, COMPLETE, RUN, SACK } from "./fixtures";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
@@ -292,15 +293,17 @@ describe("N6: anchors exact, settle eased, contract 3", () => {
   it("contract 3 (amended for the ball in the air): no unnamed defender inside the ring on any key after the snap window", () => {
     const bad: string[] = [];
     const ring = templates.field.clearOfBallYards;
-    for (const { name, tl } of live) {
+    for (const { name, ev, tl } of live) {
       const flights = tl.paths.filter((p) => p.kind === "ball");
       // Kicks fly too: a ball whose drawn size is above 1 is in the air.
       const inAir = (t: number): boolean => flights.some((f) => t >= f.start && t <= f.end);
+      // Amended (PF-C11, F6, ruling 2 of 2026-12-11): the catch's give, natural.catchGive, and nothing else.
+      const give = ringWithGive(ev, tl, motion);
       for (const m of tl.marks) {
         if (m.side !== "X" || m.fact) continue;
         for (let t = Math.ceil(tl.snapWindowEnd / KEY) * KEY; t < tl.liveEnd - 1; t += KEY) {
           const r = dist(at(m.keys, t), at(tl.ball, Math.min(t, tl.liveEnd - 1)));
-          const R = inAir(t) ? Math.min(ring, NAT.flightRingYards) : ring;
+          const R = give(t, inAir(t) ? Math.min(ring, NAT.flightRingYards) : ring);
           if (r < R - 1e-6) {
             bad.push(`${label(name, m)} ${r.toFixed(2)} yd from the ball at ${(t - tl.snapAt).toFixed(0)} ms`);
             break;

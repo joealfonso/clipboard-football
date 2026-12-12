@@ -489,6 +489,11 @@ export interface RingEase {
    * before it. The catch point is fixed at the throw, so no key before the throw reads it.
    */
   readonly catchClear?: { readonly flights: readonly (readonly [number, number])[]; readonly windowMs: number; readonly rampMs: number };
+  /**
+   * Keys from here on may be pulled toward a push (never pushed themselves before the ring's `from`), so
+   * a step clear can start before the ring does (PF-C9: a kneel's or spike's center, from the snap). Absent: from `from`.
+   */
+  readonly pullFrom?: number;
 }
 
 /**
@@ -641,6 +646,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   const n = keys.length;
   const first = keys.findIndex((q) => q.t >= from - 1e-9);
   if (first < 0) return [...raw];
+  const firstPull = e.pullFrom === undefined ? first : Math.min(first, Math.max(0, keys.findIndex((q) => q.t >= (e.pullFrom as number) - 1e-9)));
   const p: Pt[] = raw.map((q) => ({ x: q.x, y: q.y }));
   const lim = keys.map((q, i) => (i === 0 ? 0 : Math.max(e.vmax * (q.t - (keys[i - 1] as Key).t), dist(q, keys[i - 1] as Key))));
   const ringed = (i: number): boolean => {
@@ -716,14 +722,14 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   };
   for (let pass = 0; pass < 8; pass++) {
     let moved = false;
-    for (let i = n - 2; i >= first; i--) {
+    for (let i = n - 2; i >= firstPull; i--) {
       if (((keys[i] as Key).t <= e.lock + 1e-9 && (keys[i + 1] as Key).t > e.lock + 1e-9) || lockedAt.has(i)) continue;
       if (pull(i, i + 1)) {
         keepOut(i);
         moved = true;
       }
     }
-    for (let i = Math.max(first, 1); i < n; i++)
+    for (let i = Math.max(firstPull, 1); i < n; i++)
       if (pull(i, i - 1)) {
         keepOut(i);
         moved = true;

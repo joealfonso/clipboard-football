@@ -495,7 +495,8 @@ const BUILT_FITTED: readonly { name: string; ev: PlayEvent }[] = PRESETS.flatMap
 
 describe("long fumble returns fit the cap (LR-C1, LR-C2, LR-C4 to LR-C8, LR-C13)", SLOW, () => {
   it("LR-C1: motion.json holds fumble {rollYards 0.5, returnMaxSpeed 10.5} at version 7; parseMotion throws on returnMaxSpeed missing, not a number, 0 or less", () => {
-    expect(motionRaw["version"]).toBe(7);
+    // Version 8 since 2026-12-11 (motion playtest fixes, ruling 1: the schema bump the ruling approved).
+    expect(motionRaw["version"]).toBe(8);
     expect(motion.fumble).toEqual({ rollYards: 0.5, returnMaxSpeed: 10.5 });
     const withMax = (v: unknown): unknown => {
       const o = structuredClone(motionRaw);

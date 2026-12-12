@@ -60,6 +60,8 @@ interface Flag {
 }
 
 const flags: Flag[] = [];
+/** Read-only metric (PF-C7): DL over 1.5 x top on a 25 ms key within 350 ms after a non-OOB completion's catch. */
+let catchJumps = 0;
 let playsBuilt = 0;
 let marksSeen = 0;
 const byKind = new Map<string, number>();
@@ -88,6 +90,27 @@ function auditPlay(game: number, idx: number, ev: PlayEvent, tl: Timeline): void
     byKind.set(k, (byKind.get(k) ?? 0) + 1);
   };
   const tracks = new Map<string, { t: number; p: Pt }[]>();
+  // PF-C7's reading: a completion (no miss, no pick) not out of bounds; the catch is the first ball path's end.
+  const pl = ev.play as { incomplete?: boolean; turnover?: string; outOfBounds?: boolean };
+  const catchT = kind === "pass" && pl.incomplete !== true && pl.turnover !== "interception" && pl.outOfBounds !== true ? tl.paths.find((x) => x.kind === "ball")?.end : undefined;
+  for (const m of tl.marks) {
+    if (catchT !== undefined && m.position === "DL" && m.side === "X") {
+      const top = m.nat === undefined ? 9 : m.nat.top / m.nat.k;
+      let worst = 0;
+      let wt = 0;
+      for (let t = Math.ceil(catchT / STEP) * STEP; t <= catchT + 350 + 1e-6 && t <= t1; t += STEP) {
+        const v = ((d(at(m.keys, t), at(m.keys, t - STEP)) / STEP) * 1000) / top;
+        if (v > worst) {
+          worst = v;
+          wt = t;
+        }
+      }
+      if (worst > 1.5) {
+        catchJumps++;
+        add(m, "catchJump", worst, wt - STEP, wt, `x own top, ${Math.round(wt - catchT)} ms after the catch`);
+      }
+    }
+  }
   for (const m of tl.marks) {
     marksSeen++;
     const s = sample(m.keys, t0, t1);
@@ -364,5 +387,7 @@ for (const k of [...byKind.keys()]) {
   console.log(`  kneel+spike OL speed flags               ${flags.filter((f) => f.kind === "speed" && (f.playKind === "kneel" || f.playKind === "spike") && f.position === "OL").length}`);
   console.log(`  interceptor speed > 2 x / freeze >= 1.2 s ${n("speed", 2, (f) => f.roles.includes("interceptor"))} / ${n("freeze", 0, (f) => f.roles.includes("interceptor"))}`);
   console.log(`  freeze >= 1.2 s (all)                    ${n("freeze", 0)}`);
+  console.log(`  interceptor speed > 1.35 x top           ${n("speed", 0, (f) => f.roles.includes("interceptor"))}`);
+  console.log(`  catch jumps (DL > 1.5 x, 350 ms, non-OOB) ${catchJumps}`);
 }
 if (JSON_OUT !== "") writeFileSync(JSON_OUT, JSON.stringify(flags, null, 1));

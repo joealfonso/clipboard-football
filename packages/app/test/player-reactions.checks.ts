@@ -18,6 +18,7 @@ import { readDetail, type PlayEvent } from "../src/engine/types";
 import { RAMP } from "../src/ui/motion";
 import { parseMotion, parseTemplates, type Motion } from "../src/ui/templates";
 import { at, FIELD_WIDTH, MID_X, timeline, type Key, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
+import { ringWithGive } from "./catch-give";
 import { ALL_FIXTURES, snap } from "./fixtures";
 import { prFixtureRating } from "./pr-digest";
 import { simGame } from "./sim-games";
@@ -512,6 +513,8 @@ export function ring(b: Built): string[] {
   const bad: string[] = [];
   const R = templates.field.clearOfBallYards;
   const inAir = (t: number): boolean => tl.paths.some((f) => f.kind === "ball" && t >= f.start && t <= f.end);
+  // Amended (PF-C11, F6, ruling 2 of 2026-12-11): the catch's give, natural.catchGive, and nothing else.
+  const give = ringWithGive(b.ev, tl, motion);
   for (const m of tl.marks) {
     if (m.fact) continue;
     for (let t = tl.snapWindowEnd; t < tl.liveEnd - 1; t += 12.5) {
@@ -521,7 +524,7 @@ export function ring(b: Built): string[] {
         bad.push(`${tag(b, m)} touches the ball at ${(t - tl.snapAt).toFixed(0)} ms`);
         break;
       }
-      if (onKey && m.side === "X" && r < (inAir(t) ? Math.min(R, motion.natural.flightRingYards) : R) - 1e-6) {
+      if (onKey && m.side === "X" && r < give(t, inAir(t) ? Math.min(R, motion.natural.flightRingYards) : R) - 1e-6) {
         bad.push(`${tag(b, m)} inside the ring at ${(t - tl.snapAt).toFixed(0)} ms (${r.toFixed(2)} yd)`);
         break;
       }
