@@ -442,9 +442,6 @@ interface Plan {
 /** N1 and NM3: a mark runs at most this share of his own top speed; a leg whose mean is above it is anchor-demanded. */
 const TOP_SHARE = 1.15;
 
-// TEMPORARY (measuring only, removed before the branch is done): MD_OFF=F1,F2 turns those fixes off.
-const MD_OFF = ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.["MD_OFF"] ?? "").split(",").filter((x) => x !== "");
-const mdOn = (f: string): boolean => !MD_OFF.includes(f);
 /**
  * The ring fix (docs/specs/m2-sideline-ring-fix.md, change 1): on an out-of-bounds play the ball counts
  * as carried laterally when it moves faster than this (yd/s, screen clock) over one key, more across the
@@ -2241,7 +2238,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * harder than natural.lateralAccel or run him faster than N1's share of his top less his wobble's (or than
    * he ran, if faster).
    */
-  const weaveOn = mdOn("F2") && live > 0 && kind !== "kickoff" && kind !== "onsideKick" && plan.fixed === null && !ob;
+  const weaveOn = live > 0 && kind !== "kickoff" && kind !== "onsideKick" && plan.fixed === null && !ob;
   const weaveFact = (id: string, keys: Key[]): Key[] => {
     if (!weaveOn || keys.length < 2 || id === parts.passer) return keys;
     const W = NAT.weave;
@@ -2336,7 +2333,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * onside kick (a return is KR's, and one with no return keeps its drawing, KR8), a field goal's or extra
    * point's rush, a kneel or a spike.
    */
-  const f1On = mdOn("F1") && live > 0 && kind !== "kickoff" && kind !== "onsideKick" && !fieldKick && plan.fixed === null;
+  const f1On = live > 0 && kind !== "kickoff" && kind !== "onsideKick" && !fieldKick && plan.fixed === null;
   /** An offensive lineman's ring off the ball (his unnamed keys and his jog keep the same one). */
   const lineRingO = 1.5;
   /** TM-C23's pile radius (the lead's ruling of 2026-11-28): clearOfBallYards + 0.5 yd. */
