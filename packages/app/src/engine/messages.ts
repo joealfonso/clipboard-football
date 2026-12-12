@@ -53,7 +53,11 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "bracket":
     case "startUserGame":
     case "abandonUserGame":
+    case "peekUserGame":
       return true;
+    case "slotPicks":
+      // Any finite number: one that isn't a slot (0, 33, 1.5) is the sim's to refuse (badDraftSlot).
+      return isNum(v["slot"]);
     case "teams":
       return isInt(v["seed"]);
     case "create":
@@ -93,7 +97,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "init":
       return true;
     case "box":
-      return v["tag"] === undefined || isTag(v["tag"]);
+      return (v["tag"] === undefined || isTag(v["tag"])) && (v["franchise"] === undefined || isBool(v["franchise"]));
     case "matchup":
     case "rematch":
       return isInt(v["leagueSeed"]) && isInt(v["seed"]);
@@ -108,7 +112,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "ranks":
       return isStr(v["playerId"]) && isInt(v["leagueSeed"]);
     case "franchise":
-      return isFranchiseRequest(v["req"]);
+      return (v["id"] === undefined || isInt(v["id"])) && isFranchiseRequest(v["req"]);
     default:
       return false;
   }
@@ -150,7 +154,7 @@ export function isFromWorker(v: unknown): v is FromWorker {
     case "simError":
       return isObj(v["error"]) && isStr(v["error"]["message"]);
     case "franchise":
-      return isObj(v["res"]) && isStr(v["res"]["op"]);
+      return (v["id"] === undefined || isInt(v["id"])) && isObj(v["res"]) && isStr(v["res"]["op"]);
     default:
       return false;
   }

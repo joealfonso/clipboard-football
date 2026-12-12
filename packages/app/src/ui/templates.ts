@@ -331,6 +331,10 @@ export interface Motion {
    * player's path is a trail whose points fade out over fadeMs (timeline ms) after he passes them.
    */
   readonly kickTrail: { readonly fadeMs: number };
+  /** Version 8: the draft room's Picks in beat (docs/specs/m4-franchise-screens.md Decision 4), designed: each pick shows revealMs at 1x, the whole beat at most revealMaxMs. */
+  readonly draft: { readonly revealMs: number; readonly revealMaxMs: number };
+  /** Version 9: the trade value meter's scale (docs/specs/m4-franchise-screens.md F10, A7), designed: a bar is full at meterMax value points. */
+  readonly trade: { readonly meterMax: number };
   /** Kickoff returns (version 4, spec KR1 to KR9), designed: the wall, the blocks and the returner's cut. */
   readonly kickReturn: KickReturn;
 }
@@ -532,7 +536,7 @@ export function parseMotion(v: unknown): Motion {
   const bad = (m: string): never => {
     throw new MotionError(m);
   };
-  if (!isObj(v) || v["designed"] !== true || v["version"] !== 7) bad("needs version 7 and designed: true");
+  if (!isObj(v) || v["designed"] !== true || v["version"] !== 9) bad("needs version 9 and designed: true");
   const o = v as Record<string, unknown>;
   for (const k of ["keyMs", "decelMs", "slotOffsetMs", "maxStartMs", "hitchMs", "handoffMs", "convergeMs", "settleMs", "settleMaxYards", "fakeMs", "sidelineMarginYards"]) if (!isNum(o[k])) bad(`${k} must be a number`);
   for (const k of ["routePace", "continuePace"]) if (!isNum(o[k]) || (o[k] as number) <= 0 || (o[k] as number) > 1) bad(`${k} must be a pace in (0, 1]`);
@@ -650,5 +654,14 @@ export function parseMotion(v: unknown): Motion {
   const kt = o["kickTrail"];
   if (!isObj(kt) || !isNum((kt as Record<string, unknown>)["fadeMs"]) || ((kt as Record<string, number>)["fadeMs"] as number) <= 0) bad("kickTrail.fadeMs must be a number of ms above 0");
   parseKickReturn(o["kickReturn"], bad);
+  const dr = o["draft"];
+  if (!isObj(dr)) bad("draft must be an object");
+  for (const x of ["revealMs", "revealMaxMs"]) {
+    const n = (dr as Record<string, unknown>)[x];
+    if (!isNum(n) || (n as number) <= 0) bad(`draft.${x} must be a number of ms above 0`);
+  }
+  if (((dr as Record<string, number>)["revealMs"] as number) > ((dr as Record<string, number>)["revealMaxMs"] as number)) bad("draft.revealMs is above draft.revealMaxMs");
+  const tr = o["trade"];
+  if (!isObj(tr) || !isNum((tr as Record<string, unknown>)["meterMax"]) || ((tr as Record<string, number>)["meterMax"] as number) <= 0) bad("trade.meterMax must be a number above 0");
   return v as unknown as Motion;
 }

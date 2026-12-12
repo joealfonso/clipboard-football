@@ -25,6 +25,7 @@ import {
   type LeagueTeam,
   type Session as EngineSession,
 } from "@clipboard-football/sim";
+import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, RatingRanks, Team } from "./types";
 
@@ -36,17 +37,9 @@ export const DEFAULT_LEAGUE_SEED = 2026;
  */
 export const SAVE_SCHEMA_VERSION = 6;
 
-/**
- * M2 F (lead's call): the playable game runs with standout plays, a centered designed layer that
- * F1 checked against the calibrated baseline (which has them off; data/engine/standouts.json).
- */
-export const PLAY_STANDOUTS = true;
-
-/**
- * M2 G (Joseph, 2026-11-14): the playable game plays close calls, challenges and reviews; the
- * calibrated baseline does not (data/game/challenge-policy.json enabled false). The save records it.
- */
-export const PLAY_CLOSE_CALLS = true;
+// The playable game's standout plays and close calls (M2 F and G) live in playSettings.ts, so the
+// UI thread can pass the same two settings to a new franchise without importing this worker file.
+export { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 
 /** Everything that rebuilds a game: plain JSON for IndexedDB. */
 export interface SaveData {
@@ -156,6 +149,21 @@ export function checkSave(v: unknown, dataHash: string, codeHash: string): { ok:
   return shapeOk ? { ok: true, save: v as SaveData } : { ok: false, reason: "damaged" };
 }
 
+/**
+ * The drive in progress of a step-wise game, read from boxScore's drives so the tracker counts plays
+ * the way the box score's Drives tab does. boxScore closes an open drive as "endOfHalf" at the end of
+ * the log; a drive really ended by the half belongs to an earlier half, so an "endOfHalf" drive of
+ * the team with the ball in the current half is the open one. Quick play's and a franchise game's (F13).
+ */
+export function openDrive(session: EngineSession, setup: GameSetup, kit: GameKit, rules: GameData["engine"]["rules"]): OpenDrive | null {
+  const run = session.run;
+  if (run === null || run.state.phase !== "scrimmage") return null;
+  const last = boxScore(sessionRecord(session, setup, kit), rules).drives.at(-1);
+  const half = (period: number): number => (period <= rules.game.regulationPeriods ? Math.ceil(period / rules.game.periodsPerHalf) : period);
+  if (last === undefined || last.result !== "endOfHalf" || last.team !== run.state.possession || half(last.period) !== half(run.state.period)) return null;
+  return { team: last.team, start: last.start, plays: last.plays };
+}
+
 interface Game {
   readonly setup: GameSetup;
   readonly matchup: Matchup;
@@ -196,20 +204,9 @@ export class Session {
     this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save: this.save(g), resumed, drive: this.openDrive(g) });
   }
 
-  /**
-   * The drive in progress, read from boxScore's drives so the tracker counts plays the way the
-   * box score's Drives tab does. boxScore closes an open drive as "endOfHalf" at the end of the log;
-   * a drive really ended by the half belongs to an earlier half, so an "endOfHalf" drive of the team
-   * with the ball in the current half is the open one.
-   */
+  /** The drive in progress (openDrive). */
   private openDrive(g: Game): OpenDrive | null {
-    const run = g.session.run;
-    if (run === null || run.state.phase !== "scrimmage") return null;
-    const rules = this.p.data.engine.rules;
-    const last = boxScore(sessionRecord(g.session, g.setup, this.p.kit), rules).drives.at(-1);
-    const half = (period: number): number => (period <= rules.game.regulationPeriods ? Math.ceil(period / rules.game.periodsPerHalf) : period);
-    if (last === undefined || last.result !== "endOfHalf" || last.team !== run.state.possession || half(last.period) !== half(run.state.period)) return null;
-    return { team: last.team, start: last.start, plays: last.plays };
+    return openDrive(g.session, g.setup, this.p.kit, this.p.data.engine.rules);
   }
 
   private begin(leagueSeed: number, seed: number, human: Team, gameType: GameType, log: readonly DecisionAnswer[] | null): Game {

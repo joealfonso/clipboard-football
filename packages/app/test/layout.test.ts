@@ -251,8 +251,9 @@ describe("every non-menu screen has at most seven choices (F3)", () => {
     // Text size, motion, mark labels, what the mark label shows (usability pass U7), animation speed
     // (main menu spec decision 6, MM9), auto-advance (calling screen pass Q1), Back.
     expect(S.settingsScreen({ textSize: 100, reducedMotion: "on", markLabels: "all", labelContent: "rating" }).rows).toHaveLength(7);
-    // The main menu: Quick play, Continue, Settings, Controls (main menu spec MM5, MM23).
-    expect(S.titleScreen({ hasSave: true, storage: true }).rows).toHaveLength(4);
+    // The main menu: Quick play, Continue, Franchise, Settings, Controls (main menu spec MM5, MM23,
+    // amended by docs/specs/m4-franchise-screens.md F1 and FR2).
+    expect(S.titleScreen({ hasSave: true, storage: true }).rows).toHaveLength(5);
     expect(S.boxScreen("Team").rows).toHaveLength(6);
     expect(S.endScreen().rows).toHaveLength(4);
     expect(S.titleScreen({ hasSave: false, storage: true }).rows[1]).toMatchObject({ on: false, reason: "no saved game" });

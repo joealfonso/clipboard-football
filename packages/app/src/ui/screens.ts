@@ -3,6 +3,7 @@
 // against the seven-choice cap (spec F3). A scrollable table counts as one choice (lead).
 
 import type { SavePeek } from "../engine/protocol";
+import { ordinal } from "./franchiseMenu";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
 import { clockText, periodText } from "./text";
 
@@ -18,6 +19,8 @@ export interface ScreenRow {
    * the note's first group takes the away fill, its second the home fill.
    */
   readonly swatches?: { readonly away: string; readonly home: string };
+  /** One team's 12 px swatch before the note (the new franchise setup's Your team row), its name always beside it. */
+  readonly swatch?: string;
   readonly action: string;
 }
 
@@ -27,6 +30,8 @@ export interface ScreenModel {
   readonly rows: readonly ScreenRow[];
   /** Plain lines shown above the rows (not choices). */
   readonly lines?: readonly string[];
+  /** Body sentences the view draws above the rows in body type (not choices): F2c's what-is-lost line. */
+  readonly body?: readonly string[];
 }
 
 const row = (key: string, label: string, action: string, extra: Partial<ScreenRow> = {}): ScreenRow => ({ key, label, on: true, action, ...extra });
@@ -52,17 +57,38 @@ export function continueNote(p: SavePeek, teamsOnly = false): string {
   return [`${p.away.nickname} ${p.score.away}`, `${p.home.nickname} ${p.score.home}`, p.started === false ? "Coin toss" : p.final ? "Final" : `${periodText(p.period, p.regulation)} ${clockText(p.clock)}`].join(", ");
 }
 
+/** The main menu's Franchise row (docs/specs/m4-franchise-screens.md, F1). */
+export interface FranchiseRowState {
+  /** The save check hasn't resolved: the row stays on, its note says so. */
+  readonly checking?: boolean;
+  /** Where the stored franchise stands ("Herons, draft, round 12"); none without a franchise. */
+  readonly note?: string;
+  /** Franchise data failed to load: the row is off with this reason. */
+  readonly off?: string;
+}
+
 /**
- * The main menu (docs/specs/m2-main-menu.md, decision 3): Quick play, Continue, Settings, Controls.
+ * The main menu (docs/specs/m2-main-menu.md, decision 3, amended by docs/specs/m4-franchise-screens.md
+ * F1): Quick play, Continue, Franchise, Settings, Controls. The three play rows sit together.
  * Quick play starts a random matchup at once; the pregame screen is out of the flow for now.
  * Continue is off while the save check runs ("checking"), with no save, or with storage blocked.
  * With a save the worker could read, Continue carries `continueNote` and the two team `swatches`
- * (booth spec Decision 10); otherwise it has no note.
+ * (booth spec Decision 10); otherwise it has no note. Franchise is on unless its data failed to load
+ * (it can always start a new franchise), with the stored franchise's status as its note.
  */
-export function titleScreen(o: { readonly hasSave: boolean; readonly storage: boolean; readonly checking?: boolean; readonly continueNote?: string; readonly swatches?: { readonly away: string; readonly home: string } }): ScreenModel {
+export function titleScreen(o: {
+  readonly hasSave: boolean;
+  readonly storage: boolean;
+  readonly checking?: boolean;
+  readonly continueNote?: string;
+  readonly swatches?: { readonly away: string; readonly home: string };
+  readonly franchise?: FranchiseRowState;
+}): ScreenModel {
   const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : "no saved game";
   const can = o.hasSave && o.storage && o.checking !== true;
   const note = o.continueNote === undefined || o.continueNote === "" ? {} : { note: o.continueNote, ...(o.swatches === undefined ? {} : { swatches: o.swatches }) };
+  const f = o.franchise ?? {};
+  const fNote = f.checking === true ? "checking for a saved franchise" : f.note;
   return {
     id: "title",
     title: "Clipboard Football",
@@ -70,19 +96,414 @@ export function titleScreen(o: { readonly hasSave: boolean; readonly storage: bo
     rows: [
       row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: "replaces your saved game" } : {}),
       can ? row("2", "Continue", "continue", note) : row("2", "Continue", "continue", { on: false, reason }),
-      row("3", "Settings", "settings"),
-      row("4", "Controls", "controls"),
+      f.off !== undefined ? row("3", "Franchise", "franchise", { on: false, reason: f.off }) : row("3", "Franchise", "franchise", fNote === undefined || fNote === "" ? {} : { note: fNote }),
+      row("4", "Settings", "settings"),
+      row("5", "Controls", "controls"),
     ],
   };
 }
 
-/** Where the main menu's highlight opens: Continue when it is on, else Quick play (decision 4). */
-export function openingHighlight(m: ScreenModel): number {
+/**
+ * Where the main menu's highlight opens: the row of the save written last when it is on (F1, FR2;
+ * `prefer`), else Continue when it is on, else Quick play (decision 4).
+ */
+export function openingHighlight(m: ScreenModel, prefer?: "continue" | "franchise" | null): number {
+  if (prefer === "franchise") {
+    const f = m.rows.findIndex((r) => r.action === "franchise" && r.on);
+    if (f >= 0) return f;
+  }
   const i = m.rows.findIndex((r) => r.action === "continue" && r.on);
   return i < 0 ? 0 : i;
 }
 
-export function pregameScreen(): ScreenModel {
+// ---------------------------------------------------------------- Franchise mode, slice 1 (F2 to F4)
+
+/** F2. Franchise entry, shown only when a franchise exists: Continue, New franchise (via F2c), Esc. */
+export function franchiseEntryScreen(o: { readonly note?: string; readonly nickname: string; readonly seed: number }): ScreenModel {
+  return {
+    id: "franchise",
+    title: "Franchise",
+    rows: [
+      row("1", "Continue", "franchiseContinue", o.note === undefined || o.note === "" ? {} : { note: o.note }),
+      row("2", "New franchise", "franchiseReplace", { note: `replaces the ${o.nickname} franchise` }),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/** F2's seed line under the rows ("Seed", not "League seed": C6). */
+export function franchiseSeedLine(seed: number): string {
+  return `Seed ${seed}.`;
+}
+
+/** F2c. Replace confirm: one body line with what is lost; the highlight opens on Esc Back (FR3). */
+export function franchiseReplaceScreen(o: { readonly nickname: string; readonly body: string }): ScreenModel {
+  return { id: "franchiseReplace", title: `Replace the ${o.nickname} franchise?`, body: [o.body], rows: [row("1", "Replace and start new", "franchiseNew"), row("Esc", "Back", "back")] };
+}
+
+/** F2's damaged or older franchise save (the worker's loadError): the save error screen with New franchise and Esc Main menu. */
+export function franchiseSaveErrorScreen(reason: "unknownVersion" | "damaged"): ScreenModel {
+  return { id: `franchiseSave-${reason}`, title: "Saved franchise", rows: [row("1", "New franchise", "franchiseNew"), row("Esc", "Main menu", "title")] };
+}
+
+export type DraftSlotChoice = number | "random";
+
+/**
+ * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Esc. Only Start changes
+ * a save. Start is off until the league for the seed has arrived (or while it is being built).
+ */
+export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean }): ScreenModel {
+  const teamNote = o.team === null ? {} : { note: o.team, ...(o.swatch === undefined ? {} : { swatch: o.swatch }) };
+  return {
+    id: "franchiseNew",
+    title: "New franchise",
+    rows: [
+      o.ready ? row("1", "Your team", "franchiseTeam", teamNote) : row("1", "Your team", "franchiseTeam", { on: false, reason: "loading the league" }),
+      row("2", "Draft position", "draftSlot", { note: o.slot === "random" ? "Random" : ordinal(o.slot) }),
+      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, Enter draws a new one` }),
+      o.building === true
+        ? row("4", "Start the draft", "startDraft", { on: false, reason: "building the league" })
+        : o.ready
+          ? row("4", "Start the draft", "startDraft")
+          : row("4", "Start the draft", "startDraft", { on: false, reason: "loading the league" }),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/** F4. Pick your team: the list (Enter picks and returns to F3 unsaved) and Esc. */
+export function pickTeamScreen(o: { readonly empty: boolean }): ScreenModel {
+  return {
+    id: "franchiseTeam",
+    title: "Pick your team",
+    rows: [o.empty ? row("Enter", "Choose the highlighted team", "chooseTeam", { on: false, reason: "no teams yet" }) : row("Enter", "Choose the highlighted team", "chooseTeam"), row("Esc", "Back", "back")],
+  };
+}
+
+/**
+ * The route Continue and Start the draft land on until slice 2 builds the draft room (and slice 3
+ * the hub): an empty frame that says where the franchise stands. Not a draft room.
+ */
+export function franchiseRouteScreen(o: { readonly phase: "draft" | "season" }): ScreenModel {
+  return {
+    id: o.phase === "draft" ? "draftRoom" : "franchiseHub",
+    title: o.phase === "draft" ? "Draft room" : "Franchise",
+    body: [o.phase === "draft" ? "Your franchise is saved. The draft room isn't built yet." : "Your franchise is saved. The season screens aren't built yet."],
+    rows: [row("Esc", "Main menu", "title")],
+  };
+}
+
+// ---------------------------------------------------------------- Franchise mode, slice 2 (F5 to F6, F9)
+
+/**
+ * F5. The draft room, your pick: the board (Enter drafts), Target, Auto-pick, Position (one tab
+ * strip: Left and Right), Sort, Compare teams, Esc Draft menu. 7 choices, 3 decisions (draft, target,
+ * auto-pick). `busy`: a draft request is out, so Enter and A wait (the status line says so).
+ */
+export function draftRoomScreen(o: { readonly empty: boolean; readonly emptyReason?: string; readonly preview: boolean; readonly busy?: boolean }): ScreenModel {
+  const off = o.empty ? { on: false, reason: o.emptyReason ?? "no player highlighted" } : o.busy === true ? { on: false, reason: "still drafting" } : {};
+  return {
+    id: "draftRoom",
+    title: "Draft room",
+    rows: [
+      row("Enter", "Draft", "draftPick", off),
+      row("T", "Target", "draftTarget", o.empty ? { on: false, reason: o.emptyReason ?? "no player highlighted" } : {}),
+      o.busy === true ? row("A", "Auto-pick", "draftAuto", { on: false, reason: "still drafting" }) : o.preview ? row("A", "Auto-pick", "draftAuto") : row("A", "Auto-pick", "draftAuto", { on: false, reason: "auto-pick isn't available" }),
+      row("Left", "Position", "draftTab"),
+      row("S", "Sort", "draftSort"),
+      row("C", "Compare teams", "draftCompare"),
+      row("Esc", "Menu", "draftMenu"),
+    ],
+  };
+}
+
+/**
+ * F5b. Picks in, between hand picks: Skip to my pick, Pause or Resume, Esc Draft menu. Nothing here is
+ * a decision. One form only (revision 3): auto-draft has no beat. `auto` is ignored.
+ */
+export function draftFeedScreen(o: { readonly paused: boolean; readonly auto?: boolean }): ScreenModel {
+  return {
+    id: "draftFeed",
+    title: "Picks since yours",
+    rows: [row("Space", "Skip to my pick", "feedSkip"), row("P", o.paused ? "Resume" : "Pause", "feedPause"), row("Esc", "Menu", "draftMenu")],
+  };
+}
+
+/** Auto-drafting (revision 3): one request out, every input ignored until the recap. No choices. */
+export function autoDraftingScreen(picks: number): ScreenModel {
+  return { id: "draftAutoRunning", title: autoDraftingLine(picks), rows: [] };
+}
+
+/** "Auto-drafting your 41 picks..." (the count at the confirm). */
+export function autoDraftingLine(picks: number): string {
+  return `Auto-drafting your ${picks} ${picks === 1 ? "pick" : "picks"}...`;
+}
+
+/** F5c. The draft menu (Esc): Resume, Auto-draft the rest, Draft log, Settings, Save and exit. Esc is Resume. */
+export function draftMenuScreen(o: { readonly picksLeft: number; readonly seed: number; readonly canAuto: boolean }): ScreenModel {
+  return {
+    id: "draftMenu",
+    title: "Draft menu",
+    lines: [franchiseSeedLine(o.seed)],
+    rows: [
+      row("1", "Resume", "resume"),
+      o.canAuto ? row("2", "Auto-draft the rest", "draftAutoAsk", { note: `your ${o.picksLeft} ${o.picksLeft === 1 ? "pick" : "picks"} left are made for you` }) : row("2", "Auto-draft the rest", "draftAutoAsk", { on: false, reason: "you have no picks left" }),
+      row("3", "Draft log", "draftLog"),
+      row("4", "Settings", "settings"),
+      row("5", "Save and exit to main menu", "draftExit", { note: "saved after every pick" }),
+    ],
+  };
+}
+
+/**
+ * F5c2. Auto-draft confirm: "Auto-draft your 41 remaining picks?", one body line, Auto-draft, Esc. The
+ * body is the same at every Animation speed (revision 3): auto-draft runs at Skip pace and can't be
+ * stopped. `instant` is ignored.
+ */
+export function autoDraftConfirmScreen(o: { readonly picksLeft: number; readonly instant?: boolean }): ScreenModel {
+  return {
+    id: "draftAutoConfirm",
+    title: `Auto-draft your ${o.picksLeft} remaining ${o.picksLeft === 1 ? "pick" : "picks"}?`,
+    body: ["Targets are taken first when the roster can use them. The draft will finish at once and can't be stopped."],
+    rows: [row("1", "Auto-draft", "draftAutoGo"), row("Esc", "Back", "back")],
+  };
+}
+
+/** F5c3. The draft log: the list, Show (All picks, My picks), Esc. */
+export function draftLogScreen(o: { readonly mine: boolean }): ScreenModel {
+  return { id: "draftLog", title: "Draft log", rows: [row("1", "Show", "logShow", { note: o.mine ? "My picks" : "All picks" }), row("Esc", "Back", "back")] };
+}
+
+/** F5d. Compare teams: the list, Sort, Enter Roster, Esc Close. */
+export function compareTeamsScreen(o: { readonly sort: string }): ScreenModel {
+  return { id: "compareTeams", title: "Compare teams", rows: [row("S", "Sort", "compareSort", { note: o.sort }), row("Enter", "Roster", "compareRoster"), row("Esc", "Close", "back")] };
+}
+
+/** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), the list (Enter opens the card), Esc. */
+export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean }): ScreenModel {
+  return {
+    id: "franchiseRoster",
+    title: `${o.team}: roster`,
+    rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.empty ? row("Enter", "Player card", "fCard", { on: false, reason: "no players" }) : row("Enter", "Player card", "fCard"), row("Esc", "Back", "back")],
+  };
+}
+
+/** The franchise player card: previous, next, Esc. No rating-detail row: franchise cards show no rating ranks (Decision 13). */
+export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean }): ScreenModel {
+  return {
+    id: "franchiseCard",
+    title: "Player card",
+    rows: [row("Left", "Previous player", "fPrev", o.hasPrev ? {} : { on: false, reason: "first player" }), row("Right", "Next player", "fNext", o.hasNext ? {} : { on: false, reason: "last player" }), row("Esc", "Back", "back")],
+  };
+}
+
+/**
+ * F6, the draft recap: Start the season (navigation to the hub, C1), Roster, League (on its Teams
+ * tab), Esc Franchise menu. No decision: the schedule already exists.
+ */
+export function draftRecapScreen(): ScreenModel {
+  return { id: "draftRecap", title: "Draft complete", rows: [row("1", "Start the season", "seasonHub"), row("2", "Roster", "recapRoster"), row("3", "League", "recapLeague"), row("Esc", "Franchise menu", "franchiseMenu")] };
+}
+
+// ---------------------------------------------------------------- Franchise mode, slice 3 (F7, F7m, F8, F11, F12)
+
+/** What the hub's Play and Sim rows know (F7 States), from season.ts hubState. */
+export type HubRowState = "loading" | "game" | "bye" | "ownFinal" | "inProgress" | "out" | "firstRoundBye" | "complete";
+
+/**
+ * The hub's Trades row (slice 4, F7): open with "Open until after week 9" (W1), off with the closed
+ * reason (F7's table, trade.ts tradeClosedReason), or off while the season loads.
+ */
+export type HubTrades = { readonly open: true; readonly note: string } | { readonly open: false; readonly reason: string };
+
+/**
+ * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
+ * Trades, Esc Franchise menu. Decisions: Play and Sim (Trades opens a screen). `resumeNote`: the
+ * peek's note for Resume (W4), none while it is pending or null. `trades`: the Trades row (slice 4);
+ * without it the row is not drawn (the slice 3 hub).
+ */
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades }): ScreenModel {
+  const s = o.state;
+  const play = ((): ScreenRow => {
+    switch (s) {
+      case "loading":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "loading the season" });
+      case "game":
+        return row("1", "Play this game", "hubPlay");
+      case "inProgress":
+        return row("1", "Resume the game", "hubPlay", o.resumeNote === undefined || o.resumeNote === "" ? {} : { note: o.resumeNote });
+      case "bye":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "no game this week" });
+      case "firstRoundBye":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "no game this round" });
+      case "ownFinal":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "your game is final" });
+      case "out":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "your season is over" });
+      case "complete":
+        return row("1", "Play this game", "hubPlay", { on: false, reason: "the season is complete" });
+    }
+  })();
+  const sim = ((): ScreenRow => {
+    const unit = o.playoffs ? "round" : "week";
+    switch (s) {
+      case "loading":
+        return row("2", `Sim this ${unit}`, "hubSim", { on: false, reason: "loading the season" });
+      case "game":
+        return row("2", `Sim this ${unit}`, "hubSim", { note: "your game is simmed too" });
+      case "inProgress":
+        return row("2", `Sim this ${unit}`, "hubSim", { on: false, reason: "finish or quit your game first" });
+      case "bye":
+      case "firstRoundBye":
+      case "out":
+        return row("2", `Sim the ${unit}`, "hubSim");
+      case "ownFinal":
+        return row("2", `Sim the rest of the ${unit}`, "hubSim");
+      case "complete":
+        return row("2", "Sim this week", "hubSim", { on: false, reason: "the season is complete" });
+    }
+  })();
+  return {
+    id: "franchiseHub",
+    title: "Franchise",
+    rows: [
+      play,
+      sim,
+      row("3", "Roster", "hubRoster"),
+      row("4", "League", "hubLeague", { note: "Standings, schedule" }),
+      ...(o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
+      row("Esc", "Franchise menu", "franchiseMenu"),
+    ],
+  };
+}
+
+/**
+ * F10. Trade: Partner (P), the focused roster (Enter adds or removes the highlighted player), the
+ * other roster (Tab), Unit (U, the focused roster's), Propose (Space), Esc. Six choices; one decision,
+ * Propose (building an offer changes nothing until it). `proposeOff`: why Propose is off, or null.
+ * `toggleOff`: why Enter does nothing on the focused roster (no players in its unit), or null.
+ */
+export function tradeScreen(o: { readonly partner: string | null; readonly unit: string; readonly proposeOff: string | null; readonly toggleOff?: string | null }): ScreenModel {
+  const off = (reason: string | null | undefined): Partial<ScreenRow> => (reason === null || reason === undefined ? {} : { on: false, reason: reason.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) });
+  return {
+    id: "trade",
+    title: "Trade",
+    rows: [
+      row("P", "Partner", "tradePartner", o.partner === null ? {} : { note: o.partner }),
+      row("Enter", "Add or remove", "tradeToggle", off(o.toggleOff)),
+      row("Tab", "Other side", "tradeSide"),
+      row("U", "Unit", "tradeUnit", { note: o.unit }),
+      row("Space", "Propose", "tradePropose", { note: "If they accept, the trade is made.", ...off(o.proposeOff) }),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/** F10's partner list (an overlay over the trade screen): the list (Enter picks the team), Esc. No decision. */
+export function tradePartnerScreen(o: { readonly empty: boolean }): ScreenModel {
+  return { id: "tradePartner", title: "Trade with", rows: [o.empty ? row("Enter", "Choose", "tradePartnerPick", { on: false, reason: "loading the teams" }) : row("Enter", "Choose", "tradePartnerPick"), row("Esc", "Back", "back")] };
+}
+
+/** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */
+export function franchiseMenuScreen(o: { readonly seed: number }): ScreenModel {
+  return {
+    id: "franchiseMenu",
+    title: "Franchise menu",
+    lines: [franchiseSeedLine(o.seed)],
+    rows: [row("1", "Settings", "settings"), row("2", "Controls", "controls"), row("3", "Save and exit to main menu", "franchiseExit", { note: "saved after every change" }), row("Esc", "Back", "back")],
+  };
+}
+
+export const LEAGUE_TABS = ["Standings", "Schedule", "Bracket", "Teams"] as const;
+export type LeagueTab = (typeof LEAGUE_TABS)[number];
+
+/**
+ * F8. League: the tab strip (keys 1 to 4, one choice), View (V; "Sort" on Teams; none on Bracket, which has one view), the list (Enter
+ * opens), Week (Left and Right, Schedule's By week only), Esc. At most five choices, no decision.
+ * `open`: what Enter opens on the highlighted line, or off with its reason.
+ */
+export function leagueScreen(o: { readonly tab: LeagueTab; readonly view: string; readonly open: { readonly label: string } | { readonly label: string; readonly reason: string }; readonly byWeek: boolean; readonly viewOff?: string }): ScreenModel {
+  return {
+    id: "league",
+    title: "League",
+    rows: [
+      row("1", "Tab", "leagueTab", { note: o.tab }),
+      // A tab with one view (Bracket) has no V: a key that does nothing is not a key hint (DESIGN.md HUD).
+      ...(o.viewOff === undefined ? [row("V", o.tab === "Teams" ? "Sort" : "View", "leagueView", { note: o.view })] : []),
+      "reason" in o.open ? row("Enter", o.open.label, "leagueOpen", { on: false, reason: o.open.reason }) : row("Enter", o.open.label, "leagueOpen"),
+      ...(o.byWeek ? [row("Left", "Week", "leagueWeek")] : []),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/**
+ * F11. Week results: Continue (navigation; off while games run), the list (Enter opens a box score),
+ * Standings, Esc Franchise menu. No decision: the sim is the hub's.
+ */
+export function weekResultsScreen(o: { readonly running: boolean; readonly canOpen: boolean; readonly openReason?: string }): ScreenModel {
+  return {
+    id: "weekResults",
+    title: "Week results",
+    rows: [
+      o.running ? row("Space", "Continue", "weekContinue", { on: false, reason: "games still running" }) : row("Space", "Continue", "weekContinue"),
+      o.canOpen ? row("Enter", "Box score", "weekBox") : row("Enter", "Box score", "weekBox", { on: false, reason: o.openReason ?? "not played yet" }),
+      row("2", "Standings", "weekStandings"),
+      row("Esc", "Franchise menu", "franchiseMenu"),
+    ],
+  };
+}
+
+/** F12. The champion: Continue (to the hub, season complete) and Bracket. */
+export function championScreen(): ScreenModel {
+  return { id: "champion", title: "Champions", rows: [row("1", "Continue", "championContinue"), row("2", "Bracket", "championBracket")] };
+}
+
+/** A franchise game's box score (F8, F11): the Team tab and the line score only (core FC1), Esc. */
+export function franchiseBoxScreen(): ScreenModel {
+  return { id: "franchiseBox", title: "Box score", rows: [row("Esc", "Back", "back")] };
+}
+
+/** F13: Pregame in a franchise: a game to start, or the one in progress to resume. */
+export interface FranchisePregame {
+  /** A game is in progress (SeasonView.inProgress): Start resumes it and Quit this game is offered. */
+  readonly resume: boolean;
+  /** Both rosters have arrived (teamSummary): Start waits for them (the rosters open F9, which loads its own). */
+  readonly ready: boolean;
+  /** startUserGame was sent and hasn't answered. */
+  readonly starting?: boolean;
+  /** The resume row's note, from the peek (W4). */
+  readonly resumeNote?: string;
+}
+
+/**
+ * The words for quitting a franchise game in progress (Decision 14, O7): it isn't simmed from where
+ * you stopped; it is dropped and simmed from kickoff, and it can't be played again (no re-roll).
+ */
+export const QUIT_GAME_NOTE = "it is simmed from kickoff";
+export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
+
+/**
+ * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
+ * (F13): 1 Start (Resume with a game in progress), 2 Your roster, 3 Their roster, Esc Back; with a game
+ * in progress also 4 Quit this game (abandonUserGame). No Coach the other team or New matchup.
+ */
+export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
+  if (franchise !== undefined) {
+    const f = franchise;
+    const start = f.starting === true ? { on: false, reason: "starting the game" } : !f.ready ? { on: false, reason: "loading the teams" } : f.resume && f.resumeNote !== undefined && f.resumeNote !== "" ? { note: f.resumeNote } : {};
+    return {
+      id: "pregame",
+      title: "Pregame",
+      rows: [
+        row("1", f.resume ? "Resume the game" : "Start", "start", start),
+        row("2", "Your roster", "yourRoster"),
+        row("3", "Their roster", "theirRoster"),
+        ...(f.resume ? [row("4", "Quit this game", "frQuitGame", f.starting === true ? { on: false, reason: "starting the game" } : { note: QUIT_GAME_NOTE })] : []),
+        row("Esc", "Back", "back"),
+      ],
+    };
+  }
   return {
     id: "pregame",
     title: "Pregame",
@@ -130,7 +551,9 @@ export function halftimeScreen(): ScreenModel {
   return { id: "halftime", title: "Halftime", rows: [row("1", "Continue", "continue"), row("2", "Box score", "box"), row("Esc", "Menu", "pause")] };
 }
 
-export function endScreen(): ScreenModel {
+/** The Final screen. In a franchise (F13): Box score and Continue (to the rest of the week, F11); no Rematch, New matchup or Esc. */
+export function endScreen(o: { readonly franchise?: boolean } = {}): ScreenModel {
+  if (o.franchise === true) return { id: "end", title: "Final", rows: [row("1", "Box score", "box"), row("2", "Continue", "frFinalContinue")] };
   return { id: "end", title: "Final", rows: [row("1", "Box score", "box"), row("2", "Rematch", "rematch"), row("3", "New matchup", "newMatchup"), row("Esc", "Main menu", "title")] };
 }
 
@@ -153,11 +576,21 @@ export function seedLine(seed: number, leagueSeed: number): string {
   return `Seed ${seed}, league seed ${leagueSeed}.`;
 }
 
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: SpeedSetting; readonly seed?: number; readonly leagueSeed?: number }): ScreenModel {
+/** F13: a franchise game's seeds in the Esc menu: the game's own seed, then the franchise's ("Seed", as C6). */
+export function franchiseGameSeedLine(seed: number, franchiseSeed: number): string {
+  return `Game seed ${seed}, franchise seed ${franchiseSeed}.`;
+}
+
+/**
+ * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
+ * (resumed, never re-rolled, O7) and the hub offers Resume the game.
+ */
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: SpeedSetting; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean }): ScreenModel {
+  const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
     title: "Paused",
-    ...(o.seed === undefined || o.leagueSeed === undefined ? {} : { lines: [seedLine(o.seed, o.leagueSeed)] }),
+    ...(seeds === null ? {} : { lines: [seeds] }),
     rows: [
       row("1", "Resume", "resume"),
       o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
@@ -165,7 +598,7 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: Spee
       row("4", "Animation speed", "speed", { note: o.speed }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),
-      row("7", "Quit to main menu", "quit", { note: "save kept" }),
+      o.franchise === true ? row("7", "Quit to the hub", "frQuit", { note: "your game is kept to resume" }) : row("7", "Quit to main menu", "quit", { note: "save kept" }),
     ],
   };
 }
