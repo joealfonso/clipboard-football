@@ -9,6 +9,7 @@
 
 import { at } from "./motion";
 import type { Timeline } from "./timeline";
+import { DUR, EASE, ease } from "./tokens";
 
 /**
  * The smallest window the field still fits in: at 800x536 the scale is 9.44 px per yard, so marks
@@ -50,6 +51,12 @@ export interface Layout {
   readonly visibleYards: number;
   /** Mark diameter in px: 1.4 yards, never under 14 px. */
   readonly markPx: number;
+  /**
+   * Stacked mode only (phone layout spec, Decision 2): the play screen's part of the canvas, in canvas
+   * px from its top. The canvas also covers the calling board's window, and the play's camera puts the
+   * line of scrimmage in this part. Absent: the whole canvas (desktop).
+   */
+  readonly view?: { readonly top: number; readonly height: number };
 }
 
 export interface FieldStyle {
@@ -73,6 +80,66 @@ export function layoutFor(width: number, height: number, style: FieldStyle = { m
     visibleYards: s > 0 ? fieldHeight / s : 0,
     markPx: Math.max(style.markMinPx, style.markYards * s),
   };
+}
+
+// ---------------------------------------------------------------- layout modes (phone layout spec)
+
+/**
+ * docs/specs/m2-phone-layout.md, Decision 1: the layout is chosen by window size, never by device.
+ * Desktop is today's layout at MIN_WIDTH x MIN_HEIGHT and up, unchanged. Stacked (upright) and short
+ * (sideways) are the phone layouts; anything smaller is too small.
+ */
+export type LayoutMode = "desktop" | "stacked" | "short" | "tooSmall";
+
+/** The safe-area insets (`env(safe-area-inset-*)`), CSS px. */
+export interface Insets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** The phone field floor, px per yard (Decision 4, `PHONE_MIN_S`); the desktop floor stays 9.44. */
+export const PHONE_MIN_S = 5.75;
+/** Stacked mode's floor: at least 320 wide and 480 tall (Decision 1). */
+export const STACKED_MIN = { width: 320, height: 480 } as const;
+/** The fewest yards of field length a phone field may show (Decision 4, the 40-yard raise). */
+export const PHONE_MIN_YARDS = 40;
+/** Short mode's side column: clamp(320, 42% of the usable width, 420), 16 px from the field (Layout, Short). */
+export const SHORT_SIDE = { min: 320, share: 0.42, max: 420, gap: 16 } as const;
+
+/** Short mode's side column for a usable width (insets already taken off): clamp(320, 42%, 420). */
+export function shortSideWidth(width: number): number {
+  return Math.min(SHORT_SIDE.max, Math.max(SHORT_SIDE.min, SHORT_SIDE.share * width));
+}
+
+/**
+ * Short mode's field scale (Decision 4) for a usable window (insets already taken off):
+ * min(height / 50, (width - side column - 16) / 55.3). When the height term is under PHONE_MIN_S but
+ * the field is at least PHONE_MIN_YARDS at that floor (230 px), the scale is raised to
+ * min(PHONE_MIN_S, width term) and the field shows height / s yards, never under 40.
+ */
+export function shortScale(width: number, height: number): number {
+  const side = shortSideWidth(width);
+  const widthTerm = (width - side - SHORT_SIDE.gap) / COLUMN_YARDS;
+  const s = Math.min(height / VISIBLE_YARDS, widthTerm);
+  if (s < PHONE_MIN_S && height >= PHONE_MIN_S * PHONE_MIN_YARDS) return Math.min(PHONE_MIN_S, widthTerm);
+  return s;
+}
+
+/**
+ * The layout mode for a window (CSS px) less its safe-area insets (Decision 1, PH1): desktop iff at
+ * least MIN_WIDTH x MIN_HEIGHT; stacked iff not desktop, height at least width, and at least
+ * STACKED_MIN; short iff not desktop, height under width, and shortScale at least PHONE_MIN_S;
+ * else too small.
+ */
+export function layoutMode(width: number, height: number, insets: Insets = NO_INSETS): LayoutMode {
+  const w = width - insets.left - insets.right;
+  const h = height - insets.top - insets.bottom;
+  if (w >= MIN_WIDTH && h >= MIN_HEIGHT) return "desktop";
+  if (h >= w) return w >= STACKED_MIN.width && h >= STACKED_MIN.height ? "stacked" : "tooSmall";
+  return shortScale(w, h) >= PHONE_MIN_S ? "short" : "tooSmall";
 }
 
 /** The play rail (DESIGN.md Play screen): width clamp(300, 340 * text scale, 420), gap and stage padding. */
@@ -131,19 +198,62 @@ export function panCamera(cameraY: number, ballY: number, visibleYards: number, 
 export const FOLLOW_STEP_MS = 50;
 
 /**
+ * The camera's pan to a respotted ball (phone layout spec, "Chunk 3 rulings" R16; DESIGN.md Camera):
+ * `ms` is dur.snap (tokens DUR.snap), on ease.standard; under reduced motion the camera cuts.
+ */
+export interface RespotPan {
+  readonly ms: number;
+  readonly reduced: boolean;
+}
+
+/**
+ * The ball's respot the live fold never sees: a jump (timeline.ts keeps one as a pair of keys 1
+ * microsecond apart) at or after liveEnd, where the ball is drawn on its new spot. Every respot the
+ * timeline draws is at the whistle (an incompletion's, a spike's); a jump inside the live span is
+ * folded as the ball moving, as before. Null: none.
+ */
+export function respotOf(tl: Pick<Timeline, "ball" | "liveEnd">): { readonly t: number; readonly y: number } | null {
+  const k = tl.ball;
+  for (let i = k.length - 1; i > 0; i--) {
+    const a = k[i - 1] as (typeof k)[number];
+    const b = k[i] as (typeof k)[number];
+    if (b.t < tl.liveEnd - 1e-6) return null;
+    if (b.t - a.t < 0.01 && Math.hypot(b.x - a.x, b.y - a.y) > 1e-6) return { t: b.t, y: b.y };
+  }
+  return null;
+}
+
+/**
  * The live play's camera as a function of t (docs/specs/m2-play-scrubber.md, decision 4, PS7): at or
  * before the snap the line of scrimmage `losFromTop` down; after it, panCamera folded over the ball
  * at the snap and then every 50 ms up to min(t, liveEnd), then over the ball at t itself while the
  * play is live. From the whistle on it is exactly the fold the jump to the end uses, so it is
- * constant after liveEnd. Pure: the same t always gives the same camera, whichever way you got there.
+ * constant after liveEnd, unless the ball is respotted where it would leave the view ("Chunk 3
+ * rulings" R16): then, given `pan`, it pans from its value at the jump to panCamera(that value, the
+ * spot) over pan.ms (or to `total`, if the hold is shorter) on ease.standard, in the timeline's t, and
+ * stays there; under reduced motion it takes the end value at the jump. `pan` defaults to dur.snap
+ * with motion; null gives the camera with no respot pan (the value before R16, for comparison).
+ * Pure: the same t always gives the same camera, whichever way you got there.
  */
-export function followCamera(tl: Pick<Timeline, "los" | "snapAt" | "liveEnd" | "ball">, t: number, visibleYards: number, losFromTop: number, panEdgeYards: number): number {
+export function followCamera(tl: Pick<Timeline, "los" | "snapAt" | "liveEnd" | "ball"> & { readonly total?: number }, t: number, visibleYards: number, losFromTop: number, panEdgeYards: number, pan: RespotPan | null = { ms: DUR.snap, reduced: false }): number {
   let cam = cameraAt(tl.los, visibleYards, losFromTop);
   if (t <= tl.snapAt) return cam;
   const end = Math.min(t, tl.liveEnd);
   for (let s = tl.snapAt; s <= end; s += FOLLOW_STEP_MS) cam = panCamera(cam, at(tl.ball, s).y, visibleYards, panEdgeYards);
   if (t < tl.liveEnd) cam = panCamera(cam, at(tl.ball, t).y, visibleYards, panEdgeYards);
-  return cam;
+  if (pan === null) return cam;
+  const r = respotOf(tl);
+  if (r === null || t < r.t) return cam;
+  return respotCamera(cam, r, t, visibleYards, panEdgeYards, pan, tl.total);
+}
+
+/** The camera at t on the respot's pan from `from`, its value at the jump (R16); `from` itself when the spot is in view. */
+export function respotCamera(from: number, r: { readonly t: number; readonly y: number }, t: number, visibleYards: number, panEdgeYards: number, pan: RespotPan, total?: number): number {
+  const to = panCamera(from, r.y, visibleYards, panEdgeYards);
+  if (to === from) return from;
+  const span = total === undefined ? pan.ms : Math.min(pan.ms, total - r.t);
+  const f = pan.reduced || span <= 0 ? 1 : Math.min(1, Math.max(0, (t - r.t) / span));
+  return from + (to - from) * ease(EASE.standard, f);
 }
 
 // ---------------------------------------------------------------- the calling screen's board (U1)

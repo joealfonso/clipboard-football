@@ -15,6 +15,8 @@ export interface FaceoffTeam {
   readonly ring: string;
   readonly place: string;
   readonly nickname: string;
+  /** team.<id>.code, given on a phone: both halves show it when either nickname fails at 22 px (R18). */
+  readonly code?: string;
 }
 
 /**
@@ -25,7 +27,7 @@ export interface FaceoffTeam {
 export function faceoffBand(teams: Readonly<Record<Side, FaceoffTeam>>, o: { readonly you: Side | null; readonly scores?: Readonly<Record<Side, number>> }): HTMLElement {
   const sentence = o.scores === undefined ? `${teams.away.place} ${teams.away.nickname} at ${teams.home.place} ${teams.home.nickname}` : `${teams.away.nickname} ${o.scores.away}, ${teams.home.nickname} ${o.scores.home}`;
   const half = (side: Side): HTMLElement => faceoffHalf(side, teams[side], o.you === side, o.scores?.[side]);
-  return h("div", { class: "faceoff", role: "img", "aria-label": sentence }, half("away"), half("home"), h("div", { class: "fo-vs", "aria-hidden": "true" }, "VS"));
+  return h("div", { class: o.scores === undefined ? "faceoff" : "faceoff scored", role: "img", "aria-label": sentence }, half("away"), half("home"), h("div", { class: "fo-vs", "aria-hidden": "true" }, "VS"));
 }
 
 /** One half of the face-off: "Away" or "Home" (with the You tag), the city, the nickname, and the score when given. */
@@ -33,7 +35,7 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
   const el = h(
     "div",
     { class: `fo-half ${side}${darkTier(t.fill) ? " dark" : ""}`, "aria-hidden": "true" },
-    h("div", { class: "fo-words" }, h("span", { class: "fo-side" }, side === "away" ? "Away" : "Home", you ? h("span", { class: "you" }, "You") : null), h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname)),
+    h("div", { class: "fo-words" }, h("span", { class: "fo-side" }, side === "away" ? "Away" : "Home", you ? h("span", { class: "you" }, "You") : null), h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name", ...(t.code === undefined ? {} : { "data-nick": t.nickname, "data-code": t.code }) }, t.nickname)),
     score === undefined ? null : h("span", { class: "fo-score", "data-to": String(score) }, String(score)),
   );
   el.style.setProperty("--team-fill", t.fill);
@@ -81,13 +83,132 @@ export function taleOfTape(rows: readonly TapeRow[], fills: Readonly<Record<Side
  * hud.lineScore under the score hero: team swatch and nickname, one column per period (OT when
  * played), then the total. Display 700 22 px tabular; quarters chalkSoft, totals chalk.
  */
-export function lineScoreTable(o: { readonly heads: readonly string[]; readonly rows: Readonly<Record<Side, { readonly fill: string; readonly nickname: string; readonly byPeriod: readonly number[]; readonly total: number }>> }): HTMLElement {
+export function lineScoreTable(o: { readonly heads: readonly string[]; readonly rows: Readonly<Record<Side, { readonly fill: string; readonly nickname: string; readonly code?: string; readonly byPeriod: readonly number[]; readonly total: number }>> }): HTMLElement {
   const row = (side: Side): HTMLElement => {
     const r = o.rows[side];
-    return h("tr", {}, h("th", { scope: "row" }, swatch(r.fill), ` ${r.nickname}`), ...r.byPeriod.map((n) => h("td", { class: "ls-q" }, String(n))), h("td", { class: "ls-total" }, String(r.total)));
+    // On a phone (`code` given) the name carries both words; fitCodes shows the code when the nickname doesn't fit.
+    const name = r.code === undefined ? [` ${r.nickname}`] : [" ", ...nameCode(r.nickname, r.code)];
+    return h("tr", {}, h("th", { scope: "row" }, swatch(r.fill), ...name), ...r.byPeriod.map((n) => h("td", { class: "ls-q" }, String(n))), h("td", { class: "ls-total" }, String(r.total)));
   };
   return h("table", { class: "line-score hero", "aria-label": "Score by quarter" }, h("tr", {}, h("th", {}, ""), ...o.heads.map((x) => h("th", { scope: "col" }, x)), h("th", { scope: "col" }, "T")), row("away"), row("home"));
 }
 
 /** The halftime and final scores count up from 0 over 600 ms, ease.out (DESIGN.md Halftime and end of game). */
 export const COUNT_UP_MS = 600;
+
+/**
+ * A team's name in a phone table: the nickname, and `team.<id>.code` for when it doesn't fit
+ * (fitCodes). A screen reader hears the nickname only.
+ */
+export function nameCode(nickname: string, code: string): HTMLElement[] {
+  return [h("span", { class: "nick" }, nickname), h("span", { class: "code", "aria-hidden": "true" }, code)];
+}
+
+/**
+ * The face-off on a phone (phone layout spec, Every screen; DESIGN.md Pregame, "On a phone"): band
+ * heights, the halves' padding, the nickname's largest size (type.faceoffName's narrow 56) and its
+ * floor (display 22), and the score's size under the nickname (display 700 56 px).
+ */
+export const PHONE_FACEOFF = { pregame: 140, hero: 160, intro: 200, pad: 16, nameMax: 56, nameFloor: 22, score: 56, discRadius: 32, discClear: 6, citySteps: [17, 15, 13] } as const;
+
+/**
+ * The nickname's size on a phone: the largest that fits `avail` px across and `room` px down, from
+ * its width and height measured at `at` px; never over `at`, never under the floor (the name then
+ * overflows, and the band reports it: never wrapped or cut).
+ */
+export function fitNameSize(o: { readonly width: number; readonly height: number; readonly at: number; readonly avail: number; readonly room: number; readonly floor?: number }): number {
+  const floor = o.floor ?? PHONE_FACEOFF.nameFloor;
+  let k = 1;
+  if (o.width > o.avail && o.width > 0) k = Math.min(k, o.avail / o.width);
+  if (o.height > o.room && o.height > 0) k = Math.min(k, Math.max(0, o.room) / o.height);
+  return Math.max(floor, Math.min(o.at, Math.floor(o.at * k * 2) / 2));
+}
+
+/**
+ * Fits a face-off band on a phone, measuring the live DOM: the band at `height` px; each half's words
+ * held to the room beside the VS disc (the band's own clientWidth / 2, less the 16 px padding, the
+ * disc's 32 px radius and 6 px); both cities stepped down together, Inter 17, 15, 13 px times the
+ * capped text scale, then 13 at 100%, to the first size where every word of both fits (R21 2; a city
+ * wraps at its spaces); both nicknames checked at the 22 px floor first, and when either overflows its half both halves show their team
+ * codes instead (R18; the band's aria-label keeps the nicknames, the halves are aria-hidden); each
+ * name on one line, at most 56 px times the capped text scale, shrunk to fit its half beside the VS
+ * disc and the band's height, never under 22 px; then, if a half's words still need more than the
+ * band (a wrapped city, the score under the name), the band grows to hold them. Returns each name's
+ * size, the band's height, whether the codes show, and whether a name still overflows at the floor
+ * (to report, never to cut), and the cities' size and whether a city word still doesn't fit (the same).
+ */
+export function fitFaceoffBand(band: HTMLElement, height: number, textScale: number): { readonly names: readonly number[]; readonly height: number; readonly codes: boolean; readonly over: boolean; readonly city: number; readonly cityOver: boolean } {
+  const P = PHONE_FACEOFF;
+  band.style.setProperty("--fo-h", `${height}px`);
+  const avail = Math.max(0, band.clientWidth / 2 - P.pad - P.discRadius - P.discClear);
+  for (const words of band.querySelectorAll<HTMLElement>(".fo-words")) words.style.maxWidth = `${avail}px`;
+  const { city, cityOver } = fitCities(band, avail, textScale);
+  const codes = useCodes(band, avail);
+  const names: number[] = [];
+  let need = height;
+  let over = false;
+  for (const half of band.querySelectorAll<HTMLElement>(".fo-half")) {
+    const words = half.querySelector<HTMLElement>(".fo-words");
+    const name = half.querySelector<HTMLElement>(".fo-name");
+    if (words === null || name === null) continue;
+    const at = P.nameMax * textScale;
+    name.style.fontSize = `${at}px`;
+    const score = half.querySelector<HTMLElement>(".fo-score");
+    const gap = parseFloat(getComputedStyle(half).rowGap) || 0;
+    const others = words.offsetHeight - name.offsetHeight + (score === null ? 0 : score.offsetHeight + gap);
+    const size = fitNameSize({ width: name.scrollWidth, height: name.offsetHeight, at, avail, room: height - 2 * P.pad - others });
+    name.style.fontSize = `${size}px`;
+    names.push(size);
+    if (name.scrollWidth > avail + 0.5) over = true;
+    need = Math.max(need, Math.ceil(2 * P.pad + words.offsetHeight + (score === null ? 0 : score.offsetHeight + gap)));
+  }
+  if (need > height) band.style.setProperty("--fo-h", `${need}px`);
+  return { names, height: need, codes, over, city, cityOver };
+}
+
+/**
+ * R21 2: both cities at one size, the largest of 17, 15, 13 px times the (capped) text scale, then 13
+ * at 100%, at which every word of both is no wider than `avail` (a word's width is the city's
+ * min-content width). Returns the size, and whether a word still doesn't fit at the last step.
+ */
+function fitCities(band: HTMLElement, avail: number, textScale: number): { readonly city: number; readonly cityOver: boolean } {
+  const cities = [...band.querySelectorAll<HTMLElement>(".fo-city")];
+  const steps = [...PHONE_FACEOFF.citySteps.map((s) => s * textScale), PHONE_FACEOFF.citySteps[PHONE_FACEOFF.citySteps.length - 1] as number];
+  const widest = (size: number): number => {
+    let w = 0;
+    for (const c of cities) {
+      c.style.fontSize = `${size}px`;
+      c.style.width = "min-content";
+      w = Math.max(w, c.offsetWidth);
+      c.style.width = "";
+    }
+    return w;
+  };
+  let size = steps[steps.length - 1] as number;
+  let fits = false;
+  for (const s of steps) {
+    if (widest(s) <= avail + 0.5) {
+      size = s;
+      fits = true;
+      break;
+    }
+  }
+  for (const c of cities) c.style.fontSize = `${size}px`;
+  return { city: size, cityOver: cities.length > 0 && !fits };
+}
+
+/**
+ * R18: puts both nicknames back, measures each at the 22 px floor, and when either is wider than
+ * `avail` (and both halves have a code) shows both codes. Returns whether the codes show.
+ */
+function useCodes(band: HTMLElement, avail: number): boolean {
+  const names = [...band.querySelectorAll<HTMLElement>(".fo-name")];
+  for (const n of names) if (n.dataset["nick"] !== undefined) n.textContent = n.dataset["nick"];
+  if (names.some((n) => n.dataset["code"] === undefined)) return false;
+  const over = names.some((n) => {
+    n.style.fontSize = `${PHONE_FACEOFF.nameFloor}px`;
+    return n.scrollWidth > avail + 0.5;
+  });
+  if (over) for (const n of names) n.textContent = n.dataset["code"] ?? n.textContent;
+  return over;
+}

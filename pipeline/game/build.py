@@ -7,8 +7,10 @@ Writes data/game/tempo.json, timeouts.json, onside.json, golden.json, actuals.js
 coach.validation.json and docs/COACH_REPORT.md. `--in-sample-only` reads 2016-2023 only (no
 2024-2025 row is loaded), for the in-sample run that comes before the holdout. Exits 1 when a
 gated component metric (C7) fails on 2024-2025, after writing everything; 2 when the cache is
-not usable; 4 when a team name matches a real NFL nickname or city; 5 when a designed late-kneel
-mask state has a real kneel in 2016-2023 (the counts are rewritten into data/game/config.json first).
+not usable; 4 when a team name matches a real NFL nickname or city, or a team code in
+data/teams/codes.json is missing, malformed, shared or a real NFL abbreviation; 5 when a designed
+late-kneel mask state has a real kneel in 2016-2023 (the counts are rewritten into
+data/game/config.json first).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from pipeline.caller.build import dumps, write_atomic
 from pipeline.caller.config import REPO, season_weight
 from pipeline.game import actuals as actuals_mod
 from pipeline.game import decisions as dec
+from pipeline.game import team_codes
 from pipeline.game.ep import fit_ep
 from pipeline.game.load import Source, load_rows
 from pipeline.game.report import render
@@ -178,15 +181,28 @@ def onside_check(rows: pl.DataFrame) -> dict[str, Any]:
 
 def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, log: Callable[[str], None] = _log) -> int:
     # The real-name list is local only (gitignored, docs/DATA.md); without it the check is skipped.
+    # The team codes (data/teams/codes.json) are checked either way: one per team, three capital
+    # letters, none shared; their real-league check needs the local list's ABBREVIATIONS (phone
+    # layout spec, Decision 14).
+    names_path = root / "data/teams/names.json"
+    codes_path = root / "data/teams/codes.json"
+    abbreviations = None
     try:
         from pipeline.game import real_names
     except ImportError:
         log("team-name check skipped: pipeline/game/real_names.py is local only and not present")
         clash: list[str] = []
     else:
-        clash = real_names.check_file(root / "data/teams/names.json")
+        abbreviations = getattr(real_names, "ABBREVIATIONS", None)
+        if abbreviations is None:
+            log("team-code check against real abbreviations skipped: pipeline/game/real_names.py has no ABBREVIATIONS")
+        clash = real_names.check_file(names_path)
     if clash:
         print("data/teams/names.json matches real NFL names: " + ", ".join(clash), file=sys.stderr)
+        return 4
+    code_problems = team_codes.check_file(codes_path, names_path, abbreviations)
+    if code_problems:
+        print("data/teams/codes.json fails its check: " + ", ".join(code_problems), file=sys.stderr)
         return 4
     cfg = read_json(root, GAME_DIR / "config.json")
     engine_cfg = read_json(root, "data/engine/config.json")

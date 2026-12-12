@@ -296,12 +296,18 @@ describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splas
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk-soft"]));
   });
 
-  it("every font size set in the menu frame scales with var(--text-scale) (Accessibility)", () => {
+  it("every font size set in the menu frame scales with var(--text-scale) (Accessibility), except the phone wordmark, a fixed 44 px (phone spec R17)", () => {
     // inherit and parent-relative units (em, %) scale with the parent, which scales; px and rem don't.
     const menuSelectors = /main-menu|wordmark|menu-|tagline/;
     const scales = (v: string): boolean => v.includes("--text-scale") || v === "inherit" || /^[\d.]+(em|%)$/.test(v);
     const fixed = rules.filter((r) => r.selectors.some((s) => menuSelectors.test(s)) && r.decls["font-size"] !== undefined && !scales(resolve(r.decls["font-size"])));
-    expect(fixed.map((r) => `${r.selectors.join(", ")}: ${r.decls["font-size"]}`)).toEqual([]);
+    // Phone layout spec R17 and PH29: one fixed size is allowed, named by selector and value, and nothing else.
+    // The phone wordmark (stacked and short, both forms) is display 700 44 px at every text size, written as a
+    // fixed size with no text-scale term. Any other fixed size, or another value on this rule, fails.
+    expect(fixed.map((r) => `${r.selectors.join(", ")}: ${norm(resolve(r.decls["font-size"] ?? ""))}`)).toEqual([
+      "html.layout-stacked .menu-frame.splash .wordmark, html.layout-stacked .menu-frame.splash .wordmark.small: 44px",
+    ]);
+    expect(fixed[0]?.decls["font-size"]?.trim()).toBe("var(--menu-title-size)");
   });
 
   // Under the Lights (DESIGN.md Main menu): "Window too small: flat color.bg with chalk text in type.body, either mode."

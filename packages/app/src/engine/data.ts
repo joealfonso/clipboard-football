@@ -5,6 +5,7 @@
 
 import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseRuleSet, withRulePlayClock } from "@clipboard-football/shared";
 import type { CallerData, FranchiseData, GameData } from "@clipboard-football/shared";
+import { parseTeamCodes, type TeamCodes } from "@clipboard-football/shared/team-codes";
 import catalogUrl from "../../../../data/calls/catalog.json?url";
 import callerConfigUrl from "../../../../data/caller/config.json?url";
 import offenseTableUrl from "../../../../data/caller/offense.table.json?url";
@@ -33,6 +34,7 @@ import epUrl from "../../../../data/game/ep.json?url";
 import leagueUrl from "../../../../data/game/league.json?url";
 import tempoModesUrl from "../../../../data/game/tempo-modes.json?url";
 import teamNamesUrl from "../../../../data/teams/names.json?url";
+import teamCodesUrl from "../../../../data/teams/codes.json?url";
 import uiTemplatesUrl from "../../../../data/ui/templates.json?url";
 import uiMotionUrl from "../../../../data/ui/motion.json?url";
 import franchiseLeagueUrl from "../../../../data/franchise/league.json?url";
@@ -91,6 +93,13 @@ export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" |
   ["playoffs", "data/franchise/playoffs.json", franchisePlayoffsUrl],
   ["tradeAi", "data/franchise/trade-ai.json", franchiseTradeAiUrl],
 ];
+/**
+ * The phone score bug's team codes (phone layout spec, Decision 14). Display only, and in no hash:
+ * not in `dataHash`, the game records' `dataHashes` or the franchise hash, so editing a code never
+ * makes a save read as older or moves a game record.
+ */
+export const TEAM_CODES_FILE: readonly [string, string] = ["data/teams/codes.json", teamCodesUrl];
+
 /** The overall weights' one home (spec A7), read from the UI templates already loaded. */
 const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";
 
@@ -120,6 +129,8 @@ export interface Loaded {
   /** data/ui/templates.json and motion.json, parsed but checked by the UI (ui/templates.ts). */
   readonly uiTemplates: unknown;
   readonly uiMotion: unknown;
+  /** data/teams/codes.json, checked against the teams in data/teams/names.json. */
+  readonly teamCodes: TeamCodes;
 }
 
 async function fetchBytes(file: string, url: string): Promise<Uint8Array> {
@@ -167,7 +178,7 @@ export async function loadData(progress: (file: string, done: number, total: num
   const bytes: Record<string, Uint8Array> = {};
   const hashes: Record<string, string> = {};
   let done = 0;
-  const total = FILES.length + FRANCHISE_FILES.length;
+  const total = FILES.length + 1 + FRANCHISE_FILES.length;
   for (const [file, url] of FILES) {
     progress(file, done, total);
     const b = await fetchBytes(file, url);
@@ -241,7 +252,20 @@ export async function loadData(progress: (file: string, done: number, total: num
     .map(([f, h]) => `${f}:${h}\n`)
     .join("");
   const dataHash = await sha256(new TextEncoder().encode(all));
+  const [codesFile, codesUrl] = TEAM_CODES_FILE;
+  progress(codesFile, done, total);
+  const codesBytes = await fetchBytes(codesFile, codesUrl);
+  done++;
+  const teamCodes = check(codesFile, () => {
+    let v: unknown;
+    try {
+      v = JSON.parse(text.decode(codesBytes));
+    } catch (e) {
+      throw new DataError(codesFile, `is not valid JSON (${(e as Error).message})`);
+    }
+    return parseTeamCodes(v, data.teamNames.teams.map((t) => t.nickname));
+  });
   const franchise = await loadFranchise(data, { bytes: bytes[OVERALL_WEIGHTS_FILE] as Uint8Array, hash: hashes[OVERALL_WEIGHTS_FILE] as string }, (file) => progress(file, done++, total));
   progress("", done, total);
-  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json") };
+  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes };
 }

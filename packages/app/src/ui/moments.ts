@@ -174,24 +174,52 @@ export const BANNER = { maxW: 720, sideGap: 48, h: 112, hNarrow: 88, narrowBelow
  * center (block and strip together) at 30% of the view height when the ball's final spot is in the
  * lower half, at 70% otherwise. `others` (the carrier's and the tackler's final canvas y) and `pad`
  * (a mark's reach, px) keep it off them too: the ball's slot when it clears all three, else the
- * other slot when that does, else whichever slot clears the ball.
+ * other slot when that does, else whichever slot clears the ball. `viewTop`: the view's top in
+ * canvas px (stacked phone: the play's window under the "This play" lines, inside a canvas that also
+ * holds the board's); 0, the whole canvas.
  */
-export function bannerBox(col: { readonly left: number; readonly width: number }, viewH: number, ballY: number, others: readonly number[] = [], pad = 0): { x: number; y: number; w: number; blockH: number; stripH: number } {
+export function bannerBox(col: { readonly left: number; readonly width: number }, viewH: number, ballY: number, others: readonly number[] = [], pad = 0, viewTop = 0): { x: number; y: number; w: number; blockH: number; stripH: number } {
   const w = Math.min(col.width - BANNER.sideGap, BANNER.maxW);
   const narrow = col.width < BANNER.narrowBelow;
   const blockH = narrow ? BANNER.hNarrow : BANNER.h;
   const total = blockH + BANNER.stripH;
   // The strip drops from 8 px above its place, so the slot reaches 8 px higher.
   const clears = (share: number, ys: readonly number[]): boolean => {
-    const top = share * viewH - total / 2 - BANNER_T.subRisePx;
-    const bottom = share * viewH + total / 2;
+    const top = viewTop + share * viewH - total / 2 - BANNER_T.subRisePx;
+    const bottom = viewTop + share * viewH + total / 2;
     return ys.every((y) => y < top - pad || y > bottom + pad);
   };
-  const first = ballY >= viewH / 2 ? 0.3 : 0.7;
+  const first = ballY - viewTop >= viewH / 2 ? 0.3 : 0.7;
   const second = first === 0.3 ? 0.7 : 0.3;
   const all = [ballY, ...others];
   const share = clears(first, all) ? first : clears(second, all) ? second : clears(first, [ballY]) ? first : clears(second, [ballY]) ? second : first;
-  return { x: col.left + (col.width - w) / 2, y: share * viewH - total / 2, w, blockH, stripH: BANNER.stripH };
+  return { x: col.left + (col.width - w) / 2, y: viewTop + share * viewH - total / 2, w, blockH, stripH: BANNER.stripH };
+}
+
+/**
+ * The moment word's size and lines (DESIGN.md type.momentWord; phone layout spec, Stacked play screen,
+ * PH26). A word wider than its block shrinks to fit, never under 48 px; in a column under 480 px the
+ * floor is 36 px, and a word still too wide at 36 breaks at the space nearest its middle onto two
+ * lines ("TURNOVER" over "ON DOWNS") inside the 88 px block. `measure` is the text's width at basePx;
+ * width scales with the size.
+ */
+export const WORD_FIT = { phoneBelow: 480, floorPx: 48, phoneFloorPx: 36, lineHeight: 1 } as const;
+
+export function fitMomentWord(word: string, avail: number, basePx: number, columnWidth: number, measure: (text: string) => number): { readonly px: number; readonly lines: readonly string[] } {
+  const one = measure(word);
+  if (one <= avail) return { px: basePx, lines: [word] };
+  const phone = columnWidth < WORD_FIT.phoneBelow;
+  const floor = phone ? WORD_FIT.phoneFloorPx : WORD_FIT.floorPx;
+  const px = Math.floor((basePx * avail) / Math.max(1, one));
+  if (px >= floor || !phone) return { px: Math.max(floor, px), lines: [word] };
+  const mid = word.length / 2;
+  let at = -1;
+  for (let i = 0; i < word.length; i++) if (word[i] === " " && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i;
+  if (at < 0) return { px: floor, lines: [word] };
+  const lines = [word.slice(0, at), word.slice(at + 1)];
+  const widest = Math.max(...lines.map(measure));
+  const most = Math.floor(BANNER.hNarrow / (2 * WORD_FIT.lineHeight));
+  return { px: Math.max(floor, Math.min(most, basePx, Math.floor((basePx * avail) / Math.max(1, widest)))), lines };
 }
 
 /** The big-play chip counts from +0 to the gain over 500 ms, ease.out. */

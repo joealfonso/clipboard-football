@@ -429,9 +429,14 @@ describe("Typography: every font-size in styles.css is on the DESIGN.md type sca
     for (const f of score) expect(f.raw.replace(/\s+/g, ""), f.where).toMatch(/^min\(calc\(44px\*var\(--bar-scale\)\),44px\)$/);
   });
 
-  it("CSS sizes are times var(--text-scale) (or --bar-scale in the bar): no fixed px font size", () => {
+  it("CSS sizes are times var(--text-scale) (or --bar-scale in the bar): no fixed px font size, except the phone wordmark, a fixed 44 px (phone spec R17, PH29)", () => {
     const fixed = fontSizes.filter((f) => f.scale === "none");
-    expect(fixed.map((f) => `${f.where}: ${f.raw}`)).toEqual([]);
+    // The one named exception: the phone wordmark rule, resolved through --menu-title-size to 44 px (on the ten).
+    // Any other fixed size, or another value on that rule, fails.
+    expect(fixed.map((f) => `${f.where}: ${f.raw} = ${f.px}px`)).toEqual([
+      "html.layout-stacked .menu-frame.splash .wordmark, html.layout-stacked .menu-frame.splash .wordmark.small: var(--menu-title-size) = 44px",
+    ]);
+    expect(TEN).toContain(fixed[0]?.px);
   });
 
   it("the type variables in :root: hero 96, wordmark 56, screen title 44", () => {

@@ -5,18 +5,22 @@
 
 import type { PlayResult, Position, TeamPool } from "@clipboard-football/shared";
 import type { BoxScore, TeamBox } from "@clipboard-football/sim";
-import type { SaveData } from "../engine/session";
+import type { SaveData, SaveReplay } from "../engine/session";
 import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
-import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX } from "./board";
-import { pendingKey, pendingPlay, type PendingPlay } from "./pending";
+import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from "./board";
+import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
-import { drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
-import { BOARD, boardLayout, callCardFit, callingCardBox, followCamera, layoutFor, playStage, type BoardLayout, type Layout } from "./layout";
-import { jumpT, replayFrom, replaySpeed, SCRUB, stepT } from "./scrub";
+import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
+import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, followCamera, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
+import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLastForm, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type LastPlayForm, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
+import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
+import { SystemBack } from "./back";
+import { readInsets, tooSmallText } from "./viewport";
+import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
@@ -35,6 +39,7 @@ import {
   continueNote,
   controlsScreen,
   detailsScreen,
+  lastPlaySheetScreen,
   endScreen,
   halftimeScreen,
   noticeScreen,
@@ -53,7 +58,7 @@ import {
   type ScreenRow,
   type Unit,
 } from "./screens";
-import { DEFAULT_SETTINGS, bumpLog, deleteSave, loadSettings, readSave, saveSettings, setSaveAside, storageAvailable, writeSave, type Settings } from "./storage";
+import { DEFAULT_SETTINGS, bumpLog, deleteSave, loadSettings, loadTouchHintSeen, readSave, saveSettings, saveTouchHintSeen, setSaveAside, storageAvailable, writeSave, type Settings } from "./storage";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
   callsLine,
@@ -85,7 +90,7 @@ import {
   type RefText,
   type TextCtx,
 } from "./text";
-import { timeline, type Timeline, type TimelineCtx } from "./timeline";
+import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timeline";
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
@@ -93,20 +98,43 @@ const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPo
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
-import { faceoffBand, lineScoreTable, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
-import { matchupIntro } from "./intro";
+import { fitDenseTable, tableOver } from "./denseTable";
+import { faceoffBand, fitFaceoffBand, lineScoreTable, nameCode, PHONE_FACEOFF, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { BUG_MOTION, MENU_ENTER, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
 import { Flights, resume } from "./flights";
 import { whenCanvasFontsReady } from "./fonts";
-import { MENU_LAYOUT, menuLayout, menuScene, PEEK_WAIT_MS, PEEK_TEAMS_ONLY, splashFrame, SplashLoop } from "./splash";
+import { MENU_LAYOUT, menuLayout, menuScene, PEEK_WAIT_MS, PEEK_TEAMS_ONLY, phoneMenuField, splashFrame, SplashLoop, wordmarkOneLine, type PortraitFrame } from "./splash";
 import type { SplashCall } from "./splashSim";
+
+/**
+ * Controls' touch table on a phone in touch mode (phone layout spec, Chunk 5 rulings, R20 c, word for
+ * word): what to do, then the touch for it.
+ */
+export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
+  ["Pick a row", "Tap it"],
+  ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
+  ["Go back", "Tap Back, or use your phone's back gesture or button"],
+  ["Pause", "Tap Menu at the top right"],
+  ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
+  ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
+  ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
+  ["Replay", "Play, step or jump with the buttons; drag or tap the bar"],
+  ["Game log", "Scroll it with a finger"],
+  ["Matchup intro", "Tap anywhere to skip it"],
+];
 
 /** Menu-mode screens with rows only: the frame is at most 640 px wide (main menu spec). */
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "controls", "saveError", "simError"]);
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
+/** The stacked call sheet's one-time help (phone layout spec, Layout, Stacked). */
+const TOUCH_HELP = "Hold a row to see it on the field. Lift to call it, slide off to cancel.";
+/** Statuses the calling screen can show (crumbStatusTexts holds room for them in short mode). */
+const PICK_REFUSED = "That call isn't allowed now.";
+const COPY_BLOCKED = "Couldn't copy: the browser blocked the clipboard.";
 const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last save that was written.";
 
 /** A menu row as displayed: its reason already in words. */
@@ -160,6 +188,8 @@ interface GameView {
   framePossession: Team | null;
   /** The pending play a penalty request already showed, so the commit doesn't animate it twice. */
   shownPending: string | null;
+  /** Whether that showing started your side in its huddle (lastSame then): the answer to the request resets lastSame. */
+  shownSame?: boolean;
   requestAt: number;
   /** The last call was Same call: your side starts in the huddle too (Pre-snap). */
   lastSame: boolean;
@@ -167,6 +197,8 @@ interface GameView {
   runoffShown: number;
   /** The drive in progress (the worker's step), for the situation plate's tracker; null when none is open. */
   drive: OpenDrive | null;
+  /** What the last logged play was drawn with beyond its event: the save's replay hint (Decision 12, PH22). */
+  replayHint?: SaveReplay;
   /** moment.periodEnd: the 1st or 3rd quarter just ended; the bug says "End 1st" and the plate shows the line score until the next snap. */
   periodEnd?: number | null;
   /**
@@ -234,11 +266,146 @@ function bugNote(text: string, sw: { readonly away: string; readonly home: strin
   return el;
 }
 
+/** A row without its note (a phone tile shows only a personnel line or an off reason under its label). */
+function withoutNote<T extends { note?: string }>(r: T): T {
+  if (r.note === undefined) return r;
+  const out = { ...r };
+  delete out.note;
+  return out;
+}
+
 /** Runs a one-shot CSS entrance again (the class is removed, the style flushed, the class put back). */
+/**
+ * The strip's fit steps (chunk 2 build rulings, R2; ui/phone.ts STRIP_FIT_STEPS), in order until it
+ * fits: the side words visually hidden (still read), the side glyph hidden, the down at 22 px.
+ */
+function fitStrip(strip: HTMLElement): void {
+  // R2's three steps, then R8's two (the side padding to 8 px, the strip to 100% text).
+  const steps = [...STRIP_FIT_STEPS, ...STRIP_FIT_MORE];
+  strip.classList.remove(...steps);
+  for (const step of steps) {
+    if (strip.scrollWidth <= strip.clientWidth) break;
+    strip.classList.add(step);
+  }
+}
+
+/** The phone wordmark (Every screen, Main menu): on one line only where "CLIPBOARD FOOTBALL" fits the frame at 44 px, else two. */
+function fitWordmark(frame: HTMLElement): void {
+  const wm = frame.querySelector<HTMLElement>(".wordmark");
+  if (wm === null) return;
+  wm.classList.add("one-line");
+  if (!wordmarkOneLine(wm.scrollWidth, wm.clientWidth)) wm.classList.remove("one-line");
+}
+
 function restartAnimation(el: HTMLElement, cls: string): void {
   el.classList.remove(cls);
   void el.offsetWidth;
   el.classList.add(cls);
+}
+
+/**
+ * The field's view in yards changed between two layouts: the yards it shows, or where its view starts
+ * (the animator's viewYards and viewOffset). Cameras are in yards, so a new scale alone (a height-bound
+ * short window growing or shrinking, still 50 yards) leaves every camera right.
+ */
+function viewChanged(a: Layout | undefined, b: Layout): boolean {
+  if (a === undefined) return true;
+  const yards = (l: Layout): number => (l.view === undefined || l.s <= 0 ? l.visibleYards : l.view.height / l.s);
+  const offset = (l: Layout): number => (l.view === undefined || l.s <= 0 ? 0 : l.view.top / l.s);
+  return Math.abs(yards(a) - yards(b)) > 1e-9 || Math.abs(offset(a) - offset(b)) > 1e-9;
+}
+
+/**
+ * A tap target that opens a view: a press and a release on this element open it, as does a click no
+ * pointer made (Enter or Space, assistive tech; the rule of click.ts clickPicks). A browser's click that follows
+ * a tap on a tile lands on whatever the next screen put under the finger (the Last play line, when a
+ * short side column shows it there), so a click with no press on this element opens nothing; a
+ * release off the element (a slide away) opens nothing either.
+ */
+/**
+ * What the live path gives timeline() for the last play of a step (onStep's loop and showPending,
+ * mirrored): the save's replay hint (Decision 12, PH22). Read before the loop changes `g`. Null: the
+ * step holds no play, and the hint the save had stands.
+ */
+function drawnLastPlay(g: Pick<GameView, "state" | "runoffShown" | "shownPending" | "shownSame" | "lastSame">, events: readonly GameEvent[], playsBefore: number): SaveReplay | null {
+  let prev = g.state;
+  let runoff = 0;
+  let shownRunoff = g.runoffShown;
+  let shownPending = g.shownPending;
+  let plays = playsBefore;
+  let out: SaveReplay | null = null;
+  for (const ev of events) {
+    if (ev.t === "runoff") runoff += ev.seconds;
+    if (ev.t !== "play") continue;
+    plays++;
+    // Shown already while a request was pending: that showing (showPending) is the drawing kept.
+    const pending = shownPending === pendingKey(ev.play);
+    const kick = prev?.trySpots?.kick;
+    // The showing drew from the state it had then (its clock before any run-off since).
+    const clock = pending && prev !== null && prev.clock !== ev.before.clock ? { clock: prev.clock } : {};
+    out = { plays, runoffSeconds: pending ? 0 : Math.max(0, runoff - shownRunoff), ...(kick === undefined ? {} : { tryKickSpot: kick }), ownStart: (pending ? (g.shownSame ?? g.lastSame) : g.lastSame) ? "huddle" : "lined", pending, ...clock };
+    shownRunoff = 0;
+    shownPending = null;
+    runoff = 0;
+    prev = { ...prev, ...ev.after } as GameState;
+  }
+  return out;
+}
+
+/** The save with the UI's replay hint, or without one. */
+function withReplay(save: SaveData, hint: SaveReplay | undefined): SaveData {
+  const { replay: _old, ...rest } = save;
+  void _old;
+  return hint === undefined ? rest : { ...rest, replay: hint };
+}
+
+/** The play event a request's showing draws (showPending): the ruled play from the state before it, nothing enforced yet. */
+function pendingEvent(s: PlayEvent["before"], req: PendingPlay): PlayEvent {
+  const before = { period: s.period, clock: s.clock, phase: s.phase, possession: s.possession, spot: s.spot, down: s.down, distance: s.distance, goalToGo: s.goalToGo, score: s.score, timeouts: s.timeouts, clockRunning: s.clockRunning, safetyKick: s.safetyKick };
+  return { t: "play", before, offense: req.offenseCall, defense: req.defenseCall, play: req.play, penalty: null, runoffTimeout: false, after: before };
+}
+
+/** Two drawings of a play agree from the set on: every mark and the ball, every 50 ms of the span. */
+function sameFromSet(a: Timeline, b: Timeline): boolean {
+  if (a.total - a.setAt !== b.total - b.setAt || a.marks.length !== b.marks.length) return false;
+  const near = (p: { x: number; y: number }, q: { x: number; y: number }): boolean => Math.abs(p.x - q.x) < 1e-6 && Math.abs(p.y - q.y) < 1e-6;
+  for (let d = 0; a.setAt + d <= a.total; d += 50) {
+    if (!near(atKeys(a.ball, a.setAt + d), atKeys(b.ball, b.setAt + d))) return false;
+    for (const m of a.marks) {
+      const o = b.marks.find((x) => x.playerId === m.playerId);
+      if (o === undefined || !near(atKeys(m.keys, a.setAt + d), atKeys(o.keys, b.setAt + d))) return false;
+    }
+  }
+  return true;
+}
+
+function opensOnPress(el: HTMLElement, open: () => void): void {
+  let pressed = false;
+  el.addEventListener("pointerdown", (e: PointerEvent) => {
+    pressed = e.button === 0;
+    // A release anywhere ends the press, a mouse's off this element included (it gets no pointerup):
+    // the window hears it after this element's own pointerup, then stops listening.
+    if (!pressed || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    const done = new AbortController();
+    const clear = (): void => {
+      pressed = false;
+      done.abort();
+    };
+    window.addEventListener("pointerup", clear, { signal: done.signal });
+    window.addEventListener("pointercancel", clear, { signal: done.signal });
+  });
+  el.addEventListener("pointercancel", () => (pressed = false));
+  el.addEventListener("pointerup", (e: PointerEvent) => {
+    const was = pressed;
+    pressed = false;
+    // A touch stays captured by the element it pressed: a release off it (a slide away) opens nothing.
+    const r = el.getBoundingClientRect();
+    if (was && e.button === 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) open();
+  });
+  el.addEventListener("click", (e: MouseEvent) => {
+    // A pointer's click counts its presses (detail 1 or more); Enter, Space and assistive tech don't.
+    if (!(e.detail >= 1)) open();
+  });
 }
 
 export class App {
@@ -292,6 +459,10 @@ export class App {
   private bandHeight = 0;
   /** The main menu field's width from menuLayout at the last build, or null: hidden. */
   private menuFieldWidth: number | null = null;
+  /** The upright phone's menu field height (fitPhoneMenu), or null: the turned field, or none. */
+  private menuFieldHeight: number | null = null;
+  /** Whether the Controls screen last drawn led with the touch table (controlsFollowInput). */
+  private controlsTouch: boolean | undefined;
   private storageWarning: string | null = null;
   private leagueSeed = 2026;
   private seed = randomSeed();
@@ -374,13 +545,82 @@ export class App {
   /** The game-mode overlay shown last, so a sheet (pause, details, box score) rises in once when it opens. */
   private sheetShown: unknown = null;
   /** moment.matchupIntro while it runs: any key or click skips it. */
-  private intro: { skip(): void } | null = null;
+  private intro: { readonly el: HTMLElement; skip(): void; setHidden(hidden: boolean): void } | null = null;
+  /** The bug's intro animation, paused while the tab is hidden (onVisibility). */
+  private barPaused: Animation[] = [];
   /** The halftime and final score hero: when its count-up started (Flights would forget it on a rebuild). */
   private heroAt: { readonly id: string; readonly at: number } | null = null;
   /** The menu a pick or Back just opened: its rows enter (DESIGN.md Rows, Menu change). */
   private menuEnter: { readonly menu: MenuState; readonly back: boolean; readonly at: number } | null = null;
   /** The key just pressed on this screen, so its row answers even if the panel is rebuilt. */
   private pressed: { readonly key: string; readonly screen: unknown; readonly at: number } | null = null;
+  /** Phone layout spec Decision 1: the layout mode of the window less its safe-area insets. */
+  private layoutModeNow: LayoutMode = "desktop";
+  /** Decision 6: touch, or keyboard and mouse, by the last input. Undefined reads as keys. */
+  private inputMode: InputMode = "keys";
+  /**
+   * Phone call tiles without the key chip's slot (touch mode, art-director ruling): follows the input
+   * mode, but a flip while a finger is down waits for it to lift, so tiles never reflow under a press.
+   */
+  private tileKeyless = false;
+  /** The pointerType of the last pointerdown or pointermove; undefined before any (a mouse, for hover). */
+  private lastPointer: string | undefined;
+  /** Decision 11: the system and browser Back do what Esc does in a game. */
+  private systemBack: SystemBack | undefined;
+  /** The element whose padding is the safe-area insets (styles.css .safe-probe). */
+  private insetProbe: HTMLElement | undefined;
+  /** Stacked mode's geometry (phone layout spec, Layout, Stacked); null in every other mode. */
+  private phoneGeo: StackedGeometry | null = null;
+  /** Short mode's geometry (phone layout spec, Layout, Short); null in every other mode. */
+  private shortGeo: ShortGeometry | null = null;
+  /** The stacked calling screen's fit at its last build: the board's window (or none), the Last play line's form. In short mode the board is the whole field. */
+  private phoneFit: StackedFit | null = null;
+  /** When the phone play screen's chrome first showed for this play (the snap's first frame, R11); null while it is hidden. */
+  private phoneRailAt: number | null = null;
+  /** The "This play" block's height as measured at the last snap (R4); the play's field starts under it. */
+  private thisPlayH: number = PHONE.thisPlay;
+  private thisPlayAt100 = false;
+  private thisPlayKey = "";
+  /** The stacked field's visible window now (window px); null while it is hidden. */
+  private phoneWin: Span | null = null;
+  /** The screen the stacked field was last placed for ("replay": phone replay mode). */
+  private phoneScreen: GameScreen | "replay" | null = null;
+  /**
+   * The snap or the return in flight (The snap and the return, stacked): the window and camera it
+   * started from, where it goes, and its eased progress, which the window and the camera share.
+   */
+  private phoneTween: { readonly from: { readonly win: Span; readonly camera: number }; readonly to: "board" | "play" | "replay"; readonly t0: number; f: number; raf: number } | null = null;
+  /** When the routes' drop to the play's strength started (the snap); null: none running. */
+  private routeFadeAt: number | null = null;
+  /** When the stacked calling screen appeared (after its return motion), for the misfire guard (Decision 9). */
+  private callingAt = 0;
+  /** The tile a finger holds (stacked, touch), or null. */
+  private heldKey: string | null = null;
+  /** The call sheet's one-time help has been seen (a row was held). */
+  private touchHintSeen = false;
+  /** The field's 1 px hairlines, top and bottom, on the stacked field's visible window. */
+  private fieldFrame: HTMLElement | undefined;
+  /** A finger down on the stacked player card, for a sideways swipe. */
+  private swipeFrom: { readonly x: number; readonly y: number } | null = null;
+  /** The game whose coin toss stage was set on the stacked field. */
+  private tossFor: unknown = null;
+  /**
+   * Phone replay mode (phone layout spec, Decision 8, Layout, Replay mode), or null. `mode`: the
+   * layout mode it opened in (a turn to the other phone mode recomputes the resting camera on Done);
+   * `note`: the replay-off reason the readout shows after a press under reduced motion, until the
+   * playhead moves.
+   */
+  private replay: { readonly mode: LayoutMode; note: string | null } | null = null;
+  /** Replay mode's chrome, built once and kept across renders (a drag's pointer capture survives them). */
+  private replayChrome: { readonly strip: HTMLElement; readonly gap: HTMLElement; readonly bar: ScrubBar } | null = null;
+  /** The field's window in replay mode (stacked): under the strip, over the scrub panel. */
+  private replayWin: Span | null = null;
+  /** A drag on the replay track: its pointer, and the coalesced move waiting for the next frame. */
+  private replayDrag: { readonly id: number; next: number | null; raf: number } | null = null;
+  /** A step button held: its repeat timer (400 ms, then every 100 ms). */
+  private replayRepeat: number | undefined;
+  /** Where the field's window and camera were just before replay mode came in or went out (its edge motion starts there). */
+  private replaySwitchFrom: { readonly win: Span; readonly camera: number } | null = null;
 
   constructor(
     private readonly root: { topBar: HTMLElement; panel: HTMLElement; canvas: HTMLCanvasElement; live: HTMLElement; small: HTMLElement; markCard: HTMLElement; main: HTMLElement; menu: HTMLElement; rail: HTMLElement },
@@ -405,7 +645,12 @@ export class App {
       this.drawBoard();
       // The bar follows whatever the board now shows (restoreLast, a still, a scrub).
       this.syncScrub();
+      // Phone replay mode's panel follows the playhead the same way.
+      this.syncReplayBar();
     };
+    // Stacked mode draws the calling board on the field itself, at the board's camera (Decision 2).
+    this.animator.cameraOverride = () => this.phoneCamera();
+    this.touchHintSeen = loadTouchHintSeen();
     this.client = new SimClient(
       (m) => this.onWorker(m),
       (slow) => {
@@ -413,7 +658,35 @@ export class App {
         this.renderStatus();
       },
     );
-    window.addEventListener("keydown", (e) => this.onKey(e));
+    window.addEventListener("keydown", (e) => {
+      this.noteInput({ type: "keydown", key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey });
+      // A key an element already handled (the Last play line's Enter or Space) goes no further.
+      if (e.defaultPrevented) return;
+      this.onKey(e);
+    });
+    // Input mode (phone layout spec, Decision 6), in the capture phase so a row's own pointer
+    // handlers already see the mode this press or move sets.
+    window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
+    window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
+    // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
+    // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
+    window.addEventListener("pointerup", () => {
+      this.releaseTile();
+      this.applyTileKeyless();
+      this.controlsFollowInput();
+    });
+    window.addEventListener("pointercancel", () => {
+      this.releaseTile();
+      this.applyTileKeyless();
+    });
+    // Decision 11: Back in a game is Esc; the app keeps one history entry only while a game is on.
+    this.systemBack = new SystemBack(window.history, () => this.systemEscape());
+    window.addEventListener("popstate", () => this.systemBack?.pop(() => uiMode(this.game) === "game"));
+    // Decision 12: a hidden tab freezes the play; it carries on from the same frame on return.
+    document.addEventListener("visibilitychange", () => this.onVisibility(document.hidden));
+    this.onVisibility(document.hidden);
+    this.insetProbe = h("div", { class: "safe-probe", "aria-hidden": "true" });
+    document.body.append(this.insetProbe);
     // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
     window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
     // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
@@ -421,12 +694,13 @@ export class App {
     // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
     // The same rule on the main menu (main menu spec MM21).
     for (const el of [root.panel, root.menu]) {
-      el.addEventListener("pointerdown", (e) => this.clicks.down(e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e), this.clickScreen(), e.button));
-      el.addEventListener("pointerup", (e) => {
-        const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
-        if (key !== null && !this.animating) this.pick(key);
+      el.addEventListener("pointerdown", (e) => this.rowDown(e));
+      el.addEventListener("pointermove", (e) => this.tileMove(e));
+      el.addEventListener("pointerup", (e) => this.rowUp(e));
+      el.addEventListener("pointercancel", () => {
+        this.clicks.cancel();
+        this.releaseTile();
       });
-      el.addEventListener("pointercancel", () => this.clicks.cancel());
     }
     window.addEventListener("resize", () => this.onResize());
     // Hover a mark for his player card; leaving the field closes it.
@@ -438,6 +712,13 @@ export class App {
     root.markCard.addEventListener("mouseleave", (e) => {
       if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.closeMarkCard();
     });
+    // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
+    root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
+    root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = { x: e.clientX, y: e.clientY }));
+    root.markCard.addEventListener("pointerup", (e) => this.onCardSwipe(e));
+    root.markCard.addEventListener("pointercancel", () => (this.swipeFrom = null));
+    this.fieldFrame = h("div", { class: "field-frame", "aria-hidden": "true", hidden: true });
+    root.main.append(this.fieldFrame);
     this.reducedQuery.addEventListener("change", () => this.render());
     this.applyTextSize();
     this.onResize();
@@ -576,7 +857,7 @@ export class App {
         // U5: an Earlier call the engine rejects (should be unreachable): the menu reopens on the first screen.
         if (this.game?.earlierSent === true) {
           console.warn(`Earlier call rejected by the engine: ${m.code} ${m.message}`);
-          this.status = "That call isn't allowed now.";
+          this.status = PICK_REFUSED;
         } else this.status = `That choice wasn't accepted (${m.message}).`;
         if (this.game !== null) this.game.earlierSent = false;
         this.render();
@@ -644,8 +925,9 @@ export class App {
       labelContent: this.settings.labelContent,
       focused: this.markCard,
       markLabels: this.settings.markLabels,
-      routeAlpha: this.templates?.timing.routeAlpha ?? 0.4,
-      textScale: this.settings.textSize / 100,
+      routeAlpha: this.phone() ? this.phoneRouteAlpha(this.templates?.timing.routeAlpha ?? 0.4) : (this.templates?.timing.routeAlpha ?? 0.4),
+      // On a phone, field labels never draw over the 125% size (Decision 4, PH4).
+      textScale: this.phone() ? Math.min(this.settings.textSize / 100, PHONE.labelTextCap) : this.settings.textSize / 100,
     };
   }
 
@@ -677,6 +959,8 @@ export class App {
 
   /** The field layout the canvas draws: the play stage's centered column (DESIGN.md Play screen). */
   private fieldLayout(): Layout {
+    // Stacked: the column is the width less the side insets, full bleed (Layout, Stacked).
+    if (this.phone()) return this.layoutNow;
     return { ...this.layoutNow, column: playStage(this.layoutNow, this.settings.textSize / 100).column };
   }
 
@@ -707,13 +991,26 @@ export class App {
     }
     const g = this.game as GameView;
     const before = g.state;
-    g.save = m.save;
-    this.persist(m.save);
+    // The save carries what this step's last play is drawn with (Decision 12, PH22), worked out
+    // before the loop below changes the run-off and pending bookkeeping it reads. A resumed save's
+    // own hint comes back from the worker.
+    if (m.resumed) {
+      if (m.save.replay !== undefined) g.replayHint = m.save.replay;
+    } else {
+      const hint = drawnLastPlay(g, m.events, g.events.filter((e) => e.t === "play").length);
+      if (hint !== null) g.replayHint = hint;
+    }
+    g.save = withReplay(m.save, g.replayHint);
+    this.persist(g.save);
     if (m.resumed) {
       g.events = [...m.events];
       g.state = m.state;
       const last = [...m.events].reverse().find((e): e is PlayEvent => e.t === "play");
-      if (last !== undefined) this.setPlayText(g, last);
+      if (last !== undefined) {
+        this.setPlayText(g, last);
+        // Decision 12 (PH22): the last play's replay record, rebuilt from the event log.
+        this.rebuildRecord(g, last, m.events, g.replayHint);
+      }
     } else {
       let prev = before;
       let runoff = 0;
@@ -837,7 +1134,7 @@ export class App {
       },
       () => {
         this.intro = null;
-        bar.classList.remove("intro-wait");
+        bar.classList.remove("intro-wait", "intro-frozen");
         // 2300 ms on: the coin toss rows enter as in Rows, Menu change.
         if (g.menu !== null && !this.reducedMotion()) this.menuEnter = { menu: g.menu, back: false, at: performance.now() };
         this.render();
@@ -845,18 +1142,42 @@ export class App {
     );
     this.intro = intro;
     restartAnimation(bar, "intro-wait");
+    // A game started in a hidden tab (the step arrived while away) waits for the tab to show.
+    if (document.hidden) this.onVisibility(true);
     intro.el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       intro.skip();
     });
     document.body.append(intro.el);
+    this.placeIntro(intro.el);
     requestAnimationFrame(() => intro.land());
+  }
+
+  /**
+   * On a phone (Every screen, Matchup intro): under the bug's band, the band 200 px across the full
+   * width, its words fitted as every phone face-off's are. Again on a layout change while it runs (a turn).
+   */
+  private placeIntro(el: HTMLElement): void {
+    const chrome = this.phoneChrome();
+    const band = el.querySelector<HTMLElement>(".intro-band");
+    if (chrome === null) {
+      el.style.removeProperty("--intro-top");
+      band?.style.removeProperty("--fo-h");
+      return;
+    }
+    el.style.setProperty("--intro-top", `${chrome.bandBottom}px`);
+    if (band !== null) fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
   }
 
   /** Both teams as the face-off shows them: the matchup's resolved slots (fill, outline) and their words. */
   private faceoffTeams(m: Matchup): Record<Side, FaceoffTeam> {
     const inks = this.inks(m);
-    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: m[side].place, nickname: m[side].nickname });
+    // On a phone each half carries its team code, for when a nickname doesn't fit (R18, fitFaceoffBand).
+    const code = (side: Side): { code?: string } => {
+      const c = this.phone() ? m[side].code : undefined;
+      return c === undefined ? {} : { code: c };
+    };
+    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: m[side].place, nickname: m[side].nickname, ...code(side) });
     return { away: t("away"), home: t("home") };
   }
 
@@ -883,7 +1204,12 @@ export class App {
         requestAnimationFrame(() => this.countUp());
       }
     }
-    const row = (side: Side) => ({ fill: teams[side].fill, nickname: teams[side].nickname, byPeriod: box[side], total: s.score[side] });
+    // On a phone the line score carries each team's code for when the nickname doesn't fit (fitPhoneTables).
+    const code = (side: Side): { code?: string } => {
+      const c = this.phone() ? g.matchup[side].code : undefined;
+      return c === undefined ? {} : { code: c };
+    };
+    const row = (side: Side) => ({ fill: teams[side].fill, nickname: teams[side].nickname, ...code(side), byPeriod: box[side], total: s.score[side] });
     return [band, lineScoreTable({ heads: Array.from({ length: periods }, (_, i) => periodText(i + 1, reg)), rows: { away: row("away"), home: row("home") } })];
   }
 
@@ -971,7 +1297,7 @@ export class App {
         ownStart: g.lastSame ? "huddle" : "lined",
       },
       this.templates,
-      { presetPackage: this.ui.presetPackage, endZoneYards: this.ui.rules.field.endZoneYards, numbers: this.numbers(), ratings: this.motionRatings(), pxPerYard: this.layoutNow.s, markPx: this.layoutNow.markPx, motion: this.motion as Motion },
+      this.timelineCtx(),
     );
     for (const w of tl.warnings ?? []) {
       if (this.warned.has(w)) continue;
@@ -1022,8 +1348,9 @@ export class App {
   private async showPending(g: GameView, req: PendingPlay): Promise<void> {
     const key = pendingKey(req.play);
     if (g.shownPending === key || g.state === null) return;
-    const before = { period: g.state.period, clock: g.state.clock, phase: g.state.phase, possession: g.state.possession, spot: g.state.spot, down: g.state.down, distance: g.state.distance, goalToGo: g.state.goalToGo, score: g.state.score, timeouts: g.state.timeouts, clockRunning: g.state.clockRunning, safetyKick: g.state.safetyKick };
-    const ev: PlayEvent = { t: "play", before, offense: req.offenseCall, defense: req.defenseCall, play: req.play, penalty: null, runoffTimeout: false, after: before };
+    const ev = pendingEvent(g.state, req);
+    // The drawing's start (animate reads lastSame), kept for the save's hint: answering the request resets lastSame.
+    g.shownSame = g.lastSame;
     g.eventLines = [];
     const ctx = this.textCtx(g);
     const flag = penaltyTextRefs(ev, ctx);
@@ -1082,11 +1409,110 @@ export class App {
   }
 
   private onResize(): void {
-    this.layoutNow = layoutFor(window.innerWidth, window.innerHeight, this.templates?.field);
-    const l = this.layoutNow;
-    this.root.small.hidden = !l.tooSmall;
+    const insets = this.insetProbe === undefined ? undefined : readInsets(getComputedStyle(this.insetProbe));
+    const was = this.layoutModeNow;
+    const viewWas = this.layoutNow as Layout | undefined;
+    this.layoutModeNow = layoutMode(window.innerWidth, window.innerHeight, insets);
+    const l = layoutFor(window.innerWidth, window.innerHeight, this.templates?.field);
+    // Stacked and short have their screens (phone layout spec, chunks 2 and 3). Stacked: one canvas
+    // from the strip to the play bar at s = (width - side insets) / 55.3. Short: the field column on
+    // the left at its full height, the side column on the right. Every window under the floors shows
+    // the too-small screen.
+    this.phoneGeo = this.layoutModeNow === "stacked" ? stackedGeometry(window.innerWidth, window.innerHeight, insets ?? NO_INSETS, this.thisPlayH ?? PHONE.thisPlay) : null;
+    this.shortGeo = this.layoutModeNow === "short" ? shortGeometry(window.innerWidth, window.innerHeight, insets ?? NO_INSETS) : null;
+    const style = this.templates?.field ?? { markYards: 1.4, markMinPx: 14 };
+    this.layoutNow = this.phoneGeo !== null ? stackedLayout(this.phoneGeo, style) : this.shortGeo !== null ? shortLayout(this.shortGeo, style) : this.layoutModeNow === "desktop" ? l : { ...l, tooSmall: true };
+    // html.layout-stacked carries the phone screens' shared parts (strip, tiles, sheets, the bug's
+    // phone steps) in both phone modes; html.layout-short adds what differs in the side column.
+    const html = (document as Partial<Document>).documentElement;
+    html?.classList.toggle("layout-stacked", this.phoneGeo !== null || this.shortGeo !== null);
+    html?.classList.toggle("layout-short", this.shortGeo !== null);
+    this.placeTopBar();
+    this.root.small.hidden = !this.layoutNow.tooSmall;
+    const words = this.root.small.querySelector("p");
+    if (words !== null) words.textContent = tooSmallText(this.layoutModeNow);
+    // A matchup intro running through a turn or resize is placed and fitted again for the new layout.
+    if (this.intro != null) this.placeIntro(this.intro.el);
+    // Turned between stacked and short (Decision 12, PH20): a held finger picks nothing, a snap or
+    // return in flight cuts, "This play" is measured again for the new column, and a play keeps its
+    // t with the camera at followCamera for the new view.
+    // Phone replay mode draws the record's frames on the field itself (desktop's board draws them there).
+    if (this.animator !== undefined) this.animator.scrubPaints = this.phone();
+    // Out of the phone modes, replay mode ends at once (a cut: the mode changed), back to the resting frame.
+    if (this.replay != null && !this.phone()) this.closeReplay(true);
+    if (was !== this.layoutModeNow && (was === "stacked" || was === "short" || this.phone())) {
+      this.clicks?.cancel();
+      this.releaseTile();
+      this.stopPhoneTween();
+      this.phoneScreen = null;
+      this.thisPlayKey = "";
+      this.animator.relayout?.();
+    } else if (this.phone() && viewChanged(viewWas, this.layoutNow)) {
+      // The same phone mode with a new view (a window drag, the browser's toolbar coming or going):
+      // the play's camera and the saved whistle frame's are recomputed for it, so the ball stays on
+      // the field (PH20; R12's whistle frame uses the animator's camera).
+      this.animator.relayout?.();
+    }
     this.animator.redraw();
     this.render();
+  }
+
+  /**
+   * The last input sets the input mode (Decision 6). Touch mode hides the key hints, the legend's
+   * keys and the resting highlight (styles.css `.input-touch`); the layout mode never changes.
+   */
+  private noteInput(e: InputSignal): void {
+    if (e.type !== "keydown") this.lastPointer = e.pointerType;
+    const next = nextInputMode(this.inputMode ?? "keys", e);
+    if (next === (this.inputMode ?? "keys")) return;
+    this.inputMode = next;
+    document.documentElement.classList.toggle("input-touch", next === "touch");
+    if (e.type !== "pointerdown") this.controlsFollowInput();
+    // The flip that comes with a press waits for its release (the window's pointerup), as does one
+    // while a tile is held.
+    if (e.type !== "pointerdown") this.applyTileKeyless();
+  }
+
+  /**
+   * Controls on a phone leads with the touch table in touch mode (Every screen, Controls): an open
+   * Controls screen follows a flip, after the press that made it (a press keeps its rows).
+   */
+  private controlsFollowInput(): void {
+    if (this.top()?.id !== "controls" || this.controlsTouch === undefined) return;
+    if (this.controlsTouch !== (this.phone() && this.inputMode === "touch")) this.render();
+  }
+
+  /** Tiles take the input mode's key slot (with or without the chip) when no tile is held, refit at once. */
+  private applyTileKeyless(): void {
+    const want = this.inputMode === "touch";
+    if (want === (this.tileKeyless === true) || this.heldKey != null) return;
+    this.tileKeyless = want;
+    if (this.phone() && uiMode(this.game) === "game" && this.root.panel.querySelector(".tiles") !== null) this.render();
+  }
+
+  /**
+   * The tab was hidden or shown (Decision 12): the play, its moments and holds (the animator) and
+   * the matchup intro freeze where they are, and carry on from there on return.
+   */
+  private onVisibility(hidden: boolean): void {
+    this.animator.setHidden(hidden);
+    this.intro?.setHidden(hidden);
+    // The main menu's loop pauses too and carries on from the same moment (phone layout spec, Main menu).
+    this.splashLoop?.setHidden(hidden);
+    const bar = this.root.topBar;
+    bar.classList.toggle("intro-frozen", hidden && this.intro != null);
+    // The bug's own intro animation (intro-bug on .top-bar.intro-wait), paused through the Web
+    // Animations API: the class above can't take effect in a hidden tab (intro.ts pauseRunning).
+    if (hidden && this.intro != null) this.barPaused = [...(this.barPaused ?? []), ...pauseRunning(bar, false, (a) => (a as CSSAnimation).animationName === "intro-bug")];
+    else if (!hidden) {
+      playAll(this.barPaused ?? []);
+      this.barPaused = [];
+    }
+  }
+
+  /** The system or browser Back in a game (Decision 11, PH17): exactly what Esc does on this screen. */
+  private systemEscape(): void {
+    this.onKey({ key: "Escape", repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined } as unknown as KeyboardEvent);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -1127,6 +1553,11 @@ export class App {
       e.preventDefault();
       return;
     }
+    // Phone replay mode: its own keys; the call sheet is not reachable (Layout, Replay mode).
+    if (this.replay != null) {
+      this.replayKey(e);
+      return;
+    }
     // Q2: L opens the game log from the calling screen or the pause menu, and closes it (never during a play).
     if ((k === "l" || k === "L") && !this.animating && !this.autoAdvancing && this.game !== null) {
       const top = this.top();
@@ -1151,6 +1582,18 @@ export class App {
     }
     // The scrub bar's keys (PS11, PS12): none of them moves the highlight or arms a preview.
     if (this.scrubKey(e)) return;
+    // Phones: R opens replay mode from the calling screen (nothing with no record, as on desktop), and
+    // picks the Last play sheet's Replay row while it is open (Open question 9).
+    if ((k === "r" || k === "R") && this.phone() && uiMode(this.game) === "game") {
+      const top = this.top()?.id;
+      if (top === "game" || top === "details") {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (top === "details") this.pick("R");
+        else this.openReplay();
+        return;
+      }
+    }
     const list = this.currentRows();
     let key: string | null = null;
     if (/^[1-7]$/.test(k)) key = k;
@@ -1319,6 +1762,8 @@ export class App {
   }
 
   private openOverlay(o: Overlay): void {
+    // Nothing opens over replay mode but the player card; anything that must (an error) ends it first.
+    if (this.replay != null) this.closeReplay(true);
     if (o.id === "box" && o.tab === "Game log") this.focusLog = true;
     if (o.id === "details") bumpLog((l) => l.detailsOpens++);
     if (o.id === "box" || o.id === "card") this.requestBox();
@@ -1441,6 +1886,14 @@ export class App {
       case "details":
         this.openOverlay({ id: "details" });
         return;
+      case "replay":
+        // The Last play sheet's Replay row (Open question 9): the sheet leaves in one frame, replay mode comes in.
+        this.openReplay();
+        return;
+      case "log":
+        // The Last play sheet's row 2 (L's touch path).
+        this.openOverlay({ id: "box", tab: "Game log" });
+        return;
       case "box":
         this.openOverlay({ id: "box", tab: "Team" });
         return;
@@ -1539,7 +1992,7 @@ export class App {
     navigator.clipboard
       .writeText(text)
       .then(() => (this.status = "Copied."))
-      .catch(() => (this.status = "Couldn't copy: the browser blocked the clipboard."))
+      .catch(() => (this.status = COPY_BLOCKED))
       .finally(() => this.renderStatus());
   }
 
@@ -1625,14 +2078,31 @@ export class App {
     const l = this.layoutNow;
     const markYards = l.markPx / Math.max(1e-9, l.s);
     // Q1: while the app continues a dead ball itself, the calling screen stays hidden (the field shows).
-    const shown = overlaysShown({ animating: this.animating || this.autoAdvancing, markCard: this.markCard !== null });
+    // Phone replay mode: the call sheet is not reachable (Layout, Replay mode), so the panel hides as during a play.
+    const shown = overlaysShown({ animating: this.animating || this.autoAdvancing || this.replay != null, markCard: this.markCard !== null });
     // In a game the screens switch (docs/specs/m2-screen-switch.md): calling fills the window, the
     // play is the field alone. Out of a game, placeOverlay as before.
     const screen = gameScreen({ inGame: this.game !== null && this.stack[0]?.id === "game", animating: this.animating || this.autoAdvancing });
-    const p = screen === "calling" ? callingPlacement(l) : placeOverlay(l, this.animator.cameraY(), this.loading !== null || this.fatal !== null ? null : this.guard(), markYards, this.animator.ballX());
-    this.root.canvas.style.visibility = screen === "calling" ? "hidden" : "";
+    const geo = this.phoneChrome();
+    // Stacked (Layout, Stacked; Decision 10): the calling screen and every overlay over a game run from
+    // the bug's band to the window's bottom, full width; the calling screen is on the stage, and every
+    // other screen over a game is a sheet from the bottom (an overlay panel, not .screen). Short: the
+    // same, in the side column (Every screen: sheets over the side column).
+    // Short's Last play sheet spans the usable width (R9); every other phone screen, the chrome's.
+    const sg = this.shortSplit() ? this.shortGeo : null;
+    const across = sg != null ? { left: sg.insets.left, width: Math.max(0, sg.width - sg.insets.left - sg.insets.right) } : geo;
+    const p: Placement =
+      geo !== null && across !== null
+        ? { left: across.left, width: across.width, top: geo.bandBottom, maxHeight: Math.max(0, geo.height - geo.bandBottom), anchor: "top", where: this.top()?.id === "game" ? "screen" : "sheet", compact: true, fill: true }
+        : screen === "calling"
+          ? callingPlacement(l)
+          : placeOverlay(l, this.animator.cameraY(), this.loading !== null || this.fatal !== null ? null : this.guard(), markYards, this.animator.ballX());
+    // Stacked: placePhoneField shows or hides the one field.
+    if (geo === null) this.root.canvas.style.visibility = screen === "calling" ? "hidden" : "";
     // A switch fades the incoming screen in (DESIGN.md UI transitions); the timeline never waits on it.
-    if (screen !== this.screenShown) {
+    // Stacked: the field never fades (it stays from call to whistle); its chrome has its own motion.
+    if (geo !== null) this.screenShown = screen;
+    else if (screen !== this.screenShown) {
       if (screen === "play") for (const el of [this.root.canvas, this.root.rail]) restartAnimation(el, "screen-in");
       else if (screen === "calling" && this.screenShown === "play") restartAnimation(this.root.panel, "screen-in");
       this.screenShown = screen;
@@ -1651,17 +2121,38 @@ export class App {
     this.position(panel, p.left, p.width, p.top, p.maxHeight, p.anchor);
     // The calling screen has no panel background: the stage shows through and the call sheet is the
     // one sheet (DESIGN.md Calling screen). Panels placed by placeOverlay are overlays: opaque color.overlay.
-    panel.style.background = p.where === "screen" ? "transparent" : overlayBackground();
+    const sheet = geo !== null && this.top()?.id !== "game";
+    panel.style.background = sheet ? overlayBackground() : p.where === "screen" ? "transparent" : overlayBackground();
+    panel.classList.toggle("phone-screen", geo !== null && !sheet);
+    panel.classList.toggle("phone-sheet", sheet);
+    panel.classList.toggle("short-split", sg != null);
+    panel.style.setProperty("--split-left", sg == null ? "" : `${sg.column.left - sg.insets.left}px`);
+    panel.style.setProperty("--split-content-w", sg == null ? "" : `${sg.column.width}px`);
+    panel.style.setProperty("--split-rows-w", sg == null ? "" : `${sg.side.width}px`);
     // In the side column the panel fills it, top bar to window bottom, so the footer sits at the bottom.
     panel.style.height = p.fill ? `${p.maxHeight}px` : "";
     panel.classList.toggle("side", p.where === "side");
     panel.classList.toggle("screen", p.where === "screen");
     // Two cards side by side at 760 px of content width and up (the content is at most 1160 px, 24 px padding each side).
     const content = p.where === "screen" ? Math.min(1160, p.width - 48) : p.width;
-    panel.classList.toggle("wide", this.top()?.id === "game" && p.where !== "sheet" && p.where !== "side" && content >= 760);
+    panel.classList.toggle("wide", geo === null && this.top()?.id === "game" && p.where !== "sheet" && p.where !== "side" && content >= 760);
     panel.classList.toggle("compact", p.compact);
     const card = this.root.markCard;
-    if (shown["mark-card"]) {
+    card.classList.toggle("phone-card", geo !== null);
+    card.style.height = "";
+    if (shown["mark-card"] && geo !== null && this.short()) {
+      // Short: over the side column, under the bug (Every screen, Player card), so never over the field.
+      this.position(card, geo.left, geo.width, geo.bandBottom, geo.height - geo.bandBottom, "top");
+      card.style.height = `${geo.height - geo.bandBottom}px`;
+    } else if (shown["mark-card"] && geo !== null) {
+      // Decision 10: from the bottom up to 16 px under the mark, else from under the strip down to 16 px above it.
+      const hit = this.animator.marks().find((x) => x.id === this.markCard);
+      const my = hit === undefined ? geo.height / 2 : l.field.top + hit.y;
+      const r = l.markPx / 2;
+      const box = phoneCardBox({ top: my - r, bottom: my + r }, { windowHeight: geo.height, stripBottom: geo.stripBottom, bandBottom: geo.bandBottom });
+      this.position(card, 0, geo.width, box.top, box.bottom - box.top, "top");
+      card.style.height = `${box.bottom - box.top}px`;
+    } else if (shown["mark-card"]) {
       // The play screen places the card from the drawn stage (the centered column and rail), never
       // from layoutFor's flush-left side margin, so it never lands on the column.
       const onCard = screen === "play" ? playCardPlacement(playStage(l, this.settings.textSize / 100)) : null;
@@ -1785,11 +2276,13 @@ export class App {
         this.updatePreview();
         this.renderStatus();
       };
-      // After a key, only a pointer that really moves takes the highlight (keyedSinceMove).
+      // After a key, only a pointer that really moves takes the highlight (keyedSinceMove). Hover is
+      // a mouse's only (phone layout spec, Decision 6): a tap's mouseenter takes nothing.
       b.addEventListener("mouseenter", () => {
-        if (!this.keyedSinceMove) take();
+        if (!this.keyedSinceMove && hoverAllowed(this.inputMode, this.lastPointer)) take();
       });
       b.addEventListener("pointermove", (e) => {
+        if (!hoverAllowed(this.inputMode, e.pointerType)) return;
         if (!this.pointerMoved(e)) return;
         this.keyedSinceMove = false;
         take();
@@ -1808,6 +2301,8 @@ export class App {
     const g = this.game;
     // A state 2 input that didn't rebuild the panel (hovering a card): the scrub bar goes, back to the resting frame (PS6).
     if (this.scrubOn === true && g !== null && this.callingState2(g)) this.hideScrub();
+    // Replay mode holds the record's frame; the calling screen's preview waits for Done.
+    if (this.replay != null) return;
     if (g === null || g.menu === null || g.request === null || this.animating || this.templates === null || this.motion === null || g.state === null) return;
     const req = g.request;
     // Before a kickoff, theirs or yours: both units lined up from the moment the dead ball shows (U8).
@@ -1861,9 +2356,1194 @@ export class App {
     this.animator.still(shown, this.sceneFor(s.possession, s.spot, frame.firstDown), this.previewFrame === null ? 0 : ms);
   }
 
+  // ------------------------------------------------------------ stacked mode (phone layout spec, chunk 2)
+
+  /** Stacked mode: an upright phone (Decision 1). */
+  private stacked(): boolean {
+    return this.layoutModeNow === "stacked" && this.phoneGeo !== null;
+  }
+
+  /** Short mode: a sideways phone (Decision 1). `!= null`: an App made without its constructor has no field. */
+  private short(): boolean {
+    return this.layoutModeNow === "short" && this.shortGeo != null;
+  }
+
+  /** Either phone mode: the phone parts (strip, tiles, Last play line, play bar, sheets) are the same in both. */
+  private phone(): boolean {
+    return this.stacked() || this.short();
+  }
+
+  /**
+   * Where the phone screens' parts sit across: the window in stacked mode, the side column in short
+   * mode (Layout, Short). Down: the bug's band, the strip, then everything to the window's bottom.
+   */
+  private phoneChrome(): { readonly left: number; readonly width: number; readonly bandBottom: number; readonly stripBottom: number; readonly height: number } | null {
+    const st = this.stacked() ? this.phoneGeo : null;
+    if (st !== null) return { left: 0, width: st.width, bandBottom: st.bandBottom, stripBottom: st.stripBottom, height: st.height };
+    const sh = this.short() ? this.shortGeo : null;
+    if (sh !== null && sh !== undefined) return { left: sh.side.left, width: sh.side.width, bandBottom: sh.bandBottom, stripBottom: sh.stripBottom, height: sh.height };
+    return null;
+  }
+
+  /** Short mode's Last play sheet: the two-part form over the full usable width (Chunk 3 rulings, R9). */
+  private shortSplit(): boolean {
+    const id = this.top()?.id;
+    // Chunk 5 (R20 a): the box score and game log, halftime, final and Controls take the same form:
+    // content to read and a few rows, which don't both fit the side column. Settings and Pause, rows
+    // only, stay over the side column; in menu mode Controls stays a centered sheet.
+    return this.short() && (id === "details" || id === "box" || id === "halftime" || id === "end" || (id === "controls" && uiMode(this.game) === "game"));
+  }
+
+  /** The phone canvas's span on the window: stacked, the strip to the play bar; short, the field column. */
+  private phoneCanvas(): Span | null {
+    if (this.stacked() && this.phoneGeo !== null) return canvasSpan(this.phoneGeo);
+    if (this.short() && this.shortGeo != null) return this.shortGeo.field;
+    return null;
+  }
+
+  /** The bug's band: at the top of the side column in short mode (Layout, Short); else where styles.css puts it. */
+  private placeTopBar(): void {
+    const bar = this.root.topBar;
+    const geo = this.short() ? this.shortGeo : null;
+    bar.style.left = geo == null ? "" : `${geo.side.left}px`;
+    bar.style.width = geo == null ? "" : `${geo.side.width}px`;
+    bar.style.setProperty("--bug-pad", geo == null ? "" : `${geo.bugPad}px`);
+  }
+
+  /** A call tile under the pointer (stacked call sheet), or null. */
+  private tileAt(e: PointerEvent): HTMLElement | null {
+    if (!this.phone()) return null;
+    const at = document.elementFromPoint(e.clientX, e.clientY);
+    const b = at !== null && this.root.panel.contains(at) ? at.closest<HTMLElement>(".tiles > button[data-key]") : null;
+    return b;
+  }
+
+  /**
+   * A press on a row. Stacked, by touch: a call tile pressed within `touch.rowGuardMs` of the calling
+   * screen appearing picks nothing (Decision 9; keys are never guarded), and a tile held shows its
+   * preview and note through the desktop hover's path (PH12) until the finger lifts or slides off.
+   */
+  private rowDown(e: PointerEvent): void {
+    let key = e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e);
+    const tile = key === null ? null : this.tileAt(e);
+    if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
+    this.clicks.down(key, this.clickScreen(), e.button);
+    if (key !== null && tile !== null && e.pointerType === "touch" && !this.animating) {
+      this.heldKey = "";
+      this.holdTile(tile);
+    }
+  }
+
+  /** Pointer up: the row pressed picks if the pointer is still on it (click.ts); a held tile lets go. */
+  private rowUp(e: PointerEvent): void {
+    const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
+    this.releaseTile();
+    if (key !== null && !this.animating) this.pick(key);
+  }
+
+  /** A finger moving over the sheet: the hold follows it from tile to tile; off the tiles it lets go (release there picks nothing). */
+  private tileMove(e: PointerEvent): void {
+    if (this.heldKey === null || e.pointerType !== "touch") return;
+    const b = this.tileAt(e);
+    if (b === null) {
+      if (this.heldKey === "") return;
+      this.heldKey = "";
+      for (const x of this.root.panel.querySelectorAll<HTMLElement>(".tiles .held")) x.classList.remove("held");
+      this.renderStatus();
+      return;
+    }
+    this.holdTile(b);
+  }
+
+  private holdTile(b: HTMLElement): void {
+    const key = b.dataset["key"] ?? "";
+    if (key === this.heldKey) return;
+    for (const x of this.root.panel.querySelectorAll<HTMLElement>(".tiles .held")) x.classList.remove("held");
+    this.heldKey = key;
+    b.classList.add("held");
+    if (!this.touchHintSeen) {
+      this.touchHintSeen = true;
+      saveTouchHintSeen();
+    }
+    // The desktop hover's path (cardGrid's take): the highlight, the armed preview, the status.
+    this.highlight = Number(b.dataset["i"] ?? "0");
+    this.previewArmed = true;
+    // A stale status (the Speed button's "Animation speed: 2x", say) would mask the held tile's note.
+    this.status = "";
+    this.markHighlight();
+    this.updatePreview();
+    this.renderStatus();
+  }
+
+  /** The finger lifted or was taken away: no tile is held. */
+  private releaseTile(): void {
+    if (this.heldKey == null) return;
+    this.heldKey = null;
+    for (const x of this.root.panel.querySelectorAll<HTMLElement>(".tiles .held")) x.classList.remove("held");
+    this.renderStatus();
+  }
+
+  /** The marks inside the stacked field's visible window, in canvas px. */
+  private phoneMarks(): { id: string; x: number; y: number }[] {
+    const win = this.phoneWin;
+    if (win === null) return [];
+    const top = this.layoutNow.field.top;
+    return this.animator.marks().filter((m) => top + m.y >= win.top && top + m.y <= win.bottom);
+  }
+
+  /** Stacked: a tap on a mark opens his player card (the M key's touch path); a tap on empty field does nothing. */
+  private onFieldTap(e: PointerEvent): void {
+    if (!this.phone() || uiMode(this.game) !== "game" || e.button !== 0) return;
+    const rect = this.root.canvas.getBoundingClientRect();
+    const hit = markAt(this.phoneMarks(), e.clientX - rect.left, e.clientY - rect.top, this.layoutNow.markPx);
+    if (hit === null) return;
+    this.openMarkCard(hit.id);
+    this.markCardHovered = false;
+  }
+
+  /** The player card's Previous and Next (Left and Right): the marks on the field in turn. */
+  private stepMarkCard(d: number): void {
+    const marks = (this.phone() ? this.phoneMarks() : this.animator.marks()).map((m) => m.id);
+    if (marks.length === 0) return;
+    const i = marks.indexOf(this.markCard ?? "");
+    this.openMarkCard(marks[(((i < 0 ? 0 : i + d) % marks.length) + marks.length) % marks.length] as string);
+    this.markCardHovered = false;
+  }
+
+  private onCardSwipe(e: PointerEvent): void {
+    const from = this.swipeFrom;
+    this.swipeFrom = null;
+    if (from === null || !this.phone() || this.markCard === null) return;
+    const d = swipePage(from, { x: e.clientX, y: e.clientY }, window.innerWidth);
+    if (d !== 0) this.stepMarkCard(d);
+  }
+
+  /**
+   * The camera the stacked field draws at: the board's while the calling screen shows it, and
+   * through the snap and the return the eased blend of the two (Decision 2). Null: the play's own.
+   */
+  private phoneCamera(): number | null {
+    if (!this.phone()) return null;
+    const tw = this.phoneTween;
+    if (tw !== null) {
+      // To the play or to replay mode: the animator's own camera (the play's, or followCamera at the playhead).
+      const to = tw.to === "board" ? this.boardCanvasCamera() : this.animator.rawCamera();
+      return to === null ? null : lerp(tw.from.camera, to, tw.f);
+    }
+    return this.phoneScreen === "calling" ? this.boardCanvasCamera() : null;
+  }
+
+  /**
+   * Short (Chunk 3 rulings, R12): the board is the play's field, so its camera is the play's. The last
+   * play's frame (the whistle frame) keeps the animator's own camera, the one the play ended on
+   * (followCamera); previews and lineups take the play's camera at the set, the line of scrimmage
+   * losFromTop down the whole column with no deepest-mark move; the coin toss keeps tossCamera. So the
+   * camera doesn't change at the snap or the return. Null: the animator's own.
+   */
+  private shortBoardCamera(): number | null {
+    const f = this.animator.shown();
+    const t = this.templates;
+    const g = this.game;
+    const s = this.layoutNow.s;
+    if (f === null || t === null || g === null || !(s > 0)) return null;
+    const yards = this.layoutNow.field.height / s;
+    if (g.state === null) return tossCamera(yards);
+    const rec = this.animator.replayRecord?.() ?? null;
+    if (rec !== null && f.tl === rec.tl) return null;
+    return cameraAt(f.tl.los, yards, t.field.losFromTop);
+  }
+
+  /**
+   * The board's camera on the stacked canvas: boardCamera for the frame shown, in the board's window
+   * (the coin toss: the 50 at 40% of it), moved to the canvas's top.
+   */
+  private boardCanvasCamera(): number | null {
+    if (this.short()) return this.shortBoardCamera();
+    const canvas = this.phoneCanvas();
+    const s = this.layoutNow.s;
+    const board = this.phoneFit?.board ?? null;
+    const f = this.animator.shown();
+    const t = this.templates;
+    const g = this.game;
+    if (canvas === null || board === null || f === null || t === null || g === null || s <= 0) return null;
+    const yards = (board.bottom - board.top) / s;
+    const own = g.framePossession === null || g.framePossession === g.human ? "O" : "X";
+    // The last play's frame (the whistle frame) follows the ball as the live play did, at the board's
+    // own visible yards (Layout, Stacked: "followCamera for the whistle frame"; scrub spec decision 4);
+    // previews and lineups keep boardCamera, the toss tossCamera.
+    const rec = this.animator.replayRecord?.() ?? null;
+    // R16: the whistle frame follows a respotted ball; the board's own camera (lineups, previews)
+    // keeps the line of scrimmage a yard inside the board with its down tag on it.
+    // The tag is drawn at the phone's capped label size (frameOpts, PH4), so its reach is too.
+    const cam =
+      g.state === null
+        ? tossCamera(yards)
+        : rec !== null && f.tl === rec.tl
+          ? followCamera(f.tl, f.t, yards, t.field.losFromTop, t.field.panEdgeYards, { ms: DUR.snap, reduced: this.reducedMotion() })
+          : stackedBoardCamera(boardCamera(f.tl.los, yards, ownLinedUpYs(f.tl, f.t, own), own, t.field.losFromTop), f.tl.los, yards, s, downTagReachPx(Math.min(this.settings.textSize / 100, PHONE.labelTextCap)));
+    return canvasCamera(cam, board.top, canvas.top, s);
+  }
+
+  /** Where the phone field's visible window goes on the current screen; null: the field is hidden. Short: the whole field column on both screens. */
+  private phoneTarget(): Span | null {
+    const canvas = this.phoneCanvas();
+    if (canvas === null) return null;
+    if (this.phoneScreen === "play") return this.stacked() && this.phoneGeo !== null ? this.phoneGeo.play : canvas;
+    // Replay mode: the field under the strip, over the scrub panel (stacked); short, the whole column.
+    if (this.phoneScreen === "replay") return this.stacked() ? (this.replayWin ?? this.phoneGeo?.play ?? canvas) : canvas;
+    // Short: the whole column on the calling screen too, whether or not fitPhone has run yet, so the field never hides.
+    if (this.phoneScreen === "calling") return this.short() ? canvas : (this.phoneFit?.board ?? null);
+    return null;
+  }
+
+  /**
+   * Places the stacked field for the screen now: the board's window on the calling screen, the play's
+   * under the "This play" lines. A switch between the two moves the window's edges and the camera
+   * together over dur.snap on ease.standard (the snap and the return); reduced motion cuts. With no
+   * board the field is hidden on the calling screen and fades in at the snap (Without the board).
+   * Short: the window is the whole field column on both screens and the board's camera is the play's
+   * (R12), so nothing on the field moves at the snap or the return; the side column swaps in one frame
+   * and fades in (Layout, Short).
+   */
+  private placePhoneField(): void {
+    const c = this.root.canvas;
+    const frame = this.fieldFrame;
+    const canvas = this.phoneCanvas();
+    if (canvas === null || !this.phone()) {
+      this.stopPhoneTween();
+      this.phoneScreen = null;
+      this.phoneWin = null;
+      c.style.top = "";
+      c.style.clipPath = "";
+      if (frame !== undefined) frame.hidden = true;
+      return;
+    }
+    const inGame = uiMode(this.game) === "game" && this.stack[0]?.id === "game";
+    const played = gameScreen({ inGame, animating: this.animating || this.autoAdvancing });
+    const screen = played === "calling" && this.replay != null ? "replay" : played;
+    const before = this.phoneScreen;
+    // Into or out of replay mode: the window and camera on screen just before the switch (the
+    // animator's camera has already moved to the replay, or back to the resting frame).
+    const switchFrom = this.replaySwitchFrom;
+    this.replaySwitchFrom = null;
+    const camBefore = switchFrom?.camera ?? this.animator.cameraY();
+    this.phoneScreen = screen;
+    c.style.top = `${canvas.top}px`;
+    const now = performance.now();
+    const still = this.reducedMotion();
+    // The return's rise and the misfire guard come from one answer, made from the fit fitPhone just
+    // made for this calling screen: the guard runs from the switch until rowGuardMs after the sheet
+    // starts to fade in (gap ruling 5), and the sheet rises then.
+    if (screen === "calling" && before !== "calling") {
+      // Short: the field doesn't shrink back, so the side column fades in at once (the "rise-now" form).
+      // Done in replay mode returns as the play does: the field's edges move back, then the rest rises in.
+      const ret = callingReturn(now, { fromPlay: before === "play" || before === "replay", still, withBoard: this.stacked() && this.phoneFit?.board != null, snapMs: DUR.snap });
+      this.callingAt = ret.appearsAt;
+      if (ret.rise !== null) {
+        this.root.panel.querySelector<HTMLElement>(".phone-last")?.classList.add(ret.rise);
+        this.root.panel.querySelector<HTMLElement>(".phone-call")?.classList.add(ret.rise, "rise-2");
+      }
+    }
+    if (screen === "play" && before === "calling") this.routeFadeAt = still ? null : now;
+    const target = this.phoneTarget();
+    if (target === null) {
+      this.stopPhoneTween();
+      this.phoneWin = null;
+      c.style.visibility = "hidden";
+      if (frame !== undefined) frame.hidden = true;
+      return;
+    }
+    const wasHidden = c.style.visibility === "hidden";
+    c.style.visibility = "";
+    // The 1 px hairlines are the stacked field's top and bottom edges; the short field is a full-height column.
+    if (frame !== undefined) frame.hidden = !this.stacked();
+    // Without the board (fit step 5): the field fades in at the snap, and into replay mode the same way.
+    if (wasHidden && (screen === "play" || screen === "replay") && !still) restartAnimation(c, "screen-in");
+    const from = switchFrom?.win ?? this.phoneWin;
+    // Short has no tween: the window is the whole column on both screens and the camera is the same
+    // on either side of the snap and the return (Chunk 3 rulings, R12).
+    if (this.stacked() && before !== null && before !== screen && from !== null && !still && screen !== null) {
+      this.stopPhoneTween();
+      this.phoneTween = { from: { win: from, camera: camBefore }, to: screen === "calling" ? "board" : screen, t0: now, f: 0, raf: 0 };
+      this.stepPhoneTween();
+      return;
+    }
+    if (this.phoneTween === null) {
+      this.applyPhoneWin(target);
+      this.animator.redraw();
+    }
+  }
+
+  private stepPhoneTween(): void {
+    const tw = this.phoneTween;
+    const target = this.phoneTarget();
+    if (tw === null) return;
+    if (target === null) {
+      this.stopPhoneTween();
+      return;
+    }
+    const lin = Math.min(1, (performance.now() - tw.t0) / DUR.snap);
+    tw.f = ease(EASE.standard, lin);
+    this.applyPhoneWin(lerpSpan(tw.from.win, target, tw.f));
+    if (lin >= 1) {
+      this.phoneTween = null;
+      this.applyPhoneWin(target);
+    } else tw.raf = requestAnimationFrame(() => this.stepPhoneTween());
+    this.animator.redraw();
+  }
+
+  private stopPhoneTween(): void {
+    // `!= null`: an App made without its constructor (the test harness) has no tween field at all.
+    if (this.phoneTween != null) cancelAnimationFrame(this.phoneTween.raf);
+    this.phoneTween = null;
+  }
+
+  /** The field's visible window: the canvas clipped to it, the hairlines on its edges. */
+  private applyPhoneWin(win: Span): void {
+    const c = this.phoneCanvas();
+    if (c === null) return;
+    this.phoneWin = win;
+    this.root.canvas.style.clipPath = `inset(${Math.max(0, win.top - c.top)}px 0 ${Math.max(0, c.bottom - win.bottom)}px 0)`;
+    const frame = this.fieldFrame;
+    if (frame !== undefined) {
+      frame.style.top = `${win.top}px`;
+      frame.style.height = `${Math.max(0, win.bottom - win.top)}px`;
+    }
+  }
+
+  /** The routes on the stacked field: full strength on the board, dropping to the play's over dur.fast at the snap. */
+  private phoneRouteAlpha(base: number): number {
+    if (this.phoneScreen === "calling" || this.phoneTween?.to === "board") return BOARD_ROUTE_ALPHA;
+    const at = this.routeFadeAt;
+    if (at === null) return base;
+    const f = Math.min(1, (performance.now() - at) / DUR.fast);
+    if (f >= 1) this.routeFadeAt = null;
+    return lerp(BOARD_ROUTE_ALPHA, base, f);
+  }
+
+  /**
+   * The stacked calling screen's fit (Layout, Stacked), on the built panel: the tiles paired by width
+   * (PH10), then the fit steps in order on the measured Last play line until the board is 19 yards
+   * tall, or no board (PH8). The coin toss's stage goes on the field the first time it shows. Short
+   * mode pairs the tiles the same way, then runs its own fit steps in the side column (fitShort).
+   */
+  private fitPhone(): void {
+    const geo = this.phoneGeo;
+    const panel = this.root.panel;
+    const g = this.game;
+    if (!this.phone()) return;
+    const sheet = panel.querySelector<HTMLElement>(".phone-call");
+    // Replay mode keeps the calling screen's last fit (the board's window it returns to); Done fits again.
+    if (g === null || sheet === null || panel.hidden || this.top()?.id !== "game" || this.animating || this.autoAdvancing || this.replay != null) return;
+    const ts = this.settings.textSize / 100;
+    const tiles = sheet.querySelector<HTMLElement>(".tiles");
+    const last = panel.querySelector<HTMLElement>(".phone-last");
+    const tracker = panel.querySelector<HTMLElement>(".phone-tracker");
+    // The note line's height is set here, with this screen's status in its cell, and holds until the
+    // next fit: a status that changes later (a hold clears it, "Working...") never moves the tiles
+    // under a finger.
+    const note = sheet.querySelector<HTMLElement>(".note-line");
+    const noteStatus = note?.querySelector<HTMLElement>(".status") ?? null;
+    if (note !== null && noteStatus !== null) {
+      this.writeStatus(noteStatus);
+      note.style.height = "";
+      const nh = note.offsetHeight;
+      if (typeof nh === "number" && nh > 0) note.style.height = `${nh}px`;
+    }
+    // The sheet's own top, without the return's 8 px rise: the panel runs to the window's bottom and
+    // the sheet is docked at its bottom.
+    const sheetTop = (): number => {
+      const hgt = sheet.offsetHeight;
+      return typeof hgt === "number" ? panel.getBoundingClientRect().bottom - hgt : sheet.getBoundingClientRect().top;
+    };
+    if (tiles !== null) {
+      const list = [...tiles.querySelectorAll<HTMLElement>(":scope > button[data-key]")];
+      // Decision 5: three tiles per line from 600 px of the sheet's own inner width (the tiles' box,
+      // inside the sheet's insets and padding), set before the pairing is measured.
+      const inner = tiles.clientWidth;
+      tiles.classList.toggle("three", typeof inner === "number" && tileColumns(inner) === 3);
+      tiles.classList.toggle("scrolls", ts > PHONE.maxBoardText);
+      tiles.classList.remove("reach");
+      sheet.classList.remove("note-off");
+      // PH10 as amended (R3): each tile measured in a shared cell, label and personnel line on one line each.
+      for (const b of list) b.classList.remove("wide");
+      tiles.classList.add("measuring");
+      const measures: TileMeasure[] = list.map((b) => {
+        const label = b.querySelector<HTMLElement>(".label");
+        const personnel = b.querySelector<HTMLElement>(".tile-sub.personnel");
+        const reason = b.querySelector<HTMLElement>(".tile-sub.reason");
+        const lineH = reason === null ? 0 : parseFloat(getComputedStyle(reason).lineHeight);
+        return {
+          label: label?.scrollWidth ?? 0,
+          room: label?.clientWidth ?? 0,
+          ...(personnel === null ? {} : { personnel: personnel.scrollWidth }),
+          ...(reason === null || !(lineH > 0) ? {} : { reasonLines: Math.round(reason.getBoundingClientRect().height / lineH) }),
+        };
+      });
+      tiles.classList.remove("measuring");
+      const spans = tileSpans(measures, ts);
+      list.forEach((b, i) => b.classList.toggle("wide", spans[i] === true));
+      // Reach (R3; PH11 restated): a tile's top above the reach line drops the tiles to 44 px.
+      if (geo !== null && ts <= PHONE.maxBoardText && list.length > 0) {
+        if (last !== null) last.dataset["form"] = "hidden";
+        const sheetBox = sheet.getBoundingClientRect();
+        const top = sheetTop() + Math.min(...list.map((b) => b.getBoundingClientRect().top - sheetBox.top));
+        tiles.classList.toggle("reach", top < reachLine(geo.height));
+      }
+    }
+    const height = (form: string): number => {
+      if (last === null) return 0;
+      last.dataset["form"] = form;
+      return last.getBoundingClientRect().height;
+    };
+    if (geo === null) this.fitShort(g, panel, sheet, tiles, last, height);
+    else this.fitStacked(g, geo, panel, last, tracker, ts, sheetTop, height);
+    const strip = panel.querySelector<HTMLElement>(".phone-strip");
+    if (strip !== null) fitStrip(strip);
+    // The coin toss stage: the field from the first frame, no lines on it (Every screen, Coin toss stage).
+    if (g.state === null && this.tossFor !== g) {
+      this.tossFor = g;
+      this.animator.idle({ ...this.sceneFor("home", 50, null), lines: false }, false, false);
+    }
+  }
+
+  /** The stacked fit steps on the measured Last play line and tracker (Layout, Stacked; PH8). */
+  private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
+    const heights = { full: height("full"), noWhy: height("noWhy"), first: height("first") };
+    height("hidden");
+    const trackerHeight = tracker === null ? undefined : tracker.getBoundingClientRect().height;
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, state2: this.callingState2(g), heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
+    if (last !== null) last.dataset["form"] = fit.lastPlay;
+    if (tracker !== null) tracker.hidden = !fit.tracker;
+    panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
+    this.phoneFit = fit;
+  }
+
+  /**
+   * The short fit steps (Layout, Short; Chunk 3 rulings, R10), measured in the side column: the Last
+   * play line in its own form ("one or two lines"), then, while the column's content runs past its
+   * bottom, in order: the line steps down through its smaller forms, the line becomes the strip's Last
+   * play button, the note line hides, the tiles drop to 44 px with 4 px gaps, the sheet scrolls inside
+   * itself. The board is the whole field column; there is no tracker line.
+   */
+  private fitShort(g: GameView, panel: HTMLElement, sheet: HTMLElement, tiles: HTMLElement | null, last: HTMLElement | null, height: (form: string) => number): void {
+    const geo = this.shortGeo;
+    if (geo == null) return;
+    // The breadcrumb's cell holds the status once the note line hides (step 2): measured with every
+    // status it can show on this menu (.crumb-cand), then held at that height (PH10).
+    const cell = sheet.querySelector<HTMLElement>(".crumb-cell");
+    if (cell !== null) cell.style.height = "";
+    // The text lines each form takes under the label (the result, and the why when it shows).
+    const lines = (form: string): number => {
+      if (last === null) return 0;
+      last.dataset["form"] = form;
+      let n = 0;
+      for (const p of last.querySelectorAll<HTMLElement>(".lp-result, .lp-why")) {
+        const lh = parseFloat(getComputedStyle(p).lineHeight);
+        const ph = p.getBoundingClientRect().height;
+        if (lh > 0 && ph > 0) n += Math.round(ph / lh);
+      }
+      return n;
+    };
+    const form = shortLastForm({ full: lines("full"), noWhy: lines("noWhy"), first: lines("first") }, this.callingState2(g));
+    const lastH = height(form);
+    const order: readonly LastPlayForm[] = ["full", "noWhy", "first"];
+    const smaller = order.slice(order.indexOf(form) + 1).map((f) => ({ form: f, height: height(f) }));
+    height("hidden");
+    // The sheet's own height (it fills the column's bottom when it is shorter), so measured unstretched.
+    const sheetH = (note: boolean, compact: boolean): number => {
+      sheet.classList.toggle("note-off", !note);
+      tiles?.classList.toggle("reach", compact);
+      panel.classList.add("short-measuring");
+      const hgt = sheet.getBoundingClientRect().height;
+      panel.classList.remove("short-measuring");
+      return hgt;
+    };
+    const fit = shortFit({ room: geo.height - geo.stripBottom, lastPlay: form, last: lastH, smaller, sheet: sheetH });
+    sheet.classList.toggle("note-off", !fit.note);
+    tiles?.classList.toggle("reach", fit.compact);
+    if (cell !== null && !fit.note) {
+      const ch = cell.offsetHeight;
+      if (typeof ch === "number" && ch > 0) cell.style.height = `${ch}px`;
+    }
+    if (last !== null) last.dataset["form"] = fit.lastPlay;
+    panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
+    this.phoneFit = { step: fit.step, tracker: false, lastPlay: fit.lastPlay, board: geo.field };
+  }
+
+  /**
+   * The stacked calling screen (Layout, Stacked): the strip, the tracker line, the Last play line, the
+   * board's gap, the docked call sheet. Short (Layout, Short), in the side column: the strip, the Last
+   * play line and the call sheet filling the rest; no tracker line (it is in the Last play sheet). The
+   * matchup strip goes between the Last play line and the sheet once it is built (Chunk 3 rulings, R6:
+   * not built on any branch, so hidden, with no space held and no fit step).
+   */
+  private phoneGamePanel(g: GameView, s: GameState | null): HTMLElement[] {
+    const now = performance.now();
+    const still = this.reducedMotion();
+    const short = this.short();
+    const onField = s !== null && (s.phase === "scrimmage" || s.phase === "kickoff" || s.phase === "try");
+    // The tracker's line; from a quarter's end to the next snap the line score takes it (gap ruling 3).
+    const tracker = !onField || s === null || short ? null : g.periodEnd != null ? h("div", { class: "phone-tracker phone-ls-line" }, this.phoneLineScore(g, now, still)) : h("div", { class: "phone-tracker" }, this.driveTracker(g, s, now, still));
+    const out: HTMLElement[] = [];
+    if (g.menu !== null && g.request !== null && !this.animating) {
+      const m = g.menu;
+      const crumbs = breadcrumb(m, this.menuData());
+      const req = g.request;
+      const crumbLine = h("h2", { class: "section-label crumbs" }, crumbs === "" ? menuTitle(m) : `${menuTitle(m)}, ${crumbs}`);
+      // Short, once the note line hides (fit step 2): the status takes the breadcrumb's place while it
+      // shows, in one cell, so the tiles under it don't move (renderNoteLine).
+      // Every status the cell can show on this menu sits in it too, unseen, so it is as tall as the
+      // tallest from the fit on and no tile moves when one shows (PH10).
+      const cands = short ? this.crumbStatusTexts(g, m).map((t) => h("p", { class: "crumb-cand", "aria-hidden": "true" }, t)) : [];
+      out.push(short ? h("div", { class: "crumb-cell" }, crumbLine, h("p", { class: "crumb-status", "aria-hidden": "true" }), ...cands) : crumbLine);
+      if (req.kind === "continue") out.push(h("p", { class: "lineup" }, continueText(req.about, this.textCtx(g))));
+      if (req.kind === "challenge") out.push(h("p", { class: "lineup" }, `Close call: ${req.closeCall.question} ${req.challengesLeft} challenge${req.challengesLeft === 1 ? "" : "s"} left; ${req.failedCostsTimeout ? `a failed challenge costs a timeout (${req.timeoutsLeft} left)` : "a failed challenge costs nothing"}.`));
+      let list = menuRows(m, this.menuData(), this.menuExtra(g)).map((r: Row) => (r.on ? r : { ...r, reason: r.reasonText ?? reasonText(r.reason) }));
+      // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles.
+      if (isFirstScreen(m) && list[list.length - 1]?.key === "Esc") list = list.slice(0, -1);
+      // A tile's bottom line is the personnel line (formation and package tiles) or the off reason (R3);
+      // any other row note moves to the note line (DESIGN.md Call tiles).
+      const kind = cardKind(current(m));
+      const tileRows = kind === "formation" || kind === "package" ? this.withPersonnel(m, list) : list.map((r) => withoutNote(r));
+      const tiles = this.rowsGroup(menuTitle(m), tileRows, m, true);
+      tiles.classList.add("tiles");
+      if (this.tileKeyless === true) tiles.classList.add("keyless");
+      out.push(tiles);
+      if (current(m) === "offense.clock" && req.kind === "offenseCall") out.push(h("p", { class: "soft" }, `Clock ${req.clockRunning ? "running" : "stopped"}. Tempo: ${tempoText(req.tempo)} (resets each drive).`));
+    }
+    out.push(this.noteLine(g));
+    const last = this.phoneLastPlay(g);
+    // The return's rise (the Last play line and the sheet, 40 ms apart) is set in placePhoneField,
+    // after fitPhone, from the same fit as the misfire guard.
+    const sheet = h("section", { class: "ov-menu sheet phone-call", "aria-label": "Your call" }, ...out);
+    return [this.phoneStrip(g, s, true), tracker, last, short ? null : h("div", { class: "board-gap", "aria-hidden": "true" }), sheet].filter((x): x is HTMLElement => x !== null);
+  }
+
+  /**
+   * The situation strip (Layout, Stacked): your side glyph, the down, the spot, the side words; on the
+   * calling screen, the Menu button on first screens and (fit step 4) the Last play button. The same
+   * down line on the play screen, where "This play (auto)" replaces the side words under auto-advance.
+   */
+  private phoneStrip(g: GameView, s: GameState | null, calling: boolean): HTMLElement {
+    const strip = h("section", { class: "phone-strip", "aria-label": "Situation" });
+    if (s === null) strip.append(h("div", { class: "sit-down" }, h("span", { class: "sit-dd" }, "Coin toss")));
+    else {
+      const now = performance.now();
+      const ownMark = (g.framePossession ?? s.possession) === g.human ? "O" : "X";
+      const sit = situationText(s, g.human);
+      const at = sit.indexOf(" at ");
+      const dd = at < 0 ? sit : sit.slice(0, at);
+      const down = h("div", { class: "sit-down" }, h("span", { class: "sit-dd" }, dd));
+      // The bug's down-change motion: the old down up and out, the new one up into place.
+      const swap = this.reducedMotion() ? null : this.flights.get("down", DUR.base, now);
+      if (swap !== null && swap.data["dd"] !== undefined && swap.data["dd"] !== dd) {
+        down.append(h("span", { class: "sit-dd-old", "aria-hidden": "true" }, swap.data["dd"]));
+        resume(down, "swap", swap.elapsed);
+      }
+      strip.append(sideGlyph(ownMark, this.inks(g.matchup)[g.human], SIDE_GLYPH.situation), down);
+      const onField = s.phase === "scrimmage" || s.phase === "kickoff" || s.phase === "try";
+      if (onField) strip.append(h("span", { class: "sit-yard" }, yardLineText(s.spot, s.possession, g.human)));
+      const auto = !calling && this.railPlay?.auto === true;
+      const side = auto ? "This play (auto)" : onField ? sideText(s, g.human) : "";
+      if (side !== "") strip.append(h("span", { class: "sit-side" }, side));
+    }
+    if (!calling) return strip;
+    // Menu pinned at the right end, the Last play button 6 px before it, the free space before the pair (R2).
+    const lastBtn = h("button", { class: "strip-btn strip-last", type: "button" }, "Last play");
+    opensOnPress(lastBtn, () => this.openLastPlaySheet());
+    const btns = h("span", { class: "strip-btns" }, lastBtn);
+    const m = g.menu;
+    if (m !== null && isFirstScreen(m) && this.top()?.id === "game") {
+      // Esc on a first screen: the pause menu, through the same pick as the key (data-key, click.ts).
+      const menuBtn = h("button", { class: "strip-btn", type: "button", "data-key": "Esc" }, "Menu");
+      menuBtn.addEventListener("click", (e) => {
+        if (clickPicks(e.detail) && !this.animating) this.pick("Esc");
+      });
+      btns.append(menuBtn);
+    }
+    strip.append(btns);
+    return strip;
+  }
+
+  /** D's touch path (Touch for every key): the Last play sheet. */
+  private openLastPlaySheet(): void {
+    if (this.top()?.id === "game" && this.game !== null && !this.animating) this.openOverlay({ id: "details" });
+  }
+
+  /**
+   * The Last play line (Decision 7): "Last play", the result line, the why headline. Each form the
+   * fit steps use is in the element (data-form picks one); the whole block opens the Last play sheet.
+   */
+  private phoneLastPlay(g: GameView): HTMLElement {
+    const ev = g.lastPlay;
+    const sec = h("section", { class: "ov-report phone-last", "aria-label": "Last play, open details", role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, "Last play"));
+    opensOnPress(sec, () => this.openLastPlaySheet());
+    // A role=button: Enter or Space opens it too (a held key's repeat goes on to onKey's repeat guard).
+    sec.addEventListener("keydown", (e: KeyboardEvent) => {
+      if ((e.key !== "Enter" && e.key !== " ") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      this.openLastPlaySheet();
+    });
+    if (ev === null || g.cardResult === "") {
+      sec.append(h("p", { class: "lp-result" }, "No plays yet."));
+      return sec;
+    }
+    const inks = this.inks(g.matchup);
+    const ctx = this.textCtx(g);
+    sec.append(h("p", { class: "lp-result lp-full" }, ...teamChips(g.cardResult, inks)), h("p", { class: "lp-result lp-first" }, ...teamChips(resultHeadRefs(ev, ctx), inks)));
+    if (g.why !== null && g.why !== "") sec.append(h("p", { class: "lp-why" }, g.why));
+    return sec;
+  }
+
+  /** A tile's note while held: the choice's description (the desktop status line's text on hover). */
+  private tileNote(r: Row): string {
+    return r.option === undefined ? "" : (this.ui?.catalog.screens.flatMap((x) => x.choices).find((x) => x.id === r.option)?.description ?? "");
+  }
+
+  /**
+   * The note line (Layout, Stacked): the status, else the held tile's note, else the one-time help.
+   * Every text it can show on this menu is in it, stacked in one cell, so its height is the tallest
+   * from the start and no tile moves while a finger is down (PH10).
+   */
+  private noteLine(g: GameView): HTMLElement {
+    const line = h("div", { class: "note-line" }, h("p", { class: "status", role: "status" }));
+    const m = g.menu;
+    if (m !== null)
+      menuRows(m, this.menuData(), this.menuExtra(g)).forEach((r, i) => {
+        // An off tile's reason is on the tile itself (R3), so the line holds only descriptions, and a
+        // row note that has no place on its tile (a timeout's "3 left").
+        const kind = cardKind(current(m));
+        const extra = r.note !== undefined && kind !== "formation" && kind !== "package" ? `${r.label}: ${r.note}.` : "";
+        const n = [this.tileNote(r), extra].filter((x) => x !== "").join(" ");
+        if (n !== "") line.append(h("p", { class: "note-cand", "data-note": String(i), "aria-hidden": "true" }, n));
+      });
+    if (!this.touchHintSeen) line.append(h("p", { class: "note-cand", "data-note": "help", "aria-hidden": "true" }, TOUCH_HELP));
+    // R14: each status part it can show, one at a time, never seen here: they hold the line at the
+    // tallest single text (the storage warning always among them).
+    for (const t of this.crumbStatusTexts(g, m)) line.append(h("p", { class: "note-sizer", "aria-hidden": "true" }, t));
+    return line;
+  }
+
+  /**
+   * The parts the short breadcrumb cell can show on this menu once the note line hides, one at a time
+   * (Chunk 3 rulings, R13): "Working..."; the status a press sets on the calling screen (the one in
+   * force, a refused call, the copy results, S's speeds, R's replay-off line under reduced motion) or,
+   * by keyboard, each off row's reason; and the storage warning, which always counts (a failed save can
+   * arrive while the menu is up). The cell is held at the tallest. Anything else that arrives is shown
+   * only if it fits (renderNoteLine).
+   */
+  private crumbStatusTexts(g: GameView, m: MenuState | null): string[] {
+    const reasons = this.inputMode === "touch" || m === null ? [] : menuRows(m, this.menuData(), this.menuExtra(g)).filter((r) => !r.on).map((r) => `${r.label}: ${r.reasonText ?? reasonText(r.reason)}.`);
+    const speeds = (["1x", "2x", "skip"] as const).map((v) => `Animation speed: ${v}`);
+    const presses = [this.status, PICK_REFUSED, "Copied.", COPY_BLOCKED, ...speeds, ...(this.reducedMotion() ? [REPLAY_OFF] : [])];
+    return [...new Set(["Working...", ...presses, ...reasons, this.storageWarning ?? "", STORAGE_BLOCKED].filter((t) => t !== ""))];
+  }
+
+  /**
+   * The one part of the status the short breadcrumb cell shows (R13), the first set: "Working..." while
+   * the sim's reply is late; the status the player's last press set, else by keyboard the highlighted
+   * off row's reason; else the storage warning, the resting status. The note line's role=status keeps
+   * the whole joined text (statusText).
+   */
+  private crumbStatusPart(): string {
+    return this.statusParts()[0]?.text ?? "";
+  }
+
+  /**
+   * Which one text the note line shows (Chunk 3 rulings, R14), the first that applies: "Working...";
+   * the last press's status (else, by keyboard, the highlighted off row's reason); while a finger holds
+   * a tile, its note or a blank line; the storage warning at rest; the one-time help. The role=status
+   * element keeps every status part for screen readers; only the chosen one is drawn.
+   */
+  private renderNoteLine(box: HTMLElement): void {
+    const line = box.querySelector<HTMLElement>(".note-line");
+    const status = line?.querySelector<HTMLElement>(".status") ?? null;
+    if (line === null || status === null) return;
+    const statusOn = status.textContent !== "";
+    const spans = [...status.querySelectorAll<HTMLElement>(".part")];
+    // A line written as plain text (no parts) is one press's status.
+    const parts = spans.length > 0 ? spans.map((el) => ({ kind: el.dataset["part"] ?? "press", el })) : statusOn ? [{ kind: "press", el: null }] : [];
+    const held = this.heldKey !== null && this.heldKey !== "" ? String(this.highlight) : null;
+    const cands = [...line.querySelectorAll<HTMLElement>(".note-cand")];
+    const first = parts.find((p) => p.kind === "working") ?? parts.find((p) => p.kind === "press") ?? (held === null ? parts.find((p) => p.kind === "warning") : undefined);
+    // A held tile with no description leaves the line blank at its height; the help never comes back (gap ruling 7).
+    const on = first !== undefined ? null : held !== null ? (cands.some((c) => c.dataset["note"] === held) ? held : null) : this.touchHintSeen ? null : "help";
+    status.classList.toggle("on", first !== undefined);
+    for (const p of spans) p.classList.toggle("vis", first?.el === p);
+    for (const c of cands) c.classList.toggle("on", on !== null && c.dataset["note"] === on);
+    // Short fit step 2: the note line is hidden, so the status shows in the breadcrumb's place.
+    const cell = box.querySelector<HTMLElement>(".crumb-cell");
+    const crumbStatus = cell?.querySelector<HTMLElement>(".crumb-status") ?? null;
+    if (cell !== null && crumbStatus !== null) {
+      // One part at a time (R13); the note line's role=status above keeps the whole joined text.
+      const part = statusOn && box.querySelector(".phone-call.note-off") !== null ? this.crumbStatusPart() : "";
+      const over = part !== "";
+      crumbStatus.textContent = part;
+      // A status that doesn't fit the cell's held height (one no candidate covered) never paints over
+      // the tiles or moves them: the breadcrumb stays, and the note line's role=status still reads it.
+      const fits = !over || crumbStatus.getBoundingClientRect().height <= cell.getBoundingClientRect().height + 0.5;
+      if (!fits) crumbStatus.textContent = "";
+      cell.classList.toggle("status-on", over && fits);
+    }
+  }
+
+  /**
+   * The stacked play screen's chrome, in the rail's element (Layout, Stacked play screen): the strip's
+   * same down line, the "This play" lines from the snap, and the play bar (Speed, Skip) at the bottom.
+   */
+  private renderPhoneRail(): void {
+    const el = this.root.rail;
+    // Stacked: the window under the bug; short: the side column under the bug (Layout, Short).
+    const geo = this.phoneChrome();
+    const g = this.game;
+    if (this.replay != null && geo !== null && g !== null && uiMode(g) === "game") {
+      this.renderReplayChrome(el, geo);
+      return;
+    }
+    const show = geo !== null && g !== null && (this.animating || this.autoAdvancing) && uiMode(this.game) === "game" && this.stack[0]?.id === "game";
+    el.hidden = !show;
+    if (!show || geo === null || g === null) {
+      this.railKey = "";
+      this.phoneRailAt = null;
+      return;
+    }
+    // R11: the snap's first frame on the play screen; the lines and the play bar fade in from it.
+    const now = performance.now();
+    if (this.phoneRailAt == null) this.phoneRailAt = now;
+    const sinceSnap = now - this.phoneRailAt;
+    const snapFade = sinceSnap < DUR.screen && !this.reducedMotion();
+    el.style.left = `${geo.left}px`;
+    el.style.top = `${geo.bandBottom}px`;
+    el.style.width = `${geo.width}px`;
+    el.style.height = `${Math.max(0, geo.height - geo.bandBottom)}px`;
+    const r = this.railPlay;
+    const inks = this.inks(g.matchup);
+    const calls = r !== null && r.phase !== "pre" ? r.calls : [];
+    const lines = h("section", { class: "phone-this-play", "aria-label": "This play" }, ...calls.map((c) => h("p", { class: "rail-calls" }, sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text)));
+    const key = JSON.stringify([r?.calls ?? null, r?.phase ?? null]);
+    // R11: the This play lines and the play bar fade in together over dur.screen from the snap's
+    // first frame, no rise (a rebuild during it resumes it). The calls, which come at the ball's snap
+    // after the set, fade in once when they arrive after that.
+    const fade = key !== this.railKey && calls.length > 0 && !this.reducedMotion();
+    if (snapFade) resume(lines, "screen-fade", sinceSnap);
+    else if (fade) lines.classList.add("fade-once");
+    this.railKey = key;
+    // R4: measured once, when this play's calls arrive at the snap.
+    const callsKey = JSON.stringify(calls.map((c) => c.text));
+    const arrived = calls.length > 0 && callsKey !== this.thisPlayKey;
+    this.thisPlayKey = calls.length > 0 ? callsKey : "";
+    lines.classList.toggle("at-100", this.thisPlayAt100 === true);
+    lines.style.height = `${this.thisPlayH ?? PHONE.thisPlay}px`;
+    const parts: HTMLElement[] = [this.phoneStrip(g, this.hudState(g), false), lines, h("div", { class: "board-gap", "aria-hidden": "true" })];
+    // The keys work during an auto-advance too (Space skips, S cycles), so the bar shows then as well.
+    if (this.animating || this.autoAdvancing) {
+      const speed = h("button", { class: "bar-btn", type: "button", "aria-label": `Speed ${this.settings.speed}` }, `Speed ${this.settings.speed}`);
+      speed.addEventListener("click", () => this.cycleSpeedSetting());
+      const skip = h("button", { class: "bar-btn", type: "button" }, "Skip");
+      skip.addEventListener("click", () => this.animator.skip());
+      // R11: with the lines, in both phone modes; Skip and Speed take presses from the first frame.
+      const playBar = h("div", { class: "play-bar" }, speed, skip);
+      if (snapFade) resume(playBar, "screen-fade", sinceSnap);
+      parts.push(playBar);
+    }
+    el.replaceChildren(...parts);
+    fitStrip(parts[0] as HTMLElement);
+    if (arrived) this.measureThisPlay(lines);
+  }
+
+  /**
+   * R4: at the snap, the "This play" block takes the height its two calls need (each wraps, never
+   * clips), at min(textScale, 1.25), or at 100% if that would leave the field under 40 yards. The
+   * height then holds through the play, and the play's field starts at its bottom.
+   */
+  private measureThisPlay(lines: HTMLElement): void {
+    const geo = this.stacked() ? this.phoneGeo : null;
+    if (geo === null) {
+      // Short: the field is its own column, so the block only takes its height at the capped scale.
+      if (!this.short()) return;
+      lines.style.height = "auto";
+      lines.classList.remove("at-100");
+      this.thisPlayAt100 = false;
+      this.thisPlayH = Math.max(PHONE.thisPlay, Math.ceil(lines.getBoundingClientRect().height));
+      lines.style.height = `${this.thisPlayH}px`;
+      return;
+    }
+    lines.style.height = "auto";
+    const fit = thisPlayFit(geo, this.settings.textSize / 100, (capped) => {
+      lines.classList.toggle("at-100", !capped);
+      return lines.getBoundingClientRect().height;
+    });
+    const h = Math.max(PHONE.thisPlay, Math.ceil(fit.height));
+    lines.classList.toggle("at-100", fit.at100);
+    lines.style.height = `${h}px`;
+    this.thisPlayAt100 = fit.at100;
+    if (!(h > 0) || h === this.thisPlayH) return;
+    this.thisPlayH = h;
+    this.phoneGeo = stackedGeometry(geo.width, geo.height, geo.insets, h);
+    this.layoutNow = stackedLayout(this.phoneGeo, this.templates?.field ?? { markYards: 1.4, markMinPx: 14 });
+    if (this.phoneTween === null && this.phoneScreen === "play") this.applyPhoneWin(this.phoneGeo.play);
+    this.animator.redraw();
+  }
+
+  /** S, and the play bar's Speed button: 1x, 2x, skip. */
+  private cycleSpeedSetting(): void {
+    this.settings.speed = this.animator.cycleSpeed(this.settings.speed);
+    this.settingsStored = saveSettings(this.settings);
+    this.status = `Animation speed: ${this.settings.speed}`;
+    this.renderStatus();
+    this.renderTopBar();
+    this.renderRail();
+  }
+
+  /** The Last play sheet's body (Decision 7): the full Last play card, the drive tracker, then the details groups. */
+  private lastPlaySheetBody(): HTMLElement[] {
+    const g = this.game;
+    if (g === null) return [];
+    const s = this.hudState(g);
+    const onField = s !== null && (s.phase === "scrimmage" || s.phase === "kickoff" || s.phase === "try");
+    const out: HTMLElement[] = [];
+    // The quarter-end line score heads the sheet when it yielded its line on the calling screen (gap ruling 3).
+    if (g.periodEnd != null && onField && this.phoneFit?.tracker !== true) out.push(h("div", { class: "phone-tracker phone-ls-line" }, this.phoneLineScore(g, performance.now(), true)));
+    if (g.lastPlay !== null) out.push(h("section", { class: "ov-report", "aria-label": "Last play" }, this.lastPlayCard(g, false)));
+    if (onField && s !== null) out.push(h("div", { class: "phone-tracker" }, this.driveTracker(g, s, performance.now(), this.reducedMotion())));
+    return [...out, ...this.detailsBody()];
+  }
+
+
+  /** What timeline() reads besides the event: the data, the jerseys and ratings, and the field's scale now. */
+  private timelineCtx(): TimelineCtx {
+    const ui = this.ui as UiData;
+    return { presetPackage: ui.presetPackage, endZoneYards: ui.rules.field.endZoneYards, numbers: this.numbers(), ratings: this.motionRatings(), pxPerYard: this.layoutNow.s, markPx: this.layoutNow.markPx, motion: this.motion as Motion };
+  }
+
+  /**
+   * A resumed game's replay record (phone layout spec, Decision 12, PH22): the last play's timeline,
+   * rebuilt from its committed event, since timeline() is pure, with what the save's replay hint
+   * says the live drawing was given beyond the event (the run-off, a kick try's spot, the start, and
+   * whether the request's showing of the ruled play drew it, and that showing's clock). An older
+   * save has no hint: the play is rebuilt only when every way it could have been drawn gives the
+   * same frames from the set on (the run-off logged since the play before, or none; the request's
+   * showing, at either clock, when the play had a penalty or a close call); a kick try, whose spot
+   * the event doesn't carry, gets none. No record:
+   * the Replay row is off ("no replay for this play"). Any failure gives no record, never an error.
+   */
+  private rebuildRecord(g: GameView, ev: PlayEvent, events: readonly GameEvent[], hint?: SaveReplay): void {
+    if (this.templates === null || this.ui === null || this.motion === null) return;
+    try {
+      const templates = this.templates;
+      const ctx = this.timelineCtx();
+      const human = ev.before.possession === g.human ? "offense" : "defense";
+      const shown = (clock = ev.before.clock): PlayEvent => pendingEvent({ ...ev.before, clock }, { play: unruledPlay(ev.play), offenseCall: ev.offense, defenseCall: ev.defense });
+      const plays = events.filter((e) => e.t === "play");
+      let tl: Timeline;
+      if (hint !== undefined && hint.plays === plays.length && plays[plays.length - 1] === ev) {
+        tl = timeline({ event: hint.pending ? shown(hint.clock) : ev, runoffSeconds: hint.runoffSeconds, ...(hint.tryKickSpot === undefined ? {} : { tryKickSpot: hint.tryKickSpot }), human, ownStart: hint.ownStart }, templates, ctx);
+      } else {
+        if (ev.play.kind === "extraPoint" || (ev.play.kind === "noPlay" && ev.offense.call === "extraPoint")) return;
+        let runoff = 0;
+        for (let j = events.lastIndexOf(ev) - 1; j >= 0; j--) {
+          const e = events[j] as GameEvent;
+          if (e.t === "play") break;
+          if (e.t === "runoff") runoff += e.seconds;
+        }
+        tl = timeline({ event: ev, runoffSeconds: runoff, human, ownStart: "lined" }, templates, ctx);
+        const others: Timeline[] = [];
+        if (runoff > 0) others.push(timeline({ event: ev, runoffSeconds: 0, human, ownStart: "lined" }, templates, ctx));
+        // A request's showing drew from its own state: the clock before the run-off logged since.
+        if (ev.penalty !== null || readDetail(ev.play).closeCall !== undefined) for (const c of new Set([ev.before.clock, ev.before.clock + runoff])) others.push(timeline({ event: shown(c), runoffSeconds: 0, human, ownStart: "lined" }, templates, ctx));
+        if (others.some((o) => !sameFromSet(tl, o))) return;
+      }
+      const sit = situationText(ev.before, g.human);
+      const at = sit.indexOf(" at ");
+      this.animator.setRecord?.(tl, this.sceneFor(ev.before.possession, tl.los, tl.firstDown, at < 0 ? sit : sit.slice(0, at)));
+    } catch {
+      // An event the drawing can't take (an older save's): no record, as before the rebuild.
+      return;
+    }
+  }
+
+  // ------------------------------------------------------------ phone replay mode (phone layout spec, Decision 8, Layout, Replay mode)
+  // Look only, as the desktop bar (PS9): it shows the record at a t and never touches the sim, the
+  // worker, the save, the clock, the bug or onMoment, and never sets animating. The call sheet is
+  // not reachable while it is up; Done and system back return to the calling screen.
+
+  /** The record replay mode plays, when it has a span to play (total past the set); else null. */
+  private replayTl(): Timeline | null {
+    const rec = this.animator?.replayRecord?.() ?? null;
+    return rec !== null && rec.tl.total > rec.tl.setAt ? rec.tl : null;
+  }
+
+  /**
+   * Opens replay mode: from the Last play sheet's Replay row (the sheet leaves in one frame) or R on
+   * the calling screen. The field's edges move to the replay window by the snap's motion (a cut under
+   * reduced motion, and in short mode the field doesn't move); the replay plays from the set at the
+   * speed setting, or, under reduced motion, the set shows as a still.
+   */
+  private openReplay(): void {
+    const g = this.game;
+    const rec = this.replayTl();
+    if (!this.phone() || g === null || rec === null || this.replay != null || this.animating || this.autoAdvancing || g.menu === null || this.stack[0]?.id !== "game") return;
+    while (this.stack.length > 1) {
+      const closed = this.stack.pop() as Overlay;
+      this.highlight = this.screenTrail.close(closed) ?? this.highlight;
+    }
+    this.clicks.cancel();
+    this.releaseTile();
+    const from = this.phoneWin === null ? null : { win: this.phoneWin, camera: this.animator.cameraY() };
+    this.replay = { mode: this.layoutModeNow, note: null };
+    this.animator.scrubPaints = true;
+    // The chrome first: its panel's height sets the field's window, and the replay's camera is computed in it.
+    this.renderPhoneRail();
+    this.replaySwitchFrom = from;
+    if (this.reducedMotion()) this.animator.scrubTo(rec.setAt);
+    else this.animator.replay(rec.setAt, replaySpeed(this.settings.speed), () => this.syncReplayBar());
+    this.render();
+    this.syncReplayBar();
+    this.replayChrome?.bar.button.focus({ preventScroll: true });
+  }
+
+  /**
+   * Done (and system back): back to the calling screen, not the sheet, with the exact resting frame
+   * and the board camera, by the snap's return motion. `cut`: no motion and no render of its own (the
+   * layout mode changed, or an error screen takes over).
+   */
+  private closeReplay(cut = false): void {
+    const r = this.replay;
+    if (r == null) return;
+    this.stopReplayRepeat();
+    this.endReplayDrag();
+    const from = this.phoneWin === null ? null : { win: this.phoneWin, camera: this.animator.cameraY() };
+    this.replay = null;
+    this.replayWin = null;
+    const style = this.templates?.field ?? { markYards: 1.4, markMinPx: 14 };
+    if (this.phoneGeo !== null) this.layoutNow = stackedLayout(this.phoneGeo, style);
+    else if (this.shortGeo != null) this.layoutNow = shortLayout(this.shortGeo, style);
+    this.animator.endScrub();
+    // The resting frame's own camera for the view it returns to: the other phone mode after a turn,
+    // or the same mode after a resize in replay (short mode's camera is the field column's).
+    this.animator.relayout?.();
+    if (cut) {
+      this.phoneScreen = null;
+      return;
+    }
+    this.replaySwitchFrom = from;
+    this.render();
+    // Focus: the Last play line, or the strip's Last play button when the line is hidden.
+    const panel = this.root.panel;
+    const line = panel.querySelector<HTMLElement>(".phone-last");
+    const target = line !== null && line.dataset["form"] !== "hidden" ? line : panel.querySelector<HTMLElement>(".strip-last");
+    target?.focus({ preventScroll: true });
+  }
+
+  /** Replay mode's strip line and scrub panel, built once (Layout, Replay mode). */
+  private replayDom(): { readonly strip: HTMLElement; readonly gap: HTMLElement; readonly bar: ScrubBar } {
+    if (this.replayChrome != null) return this.replayChrome;
+    const done = h("button", { class: "strip-btn strip-done", type: "button" }, "Done");
+    // Press-based, as every phone control here: the browser's click after the tap that opened replay
+    // mode (the Last play sheet's Replay row) lands on whatever now sits under the finger.
+    opensOnPress(done, () => this.closeReplay());
+    const strip = h("section", { class: "phone-strip replay-strip", "aria-label": "Replay" }, h("span", { class: "replay-title" }, "Replay: last play"), h("span", { class: "strip-btns" }, done));
+    const gap = h("div", { class: "board-gap", "aria-hidden": "true" });
+    const bar = new ScrubBar(true);
+    const b = bar.buttons as NonNullable<ScrubBar["buttons"]>;
+    opensOnPress(b.play, () => this.replayToggle());
+    const jump = (dir: 1 | -1) => (): void => this.replayMove((tl, t) => jumpT(tl, bar.markers, t, dir));
+    opensOnPress(b.prevMarker, jump(-1));
+    opensOnPress(b.nextMarker, jump(1));
+    // The steps: one on the press, then, held, every 100 ms after 400 ms (designed). A keyboard's click (detail 0) steps once.
+    for (const [btn, dir] of [[b.stepBack, -1], [b.stepForward, 1]] as const) {
+      const step = (): void => this.replayMove((tl, t) => stepT(tl, t, dir * SCRUB.stepMs));
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        this.stopReplayRepeat();
+        step();
+        const again = (ms: number): void => {
+          this.replayRepeat = window.setTimeout(() => {
+            step();
+            again(REPLAY_MODE.repeatMs);
+          }, ms);
+        };
+        again(REPLAY_MODE.repeatDelayMs);
+      });
+      for (const type of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) btn.addEventListener(type, () => this.stopReplayRepeat());
+      btn.addEventListener("click", (e) => {
+        if (e.detail === 0) step();
+      });
+    }
+    const tr = bar.track;
+    tr.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || this.replay == null) return;
+      e.preventDefault();
+      this.endReplayDrag();
+      const t = bar.tAt(e.clientX);
+      if (t === null) return;
+      tr.setPointerCapture?.(e.pointerId);
+      this.replayDrag = { id: e.pointerId, next: null, raf: 0 };
+      bar.el.classList.add("dragging");
+      // A press during a replay pauses it at the pressed t.
+      this.replayAt(t);
+    });
+    tr.addEventListener("pointermove", (e) => {
+      const d = this.replayDrag;
+      if (d === null || d.id !== e.pointerId) return;
+      d.next = bar.tAt(e.clientX);
+      if (d.raf !== 0) return;
+      d.raf = requestAnimationFrame(() => {
+        d.raf = 0;
+        const t = d.next;
+        d.next = null;
+        if (this.replayDrag === d && t !== null) this.replayAt(t);
+      });
+    });
+    tr.addEventListener("pointerup", (e) => {
+      const d = this.replayDrag;
+      if (d === null || d.id !== e.pointerId) return;
+      const t = bar.tAt(e.clientX);
+      const rec = this.replayTl();
+      this.endReplayDrag();
+      // Phone only: a release within 8 px of a tick settles on its marker (a fingertip can't hit 2 px).
+      if (t !== null && rec !== null) this.replayAt(settleT(rec, bar.markers, t, bar.trackWidth()));
+    });
+    tr.addEventListener("pointercancel", (e) => {
+      if (this.replayDrag?.id === e.pointerId) this.endReplayDrag();
+    });
+    tr.addEventListener("lostpointercapture", (e) => {
+      if (this.replayDrag?.id === e.pointerId) this.endReplayDrag();
+    });
+    this.replayChrome = { strip, gap, bar };
+    return this.replayChrome;
+  }
+
+  /**
+   * Replay mode's chrome in the rail's element, under the bug: the strip line ("Replay: last play",
+   * Done), the field's gap, the scrub panel at the bottom. Its height sets the field's window
+   * (stacked): from the strip's bottom to the panel's top, the play screen's form.
+   */
+  private renderReplayChrome(el: HTMLElement, geo: { readonly left: number; readonly width: number; readonly bandBottom: number; readonly stripBottom: number; readonly height: number }): void {
+    const c = this.replayDom();
+    el.hidden = false;
+    el.style.left = `${geo.left}px`;
+    el.style.top = `${geo.bandBottom}px`;
+    el.style.width = `${geo.width}px`;
+    el.style.height = `${Math.max(0, geo.height - geo.bandBottom)}px`;
+    this.railKey = "";
+    if (c.strip.parentElement !== el || c.bar.el.parentElement !== el) el.replaceChildren(c.strip, c.gap, c.bar.el);
+    fitStrip(c.strip);
+    this.syncReplayBar();
+    const sg = this.phoneGeo;
+    const canvas = this.phoneCanvas();
+    if (!this.stacked() || sg === null || canvas === null) return;
+    const measured = c.bar.el.getBoundingClientRect().height;
+    const panelH = measured > 0 ? measured : replayPanelEstimate(this.settings.textSize / 100, sg.insets.bottom);
+    const win = { top: sg.stripBottom, bottom: Math.max(sg.stripBottom, sg.height - panelH) };
+    this.replayWin = win;
+    const was = this.layoutNow;
+    const base = stackedLayout(sg, this.templates?.field ?? { markYards: 1.4, markMinPx: 14 });
+    const view = { top: win.top - canvas.top, height: win.bottom - win.top };
+    this.layoutNow = { ...base, view, visibleYards: sg.s > 0 ? view.height / sg.s : 0 };
+    // A new window under a scrub (a turn, the browser's bars): the playhead's camera for it, same t.
+    if (viewChanged(was, this.layoutNow) && (this.animator.scrubState?.() ?? null) !== null) this.animator.relayout?.();
+    if (this.phoneScreen === "replay" && this.phoneTween === null && (this.phoneWin === null || this.phoneWin.top !== win.top || this.phoneWin.bottom !== win.bottom)) {
+      this.applyPhoneWin(win);
+      this.animator.redraw();
+    }
+  }
+
+  /** Replay mode's panel shows what the animator holds: the playhead, the glyph, the readout (or the replay-off reason). */
+  private syncReplayBar(): void {
+    const r = this.replay;
+    const c = this.replayChrome;
+    const rec = this.replayTl();
+    if (r == null || c == null || rec === null) return;
+    const reduced = this.reducedMotion();
+    const off = this.inputMode === "touch" ? REPLAY_OFF_TOUCH : REPLAY_OFF;
+    c.bar.setRecord(rec, reduced ? [off] : []);
+    const st = this.animator.scrubState();
+    c.bar.update({ mode: st !== null ? "scrubbed" : this.animator.shown()?.tl === rec ? "rest" : "away", t: st?.t ?? rec.total, replaying: st?.replaying ?? false, reduced, note: reduced ? r.note : null });
+  }
+
+  /** The record's frame at t, still (a replay running pauses there); the readout's note clears. */
+  private replayAt(t: number): void {
+    if (this.replay == null) return;
+    this.replay.note = null;
+    this.animator.scrubTo(t);
+    this.syncReplayBar();
+  }
+
+  /** A step or a jump from the playhead. */
+  private replayMove(to: (tl: Timeline, t: number) => number): void {
+    const rec = this.replayTl();
+    if (rec === null || this.replay == null) return;
+    this.replayAt(to(rec, this.animator.scrubState()?.t ?? rec.total));
+  }
+
+  /** R and the play button: replay from the playhead (the set from the end), or pause; under reduced motion, the reason in the readout (PS17). */
+  private replayToggle(): void {
+    const rec = this.replayTl();
+    const r = this.replay;
+    if (rec === null || r == null) return;
+    if (this.reducedMotion()) {
+      r.note = this.inputMode === "touch" ? REPLAY_OFF_TOUCH : REPLAY_OFF;
+      this.syncReplayBar();
+      return;
+    }
+    if (this.animator.scrubState()?.replaying === true) {
+      this.animator.pauseReplay();
+      this.syncReplayBar();
+      return;
+    }
+    r.note = null;
+    this.animator.replay(replayFrom(rec, this.animator.scrubState()?.t ?? rec.total), replaySpeed(this.settings.speed), () => this.syncReplayBar());
+  }
+
+  /** Replay mode's keys (Touch for every key; PS11, PS12): R , . < >, the focused track's, and Esc or Backspace for Done. Nothing reaches the call sheet. */
+  private replayKey(e: KeyboardEvent): void {
+    const k = e.key;
+    const bar = this.replayChrome?.bar ?? null;
+    const focused = bar !== null && document.activeElement === bar.track;
+    const step = (ms: number): void => this.replayMove((tl, t) => stepT(tl, t, ms));
+    if (k === "Tab") return;
+    // Space and Enter on a focused button are its own click (Done, a step, a jump, play).
+    if ((k === " " || k === "Enter") && !focused && document.activeElement instanceof HTMLElement && document.activeElement.tagName === "BUTTON" && bar !== null && (bar.el.contains(document.activeElement) || this.replayChrome?.strip.contains(document.activeElement) === true)) return;
+    e.preventDefault();
+    if (k === "Escape" || k === "Backspace") {
+      // Esc during a drag ends the drag only.
+      if (this.replayDrag !== null) this.endReplayDrag();
+      else this.closeReplay();
+    } else if (k === "," || k === ".") step(k === "," ? -SCRUB.stepMs : SCRUB.stepMs);
+    else if (k === "<" || k === ">") this.replayMove((tl, t) => jumpT(tl, bar?.markers ?? [], t, k === ">" ? 1 : -1));
+    else if (k === "r" || k === "R") {
+      if (!e.repeat) this.replayToggle();
+    } else if (!focused) return;
+    else if (k === "ArrowLeft" || k === "ArrowDown") step(-SCRUB.stepMs);
+    else if (k === "ArrowRight" || k === "ArrowUp") step(SCRUB.stepMs);
+    else if (k === "PageDown" || k === "PageUp") step(k === "PageDown" ? -SCRUB.pageMs : SCRUB.pageMs);
+    else if (k === "Home" || k === "End") this.replayMove((tl) => (k === "Home" ? tl.setAt : tl.total));
+    else if ((k === " " || k === "Enter") && !e.repeat) this.replayToggle();
+  }
+
+  private endReplayDrag(): void {
+    const d = this.replayDrag;
+    if (d == null) return;
+    this.replayDrag = null;
+    cancelAnimationFrame(d.raf);
+    const bar = this.replayChrome?.bar;
+    bar?.el.classList.remove("dragging");
+    if (bar?.track.hasPointerCapture?.(d.id) === true) bar.track.releasePointerCapture(d.id);
+  }
+
+  private stopReplayRepeat(): void {
+    if (this.replayRepeat === undefined) return;
+    window.clearTimeout(this.replayRepeat);
+    this.replayRepeat = undefined;
+  }
+
   // ------------------------------------------------------------ the player card over a mark
 
   private onFieldHover(e: MouseEvent): void {
+    // A tap's compatibility mousemove is not a hover (Decision 6).
+    if (!hoverAllowed(this.inputMode, this.lastPointer)) return;
     const rect = this.root.canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -1901,7 +3581,7 @@ export class App {
   /** M cycles the player cards over the marks on the field, offense and defense alike. */
   private cycleMarkCard(): void {
     // U1: when the board shows, M cycles the marks on the board; else the field's.
-    const marks = this.boardMarks() ?? this.animator.marks().map((m) => m.id);
+    const marks = this.phone() ? this.phoneMarks().map((m) => m.id) : (this.boardMarks() ?? this.animator.marks().map((m) => m.id));
     if (marks.length === 0) return;
     const i = marks.indexOf(this.markCard ?? "");
     this.openMarkCard(marks[(i + 1) % marks.length] as string);
@@ -1940,9 +3620,20 @@ export class App {
         play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
         h("h3", {}, "This game"),
         h("p", {}, line === undefined ? "No stats yet" : statLine(line)),
-        h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
+        // Stacked: the footer's buttons are the card's controls (Decision 10).
+        this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
       ),
     ];
+  }
+
+  /** The stacked player card's footer (Decision 10): Previous, Next and Back, under the thumb. */
+  private cardFooter(): HTMLElement {
+    const btn = (label: string, run: () => void): HTMLElement => {
+      const b = h("button", { class: "bar-btn", type: "button" }, label);
+      b.addEventListener("click", run);
+      return b;
+    };
+    return h("div", { class: "card-foot" }, btn("Previous", () => this.stepMarkCard(-1)), btn("Next", () => this.stepMarkCard(1)), btn("Back", () => this.closeMarkCard()));
   }
 
   // ------------------------------------------------------------ rendering
@@ -1968,7 +3659,8 @@ export class App {
       case "controls":
         return controlsScreen();
       case "details":
-        return detailsScreen();
+        // Stacked: D's sheet and the Last play card are one sheet (Decision 7).
+        return this.phone() ? lastPlaySheetScreen({ hasPlay: this.game?.lastPlay != null, hasReplay: this.replayTl() !== null }) : detailsScreen();
       case "box":
         return boxScreen(top.tab);
       case "notice":
@@ -1999,10 +3691,14 @@ export class App {
 
   /** Shows the regions of the current mode and hides the others, together (main menu spec decision 1). */
   private applyMode(): void {
-    const hidden = regionsHidden(uiMode(this.game));
+    const mode = uiMode(this.game);
+    const hidden = regionsHidden(mode);
     this.root.menu.hidden = hidden.mainMenu;
     this.root.topBar.hidden = hidden.topBar;
     this.root.main.hidden = hidden.layout;
+    // Decision 11: no pull to refresh or bounce in a game (styles.css html.in-game).
+    document.documentElement.classList.toggle("in-game", mode === "game");
+    this.systemBack?.sync(mode === "game");
   }
 
   /** Where the current screen's rows are: #main-menu in menu mode, the game panel in game mode. */
@@ -2013,8 +3709,14 @@ export class App {
   private render(): void {
     // The in-game reduced-motion setting turns UI transitions off like the system setting does.
     document.documentElement.classList.toggle("reduce-motion", this.reducedMotion());
+    // A respot's camera pan cuts under reduced motion (R16), the setting as it is now.
+    if (this.animator !== undefined) this.animator.reduceCamera = this.reducedMotion();
     this.applyMode();
-    if (uiMode(this.game) === "menu") return this.renderMenu();
+    if (uiMode(this.game) === "menu") {
+      // The play screen is left for the menu: the next phone play's chrome fades in again (R11).
+      this.phoneRailAt = null;
+      return this.renderMenu();
+    }
     this.renderTopBar();
     const p = this.root.panel;
     this.captureHighlight();
@@ -2030,10 +3732,16 @@ export class App {
     this.sheetMotion(p);
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
+    this.fitPhoneTables(p);
+    this.fitSplitRows();
+    this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
     this.fitBoard();
     if (scrubFocus !== null && scrubFocus.isConnected && document.activeElement !== scrubFocus) scrubFocus.focus({ preventScroll: true });
     if (this.fitCallCard()) return;
+    // Stacked: the fit steps, then the one field's window for this screen (the snap and the return).
+    this.fitPhone();
+    this.placePhoneField();
     this.updatePreview();
     // fitBoard drew the bar before updatePreview set the frame (Esc back from state 2 restores the whistle frame here).
     this.syncScrub();
@@ -2051,6 +3759,89 @@ export class App {
     const log = p.querySelector<HTMLElement>(".game-log");
     if (log !== null && (this.focusLog || logFocused)) log.focus({ preventScroll: true });
     this.focusLog = false;
+  }
+
+  /**
+   * A phone sheet's pinned rows (Decision 10) follow the content instead when they would take more
+   * than half the sheet (large text, the box score's tabs): "rows at the bottom" when the content is
+   * short, "otherwise they follow the content and the screen scrolls" (Every screen), so no content
+   * sits unreachable behind them. Short's split form has its own rule (fitSplitRows). Chunk 5's
+   * sheets (box score and log, halftime, final, settings, controls) and Pause (R20 e: measured at
+   * 320x480, its seed line sits under its pinned rows at 100% and 200% text); the others keep Decision 10.
+   * The choice is made when the sheet opens and again on a resize or a text size change, never on a
+   * box score tab change (R20 e), so the rows don't jump between tabs.
+   */
+  /** fitSheetRows' choice for the open sheet (the overlay itself, the window and text size it was made at). */
+  private sheetRowsChoice: { readonly top: Overlay; readonly key: string; readonly follow: boolean } | null = null;
+
+  private fitSheetRows(p: HTMLElement): void {
+    const top = this.top();
+    const id = top?.id;
+    const mine = id === "box" || id === "halftime" || id === "end" || id === "settings" || id === "controls" || id === "pause";
+    const rows = mine && this.phone() && !this.shortSplit() && p.classList.contains("phone-sheet") ? p.querySelector<HTMLElement>(":scope > section > .rows") : null;
+    if (rows === null || top === undefined) return;
+    const key = `${window.innerWidth}x${window.innerHeight}@${this.settings.textSize}`;
+    const kept = this.sheetRowsChoice;
+    if (kept != null && kept.top === top && kept.key === key) {
+      rows.classList.toggle("follow", kept.follow);
+      return;
+    }
+    rows.classList.remove("follow");
+    const follow = rows.offsetHeight > p.clientHeight / 2;
+    rows.classList.toggle("follow", follow);
+    this.sheetRowsChoice = { top, key, follow };
+  }
+
+  /** A team's nickname in a table header: on a phone with its code too, for fitPhoneTables. */
+  private teamWord(t: { readonly nickname: string; readonly code?: string }): (HTMLElement | string)[] {
+    return this.phone() && t.code !== undefined ? nameCode(t.nickname, t.code) : [t.nickname];
+  }
+
+  /**
+   * The phone's face-off bands and tables (phone layout spec, Every screen; chunk 5), measured on the
+   * live DOM after placement: each band at its phone height (pregame 140, halftime and final 160)
+   * with its nicknames fitted (faceoff.ts fitFaceoffBand); then every table that carries codes shows
+   * them where a nickname doesn't fit; then the dense tables (Dense tables on a phone). Desktop: none.
+   */
+  private fitPhoneTables(root: HTMLElement): void {
+    if (!this.phone()) return;
+    // The band's words cap at 125% text (styles.css --fo-ts).
+    const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+    for (const table of root.querySelectorAll<HTMLElement>("table")) {
+      if (table.querySelector(".nick") !== null) {
+        table.classList.remove("codes");
+        if (tableOver(table)) table.classList.add("codes");
+      }
+      if (table.classList.contains("box")) fitDenseTable(table, this.settings.textSize >= 200);
+      // Controls' two-column tables: when wider than the column, each row becomes two lines, the key or
+      // action, then what it does (the dense-table rule's two-line form; no sideways scroll).
+      if (table.classList.contains("keys")) {
+        table.classList.remove("lines");
+        if (tableOver(table)) table.classList.add("lines");
+      }
+    }
+  }
+
+  /**
+   * Short's Last play sheet (Chunk 3 rulings, R9; Open question 9): when its four rows don't fit the
+   * pinned rows column, they drop to 44 px with 4 px gaps (short mode's tile step, still the target
+   * minimum). If even that runs past the column's top, the column scrolls, held at its bottom, so Back
+   * is never scrolled out of reach and the rows above it are a scroll away.
+   */
+  private fitSplitRows(): void {
+    const col = this.shortSplit() ? this.root.panel.querySelector<HTMLElement>(".split-rows") : null;
+    if (col === null) return;
+    const rows = col.querySelector<HTMLElement>(".rows");
+    col.classList.remove("rows-44", "rows-over");
+    if (rows === null) return;
+    const pad = parseFloat(getComputedStyle(col).paddingTop) || 0;
+    const over = (): boolean => rows.getBoundingClientRect().top < col.getBoundingClientRect().top + pad - 0.5;
+    if (!over()) return;
+    col.classList.add("rows-44");
+    if (!over()) return;
+    col.classList.add("rows-over");
+    col.scrollTop = col.scrollHeight;
   }
 
   /** Sheets (pause, details, box score) rise 12 px and fade in over dur.slow when they open; hide in one frame. */
@@ -2071,6 +3862,7 @@ export class App {
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     this.fitMenuField(frame);
+    this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
     this.placeHighlights();
     this.revealHighlight();
@@ -2118,13 +3910,31 @@ export class App {
     return menuLayout({ windowWidth: window.innerWidth, windowHeight: window.innerHeight, textSize: this.settings.textSize, canvas2d: this.canvas2d, bandHeight: this.bandHeight ?? 0 });
   }
 
+  /**
+   * The main menu's layout on a phone (phone layout spec, Every screen, Main menu). Upright: brand,
+   * the field in game framing, then the rows at the bottom; the wordmark at 44 px (styles.css), and
+   * the field sized by fitMenuField. Sideways: brand left, the rows right in the side column's width
+   * (one column, brand then rows, at 150% text and up, as on desktop), the turned field by its width
+   * rule as built. The wordmark is the phone's 44 px one in both (styles.css), whatever menuLayout's
+   * hero rule says. Null on desktop.
+   */
+  private phoneMenuLayout(): { readonly mode: "stacked" | "short"; readonly band: "one" | "two"; readonly side: number } | null {
+    if (this.stacked()) return { mode: "stacked", band: "one", side: 0 };
+    const geo = this.short() ? this.shortGeo : null;
+    if (geo == null) return null;
+    const side = shortSideWidth(geo.width - geo.insets.left - geo.insets.right);
+    return { mode: "short", band: this.settings.textSize >= MENU_LAYOUT.maxText ? "one" : "two", side };
+  }
+
   private menuFrame(): HTMLElement {
     if (this.splashScreen()) {
       // One rule (menuLayout) sets the band's columns, the wordmark's size and whether the field shows.
       const lay = this.menuLayoutNow();
-      return h(
+      const ph = this.phoneMenuLayout();
+      const band = ph?.band ?? lay.band;
+      const frame = h(
         "div",
-        { class: `menu-frame splash${lay.band === "one" ? " band-one" : ""}${lay.fieldWidth === null ? " no-art" : ""}` },
+        { class: `menu-frame splash${band === "one" ? " band-one" : ""}${lay.fieldWidth === null && ph?.mode !== "stacked" ? " no-art" : ""}` },
         h(
           "div",
           { class: "menu-band" },
@@ -2134,6 +3944,8 @@ export class App {
         // The field box, 32 px under the band; fitMenuField drops it when the field can't fit.
         this.canvas2d && this.settings.textSize < MENU_LAYOUT.maxText ? h("div", { class: "menu-art-col" }, this.menuArt) : null,
       );
+      if (ph?.mode === "short") frame.style.setProperty("--menu-side", `${ph.side}px`);
+      return frame;
     }
     const top = this.top();
     if (this.fatal !== null || top === undefined) {
@@ -2146,7 +3958,8 @@ export class App {
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: "menu-title" }, model.title),
-      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
+      // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
+      h("section", { class: top.id === "pregame" ? "sheet pregame-sheet" : "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
     );
   }
@@ -2178,6 +3991,8 @@ export class App {
     }
     const model = this.screenModel() as ScreenModel;
     const rows = this.rowsGroup("Main menu", model.rows);
+    // On a phone the notes sit under the labels, so Continue's mini bug wraps under its row's label.
+    if (this.phone()) rows.classList.add("notes-under");
     // With a save, Continue keeps room for its two-line note from the start, so the band's height
     // and the field's width don't change when the note lands (booth spec Decisions 12 and 15).
     if (this.hasSave && this.storage && !this.checking) rows.querySelector<HTMLElement>('button[data-key="2"]')?.classList.add("bug-slot");
@@ -2192,13 +4007,39 @@ export class App {
    */
   private fitMenuField(frame: HTMLElement): void {
     this.menuFieldWidth = null;
+    this.menuFieldHeight = null;
     const band = frame.querySelector<HTMLElement>(".menu-band");
     if (!this.splashScreen() || band === null) return;
+    if (this.phone()) fitWordmark(frame);
+    if (this.stacked()) return this.fitPhoneMenu(frame);
     this.bandHeight = Math.ceil(band.getBoundingClientRect().height);
     const lay = this.menuLayoutNow();
     frame.classList.toggle("no-art", lay.fieldWidth === null);
     if (lay.fieldWidth === null) frame.querySelector<HTMLElement>(".menu-art-col")?.remove();
     else this.menuFieldWidth = lay.fieldWidth;
+  }
+
+  /**
+   * The upright phone's main menu (phone layout spec, Every screen, Main menu; DESIGN.md Main menu,
+   * stacked): the field takes the room between the brand and the rows (styles.css: flex), full bleed, and
+   * shows only when that is at least 30 yards at the stacked scale, under 150% text, with Canvas 2D.
+   * Without it the rows still sit at the bottom.
+   */
+  private fitPhoneMenu(frame: HTMLElement): void {
+    const col = frame.querySelector<HTMLElement>(".menu-art-col");
+    const geo = this.phoneGeo;
+    if (col === null || geo === null) {
+      frame.classList.add("no-art");
+      return;
+    }
+    const f = phoneMenuField({ width: geo.width, room: col.clientHeight, insetLeft: geo.insets.left, insetRight: geo.insets.right, textSize: this.settings.textSize, canvas2d: this.canvas2d });
+    frame.classList.toggle("no-art", !f.show);
+    if (!f.show) {
+      col.remove();
+      return;
+    }
+    this.menuFieldWidth = geo.width;
+    this.menuFieldHeight = col.clientHeight;
   }
 
   /**
@@ -2219,7 +4060,11 @@ export class App {
     const peek = settled && this.hasSave ? (this.peek ?? null) : null;
     const scene = menuScene(peek);
     const human: Team = peek?.human ?? "away";
-    const key = JSON.stringify([width, this.settings.textSize, settled, window.devicePixelRatio, still, still || !settled ? [scene, human] : null]);
+    // Upright phone: the field in game framing, as tall as fitPhoneMenu measured (phone layout spec, Main menu).
+    const height = this.menuFieldHeight;
+    const f = t?.field;
+    const portrait: PortraitFrame | null = height === null || this.phoneGeo === null ? null : { height, insetLeft: this.phoneGeo.insets.left, insetRight: this.phoneGeo.insets.right, losFromTop: f?.losFromTop ?? 0.7, panEdge: f?.panEdgeYards ?? 5, crossfadeMs: t?.timing.crossfadeMs ?? 0 };
+    const key = JSON.stringify([width, height, this.settings.textSize, settled, window.devicePixelRatio, still, still || !settled ? [scene, human] : null]);
     if (key === this.menuArtKey && (this.splashLoop.running || still || !settled)) {
       // A running loop takes the teams at its next boundary, never mid-play (Decision 12).
       if (this.splashLoop.running) this.splashLoop.setScene(scene, human);
@@ -2227,15 +4072,59 @@ export class App {
     }
     this.menuArtKey = key;
     const art = settled ? (call: SplashCall, s: number) => splashFrame(t, { offense: ui.personnel.offense[call.formation] ?? {}, defense: ui.personnel.packages[call.pkg] ?? {} }, s, call) : null;
-    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human);
+    this.splashLoop.run(c, width, t?.field ?? { markYards: 1.4, markMinPx: 14 }, art, still, scene, human, portrait);
+  }
+
+  /** The status line's text: working, the status (else the highlighted off row's reason), the storage warning. */
+  private statusText(): string {
+    return this.statusParts()
+      .map((p) => p.text)
+      .join(" ");
+  }
+
+  /**
+   * The status line's parts, in priority order (Chunk 3 rulings, R13 and R14): "Working..." while the
+   * sim's reply is late; the status the last press set, else the highlighted off row's reason; the
+   * storage warning. Desktop and the role=status line show them joined; a phone draws one at a time.
+   */
+  private statusParts(): { readonly kind: "working" | "press" | "warning"; readonly text: string }[] {
+    // In menu mode the storage line shows once, in the main menu's body (main menu spec decision 11).
+    const warning = uiMode(this.game) === "menu" ? "" : (this.storageWarning ?? "");
+    // Stacked, an off tile's reason is on the tile (R3): by touch the status never repeats it (no
+    // finger down there is no highlighted row; a held tile's note is its description), and nor does
+    // any held tile.
+    const held = (this.heldKey ?? "") !== "";
+    const reason = this.phone() && (this.inputMode === "touch" || held) ? "" : this.offReason();
+    const parts = [
+      { kind: "working" as const, text: this.working ? "Working..." : "" },
+      { kind: "press" as const, text: this.status === "" ? reason : this.status },
+      { kind: "warning" as const, text: warning },
+    ];
+    return parts.filter((p) => p.text !== "");
+  }
+
+  /**
+   * Writes the status into its line. On a phone each part is its own span, so the role=status line
+   * keeps the whole joined text for screen readers while renderNoteLine draws one part (R14).
+   */
+  private writeStatus(el: HTMLElement): void {
+    if (!this.phone()) {
+      el.textContent = this.statusText();
+      return;
+    }
+    const nodes: Node[] = [];
+    for (const p of this.statusParts()) {
+      if (nodes.length > 0) nodes.push(document.createTextNode(" "));
+      nodes.push(h("span", { class: "part", "data-part": p.kind }, p.text));
+    }
+    el.replaceChildren(...nodes);
   }
 
   private renderStatus(): void {
     const box = this.container();
     const el = box.querySelector<HTMLElement>(".status");
-    // In menu mode the storage line shows once, in the main menu's body (main menu spec decision 11).
-    const warning = uiMode(this.game) === "menu" ? "" : (this.storageWarning ?? "");
-    if (el !== null) el.textContent = [this.working ? "Working..." : "", this.status === "" ? this.offReason() : this.status, warning].filter((x) => x !== "").join(" ");
+    if (el !== null) this.writeStatus(el);
+    if (this.phone()) this.renderNoteLine(box);
     // Settings: what the highlighted row changes (decision 7).
     const desc = box.querySelector<HTMLElement>(".setting-desc");
     if (desc !== null) desc.textContent = SETTINGS_DESCRIPTION[this.screenModel()?.rows[this.highlight]?.action ?? ""] ?? "";
@@ -2294,7 +4183,10 @@ export class App {
     const still = this.reducedMotion();
     // During the play the rail holds Space, S and M when it fits; otherwise they show here.
     const railShown = playStage(this.layoutNow, this.settings.textSize / 100).rail !== null;
-    const keys = this.animating
+    // Stacked: no key hints in the band; the strip's Menu button and the play bar do their work.
+    const keys = this.phone()
+      ? h("span", { class: "bar-keys" })
+      : this.animating
       ? h("span", { class: "bar-keys" }, ...(railShown ? [] : this.playKeys()))
       : this.top()?.id === "game"
         ? h("span", { class: "bar-keys" }, keyHint("Esc", "Menu"))
@@ -2316,6 +4208,10 @@ export class App {
       const pips = h("span", { class: "pips", "aria-label": `${left} timeouts left` });
       for (let i = 0; i < perHalf; i++) pips.append(h("span", { class: i < left ? "pip on" : "pip", "aria-hidden": "true" }));
       el.append(h("span", { class: "name" }, g.matchup[t].nickname), h("span", { class: "plate-sub" }, pips, t === g.human ? h("span", { class: "you" }, "You") : null));
+      // On a phone the name also holds the team's code: fit step 11 shows it in the nickname's place,
+      // and the nickname stays for screen readers (Decision 14).
+      const code = this.phone() ? g.matchup[t].code : undefined;
+      if (code !== undefined) el.querySelector(".name")?.replaceChildren(h("span", { class: "nick" }, g.matchup[t].nickname), h("span", { class: "code", "aria-hidden": "true" }, code));
       return el;
     };
     const scoreBox = (t: Team): HTMLElement => {
@@ -2431,11 +4327,14 @@ export class App {
    */
   private fitTopBar(): void {
     const bar = this.root.topBar;
-    bar.classList.remove(...TOP_BAR_FIT_STEPS);
+    bar.classList.remove(...TOP_BAR_FIT_STEPS, ...PHONE_BAR_FIT_STEPS);
     fitBar(
       () => bar.scrollWidth > bar.clientWidth,
       (c) => bar.classList.add(c),
+      this.phone() ? PHONE_BAR_FIT_STEPS : [],
     );
+    // The phone line score names the teams as the bug does (gap ruling 3).
+    (document as Partial<Document>).documentElement?.classList.toggle("bug-codes", this.phone() && bar.classList.contains("fit-11"));
   }
 
   /**
@@ -2444,6 +4343,9 @@ export class App {
    * DESIGN.md Broadcast build review 5). Rebuilt only when its text or phase changes.
    */
   private renderRail(): void {
+    if (this.phone()) return this.renderPhoneRail();
+    // Off the phone play screen: the next phone play's chrome fades in from its own first frame (R11).
+    this.phoneRailAt = null;
     const el = this.root.rail;
     const stage = playStage(this.layoutNow, this.settings.textSize / 100).rail;
     const r = this.railPlay;
@@ -2472,9 +4374,14 @@ export class App {
     el.replaceChildren(...parts, keys);
   }
 
-  private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string; swatches?: ScreenRow["swatches"] }, i: number, onClick: () => void): HTMLElement {
+  /**
+   * `tile`: a phone call tile (chunk 2 build rulings, R3), the play card tile's two parts: the label,
+   * then a bottom line with the personnel line or the off reason, in words without brackets.
+   */
+  private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; option?: string; swatches?: ScreenRow["swatches"] }, i: number, onClick: () => void, tile = false): HTMLElement {
     const keyText = r.key === "Esc" ? "Esc" : r.key === "Space" ? "Space" : r.key === "Left" ? "←" : r.key === "Right" ? "→" : r.key;
     const bug = r.note !== undefined && r.swatches !== undefined;
+    const sub = !tile ? null : !r.on ? h("span", { class: "tile-sub reason" }, r.reason ?? "not now") : r.note !== undefined && !bug ? h("span", { class: "tile-sub personnel" }, r.note) : null;
     const b = h(
       "button",
       // U5: Earlier call's accessible name carries its key ("5, Earlier call: Under center, Inside run").
@@ -2482,9 +4389,11 @@ export class App {
       { class: `row${r.on ? "" : " off"}${i === this.highlight ? " hl" : ""}`, type: "button", "data-i": String(i), "data-key": r.key, "aria-disabled": r.on ? undefined : "true", "aria-label": r.option === EARLIER_CALL ? `${r.key}, ${r.label}${r.on ? "" : ` (${r.reason ?? "not now"})`}` : bug ? `${r.label}, ${r.note ?? ""}` : undefined },
       h("span", { class: "key" }, keyText),
       h("span", { class: "label" }, r.label),
-      r.note === undefined ? null : r.swatches === undefined ? h("span", { class: "note" }, `(${r.note})`) : bugNote(r.note, r.swatches),
-      r.on ? null : h("span", { class: "reason" }, `(${r.reason ?? "not now"})`),
+      ...(sub !== null
+        ? [sub]
+        : [r.note === undefined ? null : r.swatches === undefined ? h("span", { class: "note" }, `(${r.note})`) : bugNote(r.note, r.swatches), r.on ? null : h("span", { class: "reason" }, `(${r.reason ?? "not now"})`)]),
     );
+    if (sub !== null) b.classList.add("two-part");
     const pr = this.pressed;
     if (pr !== null && r.on && pr.key === r.key && pr.screen === this.clickScreen()) {
       const elapsed = performance.now() - pr.at;
@@ -2503,10 +4412,12 @@ export class App {
     // cursor gets mouseenter too, and that must not pull the highlight off Continue (decision 4).
     // Elsewhere mouseenter hovers, except after a key until the pointer really moves
     // (keyedSinceMove): the reveal scroll slides rows under a resting cursor.
+    // Hover is a mouse's only (phone layout spec, Decision 6): a tap's mouseenter moves nothing.
     b.addEventListener("mouseenter", () => {
-      if (this.top()?.id !== "title" && !this.keyedSinceMove) hover();
+      if (this.top()?.id !== "title" && !this.keyedSinceMove && hoverAllowed(this.inputMode, this.lastPointer)) hover();
     });
     b.addEventListener("pointermove", (e) => {
+      if (!hoverAllowed(this.inputMode, e.pointerType)) return;
       if (!this.pointerMoved(e)) return;
       this.keyedSinceMove = false;
       if (this.top()?.id !== "title") {
@@ -2570,6 +4481,9 @@ export class App {
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows.
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
+    // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
+    // scroll to, and the content (Controls' touch table, say) comes first.
+    if (this.phone() && this.inputMode === "touch" && uiMode(this.game) === "menu") return;
     const el = roster !== null ? box.querySelector<HTMLElement>(".roster .sel") : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
     const port = box.getBoundingClientRect();
@@ -2605,6 +4519,11 @@ export class App {
     for (const group of this.container().querySelectorAll<HTMLElement>(".rows")) {
       const hl = group.querySelector<HTMLElement>(":scope > .row-hl");
       if (hl === null) continue;
+      // The box score's tab strip (phone) wraps across: its rows paint their own selection, no travel.
+      if (group.classList.contains("tab-strip")) {
+        group.classList.remove("travel");
+        continue;
+      }
       const row = group.querySelector<HTMLElement>(":scope > .row.hl");
       if (row === null || row.offsetHeight === 0) {
         group.classList.remove("travel");
@@ -2661,10 +4580,10 @@ export class App {
    * A menu's rows, with its travelling highlight (placeHighlights). `menu`: the game menu these rows
    * show, so a pick or Back that just opened it plays the menu change entrance.
    */
-  private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"] }[], menu: MenuState | null = null): HTMLElement {
+  private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"] }[], menu: MenuState | null = null, tiles = false): HTMLElement {
     const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     list.forEach((r, i) => {
-      const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)));
+      const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)), tiles);
       b.style.setProperty("--row-i", String(i));
       group.append(b);
     });
@@ -2675,6 +4594,22 @@ export class App {
       else this.menuEnter = null;
     }
     return group;
+  }
+
+  /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
+  private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
+    const rows = this.rowsGroup(model.title, model.rows);
+    if (this.phone() && top.id === "settings") rows.classList.add("notes-under");
+    // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
+    if (this.phone() && top.id === "box") {
+      rows.classList.add("tab-strip");
+      const buttons = rows.querySelectorAll<HTMLElement>(".row");
+      model.rows.forEach((r, i) => {
+        if (r.action === "back") buttons[i]?.classList.add("back-row");
+        if (r.note === "shown") buttons[i]?.classList.add("shown-tab");
+      });
+    }
+    return rows;
   }
 
   private panelContent(): HTMLElement[] {
@@ -2697,17 +4632,24 @@ export class App {
     // game these screens (pause, settings, halftime, end, box score, log) take the calling screen's
     // placement (.panel.screen, transparent), so the section is the sheet, with its padding. Only a
     // panel placed as an overlay is itself the surface (.panel:not(.screen) > .sheet adds none).
-    return [
-      h("h1", {}, ot ? `${model.title}, OT` : model.title),
-      h("section", { class: "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), this.rowsGroup(model.title, model.rows), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
-      this.footer(false),
-    ];
+    const title = h("h1", {}, ot ? `${model.title}, OT` : model.title);
+    const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
+    // Short, the Last play sheet (Chunk 3 rulings, R9): the content scrolls on the left, the rows sit
+    // on the right in the side column's place, pinned at the bottom; one sheet (placeOverlays).
+    if (this.shortSplit())
+      return [
+        h("div", { class: "split-content" }, title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), ...this.afterRows(top), h("p", { class: "status", role: "status" }))),
+        h("div", { class: "split-rows" }, this.screenRows(top, model)),
+        this.footer(false),
+      ];
+    return [title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
   }
 
   private gamePanel(): HTMLElement[] {
     const g = this.game;
     if (g === null || this.ui === null) return [];
     const s = this.hudState(g);
+    if (this.phone()) return this.phoneGamePanel(g, s);
     // U1: in state 2 the Last play card goes compact so the board takes the height it frees.
     const compact = this.compactCard(g);
     const playText = this.lastPlayCard(g, compact);
@@ -2869,6 +4811,8 @@ export class App {
    * the text rows instead and the panel is built again (returns true: that render has done the rest).
    */
   private fitCallCard(): boolean {
+    // Stacked: the docked sheet has its own fit (fitPhone); text over 125% scrolls the sheet.
+    if (this.phone()) return false;
     const panel = this.root.panel;
     const menu = panel.querySelector<HTMLElement>(".ov-menu");
     const foot = panel.querySelector<HTMLElement>(".panel-foot");
@@ -2912,7 +4856,7 @@ export class App {
     // The last play's frame (at rest on the whistle or scrubbed) follows the ball as the live play did,
     // at the board's own visible length (scrub spec decision 4, PS7); previews and lineups keep boardCamera.
     const rec = this.animator.replayRecord?.() ?? null;
-    const cam = rec !== null && f.tl === rec.tl ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards) : undefined;
+    const cam = rec !== null && f.tl === rec.tl ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards, { ms: DUR.snap, reduced: this.reducedMotion() }) : undefined;
     const view = boardViewOf(lay, f, g.framePossession === null || g.framePossession === g.human ? "O" : "X", t, cam);
     this.boardView = view;
     drawField(c, view, f.scene, this.settings.textSize / 100);
@@ -2928,7 +4872,9 @@ export class App {
 
   /** The record the bar scrubs when every PS2 condition but the board's height holds (the calling screen's first screen); else null. */
   private scrubRecord(g: GameView | null): Timeline | null {
-    if (g === null || g.menu === null || g.request === null || this.animating || this.autoAdvancing || this.top()?.id !== "game" || this.callingState2(g)) return null;
+    // Desktop only: on phones (stacked, short) replay is its own mode (phone layout spec, Replay mode, chunk 4).
+    if (this.layoutModeNow === "stacked" || this.layoutModeNow === "short") return null;
+    if (g === null ||g.menu === null || g.request === null || this.animating || this.autoAdvancing || this.top()?.id !== "game" || this.callingState2(g)) return null;
     const rec = this.animator?.replayRecord?.() ?? null;
     return rec !== null && rec.tl.total > rec.tl.setAt ? rec.tl : null;
   }
@@ -3020,6 +4966,8 @@ export class App {
     for (const k of this.root.panel.querySelectorAll<HTMLElement>(".scrub-key")) k.remove();
     this.scrubOn = false;
     this.endDrag();
+    // Phone replay mode owns the scrub (this bar is desktop's): only its own Done ends it.
+    if (this.replay != null) return;
     if ((this.animator?.scrubState?.() ?? null) === null) return;
     if (this.top()?.id !== "game") this.animator.pauseReplay();
     else this.animator.endScrub();
@@ -3178,6 +5126,8 @@ export class App {
 
   /** Hovering a mark on the board opens his player card, as on the field; huddle marks are skipped. */
   private onBoardHover(e: MouseEvent): void {
+    // A tap's compatibility mousemove is not a hover (Decision 6).
+    if (!hoverAllowed(this.inputMode, this.lastPointer)) return;
     const v = this.boardView;
     const f = this.animator.shown();
     if (v === null || f === null) return;
@@ -3211,7 +5161,8 @@ export class App {
     const menu = this.root.panel.querySelector<HTMLElement>(".ov-menu");
     const open = this.markCard !== null && !this.animating && this.stack[0]?.id === "game" && this.top()?.id === "game";
     if (menu !== null) menu.inert = open;
-    if (!open || menu === null || this.root.panel.hidden) return;
+    // Stacked: placeOverlays places the card by its mark (Decision 10).
+    if (!open || menu === null || this.root.panel.hidden || this.phone()) return;
     const foot = this.root.panel.querySelector<HTMLElement>(".panel-foot");
     const pr = this.root.panel.getBoundingClientRect();
     const legendTop = foot === null ? pr.bottom : pr.bottom - foot.getBoundingClientRect().height;
@@ -3355,6 +5306,31 @@ export class App {
     return wrap;
   }
 
+  /**
+   * hud.lineScore, phone form (gap ruling 3): one row per team, no heading row: the 12 px swatch, the
+   * name as the bug shows it (the nickname, or the code from fit step 11), the quarters, the total.
+   */
+  private phoneLineScore(g: GameView, now: number, still: boolean): HTMLElement {
+    const regulation = this.ui?.rules.game.regulationPeriods ?? 4;
+    const box = lineScore(g.events, regulation);
+    const sw = this.swatches(g.matchup);
+    const row = (t: Team): HTMLElement => {
+      const code = g.matchup[t].code;
+      const name = code === undefined ? h("span", {}, g.matchup[t].nickname) : h("span", {}, h("span", { class: "nick" }, g.matchup[t].nickname), h("span", { class: "code", "aria-hidden": "true" }, code));
+      return h(
+        "tr",
+        {},
+        h("th", { scope: "row" }, swatch(sw[t]), " ", name),
+        ...box[t].map((n, i) => h("td", { class: "ls-q" }, i < (g.periodEnd ?? 0) ? String(n) : "")),
+        h("td", { class: "ls-total" }, String(g.state?.score[t] ?? 0)),
+      );
+    };
+    const wrap = h("div", { class: "line-score-wrap" }, h("table", { class: "line-score phone-ls", "aria-label": "Score by quarter" }, row("away"), row("home")));
+    const f = still ? null : this.flights.get("lineScore", DUR.wipe, now);
+    if (f !== null) resume(wrap, "wipe-in", f.elapsed);
+    return wrap;
+  }
+
   /** The tracker takes the rest of the plate's width, at least 280 px; under that it hides and the plate keeps down and spot. */
   private fitTracker(): void {
     const w = this.root.panel.querySelector<HTMLElement>(".tracker-wrap");
@@ -3395,9 +5371,13 @@ export class App {
       case "box":
         return this.boxBody(top.tab);
       case "details":
-        return this.detailsBody();
-      case "controls":
+        return this.phone() ? this.lastPlaySheetBody() : this.detailsBody();
+      case "controls": {
+        // In touch mode on a phone the touch table comes first, then the keys (Every screen, Controls).
+        const touch = this.phone() && this.inputMode === "touch";
+        this.controlsTouch = touch;
         return [
+          ...(touch ? [h("h3", {}, "Touch"), h("table", { class: "keys touch-keys" }, ...TOUCH_CONTROLS.map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))), h("h3", {}, "Keys")] : []),
           h(
             "table",
             { class: "keys" },
@@ -3416,6 +5396,7 @@ export class App {
             ].map(([k, v]) => h("tr", {}, h("th", { class: "mono" }, k as string), h("td", {}, v as string))),
           ),
         ];
+      }
       case "saveError":
         return [h("p", {}, top.reason === "older" ? "This save is from an older version and can't be resumed." : "This save is damaged and can't be resumed.")];
       case "simError":
@@ -3501,7 +5482,7 @@ export class App {
     if (this.box !== null) {
       const b = this.box.box;
       const stat = (name: string, f: (x: TeamBox) => string): HTMLElement => h("tr", {}, h("th", {}, name), h("td", { class: "mono" }, f(b.away)), h("td", { class: "mono" }, f(b.home)));
-      out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, t.away.nickname), h("th", {}, t.home.nickname)), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
+      out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, ...this.teamWord(t.away)), h("th", {}, ...this.teamWord(t.home))), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
     } else out.push(h("p", { class: "soft" }, "Loading the box score..."));
     out.push(this.topPlayers(3));
     out.push(h("p", {}, receiver === g.human ? "You receive the second-half kickoff." : `The ${t[receiver].nickname} receive the second-half kickoff.`));
@@ -3554,20 +5535,21 @@ export class App {
       "table",
       { class: "box" },
       h("tr", {}, h("th", {}, ""), ...Array.from({ length: box.periods }, (_, i) => h("th", {}, periodText(i + 1, reg))), h("th", {}, "Final")),
-      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side]), ` ${t[side].nickname}`), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
+      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side]), " ", ...this.teamWord(t[side])), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
     );
     const out: HTMLElement[] = [teams, byQ];
     if (!g.events.some((e) => e.t === "play")) return [...out, h("p", { class: "soft" }, "No plays yet.")];
     const dash = (v: number | undefined): string => (v === undefined ? "-" : String(v));
-    const table = (head: readonly string[], rows: readonly (readonly string[])[]): HTMLElement =>
-      rows.length === 0 ? h("p", { class: "soft" }, "No player stats yet.") : h("table", { class: "box" }, h("tr", {}, ...head.map((c) => h("th", {}, c))), ...rows.map((r) => h("tr", {}, ...r.map((c, i) => h(i === 0 ? "th" : "td", { class: i === 0 ? "" : "mono" }, c)))));
+    // `drop`: the columns a phone drops first when the table is too wide, in order (denseTable.ts).
+    const table = (head: readonly (string | readonly (HTMLElement | string)[])[], rows: readonly (readonly string[])[], drop = ""): HTMLElement =>
+      rows.length === 0 ? h("p", { class: "soft" }, "No player stats yet.") : h("table", { class: "box", ...(drop === "" ? {} : { "data-drop": drop }) }, h("tr", {}, ...head.map((c) => h("th", {}, ...(typeof c === "string" ? [c] : c)))), ...rows.map((r) => h("tr", {}, ...r.map((c, i) => h(i === 0 ? "th" : "td", { class: i === 0 ? "" : "mono" }, c)))));
     const who = (l: PlayerLine): string => `${this.nameOf(l.id)} (${t[l.team].nickname})`;
     switch (tab) {
       case "Team": {
         const stat = (name: string, f: (x: TeamBox) => string): readonly string[] => [name, f(box.away), f(box.home)];
         out.push(
           table(
-            ["", t.away.nickname, t.home.nickname],
+            ["", this.teamWord(t.away), this.teamWord(t.home)],
             [
               stat("First downs", (x) => String(x.firstDowns)),
               stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)),
@@ -3587,16 +5569,16 @@ export class App {
         break;
       }
       case "Offense players":
-        out.push(h("h3", {}, "Passing"), table(["Player", "C/A", "Yds", "TD", "INT", "Sk"], players.filter((l) => l.passing !== undefined).map((l) => [who(l), `${l.passing?.completions}/${l.passing?.attempts}`, dash(l.passing?.yards), dash(l.passing?.touchdowns), dash(l.passing?.interceptions), dash(l.passing?.sacked)])));
-        out.push(h("h3", {}, "Rushing"), table(["Player", "Att", "Yds", "TD", "Long"], players.filter((l) => l.rushing !== undefined).map((l) => [who(l), dash(l.rushing?.attempts), dash(l.rushing?.yards), dash(l.rushing?.touchdowns), dash(l.rushing?.long)])));
-        out.push(h("h3", {}, "Receiving"), table(["Player", "Tgt", "Rec", "Yds", "TD", "Long"], players.filter((l) => l.receiving !== undefined).map((l) => [who(l), dash(l.receiving?.targets), dash(l.receiving?.catches), dash(l.receiving?.yards), dash(l.receiving?.touchdowns), dash(l.receiving?.long)])));
+        out.push(h("h3", {}, "Passing"), table(["Player", "C/A", "Yds", "TD", "INT", "Sk"], players.filter((l) => l.passing !== undefined).map((l) => [who(l), `${l.passing?.completions}/${l.passing?.attempts}`, dash(l.passing?.yards), dash(l.passing?.touchdowns), dash(l.passing?.interceptions), dash(l.passing?.sacked)]), "5"));
+        out.push(h("h3", {}, "Rushing"), table(["Player", "Att", "Yds", "TD", "Long"], players.filter((l) => l.rushing !== undefined).map((l) => [who(l), dash(l.rushing?.attempts), dash(l.rushing?.yards), dash(l.rushing?.touchdowns), dash(l.rushing?.long)]), "4"));
+        out.push(h("h3", {}, "Receiving"), table(["Player", "Tgt", "Rec", "Yds", "TD", "Long"], players.filter((l) => l.receiving !== undefined).map((l) => [who(l), dash(l.receiving?.targets), dash(l.receiving?.catches), dash(l.receiving?.yards), dash(l.receiving?.touchdowns), dash(l.receiving?.long)]), "5,1"));
         break;
       case "Defense players":
-        out.push(table(["Player", "Tkl", "Sk", "INT", "FF", "FR"], players.filter((l) => l.defense !== undefined).map((l) => [who(l), dash(l.defense?.tackles), dash(l.defense?.sacks), dash(l.defense?.interceptions), dash(l.defense?.forcedFumbles), dash(l.defense?.recoveries)])));
+        out.push(table(["Player", "Tkl", "Sk", "INT", "FF", "FR"], players.filter((l) => l.defense !== undefined).map((l) => [who(l), dash(l.defense?.tackles), dash(l.defense?.sacks), dash(l.defense?.interceptions), dash(l.defense?.forcedFumbles), dash(l.defense?.recoveries)]), "5,4"));
         break;
       case "Kicking":
-        out.push(h("h3", {}, "Kicking"), table(["Player", "FG", "Long", "XP"], players.filter((l) => l.kicking !== undefined).map((l) => [who(l), `${l.kicking?.fieldGoalsMade}/${l.kicking?.fieldGoalAttempts}`, dash(l.kicking?.long), `${l.kicking?.extraPointsMade}/${l.kicking?.extraPointAttempts}`])));
-        out.push(h("h3", {}, "Punting"), table(["Player", "Punts", "Yds", "Avg"], players.filter((l) => l.punting !== undefined).map((l) => [who(l), dash(l.punting?.punts), dash(l.punting?.yards), l.punting === undefined ? "-" : l.punting.average.toFixed(1)])));
+        out.push(h("h3", {}, "Kicking"), table(["Player", "FG", "Long", "XP"], players.filter((l) => l.kicking !== undefined).map((l) => [who(l), `${l.kicking?.fieldGoalsMade}/${l.kicking?.fieldGoalAttempts}`, dash(l.kicking?.long), `${l.kicking?.extraPointsMade}/${l.kicking?.extraPointAttempts}`]), "2"));
+        out.push(h("h3", {}, "Punting"), table(["Player", "Punts", "Yds", "Avg"], players.filter((l) => l.punting !== undefined).map((l) => [who(l), dash(l.punting?.punts), dash(l.punting?.yards), l.punting === undefined ? "-" : l.punting.average.toFixed(1)]), "2"));
         break;
       case "Game log":
         out.push(...this.gameLogBody(g));
@@ -3695,6 +5677,8 @@ export class App {
 
 /** PS17: the status line when Replay is pressed under reduced motion. */
 const REPLAY_OFF = "Replay is off with reduced motion. Step with , and .";
+/** PS17 in phone replay mode by touch: the reason alone (the keys mean nothing without a keyboard; the step buttons are on screen). */
+const REPLAY_OFF_TOUCH = "Replay is off with reduced motion.";
 
 /** Side glyph sizes (DESIGN.md Marks, hud.sideGlyph): 24 px in the situation line, 14 px in the calls line and the rail. */
 const SIDE_GLYPH = { situation: 24, calls: 14 } as const;
