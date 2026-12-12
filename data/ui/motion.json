@@ -55,7 +55,7 @@
     "smoothMs": 100,
     "lateralAccel": 14,
     "anchorBlendMs": 200,
-    "line": { "pushYards": 0.2, "shuffleYards": 0.25, "periodMinMs": 550, "periodMaxMs": 950, "rampMs": 150, "release": { "farYards": 12, "afterReadMs": 2500, "easeMs": 400, "jogShare": 0.5 } },
+    "line": { "pushYards": 0.2, "shuffleYards": 0.25, "periodMinMs": 550, "periodMaxMs": 950, "rampMs": 150, "release": { "farYards": 12, "afterReadMs": 2500, "easeMs": 400, "jogShare": 0.45 } },
     "idle": { "swayYards": 0.2, "minYps": 0.5, "periodMinMs": 900, "periodMaxMs": 1500, "rampMs": 250 },
     "flightRingYards": 1.0,
     "kickRush": { "releaseMs": 80, "paceShare": 0.08 },

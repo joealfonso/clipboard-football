@@ -1672,23 +1672,40 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const e = endPt(px0);
         const depth = d.airYards ?? templates.passDepth[unit.leaf] ?? 10;
         // F4 (PF-C14; Open 1: the engine gives the pass's third, its air yards, the interceptor and the dead
-        // spot, the drawing chooses where in the third and when): the pick is drawn at the point of the
-        // engine's third (anywhere when the engine names none) nearest the interceptor's set spot (inside the
-        // sideline margin), and the ball is in
-        // the air at least as long as he needs from there at his own top with half his speed-up, within
-        // flight.maxMs. Read from the set and the result only, so nothing before the throw depends on it.
+        // spot, the drawing chooses where in the third and when): where the interceptor can't reach the third's
+        // own spot in the ball's flight from his set spot (at his own top with half his speed-up), the pick is
+        // drawn nearer him, toward his set spot inside the engine's third (anywhere when it names none, inside
+        // the sideline margin), only as far as that flight needs; where even his set spot's side of the third
+        // is too far, the ball stays in the air as long as he needs, within flight.maxMs. Read from the set and
+        // the result only, and the throw is timed as before, so nothing before it moves.
         const icp0 = parts.interceptor;
         const s0 = known(icp0) && pfOn("F4") ? (startOf.get(icp0) as Pt) : undefined;
-        const third = d.passLocation === "left" ? 0 : d.passLocation === "middle" ? 1 : d.passLocation === "right" ? 2 : -1;
-        const lo = Math.max(M.sidelineMarginYards, third < 0 ? 0 : (third * FIELD_WIDTH) / 3);
-        const hi = Math.min(FIELD_WIDTH - M.sidelineMarginYards, third < 0 ? FIELD_WIDTH : ((third + 1) * FIELD_WIDTH) / 3);
-        const c: Pt = { x: s0 !== undefined ? Math.max(lo, Math.min(hi, s0.x)) : px0, y: Math.max(los + depth, e.y) };
-        // The throw is timed as before, for the target at the third's own spot, so nothing before it moves.
-        const throwT = throwFor(parts.target, { x: px0, y: c.y });
+        const cy = Math.max(los + depth, e.y);
+        // The throw is timed as before, for the target at the third's own spot.
+        const throwT = throwFor(parts.target, { x: px0, y: cy });
         const rel = release(throwT);
         const from = rel.from;
-        const need = s0 === undefined ? 0 : (dist(s0, c) / speedOf(icp0)) * 1000 + accOf(icp0) / 2;
-        const catchT = throwT + Math.max(rel.fly(c), Math.min(M.flight.maxMs, need));
+        const fly0 = rel.fly({ x: px0, y: cy });
+        const needAt = (x: number): number => (s0 === undefined ? 0 : (dist(s0, { x, y: cy }) / speedOf(icp0)) * 1000 + accOf(icp0) / 2);
+        let cx = px0;
+        if (s0 !== undefined && needAt(px0) > fly0) {
+          const third = d.passLocation === "left" ? 0 : d.passLocation === "middle" ? 1 : d.passLocation === "right" ? 2 : -1;
+          const lo = Math.max(M.sidelineMarginYards, third < 0 ? 0 : (third * FIELD_WIDTH) / 3);
+          const hi = Math.min(FIELD_WIDTH - M.sidelineMarginYards, third < 0 ? FIELD_WIDTH : ((third + 1) * FIELD_WIDTH) / 3);
+          const far = Math.max(lo, Math.min(hi, s0.x));
+          // The point nearest the third's own spot, on the way toward him, that he reaches in that flight (bisection).
+          let a = 0;
+          let b = 1;
+          if (needAt(far) <= fly0)
+            for (let i = 0; i < 30; i++) {
+              const u = (a + b) / 2;
+              if (needAt(px0 + (far - px0) * u) > fly0) a = u;
+              else b = u;
+            }
+          cx = px0 + (far - px0) * b;
+        }
+        const c: Pt = { x: cx, y: cy };
+        const catchT = throwT + Math.max(rel.fly(c), Math.min(M.flight.maxMs, needAt(cx)));
         if (qb !== undefined) leg(qb, { pts: [rel.qbFrom, through(rel.qbFrom, throwT, 2)], t0: rel.t0, t1: catchT + 500, restStart: false, restEnd: true });
         if (throwT > drop) plan.ball.push({ kind: "hold", id: qb ?? "", t0: drop, t1: throwT });
         plan.ball.push({ kind: "move", pts: [from, c], t0: throwT, t1: catchT, apex: apex(c), endScale: 1 });
@@ -3275,7 +3292,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           // F3: from the line's release an unnamed lineman jogs toward the play; the ring below eases him clear.
           // His ring's eased push never pulls a key back across the release (a lock), so his keys before it are
           // the fight's on every build, the extension's off build included (TM-C25).
-          const jogged = named.has(s.id) ? ks : lineJog(ks, s.id, side);
+          // A DL already released into pursuit keeps it (TM6b eases him after the old whistle).
+          const jogged = named.has(s.id) || (pos === "DL" && rel < lineCutEnd - 3 * step) ? ks : lineJog(ks, s.id, side);
           if (jogged !== ks && ease !== undefined) ease = { ...ease, locks: [...(ease.locks ?? []), lineEnd] };
           ks = jogged;
           const free = atThrow(ks);
