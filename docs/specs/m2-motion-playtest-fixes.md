@@ -27,17 +27,17 @@ New keys, designed starting values, tuned in the audit, none fitted. Balance sta
 | Key | Value | Meaning |
 |---|---|---|
 | `pursuit.fan.minYards`, `maxYards` | 1.0, 4.0 | Each pursuer's own offset off the carrier's track, stratified within side and position by id hash (as NM4), sign alternating by rank |
-| `pursuit.fan.widenYards` | 8 | Offset grows from 0 at the ring to full once he is this far behind |
-| `pursuit.apartYards` | 0.8 | Marks keep this far apart (separation rule, exemptions in F1) |
+| `pursuit.fan.widenYards` | 3 | A man far behind steers for his lane this far ahead of where he is (or as far as he is off it, if more). Engineer, 2026-12-12: the offset is whole at any distance, capped at how far he stood outside the ring when the chase began, since a lane that grew from 0 at the ring left pursuers stacked behind the carrier |
+| `pursuit.apartYards` | 0.8 | An escort keeps this far (plus `natural.idle.swayYards`) off the carrier's own track behind him. Engineer, 2026-12-12: no longer a separation between marks, since PR-C3 forbids one mark's keys from moving another's |
 | `pursuit.giveUp.gapYards` | 6 | A pursuer this far behind and not gaining begins to give up |
 | `pursuit.giveUp.afterMs` | 1200 | Not gaining for this long |
 | `pursuit.giveUp.easeMs` | 1500 | Time over which he eases to the jog |
-| `pursuit.giveUp.jogShare` | 0.55 | Jog speed, share of his own top |
+| `pursuit.giveUp.jogShare` | 0.45 | Jog speed, share of his own top (under N4's 0.5 x top cruise bar, as `natural.line.release.jogShare`) |
 | `pursuit.escort.sideYards` | 3.0 | Carrier's teammates hold this far to the side of his track |
 | `natural.line.release.farYards` | 12 | Fight ends when the carrier is this far past the line |
 | `natural.line.release.afterReadMs` | 2500 | Or this long after the read, whichever is first |
 | `natural.line.release.easeMs` | 400 | Push and shuffle ramp to 0 over this |
-| `natural.line.release.jogShare` | 0.5 | Jog toward the play, share of top |
+| `natural.line.release.jogShare` | 0.45 | Jog toward the play, share of top. Under N4's 0.5 x top cruise bar: at 0.5 the jog sat on the cruise wobble's threshold, so the settle's speed rose at the whistle (N6) |
 | `natural.weave.minRunYards` | 12 | Weave starts after the carrier has run this far straight |
 | `natural.weave.amplitudeYards` | [0.5, 1.0] | Per id hash |
 | `natural.weave.periodMinMs`, `periodMaxMs` | 1800, 2600 | Per id hash |
@@ -56,7 +56,7 @@ Each ships alone and is measured alone with the audit. Build order is F5, F6, F3
 
 F5. Kneel and spike: the center (OL3) steps 1.2 yd sideways in 100 ms after the snap (about 2.5 x top). Wanted: within 1.15 x top.
 
-F6. Ring push at the catch, non-OOB plays (PR 7's pre-clear covers OOB, unchanged). The ring is 0 in the air, so a lineman can stand inside 2.5 yd, and at the catch contract 3 pushes him out in one key (up to 20 x top). The saved patch was never found on disk, so this restates it from the DECISIONS entry "Open: the catch's ring push": spread the push forward after the catch at `catchGive.pace` x top, letting the ring give way for `catchGive.ms`, at most `catchGive.insideYards` inside it. The ring is whole again at catch + `catchGive.ms`. Unnamed diagram defenders only. Named men and the held-ball ring before the catch are unchanged. No-leak holds: nothing before the catch key moves.
+F6. Ring push at the catch, non-OOB plays (PR 7's pre-clear covers OOB, unchanged). The ring is 0 in the air, so a lineman can stand inside 2.5 yd, and at the catch contract 3 pushes him out in one key (up to 20 x top). The saved patch was never found on disk, so this restates it from the DECISIONS entry "Open: the catch's ring push": spread the push forward after the catch at `catchGive.pace` x top, letting the ring give way for `catchGive.ms`, at most `catchGive.insideYards` inside it. The ring is whole again at catch + `catchGive.ms`. Any defender drawn through the unnamed branch (for example a named DL fouler), as the code and packages/app/test/catch-give.ts have it. Named men and the held-ball ring before the catch are unchanged. No-leak holds: nothing before the catch key moves.
 
 ### M-B: F3 (line release)
 
