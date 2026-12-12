@@ -33,7 +33,7 @@ New keys, designed starting values, tuned in the audit, none fitted. Balance sta
 | `pursuit.separation.paceShare` | 0.35 | The sidestep moves at most this share of his own top (eased at `natural.lateralAccel`). Engineer, 2026-12-12 |
 | `pursuit.giveUp.gapYards` | 6 | A pursuer this far behind and not gaining begins to give up |
 | `pursuit.giveUp.afterMs` | 1200 | Not gaining for this long |
-| `pursuit.giveUp.easeMs` | 1500 | Time over which he eases to the jog |
+| `pursuit.giveUp.easeMs` | 600 | Time over which he eases to the jog. Engineer, 2026-12-12: 1500 left a long steady slow-down that N4 reads as a cruise plateau (Sample S 93 plays, bar 84); 600 gives 74 |
 | `pursuit.giveUp.jogShare` | 0.45 | Jog speed, share of his own top (under N4's 0.5 x top cruise bar, as `natural.line.release.jogShare`) |
 | `pursuit.escort.sideYards` | 3.0 | Carrier's teammates hold this far to the side of his track |
 | `natural.line.release.farYards` | 12 | Fight ends when the carrier is this far past the line |
