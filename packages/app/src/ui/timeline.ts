@@ -449,6 +449,14 @@ const TOP_SHARE = 1.15;
  */
 const LATERAL_BALL_YPS = 2;
 
+/**
+ * F4 (docs/specs/m2-motion-playtest-fixes.md): an interception's dead spot x moves where the tackler, run from his set
+ * spot at his top, would reach it more than this many seconds after the interceptor does. A designed shape constant,
+ * display only: that estimate leaves out the tackler's head start (his route before the pick), and at 1.6 s no
+ * interceptor stands 1.2 s waiting over the audit's 30 games while picks the tackler reaches in time keep their spot.
+ */
+const PICK_WAIT_S = 1.6;
+
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 /** The distance from p to the segment a-b. */
 const segDist = (p: Pt, a: Pt, b: Pt): number => {
@@ -504,6 +512,13 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
     const choices = drawCore(input, templates, ctx, [], { planOnly: true });
     if (Array.isArray(choices) && choices.length > 0) return drawReturn(input, templates, ctx, choices);
   }
+  const play0 = input.event.play;
+  if ("turnover" in play0 && play0.turnover === "interception" && (ctx as DrawCtx).pickFrom === undefined) {
+    // F4: the interceptor's place at the throw, from a first drawing; the play is drawn from it.
+    const sink: { from?: PickFrom } = {};
+    drawCore(input, templates, { ...ctx, pickSink: sink } satisfies DrawCtx, [], undefined, { ext: 0 });
+    if (sink.from !== undefined) return drawPlay(input, templates, { ...ctx, pickFrom: sink.from } satisfies DrawCtx);
+  }
   const first = drawPlay(input, templates, ctx);
   const seen = CHOSE.get(first);
   if (seen === undefined) return first;
@@ -525,6 +540,18 @@ type CatchPick = number | "base" | { readonly at: Pt };
 /** The context a drawing reads: the caller's, and the fall-back's pick (absent: the chooser's first choice). */
 interface DrawCtx extends TimelineCtx {
   readonly catchPick?: CatchPick;
+  /**
+   * F4 on an interception (internal: only timelineOnce sets it): where the interceptor is at the throw and how he
+   * moves then (raw yd per ms), read off a first drawing of the same play. Nothing before the throw depends on the
+   * pick (R-C9), so it is where he is on this drawing too; the pick and the ball's hang are timed from it.
+   */
+  readonly pickFrom?: PickFrom;
+  /** The first drawing writes the interceptor's place at the throw here. */
+  readonly pickSink?: { from?: PickFrom };
+}
+interface PickFrom {
+  readonly p: Pt;
+  readonly v: Pt;
 }
 /** The drawings whose catch S6's chooser moved off the base (the fall-back checks only those). */
 const MOVED = new WeakSet<Timeline>();
@@ -1672,11 +1699,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const depth = d.airYards ?? templates.passDepth[unit.leaf] ?? 10;
         // F4 (PF-C14; Open 1: the engine gives the pass's third, its air yards, the interceptor and the dead
         // spot, the drawing chooses where in the third and when): where the interceptor can't reach the third's
-        // own spot in the ball's flight from his set spot (at his own top with half his speed-up), the pick is
-        // drawn nearer him, toward his set spot inside the engine's third (anywhere when it names none, inside
-        // the sideline margin), only as far as that flight needs; where even his set spot's side of the third
-        // is too far, the ball stays in the air as long as he needs, within flight.maxMs. Read from the set and
-        // the result only, and the throw is timed as before, so nothing before it moves.
+        // own spot in the ball's flight from where he is at the throw (at his own top with his speed-up), the pick is
+        // drawn nearer him, toward that place inside the engine's third (anywhere when it names none, inside
+        // the sideline margin), only as far as that flight needs; where even his side of the third is too far, the
+        // ball stays in the air as long as he needs, within flight.maxMs. Read from the set, his place at the throw
+        // (pickFrom: frames up to the throw never depend on the pick) and the result only, and the throw is timed as
+        // before, so nothing before it moves.
         const icp0 = parts.interceptor;
         const s0 = known(icp0) ? (startOf.get(icp0) as Pt) : undefined;
         const cy = Math.max(los + depth, e0.y);
@@ -1685,13 +1713,22 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const rel = release(throwT);
         const from = rel.from;
         const fly0 = rel.fly({ x: px0, y: cy });
-        const needAt = (x: number): number => (s0 === undefined ? 0 : (dist(s0, { x, y: cy }) / speedOf(icp0)) * 1000 + accOf(icp0) / 2);
+        // His time to the pick at his top: from where he is at the throw and how he moves then (pickFrom, read off a
+        // first drawing), his speed-up shorter as he already moves toward it; else from his set spot, from rest.
+        const pf = ctx.pickFrom;
+        const needAt = (x: number): number => {
+          if (s0 === undefined) return 0;
+          if (pf === undefined) return (dist(s0, { x, y: cy }) / speedOf(icp0)) * 1000 + accOf(icp0) / 2;
+          const L = dist(pf.p, { x, y: cy });
+          const toward = L < 1e-9 ? 0 : ((x - pf.p.x) * pf.v.x + (cy - pf.p.y) * pf.v.y) / L / (speedOf(icp0) / 1000);
+          return (L / speedOf(icp0)) * 1000 + (accOf(icp0) / 2) * (1 - Math.max(-1, Math.min(1, toward)));
+        };
         let cx = px0;
         if (s0 !== undefined && needAt(px0) > fly0) {
           const third = d.passLocation === "left" ? 0 : d.passLocation === "middle" ? 1 : d.passLocation === "right" ? 2 : -1;
           const lo = Math.max(M.sidelineMarginYards, third < 0 ? 0 : (third * FIELD_WIDTH) / 3);
           const hi = Math.min(FIELD_WIDTH - M.sidelineMarginYards, third < 0 ? FIELD_WIDTH : ((third + 1) * FIELD_WIDTH) / 3);
-          const far = Math.max(lo, Math.min(hi, s0.x));
+          const far = Math.max(lo, Math.min(hi, (pf?.p ?? s0).x));
           // The point nearest the third's own spot, on the way toward him, that he reaches in that flight (bisection).
           let a = 0;
           let b = 1;
@@ -1729,7 +1766,32 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
             }
           u = lo;
         } else if (cx !== px0 && !ob) u = 1;
-        const e: Pt = { x: Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, e0.x + u * (cx - px0))), y: e0.y };
+        const inside = (x: number): number => Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, x));
+        let ex = inside(e0.x + u * (cx - px0));
+        // F4: he never stands at the dead spot waiting for a slow tackler (PF-C5, PF-C14): where the tackler, run from
+        // his set spot, would get there PICK_WAIT_S later than he does, its x moves to the nearest x (inside the
+        // sideline margin) where the wait is no longer, else to where it is least: toward the tackler, or away from
+        // him with the tackler chasing. The estimate leaves out the tackler's head start, so the bar is above the
+        // spec's 400 ms.
+        if (!ob && sT !== undefined && known(tk0)) {
+          const waitAt = (x: number): number => dist(sT, { x, y: e0.y }) / speedOf(tk0) - dist(c, { x, y: e0.y }) / speedOf(icp0);
+          if (waitAt(ex) > PICK_WAIT_S) {
+            let best = ex;
+            let bestW = waitAt(ex);
+            let bestD = Infinity;
+            for (let x = M.sidelineMarginYards; x <= FIELD_WIDTH - M.sidelineMarginYards + 1e-9; x += 0.25) {
+              const w = waitAt(x);
+              const dd = Math.abs(x - ex);
+              if (w <= PICK_WAIT_S ? bestW > PICK_WAIT_S || dd < bestD : bestW > PICK_WAIT_S && w < bestW) {
+                best = x;
+                bestW = w;
+                bestD = w <= PICK_WAIT_S ? dd : Infinity;
+              }
+            }
+            ex = best;
+          }
+        }
+        const e: Pt = { x: ex, y: e0.y };
         const catchT = throwT + Math.max(rel.fly(c), Math.min(M.flight.maxMs, needAt(cx)));
         if (qb !== undefined) leg(qb, { pts: [rel.qbFrom, through(rel.qbFrom, throwT, 2)], t0: rel.t0, t1: catchT + 500, restStart: false, restEnd: true });
         if (throwT > drop) plan.ball.push({ kind: "hold", id: qb ?? "", t0: drop, t1: throwT });
@@ -3838,6 +3900,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const tr = Math.min(Math.max(T(conv.read), start + step), T(conv.t) - step);
         const pre = join(fixed.filter((q) => q.t < tr), [{ t: tr, ...at(fixed, tr) }]);
         const p = at(pre, tr);
+        if (s.id === parts.interceptor && ctx.pickSink !== undefined && ctx.pickSink.from === undefined) {
+          const v = velocity(fixed, tr, step);
+          ctx.pickSink.from = { p: { x: p.x, y: p.y }, v: { x: v.x * k, y: v.y * k } };
+        }
         depOf.set(s.id, tr);
         ringOf.set(s.id, { R: side === "X" ? ring : 1.5, to: tr, sideways: lineman, ...(across === undefined ? {} : { across }) });
         // A sacker comes around his blocker's outside shoulder, never through him.
