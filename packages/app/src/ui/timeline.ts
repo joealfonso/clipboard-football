@@ -439,10 +439,6 @@ interface Plan {
   miss: { readonly id: string | null; readonly throwT: number; readonly catchT: number; readonly from: Pt; readonly aim: Pt; readonly apex: number } | null;
 }
 
-// TEMPORARY (measuring only, removed before the branch is done): PF_ONLY=F5,F6 turns on only those fixes.
-const PF_ONLY = ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.["PF_ONLY"] ?? "").split(",").filter((x) => x !== "");
-const pfOn = (f: string): boolean => PF_ONLY.length === 0 || PF_ONLY.includes(f);
-
 /** N1 and NM3: a mark runs at most this share of his own top speed; a leg whose mean is above it is anchor-demanded. */
 const TOP_SHARE = 1.15;
 /**
@@ -1679,7 +1675,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // is too far, the ball stays in the air as long as he needs, within flight.maxMs. Read from the set and
         // the result only, and the throw is timed as before, so nothing before it moves.
         const icp0 = parts.interceptor;
-        const s0 = known(icp0) && pfOn("F4") ? (startOf.get(icp0) as Pt) : undefined;
+        const s0 = known(icp0) ? (startOf.get(icp0) as Pt) : undefined;
         const cy = Math.max(los + depth, e.y);
         // The throw is timed as before, for the target at the third's own spot.
         const throwT = throwFor(parts.target, { x: px0, y: cy });
@@ -2581,7 +2577,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   const unextendedBall = (u: number): Pt => (ahead === undefined ? ballAt(u) : ahead(-Infinity, u));
   const lineEnd = ((): number => {
     const LR = NAT.line.release;
-    if (!pfOn("F3") || live <= 0) return Infinity;
+    if (live <= 0) return Infinity;
     let end = Math.ceil((read + LR.afterReadMs) / step - 1e-9) * step;
     const farTo = tackler === null ? end : Math.min(end, changeFrom);
     for (let t = Math.ceil(read / step - 1e-9) * step; t < farTo; t += step)
@@ -2605,7 +2601,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    */
   // PF-C9 (F5): a kneel or a spike is drawn from the call alone, so the center may start his step clear of
   // the QB coming up from the snap, at his own pace, instead of in the keys after the read.
-  const clockStep = unit.family === "clock" && pfOn("F5");
+  const clockStep = unit.family === "clock";
   const easeOf = (top: number, sd: "O" | "X"): RingEase | undefined =>
     ctx.ringEase === false ? undefined : { vmax: top / 1000, lock: clockStep ? snapAt : afterEvent + step, locks: clockStep ? [] : easeLocks, ...(clockStep ? { pullFrom: snapAt } : {}), ...(ob && sd === "X" ? { catchClear: { flights, windowMs: M.pursuit.leadMs, rampMs: 2 * step } } : {}) };
   // On a play the extension can stretch (TM6b: a scrimmage play with a tackler), its own two times too:
@@ -2633,7 +2629,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * moves (the catch is one of the ring's locks). OOB plays keep PR 7's pre-clear; named men are unchanged.
    */
   const completed = kind === "pass" && plan.arrive !== null && !("turnover" in play && play.turnover === "interception");
-  const giveFrom = pfOn("F6") && completed && !ob && live > 0 && NAT.catchGive.ms > 0 ? T((plan.arrive as { t: number }).t) : null;
+  const giveFrom = completed && !ob && live > 0 && NAT.catchGive.ms > 0 ? T((plan.arrive as { t: number }).t) : null;
   const giveRing = (on: boolean, free: readonly Key[], R: number, base: (t: number) => number, fix: (radius: (t: number) => number) => Key[]): Key[] => {
     const first = fix(base);
     if (!on || giveFrom === null) return first;
