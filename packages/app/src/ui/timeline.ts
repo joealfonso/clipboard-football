@@ -2239,8 +2239,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
 
   // ------------------------------------------------------------ every mark
   const ring = templates.field.clearOfBallYards;
-  /** F1 (docs/specs/m2-motion-playtest-fixes.md) applies on scrimmage plays and punts: not a kickoff return, a field goal's or extra point's rush, a kneel or a spike. */
-  const f1On = mdOn("F1") && live > 0 && krReturner === null && !fieldKick && plan.fixed === null;
+  /**
+   * F1 (docs/specs/m2-motion-playtest-fixes.md) applies on scrimmage plays and punts: not on a kickoff or an
+   * onside kick (a return is KR's, and one with no return keeps its drawing, KR8), a field goal's or extra
+   * point's rush, a kneel or a spike.
+   */
+  const f1On = mdOn("F1") && live > 0 && kind !== "kickoff" && kind !== "onsideKick" && !fieldKick && plan.fixed === null;
   /** An offensive lineman's ring off the ball (his unnamed keys and his jog keep the same one). */
   const lineRingO = 1.5;
   /** TM-C23's pile radius (the lead's ruling of 2026-11-28): clearOfBallYards + 0.5 yd. */
