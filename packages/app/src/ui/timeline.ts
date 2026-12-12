@@ -1781,7 +1781,6 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
               const c0 = clearOf(x);
               if (c0 >= PICK_LINE_YARDS) {
                 best = x;
-                bestC = c0;
                 break;
               }
               if (c0 > bestC + 1e-9) {
