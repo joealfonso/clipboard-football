@@ -2184,3 +2184,9 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Date: 2026-12-12. Both asked in a dialog during M-D; Joseph picked the recommended option each time.
 - 4. Weave after the catch: "Allow the weave". F2's carrier weave (0.5 to 1.0 yd side to side) also applies to an in-bounds completion's run after the catch. The two oob-carry section 5 tests that require that run to be the straight line from catch to dead spot are amended: the run may stay within the weave's amplitude (1.0 yd) of the straight line, and still may not go upfield-then-cut. Every other part of those tests stands.
 - 5. Pile-up separation: "Allow sidestepping". PR-C3's "every other mark's keys are identical" is narrowed: after the read, a defender in open-field pursuit may shift up to about 1 yd to keep off a teammate in pursuit, so one defender's rating may move a teammate by that much. Before the read, and by more than that, ratings still move no one else. Why: with the separation, pile-up plays went 145 to 1 over 30 games; without it, 145 to 35.
+
+### Lead's calls on the PF counts (2026-12-12)
+
+- Ruling 5 lets only defenders move, so PF-C1, PF-C2 and PF-C15's apart check count defense marks that are not engaged in a block (pursuers, and escorts after a turnover). Engaged OL/DL pairs and offensive template stacks are reported by the audit, not failed; about 16 of the remaining pile-up plays are those.
+- PF-C3 counts only carriers in F2's scope as the spec words it (in bounds, in the open field after his designed path). Out-of-bounds runs, kickoff returns (KR8 forbids changing them) and runs before the hold are reported, not failed.
+- Escorts after a turnover (X marks blocking for the returner) may take ruling 5's sidestep too. PR-C3 as amended already accepts it, and it cuts stacks.
