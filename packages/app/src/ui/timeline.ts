@@ -449,13 +449,6 @@ const TOP_SHARE = 1.15;
  */
 const LATERAL_BALL_YPS = 2;
 
-/**
- * F4 (docs/specs/m2-motion-playtest-fixes.md): an interception's dead spot x moves where the tackler, run from his set
- * spot at his top, would reach it more than this many seconds after the interceptor does. A designed shape constant,
- * display only: that estimate leaves out the tackler's head start (his route before the pick), and at 1.6 s no
- * interceptor stands 1.2 s waiting over the audit's 30 games while picks the tackler reaches in time keep their spot.
- */
-const PICK_WAIT_S = 1.6;
 
 /** F1's separation (ruling 5) is held this share inside pursuit.separation.capYards. A display shape constant. */
 const SEP_MARGIN = 0.02;
@@ -1782,23 +1775,25 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const inside = (x: number): number => Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, x));
         let ex = inside(e0.x + u * (cx - px0));
         // F4: he never stands at the dead spot waiting for a slow tackler (PF-C5, PF-C14): where the tackler, run from
-        // his set spot, would get there PICK_WAIT_S later than he does, its x moves to the nearest x (inside the
+        // his set spot, would get there pursuit.pickWaitMs later than he does, its x moves to the nearest x (inside the
         // sideline margin) where the wait is no longer, else to where it is least: toward the tackler, or away from
         // him with the tackler chasing. The estimate leaves out the tackler's head start, so the bar is above the
         // spec's 400 ms.
         if (!ob && sT !== undefined && known(tk0)) {
+          // pursuit.pickWaitMs (ruling 7): the estimate leaves out the tackler's head start, so the bar is above 400 ms.
+          const pickWait = M.pursuit.pickWaitMs / 1000;
           const waitAt = (x: number): number => dist(sT, { x, y: e0.y }) / plainTop(tk0) - dist(c, { x, y: e0.y }) / plainTop(icp0);
-          if (waitAt(ex) > PICK_WAIT_S) {
+          if (waitAt(ex) > pickWait) {
             let best = ex;
             let bestW = waitAt(ex);
             let bestD = Infinity;
             for (let x = M.sidelineMarginYards; x <= FIELD_WIDTH - M.sidelineMarginYards + 1e-9; x += 0.25) {
               const w = waitAt(x);
               const dd = Math.abs(x - ex);
-              if (w <= PICK_WAIT_S ? bestW > PICK_WAIT_S || dd < bestD : bestW > PICK_WAIT_S && w < bestW) {
+              if (w <= pickWait ? bestW > pickWait || dd < bestD : bestW > pickWait && w < bestW) {
                 best = x;
                 bestW = w;
-                bestD = w <= PICK_WAIT_S ? dd : Infinity;
+                bestD = w <= pickWait ? dd : Infinity;
               }
             }
             ex = best;

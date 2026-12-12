@@ -250,6 +250,11 @@ export interface Motion {
     readonly separation: { readonly capYards: number; readonly paceShare: number };
     readonly giveUp: { readonly gapYards: number; readonly afterMs: number; readonly easeMs: number; readonly jogShare: number };
     readonly escort: { readonly sideYards: number };
+    /**
+     * Ruling 7 (Joseph, 2026-12-12): F4's dead spot on an interception sits where the tackler, run from his set
+     * spot, gets there no more than this long after the interceptor (ms), so the returner never stands waiting.
+     */
+    readonly pickWaitMs: number;
   };
   readonly release: { readonly carrierPastLineYards: number; readonly afterThrowMs: number };
   readonly convergeMs: number;
@@ -682,6 +687,7 @@ export function parseMotion(v: unknown): Motion {
   const sep = pblock("separation", ["capYards", "paceShare"]);
   if ((sep["paceShare"] as number) <= 0 || (sep["paceShare"] as number) > 1) bad("pursuit.separation.paceShare must be a share in (0, 1]");
   if (!isNum(pu["apartYards"]) || (pu["apartYards"] as number) < 0) bad("pursuit.apartYards must be a number, not negative");
+  if (!isNum(pu["pickWaitMs"]) || (pu["pickWaitMs"] as number) <= 0 || (pu["pickWaitMs"] as number) > 5000) bad("pursuit.pickWaitMs must be a number in (0, 5000]");
   for (const [k, b] of [["spread.topShare", spread["topShare"]], ["spread.accelShare", spread["accelShare"]], ["wobble.share", wobble["share"]]] as const) if ((b as number) > 0.2) bad(`natural.${k} must be a share in [0, 0.2]`);
   for (const [k, b] of [["wobble", wobble], ["line", line], ["idle", idle]] as const) if ((b["periodMinMs"] as number) > (b["periodMaxMs"] as number)) bad(`natural.${k}.periodMinMs is above periodMaxMs`);
   for (const [k, x] of [["wobble", "periodMinMs"], ["line", "periodMinMs"], ["idle", "periodMinMs"], ["line", "rampMs"], ["idle", "rampMs"]] as const) if ((({ wobble, line, idle })[k][x] as number) <= 0) bad(`natural.${k}.${x} must be above 0`);

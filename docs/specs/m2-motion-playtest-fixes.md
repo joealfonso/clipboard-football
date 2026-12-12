@@ -36,6 +36,7 @@ New keys, designed starting values, tuned in the audit, none fitted. Balance sta
 | `pursuit.giveUp.easeMs` | 600 | Time over which he eases to the jog. Engineer, 2026-12-12: 1500 left a long steady slow-down that N4 reads as a cruise plateau (Sample S 93 plays, bar 84); 600 gives 74 |
 | `pursuit.giveUp.jogShare` | 0.45 | Jog speed, share of his own top (under N4's 0.5 x top cruise bar, as `natural.line.release.jogShare`) |
 | `pursuit.escort.sideYards` | 3.0 | Carrier's teammates hold this far to the side of his track |
+| `pursuit.pickWaitMs` | 1600 | Ruling 7 (Joseph, 2026-12-12): F4 moves an interception's dead spot x so the tackler, run from his set spot at his position's top, gets there no more than this long after the interceptor (above the 400 ms bar, as the estimate leaves out the tackler's head start). Validated in (0, 5000] |
 | `natural.line.release.farYards` | 12 | Fight ends when the carrier is this far past the line |
 | `natural.line.release.afterReadMs` | 2500 | Or this long after the read, whichever is first |
 | `natural.line.release.easeMs` | 400 | Push and shuffle ramp to 0 over this |
