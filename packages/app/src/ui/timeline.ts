@@ -932,6 +932,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   // extra point each defender leaves his own 0 to releaseMs after the line's release and rushes at his
   // own 1 +- paceShare of today's pace, both stratified per group from the id hash (NM4), never the result.
   const fieldKick = play.kind === "fieldGoal" || play.kind === "extraPoint";
+  /** Any kick (F1 and F2 are off on all of them: kick returns take no weave and no sidestep, KR8). */
+  const kickKind = fieldKick || play.kind === "kickoff" || play.kind === "onsideKick" || play.kind === "punt";
   /** An interception: F4 holds its ball in the air as long as the interceptor needs, so linemen near it are bounded (boundNear). */
   const picked = "turnover" in play && play.turnover === "interception";
   const sKickRel = spreadOf("kickRush:release");
@@ -2329,13 +2331,13 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * speed, and nothing jumps): two to a period from his id hash, as many as fit, each as long as the span
    * shares out; the first side and the amplitude from his id hash too. A swing's amplitude grows from nothing
    * over rampMs from the start and falls to nothing over rampMs to the end (taken at the swing's middle). Not
-   * on a kickoff or an onside kick (a return's cut is KR6's, and one with no return keeps its drawing, KR8), a
-   * kneel or a spike, or an out-of-bounds play (the sideline path owns it). On a drawing the extension stretched, it is out by the old whistle, so nothing up to F depends
+   * on a kick (a kickoff, an onside kick, a punt, a field goal or an extra point: kick returns take no weave, a
+   * return's cut is KR6's, and one with no return keeps its drawing, KR8), a kneel or a spike, or an out-of-bounds play (the sideline path owns it). On a drawing the extension stretched, it is out by the old whistle, so nothing up to F depends
    * on the stretch (TM-C20). Its amplitude is scaled down (by quarters, to none) where it would turn him
    * harder than natural.lateralAccel or run him faster than N1's share of his top less his wobble's (or than
    * he ran, if faster).
    */
-  const weaveOn = live > 0 && kind !== "kickoff" && kind !== "onsideKick" && plan.fixed === null && !ob;
+  const weaveOn = live > 0 && !kickKind && plan.fixed === null && !ob;
   const weaveFact = (id: string, keys: Key[]): Key[] => {
     if (!weaveOn || keys.length < 2 || id === parts.passer) return keys;
     const W = NAT.weave;
@@ -2426,11 +2428,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   // ------------------------------------------------------------ every mark
   const ring = templates.field.clearOfBallYards;
   /**
-   * F1 (docs/specs/m2-motion-playtest-fixes.md) applies on scrimmage plays and punts: not on a kickoff or an
-   * onside kick (a return is KR's, and one with no return keeps its drawing, KR8), a field goal's or extra
-   * point's rush, a kneel or a spike.
+   * F1 (docs/specs/m2-motion-playtest-fixes.md) applies on scrimmage plays: not on a kick (a kickoff, an onside
+   * kick, a punt, a field goal or an extra point: a return is KR's, and every punt keeps its drawing, KR8), a kneel
+   * or a spike.
    */
-  const f1On = live > 0 && kind !== "kickoff" && kind !== "onsideKick" && !fieldKick && plan.fixed === null;
+  const f1On = live > 0 && !kickKind && plan.fixed === null;
   /** An offensive lineman's ring off the ball (his unnamed keys and his jog keep the same one). */
   const lineRingO = 1.5;
   /** TM-C23's pile radius (the lead's ruling of 2026-11-28): clearOfBallYards + 0.5 yd. */
@@ -3345,7 +3347,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
 
   /**
    * F1, pile-up and single file (docs/specs/m2-motion-playtest-fixes.md; pursuit.fan, giveUp and escort, designed).
-   * On scrimmage plays and punts (not a kickoff or an onside kick, a field goal's or extra point's rush, a kneel or
+   * On scrimmage plays (not a kick: a kickoff, an onside kick, a punt, a field goal's or extra point's rush; not a kneel or
    * a spike), after the read, an unnamed mark's open-field pursuit, a released lineman's jog and a fact mark's idle
    * after his legs: a pursuer steers for his own lane off the carrier's track (the fan), a man of the carrier's own
    * team keeps beside it and out of his wake (the escort), and one who can't close eases to a jog (the give-up).
