@@ -515,8 +515,13 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
     const sink: { from?: PickFrom } = {};
     const { ratings: _ratings, ...unrated } = ctx;
     void _ratings;
-    drawCore(input, templates, { ...unrated, pickSink: sink } satisfies DrawCtx, [], undefined, { ext: 0 });
-    if (sink.from !== undefined) return drawPlay(input, templates, { ...ctx, pickFrom: sink.from } satisfies DrawCtx);
+    const pre = drawCore(input, templates, { ...unrated, pickSink: sink } satisfies DrawCtx, [], undefined, { ext: 0 });
+    if (sink.from !== undefined) {
+      const tl0 = pre !== null && !Array.isArray(pre) && "marks" in pre ? (pre as Timeline) : null;
+      const thrown = tl0?.paths.find((f) => f.kind === "ball")?.start;
+      const line = tl0 === null || thrown === undefined ? [] : tl0.marks.filter((m) => m.position === "OL" || m.position === "DL").map((m) => cursorAt(m.keys)(thrown));
+      return drawPlay(input, templates, { ...ctx, pickFrom: { ...sink.from, line } } satisfies DrawCtx);
+    }
   }
   const first = drawPlay(input, templates, ctx);
   const seen = CHOSE.get(first);
@@ -551,7 +556,16 @@ interface DrawCtx extends TimelineCtx {
 interface PickFrom {
   readonly p: Pt;
   readonly v: Pt;
+  /** Every OL and DL at the throw on the same first drawing (no ratings), for the pick's line of flight. */
+  readonly line?: readonly Pt[];
 }
+/**
+ * F4 and PR-C10: a pick's line of flight keeps this far (yd) from every lineman over its first PICK_LINE_MS: the flight
+ * ring (natural.flightRingYards, 1.0) plus decorate's step-clear margin (0.45) plus 0.5 for where a rated drawing
+ * stands him. A display shape constant.
+ */
+const PICK_LINE_YARDS = 1.95;
+const PICK_LINE_MS = 350;
 /** The drawings whose catch S6's chooser moved off the base (the fall-back checks only those). */
 const MOVED = new WeakSet<Timeline>();
 /** The catch point S6 drew, on each drawing that ran S6's choice. */
@@ -1745,6 +1759,38 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
               else b = u;
             }
           cx = px0 + (far - px0) * b;
+          // PR-C10: where the first PICK_LINE_MS of that flight passes within PICK_LINE_YARDS of a lineman (where he
+          // stands at the throw on the first drawing), no step clear at his top can start in time (R-C9: none before the
+          // throw), so the pick moves on toward the interceptor, the nearest place inside the third that clears them
+          // (else the clearest); he reaches it sooner still.
+          const ln = pf?.line ?? [];
+          const clearOf = (x: number): number => {
+            const q = { x, y: cy };
+            const L = dist(from, q);
+            if (L < 1e-9) return Infinity;
+            const reach = Math.min(L, (L * PICK_LINE_MS) / Math.max(1, rel.fly(q)));
+            const e = { x: from.x + ((q.x - from.x) / L) * reach, y: from.y + ((q.y - from.y) / L) * reach };
+            return ln.reduce((m, p) => Math.min(m, segDist(p, from, e)), Infinity);
+          };
+          if (ln.length > 0 && clearOf(cx) < PICK_LINE_YARDS) {
+            let best = cx;
+            let bestC = clearOf(cx);
+            const n = Math.ceil(Math.abs(far - cx) / 0.25);
+            for (let i = 1; i <= n; i++) {
+              const x = cx + ((far - cx) * i) / n;
+              const c0 = clearOf(x);
+              if (c0 >= PICK_LINE_YARDS) {
+                best = x;
+                bestC = c0;
+                break;
+              }
+              if (c0 > bestC + 1e-9) {
+                best = x;
+                bestC = c0;
+              }
+            }
+            cx = best;
+          }
         }
         const c: Pt = { x: cx, y: cy };
         // The return keeps its own path: where the pick moved toward him, the dead spot's x (the engine gives only
