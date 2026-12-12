@@ -3381,9 +3381,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   };
   /** Ruling 5: when each defender's open-field pursuit (a pursue() with the F1 spread) begins, for the separation below. */
   const sepFrom = new Map<string, number>();
+  /** A turnover: the offense pursues the new carrier, so its open-field pursuers take the separation too (lead's calls, 2026-12-12). */
+  const turned = "turnover" in play && play.turnover !== undefined;
   const spreadOpt = (id: string, side: "O" | "X", from?: number): { spread?: PursueSpread } => {
     const sp = f1Spread(id, side);
-    if (sp !== undefined && side === "X" && from !== undefined) sepFrom.set(id, Math.min(sepFrom.get(id) ?? Infinity, from));
+    if (sp !== undefined && (side === "X" || turned) && from !== undefined) sepFrom.set(id, Math.min(sepFrom.get(id) ?? Infinity, from));
     return sp === undefined ? {} : { spread: sp };
   };
 
@@ -3401,7 +3403,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * engine's tackler, a named mark, the men a tackle probe draws (so a probe draws them as the full drawing does),
    * an offensive mark, or where F1 is off (kickoffs, onside kicks, field goal and extra point rushes, kneels, spikes).
    */
-  function separate(marks: TLMark[]): void {
+  function separate(marks: TLMark[], sideOf0: "O" | "X"): void {
     const SP = M.pursuit.separation;
     if (!f1On || SP.capYards <= 0) return;
     const A = M.pursuit.apartYards + NAT.idle.swayYards;
@@ -3479,7 +3481,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       prevDrawn: Pt | null;
       readonly off: Pt[];
     }
-    const xs = marks.map((m, i) => ({ m, i })).filter((e) => e.m.side === "X");
+    const xs = marks.map((m, i) => ({ m, i })).filter((e) => e.m.side === sideOf0);
     const sides: Side[] = [];
     for (const { m, i } of xs) {
       const id = m.playerId;
@@ -3563,7 +3565,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           return !((c.x < bounds.margin && c.x < q.x) || (c.x > FIELD_WIDTH - bounds.margin && c.x > q.x));
         };
         let target = t >= sd.holdFrom && !sd.back ? sd.mm : 0;
-        if (t < sd.holdFrom && h !== null && h.id !== (marks[sd.i] as TLMark).playerId) {
+        // While someone else holds the ball (on offense, after a turnover: a defender), or on defense while it lies
+        // loose on the ground (a fumble: they chase it as a carrier).
+        const chase = h === null ? sideOf0 === "X" && !inFlight(t) : sideOf0 === "X" ? h.id !== (marks[sd.i] as TLMark).playerId : slotOf.get(h.id)?.side === "X";
+        if (t < sd.holdFrom && chase) {
           const others: Pt[] = [];
           for (const [j, p] of pos) if (j !== sd.i) others.push(p);
           const room = (c: Pt): number => others.reduce((r, o) => Math.min(r, Math.hypot(c.x - o.x, c.y - o.y)), Infinity);
@@ -3591,10 +3596,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // Never faster than his top (or his own step, if that is faster), never further inside the ring or the lane.
         const pr = sd.prevRaw;
         const pd = sd.prevDrawn;
-        const lim = Math.max(Math.hypot(q.x - pr.x, q.y - pr.y), sd.top * dt) + 1e-9;
+        const stepRaw = Math.hypot(q.x - pr.x, q.y - pr.y);
+        const lim = Math.max(stepRaw, sd.top * dt) + 1e-9;
+        // Nor slower than his jog (giveUp.jogShare x his top) where his own step is at least that (PF-C15).
+        const low = Math.min(stepRaw, M.pursuit.giveUp.jogShare * sd.top * dt) - 1e-9;
         const fits = (x: number): boolean => {
           const c = placed(x);
-          return Math.hypot(c.x - pd.x, c.y - pd.y) <= lim && valid(x);
+          const dd = Math.hypot(c.x - pd.x, c.y - pd.y);
+          return dd <= lim && dd >= low && valid(x);
         };
         if (!fits(next)) {
           let lo = 0;
@@ -5553,7 +5562,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   const contactOnly = only === null ? undefined : pairPre.get(tackler as string);
   build(defSlots, "X", defStart, defHuddle, defMarks, only, contactOnly);
   build(offSlots, "O", offStart, offHuddle, offMarks, only, contactOnly);
-  if (only === null) separate(defMarks);
+  if (only === null) {
+    separate(defMarks, "X");
+    if (turned) separate(offMarks, "O");
+  }
   const { marks, ball: ballOut } = naturalPass([...offMarks, ...defMarks]);
   if (tackle?.probe === true) {
     const pr = probeOf(marks.find((m) => m.playerId === tackler) as TLMark);
