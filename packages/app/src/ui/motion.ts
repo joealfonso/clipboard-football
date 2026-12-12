@@ -623,6 +623,11 @@ export interface RingEase {
    * a step clear can start before the ring does (PF-C9: a kneel's or spike's center, from the snap). Absent: from `from`.
    */
   readonly pullFrom?: number;
+  /**
+   * PR-C10: while the ball lies loose (a fumble, neither held nor in the air), a lineman's push is the lesser of the
+   * sideways one and the radial one, so a ball bouncing straight at him backs him off instead of throwing him aside.
+   */
+  readonly loose?: (t: number) => boolean;
 }
 
 /**
@@ -724,7 +729,7 @@ export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: num
     const raw = r.keys.map((q, i) => ((keys[i] as Key).t <= ax.read + 1e-9 ? (side[i] as Key) : q));
     return ringEase(keys, raw, ball, ring, from, to, mode, radius, { ...ease, locks: [...(ease.locks ?? []), ax.read] }, { a: ax, after: ax.read, kinds: r.kinds });
   }
-  const raw = ringFixRaw(keys, ball, ring, from, to, mode, away, radius, ax === undefined ? undefined : { a: ax, after: ax.read, vmax: Infinity }).keys;
+  const raw = ringFixRaw(keys, ball, ring, from, to, mode, away, radius, ax === undefined ? undefined : { a: ax, after: ax.read, vmax: Infinity }, ease?.loose).keys;
   if (ease !== undefined) return ringEase(keys, raw, ball, ring, from, to, mode, radius, ease);
   // A mark that was pushed eases back to his own path, at most `back` yards a key beyond his own
   // movement, so a ball that has just passed can't be clipped between two keys.
@@ -748,6 +753,14 @@ export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: num
     out.push({ t: k.t, x: clampX(nat.x + off.x), y: nat.y + off.y });
   });
   return out;
+}
+
+/** placeOut, or with `loose` (RingEase.loose) for a lineman the lesser of the sideways and the radial push. */
+function lesserOut(q: Pt, b: Pt, R: number, mode: "radial" | "sideways", loose: boolean): Pt {
+  const s = placeOut(q, b, R, mode);
+  if (!loose || mode !== "sideways" || dist(q, b) < 1e-9) return s;
+  const r = placeOut(q, b, R, "radial");
+  return clampX(r.x) === r.x && dist(r, q) < dist({ x: clampX(s.x), y: s.y }, q) - 1e-9 ? r : s;
 }
 
 /** Out of the ring at the ball b, as ringFixRaw pushes: sideways for a lineman, else radially. */
@@ -802,7 +815,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
     const b = ball(Math.min(t, to - 1));
     const R = radius?.(t) ?? ring;
     if (dist(p[i] as Pt, b) >= R - 1e-9) return cleared;
-    p[i] = ax === undefined ? placeOut(p[i] as Pt, b, R, mode) : acrossOut(p[i] as Pt, b, R, Math.min(t, to - 1), ball, ax.a, ax.after, ax.kinds[i] ?? 0);
+    p[i] = ax === undefined ? lesserOut(p[i] as Pt, b, R, mode, e.loose?.(t) === true) : acrossOut(p[i] as Pt, b, R, Math.min(t, to - 1), ball, ax.a, ax.after, ax.kinds[i] ?? 0);
     return true;
   };
   // A ball that comes down at the lock (a kick landing near him): by then he is clear of it by the
@@ -875,7 +888,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
  * push after `ax.after` and the yield before the sideline, each key's kind recorded for ringEase
  * (0 none, 1 sideways, 2 depth, 3 depth capped at `ax.vmax` and then pushed out radially).
  */
-function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number, ax?: { readonly a: Across; readonly after: number; readonly vmax: number }): { keys: Key[]; kinds: (0 | 1 | 2 | 3)[] } {
+function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number, ax?: { readonly a: Across; readonly after: number; readonly vmax: number }, loose?: (t: number) => boolean): { keys: Key[]; kinds: (0 | 1 | 2 | 3)[] } {
   let dir: number | null = null;
   let side = 0;
   // The across push's memory: whether the key before was pushed and where, and whether a depth contact is on.
@@ -961,6 +974,13 @@ function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number
       if (side === 0) side = ax !== undefined && pushedPrev && prevOut !== null && Math.abs(prevOut.x - b.x) > 1e-9 ? Math.sign(prevOut.x - b.x) : mySide;
       pushedPrev = true;
       const want = b.x + side * Math.max(Math.sqrt(Math.max(0, ring * ring - dy * dy)), side * (k.x - b.x));
+      if (ax === undefined && loose?.(k.t) === true && d < ring) {
+        const r = d < 1e-9 ? null : placeOut(k, b, ring, "radial");
+        if (r !== null && clampX(r.x) === r.x && dist(r, k) < Math.abs(clampX(want) - k.x) - 1e-9) {
+          prevOut = r;
+          return { t: k.t, x: r.x, y: r.y };
+        }
+      }
       const x = clampX(want);
       prevOut = { x, y: k.y };
       if (x === want) return { t: k.t, x, y: k.y };

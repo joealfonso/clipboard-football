@@ -3798,6 +3798,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           const rel = pos === "DL" ? relOf(s.id) : releaseT;
           const R1 = side === "X" ? ring : lineRingO;
           let ease = easeOf(top, side);
+          // PR-C10: on a fumble, while the ball lies loose or a defender returns it, a DL's push off it is the lesser of
+          // sideways and radial (RingEase.loose): a return run at him backs him off instead of throwing him aside.
+          if (fumbled && side === "X" && ease !== undefined)
+            ease = { ...ease, loose: (t: number) => t > snapWindowEnd && !inFlight(t) && (holdAt(t)?.side ?? "X") === "X" };
           if (pos === "DL" && rel < lineCutEnd - 3 * step) {
             // His pursuit leaves from his own track; pursue's ring moves him at most his top a key (its
             // default since 2026-11-28), so his track doesn't jump there, and ringFix below eases the push.
