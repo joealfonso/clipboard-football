@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { TUNING_FIRST_SEED, TUNING_LEAGUES } from "../../packages/sim/test/franchise/tolerances";
 import { FRANCHISE_FILES, loadFranchise, readJson } from "./data";
-import { draftAs, measure as strength, strategyLine } from "./draft-strength";
+import { draftAs, measure as strength, sharpLine, strategyLine } from "./draft-strength";
 import type { Drafted } from "./draft-strength";
 import { addDrafted, addQuickPlay, deploymentWeights, draftedLeague, draftReadings, mergeTally, newTally } from "./measure";
 import type { DeploymentWeights, Tally } from "./measure";
@@ -75,7 +75,10 @@ async function main(): Promise<void> {
   console.log(`${leagues} leagues, franchise seeds ${first} to ${first + leagues - 1}`);
   for (const line of draftReadings(drafted, quick, base.game.config.league.teams, base.roster.rosterSize)) {
     console.log(line);
-    if (line.startsWith("B16:")) for (const st of ["auto", "need"] as const) console.log(`  draft-strength ${strategyLine(st, rows)}`);
+    if (line.startsWith("B16:")) for (const st of ["auto", "need"] as const) {
+        console.log(`  draft-strength ${strategyLine(st, rows)}`);
+        console.log(`  draft-strength ${sharpLine(st, rows)}`);
+      }
   }
 }
 

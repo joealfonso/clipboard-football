@@ -78,7 +78,12 @@ export const surplusZero = (data: FranchiseData): FranchiseData => ({ ...data, p
 /** No surplus and no need bonus either: nothing but legality shapes the rosters. */
 export const noNeedPool = (data: FranchiseData): FranchiseData => ({
   ...surplusZero(data),
-  draftAi: { ...data.draftAi, slotNeed: Object.fromEntries(POSITIONS.map((p): [Position, readonly number[]] => [p, data.draftAi.slotNeed[p].map(() => 0)])) as Record<Position, readonly number[]> },
+  draftAi: {
+    ...data.draftAi,
+    slotNeed: Object.fromEntries(POSITIONS.map((p): [Position, readonly number[]] => [p, data.draftAi.slotNeed[p].map(() => 0)])) as Record<Position, readonly number[]>,
+    // A style's own need lists (AI draft tuning, milestone 3) go too, so no team has a need bonus.
+    styles: Object.fromEntries(Object.entries(data.draftAi.styles).map(([name, style]) => [name, { ...style, slotNeed: undefined }])),
+  },
 });
 
 /** Picks for the user from the legal set: the ids in board order, their positions, and the user's counts. */

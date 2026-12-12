@@ -30,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { POSITIONS } from "../../packages/shared/src/engine";
 import type { FranchiseData, FranchiseState } from "../../packages/shared/src/franchise";
-import { createFranchise, depthChart, draftView, leagueSummaries, makePick, rosterLimits, runDraft, setAutoDraft } from "../../packages/sim/src/franchise/index";
+import { createFranchise, depthChart, draftProfiles, draftView, leagueSummaries, makePick, rosterLimits, runDraft, setAutoDraft } from "../../packages/sim/src/franchise/index";
 import * as tol from "../../packages/sim/test/franchise/tolerances";
 import { FRANCHISE_FILES, loadFranchise, readJson } from "./data";
 import { must, USER_TEAM } from "./season";
@@ -51,7 +51,12 @@ export interface Drafted {
   /** B14's measure on this drafted league: SD across teams of the unrounded starters' mean, and the best and worst. */
   readonly sd: number;
   readonly gap: number;
+  /** The AI teams of style SHARP_STYLE: how many, the sum of (their team average minus T00's), and how many rank above T00. */
+  readonly sharp: { readonly n: number; readonly diff: number; readonly above: number };
 }
+
+/** The style the T6 readings follow (docs/specs/m4-ai-draft-tuning.md, milestone 3). */
+export const SHARP_STYLE = "sharp";
 
 /** The franchise after a full draft with T00 drafted by `strategy`. */
 export function draftAs(data: FranchiseData, seed: number, strategy: Strategy): FranchiseState {
@@ -96,7 +101,17 @@ export function measure(data: FranchiseData, state: FranchiseState): Drafted {
     return all.reduce((a, b) => a + b, 0) / all.length;
   });
   const m = means.reduce((a, b) => a + b, 0) / means.length;
+  const profiles = draftProfiles(data.draftAi, state.seed, state.teams.length);
+  const sharp = { n: 0, diff: 0, above: 0 };
+  state.teams.forEach((t, i) => {
+    if (t.id === USER_TEAM || profiles[i]?.style !== SHARP_STYLE) return;
+    const row = sums[i] as (typeof sums)[number];
+    sharp.n++;
+    sharp.diff += (row.averages.team as number) - (user.averages.team as number);
+    if ((row.ranks.team as number) < (user.ranks.team as number)) sharp.above++;
+  });
   return {
+    sharp,
     rank: user.ranks.team,
     avg: user.averages.team,
     aiMean: ai.reduce((a, b) => a + b, 0) / ai.length,
@@ -142,6 +157,14 @@ const median = (xs: readonly number[]): number => {
 };
 const pct = (x: number): string => `${(100 * x).toFixed(1)}%`;
 
+/** T6: the sharp AI teams against T00 under one strategy. */
+export function sharpLine<S extends Strategy>(strategy: S, rows: readonly Readonly<Record<S, Drafted>>[]): string {
+  const d: Drafted[] = rows.map((r) => r[strategy]);
+  const n = d.reduce((a, x) => a + x.sharp.n, 0);
+  if (n === 0) return `${strategy}: no ${SHARP_STYLE} teams`;
+  return `${strategy} against the ${SHARP_STYLE} teams: ${(n / d.length).toFixed(2)} a league, leagues with none ${pct(d.filter((x) => x.sharp.n === 0).length / d.length)}, their team average minus T00's ${(d.reduce((a, x) => a + x.sharp.diff, 0) / n).toFixed(2)}, share ranked above T00 ${pct(d.reduce((a, x) => a + x.sharp.above, 0) / n)}`;
+}
+
 /** One summary line per strategy. */
 export function strategyLine<S extends Strategy>(strategy: S, rows: readonly Readonly<Record<S, Drafted>>[]): string {
   const d: Drafted[] = rows.map((r) => r[strategy]);
@@ -184,6 +207,7 @@ async function main(): Promise<void> {
   console.log(`franchise seeds ${from} to ${from + count - 1}, draft-ai ${file ?? FRANCHISE_FILES.draftAi}, user team ${USER_TEAM}, standouts and close calls on`);
   for (const r of rows) console.log(`${r.seed} slot ${(r[strategies[0] as Strategy]).slot} ${strategies.map((st) => `${st}:${r[st].rank}(${r[st].avg})`).join(" ")}`);
   for (const st of strategies) console.log(strategyLine(st, rows));
+  for (const st of strategies) console.log(sharpLine(st, rows));
   if (strategies.includes("auto")) {
     const auto = rows.map((r) => r.auto);
     console.log(`league after the auto-drafted draft: SD across teams ${mean(auto.map((x) => x.sd)).toFixed(3)}, mean best-minus-worst gap ${mean(auto.map((x) => x.gap)).toFixed(2)}`);
