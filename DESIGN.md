@@ -916,7 +916,6 @@ Code checks:
 - The board's height at 1024x600 with the matchup strip under it (AC 19): at least 180 px.
 - Team chips in text (`text.teamChip`), to measure: that chips on two consecutive lines clear each other at 100% to 200% text, and whether any reference is ever wider than its line (800 px window, 200% text, the longest name in the league).
 - Franchise screens, from the 2026-12-06 gate: shots not yet reviewed of F2, F2c, a target diamond (`draft.target`), an off board row and the Extra guard; the board at 150% and 200% text (at least 6 and 3 whole rows at 1280x720); the draft bug at 125% inside 48 px.
-- Trade value meter, revision 3 (2026-12-12): a shot not yet reviewed of the rebuilt meter with each of "They gain", "They lose" and "No change", at 100% and 200% text, including the grayscale check.
 - Jersey numbers: the result line prints them ("#15 T. Deverell"), so the player data has them now. Engineer to confirm the mark label setting uses the same field, then close the old "needs a schema change" item.
 
 Docs to bring in line:
