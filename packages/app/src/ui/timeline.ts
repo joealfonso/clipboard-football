@@ -1669,7 +1669,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         break;
       }
       if ("turnover" in play && play.turnover === "interception") {
-        const e = endPt(px0);
+        const e0 = endPt(px0);
         const depth = d.airYards ?? templates.passDepth[unit.leaf] ?? 10;
         // F4 (PF-C14; Open 1: the engine gives the pass's third, its air yards, the interceptor and the dead
         // spot, the drawing chooses where in the third and when): where the interceptor can't reach the third's
@@ -1680,7 +1680,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // the result only, and the throw is timed as before, so nothing before it moves.
         const icp0 = parts.interceptor;
         const s0 = known(icp0) ? (startOf.get(icp0) as Pt) : undefined;
-        const cy = Math.max(los + depth, e.y);
+        const cy = Math.max(los + depth, e0.y);
         // The throw is timed as before, for the target at the third's own spot.
         const throwT = throwFor(parts.target, { x: px0, y: cy });
         const rel = release(throwT);
@@ -1705,6 +1705,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           cx = px0 + (far - px0) * b;
         }
         const c: Pt = { x: cx, y: cy };
+        // The return keeps its own path: where the pick moved toward him, the dead spot's x moves with it (the
+        // engine gives only its y; DECISIONS.md, "Dead spot x follows the carrier"), inside the sideline margin; an
+        // out-of-bounds return keeps its spot on the sideline.
+        const e: Pt = cx === px0 || ob ? e0 : { x: Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, e0.x + (cx - px0))), y: e0.y };
         const catchT = throwT + Math.max(rel.fly(c), Math.min(M.flight.maxMs, needAt(cx)));
         if (qb !== undefined) leg(qb, { pts: [rel.qbFrom, through(rel.qbFrom, throwT, 2)], t0: rel.t0, t1: catchT + 500, restStart: false, restEnd: true });
         if (throwT > drop) plan.ball.push({ kind: "hold", id: qb ?? "", t0: drop, t1: throwT });
@@ -2721,15 +2725,15 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * F6 (ruling 2, 2026-12-11; PF-C10): on a non-OOB completion the catch is the first key the held ring
    * returns, and an unnamed defender the flight ring let stand inside it used to be pushed out in one key.
    * From the catch his ring grows instead, from where he stands at the catch (at most the give's depth) to the held ring at catch +
-   * catchGive.ms, and the eased push (ringEase, at his own pace) follows it: the ring gives way for that
+   * catchGive.ms, and the eased push (ringEase) follows it at catchGive.pace x his top: the ring gives way for that
    * long and is whole again at its end. Natural motion keeps the drawn keys no more than catchGive.insideYards
    * inside it (decorate's give); the raw drawing (natural off) keeps that floor here. Nothing before the catch
    * moves (the catch is one of the ring's locks). OOB plays keep PR 7's pre-clear; named men are unchanged.
    */
   const completed = kind === "pass" && plan.arrive !== null && !("turnover" in play && play.turnover === "interception");
   const giveFrom = completed && !ob && live > 0 && NAT.catchGive.ms > 0 ? T((plan.arrive as { t: number }).t) : null;
-  const giveRing = (on: boolean, free: readonly Key[], R: number, base: (t: number) => number, fix: (radius: (t: number) => number) => Key[]): Key[] => {
-    const first = fix(base);
+  const giveRing = (on: boolean, free: readonly Key[], R: number, base: (t: number) => number, fix: (radius: (t: number) => number, paced: (e: RingEase | undefined) => RingEase | undefined) => Key[]): Key[] => {
+    const first = fix(base, (e) => e);
     if (!on || giveFrom === null) return first;
     const until = giveFrom + NAT.catchGive.ms;
     // Only a mark the ring moves inside the window is drawn again.
@@ -2741,7 +2745,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     // at the catch whom the carrier runs at gives way too, instead of being shoved at the carrier's speed.
     const d0 = Math.min(R - NAT.catchGive.insideYards, dist(c, ringBallRaw(c.t)));
     const floor = natural ? 0 : R - NAT.catchGive.insideYards;
-    return fix((t) => (t > giveFrom + 1e-9 && t < until - 1e-9 ? Math.max(floor, Math.min(R, d0 + ((R - d0) * (t - giveFrom)) / NAT.catchGive.ms)) : base(t)));
+    return fix(
+      (t) => (t > giveFrom + 1e-9 && t < until - 1e-9 ? Math.max(floor, Math.min(R, d0 + ((R - d0) * (t - giveFrom)) / NAT.catchGive.ms)) : base(t)),
+      (e) => (e === undefined ? e : { ...e, give: { from: giveFrom, to: until, pace: NAT.catchGive.pace } }),
+    );
   };
 
   // NM6: the target's run after the catch starts at the speed he caught it with. It is re-driven
@@ -3441,14 +3448,14 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           ks = jogged;
           const free = atThrow(ks);
           const across = acrossOf(R1);
-          return { keys: giveRing(give && side === "X", free, R1, flightR(R1), (radius) => ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, radius, ease, across)), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
+          return { keys: giveRing(give && side === "X", free, R1, flightR(R1), (radius, paced) => ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, radius, paced(ease), across)), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
         }
         const { ks, readFor } = krPlan?.keys.get(s.id) ?? unnamedTrack(s, side, set, at0, start, top, accel);
         const R0 = side === "X" ? ring : krCoverR(s.id);
         const free = atThrow(ks);
         // The defense's 2.5 yd ring is eased (A2, 2026-11-28); the offense's 1.5 yd clearance keeps its
         // one-key push: eased, a stalker running near his limit leaves his man long before the carrier comes by (R-C8).
-        return { keys: giveRing(give && side === "X", free, R0, flightR(R0), (radius) => ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, radius, side === "X" ? easeOf(top, side) : undefined)), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
+        return { keys: giveRing(give && side === "X", free, R0, flightR(R0), (radius, paced) => ringFix(free, ringBallRaw, R0, snapWindowEnd, liveEnd, "radial", side === "O" ? -1 : 1, radius, side === "X" ? paced(easeOf(top, side)) : undefined)), free, ring: { R: R0, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: false }, pathEnd: Math.min(readFor, liveEnd), lineman };
       };
       /**
        * TM2 to TM5: the engine's tackler on a scrimmage play is his unnamed self (kept off the ball as

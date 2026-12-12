@@ -594,8 +594,10 @@ function pushOutOfSegment(p: Pt, a: Pt, b: Pt, h: number): Pt {
  * own motion when that is faster.
  */
 export interface RingEase {
-  /** His drawn speed limit, yards per ms (capOf in timeline.ts: just under 1.15 x his top). */
+  /** His drawn speed limit, yards per ms (his top in timeline.ts's easeOf). */
   readonly vmax: number;
+  /** F6, the catch's give (non-OOB completions): a key in (from, to] may move vmax x pace (natural.catchGive.pace). */
+  readonly give?: { readonly from: number; readonly to: number; readonly pace: number };
   /** No key at or before this moves for a push after it (the key after the first at or after the event: the wobble reads a few ms ahead, R-C9 and TM-C4). */
   readonly lock: number;
   /**
@@ -770,7 +772,9 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   if (first < 0) return [...raw];
   const firstPull = e.pullFrom === undefined ? first : Math.min(first, Math.max(0, keys.findIndex((q) => q.t >= (e.pullFrom as number) - 1e-9)));
   const p: Pt[] = raw.map((q) => ({ x: q.x, y: q.y }));
-  const lim = keys.map((q, i) => (i === 0 ? 0 : Math.max(e.vmax * (q.t - (keys[i - 1] as Key).t), dist(q, keys[i - 1] as Key))));
+  const g = e.give;
+  const vAt = (t: number): number => (g !== undefined && t > g.from + 1e-9 && t <= g.to + 1e-9 ? e.vmax * g.pace : e.vmax);
+  const lim = keys.map((q, i) => (i === 0 ? 0 : Math.max(vAt(q.t) * (q.t - (keys[i - 1] as Key).t), dist(q, keys[i - 1] as Key))));
   const ringed = (i: number): boolean => {
     const t = (keys[i] as Key).t;
     return t >= from && t <= to;
