@@ -21,19 +21,23 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. As of 2
 
 - [PR 9](https://github.com/joealfonso/clipboard-football/pull/9): M4 AI draft tuning, into `m2/playable`.
 - [PR 10](https://github.com/joealfonso/clipboard-football/pull/10): data hashes in a fixed key order, into `m2/playable`.
+- Pushed 2026-12-11 from local branches whose sessions were archived; none re-tested against current `m2/playable`:
+  - [PR 12](https://github.com/joealfonso/clipboard-football/pull/12): plain-http load fix. [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale, stacked on PR 12.
+  - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout (conflicts with PR 13 in 2 files). [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec; uncommitted edits stay in its local worktree.
+  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16): result tag and replay row. [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix, conflicts in two test reference files.
+  - Drafts: [PR 18](https://github.com/joealfonso/clipboard-football/pull/18) catch readable (old, conflicts), [PR 19](https://github.com/joealfonso/clipboard-football/pull/19) stadium look and [PR 20](https://github.com/joealfonso/clipboard-football/pull/20) local timing gate (both probably superseded).
 - [PR 6](https://github.com/joealfonso/clipboard-football/pull/6): M4 franchise screens, into `m2/playable`.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
 
 ## Next
 
 - Review and land PR 9 and PR 10.
-- Decide what happens to the unpushed local branches (open questions below).
+- Review PRs 12 to 17; decide whether drafts 18 to 20 are revived or closed.
 - Pass the M1 calibration gate.
 - Finish the M4 screens and their playtest, then M3 in the build order in docs/ROADMAP.md.
 
 ## Open questions for Joseph
 
-- Nine local branches from archived sessions were never pushed, and none of their commits are upstream (checked 2026-12-11): `m2/phone-layout` (14 commits), `m2/phone-fit-scale` (15), `m2/phone-polish` (13, plus uncommitted edits), `m2/result-label-replay` (14), `m2/stadium-look` (10), `m2/catch-readable` (3), `m2/fix-rc8-stalk` (2), `m2/fix-http-digest` (1), `ci/timing-local-gate` (1). The `m2/elite-pip-matchups` worktree also has uncommitted edits though its branch is merged. Push and open PRs, or drop?
 - M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
   - auto-draft builds the league's best roster;
   - AI teams trade a starter for a player who never plays;
