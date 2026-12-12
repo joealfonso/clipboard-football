@@ -217,13 +217,26 @@ export function draftRoomScreen(o: { readonly empty: boolean; readonly emptyReas
   };
 }
 
-/** F5b. Picks in: Skip to my pick (or Stop at my next pick while auto-drafting), Pause or Resume, Esc Draft menu. Nothing here is a decision. */
-export function draftFeedScreen(o: { readonly paused: boolean; readonly auto: boolean }): ScreenModel {
+/**
+ * F5b. Picks in, between hand picks: Skip to my pick, Pause or Resume, Esc Draft menu. Nothing here is
+ * a decision. One form only (revision 3): auto-draft has no beat. `auto` is ignored.
+ */
+export function draftFeedScreen(o: { readonly paused: boolean; readonly auto?: boolean }): ScreenModel {
   return {
     id: "draftFeed",
-    title: o.auto ? "Auto-drafting your picks too" : "Picks since yours",
-    rows: [row("Space", o.auto ? "Stop at my next pick" : "Skip to my pick", "feedSkip"), row("P", o.paused ? "Resume" : "Pause", "feedPause"), row("Esc", "Menu", "draftMenu")],
+    title: "Picks since yours",
+    rows: [row("Space", "Skip to my pick", "feedSkip"), row("P", o.paused ? "Resume" : "Pause", "feedPause"), row("Esc", "Menu", "draftMenu")],
   };
+}
+
+/** Auto-drafting (revision 3): one request out, every input ignored until the recap. No choices. */
+export function autoDraftingScreen(picks: number): ScreenModel {
+  return { id: "draftAutoRunning", title: autoDraftingLine(picks), rows: [] };
+}
+
+/** "Auto-drafting your 41 picks..." (the count at the confirm). */
+export function autoDraftingLine(picks: number): string {
+  return `Auto-drafting your ${picks} ${picks === 1 ? "pick" : "picks"}...`;
 }
 
 /** F5c. The draft menu (Esc): Resume, Auto-draft the rest, Draft log, Settings, Save and exit. Esc is Resume. */
@@ -242,12 +255,16 @@ export function draftMenuScreen(o: { readonly picksLeft: number; readonly seed: 
   };
 }
 
-/** F5c2. Auto-draft confirm: "Auto-draft your 41 remaining picks?", one body line, Auto-draft, Esc. */
-export function autoDraftConfirmScreen(o: { readonly picksLeft: number; readonly instant: boolean }): ScreenModel {
+/**
+ * F5c2. Auto-draft confirm: "Auto-draft your 41 remaining picks?", one body line, Auto-draft, Esc. The
+ * body is the same at every Animation speed (revision 3): auto-draft runs at Skip pace and can't be
+ * stopped. `instant` is ignored.
+ */
+export function autoDraftConfirmScreen(o: { readonly picksLeft: number; readonly instant?: boolean }): ScreenModel {
   return {
     id: "draftAutoConfirm",
     title: `Auto-draft your ${o.picksLeft} remaining ${o.picksLeft === 1 ? "pick" : "picks"}?`,
-    body: [`Targets are taken first when the roster can use them. ${o.instant ? "The draft will finish at once." : "Space stops it at your next pick."}`],
+    body: ["Targets are taken first when the roster can use them. The draft will finish at once and can't be stopped."],
     rows: [row("1", "Auto-draft", "draftAutoGo"), row("Esc", "Back", "back")],
   };
 }

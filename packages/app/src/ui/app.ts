@@ -36,6 +36,8 @@ import {
   continueNote,
   controlsScreen,
   autoDraftConfirmScreen,
+  autoDraftingLine,
+  autoDraftingScreen,
   compareTeamsScreen,
   draftFeedScreen,
   draftLogScreen,
@@ -125,6 +127,8 @@ import {
   DRAFT_TABS,
   autoDraftedCount,
   autoPickLine,
+  ALL_TAB_NAME,
+  ALL_TAB_NOTE,
   boardAnnouncement,
   blockedSentence,
   boardRows,
@@ -137,6 +141,9 @@ import {
   draftLogRounds,
   draftedLine,
   emptyBoardText,
+  onlySpecialistsLine,
+  previewTabHint,
+  tabCount,
   enterAction,
   extraGuard,
   needsLine,
@@ -214,6 +221,7 @@ import {
   emptyOffer,
   keepOnRoster,
   meterValues,
+  partnerWord,
   offerEmpty,
   offerPositions,
   playersById,
@@ -436,8 +444,14 @@ interface DraftRoom {
   busy: string | null;
   /** The Picks in beat (F5b) while it runs. */
   beat: Beat | null;
-  /** Auto-draft the rest: running, or asked to stop at the user's next pick. */
-  auto: "off" | "running" | "stopping";
+  /**
+   * Auto-draft the rest (revision 3): "running" from the confirm to the recap, one runDraft out and
+   * every input ignored. `autoPicks`: the user's picks left at the confirm, for the working line.
+   */
+  auto: "off" | "running";
+  autoPicks?: number;
+  /** Resumed with the save's autoDraft still on: turned off, and the board opens live with its line. */
+  autoResumed?: boolean;
   /** The digest line written when the board went live. */
   digest: string;
   /** The board's scroll inside the sheet, kept across rebuilds. */
@@ -495,7 +509,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1233,6 +1247,7 @@ export class App {
       case "roomTarget":
       case "roomPreview":
       case "roomRun":
+      case "roomAutoRun":
       case "roomSave":
       case "roomAuto":
       case "recapSummaries":
@@ -1486,6 +1501,14 @@ export class App {
         room.busy = null;
         this.setRoomView(res.view, false);
         this.frSend({ op: "teams", seed: res.view.seed }, "roomTeams");
+        if (res.view.autoDraft && !res.view.done) {
+          // FR26: a save with auto-draft still on (an error after the confirm) never restarts it
+          // without a fresh confirm: it is turned off, then the board opens at the user's pick.
+          room.autoResumed = true;
+          room.busy = "";
+          this.frSend({ op: "setAutoDraft", on: false }, "roomAuto");
+          return false;
+        }
         this.advance();
         return false;
       case "roomTeams":
@@ -1531,7 +1554,20 @@ export class App {
         this.setRoomView(res.view, false);
         this.logDraftPicks(res.view, res.picks);
         this.saveRoom();
+        // Auto-draft confirmed while this run was out: no beat, its own run follows (roomAuto).
+        if (room.auto === "running") return false;
         this.startBeat(res.picks, () => this.advance());
+        return false;
+      case "roomAutoRun":
+        // Auto-draft's one runDraft { through: "end" }: the picks are logged, one save, then the recap.
+        if (res.op !== "draft") return false;
+        room.busy = null;
+        this.setRoomView(res.view, false);
+        this.logDraftPicks(res.view, res.picks);
+        room.auto = "off";
+        this.saveRoom();
+        if (res.view.done) this.openRecap();
+        else this.advance();
         return false;
       case "roomSave":
         if (res.op === "saved") {
@@ -1544,9 +1580,20 @@ export class App {
         return true;
       case "roomAuto":
         if (res.op !== "draft") return false;
-        if (!res.view.autoDraft) room.auto = "off";
         this.setRoomView(res.view, false);
-        if (res.view.autoDraft && room.busy === null && room.beat === null) this.advance();
+        if (room.auto === "running" && res.view.autoDraft) {
+          // FR10: one runDraft to the end, no maxPicks, at Skip pace whatever the Animation speed.
+          if (res.view.done) {
+            room.auto = "off";
+            this.openRecap();
+            return false;
+          }
+          room.busy = "";
+          this.frSend({ op: "runDraft", through: "end" }, "roomAutoRun");
+          return false;
+        }
+        room.busy = null;
+        this.advance();
         return false;
       case "recapSummaries":
         if (res.op === "leagueSummaries") {
@@ -1632,7 +1679,10 @@ export class App {
     const room = this.fr.room;
     const mine = picks.filter((e) => e.teamId === view.userTeam);
     if (mine.length === 0 && !view.done) return;
-    const auto = room?.auto === "running" || room?.auto === "stopping";
+    const auto = room?.auto === "running";
+    // FR18 (2026-12-12): each pick's position and the tab open when it was made, so the first K and P
+    // pick and how each was made (by hand from the K or P tab, by Auto-pick, auto-drafted) can be read.
+    const tab = room === null ? undefined : DRAFT_TABS[room.tab];
     const at = new Date().toISOString();
     if (mine.length > 0) this.draftActivity();
     this.flushDraftClock(view);
@@ -1640,7 +1690,7 @@ export class App {
       for (const e of mine) {
         if (d.picks.some((p) => p.overallPick === e.overallPick)) continue;
         const handPicked = e.by === "user";
-        d.picks.push({ overallPick: e.overallPick, round: e.round, by: e.by === "user" ? "hand" : auto ? "autoDraft" : "autoPick", tabChanges: room?.tabChanges ?? 0, ...(handPicked && room?.pickExtra === true ? { extra: true } : {}), at });
+        d.picks.push({ overallPick: e.overallPick, round: e.round, by: e.by === "user" ? "hand" : auto ? "autoDraft" : "autoPick", position: e.position, ...(tab === undefined ? {} : { tab }), tabChanges: room?.tabChanges ?? 0, ...(handPicked && room?.pickExtra === true ? { extra: true } : {}), at });
         if (e.by !== "user" && !auto && d.firstAutoPickRound === undefined) d.firstAutoPickRound = e.round;
         if (room !== null) {
           room.tabChanges = 0;
@@ -1655,7 +1705,10 @@ export class App {
   private roomError(res: Extract<FranchiseReply, { op: "error" }>): void {
     const room = this.fr.room;
     this.stopBeat();
-    if (room !== null) room.busy = null;
+    if (room !== null) {
+      room.busy = null;
+      room.auto = "off";
+    }
     console.error(`Franchise ${res.request} failed: ${JSON.stringify(res.error)}`);
     this.showSimError({ name: res.error.code, message: `${res.request}: ${JSON.stringify(res.error)}`, seed: room?.view?.seed ?? null, playCount: null });
   }
@@ -1677,10 +1730,8 @@ export class App {
     }
     room.deferred = false;
     if (v.done) return this.openRecap();
-    if (room.auto === "running") {
-      const instant = this.revealMs(1) === 0;
-      return this.runRoom(instant ? { op: "runDraft", through: "end" } : { op: "runDraft", through: "end", maxPicks: Math.max(1, Math.round(v.totalPicks / v.rounds)) });
-    }
+    // Auto-draft drives itself (roomAuto, roomAutoRun): nothing else goes out meanwhile.
+    if (room.auto === "running") return;
     if (v.userOnClock) return this.goLive();
     if (v.picksUntilUser === null) {
       room.note = "Your roster is full.";
@@ -1715,6 +1766,10 @@ export class App {
     const v = room?.view;
     if (room === null || v === null || v === undefined) return;
     room.digest = digestLine(v, (id) => this.nick(id));
+    if (room.autoResumed === true) {
+      room.autoResumed = false;
+      room.note = "Auto-draft didn't finish. You're on the clock.";
+    }
     this.askPreview();
     this.say(turnAnnouncement(v));
     this.render();
@@ -1793,7 +1848,11 @@ export class App {
     this.highlight = 0;
     this.frSend({ op: "leagueSummaries" }, "recapSummaries");
     this.askNoteFacts("regularSeason");
-    if (room !== null) this.say("Draft complete.");
+    if (room !== null) {
+      // The recap's own line, when it shows: "Draft complete. 41 of your picks were auto-drafted."
+      const autos = room.view === null ? 0 : autoDraftedCount(room.view);
+      this.say(autos > 0 ? `Draft complete. ${autos} of your picks were auto-drafted.` : "Draft complete.");
+    }
     this.logRankView("recap", room?.view?.summaries.find((x) => x.teamId === room.view?.userTeam)?.ranks.team ?? null);
     this.render();
   }
@@ -1812,20 +1871,15 @@ export class App {
   private roomAction(a: string, d: 1 | -1 = 1): void {
     const room = this.fr.room;
     const v = room?.view;
-    if (room === null) return;
+    if (room === null || room.auto === "running") return;
     const armed = room.armed;
     room.armed = null;
     room.note = null;
     this.status = "";
     if (a === "draftMenu") return this.openDraftMenu();
     if (room.beat !== null) {
-      if (a === "feedSkip") {
-        if (room.auto === "running") {
-          // FR10: Space stops auto-draft at the user's next pick; the batch already made is still revealed.
-          room.auto = "stopping";
-          this.frSend({ op: "setAutoDraft", on: false }, "roomAuto");
-        } else this.endBeat();
-      } else if (a === "feedPause") this.pauseBeat(!room.beat.paused);
+      if (a === "feedSkip") this.endBeat();
+      else if (a === "feedPause") this.pauseBeat(!room.beat.paused);
       return this.render();
     }
     if (v === null || v === undefined || v.done) return this.render();
@@ -1839,7 +1893,7 @@ export class App {
           break;
         }
         if (p === undefined) {
-          room.note = emptyBoardText(tab);
+          room.note = emptyBoardText(tab, v.availableCount > 0);
           break;
         }
         const act = enterAction(p, armed);
@@ -1862,7 +1916,7 @@ export class App {
           break;
         }
         if (p === undefined) {
-          room.note = emptyBoardText(tab);
+          room.note = emptyBoardText(tab, v.availableCount > 0);
           break;
         }
         room.targetOut = true;
@@ -2008,6 +2062,8 @@ export class App {
     if (top?.id === "draft") {
       const room = this.fr.room;
       if (room === null) return false;
+      // Auto-drafting: every key does nothing until the recap, Esc included (FR10).
+      if (room.auto === "running") return done();
       // A held key never drafts, targets or opens anything (Decision 6); held arrows, Page Up and
       // Down, Home and End still move the highlight, and held Left and Right or S still step.
       if (e.repeat && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "ArrowLeft", "ArrowRight", "s", "S"].includes(k)) return done();
@@ -2107,11 +2163,14 @@ export class App {
         return true;
       case "draftAutoGo":
         if (room === null) return true;
-        // F5c2 confirmed: back to the room, auto-draft on, then batches (FR10).
+        // F5c2 confirmed: back to the room, auto-draft on, then one runDraft to the end (FR10). A beat
+        // the menu opened over is dropped: those picks are made, and the recap counts them.
         this.stack = [{ id: "title" }, { id: "draft" }];
         this.stopBeat();
         room.auto = "running";
+        room.autoPicks = room.view === null ? 0 : picksLeft(room.view);
         room.note = null;
+        this.say(`Auto-drafting your ${room.autoPicks} ${room.autoPicks === 1 ? "pick" : "picks"}.`);
         if (room.view !== null && !room.view.done) {
           const round = room.view.round;
           this.draftLog(room.view, (d) => (d.handOffRounds = [...(d.handOffRounds ?? []), round]));
@@ -3055,8 +3114,8 @@ export class App {
   }
 
   /** proposeTrade requests out, by request id: the offer as sent, the screen state it came from, the previewed gaps. */
-  private tradeOut(): Map<number, { readonly offer: TradeOffer; readonly t: TradeFront; readonly userGap?: number; readonly partnerGap?: number }> {
-    const self = this as unknown as { tradeOutMap?: Map<number, { readonly offer: TradeOffer; readonly t: TradeFront; readonly userGap?: number; readonly partnerGap?: number }> };
+  private tradeOut(): Map<number, { readonly offer: TradeOffer; readonly t: TradeFront; readonly userGap?: number; readonly partnerGap?: number; readonly meterWord?: string }> {
+    const self = this as unknown as { tradeOutMap?: Map<number, { readonly offer: TradeOffer; readonly t: TradeFront; readonly userGap?: number; readonly partnerGap?: number; readonly meterWord?: string }> };
     self.tradeOutMap ??= new Map();
     return self.tradeOutMap;
   }
@@ -3116,7 +3175,8 @@ export class App {
         if (offer === null || this.tradeProposeOff(t) !== null) return true;
         this.tradeAfterNo(t, "proposedAgain");
         t.waiting = true;
-        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap };
+        // FR18: the gaps (the partner's logged, never shown) and the word the meter showed for him.
+        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap, meterWord: partnerWord(t.preview.values.partner.gap) };
         const id = this.frSend({ op: "proposeTrade", offer }, "tradePropose");
         // The offer as sent: its answer is handled from this, whatever the screen shows by then.
         this.tradeOut().set(id, { offer, t, ...gaps });
@@ -3267,7 +3327,7 @@ export class App {
       return false;
     }
     const a = res.answer;
-    this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: a.code, ...(out.userGap === undefined ? {} : { userGap: out.userGap }), ...(out.partnerGap === undefined ? {} : { partnerGap: out.partnerGap }) });
+    this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: a.code, ...(out.userGap === undefined ? {} : { userGap: out.userGap }), ...(out.partnerGap === undefined ? {} : { partnerGap: out.partnerGap }), ...(out.meterWord === undefined ? {} : { meterWord: out.meterWord }) });
     if (a.code === "accepted") {
       if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
       this.frSend({ op: "teamSummary", teamId: partner }, "tradePartnerSummary");
@@ -3413,7 +3473,7 @@ export class App {
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
     const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
-    legend.append(h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. Your side is shown for comparison; their side is what they decide on."));
+    legend.append(h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown."));
     frame.append(sheet, h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
     if (!live) return inertBelow(frame);
     return frame;
@@ -4994,11 +5054,12 @@ export class App {
         return franchiseRouteScreen({ phase: top.phase });
       case "draft": {
         const room = this.fr.room;
-        if (room?.beat !== null && room?.beat !== undefined) return draftFeedScreen({ paused: room.beat.paused, auto: room.auto === "running" });
+        if (room?.auto === "running") return autoDraftingScreen(room.autoPicks ?? 0);
+        if (room?.beat !== null && room?.beat !== undefined) return draftFeedScreen({ paused: room.beat.paused });
         const b = this.roomBoard();
         const v = room?.view;
         const live = v !== null && v !== undefined && v.userOnClock;
-        return draftRoomScreen({ empty: b.rows.length === 0, emptyReason: emptyBoardText(b.tab).replace(/\.$/, "").toLowerCase(), preview: live && room?.preview !== null, busy: !live || room?.busy !== null });
+        return draftRoomScreen({ empty: b.rows.length === 0, emptyReason: b.tab === "All" && (v?.availableCount ?? 0) > 0 ? "only kickers and punters are left" : emptyBoardText(b.tab).replace(/\.$/, "").toLowerCase(), preview: live && room?.preview !== null, busy: !live || room?.busy !== null });
       }
       case "draftMenu": {
         const v = this.fr.room?.view;
@@ -5007,7 +5068,7 @@ export class App {
       }
       case "draftAutoConfirm": {
         const v = this.fr.room?.view;
-        return autoDraftConfirmScreen({ picksLeft: v === null || v === undefined ? 0 : picksLeft(v), instant: this.revealMs(1) === 0 });
+        return autoDraftConfirmScreen({ picksLeft: v === null || v === undefined ? 0 : picksLeft(v) });
       }
       case "draftLog":
         return draftLogScreen({ mine: top.mine });
@@ -5638,24 +5699,31 @@ export class App {
     const cols = h("div", { class: "draft-cols" });
     if (lay.columns > 1 && !shortTracker && mine !== undefined) cols.append(tracker({ summary: mine, view: v, nickname: this.nick(v.userTeam), teams, tab, compact: lay.compactTracker, onPosition: (p) => this.roomSetTab(p) }));
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
-    if (beat !== null) {
-      const header = room.auto === "running" ? "Auto-drafting your picks too" : "Picks since yours";
+    if (room.auto === "running") {
+      // Auto-drafting (revision 3, DESIGN.md Motion): one line in type.note in the sheet's place; nothing
+      // else moves (no bar, no count, no feed) until the recap.
+      sheet.append(h("p", { class: "note draft-auto-running" }, autoDraftingLine(room.autoPicks ?? 0)), h("p", { class: statusClass, role: "status" }));
+    } else if (beat !== null) {
       sheet.append(
-        h("div", { class: "board-head" }, h("span", { class: "section-label" }, header), h("span", { class: "note" }, beat.paused ? "Paused" : "", " ", `${beat.shown} of ${beat.picks.length}`)),
+        h("div", { class: "board-head" }, h("span", { class: "section-label" }, "Picks since yours"), h("span", { class: "note" }, beat.paused ? "Paused" : "", " ", `${beat.shown} of ${beat.picks.length}`)),
         h("div", { class: "board-scroll feed" }, feedTable(beat.picks.slice(0, beat.shown), { userTeam: v.userTeam, targets: new Set(v.user.targets), nickname: nick })),
         h("p", { class: statusClass, role: "status" }),
       );
     } else {
       const b = this.roomBoard();
-      const tabs = DRAFT_TABS.map((t) => ({ label: t === "Targets" ? `Targets ${v.user.targetsAvailable.length}` : t, name: t === "All" ? "All positions" : t === "Targets" ? `Targets, ${v.user.targetsAvailable.length}` : positionTitle(t as Position) }));
+      const tabs = DRAFT_TABS.map((t) => ({ label: t === "Targets" ? `Targets ${v.user.targetsAvailable.length}` : t, name: t === "All" ? ALL_TAB_NAME : t === "Targets" ? `Targets, ${v.user.targetsAvailable.length}` : positionTitle(t as Position) }));
       const strip = tabStrip(tabs, room.tab, "Position", (i) => this.roomSetTab(DRAFT_TABS[i] as string));
       // A3: one line; on a narrow board the gap between tabs goes to 0 first.
       if (lay.board < DASHBOARD.tabsTightUnder * (this.settings.textSize / 100)) strip.classList.add("tight");
-      const head = h("div", { class: "board-head" }, h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}`), h("span", { class: "small" }, `${count(v.availableCount)} available`));
+      // The sort line (2026-12-12): on All it says where kickers and punters are; the count is this tab's rows.
+      const sorted = h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}`, b.tab === "All" ? h("span", { class: "soft" }, ` ${ALL_TAB_NOTE}`) : null);
+      const head = h("div", { class: "board-head" }, sorted, h("span", { class: "small" }, `${count(tabCount(v, b.tab))} available`));
       // One column: the sort line shares the tab strip's line, so the board keeps a row.
       if (lay.columns === 1) sheet.append(h("div", { class: "board-head one-line" }, strip, head));
       else sheet.append(strip, head);
-      if (b.rows.length === 0) sheet.append(h("p", { class: "soft board-empty" }, emptyBoardText(b.tab)));
+      const only = onlySpecialistsLine(v, b.tab, b.rows);
+      if (only !== null) sheet.append(h("p", { class: "note board-only" }, only));
+      if (b.rows.length === 0) sheet.append(h("p", { class: "soft board-empty" }, emptyBoardText(b.tab, v.availableCount > 0)));
       else {
         const table = this.boardElement(b.tab, b.columns, b.rows);
         const scroll = h("div", { class: "board-scroll", tabindex: live ? "0" : "-1", role: "presentation" }, table);
@@ -5824,7 +5892,7 @@ export class App {
 
   private roomSortBy(key: string): void {
     const room = this.fr.room;
-    if (room === null || room.beat !== null) return;
+    if (room === null || room.beat !== null || room.auto === "running") return;
     room.sort = key;
     room.sel = 0;
     room.scroll = 0;
@@ -5834,7 +5902,7 @@ export class App {
 
   private roomSetTab(tab: string): void {
     const room = this.fr.room;
-    if (room === null || room.beat !== null) return;
+    if (room === null || room.beat !== null || room.auto === "running") return;
     const i = DRAFT_TABS.indexOf(tab);
     if (i < 0) return;
     if (i !== room.tab) room.tabChanges = (room.tabChanges ?? 0) + 1;
@@ -6130,7 +6198,11 @@ export class App {
     const v = room.view;
     if (room.beat !== null || v === null || !v.userOnClock || room.busy !== null) return "";
     // The preview keeps the status line at every size (spec Model output: shown before you commit).
-    return room.preview === undefined ? "" : autoPickLine(room.preview);
+    // A kicker or punter the tab doesn't list: where to find him (2026-12-12, FR25).
+    if (room.preview === undefined) return "";
+    const b = this.roomBoard();
+    const hint = previewTabHint(room.preview, b.tab, b.rows);
+    return hint === "" ? autoPickLine(room.preview) : `${autoPickLine(room.preview)} ${hint}`;
   }
 
   /** Fit step 1's second line: the highlighted player's position skills, or "" (no board, no player). */

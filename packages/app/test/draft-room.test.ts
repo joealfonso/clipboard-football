@@ -64,7 +64,8 @@ describe("F5 board: the app's sorts mirror the sim's sortAvailable", () => {
         for (const tab of D.DRAFT_POSITIONS) expect(D.boardRows(v, tab, k).map((p) => p.id)).toEqual(sortAvailable(v.available.filter((p) => p.position === tab), k).map((p) => p.id));
       }
     // By Overall the board is the worker's order as sent.
-    expect(D.boardRows(opening, "All", "overall").map((p) => p.id)).toEqual(opening.available.map((p) => p.id));
+    // Revision 3: All is the worker's order with kickers and punters left out.
+    expect(D.boardRows(opening, "All", "overall").map((p) => p.id)).toEqual(opening.available.filter((p) => p.position !== "K" && p.position !== "P").map((p) => p.id));
   });
 
   it("columns: base ratings on All and Targets; a position's skills by weight first, base after, the sorted column kept", () => {
@@ -255,7 +256,8 @@ describe("FR1 (slice 2): the draft screens' choice and decision caps", () => {
     expect(room.rows.map((r) => r.label)).toEqual(["Draft", "Target", "Auto-pick", "Position", "Sort", "Compare teams", "Menu"]);
     expect(room.rows.filter((r) => DECISIONS.has(r.action))).toHaveLength(3);
     expect(S.draftFeedScreen({ paused: false, auto: false }).rows.map((r) => r.label)).toEqual(["Skip to my pick", "Pause", "Menu"]);
-    expect(S.draftFeedScreen({ paused: true, auto: true }).rows.map((r) => r.label)).toEqual(["Stop at my next pick", "Resume", "Menu"]);
+    // Revision 3: one form only, auto-draft has no beat (FR26).
+    expect(S.draftFeedScreen({ paused: true, auto: true }).rows.map((r) => r.label)).toEqual(["Skip to my pick", "Resume", "Menu"]);
     expect(S.draftMenuScreen({ picksLeft: 41, seed: 1, canAuto: true }).rows.map((r) => r.label)).toEqual(["Resume", "Auto-draft the rest", "Draft log", "Settings", "Save and exit to main menu"]);
     expect(S.draftMenuScreen({ picksLeft: 41, seed: 1, canAuto: true }).rows[1]?.note).toBe("your 41 picks left are made for you");
     expect(S.autoDraftConfirmScreen({ picksLeft: 41, instant: false }).title).toBe("Auto-draft your 41 remaining picks?");
@@ -544,7 +546,7 @@ describe("F5 in the App: a draft by hand, then auto-draft to the recap", () => {
     expect(a.hh.call<S.ScreenModel>("screenModel").id).toBe("draftRoom");
   });
 
-  it("FR10 at 1x: Space while auto-drafting sends setAutoDraft off, and the board is live at the next user pick", () => {
+  it("FR10 at 1x (revision 3): one runDraft to the end, no beat, keys ignored until the recap", () => {
     vi.useFakeTimers();
     const a = roomApp({ reduced: false });
     startDraft(a);
@@ -552,20 +554,20 @@ describe("F5 in the App: a draft by hand, then auto-draft to the recap", () => {
     a.pump();
     a.key("Escape");
     a.key("2");
-    a.key("1");
+    const runs = a.reqs("runDraft").length;
+    a.key("1", {}, true);
     const r = a.room();
     expect(r["auto"]).toBe("running");
-    expect(r["beat"]).not.toBeNull();
-    a.key(" ");
-    expect(a.reqs("setAutoDraft").at(-1)).toEqual({ op: "setAutoDraft", on: false });
-    for (let i = 0; i < 5 && (r["beat"] !== null || r["busy"] !== null); i++) {
-      vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
-      a.pump();
-    }
-    expect(r["auto"]).toBe("off");
-    expect(r.view.userOnClock).toBe(true);
-    expect(r.view.done).toBe(false);
+    expect(a.hh.call<S.ScreenModel>("screenModel").rows).toHaveLength(0);
+    a.pumpOne();
+    // Space, Esc and Enter do nothing while it runs.
+    for (const k of [" ", "Escape", "Enter"]) a.key(k, {}, true);
     expect(a.top().id).toBe("draft");
+    a.pump();
+    expect(r["beat"]).toBeNull();
+    expect(a.reqs("runDraft").slice(runs)).toEqual([{ op: "runDraft", through: "end" }]);
+    expect(a.reqs("setAutoDraft").filter((x) => x.op === "setAutoDraft" && !x.on)).toHaveLength(0);
+    expect(a.top().id).toBe("draftRecap");
   });
 
   it("Resume mid-draft: Continue loads the saved record and lands in the room at the current pick with its targets", () => {
@@ -748,7 +750,7 @@ describe("review fixes: T waits for draft requests, stale choices recover, held 
     expect(r.view.userOnClock).toBe(true);
   });
 
-  it("auto-draft: with the menu open no new batch goes out", () => {
+  it("auto-draft (revision 3): Esc can't open the menu while it runs; it finishes in one request", () => {
     vi.useFakeTimers();
     const a = roomApp({ reduced: false });
     startDraft(a);
@@ -756,20 +758,14 @@ describe("review fixes: T waits for draft requests, stale choices recover, held 
     a.pump();
     a.key("Escape");
     a.key("2");
-    a.key("1");
-    expect(a.room()["auto"]).toBe("running");
     const runs = a.reqs("runDraft").length;
-    a.key("Escape");
-    expect(a.top().id).toBe("draftMenu");
-    for (let i = 0; i < 4; i++) {
-      vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
-      a.pump();
-    }
-    expect(a.reqs("runDraft")).toHaveLength(runs);
-    a.key("1");
-    vi.advanceTimersByTime(MOTION.draft.revealMaxMs);
+    a.key("1", {}, true);
+    expect(a.room()["auto"]).toBe("running");
+    a.key("Escape", {}, true);
+    expect(a.top().id).toBe("draft");
     a.pump();
-    expect(a.reqs("runDraft").length).toBeGreaterThan(runs);
+    expect(a.reqs("runDraft")).toHaveLength(runs + 1);
+    expect(a.top().id).toBe("draftRecap");
   });
 });
 
@@ -826,5 +822,44 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     const t = frame.querySelector(".draft-tracker");
     expect(t?.textContent).toContain("No average yet");
     for (const el of t?.querySelectorAll(".big-num") ?? []) expect(el.textContent).toMatch(/^\d+\.\d$/);
+  });
+});
+
+describe("revision 3: kickers and punters off All, their counts and lines", () => {
+  it("All drops K and P with a gapless order; each tab's count is the worker's fields; the K/P lines", () => {
+    for (const v of [opening, midway]) {
+      const all = D.boardRows(v, "All", "overall");
+      expect(all.some((p) => p.position === "K" || p.position === "P")).toBe(false);
+      expect(D.tabCount(v, "All")).toBe(all.length);
+      expect(D.tabCount(v, "All")).toBe(v.availableCount - v.user.positions.K.available - v.user.positions.P.available);
+      for (const pos of ["K", "P", "QB"] as const) expect(D.tabCount(v, pos)).toBe(D.boardRows(v, pos, "overall").length);
+      expect(D.tabCount(v, "Targets")).toBe(v.user.targetsAvailable.length);
+    }
+    expect(D.boardAnnouncement("All", "overall", 1600)).toBe("All but kickers and punters, sorted by overall, 1,600 available.");
+    expect(D.emptyBoardText("All", true)).toBe("Only kickers and punters are left. They're on the K and P tabs.");
+    const off = [{ legal: false }, { legal: false }];
+    const pos = (k: boolean, p: boolean): Pick<DraftView, "user"> => ({ user: { ...opening.user, positions: { ...opening.user.positions, K: { ...opening.user.positions.K, legal: k }, P: { ...opening.user.positions.P, legal: p } } } });
+    expect(D.onlySpecialistsLine(pos(true, true), "All", off)).toBe("You can only draft a kicker or punter now. They're on the K and P tabs.");
+    expect(D.onlySpecialistsLine(pos(true, false), "All", off)).toBe("You can only draft a kicker now. He's on the K tab.");
+    expect(D.onlySpecialistsLine(pos(true, true), "All", [{ legal: true }])).toBeNull();
+    expect(D.onlySpecialistsLine(pos(true, true), "QB", off)).toBeNull();
+    const k = opening.available.find((p) => p.position === "K") as AvailablePlayer;
+    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "All", D.boardRows(opening, "All", "overall"))).toBe("He's on the K tab.");
+    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "K", D.boardRows(opening, "K", "overall"))).toBe("");
+  });
+
+  it("FR26: resuming a save with autoDraft on turns it off and opens the board at the user's pick with its line", () => {
+    const a = roomApp();
+    startDraft(a);
+    // The state a save could hold after an error between setAutoDraft and runDraft: autoDraft on.
+    (a as unknown as { fs: FranchiseSession }).fs.handle({ op: "setAutoDraft", on: true });
+    const runs = a.reqs("runDraft").length;
+    a.hh.call("openDraftRoom");
+    a.pump();
+    expect(a.reqs("setAutoDraft").at(-1)).toEqual({ op: "setAutoDraft", on: false });
+    expect(a.room().view.userOnClock).toBe(true);
+    expect(a.room()["auto"]).toBe("off");
+    expect(a.reqs("runDraft").slice(runs).every((r) => r.op === "runDraft" && r.through === "nextUserPick")).toBe(true);
+    expect(a.hh.call<string>("roomStatus")).toMatch(/^Auto-draft didn't finish\. You're on the clock\./);
   });
 });

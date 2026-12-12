@@ -135,14 +135,59 @@ export function sortKeys(columns: readonly string[]): string[] {
   return ["overall", ...columns.filter((c) => !BASE.includes(c)), ...BASE];
 }
 
-/** The board's rows under a tab, in the chosen order. Targets: exactly user.targetsAvailable's players. */
+/** Positions the All tab leaves out (2026-12-12): a specialist's overall is on his own scale. They keep their own tabs. */
+export const OFF_ALL: readonly Position[] = ["K", "P"];
+
+/**
+ * The board's rows under a tab, in the chosen order (the tab filters after the sort). All: every
+ * available player but kickers and punters. Targets: exactly user.targetsAvailable's players, K and P
+ * included. A position tab: that position.
+ */
 export function boardRows(view: DraftView, tab: string, sortBy: string): AvailablePlayer[] {
   let rows: readonly AvailablePlayer[] = view.available;
   if (tab === "Targets") {
     const t = new Set(view.user.targetsAvailable);
     rows = rows.filter((p) => t.has(p.id));
-  } else if (tab !== "All") rows = rows.filter((p) => p.position === tab);
+  } else if (tab === "All") rows = rows.filter((p) => !OFF_ALL.includes(p.position));
+  else rows = rows.filter((p) => p.position === tab);
   return sortBy === "overall" ? [...rows] : sortBoard(rows, sortBy);
+}
+
+/**
+ * The count at the sort line's right: the rows this tab lists, from the fields the worker sends.
+ * All: availableCount less the available kickers and punters; a position: its `available`; Targets:
+ * targetsAvailable's length.
+ */
+export function tabCount(view: Pick<DraftView, "availableCount" | "user">, tab: string): number {
+  if (tab === "Targets") return view.user.targetsAvailable.length;
+  if (tab === "All") return view.availableCount - OFF_ALL.reduce((n, p) => n + view.user.positions[p].available, 0);
+  return view.user.positions[tab as Position].available;
+}
+
+/** The All tab's accessible name: its visible label stays "All". */
+export const ALL_TAB_NAME = "All but kickers and punters";
+
+/** The sort line's note on All: where kickers and punters are. */
+export const ALL_TAB_NOTE = "Kickers and punters are on the K and P tabs.";
+
+/**
+ * The only-K-or-P state (2026-12-12): every row on All is off and a kicker or punter is legal. The line
+ * above the table, or null. The tab never changes by itself.
+ */
+export function onlySpecialistsLine(view: Pick<DraftView, "user">, tab: string, rows: readonly Pick<AvailablePlayer, "legal">[]): string | null {
+  if (tab !== "All" || rows.length === 0 || rows.some((p) => p.legal)) return null;
+  const k = view.user.positions.K.legal;
+  const pl = view.user.positions.P.legal;
+  if (k && pl) return "You can only draft a kicker or punter now. They're on the K and P tabs.";
+  if (k) return "You can only draft a kicker now. He's on the K tab.";
+  if (pl) return "You can only draft a punter now. He's on the P tab.";
+  return null;
+}
+
+/** "He's on the K tab." when the preview names a kicker or punter the current tab doesn't list; else "". */
+export function previewTabHint(p: Pick<AutoPickPreview, "playerId" | "position"> | null | undefined, tab: string, rows: readonly Pick<AvailablePlayer, "id">[]): string {
+  if (p === null || p === undefined || !OFF_ALL.includes(p.position) || tab === p.position) return "";
+  return rows.some((r) => r.id === p.playerId) ? "" : `He's on the ${p.position} tab.`;
 }
 
 /** The Use column in words ("Starter", "Depth", "Extra"), or the short reason a pick is off (C8). */
@@ -343,14 +388,14 @@ export function rowName(p: AvailablePlayer, target: boolean): string {
 
 /** The sort and position announcement: "Wide receivers, sorted by speed, 212 available." */
 export function boardAnnouncement(tab: string, sortBy: string, n: number): string {
-  const what = tab === "All" ? "All players" : tab === "Targets" ? "Targets" : cap(positionPlural(tab as Position));
+  const what = tab === "All" ? ALL_TAB_NAME : tab === "Targets" ? "Targets" : cap(positionPlural(tab as Position));
   return `${what}, sorted by ${ratingLabel(sortBy).toLowerCase()}, ${count(n)} available.`;
 }
 
-/** What an empty board under a tab says. */
-export function emptyBoardText(tab: string): string {
+/** What an empty board under a tab says. All with only kickers and punters left (`specialistsLeft`) points to their tabs. */
+export function emptyBoardText(tab: string, specialistsLeft = false): string {
   if (tab === "Targets") return "No targets yet. Press T on a player to mark him.";
-  if (tab === "All") return "No players left.";
+  if (tab === "All") return specialistsLeft ? "Only kickers and punters are left. They're on the K and P tabs." : "No players left.";
   return `No ${positionPlural(tab as Position)} left.`;
 }
 

@@ -122,9 +122,10 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
 
   it("answers built only from the code and its numbers; the margin never appears", () => {
     const acc = T.answerLines({ code: "accepted", valueBefore: 10, valueAfter: 13.4, gap: 3.4, margin: 1.25 }, "Comets");
-    expect(acc).toEqual({ result: "The Comets accept.", body: "Their roster value rises by 3.4." });
+    // Revision 3: no partner number in the answer (FR27).
+    expect(acc).toEqual({ result: "The Comets accept.", body: "Their roster value rises. The trade is made." });
     const no = T.answerLines({ code: "valueTooLow", valueBefore: 10, valueAfter: 10.8, gap: 0.8, margin: 1.25 }, "Comets");
-    expect(no).toEqual({ result: "The Comets say no.", body: "Their roster value would change by +0.8. Not enough for them." });
+    expect(no).toEqual({ result: "The Comets say no.", body: "It doesn't add enough value for them." });
     expect(JSON.stringify([acc, no])).not.toMatch(/1\.3|1\.25/);
     expect(T.answerLines({ code: "createsNeed", teamId: "T03", position: "CB", baseline: 80, startersBefore: 80, startersAfter: 70, shortfall: 10, maxDrop: 3 }, "Comets")?.body).toBe("It leaves them short at cornerback.");
     expect(T.answerLines({ code: "gameInProgress", gameId: "g" }, "Comets")).toBeNull();
@@ -390,14 +391,15 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(T.offerEmpty(t.offer)).toBe(true);
   });
 
-  it("a no: the meter shows both gaps before Propose, no answer until Propose; the offer stays; the next change is logged", () => {
+  it("a no: the meter shows your gap and their word before Propose, no answer until Propose; the offer stays; the next change is logged", () => {
     const no = findOffer(ask, user, "valueTooLow") as TradeOffer;
     const t = build(a, no);
     const preview = reply(ask({ op: "evaluateTrade", offer: no }), "trade").preview;
     const text = a.frameText();
     expect(text).toContain("Change in roster value");
     expect(text).toContain(T.gapText(preview.values?.user.gap as number));
-    expect(text).toContain(T.gapText(preview.values?.partner.gap as number));
+    // Revision 3: the partner's side is a word (FR27).
+    expect(text).toContain(T.partnerWord(preview.values?.partner.gap as number));
     expect(text).not.toMatch(/say no|accept\./);
     expect(text).toMatch(/After the trade, you: /);
     expect(text).toMatch(/After the trade, they: /);
@@ -409,7 +411,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(t.offer.get).toEqual(no.get);
     expect(a.frameText()).not.toMatch(/After the trade, you: /);
     const offers = readLog()?.trades?.filter((e) => e.event === "offer") ?? [];
-    expect(offers.at(-1)).toMatchObject({ answer: "valueTooLow", partner: no.partner, give: 1, get: 1, userGap: preview.values?.user.gap, partnerGap: preview.values?.partner.gap });
+    expect(offers.at(-1)).toMatchObject({ answer: "valueTooLow", partner: no.partner, give: 1, get: 1, userGap: preview.values?.user.gap, partnerGap: preview.values?.partner.gap, meterWord: T.partnerWord(preview.values?.partner.gap as number) });
     // Changing the offer: the answer goes, the change is FR18's next step after the no.
     highlight(a, t, "user", no.give[0] as string);
     a.key("Enter");
@@ -592,5 +594,16 @@ describe("FR18's draft log: picks by hand, by Auto-pick and auto-drafted, tab ch
     expect(d?.picks.slice(2).every((p) => p.by === "autoDraft")).toBe(true);
     expect(typeof d?.startedAt).toBe("string");
     expect(typeof d?.endedAt).toBe("string");
+  });
+});
+
+describe("revision 3: the partner's side of the meter is a word", () => {
+  it("the word follows the one-decimal sign; the meter's text and aria carry your number and their word only", () => {
+    expect(T.partnerWord(3.4)).toBe("They gain");
+    expect(T.partnerWord(-0.06)).toBe("They lose");
+    expect(T.partnerWord(0.04)).toBe("No change");
+    expect(T.partnerWord(-0.04)).toBe("No change");
+    expect(T.spokenGap(-1.75)).toBe("minus 1.8");
+    expect(T.spokenGap(0.01)).toBe("zero");
   });
 });

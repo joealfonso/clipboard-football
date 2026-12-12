@@ -87,7 +87,8 @@ describe("the board's highlight moves without a rebuild (playtest: ~200 ms a Dow
     const frame = a.mount();
     const table = frame.querySelector(".board-table") as FakeEl;
     const lines = table.querySelectorAll("tr").filter((tr) => tr.getAttribute("id")?.startsWith("board-") === true);
-    expect(lines.length).toBe(v.available.length);
+    // Revision 3: All leaves kickers and punters out.
+    expect(lines.length).toBe(v.available.filter((p) => p.position !== "K" && p.position !== "P").length);
     const before = a.renders();
     a.key("ArrowDown");
     a.key("ArrowDown");
@@ -98,7 +99,7 @@ describe("the board's highlight moves without a rebuild (playtest: ~200 ms a Dow
     expect(lines.filter((tr) => tr.classList.contains("sel")).map((tr) => lines.indexOf(tr))).toEqual([2]);
     expect(lines[2]?.getAttribute("aria-selected")).toBe("true");
     expect(lines[0]?.getAttribute("aria-selected")).toBe("false");
-    const p = v.available[2] as { id: string; name: string };
+    const p = v.available.filter((x) => x.position !== "K" && x.position !== "P")[2] as { id: string; name: string };
     expect(table.getAttribute("aria-activedescendant")).toBe(`board-${p.id}`);
     const detail = frame.querySelector(".draft-detail");
     if (detail !== null) expect(detail.textContent).toContain(p.name);
@@ -117,9 +118,10 @@ describe("announcements belong to their screen; F11's one-game wording", () => {
     a.key("2");
     a.key("1");
     expect(a.top().id).toBe("draftRecap");
-    expect(a.live.textContent).toBe("Draft complete.");
+    // Revision 3: after auto-draft the announcement carries the recap's line.
+    expect(a.live.textContent).toMatch(/^Draft complete\. \d+ of your picks were auto-drafted\.$/);
     a.hh.call("clearStaleLive");
-    expect(a.live.textContent).toBe("Draft complete.");
+    expect(a.live.textContent).toMatch(/^Draft complete\./);
     a.key("1");
     expect(a.top().id).toBe("hub");
     a.hh.call("clearStaleLive");

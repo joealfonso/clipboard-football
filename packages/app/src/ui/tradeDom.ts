@@ -7,7 +7,7 @@ import type { PlayerView, TeamId } from "@clipboard-football/shared";
 import { h, swatch } from "./dom";
 import { fillOf } from "./draftDom";
 import { shortName } from "./draftRoom";
-import { gapText, meterFill, tradeLineName, type TradeLine } from "./trade";
+import { gapText, meterFill, partnerWord, spokenGap, tradeLineName, type TradeLine } from "./trade";
 
 /** One side of the offer: its heading and a line per player, full names (F10 Long names), or a dash. */
 export function offerSide(heading: string, players: readonly PlayerView[], cls: string): HTMLElement {
@@ -20,19 +20,19 @@ export function offerSide(heading: string, players: readonly PlayerView[], cls: 
 }
 
 /**
- * The value meter (A7): "Change in roster value", each team's signed change in display 28 at its end
- * with the team's name, two bars growing out from the center on color.track filled chalkSoft. No
- * difference sentence, no sum, no margin (N1, FR20). The values are always printed. `max`: the
- * designed full-bar value (motion.json trade.meterMax).
+ * The value meter (A7, amended 2026-12-12): "Change in roster value". Your side: your signed change in
+ * display 28 with "You" and one bar from the center toward your end on color.track, filled chalkSoft,
+ * scaled by `max` (motion.json trade.meterMax). Their side: no track, no bar, no number: the partner's
+ * nickname and one word ("They gain", "They lose", "No change") in type.result, chalk. The partner's gap
+ * is read for its sign only and appears in no text or attribute (FR27). No difference sentence, no sum,
+ * no margin (N1, FR20).
  */
 export function valueMeter(m: { readonly user: number; readonly partner: number }, partnerNick: string, max: number): HTMLElement {
-  const f = meterFill(m, max);
-  const half = (side: "user" | "partner", fill: number): HTMLElement => {
-    const el = h("span", { class: "meter-fill" });
-    el.style.width = `${Math.round(fill * 100)}%`;
-    return h("span", { class: `meter-bar ${side}`, "aria-hidden": "true" }, el);
-  };
-  const label = `Change in roster value: you ${gapText(m.user)}, ${partnerNick} ${gapText(m.partner)}`;
+  const fill = meterFill(m, max).user;
+  const el = h("span", { class: "meter-fill" });
+  el.style.width = `${Math.round(fill * 100)}%`;
+  const word = partnerWord(m.partner);
+  const label = `Change in roster value. You: ${spokenGap(m.user)}. ${partnerNick}: ${word.toLowerCase()}.`;
   return h(
     "div",
     { class: "trade-meter", role: "group", "aria-label": label },
@@ -42,9 +42,8 @@ export function valueMeter(m: { readonly user: number; readonly partner: number 
       { class: "meter-row", "aria-hidden": "true" },
       h("span", { class: "meter-team" }, "You"),
       h("span", { class: "meter-val" }, gapText(m.user)),
-      half("user", f.user),
-      half("partner", f.partner),
-      h("span", { class: "meter-val" }, gapText(m.partner)),
+      h("span", { class: "meter-bar user" }, el),
+      h("span", { class: "meter-word" }, word),
       h("span", { class: "meter-team" }, partnerNick),
     ),
   );

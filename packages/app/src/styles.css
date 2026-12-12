@@ -2959,6 +2959,15 @@ hr.hairline {
 .board-empty {
   flex: 1 1 auto;
 }
+/* Only a kicker or punter is legal (2026-12-12): one type.note line above the table. */
+.board-only {
+  margin: 4px 0;
+}
+/* Auto-drafting (DESIGN.md Motion): the one line in type.note takes the sheet's place; nothing moves. */
+.draft-auto-running {
+  flex: 1 1 auto;
+  margin: 16px 0 0;
+}
 .draft-status,
 .draft-skills {
   margin: 8px 0 0;
@@ -3913,15 +3922,16 @@ hr.hairline {
   margin: 0;
   font-size: calc(15px * var(--text-scale));
 }
-/* trade.valueMeter (A7): the tale of the tape's center-out bars on color.track, filled chalkSoft (value is
-   not a team), each team's signed change in display 28 at its end with the team's name. */
+/* trade.valueMeter (A7, 2026-12-12): one center-out bar, the user's, on color.track, filled chalkSoft (value
+   is not a team), the user's signed change in display 28 at its end with "You". The partner's half has no
+   track, no bar and no number: his nickname and one word in type.result, chalk. */
 .trade-meter .meter-head {
   margin: 8px 0 4px;
   text-align: center;
 }
 .meter-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
   min-height: 32px;
@@ -3937,6 +3947,14 @@ hr.hairline {
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.meter-word {
+  justify-self: end;
+  color: var(--chalk);
+  font-size: calc(24px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.25;
   white-space: nowrap;
 }
 .meter-bar {
@@ -4026,7 +4044,7 @@ hr.hairline {
   margin: 0;
 }
 /* F10 Responsive: under 1100 px of frame (TRADE_LAYOUT.oneRosterUnder + the 48 px gutter) or at 150%
-   text and above, one roster at a time and the offer's sides stacked; the meter keeps both values. */
+   text and above, one roster at a time and the offer's sides stacked; the meter keeps your value and their word. */
 @media (max-width: 1147px) {
   .trade-offer {
     grid-template-columns: minmax(0, 1fr);

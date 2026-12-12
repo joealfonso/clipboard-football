@@ -143,7 +143,24 @@ export function gapText(gap: number): string {
   return `${gap > 0 ? "+" : "-"}${r.toFixed(1)}`;
 }
 
-/** The meter's two numbers (FR20), or null when the preview has none (badOffer, notYourPlayer, or still asked). */
+/** "minus 1.8", "plus 3.4", "zero": the user's change as the meter's accessible name speaks it. */
+export function spokenGap(gap: number): string {
+  const t = gapText(gap);
+  if (t === "0.0") return "zero";
+  return `${t.startsWith("-") ? "minus" : "plus"} ${t.slice(1)}`;
+}
+
+/**
+ * The partner's end of the meter (2026-12-12, N1, FR27): one word from the sign of his gap rounded to
+ * one decimal, never a number. "No change" when it rounds to 0.0.
+ */
+export type PartnerWord = "They gain" | "They lose" | "No change";
+export function partnerWord(gap: number): PartnerWord {
+  const t = gapText(gap);
+  return t === "0.0" ? "No change" : t.startsWith("-") ? "They lose" : "They gain";
+}
+
+/** The meter's two gaps (the user's to print, the partner's for its word and FR18's log only), or null when the preview has none (badOffer, notYourPlayer, or still asked). */
 export function meterValues(preview: TradePreview | null | undefined): { readonly user: number; readonly partner: number } | null {
   const v = preview?.values ?? null;
   return v === null ? null : { user: v.user.gap, partner: v.partner.gap };
@@ -253,13 +270,15 @@ export function answerOff(a: TradeAnswer, userTeam: TeamId, nick: (id: TeamId) =
   }
 }
 
-/** The answer after Propose (FR13): the result line and the body line, built only from its code and numbers. */
+/** The answer after Propose (FR13, FR27): the result line and the body line, built only from its code (and createsNeed's position); no partner number. */
 export function answerLines(a: TradeAnswer, partnerNick: string): { readonly result: string; readonly body: string } | null {
   switch (a.code) {
+    // No partner number after the answer either (2026-12-12): a "no" with its number would turn
+    // Propose into a probe that reports the gap.
     case "accepted":
-      return { result: `The ${partnerNick} accept.`, body: a.gap > 0 ? `Their roster value rises by ${Math.abs(Math.round(a.gap * 10) / 10).toFixed(1)}.` : `Their roster value changes by ${gapText(a.gap)}.` };
+      return { result: `The ${partnerNick} accept.`, body: "Their roster value rises. The trade is made." };
     case "valueTooLow":
-      return { result: `The ${partnerNick} say no.`, body: `Their roster value would change by ${gapText(a.gap)}. Not enough for them.` };
+      return { result: `The ${partnerNick} say no.`, body: "It doesn't add enough value for them." };
     case "createsNeed":
       return { result: `The ${partnerNick} say no.`, body: `It leaves them short at ${positionName(a.position)}.` };
     default:

@@ -247,7 +247,8 @@ export interface DraftLogEntry {
   activeMs?: number;
   /** Compare teams and roster screens opened during the draft, with the round open then ("did he check needs at round 10"). Last 500 per draft. */
   views?: { readonly what: "compare" | "roster"; readonly round: number; readonly teamId?: string; readonly at: string }[];
-  readonly picks: { readonly overallPick: number; readonly round: number; readonly by: "hand" | "autoPick" | "autoDraft"; readonly tabChanges: number; readonly extra?: boolean; readonly at: string }[];
+  /** Each of the user's picks: how it was made, his position and the board's tab then (FR18: the first K and P pick and how). */
+  readonly picks: { readonly overallPick: number; readonly round: number; readonly by: "hand" | "autoPick" | "autoDraft"; readonly position?: string; readonly tab?: string; readonly tabChanges: number; readonly extra?: boolean; readonly at: string }[];
 }
 
 export interface TradeLogEntry {
@@ -261,7 +262,10 @@ export interface TradeLogEntry {
   readonly get?: number;
   readonly answer?: string;
   readonly userGap?: number;
+  /** Logged, never shown (F10): the partner's gap, so the playtest can see whether he finds the acceptance line. */
   readonly partnerGap?: number;
+  /** The meter's word for the partner when the offer was proposed: "They gain", "They lose" or "No change". */
+  readonly meterWord?: string;
   readonly reason?: string;
   readonly next?: "changed" | "partner" | "proposedAgain" | "left";
 }
