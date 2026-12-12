@@ -2869,7 +2869,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    */
   const completed = kind === "pass" && plan.arrive !== null && !("turnover" in play && play.turnover === "interception");
   const giveFrom = completed && !ob && live > 0 && NAT.catchGive.ms > 0 ? T((plan.arrive as { t: number }).t) : null;
-  const giveRing = (on: boolean, free: readonly Key[], R: number, base: (t: number) => number, fix: (radius: (t: number) => number, paced: (e: RingEase | undefined) => RingEase | undefined) => Key[]): Key[] => {
+  const giveRing = (on: boolean, free: readonly Key[], R: number, base: (t: number) => number, fix: (radius: (t: number) => number, paced: (e: RingEase | undefined) => RingEase | undefined) => Key[], sidewaysVmax?: number): Key[] => {
     const first = fix(base, (e) => e);
     if (!on || giveFrom === null) return first;
     const until = giveFrom + NAT.catchGive.ms;
@@ -2882,8 +2882,31 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     // at the catch whom the carrier runs at gives way too, instead of being shoved at the carrier's speed.
     const d0 = Math.min(R - NAT.catchGive.insideYards, dist(c, ringBallRaw(c.t)));
     const floor = natural ? 0 : R - NAT.catchGive.insideYards;
+    const lin = (t: number): number => Math.max(floor, Math.min(R, d0 + ((R - d0) * (t - giveFrom)) / NAT.catchGive.ms));
+    // PF-C7 (a lineman, pushed sideways): the ring grows no faster than he can step aside from where the push left him
+    // the key before, at catchGive.pace x his top (or his own step, if longer), so a carrier who runs at him after the
+    // catch never throws him aside in one key. Read key by key, forward only; whole by the window's end where he can be.
+    const paced = new Map<number, number>();
+    if (sidewaysVmax !== undefined) {
+      let prev: Pt = { x: c.x, y: c.y };
+      for (let i = ic + 1; i < free.length; i++) {
+        const q = free[i] as Key;
+        if (q.t >= until - 1e-9) break;
+        const f0 = free[i - 1] as Key;
+        const b = ringBallRaw(q.t);
+        const lim = Math.max(sidewaysVmax * NAT.catchGive.pace * (q.t - f0.t), dist(q, f0));
+        const side = Math.abs(prev.x - b.x) > 1e-9 ? Math.sign(prev.x - b.x) : Math.abs(q.x - b.x) > 1e-9 ? Math.sign(q.x - b.x) : 1;
+        const reach = Math.hypot(prev.x + side * lim - b.x, q.y - b.y);
+        const own = dist(q, b);
+        // Never so far behind that the rest of the window, at that pace, can't make the whole ring by its end.
+        const need = R - sidewaysVmax * NAT.catchGive.pace * (until - q.t);
+        const r = Math.min(lin(q.t), Math.max(own, reach, need));
+        paced.set(q.t, r);
+        prev = own >= r ? { x: q.x, y: q.y } : { x: b.x + side * Math.sqrt(Math.max(0, r * r - (q.y - b.y) * (q.y - b.y))), y: q.y };
+      }
+    }
     return fix(
-      (t) => (t > giveFrom + 1e-9 && t < until - 1e-9 ? Math.max(floor, Math.min(R, d0 + ((R - d0) * (t - giveFrom)) / NAT.catchGive.ms)) : base(t)),
+      (t) => (t > giveFrom + 1e-9 && t < until - 1e-9 ? (paced.get(t) ?? lin(t)) : base(t)),
       (e) => (e === undefined ? e : { ...e, give: { from: giveFrom, to: until, pace: NAT.catchGive.pace } }),
     );
   };
@@ -3875,7 +3898,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           ks = jogged;
           const free = atThrow(ks);
           const across = acrossOf(R1);
-          return { keys: giveRing(give && side === "X", free, R1, flightR(R1), (radius, paced) => ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, radius, paced(ease), across)), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
+          return { keys: giveRing(give && side === "X", free, R1, flightR(R1), (radius, paced) => ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, radius, paced(ease), across), ease?.vmax), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
         }
         const { ks, readFor } = krPlan?.keys.get(s.id) ?? unnamedTrack(s, side, set, at0, start, top, accel);
         const R0 = side === "X" ? ring : krCoverR(s.id);
