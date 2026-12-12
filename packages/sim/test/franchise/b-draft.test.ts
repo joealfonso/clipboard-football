@@ -218,7 +218,15 @@ describe("B2: legal picks", () => {
     const roster = files.roster as { positions: Record<string, { target: number; max: number }> };
     const ai = files.draftAi as DraftAiConfig;
     const under = (rosterSize: number, rb: number): FranchiseData =>
-      parseFranchiseData({ ...files, roster: { ...roster, rosterSize, positions: { ...roster.positions, RB: { target: rb, max: 12 } } }, draftAi: { ...ai, slotNeed: { ...ai.slotNeed, RB: Array.from({ length: rb }, () => 1) } } }, data.game);
+      parseFranchiseData(
+        {
+          ...files,
+          roster: { ...roster, rosterSize, positions: { ...roster.positions, RB: { target: rb, max: 12 } } },
+          // The new RB target applies to a style's own RB list too (AI draft tuning, milestone 3), so the overrides stay in play.
+          draftAi: { ...ai, slotNeed: { ...ai.slotNeed, RB: Array.from({ length: rb }, () => 1) }, styles: Object.fromEntries(Object.entries(ai.styles).map(([name, st]) => [name, st.slotNeed?.RB === undefined ? st : { ...st, slotNeed: { ...st.slotNeed, RB: Array.from({ length: rb }, () => 1) } }])) },
+        },
+        data.game,
+      );
     for (const changed of [under(52, 3), under(60, 11)]) {
       expect(must(checkDraft(saved, changed))).toBe(true);
       const v = openView(saved, changed);
@@ -505,9 +513,11 @@ describe("B7: the AI reads only what the board shows, and its own profile", () =
         const curve = ai.valueCurve?.[p.position];
         return curve === undefined ? ai.positionValue[p.position] * (st?.value?.[p.position] ?? 1) * p.overall : (st?.value?.[p.position] ?? 1) * curveValue(curve, p.overall);
       };
+      // The style's own need list at a position it lists, the global list elsewhere.
+      const needList = (pos: Position): readonly number[] => st?.slotNeed?.[pos] ?? ai.slotNeed[pos];
       const scoreOf = (p: { id: string; position: Position; overall: number }): number => {
         const worth = ai.positionValue[p.position] * (st?.value?.[p.position] ?? 1);
-        return valueOf(p) + (st?.need ?? 1) * (ai.slotNeed[p.position][v.onClock.positions[p.position].count] ?? 0) + worth * evaluationError(profile, p.id);
+        return valueOf(p) + (st?.need ?? 1) * (needList(p.position)[v.onClock.positions[p.position].count] ?? 0) + worth * evaluationError(profile, p.id);
       };
       const best = v.available.filter((p) => p.legal).sort((a, b) => scoreOf(b) - scoreOf(a) || (a.id < b.id ? -1 : 1))[0];
       expect(c.playerId, style).toBe(best?.id);

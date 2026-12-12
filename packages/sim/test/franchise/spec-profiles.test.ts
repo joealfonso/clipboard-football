@@ -174,14 +174,23 @@ describe("B15 profiles", () => {
     expect(new Set((all(5) as { errorSd: number }[]).map((p) => p.errorSd)).size).toBe(32);
   });
 
-  it("errorSd is uniform over the range and styles come up by weight (3,200 teams, 4 standard errors)", () => {
-    const { errorSdMin: lo, errorSdMax: hi } = { errorSdMin: 1, errorSdMax: 7 };
-    const config: DraftAiConfig = { ...big.draftAi, evaluation: { errorSdMin: lo, errorSdMax: hi } };
+  it("errorSd is uniform over its style's range (the global range for a style without one) and styles come up by weight (3,200 teams, 4 standard errors)", () => {
+    const global = { errorSdMin: 1, errorSdMax: 7 };
+    const config: DraftAiConfig = { ...big.draftAi, evaluation: global };
     const n = 3200;
     const ps = Array.from({ length: n }, (_, i) => draftProfile(config, 1 + Math.floor(i / 32), i % 32));
-    for (const p of ps) expect(p.errorSd >= lo && p.errorSd <= hi).toBe(true);
+    // Where a team's errorSd sits in its own style's range, 0 at the bottom and 1 at the top (AI draft tuning, milestone 3: a style may carry its own range).
+    const rangeOf = (style: string): { errorSdMin: number; errorSdMax: number } => config.styles[style]?.evaluation ?? global;
+    const place = (p: (typeof ps)[number]): number => {
+      const { errorSdMin: lo, errorSdMax: hi } = rangeOf(p.style);
+      return (p.errorSd - lo) / (hi - lo);
+    };
+    for (const p of ps) {
+      const { errorSdMin: lo, errorSdMax: hi } = rangeOf(p.style);
+      expect(p.errorSd >= lo && p.errorSd <= hi, p.style).toBe(true);
+    }
     for (const q of [0.25, 0.5, 0.75]) {
-      const share = ps.filter((p) => p.errorSd <= lo + q * (hi - lo)).length / n;
+      const share = ps.filter((p) => place(p) <= q).length / n;
       expect(Math.abs(share - q), `quantile ${q}`).toBeLessThan(4 * Math.sqrt((q * (1 - q)) / n));
     }
     const total = Object.values(config.styles).reduce((s, x) => s + x.weight, 0);
@@ -189,10 +198,10 @@ describe("B15 profiles", () => {
       const q = x.weight / total;
       expect(Math.abs(ps.filter((p) => p.style === name).length / n - q), name).toBeLessThan(4 * Math.sqrt((q * (1 - q)) / n));
     }
-    // Style and error are two draws: a style does not come with its own share of the range.
+    // Style and error are two draws: within its range, a style does not come with its own share of it.
     for (const name of Object.keys(config.styles)) {
       const mine = ps.filter((p) => p.style === name);
-      expect(Math.abs(mine.reduce((s, p) => s + p.errorSd, 0) / mine.length - 4), name).toBeLessThan((4 * 6) / Math.sqrt(12 * mine.length));
+      expect(Math.abs(mine.reduce((s, p) => s + place(p), 0) / mine.length - 0.5), name).toBeLessThan(4 / Math.sqrt(12 * mine.length));
     }
   });
 
