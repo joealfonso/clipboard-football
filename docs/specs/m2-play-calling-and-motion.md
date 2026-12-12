@@ -807,7 +807,7 @@ At least ceil(n / 2) of the n reachable defenders must end closer, measured as M
 
 | # | Pass | Fail |
 |---|---|---|
-| OC-C1 | Test 5 passes. The sweep is as today. The constructed carry, read from its drawn keys, has \|dy\| > \|dx\| + 4 and \|dx\| >= 4, and `straight()` finds no problem on it. | A failure, or a constructed carry that doesn't meet the geometry. |
+| OC-C1 | Test 5 passes. The sweep is as today. The constructed carry, read from its drawn keys, has \|dy\| > \|dx\| + 4 and \|dx\| >= 4, and `straight()` finds no problem on it. **Amended 2026-12-12 (ruling 4, docs/DECISIONS.md "Two more rulings"; docs/specs/m2-motion-playtest-fixes.md F2):** `straight()` is `straightWithinWeave()`, which allows the run after the catch to stay within `natural.weave.amplitudeYards` max (1.0 yd, read from data) of the straight catch-to-dead-spot line; upfield-then-cut still fails. | A failure, or a constructed carry that doesn't meet the geometry. |
 | OC-C2 | Not weakened. The 4 yd and +4 yd thresholds and the more-than-50 count stay. If no in-bounds event can give a 4 yd lateral carry under the current rules, the test-writer reports that to the lead, and the thresholds don't move. | A threshold lowered, or the geometry no longer asserted. |
 
 Art-director checks:

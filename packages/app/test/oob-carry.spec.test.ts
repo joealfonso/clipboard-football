@@ -163,8 +163,18 @@ function followsSpec(c: Carry): string[] {
   return out;
 }
 
-function straight(c: Carry): string[] {
-  return c.pts.filter((p) => toSegment(p, c.start, c.end) > ON_LINE).map((p) => `${c.label}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) is off the straight line from the start of the carry to the dead spot`);
+/**
+ * Ruling 4 (Joseph, 2026-12-12, docs/DECISIONS.md "Two more rulings", "Allow the weave"; spec
+ * docs/specs/m2-motion-playtest-fixes.md F2): an in-bounds completion's run after the catch may weave
+ * side to side by natural.weave.amplitudeYards (max, read from data/ui/motion.json, 1.0 yd), so it must
+ * stay within that amplitude (plus the key-sampling ON_LINE) of the straight line from the catch to the
+ * dead spot. Upfield-then-cut is many yards off that line and still fails.
+ */
+const WEAVE_MAX = (read("data/ui/motion.json") as { natural: { weave: { amplitudeYards: [number, number] } } }).natural.weave.amplitudeYards[1];
+function straightWithinWeave(c: Carry): string[] {
+  return c.pts
+    .filter((p) => toSegment(p, c.start, c.end) > ON_LINE + WEAVE_MAX)
+    .map((p) => `${c.label}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) is ${toSegment(p, c.start, c.end).toFixed(2)} yd off the straight line from the catch to the dead spot, over the weave's ${WEAVE_MAX} yd (+ ${ON_LINE})`);
 }
 
 function forwardAndOnField(c: Carry): string[] {
@@ -257,18 +267,21 @@ describe("4. never backward, on the field until the sideline", () => {
   });
 });
 
+// Amended 2026-12-12 for ruling 4 (docs/DECISIONS.md "Two more rulings", spec m2-motion-playtest-fixes.md F2): the
+// run after an in-bounds catch may stay within natural.weave.amplitudeYards max (1.0 yd, read from data) of the
+// straight catch-to-dead-spot line, and may not go upfield-then-cut. The 4 yd thresholds and all else stand.
 describe("5. plays that are not out of bounds are unchanged", () => {
-  it("every in-bounds completion with a run after the catch is the straight line from the catch to the dead spot", { timeout: 300_000 }, () => {
+  it("every in-bounds completion with a run after the catch stays within the weave amplitude of the straight line from the catch to the dead spot (ruling 4)", { timeout: 300_000 }, () => {
     const inb = carries((ev) => !isOob(ev) && isCompletion(ev) && (ev.play as { touchdown?: boolean }).touchdown !== true).filter((c) => dist(c.start, c.end) >= 0.5);
     expect(inb.length).toBeGreaterThan(50);
-    expect(inb.flatMap(straight)).toEqual([]);
+    expect(inb.flatMap(straightWithinWeave)).toEqual([]);
   });
 
   // OC-C1 and OC-C2 (spec "Revision 2026-11-29 (Joseph's ruling)" (b)): the sample no longer has a
   // deep-and-wide in-bounds carry (the dead spot's x is the catch x when no location is sent,
   // DECISIONS.md "Dead spot x follows the carrier"), so the test builds one, where an
   // upfield-then-cut path would show, and asserts it is the straight line. The 4 yd thresholds stay.
-  it("a constructed deep-and-wide in-bounds completion: |dy| > |dx| + 4 and |dx| >= 4 on its drawn keys, and the straight line", () => {
+  it("a constructed deep-and-wide in-bounds completion: |dy| > |dx| + 4 and |dx| >= 4 on its drawn keys, and within the weave of the straight line", () => {
     // COMPLETE (shotgun vs nickel, LOS 40), caught 8 yd past the line in the left third, run in bounds to the 70.
     const p = COMPLETE.play as PlayEvent["play"] & { detail: Record<string, unknown> };
     const ev: PlayEvent = { ...COMPLETE, play: { ...p, end: { spot: 70, possession: "offense" }, detail: { ...p.detail, yards: 30, airYards: 8, passLocation: "left" } } as PlayEvent["play"], after: { ...COMPLETE.after, spot: 70 } };
@@ -280,10 +293,10 @@ describe("5. plays that are not out of bounds are unchanged", () => {
     const dy = Math.abs(c.end.y - c.start.y);
     expect(dy, `carry (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)}) to (${c.end.x.toFixed(2)}, ${c.end.y.toFixed(2)})`).toBeGreaterThan(dx + 4);
     expect(dx, `carry (${c.start.x.toFixed(2)}, ${c.start.y.toFixed(2)}) to (${c.end.x.toFixed(2)}, ${c.end.y.toFixed(2)})`).toBeGreaterThanOrEqual(4);
-    expect(straight(c)).toEqual([]);
+    expect(straightWithinWeave(c)).toEqual([]);
   });
 
-  it("deep-and-wide in-bounds completions (a pass location sent) run the straight line, not upfield-then-cut", () => {
+  it("deep-and-wide in-bounds completions (a pass location sent) stay within the weave of the straight line, not upfield-then-cut (ruling 4)", () => {
     // Amended 2026-11-28 by test-writer. The game sample can no longer hold a deep-and-wide
     // in-bounds completion: DECISIONS.md, "Dead spot x follows the carrier" (Joseph, 2026-11-15):
     // "When neither `runLocation` nor `passLocation` is sent and the play is in bounds, the dead
@@ -301,8 +314,25 @@ describe("5. plays that are not out of bounds are unchanged", () => {
       const lat = Math.abs(c.end.x - c.start.x);
       expect(Math.abs(c.end.y - c.start.y), c.label).toBeGreaterThan(lat + 4);
       expect(lat, c.label).toBeGreaterThanOrEqual(4);
-      expect(straight(c)).toEqual([]);
+      expect(straightWithinWeave(c)).toEqual([]);
     }
+  });
+});
+
+describe("5b. the amended check can fail (ruling 4)", () => {
+  const line = { start: { x: 20, y: 48 }, end: { x: 28, y: 70 } };
+  const carry = (pts: Pt[]): Carry => ({ ...(line as unknown as Carry), pts, label: "synthetic" });
+  const on = (f: number): Pt => ({ x: line.start.x + 8 * f, y: line.start.y + 22 * f });
+  const cos = 22 / Math.hypot(8, 22);
+  it("a weave at the amplitude passes, one past it fails", () => {
+    const ok = [0.2, 0.4, 0.6, 0.8].map((f) => ({ ...on(f), x: on(f).x + (WEAVE_MAX / cos) * 0.9 }));
+    expect(straightWithinWeave(carry(ok))).toEqual([]);
+    const wide = [0.2, 0.4, 0.6, 0.8].map((f) => ({ ...on(f), x: on(f).x + (WEAVE_MAX + 0.6) / cos }));
+    expect(straightWithinWeave(carry(wide)).length).toBe(4);
+  });
+  it("upfield-then-cut fails", () => {
+    const cut: Pt[] = [{ x: 20, y: 60 }, { x: 20, y: 66 }, { x: 24, y: 68 }];
+    expect(straightWithinWeave(carry(cut)).length).toBeGreaterThan(0);
   });
 });
 
@@ -379,7 +409,8 @@ describe("constructed out-of-bounds completions (fixture shape)", () => {
     expect(c).not.toBeNull();
     if (c === null) return;
     expect(c.end.y).toBeCloseTo(70, 2);
-    expect(straight(c)).toEqual([]);
+    // Ruling 4: an in-bounds completion's run, so it may weave within the amplitude of the line.
+    expect(straightWithinWeave(c)).toEqual([]);
   });
 
   it("the constructed play gives the same keys when built twice", () => {

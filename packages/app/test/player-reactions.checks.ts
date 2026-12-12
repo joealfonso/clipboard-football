@@ -37,6 +37,45 @@ export const personnel = read("data/engine/personnel.json") as {
 
 /** The key grid the criteria are measured on (ms). */
 export const KEY = 25;
+
+/**
+ * Ruling 5 (Joseph, 2026-12-12, docs/DECISIONS.md "Two more rulings", "Allow sidestepping"): after the read,
+ * a defender in open-field pursuit may shift up to about 1 yd to keep off a teammate in pursuit. The cap is
+ * read from data: pursuit.separation.capYards (or pursuit.separationCapYards) if the engineer adds one,
+ * otherwise pursuit.apartYards + natural.idle.swayYards (0.8 + 0.2 = 1.0). `source` says which.
+ */
+export function separationCap(raw: Record<string, unknown> = motionRaw): { readonly yards: number; readonly source: string } {
+  const p = raw.pursuit as Record<string, unknown>;
+  const n = raw.natural as { idle: { swayYards: number } };
+  const sep = p.separation as { capYards?: number; maxYards?: number } | undefined;
+  for (const [k, v] of [["pursuit.separation.capYards", sep?.capYards], ["pursuit.separation.maxYards", sep?.maxYards], ["pursuit.separationCapYards", p.separationCapYards]] as const)
+    if (typeof v === "number") return { yards: v, source: k };
+  return { yards: (p.apartYards as number) + n.idle.swayYards, source: "pursuit.apartYards + natural.idle.swayYards" };
+}
+
+/**
+ * PR-C3 after ruling 5: what changed on mark `m` between two builds of the same play, when only defender D's
+ * rating differed. Keys up to the read must be identical for every mark. After the read an offensive mark must
+ * still be identical, and so must a defender not in open-field pursuit (react.pursueAt null in both builds);
+ * a defender in pursuit may differ by at most the separation cap at each key time. Returns a reason or null.
+ */
+export function movedByOther(base: Timeline, m: TLMark, n: TLMark, cap: number, until = Infinity): string | null {
+  const inPursuit = m.side === "X" && reactIf(m)?.pursueAt != null && reactIf(n)?.pursueAt != null;
+  const a = m.keys.filter((k) => k.t <= until);
+  const b = n.keys.filter((k) => k.t <= until);
+  const times = [...new Set([...a, ...b].map((k) => k.t))].sort((x, y) => x - y);
+  const exact = (k: { t: number; x: number; y: number }, j: { t: number; x: number; y: number }): boolean => k.x === j.x && k.y === j.y;
+  if (!inPursuit) return a.length === b.length && a.every((k, i) => k.t === (b[i] as typeof k).t && exact(k, b[i] as typeof k)) ? null : "keys differ";
+  for (const t of times) {
+    const pa = at(a, t);
+    const pb = at(b, t);
+    if (t <= base.read + 1e-9 && !(pa.x === pb.x && pa.y === pb.y)) return `differs before the read at t=${t} ms`;
+    const d = dist(pa, pb);
+    if (d > cap + 1e-6) return `differs by ${d.toFixed(2)} yd at t=${t} ms, over the cap ${cap}`;
+  }
+  return null;
+}
+
 export const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 export const median = (a: readonly number[]): number => {
   const s = [...a].sort((x, y) => x - y);
