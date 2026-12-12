@@ -7,6 +7,26 @@
 import { h } from "./dom";
 import { faceoffHalf, type FaceoffTeam, type Side } from "./faceoff";
 
+/**
+ * Pauses an element's running animations (Web Animations API) and returns them, so the caller can
+ * play exactly those again: play() on one that had already finished would rewind it. `subtree`
+ * takes the descendants' too; `only` picks some. Without getAnimations (old browsers, tests'
+ * fake DOM) it does nothing. A class alone can't do this in a hidden tab: with no rendering frame
+ * between hide and show, the browser never sees the class, and the animation clock runs on.
+ */
+export function pauseRunning(el: Element, subtree: boolean, only: (a: Animation) => boolean = () => true): Animation[] {
+  const get = (el as { getAnimations?: (o?: { subtree?: boolean }) => Animation[] }).getAnimations;
+  if (typeof get !== "function") return [];
+  const running = get.call(el, { subtree }).filter((a) => a.playState === "running" && only(a));
+  for (const a of running) a.pause();
+  return running;
+}
+
+/** Plays again the animations pauseRunning paused. */
+export function playAll(animations: readonly Animation[]): void {
+  for (const a of animations) a.play();
+}
+
 /** DESIGN.md Matchup intro, ms at 1x. */
 export const INTRO = { wipeMs: 300, slamAt: 200, slamMs: 220, vsAt: 500, shrinkAt: 1900, shrinkMs: 400, totalMs: 2300, holdMs: 2400 } as const;
 
@@ -20,7 +40,7 @@ export interface PlateRects {
  * translate and scale that lands it on its plate (DESIGN step 5). `done` runs once, at the end or
  * on a skip.
  */
-export function matchupIntro(teams: Readonly<Record<Side, FaceoffTeam>>, you: Side, plates: () => PlateRects, done: () => void): { readonly el: HTMLElement; land(): void; skip(): void } {
+export function matchupIntro(teams: Readonly<Record<Side, FaceoffTeam>>, you: Side, plates: () => PlateRects, done: () => void): { readonly el: HTMLElement; land(): void; skip(): void; setHidden(hidden: boolean): void } {
   const slot = (side: Side): HTMLElement => h("div", { class: `intro-slot ${side}` }, faceoffHalf(side, teams[side], you === side));
   const away = slot("away");
   const home = slot("home");
@@ -30,12 +50,34 @@ export function matchupIntro(teams: Readonly<Record<Side, FaceoffTeam>>, you: Si
   const finish = (): void => {
     if (finished) return;
     finished = true;
-    window.clearTimeout(timer);
+    if (timer !== null) window.clearTimeout(timer);
     el.remove();
     done();
   };
-  const timer = window.setTimeout(finish, INTRO.totalMs);
+  // A hidden tab freezes the intro (phone layout spec, Decision 12): the timer stops with the time
+  // it has left and its running animations pause (pauseRunning; the .frozen class is a backup for a
+  // browser that renders in between); shown, both carry on.
+  let paused: Animation[] = [];
+  let left: number = INTRO.totalMs;
+  let from = performance.now();
+  let timer: number | null = window.setTimeout(finish, INTRO.totalMs);
   return {
+    setHidden(hidden: boolean): void {
+      if (finished) return;
+      if (hidden && timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+        left = Math.max(0, left - (performance.now() - from));
+        paused = pauseRunning(el, true);
+        el.classList.add("frozen");
+      } else if (!hidden && timer === null) {
+        from = performance.now();
+        timer = window.setTimeout(finish, left);
+        el.classList.remove("frozen");
+        playAll(paused);
+        paused = [];
+      }
+    },
     el,
     /** Measures the halves and the plates and sets each half's landing (call once both are laid out). */
     land(): void {
