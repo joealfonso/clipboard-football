@@ -28,7 +28,7 @@ function route(m: ToWorker): void {
 async function init(): Promise<void> {
   try {
     const loaded = await loadData((file, done, total) => send({ t: "progress", file, done, total }));
-    const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__);
+    const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__, loaded.teamCodes);
     session = new Session(p, send);
     franchise = new FranchiseSession(prepareFranchise(loaded.franchise, loaded.dataHash, __SIM_CODE_HASH__), send);
     send({ t: "ready", ui: uiDataOf(p, loaded.uiTemplates, loaded.uiMotion), leagueSeed: DEFAULT_LEAGUE_SEED });

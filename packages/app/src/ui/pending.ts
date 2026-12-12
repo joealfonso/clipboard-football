@@ -15,12 +15,17 @@ export interface PendingPlay {
  * ruling without it while the committed play event (a ruling that stood) carries it (code review).
  */
 export function pendingKey(play: PlayResult): string {
+  return JSON.stringify(unruledPlay(play));
+}
+
+/** The play as a request showed it before the ruling: a close call without its verdict (else the play itself). */
+export function unruledPlay(play: PlayResult): PlayResult {
   const detail = play.detail as Readonly<Record<string, unknown>> | undefined;
   const cc = detail?.["closeCall"];
-  if (detail === undefined || cc === null || typeof cc !== "object" || !("verdict" in cc)) return JSON.stringify(play);
+  if (detail === undefined || cc === null || typeof cc !== "object" || !("verdict" in cc)) return play;
   const { verdict: _v, ...shown } = cc as Readonly<Record<string, unknown>>;
   void _v;
-  return JSON.stringify({ ...play, detail: { ...detail, closeCall: shown } });
+  return { ...play, detail: { ...detail, closeCall: shown } } as PlayResult;
 }
 
 /**

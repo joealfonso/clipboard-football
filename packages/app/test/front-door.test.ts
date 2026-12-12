@@ -389,7 +389,8 @@ describe("menu.hero, menu.enter, screen push and sheets", () => {
     expect(appSource).toMatch(/class: hero \? "wordmark" : "wordmark small"/);
     expect(appSource).toMatch(/this\.splashBrand\(lay\.hero\)/);
     expect(appSource).toMatch(/const lay = this\.menuLayoutNow\(\)/);
-    expect(appSource).toMatch(/return menuLayout\(\{ windowWidth: window\.innerWidth, windowHeight: window\.innerHeight, textSize: this\.settings\.textSize/);
+    // Decision 15 (phone layout spec, PH38): the window's size comes from the page as last fitted (the one layout-window read).
+    expect(appSource).toMatch(/const win = this\.pageNow\(\);\n\s*return menuLayout\(\{ windowWidth: win\.width, windowHeight: win\.height, textSize: this\.settings\.textSize/);
     expect(appSource).not.toMatch(/innerWidth - 64 < 720/);
     expect(declsFor(".wordmark .wm-line")["display"]).toBe("block");
   });

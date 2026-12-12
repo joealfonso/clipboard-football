@@ -330,6 +330,7 @@ export function paintSplash(g: CanvasRenderingContext2D, v: View, script: Splash
  * (league data still loading, or the save check not settled): the field alone, no marks. `still`
  * (reduced motion): the designed play at the set, no loop. `scene` (menuScene) and `human` pick the
  * teams and who has the ball first; a new pair from setScene applies only at a loop boundary.
+ * `pageScale`: the page's scale k (phone layout spec, Decision 15), 1 on every window that plays unscaled.
  */
 export class SplashLoop {
   private raf = 0;
@@ -341,13 +342,14 @@ export class SplashLoop {
   private shown = "";
   private next: { readonly scene: FieldScene; readonly human: Team } | null = null;
 
-  run(canvas: HTMLCanvasElement, width: number, style: { readonly markYards: number; readonly markMinPx: number }, art: ((call: SplashCall, pxPerYard: number) => Timeline) | null, still: boolean, scene: FieldScene = menuScene(null), human: Team = "away"): void {
+  run(canvas: HTMLCanvasElement, width: number, style: { readonly markYards: number; readonly markMinPx: number }, art: ((call: SplashCall, pxPerYard: number) => Timeline) | null, still: boolean, scene: FieldScene = menuScene(null), human: Team = "away", pageScale = 1): void {
     this.stop();
     this.next = null;
     // A new run repaints the field (the fonts may have arrived since the last one).
     this.cache = null;
     const v = menuFieldView(width, (s) => Math.max(style.markMinPx, style.markYards * s), 90);
-    const dpr = window.devicePixelRatio || 1;
+    // The backing store is the CSS size times the pixel ratio times the page's scale (phone layout spec, Decision 15).
+    const dpr = (window.devicePixelRatio || 1) * pageScale;
     canvas.width = Math.max(1, Math.round(v.width * dpr));
     canvas.height = Math.max(1, Math.round(v.height * dpr));
     canvas.style.width = `${v.width}px`;
