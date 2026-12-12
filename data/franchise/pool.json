@@ -5,89 +5,89 @@
   "surplus": 0.1,
   "adjust": {
     "QB": {
-      "accuracy": { "scale": 1.1875, "offset": -11.623 },
-      "throwPower": { "scale": 1.0748, "offset": -6.143 },
-      "awareness": { "scale": 1.0742, "offset": -6.38 },
-      "agility": { "scale": 1.0268, "offset": -3.11 }
+      "accuracy": { "scale": 1.2377, "offset": -13.778 },
+      "throwPower": { "scale": 1.0866, "offset": -7.056 },
+      "awareness": { "scale": 1.0824, "offset": -7.123 },
+      "agility": { "scale": 1.0173, "offset": -3.545 }
     },
     "RB": {
-      "elusiveness": { "scale": 1.3078, "offset": -17.141 },
-      "speed": { "scale": 1.079, "offset": -7.977 },
-      "agility": { "scale": 1.0825, "offset": -8.124 },
-      "ballSecurity": { "scale": 1.0287, "offset": -3.625 },
-      "strength": { "scale": 1.0107, "offset": -3.494 }
+      "elusiveness": { "scale": 1.3225, "offset": -17.894 },
+      "speed": { "scale": 1.0775, "offset": -8.202 },
+      "agility": { "scale": 1.0815, "offset": -8.234 },
+      "ballSecurity": { "scale": 1.0272, "offset": -3.77 },
+      "strength": { "scale": 1.0076, "offset": -3.568 }
     },
     "WR": {
-      "hands": { "scale": 1.1554, "offset": -8.856 },
-      "routeRunning": { "scale": 1.1512, "offset": -8.883 },
-      "speed": { "scale": 1.0579, "offset": -4.938 },
-      "agility": { "scale": 1.0173, "offset": -2.339 }
+      "hands": { "scale": 1.1692, "offset": -9.459 },
+      "routeRunning": { "scale": 1.1609, "offset": -9.389 },
+      "speed": { "scale": 1.0629, "offset": -5.204 },
+      "agility": { "scale": 1.0178, "offset": -2.53 }
     },
     "TE": {
-      "hands": { "scale": 1.1105, "offset": -8.884 },
-      "routeRunning": { "scale": 1.1014, "offset": -8.772 },
-      "runBlock": { "scale": 1.1066, "offset": -8.761 },
-      "strength": { "scale": 1.0144, "offset": -3.64 },
-      "speed": { "scale": 1.0165, "offset": -3.77 }
+      "hands": { "scale": 1.1169, "offset": -9.155 },
+      "routeRunning": { "scale": 1.1057, "offset": -9.212 },
+      "runBlock": { "scale": 1.1085, "offset": -9.123 },
+      "strength": { "scale": 1.0228, "offset": -3.839 },
+      "speed": { "scale": 1.0262, "offset": -3.839 }
     },
     "OL": {
-      "passBlock": { "scale": 1.1512, "offset": -7.854 },
-      "runBlock": { "scale": 1.1397, "offset": -7.697 },
-      "strength": { "scale": 1.058, "offset": -4.288 },
-      "awareness": { "scale": 1.0201, "offset": -2.053 }
+      "passBlock": { "scale": 1.1543, "offset": -8.076 },
+      "runBlock": { "scale": 1.1468, "offset": -7.968 },
+      "strength": { "scale": 1.0625, "offset": -4.394 },
+      "awareness": { "scale": 1.0203, "offset": -2.106 }
     },
     "DL": {
-      "passRush": { "scale": 1.1615, "offset": -8.878 },
-      "runStop": { "scale": 1.1604, "offset": -8.897 },
-      "strength": { "scale": 1.0494, "offset": -4.859 },
-      "speed": { "scale": 1.0179, "offset": -2.474 }
+      "passRush": { "scale": 1.167, "offset": -9.096 },
+      "runStop": { "scale": 1.1645, "offset": -9.109 },
+      "strength": { "scale": 1.0529, "offset": -4.928 },
+      "speed": { "scale": 1.0169, "offset": -2.414 }
     },
     "LB": {
-      "tackling": { "scale": 1.2856, "offset": -15.569 },
-      "coverage": { "scale": 1.0766, "offset": -7.317 },
-      "awareness": { "scale": 1.0836, "offset": -7.456 },
-      "speed": { "scale": 1.0151, "offset": -3.491 },
-      "strength": { "scale": 1.0067, "offset": -3.479 }
+      "tackling": { "scale": 1.2948, "offset": -15.893 },
+      "coverage": { "scale": 1.079, "offset": -7.425 },
+      "awareness": { "scale": 1.0824, "offset": -7.531 },
+      "speed": { "scale": 1.012, "offset": -3.48 },
+      "strength": { "scale": 1.0068, "offset": -3.5 }
     },
     "CB": {
-      "coverage": { "scale": 1.2343, "offset": -11.517 },
-      "ballSkills": { "scale": 1.0683, "offset": -5.708 },
-      "speed": { "scale": 1.0641, "offset": -5.737 },
-      "agility": { "scale": 1.0148, "offset": -2.589 }
+      "coverage": { "scale": 1.2436, "offset": -11.907 },
+      "ballSkills": { "scale": 1.0709, "offset": -5.863 },
+      "speed": { "scale": 1.0626, "offset": -5.844 },
+      "agility": { "scale": 1.0196, "offset": -2.704 }
     },
     "S": {
-      "coverage": { "scale": 1.198, "offset": -9.744 },
-      "ballSkills": { "scale": 1.0651, "offset": -5.27 },
-      "awareness": { "scale": 1.0648, "offset": -5.209 },
-      "speed": { "scale": 1.0169, "offset": -2.472 }
+      "coverage": { "scale": 1.2064, "offset": -10.136 },
+      "ballSkills": { "scale": 1.0672, "offset": -5.283 },
+      "awareness": { "scale": 1.0668, "offset": -5.379 },
+      "speed": { "scale": 1.0077, "offset": -2.428 }
     },
     "K": {
-      "kickPower": { "scale": 1.0692, "offset": -1.997 },
-      "kickAccuracy": { "scale": 1.0702, "offset": -2.14 }
+      "kickPower": { "scale": 1.0712, "offset": -2.036 },
+      "kickAccuracy": { "scale": 1.0684, "offset": -2.108 }
     },
     "P": {
-      "kickPower": { "scale": 1.0627, "offset": -2.065 },
-      "kickAccuracy": { "scale": 1.0808, "offset": -2.259 }
+      "kickPower": { "scale": 1.0633, "offset": -2.07 },
+      "kickAccuracy": { "scale": 1.0778, "offset": -2.239 }
     }
   },
   "floor": 20,
   "standoutCentering": {
-    "breakawayRun": 0.967541,
-    "bigCatch": 0.936678,
-    "sack": 0.963911,
-    "pick": 0.95343,
-    "longKick": 0.965077
+    "breakawayRun": 0.974516,
+    "bigCatch": 0.938049,
+    "sack": 0.963118,
+    "pick": 0.952878,
+    "longKick": 0.963479
   },
   "names": { "unique": true, "maxRedraws": 50 },
   "tuning": {
-    "date": "2026-11-26",
+    "date": "2026-12-12",
     "command": "node --import ./scripts/engine/register.mjs scripts/franchise/tune-pool.ts --write",
     "firstSeed": 100001,
     "leagues": 800,
-    "passes": 5,
-    "worstMean": 0.205,
-    "worstSd": 0.013,
-    "draftAiSha256": "ca61ed72012e916b89ebac6f02af3fe1b86667a2c4d00223cfc3685fb0820566",
+    "passes": 4,
+    "worstMean": 0.246,
+    "worstSd": 0.012,
+    "draftAiSha256": "9f767e3187e8e3d19cd6dbeeee9dbcedbf6b178dbc7a09d812b31b304ffff6ff",
     "rosterSha256": "6b334703e5a1d8ddeca1ea15653a53fa68dd5b0ce27ebfbb22e93b2429533a9b",
     "note": "Over the ratings the overall weights name. Standout centering over the first 100 tuning leagues, 272 games each."
   }

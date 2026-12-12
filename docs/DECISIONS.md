@@ -2167,3 +2167,69 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Round-1 picks no GM would make. Over 50 drafts (seeds 1001 to 1050), 21 of 1,600 round-1 picks were under 65 overall; most are QBs, defensible when every team needs a starter (550 of the 1,600 were QBs). The outliers: seed 1049 pick 7, a CB 60 ranked 714th of 1,696 drafted; seed 1030 pick 6, a QB 62 ranked 528th; seed 1011 pick 31, a QB 57 ranked 955th; `pnpm sim:season -- --seed 300` pick 2, an S 70 with players rated 83 left. Cause not traced; the AI's misread (draft-ai.json) is the first place to look.
 - Unverified on arm64: the soak's CI slice digests (test/fixtures/franchise-season-digests.json) were recorded on Linux x64. Since 2026-12-05 they round every number to 1e-6 before hashing, as the motion references do (packages/app/test/stable-digest.ts), but the sim calls Math.log, exp, cos and hypot, and a last-bit difference that flips a decision would change a game, which rounding can't hide. Check on the Mac: `pnpm vitest run test/franchise/i-season.test.ts`. If it fails there, the alternative weighed for the motion references was a digest per chip (process.arch), each recorded on its own machine.
 - For the screens' playtest (the playtester couldn't judge these headless): do players open the trade screen after the draft, and how many offers do they send before they stop; after a "value too low" answer do they change the offer or leave; do they notice their auto-drafted team ranks first, and does it change whether they trade; do they use the deadline week, or are they surprised when trading closes (log offers tried after it closes).
+
+### AI draft tuning, milestone 1: the baseline (engineer, 2026-12-12; measured, nothing tuned)
+
+- docs/specs/m4-ai-draft-tuning.md, milestone 1. `scripts/franchise/draft-strength.ts` drafts T00 four ways (auto, need, allTab, naive, defined in the script and the spec) from the app's settings (standouts and close calls on), every other team by the AI, and prints T00's `ranks.team` and team average per seed, then mean rank, median, worst, share at rank 1, share in the top 8, mean team average, the AI teams' mean and the mean rank by round-1 slot quartile. `tune-draft-ai.ts` now prints the `auto` and `need` readings under B16 and takes `--first` to read other seeds. T1, T2 and T4's bounds are in packages/sim/test/franchise/tolerances.ts (written before any run of a changed draft-ai.json on seeds 1 to 200); draft-strength.ts prints them when run on exactly seeds 1 to 200.
+- M1-1: seeds 2001 to 2040 with the data at 8e7b66d reproduce the screens playtest's table seed for seed: auto 1.38 (66.26), need 1.05 (66.52), allTab 1.10 (66.61), naive 1.57 (66.08). M1-2: two runs (3 and 4 workers) print identical output.
+- Baseline, seeds 1 to 200 (`draft-strength.ts --from 1 --count 200`):
+
+| Strategy | Mean rank | Median | Worst | Rank 1 | Top 8 | Mean team average | AI teams' mean |
+|---|---|---|---|---|---|---|---|
+| auto | 1.38 | 1 | 4 | 73.5% | 100% | 66.25 | 62.99 |
+| need (H1) | 1.06 | 1 | 3 | 94.0% | 100% | 66.56 | 62.98 |
+| allTab (H2) | 1.07 | 1 | 3 | 93.0% | 100% | 66.60 | 62.98 |
+| naive | 1.56 | 1 | 5 | 59.5% | 100% | 66.08 | 62.99 |
+
+  By round-1 slot quartile (1-8, 9-16, 17-24, 25-32), need: 1.04, 1.05, 1.05, 1.11; auto: 1.09, 1.26, 1.57, 1.60. League after the auto-drafted draft: SD across teams 1.744 (T4's baseline), mean best-minus-worst gap 6.09.
+- B14 on seeds 1 to 200 (`tune-draft-ai.ts --first 1 --leagues 200`): 1.744 over quick play's 1.814 = 0.961. Same run: B13 early depth or extra 12.95% (floor 10%), B16 1.45 (B16 counts ties by unrounded means, `ranks.team` by one-decimal averages, so it reads a little higher than draft-strength's auto 1.38), B18 0 teams under 2 QBs.
+- Where the gap is (scratch per-team breakdown, tuning seeds 100001 to 100040, need strategy): AI teams with errorSd under 1 average 0.91 below the careful human and beat him 0.6% of the time; each further point of errorSd costs about 0.8 more. Every style sits 3.3 to 3.8 below him. Auto-draft (the AI policy read exactly) is 0.3 below him.
+
+### AI draft tuning, milestone 2: aligning the objective in data (engineer, 2026-12-12; designed; misses its targets)
+
+- docs/specs/m4-ai-draft-tuning.md, milestone 2. Only the spec's listed knobs: `slotNeed.QB[1]`, the depth-slot values (index at or past min), the style tilts, `bestPlayer.need`, `evaluation`. The starter-slot values, positionValue, valueCurve, K and P and autoPick are unchanged. Every candidate was read on tuning seeds only (100001 on), with `tune-draft-ai.ts --file <candidate> --leagues 100` (or 200) and `draft-strength.ts --from 100001`. Knob names: qbN = QB[1] set to N; dX = every other depth-slot value times X; tY = every non-K/P style tilt's distance from 1 times Y; bp1 = bestPlayer need 1.
+
+| Candidate | Leagues | need rank | auto rank | B13 early depth | SD | B18 teams under 2 QBs | B17 (AI, no ordinary K/P before 12) |
+|---|---|---|---|---|---|---|---|
+| shipped data (baseline) | 100 | 1.05 | 1.23 | 12.95% (seeds 1-200) | 1.743 | 0 | 100% |
+| qb8 | 100 | 1.26 | 1.18 | 12.34% | 1.778 | 23 | 100% |
+| qb12 | 100 | 1.22 | 1.17 | 12.78% | 1.779 | 6 | 100% |
+| qb16 | 100 | 1.22 | 1.19 | 12.95% | 1.770 | 1 | 100% |
+| qb16 d0.5 | 100 | 1.35 | 1.26 | 9.98% | 1.766 | 0 | 100% |
+| qb16 t0 | 100 | 1.30 | 1.88 | 11.12% | 1.739 | 1 | 100% |
+| qb16 bp1 | 100 | 1.08 | 1.23 | 12.44% | 1.701 | 0 | 48% |
+| qb16 d0.5 t0 bp1 | 100 | 1.19 | 2.02 | 8.05% | 1.645 | 0 | 46% |
+| d0.5 t0 bp1 | 100 | 1.01 | 1.95 | 8.08% | 1.630 | 0 | 53% |
+| qb16 d0.7 t0.5 | 100 | 1.40 | 1.46 | 9.96% | 1.743 | 1 | 100% |
+| qb16 d0.7 t0 | 100 | 1.35 | 1.81 | 9.46% | 1.723 | 1 | 100% |
+| qb16 d0.6 t0.5 | 100 | 1.33 | 1.39 | 9.46% | 1.735 | 1 | 100% |
+| qb20 d0.6 t0 | 100 | 1.26 | 1.81 | 9.05% | 1.710 | 0 | 100% |
+| qb20 | 200 | 1.08 | 1.25 | 13.04% | 1.761 | 0 | 100% |
+| qb20 d0.8 t0 | 200 | 1.25 | 1.69 | 9.99% | 1.729 | 0 | 100% |
+| qb20 t0 | 200 (+400) | 1.19 (1.14) | 1.92 (1.92) | 11.11% | 1.738 | 0 | 100% |
+| **qb20 t0.5 (chosen)** | 200 (+400) | 1.12 (1.15) | 1.49 (1.55) | 11.76% | 1.754 | 0 | 100% |
+
+  The bracketed figures are draft-strength on seeds 100201 to 100600 (the shipped data read 1.05 and 1.34 there). Off the spec's list, probes only, not shipped: every starter slot at 10 with depth 3, 2, 1 and QB[1] 4 read need 1.54, auto 1.27, B13 7.3%, B18 121 teams short; the same with errorSdMax 6, 4, 2 read need 1.48, 1.65, 1.52 at SD 1.44, 1.11, 0.73. A smaller error range lowers the human's own average about as much as the league's, so it shrinks the spread without moving his rank.
+- Chosen: QB[1] 25 to 20, every style tilt off 1 halved (OL and DL 1.05 to 1.025; QB and WR 1.025, CB 1.01; RB 1.025, TE 1.02, OL 1.015; DL, LB, CB and S 1.02), K and P tilts, bestPlayer need 0.5 and evaluation 0 to 8 kept. qb20 t0 read the same within noise and drops the styles' flavor, so the halved tilts stay. Lower QB[1] left teams with one QB (B18); lower depth values put B13 under its floor; bestPlayer need 1 fails B17; those are the binding bounds. pool.json re-tuned by `tune-pool.ts --write` (5 passes, worst mean 0.246, worst SD 0.012; `draftAiSha256` matches the new file).
+- Gate readings after the re-tune, seeds 1 to 200 (`draft-strength.ts --from 1 --count 200`, `tune-draft-ai.ts --first 1 --leagues 200`):
+
+| | Baseline | Milestone 2 | Target |
+|---|---|---|---|
+| T1 need: mean rank, rank 1, top 8 | 1.06, 94.0%, 100% | 1.26, 77.5%, 100% | 3 to 8, at most 25%, at least 70%: fails |
+| T2 auto: mean rank | 1.38 | 1.56 (not under need's 1.26) | 3 to 12: fails |
+| T3 allTab, naive | 1.07, 1.56 | 1.26, 2.33 | reported |
+| T3 seeds 2001-2040: auto, need, allTab, naive | 1.38, 1.05, 1.10, 1.57 | 1.73, 1.13, 1.23, 2.48 | reported |
+| T4 B14, SD, best-minus-worst gap | 0.961, 1.744, 6.09 | 0.966, 1.753 (100.5%), 6.05 | 0.75 to 1.25, at least 95%: passes |
+| B13 early depth, B18 short teams, B17 | 12.95%, 0, pass | 11.63%, 0, pass | |
+
+  need by round-1 slot quartile: 1.17, 1.19, 1.24, 1.42; auto: 1.26, 1.49, 1.79, 1.71.
+- T9 and T10, the soak (`soak.ts --report docs/FRANCHISE_REPORT.md`, regenerated, not edited): 100 of 100 franchises reach a champion, 0 invariant violations; the user's seat on auto-draft won 0.589 (was 0.607); team spread 1.76, mean best 66.15, worst 60.09. The CI slice's digests (test/fixtures/franchise-season-digests.json) re-recorded with `soak.ts --count 3 --digests`, because every draft changes (spec open question 3: Joseph's OK). Not measured here: T10's round-1 picks outside the board's top 200, and H1's season win percentage (open question 2).
+- Milestone 3 is needed, and on these readings may not be enough as specified: on the chosen data an AI team with errorSd under 1 still averages 0.66 below the careful human (tuning seeds 100001 to 100060, beating him 3.5% of the time), and auto-draft, the same policy read exactly, 0.14 below him. A `sharp` style with errorSd near 0 and the current starter-slot bonuses would sit just under the human, not beside or above him; its starter-slot values (not on milestone 2's list) are the lever the probes above show moving him most. For Joseph.
+
+### Settled 2026-12-12: AI draft tuning path after milestone 2 (Joseph, 2026-12-12)
+
+- Asked in session after milestone 2 (docs/specs/m4-ai-draft-tuning.md, revised): data-only tuning moved a need-first human only from mean rank 1.06 to 1.26, and AI teams with near-zero error still sit 0.66 below him, so the AI's slot and depth bonuses, not its error, keep it below the measure.
+- Path: a "sharp" draft style (milestone 3). Approved with it: the draft-ai.json format change (styles gain optional error-range and slot-need fields; schema version stays 1); B13's 10% early-depth floor counted over non-sharp teams if it can't hold league-wide; the B5 test's fixture moved off seed 22 (the property unchanged); the franchise season digests re-recorded; milestone 2's data committed together with milestone 3; about a quarter of AI teams drafting like near-perfect GMs.
+- "Top 8" means rank of 32 by projected-starter team average after the draft, as the screens show it; season win percentage is reported, not gated.
+- Auto-draft (the A key and "Auto-draft the rest") stays an exact reader of the board.
+- Fallback: if tuning misses mean rank 3 to 8, a need-first human averaging rank 2 to 4 and no longer 1st in most seasons is acceptable to ship.
