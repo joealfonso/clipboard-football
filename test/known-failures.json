@@ -524,22 +524,6 @@
     }
   },
   {
-    "file": "packages/app/test/routes-pace.spec.test.ts",
-    "name": "R-C8: the run game stalk (amended 2026-11-15): each WR releases 2 yd upfield, then holds within B once he has closed, and closes on 80% of longer plays",
-    "reason": "R-C8 run game stalk: WR stalkers still miss the hold or close bar",
-    "since": "2026-11-30",
-    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
-    "expect": {
-      "message": "expected [ …(2) ] to deeply equal []",
-      "actualLines": [
-        "[",
-        "  \"underCenter outsideRun right WR1 on CB1: within 3.5 yd 23% of his 1512 ms window\",",
-        "  \"underCenter outsideRun no runLocation WR1 on CB1: within 3.5 yd 38% of his 911 ms window\",",
-        "]"
-      ]
-    }
-  },
-  {
     "file": "packages/app/test/player-reactions-coverage.spec.test.ts",
     "name": "PR-C12 (a): the bite on play action (A/B on biteShare) at the throw he is within 3 yd of his assignment point, or moving toward it over the last 200 ms (both builds)",
     "reason": "PR-C12 (a) play-action bite: a defender still off his assignment at the throw",

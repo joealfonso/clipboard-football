@@ -814,6 +814,33 @@ Art-director checks:
 - card legibility with five distinct routes at 160 × 120 px and at the 120 × 72 floor;
 - the DESIGN.md "Motion" line about straight segments, already marked revised above, now also covers multi-break routes and the plant.
 
+### Amendment 2026-12-07 to R-C8: a stalker who misses falls back to the rated engagement
+
+**Problem.** R-C8's stalk check (hold within B, close on 80% of longer plays) fails on two plays: underCenter outsideRun to the right, and underCenter outsideRun with no run location (which also runs right). WR1 on CB1 is within B (3.475 yd) for only 23% and 38% of the window. It first failed at 59e1f6f (2026-11-16) and has been tracked since 2026-11-30. About 11% of unrated sim-game plays have a stalker who never locks.
+
+**Cause.** The unrated stalk branch in `trackOf` (`timeline.ts`) shadows a point behind the man with a lock gate of `reach(150)`, 2.936 yd for CB1. `follow()` (`motion.ts`) locks only once he is inside the gate. WR1's closest approach is 3.06 yd, so he never locks. After a miss he cannot recover: his speed changes by at most top / `accelMs`, he is only about 0.5 yd/s faster than CB1, and he overshoots upfield as CB1 breaks across toward the play.
+
+**Decision (Joseph, 2026-12-07, "Fallback on miss").** The unrated stalk shadow runs as today, with a `met` callback. Only if he never locks by the whistle does he use the existing rated-engagement code, with the neutral lag (`ownBand` gives 0, so lag 150; met at `reach(300)`; engage at met + 40 ms; capped at his own top; backed off at `ratings.scrimmage.stalk.clearYards` 1.2). No `motion.json` value changes. Rated stalkers are untouched. Rejected: widening the gate or changing `stalk.lagMs`, which moves every stalker and every bar.
+
+**Designed exception to PR1** (m2-player-reactions.md: "a player ... without the rating an effect reads, moves exactly as he does today"). An unrated stalker who misses uses the stalk rating band's neutral point (lag 150, band 0) instead of today's shadow. It applies to that miss only. A stalker who locks, and every other unrated mark, still moves as today. PR1's note points here.
+
+| # | Pass | Fail |
+|---|---|---|
+| RC8-1 | The R-C8 test "the run game stalk (amended 2026-11-15)" passes as written, on every play it samples, including both underCenter outsideRun plays. No threshold, B, window length, share (60%, 80%), sample or play list in it changes. Its entry is removed from `test/known-failures.json`. | A bar edited, or the entry left in the file. |
+| RC8-2 | A stalker who locks on the unrated shadow before the whistle is drawn exactly as today: every key of every mark, frame for frame. | Any key differs on a play where every stalker locks. |
+| RC8-3 | No frame at or before the read (the throw or the handoff) differs from today's for any mark, on any play. Two events with identical calls but different results give identical positions to the read (R-C9 holds). The fallback is decided from the drawn shadow run and starts no earlier than the read. | A stalker or any other mark moves earlier than today before the read. |
+| RC8-4 | Same seed, same calls, same ratings: the same Timeline, key for key, on repeat builds. The fallback reads only ids, calls, ratings, the drawn keys and the clock, with no RNG draw, `Date`, DOM or module state. | Two builds differ. |
+| RC8-5 | A stalker with a rating entry (rated WR or TE) is drawn exactly as before this amendment, key for key. PR-C12 (a) and (b) give the same results as before this amendment. | Any key of a rated stalker differs, or a PR-C12 result changes. |
+| RC8-6 | `motion.json` and its schema are byte for byte unchanged, and no new key is read. The fallback uses lag 150, `reach(300)`, engage at met + 40 ms, `stalk.clearYards` 1.2, and his own top. | A data value or key changed or added. |
+| RC8-7 | The fallback keeps N1 (speed at most the cap over his own top) and N2 and N3 (acceleration) as they stand. No mark that passes any of them today fails one after the fix, and N1, N3, N4, N5 and N6 failure counts do not rise above the tracked list's. | A new cap breach on a stalker, or a higher count. |
+| RC8-8 | Contract 3 holds: no mark inside the 2.5 yd ring after the read except as it does today. The fallback stalker is backed off at 1.2 yd from the man he is blocking. | A new ring breach. |
+| RC8-9 | Re-record only the references the fix moves: PR-C1 legacy no-ratings (no fixtures), TM-C19 and its no-tackler test, and LC-C5 (d)'s two key-for-key tests. Every other reference file is byte for byte unchanged. Each re-saved file carries a meta note citing DECISIONS.md "R-C8 stalk fallback on miss". For each, the count of plays or tests changed equals the count logged in that entry, and each changed play is one with a stalker who missed. | A reference changed that is not listed, or a changed play with no missed stalker, or a count that differs from the log. |
+| RC8-10 | Every other test is unchanged, and the tracked-failures file is otherwise identical: only the R-C8 entry is removed. `pnpm test`, `pnpm lint` and `pnpm typecheck` pass off the list. | Another entry added, removed or reworded, or any other test edited. |
+
+**Edge cases.** A stalker who locks late, close to the whistle, counts as locked (RC8-2). A play with no stalker, or with a named defender, is unchanged. A missed stalker whose man is a TE or LB, not a CB, takes the same fallback. A play that ends before the read has no fallback.
+
+**Open.** If the fallback cannot start until the read and R-C8 still misses on the two plays, the engineer reports the measured windows and stops. No bar is loosened and no data value changes without a new ruling.
+
 ### Open (R-Open)
 
 1. **Schema change approval (Joseph).** Both files go to version 2, as listed above. Without it, none of R1 to R10 can live in data.
