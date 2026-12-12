@@ -1,9 +1,9 @@
 {
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.*)"]
-  },
-  "extraKnownMarketplaces": {
-    "joseph-alfonso": { "source": { "source": "github", "repo": "joealfonso/AgentsAndSkills" } }
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
   },
   "enabledPlugins": {
     "dev-team@joseph-alfonso": true,
@@ -11,5 +11,13 @@
     "guardrails@joseph-alfonso": true,
     "writing@joseph-alfonso": true,
     "game-team@joseph-alfonso": true
+  },
+  "extraKnownMarketplaces": {
+    "joseph-alfonso": {
+      "source": {
+        "source": "github",
+        "repo": "joealfonso/AgentsAndSkills"
+      }
+    }
   }
 }

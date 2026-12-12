@@ -1,0 +1,662 @@
+[
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N1: no teleports every mark at every key outside anchor-demanded legs: v <= 1.15 x top (on those legs 1.25 x its required mean)",
+    "reason": "N1 no teleports: marks still over 1.15 x top after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(30) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"RUN OOL4 6.61 yd/s > 5.53 at 1075 ms\",",
+        "  \"RUN OOL4 7.13 yd/s > 5.53 at 1100 ms\",",
+        "  \"RUN XDL3 5.81 yd/s > 5.65 at 1175 ms\",",
+        "  \"RUN XDL3 6.20 yd/s > 5.65 at 1200 ms\",",
+        "  \"RUN XDL3 5.95 yd/s > 5.65 at 1225 ms\",",
+        "  \"TOUCHDOWN XDL1 6.46 yd/s > 5.70 at 1650 ms\",",
+        "  \"TOUCHDOWN XDL1 8.01 yd/s > 5.70 at 1675 ms\",",
+        "  \"TOUCHDOWN XDL1 7.31 yd/s > 5.70 at 1700 ms\",",
+        "  \"TOUCHDOWN XDL1 6.17 yd/s > 5.70 at 1725 ms\",",
+        "  \"FUMBLE_LOST ORB1 12.97 yd/s > 11.76 at 850 ms\",",
+        "  \"FUMBLE_LOST ORB1 13.75 yd/s > 11.76 at 875 ms\",",
+        "  \"FUMBLE_LOST ORB1 13.66 yd/s > 11.76 at 900 ms\",",
+        "  \"FUMBLE_LOST ORB1 14.35 yd/s > 11.76 at 925 ms\",",
+        "  \"FUMBLE_LOST ORB1 15.04 yd/s > 11.76 at 950 ms\",",
+        "  \"FUMBLE_LOST ORB1 14.88 yd/s > 11.76 at 975 ms\",",
+        "  \"FUMBLE_LOST ORB1 14.07 yd/s > 11.76 at 1000 ms\",",
+        "  \"FUMBLE_LOST ORB1 15.25 yd/s > 11.76 at 1025 ms\",",
+        "  \"FUMBLE_LOST ORB1 16.67 yd/s > 11.76 at 1050 ms\",",
+        "  \"FUMBLE_LOST ORB1 16.67 yd/s > 11.76 at 1075 ms\",",
+        "  \"FUMBLE_LOST ORB1 16.66 yd/s > 11.76 at 1100 ms\",",
+        "  \"FUMBLE_LOST ORB1 16.46 yd/s > 11.76 at 1125 ms\",",
+        "  \"FUMBLE_LOST ORB1 15.74 yd/s > 11.76 at 1150 ms\",",
+        "  \"FUMBLE_LOST ORB1 14.63 yd/s > 11.76 at 1175 ms\",",
+        "  \"FUMBLE_LOST ORB1 13.44 yd/s > 11.76 at 1200 ms\",",
+        "  \"FUMBLE_LOST ORB1 12.25 yd/s > 11.76 at 1225 ms\",",
+        "  \"FUMBLE_LOST OOL4 5.71 yd/s > 5.68 at 925 ms\",",
+        "  \"FUMBLE_LOST OOL4 8.35 yd/s > 5.68 at 950 ms\",",
+        "  \"FUMBLE_LOST OOL4 8.25 yd/s > 5.68 at 975 ms\",",
+        "  \"FUMBLE_LOST XDL1 7.23 yd/s > 5.70 at 3325 ms\",",
+        "  \"FUMBLE_LOST XDL1 8.79 yd/s > 5.70 at 3350 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N4: no cruise plateau in every 500 ms window where v stays above 0.5 x top, max v - min v >= 0.02 x top",
+    "reason": "N4 no cruise plateau: a few windows still flat after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(3) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"TOUCHDOWN XCB3: 0.195 yd/s spread from 3675 ms (v about 9.54)\",",
+        "  \"STANDOUT_RUN XCB3: 0.197 yd/s spread from 3675 ms (v about 9.58)\",",
+        "  \"FAR_TACKLER XCB1: 0.158 yd/s spread from 1725 ms (v about 11.61)\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N5: never frozen every mark not exempt has v >= 0.3 yd/s on at least 95% of keys from his start to the whistle",
+    "reason": "N5 never frozen: some marks still under 0.3 yd/s too often after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(7) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"COMPLETE OWR2: moving on 93% of 68 keys\",",
+        "  \"COMPLETE XCB2: moving on 92% of 64 keys\",",
+        "  \"SACK XLB2: moving on 93% of 110 keys\",",
+        "  \"HOLDING_ON_RUN OQB1: moving on 95% of 93 keys\",",
+        "  \"FAR_TACKLER OWR2: moving on 30% of 175 keys\",",
+        "  \"FAR_TACKLER XCB2: moving on 91% of 183 keys\",",
+        "  \"FAR_TACKLER XS2: moving on 90% of 182 keys\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N5: never frozen engaged linemen, engage end to release or whistle: v >= 0.4 on 90% of keys, mean v in [0.8, 3.0]; contact holds; nobody wins",
+    "reason": "N5 engaged linemen: engaged pairs still below the motion bars after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(23) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"INCOMPLETE OOL2 and DL2: contact 1.42 to 1.09 yd at 2829 ms\",",
+        "  \"INCOMPLETE XDL2 and OL2: contact 1.42 to 1.09 yd at 2829 ms\",",
+        "  \"RUN OOL4: engaged mean 3.70 yd/s\",",
+        "  \"RUN OOL4 and DL3: contact 1.42 to 1.75 yd at 1322 ms\",",
+        "  \"RUN XDL3: engaged mean 4.28 yd/s\",",
+        "  \"RUN XDL3 and OL4: contact 1.42 to 1.75 yd at 1322 ms\",",
+        "  \"SACK OOL4: v >= 0.4 on 86% of the engaged window\",",
+        "  \"SACK XDL3: v >= 0.4 on 86% of the engaged window\",",
+        "  \"FUMBLE_LOST OOL4: engaged mean 3.29 yd/s\",",
+        "  \"FUMBLE_LOST OOL4 and DL3: contact 1.42 to 1.86 yd at 1091 ms\",",
+        "  \"FUMBLE_LOST XDL3: engaged mean 4.24 yd/s\",",
+        "  \"FUMBLE_LOST XDL3 and OL4: contact 1.42 to 1.86 yd at 1091 ms\",",
+        "  \"FIELD_GOAL_GOOD OOL4: v >= 0.4 on 80% of the engaged window\",",
+        "  \"FIELD_GOAL_GOOD OOL6: v >= 0.4 on 83% of the engaged window\",",
+        "  \"FIELD_GOAL_GOOD XDL3: v >= 0.4 on 80% of the engaged window\",",
+        "  \"FIELD_GOAL_GOOD XDL4: v >= 0.4 on 83% of the engaged window\",",
+        "  \"FIELD_GOAL_MISS OOL4: v >= 0.4 on 75% of the engaged window\",",
+        "  \"FIELD_GOAL_MISS XDL3: v >= 0.4 on 75% of the engaged window\",",
+        "  \"HOLDING_ON_RUN OOL4: engaged mean 3.69 yd/s\",",
+        "  \"HOLDING_ON_RUN OOL4 and DL3: contact 1.42 to 1.76 yd at 1266 ms\",",
+        "  \"HOLDING_ON_RUN XDL3: engaged mean 4.25 yd/s\",",
+        "  \"HOLDING_ON_RUN XDL3 and OL4: contact 1.42 to 1.76 yd at 1266 ms\",",
+        "  \"UNNAMED_COMPLETE OOL3: engaged mean 3.10 yd/s\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/natural-motion.spec.test.ts",
+    "name": "N6: anchors exact, settle eased, contract 3 in the settle speed never rises by more than 0.05 yd/s a key and is 0.2 yd/s or less at its end",
+    "reason": "N6 settle: one settle still speeds up by more than 0.05 yd/s a key",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ Array(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"UNNAMED_COMPLETE XS1: speed rises in the settle at 48 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "2. the ring's push is eased over keys, with no future leak raw keys, defensive linemen (pushed sideways), rated and unrated: no key onto the ring faster than about 1.145 x his top",
+    "reason": "Fix 2 ring easing: raw DL keys still onto the ring faster than 1.145 x top",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(8) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 1 play 57 pass playAction XDL2: 19.43 yd/s onto the ring (top 5.43) from 3425 ms to 3450 ms\",",
+        "  \"seed 1 play 152 run outsideRun XDL4: 5.86 yd/s onto the ring (top 4.57) from 1425 ms to 1450 ms\",",
+        "  \"seed 2 play 159 run insideRun XDL3: 6.02 yd/s onto the ring (top 5.13) from 2125 ms to 2150 ms\",",
+        "  \"seed 4 play 64 run outsideRun XDL4: 6.87 yd/s onto the ring (top 5.38) from 1300 ms to 1325 ms\",",
+        "  \"seed 4 play 139 run insideRun XDL2: 139.65 yd/s onto the ring (top 5.25) from 3000 ms to 3010 ms\",",
+        "  \"seed 5 play 41 run insideRun XDL2: 11.38 yd/s onto the ring (top 4.80) from 1825 ms to 1850 ms\",",
+        "  \"seed 6 play 26 run outsideRun XDL4: 7.27 yd/s onto the ring (top 5.48) from 1275 ms to 1300 ms\",",
+        "  \"seed 6 play 89 run outsideRun XDL4: 6.34 yd/s onto the ring (top 5.48) from 1300 ms to 1325 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "2. the ring's push is eased over keys, with no future leak drawn keys, unnamed defenders and defensive linemen, rated and unrated: no key onto the ring faster than about 1.145 x his top",
+    "reason": "Fix 2 ring easing: drawn defender keys still onto the ring faster than 1.145 x top",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(40) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"SHORT_RUN_S rated XDL3: 5.12 yd/s onto the ring (top 4.41) from 1575 ms to 1600 ms\",",
+        "  \"LOSS_RUN_CB XDL3: 5.95 yd/s onto the ring (top 4.96) from 1125 ms to 1150 ms\",",
+        "  \"LOSS_RUN_CB rated XDL3: 5.23 yd/s onto the ring (top 4.41) from 1150 ms to 1175 ms\",",
+        "  \"SCREEN_DL XDL1: 24.16 yd/s onto the ring (top 5.13) from 1588 ms to 1600 ms\",",
+        "  \"SCREEN_DL rated XDL1: 9.96 yd/s onto the ring (top 5.46) from 1575 ms to 1580 ms\",",
+        "  \"SCREEN_S XDL1: 24.16 yd/s onto the ring (top 5.13) from 1588 ms to 1600 ms\",",
+        "  \"SCREEN_S rated XDL1: 9.96 yd/s onto the ring (top 5.46) from 1575 ms to 1580 ms\",",
+        "  \"seed 1 play 7 pass screenPass XDL1: 58.21 yd/s onto the ring (top 5.15) from 1588 ms to 1600 ms\",",
+        "  \"seed 1 play 39 pass screenPass XDL1: 12.31 yd/s onto the ring (top 5.09) from 1588 ms to 1600 ms\",",
+        "  \"seed 1 play 48 run insideRun XDL3: 5.61 yd/s onto the ring (top 4.77) from 1525 ms to 1550 ms\",",
+        "  \"seed 1 play 57 pass playAction XDL2: 18.52 yd/s onto the ring (top 5.43) from 3425 ms to 3450 ms\",",
+        "  \"seed 1 play 96 pass screenPass XDL1: 12.31 yd/s onto the ring (top 5.09) from 1588 ms to 1600 ms\",",
+        "  \"seed 1 play 107 run insideRun XDL2: 6.90 yd/s onto the ring (top 4.74) from 1300 ms to 1325 ms\",",
+        "  \"seed 1 play 108 run insideRun XDL2: 5.63 yd/s onto the ring (top 4.51) from 1375 ms to 1400 ms\",",
+        "  \"seed 1 play 124 pass screenPass XDL1: 58.21 yd/s onto the ring (top 5.15) from 1588 ms to 1600 ms\",",
+        "  \"seed 1 play 152 run outsideRun XDL4: 7.91 yd/s onto the ring (top 4.57) from 1400 ms to 1425 ms\",",
+        "  \"seed 1 play 162 run insideRun XDL3: 5.63 yd/s onto the ring (top 4.44) from 1125 ms to 1150 ms\",",
+        "  \"seed 1 play 163 run insideRun XDL3: 5.41 yd/s onto the ring (top 4.44) from 1575 ms to 1600 ms\",",
+        "  \"seed 2 play 41 run insideRun XDL2: 6.95 yd/s onto the ring (top 4.68) from 1200 ms to 1225 ms\",",
+        "  \"seed 2 play 159 run insideRun XDL3: 6.69 yd/s onto the ring (top 5.13) from 1425 ms to 1450 ms\",",
+        "  \"seed 3 play 79 run insideRun XDL2: 5.69 yd/s onto the ring (top 4.90) from 1250 ms to 1275 ms\",",
+        "  \"seed 3 play 130 run insideRun XDL3: 6.83 yd/s onto the ring (top 4.85) from 1225 ms to 1250 ms\",",
+        "  \"seed 4 play 86 run insideRun XDL1: 6.54 yd/s onto the ring (top 5.00) from 1250 ms to 1275 ms\",",
+        "  \"seed 4 play 92 pass screenPass XDL1: 10.30 yd/s onto the ring (top 5.68) from 1588 ms to 1600 ms\",",
+        "  \"seed 4 play 123 run insideRun XDL2: 6.90 yd/s onto the ring (top 5.25) from 1250 ms to 1275 ms\",",
+        "  \"seed 4 play 139 run insideRun XDL2: 6.31 yd/s onto the ring (top 5.25) from 1750 ms to 1775 ms\",",
+        "  \"seed 4 play 140 run insideRun XDL3: 6.07 yd/s onto the ring (top 4.56) from 1600 ms to 1625 ms\",",
+        "  \"seed 4 play 146 run insideRun XDL2: 7.85 yd/s onto the ring (top 5.25) from 1175 ms to 1200 ms\",",
+        "  \"seed 5 play 6 run insideRun XDL3: 5.71 yd/s onto the ring (top 4.96) from 1500 ms to 1525 ms\",",
+        "  \"seed 5 play 8 run insideRun XDL2: 6.98 yd/s onto the ring (top 4.80) from 1200 ms to 1225 ms\",",
+        "  \"seed 5 play 41 run insideRun XDL2: 6.65 yd/s onto the ring (top 4.80) from 1250 ms to 1275 ms\",",
+        "  \"seed 5 play 87 run insideRun XDL3: 6.22 yd/s onto the ring (top 4.96) from 1250 ms to 1275 ms\",",
+        "  \"seed 5 play 121 pass intermediatePass XLB1: 12.86 yd/s onto the ring (top 10.83) from 2163 ms to 2175 ms\",",
+        "  \"seed 5 play 157 run insideRun XDL2: 6.31 yd/s onto the ring (top 4.66) from 1250 ms to 1275 ms\",",
+        "  \"seed 5 play 173 run insideRun XDL3: 5.70 yd/s onto the ring (top 4.84) from 1250 ms to 1275 ms\",",
+        "  \"seed 5 play 173 run insideRun XDL4: 6.49 yd/s onto the ring (top 4.80) from 1275 ms to 1300 ms\",",
+        "  \"seed 5 play 174 run insideRun XDL2: 5.92 yd/s onto the ring (top 4.80) from 1445 ms to 1450 ms\",",
+        "  \"seed 5 play 175 run insideRun XDL3: 6.75 yd/s onto the ring (top 4.96) from 1200 ms to 1225 ms\",",
+        "  \"seed 6 play 26 run outsideRun XDL4: 7.86 yd/s onto the ring (top 5.48) from 1275 ms to 1300 ms\",",
+        "  \"seed 6 play 58 run insideRun XDL3: 4.77 yd/s onto the ring (top 4.13) from 1300 ms to 1325 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "2. the ring's push is eased over keys, with no future leak no future leak, runs: an unnamed defender's frames before the handoff don't depend on where the carrier goes after it",
+    "reason": "Fix 2 no future leak: unnamed defenders' pre-handoff frames still depend on the carrier's path",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(40) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 1 play 22 run outsideRun vs 12 yd longer: DL2 1.77e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 22 run outsideRun vs 12 yd longer: DL3 1.09e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 22 run outsideRun vs 12 yd longer: DL4 8.81e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 41 run outsideRun vs 12 yd longer: DL2 1.83e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 41 run outsideRun vs 12 yd longer: DL3 1.10e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 41 run outsideRun vs 12 yd longer: DL4 7.69e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 81 run outsideRun vs 12 yd longer: DL1 1.31e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 81 run outsideRun vs 12 yd longer: DL3 1.86e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 113 run outsideRun vs 12 yd longer: DL1 1.50e-4 yd apart at 455 ms, before the read at 478 ms\",",
+        "  \"seed 1 play 113 run outsideRun vs 12 yd longer: DL3 7.88e-5 yd apart at 455 ms, before the read at 478 ms\",",
+        "  \"seed 1 play 113 run outsideRun vs 12 yd longer: DL4 6.06e-5 yd apart at 455 ms, before the read at 478 ms\",",
+        "  \"seed 1 play 152 run outsideRun vs 12 yd longer: DL1 3.27e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 153 run outsideRun vs 12 yd longer: DL1 2.63e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 153 run outsideRun vs 12 yd longer: DL3 3.71e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 1 play 162 run insideRun vs 12 yd longer: DL3 7.43e-6 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 2 play 100 run outsideRun vs 12 yd longer: DL3 1.38e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 2 play 114 run outsideRun vs 12 yd longer: DL3 1.38e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 2 play 165 run outsideRun vs 12 yd longer: DL3 6.70e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 2 play 171 run outsideRun vs 12 yd longer: DL3 2.42e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 2 play 171 run outsideRun vs 12 yd longer: DL5 1.84e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 58 run outsideRun vs 12 yd longer: DL1 4.85e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 58 run outsideRun vs 12 yd longer: DL2 4.27e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 58 run outsideRun vs 12 yd longer: DL3 1.49e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 58 run outsideRun vs 12 yd longer: DL4 4.78e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 106 run outsideRun vs 12 yd longer: DL1 2.14e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 106 run outsideRun vs 12 yd longer: DL2 1.03e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 106 run outsideRun vs 12 yd longer: DL4 2.68e-4 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 119 run outsideRun vs 12 yd longer: DL1 9.97e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 119 run outsideRun vs 12 yd longer: DL2 8.80e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 119 run outsideRun vs 12 yd longer: DL3 3.07e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 119 run outsideRun vs 12 yd longer: DL4 9.84e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 132 run outsideRun vs 12 yd longer: DL1 4.85e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 132 run outsideRun vs 12 yd longer: DL2 4.27e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 132 run outsideRun vs 12 yd longer: DL3 1.49e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 143 run outsideRun vs 12 yd longer: DL2 8.80e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 143 run outsideRun vs 12 yd longer: DL3 3.07e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 143 run outsideRun vs 12 yd longer: DL4 9.84e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 160 run outsideRun vs 12 yd longer: DL1 9.97e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 160 run outsideRun vs 12 yd longer: DL3 3.07e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "  \"seed 3 play 160 run outsideRun vs 12 yd longer: DL4 9.84e-5 yd apart at 530 ms, before the read at 550 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "6. stepping clear of a ball in flight never takes a lineman past his top speed drawn, every OL and DL a pass or kick passes within 2.5 yd of: where a top-speed step can clear the flight ring, v <= his top (or his raw speed when higher) in the air and 300 ms after; where it can't, he clears the ring and touches nothing",
+    "reason": "Fix 6 flight ring: linemen stepping clear of a pass still go past top speed",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(40) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"FIELD_GOAL_GOOD XDL3: 4.64 yd/s > 4.63 at 925 ms (flight 529 ms to 1565 ms, raw miss 1.78 yd at 704 ms)\",",
+        "  \"FIELD_GOAL_GOOD rated XDL3: 4.08 yd/s > 4.03 at 775 ms (flight 529 ms to 1565 ms, raw miss 1.78 yd at 704 ms)\",",
+        "  \"FIELD_GOAL_MISS XDL3: 4.80 yd/s > 4.78 at 925 ms (flight 513 ms to 1572 ms, raw miss 1.78 yd at 668 ms)\",",
+        "  \"FIELD_GOAL_MISS rated XDL3: 4.21 yd/s > 4.15 at 750 ms (flight 513 ms to 1572 ms, raw miss 1.78 yd at 668 ms)\",",
+        "  \"UNNAMED_COMPLETE OOL3: 5.94 yd/s > 5.06 at 725 ms (flight 680 ms to 1222 ms, raw miss 0.94 yd at 860 ms)\",",
+        "  \"UNNAMED_COMPLETE rated OOL3: 5.96 yd/s > 5.21 at 725 ms (flight 680 ms to 1222 ms, raw miss 0.94 yd at 865 ms)\",",
+        "  \"SCREEN_DL XDL1: 12.16 yd/s > 9.78 at 1575 ms (flight 1180 ms to 1582 ms, raw miss 2.14 yd at 1565 ms)\",",
+        "  \"SCREEN_DL rated XDL1: 25.75 yd/s > 24.69 at 1550 ms (flight 1180 ms to 1571 ms, raw miss 1.71 yd at 1550 ms)\",",
+        "  \"SCREEN_S XDL1: 12.16 yd/s > 9.78 at 1575 ms (flight 1180 ms to 1582 ms, raw miss 2.14 yd at 1565 ms)\",",
+        "  \"SCREEN_S rated XDL1: 25.75 yd/s > 24.69 at 1550 ms (flight 1180 ms to 1571 ms, raw miss 1.71 yd at 1550 ms)\",",
+        "  \"DEEP_LB OOL2: 5.48 yd/s > 5.06 at 2575 ms (flight 2531 ms to 3809 ms, raw miss 0.88 yd at 2736 ms)\",",
+        "  \"PLAY_ACTION_S XDL4: 4.97 yd/s > 4.88 at 2675 ms (flight 1981 ms to 2525 ms, raw miss 2.08 yd at 2246 ms)\",",
+        "  \"PLAY_ACTION_S rated OOL5: 4.54 yd/s > 4.42 at 2000 ms (flight 1986 ms to 2550 ms, raw miss 1.18 yd at 2166 ms)\",",
+        "  \"PLAY_ACTION_S rated XDL4: 4.51 yd/s > 4.49 at 2000 ms (flight 1986 ms to 2550 ms, raw miss 1.53 yd at 2251 ms)\",",
+        "  \"seed 1 play 5 pass deepPass OOL2: 6.22 yd/s > 5.29 at 2925 ms (flight 2917 ms to 4019 ms, raw miss 0.91 yd at 3062 ms)\",",
+        "  \"seed 1 play 5 pass deepPass XDL2: 4.47 yd/s > 4.44 at 3700 ms (flight 2917 ms to 4019 ms, raw miss 1.48 yd at 3107 ms)\",",
+        "  \"seed 1 play 7 pass screenPass XDL1: 27.60 yd/s > 27.59 at 1575 ms (flight 1180 ms to 1585 ms, raw miss 1.69 yd at 1580 ms)\",",
+        "  \"seed 1 play 9 pass intermediatePass OOL4: 6.76 yd/s > 5.50 at 2175 ms (flight 2148 ms to 2825 ms, raw miss 0.95 yd at 2313 ms)\",",
+        "  \"seed 1 play 25 pass deepPass XDL2: 4.48 yd/s > 4.44 at 3700 ms (flight 2833 ms to 3969 ms, raw miss 1.78 yd at 3023 ms)\",",
+        "  \"seed 1 play 28 fieldGoal fieldGoal OOL3: 5.98 yd/s > 4.53 at 525 ms (flight 465 ms to 1593 ms, raw miss 1.03 yd at 565 ms)\",",
+        "  \"seed 1 play 28 fieldGoal fieldGoal XDL2: 4.32 yd/s > 4.30 at 925 ms (flight 465 ms to 1593 ms, raw miss 1.80 yd at 590 ms)\",",
+        "  \"seed 1 play 28 fieldGoal fieldGoal XDL3: 4.68 yd/s > 4.64 at 925 ms (flight 465 ms to 1593 ms, raw miss 1.80 yd at 585 ms)\",",
+        "  \"seed 1 play 36 fieldGoal fieldGoal XDL2: 4.28 yd/s > 4.26 at 925 ms (flight 470 ms to 1591 ms, raw miss 1.79 yd at 595 ms)\",",
+        "  \"seed 1 play 36 fieldGoal fieldGoal XDL3: 4.62 yd/s > 4.59 at 925 ms (flight 470 ms to 1591 ms, raw miss 1.79 yd at 595 ms)\",",
+        "  \"seed 1 play 39 pass screenPass XDL1: 5.73 yd/s > 5.09 at 1625 ms (flight 1180 ms to 1585 ms, raw miss 2.15 yd at 1555 ms)\",",
+        "  \"seed 1 play 40 pass shortPass OOL1: 9.10 yd/s > 7.44 at 1175 ms (flight 967 ms to 1697 ms, raw miss 0.96 yd at 1232 ms)\",",
+        "  \"seed 1 play 47 fieldGoal fieldGoal OOL3: 5.48 yd/s > 4.30 at 550 ms (flight 490 ms to 1582 ms, raw miss 1.03 yd at 610 ms)\",",
+        "  \"seed 1 play 47 fieldGoal fieldGoal XDL2: 4.09 yd/s > 4.08 at 925 ms (flight 490 ms to 1582 ms, raw miss 1.78 yd at 635 ms)\",",
+        "  \"seed 1 play 47 fieldGoal fieldGoal XDL3: 4.43 yd/s > 4.40 at 925 ms (flight 490 ms to 1582 ms, raw miss 1.79 yd at 635 ms)\",",
+        "  \"seed 1 play 56 fieldGoal fieldGoal OOL3: 5.98 yd/s > 4.53 at 525 ms (flight 465 ms to 1593 ms, raw miss 1.03 yd at 565 ms)\",",
+        "  \"seed 1 play 56 fieldGoal fieldGoal XDL2: 4.32 yd/s > 4.30 at 925 ms (flight 465 ms to 1593 ms, raw miss 1.80 yd at 590 ms)\",",
+        "  \"seed 1 play 56 fieldGoal fieldGoal XDL3: 4.68 yd/s > 4.64 at 925 ms (flight 465 ms to 1593 ms, raw miss 1.80 yd at 585 ms)\",",
+        "  \"seed 1 play 57 pass playAction OOL2: 10.68 yd/s > 6.80 at 1650 ms (flight 1538 ms to 2236 ms, raw miss 0.93 yd at 1688 ms)\",",
+        "  \"seed 1 play 64 pass intermediatePass OOL4: 6.15 yd/s > 5.54 at 2575 ms (flight 2144 ms to 2550 ms, raw miss 1.72 yd at 2549 ms)\",",
+        "  \"seed 1 play 65 fieldGoal fieldGoal XDL3: 3.93 yd/s > 3.91 at 1025 ms (flight 548 ms to 1556 ms, raw miss 1.73 yd at 793 ms)\",",
+        "  \"seed 1 play 75 pass shortPass OOL1: 5.79 yd/s > 5.42 at 1225 ms (flight 1181 ms to 1850 ms, raw miss 0.73 yd at 1366 ms)\",",
+        "  \"seed 1 play 77 pass shortPass OOL1: 5.69 yd/s > 5.42 at 1250 ms (flight 1158 ms to 1817 ms, raw miss 0.96 yd at 1413 ms)\",",
+        "  \"seed 1 play 77 pass shortPass XDL2: 5.48 yd/s > 5.43 at 1950 ms (flight 1158 ms to 1817 ms, raw miss 2.43 yd at 1308 ms)\",",
+        "  \"seed 1 play 78 fieldGoal fieldGoal XDL3: 3.79 yd/s > 3.79 at 1025 ms (flight 566 ms to 1548 ms, raw miss 1.67 yd at 876 ms)\",",
+        "  \"seed 1 play 80 pass playAction OOL1: 7.70 yd/s > 5.16 at 1550 ms (flight 1538 ms to 2431 ms, raw miss 0.89 yd at 1713 ms)\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "7. N4 and N5 exempt the QB only from the snap to the end of his first hold (pass or sack) every passer, as drawn, passes N4 and N5 with the exemption (the frames after he lets the ball go are counted)",
+    "reason": "Fix 7 QB exemption: passers still fail N4 and N5 after the first hold",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(27) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 1 play 9 pass intermediatePass: N5 {\\\"n\\\":56,\\\"ok\\\":53}\",",
+        "  \"seed 1 play 40 pass shortPass: N5 {\\\"n\\\":52,\\\"ok\\\":49}\",",
+        "  \"seed 1 play 64 pass intermediatePass: N5 {\\\"n\\\":45,\\\"ok\\\":40}\",",
+        "  \"seed 1 play 109 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":55}\",",
+        "  \"seed 1 play 123 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":55}\",",
+        "  \"seed 1 play 147 pass shortPass: N5 {\\\"n\\\":69,\\\"ok\\\":65}\",",
+        "  \"seed 2 play 79 pass playAction: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
+        "  \"seed 2 play 124 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
+        "  \"seed 2 play 139 pass playAction: N5 {\\\"n\\\":58,\\\"ok\\\":54}\",",
+        "  \"seed 2 play 151 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
+        "  \"seed 3 play 100 pass shortPass: N5 {\\\"n\\\":55,\\\"ok\\\":52}\",",
+        "  \"seed 3 play 102 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
+        "  \"seed 3 play 163 pass deepPass: N5 {\\\"n\\\":68,\\\"ok\\\":63}\",",
+        "  \"seed 4 play 8 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":55}\",",
+        "  \"seed 4 play 20 pass shortPass: N5 {\\\"n\\\":44,\\\"ok\\\":41}\",",
+        "  \"seed 4 play 112 pass shortPass: N5 {\\\"n\\\":45,\\\"ok\\\":42}\",",
+        "  \"seed 5 play 21 pass shortPass: N5 {\\\"n\\\":108,\\\"ok\\\":102}\",",
+        "  \"seed 5 play 75 pass shortPass: N5 {\\\"n\\\":57,\\\"ok\\\":54}\",",
+        "  \"seed 5 play 84 pass playAction: N5 {\\\"n\\\":57,\\\"ok\\\":54}\",",
+        "  \"seed 6 play 9 pass shortPass: N5 {\\\"n\\\":52,\\\"ok\\\":49}\",",
+        "  \"seed 6 play 23 pass playAction: N5 {\\\"n\\\":54,\\\"ok\\\":49}\",",
+        "  \"seed 6 play 101 pass shortPass: N5 {\\\"n\\\":59,\\\"ok\\\":56}\",",
+        "  \"seed 6 play 123 pass shortPass: N5 {\\\"n\\\":58,\\\"ok\\\":55}\",",
+        "  \"seed 6 play 134 pass playAction: N5 {\\\"n\\\":108,\\\"ok\\\":100}\",",
+        "  \"seed 6 play 137 pass shortPass: N5 {\\\"n\\\":154,\\\"ok\\\":145}\",",
+        "  \"seed 6 play 137 pass shortPass: N4 plateau from 3725 ms\",",
+        "  \"seed 6 play 145 pass shortPass: N5 {\\\"n\\\":58,\\\"ok\\\":53}\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "7. N4 and N5 exempt the QB only from the snap to the end of his first hold (pass or sack) the incompletion's pass breaker has no exemption: his decorated run from the throw to the ball passes N4 and N5",
+    "reason": "Fix 7: the incompletion's pass breaker still fails N4 or N5 from the throw",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ Array(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 4 play 65 pass playAction: breaker CB2 N4 plateau from 1975 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-fix-2026-11-28.spec.test.ts",
+    "name": "9. the eased ring push doesn't leak across a later event every play with a dead spot, the dead spot moved +8 and -3: no mark differs before the ball does earlier or by more than with the easing off",
+    "reason": "Fix 9 ring leak: three plays now differ before the ball with the dead spot moved (seed 3 play 99 dy -3 XDL4 added 2026-12-07: moving the dead spot changes the out-of-bounds catch the rated fall-back keeps)",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest); seed 3 play 99: docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Ring fix, Joseph 2026-12-07 (option A)",
+    "expect": {
+      "message": "expected [ …(3) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"STRIP_SACK_RETURN rated dy 8 XDL3: from 385 ms before the ball differs, up to 0.169 yd; with the easing off from 135 ms, up to 0.177 yd\",",
+        "  \"STRIP_SACK_RETURN rated dy -3 XDL3: from 385 ms before the ball differs, up to 0.004 yd; with the easing off from 135 ms, up to 0.032 yd\",",
+        "  \"seed 3 play 99 pass shortPass dy -3 XDL4: from 140 ms before the ball differs, up to 0.026 yd; with the easing off identical\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-rulings-2026-11-29.spec.test.ts",
+    "name": "kick rush (spec Revision 2026-11-29, natural.kickRush) KS-C3: N1, N2, N4, N5, N6 and M6 report no entry the same fixture doesn't report with the kick rush undone, no ratings",
+    "reason": "KS-C3 kick rush: the rush adds natural-motion entries, no ratings",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(2) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"FIELD_GOAL_GOOD: N2 slow-down XDL2\",",
+        "  \"FIELD_GOAL_MISS: N2 slow-down XDL2\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-rulings-2026-11-29.spec.test.ts",
+    "name": "kick rush (spec Revision 2026-11-29, natural.kickRush) KS-C3: N1, N2, N4, N5, N6 and M6 report no entry the same fixture doesn't report with the kick rush undone, the test's rating table",
+    "reason": "KS-C3 kick rush: the rush adds natural-motion entries, with the rating table",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(2) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"FIELD_GOAL_GOOD: N2 slow-down XDL2\",",
+        "  \"FIELD_GOAL_MISS: N2 slow-down XDL2\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-rulings-2026-11-29.spec.test.ts",
+    "name": "long fumble returns fit the cap (LR-C1, LR-C2, LR-C4 to LR-C8, LR-C13) LR-C5: against the same play with the cap lifted, the passer to the sack or throw, the ball, carrier and recoverer to the pick-up, and everyone else to the pick-up less leadMs less smoothMs, are identical (every 5 ms, no tolerance)",
+    "reason": "LR-C5 fumble return cap: frames before the pick-up still differ from the uncapped play",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(40) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"40/6 rated: TE3 differs from 4705 ms (window to 4859 ms), by up to 0.013 yd\",",
+        "  \"40/6 rated: LB2 differs from 4855 ms (window to 4859 ms), by up to 0.000 yd\",",
+        "  \"40/6 rated: LB3 differs from 4830 ms (window to 4859 ms), by up to 0.000 yd\",",
+        "  \"40/6 rated: S1 differs from 4780 ms (window to 4859 ms), by up to 0.006 yd\",",
+        "  \"248/118 rated: RB1 differs from 4555 ms (window to 4601 ms), by up to 0.000 yd\",",
+        "  \"248/118 rated: TE2 differs from 4580 ms (window to 4601 ms), by up to 0.000 yd\",",
+        "  \"248/118 rated: DL3 differs from 4530 ms (window to 4601 ms), by up to 0.000 yd\",",
+        "  \"248/118 rated: CB2 differs from 4555 ms (window to 4601 ms), by up to 0.000 yd\",",
+        "  \"18/63 rated: TE2 differs from 5255 ms (window to 5259 ms), by up to 0.000 yd\",",
+        "  \"18/63 rated: DL1 differs from 5080 ms (window to 5259 ms), by up to 0.013 yd\",",
+        "  \"18/63 rated: DL2 differs from 5080 ms (window to 5259 ms), by up to 0.014 yd\",",
+        "  \"18/63 rated: LB1 differs from 5205 ms (window to 5259 ms), by up to 0.003 yd\",",
+        "  \"18/63 rated: LB2 differs from 5230 ms (window to 5259 ms), by up to 0.001 yd\",",
+        "  \"18/63 rated: CB1 differs from 5105 ms (window to 5259 ms), by up to 0.016 yd\",",
+        "  \"18/63 rated: S1 differs from 5155 ms (window to 5259 ms), by up to 0.008 yd\",",
+        "  \"307/80 rated: RB1 (carrier or recoverer) differs from 3880 ms (window to 4278 ms), by up to 0.052 yd\",",
+        "  \"307/80 rated: TE2 differs from 3630 ms (window to 3778 ms), by up to 0.006 yd\",",
+        "  \"307/80 rated: DL1 (carrier or recoverer) differs from 4255 ms (window to 4278 ms), by up to 0.000 yd\",",
+        "  \"307/80 rated: DL3 differs from 3705 ms (window to 3778 ms), by up to 0.003 yd\",",
+        "  \"307/80 rated: LB1 differs from 3630 ms (window to 3778 ms), by up to 0.017 yd\",",
+        "  \"307/80 rated: CB1 differs from 3655 ms (window to 3778 ms), by up to 0.014 yd\",",
+        "  \"307/80 rated: CB3 differs from 3530 ms (window to 3778 ms), by up to 1.128 yd\",",
+        "  \"301/6 rated: TE1 (carrier or recoverer) differs from 4580 ms (window to 4978 ms), by up to 0.019 yd\",",
+        "  \"301/6 rated: S1 differs from 4455 ms (window to 4478 ms), by up to 0.000 yd\",",
+        "  \"269/133 rated: WR1 differs from 5680 ms (window to 5844 ms), by up to 0.002 yd\",",
+        "  \"269/133 rated: DL2 differs from 5805 ms (window to 5844 ms), by up to 0.000 yd\",",
+        "  \"269/133 rated: LB2 differs from 5830 ms (window to 5844 ms), by up to 0.000 yd\",",
+        "  \"269/133 rated: CB3 differs from 5835 ms (window to 5844 ms), by up to 0.000 yd\",",
+        "  \"269/133 rated: S2 differs from 5805 ms (window to 5844 ms), by up to 0.000 yd\",",
+        "  \"144/127 rated: LB2 differs from 2805 ms (window to 2818 ms), by up to 0.000 yd\",",
+        "  \"144/127 rated: CB2 differs from 2630 ms (window to 2818 ms), by up to 0.006 yd\",",
+        "  \"282/45 rated: WR1 (carrier or recoverer) differs from 5880 ms (window to 6278 ms), by up to 0.001 yd\",",
+        "  \"747/129 rated: TE2 differs from 3205 ms (window to 3238 ms), by up to 0.000 yd\",",
+        "  \"747/129 rated: DL2 differs from 3205 ms (window to 3238 ms), by up to 0.000 yd\",",
+        "  \"747/129 rated: CB2 differs from 2930 ms (window to 3238 ms), by up to 0.463 yd\",",
+        "  \"502/34 rated: WR2 differs from 3880 ms (window to 3924 ms), by up to 0.001 yd\",",
+        "  \"502/34 rated: CB3 differs from 3430 ms (window to 3924 ms), by up to 0.241 yd\",",
+        "  \"502/34 rated: S2 differs from 3880 ms (window to 3924 ms), by up to 0.000 yd\",",
+        "  \"307/80 unrated: RB1 (carrier or recoverer) differs from 3955 ms (window to 4372 ms), by up to 0.051 yd\",",
+        "  \"307/80 unrated: CB3 differs from 3630 ms (window to 3872 ms), by up to 1.992 yd\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/kickoff-return.spec.test.ts",
+    "name": "KR1: facts unchanged KO_SHORT: A2, A3 (the ring), the anchors (N6), kickoffFrame = t 0 (AC 11), N1, N3 to N6",
+    "reason": "KR1 facts unchanged: KO_SHORT fixture still reports motion facts after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ Array(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"N1: XWR2 28.64 yd/s > 12.38 at 1775 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/kickoff-return.spec.test.ts",
+    "name": "KR1: facts unchanged ONSIDE_KICKERS: A2, A3 (the ring), the anchors (N6), kickoffFrame = t 0 (AC 11), N1, N3 to N6",
+    "reason": "KR1 facts unchanged: ONSIDE_KICKERS fixture still reports motion facts after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(2) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"N1: OLB1 21.85 yd/s > 20.72 at 600 ms\",",
+        "  \"N5: OLB1 moving on 91% of 54 keys\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/kickoff-return.spec.test.ts",
+    "name": "KR1: facts unchanged ONSIDE_RECEIVERS: A2, A3 (the ring), the anchors (N6), kickoffFrame = t 0 (AC 11), N1, N3 to N6",
+    "reason": "KR1 facts unchanged: ONSIDE_RECEIVERS fixture still reports motion facts after the CI motion fixes",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(2) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"N1: XWR1 43.44 yd/s > 42.72 at 525 ms\",",
+        "  \"N5: XWR1 moving on 93% of 59 keys\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/routes-pace.spec.test.ts",
+    "name": "R-C8: the run game stalk (amended 2026-11-15): each WR releases 2 yd upfield, then holds within B once he has closed, and closes on 80% of longer plays",
+    "reason": "R-C8 run game stalk: WR stalkers still miss the hold or close bar",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected [ …(2) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"underCenter outsideRun right WR1 on CB1: within 3.5 yd 23% of his 1512 ms window\",",
+        "  \"underCenter outsideRun no runLocation WR1 on CB1: within 3.5 yd 38% of his 911 ms window\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions-coverage.spec.test.ts",
+    "name": "PR-C12 (a): the bite on play action (A/B on biteShare) at the throw he is within 3 yd of his assignment point, or moving toward it over the last 200 ms (both builds)",
+    "reason": "PR-C12 (a) play-action bite: a defender still off his assignment at the throw",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected { …(1) } to deeply equal {}",
+      "actualLines": [
+        "{",
+        "  \"neither recovered nor recovering\": [",
+        "    \"seed 2 play 79 pass playAction vs nickel2Man LB2 at awareness 40: 4.0 yd from his assignment point at the throw (1940 ms), moving -0.02 yd toward it over the last 200 ms\",",
+        "    \"seed 6 play 39 pass playAction vs runStuff LB2 at awareness 40: 4.5 yd from his assignment point at the throw (1480 ms), moving -0.01 yd toward it over the last 200 ms\",",
+        "  ],",
+        "}"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions-coverage.spec.test.ts",
+    "name": "PR-C12 (b): the stalk (A/B on stalk.lagMs) unnamed WR stalkers on the runs of S, at awareness 40, 65 and 90 (other awareness bands zeroed): the worse blocker never locks on his man while the better one is off his man's velocity by more than 1.0 yd/s",
+    "reason": "PR-C12 (b) stalk A/B: the worse blocker still locks on while the better one lags",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected { …(1) } to deeply equal {}",
+      "actualLines": [
+        "{",
+        "  \"the worse blocker locks while the better is off his man (3)\": [",
+        "    \"seed 1 play 26 run insideRun WR3 on CB1, 40 against 65: locks at 1725 against never ms (the settle is at 1812); the better is then 1.38 yd/s off his man, 1.47 yd away\",",
+        "    \"seed 1 play 26 run insideRun WR3 on CB1, 40 against 90: locks at 1725 against never ms (the settle is at 1812); the better is then 1.51 yd/s off his man, 1.61 yd away\",",
+        "    \"seed 1 play 155 run outsideRun WR3 on CB1, 40 against 90: locks at 1625 against never ms (the settle is at 1702); the better is then 1.20 yd/s off his man, 1.56 yd away\",",
+        "  ],",
+        "}"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions.spec.test.ts",
+    "name": "PR-C7: named players (the tackler is bounded by his anchor) when delayMs < readMs - 25, he left early only because (d) he has fact legs of his own, or (e) the ring rule bound his departure (TM4, from E)",
+    "reason": "PR-C7 departure floor: one tackler still leaves early without a fact leg or the ring rule",
+    "since": "2026-11-30",
+    "decision": "docs/DECISIONS.md, \"Tracked motion failures and the leak locks\" (2026-11-29, Track, land the rest)",
+    "expect": {
+      "message": "expected { …(1) } to deeply equal {}",
+      "actualLines": [
+        "{",
+        "  \"tacklers who left before their own read\": [",
+        "    \"9, under 20\",",
+        "  ],",
+        "}"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions-legacy.spec.test.ts",
+    "name": "PR-C1: legacy, key for key no ratings: every fixture and every play of sim games seeds 1 to 4 gives its baseline digest (PR1)",
+    "reason": "PR-C1: the 37 out-of-bounds digests the sideline run and the ring fix change on purpose (re-pinned 2026-12-07: seed 2 play 42 left the list, seed 2 play 123, out of bounds, joined); pr-baseline.json not recaptured",
+    "since": "2026-12-05",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix (Joseph, 2026-12-05); re-pin: docs/DECISIONS.md, same section, Ring fix, Joseph 2026-12-07",
+    "expect": {
+      "message": "37 of 722 plays drawn with no ratings changed: expected [ …(37) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"fixture RUN_OUT_OF_BOUNDS run\",",
+        "  \"seed 1 play 11 pass\",",
+        "  \"seed 1 play 38 run\",",
+        "  \"seed 1 play 46 pass\",",
+        "  \"seed 1 play 82 pass\",",
+        "  \"seed 1 play 92 run\",",
+        "  \"seed 1 play 103 run\",",
+        "  \"seed 1 play 105 run\",",
+        "  \"seed 2 play 12 pass\",",
+        "  \"seed 2 play 54 pass\",",
+        "  \"seed 2 play 71 pass\",",
+        "  \"seed 2 play 99 pass\",",
+        "  \"seed 2 play 104 pass\",",
+        "  \"seed 2 play 123 pass\",",
+        "  \"seed 2 play 130 run\",",
+        "  \"seed 2 play 164 pass\",",
+        "  \"seed 2 play 175 pass\",",
+        "  \"seed 3 play 41 pass\",",
+        "  \"seed 3 play 46 run\",",
+        "  \"seed 3 play 49 pass\",",
+        "  \"seed 3 play 86 pass\",",
+        "  \"seed 3 play 87 pass\",",
+        "  \"seed 3 play 94 run\",",
+        "  \"seed 3 play 99 pass\",",
+        "  \"seed 3 play 109 run\",",
+        "  \"seed 3 play 118 pass\",",
+        "  \"seed 3 play 125 pass\",",
+        "  \"seed 3 play 151 pass\",",
+        "  \"seed 4 play 32 pass\",",
+        "  \"seed 4 play 53 pass\",",
+        "  \"seed 4 play 69 pass\",",
+        "  \"seed 4 play 79 pass\",",
+        "  \"seed 4 play 88 pass\",",
+        "  \"seed 4 play 95 pass\",",
+        "  \"seed 4 play 104 run\",",
+        "  \"seed 4 play 116 pass\",",
+        "  \"seed 4 play 134 pass\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/player-reactions-legacy.spec.test.ts",
+    "name": "PR-C1: legacy, key for key the comparison catches a small change to rated motion on kicks, and only with ratings (self-check: a wider speed band)",
+    "reason": "PR-C1 kicks self-check: reports the out-of-bounds fixture RUN_OUT_OF_BOUNDS the sideline run changes on purpose; awaiting Joseph's recapture of pr-baseline.json after he has watched it",
+    "since": "2026-12-05",
+    "decision": "docs/DECISIONS.md, \"Out-of-bounds carry runs up the sideline (designed)\", Tracked until the ring fix (Joseph, 2026-12-05)",
+    "expect": {
+      "message": "expected [ 'fixture RUN_OUT_OF_BOUNDS run' ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"fixture RUN_OUT_OF_BOUNDS run\",",
+        "]"
+      ]
+    }
+  }
+]

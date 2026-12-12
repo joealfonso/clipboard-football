@@ -81,7 +81,7 @@ Three per half, one per team per dead-ball period, no carry-over (Rule 4-5-1). T
 
 ## Challenges and replay review
 
-Not modeled yet: challenges are deferred to M2 (docs/DECISIONS.md, "Challenges deferred to M2"), and the rule set file has no challenge or replay values. The rules below were read so M2 can build from them.
+M2 milestone G: the values below are in the rule set file as `challenges.*` and `replay.*`, one leaf per row in the table at the end (G1). Which plays the game can mark as close calls, and how often reviews reverse them, are not rules; they are in data/game/challenges.json (fitted and designed, docs/MODEL.md).
 
 Source for every item in this section: 2026 Official Playing Rules of the National Football League, Rule 15 (Instant Replay) and Rule 16, https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf), season 2026, checked 2026-11-12. The 2026 rule-change list on that page has no replay or challenge change (its only officiating item, 19-2, lets League personnel consult on disqualifications for flagrant acts). The last replay change was the 2025 expansion of replay assist, listed under 2025 Rules Changes on https://operations.nfl.com/rules-officiating/featured-rules (checked 2026-11-12).
 
@@ -110,7 +110,7 @@ Source for every item in this section: 2026 Official Playing Rules of the Nation
 
 ## Jersey numbers
 
-Source: 2026 Official Playing Rules of the National Football League, Rule 5, Section 1, Article 2 (Players Numbered by Position), https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf), season 2026, checked 2026-11-12. No 2026 rule change touches numbering. Not yet in the rule set file.
+Source: 2026 Official Playing Rules of the National Football League, Rule 5, Section 1, Article 2 (Players Numbered by Position), https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf), season 2026, checked 2026-11-12. No 2026 rule change touches numbering. In the rule set file as `jerseyNumbers`, one leaf per position the game uses (M2 milestone A): cornerbacks and safeties take the defensive backs' range, placekickers and punters the kickers' range.
 
 - Quarterbacks: 0-19.
 - Punters and placekickers: 0-49 and 90-99.
@@ -122,11 +122,142 @@ Source: 2026 Official Playing Rules of the National Football League, Rule 5, Sec
 
 Eligibility: eligible pass receivers and a T-formation quarterback must wear 0-49 or 80-89. Every other number is worn by an ineligible player unless he reports a change of position (Rule 5, Section 3, Article 1). A player who moves between an eligible and an ineligible position during his career must get a new number; a move within the eligible group or within the ineligible group needs no change if he has played at least one season at his position. Duplicates and other deviations are allowed only in the preseason; the scheme applies to every player in the regular season and postseason, and clubs must put a retired number back in circulation if needed to comply. Requests for a position not listed go to the Commissioner. The rule cross-references Rule 5, Section 4, Article 3, Item 3 for how numerals are worn.
 
+## Field dimensions
+
+Source: 2026 Official Playing Rules of the National Football League, Rule 1, Sections 1 and 2, https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf, PDF page 8), season 2026, checked 2026-11-24 (M3 playbook spec, B0). Status: confirmed.
+
+- Length and width: the field is a rectangle 360 feet long, end line to end line, and 160 feet wide, sideline to sideline (Rule 1, Section 1, Article 1). 160 feet is 53 1/3 yards.
+- End zones: the goal lines are 10 yards inside the end lines (Rule 1, Section 1, Article 1), so the field of play between them is 100 yards long. The depth is `field.endZoneYards` in the rule set file.
+- Where it is measured: from the inside edges of the boundary lines. The inside edge of the end line is 30 feet from the goal line (Rule 1, Section 2, Article 3).
+- Hash marks: the inbounds lines are 70 feet 9 inches in from each sideline (Rule 1, Section 2, Article 2, Item 1), which leaves 18 feet 6 inches between them.
+
+The width has no leaf in the rule set file. `data/plays/config.json` stores it as `field.widthFeet`, 160, the rule's value, and `field.widthYards` is derived as 160 / 3 when the file is parsed, so its status is confirmed.
+
+## Eligible pass receivers
+
+Source: 2026 Official Playing Rules of the National Football League, Rules 3, 5, 7 and 8 as cited on each line, https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf, PDF pages 17, 23, 24, 35, 38 and 39), season 2026, checked 2026-11-24 (M3 playbook spec, B0). Status: confirmed. The rule goes by where a player lines up and his number, not by the position he plays.
+
+- Who may catch a forward pass thrown from behind the line, on offense: a player on either end of the line, or a player "legally at least one yard behind the line at the snap", if he has an eligible number (0-49 or 80-89) or has reported for that position (Rule 8, Section 1, Article 5 (b) and (c)). Every defender is eligible, and every offensive player becomes eligible once a defender or an eligible receiver touches the ball (Rule 8, Section 1, Article 5 (a) and (d)).
+- Who may not: anyone else on offense, including a player neither on an end of the line nor a yard behind it, one who should have reported and did not, and an eligible receiver who went out of bounds on his own or was legally forced out (Rule 8, Section 1, Article 6 (a) to (c)). A receiver forced out by a foul stays eligible if he tries to return at once and gets back in bounds (Rule 8, Section 1, Article 5 (e)).
+- Formation: at least seven on the line, eligible receivers on both ends of it, and only ineligible receivers between them (Rule 7, Section 5, Article 1 (a) and (b)).
+- Reporting: a player with an ineligible number (50-79 or 90-99) may line up at an eligible position if he reports to the Referee, again before every play while he stays in (Rule 5, Section 3, Article 1).
+- Quarterback: a T-formation quarterback, one aligned a yard or less behind the snapper (Rule 3, Section 42), is ineligible unless before the snap he legally moves to the end of the line or at least a yard behind it and is still there for a full second (Rule 8, Section 1, Article 6 (d)). The articles name no other quarterback, so one lined up deeper falls under Article 5 (c) and is eligible: quarterbacks wear 0-19 (Rule 5, Section 1, Article 2).
+- Downfield: an ineligible player, a T-formation quarterback included, may not be wholly more than one yard past the line before the pass is thrown, except as blocking allows (Rule 8, Section 3, Article 1).
+
+For the game's positions on a normal scrimmage play: RB, WR and TE may run a route when on an end of the line or at least a yard behind it. OL (50-79) may not unless he reports. QB may not under center, and may from a yard or more back. `data/plays/config.json` `eligibility` agrees on RB, WR, TE and OL (the game has no reporting). Barring every QB through `neverDrawn` is a designed restriction, stricter than the rule for a quarterback a yard or more back, and is labeled so there, so its status is confirmed.
+
 ## Penalties
 
 The table holds enough real penalties to exercise every enforcement mechanic, plus the fouls the play engine emits most often (M1 step 4 added offensive pass interference, illegal contact and live-ball unnecessary roughness, cited below from the 2026 rulebook text on operations.nfl.com). Real fouls outside the table are not emitted; docs/ENGINE_REPORT.md reports their rate and yards. Fouls whose yardage would carry to the next try or kickoff (Rule 14-2-3, 11-3-3, 14-4-9 Exc.) are not supported: the offended team chooses between the play's result and customary enforcement.
 
 **When the passer's protection applies (M1 step 5c, G2).** The special roughing-the-passer rules cover "a player who is in a passing posture (i.e. before, during, or after throwing or attempting a pass)" (Rule 12, Section 2, Article 11), and they "apply on all passes (legal or illegal) thrown from behind the line of scrimmage" (Rule 8, Section 1, Article 2, Note 2); against a passer who throws from beyond the line, unnecessary roughness may apply instead. A quarterback who scrambles and runs without throwing never attempts a pass on that down, so he is a runner, not a passer: roughing the passer is not a foul the defense can commit on a scramble. Source: 2026 Official Playing Rules of the National Football League, https://operations.nfl.com/rules-officiating/2026-nfl-rulebook (PDF at https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf), pages 37 and 55-56, season 2026, checked 2026-11-12. No rule set value changes: the engine stops drawing the foul on scrambles (docs/DECISIONS.md, M1 step 5c, G2).
+
+## Franchise schedule
+
+The Franchise mode season shape (M4 milestone C, docs/specs/m4-franchise-core.md, Schedule and Sources). Values live in data/franchise/schedule.json, not in the rule set file, so the table under Rule set values does not cover them. The sources were read on 2026-11-23 by the spec author through a summarizing fetch tool, so the wording is paraphrase unless quoted. The engineer's re-read on 2026-11-28 could not reach the pages (operations.nfl.com, www.nfl.com and media.nfl.com were outside the session's network), so every `confirmed` below rests on the 2026-11-23 read and is still to be re-read on the page.
+
+| Fact | In schedule.json | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| 17 games per team over 18 weeks, one bye each, 272 games, 32 teams in two conferences of four divisions of four | `gamesPerTeam` 17, `weeks` 18 | 1. NFL Football Operations, "Creating the NFL Schedule", https://operations.nfl.com/gameday/nfl-schedule/creating-the-nfl-schedule/ ("Each NFL team plays 17 games over the 18-week season") | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| The five-part formula: six division games, home and away; four against one division of its conference, two home and two away; four against one division of the other conference, two home and two away; two against the same-place teams of the two remaining divisions of its conference by the previous season's ranking, one home and one away; a 17th game against a same-place team of an other-conference division it does not otherwise play | the formula in packages/sim/src/franchise/schedule.ts | 1, as above | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Every team plays each of the other 31 at least once in four seasons | the rotation tables (schema check) | 1, as above | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Teams alternate between nine and eight home games | `extraGameHost` alternates | 1, as above | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Intraconference rotation is a three-year cycle, interconference a four-year cycle, the 17th game on a rotating four-year cycle from the prior year's standings, and "The home conference for this game will rotate." | `rotations` lengths 3, 4, 4; `extraGameHost` | 2. NFL.com, "2026 NFL season: Team-by-team opponents for every game", https://www.nfl.com/news/2026-nfl-season-team-by-team-opponents-for-every-game | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| 18 weeks, 272 games; "Byes will begin in Week 5 and end in Week 14" (the 2026 window); the 17th game pairs teams that finished in the same standing | `byes.firstWeek` 5, `byes.lastWeek` 14 | 3. NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Which division plays which in each season (the three rotation tables for the fictional divisions) | `rotations.conference`, `rotations.otherConference`, `rotations.extra` | none, designed so every pair meets in four seasons | 2026-11-28 | designed |
+| Which conference hosts the extra games in season 0 (Founders, then alternating) | `extraGameHost` [0, 1] | none | 2026-11-28 | designed |
+| At most 6 teams on bye in one week, an even number | `byes.maxPerWeek` 6 | none (the spec's proposal; no NFL page read states a cap) | 2026-11-28 | designed |
+| First-season division places: a seeded shuffle of 1 to 4 in each division (no last season exists) | none (firstSeasonRanks) | none | 2026-11-28 | designed |
+| Home and away inside each part of the formula, and the week of each game: seeded, within the counts above | none (schedule.ts) | none | 2026-11-28 | designed |
+| The week search's attempt limit | `solver.maxAttempts` 200 | none | 2026-11-28 | designed |
+
+Not in v1, since no primary source was read for them: a final week of division games only, limits on consecutive road games, spacing of division rematches.
+
+## Franchise standings and tiebreakers (M4 milestone D)
+
+Not part of the rule set file: these rules live in data/franchise/playoffs.json and are applied by packages/sim/src/franchise/standings.ts and tiebreak.ts. Copied from docs/specs/m4-franchise-core.md, Sources 3, 4 and 8, which were read on 2026-11-23 through a summarizing fetch tool, so the wording is paraphrase. Re-reading source 4 was tried on 2026-11-28 and failed: www.nfl.com does not resolve from the build machine. Rows marked `confirmed` rest on that 2026-11-23 reading and should be re-read on the page when it can be reached.
+
+Sources:
+
+- Source 3. NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced : 14 playoff teams, seven per conference; the other division champions are seeded 2, 3 and 4 and the next three best records 5, 6 and 7.
+- Source 4. NFL.com, "NFL Tiebreaking Procedures", https://www.nfl.com/standings/tie-breaking-procedures : the division and wild-card step lists below, the three-or-more-club restart rule, one club advancing per step, common games compared by winning percentage, home-field priority among division winners by the wild-card steps, and combined rank as the sum of ranks in points scored and points allowed with the lowest total winning. The operations.nfl.com address for this page (operations.nfl.com/the-rules/nfl-tie-breaking-procedures/) serves the site's front page.
+- Source 8. Not confirmed from a primary source: (c) a tie counts as half a win and half a loss in the standings.
+
+| Rule | In the game | Source | Status |
+| --- | --- | --- | --- |
+| Seeds | Seven per conference: the four division winners 1 to 4, then the three best other records 5 to 7 (`seedsPerConference`). | 3 | confirmed |
+| Tie in the standings | Half a win and half a loss: percentage is (wins + ties / 2) / games. | 8 (c) | unconfirmed |
+| Division, two clubs | Head-to-head; division record; common games; conference record; strength of victory; strength of schedule; combined rank in the conference in points scored and allowed; the same among all teams; net points in common games; net points in all games; net touchdowns in all games; coin toss. | 4 | confirmed |
+| Wild card, two clubs | Head-to-head if they met; conference record; common games, minimum of four; strength of victory; strength of schedule; the two combined ranks; net points in conference games; net points in all games; net touchdowns; coin toss. Clubs from one division use the division steps. | 4 | confirmed |
+| Three or more clubs | The same lists, head-to-head applying only as a sweep in the wild-card case (one club beat each of the others, or lost to each of the others). | 4 | confirmed |
+| Restart | When a step separates one club, it advances and the rest start again at step 1 of the format that applies. Only one club advances per pass. | 4 | confirmed |
+| Wild card across divisions | Before a wild-card tie between divisions is broken, each division's clubs are reduced to its highest-ranked one by the division steps. | 4 | confirmed |
+| Division winners for seeds 1 to 4 | Ranked against each other by the wild-card steps. | 4 | confirmed |
+| Common games | Compared by winning percentage. | 4 | confirmed |
+| Combined rank | The sum of a club's rank in points scored and its rank in points allowed; the lowest total wins. | 4 | confirmed |
+| Eliminated without a winner | A step that leaves two of three or more clubs level restarts those two at step 1 of the two-club list; one that leaves three or more of a larger group goes on to the next step with them. | not read on a page this pass | unconfirmed |
+| Strength of victory and schedule | Combined percentage of the opponents beaten, or played, counted once per game. | not read on a page this pass | unconfirmed |
+| Common opponents | Opponents every tied club has played, the tied clubs themselves excluded; "minimum of four" read as at least four such games for every tied club. | not read on a page this pass | unconfirmed |
+
+Designed (docs/DECISIONS.md, "Franchise standings and tiebreakers"): a step is skipped when it cannot be computed yet (head-to-head, division or conference record, or common games when a tied club has no such game, which happens mid-season); clubs level in points share a rank (1, 2, 2, 4); a club with no game has percentage 0; the coin toss is one seeded draw named by the franchise seed, the season and the sorted ids of the tied clubs; conference order below the seeds continues the wild-card ranking of the clubs that did not win a division; games back is ((leader wins - wins) + (losses - leader losses)) / 2 against the club first in the division order.
+
+## Franchise playoffs (M4 milestone F)
+
+Not part of the rule set file: these rules live in data/franchise/playoffs.json (`seedsPerConference`, `rounds`, `title`) and league.json (`titleGame`), and are applied by packages/sim/src/franchise/playoffs.ts. Copied from docs/specs/m4-franchise-core.md, Sources 3, 4 and 8, which the spec author read on 2026-11-23 through a summarizing fetch tool, so the wording is paraphrase. Re-reading sources 3 and 4 was tried on 2026-11-28 and failed: media.nfl.com, www.nfl.com and operations.nfl.com are refused by the build machine's network proxy. Rows marked `confirmed` rest on the 2026-11-23 reading and should be re-read on the page when it can be reached.
+
+Sources:
+
+- Source 3. NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced : 14 playoff teams, seven per conference; the No. 1 seed in each conference has a bye; the other division champions are seeded 2, 3 and 4 and the next three best records 5, 6 and 7; the 2 seed hosts the 7, the 3 hosts the 6, the 4 hosts the 5; the title game is at a site chosen in advance (2026 season: SoFi Stadium).
+- Source 4. NFL.com, "NFL Tiebreaking Procedures", https://www.nfl.com/standings/tie-breaking-procedures : ties for seeds are broken by the procedures under "Franchise standings and tiebreakers"; home-field priority among division winners by the wild-card steps.
+- Source 8. Not confirmed from a primary source (seen in a search summary of an nfl.com article on the 2025 postseason and in NBC and Fox explainers, not on operations.nfl.com or the pages above): (a) in the second round the top seed hosts the lowest remaining seed and the other two winners meet at the higher seed; (b) the higher seed hosts the conference final.
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Field | Seven teams per conference, 14 in all: the four division winners seeded 1 to 4, then the three best other records 5 to 7, ties by the standings procedures (division winners against each other by the wild-card steps). | 3, 4 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Bye | Seed 1 does not play the first round. | 3 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| First round | 2 hosts 7, 3 hosts 6, 4 hosts 5 (`rounds[0]`, `fixed`). | 3 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed |
+| Second round | Seed 1 hosts the lowest remaining seed; the other two winners meet at the higher seed (`rounds[1]`, `reseed`). | 8 (a) | not read on a page | unconfirmed |
+| Conference final | At the higher seed (`rounds[2]`, `reseed`). | 8 (b) | not read on a page | unconfirmed |
+| Title game site | The two conference champions meet at a site chosen in advance, so neither is at home. In the game: no home-field edge for either team (`title.neutralSite`), played with the same kit as every other game but home field zeroed in its data. | 3 | 2026-11-23 (spec), re-read failed 2026-11-28 | confirmed (the site); the zero edge is designed |
+| No ties | Every playoff game is game type `postseason`, so overtime continues until a winner (see Overtime, Postseason). | rule set `overtime.postseason` | as there | as there |
+| Round names | First round, Second round, Conference final, then the title game, the Clipboard Cup (league.json `titleGame`). | none (Joseph, 2026-11-24) | 2026-11-28 | designed |
+| Title game listed home | The Founders champion in even season indexes, the Frontier champion in odd (`title.listedHome` [0, 1]). It decides only which side is listed home. | none | 2026-11-28 | designed |
+| Weeks | Playoff round r is week 18 + r (the regular season's weeks plus the round). The NFL's week off before its title game is not modeled. | none | 2026-11-28 | designed |
+
+## Franchise trades (M4 milestone G)
+
+Not part of the rule set file: the deadline lives in data/franchise/trade-ai.json (`tradeDeadline`) and is applied by packages/sim/src/franchise/trade.ts. Copied from docs/specs/m4-franchise-core.md, Source 5, which the spec author read on 2026-11-23 through a summarizing fetch tool. Not re-read on 2026-11-29: www.nfl.com was outside the build session's network in the 2026-11-28 attempts, and no attempt was made this time.
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Trade deadline | "All trading ends for 2026 at 4:00 p.m., New York time" on November 10, 2026, the Tuesday after Week 9 (derived from the dates: Week 1's Sunday is September 13, so Week 9's is November 8). In the game: open through the gap after week 9, closed for good when the first week 10 game is final (`tradeDeadline.afterWeek` 9). | 5. NFL.com, "2026-27 National Football League important dates", https://www.nfl.com/news/2026-27-national-football-league-important-dates | 2026-11-23 (spec) | confirmed (the date); the week is derived |
+| Closed while a week is under way | No trade while a week has a final game and not all, or while the user's game is in progress. | none | 2026-11-29 | designed |
+| Equal swaps of 1 to 3 players, rosters inside min and max | `maxPerSide` 3 | none (open question 4's default) | 2026-11-29 | designed |
+
+## Franchise roster and sources (M4)
+
+Not part of the rule set file: the roster size lives in data/franchise/roster.json (`rosterSize`) and is applied by the draft (packages/sim/src/franchise/draft.ts) and the trade checks. Copied from docs/specs/m4-franchise-core.md, Source 5, read by the spec author on 2026-11-23 through a summarizing fetch tool. The engineer's re-read on 2026-12-01 failed: www.nfl.com and operations.nfl.com did not answer from the build machine (no HTTP response through the network proxy), so this `confirmed` rests on the 2026-11-23 reading.
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Roster size | 53 players per team: clubs "must reduce rosters to a maximum of 53 players on the Active/Inactive List" (August 30, 2026). Every rostered player is available every game (no inactives in v1). | 5 | 2026-11-23 (spec), re-read failed 2026-12-01 | confirmed |
+| Practice squad | Not used in v1: 17 players including one international player. | 5 | 2026-11-23 (spec) | confirmed, not used |
+| Game-day active list | Not used in v1: 48 (47 with fewer than eight offensive linemen active), found only in the CBA text hosted at overthecap.com (Article 25), not a primary NFL page. | 7 | 2026-11-23 (spec) | unconfirmed, not used |
+
+Every source the franchise spec cites, and where its rows are:
+
+| # | Source | Rows | Status of its rows |
+| --- | --- | --- | --- |
+| 1 | NFL Football Operations, "Creating the NFL Schedule", https://operations.nfl.com/gameday/nfl-schedule/creating-the-nfl-schedule/ | Franchise schedule | confirmed (2026-11-23 reading) |
+| 2 | NFL.com, "2026 NFL season: Team-by-team opponents for every game", https://www.nfl.com/news/2026-nfl-season-team-by-team-opponents-for-every-game | Franchise schedule | confirmed (2026-11-23 reading) |
+| 3 | NFL Communications, "2026 NFL Schedule Announced", https://media.nfl.com/football-information/2026/news/2026-nfl-schedule-announced | Franchise schedule, standings, playoffs | confirmed (2026-11-23 reading) |
+| 4 | NFL.com, "NFL Tiebreaking Procedures", https://www.nfl.com/standings/tie-breaking-procedures | Franchise standings and tiebreakers, playoffs | confirmed, three readings unconfirmed (see that table) |
+| 5 | NFL.com, "2026-27 National Football League important dates", https://www.nfl.com/news/2026-27-national-football-league-important-dates | Franchise trades (deadline), this section (roster size) | confirmed (2026-11-23 reading) |
+| 6 | NFL Football Operations, "NFL important dates", https://operations.nfl.com/calendar-events/nfl-important-dates : the same postseason dates as 5 | none of its own (the playoff weeks are designed, Franchise playoffs) | confirmed (2026-11-23 reading), not used |
+| 7 | CBA text at overthecap.com, Article 25 (not a primary source) | this section (active list, not used) | unconfirmed |
+| 8 | Search summaries of an nfl.com article on the 2025 postseason and NBC and Fox explainers (not primary) | second round and conference final hosts, a tie as half a win | unconfirmed |
+
+The NFL comparison figure in the franchise soak report (SD of team win percentage, 2016-2023) is data, not a rule: it comes from nflverse schedules through `pipeline.franchise` (the Schedules table surveyed in docs/DATA.md; docs/DECISIONS.md, Franchise headless season and soak).
 
 ## Rule set values
 
@@ -204,6 +335,46 @@ The table holds enough real penalties to exercise every enforcement mechanic, pl
 | `overtime.postseason.kickingTeamSafetyEnds` | `true` | A safety by the kicking team on the receiving team's initial possession wins. | Rule 16, Section 1, Article 4 (a) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
 | `overtime.postseason.kickOpportunityCounts` | `true` | A kickoff is the receiving team's opportunity; a kick it muffs counts too. | Rule 16, Section 1, Article 5 (c) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
 | `overtime.postseason.canEndTied` | `false` | A postseason game never ends tied. | Rule 16, Section 1, Article 4 (d) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
+| `jerseyNumbers.QB` | `[[0,19]]` | Quarterbacks wear 0-19. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.RB` | `[[0,49],[80,89]]` | Running backs (and fullbacks) wear 0-49 or 80-89. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.WR` | `[[0,49],[80,89]]` | Wide receivers wear 0-49 or 80-89. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.TE` | `[[0,49],[80,89]]` | Tight ends (and H-backs) wear 0-49 or 80-89. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.OL` | `[[50,79]]` | Offensive linemen wear 50-79. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.DL` | `[[50,79],[90,99]]` | Defensive linemen wear 50-79 or 90-99. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.LB` | `[[0,59],[90,99]]` | Linebackers wear 0-59 or 90-99. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.CB` | `[[0,49]]` | Cornerbacks (defensive backs) wear 0-49. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.S` | `[[0,49]]` | Safeties (defensive backs) wear 0-49. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.K` | `[[0,49],[90,99]]` | Placekickers wear 0-49 or 90-99. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `jerseyNumbers.P` | `[[0,49],[90,99]]` | Punters wear 0-49 or 90-99. Ranges are inclusive [from, to] pairs. | Rule 5, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.perGame` | `2` | Each team gets two challenges to start (a "minimum of two"). | Rule 15, Section 1, Article 1 (a) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.extraIfOneSucceeds` | `1` | One more challenge, only if at least one of the team's challenges succeeded. | Rule 15, Section 1, Article 1 (f) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.max` | `3` | There is never a fourth challenge. | Rule 15, Section 1, Article 1 (f) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.needsTimeout` | `true` | Each challenge needs an available timeout; a team with no timeouts or no challenges left may not challenge. | Rule 15, Section 1, Article 1 (d) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.failedCostsTimeout` | `true` | An unsuccessful challenge costs a timeout. | Rule 15, Section 1, Article 1 (e); Rule 15, Section 6, Article 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.timeoutThenFailedCostsSecond` | `true` | A team that takes a timeout and then loses a challenge is charged a second timeout. | Rule 15, Section 6, Article 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.lineToGainNeedsFirstDownChange` | `true` | A line-to-gain challenge succeeds only if the first-down ruling changes, not just the spot. | Rule 15, Section 3, Article 7, Notes 2 and 3 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.foulPreventingSnapForfeits` | `true` | A team whose foul prevents the next snap loses the right to challenge the previous play; the other team keeps it. | Rule 15, Section 1, Article 1 (b) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.notPermittedChargesTimeout` | `true` | Challenging when not permitted, including a play only the Replay Official can review, charges a team timeout. | Rule 15, Section 1, Article 1 (c) and (d) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.withoutTimeoutsPenaltyYards` | `15` | Challenging with no timeouts left: 15 yards, enforced as a foul between downs. | Rule 15, Section 1, Article 1 (d), Penalty; Rule 14, Section 1, Article 3, Exception 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `challenges.inOvertime` | `false` | No coach's challenges in any overtime period. | Rule 16, Section 1, Article 5 (d) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialOnlyAfterTwoMinuteWarning` | `true` | Only the Replay Official starts a review of a play that begins after the two-minute warning of either half. | Rule 15, Section 1, Article 2 (a) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialOnlyInOvertime` | `true` | Only the Replay Official starts a review in overtime. | Rule 15, Section 1, Article 2 (b); Rule 16, Section 1, Article 5 (d) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialReviewsScoringPlays` | `true` | The Replay Official starts the review of any scoring play. | Rule 15, Section 1, Article 2 (c) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialReviewsTries` | `true` | The Replay Official starts the review of every try, good or not. | Rule 15, Section 1, Article 2 (d) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialReviewsTurnovers` | `true` | The Replay Official starts the review of an interception, or a fumble or backward pass recovered by the opponent or out of bounds through the opponent's end zone. | Rule 15, Section 1, Article 2 (e) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialReviewsFourthDownLineToGain` | `true` | The Replay Official starts the review of a failure to reach the line to gain on fourth down. | Rule 15, Section 1, Article 2 (e) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.officialReviewsKickingTeamPossession` | `true` | The Replay Official starts the review of kicking-team possession at the end of a free or scrimmage kick. | Rule 15, Section 1, Article 2 (e) | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reviewEvenIfFoulWipes` | `true` | Replay Official reviews can happen even when an accepted foul would wipe out the ruling. | Rule 15, Section 1, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reversalStandard` | `"clearAndObvious"` | A ruling changes only on clear and obvious video evidence. | Rule 15, Section 2, Article 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reversedRulingResetsClock` | `true` | A changed ruling resets the game clock to when the ball should have been dead. | Rule 15, Section 5, Article 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reversalRunoffAfterTwoMinuteWarning` | `true` | After the two-minute warning, a changed ruling that leaves the clock running brings a run-off neither team may decline; either may avoid it with a timeout. | Rule 15, Section 5, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reversalRunoffSeconds` | `10` | That run-off is 10 seconds. | Rule 15, Section 5, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reversalRunoffPlayClock` | `30` | The play clock after that run-off is 30. | Rule 15, Section 5, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.timeoutReturnedIfReversedAfterWarning` | `true` | A timeout a team took after the two-minute warning is given back if the review changes the ruling. | Rule 15, Section 6, Article 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.preSnapFoulsIgnoredIfReversed` | `true` | Pre-snap fouls (other than personal fouls and unsportsmanlike conduct) committed before the review are ignored if the ruling changes. | Rule 15, Section 7, Article 3, Item 2 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.penaltyChoiceAfterReview` | `true` | A coach may change an accept-or-decline choice made before the review: the review settles the ruled play first, then the penalty choice stands or is remade. | Rule 15, Section 7, Article 3, Item 3 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.reviewable` | `["possession","touching","goalLine","boundaryLine","lineOfScrimmage","lineToGain","playersOnField","gameAdministration","disqualification","other"]` | Reviewable: possession (catch, recovery, pass or fumble, fumble before down), touching, goal-line plays, boundary-line plays, line-of-scrimmage plays, the dead-ball spot against the line to gain, players on the field, game administration, disqualification, and others. | Rule 15, Section 3 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
+| `replay.clockReviewRestoresOnly` | `true` | The game clock can be reviewed to restore time, never to take it off. | Rule 15, Section 3, Article 9 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-12 | confirmed |
 | `penalties.falseStart.yards` | `5` | Yards. False start: 5 yards from the line, enforced before the snap. | Rule 7, Section 4, Article 2; Rule 14, Section 4, Article 1, Item 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
 | `penalties.falseStart.timing` | `"preSnap"` | When the foul happens. False start: 5 yards from the line, enforced before the snap. | Rule 7, Section 4, Article 2; Rule 14, Section 4, Article 1, Item 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
 | `penalties.falseStart.enforcement` | `"succeedingSpot"` | Enforcement spot. False start: 5 yards from the line, enforced before the snap. | Rule 7, Section 4, Article 2; Rule 14, Section 4, Article 1, Item 1 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
