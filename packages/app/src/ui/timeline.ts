@@ -1671,11 +1671,24 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       if ("turnover" in play && play.turnover === "interception") {
         const e = endPt(px0);
         const depth = d.airYards ?? templates.passDepth[unit.leaf] ?? 10;
-        const c: Pt = { x: px0, y: Math.max(los + depth, e.y) };
-        const throwT = throwFor(parts.target, c);
+        // F4 (PF-C14; Open 1: the engine gives the pass's third, its air yards, the interceptor and the dead
+        // spot, the drawing chooses where in the third and when): the pick is drawn at the point of the
+        // engine's third (anywhere when the engine names none) nearest the interceptor's set spot (inside the
+        // sideline margin), and the ball is in
+        // the air at least as long as he needs from there at his own top with half his speed-up, within
+        // flight.maxMs. Read from the set and the result only, so nothing before the throw depends on it.
+        const icp0 = parts.interceptor;
+        const s0 = known(icp0) && pfOn("F4") ? (startOf.get(icp0) as Pt) : undefined;
+        const third = d.passLocation === "left" ? 0 : d.passLocation === "middle" ? 1 : d.passLocation === "right" ? 2 : -1;
+        const lo = Math.max(M.sidelineMarginYards, third < 0 ? 0 : (third * FIELD_WIDTH) / 3);
+        const hi = Math.min(FIELD_WIDTH - M.sidelineMarginYards, third < 0 ? FIELD_WIDTH : ((third + 1) * FIELD_WIDTH) / 3);
+        const c: Pt = { x: s0 !== undefined ? Math.max(lo, Math.min(hi, s0.x)) : px0, y: Math.max(los + depth, e.y) };
+        // The throw is timed as before, for the target at the third's own spot, so nothing before it moves.
+        const throwT = throwFor(parts.target, { x: px0, y: c.y });
         const rel = release(throwT);
         const from = rel.from;
-        const catchT = throwT + rel.fly(c);
+        const need = s0 === undefined ? 0 : (dist(s0, c) / speedOf(icp0)) * 1000 + accOf(icp0) / 2;
+        const catchT = throwT + Math.max(rel.fly(c), Math.min(M.flight.maxMs, need));
         if (qb !== undefined) leg(qb, { pts: [rel.qbFrom, through(rel.qbFrom, throwT, 2)], t0: rel.t0, t1: catchT + 500, restStart: false, restEnd: true });
         if (throwT > drop) plan.ball.push({ kind: "hold", id: qb ?? "", t0: drop, t1: throwT });
         plan.ball.push({ kind: "move", pts: [from, c], t0: throwT, t1: catchT, apex: apex(c), endScale: 1 });
@@ -3265,7 +3278,6 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           const jogged = named.has(s.id) ? ks : lineJog(ks, s.id, side);
           if (jogged !== ks && ease !== undefined) ease = { ...ease, locks: [...(ease.locks ?? []), lineEnd] };
           ks = jogged;
-          if (pos === "DL" && rel < lineCutEnd - 3 * step) pursueAtOf.set(s.id, rel);
           const free = atThrow(ks);
           const across = acrossOf(R1);
           return { keys: giveRing(give && side === "X", free, R1, flightR(R1), (radius) => ringFix(free, ringBallRaw, R1, snapWindowEnd, liveEnd, "sideways", side === "O" ? -1 : 1, radius, ease, across)), free, ring: { R: R1, to: side === "X" ? liveEnd + M.settleMs : liveEnd, sideways: true, ...(across === undefined ? {} : { across }) }, pathEnd: Math.min(rel, engageEnd), lineman };
@@ -4445,9 +4457,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     // To the old whistle he jogs at the ball as drawn without the extension, as the extension-off build does (TM-C20).
     const ballJ = (u: number): Pt => (u < lineCutEnd - 1e-9 ? unextendedBall(u) : ballAt(u));
     const aheadJ = ahead === undefined ? {} : { ahead: (t: number, u: number): Pt => (t < lineCutEnd - 1e-9 ? unextendedBall(u) : ballAt(u)) };
-    // He pursues from here (pursueAt), so on an extended drawing he eases as TM6b's pursuers do (eased()).
-    const jog = eased(id, jogPace, accelMs, { start: from, vel: velocity(keys, w, step), t0: w, t1: liveEnd, ball: ballJ, topSpeed: jogPace, accelMs, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: R, brakeYards: brake, keyMs: step, lateral: latOf(), ringAt: flightR(R), ...aheadJ });
-    pursueAtOf.set(id, w);
+    const jog = pursue({ start: from, vel: velocity(keys, w, step), t0: w, t1: liveEnd, ball: ballJ, topSpeed: jogPace, accelMs, leadMs: M.pursuit.leadMs, turnDegPerS: M.pursuit.turnDegPerS, ring: R, brakeYards: brake, keyMs: step, lateral: latOf(), ringAt: flightR(R), ...aheadJ });
     return join(keys.filter((q) => q.t < w - 1e-9), jog);
   }
 
