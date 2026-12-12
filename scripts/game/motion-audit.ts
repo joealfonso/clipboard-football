@@ -285,7 +285,7 @@ function auditPlay(game: number, idx: number, ev: PlayEvent, tl: Timeline): void
 
 function dump(ev: PlayEvent, tl: Timeline): void {
   const det = readDetail(ev.play);
-  console.log(`\n=== dump ${DUMP}: ${ev.play.kind} yards ${ev.play.yards ?? ""} los ${tl.los} snap ${tl.snapAt} read ${tl.read} liveEnd ${tl.liveEnd} holder ${tl.holder} tackler ${tl.tackler}`);
+  console.log(`\n=== dump ${DUMP}: ${ev.play.kind} yards ${String((ev.play as unknown as Record<string, unknown>)["yards"] ?? "")} los ${tl.los} snap ${tl.snapAt} read ${tl.read} liveEnd ${tl.liveEnd} holder ${tl.holder} tackler ${tl.tackler}`);
   console.log("why:", (ev.play.detail as Record<string, unknown> | undefined)?.["why"], "participants:", JSON.stringify(det.participants));
   const head = ["t".padStart(6), "ball".padStart(12), ...tl.marks.map((m) => `${m.side}${m.slot}`.padStart(12))].join("");
   console.log(head);
