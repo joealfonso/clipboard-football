@@ -895,3 +895,120 @@ describe("FR18: each of the user's picks logs his position and the tab open then
     expect(d?.picks.slice(3).every((p) => p.by === "autoDraft")).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------- re-check after 7996844
+
+describe("re-check after 7996844: the sort line's sentences, auto-draft over a pick still out, FR27 through the full render", () => {
+  it("F5 sort line: 'Sorted by Overall.' is its own sentence; on All the K/P note follows as a separate sentence; other tabs have no note", () => {
+    // Spec F5: 'Sort line: "Sorted by Overall" in type.small ... On All, with K and P left out, the sort
+    // line adds "Kickers and punters are on the K and P tabs." ... after "Sorted by Overall".'
+    const a = appOn();
+    startDraft(a);
+    const sortLine = (): string => (a.frame().querySelector(".board-head") as FakeEl).textContent;
+    expect(tabName(a)).toBe("All");
+    expect(sortLine()).toMatch(/^Sorted by Overall\. Kickers and punters are on the K and P tabs\.(?=\d)/);
+    // Another sort on All: the same two sentences.
+    a.key("s");
+    expect(a.room().sort).not.toBe("overall");
+    expect(sortLine()).toMatch(/^Sorted by [A-Z][a-z]+(?: [a-z]+)*\. Kickers and punters are on the K and P tabs\.(?=\d)/);
+    for (let k = 0; k < 12 && a.room().sort !== "overall"; k++) a.key("s");
+    for (const tab of ["Targets", "QB", "K", "P"]) {
+      toTab(a, tab);
+      expect(sortLine(), tab).toMatch(/^Sorted by Overall\.(?=\d)/);
+      expect(sortLine(), tab).not.toContain("Kickers and punters");
+    }
+  });
+
+  for (const how of ["Enter", "a"] as const) {
+    it(`FR10/FR26: auto-draft confirmed while a ${how === "Enter" ? "hand pick" : "Auto-pick"}'s reply is out: the sheet's line, never "You drafted", one setAutoDraft, one runDraft, one save`, () => {
+      const a = appOn();
+      startDraft(a);
+      const v0 = a.room().view;
+      const n = v0.userPicksTotal - v0.userPicksMade;
+      const before = a.franchiseReqs().length;
+      a.keyNoReply(how);
+      expect(a.franchiseReqs().slice(before).map((r) => r.op)).toEqual([how === "Enter" ? "pick" : "autoPick"]);
+      a.keyNoReply("Escape");
+      expect(a.top().id).toBe("draftMenu");
+      a.keyNoReply("2");
+      expect(a.top().id).toBe("draftAutoConfirm");
+      a.keyNoReply("1");
+      expect(a.top().id).toBe("draft");
+      const working = `Auto-drafting your ${n} picks...`;
+      expect(a.frame().textContent).toContain(working);
+      // The pick's reply lands: no drafted line, no save of its own; the sheet's line holds.
+      a.pumpOne();
+      expect(a.frame().textContent).toContain(working);
+      expect(a.frame().textContent).not.toContain("You drafted");
+      expect(a.status()).not.toContain("You drafted");
+      expect(a.said.some((m) => m.startsWith("You drafted"))).toBe(false);
+      // The rest, one request at a time, with the line checked between.
+      for (let k = 0; k < 20 && a.queue.length > 0; k++) {
+        if (a.top().id === "draft") {
+          expect(a.frame().textContent).toContain(working);
+          expect(a.frame().textContent).not.toContain("You drafted");
+        }
+        a.pumpOne();
+      }
+      expect(a.top().id).toBe("draftRecap");
+      const after = a.franchiseReqs().slice(before);
+      expect(after.filter((r) => r.op === "setAutoDraft")).toEqual([{ op: "setAutoDraft", on: true }]);
+      expect(after.filter((r) => r.op === "runDraft")).toEqual([{ op: "runDraft", through: "end" }]);
+      expect(after.filter((r) => r.op === "save"), "one save, after the run").toHaveLength(1);
+      expect(after.findIndex((r) => r.op === "save")).toBeGreaterThan(after.findIndex((r) => r.op === "runDraft"));
+      const v = a.room().view;
+      expect(v.done).toBe(true);
+      // The pick that was out was made (by hand or Auto-pick), the rest auto-drafted; the recap says how many.
+      const autos = userPicks(v).filter((e) => e.by !== "user").length;
+      expect(userPicks(v)).toHaveLength(v.userPicksTotal);
+      expect(a.frame().textContent).toMatch(/\d+ of your picks were auto-drafted\./);
+      if (how === "Enter") expect(a.frame().textContent).toContain(`${autos} of your picks were auto-drafted.`);
+      // The stored record is the run's.
+      expect(a.fr().record.save.draft.picks).toHaveLength(v.picks.length);
+    });
+  }
+
+  it("FR27 through the full render (the trade line revealed on every build): the menu as drawn carries no partner figure and does not change with his gap", () => {
+    const a = appOn();
+    toHub(a);
+    const ask = askerOn(a);
+    const offers = sweep(ask, userOf(a));
+    a.key("5");
+    // The App's own render from here on: renderMenu with its scroll placement (placeTradeScroll, revealTradeLine).
+    // (render's own first lines touch document.documentElement, which the fake DOM lacks: renderMenu is the menu path it takes.)
+    const renderMenu = (App.prototype as unknown as { renderMenu: () => void }).renderMenu;
+    Object.assign(a.app, { menuShown: null, tabFocus: false, revealPending: false, revealedScreen: null, menuArt: new FakeEl("canvas"), menuFieldWidth: null });
+    (a.app as unknown as { render: () => void }).render = function (this: unknown): void {
+      renderMenu.call(this);
+    };
+    const menu = (a.app as unknown as { root: { menu: FakeEl } }).root.menu;
+    const drawn = (): string => [frameWords(menu), (a.app as unknown as { root: { live: FakeEl } }).root.live.textContent].join("\n");
+    for (const o of offers) {
+      const t = build(a, o.offer);
+      const v = t.preview?.values as NonNullable<TradePreview["values"]>;
+      const pf = Math.abs(r1(v.partner.gap)).toFixed(1);
+      // Move the cursor down each roster so the line is revealed on each build.
+      for (const side of ["user", "partner"] as const) {
+        if (t.side !== side) a.key("ArrowRight");
+        for (let k = 0; k < 25; k++) {
+          a.key("ArrowDown");
+          if (pf !== "0.0" && pf !== Math.abs(r1(v.user.gap)).toFixed(1)) expect(frameWords(menu), `${side} line ${k}`).not.toMatch(figureRe(v.partner.gap));
+        }
+      }
+      const meter = menu.querySelector(".trade-meter") as FakeEl;
+      expect(meter.textContent).toContain(wordFor(v.partner.gap));
+      expect(meter.querySelectorAll(".meter-fill")).toHaveLength(1);
+      const words0 = drawn();
+      const real = v.partner.gap;
+      const sign = Math.sign(r1(real));
+      for (const alt of sign === 0 ? [0.04, -0.04] : [sign * 0.37, sign * 7.9]) {
+        (v.partner as { gap: number }).gap = alt;
+        a.hh.call("render");
+        expect(drawn(), `partner gap ${alt}`).toBe(words0);
+      }
+      (v.partner as { gap: number }).gap = real;
+      a.hh.call("render");
+      clearOffer(a, t);
+    }
+  });
+});
