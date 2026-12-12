@@ -5,6 +5,7 @@
 
 import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseRuleSet, withRulePlayClock } from "@clipboard-football/shared";
 import type { CallerData, FranchiseData, GameData } from "@clipboard-football/shared";
+import { sha256 } from "./sha256";
 import catalogUrl from "../../../../data/calls/catalog.json?url";
 import callerConfigUrl from "../../../../data/caller/config.json?url";
 import offenseTableUrl from "../../../../data/caller/offense.table.json?url";
@@ -102,11 +103,6 @@ export class DataError extends Error {
     this.name = "DataError";
     this.file = file;
   }
-}
-
-async function sha256(bytes: Uint8Array): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", bytes as unknown as ArrayBuffer);
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Franchise mode's data, or the file that failed: a bad franchise file stops Franchise mode, never quick play. */
