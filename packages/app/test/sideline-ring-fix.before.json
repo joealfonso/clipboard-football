@@ -1,0 +1,43 @@
+{
+ "meta": {
+  "what": "sideline-ring-fix before reference (docs/specs/m2-sideline-ring-fix.md, edge case 'No mark may exceed 3 x top', as ruled by the lead in review 2026-12-06): every unnamed out-of-bounds lineman (DL, OL) of seeds 71 to 82 drawn over 3 x his top on the tree BEFORE the ring fix, no ratings and the app's ratings, keyed 'variant seed|index sideSlot', the value his peak over top (rounded to 1e-4). Captured by sideline-ring-fix.capture.ts in a byte copy of the commit (git archive).",
+  "capturedOn": "2026-12-06",
+  "gitHead": "d92f9acecd92aa32275a81ae05ba6265cc48f086",
+  "treeDirty": false,
+  "treeNote": "git archive of d92f9ac (the spec commit, before the ring fix build). Recaptured only by a person who has checked a change was intended, never to make a test pass.",
+  "sha256": {
+   "packages/app/src/ui/timeline.ts": "337b60055a479a7f6bbe1991c440615d9362ce835fe25c66ee46489bb21d9256",
+   "packages/app/src/ui/motion.ts": "f7582c9ddbbd6892ee3bdf8d17d8bd301e2120e2f9cb44d771304d048ddcc038",
+   "packages/app/src/ui/natural.ts": "7a8045fe5e771309c0034432891640483b6be4fd4a4c5cbfdaebe39480fbed1f"
+  }
+ },
+ "over": {
+  "noRatings 72|25 OOL3": 3.3541,
+  "noRatings 72|184 OOL5": 5.0717,
+  "noRatings 74|41 OOL2": 3.5392,
+  "noRatings 74|138 OOL2": 3.5185,
+  "noRatings 74|142 OOL1": 8.8512,
+  "noRatings 74|148 OOL3": 3.1139,
+  "noRatings 76|129 OOL5": 5.2463,
+  "noRatings 77|157 OOL5": 6.4205,
+  "noRatings 77|157 XDL4": 6.233,
+  "noRatings 78|70 OOL2": 3.2553,
+  "noRatings 80|61 OOL5": 5.7776,
+  "noRatings 80|61 XDL4": 25.5066,
+  "noRatings 81|15 OOL5": 3.1369,
+  "noRatings 81|70 OOL2": 3.1033,
+  "ratings 72|8 OOL2": 3.7477,
+  "ratings 72|120 OOL2": 3.7441,
+  "ratings 72|184 XDL3": 15.4743,
+  "ratings 73|91 OOL3": 3.1255,
+  "ratings 74|142 OOL1": 8.0119,
+  "ratings 76|129 XDL4": 12.6872,
+  "ratings 77|22 OOL4": 4.1768,
+  "ratings 77|157 XDL4": 18.2011,
+  "ratings 78|83 XDL1": 3.2322,
+  "ratings 80|61 OOL4": 6.8455,
+  "ratings 80|61 XDL4": 23.3696,
+  "ratings 81|15 XDL3": 8.1864,
+  "ratings 81|70 OOL2": 3.2099
+ }
+}
