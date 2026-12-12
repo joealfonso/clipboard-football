@@ -145,8 +145,15 @@ export interface Metrics {
   readonly speedOver2: number;
 }
 
-/** A defense mark not engaged in a block: side X, or either side after a turnover (the pursuers and the escorts). */
-export const freeDefense = (m: TLMark, turnover: boolean): boolean => m.nat?.engaged === undefined && (m.side === "X" || turnover);
+/** True when the mark is inside its engaged window [from, to] at key t (the flag is per play, the window is what a block is). */
+export const engagedAt = (m: TLMark, t: number): boolean => m.nat?.engaged !== undefined && t >= m.nat.engaged.from && t <= m.nat.engaged.to;
+
+/**
+ * A defense mark not engaged in a block at key t: side X, or either side after a turnover (the pursuers and the
+ * escorts). Only keys inside the mark's engaged window [engaged.from, engaged.to] are excluded: a lineman who
+ * releases and pursues counts from the moment his block ends (lead's calls, 2026-12-12).
+ */
+export const freeDefense = (m: TLMark, turnover: boolean, t: number): boolean => !engagedAt(m, t) && (m.side === "X" || turnover);
 
 /** The audit's headline numbers over the given plays. */
 export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEvent; tl: Timeline }>): Metrics {
@@ -188,8 +195,10 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
       if (whole >= 25 && !isCarrierRole(m)) out.otherStraight25++;
       if (isCarrierRole(m) && whole >= 20) {
         // F2's scope as the spec words it: in bounds, in the open field after his designed path. Out-of-bounds runs
-        // (the sideline path owns them), kick returns (KR8 forbids changing them) and the run before he holds the
-        // ball (a receiver's route, a returner's lane) are printed, not asserted (lead's calls, 2026-12-12).
+        // (the sideline path owns them), kickoff and punt returns and the run before he holds the ball (a receiver's
+        // route, a returner's lane) are printed, not asserted (lead's calls, 2026-12-12). Kick returns stay out of the
+        // failing count because the spec says "kick returns keep their own cut (KR6) and take no weave" and KR8
+        // forbids changing them; they are still reported (carrierStraightOutside.kickReturn).
         const kickReturn = kind === "kickoff" || kind === "punt" || kind === "fieldGoal";
         const oob = pl.outOfBounds === true;
         const holdAt = kind === "pass" ? (tl.paths.find((x) => x.kind === "ball")?.end ?? t0) : t0;
@@ -222,26 +231,32 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
         const sb = tracks[b] as { t: number; p: Pt }[];
         let run = 0;
         let best = 0;
+        let freeRun = 0;
+        let freeBest = 0;
         for (let i = 0; i < sa.length; i++) {
-          if (d((sa[i] as { p: Pt }).p, (sb[i] as { p: Pt }).p) < STACK_YD) run++;
+          const near = d((sa[i] as { p: Pt }).p, (sb[i] as { p: Pt }).p) < STACK_YD;
+          if (near) run++;
           else run = 0;
           best = Math.max(best, run);
+          // The counted run breaks at any key where either mark is inside its engaged window.
+          const t = (sa[i] as { t: number }).t;
+          if (near && freeDefense(A, turnover, t) && freeDefense(B, turnover, t)) freeRun++;
+          else freeRun = 0;
+          freeBest = Math.max(freeBest, freeRun);
         }
         // Ruling 5 lets only defenders move, so the counts cover defense marks not engaged in a block (pursuers, and
-        // X escorts after a turnover). Engaged OL/DL pairs and offensive template stacks are the report line.
-        const counted = freeDefense(A, turnover) && freeDefense(B, turnover);
+        // X escorts after a turnover), at the keys outside each mark's engaged window. Engaged OL/DL pairs and
+        // offensive template stacks are the report line.
         if (best >= win && best * STEP >= 1000) {
           allPairs1s++;
           out.allStacked1s++;
-          if (counted) {
-            out.stacked1s++;
-            pairs1s++;
-          }
         }
-        if (best * STEP >= 2000) {
-          out.allStacked2s++;
-          if (counted) out.stacked2s++;
+        if (best * STEP >= 2000) out.allStacked2s++;
+        if (freeBest >= win && freeBest * STEP >= 1000) {
+          out.stacked1s++;
+          pairs1s++;
         }
+        if (freeBest * STEP >= 2000) out.stacked2s++;
       }
     if (allPairs1s >= 3) out.allPileUpPlays++;
     if (pairs1s >= 3) out.pileUpPlays.push(tag);

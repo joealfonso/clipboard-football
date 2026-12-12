@@ -2190,3 +2190,18 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Ruling 5 lets only defenders move, so PF-C1, PF-C2 and PF-C15's apart check count defense marks that are not engaged in a block (pursuers, and escorts after a turnover). Engaged OL/DL pairs and offensive template stacks are reported by the audit, not failed; about 16 of the remaining pile-up plays are those.
 - PF-C3 counts only carriers in F2's scope as the spec words it (in bounds, in the open field after his designed path). Out-of-bounds runs, kickoff returns (KR8 forbids changing them) and runs before the hold are reported, not failed.
 - Escorts after a turnover (X marks blocking for the returner) may take ruling 5's sidestep too. PR-C3 as amended already accepts it, and it cuts stacks.
+
+### Three more rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12, after code review of 864efdd..6b9f3c3. Asked in a dialog; Joseph picked the recommended option each time.
+- 6. Turnover chasers: "Yes, same sidestep". After an interception or fumble, the offense's chasers may take ruling 5's sidestep (up to about 1 yd, after the read, to keep off a teammate in pursuit). PR-C3 is narrowed for them the same way as for defenders.
+- 7. Pick wait: "Yes, add the key". The interception's wait for the pick (`PICK_WAIT_S`, 1.6 s, in timeline.ts) moves into data/ui/motion.json as a validated key. Balance lives in data.
+- 8. One lineman by a short pick: "Pin it as a known exception". On seed 2 play 61, a short lateral pick passes 1.15 yd from OOL1 187 ms after the throw. Clearing would need about 6.4 yd/s against his 5.25 top, and R-C9 forbids starting before the throw. PR-C10's per-mark check accepts this one mark on this one play, with the reason; every other mark still has to pass.
+
+### Lead's calls after review (2026-12-12)
+
+- The interceptor's pick is timed rating-free (review flag; PR-C3). His own ratings may change his own return, as before F4.
+- No kick takes the weave or the F1 sidestep: kickoff, onside, punt, field goal, extra point (spec: kick returns take no weave; KR8). So PF-C3 reports onside kicks and every other kick return and does not fail them.
+- The PF counts exclude a lineman only inside his engaged window, not for the whole play (review flag: the whole-play skip hid released DL pursuers).
+- A pursuer that TM6b.4 eases to `sit.pace` (Joseph, 2026-11-28, "Yes, ease them") is exempt from PF-C15's give-up jog floor from his `react.easedAt` on, as M5 already reads it. The earlier ruling wins over `jogShare`.
+- A strip-sack's sacker lying on the QB is a tackle, not a pile-up: PF-C2 reports that pair and does not fail it.

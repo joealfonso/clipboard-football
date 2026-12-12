@@ -29,6 +29,7 @@ import {
   CATCH_GIVE,
   catchOf,
   d,
+  engagedAt,
   freeDefense,
   LATERAL_ACCEL,
   peakKeySpeedShare,
@@ -298,16 +299,24 @@ describe("PF-C15 (F1): pursuers fan out, keep apart and give up gradually", () =
           const B = tl.marks[b] as TLMark;
           const ids = [A.playerId, B.playerId];
           // Lead's calls (docs/DECISIONS.md, 2026-12-12): count defense marks not engaged in a block; the rest is reported.
-          const counted = freeDefense(A, turnover) && freeDefense(B, turnover);
           if (A.nat?.engaged?.partner === B.playerId || B.nat?.engaged?.partner === A.playerId) continue;
           if (ids.includes(tl.tackler ?? "~") && ids.includes(tl.holder ?? "~")) continue;
           if (A.roles.includes("sacker") || B.roles.includes("sacker")) continue;
+          // Counted only at keys outside both marks' engaged windows; the same run over every key is the report.
           let run = 0;
-          for (let t = t0; t <= t1; t += STEP) {
-            run = d(at(A.keys, t), at(B.keys, t)) < apart ? run + STEP : 0;
-            if (run >= 1000) {
-              (counted ? bad : reported).push(`${A.side}${A.slot} and ${B.side}${B.slot} within ${apart} yd from ${(t - run - tl.snapAt).toFixed(0)} ms`);
-              break;
+          let freeRun = 0;
+          let repDone = false;
+          let badDone = false;
+          for (let t = t0; t <= t1 && !badDone; t += STEP) {
+            const near = d(at(A.keys, t), at(B.keys, t)) < apart;
+            run = near ? run + STEP : 0;
+            freeRun = near && freeDefense(A, turnover, t) && freeDefense(B, turnover, t) ? freeRun + STEP : 0;
+            if (freeRun >= 1000) {
+              bad.push(`${A.side}${A.slot} and ${B.side}${B.slot} within ${apart} yd from ${(t - freeRun - tl.snapAt).toFixed(0)} ms`);
+              badDone = true;
+            } else if (run >= 1000 && !repDone) {
+              reported.push(`${A.side}${A.slot} and ${B.side}${B.slot} within ${apart} yd from ${(t - run - tl.snapAt).toFixed(0)} ms`);
+              repDone = true;
             }
           }
         }
@@ -346,9 +355,9 @@ describe("PF-C15 (F1): pursuers fan out, keep apart and give up gradually", () =
       const c = carrierOf(tl) as TLMark;
       const bad: string[] = [];
       for (const m of pursuers(tl, c)) {
-        if (m.nat?.engaged !== undefined) continue;
         const from = (reactIf(m)?.pursueAt as number) + 800;
         for (let t = Math.max(from, tl.read); t <= tl.liveEnd - 400; t += STEP) {
+          if (engagedAt(m, t)) continue; // inside his block window only; a released pursuer is checked
           if (d(at(m.keys, t), at(c.keys, t)) < 4) continue; // closed on him: braking at the ring is not giving up
           const v = d(at(m.keys, t), at(m.keys, t - 100)) / 0.1 / topOf(m);
           if (v < PURSUIT.giveUp.jogShare - 0.03) {
@@ -390,9 +399,13 @@ describe("PF-C16 (F1): the ring holds for every defender, and his teammates are 
       const c = carrierOf(tl) as TLMark;
       const bad: string[] = [];
       for (const m of tl.marks) {
-        if (m.side !== c.side || m.playerId === c.playerId || m.nat?.engaged !== undefined) continue;
+        if (m.side !== c.side || m.playerId === c.playerId) continue;
         let run = 0;
         for (let t = Math.max(tl.read, tl.snapWindowEnd) + 1000; t <= tl.liveEnd - 400; t += STEP) {
+          if (engagedAt(m, t)) {
+            run = 0; // inside his block window only
+            continue;
+          }
           const p = at(m.keys, t);
           const cp = at(c.keys, t);
           const v = velocity(c, t);
