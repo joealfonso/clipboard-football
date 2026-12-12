@@ -1536,8 +1536,9 @@ export class App {
       const g = this.game;
       text = JSON.stringify({ seed: g.matchup.seed, leagueSeed: g.matchup.leagueSeed, playNumber: g.state?.playCount ?? null, event: g.lastPlay });
     }
-    navigator.clipboard
-      .writeText(text)
+    // navigator.clipboard exists only in secure contexts: a phone on the LAN over http has none.
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    (typeof clipboard?.writeText === "function" ? clipboard.writeText(text) : Promise.reject(new Error("no clipboard")))
       .then(() => (this.status = "Copied."))
       .catch(() => (this.status = "Couldn't copy: the browser blocked the clipboard."))
       .finally(() => this.renderStatus());

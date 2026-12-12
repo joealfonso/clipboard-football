@@ -870,9 +870,11 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"; DECISIONS.md, Plausible tackler): old value
     // 4ae9b3a2e584ca28. Drawn on the working tree (timeline.ts sha256 bbd7913c9726...); the same digest with the
     // OL-tackler fight-end hunk reverted, and the play names no tackler, so it is never extended.
-    "run fumble the offense keeps, no forcer named": "3333c1ce7db76a10",
+    // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value 3333c1ce7db76a10. Its unrated WR1 never locks on his shadow and takes the fallback engagement after the read; drawn on the working tree.
+    "run fumble the offense keeps, no forcer named": "bbd1969ba895cde9",
     "pass fumble the offense keeps": "8375dd070574ee31",
-    "try lost on a run, known recoverer": "8ff25e0b1fa0d485",
+    // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value 8ff25e0b1fa0d485. Its unrated WR1 never locks on his shadow and takes the fallback engagement after the read; drawn on the working tree.
+    "try lost on a run, known recoverer": "eb105bbbe62562f1",
     "try lost on a pass, no recoverer": "b3fe704932abb707",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"): old values 24f6b01750aa6666 and
     // 6c98403392206cda. Kicks, never extended; the same digests with the OL-tackler fight-end hunk reverted.
@@ -895,7 +897,8 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
     // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
     "run lost, known recoverer": "d8d036ad8c8db01e",
     "run lost, no recoverer": "ad1254bd4f6b18b9",
-    "sneak lost, known recoverer": "a74d9721ff03d46b",
+    // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value a74d9721ff03d46b. Its unrated WR1 and WR2 never lock on their shadows and take the fallback engagement after the read; drawn on the working tree.
+    "sneak lost, known recoverer": "bb34c124a91f942e",
     "scramble lost, no recoverer": "25d8f4fe01df2dcc",
     "pass lost, known recoverer": "3e9ccf3d44828d7d",
     // Recaptured 2026-11-28 by Joseph's decision, for the NM3 anchor correction in timeline.ts offRing
@@ -904,7 +907,8 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
     // was pushed 1.5 yd off it (x 19.17) and now sits on it (x 20.67, y 55); every other mark key, every
     // ball key, the whistle and the total are unchanged. The ball no longer leaves him 14 ms early.
     "pass lost, no recoverer": "64824ab7676692d7",
-    "run fumble the offense keeps": "8a0ddff8c3f478ed",
+    // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value 8a0ddff8c3f478ed. Its unrated WR1 never locks on his shadow and takes the fallback engagement after the read; drawn on the working tree.
+    "run fumble the offense keeps": "1771c0523cbeec9d",
     "pass fumble the offense keeps": "aad7eb3fd1c9e797",
   };
   const butTackler = (tl: Timeline): string => digest({ ...tl, marks: tl.marks.filter((m) => m.playerId !== tl.tackler) });
