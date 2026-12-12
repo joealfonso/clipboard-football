@@ -1,0 +1,140 @@
+// runLiveInsideRun: one inside run, tick by tick, beside resolvePlay (never instead of it). Each tick
+// it builds every player's PlayerView, asks his controller (the AI unless one is given) for an
+// Intent in index order, and calls step(). The record keeps every tick's positions, ball, events,
+// contacts and validated intents, so a play replays exactly from its seed and intents.
+
+import type { Rng } from "../rng";
+import { createAiController } from "./ai";
+import { step } from "./step";
+import { LIVE_RECORD_KIND, type Controller, type ControllerSource, type Intent, type LiveData, type LiveInput, type LiveOptions, type LiveRecord, type LiveRecordPlayer, type LiveRecordTick, type LiveRun, type PlayerView, type SeenPlayer } from "./types";
+import { renderWhy, wholeYards } from "./why";
+import { createWorld, type World } from "./world";
+
+const NO_COOLDOWNS: Readonly<Record<string, number>> = Object.freeze({});
+
+const aiCache = new WeakMap<LiveData, Controller>();
+function aiFor(data: LiveData): Controller {
+  let ai = aiCache.get(data);
+  if (ai === undefined) {
+    ai = createAiController(data);
+    aiCache.set(data, ai);
+  }
+  return ai;
+}
+
+// The view is a copy (spec amendment 2026-12-12: nothing a controller does to it can change the
+// play, the data or another controller's view). The view and its self are fresh for each player.
+// The players list and the ball are built fresh each tick and frozen, so one list serves all 22
+// views; the handoff spot and the assignments are the world's own frozen copies (createWorld).
+// Only what is shared is frozen: freezing every view measurably slowed the tick.
+function seenAll(w: World): readonly SeenPlayer[] {
+  const out: SeenPlayer[] = new Array<SeenPlayer>(w.n);
+  for (let i = 0; i < w.n; i++) {
+    out[i] = Object.freeze({ id: w.ids[i] as string, side: w.side[i] as "O" | "X", position: w.position[i] as string, x: w.x[i] as number, y: w.y[i] as number, vx: w.vx[i] as number, vy: w.vy[i] as number, hasBall: i === w.carrier });
+  }
+  return Object.freeze(out);
+}
+
+function viewOf(w: World, i: number, players: readonly SeenPlayer[], ball: PlayerView["ball"]): PlayerView {
+  const me = players[i] as SeenPlayer;
+  const nextMs = (w.tick + 1) * w.tickMs;
+  return {
+    tick: w.tick,
+    tickMs: w.tickMs,
+    self: { ...me, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status: i === w.carrier ? "carrier" : nextMs < (w.startMs[i] as number) ? "waiting" : "moving", reactionMs: w.reactionMs[i] as number, cooldowns: NO_COOLDOWNS },
+    players,
+    ball,
+    handoff: w.handoff,
+    goalLineY: w.goalLineY,
+    ownGoalLineY: w.ownGoalLineY,
+    sidelineX: w.sidelineX,
+    assignment: w.assignment[i] as World["assignment"][number],
+  };
+}
+
+function snapshot(w: World): LiveRecordTick {
+  const positions = new Array<number>(2 * w.n);
+  const contacts: number[] = [];
+  for (let i = 0; i < w.n; i++) {
+    positions[2 * i] = w.x[i] as number;
+    positions[2 * i + 1] = w.y[i] as number;
+    if (w.contact[i] === 1) contacts.push(i);
+  }
+  return { positions, ball: { x: w.ballX, y: w.ballY, carrierId: w.ids[w.carrier] ?? null }, status: w.over ? "dead" : "live", events: w.tickEvents, contacts, intents: w.intents };
+}
+
+function toSource(controllers: ReadonlyMap<string, Controller> | ControllerSource | undefined): ControllerSource | undefined {
+  if (controllers === undefined) return undefined;
+  if ("controllerFor" in controllers && typeof controllers.controllerFor === "function") return controllers;
+  const m = controllers as ReadonlyMap<string, Controller>;
+  return { controllerFor: (id) => m.get(id) };
+}
+
+/**
+ * Runs one inside run. `rng` must come from `input.seed` (the seed is logged with the play). The
+ * snap-time draws (2 noise terms per player, index order) are the only randomness in milestone 1.
+ * `controllers` maps a player id to his controller, or is read every tick through controllerFor;
+ * anyone without one gets the AI.
+ */
+export function runLiveInsideRun(input: LiveInput, rng: Rng, data: LiveData, controllers?: ReadonlyMap<string, Controller> | ControllerSource, options: LiveOptions = {}): LiveRun {
+  const w = createWorld(input, rng, data);
+  const ai = aiFor(data);
+  const source = toSource(controllers);
+  const keep = options.record !== false;
+  const ticks: LiveRecordTick[] = [];
+  if (keep) ticks.push(snapshot(w));
+  const intents = new Array<Intent>(w.n);
+  while (!w.over) {
+    const players = seenAll(w);
+    const ball = Object.freeze({ x: w.ballX, y: w.ballY, carrierId: w.ids[w.carrier] ?? null, handoffTick: w.handoffTick });
+    for (let i = 0; i < w.n; i++) {
+      const c = source?.controllerFor(w.ids[i] as string, w.tick) ?? ai;
+      intents[i] = c.decide(viewOf(w, i, players, ball));
+    }
+    step(w, intents);
+    if (keep) ticks.push(snapshot(w));
+  }
+  // Swing: forward progress from each event to the next (the last to the whistle).
+  const evs = w.events;
+  for (let k = 0; k < evs.length; k++) {
+    const e = evs[k] as (typeof evs)[number];
+    const next = evs[k + 1];
+    e.swing = (next === undefined ? w.progress : next.progress) - e.progress;
+  }
+  const players: LiveRecordPlayer[] = w.players.map((p, i) => ({ id: p.id, side: w.side[i] as "O" | "X", position: p.position, slot: w.slot[i] as string, number: p.number, name: p.name }));
+  let yards = wholeYards(w.progress);
+  if (w.endState === "touchdown") yards = input.yardLine100;
+  if (w.endState === "safety") yards = Math.min(yards, w.ownGoalLineY - 1);
+  const names = new Map(players.map((p) => [p.id, p.name]));
+  const record: LiveRecord | null = keep
+    ? { version: 0, kind: LIVE_RECORD_KIND, seed: input.seed, tickMs: w.tickMs, yardLine100: input.yardLine100, down: input.down, distance: input.distance, formation: input.formation, preset: input.preset, players, ticks }
+    : null;
+  return {
+    seed: input.seed,
+    yards,
+    progress: w.progress,
+    endState: w.endState ?? "tackled",
+    tickCapped: w.tickCapped,
+    ticks: w.tick,
+    events: evs,
+    why: renderWhy(data.why, evs, yards, names),
+    players,
+    record,
+  };
+}
+
+/**
+ * Controllers that replay a record's validated intents: player i at view tick t gets the intent
+ * stored at tick t + 1 (the tick it produced). With the same seed and input the play is the same.
+ */
+export function replayControllers(record: LiveRecord): ControllerSource {
+  const index = new Map(record.players.map((p, i) => [p.id, i]));
+  return {
+    controllerFor(id, tick) {
+      const i = index.get(id);
+      const intent = i === undefined ? undefined : record.ticks[tick + 1]?.intents[i];
+      if (intent === undefined) return undefined;
+      return { decide: () => intent };
+    },
+  };
+}

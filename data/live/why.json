@@ -1,0 +1,15 @@
+{
+  "version": 0,
+  "spikeOnly": true,
+  "label": "designed",
+  "note": "Live play spike, milestone 1: the why line from sim events only (spec, The why line). The decisive event is the one with the largest swing in forward progress to the next event (or the whistle); ties go by `order`, and only types listed in `order` with a template can be decisive. Slots bind only to the decisive event's fields: {carrier} and {other} are the names of its players, {gain} its forward progress in whole yards (halves up) with `units`. A slot with no value throws. A play with no decisive event gets `plain`, which says only the gain. Each template has a gain, none and loss form by the sign of {gain}. Milestone 4 adds the contest events (holeOpened, blockBeaten, cut, missedTackle and the rest).",
+  "order": ["touchdown", "safety", "tackle", "outOfBounds"],
+  "templates": {
+    "touchdown": { "gain": "{carrier} ran {gain} for the touchdown.", "none": "{carrier} reached the goal line for the touchdown.", "loss": "{carrier} reached the goal line for the touchdown." },
+    "safety": { "gain": "The play ended with {carrier} in his own end zone: safety.", "none": "The play ended with {carrier} in his own end zone: safety.", "loss": "The play ended with {carrier} in his own end zone: safety." },
+    "tackle": { "gain": "{carrier} gained {gain} before {other} brought him down.", "none": "{other} stopped {carrier} for no gain.", "loss": "{other} dropped {carrier} for a loss of {gain}." },
+    "outOfBounds": { "gain": "{carrier} gained {gain} and went out of bounds.", "none": "{carrier} went out of bounds for no gain.", "loss": "{carrier} went out of bounds for a loss of {gain}." }
+  },
+  "plain": { "gain": "Gain of {gain}.", "none": "No gain.", "loss": "Loss of {gain}." },
+  "units": { "one": "yard", "many": "yards" }
+}

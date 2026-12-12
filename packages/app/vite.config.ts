@@ -10,11 +10,20 @@ const repo = resolve(import.meta.dirname, "../..");
  * __SIM_CODE_HASH__. A save records it, so a build whose engine code changed doesn't silently
  * replay an old answer log into a different game. The dev server computes it once at start.
  */
+/**
+ * The live play spike's sources, left out of simCodeHash: the shipping game never runs them, so
+ * editing the spike must not mark existing saves as older (docs/specs/spike-live-play-sim.md,
+ * "Amendments from the milestone 1 and 2 review").
+ */
+export const SIM_HASH_EXCLUDES: readonly string[] = ["packages/sim/src/live", "packages/shared/src/live-schema.ts"];
+
 export function simCodeHash(root = repo): string {
   const files: string[] = [];
+  const skip = new Set(SIM_HASH_EXCLUDES.map((p) => join(root, p)));
   const walk = (dir: string): void => {
     for (const n of readdirSync(dir).sort()) {
       const p = join(dir, n);
+      if (skip.has(p)) continue;
       if (statSync(p).isDirectory()) walk(p);
       else if (p.endsWith(".ts")) files.push(p);
     }
