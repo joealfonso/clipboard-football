@@ -2337,3 +2337,25 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Round-1 QB reaches by high-error teams stay as flavor; R1 reports the rate.
 - Seeds for win%: 200 for the gate, 100 for tuning passes.
 - Approved with that: T1 and T2 read needQB1 instead of need; W1, W2 and Q4 become gate rows; the franchise season digests are re-recorded after the data change.
+
+### The QB in the AI draft, milestone 1: the baseline (engineer, 2026-12-12; measured, nothing tuned)
+
+- docs/specs/m4-ai-draft-qb.md, milestone 1. Scripts only; no data, engine or test change.
+- `scripts/franchise/draft-strength.ts` drafts T00 six ways: auto, need (H1), needQB1 (at his first pick, if he holds no QB, the best legal QB; otherwise and after, need's rule), needQB2 (the same at his second pick), allTab (H2), naive. Per strategy it now also prints T00's QB1 overall and the round of his first QB, each AI style's mean QB1 overall, the sharp against the other AI teams' mean QB1 (each averaged within a league, then over the leagues that have such teams), round-1 QBs a draft and round-1 AI reaches (a QB 5 or more overall below the best QB left at that pick; in round 1 every pool QB is legal), per draft and by style. On seeds 1 to 200 it prints T1 and T2 reading needQB1 (Joseph's call) and Q4.
+- New kept script `scripts/franchise/win-rate.ts`: drafts T00 by named strategies (draft-strength's `draftAs`), plays the regular season with his games simmed and no trades, and prints per seed his record and place by record, then per strategy his win% (a tie half a win) with its SE, place by record (1 + teams with a better record + half the teams level), the share of seasons with the best record (ties counted), the AI teams' win% by style and sharp against the rest, the share of win% variance across all team-seasons explained by team average and by team average plus QB1 (least squares), and every pair's paired win% difference with its SE. On seeds 1 to 200 with needQB1 and auto it prints W1 and W2. The new bands (Q4 1.0, W1 25%, W2 2 paired SE, W seeds 1 to 200) are appended to packages/sim/test/franchise/tolerances.ts, written before any run of changed data; no existing constant moved.
+- Milestone 1 checks: on seeds 1 to 100 the scripts reproduce the PR #9 playtest (pt9 main.jsonl): mean rank need 3.95, needQB1 5.29, auto 7.65, allTab 5.11; win% need 0.533, needQB1 0.591, auto 0.589; place by record 14.21, 10.69, 10.91; round-1 reaches 0.92 a draft (92), round-1 QBs 10.04 a draft. Records seed for seed match. Two runs with different worker counts print identical output (draft-strength 3 and 4 workers, win-rate 2 and 3).
+- Baseline on the PR #9 data, seeds 1 to 200 (`draft-strength.ts --from 1 --count 200`; `win-rate.ts --from 1 --count 200`, needQB1, need and auto):
+
+| Strategy | Mean rank | Rank 1 | Top 8 | QB1 overall, first QB round (median) | Win% (SE) | Place by record | Best record |
+|---|---|---|---|---|---|---|---|
+| needQB1 | 5.34 | 0.0% | 97.5% | 72.06, r1 | 0.594 (0.009) | 10.37 | 11.5% |
+| need (H1) | 3.89 | 3.5% | 100% | 60.77, r23 | 0.528 (0.009) | 14.54 | 6.5% |
+| auto | 7.58 | 0.0% | 65.5% | 71.60, r1 | 0.599 (0.009) | 10.13 | 13.5% |
+| needQB2 | 5.11 | 0.0% | 97.0% | 68.42, r2 | | | |
+| allTab (H2) | 4.99 | 2.0% | 97.0% | 61.17, r21 | | | |
+| naive | 6.82 | 0.0% | 80.0% | 61.03, r21 | | | |
+
+  needQB1 by round-1 slot quartile: 4.98, 5.46, 5.36, 5.51; need: 3.65, 3.86, 3.98, 4.05. Paired win%: needQB1 minus auto -0.005 (SE 0.012), need minus needQB1 -0.065 (SE 0.012, t -5.6), auto minus need +0.071 (SE 0.012).
+- Gate rows on this baseline: Q1 (T1 on needQB1) passes, Q2 (T2) passes (7.58, not under 5.34), Q4 fails as the spec expected: sharp teams' QB1 58.24 against the other AI teams' 66.73 (auto runs). W1 passes (11.5%), W2 passes (-0.005, floor -0.024). T4: SD 1.925 (110.4% of 1.744). T5 and B14 on this data are milestone 3's readings above (B14 1.061; B13 11.66%; B17 pass; B18 0 under 2 QBs on 1 to 200 and 500001 to 500800).
+- Q4 by style, auto runs: QB1 overall balanced 68.1, passingGame 68.6, groundGame 67.8, defenseFirst 67.5, trenches 66.8, bestPlayer 60.4, sharp 58.4. R1: 10.28 round-1 QBs a draft, 1.01 reaches a draft (202 in 200 drafts): balanced 56, passingGame 56, groundGame 37, defenseFirst 25, trenches 24, bestPlayer 4, sharp 0.
+- W3, auto runs: sharp teams win 0.523 (SE 0.003) against 0.489 (SE 0.002) for the other AI teams; team average explains 9.9% of win% variance across 6,400 team-seasons, team average plus QB1 16.9% (need runs 10.2% and 16.3%, needQB1 runs 11.4% and 16.9%).

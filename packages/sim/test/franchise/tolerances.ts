@@ -118,3 +118,20 @@ export const T2_AUTO_MEAN_RANK_MIN = 3.0;
 export const T2_AUTO_MEAN_RANK_MAX = 12.0;
 export const T4_BASELINE_SD = 1.744;
 export const T4_SD_SHARE_MIN = 0.95;
+
+// ---------------------------------------------------------------- the QB in the AI draft, 2026-12-12, written before the first run
+
+/**
+ * docs/specs/m4-ai-draft-qb.md, accepted by Joseph on 2026-12-12 (docs/DECISIONS.md, Settled 2026-12-12:
+ * the QB in the AI draft). T1 and T2 keep their bands above and read needQB1. Q4, read by
+ * draft-strength.ts on T_FIRST_SEED to T_LEAGUES in the auto runs: the sharp teams' mean QB1 overall at
+ * least the other AI teams' minus this. W1 and W2, read by scripts/franchise/win-rate.ts on seeds
+ * W_FIRST_SEED to W_LEAGUES (regular season, user games simmed, no trades): needQB1 has the league's best
+ * record (ties counted) in at most W1's share of seasons, and its win% is not below auto's by more than
+ * W2's count of paired standard errors.
+ */
+export const Q4_SHARP_QB1_MARGIN = 1.0;
+export const W_FIRST_SEED = 1;
+export const W_LEAGUES = 200;
+export const W1_BEST_RECORD_SHARE_MAX = 0.25;
+export const W2_PAIRED_SE_MAX = 2;
