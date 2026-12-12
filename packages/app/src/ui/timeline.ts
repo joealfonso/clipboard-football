@@ -517,9 +517,12 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
   }
   const play0 = input.event.play;
   if ("turnover" in play0 && play0.turnover === "interception" && (ctx as DrawCtx).pickFrom === undefined) {
-    // F4: the interceptor's place at the throw, from a first drawing; the play is drawn from it.
+    // F4: the interceptor's place at the throw, from a first drawing with no ratings, so nobody's rating moves the
+    // pick, the ball or anyone else (PR-C3); the play is drawn from it.
     const sink: { from?: PickFrom } = {};
-    drawCore(input, templates, { ...ctx, pickSink: sink } satisfies DrawCtx, [], undefined, { ext: 0 });
+    const { ratings: _ratings, ...unrated } = ctx;
+    void _ratings;
+    drawCore(input, templates, { ...unrated, pickSink: sink } satisfies DrawCtx, [], undefined, { ext: 0 });
     if (sink.from !== undefined) return drawPlay(input, templates, { ...ctx, pickFrom: sink.from } satisfies DrawCtx);
   }
   const first = drawPlay(input, templates, ctx);
@@ -1082,6 +1085,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     return { x, y };
   };
   const speedOf = (id: string | undefined): number => topOf(id);
+  /** His position's top and speed-up with his own spread but no rating: where one man's rating may move nobody else (F4's pick). */
+  const plainTop = (id: string | undefined): number => (M.speed[slotOf.get(id ?? "")?.position ?? "WR"] ?? 13) * (1 + NAT.spread.topShare * (sTop.get(id ?? "") ?? 0));
+  const plainAcc = (id: string | undefined): number => (M.accelMs[slotOf.get(id ?? "")?.position ?? "WR"] ?? 300) * (1 + NAT.spread.accelShare * (sAcc.get(id ?? "") ?? 0));
   /**
    * The drawn speed limit natural motion keeps to (yd per ms, screen clock): just under TOP_SHARE x
    * his top, and x his top without the hash spread when that is lower, so the tie-breaker never
@@ -1718,13 +1724,15 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const fly0 = rel.fly({ x: px0, y: cy });
         // His time to the pick at his top: from where he is at the throw and how he moves then (pickFrom, read off a
         // first drawing), his speed-up shorter as he already moves toward it; else from his set spot, from rest.
+        // Rating-free throughout (PR-C3): his position's top and speed-up with his own spread, and his place on the
+        // drawing with no ratings, so his ratings change how he runs to it and nothing else.
         const pf = ctx.pickFrom;
         const needAt = (x: number): number => {
           if (s0 === undefined) return 0;
-          if (pf === undefined) return (dist(s0, { x, y: cy }) / speedOf(icp0)) * 1000 + accOf(icp0) / 2;
+          if (pf === undefined) return (dist(s0, { x, y: cy }) / plainTop(icp0)) * 1000 + plainAcc(icp0) / 2;
           const L = dist(pf.p, { x, y: cy });
-          const toward = L < 1e-9 ? 0 : ((x - pf.p.x) * pf.v.x + (cy - pf.p.y) * pf.v.y) / L / (speedOf(icp0) / 1000);
-          return (L / speedOf(icp0)) * 1000 + (accOf(icp0) / 2) * (1 - Math.max(-1, Math.min(1, toward)));
+          const toward = L < 1e-9 ? 0 : ((x - pf.p.x) * pf.v.x + (cy - pf.p.y) * pf.v.y) / L / (plainTop(icp0) / 1000);
+          return (L / plainTop(icp0)) * 1000 + (plainAcc(icp0) / 2) * (1 - Math.max(-1, Math.min(1, toward)));
         };
         let cx = px0;
         if (s0 !== undefined && needAt(px0) > fly0) {
@@ -1756,7 +1764,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           // At u the dead spot is e0 + u (cx - px0) along x: when the tackler gets there before him, u grows.
           const gap = (v: number): number => {
             const q = { x: e0.x + v * (cx - px0), y: e0.y };
-            return dist(c, q) / speedOf(icp0) - dist(sT, q) / speedOf(tk0);
+            return dist(c, q) / plainTop(icp0) - dist(sT, q) / plainTop(tk0);
           };
           let lo = 0;
           let hi = 1;
@@ -1777,7 +1785,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // him with the tackler chasing. The estimate leaves out the tackler's head start, so the bar is above the
         // spec's 400 ms.
         if (!ob && sT !== undefined && known(tk0)) {
-          const waitAt = (x: number): number => dist(sT, { x, y: e0.y }) / speedOf(tk0) - dist(c, { x, y: e0.y }) / speedOf(icp0);
+          const waitAt = (x: number): number => dist(sT, { x, y: e0.y }) / plainTop(tk0) - dist(c, { x, y: e0.y }) / plainTop(icp0);
           if (waitAt(ex) > PICK_WAIT_S) {
             let best = ex;
             let bestW = waitAt(ex);
