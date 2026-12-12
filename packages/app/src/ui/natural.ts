@@ -64,6 +64,13 @@ export interface DecorateRing {
    * ring gives way to where his own keys stand, never more than `inside` yd inside it.
    */
   readonly give?: { readonly from: number; readonly to: number; readonly inside: number };
+  /**
+   * A lineman whose raw keys come within this many yards of a ball in the air: his drawn speed is held to his top
+   * through the flight and FLIGHT_AFTER_MS after, as a lineman's who steps clear of it, without stepping clear.
+   * Set on interceptions only (F4's longer flight); elsewhere, where the limit's catch-up after the flight would
+   * show (motion-fix section 6), only a lineman who steps clear is held.
+   */
+  readonly boundNear?: number;
 }
 
 export interface DecorateOpts {
@@ -257,7 +264,15 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
    * flight). Not every pass near him: where his raw keys already run at a steady speed, a limit there
    * holds him flat (N4, the field-goal rush).
    */
-  const nearFlight = avoid.length > 0;
+  const nearFlight =
+    avoid.length > 0 ||
+    (rg !== null &&
+      rg.boundNear !== undefined &&
+      rg.flights.some(([a0, b]) => {
+        if (a0 < o.from) return false;
+        for (let tau = Math.ceil(a0 / step - 1e-9) * step; tau <= Math.min(o.live, b + FLIGHT_AFTER_MS, rg.to) + 1e-9; tau += step) if (len(sub(R(tau), rg.ball(tau))) < (rg.boundNear as number)) return true;
+        return false;
+      }));
   // Where his raw motion may start to depend on the result (his departure, a throw or kick): a knot
   // just after one reads his speed one key back, so nothing before it changes (R-C9).
   const cuts = [o.dep, ...(o.ring?.flights.map((f) => f[0]) ?? [])];

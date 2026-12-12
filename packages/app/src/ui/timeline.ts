@@ -899,6 +899,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   // extra point each defender leaves his own 0 to releaseMs after the line's release and rushes at his
   // own 1 +- paceShare of today's pace, both stratified per group from the id hash (NM4), never the result.
   const fieldKick = play.kind === "fieldGoal" || play.kind === "extraPoint";
+  /** An interception: F4 holds its ball in the air as long as the interceptor needs, so linemen near it are bounded (boundNear). */
+  const picked = "turnover" in play && play.turnover === "interception";
   const sKickRel = spreadOf("kickRush:release");
   const sKickPace = spreadOf("kickRush:pace");
   /**
@@ -5388,7 +5390,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         out[i] = breakerHere ? asBreaker(m.keys) : { ...m, keys: settled(m.keys), nat: fitNat() };
         continue;
       }
-      const ringWith = (r: RingRec): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights, ...(r.across === undefined ? {} : { across: r.across }), ...(r.give === undefined ? {} : { give: r.give }), ...(ob && m.side === "X" && ctx.ringEase !== false ? { catchClear: { windowMs: M.pursuit.leadMs, rampMs: 2 * step } } : {}) });
+      const ringWith = (r: RingRec): DecorateOpts["ring"] => ({ ball: ringBall, radius: Math.min(r.R, NAT.flightRingYards), heldRadius: r.R, from: snapWindowEnd, to: r.to, sideways: r.sideways, flights, ...(r.across === undefined ? {} : { across: r.across }), ...(r.give === undefined ? {} : { give: r.give }), ...(ob && m.side === "X" && ctx.ringEase !== false ? { catchClear: { windowMs: M.pursuit.leadMs, rampMs: 2 * step } } : {}), ...(r.sideways && picked ? { boundNear: ring } : {}) });
       // Round 9 (LC-C5 b, LC-C4): a fumble recoverer's run to the loose ball is anchored at the pick-up, so the
       // cap leaves it alone as it does the tackler's run (a capped run falls behind and makes it up in the key
       // before the pick-up). His return keeps the cap.
