@@ -28,7 +28,7 @@ function all(): Metrics {
   });
   metrics = out;
   console.info(
-    `[motion-playtest] ${out.plays} plays: pile-up plays ${out.pileUpPlays.length}, stacked >= 1 s ${out.stacked1s} / >= 2 s ${out.stacked2s}, carriers straight >= 25 yd ${out.carrierStraight25.length} / >= 20 yd ${out.carrierStraight20}, ` +
+    `[motion-playtest] ${out.plays} plays: pile-up plays ${out.pileUpPlays.length}, stacked >= 1 s ${out.stacked1s} / >= 2 s ${out.stacked2s} (free defense marks; every pair: pile-up plays ${out.allPileUpPlays}, >= 1 s ${out.allStacked1s}, >= 2 s ${out.allStacked2s}), carriers straight >= 25 yd ${out.carrierStraight25.length} / >= 20 yd ${out.carrierStraight20} (in F2's scope; outside, >= 25 yd: out of bounds ${out.carrierStraightOutside.outOfBounds}, kick returns ${out.carrierStraightOutside.kickReturn}, before the hold ${out.carrierStraightOutside.beforeHold}), ` +
       `interceptor over 1.35 x ${out.interceptorOver135.length}, interceptor still ${out.interceptorFreeze.length}, kneel/spike OL ${out.kneelSpikeOlSpeed.length}, catch jumps ${out.catchJumps.length}, jumps ${out.jumps}, speed over 2 x ${out.speedOver2}`,
   );
   return out;

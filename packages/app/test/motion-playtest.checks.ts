@@ -122,12 +122,19 @@ export const isCarrierRole = (m: TLMark): boolean => m.roles.some((r) => ["ballC
 
 export interface Metrics {
   readonly plays: number;
-  /** Plays with 3 or more stacked pairs (< 0.6 yd) of 1 s or more. */
+  /** Plays with 3 or more stacked pairs (< 0.6 yd) of 1 s or more, counting defense marks not engaged in a block only (lead's calls, 2026-12-12). */
   readonly pileUpPlays: string[];
   readonly stacked1s: number;
   readonly stacked2s: number;
+  /** The same three counts over every pair (the audit's own reading): the report line, not asserted. */
+  readonly allPileUpPlays: number;
+  readonly allStacked1s: number;
+  readonly allStacked2s: number;
+  /** Carriers dead straight 25 yd or more in F2's scope: in bounds, in the open field after his designed path, not a kick return. */
   readonly carrierStraight25: string[];
   readonly carrierStraight20: number;
+  /** Carriers dead straight 25 yd or more over the audit's whole window, split by why they are outside F2's scope (printed, not asserted). */
+  readonly carrierStraightOutside: { outOfBounds: number; kickReturn: number; beforeHold: number };
   readonly otherStraight25: number;
   readonly interceptorOver135: string[];
   readonly interceptorFreeze: string[];
@@ -138,10 +145,13 @@ export interface Metrics {
   readonly speedOver2: number;
 }
 
+/** A defense mark not engaged in a block: side X, or either side after a turnover (the pursuers and the escorts). */
+export const freeDefense = (m: TLMark, turnover: boolean): boolean => m.nat?.engaged === undefined && (m.side === "X" || turnover);
+
 /** The audit's headline numbers over the given plays. */
 export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEvent; tl: Timeline }>): Metrics {
-  const out = { plays: 0, pileUpPlays: [] as string[], stacked1s: 0, stacked2s: 0, carrierStraight25: [] as string[], carrierStraight20: 0, otherStraight25: 0, interceptorOver135: [] as string[], interceptorFreeze: [] as string[], kneelSpikeOlSpeed: [] as string[], catchJumps: [] as string[], jumps: 0, speedOver2: 0 };
-  const giveMs = motion.natural.catchGive.ms;
+  const out = { plays: 0, pileUpPlays: [] as string[], stacked1s: 0, stacked2s: 0, allPileUpPlays: 0, allStacked1s: 0, allStacked2s: 0, carrierStraight25: [] as string[], carrierStraight20: 0, carrierStraightOutside: { outOfBounds: 0, kickReturn: 0, beforeHold: 0 }, otherStraight25: 0, interceptorOver135: [] as string[], interceptorFreeze: [] as string[], kneelSpikeOlSpeed: [] as string[], catchJumps: [] as string[], jumps: 0, speedOver2: 0 };
+  const giveMs = (motion.natural as { catchGive?: { ms: number } }).catchGive?.ms ?? 0; // absent before F6 (864efdd): the count is then 0
   for (const { game, idx, ev, tl } of plays) {
     out.plays++;
     const tag = `seed ${game} play ${idx}`;
@@ -174,17 +184,34 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
         if (m.roles.includes("interceptor")) out.interceptorOver135.push(`${tag} ${m.side}${m.slot}`);
         if ((kind === "kneel" || kind === "spike") && m.position === "OL") out.kneelSpikeOlSpeed.push(`${tag} ${m.side}${m.slot}`);
       }
-      const best = straightRun(m, t0, t1);
-      if (best >= 20 && isCarrierRole(m)) out.carrierStraight20++;
-      if (best >= 25) {
-        if (isCarrierRole(m)) out.carrierStraight25.push(`${tag} ${m.side}${m.slot} ${best.toFixed(1)} yd`);
-        else out.otherStraight25++;
+      const whole = straightRun(m, t0, t1);
+      if (whole >= 25 && !isCarrierRole(m)) out.otherStraight25++;
+      if (isCarrierRole(m) && whole >= 20) {
+        // F2's scope as the spec words it: in bounds, in the open field after his designed path. Out-of-bounds runs
+        // (the sideline path owns them), kick returns (KR8 forbids changing them) and the run before he holds the
+        // ball (a receiver's route, a returner's lane) are printed, not asserted (lead's calls, 2026-12-12).
+        const kickReturn = kind === "kickoff" || kind === "punt" || kind === "fieldGoal";
+        const oob = pl.outOfBounds === true;
+        const holdAt = kind === "pass" ? (tl.paths.find((x) => x.kind === "ball")?.end ?? t0) : t0;
+        const best = kickReturn || oob ? 0 : holdAt > t0 ? straightRun(m, holdAt, t1) : whole;
+        if (kickReturn || oob || best < 20) {
+          if (whole >= 25) {
+            if (kickReturn) out.carrierStraightOutside.kickReturn++;
+            else if (oob) out.carrierStraightOutside.outOfBounds++;
+            else out.carrierStraightOutside.beforeHold++;
+          }
+        } else {
+          out.carrierStraight20++;
+          if (best >= 25) out.carrierStraight25.push(`${tag} ${m.side}${m.slot} ${best.toFixed(1)} yd`);
+        }
       }
       if (m.roles.includes("interceptor") && freezeMs(m, s) > 0) out.interceptorFreeze.push(`${tag} ${m.side}${m.slot}`);
     }
     // Stacked pairs: the audit's reading, every pair but the tackler with the holder.
     const win = Math.round(STACK_MS / STEP);
     let pairs1s = 0;
+    let allPairs1s = 0;
+    const turnover = pl.turnover !== undefined;
     for (let a = 0; a < tl.marks.length; a++)
       for (let b = a + 1; b < tl.marks.length; b++) {
         const A = tl.marks[a] as TLMark;
@@ -200,12 +227,23 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
           else run = 0;
           best = Math.max(best, run);
         }
+        // Ruling 5 lets only defenders move, so the counts cover defense marks not engaged in a block (pursuers, and
+        // X escorts after a turnover). Engaged OL/DL pairs and offensive template stacks are the report line.
+        const counted = freeDefense(A, turnover) && freeDefense(B, turnover);
         if (best >= win && best * STEP >= 1000) {
-          out.stacked1s++;
-          pairs1s++;
+          allPairs1s++;
+          out.allStacked1s++;
+          if (counted) {
+            out.stacked1s++;
+            pairs1s++;
+          }
         }
-        if (best * STEP >= 2000) out.stacked2s++;
+        if (best * STEP >= 2000) {
+          out.allStacked2s++;
+          if (counted) out.stacked2s++;
+        }
       }
+    if (allPairs1s >= 3) out.allPileUpPlays++;
     if (pairs1s >= 3) out.pileUpPlays.push(tag);
   }
   return out;

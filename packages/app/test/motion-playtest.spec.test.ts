@@ -8,6 +8,7 @@
 // Readings of the spec, where it needed one (each is in the test-writer's report):
 // - Speeds are read over 100 ms (the audit's "speed" reading), except PF-C10's catch window, read per
 //   25 ms key as PF-C7's audit count is.
+// - PF-C15's apart check counts defense marks not engaged in a block (lead's calls, 2026-12-12); the rest is printed.
 // - PF-C13 "heads toward the play (distance to ball falls)": a ball that runs away faster than a jog makes
 //   the distance rise whatever he does, so it is read as his displacement over the second after the ease
 //   having a positive component toward the ball.
@@ -28,6 +29,7 @@ import {
   CATCH_GIVE,
   catchOf,
   d,
+  freeDefense,
   LATERAL_ACCEL,
   peakKeySpeedShare,
   peakSpeedShare,
@@ -284,15 +286,19 @@ describe("PF-C15 (F1): pursuers fan out, keep apart and give up gradually", () =
     const win = (tl: Timeline): [number, number] => [Math.max(tl.read, tl.snapWindowEnd) + 600, tl.liveEnd - 400];
 
     it(`seed ${seed} play ${idx}: no two marks within apartYards for 1 s outside the exemptions`, { timeout: 300_000 }, () => {
-      const { tl } = named(seed, idx);
+      const { ev, tl } = named(seed, idx);
       const [t0, t1] = win(tl);
       const apart = PURSUIT.apartYards;
       const bad: string[] = [];
+      const reported: string[] = [];
+      const turnover = (ev.play as { turnover?: string }).turnover !== undefined;
       for (let a = 0; a < tl.marks.length; a++)
         for (let b = a + 1; b < tl.marks.length; b++) {
           const A = tl.marks[a] as TLMark;
           const B = tl.marks[b] as TLMark;
           const ids = [A.playerId, B.playerId];
+          // Lead's calls (docs/DECISIONS.md, 2026-12-12): count defense marks not engaged in a block; the rest is reported.
+          const counted = freeDefense(A, turnover) && freeDefense(B, turnover);
           if (A.nat?.engaged?.partner === B.playerId || B.nat?.engaged?.partner === A.playerId) continue;
           if (ids.includes(tl.tackler ?? "~") && ids.includes(tl.holder ?? "~")) continue;
           if (A.roles.includes("sacker") || B.roles.includes("sacker")) continue;
@@ -300,11 +306,12 @@ describe("PF-C15 (F1): pursuers fan out, keep apart and give up gradually", () =
           for (let t = t0; t <= t1; t += STEP) {
             run = d(at(A.keys, t), at(B.keys, t)) < apart ? run + STEP : 0;
             if (run >= 1000) {
-              bad.push(`${A.side}${A.slot} and ${B.side}${B.slot} within ${apart} yd from ${(t - run - tl.snapAt).toFixed(0)} ms`);
+              (counted ? bad : reported).push(`${A.side}${A.slot} and ${B.side}${B.slot} within ${apart} yd from ${(t - run - tl.snapAt).toFixed(0)} ms`);
               break;
             }
           }
         }
+      if (reported.length > 0) console.info(`[PF-C15 report, not asserted] seed ${seed} play ${idx}: ${reported.join("; ")}`);
       expect(bad).toEqual([]);
     });
 

@@ -85,9 +85,9 @@ F2. Long straight lines. Carriers (ballCarrier, receiver after the catch, return
 Audit bars use `MA_GAMES=30`, seeds 1 to 30, league 2026 (5,370 plays). The before numbers are at b1da0a3. Each must fail today.
 
 Headline (audit, after M-D unless a milestone is named):
-- PF-C1. Pile-up plays (3+ pairs within 0.6 yd for 1 s or more): 142 today, at most 14 after.
-- PF-C2. Stacked pairs outside the exemptions: none at 2 s or more (503 today), at most 145 at 1 s or more (1448 today).
-- PF-C3. Carriers dead straight 25 yd or more: 111 today, at most 5. At 20 yd or more: 215 today, at most 25.
+- PF-C1. Pile-up plays (3+ pairs within 0.6 yd for 1 s or more): 142 today, at most 14 after. Counts pairs of defense marks not engaged in a block (pursuers, and X escorts after a turnover); a pair counts when both marks are such. Engaged OL/DL pairs and offensive template stacks are printed as a report line, not asserted (lead's calls on the PF counts, docs/DECISIONS.md, 2026-12-12: ruling 5 lets only defenders move).
+- PF-C2. Stacked pairs outside the exemptions: none at 2 s or more (503 today), at most 145 at 1 s or more (1448 today). Counted over the same pairs as PF-C1; the every-pair numbers are the report line.
+- PF-C3. Carriers dead straight 25 yd or more: 111 today, at most 5. At 20 yd or more: 215 today, at most 25. Counts only carriers in F2's scope as worded above: in bounds, in the open field after his designed path (the run is read from the moment he holds the ball: the catch of a pass, the snap of a run). Out-of-bounds runs, kickoff and punt returns (KR8 forbids changing them) and runs before the hold are printed, not asserted (lead's calls, 2026-12-12).
 - PF-C4. Other marks dead straight 25 yd or more: 758 today, reported only (kickoff lanes stay).
 - PF-C5. Interceptor over 1.35 x top: 22 today, 0 (M-C). Interceptor still 1.2 s or more in the open: 7 today, 0.
 - PF-C6. Kneel and spike OL speed flags: 1180 today, 0 (M-A).
@@ -101,10 +101,16 @@ Unit level:
 - PF-C12 (F6). OOB plays are byte-identical to PR 7's drawing.
 - PF-C13 (F3). On seed 25 play 48 and seed 1 play 49, no OL or DL has a hand-fight offset after `farYards` or `afterReadMs`. The pair ends on the same key. Pair offsets equal on every key before, so nobody wins. After the end each moves at most 1.15 x top and heads toward the play (distance to the ball falls).
 - PF-C14 (F4). Interceptor on seed 25 play 48 and seed 2 play 60 never exceeds 1.15 x top. On seed 26 play 152 he is never still (below 1 yd/s) for more than 400 ms between the catch and 400 ms before the whistle. Catch point and tackler unchanged.
-- PF-C15 (F1). On seed 25 play 48, seed 1 play 49, seed 16 play 36, seed 13 play 123, no two marks come within `apartYards` for 1 s outside the exemptions. No more than two pursuers are within 1.5 yd of one line behind the carrier. A pursuer who gives up never drops below `jogShare` x top.
+- PF-C15 (F1). On seed 25 play 48, seed 1 play 49, seed 16 play 36, seed 13 play 123, no two marks come within `apartYards` for 1 s outside the exemptions. The apart check counts the same marks as PF-C1: defense marks not engaged in a block (lead's calls, 2026-12-12), over 1 s of 25 ms keys. No more than two pursuers are within 1.5 yd of one line behind the carrier. A pursuer who gives up never drops below `jogShare` x top.
 - PF-C16 (F1). Contract 3 ring and corridor hold on those plays for every pursuer, both teams. The carrier's teammates are not in his wake: none within 1.0 yd of his track for 1 s.
 - PF-C17 (F2). A carrier on a 25 yd or longer run has a heading change over 1 degree per 100 ms somewhere in every 25 yd of the weave. Dead spot x and y exact. Catch exact. Lateral acceleration at most `lateralAccel` (14).
 - PF-C18 (F2). `timeline()` is deterministic: two runs match, and the weave values depend only on id and salt. Weave never on a carrier before the throw: the QB holding the ball is exempt as he is today.
+
+Test-writer's readings (packages/app/test/motion-playtest.spec.test.ts, motion-playtest.checks.ts), where the criteria needed one:
+- PF-C15's file check is held for 500 ms or more (one key's crossing is not a file); the line is the carrier's heading through him, 15 yd behind.
+- PF-C13 "heads toward the play (distance to the ball falls)" is read as his displacement over the second after the ease having a positive component toward the ball, since a ball running away faster than a jog makes the distance rise whatever he does.
+- PF-C16 "ring and corridor" is the ring only: side X, not a fact mark, on every 25 ms key from the snap window to the whistle, F6's window aside. The corridor already fails on scrimmage plays at 864efdd (seed 1 play 49 LB1 at 0.3 yd), so it is a kick-return rule in the data. "Wake" is a teammate of the carrier, not engaged, behind him (against his velocity), more than 1.0 yd from him but within 1.0 yd of the path he ran in the previous 3 s, for 1 s. "Interceptor still" (PF-C14) is speed under 1 yd/s over 100 ms for more than 400 ms between 100 ms after the catch and 400 ms before the whistle, exempt when the dead spot is within 1.5 yd of the catch. PF-C5's "still in the open" is the audit's freeze (under 0.15 yd over 1.2 s, not engaged).
+- PF-C15's duration for "within apartYards for 1 s" is 1000 ms of 25 ms keys; the window is 600 ms after the read to 400 ms before the whistle. The 500 ms in the file check above is my choice.
 - PF-C19. R-C15: 20 ms median per play. Engine facts: outcomes, dead spots, tacklers over seeds 1 to 30 identical to b1da0a3 (digest of engine facts only, not frames).
 
 Must stay green (no frames compared): N1 to N7 and their tracked state, M5 to M7, SR1 to SR13, TM6, KR1 to KR9, R-C7, R-C9, R-C19, R-C20, A3 every class. The tracked list only shrinks. If a fix makes a tracked test pass, remove the entry. If a fix makes a passing check fail, fix the fix.
