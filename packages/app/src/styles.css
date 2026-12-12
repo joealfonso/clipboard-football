@@ -81,6 +81,8 @@
      menu change's per-row stagger. --since and --fd-since are a flight's age (ui/flights.ts). */
   --first-down-flash: 900ms;
   --row-stagger: 24ms;
+  /* Stacked return (phone layout spec, The snap and the return): the Last play line and the sheet rise 40 ms apart, as on desktop. */
+  --phone-stagger: 40ms;
   --since: 0ms;
   --fd-since: 0ms;
   --row-i: 0;
@@ -122,6 +124,13 @@
   --menu-rows: 400px;
   --menu-gap: 48px;
   --menu-field-gap: 32px;
+  /* The safe-area insets (phone layout spec, Decision 1 and PH19): 0 where the browser has none
+     (every desktop). index.html's viewport-fit=cover lets the page run under a notch or a home
+     indicator, so anything placed at a screen edge adds the matching inset. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   font-family: var(--font-ui);
   /* Inter's tailed l and seriffed I, so l, I and 1 read apart (cv05, cv08 in Inter 4.x; not yet
      confirmed in the shipped subset, docs/ASSETS.md). */
@@ -140,6 +149,39 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+}
+/* In a game, no pull to refresh and no bounce (phone layout spec, Decision 11): a pull can't reload
+   mid-play. Game mode only (app.ts applyMode sets .in-game), so on the menu a desktop browser's
+   two-finger swipe still goes back and forward, and can leave the site. */
+html.in-game,
+html.in-game body {
+  overscroll-behavior: none;
+}
+/* Rotating a phone never autosizes the text: the in-game Text size setting is the control. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Controls and the field (Decision 11): no double-tap zoom, no text selection or callout on a long
+   press. Pinch zoom of the page stays (no user-scalable=no); text in sheets stays selectable. */
+button,
+canvas {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The probe the app reads the safe-area insets from (ui/viewport.ts readInsets). */
+.safe-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  box-sizing: content-box;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  visibility: hidden;
+  pointer-events: none;
 }
 /* stage.background: one flat color.bg behind everything, every screen, both modes. */
 body {
@@ -1188,19 +1230,33 @@ kbd,
   line-height: 1.4;
   color: var(--chalk-soft);
 }
-.row.hl,
-.row:hover {
+.row.hl {
   background: var(--select);
 }
-.row.hl .note,
-.row:hover .note {
+/* Hover moves the selection only where there is a hovering pointer (phone layout spec, Decision 6):
+   every :hover rule sits under (hover: hover), in place, so the cascade order is unchanged. */
+@media (hover: hover) {
+  .row:hover {
+    background: var(--select);
+  }
+}
+.row.hl .note {
   color: var(--chalk);
+}
+@media (hover: hover) {
+  .row:hover .note {
+    color: var(--chalk);
+  }
 }
 /* Continue's mini bug (booth spec Decision 10): type.note in chalk at rest and selected, since it
    states facts; each "swatch, name, score" group stays on one line, the note wraps between groups. */
-.row .note.bug-note,
-.rows.travel > .row:hover:not(.hl) .note.bug-note {
+.row .note.bug-note {
   color: var(--chalk);
+}
+@media (hover: hover) {
+  .rows.travel > .row:hover:not(.hl) .note.bug-note {
+    color: var(--chalk);
+  }
 }
 /* With a save, Continue's row holds the note's two lines from the start (its padding plus two
    type.note lines), so the band and the field don't move when the note arrives. */
@@ -1213,18 +1269,27 @@ kbd,
   gap: 6px;
   white-space: nowrap;
 }
-.row.hl::before,
-.row:hover::before {
+.row.hl::before {
   transform: scaleY(1);
 }
-.row.hl .label,
-.row:hover .label {
+.row.hl .label {
   font-weight: 600;
 }
-.row.hl .key,
-.row:hover .key {
+.row.hl .key {
   background: var(--gold);
   color: var(--ink);
+}
+@media (hover: hover) {
+  .row:hover::before {
+    transform: scaleY(1);
+  }
+  .row:hover .label {
+    font-weight: 600;
+  }
+  .row:hover .key {
+    background: var(--gold);
+    color: var(--ink);
+  }
 }
 /* Keyboard focus (DESIGN.md Rows): the selected row is the focused row, so it draws no ring of its
    own. Only a focused row that is not the selected one gets the standard 2 px chalk ring. */
@@ -1298,28 +1363,36 @@ kbd,
 .row-hl.no-anim {
   transition: none;
 }
-.rows.travel > .row.hl,
-.rows.travel > .row:hover {
+.rows.travel > .row.hl {
   background: transparent;
 }
-.rows.travel > .row.hl::before,
-.rows.travel > .row:hover::before {
+@media (hover: hover) {
+  .rows.travel > .row:hover {
+    background: transparent;
+  }
+}
+.rows.travel > .row.hl::before {
   transform: scaleY(0);
 }
-.rows.travel > .row:hover:not(.hl) .label {
-  font-weight: 500;
-}
-.rows.travel > .row:hover:not(.hl) .key {
-  background: var(--surface-raised);
-  color: var(--chalk-soft);
-}
-.rows.travel > .row:hover:not(.hl) .note {
-  color: var(--chalk-soft);
-}
-/* A resting pointer over a row that is not the selected one (the selection only moves on a real
-   pointer move): a quiet color.surfaceRaised fill, no bar, ring or glow. */
-.rows.travel > .row:hover:not(.hl):not(.off) {
-  background: var(--surface-raised);
+@media (hover: hover) {
+  .rows.travel > .row:hover::before {
+    transform: scaleY(0);
+  }
+  .rows.travel > .row:hover:not(.hl) .label {
+    font-weight: 500;
+  }
+  .rows.travel > .row:hover:not(.hl) .key {
+    background: var(--surface-raised);
+    color: var(--chalk-soft);
+  }
+  .rows.travel > .row:hover:not(.hl) .note {
+    color: var(--chalk-soft);
+  }
+  /* A resting pointer over a row that is not the selected one (the selection only moves on a real
+     pointer move): a quiet color.surfaceRaised fill, no bar, ring or glow. */
+  .rows.travel > .row:hover:not(.hl):not(.off) {
+    background: var(--surface-raised);
+  }
 }
 /* The label weight and the gold key switch on the row the highlight arrives at, at the end of the slide. */
 .rows.sliding > .row.hl .label {
@@ -1372,28 +1445,46 @@ kbd,
   color: var(--chalk-soft);
 }
 .row.off.hl,
-.row.off:hover,
 .row.off:focus-visible {
   background: transparent;
   color: var(--chalk-soft);
   outline: 1px dashed rgba(169, 179, 184, 0.6);
   outline-offset: -2px;
 }
-.row.off.hl::before,
-.row.off:hover::before {
+@media (hover: hover) {
+  .row.off:hover {
+    background: transparent;
+    color: var(--chalk-soft);
+    outline: 1px dashed rgba(169, 179, 184, 0.6);
+    outline-offset: -2px;
+  }
+}
+.row.off.hl::before {
   transform: scaleY(0);
 }
-.row.off.hl .label,
-.row.off:hover .label {
+.row.off.hl .label {
   font-weight: 500;
 }
+@media (hover: hover) {
+  .row.off:hover::before {
+    transform: scaleY(0);
+  }
+  .row.off:hover .label {
+    font-weight: 500;
+  }
+}
 .row.off.hl .key,
-.row.off:hover .key,
 .row.off.hl .note,
-.row.off:hover .note,
 .row.off .reason {
   background: transparent;
   color: var(--chalk-soft);
+}
+@media (hover: hover) {
+  .row.off:hover .key,
+  .row.off:hover .note {
+    background: transparent;
+    color: var(--chalk-soft);
+  }
 }
 .row.off:active {
   transform: none;
@@ -1651,6 +1742,50 @@ td.mono {
 .too-small[hidden] {
   display: none;
 }
+/* Under the phone floors the words sit clear of a notch and the screen edges. */
+.too-small p {
+  margin: 0;
+  padding: calc(var(--safe-top) + 24px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px);
+  text-align: center;
+}
+
+/* Touch mode (phone layout spec, Decision 6; ui/input.ts): the last input was a touch. Key hints
+   (the chips on rows and cards, the legend's keys, the top bar's and the rail's hints) hide and keep
+   their space, so labels keep their alignment and nothing moves when the mode changes. The resting
+   highlight is not drawn: a gold bar at rest means "this is where Enter goes", which means nothing
+   without a keyboard. A key press brings all of it back. */
+.input-touch .row .key,
+.input-touch .play-card .key,
+.input-touch .chip {
+  visibility: hidden;
+}
+.input-touch .row-hl {
+  visibility: hidden;
+}
+.input-touch .row.hl {
+  background: transparent;
+}
+.input-touch .row.hl::before,
+.input-touch .play-card.hl::before {
+  transform: scaleY(0);
+}
+.input-touch .row.hl .label {
+  font-weight: 500;
+}
+.input-touch .row.hl .note:not(.bug-note) {
+  color: var(--chalk-soft);
+}
+.input-touch .play-card.hl {
+  background: var(--surface-raised);
+}
+.input-touch .play-card.hl .play-card-art {
+  color: var(--chalk-soft);
+}
+.input-touch .row.off.hl,
+.input-touch .play-card.off.hl {
+  background: transparent;
+  outline: none;
+}
 
 /* Reduced motion, from the system or the in-game setting: every UI transition is 0 ms. */
 @media (prefers-reduced-motion: reduce) {
@@ -1722,22 +1857,33 @@ td.mono {
 }
 /* Selected or hovered: the color.select fill, the gold bar, the gold key hint, the diagram in chalk.
    No outline, no lift. */
-.play-card.hl,
-.play-card:hover {
+.play-card.hl {
   background: var(--select);
 }
-.play-card.hl::before,
-.play-card:hover::before {
+.play-card.hl::before {
   transform: scaleY(1);
 }
-.play-card.hl .key,
-.play-card:hover .key {
+.play-card.hl .key {
   background: var(--gold);
   color: var(--ink);
 }
-.play-card.hl .play-card-art,
-.play-card:hover .play-card-art {
+.play-card.hl .play-card-art {
   color: var(--chalk);
+}
+@media (hover: hover) {
+  .play-card:hover {
+    background: var(--select);
+  }
+  .play-card:hover::before {
+    transform: scaleY(1);
+  }
+  .play-card:hover .key {
+    background: var(--gold);
+    color: var(--ink);
+  }
+  .play-card:hover .play-card-art {
+    color: var(--chalk);
+  }
 }
 /* Keyboard focus: the selected card is the focused card and draws no ring; only a focused card that
    is not the selected one gets the standard 2 px chalk ring (DESIGN.md Rows, Keyboard focus). */
@@ -1756,26 +1902,42 @@ td.mono {
 }
 /* Selected while off: the dashed outline from Rows, inset 2 px, no fill, no gold. */
 .play-card.off.hl,
-.play-card.off:hover,
 .play-card.off:focus-visible {
   background: transparent;
   outline: 1px dashed rgba(169, 179, 184, 0.6);
   outline-offset: -2px;
 }
+@media (hover: hover) {
+  .play-card.off:hover {
+    background: transparent;
+    outline: 1px dashed rgba(169, 179, 184, 0.6);
+    outline-offset: -2px;
+  }
+}
 .play-card.off::before {
   transform: scaleY(0);
 }
 .play-card.off .key,
-.play-card.off.hl .key,
-.play-card.off:hover .key {
+.play-card.off.hl .key {
   background: transparent;
   color: var(--chalk-soft);
 }
+@media (hover: hover) {
+  .play-card.off:hover .key {
+    background: transparent;
+    color: var(--chalk-soft);
+  }
+}
 .play-card.off .play-card-art,
-.play-card.off.hl .play-card-art,
-.play-card.off:hover .play-card-art {
+.play-card.off.hl .play-card-art {
   color: var(--chalk-soft);
   opacity: 0.5;
+}
+@media (hover: hover) {
+  .play-card.off:hover .play-card-art {
+    color: var(--chalk-soft);
+    opacity: 0.5;
+  }
 }
 .play-card-art svg {
   display: block;
@@ -2131,17 +2293,25 @@ td.mono {
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-standard);
 }
-.scrub-button:hover {
-  background: var(--select);
+@media (hover: hover) {
+  .scrub-button:hover {
+    background: var(--select);
+  }
 }
 .scrub-button:active {
   transform: scale(0.98);
 }
-.scrub-button.off,
-.scrub-button.off:hover {
+.scrub-button.off {
   background: none;
   color: var(--chalk-soft);
   cursor: default;
+}
+@media (hover: hover) {
+  .scrub-button.off:hover {
+    background: none;
+    color: var(--chalk-soft);
+    cursor: default;
+  }
 }
 .scrub-button.off:active {
   transform: none;
@@ -2159,7 +2329,8 @@ td.mono {
   align-items: center;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  touch-action: none;
+  /* A drag on the track is the bar's, not a pan; pinch zoom of the page stays (phone layout spec, PH18). */
+  touch-action: pinch-zoom;
   user-select: none;
 }
 .scrub-rail {
@@ -2204,10 +2375,14 @@ td.mono {
 .scrub-head[hidden] {
   display: none;
 }
-.scrub-track:hover .scrub-head,
 .scrub-track:focus-visible .scrub-head,
 .scrub.dragging .scrub-head {
   width: 6px;
+}
+@media (hover: hover) {
+  .scrub-track:hover .scrub-head {
+    width: 6px;
+  }
 }
 /* The readout: type.note chalk (a fact); "Last play" chalkSoft (a label). Every name of the play sits
    in one grid cell and only the current one shows, so the width is the widest and never changes. */
@@ -2528,6 +2703,12 @@ td.mono {
 .top-bar.intro-wait {
   animation: intro-bug var(--intro-shrink) var(--ease-standard) var(--intro-shrink-at) both;
 }
+/* A hidden tab freezes the intro where it is (phone layout spec, Decision 12; ui/intro.ts setHidden). */
+.intro.frozen,
+.intro.frozen *,
+.top-bar.intro-wait.intro-frozen {
+  animation-play-state: paused;
+}
 @keyframes intro-wipe-left {
   from {
     transform: translateX(-100%);
@@ -2593,4 +2774,680 @@ td.mono {
 }
 .ov-menu.tight .status:empty {
   display: none;
+}
+
+/* ================================================================ stacked: the upright phone
+   Phone layout spec (docs/specs/m2-phone-layout.md), Layout (Stacked), chunk 2. html.layout-stacked is
+   set by app.ts onResize in stacked mode only; desktop windows never get any of these rules. */
+
+/* The top band: the inset, 8 px, the 48 px bug 12 px from the left (8 px under 360 wide). No fill. */
+html.layout-stacked .top-bar {
+  height: calc(var(--safe-top) + 56px);
+  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
+  align-items: flex-start;
+}
+@media (max-width: 359.98px) {
+  html.layout-stacked .top-bar {
+    padding-left: calc(var(--safe-left) + 8px);
+    padding-right: calc(var(--safe-right) + 8px);
+  }
+}
+/* The phone bug's fit steps (ui/phone.ts PHONE_BAR_FIT_STEPS, Decision 14): the down segment out (the
+   strip carries it), team codes for the nicknames (the nickname stays for screen readers), smaller
+   timeout bars; then (chunk 2 build rulings, R1) 13, clock over period, the period right aligned in
+   the line the clock state word left at step 2; 14, every cell (both plates, both score boxes, the
+   game segment) 6 px a side and 8 by 4 px bars. R1's step 15 (the score at 28 px) is not built: two
+   pinned tests forbid a fit step that shrinks the score or a fixed px size in the bar, and the
+   measured worst case fits by step 14 at 320 px. */
+.top-bar .code {
+  display: none;
+}
+html.layout-stacked .top-bar.fit-10 .seg.down {
+  display: none;
+}
+html.layout-stacked .top-bar.fit-11 .code {
+  display: inline;
+}
+html.layout-stacked .top-bar.fit-11 .nick {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html.layout-stacked .top-bar.fit-12 .pips {
+  gap: 2px;
+}
+html.layout-stacked .top-bar.fit-12 .pip {
+  width: 10px;
+}
+html.layout-stacked .top-bar.fit-13 .game-line {
+  display: contents;
+}
+html.layout-stacked .top-bar.fit-13 .period {
+  order: 1;
+}
+html.layout-stacked .top-bar.fit-14 .cell {
+  padding: 0 6px;
+}
+html.layout-stacked .top-bar.fit-14 .pip {
+  width: 8px;
+}
+
+/* One field from call to whistle: the canvas runs from the strip to the play bar, full bleed, and its
+   clip (app.ts applyPhoneWin) shows the board's or the play's window, 1 px hairline top and bottom. */
+html.layout-stacked .layout {
+  inset: 0;
+}
+.field-frame {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  pointer-events: none;
+  z-index: 1;
+}
+.field-frame[hidden] {
+  display: none;
+}
+
+/* The calling screen: on the stage, no surface. The board's gap lets taps through to the field. */
+html.layout-stacked .panel.phone-screen {
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+html.layout-stacked .panel.phone-screen > *,
+html.layout-stacked .play-rail > * {
+  pointer-events: auto;
+}
+html.layout-stacked .board-gap {
+  flex: 1 1 0;
+  min-height: 0;
+  pointer-events: none !important;
+}
+html.layout-stacked .panel-foot {
+  display: none;
+}
+
+/* The situation strip, 44 px, 12 px side padding: glyph 24, the down in display 700 28, the spot in
+   display 600 22, the side words in type.note chalkSoft; Menu pinned at the right end with the Last
+   play button 6 px before it, the free space before the pair. Everything in it caps at 125% text, as
+   the bug does (gap ruling 6). Its fit steps (ui/phone.ts STRIP_FIT_STEPS, R2): the side words
+   visually hidden, the side glyph hidden, the down at 22. */
+.phone-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 44px;
+  padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.phone-strip .sit-dd,
+.phone-strip .sit-dd-old {
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+.phone-strip .sit-yard {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: calc(22px * min(var(--text-scale), 1.25));
+  line-height: 1;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+  flex: none;
+}
+.phone-strip .sit-side {
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+  line-height: 1.4;
+  color: var(--chalk-soft);
+}
+.phone-strip > .side-glyph,
+.phone-strip .sit-down {
+  flex: none;
+}
+.phone-strip .strip-btns {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+.phone-strip.strip-fit-1 .sit-side {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.phone-strip.strip-fit-2 > .side-glyph {
+  display: none;
+}
+.phone-strip.strip-fit-3 .sit-dd,
+.phone-strip.strip-fit-3 .sit-dd-old {
+  font-size: calc(22px * min(var(--text-scale), 1.25));
+}
+.strip-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  font: 600 calc(15px * min(var(--text-scale), 1.25)) var(--font-ui);
+  cursor: pointer;
+}
+/* The Last play button shows when the Last play line is hidden, and only then (R2, R5). */
+.strip-btn.strip-last {
+  display: none;
+}
+.panel.phone-last-hidden .strip-btn.strip-last {
+  display: inline-flex;
+}
+/* Chunk 3 rulings, R8 (ui/phone.ts STRIP_FIT_MORE): the side padding drops to 8 px plus the insets,
+   then everything in the strip drops to 100% text, the down staying at the spot's 22 px. */
+.phone-strip.strip-fit-4 {
+  padding: 0 calc(var(--safe-right) + 8px) 0 calc(var(--safe-left) + 8px);
+}
+.phone-strip.strip-fit-5 .sit-dd,
+.phone-strip.strip-fit-5 .sit-dd-old,
+.phone-strip.strip-fit-5 .sit-yard {
+  font-size: calc(22px * min(var(--text-scale), 1));
+}
+.phone-strip.strip-fit-5 .sit-side {
+  font-size: calc(15px * min(var(--text-scale), 1));
+}
+.phone-strip.strip-fit-5 .strip-btn {
+  font-size: calc(15px * min(var(--text-scale), 1));
+}
+
+/* The drive tracker's own 28 px line (fit step 1 hides it). */
+.phone-tracker {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
+  overflow: hidden;
+}
+.phone-tracker[hidden] {
+  display: none;
+}
+/* The quarter-end line score on a phone (gap ruling 3): the tracker's line, from the quarter end to
+   the next snap. One row per team, no heading row: swatch, the name as the bug shows it, the
+   quarters (chalkSoft), the total (chalk); display 700 22 px tabular, as hud.lineScore. */
+.phone-tracker.phone-ls-line {
+  height: auto;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.line-score.phone-ls th,
+.line-score.phone-ls td {
+  padding: 0 6px;
+}
+.line-score.phone-ls th[scope="row"] {
+  padding-left: 0;
+}
+.phone-ls .code {
+  display: none;
+}
+html.bug-codes .phone-ls .code {
+  display: inline;
+}
+html.bug-codes .phone-ls .nick {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The Last play line: type.label, the result in Inter 600 17 px chalk, the why in type.note chalk.
+   data-form is the fit step's form (app.ts fitPhone). */
+html.layout-stacked .phone-last {
+  flex: none;
+  padding: 8px calc(var(--safe-right) + 12px) 8px calc(var(--safe-left) + 12px);
+  cursor: pointer;
+}
+html.layout-stacked .phone-last .section-label {
+  margin: 0 0 2px;
+}
+.phone-last .lp-result {
+  margin: 0;
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--chalk);
+}
+.phone-last .lp-why {
+  margin: 2px 0 0;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  color: var(--chalk);
+}
+.phone-last .lp-first,
+.phone-last[data-form="first"] .lp-full,
+.phone-last[data-form="first"] .lp-why,
+.phone-last[data-form="noWhy"] .lp-why {
+  display: none;
+}
+.phone-last[data-form="first"] .lp-first {
+  display: block;
+}
+html.layout-stacked .phone-last[data-form="hidden"] {
+  display: none;
+}
+
+/* The call sheet, docked: color.surface, top corners radius.lg, 1 px hairline top, padding 12 px plus
+   the bottom inset. It scrolls inside itself when it can't fit (text over 125%). */
+html.layout-stacked .phone-call {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 12px calc(var(--safe-right) + 12px) calc(12px + var(--safe-bottom)) calc(var(--safe-left) + 12px);
+}
+html.layout-stacked .phone-call > .section-label:first-child {
+  margin: 0 0 8px;
+}
+html.layout-stacked .phone-call .lineup {
+  margin: 0 0 8px;
+}
+/* Tiles: the Rows component as grid cells, two per line (three from 600 px of the sheet's inner
+   width, measured: .three, app.ts fitPhone), 6 px apart, 8 px between columns; a tile that doesn't
+   fit its cell takes the line (app.ts fitPhone, PH10). A
+   tile has the play card tile's one or two parts (R3): the label, then on formation, package and off
+   tiles a bottom line in type.small chalkSoft (the personnel line or the reason), with 8 px top and
+   bottom padding. A line is as tall as its tallest tile; a shorter tile stretches, its label centered. */
+html.layout-stacked .rows.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  margin: 0 0 8px;
+}
+html.layout-stacked .rows.tiles.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html.layout-stacked .rows.tiles > .row-hl {
+  display: none;
+}
+html.layout-stacked .rows.tiles > .row {
+  min-height: 48px;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "key label"
+    "key sub";
+  align-content: center;
+  gap: 0 8px;
+  background: var(--surface-raised);
+  /* A held finger slides between tiles without the browser taking it for a scroll; pinch zoom stays. */
+  touch-action: pinch-zoom;
+}
+html.layout-stacked .rows.tiles > .row > .key {
+  grid-area: key;
+  align-self: center;
+}
+html.layout-stacked .rows.tiles > .row > .label {
+  grid-area: label;
+  min-width: 0;
+}
+/* In touch mode a tile gives up the hidden key hint's space (art-director ruling): no chip, no
+   column for it, the label and bottom line across the tile; its height stays (48 px, 44 after
+   reach). .keyless follows the input mode but changes only when no finger is down (app.ts
+   applyTileKeyless), so tiles never reflow under a hold. Desktop rows and keyboard-mode tiles keep
+   the slot. */
+html.layout-stacked .rows.tiles.keyless > .row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "label"
+    "sub";
+}
+html.layout-stacked .rows.tiles.keyless > .row > .key {
+  display: none;
+}
+html.layout-stacked .rows.tiles > .row > .tile-sub {
+  grid-area: sub;
+  min-width: 0;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--chalk-soft);
+}
+html.layout-stacked .rows.tiles > .row.two-part {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+/* Held, the bottom line turns chalk, as a selected row's note does. */
+html.layout-stacked .rows.tiles > .row.held > .tile-sub,
+html.layout-stacked:not(.input-touch) .rows.tiles > .row.hl > .tile-sub {
+  color: var(--chalk);
+}
+/* Reach (R3; PH11): if a tile's top still sits above the reach line, tiles drop to 44 px with 4 px
+   between lines (two-part tiles 6 px top and bottom), short mode's step; never under the 44 px target. */
+html.layout-stacked .rows.tiles.reach {
+  row-gap: 4px;
+}
+html.layout-stacked .rows.tiles.reach > .row {
+  min-height: 44px;
+}
+html.layout-stacked .rows.tiles.reach > .row.two-part {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+html.layout-stacked .rows.tiles.scrolls > .row {
+  touch-action: pan-y pinch-zoom;
+}
+html.layout-stacked .rows.tiles > .row.wide {
+  grid-column: 1 / -1;
+}
+/* Measuring the pairing rule: the label and the personnel line on one line each; a reason wraps. */
+html.layout-stacked .rows.tiles.measuring > .row > .label,
+html.layout-stacked .rows.tiles.measuring > .row > .tile-sub.personnel {
+  white-space: nowrap;
+  overflow: hidden;
+}
+html.layout-stacked .rows.tiles > .row:active {
+  transform: scale(0.98);
+}
+/* Selected while held (or the keyboard's highlight): color.select, the gold bar, weight 600. */
+html.layout-stacked .rows.tiles > .row.held,
+html.layout-stacked:not(.input-touch) .rows.tiles > .row.hl {
+  background: var(--select);
+}
+html.layout-stacked .rows.tiles > .row.held::before,
+html.layout-stacked:not(.input-touch) .rows.tiles > .row.hl::before {
+  transform: scaleY(1);
+}
+html.layout-stacked .rows.tiles > .row.held .label,
+html.layout-stacked:not(.input-touch) .rows.tiles > .row.hl .label {
+  font-weight: 600;
+}
+/* Off: no fill, chalkSoft, the reason on the tile. */
+html.layout-stacked .rows.tiles > .row.off {
+  background: transparent;
+}
+html.layout-stacked .rows.tiles > .row.off .label {
+  color: var(--chalk-soft);
+}
+/* The note line: every text it can show in one cell, so its height never changes while the menu is up. */
+.note-line {
+  display: grid;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  color: var(--chalk-soft);
+}
+.note-line > * {
+  grid-area: 1 / 1;
+  margin: 0;
+  min-height: 0;
+  visibility: hidden;
+}
+.note-line > .on {
+  visibility: visible;
+}
+/* R14: one text at a time. The role=status line stays in the tree with every status part (screen
+   readers hear the whole status); only the part renderNoteLine picks (.vis) is drawn. */
+.note-line > .status {
+  visibility: visible;
+}
+.note-line > .status > .part:not(.vis) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The play screen: the strip's same down line, "This play" (two lines, 42 px), the play bar. */
+html.layout-stacked .play-rail {
+  gap: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+/* The "This play" lines (R4): each call wraps with a hanging indent (a wrapped line starts under the
+   text, not the 14 px glyph and its 6 px), never clipped; the block's height is set at the snap from
+   the two calls (app.ts renderPhoneRail) and holds through the play. type.note at min(textScale,
+   1.25), at 100% when 125% would leave the field under 40 yards. */
+.phone-this-play {
+  flex: none;
+  min-height: 42px;
+  padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
+}
+.phone-this-play .rail-calls {
+  margin: 0;
+  padding-left: 20px;
+  text-indent: -20px;
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+  line-height: 1.4;
+}
+.phone-this-play.at-100 .rail-calls {
+  font-size: calc(15px * min(var(--text-scale), 1));
+}
+.phone-this-play .rail-calls > .side-glyph {
+  text-indent: 0;
+}
+.fade-once {
+  animation: fade-in var(--dur-screen) var(--ease-out) both;
+}
+/* Chunk 3 rulings, R11: at the snap the "This play" lines and the play bar fade in together, from the
+   snap's first frame, no rise; a rebuild during it resumes it --since ms in (app.ts renderPhoneRail). */
+.screen-fade {
+  animation: fade-in var(--dur-screen) var(--ease-out) calc(-1 * var(--since)) both;
+}
+.play-bar {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  padding: 8px calc(var(--safe-right) + 12px) calc(8px + var(--safe-bottom)) calc(var(--safe-left) + 12px);
+}
+.bar-btn {
+  flex: 1 1 0;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--chalk);
+  font: 600 calc(15px * var(--text-scale)) var(--font-ui);
+  cursor: pointer;
+}
+.bar-btn:active {
+  background: var(--select);
+}
+
+/* The return: the Last play line and the sheet fade in and rise 8 px after the field shrinks back. */
+html.layout-stacked .rise-after {
+  animation: rise-in var(--dur-screen) var(--ease-out) var(--dur-snap) both;
+}
+html.layout-stacked .rise-after.rise-2 {
+  animation-delay: calc(var(--dur-snap) + var(--phone-stagger));
+}
+/* Without the board (fit step 5, text over 125%): the same fade, rise and 40 ms stagger at once, the
+   field hidden in one frame (DESIGN.md Screen transitions, Play to calling). */
+html.layout-stacked .rise-now {
+  animation: rise-in var(--dur-screen) var(--ease-out) both;
+}
+html.layout-stacked .rise-now.rise-2 {
+  animation-delay: var(--phone-stagger);
+}
+
+/* Overlays over a game are sheets from the bottom (Decision 10): the overlay panel (color.overlay set
+   inline, shadow.3 from .panel, its section no surface of its own), top corners radius.lg, a
+   hairlineStrong top edge; the rows pinned at the bottom, the content scrolling above. */
+html.layout-stacked .panel.phone-sheet {
+  border: 0;
+  border-top: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 16px calc(var(--safe-right) + 16px) 0 calc(var(--safe-left) + 16px);
+}
+html.layout-stacked .panel.phone-sheet > section {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+html.layout-stacked .panel.phone-sheet > section > .rows {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  background: var(--overlay);
+  padding-bottom: calc(8px + var(--safe-bottom));
+}
+
+/* The player card on a phone: full width, never over its mark (app.ts placeOverlays); Previous, Next
+   and Back in its footer; a sideways swipe pages it. */
+html.layout-stacked .mark-card-overlay.phone-card {
+  touch-action: pan-y pinch-zoom;
+}
+/* The header band and the footer stay pinned and the body scrolls between them (gap ruling 1): the
+   overlay is the scroller, so the card clips its corners without becoming a scroll box itself. */
+html.layout-stacked .phone-card .mark-card > .card-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+html.layout-stacked .phone-card .mark-card {
+  overflow: clip;
+  min-height: 100%;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.card-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 calc(var(--safe-bottom));
+  background: var(--overlay);
+}
+
+/* ================================================================ short: the sideways phone
+   Phone layout spec (docs/specs/m2-phone-layout.md), Layout (Short), chunk 3. In short mode html carries
+   layout-stacked too, so every phone part above (the bug's phone steps, the strip, the Last play line,
+   the tiles, the note line, the sheets, the play bar) is the same in the side column; layout-short adds
+   only what differs here. app.ts onResize sets both classes. */
+
+/* The side column sits inside the usable width (the side insets are outside it, app.ts shortGeometry),
+   so the parts in it take no side inset of their own. */
+html.layout-short .top-bar,
+html.layout-short .panel,
+html.layout-short .play-rail,
+html.layout-short .mark-card-overlay {
+  --safe-left: 0px;
+  --safe-right: 0px;
+}
+/* The bug's band at the top of the side column (app.ts placeTopBar sets its left and width): the top
+   inset, 8 px, the 48 px bug, 12 px a side, 8 px in a column under 360 px (--bug-pad). */
+html.layout-short .top-bar {
+  right: auto;
+  padding: calc(var(--safe-top) + 8px) var(--bug-pad, 12px) 0;
+}
+/* The call sheet fills the side column under the Last play line; measured at its own height
+   (app.ts fitShort) for the fit steps, and scrolls inside itself when nothing else is left to give. */
+html.layout-short .phone-call {
+  flex: 1 1 auto;
+}
+html.layout-short .panel.short-measuring .phone-call {
+  flex: none;
+}
+/* Short fit step 2: the note line hides, its status still read by screen readers (it is the sheet's
+   role=status), and the status shows in the breadcrumb's place while it is set (.crumb-cell). */
+html.layout-short .phone-call.note-off > .note-line {
+  position: absolute;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The cell never paints past its held height (app.ts fitShort): a status that wouldn't fit isn't shown
+   in it at all (renderNoteLine), and nothing in it can reach the tiles under it. */
+.crumb-cell {
+  display: grid;
+  margin: 0 0 8px;
+  overflow: hidden;
+}
+.panel .crumb-cell > .crumbs,
+.crumb-cell > .crumb-status,
+.crumb-cell > .crumb-cand {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+.crumb-cell > .crumb-status,
+.crumb-cell > .crumb-cand {
+  visibility: hidden;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  color: var(--chalk-soft);
+}
+/* Every status the cell can show on this menu, never seen: they give the cell its height only while
+   the note line is hidden (app.ts fitShort holds it there), so no tile moves when one shows (PH10). */
+.crumb-cell > .crumb-cand {
+  display: none;
+}
+.phone-call.note-off .crumb-cell > .crumb-cand {
+  display: block;
+}
+/* Hidden by sight only: the breadcrumb stays a heading for screen readers while a status covers it. */
+.crumb-cell.status-on > .crumbs {
+  opacity: 0;
+}
+.crumb-cell.status-on > .crumb-status {
+  visibility: visible;
+}
+
+/* The Last play sheet in short mode (Chunk 3 rulings, R9): one sheet over the full usable width under
+   the bug's band, in short mode's order. The content scrolls on the left in the field column's width,
+   the rows sit on the right in the side column's place, pinned at the bottom, 16 px apart, no divider.
+   app.ts placeOverlays sets the column widths and the field column's left. */
+html.layout-short .panel.phone-sheet.short-split {
+  display: grid;
+  grid-template-columns: var(--split-content-w, 1fr) var(--split-rows-w, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 0 0 0 var(--split-left, 0px);
+  overflow: hidden;
+}
+html.layout-short .short-split > .split-content {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 0 calc(16px + var(--safe-bottom)) 16px;
+}
+html.layout-short .short-split > .split-content > * {
+  flex: none;
+}
+html.layout-short .short-split > .split-rows {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 16px calc(8px + var(--safe-bottom)) 0;
+}
+/* The content's section is no surface of its own: the overlay is the one surface (as .panel:not(.screen) > .sheet). */
+html.layout-short .panel.short-split:not(.screen) > .split-content > .sheet {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }

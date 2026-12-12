@@ -50,6 +50,12 @@ export interface Layout {
   readonly visibleYards: number;
   /** Mark diameter in px: 1.4 yards, never under 14 px. */
   readonly markPx: number;
+  /**
+   * Stacked mode only (phone layout spec, Decision 2): the play screen's part of the canvas, in canvas
+   * px from its top. The canvas also covers the calling board's window, and the play's camera puts the
+   * line of scrimmage in this part. Absent: the whole canvas (desktop).
+   */
+  readonly view?: { readonly top: number; readonly height: number };
 }
 
 export interface FieldStyle {
@@ -73,6 +79,66 @@ export function layoutFor(width: number, height: number, style: FieldStyle = { m
     visibleYards: s > 0 ? fieldHeight / s : 0,
     markPx: Math.max(style.markMinPx, style.markYards * s),
   };
+}
+
+// ---------------------------------------------------------------- layout modes (phone layout spec)
+
+/**
+ * docs/specs/m2-phone-layout.md, Decision 1: the layout is chosen by window size, never by device.
+ * Desktop is today's layout at MIN_WIDTH x MIN_HEIGHT and up, unchanged. Stacked (upright) and short
+ * (sideways) are the phone layouts; anything smaller is too small.
+ */
+export type LayoutMode = "desktop" | "stacked" | "short" | "tooSmall";
+
+/** The safe-area insets (`env(safe-area-inset-*)`), CSS px. */
+export interface Insets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** The phone field floor, px per yard (Decision 4, `PHONE_MIN_S`); the desktop floor stays 9.44. */
+export const PHONE_MIN_S = 5.75;
+/** Stacked mode's floor: at least 320 wide and 480 tall (Decision 1). */
+export const STACKED_MIN = { width: 320, height: 480 } as const;
+/** The fewest yards of field length a phone field may show (Decision 4, the 40-yard raise). */
+export const PHONE_MIN_YARDS = 40;
+/** Short mode's side column: clamp(320, 42% of the usable width, 420), 16 px from the field (Layout, Short). */
+export const SHORT_SIDE = { min: 320, share: 0.42, max: 420, gap: 16 } as const;
+
+/** Short mode's side column for a usable width (insets already taken off): clamp(320, 42%, 420). */
+export function shortSideWidth(width: number): number {
+  return Math.min(SHORT_SIDE.max, Math.max(SHORT_SIDE.min, SHORT_SIDE.share * width));
+}
+
+/**
+ * Short mode's field scale (Decision 4) for a usable window (insets already taken off):
+ * min(height / 50, (width - side column - 16) / 55.3). When the height term is under PHONE_MIN_S but
+ * the field is at least PHONE_MIN_YARDS at that floor (230 px), the scale is raised to
+ * min(PHONE_MIN_S, width term) and the field shows height / s yards, never under 40.
+ */
+export function shortScale(width: number, height: number): number {
+  const side = shortSideWidth(width);
+  const widthTerm = (width - side - SHORT_SIDE.gap) / COLUMN_YARDS;
+  const s = Math.min(height / VISIBLE_YARDS, widthTerm);
+  if (s < PHONE_MIN_S && height >= PHONE_MIN_S * PHONE_MIN_YARDS) return Math.min(PHONE_MIN_S, widthTerm);
+  return s;
+}
+
+/**
+ * The layout mode for a window (CSS px) less its safe-area insets (Decision 1, PH1): desktop iff at
+ * least MIN_WIDTH x MIN_HEIGHT; stacked iff not desktop, height at least width, and at least
+ * STACKED_MIN; short iff not desktop, height under width, and shortScale at least PHONE_MIN_S;
+ * else too small.
+ */
+export function layoutMode(width: number, height: number, insets: Insets = NO_INSETS): LayoutMode {
+  const w = width - insets.left - insets.right;
+  const h = height - insets.top - insets.bottom;
+  if (w >= MIN_WIDTH && h >= MIN_HEIGHT) return "desktop";
+  if (h >= w) return w >= STACKED_MIN.width && h >= STACKED_MIN.height ? "stacked" : "tooSmall";
+  return shortScale(w, h) >= PHONE_MIN_S ? "short" : "tooSmall";
 }
 
 /** The play rail (DESIGN.md Play screen): width clamp(300, 340 * text scale, 420), gap and stage padding. */

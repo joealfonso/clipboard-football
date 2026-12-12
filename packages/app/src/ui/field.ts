@@ -8,7 +8,7 @@ import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
 import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFade, RING_GAP, type MarkPx, type P, type PathPrim } from "./marks";
 import type { LabelContent } from "./screens";
-import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, type Banner, type Moment } from "./moments";
+import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, fitMomentWord, WORD_FIT, type Banner, type Moment } from "./moments";
 import { abbrev } from "./text";
 import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, matchupInk, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
 
@@ -117,10 +117,16 @@ export interface View {
    * everything else (s, ox, columnWidth, cameraY) is in the field's own portrait frame.
    */
   readonly turn?: 0 | 90 | -90;
+  /**
+   * The window the play shows in, in canvas px (stacked phone: the canvas also holds the board's
+   * window above it, so the play's own window is this part). Absent: the whole canvas.
+   */
+  readonly window?: { readonly top: number; readonly height: number };
 }
 
 export function viewOf(l: Layout, cameraY: number): View {
-  return { s: l.s, ox: l.column.left, width: l.field.width, columnWidth: l.column.width, height: l.field.height, cameraY, markPx: l.markPx };
+  const v = { s: l.s, ox: l.column.left, width: l.field.width, columnWidth: l.column.width, height: l.field.height, cameraY, markPx: l.markPx };
+  return l.view === undefined ? v : { ...v, window: l.view };
 }
 
 const X = (v: View, x: number): number => v.ox + (1 + x) * v.s;
@@ -1010,7 +1016,9 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   if (pose.right <= pose.left) return;
   // Never over the ball, the carrier or the tackler: their final spots, from the timeline.
   const people = tl.marks.filter((mk) => mk.playerId === tl.holder || mk.playerId === tl.tackler).map((mk) => Y(v, at(mk.keys, tl.total).y));
-  const box = bannerBox({ left: v.ox, width: v.columnWidth }, v.height, Y(v, at(tl.ball, tl.total).y), people, v.markPx / 2 + RING_GAP + 2);
+  // Placed in the play's own window (stacked phone: under the "This play" lines), not the whole canvas.
+  const win = v.window ?? { top: 0, height: v.height };
+  const box = bannerBox({ left: v.ox, width: v.columnWidth }, win.height, Y(v, at(tl.ball, tl.total).y), people, v.markPx / 2 + RING_GAP + 2, win.top);
   const fill = mf.ink?.fill ?? COLOR.surface;
   const text = mf.ink?.ring ?? COLOR.chalk;
   const dark = darkTier(fill);
@@ -1045,10 +1053,12 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   if ("letterSpacing" in g) g.letterSpacing = "0.02em";
   g.translate(x + w / 2, y + blockH / 2);
   g.scale(pose.wordScale, pose.wordScale);
-  // Long words ("TURNOVER ON DOWNS") shrink to fit the block, never under 48 px.
-  const fit = Math.min(1, (w - 32) / Math.max(1, g.measureText(banner.word).width));
-  if (fit < 1) g.font = `700 ${Math.max(48, Math.floor(wordPx * fit))}px ${FONT_DISPLAY}`;
-  g.fillText(banner.word, 0, 0);
+  // Long words ("TURNOVER ON DOWNS") shrink to fit the block, never under 48 px; in a phone's column
+  // never under 36 px, then onto two lines at the space nearest the middle (fitMomentWord, PH26).
+  const word = fitMomentWord(banner.word, w - 32, wordPx, v.columnWidth, (t) => g.measureText(t).width);
+  if (word.px !== wordPx) g.font = `700 ${word.px}px ${FONT_DISPLAY}`;
+  if (word.lines.length === 1) g.fillText(banner.word, 0, 0);
+  else word.lines.forEach((line, i) => g.fillText(line, 0, (i - (word.lines.length - 1) / 2) * word.px * WORD_FIT.lineHeight));
   if ("letterSpacing" in g) g.letterSpacing = "0px";
   g.restore();
   // The sub strip: color.bannerStrip, radius.md bottom corners, type.momentSub chalk, dropping in.

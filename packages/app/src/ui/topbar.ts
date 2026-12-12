@@ -18,10 +18,13 @@ export const TOP_BAR_FIT_STEPS = [
   "fit-9", // team names at 16 px times the bar scale (never cut or hidden)
 ] as const;
 
-/** Adds steps in order until `overflows()` is false or the steps run out; returns the steps applied. */
-export function fitBar(overflows: () => boolean, add: (step: string) => void): string[] {
+/**
+ * Adds steps in order until `overflows()` is false or the steps run out; returns the steps applied.
+ * `more`: steps after these (the phone bug's, ui/phone.ts PHONE_BAR_FIT_STEPS).
+ */
+export function fitBar(overflows: () => boolean, add: (step: string) => void, more: readonly string[] = []): string[] {
   const applied: string[] = [];
-  for (const step of TOP_BAR_FIT_STEPS) {
+  for (const step of [...TOP_BAR_FIT_STEPS, ...more]) {
     if (!overflows()) break;
     add(step);
     applied.push(step);

@@ -56,6 +56,9 @@ function topLevelRules(text: string): Rule[] {
       }
       out.push({ selectors: head.split(",").map((s) => s.trim().replace(/\s+/g, " ")), decls });
     }
+    // The phone layout spec (Decision 6, PH14) moved every :hover rule under (hover: hover), in
+    // place: those rules count as top level and meet the same checks.
+    else if (head.replace(/\s+/g, " ") === "@media (hover: hover)") out.push(...topLevelRules(text.slice(open + 1, j - 1)));
     i = j;
   }
   return out;

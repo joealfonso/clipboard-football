@@ -25,6 +25,7 @@ import {
   type LeagueTeam,
   type Session as EngineSession,
 } from "@clipboard-football/sim";
+import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, RatingRanks, Team } from "./types";
 
@@ -75,11 +76,13 @@ export interface Prepared {
   readonly kit: GameKit;
   readonly dataHash: string;
   readonly codeHash: string;
+  /** data/teams/codes.json by nickname: display only, in no hash (engine/data.ts). */
+  readonly teamCodes: TeamCodes;
   league(leagueSeed: number): readonly LeagueTeam[];
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, dataHash: string, codeHash: string): Prepared {
+export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}): Prepared {
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
   const league = (seed: number): readonly LeagueTeam[] => {
@@ -95,6 +98,7 @@ export function prepare(data: GameData, dataHash: string, codeHash: string): Pre
     kit: prepareGame(data, { standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }),
     dataHash,
     codeHash,
+    teamCodes,
     league,
     ranks(seed) {
       let r = ranks.get(seed);
@@ -131,7 +135,7 @@ function summary(teams: readonly LeagueTeam[], name: string, p: Prepared): TeamS
   const index = teams.findIndex((t) => t.name === name);
   const t = teams[index] as LeagueTeam;
   const nm = p.data.teamNames.teams.find((n) => `${n.place} ${n.nickname}` === t.name);
-  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, pool: t.pool };
+  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, ...codeOf(nm, p.teamCodes), pool: t.pool };
 }
 
 /** What a stored save is: older (another version, data or code), damaged (unreadable), or usable. */
@@ -334,3 +338,9 @@ export class Session {
 }
 
 export type { TeamPool };
+
+/** A team's three-letter code (phone layout spec, Decision 14), from data/teams/codes.json by nickname. */
+function codeOf(nm: { readonly nickname: string } | undefined, codes: TeamCodes): { readonly code?: string } {
+  const c = nm === undefined ? undefined : codes[nm.nickname];
+  return c === undefined ? {} : { code: c };
+}
