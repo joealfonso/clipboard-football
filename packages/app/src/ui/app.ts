@@ -1869,6 +1869,10 @@ export class App {
   private openRecap(): void {
     const room = this.fr.room;
     this.stopBeat();
+    if (room !== null) {
+      room.auto = "off";
+      room.autoSent = false;
+    }
     this.stack = [{ id: "title" }, { id: "draftRecap" }];
     this.highlight = 0;
     this.frSend({ op: "leagueSummaries" }, "recapSummaries");
@@ -3279,6 +3283,10 @@ export class App {
 
   /** The trade screen's replies. True when the reply rendered itself. */
   private onTradeReply(intent: FrIntent, res: FranchiseReply, id: number | undefined): boolean {
+    if (this.tradeAwaitReply) {
+      this.tradeAwaitReply = false;
+      this.tradeReplyReveal = true;
+    }
     const top = this.stack.find((o): o is Extract<Overlay, { id: "trade" }> => o.id === "trade");
     const t = top?.t ?? null;
     const s = this.fr.season;
@@ -3423,6 +3431,9 @@ export class App {
    * (DESIGN.md Legend). Only on a fresh screen or a cursor key (a move, Enter, Tab, U), never on a data reply.
    */
   private tradeRevealDue = false;
+  /** A cursor key was pressed on F10: the first trade reply after it reveals the line again. */
+  private tradeAwaitReply = false;
+  private tradeReplyReveal = false;
   private revealTradeLine(): void {
     if (this.top()?.id !== "trade" || !this.tradeRevealDue) return;
     // Data replies (a preview, an answer, a roster) redraw without it, so a page the player scrolled stays put.
@@ -6599,7 +6610,11 @@ export class App {
     // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
     if (this.top()?.id === "trade") {
       if (fresh) box.scrollTop = 0;
-      this.tradeRevealDue = fresh || this.revealPending;
+      // A cursor key reveals now and once more on the first reply after it (the preview adds the meter
+      // and the after lines above the rosters, pushing the line down); other replies leave the page alone.
+      this.tradeRevealDue = fresh || this.revealPending || this.tradeReplyReveal;
+      if (this.revealPending) this.tradeAwaitReply = true;
+      this.tradeReplyReveal = false;
       this.revealPending = false;
       this.revealedScreen = screen;
       return;

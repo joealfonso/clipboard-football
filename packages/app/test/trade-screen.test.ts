@@ -607,3 +607,33 @@ describe("revision 3: the partner's side of the meter is a word", () => {
     expect(T.spokenGap(0.01)).toBe("zero");
   });
 });
+
+describe("F10: the selected line is revealed on a cursor key and the first reply after it, not on other replies", () => {
+  it("Enter reveals now and again on its preview reply; a roster reply with no key pending leaves the page", () => {
+    store.clear();
+    const a = seasonApp();
+    toHub(a);
+    a.key("5");
+    a.key("Enter");
+    expect(a.top().id).toBe("trade");
+    const app = a.app as unknown as { tradeRevealDue: boolean; tradeAwaitReply: boolean; revealPending: boolean; frSend: (r: FranchiseRequest, i: string) => void };
+    const due: boolean[] = [];
+    const real = (a.app as unknown as { revealTradeLine: () => void }).revealTradeLine;
+    Object.assign(a.app, { render: () => { a.hh.call("revealHighlight"); due.push(app.tradeRevealDue); real.call(a.app); } });
+    a.hh.call("revealHighlight");
+    // A cursor key: Enter adds the highlighted player and asks for a preview.
+    due.length = 0;
+    a.key("Enter");
+    expect(a.reqs("evaluateTrade").length).toBeGreaterThan(0);
+    // The key's own render, then the preview reply's: both reveal.
+    expect(due.slice(0, 2)).toEqual([true, true]);
+    expect(app.tradeAwaitReply).toBe(false);
+    // A plain data reply with no key pending: no reveal.
+    due.length = 0;
+    const me = (a.fr()["stored"] as { team: { id: string } }).team.id;
+    app.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
+    a.pump();
+    expect(due.length).toBeGreaterThan(0);
+    expect(due.every((d) => !d)).toBe(true);
+  });
+});
