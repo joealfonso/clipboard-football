@@ -866,6 +866,39 @@ describe("revision 3: kickers and punters off All, their counts and lines", () =
     expect((a.hh.app as unknown as { root: { live: { textContent: string } } }).root.live.textContent).toMatch(/^Draft complete\. \d+ of your picks were auto-drafted\.$/);
   });
 
+  it("FR10: auto-draft confirmed while a pick is out that the worker refuses still starts, after the refusal's refresh", () => {
+    const a = roomApp();
+    startDraft(a);
+    const gone = a.room().view.picks[0];
+    if (gone === undefined) throw new Error("no pick");
+    // As if Enter had been pressed on a player an AI team took before the reply (alreadyDrafted).
+    a.room()["busy"] = "X";
+    (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "pick", playerId: gone.playerId }, "roomPick");
+    a.key("Escape", {}, true);
+    a.key("2", {}, true);
+    const runs = a.reqs("runDraft").length;
+    a.key("1", {}, true);
+    a.pump();
+    expect(a.top().id).toBe("draftRecap");
+    expect(a.reqs("runDraft").slice(runs)).toEqual([{ op: "runDraft", through: "end" }]);
+  });
+
+  it("FR10 with FR26: auto-draft confirmed while the resume's setAutoDraft off is out still starts", () => {
+    const a = roomApp();
+    startDraft(a);
+    (a as unknown as { fs: FranchiseSession }).fs.handle({ op: "setAutoDraft", on: true });
+    a.hh.call("openDraftRoom");
+    a.pumpOne();
+    expect(a.reqs("setAutoDraft").at(-1)).toEqual({ op: "setAutoDraft", on: false });
+    a.key("Escape", {}, true);
+    a.key("2", {}, true);
+    a.key("1", {}, true);
+    a.pump();
+    expect(a.top().id).toBe("draftRecap");
+    expect(a.reqs("setAutoDraft").at(-1)).toEqual({ op: "setAutoDraft", on: true });
+    expect(a.reqs("runDraft").at(-1)).toEqual({ op: "runDraft", through: "end" });
+  });
+
   it("FR26: resuming a save with autoDraft on turns it off and opens the board at the user's pick with its line", () => {
     const a = roomApp();
     startDraft(a);

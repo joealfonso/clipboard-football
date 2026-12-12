@@ -450,6 +450,8 @@ interface DraftRoom {
    */
   auto: "off" | "running";
   autoPicks?: number;
+  /** setAutoDraft { on: true } has gone out for this confirm (advance sends it once nothing else is out). */
+  autoSent?: boolean;
   /** Resumed with the save's autoDraft still on: turned off, and the board opens live with its line. */
   autoResumed?: boolean;
   /** The digest line written when the board went live. */
@@ -1528,7 +1530,7 @@ export class App {
         // Auto-draft confirmed while this pick was out: no save and no "You drafted" line of its own
         // (FR10: one save, after the run; the sheet's line holds). Auto-draft starts now.
         if (room.auto === "running") {
-          this.startAutoDraft();
+          this.advance();
           return false;
         }
         const mine = res.picks.find((e) => e.teamId === res.view.userTeam);
@@ -1562,7 +1564,7 @@ export class App {
         this.logDraftPicks(res.view, res.picks);
         // Auto-draft confirmed while this run was out: no beat and no save of its own; it starts now.
         if (room.auto === "running") {
-          this.startAutoDraft();
+          this.advance();
           return false;
         }
         this.saveRoom();
@@ -1740,8 +1742,12 @@ export class App {
     }
     room.deferred = false;
     if (v.done) return this.openRecap();
-    // Auto-draft drives itself (roomAuto, roomAutoRun): nothing else goes out meanwhile.
-    if (room.auto === "running") return;
+    // Auto-draft, confirmed: it starts here, once nothing is out, whatever the last reply was (a pick,
+    // a run, a refusal's refresh, the resume's setAutoDraft off); then roomAuto and roomAutoRun drive it.
+    if (room.auto === "running") {
+      if (room.autoSent !== true) this.startAutoDraft();
+      return;
+    }
     if (v.userOnClock) return this.goLive();
     if (v.picksUntilUser === null) {
       room.note = "Your roster is full.";
@@ -1755,6 +1761,7 @@ export class App {
     const room = this.fr.room;
     if (room === null) return;
     room.busy = "";
+    room.autoSent = true;
     this.frSend({ op: "setAutoDraft", on: true }, "roomAuto");
   }
 
@@ -2186,11 +2193,12 @@ export class App {
         this.stack = [{ id: "title" }, { id: "draft" }];
         this.stopBeat();
         room.auto = "running";
+        room.autoSent = false;
         room.autoPicks = room.view === null ? 0 : picksLeft(room.view);
         room.note = null;
         this.say(`Auto-drafting your ${room.autoPicks} ${room.autoPicks === 1 ? "pick" : "picks"}.`);
-        // A pick or run still out is answered first; its reply starts auto-draft (roomPick, roomRun).
-        if (room.busy === null) this.startAutoDraft();
+        // A request still out is answered first; advance() starts auto-draft once none is (FR10's one save).
+        this.advance();
         if (room.view !== null && !room.view.done) {
           const round = room.view.round;
           this.draftLog(room.view, (d) => (d.handOffRounds = [...(d.handOffRounds ?? []), round]));
@@ -3175,6 +3183,7 @@ export class App {
           this.requestPreview(t);
         }
         this.status = r.note ?? "";
+        this.revealPending = true;
         this.render();
         return true;
       }
@@ -3185,6 +3194,7 @@ export class App {
         return true;
       case "tradeUnit":
         t.unit[t.side] = (t.unit[t.side] + 1) % TRADE_UNITS.length;
+        this.revealPending = true;
         t.sel[t.side] = 0;
         t.scroll[t.side] = 0;
         this.render();
@@ -3410,10 +3420,13 @@ export class App {
   /**
    * F10's cursor, the focused roster's selected line, after the rosters' own scroll (placeTradeScroll):
    * the page scrolls by the least amount, at once, until the line sits fully clear of the sticky legend
-   * (DESIGN.md Legend). On every build, so a line moved down by the meter or the answer comes back too.
+   * (DESIGN.md Legend). Only on a fresh screen or a cursor key (a move, Enter, Tab, U), never on a data reply.
    */
+  private tradeRevealDue = false;
   private revealTradeLine(): void {
-    if (this.top()?.id !== "trade") return;
+    if (this.top()?.id !== "trade" || !this.tradeRevealDue) return;
+    // Data replies (a preview, an answer, a roster) redraw without it, so a page the player scrolled stays put.
+    this.tradeRevealDue = false;
     const box = this.container();
     const line = box.querySelector<HTMLElement>(".trade-table .sel");
     if (line === null || line.offsetHeight === 0) return;
@@ -6583,9 +6596,10 @@ export class App {
     box.style.setProperty("--legend-clear", `${clear}px`);
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
-    // F10 is placed after its rosters' own scroll (revealTradeLine), on every build.
+    // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
     if (this.top()?.id === "trade") {
       if (fresh) box.scrollTop = 0;
+      this.tradeRevealDue = fresh || this.revealPending;
       this.revealPending = false;
       this.revealedScreen = screen;
       return;
