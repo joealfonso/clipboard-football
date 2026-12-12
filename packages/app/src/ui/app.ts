@@ -1525,6 +1525,12 @@ export class App {
         room.busy = null;
         this.setRoomView(res.view, false);
         this.logDraftPicks(res.view, res.picks);
+        // Auto-draft confirmed while this pick was out: no save and no "You drafted" line of its own
+        // (FR10: one save, after the run; the sheet's line holds). Auto-draft starts now.
+        if (room.auto === "running") {
+          this.startAutoDraft();
+          return false;
+        }
         const mine = res.picks.find((e) => e.teamId === res.view.userTeam);
         if (mine !== undefined) {
           room.note = draftedLine(mine);
@@ -1539,6 +1545,7 @@ export class App {
         room.targetOut = false;
         this.setRoomView(res.view, true);
         room.cache = null;
+        if (room.auto === "running") return false;
         this.saveRoom();
         // The preview may now name a target (Decision 5): ask again.
         if (res.view.userOnClock && room.beat === null) this.askPreview();
@@ -1553,9 +1560,12 @@ export class App {
         room.busy = null;
         this.setRoomView(res.view, false);
         this.logDraftPicks(res.view, res.picks);
+        // Auto-draft confirmed while this run was out: no beat and no save of its own; it starts now.
+        if (room.auto === "running") {
+          this.startAutoDraft();
+          return false;
+        }
         this.saveRoom();
-        // Auto-draft confirmed while this run was out: no beat, its own run follows (roomAuto).
-        if (room.auto === "running") return false;
         this.startBeat(res.picks, () => this.advance());
         return false;
       case "roomAutoRun":
@@ -1738,6 +1748,14 @@ export class App {
       return this.runRoom({ op: "runDraft", through: "end" });
     }
     this.runRoom({ op: "runDraft", through: "nextUserPick" });
+  }
+
+  /** Auto-draft, confirmed, with no request out: auto-draft on, then (roomAuto) its one run to the end. */
+  private startAutoDraft(): void {
+    const room = this.fr.room;
+    if (room === null) return;
+    room.busy = "";
+    this.frSend({ op: "setAutoDraft", on: true }, "roomAuto");
   }
 
   /** A screen is open over the draft room. */
@@ -2171,11 +2189,12 @@ export class App {
         room.autoPicks = room.view === null ? 0 : picksLeft(room.view);
         room.note = null;
         this.say(`Auto-drafting your ${room.autoPicks} ${room.autoPicks === 1 ? "pick" : "picks"}.`);
+        // A pick or run still out is answered first; its reply starts auto-draft (roomPick, roomRun).
+        if (room.busy === null) this.startAutoDraft();
         if (room.view !== null && !room.view.done) {
           const round = room.view.round;
           this.draftLog(room.view, (d) => (d.handOffRounds = [...(d.handOffRounds ?? []), round]));
         }
-        this.frSend({ op: "setAutoDraft", on: true }, "roomAuto");
         this.render();
         return true;
       case "draftLog":
@@ -3386,6 +3405,26 @@ export class App {
       if (line.offsetTop < list.scrollTop) list.scrollTop = line.offsetTop;
       else if (line.offsetTop + line.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = line.offsetTop + line.offsetHeight - list.clientHeight;
     }
+  }
+
+  /**
+   * F10's cursor, the focused roster's selected line, after the rosters' own scroll (placeTradeScroll):
+   * the page scrolls by the least amount, at once, until the line sits fully clear of the sticky legend
+   * (DESIGN.md Legend). On every build, so a line moved down by the meter or the answer comes back too.
+   */
+  private revealTradeLine(): void {
+    if (this.top()?.id !== "trade") return;
+    const box = this.container();
+    const line = box.querySelector<HTMLElement>(".trade-table .sel");
+    if (line === null || line.offsetHeight === 0) return;
+    const foot = [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null) ?? null;
+    const port = box.getBoundingClientRect().top + box.clientTop;
+    const r = line.getBoundingClientRect();
+    // Where the legend starts in the viewport when sticky (its own top), else the scroller's bottom.
+    const sticky = foot !== null && window.getComputedStyle(foot).position === "sticky";
+    const bottom = sticky ? Math.min(port + box.clientHeight - foot.getBoundingClientRect().height, port + box.clientHeight) : port + box.clientHeight;
+    const d = r.top < port ? r.top - port : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - port) : 0;
+    if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
 
   /** One roster or both at once: under TRADE_LAYOUT.oneRosterUnder px of frame, or at 150% text and up, one (F10 Responsive). */
@@ -5202,6 +5241,7 @@ export class App {
     this.drawMenuArt();
     this.placeRoomScroll();
     this.placeTradeScroll();
+    this.revealTradeLine();
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     drawBracketLinks(menu);
@@ -5716,7 +5756,8 @@ export class App {
       // A3: one line; on a narrow board the gap between tabs goes to 0 first.
       if (lay.board < DASHBOARD.tabsTightUnder * (this.settings.textSize / 100)) strip.classList.add("tight");
       // The sort line (2026-12-12): on All it says where kickers and punters are; the count is this tab's rows.
-      const sorted = h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}`, b.tab === "All" ? h("span", { class: "soft" }, ` ${ALL_TAB_NOTE}`) : null);
+      // "Sorted by Overall." ends as a sentence on every tab, so the note on All reads as its own (A-D gate).
+      const sorted = h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}.`, b.tab === "All" ? h("span", { class: "soft" }, ` ${ALL_TAB_NOTE}`) : null);
       const head = h("div", { class: "board-head" }, sorted, h("span", { class: "small" }, `${count(tabCount(v, b.tab))} available`));
       // One column: the sort line shares the tab strip's line, so the board keeps a row.
       if (lay.columns === 1) sheet.append(h("div", { class: "board-head one-line" }, strip, head));
@@ -6200,8 +6241,8 @@ export class App {
     // The preview keeps the status line at every size (spec Model output: shown before you commit).
     // A kicker or punter the tab doesn't list: where to find him (2026-12-12, FR25).
     if (room.preview === undefined) return "";
-    const b = this.roomBoard();
-    const hint = previewTabHint(room.preview, b.tab, b.rows);
+    // From the tab and the targets alone: no board re-sort on each arrow (the fast path, b809ef6).
+    const hint = previewTabHint(room.preview, DRAFT_TABS[room.tab] ?? "All", v.user.targetsAvailable);
     return hint === "" ? autoPickLine(room.preview) : `${autoPickLine(room.preview)} ${hint}`;
   }
 
@@ -6542,6 +6583,13 @@ export class App {
     box.style.setProperty("--legend-clear", `${clear}px`);
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
+    // F10 is placed after its rosters' own scroll (revealTradeLine), on every build.
+    if (this.top()?.id === "trade") {
+      if (fresh) box.scrollTop = 0;
+      this.revealPending = false;
+      this.revealedScreen = screen;
+      return;
+    }
     if (!this.revealPending && !fresh) return;
     this.revealPending = false;
     this.revealedScreen = screen;
@@ -6550,17 +6598,6 @@ export class App {
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
-    // F10: the trade screen's cursor is the focused roster's selected line (the rosters scroll inside the sheet too, placeTradeScroll).
-    if (shown?.id === "trade") {
-      if (fresh) box.scrollTop = 0;
-      const line = box.querySelector<HTMLElement>(".trade-table .sel");
-      if (line === null || line.offsetHeight === 0) return;
-      const r = line.getBoundingClientRect();
-      const port = box.getBoundingClientRect().top + box.clientTop;
-      const d = r.top < port ? r.top - port : r.bottom > port + box.clientHeight - clear ? Math.min(r.bottom - (port + box.clientHeight - clear), r.top - port) : 0;
-      if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
-      return;
-    }
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     const el = roster !== null ? (box.querySelector<HTMLElement>(".roster .sel") ?? box.querySelector<HTMLElement>(".bracket .sel")) : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;

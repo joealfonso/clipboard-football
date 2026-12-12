@@ -3346,6 +3346,9 @@ hr.hairline {
 .menu-frame:not(.draft-room) .key-legend {
   position: sticky;
   bottom: 0;
+  /* Above the rows passing under it, the scrolled roster sheet's included (its own layer): the backing
+     covers the key row too (art-director, revision 3 gate). */
+  z-index: 1;
   margin-top: 12px;
   padding: 10px 0;
   background: color-mix(in srgb, var(--bg) 85%, transparent);

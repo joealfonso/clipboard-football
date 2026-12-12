@@ -844,8 +844,26 @@ describe("revision 3: kickers and punters off All, their counts and lines", () =
     expect(D.onlySpecialistsLine(pos(true, true), "All", [{ legal: true }])).toBeNull();
     expect(D.onlySpecialistsLine(pos(true, true), "QB", off)).toBeNull();
     const k = opening.available.find((p) => p.position === "K") as AvailablePlayer;
-    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "All", D.boardRows(opening, "All", "overall"))).toBe("He's on the K tab.");
-    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "K", D.boardRows(opening, "K", "overall"))).toBe("");
+    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "All", [])).toBe("He's on the K tab.");
+    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "K", [])).toBe("");
+    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "Targets", [k.id])).toBe("");
+    expect(D.previewTabHint({ playerId: k.id, position: "K" }, "Targets", [])).toBe("He's on the K tab.");
+  });
+
+  it("FR10: auto-draft confirmed while a hand pick is out waits for it: one save, after the run, and no 'You drafted' line", () => {
+    const a = roomApp();
+    startDraft(a);
+    a.key("Enter", {}, true);
+    a.key("Escape", {}, true);
+    a.key("2", {}, true);
+    const saves = a.reqs("save").length;
+    a.key("1", {}, true);
+    expect(a.reqs("setAutoDraft")).toHaveLength(0);
+    a.pump();
+    expect(a.top().id).toBe("draftRecap");
+    expect(a.reqs("save").length).toBe(saves + 1);
+    expect(a.reqs("runDraft").at(-1)).toEqual({ op: "runDraft", through: "end" });
+    expect((a.hh.app as unknown as { root: { live: { textContent: string } } }).root.live.textContent).toMatch(/^Draft complete\. \d+ of your picks were auto-drafted\.$/);
   });
 
   it("FR26: resuming a save with autoDraft on turns it off and opens the board at the user's pick with its line", () => {

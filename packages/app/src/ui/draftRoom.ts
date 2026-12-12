@@ -184,10 +184,15 @@ export function onlySpecialistsLine(view: Pick<DraftView, "user">, tab: string, 
   return null;
 }
 
-/** "He's on the K tab." when the preview names a kicker or punter the current tab doesn't list; else "". */
-export function previewTabHint(p: Pick<AutoPickPreview, "playerId" | "position"> | null | undefined, tab: string, rows: readonly Pick<AvailablePlayer, "id">[]): string {
+/**
+ * "He's on the K tab." when the preview names a kicker or punter the current tab doesn't list; else
+ * "". From the tab rule alone (boardRows): his own tab lists him, Targets lists him when he is a
+ * target (`targetsAvailable`), All and the other positions never do.
+ */
+export function previewTabHint(p: Pick<AutoPickPreview, "playerId" | "position"> | null | undefined, tab: string, targetsAvailable: readonly string[]): string {
   if (p === null || p === undefined || !OFF_ALL.includes(p.position) || tab === p.position) return "";
-  return rows.some((r) => r.id === p.playerId) ? "" : `He's on the ${p.position} tab.`;
+  if (tab === "Targets" && targetsAvailable.includes(p.playerId)) return "";
+  return `He's on the ${p.position} tab.`;
 }
 
 /** The Use column in words ("Starter", "Depth", "Extra"), or the short reason a pick is off (C8). */

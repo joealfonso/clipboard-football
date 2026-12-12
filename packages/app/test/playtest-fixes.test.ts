@@ -119,9 +119,11 @@ describe("announcements belong to their screen; F11's one-game wording", () => {
     a.key("1");
     expect(a.top().id).toBe("draftRecap");
     // Revision 3: after auto-draft the announcement carries the recap's line.
-    expect(a.live.textContent).toMatch(/^Draft complete\. \d+ of your picks were auto-drafted\.$/);
+    // Revision 3: after auto-draft the announcement carries the recap's line (startDraft made no pick by hand: all 53).
+    const done = "Draft complete. 53 of your picks were auto-drafted.";
+    expect(a.live.textContent).toBe(done);
     a.hh.call("clearStaleLive");
-    expect(a.live.textContent).toMatch(/^Draft complete\./);
+    expect(a.live.textContent).toBe(done);
     a.key("1");
     expect(a.top().id).toBe("hub");
     a.hh.call("clearStaleLive");
