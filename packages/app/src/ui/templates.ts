@@ -242,6 +242,12 @@ export interface Motion {
     readonly brakeYards: number;
     readonly fan: { readonly minYards: number; readonly maxYards: number; readonly widenYards: number };
     readonly apartYards: number;
+    /**
+     * Ruling 5 (Joseph, 2026-12-12): after the read a defender in open-field pursuit sidesteps off a teammate,
+     * keeping apartYards (plus the idle sway's room), by at most capYards off his own track, moving the
+     * sidestep at no more than paceShare x his own top.
+     */
+    readonly separation: { readonly capYards: number; readonly paceShare: number };
     readonly giveUp: { readonly gapYards: number; readonly afterMs: number; readonly easeMs: number; readonly jogShare: number };
     readonly escort: { readonly sideYards: number };
   };
@@ -673,6 +679,8 @@ export function parseMotion(v: unknown): Motion {
   const gu = pblock("giveUp", ["gapYards", "afterMs", "easeMs", "jogShare"]);
   if ((gu["jogShare"] as number) <= 0 || (gu["jogShare"] as number) > 1) bad("pursuit.giveUp.jogShare must be a pace in (0, 1]");
   pblock("escort", ["sideYards"]);
+  const sep = pblock("separation", ["capYards", "paceShare"]);
+  if ((sep["paceShare"] as number) <= 0 || (sep["paceShare"] as number) > 1) bad("pursuit.separation.paceShare must be a share in (0, 1]");
   if (!isNum(pu["apartYards"]) || (pu["apartYards"] as number) < 0) bad("pursuit.apartYards must be a number, not negative");
   for (const [k, b] of [["spread.topShare", spread["topShare"]], ["spread.accelShare", spread["accelShare"]], ["wobble.share", wobble["share"]]] as const) if ((b as number) > 0.2) bad(`natural.${k} must be a share in [0, 0.2]`);
   for (const [k, b] of [["wobble", wobble], ["line", line], ["idle", idle]] as const) if ((b["periodMinMs"] as number) > (b["periodMaxMs"] as number)) bad(`natural.${k}.periodMinMs is above periodMaxMs`);

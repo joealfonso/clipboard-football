@@ -28,7 +28,9 @@ New keys, designed starting values, tuned in the audit, none fitted. Balance sta
 |---|---|---|
 | `pursuit.fan.minYards`, `maxYards` | 1.0, 4.0 | Each pursuer's own offset off the carrier's track, stratified within side and position by id hash (as NM4), sign alternating by rank |
 | `pursuit.fan.widenYards` | 3 | A man far behind steers for his lane this far ahead of where he is (or as far as he is off it, if more). Engineer, 2026-12-12: the offset is whole at any distance, capped at how far he stood outside the ring when the chase began, since a lane that grew from 0 at the ring left pursuers stacked behind the carrier |
-| `pursuit.apartYards` | 0.8 | An escort keeps this far (plus `natural.idle.swayYards`) off the carrier's own track behind him. Engineer, 2026-12-12: no longer a separation between marks, since PR-C3 forbids one mark's keys from moving another's |
+| `pursuit.apartYards` | 0.8 | An escort keeps this far (plus `natural.idle.swayYards`) off the carrier's own track behind him, and a defender in open-field pursuit sidesteps to keep this far (plus the sway) off a teammate (ruling 5) |
+| `pursuit.separation.capYards` | 1.0 | Ruling 5 (Joseph, 2026-12-12): after the read a defender in open-field pursuit sidesteps off a teammate by at most this much off his own track, across the carrier's track and away from it. Engineer, 2026-12-12 |
+| `pursuit.separation.paceShare` | 0.35 | The sidestep moves at most this share of his own top (eased at `natural.lateralAccel`). Engineer, 2026-12-12 |
 | `pursuit.giveUp.gapYards` | 6 | A pursuer this far behind and not gaining begins to give up |
 | `pursuit.giveUp.afterMs` | 1200 | Not gaining for this long |
 | `pursuit.giveUp.easeMs` | 1500 | Time over which he eases to the jog |

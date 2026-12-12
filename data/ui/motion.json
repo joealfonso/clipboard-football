@@ -22,6 +22,7 @@
     "leadMs": 400, "turnDegPerS": 180, "ringYards": 2.5, "corridorHalfYards": 2, "corridorMs": 1000, "brakeYards": 1.5,
     "fan": { "minYards": 1.0, "maxYards": 4.0, "widenYards": 3 },
     "apartYards": 0.8,
+    "separation": { "capYards": 1.0, "paceShare": 0.35 },
     "giveUp": { "gapYards": 6, "afterMs": 1200, "easeMs": 1500, "jogShare": 0.45 },
     "escort": { "sideYards": 3.0 }
   },
