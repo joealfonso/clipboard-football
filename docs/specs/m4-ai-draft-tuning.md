@@ -1,6 +1,6 @@
 # M4: AI draft tuning (a careful human lands in the top 8, not 1st)
 
-Status: revision 2, 2026-12-12, after milestone 2's results. Branch `m4/ai-draft-tuning`, off `m2/playable` at 8e7b66d. Milestone 1 is committed (51c0374). Milestone 2's data is in the tree but not committed, and it misses its targets. This spec extends docs/specs/m4-franchise-core.md (the core spec). Where this spec says nothing, the core spec holds.
+Status: revision 2, 2026-12-12, after milestone 2's results; milestone 3 done 2026-12-12 and its gate (T1 to T12) passes. Branch `m4/ai-draft-tuning`, off `m2/playable` at 8e7b66d. Milestone 1 is committed (51c0374), milestone 2's data (8286983) and milestone 3 after it. Readings and runs: docs/DECISIONS.md, "AI draft tuning, milestone 3: sharp teams". This spec extends docs/specs/m4-franchise-core.md (the core spec). Where this spec says nothing, the core spec holds.
 
 ## Goal
 
@@ -78,7 +78,9 @@ If B13's league-wide 10% can't hold with sharp teams drafting starters first, th
 
 Its data (QB2 20, halved tilts, re-tuned pool.json) is the base for milestone 3. Commit it only together with milestone 3, or with Joseph's OK as an interim step: it fails T1, T2, B18 (report seeds) and the B5 fixture.
 
-### 3. Sharp teams (needs Joseph's go-ahead for the format change)
+### 3. Sharp teams: done, passes its gate
+
+Joseph's go-ahead for the format change: docs/DECISIONS.md, "Settled 2026-12-12: AI draft tuning path after milestone 2". Shipped as `sharp` (weight 4, errorSd 0 to 1.5, starter slots 10, depth 3, 2, 1, QB 10, 8, 2), the global depth values past min times 1.25. Need-first mean rank 3.89 on seeds 1 to 200. B13 held league-wide (11.66%), so its non-sharp fallback was not used. The B5 fixture did not need to move: seed 22 passes on the milestone 3 data.
 
 - **Shape.** `DraftStyle` (packages/shared/src/franchise.ts:98) and the style schema (packages/shared/src/franchise-schema.ts:110) gain two optional fields:
   - `evaluation: { errorSdMin, errorSdMax }`, with the same cap of 8 and min not above max.
@@ -148,7 +150,7 @@ The playtester measures these with:
 
 ## Open questions
 
-1. Open: is "top 8" about rank by team average, or about winning? Need-first takes its QB late, and games likely weigh a QB more. Default: rank stays the gate, and H1's win percentage is reported (T11). Joseph decides after seeing it.
-2. Open: is it acceptable that about a quarter of AI teams draft like a careful human ("sharp GMs"), visible as near-perfect drafters? It is the only path found to "top 8" that keeps the board exact.
-3. Open: should auto-draft stay an exact reader (`autoPick.errorSd` 0)? Default: yes. T2 keeps it at or below hand drafting.
-4. Open: if (b+) misses T1, which comes next: (d) a value-weighted measure, (c) fog, or accepting a band like mean rank 2 to 4?
+1. Settled (Joseph, 2026-12-12): rank by team average is the gate; win percentage is reported (T11). Was: is "top 8" about rank by team average, or about winning? Need-first takes its QB late, and games likely weigh a QB more. Default: rank stays the gate, and H1's win percentage is reported (T11). Joseph decides after seeing it.
+2. Settled (Joseph, 2026-12-12): yes. Was: is it acceptable that about a quarter of AI teams draft like a careful human ("sharp GMs"), visible as near-perfect drafters? It is the only path found to "top 8" that keeps the board exact.
+3. Settled (Joseph, 2026-12-12): yes, exact. Was: should auto-draft stay an exact reader (`autoPick.errorSd` 0)? Default: yes. T2 keeps it at or below hand drafting.
+4. Settled (Joseph, 2026-12-12): mean rank 2 to 4 is the acceptable fallback; not needed, (b+) passes T1. Was: if (b+) misses T1, which comes next: (d) a value-weighted measure, (c) fog, or accepting a band like mean rank 2 to 4?
