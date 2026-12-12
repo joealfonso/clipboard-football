@@ -3185,6 +3185,8 @@ export class App {
           t.offer = r.offer;
           t.answer = null;
           this.requestPreview(t);
+          // Enter sent a request: its reply reveals the line once more (the meter and after lines land above it).
+          this.tradeAwaitReply = true;
         }
         this.status = r.note ?? "";
         this.revealPending = true;
@@ -3431,7 +3433,7 @@ export class App {
    * (DESIGN.md Legend). Only on a fresh screen or a cursor key (a move, Enter, Tab, U), never on a data reply.
    */
   private tradeRevealDue = false;
-  /** A cursor key was pressed on F10: the first trade reply after it reveals the line again. */
+  /** A cursor key on F10 sent a request (Enter's preview): the first trade reply after it reveals the line again. */
   private tradeAwaitReply = false;
   private tradeReplyReveal = false;
   private revealTradeLine(): void {
@@ -6613,12 +6615,14 @@ export class App {
       // A cursor key reveals now and once more on the first reply after it (the preview adds the meter
       // and the after lines above the rosters, pushing the line down); other replies leave the page alone.
       this.tradeRevealDue = fresh || this.revealPending || this.tradeReplyReveal;
-      if (this.revealPending) this.tradeAwaitReply = true;
       this.tradeReplyReveal = false;
       this.revealPending = false;
       this.revealedScreen = screen;
       return;
     }
+    // Off F10, no reveal waits on a trade reply.
+    this.tradeAwaitReply = false;
+    this.tradeReplyReveal = false;
     if (!this.revealPending && !fresh) return;
     this.revealPending = false;
     this.revealedScreen = screen;

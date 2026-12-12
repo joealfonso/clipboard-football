@@ -628,6 +628,22 @@ describe("F10: the selected line is revealed on a cursor key and the first reply
     // The key's own render, then the preview reply's: both reveal.
     expect(due.slice(0, 2)).toEqual([true, true]);
     expect(app.tradeAwaitReply).toBe(false);
+    // Down sends nothing: it reveals now but leaves nothing waiting, so a later answer to a clicked
+    // Propose (no cursor key) doesn't pull the page back after a wheel scroll.
+    a.key("ArrowRight");
+    a.key("Enter");
+    expect(app.tradeAwaitReply).toBe(false);
+    due.length = 0;
+    a.key("ArrowDown");
+    expect(due).toEqual([true]);
+    expect(app.tradeAwaitReply).toBe(false);
+    due.length = 0;
+    const proposals = a.reqs("proposeTrade").length;
+    a.hh.call("pick", "Space");
+    a.pump();
+    expect(a.reqs("proposeTrade").length).toBe(proposals + 1);
+    expect(due.length).toBeGreaterThan(0);
+    expect(due.every((d) => !d)).toBe(true);
     // A plain data reply with no key pending: no reveal.
     due.length = 0;
     const me = (a.fr()["stored"] as { team: { id: string } }).team.id;
