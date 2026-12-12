@@ -2221,7 +2221,95 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     });
     return join(...runs);
   };
-  for (const [id, legs] of plan.legs) factKeys.set(id, factRuns(id, legs));
+  /**
+   * F2, long straight lines (docs/specs/m2-motion-playtest-fixes.md; natural.weave, designed): a carrier's own
+   * keys in each of his holds (a ballCarrier, a receiver after the catch, a punt returner, an interceptor, a
+   * fumble recoverer; not the passer's hold before his throw), once he has run weave.minRunYards since his
+   * last designed break (or his first key) and is holding the ball, weave on x until endMs before the hold
+   * ends, so the catch, the dead spot and every hold's ends stay exact. The weave is a train of swings, one to
+   * a side and back, then the other (each 1 - cos, so it starts and ends on his own track with no sideways
+   * speed, and nothing jumps): two to a period from his id hash, as many as fit, each as long as the span
+   * shares out; the first side and the amplitude from his id hash too. A swing's amplitude grows from nothing
+   * over rampMs from the start and falls to nothing over rampMs to the end (taken at the swing's middle). Not
+   * on a kickoff or an onside kick (a return's cut is KR6's, and one with no return keeps its drawing, KR8), a
+   * kneel or a spike, or an out-of-bounds play (the sideline path owns it). On a drawing the extension stretched, it is out by the old whistle, so nothing up to F depends
+   * on the stretch (TM-C20). Its amplitude is scaled down (by quarters, to none) where it would turn him
+   * harder than natural.lateralAccel or run him faster than N1's share of his top less his wobble's (or than
+   * he ran, if faster).
+   */
+  const weaveOn = mdOn("F2") && live > 0 && kind !== "kickoff" && kind !== "onsideKick" && plan.fixed === null && !ob;
+  const weaveFact = (id: string, keys: Key[]): Key[] => {
+    if (!weaveOn || keys.length < 2 || id === parts.passer) return keys;
+    const W = NAT.weave;
+    const spans: [number, number][] = [];
+    for (const sg of plan.ball) {
+      if (sg.kind !== "hold" || sg.id !== id) continue;
+      const a = T(sg.t0);
+      const b = Math.min(liveEnd, Math.max(a + 1, T(sg.t1)));
+      const last = spans[spans.length - 1];
+      if (last !== undefined && Math.abs(last[1] - a) < 1e-6) last[1] = b;
+      else spans.push([a, b]);
+    }
+    if (spans.length === 0) return keys;
+    const A0 = W.amplitudeYards[0] + (W.amplitudeYards[1] - W.amplitudeYards[0]) * hashUnit(id, "weave:amp");
+    const P = periodOf(id, "weave", W.periodMinMs, W.periodMaxMs).period;
+    const side0 = hashUnit(id, "weave:side") < 0.5 ? -1 : 1;
+    const cap = ((TOP_SHARE - NAT.wobble.share) * topOf(id)) / k;
+    let out = keys;
+    for (const [a, b0] of spans) {
+      const b = extended && windAt !== null ? Math.min(b0, windAt) : b0;
+      // Where, holding the ball, he has run minRunYards since his last designed break.
+      let run = 0;
+      let ts = Infinity;
+      for (let i = 1; i < out.length; i++) {
+        const q = out[i] as Key;
+        const p = out[i - 1] as Key;
+        if (q.t >= b) break;
+        if (q.arc === true) run = 0;
+        else run += dist(p, q);
+        if (run >= W.minRunYards && q.t >= a - 1e-9) {
+          ts = q.t;
+          break;
+        }
+      }
+      const te = b - W.endMs;
+      if (!(ts < te - step)) continue;
+      const n = Math.max(1, Math.round((te - ts) / (P / 2)));
+      const L = (te - ts) / n;
+      const f = (t: number, A: number): number => {
+        if (t <= ts || t >= te) return 0;
+        const j = Math.min(n - 1, Math.floor((t - ts) / L));
+        const mid = ts + (j + 0.5) * L;
+        const amp = A * Math.min(1, (mid - ts) / Math.max(1, W.rampMs), (te - mid) / Math.max(1, W.rampMs));
+        return (j % 2 === 0 ? side0 : -side0) * amp * 0.5 * (1 - Math.cos((2 * Math.PI * (t - ts - j * L)) / L));
+      };
+      const span = out.filter((q) => q.t > ts - step - 1e-9 && q.t < te + step + 1e-9);
+      const fits = (A: number): boolean => {
+        for (let t = ts + step; t < te; t += step) if ((Math.abs(f(t + step, A) - 2 * f(t, A) + f(t - step, A)) / (step * step)) * 1e6 > NAT.lateralAccel) return false;
+        for (let i = 1; i < span.length; i++) {
+          const p = span[i - 1] as Key;
+          const q = span[i] as Key;
+          const dtk = (q.t - p.t) / 1000;
+          if (dtk <= 0) continue;
+          const now = Math.hypot(q.x + f(q.t, A) - p.x - f(p.t, A), q.y - p.y) / dtk;
+          if (now > Math.max(dist(p, q) / dtk, cap) + 1e-9) return false;
+        }
+        return true;
+      };
+      let A = A0;
+      for (let tries = 0; tries < 8 && !fits(A); tries++) A *= 0.75;
+      if (!fits(A)) continue;
+      const lo = M.sidelineMarginYards;
+      const hi = FIELD_WIDTH - M.sidelineMarginYards;
+      out = out.map((q) => {
+        if (q.t <= ts || q.t >= te) return q;
+        const x = q.x + f(q.t, A);
+        return { ...q, x: Math.max(Math.min(q.x, lo), Math.min(Math.max(q.x, hi), x)) };
+      });
+    }
+    return out;
+  };
+  for (const [id, legs] of plan.legs) factKeys.set(id, weaveFact(id, factRuns(id, legs)));
   // A plant throw leaves from where the QB is drawn at the throw (his keys on the screen clock), not
   // from his raw-clock plan, so the ball never jumps at the release (QD2, code review 2026-11-16).
   const pl = plant as { throwT: number; from: Pt; gapEnd: number } | null;
@@ -2666,7 +2754,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     if (sl !== undefined && routeFor(sl)?.finish !== "stalk") {
       const curve = toCatch(tg.id, T(tg.throwT), T(tg.catchT), tg.at, () => undefined);
       curveOf.set(tg.id, curve);
-      const after = factRuns(tg.id, plan.legs.get(tg.id) ?? [], speedAt(curve, T(tg.catchT)));
+      const after = weaveFact(tg.id, factRuns(tg.id, plan.legs.get(tg.id) ?? [], speedAt(curve, T(tg.catchT))));
       factKeys.set(tg.id, after);
       const holds = holdsOf.get(tg.id) ?? [];
       for (let i = 0; i < ball.length; i++) {
