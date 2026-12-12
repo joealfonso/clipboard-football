@@ -502,6 +502,9 @@ export function pursue(o: PursueOpts): Key[] {
         // Only ever slower than he would run: his pace eases down to the jog, and the brake and his facing still slow him.
         target = gap >= o.brakeYards ? Math.min(target, jog) : target;
       }
+      // PF-C15: off the pile (outside the ring and the brake), an open-field pursuer or escort never drops below his
+      // jog, whether he gave up or is turning back to the ball: he jogs through the turn rather than walking it.
+      if (role !== 0 && !easing && gap >= o.brakeYards) target = Math.max(target, Math.min(o.topSpeed, gu.jog));
     }
     speed = speed < target ? Math.min(target, speed + accel) : Math.max(target, speed - 2 * accel);
     x += Math.cos(heading) * speed * step;

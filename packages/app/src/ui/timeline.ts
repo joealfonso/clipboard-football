@@ -457,6 +457,9 @@ const LATERAL_BALL_YPS = 2;
  */
 const PICK_WAIT_S = 1.6;
 
+/** F1's separation (ruling 5) is held this share inside pursuit.separation.capYards. A display shape constant. */
+const SEP_MARGIN = 0.02;
+
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 /** The distance from p to the segment a-b. */
 const segDist = (p: Pt, a: Pt, b: Pt): number => {
@@ -3450,7 +3453,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       return best;
     };
     const N = 20;
-    const cap = SP.capYards;
+    // Held SEP_MARGIN inside capYards: natural motion is drawn over the sidestep (the wobble's time warp reads his
+    // speed), so on screen it can differ by a few thousandths of a yard more than on his raw keys (ruling 5, PR-C3).
+    const cap = SP.capYards * (1 - SEP_MARGIN);
     // A sidestep's own speed-up: natural.lateralAccel, as a turn's.
     const acc = NAT.lateralAccel / (k * k);
     interface Side {
