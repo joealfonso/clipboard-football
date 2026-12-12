@@ -2143,3 +2143,20 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Round-1 picks no GM would make. Over 50 drafts (seeds 1001 to 1050), 21 of 1,600 round-1 picks were under 65 overall; most are QBs, defensible when every team needs a starter (550 of the 1,600 were QBs). The outliers: seed 1049 pick 7, a CB 60 ranked 714th of 1,696 drafted; seed 1030 pick 6, a QB 62 ranked 528th; seed 1011 pick 31, a QB 57 ranked 955th; `pnpm sim:season -- --seed 300` pick 2, an S 70 with players rated 83 left. Cause not traced; the AI's misread (draft-ai.json) is the first place to look.
 - Unverified on arm64: the soak's CI slice digests (test/fixtures/franchise-season-digests.json) were recorded on Linux x64. Since 2026-12-05 they round every number to 1e-6 before hashing, as the motion references do (packages/app/test/stable-digest.ts), but the sim calls Math.log, exp, cos and hypot, and a last-bit difference that flips a decision would change a game, which rounding can't hide. Check on the Mac: `pnpm vitest run test/franchise/i-season.test.ts`. If it fails there, the alternative weighed for the motion references was a digest per chip (process.arch), each recorded on its own machine.
 - For the screens' playtest (the playtester couldn't judge these headless): do players open the trade screen after the draft, and how many offers do they send before they stop; after a "value too low" answer do they change the offer or leave; do they notice their auto-drafted team ranks first, and does it change whether they trade; do they use the deadline week, or are they surprised when trading closes (log offers tried after it closes).
+
+### AI draft tuning, milestone 1: the baseline (engineer, 2026-12-12; measured, nothing tuned)
+
+- docs/specs/m4-ai-draft-tuning.md, milestone 1. `scripts/franchise/draft-strength.ts` drafts T00 four ways (auto, need, allTab, naive, defined in the script and the spec) from the app's settings (standouts and close calls on), every other team by the AI, and prints T00's `ranks.team` and team average per seed, then mean rank, median, worst, share at rank 1, share in the top 8, mean team average, the AI teams' mean and the mean rank by round-1 slot quartile. `tune-draft-ai.ts` now prints the `auto` and `need` readings under B16 and takes `--first` to read other seeds. T1, T2 and T4's bounds are in packages/sim/test/franchise/tolerances.ts (written before any run of a changed draft-ai.json on seeds 1 to 200); draft-strength.ts prints them when run on exactly seeds 1 to 200.
+- M1-1: seeds 2001 to 2040 with the data at 8e7b66d reproduce the screens playtest's table seed for seed: auto 1.38 (66.26), need 1.05 (66.52), allTab 1.10 (66.61), naive 1.57 (66.08). M1-2: two runs (3 and 4 workers) print identical output.
+- Baseline, seeds 1 to 200 (`draft-strength.ts --from 1 --count 200`):
+
+| Strategy | Mean rank | Median | Worst | Rank 1 | Top 8 | Mean team average | AI teams' mean |
+|---|---|---|---|---|---|---|---|
+| auto | 1.38 | 1 | 4 | 73.5% | 100% | 66.25 | 62.99 |
+| need (H1) | 1.06 | 1 | 3 | 94.0% | 100% | 66.56 | 62.98 |
+| allTab (H2) | 1.07 | 1 | 3 | 93.0% | 100% | 66.60 | 62.98 |
+| naive | 1.56 | 1 | 5 | 59.5% | 100% | 66.08 | 62.99 |
+
+  By round-1 slot quartile (1-8, 9-16, 17-24, 25-32), need: 1.04, 1.05, 1.05, 1.11; auto: 1.09, 1.26, 1.57, 1.60. League after the auto-drafted draft: SD across teams 1.744 (T4's baseline), mean best-minus-worst gap 6.09.
+- B14 on seeds 1 to 200 (`tune-draft-ai.ts --first 1 --leagues 200`): 1.744 over quick play's 1.814 = 0.961. Same run: B13 early depth or extra 12.95% (floor 10%), B16 1.45 (B16 counts ties by unrounded means, `ranks.team` by one-decimal averages, so it reads a little higher than draft-strength's auto 1.38), B18 0 teams under 2 QBs.
+- Where the gap is (scratch per-team breakdown, tuning seeds 100001 to 100040, need strategy): AI teams with errorSd under 1 average 0.91 below the careful human and beat him 0.6% of the time; each further point of errorSd costs about 0.8 more. Every style sits 3.3 to 3.8 below him. Auto-draft (the AI policy read exactly) is 0.3 below him.

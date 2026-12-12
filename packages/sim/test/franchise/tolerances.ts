@@ -99,3 +99,22 @@ export const B17_BEST_KICKER_SHARE_MIN = 0.5;
 export const B18_QB_MIN = 2;
 export const B18_SHORT_TEAMS_MAX = 0;
 export const B18_AT_MAX_SHARE_MAX = 0.15;
+
+// ---------------------------------------------------------------- AI draft tuning, 2026-12-12, written before the first run on these seeds
+
+/**
+ * docs/specs/m4-ai-draft-tuning.md, T1 to T4, read by scripts/franchise/draft-strength.ts on seeds 1 to
+ * 200 (B16's). T1: the careful hand drafter's (`need`) mean rank, share at rank 1 and share in the top 8.
+ * T2: auto-draft's mean rank, never better than T1's. T4: the drafted SD across teams against the
+ * milestone 1 baseline on the same seeds (1.744, docs/DECISIONS.md, AI draft tuning).
+ */
+export const T_FIRST_SEED = 1;
+export const T_LEAGUES = 200;
+export const T1_NEED_MEAN_RANK_MIN = 3.0;
+export const T1_NEED_MEAN_RANK_MAX = 8.0;
+export const T1_NEED_RANK1_SHARE_MAX = 0.25;
+export const T1_NEED_TOP8_SHARE_MIN = 0.7;
+export const T2_AUTO_MEAN_RANK_MIN = 3.0;
+export const T2_AUTO_MEAN_RANK_MAX = 12.0;
+export const T4_BASELINE_SD = 1.744;
+export const T4_SD_SHARE_MIN = 0.95;
