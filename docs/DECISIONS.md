@@ -2154,7 +2154,17 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Build order: four slices (worker additions and setup; draft room, roster and recap, then the art-director gate; hub, league, week results and champion; trade). F9 moves into slice 2 and F11 and F12 into slice 3, because Compare teams opens a roster and the hub cannot advance a week without week results.
 - The findings in "Open: M4 franchise findings for Joseph" above stay unfixed. The screens note them where they show, and their playtest questions are in the spec's FR18 log.
 
-### Quitting a franchise game sims it at once (2026-12-07; designed, pending Joseph's review)
+### Settled 2026-12-12: M4 screens playtest calls and pending approvals (Joseph, 2026-12-12)
+
+- Asked in session after the headless playtest (docs/M4_SCREENS_PLAYTEST.md); Joseph took every recommendation.
+- Approved as built: `trade.meterMax` 20 in data/ui/motion.json (version 9); quitting a franchise game sims it at once and locks the result; the `clipboard-football.saveWrittenAt` localStorage key beside the quick save (save format unchanged).
+- Draft strength (playtest finding 1, extends "Open: M4 franchise findings for Joseph"): tune the AI teams' draft mistakes in data so a careful human lands in the top 8, not 1st. Sim and balance work: spec-writer, then engineer, then playtester, on its own branch.
+- Kickers and punters (finding 2): the draft board's All tab leaves out K and P; they stay on their own tab. The All tab still sorts by overall. Amends spec assumption 2.
+- Auto-draft pace (finding 3): "Auto-draft the rest" runs at Skip pace; the reveal still plays between your own picks. Amends settled O1 (Decision 4) for auto-draft only.
+- Trade meter (finding 4): your side keeps its number; the partner's side shows a word ("they gain" or "they lose"), not a number, so the AI's acceptance line is not read off the screen. Amends N1.
+- Digest order (finding 7, pre-existing): fix the `dataHashes` key order so app, CLI, soak and test digests compare; its own branch and PR, since every stored digest changes.
+
+### Quitting a franchise game sims it at once (2026-12-07; designed; approved by Joseph 2026-12-12)
 
 - Found in review of F13: after "Quit this game" (`abandonUserGame`) the hub turned Play this game back on, and the deterministic engine let a player replay the same game from kickoff and change the call that went wrong. That is the re-roll O7 and Decision 14 exist to prevent.
 - Built: quitting sims that game from kickoff straight away (`simGame`, its seed comes from the game id, so the result equals a later sim) and saves; the game is then final and Play is off. Keeping Play off without simming would live only in memory and a reload would undo it; storing it would need a save change.
@@ -2167,7 +2177,7 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - The values and their place in motion.json come from Joseph's settled O1 (docs/specs/m4-franchise-screens.md Decision 4; "Settled 2026-12-06: M4 franchise screens reconciliation" above). This entry records the build, not a new approval.
 - The block is required, so the file's version goes from 7 to 8 and parseMotion checks it (both numbers above 0, revealMs not above revealMaxMs), as with earlier required blocks (natural, kickReturn). The version tests that read 7 now read 8.
 
-### motion.json version 9: the trade meter scale (2026-12-07; designed, pending Joseph)
+### motion.json version 9: the trade meter scale (2026-12-07; designed; approved by Joseph 2026-12-12)
 
 - Date: 2026-12-07. Designed, not fitted. data/ui/motion.json gains a required `trade` block, `meterMax` 20 (value points): each center-out bar of the trade value meter (`trade.valueMeter`, docs/specs/m4-franchise-screens.md F10 and A7) fills |gap| / meterMax of its half, clamped at full, each team's gap on its own. Asked for at the slice 4 art-director gate (a designed maximum in data, so a small change looks small).
 - How 20 was chosen: 18,228 sampled `evaluateTrade` previews (one-for-one at the starter, second and last depth slots, and two-for-two starters, every position and partner, league seeds 2026, 7 and 99, after an all-AI draft) give |values.user.gap| and |values.partner.gap| a median of 6.3, a 95th percentile of 21.9 and a maximum of 51.1; 20 sits near the 93rd percentile.
