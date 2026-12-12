@@ -1,0 +1,36 @@
+{
+  "about": "CI's heavy shards: each runs on its own runner, one file at a time, and test-heavy checks the merged result. Balanced by the per-file times of run 47569014083 (minutes): franchise 32.5; plausible-tackler 26.4 + step5c 3.4 + qb-throw-pace 2.0; routes-pace 21.9 + home-field 5.7 + player-reactions 3.8; m2 11.8 + kickoff-return 2.5 + tackler-timeline 1.0 + calibration 0.7 + timeline-perf 0.5. The shard marked rest also runs every heavy file not named here. See docs/DECISIONS.md, \"Heavy tests in shards on CI\".",
+  "shards": [
+    {
+      "name": "franchise",
+      "files": ["test/franchise/franchise.heavy.test.ts"]
+    },
+    {
+      "name": "tackler",
+      "files": [
+        "test/game/plausible-tackler.heavy.test.ts",
+        "test/game/step5c.heavy.test.ts",
+        "test/game/qb-throw-pace.heavy.test.ts"
+      ]
+    },
+    {
+      "name": "routes",
+      "files": [
+        "test/game/routes-pace.heavy.test.ts",
+        "test/game/home-field.heavy.test.ts",
+        "test/game/player-reactions.heavy.test.ts"
+      ]
+    },
+    {
+      "name": "rest",
+      "rest": true,
+      "files": [
+        "test/m2/m2.heavy.test.ts",
+        "test/game/kickoff-return.heavy.test.ts",
+        "test/game/tackler-timeline.heavy.test.ts",
+        "test/game/calibration.heavy.test.ts",
+        "test/game/timeline-perf.heavy.test.ts"
+      ]
+    }
+  ]
+}

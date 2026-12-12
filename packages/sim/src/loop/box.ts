@@ -119,11 +119,17 @@ export function kickStands(ev: Extract<GameEvent, { t: "play" }>, rules: RuleSet
   return acceptedFoul(ev, rules) === null;
 }
 
-function physicalYards(play: PlayResult, los: number): number {
+/** Yards the play gained from the line, as the team box counts them (also the per-player box, M2 C). */
+export function physicalYards(play: PlayResult, los: number): number {
   if (!("end" in play) || play.end === undefined) return 0;
   const detail = (play.detail ?? {}) as Record<string, unknown>;
   const y = detail["yards"];
   if (typeof y === "number" && play.end.possession === "offense") return Math.min(y, FIELD_LENGTH - los);
+  // A lost fumble: the offense's yards stop where it lost the ball; the return is the defense's
+  // (docs/specs/m2-strip-sack-yards.md). Clamped 0 to FIELD_LENGTH - 1, as the engine writes it: a
+  // fumble lost was not a touchdown, so it came loose short of the goal line.
+  const fs = detail["fumbleSpot"];
+  if ("turnover" in play && play.turnover === "fumble" && typeof fs === "number") return Math.max(0, Math.min(FIELD_LENGTH - 1, fs)) - los;
   const end = Math.max(0, Math.min(FIELD_LENGTH, play.end.spot));
   return end - los;
 }
