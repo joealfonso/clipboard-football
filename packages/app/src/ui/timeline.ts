@@ -1702,10 +1702,32 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           cx = px0 + (far - px0) * b;
         }
         const c: Pt = { x: cx, y: cy };
-        // The return keeps its own path: where the pick moved toward him, the dead spot's x moves with it (the
-        // engine gives only its y; DECISIONS.md, "Dead spot x follows the carrier"), inside the sideline margin; an
-        // out-of-bounds return keeps its spot on the sideline.
-        const e: Pt = cx === px0 || ob ? e0 : { x: Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, e0.x + (cx - px0))), y: e0.y };
+        // The return keeps its own path: where the pick moved toward him, the dead spot's x (the engine gives only
+        // its y; DECISIONS.md, "Dead spot x follows the carrier") moves toward the catch, as far as the point
+        // where he and the tackler, from his set spot, get there together (all the way with no tackler), so
+        // he neither runs sideways back to the third's own spot nor waits there for a slow tackler; inside the
+        // sideline margin. An out-of-bounds return keeps its spot on the sideline.
+        const tk0 = parts.tackler;
+        const sT = known(tk0) ? startOf.get(tk0) : undefined;
+        let u = 0;
+        if (cx !== px0 && !ob && sT !== undefined) {
+          // At u the dead spot is e0 + u (cx - px0) along x: when the tackler gets there before him, u grows.
+          const gap = (v: number): number => {
+            const q = { x: e0.x + v * (cx - px0), y: e0.y };
+            return dist(c, q) / speedOf(icp0) - dist(sT, q) / speedOf(tk0);
+          };
+          let lo = 0;
+          let hi = 1;
+          if (gap(1) >= 0) lo = 1;
+          else if (gap(0) > 0)
+            for (let n = 0; n < 30; n++) {
+              const v = (lo + hi) / 2;
+              if (gap(v) > 0) lo = v;
+              else hi = v;
+            }
+          u = lo;
+        } else if (cx !== px0 && !ob) u = 1;
+        const e: Pt = { x: Math.max(M.sidelineMarginYards, Math.min(FIELD_WIDTH - M.sidelineMarginYards, e0.x + u * (cx - px0))), y: e0.y };
         const catchT = throwT + Math.max(rel.fly(c), Math.min(M.flight.maxMs, needAt(cx)));
         if (qb !== undefined) leg(qb, { pts: [rel.qbFrom, through(rel.qbFrom, throwT, 2)], t0: rel.t0, t1: catchT + 500, restStart: false, restEnd: true });
         if (throwT > drop) plan.ball.push({ kind: "hold", id: qb ?? "", t0: drop, t1: throwT });
