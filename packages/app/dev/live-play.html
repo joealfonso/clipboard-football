@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live play spike (dev)</title>
+    <style>
+      body { overflow: auto; color: #e8edf2; font-family: "Inter", system-ui, sans-serif; }
+      .live { display: grid; grid-template-columns: 280px 1fr; gap: 16px; height: 100vh; box-sizing: border-box; padding: 16px; }
+      .live-controls { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+      .live-controls label { display: flex; flex-direction: column; gap: 4px; }
+      .live-controls select, .live-controls input, .live-controls button { font: inherit; padding: 6px 8px; }
+      .live-stage { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+      #live-field { flex: 1; min-height: 0; width: 100%; }
+      #live-why { font-size: 16px; min-height: 1.4em; }
+      #live-result { font-size: 13px; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <main class="live">
+      <section class="live-controls" aria-label="Situation and call">
+        <h1 style="font-size: 18px; margin: 0">Live play spike (dev)</h1>
+        <p style="margin: 0">Inside run only. Not part of the game.</p>
+        <label>Seed <input id="live-seed" type="number" min="0" step="1" /></label>
+        <label>Formation <select id="live-formation"></select></label>
+        <label>Defense <select id="live-preset"></select></label>
+        <label>Yards to the goal line <input id="live-yardline" type="number" min="1" max="99" step="1" /></label>
+        <label>Down <select id="live-down"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label>Distance <input id="live-distance" type="number" min="1" max="99" step="1" /></label>
+        <button id="live-run" type="button">Run this seed</button>
+        <button id="live-new-seed" type="button">Same call, new seed</button>
+      </section>
+      <section class="live-stage" aria-label="Field">
+        <canvas id="live-field"></canvas>
+        <div id="live-scrub"></div>
+        <p id="live-why"></p>
+        <p id="live-result"></p>
+      </section>
+    </main>
+    <script type="module" src="./live-play.ts"></script>
+  </body>
+</html>

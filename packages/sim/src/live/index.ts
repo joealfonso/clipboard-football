@@ -1,0 +1,11 @@
+// The live play spike (docs/specs/spike-live-play-sim.md). Beside resolvePlay, never instead of
+// it: nothing in the game imports this folder, and packages/sim/src/index.ts does not export it.
+
+export { createAiController } from "./ai";
+export { len2, noise, sqrtN, tableAt } from "./math";
+export { replayControllers, runLiveInsideRun } from "./run";
+export { step, validateIntent } from "./step";
+export { decisiveEvent, renderWhy, wholeYards } from "./why";
+export { createWorld, LiveError } from "./world";
+export type { World } from "./world";
+export * from "./types";

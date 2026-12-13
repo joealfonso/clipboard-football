@@ -1,0 +1,35 @@
+{
+  "version": 0,
+  "spikeOnly": true,
+  "label": "designed",
+  "note": "Live play spike: offense spots at the snap by formation, in the line-of-scrimmage frame (x yards from the middle of the field, positive to the offense's right; y yards downfield, negative in the backfield). Slots are personnel.json's positions numbered in pool order; the key order here is the players' index order. Designed starting values; no two players start within two body radii (a test).",
+  "formations": {
+    "shotgun": {
+      "OL1": { "x": -4.4, "y": -0.8 }, "OL2": { "x": -2.2, "y": -0.8 }, "OL3": { "x": 0, "y": -0.8 }, "OL4": { "x": 2.2, "y": -0.8 }, "OL5": { "x": 4.4, "y": -0.8 },
+      "TE1": { "x": 6.6, "y": -0.9 },
+      "QB1": { "x": 0, "y": -5 },
+      "RB1": { "x": 1.5, "y": -5 },
+      "WR1": { "x": -20, "y": -1 }, "WR2": { "x": 20, "y": -1 }, "WR3": { "x": -13, "y": -1.5 }
+    },
+    "underCenter": {
+      "OL1": { "x": -4.4, "y": -0.8 }, "OL2": { "x": -2.2, "y": -0.8 }, "OL3": { "x": 0, "y": -0.8 }, "OL4": { "x": 2.2, "y": -0.8 }, "OL5": { "x": 4.4, "y": -0.8 },
+      "TE1": { "x": 6.6, "y": -0.9 }, "TE2": { "x": -6.6, "y": -0.9 },
+      "QB1": { "x": 0, "y": -1.8 },
+      "RB1": { "x": 0, "y": -7 },
+      "WR1": { "x": -20, "y": -1 }, "WR2": { "x": 20, "y": -1 }
+    },
+    "pistol": {
+      "OL1": { "x": -4.4, "y": -0.8 }, "OL2": { "x": -2.2, "y": -0.8 }, "OL3": { "x": 0, "y": -0.8 }, "OL4": { "x": 2.2, "y": -0.8 }, "OL5": { "x": 4.4, "y": -0.8 },
+      "TE1": { "x": 6.6, "y": -0.9 },
+      "QB1": { "x": 0, "y": -4 },
+      "RB1": { "x": 0, "y": -7 },
+      "WR1": { "x": -20, "y": -1 }, "WR2": { "x": 20, "y": -1 }, "WR3": { "x": 13, "y": -1.5 }
+    },
+    "heavy": {
+      "OL1": { "x": -4.4, "y": -0.8 }, "OL2": { "x": -2.2, "y": -0.8 }, "OL3": { "x": 0, "y": -0.8 }, "OL4": { "x": 2.2, "y": -0.8 }, "OL5": { "x": 4.4, "y": -0.8 }, "OL6": { "x": 6.6, "y": -0.8 },
+      "TE1": { "x": 8.8, "y": -0.9 }, "TE2": { "x": -6.6, "y": -0.9 }, "TE3": { "x": -1.5, "y": -4.5 },
+      "QB1": { "x": 0, "y": -1.8 },
+      "RB1": { "x": 0, "y": -7 }
+    }
+  }
+}

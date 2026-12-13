@@ -32,7 +32,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## In progress
 
-- [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
+- [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game` (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike"; branch `ace/gameplay-outcome-timing-080a95`). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are built and passed code-reviewer and test-writer: the tick-by-tick world in packages/sim/src/live, data in data/live, the controller seam, and a dev-only viewer at /dev/live-play.html (not in the production build or the save hash). Runs are stuffed at 0 to 1 yards for now: there is no blocking until milestone 3. Lead's amendments of 2026-12-12 are in the spec (tick cap 280 ticks, capped plays end as `whistled`). Joseph said to merge it once CI is green. Next: milestone 3 (blocking, cuts, tackle contests, calibration), then 4.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
@@ -54,6 +54,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 ## Open questions for Joseph
 
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
+- Live sim spike: the golden digest (packages/sim/test/live/live-golden.json) was recorded on arm64; CI's fast suite on linux x64 matched it on 2026-12-12 without regenerating. A clean speed reading is owed (the last one ran under load): 144 us per play with very short plays; projected near 445 us at realistic play length, which is the spec's hybrid band.
 - Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
 
 - M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
