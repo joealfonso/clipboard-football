@@ -1306,18 +1306,30 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       const reach = (ms: number): number => M.stalk.contactYards + (topOf(stalkTarget(id)?.id) * ms) / 1000;
       const within = reach(M.stalk.lagMs);
       const shadow = (lag: number, lock: FollowOpts["lock"]): Key[] => follow({ start: r.at, vel: { x: r.dir.x * r.speed, y: r.dir.y * r.speed }, t0: r.end, t1: horizon, target: (t) => { const q = at(stalkKeys, t - lag); return { x: q.x + off.x * M.stalk.contactYards, y: q.y + off.y * M.stalk.contactYards }; }, top, accelMs: accOf(id), brakeYards: M.pursuit.brakeYards, keyMs: M.keyMs, ...(lock === undefined ? {} : { lock }), lockBlendMs: NAT.smoothMs });
-      if (ownRating(id, SC.by.stalkLag) === undefined) tail = shadow(M.stalk.lagMs, { to: (t) => at(stalkKeys, t), within });
-      else {
-        // PR7: a slower blocker engages later, never sooner, by the part of his lag past the best one's:
-        // when the best at his speed would engage, at the distance the slowest could keep up from, is
-        // read first, the same whatever his own rating. From then on he closes to contact and
-        // sees his man, and so mirrors him, the part of his lag past the plain one late.
+      // PR7: a slower blocker engages later, never sooner, by the part of his lag past the best one's:
+      // when the best at his speed would engage, at the distance the slowest could keep up from, is
+      // read first, the same whatever his own rating. From then on he closes to contact and
+      // sees his man, and so mirrors him, the part of his lag past the plain one late. He engages
+      // no earlier than `notBefore`.
+      const engage = (notBefore: number): Key[] => {
         const lag = stalkLagOf(id);
         const best = M.stalk.lagMs + Math.min(...SC.stalk.lagMs);
         let met = Infinity;
         shadow(best, { to: (t) => at(stalkKeys, t), within: reach(M.stalk.lagMs + Math.max(...SC.stalk.lagMs)), met: (t) => (met = t) });
         const late = Math.max(0, lag - M.stalk.lagMs);
-        tail = shadow(lag, { to: (t) => at(stalkKeys, t - late), within: M.stalk.contactYards, own: { at: met + lag - best, man: (t) => at(stalkKeys, t), clear: SC.stalk.clearYards } });
+        return shadow(lag, { to: (t) => at(stalkKeys, t - late), within: M.stalk.contactYards, own: { at: Math.max(met + lag - best, notBefore), man: (t) => at(stalkKeys, t), clear: SC.stalk.clearYards } });
+      };
+      if (ownRating(id, SC.by.stalkLag) !== undefined) tail = engage(-Infinity);
+      else {
+        let locked = false;
+        tail = shadow(M.stalk.lagMs, { to: (t) => at(stalkKeys, t), within, met: () => (locked = true) });
+        // R-C8 amendment 2026-12-07 (DECISIONS.md "R-C8 stalk fallback on miss", designed, an exception
+        // to PR1): if he never locks by this call's horizon (the whistle, or the catch for toCatch) he takes the rated engagement at the neutral lag
+        // (his band is 0), engaging no earlier than the read (the throw or the handoff). Until he
+        // engages that track is this shadow's key for key (he is never inside either gate), so no key
+        // at or before the read changes. A play that ends before the read has no fallback.
+        const readAt = origin + (plan.event ?? plan.read) * kk;
+        if (!locked && readAt < horizon) tail = engage(readAt);
       }
     } else {
       const sd = settleDir(r.at, r.dir, r.speed, set, top);

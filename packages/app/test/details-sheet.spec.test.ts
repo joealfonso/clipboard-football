@@ -192,6 +192,26 @@ describe("DT3: the headline once, detail.why never, Copy details unchanged", () 
     }
   });
 
+  it("with no navigator.clipboard (plain http), Copy details shows the blocked-clipboard status and throws nothing", async () => {
+    const g = simGames(1)[0] as ReturnType<typeof simGames>[number];
+    const h = appHarness({ matchup: g.matchup, human: g.human });
+    h.call("setPlayText", h.game, g.plays[0]);
+    const withClipboard = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: undefined } });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown): void => void unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      expect(() => h.call("copyDetails", { id: "details" })).not.toThrow();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(h.app["status"]).toBe("Couldn't copy: the browser blocked the clipboard.");
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      if (withClipboard !== undefined) Object.defineProperty(globalThis, "navigator", withClipboard);
+    }
+  });
+
   it("no play yet and an empty trace keep their states", () => {
     const g = simGames(1)[0] as ReturnType<typeof simGames>[number];
     const h = appHarness({ matchup: g.matchup, human: g.human });

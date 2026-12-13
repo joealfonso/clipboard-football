@@ -6,9 +6,9 @@ Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECIS
 
 ## Branches
 
-The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2026-12-12 `m2/playable` is ahead of `m1/full-game`: it has PRs 6, 9, 10, 12, 13, 14, 15 and 17, which `m1/full-game` does not.
+The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026-12-13 `m2/playable` was merged into `m1/full-game` again, bringing PRs 6, 9, 10, 12, 13, 14, 15 and 17.
 
-`m2/playable` also carries a second STATUS.md, dated 2026-12-09, that came in with phone layout chunk 5 (PR 14). This file, on `m1/full-game`, is the current one. Merging `m2/playable` into `m1/full-game` will conflict on STATUS.md.
+`m2/playable` carried an older STATUS.md (2026-12-09) from phone layout chunk 5. That merge kept this file and moved the older one's phone items into Next and Open questions below. `m2/playable` still has the older copy until `m1/full-game` is merged back into it.
 
 ## Done
 
@@ -41,7 +41,12 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2
 ## Next
 
 - Decide on PR 16, then PRs 23 and 24.
-- Merge `m2/playable` into `m1/full-game`, settling the two STATUS.md files.
+- Phone layout, carried from the older STATUS.md (2026-12-09):
+  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
+  - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
+  - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
+  - The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
 - Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
@@ -58,6 +63,8 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2
   - a few round-1 picks no GM would make;
   - the soak digests are unverified on arm64.
 - DESIGN.md: the order of the scrub bar and the matchup strip.
+- Phone playtest items (from the older STATUS.md): on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
+- The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.
 - Older items still marked open in docs/DECISIONS.md:
   - deep drop depth (1700 or 1800 ms);
   - the plausible tackler's open questions.

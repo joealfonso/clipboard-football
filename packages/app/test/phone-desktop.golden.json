@@ -1,0 +1,587 @@
+{
+ "800x536": {
+  "layout": {
+   "tooSmall": false,
+   "field": {
+    "left": 0,
+    "top": 64,
+    "width": 800,
+    "height": 472
+   },
+   "column": {
+    "left": 139,
+    "top": 0,
+    "width": 522,
+    "height": 472
+   },
+   "side": null,
+   "s": 9.44,
+   "visibleYards": 50,
+   "markPx": 14
+  },
+  "stage": [
+   {
+    "column": {
+     "left": 139,
+     "top": 0,
+     "width": 522,
+     "height": 472
+    },
+    "rail": null
+   },
+   {
+    "column": {
+     "left": 139,
+     "top": 0,
+     "width": 522,
+     "height": 472
+    },
+    "rail": null
+   },
+   {
+    "column": {
+     "left": 139,
+     "top": 0,
+     "width": 522,
+     "height": 472
+    },
+    "rail": null
+   },
+   {
+    "column": {
+     "left": 139,
+     "top": 0,
+     "width": 522,
+     "height": 472
+    },
+    "rail": null
+   }
+  ],
+  "board": [
+   [
+    null,
+    null
+   ],
+   [
+    null,
+    null
+   ],
+   [
+    null,
+    null
+   ]
+  ],
+  "card": {
+   "left": 400,
+   "top": 200,
+   "width": 360,
+   "maxHeight": 256
+  }
+ },
+ "1024x600": {
+  "layout": {
+   "tooSmall": false,
+   "field": {
+    "left": 0,
+    "top": 64,
+    "width": 1024,
+    "height": 536
+   },
+   "column": {
+    "left": 0,
+    "top": 0,
+    "width": 592,
+    "height": 536
+   },
+   "side": {
+    "left": 592,
+    "top": 64,
+    "width": 432,
+    "height": 536
+   },
+   "s": 10.72,
+   "visibleYards": 50,
+   "markPx": 15.008
+  },
+  "stage": [
+   {
+    "column": {
+     "left": 34,
+     "top": 0,
+     "width": 592,
+     "height": 536
+    },
+    "rail": {
+     "left": 650,
+     "top": 80,
+     "width": 340,
+     "height": 504
+    }
+   },
+   {
+    "column": {
+     "left": 216,
+     "top": 0,
+     "width": 592,
+     "height": 536
+    },
+    "rail": null
+   },
+   {
+    "column": {
+     "left": 216,
+     "top": 0,
+     "width": 592,
+     "height": 536
+    },
+    "rail": null
+   },
+   {
+    "column": {
+     "left": 216,
+     "top": 0,
+     "width": 592,
+     "height": 536
+    },
+    "rail": null
+   }
+  ],
+  "board": [
+   [
+    {
+     "boardW": 529,
+     "sB": 9.446428571428571,
+     "boardH": 327,
+     "callW": 423,
+     "content": 976,
+     "top": 184
+    },
+    {
+     "boardW": 529,
+     "sB": 9.446428571428571,
+     "boardH": 207,
+     "callW": 423,
+     "content": 976,
+     "top": 304
+    }
+   ],
+   [
+    {
+     "boardW": 529,
+     "sB": 9.446428571428571,
+     "boardH": 293,
+     "callW": 423,
+     "content": 976,
+     "top": 200
+    },
+    null
+   ],
+   [
+    null,
+    null
+   ]
+  ],
+  "card": {
+   "left": 512,
+   "top": 200,
+   "width": 360,
+   "maxHeight": 320
+  }
+ },
+ "1280x720": {
+  "layout": {
+   "tooSmall": false,
+   "field": {
+    "left": 0,
+    "top": 64,
+    "width": 1280,
+    "height": 656
+   },
+   "column": {
+    "left": 0,
+    "top": 0,
+    "width": 725,
+    "height": 656
+   },
+   "side": {
+    "left": 725,
+    "top": 64,
+    "width": 555,
+    "height": 656
+   },
+   "s": 13.12,
+   "visibleYards": 50,
+   "markPx": 18.368
+  },
+  "stage": [
+   {
+    "column": {
+     "left": 95,
+     "top": 0,
+     "width": 725,
+     "height": 656
+    },
+    "rail": {
+     "left": 844,
+     "top": 80,
+     "width": 340,
+     "height": 624
+    }
+   },
+   {
+    "column": {
+     "left": 55,
+     "top": 0,
+     "width": 725,
+     "height": 656
+    },
+    "rail": {
+     "left": 804,
+     "top": 80,
+     "width": 420,
+     "height": 624
+    }
+   },
+   {
+    "column": {
+     "left": 55,
+     "top": 0,
+     "width": 725,
+     "height": 656
+    },
+    "rail": {
+     "left": 804,
+     "top": 80,
+     "width": 420,
+     "height": 624
+    }
+   },
+   {
+    "column": {
+     "left": 55,
+     "top": 0,
+     "width": 725,
+     "height": 656
+    },
+    "rail": {
+     "left": 804,
+     "top": 80,
+     "width": 420,
+     "height": 624
+    }
+   }
+  ],
+  "board": [
+   [
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 447,
+     "callW": 576,
+     "content": 1160,
+     "top": 184
+    },
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 327,
+     "callW": 576,
+     "content": 1160,
+     "top": 304
+    }
+   ],
+   [
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 413,
+     "callW": 576,
+     "content": 1160,
+     "top": 200
+    },
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 293,
+     "callW": 576,
+     "content": 1160,
+     "top": 320
+    }
+   ],
+   [
+    null,
+    null
+   ]
+  ],
+  "card": {
+   "left": 640,
+   "top": 200,
+   "width": 360,
+   "maxHeight": 440
+  }
+ },
+ "1440x900": {
+  "layout": {
+   "tooSmall": false,
+   "field": {
+    "left": 0,
+    "top": 64,
+    "width": 1440,
+    "height": 836
+   },
+   "column": {
+    "left": 0,
+    "top": 0,
+    "width": 924,
+    "height": 836
+   },
+   "side": {
+    "left": 924,
+    "top": 64,
+    "width": 516,
+    "height": 836
+   },
+   "s": 16.72,
+   "visibleYards": 50,
+   "markPx": 23.407999999999998
+  },
+  "stage": [
+   {
+    "column": {
+     "left": 76,
+     "top": 0,
+     "width": 924,
+     "height": 836
+    },
+    "rail": {
+     "left": 1024,
+     "top": 80,
+     "width": 340,
+     "height": 804
+    }
+   },
+   {
+    "column": {
+     "left": 36,
+     "top": 0,
+     "width": 924,
+     "height": 836
+    },
+    "rail": {
+     "left": 984,
+     "top": 80,
+     "width": 420,
+     "height": 804
+    }
+   },
+   {
+    "column": {
+     "left": 36,
+     "top": 0,
+     "width": 924,
+     "height": 836
+    },
+    "rail": {
+     "left": 984,
+     "top": 80,
+     "width": 420,
+     "height": 804
+    }
+   },
+   {
+    "column": {
+     "left": 36,
+     "top": 0,
+     "width": 924,
+     "height": 836
+    },
+    "rail": {
+     "left": 984,
+     "top": 80,
+     "width": 420,
+     "height": 804
+    }
+   }
+  ],
+  "board": [
+   [
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 627,
+     "callW": 576,
+     "content": 1160,
+     "top": 184
+    },
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 507,
+     "callW": 576,
+     "content": 1160,
+     "top": 304
+    }
+   ],
+   [
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 593,
+     "callW": 576,
+     "content": 1160,
+     "top": 200
+    },
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 473,
+     "callW": 576,
+     "content": 1160,
+     "top": 320
+    }
+   ],
+   [
+    null,
+    null
+   ]
+  ],
+  "card": {
+   "left": 720,
+   "top": 200,
+   "width": 360,
+   "maxHeight": 620
+  }
+ },
+ "1920x1080": {
+  "layout": {
+   "tooSmall": false,
+   "field": {
+    "left": 0,
+    "top": 64,
+    "width": 1920,
+    "height": 1016
+   },
+   "column": {
+    "left": 0,
+    "top": 0,
+    "width": 1123,
+    "height": 1016
+   },
+   "side": {
+    "left": 1123,
+    "top": 64,
+    "width": 797,
+    "height": 1016
+   },
+   "s": 20.32,
+   "visibleYards": 50,
+   "markPx": 28.447999999999997
+  },
+  "stage": [
+   {
+    "column": {
+     "left": 216,
+     "top": 0,
+     "width": 1123,
+     "height": 1016
+    },
+    "rail": {
+     "left": 1363,
+     "top": 80,
+     "width": 340,
+     "height": 984
+    }
+   },
+   {
+    "column": {
+     "left": 176,
+     "top": 0,
+     "width": 1123,
+     "height": 1016
+    },
+    "rail": {
+     "left": 1323,
+     "top": 80,
+     "width": 420,
+     "height": 984
+    }
+   },
+   {
+    "column": {
+     "left": 176,
+     "top": 0,
+     "width": 1123,
+     "height": 1016
+    },
+    "rail": {
+     "left": 1323,
+     "top": 80,
+     "width": 420,
+     "height": 984
+    }
+   },
+   {
+    "column": {
+     "left": 176,
+     "top": 0,
+     "width": 1123,
+     "height": 1016
+    },
+    "rail": {
+     "left": 1323,
+     "top": 80,
+     "width": 420,
+     "height": 984
+    }
+   }
+  ],
+  "board": [
+   [
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 807,
+     "callW": 576,
+     "content": 1160,
+     "top": 184
+    },
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 687,
+     "callW": 576,
+     "content": 1160,
+     "top": 304
+    }
+   ],
+   [
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 773,
+     "callW": 576,
+     "content": 1160,
+     "top": 200
+    },
+    {
+     "boardW": 560,
+     "sB": 10,
+     "boardH": 653,
+     "callW": 576,
+     "content": 1160,
+     "top": 320
+    }
+   ],
+   [
+    null,
+    null
+   ]
+  ],
+  "card": {
+   "left": 960,
+   "top": 200,
+   "width": 360,
+   "maxHeight": 800
+  }
+ }
+}

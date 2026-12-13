@@ -797,8 +797,9 @@ describe("PR-C15: motion.json version 7 (6 added ratings.scrimmage) and the rati
     return o;
   };
 
-  it("motion.json is version 7 (Joseph, 2026-11-29), and ratings.scrimmage holds every key of the spec's table at its starting value", () => {
-    expect(motionRaw["version"]).toBe(7);
+  // Version 7 (Joseph, 2026-11-29) became 8 with the required draft block (docs/specs/m4-franchise-screens.md Decision 4, 2026-12-06).
+  it("motion.json is version 9, and ratings.scrimmage holds every key of the spec's table at its starting value", () => {
+    expect(motionRaw["version"]).toBe(9);
     expect(rawBlock()).toMatchObject(BLOCK);
     // And the parsed Motion carries the same block, so the timeline reads the data, not a constant.
     expect((motion.ratings as unknown as { scrimmage?: unknown }).scrimmage).toMatchObject(BLOCK);
