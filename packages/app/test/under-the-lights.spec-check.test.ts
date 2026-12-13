@@ -186,17 +186,18 @@ const SPEC_COLOR: Readonly<Record<string, string>> = {
   midfieldPaint: "rgba(0, 0, 0, 0.28)",
   zoneFill: "rgba(0, 0, 0, 0.22)",
   trail: "rgba(245, 247, 242, 0.45)",
-  // The clipboard (DESIGN.md Color: the clipboard, main menu only; docs/specs/m2-clipboard-menu.md CL2).
-  clipBoard: "#2B3240",
+  // The clipboard (DESIGN.md Color: the clipboard, main menu only; docs/specs/m2-clipboard-menu.md CL2, revision 2 CL31).
+  clipBoard: "#8A5A32",
   clipSheet: "#F3F1EA",
   clipRule: "#DEDDD7",
   clipNote: "#566170",
   clipKey: "#E2E1DB",
   clipHighlight: "#F9DE94",
   clipRing: "rgba(34, 39, 43, 0.45)",
-  clipSteel: "#C7CDD6",
-  clipSteelDark: "#8A939F",
-  clipShadow: "rgba(10, 13, 20, 0.28)",
+  clipSteel: "#DDE2E8",
+  clipSteelDark: "#9AA3AE",
+  clipShadow: "rgba(10, 13, 20, 0.45)",
+  clipUnder: "#DAD5C8",
 };
 const kebab = (name: string): string => `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 const colorTable = Object.entries(SPEC_COLOR);
@@ -442,11 +443,11 @@ describe("Typography: every font-size in styles.css is on the DESIGN.md type sca
 
   it("CSS sizes are times var(--text-scale) (or --bar-scale in the bar): no fixed px font size, except the phone wordmark, a fixed 44 px (phone spec R17, PH29)", () => {
     const fixed = fontSizes.filter((f) => f.scale === "none");
-    // The one named exception: the phone wordmark rule, resolved through --menu-title-size to 44 px (on the ten).
+    // The one named exception: the main menu's wordmark rule (the phone one, on every form since the clipboard
+    // spec's revision 2, CL40), resolved through --menu-title-size to 44 px (on the ten).
     // Any other fixed size, or another value on that rule, fails.
-    expect(fixed.map((f) => `${f.where}: ${f.raw} = ${f.px}px`)).toEqual([
-      "html.layout-stacked .menu-frame.splash .wordmark, html.layout-stacked .menu-frame.splash .wordmark.small: var(--menu-title-size) = 44px",
-    ]);
+    // Revision 2.1 (CL40): through --wordmark-size (the fitted one-line size, 28 to 44 px), falling back to 44.
+    expect(fixed.map((f) => `${f.where}: ${f.raw} = ${f.px}px`)).toEqual([".menu-frame.splash .wordmark, .menu-frame.splash .wordmark.small: var(--wordmark-size, var(--menu-title-size)) = 44px"]);
     expect(TEN).toContain(fixed[0]?.px);
   });
 
@@ -566,12 +567,15 @@ const CLIP: Check[] = [
   ["the swatch ring over the lowest swatch (slot 3) vs the paper", over(C.clipRing, SWATCHES[3] as string), C.clipSheet, 3.45, "min"],
   ["the printed rules (decorative)", C.clipRule, C.clipSheet, 1.2, "eq"],
   ["the gold bar on the paper (decorative)", C.gold, C.clipSheet, 1.34, "eq"],
-  ["the board vs the stage (decorative)", C.clipBoard, C.bg, 1.51, "eq"],
-  ["the paper vs the board (decorative)", C.clipSheet, C.clipBoard, 11.38, "eq"],
-  ["clipSteel on the board (decorative)", C.clipSteel, C.clipBoard, 8.04, "eq"],
-  ["clipSteelDark on the board (decorative)", C.clipSteelDark, C.clipBoard, 4.14, "eq"],
-  ["the two steels (decorative)", C.clipSteel, C.clipSteelDark, 1.94, "eq"],
-  ["the jaw on the paper (decorative)", C.clipSteel, C.clipSheet, 1.41, "eq"],
+  // Revision 2 (CL42) replaces the board, paper, steel and jaw figures.
+  ["the board vs the stage (decorative)", C.clipBoard, C.bg, 3.32, "eq"],
+  ["the paper vs the board (decorative)", C.clipSheet, C.clipBoard, 5.18, "eq"],
+  ["clipUnder vs the board (decorative)", C.clipUnder, C.clipBoard, 3.99, "eq"],
+  ["clipUnder vs the paper (decorative)", C.clipUnder, C.clipSheet, 1.3, "eq"],
+  ["clipSteel on the board (decorative)", C.clipSteel, C.clipBoard, 4.49, "eq"],
+  ["clipSteelDark on the board (decorative)", C.clipSteelDark, C.clipBoard, 2.29, "eq"],
+  ["the two steels (decorative)", C.clipSteel, C.clipSteelDark, 1.96, "eq"],
+  ["the jaw on the paper (decorative)", C.clipSteel, C.clipSheet, 1.15, "eq"],
 ];
 
 // CL22: the typical figures hold within 0.01 of DESIGN.md (tighter than the file's 0.02).
@@ -796,10 +800,11 @@ describe("HUD, Layout and Main menu values from DESIGN.md", () => {
     expect(decl(".menu-rule", "margin-top")).toBe("16px");
     expect(rootVars.get("--menu-rule")).toBe("var(--gold)");
     expect(rootVars.get("--menu-frame-max")).toBe("1040px");
-    // Amended by docs/specs/m2-clipboard-menu.md (CL6): the main menu's frame is the stage margin
-    // around the clipboard, from the chrome variables (compact in :root; regular from 760 px tall).
+    // Amended by docs/specs/m2-clipboard-menu.md (CL6, revision 2 CL34): the main menu's frame is the stage
+    // margin around the clipboard, from the chrome variables (compact in :root; regular from 900 px tall, revision 2.1).
     expect(decl(".menu-frame.splash", "padding")).toBe("var(--clip-stage)");
-    expect(["--clip-stage", "--clip-board-top", "--clip-board-side", "--clip-board-bottom", "--clip-sheet-top", "--clip-sheet-side", "--clip-sheet-bottom", "--clip-scale"].map((k) => rootVars.get(k))).toEqual(["16px", "40px", "12px", "12px", "24px", "20px", "16px", "0.8"]);
+    // Revision 2.1 (R21-1): the slimmer compact set.
+    expect(["--clip-stage", "--clip-band", "--clip-board-side", "--clip-board-bottom", "--clip-board-radius", "--clip-sheet-top", "--clip-sheet-side", "--clip-sheet-bottom", "--clip-scale"].map((k) => rootVars.get(k))).toEqual(["12px", "56px", "16px", "12px", "20px", "16px", "24px", "12px", "0.8"]);
   });
 
   it("the legend backing where it is sticky is color.bg at 0.85", () => {

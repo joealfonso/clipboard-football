@@ -16,7 +16,6 @@ import { afterAll, describe, expect, it } from "vitest";
 import { App } from "../src/ui/app";
 import { COUNT_UP_MS, faceoffBand, lineScoreTable, taleOfTape, type FaceoffTeam } from "../src/ui/faceoff";
 import { INTRO, matchupIntro } from "../src/ui/intro";
-import { clipLayout } from "../src/ui/clipboard";
 import { COLOR, darkTier, DUR, matchupInk } from "../src/ui/tokens";
 import type { GameEvent } from "../src/engine/types";
 
@@ -259,16 +258,14 @@ describe("Main menu, menu.wordmark (menu.hero): type.hero 96 / 0.92 caps on two 
     expect(declsFor(".wordmark.small .wm-line")["display"]).toBe("inline");
   });
 
-  // Replaced by the booth spec (MB2), then by the clipboard spec (CL3): hero per clipLayout, two
-  // columns with regular chrome (900 tall) and a brand column of at least 390 * t; still small at 150%.
-  it("small exactly when clipLayout doesn't pick the hero: two columns, regular chrome and a brand column of at least 390 * t; never at 150% or more", () => {
-    const hero = (windowWidth: number, textSize: number): boolean => clipLayout({ windowWidth, windowHeight: 900, textSize, canvas2d: true, brandHeight: 238, rowsHeight: 360, keyHeight: 0 }).hero;
-    expect([hero(1440, 100), hero(1280, 100), hero(1280, 125), hero(900, 100), hero(800, 100)]).toEqual([true, true, false, false, false]);
-    // The 100% edge: a 966 px window gives a 390 px brand column (966 - 136 - 400 - 40) and is hero; 965 is not.
-    expect([hero(966, 100), hero(965, 100)]).toEqual([true, false]);
-    // Still small at 150% and 200%, however wide.
-    for (const w of [1440, 1920, 3840]) expect([hero(w, 150), hero(w, 200)]).toEqual([false, false]);
+  // Revision 2 (CL40, "Tests that move"): the hero rule is retired for the main menu. The 96 and 56 px
+  // CSS values stay as written (other uses); the main menu's wordmark is a fixed 44 px on every form.
+  it("the main menu's wordmark is 44 px on every form, with no text-scale term and no small class from a layout rule", () => {
+    // Revision 2.1 (CL40): the fitted one-line size where fitWordmark sets it, else 44 px.
+    expect(norm(declsFor(".menu-frame.splash .wordmark")["font-size"] ?? "")).toBe("var(--wordmark-size, var(--menu-title-size))");
+    expect(norm(readFileSync(join(appDir, "src/ui/app.ts"), "utf8"))).not.toMatch(/wordmark small/);
   });
+
 
   it("menu.rule: the accent bar, 64 by 4 px, radius 2, color.gold, 16 px under the wordmark", () => {
     const d = declsFor(".menu-rule");
@@ -308,7 +305,8 @@ describe("Main menu, menu.enter: the wordmark fades in and rises 12 px over 400 
     // Open while loading: the same transforms, about the hinge (y 31 of the 200 by 64 box).
     expect(norm(declsFor(".clip.open .clip-jaw-part")["transform"])).toBe("scaley(0.6)");
     expect(norm(declsFor(".clip.open .clip-shadow")["transform"])).toBe("translatey(7px) scaley(0.6)");
-    expect(norm(declsFor(".clip-jaw-part")["transform-origin"])).toBe("100px 31px");
+    // Revision 2 (CL37): the hinge is y 48 of the 240 by 84 box, its center x 120.
+    expect(norm(declsFor(".clip-jaw-part")["transform-origin"])).toBe("120px 48px");
     expect(declsFor(".clip-jaw-part")["transform-box"]).toBe("view-box");
   });
 

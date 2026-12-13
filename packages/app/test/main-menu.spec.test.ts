@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { slotsFromCounts, offenseArt, defenseArt } from "../src/ui/art";
-import { clipInk, clipLayout, diagramBox, diagramFit, type DiagramFit } from "../src/ui/clipboard";
+import { boardBox, clipInk, diagramBox, diagramFit, sheetColumns, type DiagramFit } from "../src/ui/clipboard";
 import { COLUMN_YARDS } from "../src/ui/layout";
 import { regionsHidden, uiMode } from "../src/ui/mode";
 import {
@@ -302,18 +302,20 @@ describe("styles.css: the main menu frame, wordmark, rule and titles (spec Splas
     expect(norm(resolve(d["color"] ?? ""))).toBe(norm(rootVars["--chalk-soft"]));
   });
 
-  it("every font size set in the menu frame scales with var(--text-scale) (Accessibility), except the phone wordmark, a fixed 44 px (phone spec R17)", () => {
+  it("every font size set in the menu frame scales with var(--text-scale) (Accessibility), except the main menu's wordmark, a fixed 44 px (phone spec R17; clipboard spec revision 2, CL40: every form)", () => {
     // inherit and parent-relative units (em, %) scale with the parent, which scales; px and rem don't.
     const menuSelectors = /main-menu|wordmark|menu-|tagline/;
     const scales = (v: string): boolean => v.includes("--text-scale") || v === "inherit" || /^[\d.]+(em|%)$/.test(v);
     const fixed = rules.filter((r) => r.selectors.some((s) => menuSelectors.test(s)) && r.decls["font-size"] !== undefined && !scales(resolve(r.decls["font-size"])));
     // Phone layout spec R17 and PH29: one fixed size is allowed, named by selector and value, and nothing else.
-    // The phone wordmark (stacked and short, both forms) is display 700 44 px at every text size, written as a
-    // fixed size with no text-scale term. Any other fixed size, or another value on this rule, fails.
-    expect(fixed.map((r) => `${r.selectors.join(", ")}: ${norm(resolve(r.decls["font-size"] ?? ""))}`)).toEqual([
-      "html.layout-stacked .menu-frame.splash .wordmark, html.layout-stacked .menu-frame.splash .wordmark.small: 44px",
-    ]);
-    expect(fixed[0]?.decls["font-size"]?.trim()).toBe("var(--menu-title-size)");
+    // The main menu's wordmark (revision 2, CL40: desktop and both phone forms) is display 700 44 px at every
+    // text size, written as a fixed size with no text-scale term. Any other fixed size, or another value on
+    // this rule, fails.
+    // Revision 2.1 (CL40): the fitted one-line size (--wordmark-size, set by fitWordmark, 28 to 44 px) falls
+    // back to the 44 px title size; still no text-scale term.
+    expect(fixed.map((r) => `${r.selectors.join(", ")}: ${norm(resolve(r.decls["font-size"] ?? ""))}`)).toEqual([".menu-frame.splash .wordmark, .menu-frame.splash .wordmark.small: var(--wordmark-size, 44px)"]);
+    expect(fixed[0]?.decls["font-size"]?.trim()).toBe("var(--wordmark-size, var(--menu-title-size))");
+    expect(fixed[0]?.decls["font-size"]).not.toMatch(/text-scale/);
   });
 
   // Under the Lights (DESIGN.md Main menu): "Window too small: flat color.bg with chalk text in type.body, either mode."
@@ -675,38 +677,36 @@ describe("decision 12: saveSettings says whether it stored", () => {
 
 // ================================================================= clipboard.ts, the sheet and when the play shows
 
-// Amended by docs/specs/m2-clipboard-menu.md (CL3, "Tests that assert the old look": MM12): the main
-// menu is a clipboard; clipLayout decides the sheet's columns, the wordmark and the play. The three
-// hide conditions stay (150% or more, too small, no Canvas 2D).
-describe("MM12 as amended by the clipboard spec (CL3): clipLayout decides the sheet, the wordmark and the play", () => {
-  const lay = (windowWidth: number, windowHeight: number, textSize: number, canvas2d = true) => clipLayout({ windowWidth, windowHeight, textSize, canvas2d, brandHeight: 238, rowsHeight: 360, keyHeight: 25 });
+// Amended by docs/specs/m2-clipboard-menu.md revision 2 (CL32, CL33, "Tests that move": MM12): the
+// board's size is boardBox and the turned sheet's columns sheetColumns; the room inside is measured.
+// The play hides only without Canvas 2D or where it doesn't fit (the 150% rule is gone, CL39).
+describe("MM12 as amended by the clipboard spec revision 2 (CL32, CL33): boardBox and sheetColumns", () => {
+  const Z = { top: 0, right: 0, bottom: 0, left: 0 };
+  const desk = (w: number, h: number, form: "upright" | "turned" = "upright") => boardBox({ windowWidth: w, windowHeight: h, insets: Z, device: "desktop", form });
 
-  it("the spec's cases A and I: regular chrome, hero, a 512 px brand column; at 1280x720, compact chrome, small, still two columns", () => {
-    expect(lay(1440, 900, 100)).toMatchObject({ chrome: "regular", band: "two", hero: true, colW: 512 });
-    expect(lay(1440, 900, 100).diagram).toMatchObject({ yards: 40, width: 512, height: 370 });
-    expect(lay(1280, 800, 100).diagram).toMatchObject({ yards: 40, width: 477, height: 345 });
-    expect(lay(1280, 720, 100)).toMatchObject({ chrome: "compact", band: "two", hero: false, colW: 536 });
+  // Revision 2.1 (CL32): P2 with the slimmer compact chrome is 501 by 696.
+  it("P1 and P2: regular chrome at 1440x900, a 613 by 852 board; compact at 1280x720, 501 by 696; both upright and portrait", () => {
+    expect(desk(1440, 900)).toMatchObject({ form: "upright", chrome: "regular", board: { w: 613, h: 852 }, inner: { w: 517, h: 716 } });
+    expect(desk(1280, 720)).toMatchObject({ form: "upright", chrome: "compact", board: { w: 501, h: 696 }, inner: { w: 421, h: 600 } });
+    for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1080], [3840, 2160]] as const) expect(desk(w, h).board.w / desk(w, h).board.h).toBeCloseTo(0.72, 2);
   });
 
-  it("text 150% and 200%: one column, small wordmark, no play at any size", () => {
-    for (const w of [1280, 1920, 3840]) for (const t of [150, 200]) expect(lay(w, 2160, t)).toMatchObject({ band: "one", hero: false, diagram: null });
+  it("a very tall or wide window doesn't grow the board past 1000 px tall (720 wide)", () => {
+    expect(desk(3840, 2160).board).toEqual({ w: 720, h: 1000 });
+    expect(desk(1920, 1080).board).toEqual({ w: 720, h: 1000 });
   });
 
-  it("no Canvas 2D: no play at any size", () => {
-    for (const [w, hgt, t] of [[1440, 900, 100], [1920, 1200, 125], [1280, 720, 100]] as const) expect(lay(w, hgt, t, false).diagram).toBeNull();
+  it("turned: two columns iff the inner width holds the rows column, the gap and 200 px of brand, at any text size", () => {
+    // 2.1's compact chrome: 880 (was 868); the same outcomes.
+    const inner = desk(1024, 600, "turned").inner.w;
+    expect(inner).toBe(880);
+    for (const t of [100, 125, 150]) expect(sheetColumns({ innerW: inner, rowsWidth: 4 * t, gap: 40 }).band).toBe("two");
+    expect(sheetColumns({ innerW: inner, rowsWidth: 800, gap: 40 })).toEqual({ band: "one", colW: 640 });
   });
 
-  it("at 100%: two columns iff the sheet's inner width is at least 670; hero iff the brand column is at least 390 with regular chrome", () => {
-    // Regular chrome (900 tall): the sheet's inner width is the window less 136; the brand column that less 440.
-    expect(lay(966, 900, 100).hero).toBe(true);
-    expect(lay(965, 900, 100)).toMatchObject({ band: "two", hero: false });
-    expect(lay(806, 900, 100).band).toBe("two");
-    expect(lay(805, 900, 100).band).toBe("one");
-  });
-
-  it("a very wide window doesn't widen the board past 1040 px: the brand column is at most 512 px", () => {
-    expect(lay(3840, 2160, 100)).toMatchObject({ colW: 512, hero: true });
-    expect(lay(3840, 2160, 125)).toMatchObject({ band: "two", hero: false });
+  it("the play hides without room or Canvas 2D only: diagramFit of the measured room (no text-size term)", () => {
+    expect(diagramFit(517, 157)).toMatchObject({ yards: 29, width: 290, height: 152 });
+    expect(diagramFit(517, 125)).toBeNull();
   });
 });
 

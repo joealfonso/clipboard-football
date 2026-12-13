@@ -1,6 +1,6 @@
 # Status
 
-Clipboard Football. Updated 2026-12-12. CLAUDE.md has the milestones, commands and rules; this file is where the work stands.
+Clipboard Football. Updated 2026-12-13. CLAUDE.md has the milestones, commands and rules; this file is where the work stands.
 
 ## Done
 
@@ -16,7 +16,7 @@ Clipboard Football. Updated 2026-12-12. CLAUDE.md has the milestones, commands a
 
 ## In progress
 
-- Clipboard main menu (2026-12-12, branch ace/visual-improvements-a02680, from m2/playable f0aed35). Joseph asked to "improve the visuals and make them more fun", then "make the main menu like an actual clipboard". The menu is now one flat clipboard on the dark stage: graphite board, off-white sheet, steel clip that snaps shut when the rows first show, the five rows as the sheet's call list with a gold highlighter and marker arrow, and the looping toy play drawn on the paper in marker (team marker colors with a save, ink without). Direction in DESIGN.md "Main menu (menu mode)" and docs/DESIGN_HISTORY.md; spec docs/specs/m2-clipboard-menu.md (CL1 to CL29). Built by engineer, checked by code-reviewer and test-writer, checked in the browser at 1440x900, 1280x720, 390x844, 320x568 and 844x390. Needs CL28 (art-director screenshot review) and CL29 (Joseph's playtest). This file on m2/playable is the older copy; the current STATUS.md is on m1/full-game.
+- Clipboard main menu (2026-12-12 and 13, branch ace/visual-improvements-a02680, from m2/playable f0aed35). Joseph asked to "improve the visuals and make them more fun", then "make the main menu like an actual clipboard". The first build (52db71b) was a wide graphite panel; Joseph said "it should be like a clipboard" and reported a scrollbar when hovering an inactive row. Revision 2 and 2.1: an upright hardboard-brown clipboard sized to the window, a full spring clip (rivets, lever, hang hole) that snaps shut on first show, the paper on the board with an under-sheet peeking out, one column (wordmark, tagline, the looping toy play in marker, the five rows); turned sideways with the clip on the left on sideways phones and desktop windows under 760 px tall. The layout depends only on window, text size and fonts, never on hover, input mode or the save. Hover scroll cause (debugger): `.status` reserved 1.4em but inherited line-height 1.45, so a reason growing the line by under 2 px tipped the menu into a classic scrollbar; fixed for every `.status`. Direction in DESIGN.md "Main menu (menu mode)" and docs/DESIGN_HISTORY.md; spec docs/specs/m2-clipboard-menu.md (revisions 1, 2, 2.1). Checked in a browser at 16 sizes with and without a save, keys and touch. Needs CL46 (art-director screenshot review) and CL47 (Joseph's playtest on a real phone).
 
 - Phone layout chunk 8: windows under the phone floors drawn at a scale instead of the too-small screen (Decision 15, Joseph's goal of 2026-12-08). Built by the "Phone-playable server" session. Joseph split it (2026-12-08) onto its own branch, m2/phone-fit-scale (worktree .claude/worktrees/m2-phone-fit-scale, from 733e74f). Committed there as 1be2d4c, not pushed, ready to merge after chunk 5; expect overlap in app.ts, splash.ts and styles.css.
 
@@ -33,7 +33,7 @@ Clipboard Football. Updated 2026-12-12. CLAUDE.md has the milestones, commands a
 
 ## Open questions
 
-- Clipboard menu (docs/specs/m2-clipboard-menu.md, open items; DESIGN.md Still open): board tone, graphite or warm hardboard brown (one token); on a sideways phone with a save the board is 16 to 36 px taller than the window and the menu scrolls (fixes: thinner sideways chrome, Continue's note beside its label, or accept the scroll); the play hides on phones as small as 320x568; other menu screens stay dark; no marker font.
+- Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
 - Phone playtest items: on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
 - Known failing tests: 22 motion tests in 7 files (test/known-failures.json), from before the phone work.
 - The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.

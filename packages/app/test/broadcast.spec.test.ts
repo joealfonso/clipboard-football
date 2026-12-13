@@ -282,17 +282,18 @@ describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
     trail: "rgba(245, 247, 242, 0.45)",
     // The banner's sub line strip, color.surface at 0.96 (chunk 4).
     bannerStrip: "rgba(30, 38, 56, 0.96)",
-    // The clipboard (DESIGN.md Color: the clipboard, main menu only; docs/specs/m2-clipboard-menu.md CL2).
-    clipBoard: "#2B3240",
+    // The clipboard (DESIGN.md Color: the clipboard, main menu only; docs/specs/m2-clipboard-menu.md CL2, revision 2 CL31).
+    clipBoard: "#8A5A32",
     clipSheet: "#F3F1EA",
     clipRule: "#DEDDD7",
     clipNote: "#566170",
     clipKey: "#E2E1DB",
     clipHighlight: "#F9DE94",
     clipRing: "rgba(34, 39, 43, 0.45)",
-    clipSteel: "#C7CDD6",
-    clipSteelDark: "#8A939F",
-    clipShadow: "rgba(10, 13, 20, 0.28)",
+    clipSteel: "#DDE2E8",
+    clipSteelDark: "#9AA3AE",
+    clipShadow: "rgba(10, 13, 20, 0.45)",
+    clipUnder: "#DAD5C8",
   };
 
   it.each(Object.entries(COLORS))("color.%s is %s", (k, want) => {

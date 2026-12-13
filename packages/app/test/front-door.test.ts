@@ -386,16 +386,19 @@ describe("menu.hero, menu.enter, screen push and sheets", () => {
   });
 
   // Amended by the booth spec (MB3), then the clipboard spec (CL5, CL9): the small class comes from clipLayout(...).hero.
-  it("the hero wordmark is two lines, CLIPBOARD over FOOTBALL; small (56 px) exactly when clipLayout doesn't pick the hero", () => {
-    expect(appSource).toMatch(/h\("span", \{ class: "wm-line" \}, "Clipboard"\), " ", h\("span", \{ class: "wm-line" \}, "Football"\)/);
-    expect(appSource).toMatch(/class: hero \? "wordmark" : "wordmark small"/);
-    expect(appSource).toMatch(/this\.splashBrand\(lay\.hero\)/);
-    expect(appSource).toMatch(/const lay = this\.clipLayoutNow\(\)/);
-    // Decision 15 (phone layout spec, PH38): the window's size comes from the page as last fitted (the one layout-window read).
-    expect(appSource).toMatch(/const win = this\.pageNow\(\);\n\s*return clipLayout\(\{ windowWidth: win\.width, windowHeight: win\.height, textSize: this\.settings\.textSize/);
+  // Revision 2 (CL40, "Tests that move"): the hero rule is retired for the main menu; the wordmark is a
+  // fixed 44 px printed title on every form, never small, on one line where it fits (fitWordmark).
+  it("the wordmark is two lines, CLIPBOARD over FOOTBALL, unless one fits its column; never small on the main menu", () => {
+    expect(appSource).toMatch(/h\("h1", \{ class: "wordmark" \}, h\("span", \{ class: "wm-line" \}, "Clipboard"\), " ", h\("span", \{ class: "wm-line" \}, "Football"\)\)/);
+    expect(appSource).not.toMatch(/"wordmark small"/);
+    expect(appSource).toMatch(/this\.splashBrand\(\)/);
+    expect(appSource).not.toMatch(/clipLayoutNow|clipLayout\(/);
+    // fitWordmark runs on every form (the ladder's apply step), not on phones only.
+    expect(appSource).not.toMatch(/if \(this\.phone\(\)\) fitWordmark\(frame\)/);
     expect(appSource).not.toMatch(/innerWidth - 64 < 720/);
     expect(declsFor(".wordmark .wm-line")["display"]).toBe("block");
   });
+
 });
 
 describe("the score hero on the halftime and end screens", () => {

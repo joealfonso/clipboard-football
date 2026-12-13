@@ -23,15 +23,16 @@ import { isFromWorker, isToWorker } from "../src/engine/messages";
 import { Session, type SaveData } from "../src/engine/session";
 import type { Team } from "../src/engine/types";
 import { defenseArt, offenseArt, slotsFromCounts } from "../src/ui/art";
-import { CLIP_SVG, CLIPBOARD, clipInk, clipLayout, diagramBox, diagramFit, type DiagramFit } from "../src/ui/clipboard";
+import { boardBox, CLIP_SVG, CLIPBOARD, clipInk, diagramBox, diagramFit, sheetColumns, type ClipDevice, type ClipForm, type DiagramFit } from "../src/ui/clipboard";
 import { drawField, drawFrame, drawMark, NEUTRAL_INK, viewOf, withTurn, type FieldInk, type FieldScene, type View } from "../src/ui/field";
 import { layoutFor } from "../src/ui/layout";
 import { FocusTrail } from "../src/ui/overlay";
 import { titleScreen } from "../src/ui/screens";
-import { clipDiagramView, paintRules, paintSplash, SPLASH_CALL, SPLASH_LOOP, splashFrame, splashPlay, SplashLoop } from "../src/ui/splash";
+import { clipDiagramView, paintRules, paintSplash, SPLASH_CALL, SPLASH_LOOP, splashFrame, splashPaths, splashPlay, SplashLoop } from "../src/ui/splash";
 import type { SplashCall, SplashScript } from "../src/ui/splashSim";
 import { clockText, periodText } from "../src/ui/text";
 import { COLOR, darkTier, DUR, matchupSlots, matchupSwatches, MENU_ENTER, SWATCHES, TEAM_END_ZONE, TEAM_MARKER } from "../src/ui/tokens";
+import { clipRects } from "./clip-fake-layout";
 import { appHarness, FakeEl, installFakeDom, TEMPLATES } from "./fake-dom";
 import { simGame } from "./sim-games";
 import { prepared } from "./support";
@@ -57,6 +58,15 @@ const readJson = (p: string): unknown => JSON.parse(readFileSync(join(root, p), 
 const html = readText("index.html");
 const css = readText("src/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const appSource = readText("src/ui/app.ts");
+/** One declaration of the CSS rule whose selector list is exactly `sel`. */
+const cssDecl = (sel: string, prop: string): string | undefined => {
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if ((m[1] ?? "").trim().replace(/\s+/g, " ") !== sel) continue;
+    const d = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`).exec(m[2] ?? "");
+    if (d) return (d[1] ?? "").trim();
+  }
+  return undefined;
+};
 
 const personnelJson = readJson("data/engine/personnel.json") as { offense: Record<string, Record<string, number>>; packages: Record<string, Record<string, number>> };
 const art = (call: SplashCall, s: number) => splashFrame(TEMPLATES, { offense: personnelJson.offense[call.formation] ?? {}, defense: personnelJson.packages[call.pkg] ?? {} }, s, call);
@@ -335,9 +345,19 @@ class FakeCanvas {
 // What the browser would measure (clipboard spec Layout rule: "the build measures"): the brand
 // column's text (wordmark through storage line), the rows column and the diagram key's line. The
 // brand column also holds the play (its column is laid out empty here, 0 px, 24 px under the text).
-let brandText = 238;
-let rowsH = 360;
+// Revision 2 (the spec's Fit rule estimate): the brand 105 px on one wordmark line, the desktop rows
+// column 381; the board's height and the play's room follow from them (clip-fake-layout.ts), the
+// fit steps taking off the tagline (41) and about 28 px of rows.
+let brandText = 105;
+let rowsH = 381;
+let taglineH = 41;
+let rows44H = 28;
 let keyLine = 17;
+let textNow = 100;
+const frameOf = (e: FakeEl): FakeEl | null => {
+  for (let x: FakeEl | null = e; x !== null; x = x.parentElement) if (x.has("menu-frame") && x.has("splash")) return x;
+  return null;
+};
 /** When set, the rows column's measured height comes from its content (see the Decision 15 tests). */
 let rowsModel: ((col: FakeEl) => number) | null = null;
 let madeCanvases: FakeCanvas[] = [];
@@ -358,9 +378,15 @@ beforeAll(() => {
     const box = (hgt: number) => ({ left: 0, top: 0, width: 976, height: hgt, right: 976, bottom: hgt });
     Object.defineProperty(e, "getBoundingClientRect", {
       value: () => {
-        if (e.has("menu-brand")) return box(brandText + (e.elements.some((c) => c.has("menu-art-col")) ? CLIPBOARD.diagram.gap : 0));
+        if (e.has("menu-brand")) return box(brandText + (e.elements.some((c) => c.has("menu-art-col")) ? CLIPBOARD.playGap : 0));
         if (e.has("menu-rows-col")) return box(rowsModel === null ? rowsH : rowsModel(e));
         if (e.has("diagram-key")) return box(keyLine);
+        const f = e.has("clip-board") || e.has("menu-art-col") ? frameOf(e) : null;
+        if (f !== null) {
+          const col = f.all().find((x) => x.has("menu-rows-col"));
+          const rows = rowsModel !== null && col !== undefined ? rowsModel(col) : rowsH;
+          return clipRects(f, { brand: brandText, tagline: taglineH, rows, rows44: rows44H, footer: 40, key: keyLine, textSize: textNow })[e.has("clip-board") ? "board" : "art"];
+        }
         return e.rect;
       },
     });
@@ -380,9 +406,12 @@ beforeEach(() => {
   madeCanvases = [];
   rafQueue = [];
   rafCalls = 0;
-  brandText = 238;
-  rowsH = 360;
+  brandText = 105;
+  rowsH = 381;
+  taglineH = 41;
+  rows44H = 28;
   keyLine = 17;
+  textNow = 100;
   rowsModel = null;
 });
 afterEach(() => {
@@ -467,60 +496,100 @@ describe("MB1 (clipboard spec CL1): index.html as served ships the clipboard, th
 
 const fitOf = (d: DiagramFit | null): { s: number; yards: number; width: number; height: number } | null => (d === null ? null : { s: Math.round(d.s * 10000) / 10000, yards: d.yards, width: d.width, height: d.height });
 
-describe("MB2 (clipboard spec CL3, CL4): clipLayout, the one rule for the sheet, the wordmark and the play; diagramFit", () => {
-  const lay = (windowWidth: number, windowHeight: number, textSize: number, brandHeight: number, rowsHeight: number, keyHeight: number, canvas2d = true) => clipLayout({ windowWidth, windowHeight, textSize, canvas2d, brandHeight, rowsHeight, keyHeight });
-  const row = (l: ReturnType<typeof lay>) => ({ chrome: l.chrome, band: l.band, colW: l.colW, hero: l.hero, diagram: fitOf(l.diagram) });
+// Revision 2 (CL32, CL33): clipLayout is gone; the board's size is boardBox (pure), the turned sheet's
+// columns sheetColumns (pure), and the room inside is measured (the ladder, MB3).
+describe("MB2 (clipboard spec CL32, CL33, CL4): boardBox and sheetColumns, the board's size and the turned sheet's columns; diagramFit", () => {
+  const Z = { top: 0, right: 0, bottom: 0, left: 0 };
+  const box = (windowWidth: number, windowHeight: number, device: ClipDevice, form: ClipForm = "upright", insets = Z) => {
+    const b = boardBox({ windowWidth, windowHeight, insets, device, form });
+    return `${b.form} ${b.chrome} ${b.board.w}x${b.board.h} ${b.sheet.w}x${b.sheet.h} ${b.inner.w}x${b.inner.h}`;
+  };
 
   it("MB2: the designed values sit in one place (clipboard.ts CLIPBOARD)", () => {
     expect(CLIPBOARD).toEqual({
-      boardMax: 1040,
-      oneColumnInner: 640,
-      regularFromHeight: 760,
+      aspect: 0.72,
+      boardMaxHeight: 1000,
+      turnedMaxAspect: 2,
+      // Revision 2.1 (Constants): the regular chrome from 900, turning under 760, the slimmer compact set.
+      regularFromHeight: 900,
+      turnBelowHeight: 760,
       chrome: {
-        regular: { stage: 24, board: { top: 48, side: 16, bottom: 16 }, sheet: { top: 32, side: 28, bottom: 24 }, clipScale: 1 },
-        compact: { stage: 16, board: { top: 40, side: 12, bottom: 12 }, sheet: { top: 24, side: 20, bottom: 16 }, clipScale: 0.8 },
-        phone: { stage: 0, board: { top: 40, side: 8, bottom: 8 }, sheet: { top: 24, side: 16, bottom: 16 }, clipScale: 0.8 },
+        regular: { stage: 24, band: 72, side: 20, bottom: 20, radius: 20, sheet: { top: 24, side: 28, bottom: 20 }, clipScale: 1 },
+        compact: { stage: 12, band: 56, side: 16, bottom: 12, radius: 20, sheet: { top: 16, side: 24, bottom: 12 }, clipScale: 0.8 },
+        phone: { stage: 8, band: 56, side: 12, bottom: 14, radius: 16, sheet: { top: 16, side: 12, bottom: 14 }, clipScale: 0.7 },
+        phoneTurned: { stage: 6, band: 48, side: 8, bottom: 8, radius: 16, sheet: { top: 8, side: 14, bottom: 8 }, clipScale: 0.6 },
       },
-      clipBox: { width: 200, height: 64, sheetTopAt: 42, hingeY: 31 },
+      clipBox: { width: 240, height: 84, sheetAt: 64, hingeY: 48 },
+      under: { x: 3, y: 4 },
       rowsCol: 400,
       gap: 40,
       shortGap: 16,
-      heroWord: 390,
-      smallWord: 230,
-      maxText: 150,
+      brandMin: 200,
+      oneColumnInner: 640,
       rowGutter: 34,
+      playGap: 16,
+      noPlayGap: 24,
+      wordmarkFit: { max: 44, min: 28 },
       diagram: { widthYards: 55.3, yards: 40, minYards: 24, minS: 5.25, losShare: 0.3, los: 35, gap: 24, keyGap: 8 },
     });
   });
 
-  it("MB2: the worked cases A to J exactly", () => {
-    expect(row(lay(1440, 900, 100, 238, 360, 25))).toEqual({ chrome: "regular", band: "two", colW: 512, hero: true, diagram: { s: 9.2586, yards: 40, width: 512, height: 370 } });
-    expect(row(lay(1280, 720, 100, 117, 360, 25))).toEqual({ chrome: "compact", band: "two", colW: 536, hero: false, diagram: { s: 9.6926, yards: 40, width: 536, height: 388 } });
-    expect(row(lay(1024, 600, 100, 117, 360, 25))).toEqual({ chrome: "compact", band: "two", colW: 488, hero: false, diagram: { s: 7.75, yards: 40, width: 429, height: 310 } });
-    expect(row(lay(800, 536, 100, 222, 360, 0))).toEqual({ chrome: "compact", band: "two", colW: 264, hero: false, diagram: null });
-    expect(row(lay(900, 700, 100, 197, 360, 25))).toEqual({ chrome: "compact", band: "two", colW: 364, hero: false, diagram: { s: 6.5823, yards: 40, width: 364, height: 263 } });
-    expect(row(lay(1280, 720, 125, 238, 450, 29))).toEqual({ chrome: "compact", band: "two", colW: 436, hero: false, diagram: { s: 7.625, yards: 40, width: 422, height: 305 } });
-    expect(row(lay(1280, 800, 100, 238, 360, 25))).toEqual({ chrome: "regular", band: "two", colW: 512, hero: true, diagram: { s: 8.625, yards: 40, width: 477, height: 345 } });
-    // J: the rows column is the floor (availH 314 from the rows, not 270 from the window).
-    expect(row(lay(1024, 560, 100, 117, 480, 25))).toEqual({ chrome: "compact", band: "two", colW: 488, hero: false, diagram: { s: 7.85, yards: 40, width: 434, height: 314 } });
-    // G: 150% text, one column at most 640 wide, no play, on any brand and rows height.
-    for (const [b, r] of [[238, 360], [500, 700]] as const) expect(row(lay(1920, 1080, 150, b, r, 0))).toEqual({ chrome: "regular", band: "one", colW: 640, hero: false, diagram: null });
+  // Revision 2.1 (CL32): the 17 cases of the 2.1 table.
+  it("MB2 (CL32): boardBox gives the spec's seventeen worked cases exactly", () => {
+    const U1 = { top: 47, right: 0, bottom: 34, left: 0 };
+    const U4 = { top: 47, right: 0, bottom: 40, left: 0 };
+    const S1 = { top: 0, right: 47, bottom: 21, left: 47 };
+    const S3 = { top: 0, right: 59, bottom: 21, left: 59 };
+    expect(box(1440, 900, "desktop")).toBe("upright regular 613x852 573x760 517x716");
+    expect(box(1280, 720, "desktop")).toBe("upright compact 501x696 469x628 421x600");
+    expect(box(1920, 1080, "desktop")).toBe("upright regular 720x1000 680x908 624x864");
+    expect(box(600, 900, "desktop")).toBe("upright regular 552x767 512x675 456x631");
+    expect(box(1440, 899, "desktop")).toBe("upright compact 630x875 598x807 550x779");
+    expect(box(1366, 768, "desktop")).toBe("upright compact 536x744 504x676 456x648");
+    expect(box(1470, 823, "desktop")).toBe("upright compact 575x799 543x731 495x703");
+    expect(box(1024, 600, "desktop", "turned")).toBe("turned compact 1000x576 928x544 880x516");
+    expect(box(800, 536, "desktop", "turned")).toBe("turned compact 776x512 704x480 656x452");
+    expect(box(1600, 600, "desktop", "turned")).toBe("turned compact 1152x576 1080x544 1032x516");
+    expect(box(390, 844, "upright", "upright", U1)).toBe("upright phone 374x781 350x711 326x681");
+    expect(box(320, 568, "upright")).toBe("upright phone 304x552 280x482 256x452");
+    expect(box(390, 664, "upright")).toBe("upright phone 374x648 350x578 326x548");
+    expect(box(390, 844, "upright", "upright", U4)).toBe("upright phone 374x777 350x707 326x677");
+    expect(box(844, 390, "sideways", "turned", S1)).toBe("turned phoneTurned 738x378 682x362 654x346");
+    expect(box(667, 375, "sideways", "turned")).toBe("turned phoneTurned 655x363 599x347 571x331");
+    expect(box(932, 430, "sideways", "turned", S3)).toBe("turned phoneTurned 802x418 746x402 718x386");
   });
 
-  it("MB2: H: canvas2d false gives no play at any size", () => {
-    for (const [w, hh, t, b] of [[1440, 900, 100, 238], [3840, 2160, 100, 200], [1280, 720, 100, 117], [900, 700, 125, 197]] as const) expect(lay(w, hh, t, b, 360, 25, false).diagram).toBeNull();
+  it("MB2 (CL32): the edges: regular at 900 tall, compact at 899; the width clamp; the 2 to 1 cap; the bottom-inset reach (U1, U4); a phone's form fixed by its device", () => {
+    expect(boardBox({ windowWidth: 1440, windowHeight: 900, insets: Z, device: "desktop", form: "upright" }).chrome).toBe("regular");
+    expect(boardBox({ windowWidth: 1440, windowHeight: 899, insets: Z, device: "desktop", form: "upright" }).chrome).toBe("compact");
+    // P1 against P5: the compact board is the bigger one.
+    expect(boardBox({ windowWidth: 1440, windowHeight: 899, insets: Z, device: "desktop", form: "upright" }).board.h).toBeGreaterThan(boardBox({ windowWidth: 1440, windowHeight: 900, insets: Z, device: "desktop", form: "upright" }).board.h);
+    // P4: 0.72 * 852 = 613 is wider than 600 - 48 = 552, so the width is 552 and the height round(552 / 0.72) = 767.
+    expect(boardBox({ windowWidth: 600, windowHeight: 900, insets: Z, device: "desktop", form: "upright" }).board).toEqual({ w: 552, h: 767 });
+    // T3: 2 * 576 = 1152 under 1576.
+    expect(boardBox({ windowWidth: 1600, windowHeight: 600, insets: Z, device: "desktop", form: "turned" }).board).toEqual({ w: 1152, h: 576 });
+    // The bottom inset: U1's 34 is under 8 + 14 + 14 (extra 0); U4's 40 leaves 4.
+    const up = (bottom: number) => boardBox({ windowWidth: 390, windowHeight: 844, insets: { top: 47, right: 0, bottom, left: 0 }, device: "upright", form: "upright" }).board.h;
+    expect([up(0), up(34), up(36), up(37), up(40)]).toEqual([781, 781, 781, 780, 777]);
+    // An upright phone is upright and a sideways one turned, whatever form says.
+    expect(boardBox({ windowWidth: 390, windowHeight: 844, insets: Z, device: "upright", form: "turned" }).form).toBe("upright");
+    expect(boardBox({ windowWidth: 844, windowHeight: 390, insets: Z, device: "sideways", form: "upright" }).form).toBe("turned");
   });
 
-  it("MB2: the edges: two columns at Wp 670 and not 669 at 100%; hero at colW 390 with regular chrome; regular at 760 tall, compact at 759", () => {
-    // Compact chrome: Wp = window - 2 * 16 - 2 * 12 - 2 * 20 = window - 96.
-    expect(lay(766, 700, 100, 200, 360, 0).band).toBe("two");
-    expect(lay(765, 700, 100, 200, 360, 0).band).toBe("one");
-    // Regular chrome: Wp = window - 2 * 24 - 2 * 16 - 2 * 28 = window - 136; colW = Wp - 440.
-    expect(lay(966, 900, 100, 238, 360, 0)).toMatchObject({ band: "two", colW: 390, hero: true });
-    expect(lay(965, 900, 100, 238, 360, 0)).toMatchObject({ band: "two", colW: 389, hero: false });
-    // The same width with compact chrome is never hero.
-    expect(lay(1440, 759, 100, 238, 360, 0)).toMatchObject({ chrome: "compact", hero: false });
-    expect(lay(1440, 760, 100, 238, 360, 0)).toMatchObject({ chrome: "regular", hero: true });
+  it("MB2 (CL33): sheetColumns gives the spec's 2.1 cases and the 640/639 edge", () => {
+    const cols = (innerW: number, rowsWidth: number, gap: number) => sheetColumns({ innerW, rowsWidth, gap });
+    expect(cols(880, 400, 40)).toEqual({ band: "two", colW: 440 });
+    expect(cols(656, 400, 40)).toEqual({ band: "two", colW: 216 });
+    expect(cols(656, 500, 40)).toEqual({ band: "one", colW: 640 });
+    expect(cols(880, 600, 40)).toEqual({ band: "two", colW: 240 });
+    expect(cols(880, 800, 40)).toEqual({ band: "one", colW: 640 });
+    expect(cols(654, 320, 16)).toEqual({ band: "two", colW: 318 });
+    expect(cols(571, 320, 16)).toEqual({ band: "two", colW: 235 });
+    const s3 = cols(718, 341.88, 16);
+    expect(s3.band).toBe("two");
+    expect(s3.colW).toBeCloseTo(360.12, 6);
+    expect(cols(640, 400, 40).band).toBe("two");
+    expect(cols(639, 400, 40).band).toBe("one");
   });
 
   it("MB2 (CL4): diagramFit's six cases", () => {
@@ -583,6 +652,7 @@ function menuApp(o: { w?: number; h?: number; textSize?: 100 | 125 | 150 | 200; 
   const win = window as unknown as Record<string, unknown>;
   win["innerWidth"] = o.w ?? 1440;
   win["innerHeight"] = o.h ?? 900;
+  textNow = o.textSize ?? 100;
   const timers: { fn: () => void; ms: number }[] = [];
   win["setTimeout"] = (fn: () => void, ms: number): number => (timers.push({ fn, ms }), timers.length);
   const g0 = simGame(1, "away");
@@ -638,31 +708,48 @@ const byClass = (e: FakeEl, cls: string): FakeEl[] => descendants(e).filter((d) 
 const rowButtons = (e: FakeEl): FakeEl[] => descendants(e).filter((d) => d.tagName === "button" && d.has("row"));
 const continueRow = (e: FakeEl): FakeEl | undefined => rowButtons(e).find((b) => b.attrs.get("data-key") === "2");
 
-describe("MB3 (clipboard spec CL5): app.ts sets small, band-one and no-art from clipLayout, and refits", () => {
-  // The worked cases (CL3) through the app: the brand text, the rows column and, with a save, the key's line as measured.
+// Revision 2 (CL5 amended, CL38, CL40): the classes and the board's size come from fitClipboard's
+// ladder; the wordmark is never small on the main menu.
+describe("MB3 (clipboard spec CL5, CL38): app.ts sets turned, the board's size, band-one, the fit steps and no-art from fitClipboard, and refits", () => {
+  // Through the app, with the brand, the rows column and the key's line as measured. The play's size is
+  // diagramFit of the column's width and the room the fake browser measures (clip-fake-layout.ts).
+  // Revision 2.1: P1, P2, P6 and P7 with the spec's 2.1 estimates (brand 95, tagline 35, rows 363, 24 at
+  // 44 px rows, footer 40, key 17), so the cases are the estimates table's rows; T1, T2 and G as before.
+  const R21 = { brand: 95, tagline: 35, rows: 363, rows44: 24 };
+  const R2 = { tagline: 41, rows44: 28 };
   const cases = [
-    { name: "A", w: 1440, h: 900, t: 100, brand: 238, rows: 360, save: true, key: 17, small: false, one: false, fit: { width: 512, height: 370 } },
-    { name: "B", w: 1280, h: 720, t: 100, brand: 117, rows: 360, save: true, key: 17, small: true, one: false, fit: { width: 536, height: 388 } },
-    { name: "C", w: 1024, h: 600, t: 100, brand: 117, rows: 360, save: true, key: 17, small: true, one: false, fit: { width: 429, height: 310 } },
-    { name: "D", w: 800, h: 536, t: 100, brand: 222, rows: 360, save: false, key: 17, small: true, one: false, fit: null },
-    { name: "E", w: 900, h: 700, t: 100, brand: 197, rows: 360, save: true, key: 17, small: true, one: false, fit: { width: 364, height: 263 } },
-    { name: "F", w: 1280, h: 720, t: 125, brand: 238, rows: 450, save: true, key: 21, small: true, one: false, fit: { width: 422, height: 305 } },
-    { name: "I", w: 1280, h: 800, t: 100, brand: 238, rows: 360, save: true, key: 17, small: false, one: false, fit: { width: 477, height: 345 } },
-    { name: "J", w: 1024, h: 560, t: 100, brand: 117, rows: 480, save: true, key: 17, small: true, one: false, fit: { width: 434, height: 314 } },
-    { name: "G", w: 1920, h: 1080, t: 150, brand: 238, rows: 360, save: false, key: 17, small: true, one: true, fit: null },
+    // P1: upright, no step, the play 290 by 200 (38 yards).
+    { name: "P1", w: 1440, h: 900, t: 100, ...R21, save: true, form: "upright", steps: "", one: true, fit: { width: 290, height: 200 }, board: ["613px", "852px"] },
+    // P2 (CL54): upright, steps 1 and 2, the play 290 by 142 (27 yards).
+    { name: "P2", w: 1280, h: 720, t: 100, ...R21, save: true, form: "upright", steps: "fit-rows44 fit-tagline", one: true, fit: { width: 290, height: 142 }, board: ["501px", "696px"] },
+    // P6 (CL54): 1366x768, upright, no step, 290 by 131 (25 yards).
+    { name: "P6", w: 1366, h: 768, t: 100, ...R21, save: true, form: "upright", steps: "", one: true, fit: { width: 290, height: 131 }, board: ["536px", "744px"] },
+    // P7 (CL54): 1470x823, upright, no step, 290 by 184 (35 yards).
+    { name: "P7", w: 1470, h: 823, t: 100, ...R21, save: true, form: "upright", steps: "", one: true, fit: { width: 290, height: 184 }, board: ["575px", "799px"] },
+    // T1 with a two-line wordmark on the narrow upright sheet: upright shows no play at any step, the turned board does (R21-6); two columns, colW 440.
+    { name: "T1", w: 1024, h: 600, t: 100, brand: 166, rows: 381, ...R2, save: true, form: "turned", steps: "", one: false, fit: { width: 427, height: 309 }, board: ["1000px", "576px"] },
+    // T2: no play anywhere (the upright column is under 290 px, the turned one 216); upright overflows with every step, turned doesn't: turned, no step.
+    { name: "T2", w: 800, h: 536, t: 100, brand: 166, rows: 381, ...R2, save: false, form: "turned", steps: "", one: false, fit: null, board: ["776px", "512px"] },
+    // A big window at 150% with room: the play shows (no 150% rule).
+    { name: "G", w: 1920, h: 1080, t: 150, brand: 140, rows: 500, ...R2, save: false, form: "upright", steps: "", one: true, fit: { width: 290, height: 163 }, board: ["720px", "1000px"] },
   ] as const;
+  const stepsOf = (f: FakeEl): string => ["fit-rows44", "fit-tagline", "fit-footer"].filter((c) => f.has(c)).join(" ");
   for (const c of cases) {
-    it(`MB3: case ${c.name}, ${c.w}x${c.h} at ${c.t}%: wordmark ${c.small ? "small" : "hero"}, ${c.one ? "one column" : "two columns"}, play ${c.fit === null ? "hidden" : `${c.fit.width} by ${c.fit.height}`}`, { timeout: 120_000 }, () => {
+    it(`MB3: case ${c.name}, ${c.w}x${c.h} at ${c.t}%: ${c.form}, ${c.one ? "one column" : "two columns"}, steps "${c.steps}", play ${c.fit === null ? "hidden" : `${c.fit.width} by ${c.fit.height}`}`, { timeout: 120_000 }, () => {
       brandText = c.brand;
       rowsH = c.rows;
-      keyLine = c.key;
+      taglineH = c.tagline;
+      rows44H = c.rows44;
       const m = menuApp({ w: c.w, h: c.h, textSize: c.t, hasSave: c.save });
       m.call("render");
       const f = m.frame();
       expect(f.has("menu-frame") && f.has("splash")).toBe(true);
-      expect(byClass(f, "wordmark")[0]?.has("small")).toBe(c.small);
+      expect(byClass(f, "wordmark")[0]?.has("small"), "never small on the main menu (CL40)").toBe(false);
+      expect(f.has("turned")).toBe(c.form === "turned");
       expect(f.has("band-one")).toBe(c.one);
+      expect(stepsOf(f)).toBe(c.steps);
       expect(f.has("no-art")).toBe(c.fit === null);
+      expect([f.style["--board-w"], f.style["--board-h"]]).toEqual(c.board);
       // The clipboard: the board holds the clip and the sheet; the sheet holds the band.
       const board = f.elements[0] as FakeEl;
       expect(board.has("clip-board")).toBe(true);
@@ -691,58 +778,54 @@ describe("MB3 (clipboard spec CL5): app.ts sets small, band-one and no-art from 
     expect(m.loop.runs).toEqual([]);
   });
 
-  it("MB3: a resize recomputes: 1440x900 hero and play, then 800x536 two columns, small, no play (case D)", { timeout: 120_000 }, () => {
+  it("MB3: a resize refits: 1440x900 upright with the play, then 800x536 turned, two columns, no play (T2)", { timeout: 120_000 }, () => {
     const m = menuApp({ w: 1440, h: 900 });
     m.call("render");
     expect(m.frame().has("no-art")).toBe(false);
+    expect(m.frame().has("turned")).toBe(false);
     const win = window as unknown as Record<string, unknown>;
     win["innerWidth"] = 800;
     win["innerHeight"] = 536;
-    brandText = 222;
+    brandText = 166;
     m.call("onResize");
     const f = m.frame();
+    expect(f.has("turned")).toBe(true);
     expect(f.has("band-one")).toBe(false);
     expect(f.has("no-art")).toBe(true);
-    expect(byClass(f, "wordmark")[0]?.has("small")).toBe(true);
+    expect(f.style["--board-h"]).toBe("512px");
   });
 
-  it("MB3: a text-size change recomputes: 1440x900 at 100% then 150% is one column, small, no play", { timeout: 120_000 }, () => {
-    const m = menuApp({ w: 1440, h: 900 });
+  it("MB3: a text-size change refits: 1024x600 turned at 100% is two columns, at 200% one (sheetColumns: 800 + 40 + 200 > 880)", { timeout: 120_000 }, () => {
+    // Rows of 420 overflow the upright sheet (480 inner, 2.1's compact chrome) even with every step; the turned one (516) holds them.
+    brandText = 166;
+    rowsH = 420;
+    const m = menuApp({ w: 1024, h: 600 });
     m.call("render");
+    expect(m.frame().has("turned")).toBe(true);
     expect(m.frame().has("band-one")).toBe(false);
-    (m.app["settings"] as { textSize: number }).textSize = 150;
+    (m.app["settings"] as { textSize: number }).textSize = 200;
+    textNow = 200;
     m.call("render");
-    const f = m.frame();
-    expect(f.has("band-one")).toBe(true);
-    expect(f.has("no-art")).toBe(true);
-    expect(byClass(f, "wordmark")[0]?.has("small")).toBe(true);
+    expect(m.frame().has("turned")).toBe(true);
+    expect(m.frame().has("band-one")).toBe(true);
   });
 
-  it("MB3: the play follows the brand's and the rows' measured heights (they change when Barlow arrives): B, then a taller brand, J's rows floor", { timeout: 120_000 }, () => {
-    const m = menuApp({ w: 1280, h: 720, hasSave: true });
-    brandText = 117;
+  it("MB3: the play follows the brand's and the rows' measured heights (they change when Barlow arrives)", { timeout: 120_000 }, () => {
+    const m = menuApp({ w: 1440, h: 900, hasSave: true });
     m.call("render");
-    expect(sizeOf(m.loop.runs[m.loop.runs.length - 1])).toEqual({ width: 536, height: 388 });
-    // A taller brand: availH 720 - 124 - 300 - 24 - 25 = 247, still 40 yards.
-    brandText = 300;
+    // Revision 2.1's 16 px gaps: 716 - (105 + 16) - 16 - 381 = 198, less the key's 25: 173 px, 32 yards at 5.25.
+    expect(sizeOf(m.loop.runs[m.loop.runs.length - 1])).toEqual({ width: 290, height: 168 });
+    // A shorter brand: 716 - 76 - 16 - 381 = 243, less 25: 218 px, 40 yards at 5.45.
+    brandText = 60;
     m.call("render");
-    expect(sizeOf(m.loop.runs[m.loop.runs.length - 1])).toEqual({ width: 341, height: 247 });
-    // Taller still: 147 px is 28 yards at 5.25; 77 px is under 24 yards, hidden.
-    brandText = 400;
+    expect(m.loop.runs[m.loop.runs.length - 1]?.fit.yards).toBe(40);
+    // Taller: under 24 yards with no step (a 166 brand leaves 112 px, 21 yards); the 44 px rows step gives
+    // 28 back (140 px, 26 yards).
+    brandText = 166;
     m.call("render");
-    expect(m.loop.runs[m.loop.runs.length - 1]?.fit.yards).toBe(28);
-    brandText = 470;
-    m.call("render");
-    expect(m.frame().has("no-art")).toBe(true);
-    // J: the rows column sets the floor at 1024x560.
-    const j = menuApp({ w: 1024, h: 560, hasSave: true });
-    brandText = 117;
-    rowsH = 360;
-    j.call("render");
-    expect(sizeOf(j.loop.runs[j.loop.runs.length - 1])).toEqual({ width: 373, height: 270 });
-    rowsH = 480;
-    j.call("render");
-    expect(sizeOf(j.loop.runs[j.loop.runs.length - 1])).toEqual({ width: 434, height: 314 });
+    expect(m.frame().has("fit-rows44")).toBe(true);
+    expect(m.frame().has("fit-tagline")).toBe(false);
+    expect(m.loop.runs[m.loop.runs.length - 1]?.fit.yards).toBe(26);
   });
 
   it("MB3: document.fonts.ready re-renders the menu (static read: the fonts callback calls render)", () => {
@@ -751,8 +834,8 @@ describe("MB3 (clipboard spec CL5): app.ts sets small, band-one and no-art from 
     // The old one-off wordmark rule is gone: a second rule for the three classes would drift.
     expect(appSource).not.toMatch(/innerWidth\s*-\s*64\s*<\s*720/);
     expect(appSource).not.toMatch(/\bartShown\b|\bartColumnWidth\b/);
-    // One rule: the sheet's classes come from clipLayout only.
-    expect(appSource).not.toMatch(/\bmenuLayout\(/);
+    // One rule: the sheet's classes come from fitClipboard's ladder only (revision 2: clipLayout is gone).
+    expect(appSource).not.toMatch(/\bmenuLayout\(|\bclipLayout\(|\bfitPhoneClipboard\(/);
   });
 });
 // ================================================================= MB4: the diagram's view (clipboard spec CL13)
@@ -1041,6 +1124,40 @@ describe("MB8 (clipboard spec CL16): every mark stays inside the diagram's box a
             const x = p.pos[(i * n + j) * 2] ?? NaN;
             const y = p.pos[(i * n + j) * 2 + 1] ?? NaN;
             if (!(y >= box.bottom && y <= box.top && x >= 0 && x <= 53.3)) expect.fail(`seed ${seed} step ${i} mark ${j} (${p.sides[j]} ${p.positions[j]}) at x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
+          }
+        }
+      }
+    });
+  }
+});
+
+// Clipboard spec revision 2.1, CL53: the play is never clipped. Every step of every loop (not one frame),
+// in pixels from the canvas's top (sy = (cameraY - y) * s), against the canvas's rounded height:
+// every mark whole (its center at least r + 1 from the top and bottom edges), the ball whole (its
+// 3.5 px half-height at its flight scale plus its 0.75 px outline), and every path point drawn at
+// that step (the set's designed paths, the routes, the block ticks) at least 1 px inside (half the
+// widest stroke). At the smallest scale (5.25 px a yard, where a 14 px mark is widest in yards) on
+// the shortest boxes, where a picture taller than its box is centered in it, and at full size.
+describe("CL53 (clipboard spec revision 2.1): every mark, the ball and every path drawn whole, at every step of the loop", () => {
+  for (const [s, yards] of [[5.25, 24], [5.25, 27], [5.25, 28], [5.25, 34], [5.25, 40], [FIT_A.s, 40]] as const) {
+    it(`CL53: 60 seeds at ${yards} yards, ${s.toFixed(2)} px a yard: nothing crosses the canvas's top or bottom edge`, { timeout: 300_000 }, () => {
+      const box = diagramBox(yards);
+      const v = viewAt({ s, yards });
+      const r = v.markPx / 2;
+      const sy = (y: number): number => (v.cameraY - y) * v.s;
+      const inside = (py: number, m: number): boolean => py >= m - 1e-6 && py <= v.height - m + 1e-6;
+      for (let seed = 0; seed < 60; seed++) {
+        const p = splashPlay(art, v, seed, undefined, box);
+        const n = p.sides.length;
+        for (let i = 0; i < p.steps; i++) {
+          for (let j = 0; j < n; j++) {
+            const py = sy(p.pos[(i * n + j) * 2 + 1] ?? NaN);
+            if (!inside(py, r + 1)) expect.fail(`seed ${seed} step ${i} mark ${j} (${p.sides[j]} ${p.positions[j]}) center ${py.toFixed(2)} px in a ${v.height} px canvas, radius ${r}`);
+          }
+          const by = sy(p.ball[i * 3 + 1] ?? NaN);
+          if (!inside(by, 3.5 * (p.ball[i * 3 + 2] ?? 1) + 0.75)) expect.fail(`seed ${seed} step ${i}: the ball at ${by.toFixed(2)} px in a ${v.height} px canvas`);
+          for (const q of splashPaths(p, i, (r + 1) / v.s)) {
+            for (const pt of q.points) if (!inside(sy(pt.y), 1)) expect.fail(`seed ${seed} step ${i}: a ${q.faint ? "designed" : "live"} ${q.side} path point at ${sy(pt.y).toFixed(2)} px in a ${v.height} px canvas`);
           }
         }
       }
@@ -1602,7 +1719,9 @@ describe("MB14 (clipboard spec CL21): the entrance leaves the play alone, the cl
     expect(byClass(f, "rows")[0]?.has("enter")).toBe(true);
     const col = byClass(f, "menu-art-col")[0] as FakeEl;
     expect(col.classes).toEqual(["menu-art-col"]);
-    expect(Object.keys(col.style).filter((k) => k !== "setProperty")).toEqual([]);
+    // Revision 2 (CL39) places the play on whole pixels on every upright form (--diagram-h, --diagram-x): layout, not motion.
+    // Revision 2.1 (CL39) adds the block's vertical centering (--diagram-y): layout too.
+    expect(Object.keys(col.style).filter((k) => k !== "setProperty" && k !== "--diagram-h" && k !== "--diagram-x" && k !== "--diagram-y")).toEqual([]);
     const canvas = col.elements[0] as FakeEl;
     expect(canvas.classes).toEqual(["menu-art"]);
     // Keys work from the first frame: Down moves the highlight while the entrance runs.
@@ -1783,14 +1902,31 @@ describe("MB15 (clipboard spec CL22): the clipboard contrast figures, by the ful
     expect(rings.indexOf(low)).toBe(3);
   });
 
-  it("MB15 (clipboard spec CL22): the decorative pairs as DESIGN.md gives them: rules 1.20, highlighter 1.17, the gold bar 1.34, the board on the stage 1.51, the paper on the board 11.38, the steels on the board 8.04 and 4.14", () => {
+  it("MB15 (clipboard spec CL22, CL42): the decorative pairs as DESIGN.md gives them: rules 1.20, highlighter 1.17, the gold bar 1.34; revision 2's board, sheet under, steels and jaw edge", () => {
     near(ratio(COLOR.clipRule, COLOR.clipSheet, "typical"), 1.2, "rules on the paper");
     near(ratio(COLOR.clipHighlight, COLOR.clipSheet, "typical"), 1.17, "highlighter on the paper");
     near(ratio(COLOR.gold, COLOR.clipSheet, "typical"), 1.34, "the gold bar on the paper");
-    near(ratio(COLOR.clipBoard, COLOR.bg, "typical"), 1.51, "the board on the stage");
-    near(ratio(COLOR.clipSheet, COLOR.clipBoard, "typical"), 11.38, "the paper on the board");
-    near(ratio(COLOR.clipSteel, COLOR.clipBoard, "typical"), 8.04, "clipSteel on the board");
-    near(ratio(COLOR.clipSteelDark, COLOR.clipBoard, "typical"), 4.14, "clipSteelDark on the board");
+    // CL42 replaces CL22's 1.51, 11.38, 8.04 and 4.14.
+    near(ratio(COLOR.clipBoard, COLOR.bg, "typical"), 3.32, "the board on the stage");
+    near(ratio(COLOR.clipSheet, COLOR.clipBoard, "typical"), 5.18, "the paper on the board");
+    near(ratio(COLOR.clipUnder, COLOR.clipBoard, "typical"), 3.99, "clipUnder on the board");
+    near(ratio(COLOR.clipUnder, COLOR.clipSheet, "typical"), 1.3, "clipUnder on the paper");
+    near(ratio(COLOR.clipSteel, COLOR.clipBoard, "typical"), 4.49, "clipSteel on the board");
+    near(ratio(COLOR.clipSteelDark, COLOR.clipBoard, "typical"), 2.29, "clipSteelDark on the board");
+    near(ratio(COLOR.clipSteelDark, COLOR.clipSteel, "typical"), 1.96, "clipSteelDark on clipSteel");
+    near(ratio(COLOR.clipSteel, COLOR.clipSheet, "typical"), 1.15, "clipSteel on the paper");
+    // The shadow over the paper, blended in sRGB without rounding to whole channels (CL42's figures; `over` rounds).
+    const m = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/.exec(COLOR.clipShadow) as RegExpExecArray;
+    const a = Number(m[4]);
+    const lumRgb = (rgb: number[]): number => {
+      const v = rgb.map((c) => linear(c));
+      return 0.2126 * (v[0] as number) + 0.7152 * (v[1] as number) + 0.0722 * (v[2] as number);
+    };
+    const edge = parse(COLOR.clipSheet).map((c, k) => a * Number(m[k + 1]) + (1 - a) * c);
+    const vs = (x: number, y: number): number => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    near(vs(lumRgb(edge), lumRgb(parse(COLOR.clipSheet))), 3.04, "clipShadow over the paper, against the paper");
+    expect(vs(lumRgb(edge), lumRgb(parse(COLOR.clipSheet))), "the jaw's edge is 3:1 or better").toBeGreaterThanOrEqual(3);
+    near(vs(lumRgb(parse(COLOR.clipSteel)), lumRgb(edge)), 2.64, "clipSteel against the jaw's edge");
   });
 });
 
@@ -1840,8 +1976,16 @@ describe("MB17 (partial; the scrollWidth check needs a browser): rows reachable,
       expect(foot, "footer keys in the rows column").toBeDefined();
       expect(foot?.textContent).toMatch(/Move/);
       expect(foot?.textContent).toMatch(/Pick/);
+      // Revision 2.1 (CL52): shown unless fit step 3 (.fit-footer) is on, which removes its line by CSS.
+      expect(f.has("fit-footer") ? cssDecl(".menu-frame.splash.fit-footer .menu-rows-col > .panel-foot", "display") : "shown").toBe(f.has("fit-footer") ? "none" : "shown");
     });
   }
+
+  it("MB17 (CL52): in touch mode the main menu's footer keys are hidden with their line held (visibility), never removed by the mode", () => {
+    expect(cssDecl("html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot", "visibility")).toBe("hidden");
+    const touchRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /input-touch/.test(m[1] ?? "") && /panel-foot|\.footer\b/.test(m[1] ?? ""));
+    for (const m of touchRules) expect(m[2] ?? "", m[1]).not.toMatch(/display\s*:\s*none/);
+  });
 
   it("MB17: the band's columns can shrink (minmax(0, ...)) and the window never scrolls sideways", () => {
     const band = /\.menu-band\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
@@ -1853,8 +1997,8 @@ describe("MB17 (partial; the scrollWidth check needs a browser): rows reachable,
     expect(/--menu-gap:\s*40px/.test(css)).toBe(true);
     expect(/\.menu-frame\.band-one \.menu-band\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)[^}]*max-width:\s*var\(--menu-narrow-max\)/.test(css)).toBe(true);
     expect(/--menu-narrow-max:\s*640px/.test(css)).toBe(true);
-    // The play sits 24 px under the brand's text, in the brand column (clipboard spec, styles.css Diagram).
-    expect(/\.menu-brand > \.menu-art-col\s*\{[^}]*margin-top:\s*24px/.test(css)).toBe(true);
+    // The play sits 16 px under the brand's text (revision 2.1, R21-1), in the brand column (clipboard spec, styles.css Diagram).
+    expect(/\.menu-brand > \.menu-art-col\s*\{[^}]*margin-top:\s*16px/.test(css)).toBe(true);
   });
 });
 
@@ -1995,16 +2139,18 @@ const contentRows = (col: FakeEl): number =>
     .filter((e) => e.tagName === "button" && e.has("row"))
     .reduce((sum, row) => sum + Math.max(48, rowMinHeight(row), row.all().some((x) => x.has("note") && x.all().some((y) => y.has("swatch"))) ? 20 + 2 * 21 : 48) - 48, 0);
 
-describe("Decision 15, MB13 (clipboard spec CL18): the play doesn't move when Continue's note or the key arrives (1280x720, height-limited)", () => {
+// Revision 2 (tests that move): 1440x900 (P1), where the play shows and is height-limited; at 1280x720 with a save there is no play.
+describe("Decision 15, MB13 (clipboard spec CL18): the play doesn't move when Continue's note or the key arrives (1440x900, height-limited)", () => {
   it("Decision 15: with a save, the play's size and the loop stay put when the peek answers before the 1 s wait ends", { timeout: 120_000 }, () => {
     let now = 50_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     rowsModel = contentRows;
-    const m = menuApp({ w: 1280, h: 720, hasSave: true });
+    const m = menuApp({ w: 1440, h: 900, hasSave: true });
     m.call("askPeek", { save: 1 });
     m.call("render");
     const before = m.loop.runs[m.loop.runs.length - 1];
-    expect(sizeOf(before), "the play shows at 1280x720").not.toBeNull();
+    expect(sizeOf(before), "the play shows at 1440x900").not.toBeNull();
+    expect(before?.fit.s, "height-limited: under the column's 517 / 55.3").toBeLessThan(517 / 55.3);
     expect(before?.art, "no marks while the peek is awaited").toBeNull();
     now += 300;
     m.call("onWorker", { t: "savePeek", peek: PEEK });
@@ -2019,7 +2165,7 @@ describe("Decision 15, MB13 (clipboard spec CL18): the play doesn't move when Co
     let now = 50_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     rowsModel = contentRows;
-    const m = menuApp({ w: 1280, h: 720, hasSave: true });
+    const m = menuApp({ w: 1440, h: 900, hasSave: true });
     m.call("askPeek", { save: 1 });
     m.call("render");
     now += 1001;

@@ -4,7 +4,7 @@
 // CL11), the diagram key (CL18), the no-blur rule (CL23) and field.ts's new defaults (CL24). The
 // acceptance tests are test-writer's.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/ui/app";
@@ -60,48 +60,66 @@ describe("CL1, CL8: the clip", () => {
     expect(squash(m)).toBe(squash(CLIP_SVG));
   });
 
-  it("four parts in paint order (shadow, plate, roll, jaw), filled by class only, the jaw centered on x 100", () => {
+  // Revision 2 (CL30, CL36): eight parts in a 240 by 84 box.
+  it("eight parts in paint order (shadow, plate, two rivets, lever, lip, roll, jaw), filled by class only, at the spec's coordinates, symmetric about x 120", () => {
     installFakeDom();
     for (const open of [true, false]) {
       const svg = clipSvg(open) as unknown as FakeEl;
       expect(svg.getAttribute("class")).toBe(open ? "clip open" : "clip");
-      expect(svg.getAttribute("viewBox")).toBe("0 0 200 64");
+      expect(svg.getAttribute("viewBox")).toBe("0 0 240 84");
       expect(svg.getAttribute("aria-hidden")).toBe("true");
       expect(svg.getAttribute("focusable")).toBe("false");
       const parts = svg.children as unknown as FakeEl[];
-      expect(parts.map((p) => p.getAttribute("class"))).toEqual(["clip-shadow clip-jaw-part", "clip-plate", "clip-roll", "clip-jaw clip-jaw-part"]);
+      expect(parts.map((p) => `${p.tagName}.${p.getAttribute("class") ?? ""}`)).toEqual(["path.clip-shadow clip-jaw-part", "rect.clip-plate", "circle.clip-rivet", "circle.clip-rivet", "path.clip-lever", "rect.clip-lip", "rect.clip-roll", "path.clip-jaw clip-jaw-part"]);
       for (const p of parts) for (const a of ["fill", "stroke", "style"]) expect(p.getAttribute(a), a).toBeNull();
+      const at = (i: number, ks: string[]): number[] => ks.map((k) => Number(parts[i]?.getAttribute(k)));
+      expect(at(1, ["x", "y", "width", "height", "rx"])).toEqual([12, 30, 216, 24, 6]);
+      expect(at(2, ["cx", "cy", "r"])).toEqual([30, 42, 5]);
+      expect(at(3, ["cx", "cy", "r"])).toEqual([210, 42, 5]);
+      expect(parts[4]?.getAttribute("fill-rule")).toBe("evenodd");
+      expect(parts[4]?.getAttribute("d")).toBe("M72 10 L168 10 L184 38 L56 38 Z M129 24 A9 9 0 1 0 111 24 A9 9 0 1 0 129 24 Z");
+      expect(at(5, ["x", "y", "width", "height", "rx"])).toEqual([66, 4, 108, 10, 5]);
+      expect(at(6, ["x", "y", "width", "height", "rx"])).toEqual([40, 42, 160, 12, 6]);
     }
-    // The jaw's corners: symmetric about 100; the shadow is the jaw moved 3 down; the plate and roll centered.
-    const jaw = [[54, 40], [146, 40], [158, 56], [42, 56]];
+    // The jaw's corners: symmetric about 120; the shadow is the jaw moved 3 down; plate, lip, roll and the rivet pair centered.
+    const jaw = [[48, 58], [192, 58], [204, 74], [36, 74]];
     expect(CLIP_SVG).toContain(`d="M${jaw.map(([x, y]) => `${x} ${y}`).join(" L")} Z"`);
     expect(CLIP_SVG).toContain(`d="M${jaw.map(([x, y]) => `${x} ${(y as number) + 3}`).join(" L")} Z"`);
-    for (const [x0, w] of [[30, 140], [56, 88]] as const) expect(x0 + w / 2).toBe(100);
+    for (const [x0, w] of [[12, 216], [66, 108], [40, 160]] as const) expect(x0 + w / 2).toBe(120);
+    expect((30 + 210) / 2).toBe(120);
+    // The jaw lies on the paper below y 64 (sheetAt), the plate ends at 54, clear of it.
+    expect(CLIPBOARD.clipBox).toEqual({ width: 240, height: 84, sheetAt: 64, hingeY: 48 });
   });
 
-  it("CSS: fills from the three clip tokens only; 200 px times --clip-scale, centered, the sheet's top at y 42 of the box", () => {
-    expect(decls(".clip-plate")["fill"]).toBe("var(--clip-steel-dark)");
-    expect(decls(".clip-roll")["fill"]).toBe("var(--clip-steel)");
+  it("CSS: fills from the three clip tokens only; 240 by 84 px times --clip-scale; upright centered with the paper's top at y 64 of the box; turned rotated -90 degrees about its top-left corner", () => {
+    for (const k of [".clip-plate", ".clip-lip"]) expect(decls(k)["fill"], k).toBe("var(--clip-steel-dark)");
+    for (const k of [".clip-rivet", ".clip-roll"]) expect(decls(k)["fill"], k).toBe("var(--clip-steel)");
+    expect(decls(".clip-lever")).toMatchObject({ fill: "var(--clip-steel)", stroke: "var(--clip-steel)", "stroke-width": "4", "stroke-linejoin": "round", "fill-rule": "evenodd" });
     expect(decls(".clip-jaw")["fill"]).toBe("var(--clip-steel)");
     expect(decls(".clip-shadow")["fill"]).toBe("var(--clip-shadow)");
     const c = decls(".clip");
     expect(c["position"]).toBe("absolute");
     expect(c["left"]).toBe("50%");
-    expect(c["width"]).toBe("calc(200px * var(--clip-scale))");
-    expect(c["top"]).toBe("calc(var(--clip-board-top) - 42px * var(--clip-scale))");
+    expect(c["width"]).toBe("calc(240px * var(--clip-scale))");
+    expect(c["height"]).toBe("calc(84px * var(--clip-scale))");
+    expect(c["top"]).toBe("calc(var(--clip-band) - 64px * var(--clip-scale))");
     expect(c["transform"]).toBe("translateX(-50%)");
-    // 200 px regular, 160 compact and on phones.
-    expect(CLIPBOARD.chrome.regular.clipScale * 200).toBe(200);
-    expect(CLIPBOARD.chrome.compact.clipScale * 200).toBe(160);
-    expect(CLIPBOARD.chrome.phone.clipScale * 200).toBe(160);
-    expect(CLIPBOARD.clipBox.sheetTopAt).toBe(42);
+    expect(decls(".menu-frame.splash.turned .clip")).toEqual({ top: "50%", left: "calc(var(--clip-band) - 64px * var(--clip-scale))", "transform-origin": "0 0", transform: "rotate(-90deg) translateX(-50%)" });
+    // The clip box's offset from the board's edge: band - 64 * scale (8, 4.8, 11.2 and 9.6 px; revision
+    // 2.1's compact band of 56: "The compact clip sits 56 - 64 x 0.8 = 4.8 px from the board's top edge").
+    const off = Object.values(CLIPBOARD.chrome).map((k) => Math.round((k.band - CLIPBOARD.clipBox.sheetAt * k.clipScale) * 10) / 10);
+    expect(off).toEqual([8, 4.8, 11.2, 9.6]);
   });
 });
 
 describe("CL2: the clipboard tokens", () => {
-  const clipKeys = ["clipBoard", "clipSheet", "clipRule", "clipNote", "clipKey", "clipHighlight", "clipRing", "clipSteel", "clipSteelDark", "clipShadow"] as const;
+  const clipKeys = ["clipBoard", "clipSheet", "clipRule", "clipNote", "clipKey", "clipHighlight", "clipRing", "clipSteel", "clipSteelDark", "clipShadow", "clipUnder"] as const;
 
-  it("each of the ten is mirrored in :root as its kebab-case variable", () => {
+  it("revision 2's values (CL31): the hardboard board, the lighter steels, the darker shadow, the sheet under", () => {
+    expect([COLOR.clipBoard, COLOR.clipSteel, COLOR.clipSteelDark, COLOR.clipShadow, COLOR.clipUnder]).toEqual(["#8A5A32", "#DDE2E8", "#9AA3AE", "rgba(10, 13, 20, 0.45)", "#DAD5C8"]);
+  });
+
+  it("each of the eleven is mirrored in :root as its kebab-case variable", () => {
     for (const k of clipKeys) expect(norm(rootVars[kebab(k)]).toLowerCase(), k).toBe(norm(COLOR[k]).toLowerCase());
   });
 
@@ -129,13 +147,17 @@ describe("CL5: the chrome's media query", () => {
     const m = /@media \(min-height: (\d+)px\) \{\s*html:not\(\.layout-stacked\) \{([^}]*)\}/.exec(css);
     expect(m).not.toBeNull();
     expect(Number(m?.[1])).toBe(CLIPBOARD.regularFromHeight);
-    const r = CLIPBOARD.chrome.regular;
-    const want = { "--clip-stage": r.stage, "--clip-board-top": r.board.top, "--clip-board-side": r.board.side, "--clip-board-bottom": r.board.bottom, "--clip-sheet-top": r.sheet.top, "--clip-sheet-side": r.sheet.side, "--clip-sheet-bottom": r.sheet.bottom };
-    for (const [k, v] of Object.entries(want)) expect(m?.[2]).toMatch(new RegExp(`${k}: ${v}px;`));
-    expect(m?.[2]).toMatch(/--clip-scale: 1;/);
-    // The compact set is :root's.
-    const c = CLIPBOARD.chrome.compact;
-    expect([rootVars["--clip-stage"], rootVars["--clip-board-top"], rootVars["--clip-sheet-side"], rootVars["--clip-scale"]]).toEqual([`${c.stage}px`, `${c.board.top}px`, `${c.sheet.side}px`, String(c.clipScale)]);
+    const want = (k: (typeof CLIPBOARD.chrome)[keyof typeof CLIPBOARD.chrome]): Record<string, string> => ({ "--clip-stage": `${k.stage}px`, "--clip-band": `${k.band}px`, "--clip-board-side": `${k.side}px`, "--clip-board-bottom": `${k.bottom}px`, "--clip-board-radius": `${k.radius}px`, "--clip-sheet-top": `${k.sheet.top}px`, "--clip-sheet-side": `${k.sheet.side}px`, "--clip-sheet-bottom": `${k.sheet.bottom}px`, "--clip-scale": String(k.clipScale) });
+    const vars = (body: string): Record<string, string> => Object.fromEntries([...body.matchAll(/(--clip-[a-z-]+)\s*:\s*([^;]+);/g)].map((x) => [x[1] as string, norm(x[2])]));
+    // Revision 2 (CL34; 2.1's CL5): every set in CSS is the constant, the regular set at 900 px tall, the compact one in :root.
+    expect(vars(m?.[2] ?? "")).toEqual(want(CLIPBOARD.chrome.regular));
+    expect(Object.fromEntries(Object.entries(rootVars).filter(([k]) => k in want(CLIPBOARD.chrome.compact)))).toEqual(want(CLIPBOARD.chrome.compact));
+    expect(rootVars["--clip-board-top"]).toBeUndefined();
+    const phone = Object.fromEntries(Object.entries(decls("html.layout-stacked .menu-frame.splash")).filter(([k]) => k.startsWith("--clip-")));
+    expect(phone).toEqual(want(CLIPBOARD.chrome.phone));
+    // 2.1 (CL34): the sideways frame also sets its bottom padding (the bottom-inset reach), so only its chrome variables are compared.
+    expect(Object.fromEntries(Object.entries(decls("html.layout-short .menu-frame.splash")).filter(([k]) => k.startsWith("--clip-")))).toEqual(want(CLIPBOARD.chrome.phoneTurned));
+    expect(CLIPBOARD.turnBelowHeight).toBe(760);
   });
 });
 
@@ -144,9 +166,11 @@ describe("CL10, CL11: the paper rows and the cursor arrow", () => {
   const block = css.slice(css.indexOf(".menu-frame.splash {"), css.indexOf(".menu-brand > .menu-art-col"));
   const rowSelectors = [...block.matchAll(/([^{}]+)\{/g)].map((m) => norm(m[1])).filter((s) => !s.startsWith("@") && /\.row|hl-arrow|\.swatch/.test(s)).flatMap((s) => s.split(",").map((x) => norm(x)));
 
-  it("every paper row rule is scoped under .clip-sheet (the dark rows are untouched)", () => {
+  it("every paper row rule is scoped under .clip-sheet, or the main menu's frame (the dark rows are untouched)", () => {
     expect(rowSelectors.length).toBeGreaterThan(20);
-    for (const s of rowSelectors) expect(s, s).toMatch(/^(\.input-touch )?\.clip-sheet /);
+    // Revision 2 moves the fit steps from the phone block to the main menu's frame on every form
+    // (.menu-frame.splash.fit-rows44): still the clipboard only, never a dark row.
+    for (const s of rowSelectors) expect(s, s).toMatch(/^((\.input-touch )?\.clip-sheet |\.menu-frame\.splash\.fit-rows44 \.menu-rows-col )/);
   });
 
   it("at rest: ink label, clipNote note, the key clipKey with clipNote, 34 px left padding, no gold bar", () => {
@@ -206,20 +230,20 @@ describe("CL18: the diagram key", () => {
     Object.assign(app, { root: { menu }, hasSave: true, storage: true, checking: false, menuInk: null, menuKey: null });
   });
 
-  it("no save, no storage, or still checking: no key", () => {
-    for (const s of [{ hasSave: false }, { storage: false }, { checking: true }]) {
+  // Revision 2.1 (R21-4, CL49): the key's line is held whenever the play shows, with or without a save.
+  it("no save, no storage, still checking, or a save before the peek: the line is there, empty and aria-hidden", () => {
+    for (const s of [{ hasSave: false }, { storage: false }, { checking: true }, {}]) {
       Object.assign(app, { hasSave: true, storage: true, checking: false }, s);
-      expect(call("diagramKey")).toBeNull();
+      const k = call<FakeEl>("diagramKey");
+      expect(k.has("diagram-key")).toBe(true);
+      expect(k.getAttribute("aria-hidden")).toBe("true");
+      expect(k.children).toHaveLength(0);
     }
   });
 
-  it("with a save, before the peek: the line is there (its height held), empty, aria-hidden", () => {
-    const k = call<FakeEl>("diagramKey");
-    expect(k.has("diagram-key")).toBe(true);
-    expect(k.has("has-save")).toBe(true);
-    expect(k.getAttribute("aria-hidden")).toBe("true");
-    expect(k.children).toHaveLength(0);
-    expect(decls(".diagram-key.has-save")["min-height"]).toMatch(/var\(--text-scale\)/);
+  it("its height is one type.small line at the text scale, at least 14 px, empty or filled (CL49)", () => {
+    expect(norm(decls(".menu-art-col > .diagram-key")["height"])).toBe("max(14px, calc(13px * 1.3 * var(--text-scale)))");
+    expect(css).not.toMatch(/\.diagram-key\.has-save/);
     expect(decls(".diagram-key")).toMatchObject({ "white-space": "nowrap", color: "var(--clip-note)", margin: "8px 0 0" });
   });
 
@@ -421,11 +445,22 @@ describe("CL11: a held finger on a main menu row", () => {
     expect((m.querySelector(".clip-sheet .rows") as FakeEl).has("holding")).toBe(false);
   });
 
-  it("holding a row re-renders the status line (an off row's reason follows the hold)", () => {
+  it("holding a row re-renders the status line; on a phone's main menu the held row's reason is on the row, never in the status line (CL51)", () => {
     let statuses = 0;
     Object.assign(app, { renderStatus: () => (statuses += 1) });
     call("holdMenuRow", "2");
     expect(statuses).toBe(1);
+    // statusParts: the off row's reason, by device and mode, on the main menu.
+    const reason = "Continue: no saved game.";
+    const parts = (phone: boolean, inputMode: "keys" | "touch"): string[] => {
+      Object.assign(app, { game: null, stack: [{ id: "title" }], fatal: null, loading: null, status: "", working: false, storageWarning: null, heldKey: null, inputMode, phone: () => phone, offReason: () => reason, seasonNote: () => "" });
+      return call<{ text: string }[]>("statusParts").map((p) => p.text);
+    };
+    expect(parts(true, "keys")).toEqual([]);
+    expect(parts(true, "touch")).toEqual([]);
+    // Desktop unchanged: the highlighted off row's reason, in both modes.
+    expect(parts(false, "keys")).toEqual([reason]);
+    expect(parts(false, "touch")).toEqual([reason]);
   });
 
   it("a rebuild under a held finger keeps the hold showing (splashRows)", () => {
@@ -437,7 +472,7 @@ describe("CL11: a held finger on a main menu row", () => {
 
 describe("CL23: no blur, drop shadow or backdrop filter in the clipboard's CSS", () => {
   it("the clipboard block and the phone clipboard rules", () => {
-    const desk = css.slice(css.indexOf("@media (min-height: 760px)"), css.indexOf(".call-left"));
+    const desk = css.slice(css.indexOf("@media (min-height: 900px)"), css.indexOf(".call-left"));
     const phone = css.slice(css.lastIndexOf("html.layout-stacked .menu-frame.splash"));
     for (const b of [desk, phone]) {
       expect(b.length).toBeGreaterThan(200);
@@ -500,5 +535,171 @@ describe("CL24: field.ts's new parameters default to the old paint", () => {
     drawBallFlight(h.g, v, { x: 20, y: 30 }, { x: 30, y: 50 }, COLOR.line);
     expect(f.ops).toEqual(h.ops);
     expect(f.ops.length).toBeGreaterThan(0);
+  });
+});
+
+// The hover scroll Joseph reported (debugger's root cause): .status reserved 1.4em while the menu's
+// 1.45 line height made one line 1.45em, so an off row's reason arriving on hover grew the menu by
+// 0.75 to 1.5 px and toggled a classic scrollbar. The reserve now equals its rendered lines exactly,
+// on every screen with a status line; the main menu's holds two (CL41), one on a touch phone.
+describe("the status line reserves exactly its rendered lines (hover scroll; CL41)", () => {
+  /** Every rule (selector list, declarations), comments stripped. */
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sels: (m[1] as string).split(",").map((x) => norm(x)), body: m[2] as string }));
+  const declOf = (body: string, prop: string): string | undefined => new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`).exec(body)?.[1]?.trim();
+  /** A min-height in lines of `em`: "1.4em" is 1 line of 1.4, "calc(2 * 1.4em)" 2 lines of 1.4. */
+  const reserve = (v: string): { lines: number; em: number } | null => {
+    const one = /^([\d.]+)em$/.exec(v);
+    if (one !== null) return { lines: 1, em: Number(one[1]) };
+    const n = /^calc\((\d+) \* ([\d.]+)em\)$/.exec(v);
+    return n === null ? null : { lines: Number(n[1]), em: Number(n[2]) };
+  };
+
+  it("one line: .status sets its own line height, 1.4, the same as its 1.4em reserve, so a message adds 0 px at every text size", () => {
+    const d = decls(".status");
+    expect(d["line-height"]).toBe("1.4");
+    expect(d["min-height"]).toBe("1.4em");
+    for (const t of [1, 1.25, 1.5, 2]) {
+      const fs = 15 * t;
+      const rendered = Number(d["line-height"]) * fs;
+      const reserved = (reserve(d["min-height"] ?? "")?.em ?? 0) * fs;
+      expect(reserved - rendered, `${t * 100}%`).toBe(0);
+    }
+    // The main menu's own line height (1.45) is not what the status line inherits any more.
+    expect(decls(".main-menu")["line-height"]).toBe("1.45");
+    // No other rule gives a status line another line height.
+    const others = rules.filter((r) => r.sels.some((x) => /\.status\b/.test(x) && x !== ".status") && declOf(r.body, "line-height") !== undefined);
+    expect(others.map((r) => r.sels.join(", "))).toEqual([]);
+  });
+
+  // Revision 2.1 (CL41, CL51): two lines on desktop in both modes; one, nowrap with an ellipsis, on every phone in both modes.
+  it("the main menu's status line holds two of its lines on desktop in both modes (calc(2 * 1.4em)); one, nowrap, on every phone in both modes", () => {
+    const two = reserve(decls(".clip-sheet .status")["min-height"] ?? "");
+    expect(two).toEqual({ lines: 2, em: 1.4 });
+    // No rule in either mode changes it: no input-touch status rule.
+    expect(rules.filter((r) => r.sels.some((x) => /input-touch/.test(x) && /\.status\b/.test(x))).map((r) => r.sels.join(", "))).toEqual([]);
+    // html.layout-stacked is on for sideways phones too (app.ts toggles both), so one rule covers both forms.
+    for (const sel of ["html.layout-stacked .clip-sheet .status"]) {
+      const d = decls(sel);
+      expect(reserve(d["min-height"] ?? ""), sel).toEqual({ lines: 1, em: 1.4 });
+      expect(d, sel).toMatchObject({ height: "1.4em", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" });
+    }
+    for (const t of [1, 1.25, 1.5, 2]) {
+      const fs = 15 * t;
+      // One line of reason, or two (a long reason at a large text size), in the two lines reserved: 0 px of growth.
+      for (const lines of [1, 2]) expect(Math.max(0, lines * 1.4 * fs - (two?.lines ?? 0) * (two?.em ?? 0) * fs), `${lines} line(s) at ${t * 100}%`).toBe(0);
+    }
+  });
+
+  it("every status line with a reserved height reserves a whole number of its own lines", () => {
+    const reserved = rules.filter((r) => r.sels.some((x) => /status\b/.test(x)) && reserve(declOf(r.body, "min-height") ?? "") !== null);
+    expect(reserved.length).toBeGreaterThanOrEqual(5);
+    for (const r of reserved) {
+      const where = r.sels.join(", ");
+      const res = reserve(declOf(r.body, "min-height") ?? "") as { lines: number; em: number };
+      // The line height that applies: the rule's own, else the one the class's own rule sets (.status, .draft-status).
+      const own = declOf(r.body, "line-height");
+      const base = r.sels.every((x) => /\.status\b/.test(x)) ? decls(".status")["line-height"] : r.sels.every((x) => /\.draft-status\b/.test(x) || /\.draft-skills\b/.test(x)) ? decls(".draft-status")["line-height"] : undefined;
+      // .league-status lines are always also .status (app.ts), so they take .status's.
+      const lh = own ?? base ?? (r.sels.every((x) => /\.league-status\b/.test(x)) ? decls(".status")["line-height"] : undefined);
+      if (r.sels.some((x) => /\.draft-skills\b/.test(x))) continue;
+      expect(lh, where).toBeDefined();
+      expect(res.em, where).toBe(Number(lh));
+      expect(Number.isInteger(res.lines), where).toBe(true);
+    }
+    const src = readFileSync(join(appDir, "src/ui/app.ts"), "utf8");
+    expect(src).toContain('h("p", { class: "status league-status", role: "status" })');
+  });
+
+  it("the ladder never reads the pointer, the highlight, a held finger, the status line, the input mode or the save (CL38, CL41, CL48)", () => {
+    const src = readFileSync(join(appDir, "src/ui/app.ts"), "utf8");
+    const at = src.indexOf("  private fitClipboard(frame: HTMLElement): void {");
+    const body = src.slice(at, src.indexOf("\n  }\n", at));
+    expect(body.length).toBeGreaterThan(500);
+    expect(body).not.toMatch(/this\.highlight|menuHeld|holding|\.status|pointerAt|inputMode|input-touch|statusParts|renderStatus|hasSave|\.peek\b|checking|menuKey|menuInk/);
+  });
+});
+
+// The debugger's second finding: a mouse hover moved the highlight off a row the keyboard (or the
+// menu's opening focus) had focused, and that row kept its 2 px focus ring, a second selected mark.
+// Focus now follows the hover's highlight from a sibling row, as the play cards' does.
+describe("a mouse hover leaves one selected mark: focus follows the highlight from a sibling row", () => {
+  function built(): { hh: ReturnType<typeof appHarness>; menu: FakeEl; row: (k: string) => FakeEl } {
+    installFakeDom(1440, 900);
+    (document as unknown as { documentElement: FakeEl }).documentElement = new FakeEl("html");
+    (window as unknown as Any)["setTimeout"] = (): number => 1;
+    const g0 = simGame(1, "away");
+    const hh = appHarness({ matchup: g0.matchup, human: g0.human, settings: { textSize: 100, reducedMotion: "off" } });
+    const real = hh.app as unknown as Any;
+    const m = (real["root"] as { menu: FakeEl }).menu;
+    m.setAttribute("class", "main-menu");
+    const canvas = new FakeEl("canvas");
+    canvas.setAttribute("class", "menu-art");
+    Object.assign(real, {
+      game: null, stack: [{ id: "title" }], client: { send: () => undefined }, screenTrail: new FocusTrail(), menuArt: canvas, canvas2d: true, storage: true,
+      hasSave: false, checking: false, saveFailed: false, storageWarning: null, menuShown: null, heroEnter: undefined,
+      splashLoop: { running: false, run: () => undefined, setScene: () => undefined, stop: () => undefined }, menuEnter: null, pressed: null, hlShown: null,
+      autoHighlight: true, highlight: 0, menuArtKey: "", animator: { redraw: () => undefined }, intro: null, loading: null,
+      reducedQuery: { matches: false, addEventListener: () => undefined }, layoutNow: layoutFor(1440, 900, TEMPLATES.field), clicks: new ClickPicker<unknown>(), pick: () => undefined,
+    });
+    hh.call("render");
+    const row = (k: string): FakeEl => m.querySelectorAll(".clip-sheet .row").find((b) => b.getAttribute("data-key") === k) as FakeEl;
+    return { hh, menu: m, row };
+  }
+  const move = (b: FakeEl, x: number): void => b.fire("pointermove", { pointerType: "mouse", movementX: 1, movementY: 0, clientX: x, clientY: 10 });
+
+  it("hovering Franchise while Quick play has focus moves the highlight and the focus to Franchise", () => {
+    const { row } = built();
+    const quick = row("1");
+    (document as unknown as Any)["activeElement"] = quick;
+    const franchise = row("3");
+    franchise.focused = false;
+    move(franchise, 40);
+    expect(franchise.has("hl")).toBe(true);
+    expect(quick.has("hl")).toBe(false);
+    expect(franchise.focused, "focus followed the highlight").toBe(true);
+  });
+
+  it("a hover never takes focus from something that isn't a sibling row (a legend key, a scroller), and never when nothing has focus", () => {
+    const { row } = built();
+    const other = new FakeEl("button");
+    other.setAttribute("class", "legend-key");
+    (document as unknown as Any)["activeElement"] = other;
+    const settings = row("4");
+    move(settings, 50);
+    expect(settings.has("hl")).toBe(true);
+    expect(settings.focused).toBe(false);
+    (document as unknown as Any)["activeElement"] = null;
+    const controls = row("5");
+    move(controls, 60);
+    expect(controls.focused).toBe(false);
+  });
+
+  it("keyboard focus rings still draw on a focused row that isn't the selected one, and none on the selected one", () => {
+    expect(decls(".clip-sheet .row:focus-visible:not(.hl)")).toMatchObject({ outline: "2px solid var(--ink)", "outline-offset": "2px" });
+    expect(decls(".row:focus-visible")["outline"]).toBe("none");
+  });
+});
+
+// Regression (2026-12-13, found in the browser): Franchise's held line first took the class name
+// `note-line`, which the phone panel's note line already uses, and its unscoped `.note-line > *
+// { visibility: hidden }` hid the Franchise label on the main menu. No class splashRows adds to a main
+// menu row may be a class another part of the UI builds, so no rule written for that element reaches it.
+describe("the classes splashRows adds to the paper rows are no other element's class", () => {
+  const uiDir = join(appDir, "src/ui");
+  const app = readFileSync(join(uiDir, "app.ts"), "utf8");
+  const body = /private splashRows\([^)]*\)[^{]*\{([\s\S]*?)\n {2}\}\n/.exec(app)?.[1] ?? "";
+  const added = [...body.matchAll(/classList\.add\("([a-z0-9-]+)"\)/g)].map((m) => m[1] as string);
+  const built = new Set<string>();
+  for (const f of readdirSync(uiDir).filter((n) => n.endsWith(".ts"))) {
+    const src = readFileSync(join(uiDir, f), "utf8");
+    for (const m of src.matchAll(/class: "([^"]*)"/g)) for (const c of (m[1] as string).split(/\s+/)) if (c) built.add(c);
+  }
+  it("finds the row classes and the built classes (the scan itself works)", () => {
+    expect(added).toContain("note-hold");
+    expect(added).toContain("bug-slot");
+    expect(built.has("note-line")).toBe(true);
+  });
+  it("none of them is built as another element's class", () => {
+    expect(added.filter((c) => built.has(c))).toEqual([]);
   });
 });

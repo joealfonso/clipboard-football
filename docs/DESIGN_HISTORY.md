@@ -2,9 +2,187 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard").
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-12, the lead: rulings on the built revision 2.1
+
+Source: the lead, from the engineer's measurements and screenshots of the built 2.1. (1) Quick play's note, "(replaces your saved game)", wrapped at 125% text and on the narrowest phones, so its row grew with a save; it is now there without a save too, invisible and `aria-hidden`, on every form. Continue keeps its fixed two-line room. (2) In a held slot without a save, the label and its note were pulled apart, top and bottom, with the key in the middle; now they sit together at the top, the key on the label's line, the spare height below. (3) The play's bottom marks were cut at the canvas's edge: the play kept a mark's center 0.6 yd inside its box, less than a 14 px mark's radius at 5.25 px a yard; the box is now pulled in by the radius plus 1.5 px. (4) CL48's gate is 100% and 125% text at the listed sizes 360 px wide and up. (5) From code review: the Franchise row's note ("checking for a saved franchise" while the save is checked) went when the check settled, so on phones the row lost a note line and the fit could rerun with different steps; Franchise's note is now one line, held on phones.
+
+Replaced in DESIGN.md, word for word:
+
+- Main menu, Room the save would change: "Room the save would change: Continue always holds its note's two lines (the built `bug-slot`, with or without a save, and while the save is checked), and on phones, where notes sit under the labels, Quick play always holds one note line under its label, empty without a save. A note longer than its held room (the longest names on the narrowest phones) grows its row; that is the one case where a save changes a height, and the fit runs again when the save is read."
+- The play on the sheet, Size: "`availH` the room measured for it (Fit) less the key's line with a save."
+- The play on the sheet, the diagram's yards: "Every mark stays inside it (the toy's box)."
+
+## 2026-12-12, art-director: the Clipboard, revision 2.1 (rulings on the built revision 2)
+
+Source: the lead, the same day, after revision 2 was built: "Revision 2 is built and now clearly reads as a clipboard." From screenshots at every size in the spec's list, with and without a save, the lead named four gaps and made a call on each, "with fun first", for me to turn into rules. These are the lead's calls and my rules; Joseph has not seen them. Build: docs/specs/m2-clipboard-menu.md, Revision 2.1.
+
+What I saw in the screenshots, besides the four gaps: the board, the clip and the sheet under the paper read as a clipboard at every size. At 1280x720 and 1366x768 with a save, a blank band of about 125 px between the tagline and the rows, no play. On the sideways phones the wordmark on two lines at the top left and nothing under it, and a scroll in keys mode with a save. Without a save at 1280x720 and 390x844 the play's bottom marks are cut off at the canvas's lower edge: the room the play was fitted in shrank after the fit. My read of the cause: the sheet's layout changed with the input mode (the footer keys and the phone status line come and go with it), which the fit doesn't rerun for. Ruling 0 below removes the cause.
+
+### The rulings and why
+
+0. **One layout whatever the input mode or the save.** The sheet's layout follows the window, the text size and the fonts only. The footer keys keep their line in touch mode; the status line keeps the same room in both modes; Continue keeps its two-line note room and, on phones, Quick play its one note line, with or without a save; the play's key keeps its line. Why: each of the four gaps, and the cut-off play, is a height that changed after the fit. With nothing to change, a finger landing never moves a row, a first save never resizes the play or restarts its loop, and the fit is the same in every state, so it can be tested once per size.
+1. **The play on laptops (the lead's call: it must show at 1280x720, 1366x768 and 1470x823 with a save, the board upright).** Four changes. (a) The compact chrome is slimmer: stage 12, clip band 56, bottom 12, sheet padding 16 / 24 / 12 (was 16, 60, 16 and 20 / 24 / 16), 24 px more height. (b) The regular chrome now starts at 900 px tall, not 760, so 760 to 899 px windows (1366x768, a 1470x823 MacBook) get the compact chrome and about 64 px more paper. The turn threshold stays 760. (c) The gaps above the play and above the rows are 16 px (were 24), and the play and its key are centered in their room, so free paper goes to the play and no blank band is left. (d) Fit steps: the rows at 44 px come first (4 px a row nobody sees, before the tagline, which says what the game is), then the tagline, then a third step that removes the footer keys on desktop. The footer keys are the least needed words on the sheet: the rows carry their number keys, and Controls lists every key. By my estimate: 1280x720 shows the play at step 2 (290 by 142); 1366x768 with no step (290 by 131); 1470x823 with no step (290 by 184); step 3 is about 40 px of margin. Not taken: a lower minimum scale (5.25 px a yard is where the 14 px marks still separate on the line; under it the line is a smear); fewer yards (the routes leave the box); a wider board on short windows (the play is limited by height, not width, and the upright shape is what reads); 40 px rows on desktop (a touch laptop still needs 44).
+2. **The sideways phone.** (a) The board may reach into the bottom safe-area inset, as backgrounds may; the sheet's content still clears it (DESIGN.md Size). On an 844x390 iPhone that is 21 px more paper; on a 390x844 one, 34 px. (b) The wordmark on a sideways phone is one line, sized to its column from 44 down to 28 px (40 px at 844x390, 29 at 667x375, 44 at 932x430). (c) The status line holds one line on phones (ruling 3). (d) When the left column can't show the play (667x375, where it is 235 px wide), the brand is centered in it, a title page beside the form, instead of a title over blank paper. By my estimate 844x390 then shows the play under the wordmark with no fit step (290 by 179) and 932x430 too (344 by 249), with no scroll in either mode. Not taken: a narrower rows column at 667x375 (its notes wrap to three lines and the column overflows); the brand across both columns (it takes the rows column's height, the scarce one).
+3. **The status line on phones: one line in both modes.** The lead's call. A row's reason on a phone is on the row in both modes (it was kept out of the status line in touch mode only), so the status line carries only a press's status and "Working...". A status longer than one line shows its first line with an ellipsis, the whole text still in the `role=status` element, and the main menu's statuses are written to fit one line at 320 px. Why: the lead's own example (let it grow into the rows' bottom padding) leaves the paper on the sideways phone, whose sheet has 8 px below the rows; the codebase already drops a phone status that doesn't fit its held room rather than move the tiles (the breadcrumb cell). Desktop keeps two lines in both modes.
+4. **The key's line is held whenever the play shows**, empty and `aria-hidden` without a save. The lead's call. With ruling 0 this makes the booth spec's test "Decision 10, 12: ... the play takes the teams at the next loop boundary" true as written in a real browser, not only in the test's fake DOM.
+
+Also: **the upright phone's third step** is the wordmark on one line, fitted (as on sideways phones). By my estimate it is what lets a 375x667 phone and a 390x664 one show the play with a save. The 44 px two-line wordmark stays wherever the play fits without it. **The desktop's short-window order** now prefers the play to the upright form: a window under 760 px tall turns when only the turned board shows the play (1024x600, as built), and stays upright otherwise.
+
+## Moved from DESIGN.md on 2026-12-12 (revision 2.1), word for word
+
+Status line, the sentence replaced: "Joseph has not seen it, and none of revision 2 is built."
+
+Typography, the line added to (the two exceptions follow it): "The one fixed font size off the field: the main menu's wordmark, printed on the clipboard's sheet (Main menu), display 700 44 px at every text size, on desktop and on phones, written with no text-scale term."
+
+Main menu, The clipboard, Turned, the sentence replaced: "A desktop window under 760 px tall only when the upright board can't hold the sheet's content even with both fit steps (Fit, step 4)."
+
+Main menu, the chrome table, the rows replaced:
+
+- "| When | the window at least 760 px tall | under 760 px tall, upright or turned | stacked | short, always turned |"
+- "| Stage margin (on phones plus each safe-area inset on its side) | 24 | 16 | 8 | 6 |"
+- "| Clip band: the board's padding on the clip's side (top upright, left turned) | 72 | 60 | 56 | 48 |"
+- "| Board padding on the other sides: upright sides / bottom; turned top, right and bottom | 20 / 20 | 16 / 16 | 12 / 14 | 8 |"
+- "| Sheet padding, top / sides / bottom | 24 / 28 / 20 | 20 / 24 / 16 | 16 / 12 / 14 | 8 / 14 / 8 |"
+
+Main menu, On the sheet, the bullets replaced:
+
+- "Upright: one column, top to bottom: the wordmark, the accent bar, the tagline, the storage line when there is one; then the play and its key, centered across the sheet, 24 px under them, when they fit; then, at the bottom of the sheet with at least 24 px above it, the rows column: the rows, the status line, the footer keys. Paper the play doesn't use stays blank between the play and the rows: a sheet with a title at the top and the calls at the bottom."
+- "Turned: two columns when the sheet's inner width is at least the rows column plus the gap plus 200 px (desktop `400 * text scale + 40 + 200`; phones `--menu-side + 16 + 200`), at any text size. Left, `minmax(0, 1fr)`: the brand, then the play and its key, left aligned. Right, the rows column, `calc(400px * text scale)` on desktop and `--menu-side` on phones, with the rows at the bottom of the column, under the thumb. Otherwise one column, laid out as upright, at most 640 px wide."
+- "`menu.wordmark`: display 700 44 px at every text size and on every form (the one fixed font size, Typography), `color.ink`, live text, caps by CSS, left aligned; on one line where "CLIPBOARD FOOTBALL" fits its column, else "CLIPBOARD" over "FOOTBALL". It is the sheet's printed title: the sheet's size doesn't follow the text size, so neither does its title. Job: the game's name, printed where a form prints its name."
+- "Status line: `type.note` `color.clipNote`. It always holds two lines of height, except on a phone in touch mode, where it holds one: there a row's reason is on the row and never in the status line. A reason arriving with the pointer or the highlight therefore moves nothing. Footer keys: key hints in the paper form, labels `type.small` `color.clipNote`; hidden in touch mode, as in Rows."
+
+Main menu, The play on the sheet, the text replaced:
+
+- "A canvas in the room between the brand and the rows (upright, and turned in one column) or under the brand in the left column (turned, two columns), 24 px under the last line above it. Upright, it and its key are centered across the sheet on whole-pixel offsets, `floor((column width - its width) / 2)`, so the 1 px rules stay sharp; turned, left aligned under the brand."
+- "It is the first thing on the sheet to give way: the title, the rows and the clipboard's chrome never shrink for it."
+- "`menu.diagramKey`, with a save only: 8 px under the diagram, one line in `type.small` `color.clipNote`:"
+- "Its line is held whenever there is a save, so nothing moves when the save is read."
+
+Main menu, Fit, the text replaced:
+
+"One ladder on every form, desktop and phones alike, run after every build of the main menu (a resize, a text-size change, the fonts arriving, the save check settling). It reads sizes only: never the pointer, the highlight or a held finger, so nothing on the sheet moves when they do.
+
+1. The form. Upright phones are upright and sideways phones turned. Desktop starts upright.
+2. Steps, in order, each measured: none; then (1) the tagline visually hidden (screen readers still read it); then (2) the rows 44 px tall with 4 px between them, never under the 44 px target. The first count of steps at which the sheet's content fits inside the board and the play fits its room is kept, with the play.
+3. If no count shows the play: the play and its key are hidden, and the fewest steps with which the content fits inside the board are kept.
+4. A desktop window under 760 px tall: if the upright board can't hold the content even with both steps, the board turns, and 2 and 3 run again turned. A window 760 px tall or more never turns.
+5. If the content still doesn't fit (large text, the smallest phones): both steps stay on, the play is hidden, the board grows taller than its size and the menu scrolls vertically, never sideways."
+
+Still open, the clipboard item, the parts replaced: "(2) the play gives way first on an upright sheet: by my estimate it shows on desktop windows from about 800 px tall with a save (both fit steps on; the tagline back from about 830, the rows at 48 px from about 870), and not on most laptop windows under that, where the built version showed it;" and "(4) the turned board (clip on the left edge) on sideways phones and on desktop windows under 760 px tall that can't hold the upright one;".
+
+## 2026-12-12, Joseph: "it should be like a clipboard"
+
+He looked at the built clipboard menu (commit 52db71b) and said: "it should be like a clipboard". It did not read as one to him. The lead's read from screenshots, passed on with his words: on desktop a wide landscape panel almost the size of the window, a dark graphite frame with a thin rim around a full-width off-white panel and a small flat clip tab, which reads as a tablet, a monitor bezel or a card; on phones an 8 px rim around a full-screen sheet, so the board almost disappears. The lead also passed on a scroll Joseph saw when hovering an inactive row (a debugger is on it). The standing rules came with it unchanged: modern, not retro; no gradients, textures or blur; phones first class; text size 100 to 200%; reduced motion; at most seven choices; the rows, keys, focus order, touch, the Continue note and the status line behave as now; no new font without his OK.
+
+## 2026-12-12, art-director: the Clipboard, revision 2
+
+Source: docs/specs/m2-clipboard-menu.md, revision 2 (art-director, written with this amendment). It replaces the clipboard's shape, materials, clip, sizing and fit; the sheet's colors, the paper rows, the cursor, the play's drawing and its loop are unchanged.
+
+### What changed and why
+
+I checked the lead's read against the built CSS. It holds, for four reasons: the board was `min(1040px, window - 48)` wide and as tall as its content, so on a laptop it was a landscape slab nearly the window's size; graphite against the stage is 1.51, so the board read as a bezel and needed a hairline ring to show at all; the clip was 200 by 64 units with a plate, a roll and a jaw, and no lever, lip, rivets or hole, the parts that make a clip a clip; and on phones the board was full bleed with an 8 px rim.
+
+1. **Upright, sized to the window.** The desktop board is portrait, 0.72 wide for its height (a 9 by 12.5 inch board), as tall as the window less the stage margin, at most 1000 px, centered with the dark visible on both sides. Upright phones get a stage margin and rounded corners instead of full bleed. Why: the silhouette is the strongest cue there is, and a letter clipboard is upright.
+2. **The turned form.** Sideways phones, and desktop windows under 760 px tall that can't hold the upright board's content, get the board turned a quarter, the clip on its left edge, type upright. Why: on a short window the clip band has to come out of width, not height; the turned board is still the same object. Considered and not taken: a landscape board with the clip on the top edge (the band eats the height a short window lacks); scaling the whole sheet down to fit (it would print the text under the player's text-size setting).
+3. **Hardboard brown** (`color.clipBoard` #8A5A32, was graphite #2B3240). Why: the material is the second strongest cue, and at 3.32 against the stage the board's edge reads with no ring. It is the one hue in the app that is not a team, so Principle 4 names it, and Principle 1's exception says "material, not a team". Considered and not taken: graphite (the bezel read); a light tan (the paper's edge against it falls to about 2.5); wood grain (banned).
+4. **A clip you recognize.** A 240 by 84 box: a plate with two rivets, a lever with a hang hole through it and a rolled lip, the hinge roll and the jaw, two flat steels and one flat shadow, with 2-unit seams between parts. The steels are lighter (#DDE2E8, #9AA3AE) to read on brown, and the shadow darker (0.45) because the jaw on the paper is 1.15 and the shadow line is its edge (3.04). Considered and not taken: a wire hang loop (thin strokes blur at 0.6 scale); a hole in the board above the clip (more clip band, and the hole reads as part of the clip anyway).
+5. **The sheet under the paper.** One sliver of a second sheet, 3 px right and 4 px down, drawn as a zero-blur box-shadow. Why: it makes the white a pad of paper on a board, not a card. One, not two: the second adds nothing a glance needs.
+6. **No printed form lines.** I considered a header rule, a margin rule and ruled lines under the calls. The margin rule and the ruled lines fight the sliding highlighter and the arrow, the header rule competes with the play's 5-yard rules, and with the board, the clip and the sheet under it the paper already reads as paper. No printed form words either: words with no job.
+7. **The play gives way first.** One column on a portrait sheet leaves the play the room the title and the five calls don't take. On a laptop window that is often none. The fit ladder (tagline hidden, then rows at 44 px) runs for the play on desktop too. Why: the clipboard's shape is the request; the play is the bonus. This costs the play on most laptop windows under about 800 px tall with a save, and it is the first item in Still open for Joseph.
+8. **The wordmark is a fixed 44 px printed title everywhere.** Why: the 96 px hero is 177 px of a 576 px sheet at 1280x720; the sheet's size doesn't follow the text size, so its printed title doesn't either. `type.hero` and `type.wordmark` stay as tokens, unused.
+9. **One fit ladder for every form**, measured, replacing the desktop rule (`clipLayout`) and the phone rules. The 150% rule that hid the play is gone: the play shows wherever it fits. Why: one path is less code and fewer special cases, and the board's height is now fixed by the window, so the room is a measurement, not a formula.
+10. **The status line holds two lines** (one on a phone in touch mode, where reasons are on the rows). Why: a reason arriving with the pointer or the highlight must never change the sheet's height, which on a window-sized board would start a scroll.
+11. **No new motion.** I considered the board settling in with a small drop on first show. The first paint is already the board (index.html), so the drop would run at page load, before the in-game reduced-motion setting is known. The clip's snap stays the one moment.
+12. **Not changed:** the paper, its text colors, the rows and their four selection cues, the cursor arrow, the Continue note, the play's drawing, markers, loop and key, the snap's timing, no marker font, no gradient, other menu screens dark.
+
+### Figures
+
+By hand with the full WCAG formula: the board against the stage 3.32; the paper against the board 5.18; `clipUnder` against the board 3.99 and the paper 1.30; `clipSteel` against the board 4.49; `clipSteelDark` against the board 2.29 and `clipSteel` 1.96; the jaw against the paper 1.15; `clipShadow` (0.45) over the paper against the paper 3.04, and the jaw against it 2.64. Text figures on the paper are unchanged.
+
+## Moved from DESIGN.md on 2026-12-12 (revision 2), word for word
+
+Principle 1, the sentence replaced: "The one exception is the main menu, which shows no field: there the clipboard's paper (`menu.sheet`) is the lit thing, and its board, paper and steel are neutral material, not hues (Main menu)."
+
+Principle 4, the sentence added to: "Every other hue on screen is a team, flat and solid."
+
+Principle 6, the sentence replaced: "On the main menu the sheet is the clipboard's paper, and the board under it is its backing, not a second surface."
+
+How depth works, the row replaced: "| Clipboard steps | The main menu: board, paper, clip | Makes one object you recognize from across the room: a flat board tone, a flat paper tone, two flat steel tones |"
+
+Color: the clipboard, the rows replaced:
+
+- "| `color.clipBoard` | #2B3240 | The board: a graphite step above `color.overlay`, still darker than the grass |"
+- "| `color.clipSteel` | #C7CDD6 | The clip's jaw and hinge roll |"
+- "| `color.clipSteelDark` | #8A939F | The clip's back plate |"
+- "| `color.clipShadow` | rgba(10, 13, 20, 0.28) | The clip's hard shadow, a flat shape (How depth works) |"
+
+Elevation, the paragraph added to: "The clip's shadow on the main menu is not in either table: it is a flat shape in `color.clipShadow`, with no blur (How depth works). Nothing drawn on the clipboard's paper takes a canvas shadow."
+
+Contrast checks, Main menu clipboard, the line replaced: "Decorative, nothing depends on them: the 5-yard rules 1.20 (the stripes' 1.21, on paper); the gold accent bar on the paper 1.34; the board against the stage 1.51 (the paper, at 11.38 against the board, and the clip carry the object's edge); `clipSteel` on the board 8.04 and `clipSteelDark` 4.14, the two steels against each other 1.94; the jaw on the paper 1.41, with its shadow line under it."
+
+Typography, the line replaced: "The one fixed font size off the field: the phone wordmark (Main menu), display 700 44 px at every text size, written with no text-scale term. It is the game's name set as a logotype, live text, and a one-word line: at 88 px "CLIPBOARD" alone is wider than a 320 px phone's frame (by estimate). Pinch zoom still enlarges it."
+
+Type table, the uses replaced: `type.hero` "Main menu wordmark, two lines, letter-spacing 0.005em"; `type.wordmark` "The wordmark when the main menu's band rule does not pick `type.hero` (Main menu); letter-spacing 0.01em".
+
+Banned looks, the line added to: "Photo textures, grass texture beyond the two stripes, fake paper grain, noise."
+
+Main menu, the opening paragraph: "The main menu is the coach's clipboard. On the dark stage sits one object: a graphite board, a sheet of paper under a steel clip, the game's name printed at the top of the sheet, the menu as the sheet's call list, and a play drawn beside it in marker that runs, clears and is drawn again. It is the only light surface in the app (Principle 1), and it is not on a game screen. Build: docs/specs/m2-clipboard-menu.md."
+
+Main menu, The clipboard, whole:
+
+- `menu.frame`: the full window on flat `color.bg`. The clipboard is centered in it both ways, with at least the stage margin around it. The window scrolls vertically if it must, never sideways.
+- Chrome: fixed px, not scaled by the text size. Desktop takes the regular set when the window (less the safe-area insets) is at least 760 px tall, else the compact set. Phones (stacked and short) take the phone set.
+
+| | Regular | Compact | Phones |
+|---|---|---|---|
+| Stage margin | 24 | 16 | 0: the board is full bleed |
+| Board padding, top / sides / bottom | 48 / 16 / 16 | 40 / 12 / 12 | 40 + top inset / 8 + side inset / 8 + bottom inset |
+| Sheet padding, top / sides / bottom | 32 / 28 / 24 | 24 / 20 / 16 | 24 / 16 / 16 |
+| Clip, width by height (scale of its 200 by 64 box) | 200 by 64 (1) | 160 by 51.2 (0.8) | 160 by 51.2 (0.8) |
+| Gap between the sheet's two columns | 40 | 40 | 16 (sideways) |
+
+- `menu.board`: flat `color.clipBoard`, `radius.lg`, a 1 px `color.hairlineStrong` inset ring, no shadow. Width `min(1040px, window - 2 * stage margin)` when the sheet has two columns; in one column the sheet's inner width is at most 640 px and the board shrinks to fit it. Height: its content. On phones it is full bleed: no radius, no ring. Job: says "clipboard" before anything is read, and frames the sheet against the dark.
+- `menu.sheet`: fills the board inside its padding. Flat `color.clipSheet`, square corners, no border, no shadow, no texture. It is the screen's one sheet (Principle 6): everything you read or pick on the main menu is on it.
+- `menu.clip`: inline SVG, `aria-hidden`, drawn in a 200 by 64 box and scaled uniformly (the chrome table), horizontally centered on the board, placed so the sheet's top edge falls at y 42 of its box. Three flat parts and one shadow, back to front:
+  1. Shadow: the jaw's shape (below) moved 3 units down, `color.clipShadow`, no blur. It falls on the paper. Job: the jaw presses on the paper.
+  2. Back plate: x 30, y 4, 140 by 30, radius 8, `color.clipSteelDark`. Job: anchors the clip to the board.
+  3. Hinge roll: x 56, y 26, 88 by 10, radius 5, `color.clipSteel`. Job: the pivot the jaw snaps on.
+  4. Jaw: the trapezoid (54, 40), (146, 40), (158, 56), (42, 56), filled and stroked 4 units in `color.clipSteel` with round joins, which rounds its corners (its drawn extent is y 38 to 58). Job: holds the sheet.
+  - The 2 units between the roll's bottom (36) and the jaw's top (38) show the board: that is the seam. The jaw lies on the paper below y 42.
+  - Two flat steel tones only: no rivets, hang hole, highlight streak, bevel, sheen or gradient.
+
+Main menu, On the sheet, the bullets replaced:
+
+- Two columns when the text size is under 150% and, on desktop, the sheet's inner width is at least `(400 + 230) * text scale + 40` px; sideways, at every text size under 150%. Left, the brand column, `minmax(0, 1fr)`: the wordmark, the accent bar, the tagline, the storage line when there is one, then the diagram and its key. Right, the rows column, `calc(400px * text scale)` (sideways: the side column's width, `--menu-side`): the rows, the status line, the footer keys. Top aligned on desktop; sideways the rows sit at the bottom of their column, under the thumb.
+- One column otherwise (150% text and up, narrow desktop windows, upright phones): the brand, then (upright phones only) the diagram, then the rows. Upright, the rows sit at the bottom of the sheet.
+- `menu.wordmark`: `color.ink`, live text, caps by CSS, left aligned. `type.hero` on two lines, "CLIPBOARD" over "FOOTBALL", when the sheet has two columns, the chrome is regular and the brand column is at least `390 * text scale` px wide. Otherwise `type.wordmark`, on one line where "CLIPBOARD FOOTBALL" fits the column, else wrapping. On phones, display 700 44 px at every text size (the one fixed size, Typography), on one line where it fits its column, else "CLIPBOARD" over "FOOTBALL".
+- Status line: `type.note` `color.clipNote`. Footer keys: key hints in the paper form, labels `type.small` `color.clipNote`; hidden in touch mode, as in Rows.
+
+Main menu, The play on the sheet, the bullets replaced:
+
+- A canvas in the brand column, left aligned (centered across the sheet on an upright phone, Phones), 24 px under the last line above it. Transparent: the paper shows through. `aria-hidden`, not a target. No card, border, fill or shadow of its own.
+- Size. `colW` is the brand column's width, `availH` the height it may take. `sW = colW / 55.3`. If `sW` is under 5.25 it is hidden. Else `s = min(sW, availH / 40)`; if `s` is at least 5.25 it shows 40 yards at `s`; else it shows `floor(availH / 5.25)` yards at 5.25 px per yard when that is at least 24, and is hidden when it is not. Width `round(55.3 * s)`, height `round(yards * s)`.
+  - Desktop, two columns: `availH` is the window's height less the stage margins, the board and sheet padding, the brand's text, the 24 px gap and, with a save, the key's line, but never less than what makes the brand column as tall as the rows column.
+  - Sideways phones: `availH` is the room under the brand in its column, measured, but never past the window: it ends where the sheet's and the board's bottom padding (with the safe-area inset) meet the window's bottom edge, less the key's line with a save. Upright phones: Phones, below.
+  - Hidden on desktop in one column, at text size 150% or more, and without Canvas 2D.
+
+Main menu, Phones, whole (replaced by Fit):
+
+- Upright (stacked): the board full bleed; the sheet in one column: the brand, the diagram in the room between the brand and the rows (`colW` the sheet's inner width, `availH` that room, measured), the rows at the bottom. The diagram and its key are centered across the sheet: a play limited by the room's height is narrower than the sheet, and left aligned it left an empty strip on one side. When the diagram would be hidden by its size rule, these fit steps run in order, stopping at the first that shows it: (1) the tagline is visually hidden (screen readers still read it); (2) the rows drop to 44 px tall with 4 px between them, the call tiles' reach step, never under the 44 px target. If neither shows it, both revert and the diagram is hidden.
+- Sideways (short): the board full bleed; two columns (one at 150% text and up, with no diagram), the brand and the diagram on the left, both left aligned, the rows on the right at the bottom of the column. When the board is taller than the window, the rows drop to 44 px tall with 4 px between them (fit step 2's form), measured. If it is still taller (a save's two-line notes on the shortest phones), the menu scrolls vertically (`menu.frame`); the diagram and its key still end inside the window.
+- Both: hidden at 150% text and up and without Canvas 2D; the loop pauses while the tab is hidden.
+
+Main menu, Entrance, the bullet replaced: "Until the main menu's rows first show (the first paint and loading league data), the clip is open: the jaw and its shadow at `scaleY(0.6)` about the hinge line (y 31 in the clip's box), the shadow 7 units further down."
+
+Still open, the item replaced: "The clipboard main menu (2026-12-12, docs/specs/m2-clipboard-menu.md, Open): (1) the board's tone: graphite `color.clipBoard` as written, or a warm hardboard brown, decided on the built screen; (2) on an upright phone the diagram shows only where there is room, and by my estimate a 390 by 664 browser window shows it only after both fit steps, so on many phones the menu is the sheet and the rows without a play; (3) Settings, Controls and the other menu-mode screens stay dark, not on the clipboard; (4) no marker or handwriting font (still banned); (5) the white sheet is the brightest surface in the app, so going from it into the dark game is a big step in brightness, to judge on the built screen."
+
+Still open, Code checks, the item replaced: "The clipboard figures (Contrast checks, Main menu clipboard), all by hand on 2026-12-12; the spec's CL22 puts them in a code test with the full method. Watch: `clipNote` on a key hint (4.80) and the team markers under deuteranopia (3.70, slot 0)."
+
+Superseded: the 2026-12-12 "Clipboard main menu" entry below, for the board's tone (its Open 1 is answered: brown), its clip, its sizes and its phone layout. Its rows, colors, cursor and play still describe the build.
 
 ## 2026-12-12, Joseph: "make the main menu like an actual clipboard"
 

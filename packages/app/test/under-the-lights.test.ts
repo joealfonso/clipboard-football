@@ -284,10 +284,10 @@ describe("Surfaces (DESIGN.md Color: stage and surfaces): three levels and one w
     for (const sel of [".top-bar", ".faceoff", ".call-board", ".menu-art-col"]) expect(declsFor(sel)["box-shadow"], sel).toBe("none");
     expect(declsFor(".bug")["box-shadow"]).toBe("0 0 0 1px var(--hairline-strong)");
     expect(declsFor(".sheet")["box-shadow"]).toBeUndefined();
-    // docs/specs/m2-clipboard-menu.md (CL6, CL7): the clipboard sits on the stage with its 1 px inset
-    // ring and no other shadow; its sheet has none.
-    expect(declsFor(".clip-board")["box-shadow"]).toBe("inset 0 0 0 1px var(--hairline-strong)");
-    expect(declsFor(".clip-sheet")["box-shadow"]).toBe("none");
+    // docs/specs/m2-clipboard-menu.md revision 2 (CL34, CL35): the clipboard sits on the stage with no
+    // shadow or ring; its sheet's one box-shadow is the sheet under it, zero blur and spread.
+    expect(declsFor(".clip-board")["box-shadow"]).toBeUndefined();
+    expect(declsFor(".clip-sheet")["box-shadow"]).toBe("3px 4px 0 0 var(--clip-under)");
     // shadow.3 is for overlays and the VS disc only.
     const users = rules.filter((r) => Object.values(r.decls).some((v) => v.includes("var(--shadow-3)"))).flatMap((r) => r.selectors);
     // .draft-overlay-panel: the draft room's overlays (docs/specs/m4-franchise-screens.md F5c, F5d: color.overlay, shadow.3).

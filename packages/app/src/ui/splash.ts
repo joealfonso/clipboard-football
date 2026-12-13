@@ -13,7 +13,7 @@ import type { Team } from "../engine/types";
 import { defenseArt, offenseArt, slotsFromCounts, type Art } from "./art";
 import { clipInk, CLIPBOARD, diagramBox, type DiagramFit } from "./clipboard";
 import { drawBall, drawBallFlight, drawMark, drawPaths, type FieldInk, type FrameOpts, type View } from "./field";
-import { blockTick, previewFade, trimEnd, type PathPrim } from "./marks";
+import { BLOCK_TICK_YARDS, blockTick, previewFade, trimEnd, type PathPrim } from "./marks";
 import { MID_X, type Key, type Pt } from "./motion";
 import { DT, fitShift, pointAtDistance, randomCall, rng, simulateSplash, type SimMark, type SplashCall, type SplashScript } from "./splashSim";
 import type { Templates } from "./templates";
@@ -140,6 +140,14 @@ export function splashBounds(): { readonly bottom: number; readonly top: number 
   return diagramBox(CLIPBOARD.diagram.yards);
 }
 
+/** How far (yards) the box a play runs in is pulled in from the canvas's top and bottom edges, so a
+ * mark whose center the sim keeps 0.6 yd inside it is drawn whole, with a block's tick past its edge:
+ * its radius plus 1 px of stroke and half a pixel for the canvas's rounded height, plus the tick's
+ * BLOCK_TICK_YARDS, less the sim's 0.6 (CL53). */
+export function splashInset(v: Pick<View, "s" | "markPx">): number {
+  return Math.max(0, (v.markPx / 2 + 1.5) / v.s + BLOCK_TICK_YARDS - 0.6);
+}
+
 /**
  * One generated, played-out snap for loop `seed`: a random call for each side, lined up from the
  * play-card art (`art`, at the view's scale) at the offense's own 35, shifted only if it can't fit
@@ -148,9 +156,18 @@ export function splashBounds(): { readonly bottom: number; readonly top: number 
 export function splashPlay(art: (call: SplashCall, pxPerYard: number) => Timeline, v: View, seed: number, call?: SplashCall, box: { readonly bottom: number; readonly top: number } = diagramBox(CLIPBOARD.diagram.yards)): SplashScript {
   const c = call ?? randomCall(rng(seed));
   const marks = simMarks(art(c, v.s));
-  const dy = fitShift(marks, box.bottom, box.top);
-  const moved = marks.map((m) => ({ ...m, start: { x: m.start.x, y: m.start.y + dy }, paths: m.paths.map((p) => ({ ...p, points: p.points.map((q) => ({ x: q.x, y: q.y + dy })) })) }));
-  return simulateSplash(c, moved, { bottom: box.bottom, top: box.top, los: SPLASH.los + dy }, seed);
+  // The sim keeps a mark's center 0.6 yd inside its box; the whole mark (its radius and 1 px of
+  // stroke or the ball's outline) must be drawn, so the box it gets is pulled in by the rest (CL53).
+  const inset = splashInset(v);
+  const b = { bottom: box.bottom + inset, top: box.top - inset };
+  const dy = fitShift(marks, b.bottom, b.top);
+  // A picture taller than the box is centered in it (fitShift); what still runs past an edge (the
+  // backfield's drops, the deepest routes, on the shortest boxes) is drawn up to the edge, not off it:
+  // every start, path point and the line of scrimmage (where the ball is snapped) is held where the sim
+  // holds a mark's center, so no path, mark or ball leaves the canvas (CL53).
+  const yIn = (y: number): number => Math.min(b.top - 0.6, Math.max(b.bottom + 0.6, y + dy));
+  const moved = marks.map((m) => ({ ...m, start: { x: m.start.x, y: yIn(m.start.y) }, paths: m.paths.map((p) => ({ ...p, points: p.points.map((q) => ({ x: q.x, y: yIn(q.y) })) })) }));
+  return simulateSplash(c, moved, { bottom: b.bottom, top: b.top, los: yIn(SPLASH.los) }, seed);
 }
 
 /** One loop around a snap (ms): fade in, set, the live play (its own length), a hold on the result, fade out. */

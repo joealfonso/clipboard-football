@@ -48,8 +48,8 @@ export const COLOR = {
   trail: "rgba(245, 247, 242, 0.45)",
   /** The sub line strip under a moment banner (color.surface at 0.96). */
   bannerStrip: "rgba(30, 38, 56, 0.96)",
-  /** The clipboard (DESIGN.md Color: the clipboard; main menu only). The board: flat graphite, a 1 px hairlineStrong ring. */
-  clipBoard: "#2B3240",
+  /** The clipboard (DESIGN.md Color: the clipboard; main menu only). The board: flat hardboard brown, no ring. */
+  clipBoard: "#8A5A32",
   /** The sheet: flat off-white, square corners. Text on it is ink and clipNote. */
   clipSheet: "#F3F1EA",
   /** The printed rules under the play: ink at 0.10 over the sheet, flattened. Decorative. */
@@ -62,12 +62,14 @@ export const COLOR = {
   clipHighlight: "#F9DE94",
   /** A team swatch's inset ring on the sheet. */
   clipRing: "rgba(34, 39, 43, 0.45)",
-  /** The clip's jaw and roll. */
-  clipSteel: "#C7CDD6",
-  /** The clip's plate. */
-  clipSteelDark: "#8A939F",
+  /** The clip's lever, rivets, roll and jaw. */
+  clipSteel: "#DDE2E8",
+  /** The clip's plate and the lever's rolled lip. */
+  clipSteelDark: "#9AA3AE",
   /** The clip's one hard flat shadow on the sheet. */
-  clipShadow: "rgba(10, 13, 20, 0.28)",
+  clipShadow: "rgba(10, 13, 20, 0.45)",
+  /** The sheet under the paper, 3 px right and 4 px down (a zero-blur box-shadow). */
+  clipUnder: "#DAD5C8",
 } as const;
 
 /** Canvas shadows (DESIGN.md Elevation): set, draw the outline pass, then reset with NO_SHADOW. */

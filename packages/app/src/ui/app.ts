@@ -89,6 +89,7 @@ import {
   type ScreenModel,
   type ScreenRow,
   type Unit,
+  QUICK_PLAY_SAVE_NOTE,
 } from "./screens";
 import {
   DEFAULT_SETTINGS,
@@ -293,7 +294,7 @@ import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
 import { Flights, resume } from "./flights";
 import { whenCanvasFontsReady } from "./fonts";
-import { clipInk, clipLayout, clipSvg, CLIPBOARD, cursorArrowSvg, diagramFit, markerGlyphSvg, type ClipLayout, type DiagramFit } from "./clipboard";
+import { boardBox, clipInk, clipSvg, CLIPBOARD, cursorArrowSvg, diagramFit, markerGlyphSvg, sheetColumns, wordmarkFitPx, type ClipDevice, type ClipForm, type DiagramFit } from "./clipboard";
 import { PEEK_WAIT_MS, PEEK_TEAMS_ONLY, splashFrame, SplashLoop, wordmarkOneLine } from "./splash";
 import type { SplashCall } from "./splashSim";
 
@@ -736,12 +737,22 @@ function fitStrip(strip: HTMLElement): void {
   }
 }
 
-/** The phone wordmark (Every screen, Main menu): on one line only where "CLIPBOARD FOOTBALL" fits the frame at 44 px, else two. */
-function fitWordmark(frame: HTMLElement): void {
+/**
+ * The main menu's wordmark (clipboard spec revisions 2 and 2.1, CL40): 44 px, on one line only where
+ * "CLIPBOARD FOOTBALL" fits its column, else two. `fitted` (a sideways phone, or an upright one at fit
+ * step 3): one line at the largest whole px from 44 down to 28 that fits (--wordmark-size on the
+ * frame); if even 28 doesn't, 44 px on two lines. Otherwise --wordmark-size is cleared.
+ */
+function fitWordmark(frame: HTMLElement, fitted = false): void {
   const wm = frame.querySelector<HTMLElement>(".wordmark");
+  // An empty value removes the property (CSSOM setProperty).
+  frame.style.setProperty("--wordmark-size", "");
   if (wm === null) return;
   wm.classList.add("one-line");
-  if (!wordmarkOneLine(wm.scrollWidth, wm.clientWidth)) wm.classList.remove("one-line");
+  if (wordmarkOneLine(wm.scrollWidth, wm.clientWidth)) return;
+  const px = fitted ? wordmarkFitPx(wm.scrollWidth, wm.clientWidth) : null;
+  if (px === null) wm.classList.remove("one-line");
+  else frame.style.setProperty("--wordmark-size", `${px}px`);
 }
 
 function restartAnimation(el: HTMLElement, cls: string): void {
@@ -915,10 +926,6 @@ export class App {
   private peekWaitOver = false;
   /** The latest wait's id, so an older wait's timer can't end a newer one. */
   private peekWaitId = 0;
-  /** The main menu's brand text (wordmark through storage line) at its last build, CSS px (clipLayout's input). */
-  private brandHeight = 0;
-  /** The main menu's rows column at its last build, CSS px (clipLayout's input). */
-  private rowsHeight = 0;
   /** The play on the clipboard's sheet at the last fit (fitClipboard), or null: hidden. */
   private menuDiagram: DiagramFit | null = null;
   /** The clip has shut: the main menu's rows have shown in this app load (spec Entrance; open until then). */
@@ -4819,7 +4826,9 @@ export class App {
     this.status = "";
     if (picked.t === "reason") {
       this.noteClosedPress(top, key);
-      this.status = picked.text;
+      // On a phone's main menu an off row's reason is on the row, never in the one-line status
+      // (clipboard spec revision 2.1, CL51); elsewhere the press says why.
+      this.status = this.phone() && top.id === "title" ? "" : picked.text;
       this.renderStatus();
       return;
     }
@@ -7302,41 +7311,29 @@ export class App {
   }
 
   /**
-   * The clipboard's layout (spec Layout rule) for this window and text size, at the brand text's and
-   * rows column's last measured heights; `keyHeight`, the diagram key's gap and line with a save.
-   */
-  private clipLayoutNow(keyHeight = 0): ClipLayout {
-    const win = this.pageNow();
-    return clipLayout({ windowWidth: win.width, windowHeight: win.height, textSize: this.settings.textSize, canvas2d: this.canvas2d, brandHeight: this.brandHeight ?? 0, rowsHeight: this.rowsHeight ?? 0, keyHeight });
-  }
-
-  /**
-   * The main menu's layout on a phone (phone layout spec, Every screen, Main menu; clipboard spec,
-   * Phones): the board full bleed. Upright: brand, the diagram in the room between, then the rows at
-   * the bottom of the sheet; the wordmark at 44 px (styles.css), and the diagram sized by fitClipboard.
-   * Sideways: brand and diagram left, the rows right in the side column's width at the bottom (one
-   * column, brand then rows, no diagram, at 150% text and up, as on desktop). The wordmark is the
-   * phone's 44 px one in both (styles.css), whatever clipLayout's hero rule says. Null on desktop.
+   * The main menu's layout on a phone (phone layout spec, Every screen, Main menu; clipboard spec
+   * revision 2): upright, one column; sideways, the turned board with the rows in the side column's
+   * width (--menu-side), two columns when the turned sheet holds the side column, 16 px and 200 px of
+   * brand (sheetColumns, at any text size). Null on desktop.
    */
   private phoneMenuLayout(): { readonly mode: "stacked" | "short"; readonly band: "one" | "two"; readonly side: number } | null {
     if (this.stacked()) return { mode: "stacked", band: "one", side: 0 };
     const geo = this.short() ? this.shortGeo : null;
     if (geo == null) return null;
     const side = shortSideWidth(geo.width - geo.insets.left - geo.insets.right);
-    return { mode: "short", band: this.settings.textSize >= CLIPBOARD.maxText ? "one" : "two", side };
+    const b = boardBox({ windowWidth: geo.width, windowHeight: geo.height, insets: geo.insets, device: "sideways", form: "turned" });
+    return { mode: "short", band: sheetColumns({ innerW: b.inner.w, rowsWidth: side, gap: CLIPBOARD.shortGap }).band, side };
   }
 
   private menuFrame(): HTMLElement {
     if (this.splashScreen()) {
-      // One rule (clipLayout) sets the sheet's columns and the wordmark's size; fitClipboard, once the
-      // sheet is measured, whether the play shows. The clipboard: the board, the clip (open until the
-      // rows first show), the sheet.
-      const lay = this.clipLayoutNow();
+      // The clipboard: the board, the clip (open until the rows first show), the sheet. fitClipboard,
+      // once the sheet is in the page, sets the form, the board's size, the columns, the fit steps and
+      // whether the play shows.
       const ph = this.phoneMenuLayout();
-      const band = ph?.band ?? lay.band;
       const frame = h(
         "div",
-        { class: `menu-frame splash${band === "one" ? " band-one" : ""}${lay.diagram === null && ph === null ? " no-art" : ""}` },
+        { class: "menu-frame splash" },
         h(
           "div",
           { class: "clip-board" },
@@ -7347,7 +7344,7 @@ export class App {
             h(
               "div",
               { class: "menu-band" },
-              h("div", { class: "menu-brand" }, ...this.splashBrand(lay.hero)),
+              h("div", { class: "menu-brand" }, ...this.splashBrand()),
               h("div", { class: "menu-rows-col" }, ...this.splashRows()),
             ),
           ),
@@ -8154,32 +8151,31 @@ export class App {
   }
 
   /**
-   * The main menu's brand column: the wordmark (type.hero or, `small`, type.wordmark), the accent bar,
-   * the tagline, the storage line when there is one; then, with Canvas 2D under 150% text, the play on
+   * The main menu's brand column: the wordmark (the sheet's printed title, 44 px on every form), the
+   * accent bar, the tagline, the storage line when there is one; then, with Canvas 2D, the play on
    * the sheet (menu.splashArt) and its key (fitClipboard drops both when the play can't fit).
    */
-  private splashBrand(hero: boolean): HTMLElement[] {
+  private splashBrand(): HTMLElement[] {
     // One storage line at most, once the rows show: blocked storage, else a failed last write (Continue resumes an older save).
     const storageLine = this.loading !== null || this.stack.length === 0 ? null : !this.storage ? STORAGE_BLOCKED : this.saveFailed ? SAVE_FAILED : null;
     return [
-      // menu.wordmark: "CLIPBOARD" over "FOOTBALL" in type.hero, else type.wordmark; the class comes from clipLayout's hero.
-      h("h1", { class: hero ? "wordmark" : "wordmark small" }, h("span", { class: "wm-line" }, "Clipboard"), " ", h("span", { class: "wm-line" }, "Football")),
+      // menu.wordmark: one line where "CLIPBOARD FOOTBALL" fits its column, else two (fitWordmark).
+      h("h1", { class: "wordmark" }, h("span", { class: "wm-line" }, "Clipboard"), " ", h("span", { class: "wm-line" }, "Football")),
       h("div", { class: "menu-rule", "aria-hidden": "true" }),
       h("p", { class: "tagline" }, "Call the plays. The X's and O's run them."),
       storageLine === null ? null : h("p", { class: "soft storage-line" }, storageLine),
-      this.canvas2d && this.settings.textSize < CLIPBOARD.maxText ? h("div", { class: "menu-art-col" }, this.menuArt, this.diagramKey()) : null,
+      this.canvas2d ? h("div", { class: "menu-art-col" }, this.menuArt, this.diagramKey()) : null,
     ].filter((x): x is HTMLElement => x !== null);
   }
 
   /**
-   * menu.diagramKey (spec CL18): with a save, one aria-hidden line under the play, the offense's disc
-   * and nickname, then the defense's X and nickname, in their markers. It holds its line from the
-   * moment a save is known (the same rule as Continue's bug slot), so the play doesn't resize when the
-   * peek answers; it is filled as each loop starts (setDiagramKey). No save: no key.
+   * menu.diagramKey (spec CL18; revision 2.1, R21-4 and CL49): one aria-hidden line under the play, the
+   * offense's disc and nickname, then the defense's X and nickname, in their markers. Its line is held
+   * whenever the play shows, empty without a save, so the play never resizes when a save arrives; it is
+   * filled as each loop starts (setDiagramKey).
    */
-  private diagramKey(): HTMLElement | null {
-    if (!(this.hasSave && this.storage && !this.checking)) return null;
-    return h("p", { class: "diagram-key has-save", "aria-hidden": "true" }, ...this.diagramKeyParts());
+  private diagramKey(): HTMLElement {
+    return h("p", { class: "diagram-key", "aria-hidden": "true" }, ...this.diagramKeyParts());
   }
 
   private diagramKeyParts(): HTMLElement[] {
@@ -8242,100 +8238,131 @@ export class App {
     if (this.menuHeld != null) rows.classList.add("holding");
     // On a phone the notes sit under the labels, so Continue's mini bug wraps under its row's label.
     if (this.phone()) rows.classList.add("notes-under");
-    // With a save, Continue keeps room for its two-line note from the start, so the band's height
-    // and the field's width don't change when the note lands (booth spec Decisions 12 and 15).
-    if (this.hasSave && this.storage && !this.checking) rows.querySelector<HTMLElement>('button[data-key="2"]')?.classList.add("bug-slot");
+    // Continue always holds its two-line note's room, with a save, without one and while the save is
+    // checked, and on a phone Quick play holds one note line: the sheet's heights never follow the save
+    // (clipboard spec revision 2.1, R21-0, CL50; booth spec Decisions 12 and 15). Without its note,
+    // Quick play carries an invisible copy of it on every form, so its height (wrapped or not, at any
+    // width and text size) is the height it has with a save (revision 2.1, lead's ruling on CL48).
+    const quick = rows.querySelector<HTMLElement>('button[data-key="1"]');
+    if (quick !== null && quick.querySelector(".note") === null) quick.append(h("span", { class: "note note-ghost", "aria-hidden": "true" }, `(${QUICK_PLAY_SAVE_NOTE})`));
+    rows.querySelector<HTMLElement>('button[data-key="2"]')?.classList.add("bug-slot");
+    // Franchise's note comes and goes with the save check ("checking for a saved franchise", then the
+    // stored franchise's short form, then its full form, or nothing) and its reason with the data: it is
+    // one line, cut with an ellipsis (the whole text stays in the button's name), and on a phone the
+    // row holds that line, so the check settling never changes the row's height (lead's FLAG, R21-0).
+    const franchise = rows.querySelector<HTMLElement>('button[data-key="3"]');
+    franchise?.classList.add("note-hold");
+    if (this.phone()) {
+      quick?.classList.add("note-slot");
+      franchise?.classList.add("note-slot");
+    }
     return [rows, h("p", { class: "status", role: "status" }), this.footer(false)];
   }
 
   /**
-   * Fits the play on the clipboard's sheet (spec Layout rule). Desktop: the brand text (the brand
-   * column less the play), the rows column and the key are measured once they are in the page, and
-   * clipLayout, the same rule menuFrame used, gives the play's size from the room they leave. Phones
-   * measure the room under the brand (fitPhoneClipboard). Runs on every menu build, so a resize, a
-   * text-size change or the fonts arriving (document.fonts.ready, which changes the text's height)
-   * refits it.
+   * The clipboard's fit (spec revision 2.1, The ladder; DESIGN.md Main menu, Fit): one measured ladder
+   * on every form. The board's size comes from boardBox (pure); the room inside it is measured. The
+   * forms: a phone its own; desktop upright, and under 760 px tall turned after it. The fit steps, in
+   * order: the rows at 44 px, the tagline hidden, then (desktop) the footer keys' line removed or (an
+   * upright phone) the fitted one-line wordmark; a sideways phone stops at two. First pass, with the
+   * play: across the forms, the first step count at which the board doesn't outgrow its size and the
+   * play fits its room is kept. Second pass, without it: the first that stops the overflow. When nothing
+   * fits, every step on, no play, the board upright (turned on a sideways phone); the menu scrolls.
+   * Runs after every build (a resize, a text-size change, the fonts arriving). Its inputs are the
+   * window, the text size, the fonts and a DOM whose heights don't follow the input mode, the save, the
+   * pointer, the highlight or a held finger (R21-0), and it reads none of those.
    */
   private fitClipboard(frame: HTMLElement): void {
     this.menuDiagram = null;
-    const band = frame.querySelector<HTMLElement>(".menu-band");
-    if (!this.splashScreen() || band === null) return;
-    if (this.phone()) fitWordmark(frame);
+    const board = frame.querySelector<HTMLElement>(".clip-board");
+    if (!this.splashScreen() || board === null) return;
+    const win = this.pageNow();
+    const device: ClipDevice = this.stacked() ? "upright" : this.short() ? "sideways" : "desktop";
     const col = frame.querySelector<HTMLElement>(".menu-art-col");
     const key = col?.querySelector<HTMLElement>(".diagram-key") ?? null;
-    const keyHeight = key === null ? 0 : CLIPBOARD.diagram.keyGap + this.rectOf(key).height;
-    if (this.phone()) return this.fitPhoneClipboard(frame, col, keyHeight);
-    const brand = frame.querySelector<HTMLElement>(".menu-brand");
-    const rowsCol = frame.querySelector<HTMLElement>(".menu-rows-col");
-    const artH = col === null ? 0 : this.rectOf(col).height + CLIPBOARD.diagram.gap;
-    this.brandHeight = brand === null ? 0 : Math.max(0, Math.ceil(this.rectOf(brand).height - artH));
-    this.rowsHeight = rowsCol === null ? 0 : Math.ceil(this.rectOf(rowsCol).height);
-    const lay = this.clipLayoutNow(keyHeight);
-    frame.classList.toggle("band-one", lay.band === "one");
-    frame.classList.toggle("no-art", lay.diagram === null);
-    frame.querySelector<HTMLElement>(".wordmark")?.classList.toggle("small", !lay.hero);
-    this.placeDiagram(col, lay.diagram);
+    const rowsWidth = device === "sideways" ? (this.phoneMenuLayout()?.side ?? 320) : CLIPBOARD.rowsCol * (this.settings.textSize / 100);
+    const gap = device === "sideways" ? CLIPBOARD.shortGap : CLIPBOARD.gap;
+    let boardH = 0;
+    const apply = (f: ClipForm): void => {
+      const b = boardBox({ windowWidth: win.width, windowHeight: win.height, insets: win.insets, device, form: f });
+      boardH = b.board.h;
+      frame.classList.toggle("turned", b.form === "turned");
+      frame.style.setProperty("--board-w", `${b.board.w}px`);
+      frame.style.setProperty("--board-h", `${b.board.h}px`);
+      const two = b.form === "turned" && sheetColumns({ innerW: b.inner.w, rowsWidth, gap }).band === "two";
+      frame.classList.toggle("band-one", !two);
+    };
+    const K = device === "sideways" ? 2 : 3;
+    const steps = (k: number): void => {
+      frame.classList.toggle("fit-rows44", k >= 1);
+      frame.classList.toggle("fit-tagline", k >= 2);
+      frame.classList.toggle("fit-footer", k >= 3 && device === "desktop");
+      frame.classList.toggle("fit-wordmark", k >= 3 && device === "upright");
+      // The wordmark's size and lines follow the steps (and the form's column).
+      fitWordmark(frame, device === "sideways" || frame.classList.contains("fit-wordmark"));
+    };
+    const showPlay = (on: boolean): void => {
+      frame.classList.toggle("no-art", !on || col === null);
+    };
+    const overflow = (): boolean => this.rectOf(board).height > boardH + 0.5;
+    // The key's line is always there with the play (R21-4), so it is always counted.
+    const keyRoom = (): number => (key === null ? 0 : CLIPBOARD.diagram.keyGap + this.rectOf(key).height);
+    const measurePlay = (): DiagramFit | null => {
+      if (col === null) return null;
+      const r = this.rectOf(col);
+      return diagramFit(r.width, r.height - keyRoom());
+    };
+    const forms: ClipForm[] = device === "upright" ? ["upright"] : device === "sideways" ? ["turned"] : win.height >= CLIPBOARD.turnBelowHeight ? ["upright"] : ["upright", "turned"];
+    for (const f of forms) {
+      apply(f);
+      for (let k = 0; k <= K; k++) {
+        steps(k);
+        showPlay(true);
+        if (overflow()) continue;
+        const fit = measurePlay();
+        if (fit !== null) return this.placeDiagram(col, fit, keyRoom());
+      }
+    }
+    for (const f of forms) {
+      apply(f);
+      for (let k = 0; k <= K; k++) {
+        steps(k);
+        showPlay(false);
+        if (!overflow()) return this.placeDiagram(col, null, 0);
+      }
+    }
+    // Nothing fits (large text, the smallest phones): every step, no play; the board grows and the menu scrolls.
+    apply(device === "sideways" ? "turned" : "upright");
+    steps(K);
+    showPlay(false);
+    this.placeDiagram(col, null, 0);
   }
 
   /**
-   * The play on a phone (spec Phones): the room under the brand (the art column, flex 1 1 0, measured
-   * with the canvas and the key out of the flow) less the key's line, across the sheet's inner width
-   * upright or the brand column's sideways. The room never runs past the window: it ends where the
-   * sheet's and the board's bottom padding (with the safe-area inset) would leave the window's
-   * bottom edge, so the key and the board's edge stay on screen. Sideways, a board taller than the
-   * window first takes the rows to 44 px, 4 px apart (fit-rows44), measured. Upright, when the play
-   * can't fit: the tagline visually hidden (fit step 1), measured, then the rows at 44 px (step 2),
-   * measured; still not, both undone and the play hidden. The rows sit at the bottom either way.
+   * The play's fit for drawMenuArt; no fit, the art column (canvas and key) leaves the sheet. The play
+   * and its key's line, one block, are centered in the column's height on a whole pixel (--diagram-y),
+   * and across it upright (--diagram-x; the turned form's CSS keeps it left).
    */
-  private fitPhoneClipboard(frame: HTMLElement, col: HTMLElement | null, keyHeight: number): void {
-    frame.classList.remove("fit-tagline", "fit-rows44");
-    const board = frame.querySelector<HTMLElement>(".clip-board");
-    const winH = this.pageNow().height;
-    if (this.short() && board !== null && this.rectOf(board).height > winH + 0.5) frame.classList.add("fit-rows44");
-    if (col === null) {
-      frame.classList.add("no-art");
-      return;
-    }
-    const measure = (): DiagramFit | null => {
-      const r = this.rectOf(col);
-      // The window's bottom edge less the chrome under the column (the board's bottom less the column's).
-      const b = board === null ? null : this.rectOf(board);
-      const visible = b === null || b.height === 0 ? r.height : winH - (b.bottom - r.bottom) - (r.top - b.top);
-      return diagramFit(r.width, Math.min(r.height, visible) - keyHeight);
-    };
-    let fit = measure();
-    if (this.stacked()) {
-      for (const step of ["fit-tagline", "fit-rows44"]) {
-        if (fit !== null) break;
-        frame.classList.add(step);
-        fit = measure();
-      }
-      if (fit === null) frame.classList.remove("fit-tagline", "fit-rows44");
-    }
-    frame.classList.toggle("no-art", fit === null);
-    this.placeDiagram(col, fit);
-  }
-
-  /** The play's fit for drawMenuArt; no fit, the art column (canvas and key) leaves the sheet. */
-  private placeDiagram(col: HTMLElement | null, fit: DiagramFit | null): void {
+  private placeDiagram(col: HTMLElement | null, fit: DiagramFit | null, keyRoom: number): void {
     this.menuDiagram = fit;
     if (fit === null) {
       col?.remove();
       return;
     }
-    // On a phone the canvas and the key sit over the room the play was measured in: the key goes under the canvas.
-    if (!this.phone() || col === null) return;
+    if (col === null) return;
+    const r = this.rectOf(col);
     col.style.setProperty("--diagram-h", `${fit.height}px`);
-    // Upright, centered across the sheet on a whole pixel (a half pixel blurs the 1 px rules); sideways CSS ignores it.
-    col.style.setProperty("--diagram-x", `${Math.max(0, Math.floor((this.rectOf(col).width - fit.width) / 2))}px`);
+    col.style.setProperty("--diagram-y", `${Math.max(0, Math.floor((r.height - (fit.height + keyRoom)) / 2))}px`);
+    // Centered across the column on a whole pixel (a half pixel blurs the 1 px rules).
+    col.style.setProperty("--diagram-x", `${Math.max(0, Math.floor((r.width - fit.width) / 2))}px`);
     this.placeDiagramKey();
   }
 
-  /** Upright phones: the key's line centered under the play on a whole pixel, after each change of its words. */
+  /** The key's line centered under the play on a whole pixel (upright; turned, CSS keeps it left), after each change of its words. */
   private placeDiagramKey(): void {
     const key = this.root.menu.querySelector<HTMLElement>(".diagram-key");
     const col = key?.parentElement ?? null;
-    if (key == null || col === null || !this.phone()) return;
+    if (key == null || col === null) return;
     key.style.setProperty("--key-x", `${Math.max(0, Math.floor((this.rectOf(col).width - this.rectOf(key).width) / 2))}px`);
   }
 
@@ -8392,7 +8419,9 @@ export class App {
     // finger down there is no highlighted row; a held tile's note is its description), and nor does
     // any held tile.
     const held = (this.heldKey ?? "") !== "";
-    const reason = this.phone() && (this.inputMode === "touch" || held) ? "" : this.offReason();
+    // On a phone's main menu the off row's reason is on the row in both modes, never in the one-line
+    // status (clipboard spec revision 2.1, R21-3, CL51).
+    const reason = this.phone() && (this.inputMode === "touch" || held || this.splashScreen()) ? "" : this.offReason();
     const top = this.top();
     const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : "Working...";
     const working = { kind: "working" as const, text: this.working ? busy : "" };
@@ -8752,6 +8781,11 @@ export class App {
     const hover = (): void => {
       this.highlight = i;
       this.markHighlight();
+      // Focus follows the highlight, as the play cards' does: a row the keyboard (or the menu's
+      // opening focus) left focused would otherwise keep its focus ring as a second selected mark.
+      // Only from a sibling row, so a legend key or a scroller the keyboard holds keeps its focus.
+      const was = document.activeElement as HTMLElement | null;
+      if (was != null && was !== b && was.parentElement === b.parentElement && was.classList?.contains("row") === true) b.focus({ preventScroll: true });
       this.renderStatus();
     };
     // On the main menu only a moving pointer takes the highlight: a row rebuilt under a resting
