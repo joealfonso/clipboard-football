@@ -2370,10 +2370,68 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * on the stretch (TM-C20). Its amplitude is scaled down (by quarters, to none) where it would turn him
    * harder than natural.lateralAccel or run him faster than N1's share of his top less his wobble's (or than
    * he ran, if faster).
+   *
+   * TM-C7 (the carrier's path is the same with the extension on and off): where his carry is stretched, `plain`
+   * is the same carry unstretched, his keys as the drawing with the extension off has them. The weave is laid
+   * out on those keys, exactly as that drawing lays it out, and carried over to the stretched keys by distance
+   * run along his track, so it bends the same path at the same places and adds none after the old end.
    */
   const weaveOn = live > 0 && !kickKind && plan.fixed === null && !ob;
-  const weaveFact = (id: string, keys: Key[]): Key[] => {
+  /** The carry with the extension's stretch taken out (only an unclamped extended drawing, whose clock the stretch alone changes). */
+  const plainRuns = (id: string, legs: readonly Leg[], v0First?: number): Key[] | undefined =>
+    extended && Math.abs(k - kPlain) < 1e-9 && legs.some((l) => l.stretch !== undefined)
+      ? factRuns(id, legs.map((l): Leg => {
+          if (l.stretch === undefined) return l;
+          const { stretch: st, ...rest } = l;
+          return { ...rest, t1: l.t1 - st.ms };
+        }), v0First)
+      : undefined;
+  const weaveFact = (id: string, keys: Key[], plain?: Key[]): Key[] => {
     if (!weaveOn || keys.length < 2 || id === parts.passer) return keys;
+    // TM-C7: the stretched keys' time on the plain keys' clock, by distance run (the two are one track keyed at
+    // two paces): the same time until they part, then the plain time at which he had run as far.
+    const toPlain = ((): ((t: number) => number) | null => {
+      if (plain === undefined || plain.length < 2) return null;
+      const arc = (ks: readonly Key[]): number[] => {
+        const s = [0];
+        for (let i = 1; i < ks.length; i++) s.push((s[i - 1] as number) + dist(ks[i - 1] as Key, ks[i] as Key));
+        return s;
+      };
+      const sOn = arc(keys);
+      const sPl = arc(plain);
+      let part = Infinity;
+      for (let i = 0; i < keys.length; i++) {
+        const q = keys[i] as Key;
+        const r = at(plain, q.t);
+        if (Math.abs(r.x - q.x) > 1e-9 || Math.abs(r.y - q.y) > 1e-9) {
+          part = i > 0 ? (keys[i - 1] as Key).t : q.t;
+          break;
+        }
+      }
+      // Cursors: the keys are read in time order, so each search goes on from where the last one stopped.
+      let i = 1;
+      let j = 1;
+      let last = -Infinity;
+      return (t: number): number => {
+        if (t <= part) return t;
+        if (t < last) {
+          i = 1;
+          j = 1;
+        }
+        last = t;
+        while (i < keys.length - 1 && (keys[i] as Key).t < t) i++;
+        const ka = keys[i - 1] as Key;
+        const kb = keys[i] as Key;
+        const u = kb.t > ka.t ? Math.max(0, Math.min(1, (t - ka.t) / (kb.t - ka.t))) : 1;
+        const want = (sOn[i - 1] as number) + u * ((sOn[i] as number) - (sOn[i - 1] as number));
+        while (j < plain.length && ((plain[j] as Key).t <= part || (sPl[j] as number) < want - 1e-12)) j++;
+        if (j >= plain.length) return (plain[plain.length - 1] as Key).t + 1;
+        const a = plain[j - 1] as Key;
+        const b = plain[j] as Key;
+        const d = (sPl[j] as number) - (sPl[j - 1] as number);
+        return d < 1e-12 ? a.t : a.t + ((want - (sPl[j - 1] as number)) / d) * (b.t - a.t);
+      };
+    })();
     const W = NAT.weave;
     const spans: [number, number][] = [];
     for (const sg of plan.ball) {
@@ -2390,14 +2448,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     const side0 = hashUnit(id, "weave:side") < 0.5 ? -1 : 1;
     const cap = ((TOP_SHARE - NAT.wobble.share) * topOf(id)) / k;
     let out = keys;
+    // The keys the weave is laid out on: the plain ones where the carry is stretched (TM-C7), else his own.
+    let lay = toPlain === null ? keys : (plain as Key[]);
     for (const [a, b0] of spans) {
       const b = extended && windAt !== null ? Math.min(b0, windAt) : b0;
       // Where, holding the ball, he has run minRunYards since his last designed break.
       let run = 0;
       let ts = Infinity;
-      for (let i = 1; i < out.length; i++) {
-        const q = out[i] as Key;
-        const p = out[i - 1] as Key;
+      for (let i = 1; i < lay.length; i++) {
+        const q = lay[i] as Key;
+        const p = lay[i - 1] as Key;
         if (q.t >= b) break;
         if (q.arc === true) run = 0;
         else run += dist(p, q);
@@ -2417,7 +2477,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const amp = A * Math.min(1, (mid - ts) / Math.max(1, W.rampMs), (te - mid) / Math.max(1, W.rampMs));
         return (j % 2 === 0 ? side0 : -side0) * amp * 0.5 * (1 - Math.cos((2 * Math.PI * (t - ts - j * L)) / L));
       };
-      const span = out.filter((q) => q.t > ts - step - 1e-9 && q.t < te + step + 1e-9);
+      const span = lay.filter((q) => q.t > ts - step - 1e-9 && q.t < te + step + 1e-9);
       const fits = (A: number): boolean => {
         for (let t = ts + step; t < te; t += step) if ((Math.abs(f(t + step, A) - 2 * f(t, A) + f(t - step, A)) / (step * step)) * 1e6 > NAT.lateralAccel) return false;
         for (let i = 1; i < span.length; i++) {
@@ -2435,15 +2495,22 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       if (!fits(A)) continue;
       const lo = M.sidelineMarginYards;
       const hi = FIELD_WIDTH - M.sidelineMarginYards;
-      out = out.map((q) => {
-        if (q.t <= ts || q.t >= te) return q;
-        const x = q.x + f(q.t, A);
-        return { ...q, x: Math.max(Math.min(q.x, lo), Math.min(Math.max(q.x, hi), x)) };
-      });
+      const weave = (ks: Key[], tf: (t: number) => number): Key[] =>
+        ks.map((q) => {
+          const t = tf(q.t);
+          if (t <= ts || t >= te) return q;
+          const x = q.x + f(t, A);
+          return { ...q, x: Math.max(Math.min(q.x, lo), Math.min(Math.max(q.x, hi), x)) };
+        });
+      if (toPlain === null) out = weave(out, (t) => t);
+      else {
+        out = weave(out, toPlain);
+        lay = weave(lay, (t) => t);
+      }
     }
     return out;
   };
-  for (const [id, legs] of plan.legs) factKeys.set(id, weaveFact(id, factRuns(id, legs)));
+  for (const [id, legs] of plan.legs) factKeys.set(id, weaveFact(id, factRuns(id, legs), plainRuns(id, legs)));
   // A plant throw leaves from where the QB is drawn at the throw (his keys on the screen clock), not
   // from his raw-clock plan, so the ball never jumps at the release (QD2, code review 2026-11-16).
   const pl = plant as { throwT: number; from: Pt; gapEnd: number } | null;
@@ -2914,7 +2981,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     if (sl !== undefined && routeFor(sl)?.finish !== "stalk") {
       const curve = toCatch(tg.id, T(tg.throwT), T(tg.catchT), tg.at, () => undefined);
       curveOf.set(tg.id, curve);
-      const after = weaveFact(tg.id, factRuns(tg.id, plan.legs.get(tg.id) ?? [], speedAt(curve, T(tg.catchT))));
+      const v0c = speedAt(curve, T(tg.catchT));
+      const after = weaveFact(tg.id, factRuns(tg.id, plan.legs.get(tg.id) ?? [], v0c), plainRuns(tg.id, plan.legs.get(tg.id) ?? [], v0c));
       factKeys.set(tg.id, after);
       const holds = holdsOf.get(tg.id) ?? [];
       for (let i = 0; i < ball.length; i++) {
