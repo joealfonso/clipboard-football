@@ -595,7 +595,8 @@ describe("PH38: one scale, applied once", () => {
       (window as unknown as Any)["devicePixelRatio"] = dpr;
       const cv = canvas();
       try {
-        new SplashLoop().run(cv as never, 300, { markYards: 1.4, markMinPx: 14 }, null, true, undefined, "away", k);
+        // The clipboard's diagram (clipboard spec CL17): 300 px across, its 55.3 yards at 300 / 55.3 px a yard.
+        new SplashLoop().run(cv as never, { s: 300 / 55.3, yards: 40 }, { markYards: 1.4, markMinPx: 14 }, null, true, undefined, "away", k);
       } catch {
         // Painting the field needs a real 2D context; the backing store is sized before any paint.
       }

@@ -3,6 +3,10 @@
 // not the implementation. Every expected value (layout thresholds, sizes, colors, strings, the DOM
 // contract's ids and classes) is typed in from the spec or DESIGN.md.
 //
+// Amended for docs/specs/m2-clipboard-menu.md ("Tests that assert the old look, and how each
+// changes"): the main menu is a clipboard, the booth field is retired, and the play is drawn on the
+// sheet in marker. Each block that moved names the clipboard criterion it now checks (CL1 to CL26).
+//
 // How it runs in node (the repo has no jsdom): index.html and styles.css are read statically; the
 // App's own menu methods run on the tiny fake DOM in fake-dom.ts (as selection-scroll and
 // prime-time-chunk1 do); the field, the play and the loop paint into a recording canvas that tracks
@@ -19,18 +23,18 @@ import { isFromWorker, isToWorker } from "../src/engine/messages";
 import { Session, type SaveData } from "../src/engine/session";
 import type { Team } from "../src/engine/types";
 import { defenseArt, offenseArt, slotsFromCounts } from "../src/ui/art";
-import { drawField, drawFrame, NEUTRAL_INK, viewOf, type FieldScene, type View } from "../src/ui/field";
-import { COLUMN_YARDS, layoutFor } from "../src/ui/layout";
+import { CLIP_SVG, CLIPBOARD, clipInk, clipLayout, diagramBox, diagramFit, type DiagramFit } from "../src/ui/clipboard";
+import { drawField, drawFrame, drawMark, NEUTRAL_INK, viewOf, withTurn, type FieldInk, type FieldScene, type View } from "../src/ui/field";
+import { layoutFor } from "../src/ui/layout";
 import { FocusTrail } from "../src/ui/overlay";
 import { titleScreen } from "../src/ui/screens";
-import { MENU_FIELD, MENU_LAYOUT, menuFieldView, menuLayout, menuScene, paintSplash, SPLASH_CALL, SPLASH_LOOP, splashFrame, splashPlay, SplashLoop } from "../src/ui/splash";
+import { clipDiagramView, paintRules, paintSplash, SPLASH_CALL, SPLASH_LOOP, splashFrame, splashPlay, SplashLoop } from "../src/ui/splash";
 import type { SplashCall, SplashScript } from "../src/ui/splashSim";
 import { clockText, periodText } from "../src/ui/text";
-import { COLOR, darkTier, DUR, matchupInk, matchupSlots, matchupSwatches, MENU_ENTER, TEAM_END_ZONE } from "../src/ui/tokens";
+import { COLOR, darkTier, DUR, matchupSlots, matchupSwatches, MENU_ENTER, SWATCHES, TEAM_END_ZONE, TEAM_MARKER } from "../src/ui/tokens";
 import { appHarness, FakeEl, installFakeDom, TEMPLATES } from "./fake-dom";
 import { simGame } from "./sim-games";
 import { prepared } from "./support";
-
 // The app's save store, in memory: persist() and peekStored() read and write it as they would IndexedDB.
 const store = vi.hoisted(() => ({ save: undefined as unknown, writes: 0 }));
 vi.mock("../src/ui/storage", async (orig) => {
@@ -258,7 +262,6 @@ function tracker(): Tracker {
 // ---------------------------------------------------------------- reading the recorded paint
 
 const texts = (ops: readonly Op[]): Op[] => ops.filter((o) => (o.op === "fillText" || o.op === "strokeText") && (o.text ?? "").trim() !== "");
-const isNumber = (o: Op): boolean => /^\d{1,2}$/.test((o.text ?? "").trim());
 const segLen = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.y - a.y);
 const polyLen = (p: readonly Pt[]): number => p.slice(1).reduce((s, q, i) => s + segLen(p[i] as Pt, q), 0);
 function distToSeg(p: Pt, a: Pt, b: Pt): number {
@@ -269,21 +272,6 @@ function distToSeg(p: Pt, a: Pt, b: Pt): number {
   return Math.hypot(p.x - (a.x + u * dx), p.y - (a.y + u * dy));
 }
 const distToPoly = (p: Pt, poly: readonly Pt[]): number => (poly.length === 1 ? segLen(p, poly[0] as Pt) : Math.min(...poly.slice(1).map((q, i) => distToSeg(p, poly[i] as Pt, q))));
-/** Screen bounding box of an op's geometry. */
-function bbox(o: Op): { x0: number; x1: number; y0: number; y1: number } {
-  const pts = [...(o.rect ?? []), ...o.subpaths.flat(), ...o.arcs.flatMap((a) => [{ x: a.c.x - a.r, y: a.c.y - a.r }, { x: a.c.x + a.r, y: a.c.y + a.r }])];
-  return { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), y1: Math.max(...pts.map((p) => p.y)) };
-}
-/** The color of the last fillRect covering a screen point (the paint on top there, rects only). */
-function rectColorAt(ops: readonly Op[], p: Pt): string | undefined {
-  let c: string | undefined;
-  for (const o of ops) {
-    if (o.op !== "fillRect" || o.rect === undefined) continue;
-    const b = bbox(o);
-    if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) c = o.fill;
-  }
-  return c;
-}
 /** O marks: filled discs (one arc, r over 4 px), not the ball. */
 const discs = (ops: readonly Op[]): Op[] => ops.filter((o) => o.op === "fill" && o.arcs.length === 1 && (o.arcs[0]?.r ?? 0) > 4 && !same(o.fill, COLOR.ball) && o.alpha > 0);
 /** X marks: the cross's fill pass (3.5 px), two strokes. */
@@ -323,14 +311,13 @@ function pathDraws(ops: readonly Op[]): PathDraw[] {
   }
   return out;
 }
-
-/** Where a field point lands on the menu field (spec Decision 5): turn 90, the offense's own goal line 11 yards from the left edge; -90 mirrored. */
-function toScreen(v: View, turn: 90 | -90, x: number, y: number): Pt {
-  const oy = (v.height - COLUMN_YARDS * v.s) / 2;
-  const sx = (11 + y) * v.s;
-  const sy = oy + (1 + x) * v.s;
-  return turn === 90 ? { x: sx, y: sy } : { x: v.width - sx, y: v.height - sy };
+/** Where a field point lands on the clipboard's diagram (clipboard spec CL13): x 0 a yard in from the left edge, the box's top yard at the top edge, the offense attacking up. */
+function toScreen(v: View, x: number, y: number): Pt {
+  return { x: v.ox + (1 + x) * v.s, y: (v.cameraY - y) * v.s };
 }
+/** The diagram at the clipboard spec's case A (512 by 370 px, 40 yards): the size the loop tests paint at. */
+const FIT_A = diagramFit(512, 445) as DiagramFit;
+const viewAt = (fit: Pick<DiagramFit, "s" | "yards">): View => clipDiagramView(fit, markPx);
 
 // ---------------------------------------------------------------- a fake canvas element for SplashLoop
 
@@ -345,9 +332,14 @@ class FakeCanvas {
   }
 }
 
-let bandHeight = 300;
-/** When set, the band's measured height comes from its content (see the Decision 15 tests). */
-let bandModel: ((band: FakeEl) => number) | null = null;
+// What the browser would measure (clipboard spec Layout rule: "the build measures"): the brand
+// column's text (wordmark through storage line), the rows column and the diagram key's line. The
+// brand column also holds the play (its column is laid out empty here, 0 px, 24 px under the text).
+let brandText = 238;
+let rowsH = 360;
+let keyLine = 17;
+/** When set, the rows column's measured height comes from its content (see the Decision 15 tests). */
+let rowsModel: ((col: FakeEl) => number) | null = null;
 let madeCanvases: FakeCanvas[] = [];
 let rafQueue: ((now: number) => void)[] = [];
 let rafCalls = 0;
@@ -363,12 +355,13 @@ beforeAll(() => {
       return c;
     }
     const e = make(t);
-    // The band's height is what the browser would measure (spec Decision 4: "the build measures them").
+    const box = (hgt: number) => ({ left: 0, top: 0, width: 976, height: hgt, right: 976, bottom: hgt });
     Object.defineProperty(e, "getBoundingClientRect", {
       value: () => {
-        if (!e.has("menu-band")) return e.rect;
-        const hgt = bandModel === null ? bandHeight : bandModel(e);
-        return { left: 0, top: 0, width: 976, height: hgt, right: 976, bottom: hgt };
+        if (e.has("menu-brand")) return box(brandText + (e.elements.some((c) => c.has("menu-art-col")) ? CLIPBOARD.diagram.gap : 0));
+        if (e.has("menu-rows-col")) return box(rowsModel === null ? rowsH : rowsModel(e));
+        if (e.has("diagram-key")) return box(keyLine);
+        return e.rect;
       },
     });
     return e;
@@ -387,8 +380,10 @@ beforeEach(() => {
   madeCanvases = [];
   rafQueue = [];
   rafCalls = 0;
-  bandHeight = 300;
-  bandModel = null;
+  brandText = 238;
+  rowsH = 360;
+  keyLine = 17;
+  rowsModel = null;
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -417,15 +412,22 @@ function innerOfClass(cls: string, src = html): string | undefined {
   return undefined;
 }
 const textOf = (fragment: string): string => fragment.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-
-describe("MB1: index.html as served ships the band, no field box", () => {
+describe("MB1 (clipboard spec CL1): index.html as served ships the clipboard, the clip open, no canvas", () => {
   const menu = /<section\b[^>]*\bid="main-menu"[^>]*>([\s\S]*?)<\/section>/i.exec(html)?.[1] ?? "";
+  const norm = (s: string): string => s.replace(/<!--[\s\S]*?-->/g, "").replace(/>\s+</g, "><").replace(/\s+/g, " ").trim();
 
-  it("MB1: #main-menu > .menu-frame.splash > .menu-band holds .menu-brand and .menu-rows-col", () => {
+  it("MB1: #main-menu > .menu-frame.splash > .clip-board holds svg.clip.open and .clip-sheet > .menu-band with .menu-brand and .menu-rows-col", () => {
     expect(menu).toMatch(/<div\b[^>]*class="menu-frame splash"/);
     const frame = innerOfClass("menu-frame", menu) ?? "";
-    const band = innerOfClass("menu-band", frame);
-    expect(band, ".menu-band inside .menu-frame").toBeDefined();
+    const board = innerOfClass("clip-board", frame);
+    expect(board, ".clip-board inside .menu-frame").toBeDefined();
+    expect(board ?? "").toMatch(/<svg\b[^>]*class="clip open"[^>]*aria-hidden="true"[^>]*focusable="false"/);
+    const sheet = innerOfClass("clip-sheet", board ?? "");
+    expect(sheet, ".clip-sheet inside .clip-board").toBeDefined();
+    // The clip comes before the sheet in the board.
+    expect((board ?? "").indexOf("<svg")).toBeLessThan((board ?? "").indexOf("clip-sheet"));
+    const band = innerOfClass("menu-band", sheet ?? "");
+    expect(band, ".menu-band inside .clip-sheet").toBeDefined();
     const brand = innerOfClass("menu-brand", band ?? "") ?? "";
     const rows = innerOfClass("menu-rows-col", band ?? "") ?? "";
     // The brand: h1.wordmark "Clipboard Football" with its two .wm-line spans, .menu-rule, p.tagline.
@@ -442,6 +444,13 @@ describe("MB1: index.html as served ships the band, no field box", () => {
     expect((band ?? "").indexOf("menu-brand")).toBeLessThan((band ?? "").indexOf("menu-rows-col"));
   });
 
+  it("MB1: the clip's markup equals clipboard.ts's CLIP_SVG once whitespace is normalized", () => {
+    const svg = /<svg\b[^>]*class="clip open"[\s\S]*?<\/svg>/.exec(menu)?.[0] ?? "";
+    expect(norm(svg)).toBe(norm(CLIP_SVG));
+    // No color written into the markup: CSS fills each part from its class.
+    expect(svg).not.toMatch(/\b(fill|stroke)="/);
+  });
+
   it("MB1: .menu-cols and .menu-left are retired; no field box or canvas in the first paint (Decision 15)", () => {
     expect(html).not.toMatch(/menu-cols|menu-left/);
     expect(menu).not.toMatch(/menu-art-col|id="menu-art"|<canvas/);
@@ -454,75 +463,91 @@ describe("MB1: index.html as served ships the band, no field box", () => {
   });
 });
 
-// ================================================================= MB2: menuLayout
+// ================================================================= MB2: clipLayout and diagramFit (clipboard spec CL3, CL4)
 
-describe("MB2: menuLayout, the one rule for the band, the wordmark and the field", () => {
-  const lay = (windowWidth: number, windowHeight: number, textSize: number, bandH: number, canvas2d = true) => menuLayout({ windowWidth, windowHeight, textSize, canvas2d, bandHeight: bandH });
+const fitOf = (d: DiagramFit | null): { s: number; yards: number; width: number; height: number } | null => (d === null ? null : { s: Math.round(d.s * 10000) / 10000, yards: d.yards, width: d.width, height: d.height });
 
-  it("MB2: the designed values sit in one place (DOM and code contract)", () => {
-    expect(MENU_LAYOUT).toEqual({ rowsCol: 400, gap: 48, heroWord: 390, smallWord: 230, fieldGap: 32, minField: 640, maxText: 150 });
-    expect(MENU_FIELD).toEqual({ lengthYards: 122, widthYards: COLUMN_YARDS, los: 35, box: { bottom: 10, top: 80 } });
-    expect(COLUMN_YARDS).toBeCloseTo(55.3, 9);
+describe("MB2 (clipboard spec CL3, CL4): clipLayout, the one rule for the sheet, the wordmark and the play; diagramFit", () => {
+  const lay = (windowWidth: number, windowHeight: number, textSize: number, brandHeight: number, rowsHeight: number, keyHeight: number, canvas2d = true) => clipLayout({ windowWidth, windowHeight, textSize, canvas2d, brandHeight, rowsHeight, keyHeight });
+  const row = (l: ReturnType<typeof lay>) => ({ chrome: l.chrome, band: l.band, colW: l.colW, hero: l.hero, diagram: fitOf(l.diagram) });
+
+  it("MB2: the designed values sit in one place (clipboard.ts CLIPBOARD)", () => {
+    expect(CLIPBOARD).toEqual({
+      boardMax: 1040,
+      oneColumnInner: 640,
+      regularFromHeight: 760,
+      chrome: {
+        regular: { stage: 24, board: { top: 48, side: 16, bottom: 16 }, sheet: { top: 32, side: 28, bottom: 24 }, clipScale: 1 },
+        compact: { stage: 16, board: { top: 40, side: 12, bottom: 12 }, sheet: { top: 24, side: 20, bottom: 16 }, clipScale: 0.8 },
+        phone: { stage: 0, board: { top: 40, side: 8, bottom: 8 }, sheet: { top: 24, side: 16, bottom: 16 }, clipScale: 0.8 },
+      },
+      clipBox: { width: 200, height: 64, sheetTopAt: 42, hingeY: 31 },
+      rowsCol: 400,
+      gap: 40,
+      shortGap: 16,
+      heroWord: 390,
+      smallWord: 230,
+      maxText: 150,
+      rowGutter: 34,
+      diagram: { widthYards: 55.3, yards: 40, minYards: 24, minS: 5.25, losShare: 0.3, los: 35, gap: 24, keyGap: 8 },
+    });
   });
 
-  it("MB2: the spec's six cases exactly", () => {
-    expect(lay(1440, 900, 100, 300)).toEqual({ band: "two", hero: true, fieldWidth: 976 });
-    expect(lay(1280, 720, 100, 300)).toEqual({ band: "two", hero: true, fieldWidth: 714 });
-    expect(lay(1280, 720, 125, 375)).toEqual({ band: "two", hero: false, fieldWidth: null });
-    expect(lay(900, 700, 100, 300)).toEqual({ band: "two", hero: false, fieldWidth: 670 });
-    expect(lay(800, 536, 100, 470)).toEqual({ band: "one", hero: false, fieldWidth: null });
-    expect(lay(1920, 1080, 150, 500)).toEqual({ band: "one", hero: false, fieldWidth: null });
+  it("MB2: the worked cases A to J exactly", () => {
+    expect(row(lay(1440, 900, 100, 238, 360, 25))).toEqual({ chrome: "regular", band: "two", colW: 512, hero: true, diagram: { s: 9.2586, yards: 40, width: 512, height: 370 } });
+    expect(row(lay(1280, 720, 100, 117, 360, 25))).toEqual({ chrome: "compact", band: "two", colW: 536, hero: false, diagram: { s: 9.6926, yards: 40, width: 536, height: 388 } });
+    expect(row(lay(1024, 600, 100, 117, 360, 25))).toEqual({ chrome: "compact", band: "two", colW: 488, hero: false, diagram: { s: 7.75, yards: 40, width: 429, height: 310 } });
+    expect(row(lay(800, 536, 100, 222, 360, 0))).toEqual({ chrome: "compact", band: "two", colW: 264, hero: false, diagram: null });
+    expect(row(lay(900, 700, 100, 197, 360, 25))).toEqual({ chrome: "compact", band: "two", colW: 364, hero: false, diagram: { s: 6.5823, yards: 40, width: 364, height: 263 } });
+    expect(row(lay(1280, 720, 125, 238, 450, 29))).toEqual({ chrome: "compact", band: "two", colW: 436, hero: false, diagram: { s: 7.625, yards: 40, width: 422, height: 305 } });
+    expect(row(lay(1280, 800, 100, 238, 360, 25))).toEqual({ chrome: "regular", band: "two", colW: 512, hero: true, diagram: { s: 8.625, yards: 40, width: 477, height: 345 } });
+    // J: the rows column is the floor (availH 314 from the rows, not 270 from the window).
+    expect(row(lay(1024, 560, 100, 117, 480, 25))).toEqual({ chrome: "compact", band: "two", colW: 488, hero: false, diagram: { s: 7.85, yards: 40, width: 434, height: 314 } });
+    // G: 150% text, one column at most 640 wide, no play, on any brand and rows height.
+    for (const [b, r] of [[238, 360], [500, 700]] as const) expect(row(lay(1920, 1080, 150, b, r, 0))).toEqual({ chrome: "regular", band: "one", colW: 640, hero: false, diagram: null });
   });
 
-  it("MB2: canvas2d false gives no field at any size", () => {
-    for (const [w, hh, t, b] of [[1440, 900, 100, 300], [3840, 2160, 100, 200], [1280, 720, 100, 300], [900, 700, 125, 300]] as const) expect(lay(w, hh, t, b, false).fieldWidth).toBeNull();
+  it("MB2: H: canvas2d false gives no play at any size", () => {
+    for (const [w, hh, t, b] of [[1440, 900, 100, 238], [3840, 2160, 100, 200], [1280, 720, 100, 117], [900, 700, 125, 197]] as const) expect(lay(w, hh, t, b, 360, 25, false).diagram).toBeNull();
   });
 
-  it("MB2: at 100%, hero iff W >= 838, two columns iff W >= 678 (W = min(1040, window - 64) - 64)", () => {
-    // W = window - 128 under 1104 px.
-    expect(lay(838 + 128, 2000, 100, 300)).toMatchObject({ band: "two", hero: true });
-    expect(lay(837 + 128, 2000, 100, 300)).toMatchObject({ band: "two", hero: false });
-    expect(lay(678 + 128, 2000, 100, 300)).toMatchObject({ band: "two", hero: false });
-    expect(lay(677 + 128, 2000, 100, 300)).toMatchObject({ band: "one", hero: false });
-    // Decision 2's worked case: 800 wide at 100% is W = 672, one column.
-    expect(lay(800, 2000, 100, 300).band).toBe("one");
+  it("MB2: the edges: two columns at Wp 670 and not 669 at 100%; hero at colW 390 with regular chrome; regular at 760 tall, compact at 759", () => {
+    // Compact chrome: Wp = window - 2 * 16 - 2 * 12 - 2 * 20 = window - 96.
+    expect(lay(766, 700, 100, 200, 360, 0).band).toBe("two");
+    expect(lay(765, 700, 100, 200, 360, 0).band).toBe("one");
+    // Regular chrome: Wp = window - 2 * 24 - 2 * 16 - 2 * 28 = window - 136; colW = Wp - 440.
+    expect(lay(966, 900, 100, 238, 360, 0)).toMatchObject({ band: "two", colW: 390, hero: true });
+    expect(lay(965, 900, 100, 238, 360, 0)).toMatchObject({ band: "two", colW: 389, hero: false });
+    // The same width with compact chrome is never hero.
+    expect(lay(1440, 759, 100, 238, 360, 0)).toMatchObject({ chrome: "compact", hero: false });
+    expect(lay(1440, 760, 100, 238, 360, 0)).toMatchObject({ chrome: "regular", hero: true });
   });
 
-  it("MB2: at 125%, two columns iff W >= 630 * 1.25 + 48 = 835.5; never hero (W is at most 976)", () => {
-    expect(lay(836 + 128, 2000, 125, 300)).toMatchObject({ band: "two", hero: false });
-    expect(lay(835 + 128, 2000, 125, 300)).toMatchObject({ band: "one", hero: false });
-    expect(lay(3840, 2160, 125, 300)).toMatchObject({ band: "two", hero: false });
-  });
-
-  it("MB2: F = floor(min(W, H * 122 / 55.3)), H = window height - 96 - band; 640 shown, 639 hidden", () => {
-    // Width-bound: W = 640 (a 768 px window) shows; 639 hides.
-    expect(lay(768, 3000, 100, 300).fieldWidth).toBe(640);
-    expect(lay(767, 3000, 100, 300).fieldWidth).toBeNull();
-    // Height-bound: the smallest H with floor(H * 122 / 55.3) >= 640 is 291 (641.98...); H = 290 gives 639.
-    expect(Math.floor((291 * 122) / 55.3)).toBe(641);
-    expect(Math.floor((290 * 122) / 55.3)).toBe(639);
-    expect(lay(1440, 96 + 400 + 291, 100, 400).fieldWidth).toBe(641);
-    expect(lay(1440, 96 + 400 + 290, 100, 400).fieldWidth).toBeNull();
-    // The worked case 1280x720 at 100%, band 300: H = 324, F = 714.
-    expect(lay(1280, 720, 100, 300).fieldWidth).toBe(Math.floor((324 * 122) / 55.3));
-    // The band's height moves F (it is an input, measured): a taller band shrinks the field.
-    expect(lay(1280, 720, 100, 330).fieldWidth).toBe(Math.floor((294 * 122) / 55.3));
-    expect(lay(1280, 720, 100, 340).fieldWidth).toBeNull();
-  });
-
-  it("MB2: text 150% and 200%: one column, small wordmark, no field, on every window", () => {
-    for (const w of [800, 1280, 1920, 3840]) for (const t of [150, 200]) expect(lay(w, 2160, t, 200)).toEqual({ band: "one", hero: false, fieldWidth: null });
+  it("MB2 (CL4): diagramFit's six cases", () => {
+    expect(fitOf(diagramFit(512, 445))).toEqual({ s: 9.2586, yards: 40, width: 512, height: 370 });
+    expect(fitOf(diagramFit(488, 180))).toEqual({ s: 5.25, yards: 34, width: 290, height: 179 });
+    expect(diagramFit(488, 120)).toBeNull();
+    expect(diagramFit(290, 400)).toBeNull();
+    expect(fitOf(diagramFit(291, 400))).toEqual({ s: 5.2622, yards: 40, width: 291, height: 210 });
+    expect(fitOf(diagramFit(342, 126))).toEqual({ s: 5.25, yards: 24, width: 290, height: 126 });
   });
 });
 
-// ================================================================= MB3: the app takes the band, wordmark and field from menuLayout
+// ================================================================= MB3: the app takes the sheet, wordmark and play from clipLayout (CL5)
 
+interface LoopRun {
+  readonly fit: Pick<DiagramFit, "s" | "yards">;
+  readonly art: unknown;
+  readonly still: boolean;
+  readonly teams: FieldInk | null;
+  readonly human: Team;
+}
 interface LoopSpy {
   running: boolean;
-  runs: { width: number; art: unknown; still: boolean; scene: FieldScene; human: Team }[];
-  scenes: { scene: FieldScene; human: Team }[];
-  run(canvas: unknown, width: number, style: unknown, art: unknown, still: boolean, scene?: FieldScene, human?: Team): void;
-  setScene(scene: FieldScene, human: Team): void;
+  runs: LoopRun[];
+  scenes: { teams: FieldInk | null; human: Team }[];
+  run(canvas: unknown, fit: Pick<DiagramFit, "s" | "yards">, style: unknown, art: unknown, still: boolean, teams?: FieldInk | null, human?: Team): void;
+  setScene(teams: FieldInk | null, human: Team): void;
   stop(): void;
 }
 function loopSpy(): LoopSpy {
@@ -530,12 +555,12 @@ function loopSpy(): LoopSpy {
     running: false,
     runs: [],
     scenes: [],
-    run(_c, width, _s, a, still, scene, human) {
-      spy.runs.push({ width, art: a, still, scene: scene ?? menuScene(null), human: human ?? "away" });
+    run(_c, fit, _s, a, still, teams, human) {
+      spy.runs.push({ fit, art: a, still, teams: teams ?? null, human: human ?? "away" });
       spy.running = a !== null && !still;
     },
-    setScene(scene, human) {
-      spy.scenes.push({ scene, human });
+    setScene(teams, human) {
+      spy.scenes.push({ teams, human });
     },
     stop() {
       spy.running = false;
@@ -543,6 +568,7 @@ function loopSpy(): LoopSpy {
   };
   return spy;
 }
+const sizeOf = (r: LoopRun | undefined): { width: number; height: number } | null => (r === undefined ? null : { width: Math.round(CLIPBOARD.diagram.widthYards * r.fit.s), height: Math.round(r.fit.yards * r.fit.s) });
 
 interface MenuApp {
   readonly app: Record<string, unknown>;
@@ -612,38 +638,48 @@ const byClass = (e: FakeEl, cls: string): FakeEl[] => descendants(e).filter((d) 
 const rowButtons = (e: FakeEl): FakeEl[] => descendants(e).filter((d) => d.tagName === "button" && d.has("row"));
 const continueRow = (e: FakeEl): FakeEl | undefined => rowButtons(e).find((b) => b.attrs.get("data-key") === "2");
 
-describe("MB3: app.ts sets small, band-one and no-art from menuLayout, and refits", () => {
+describe("MB3 (clipboard spec CL5): app.ts sets small, band-one and no-art from clipLayout, and refits", () => {
+  // The worked cases (CL3) through the app: the brand text, the rows column and, with a save, the key's line as measured.
   const cases = [
-    { w: 1440, h: 900, t: 100, band: 300, small: false, one: false, field: 976 },
-    { w: 1280, h: 720, t: 100, band: 300, small: false, one: false, field: 714 },
-    { w: 1280, h: 720, t: 125, band: 375, small: true, one: false, field: null },
-    { w: 900, h: 700, t: 100, band: 300, small: true, one: false, field: 670 },
-    { w: 800, h: 536, t: 100, band: 470, small: true, one: true, field: null },
-    { w: 1920, h: 1080, t: 150, band: 500, small: true, one: true, field: null },
+    { name: "A", w: 1440, h: 900, t: 100, brand: 238, rows: 360, save: true, key: 17, small: false, one: false, fit: { width: 512, height: 370 } },
+    { name: "B", w: 1280, h: 720, t: 100, brand: 117, rows: 360, save: true, key: 17, small: true, one: false, fit: { width: 536, height: 388 } },
+    { name: "C", w: 1024, h: 600, t: 100, brand: 117, rows: 360, save: true, key: 17, small: true, one: false, fit: { width: 429, height: 310 } },
+    { name: "D", w: 800, h: 536, t: 100, brand: 222, rows: 360, save: false, key: 17, small: true, one: false, fit: null },
+    { name: "E", w: 900, h: 700, t: 100, brand: 197, rows: 360, save: true, key: 17, small: true, one: false, fit: { width: 364, height: 263 } },
+    { name: "F", w: 1280, h: 720, t: 125, brand: 238, rows: 450, save: true, key: 21, small: true, one: false, fit: { width: 422, height: 305 } },
+    { name: "I", w: 1280, h: 800, t: 100, brand: 238, rows: 360, save: true, key: 17, small: false, one: false, fit: { width: 477, height: 345 } },
+    { name: "J", w: 1024, h: 560, t: 100, brand: 117, rows: 480, save: true, key: 17, small: true, one: false, fit: { width: 434, height: 314 } },
+    { name: "G", w: 1920, h: 1080, t: 150, brand: 238, rows: 360, save: false, key: 17, small: true, one: true, fit: null },
   ] as const;
   for (const c of cases) {
-    it(`MB3: ${c.w}x${c.h} at ${c.t}%, band ${c.band}: wordmark ${c.small ? "small" : "hero"}, ${c.one ? "one column" : "two columns"}, field ${String(c.field)}`, { timeout: 120_000 }, () => {
-      bandHeight = c.band;
-      const m = menuApp({ w: c.w, h: c.h, textSize: c.t });
+    it(`MB3: case ${c.name}, ${c.w}x${c.h} at ${c.t}%: wordmark ${c.small ? "small" : "hero"}, ${c.one ? "one column" : "two columns"}, play ${c.fit === null ? "hidden" : `${c.fit.width} by ${c.fit.height}`}`, { timeout: 120_000 }, () => {
+      brandText = c.brand;
+      rowsH = c.rows;
+      keyLine = c.key;
+      const m = menuApp({ w: c.w, h: c.h, textSize: c.t, hasSave: c.save });
       m.call("render");
       const f = m.frame();
       expect(f.has("menu-frame") && f.has("splash")).toBe(true);
       expect(byClass(f, "wordmark")[0]?.has("small")).toBe(c.small);
       expect(f.has("band-one")).toBe(c.one);
-      expect(f.has("no-art")).toBe(c.field === null);
-      // The band holds the brand and the rows column; the field box sits after the band, outside it.
+      expect(f.has("no-art")).toBe(c.fit === null);
+      // The clipboard: the board holds the clip and the sheet; the sheet holds the band.
+      const board = f.elements[0] as FakeEl;
+      expect(board.has("clip-board")).toBe(true);
+      expect(board.elements.map((e) => e.classes[0])).toEqual(["clip", "clip-sheet"]);
       const band = byClass(f, "menu-band")[0] as FakeEl;
+      expect(band.parentElement?.has("clip-sheet")).toBe(true);
       expect(band.elements.map((e) => e.classes.find((k) => k.startsWith("menu-")))).toEqual(["menu-brand", "menu-rows-col"]);
       const artCol = byClass(f, "menu-art-col")[0];
-      if (c.field === null) {
-        // Hidden: no field box shows (no-art), and nothing is painted.
+      if (c.fit === null) {
+        // Hidden: no play shows (no-art), and nothing is painted.
         expect(artCol === undefined || artCol.parentElement === null).toBe(true);
-        expect(m.loop.runs.filter((r) => r.width > 0)).toEqual([]);
+        expect(m.loop.runs).toEqual([]);
       } else {
-        expect(artCol?.parentElement).toBe(f);
-        expect(f.elements.indexOf(artCol as FakeEl)).toBeGreaterThan(f.elements.indexOf(band));
+        // The play sits in the brand column, under the brand's text.
+        expect(artCol?.parentElement?.has("menu-brand")).toBe(true);
         expect(artCol?.elements[0]?.attrs.get("id")).toBe("menu-art");
-        expect(m.loop.runs[m.loop.runs.length - 1]?.width).toBe(c.field);
+        expect(sizeOf(m.loop.runs[m.loop.runs.length - 1])).toEqual(c.fit);
       }
     });
   }
@@ -655,22 +691,22 @@ describe("MB3: app.ts sets small, band-one and no-art from menuLayout, and refit
     expect(m.loop.runs).toEqual([]);
   });
 
-  it("MB3: a resize recomputes: 1440x900 hero and field, then 800x536 one column, small, no field", { timeout: 120_000 }, () => {
+  it("MB3: a resize recomputes: 1440x900 hero and play, then 800x536 two columns, small, no play (case D)", { timeout: 120_000 }, () => {
     const m = menuApp({ w: 1440, h: 900 });
     m.call("render");
     expect(m.frame().has("no-art")).toBe(false);
     const win = window as unknown as Record<string, unknown>;
     win["innerWidth"] = 800;
     win["innerHeight"] = 536;
-    bandHeight = 470;
+    brandText = 222;
     m.call("onResize");
     const f = m.frame();
-    expect(f.has("band-one")).toBe(true);
+    expect(f.has("band-one")).toBe(false);
     expect(f.has("no-art")).toBe(true);
     expect(byClass(f, "wordmark")[0]?.has("small")).toBe(true);
   });
 
-  it("MB3: a text-size change recomputes: 1440x900 at 100% then 150% is one column, small, no field", { timeout: 120_000 }, () => {
+  it("MB3: a text-size change recomputes: 1440x900 at 100% then 150% is one column, small, no play", { timeout: 120_000 }, () => {
     const m = menuApp({ w: 1440, h: 900 });
     m.call("render");
     expect(m.frame().has("band-one")).toBe(false);
@@ -682,15 +718,31 @@ describe("MB3: app.ts sets small, band-one and no-art from menuLayout, and refit
     expect(byClass(f, "wordmark")[0]?.has("small")).toBe(true);
   });
 
-  it("MB3: the field follows the band's measured height (it changes when Barlow arrives): 1280x720, band 300 shows 714, band 340 hides", { timeout: 120_000 }, () => {
-    const m = menuApp({ w: 1280, h: 720 });
-    bandHeight = 300;
+  it("MB3: the play follows the brand's and the rows' measured heights (they change when Barlow arrives): B, then a taller brand, J's rows floor", { timeout: 120_000 }, () => {
+    const m = menuApp({ w: 1280, h: 720, hasSave: true });
+    brandText = 117;
     m.call("render");
-    expect(m.frame().has("no-art")).toBe(false);
-    expect(m.loop.runs[m.loop.runs.length - 1]?.width).toBe(714);
-    bandHeight = 340;
+    expect(sizeOf(m.loop.runs[m.loop.runs.length - 1])).toEqual({ width: 536, height: 388 });
+    // A taller brand: availH 720 - 124 - 300 - 24 - 25 = 247, still 40 yards.
+    brandText = 300;
+    m.call("render");
+    expect(sizeOf(m.loop.runs[m.loop.runs.length - 1])).toEqual({ width: 341, height: 247 });
+    // Taller still: 147 px is 28 yards at 5.25; 77 px is under 24 yards, hidden.
+    brandText = 400;
+    m.call("render");
+    expect(m.loop.runs[m.loop.runs.length - 1]?.fit.yards).toBe(28);
+    brandText = 470;
     m.call("render");
     expect(m.frame().has("no-art")).toBe(true);
+    // J: the rows column sets the floor at 1024x560.
+    const j = menuApp({ w: 1024, h: 560, hasSave: true });
+    brandText = 117;
+    rowsH = 360;
+    j.call("render");
+    expect(sizeOf(j.loop.runs[j.loop.runs.length - 1])).toEqual({ width: 373, height: 270 });
+    rowsH = 480;
+    j.call("render");
+    expect(sizeOf(j.loop.runs[j.loop.runs.length - 1])).toEqual({ width: 434, height: 314 });
   });
 
   it("MB3: document.fonts.ready re-renders the menu (static read: the fonts callback calls render)", () => {
@@ -699,218 +751,184 @@ describe("MB3: app.ts sets small, band-one and no-art from menuLayout, and refit
     // The old one-off wordmark rule is gone: a second rule for the three classes would drift.
     expect(appSource).not.toMatch(/innerWidth\s*-\s*64\s*<\s*720/);
     expect(appSource).not.toMatch(/\bartShown\b|\bartColumnWidth\b/);
+    // One rule: the sheet's classes come from clipLayout only.
+    expect(appSource).not.toMatch(/\bmenuLayout\(/);
+  });
+});
+// ================================================================= MB4: the diagram's view (clipboard spec CL13)
+
+describe("MB4 (clipboard spec CL13): clipDiagramView and diagramBox, the play on the sheet, attacking up", () => {
+  it("MB4: diagramBox: the line of scrimmage at the offense's own 35, 30% up: 40 yards is 23 to 63, 34 is 25 to 59, 24 is 28 to 52", () => {
+    expect(diagramBox(40)).toEqual({ bottom: 23, top: 63 });
+    expect(diagramBox(34)).toEqual({ bottom: 25, top: 59 });
+    expect(diagramBox(24)).toEqual({ bottom: 28, top: 52 });
+  });
+
+  it("MB4: the view takes s, width and height from the fit; x 0 is a yard in; the box's top yard is the top edge; marks max(14, 1.4 s); no turn", () => {
+    for (const fit of [FIT_A, diagramFit(488, 180) as DiagramFit, diagramFit(342, 126) as DiagramFit]) {
+      const v = clipDiagramView(fit, (s) => Math.max(14, 1.4 * s));
+      expect(v.s).toBe(fit.s);
+      expect(v.width).toBe(fit.width);
+      expect(v.height).toBe(fit.height);
+      expect(v.ox).toBe(0);
+      expect(v.columnWidth).toBeCloseTo(55.3 * fit.s, 9);
+      expect(v.cameraY).toBe(diagramBox(fit.yards).top);
+      expect(v.markPx).toBe(Math.max(14, 1.4 * fit.s));
+      expect(v.turn).toBeUndefined();
+      // The offense attacks up: the box's top yard at the top edge, its bottom yard at the bottom edge.
+      expect(toScreen(v, 0, diagramBox(fit.yards).top).y).toBeCloseTo(0, 9);
+      expect(Math.abs(toScreen(v, 0, diagramBox(fit.yards).bottom).y - v.height)).toBeLessThanOrEqual(0.5);
+    }
   });
 });
 
-// ================================================================= MB4: the landscape view
+// ================================================================= MB5: the paper paint, no save (clipboard spec CL14)
 
-describe("MB4: menuFieldView, the whole field turned a quarter", () => {
-  it("MB4: menuFieldView(976): s = 8.0 px per yard, height 442", () => {
-    const v = menuFieldView(976, 14, 90);
-    expect(v.s).toBe(8);
-    expect(v.width).toBe(976);
-    expect(v.height).toBe(442);
-    expect(v.turn).toBe(90);
+/** The full-width line of scrimmage: one 2 px stroke from x 1 straight across. */
+const isLos = (o: Op): boolean => o.op === "stroke" && o.lineWidth === 2 && o.dash.length === 0 && o.subpaths.length === 1 && (o.subpaths[0]?.length ?? 0) === 2 && Math.abs((o.subpaths[0]?.[0]?.x ?? NaN) - 1) < 0.01 && Math.abs((o.subpaths[0]?.[0]?.y ?? 0) - (o.subpaths[0]?.[1]?.y ?? NaN)) < 0.01;
+/** The colors the paper must never show (DESIGN.md The play on the sheet): grass, white paint, the dark ring, signal. */
+const FIELD_COLORS = [COLOR.turf, COLOR.turfStripe, COLOR.sideline, COLOR.line, COLOR.outlineDark, COLOR.signal];
+
+describe("MB5 (clipboard spec CL14): the play painted on the paper, no save", () => {
+  const LOOP_FRAMES = Math.ceil((SPLASH_LOOP.fadeIn + SPLASH_LOOP.set + 7000 + SPLASH_LOOP.hold + SPLASH_LOOP.fadeOut) / (1000 / 60));
+  // Driven once, on first use (the fake DOM is installed in beforeAll).
+  let painted: { frames: Frame[]; rules: Op[]; v: View; all: Op[] } | null = null;
+  const paint = (): { frames: Frame[]; rules: Op[]; v: View; all: Op[] } => {
+    if (painted !== null) return painted;
+    const out = driveLoop({ teams: null, human: "away", frames: LOOP_FRAMES });
+    painted = { frames: out.frames, rules: out.offscreens().flatMap((c) => c.t.ops), v: viewAt(FIT_A), all: out.frames.flatMap((f) => f.ops) };
+    return painted;
+  };
+
+  it("MB5: a whole loop runs and paints marks", { timeout: 120_000 }, () => {
+    const d = paint();
+    expect(d.frames.filter((f) => discs(f.ops).length === 11).length).toBeGreaterThan(100);
   });
 
-  it("MB4: the whole field is in view: goal lines at 11 and 111 yards from the left edge, a boundary edge 1 yard in from each side", () => {
-    const v = menuFieldView(976, 14, 90);
-    const t = tracker();
-    drawField(t.g, v, menuScene(null), 1);
-    // Every painted thing lies inside the canvas box.
-    for (const o of t.ops.filter((x) => x.op !== "fillText")) {
-      const b = bbox(o);
-      expect(b.x0, o.op).toBeGreaterThanOrEqual(-0.5);
-      expect(b.x1, o.op).toBeLessThanOrEqual(976.5);
-      expect(b.y0, o.op).toBeGreaterThanOrEqual(-0.5);
-      expect(b.y1, o.op).toBeLessThanOrEqual(442.5);
+  it("MB5: no text, no grass, no white paint, no dark ring, no signal, and no shadow on any draw", { timeout: 120_000 }, () => {
+    const d = paint();
+    const all = d.all;
+    expect(texts(all).map((o) => o.text)).toEqual([]);
+    expect(texts(d.rules)).toEqual([]);
+    for (const o of [...all, ...d.rules]) {
+      const c = o.op.startsWith("fill") ? o.fill : o.op.startsWith("stroke") ? o.stroke : null;
+      if (c !== null) expect(FIELD_COLORS.some((x) => same(x, c)), `${o.op} in ${c}`).toBe(false);
+      expect(o.shadow.blur, `${o.op} shadowBlur`).toBe(0);
     }
-    // White paint running sideline to sideline (over 40 yards tall on screen) at an x.
-    const across = (x: number): boolean =>
-      t.ops.some((o) => {
-        if (!same(o.op === "fillRect" || o.op === "fill" ? o.fill : o.stroke, COLOR.line)) return false;
-        if (o.op === "stroke" || o.op === "strokeRect") return o.subpaths.some((p) => p.slice(1).some((q, i) => Math.abs(q.x - x) <= 3 && Math.abs((p[i] as Pt).x - x) <= 3 && Math.abs(q.y - (p[i] as Pt).y) >= 40 * 8));
-        const b = bbox(o);
-        return b.x1 - b.x0 <= 8 && Math.abs((b.x0 + b.x1) / 2 - x) <= 3 && b.y1 - b.y0 >= 40 * 8;
-      });
-    expect(across(11 * 8), "left goal line at x = 88").toBe(true);
-    expect(across(111 * 8), "right goal line at x = 888").toBe(true);
-    expect(across(1 * 8), "left end line at x = 8").toBe(true);
-    expect(across(121 * 8), "right end line at x = 968").toBe(true);
   });
 
-  it("MB4: turn 90 puts field yard 0 (the offense's own goal) left of yard 100; turn -90 right of it", () => {
-    // The scene's bottom end zone is the offense's own (FieldScene): paint it in team color and find it.
-    const scene = menuScene({ away: PEEK.away, home: PEEK.home });
-    const own = scene.endZones?.bottom as string;
-    const other = scene.endZones?.top as string;
-    expect(own).toBeDefined();
-    for (const turn of [90, -90] as const) {
-      const v = menuFieldView(976, 14, turn);
-      const t = tracker();
-      drawField(t.g, v, scene, 1);
-      const left = rectColorAt(t.ops, { x: 6 * 8, y: 221 });
-      const right = rectColorAt(t.ops, { x: 116 * 8, y: 221 });
-      if (turn === 90) {
-        expect(same(left ?? "", own), `turn 90 left end zone ${String(left)}`).toBe(true);
-        expect(same(right ?? "", other)).toBe(true);
-      } else {
-        expect(same(right ?? "", own), `turn -90 right end zone ${String(right)}`).toBe(true);
-        expect(same(left ?? "", other)).toBe(true);
+  it("MB5: the printed rules: 1 px color.clipRule across the full width every 5 yards from the bottom edge, never on an edge, on half pixels", { timeout: 120_000 }, () => {
+    const d = paint();
+    const v = d.v;
+    const strokes = d.rules.filter((o) => o.op === "stroke");
+    expect(strokes).toHaveLength(1);
+    const s = strokes[0] as Op;
+    expect(same(s.stroke, COLOR.clipRule)).toBe(true);
+    expect(s.lineWidth).toBe(1);
+    expect(s.dash).toEqual([]);
+    const ys = s.subpaths.map((p) => p[0]?.y ?? NaN);
+    // 40 yards: 5, 10, ... 35 yards up (7 rules), none at 0 or 40.
+    expect(ys).toHaveLength(7);
+    ys.forEach((y, i) => {
+      expect(Math.abs(y - (v.height - 5 * (i + 1) * v.s)), `rule ${i + 1}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((y % 1) - 0.5), `rule ${i + 1} on a half pixel`).toBeLessThan(1e-9);
+    });
+    for (const p of s.subpaths) {
+      expect(p[0]?.x).toBe(0);
+      expect(p[1]?.x).toBe(v.width);
+    }
+  });
+
+  it("MB5: the line of scrimmage is one 2 px color.ink stroke, full width, under everything else on the sheet", { timeout: 120_000 }, () => {
+    const d = paint();
+    for (const f of d.frames.filter((x) => discs(x.ops).length === 11)) {
+      const los = f.ops.filter(isLos);
+      expect(los).toHaveLength(1);
+      expect(same((los[0] as Op).stroke, COLOR.ink)).toBe(true);
+      expect(Math.abs(((los[0] as Op).subpaths[0]?.[1]?.x ?? 0) - (d.v.width - 1))).toBeLessThan(0.01);
+      // First on the sheet: drawn before any path or mark.
+      const first = f.ops.findIndex((o) => o.op === "stroke" || o.op === "fill");
+      expect(f.ops[first]).toBe(los[0]);
+    }
+  });
+
+  it("MB5: marks and paths only in color.ink, single strokes (3 px offense and blocks, 2 px defense) with no wider stroke under them; the ball color.ball with a 1.5 px color.clipSheet outline", { timeout: 120_000 }, () => {
+    const d = paint();
+    const all = d.all;
+    for (const o of all) {
+      if (o.op === "drawImage" || o.alpha === 0) continue;
+      if (o.op === "fill" || o.op === "fillRect") expect([COLOR.ink, COLOR.ball].some((c) => same(c, o.fill)), `fill ${o.fill}`).toBe(true);
+      if (o.op === "stroke" || o.op === "strokeRect") {
+        const ballOutline = same(o.stroke, COLOR.clipSheet) && o.lineWidth === 1.5 && o.arcs.length === 1;
+        expect(same(o.stroke, COLOR.ink) || ballOutline, `stroke ${o.stroke} at ${o.lineWidth} px`).toBe(true);
+        expect([5.5, 4, 6], `no ring pass (${o.lineWidth} px)`).not.toContain(o.lineWidth);
       }
     }
+    // The ball: a brown fill, then its paper outline.
+    const balls = all.filter((o) => o.op === "fill" && same(o.fill, COLOR.ball));
+    expect(balls.length).toBeGreaterThan(0);
+    for (const f of d.frames) {
+      const i = f.ops.findIndex((o) => o.op === "fill" && same(o.fill, COLOR.ball));
+      if (i < 0) continue;
+      const out = f.ops[i + 1] as Op;
+      expect(out.op).toBe("stroke");
+      expect(same(out.stroke, COLOR.clipSheet)).toBe(true);
+      expect(out.lineWidth).toBe(1.5);
+    }
+    // Paths are 3 and 2 px; X marks one 3.5 px pass.
+    expect(pathStrokes(all, [3]).length).toBeGreaterThan(0);
+    expect(pathStrokes(all, [2]).filter((o) => !isLos(o)).length).toBeGreaterThan(0);
+    expect(crosses(all).length).toBeGreaterThan(0);
+  });
+
+  it("MB5: the only dashed stroke is the ball's flight in color.ink, 2 px, dash 2 5", { timeout: 120_000 }, () => {
+    const d = paint();
+    const all = d.all;
+    const dashed = all.filter((o) => o.op.startsWith("stroke") && o.dash.length > 0);
+    for (const o of dashed) {
+      expect(same(o.stroke, COLOR.ink)).toBe(true);
+      expect(o.dash).toEqual([2, 5]);
+      expect(o.lineWidth).toBe(2);
+    }
+    expect(d.rules.filter((o) => o.dash.length > 0)).toEqual([]);
   });
 });
 
-// ================================================================= MB5: the neutral scene
+// ================================================================= MB6: the markers (clipboard spec CL2, CL15)
 
-describe("MB5: the neutral scene painted (no save)", () => {
-  const v = menuFieldView(976, 14, 90);
-  const t = tracker();
-  drawField(t.g, v, menuScene(null), 1);
-
-  it("MB5: menuScene(null) names no team, sets no end zone colors or ink, and leaves out both lines", () => {
-    const s = menuScene(null);
-    expect(s.bottomName).toBe("");
-    expect(s.topName).toBe("");
-    expect(s.homeName ?? "").toBe("");
-    expect(s.endZones).toBeUndefined();
-    expect(s.ink).toBeUndefined();
-    expect(s.firstDown).toBeNull();
-    expect(s.lines).toBe(false);
-  });
-
-  it("MB5: the only text is 18 yard numbers, upright, in two rows reading 10 20 30 40 50 40 30 20 10 at their yard lines", () => {
-    const all = texts(t.ops);
-    expect(all.filter((o) => !isNumber(o)).map((o) => o.text)).toEqual([]);
-    expect(all).toHaveLength(18);
-    for (const o of all) expect(Math.abs(o.angle ?? NaN), `${o.text} at ${o.angle}`).toBeLessThan(0.5);
-    const top = all.filter((o) => (o.center?.y ?? 0) < v.height / 2).sort((a, b) => (a.center?.x ?? 0) - (b.center?.x ?? 0));
-    const bottom = all.filter((o) => (o.center?.y ?? 0) >= v.height / 2).sort((a, b) => (a.center?.x ?? 0) - (b.center?.x ?? 0));
-    const reading = ["10", "20", "30", "40", "50", "40", "30", "20", "10"];
-    expect(top.map((o) => o.text)).toEqual(reading);
-    expect(bottom.map((o) => o.text)).toEqual(reading);
-    // At their yard lines: the k-th number sits on the line 10 * (k + 1) yards from the left goal line.
-    for (const row of [top, bottom]) row.forEach((o, k) => expect(Math.abs((o.center?.x ?? 0) - (11 + 10 * (k + 1)) * 8), `${o.text} #${k}`).toBeLessThanOrEqual(16));
-    // Inset 4 yards from the sidelines (the sidelines are 1 yard in from the canvas edges).
-    for (const o of top) expect(o.center?.y ?? 0).toBeGreaterThan(1 * 8);
-    for (const o of top) expect(o.center?.y ?? 0).toBeLessThan(12 * 8);
-    for (const o of bottom) expect(o.center?.y ?? 0).toBeGreaterThan(v.height - 12 * 8);
-  });
-
-  it("MB5: each yard line is broken behind its number (no line paint across the digits)", () => {
-    for (const n of texts(t.ops).filter(isNumber)) {
-      const c = n.center as Pt;
-      const cap = 0.7 * (n.px ?? 24);
-      const lineX = Math.round((c.x / 8 - 11) / 10) * 10 * 8 + 11 * 8;
-      const crossing = t.ops.filter(
-        (o) =>
-          o.op === "stroke" &&
-          same(o.stroke, COLOR.line) &&
-          o.subpaths.some((p) => p.slice(1).some((q, i) => {
-            const a = p[i] as Pt;
-            const vertical = Math.abs(a.x - lineX) <= 1.5 && Math.abs(q.x - lineX) <= 1.5;
-            const lo = Math.min(a.y, q.y);
-            const hi = Math.max(a.y, q.y);
-            return vertical && lo < c.y + cap / 2 - 1 && hi > c.y - cap / 2 + 1;
-          })),
-      );
-      expect(crossing, `the yard line at x ${lineX} runs through "${n.text}" at y ${c.y.toFixed(1)}`).toEqual([]);
-    }
-  });
-
-  it("MB5: end zones filled color.turf; no stroke in color.signal; no cased line across the field (no line of scrimmage)", () => {
-    expect(same(rectColorAt(t.ops, { x: 6 * 8, y: 221 }) ?? "", COLOR.turf)).toBe(true);
-    expect(same(rectColorAt(t.ops, { x: 116 * 8, y: 221 }) ?? "", COLOR.turf)).toBe(true);
-    expect(t.ops.filter((o) => (o.op === "stroke" || o.op === "strokeRect" || o.op === "fill" || o.op === "fillRect") && (same(o.stroke, COLOR.signal) && o.op.startsWith("stroke")))).toEqual([]);
-    // The line of scrimmage is a color.los core cased in color.outlineDark across the field: no
-    // outlineDark stroke spans 40 yards across, and no white line sits at the 35 that the yard line doesn't explain.
-    const cased = t.ops.filter((o) => o.op === "stroke" && same(o.stroke, COLOR.outlineDark) && o.subpaths.some((p) => polyLen(p) >= 40 * 8));
-    expect(cased).toEqual([]);
-    const thick = t.ops.filter((o) => o.op === "stroke" && same(o.stroke, COLOR.los) && o.lineWidth > 3 && o.subpaths.some((p) => polyLen(p) >= 40 * 8));
-    expect(thick, "a line wider than a goal line across the field").toEqual([]);
-  });
-
-  it("MB5: the neutral play: marks and paths only in color.line and color.outlineDark (the ball its own brown)", () => {
-    const sc = splashPlay(art, v, 5);
-    for (const step of [0, Math.floor(sc.steps / 2), sc.steps - 1]) {
-      const p = tracker();
-      paintSplash(p.g, v, sc, step, 1, menuScene(null).ink ?? NEUTRAL_INK);
-      const strokes = p.ops.filter((o) => o.op === "stroke" || o.op === "strokeRect");
-      const fills = p.ops.filter((o) => o.op === "fill" || o.op === "fillRect");
-      expect(strokes.length).toBeGreaterThan(22);
-      for (const o of strokes) expect([COLOR.line, COLOR.outlineDark].some((c) => same(c, o.stroke)), o.stroke).toBe(true);
-      for (const o of fills) expect([COLOR.line, COLOR.outlineDark, COLOR.ball].some((c) => same(c, o.fill)), o.fill).toBe(true);
-    }
-  });
-});
-
-// ================================================================= MB6: the matchup scene
-
-describe("MB6: the matchup scene (Lanterns away, Herons home)", () => {
-  const v = menuFieldView(976, 14, 90);
+describe("MB6 (clipboard spec CL2, CL15): with a save, the two teams' markers (Lanterns away, Herons home)", () => {
   const slots = matchupSlots(PEEK.away.index, PEEK.home.index);
-  const paint = (away: string, home: string): Op[] => {
-    const t = tracker();
-    drawField(t.g, v, menuScene({ away: { ...PEEK.away, nickname: away }, home: { ...PEEK.home, nickname: home } }), 1);
-    return t.ops;
+  const lum = (hex: string): number => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * (c[0] as number) + 0.7152 * (c[1] as number) + 0.0722 * (c[2] as number);
   };
-  const ops = paint("Lanterns", "Herons");
-  const words = texts(ops).filter((o) => !isNumber(o));
 
-  it("MB6: the text is LANTERNS, HERONS (end zone) and HERONS (midfield), plus the 18 yard numbers and nothing else", () => {
-    expect(words.map((o) => o.text).sort()).toEqual(["HERONS", "HERONS", "LANTERNS"]);
-    expect(texts(ops).filter(isNumber)).toHaveLength(18);
+  it("MB6: TEAM_MARKER is the darker of each slot's fill and end zone color", () => {
+    expect(TEAM_MARKER).toHaveLength(8);
+    TEAM_MARKER.forEach((m, i) => {
+      const fill = SWATCHES[i] as string;
+      const ez = TEAM_END_ZONE[i] as string;
+      expect(normColor(m), `slot ${i}`).toBe(normColor(lum(fill) <= lum(ez) ? fill : ez));
+    });
   });
 
-  it("MB6: the left end zone fills away's TEAM_END_ZONE slot and says LANTERNS bottom to top", () => {
-    expect(same(rectColorAt(ops, { x: 6 * 8, y: 221 }) ?? "", TEAM_END_ZONE[slots.away] as string)).toBe(true);
-    const name = words.find((o) => o.text === "LANTERNS") as Op;
-    expect(name.center?.x ?? 0).toBeGreaterThan(1 * 8);
-    expect(name.center?.x ?? 0).toBeLessThan(11 * 8);
-    expect(Math.abs((name.center?.y ?? 0) - 221)).toBeLessThan(20);
-    expect(name.angle ?? NaN).toBeCloseTo(-90, 3);
-    expect(same(name.fill, COLOR.line)).toBe(true);
+  it("MB6: clipInk: no save, color.ink both ways with no ring; a save, away and home in their slots' markers (matchupSlots), no ring", () => {
+    expect(clipInk(null)).toEqual({ O: { fill: COLOR.ink, ring: null }, X: { fill: COLOR.ink, ring: null } });
+    expect(clipInk(PEEK)).toEqual({ O: { fill: TEAM_MARKER[slots.away], ring: null }, X: { fill: TEAM_MARKER[slots.home], ring: null } });
   });
 
-  it("MB6: the right end zone fills home's TEAM_END_ZONE slot and says HERONS top to bottom", () => {
-    expect(same(rectColorAt(ops, { x: 116 * 8, y: 221 }) ?? "", TEAM_END_ZONE[slots.home] as string)).toBe(true);
-    const name = words.find((o) => o.text === "HERONS" && (o.center?.x ?? 0) > 111 * 8) as Op;
-    expect(name, "HERONS in the right end zone").toBeDefined();
-    expect(name.center?.x ?? 0).toBeLessThan(121 * 8);
-    expect(name.angle ?? NaN).toBeCloseTo(90, 3);
-    expect(same(name.fill, COLOR.line)).toBe(true);
-  });
-
-  it("MB6: HERONS at midfield in color.midfieldPaint, upright, centered on the 50", () => {
-    const mid = words.find((o) => o.text === "HERONS" && Math.abs((o.center?.x ?? 0) - 61 * 8) < 40) as Op;
-    expect(mid, "HERONS at the 50").toBeDefined();
-    expect(same(mid.fill, COLOR.midfieldPaint)).toBe(true);
-    expect(Math.abs(mid.angle ?? NaN)).toBeLessThan(0.5);
-    expect(Math.abs((mid.center?.y ?? 0) - 221)).toBeLessThan(20);
-  });
-
-  it("MB6: end zone name size: 57 px for LANTERNS at 8 px per yard (the 5-yard cap height)", () => {
-    const name = words.find((o) => o.text === "LANTERNS") as Op;
-    expect(Math.abs((name.px ?? 0) - 57)).toBeLessThanOrEqual(1);
-  });
-
-  it("MB6: end zone name size: 53 px for BADGERHOUNDS (the 0.8-of-53.3-yards width limit), with a Barlow-like advance", () => {
-    // The measuring canvas gives 0.476 em a letter plus the 0.06 em spacing: about Barlow Condensed
-    // 700's average advance, which the spec's 53 px figure came from.
-    const b = texts(paint("Badgerhounds", "Herons")).find((o) => o.text === "BADGERHOUNDS") as Op;
-    expect(b, "BADGERHOUNDS drawn").toBeDefined();
-    expect(Math.abs((b.px ?? 0) - 53)).toBeLessThanOrEqual(1);
-    expect(b.px ?? 0).toBeGreaterThanOrEqual(28);
-  });
-
-  it("MB6: the scene's ink is matchupInk's, so the menu wears the game's colors", () => {
-    const ink = matchupInk(PEEK.away.index, PEEK.home.index);
-    const s = menuScene({ away: PEEK.away, home: PEEK.home });
-    expect(s.endZones).toEqual({ bottom: ink.away.endZone, top: ink.home.endZone });
-    expect(s.ink?.O).toEqual({ fill: ink.away.fill, ring: ink.away.ring });
-    expect(s.ink?.X).toEqual({ fill: ink.home.fill, ring: ink.home.ring });
-    expect(s.lines).toBe(false);
+  it("MB6: painted with a save, a loop shows only the two markers, the ball and its paper outline: no other hue, no text", () => {
+    const d = driveLoop({ teams: clipInk(PEEK), human: "home", frames: 500 });
+    const all = d.frames.flatMap((f) => f.ops);
+    expect(texts(all)).toEqual([]);
+    const allowed = [TEAM_MARKER[slots.away] as string, TEAM_MARKER[slots.home] as string, COLOR.ink, COLOR.ball, COLOR.clipSheet];
+    for (const o of all) {
+      const c = o.op.startsWith("fill") ? o.fill : o.op.startsWith("stroke") ? o.stroke : null;
+      if (c === null || o.alpha === 0) continue;
+      expect(allowed.some((x) => same(x, c)), `${o.op} in ${c}`).toBe(true);
+    }
+    // The line of scrimmage and the ball's flight stay color.ink; marks and paths wear the markers.
+    for (const o of discs(all)) expect([TEAM_MARKER[slots.away], TEAM_MARKER[slots.home]].map((x) => normColor(x as string))).toContain(normColor(o.fill));
   });
 });
 
@@ -921,7 +939,7 @@ interface Frame {
   readonly now: number;
 }
 /** Runs a SplashLoop on a fake canvas and records each frame's main-canvas paint. */
-function driveLoop(o: { scene: FieldScene; human: Team; still?: boolean; frames: number; onFrame?: (i: number, loop: SplashLoop) => void; width?: number }): { frames: Frame[]; canvas: FakeCanvas; loop: SplashLoop; offscreens: () => FakeCanvas[] } {
+function driveLoop(o: { teams: FieldInk | null; human: Team; still?: boolean; frames: number; onFrame?: (i: number, loop: SplashLoop) => void; fit?: Pick<DiagramFit, "s" | "yards">; onLoop?: (offense: Team, teams: FieldInk) => void }): { frames: Frame[]; canvas: FakeCanvas; loop: SplashLoop; offscreens: () => FakeCanvas[] } {
   vi.spyOn(Math, "random").mockReturnValue(0.123);
   let now = 10_000;
   vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -930,7 +948,7 @@ function driveLoop(o: { scene: FieldScene; human: Team; still?: boolean; frames:
   const canvas = new FakeCanvas();
   madeCanvases = [];
   canvas.t.ops = [];
-  loop.run(canvas as unknown as HTMLCanvasElement, o.width ?? 976, TEMPLATES.field, art, o.still ?? false, o.scene, o.human);
+  loop.run(canvas as unknown as HTMLCanvasElement, o.fit ?? FIT_A, TEMPLATES.field, art, o.still ?? false, o.teams, o.human, 1, o.onLoop);
   const frames: Frame[] = [{ ops: canvas.t.ops, now }];
   for (let i = 0; i < o.frames; i++) {
     const cb = rafQueue.shift();
@@ -953,100 +971,94 @@ const runs = (xs: readonly (string | null)[]): string[] => xs.filter((x): x is s
 
 // ================================================================= MB7: ink by loop
 
-describe("MB7: who has the ball, in whose colors, which way", () => {
-  const ink = matchupInk(PEEK.away.index, PEEK.home.index);
-  const scene = menuScene({ away: PEEK.away, home: PEEK.home });
+describe("MB7 (clipboard spec CL13, CL15): who has the ball, in whose marker, attacking up", () => {
+  const slots = matchupSlots(PEEK.away.index, PEEK.home.index);
+  const marker: Record<Team, string> = { away: TEAM_MARKER[slots.away] as string, home: TEAM_MARKER[slots.home] as string };
   const LOOP_FRAMES = Math.ceil(((SPLASH_LOOP.fadeIn + SPLASH_LOOP.set + 7000 + SPLASH_LOOP.hold + SPLASH_LOOP.fadeOut) * 3.2) / (1000 / 60));
 
   for (const human of ["home", "away"] as const) {
-    it(`MB7: human ${human}: loop 0 is ${human}'s ball, then the other team, alternating; offense in its fill, defense in the other's`, { timeout: 180_000 }, () => {
-      const d = driveLoop({ scene, human, frames: LOOP_FRAMES });
+    it(`MB7: human ${human}: loop 0 is ${human}'s ball, then the other team, alternating; offense in its marker, defense in the other's, no ring`, { timeout: 180_000 }, () => {
+      const offenses: Team[] = [];
+      const d = driveLoop({ teams: clipInk(PEEK), human, frames: LOOP_FRAMES, onLoop: (off) => offenses.push(off) });
       const other: Team = human === "home" ? "away" : "home";
       const seq = runs(d.frames.map(offenseFill));
       expect(seq.length, "at least three loops ran").toBeGreaterThanOrEqual(3);
-      expect(seq.slice(0, 3)).toEqual([normColor(ink[human].fill), normColor(ink[other].fill), normColor(ink[human].fill)]);
-      // In each frame the X's wear the defense's fill, and the O's ring is the offense's ring.
+      expect(seq.slice(0, 3)).toEqual([normColor(marker[human]), normColor(marker[other]), normColor(marker[human])]);
+      // onLoop names each loop's offense as it starts (the diagram key's input).
+      expect(offenses.slice(0, 3)).toEqual([human, other, human]);
       for (const f of d.frames) {
         const o = offenseFill(f);
         if (o === null) continue;
-        const off: Team = o === normColor(ink.home.fill) ? "home" : "away";
+        const off: Team = o === normColor(marker.home) ? "home" : "away";
         const def: Team = off === "home" ? "away" : "home";
-        for (const x of crosses(f.ops)) expect(normColor(x.stroke)).toBe(normColor(ink[def].fill));
+        for (const x of crosses(f.ops)) expect(normColor(x.stroke)).toBe(normColor(marker[def]));
+        // No ring on the O marks: no 1.5 px stroke at a disc's radius.
         const discR = discs(f.ops)[0]?.arcs[0]?.r ?? 0;
-        // The O mark's ring: the same radius as its disc (the ball's outline is a smaller ellipse).
-        const rings = f.ops.filter((r) => r.op === "stroke" && r.lineWidth === 1.5 && r.arcs.length === 1 && Math.abs((r.arcs[0]?.r ?? 0) - discR) < 0.25);
-        for (const r of rings) expect(normColor(r.stroke)).toBe(normColor(ink[off].ring ?? ""));
+        expect(f.ops.filter((r) => r.op === "stroke" && r.lineWidth === 1.5 && r.arcs.length === 1 && Math.abs((r.arcs[0]?.r ?? 0) - discR) < 0.25)).toEqual([]);
       }
     });
   }
 
-  it("MB7: away's offense attacks right (lined up left of the defense, behind its own 35); home's attacks left", { timeout: 180_000 }, () => {
-    const v = menuFieldView(976, markPx, 90);
+  it("MB7: the offense attacks up whoever has the ball: its O's sit on or below the line of scrimmage, under the X's", { timeout: 180_000 }, () => {
     for (const offense of ["away", "home"] as const) {
-      const d = driveLoop({ scene, human: offense, frames: 40 });
-      // The first painted frame of loop 0: the set, at the offense's own 35.
+      const d = driveLoop({ teams: clipInk(PEEK), human: offense, frames: 40 });
+      // The first painted frame of loop 0: the set.
       const f = d.frames.find((x) => discs(x.ops).length === 11) as Frame;
       expect(f, "a frame with 11 discs").toBeDefined();
-      const ox = discs(f.ops).map((o) => o.arcs[0]?.c.x ?? NaN);
-      const xx = crosses(f.ops).map((o) => crossCenter(o).x);
-      expect(xx).toHaveLength(11);
+      const oy = discs(f.ops).map((o) => o.arcs[0]?.c.y ?? NaN);
+      const xy = crosses(f.ops).map((o) => crossCenter(o).y);
+      expect(xy).toHaveLength(11);
       const mean = (a: number[]): number => a.reduce((s, q) => s + q, 0) / a.length;
-      const los = offense === "away" ? toScreen(v, 90, 0, 35).x : toScreen(v, -90, 0, 35).x;
-      if (offense === "away") {
-        expect(mean(ox)).toBeLessThan(mean(xx));
-        for (const x of ox) expect(x).toBeLessThanOrEqual(los + 1);
-      } else {
-        expect(mean(ox)).toBeGreaterThan(mean(xx));
-        for (const x of ox) expect(x).toBeGreaterThanOrEqual(los - 1);
-      }
+      expect(mean(oy)).toBeGreaterThan(mean(xy));
+      const los = (f.ops.find(isLos) as Op).subpaths[0]?.[0]?.y ?? NaN;
+      for (const y of oy) expect(y).toBeGreaterThanOrEqual(los - 1);
     }
   });
 
-  it("MB7: no save: NEUTRAL_INK every loop, both sides", { timeout: 180_000 }, () => {
-    const d = driveLoop({ scene: menuScene(null), human: "away", frames: LOOP_FRAMES });
-    expect(new Set(d.frames.map(offenseFill).filter((x) => x !== null))).toEqual(new Set([normColor(COLOR.line)]));
+  it("MB7: no save: clipInk(null) every loop, both sides color.ink", { timeout: 180_000 }, () => {
+    const d = driveLoop({ teams: null, human: "away", frames: LOOP_FRAMES });
+    expect(new Set(d.frames.map(offenseFill).filter((x) => x !== null))).toEqual(new Set([normColor(COLOR.ink)]));
     for (const f of d.frames) {
-      for (const x of crosses(f.ops)) expect(same(x.stroke, COLOR.line)).toBe(true);
-      for (const p of pathStrokes(f.ops, [3, 5.5, 2, 4])) expect([COLOR.line, COLOR.outlineDark].some((c) => same(c, p.stroke)), p.stroke).toBe(true);
+      for (const x of crosses(f.ops)) expect(same(x.stroke, COLOR.ink)).toBe(true);
+      for (const p of pathStrokes(f.ops, [3, 2])) expect(same(p.stroke, COLOR.ink), p.stroke).toBe(true);
     }
   });
 });
 
-// ================================================================= MB8: the play's box
+// ================================================================= MB8: the play's box (clipboard spec CL16)
 
-describe("MB8: every mark stays between the offense's own 10 and the opponent's 20, inside the sidelines", () => {
-  for (const width of [640, 976]) {
-    for (const turn of [90, -90] as const) {
-      it(`MB8: 120 seeds at ${width} px, turn ${turn}`, { timeout: 300_000 }, () => {
-        const v = menuFieldView(width, markPx, turn);
-        for (let seed = 0; seed < 120; seed++) {
-          const p = splashPlay(art, v, seed);
-          const n = p.sides.length;
-          expect(n).toBe(22);
-          for (let i = 0; i < p.steps; i++) {
-            for (let j = 0; j < n; j++) {
-              const x = p.pos[(i * n + j) * 2] ?? NaN;
-              const y = p.pos[(i * n + j) * 2 + 1] ?? NaN;
-              if (!(y >= 10 && y <= 80 && x >= 0 && x <= 53.3)) expect.fail(`seed ${seed} step ${i} mark ${j} (${p.sides[j]} ${p.positions[j]}) at x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
-            }
+describe("MB8 (clipboard spec CL16): every mark stays inside the diagram's box and inside the sidelines", () => {
+  for (const yards of [40, 34, 24]) {
+    it(`MB8: 120 seeds at ${yards} yards`, { timeout: 300_000 }, () => {
+      const box = diagramBox(yards);
+      const v = viewAt({ s: yards === 40 ? FIT_A.s : 5.25, yards });
+      for (let seed = 0; seed < 120; seed++) {
+        const p = splashPlay(art, v, seed, undefined, box);
+        const n = p.sides.length;
+        expect(n).toBe(22);
+        for (let i = 0; i < p.steps; i++) {
+          for (let j = 0; j < n; j++) {
+            const x = p.pos[(i * n + j) * 2] ?? NaN;
+            const y = p.pos[(i * n + j) * 2 + 1] ?? NaN;
+            if (!(y >= box.bottom && y <= box.top && x >= 0 && x <= 53.3)) expect.fail(`seed ${seed} step ${i} mark ${j} (${p.sides[j]} ${p.positions[j]}) at x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
           }
         }
-      });
-    }
+      }
+    });
   }
 });
 
 // ================================================================= MB9: one loop painted
 
-describe("MB9: the set's designed paths, the fade at the snap, the draw-on, the whistle, the one dotted line", () => {
-  const v = menuFieldView(976, markPx, 90);
+describe("MB9 (clipboard spec CL14): the set's designed paths, the fade at the snap, the draw-on, the whistle, the one dotted line", () => {
+  const v = viewAt(FIT_A);
   const r = v.markPx / 2;
-  const S = (q: Pt): Pt => toScreen(v, 90, q.x, q.y);
+  const S = (q: Pt): Pt => toScreen(v, q.x, q.y);
   const plays = Array.from({ length: 16 }, (_, seed) => splashPlay(art, v, seed));
   const paintAt = (p: SplashScript, step: number): Op[] => {
     const t = tracker();
-    paintSplash(t.g, v, p, step, 1, NEUTRAL_INK);
-    return t.ops;
+    paintSplash(t.g, v, p, step, 1, clipInk(null));
+    return t.ops.filter((o) => !isLos(o));
   };
   const fadeSteps = Math.ceil(DUR.base / ((1000 * 1) / 60));
 
@@ -1060,16 +1072,14 @@ describe("MB9: the set's designed paths, the fade at the snap, the draw-on, the 
     for (const g of got) expect(Math.min(...want.map((w) => segLen(w.q, g)))).toBeLessThan(0.5);
     expect(n).toBe(22);
   });
-
   it("MB9: at the set every designed path draws at full strength with its end: arrowheads, block ticks, defense dots", () => {
     for (const p of plays.slice(0, 6)) {
       const ops = paintAt(p, 0);
       const strokes = pathDraws(ops);
       expect(strokes.length).toBeGreaterThan(0);
       expect(strokes.every((o) => o.alpha === 1), "full strength at the set").toBe(true);
-      // Ring passes under each fill: offense 5.5, defense 4.
-      expect(pathStrokes(ops, [5.5]).length).toBeGreaterThan(0);
-      expect(pathStrokes(ops, [4]).length).toBeGreaterThan(0);
+      // Marker on paper: single strokes, no ring pass under them (offense 5.5, defense 4 in the game).
+      expect(pathStrokes(ops, [5.5, 4])).toEqual([]);
       const dots = ops.filter((o) => o.op === "fill" && o.arcs.length === 1 && (o.arcs[0]?.r ?? 0) > 1 && (o.arcs[0]?.r ?? 0) <= 3);
       // Paths that reach past their own mark's edge (the play card's rule cuts each path back to it).
       for (const d of p.designed.filter((x) => polyLen(x.points.map(S)) >= r + 1 + v.s / 2)) {
@@ -1166,7 +1176,7 @@ describe("MB9: the set's designed paths, the fade at the snap, the draw-on, the 
     expect(short, `${short.length} paths not drawn in full at the whistle`).toEqual([]);
   });
 
-  it("MB9: the only dashed stroke on the canvas is the ball's flight (color.line, 2 px, dash 2 5), and only after the throw", () => {
+  it("MB9: the only dashed stroke on the canvas is the ball's flight (color.ink, 2 px, dash 2 5), and only after the throw", () => {
     for (const p of plays) {
       for (let step = 0; step < p.steps; step += 5) {
         const ops = paintAt(p, step);
@@ -1174,7 +1184,7 @@ describe("MB9: the set's designed paths, the fade at the snap, the draw-on, the 
         const flying = p.throwStep >= 0 && step > p.throwStep;
         expect(dashed.length, `step ${step}`).toBe(flying ? 1 : 0);
         for (const o of dashed) {
-          expect(same(o.stroke, COLOR.line)).toBe(true);
+          expect(same(o.stroke, COLOR.ink)).toBe(true);
           expect(o.dash).toEqual([2, 5]);
           expect(o.lineWidth).toBe(2);
         }
@@ -1197,19 +1207,20 @@ describe("MB9: the set's designed paths, the fade at the snap, the draw-on, the 
   });
 });
 
-// ================================================================= MB10: the field painted once
+// ================================================================= MB10: the rules painted once (clipboard spec CL17)
 
-describe("MB10: the field is painted once per (width, device pixel ratio, scene)", () => {
-  it("MB10: over 60 frames the yard numbers are drawn once (offscreen), and each frame copies the cached field", { timeout: 120_000 }, () => {
-    const d = driveLoop({ scene: menuScene({ away: PEEK.away, home: PEEK.home }), human: "home", frames: 60 });
+describe("MB10 (clipboard spec CL17): the printed rules are painted once per (width, height, device pixel ratio, page scale)", () => {
+  it("MB10: over 60 frames the rules are drawn once (offscreen), and each frame copies them", { timeout: 120_000 }, () => {
+    const d = driveLoop({ teams: clipInk(PEEK), human: "home", frames: 60 });
     expect(d.frames.length).toBe(61);
-    const mainText = d.frames.flatMap((f) => texts(f.ops));
-    expect(mainText, "the visible canvas draws no field text itself").toEqual([]);
-    const offText = d.offscreens().flatMap((c) => texts(c.t.ops).filter(isNumber));
-    expect(offText).toHaveLength(18);
-    for (const f of d.frames.slice(1)) {
+    const mainRules = d.frames.flatMap((f) => f.ops.filter((o) => o.op === "stroke" && same(o.stroke, COLOR.clipRule)));
+    expect(mainRules, "the visible canvas draws no rule itself").toEqual([]);
+    expect(d.offscreens()).toHaveLength(1);
+    const offRules = d.offscreens().flatMap((c) => c.t.ops.filter((o) => o.op === "stroke" && same(o.stroke, COLOR.clipRule)));
+    expect(offRules).toHaveLength(1);
+    for (const f of d.frames) {
       const copies = f.ops.filter((o) => o.op === "drawImage");
-      expect(copies, "one copy of the cached field a frame").toHaveLength(1);
+      expect(copies, "one copy of the cached rules a frame").toHaveLength(1);
       expect(d.offscreens()).toContain(copies[0]?.image);
     }
   });
@@ -1412,6 +1423,19 @@ describe("MB12: Continue carries a mini bug when the save can be read", () => {
     expect(rules.some((r) => r.sels.includes(".row .note") && colorOf(r.body) === "var(--chalk-soft)")).toBe(true);
   });
 
+  it("MB12 (clipboard spec CL12): on the paper the note is color.ink at rest and selected; every clipNote note rule an on row can meet has an ink bug-note override; the swatch ring is clipRing", () => {
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((mm) => ({ sels: (mm[1] ?? "").split(",").map((s) => s.trim().replace(/\s+/g, " ")), body: mm[2] ?? "" }));
+    const colorOf = (body: string): string | undefined => /(?:^|;)\s*color:\s*([^;]+)/.exec(body)?.[1]?.trim();
+    expect(rules.some((r) => r.sels.includes(".clip-sheet .row .note.bug-note") && colorOf(r.body) === "var(--ink)")).toBe(true);
+    const soft = rules.flatMap((r) => (colorOf(r.body) === "var(--clip-note)" ? r.sels : [])).filter((s) => s.startsWith(".clip-sheet") && /\.note$/.test(s) && !/\.off\b/.test(s));
+    expect(soft).toContain(".clip-sheet .row .note");
+    for (const s of soft) expect(rules.some((r) => r.sels.includes(`${s}.bug-note`) && colorOf(r.body) === "var(--ink)"), `${s} turns the bug note clipNote with no ${s}.bug-note { color: var(--ink) }`).toBe(true);
+    // Selected: the note is ink on the highlighter.
+    expect(rules.some((r) => r.sels.includes(".clip-sheet .row.hl .note") && colorOf(r.body) === "var(--ink)")).toBe(true);
+    // Both swatch tiers take the paper's ring.
+    for (const sel of [".clip-sheet .swatch", ".clip-sheet .swatch.dark"]) expect(rules.some((r) => r.sels.includes(sel) && /box-shadow:\s*inset 0 0 0 1px var\(--clip-ring\)/.test(r.body)), sel).toBe(true);
+  });
+
   it("MB12: no peek yet, or a peek of null: Continue on with no note (as built)", { timeout: 120_000 }, () => {
     for (const m of [menuApp({ hasSave: true }), peekApp(null)]) {
       m.call("render");
@@ -1437,49 +1461,43 @@ describe("MB12: Continue carries a mini bug when the save can be read", () => {
 });
 
 // ================================================================= MB13: when the field changes
-
-describe("MB13: the field changes from neutral to the matchup only before the first loop or at a loop boundary", () => {
+describe("MB13: the play changes from neutral to the matchup only before the first loop or at a loop boundary", () => {
   it("MB13: SplashLoop.setScene mid-play: the play finishes neutral, the teams arrive with the next loop's fade-in", { timeout: 180_000 }, () => {
-    const scene = menuScene({ away: PEEK.away, home: PEEK.home });
-    const ink = matchupInk(PEEK.away.index, PEEK.home.index);
+    const slots = matchupSlots(PEEK.away.index, PEEK.home.index);
     let setAt = -1;
     const d = driveLoop({
-      scene: menuScene(null),
+      teams: null,
       human: "away",
       frames: 1400,
       onFrame: (i, loop) => {
         // About 1.2 s in: inside the set or the live play of loop 0.
         if (i === 70) {
-          loop.setScene(scene, "home");
+          loop.setScene(clipInk(PEEK), "home");
           setAt = i + 1;
         }
       },
     });
     expect(setAt).toBeGreaterThan(0);
     const fills = d.frames.map(offenseFill);
-    const copyOf = (f: Frame): unknown => f.ops.find((o) => o.op === "drawImage")?.image;
-    const neutralField = copyOf(d.frames[1] as Frame);
-    // The boundary: the first frame whose field copy is no longer the neutral field.
-    const boundary = d.frames.findIndex((f, i) => i >= 1 && copyOf(f) !== neutralField);
+    // The boundary: the first frame whose marks wear a team's marker.
+    const boundary = fills.findIndex((f) => f !== null && f !== normColor(COLOR.ink));
     expect(boundary, "the teams arrive").toBeGreaterThan(setAt);
-    const teamField = copyOf(d.frames[boundary] as Frame) as FakeCanvas;
-    expect(teamField.t.ops.some((o) => o.op === "fillRect" && same(o.fill, ink.away.endZone)), "the new field has the teams' end zones").toBe(true);
-    // Before it every mark is neutral; from it every mark wears the teams' colors.
-    for (const f of fills.slice(0, boundary)) if (f !== null) expect(f).toBe(normColor(COLOR.line));
+    // Before it every mark is neutral; from it every mark wears the teams' markers.
+    for (const f of fills.slice(0, boundary)) if (f !== null) expect(f).toBe(normColor(COLOR.ink));
     const after = fills.slice(boundary).filter((f): f is string => f !== null);
     expect(after.length).toBeGreaterThan(0);
-    expect(after[0]).toBe(normColor(ink.home.fill));
-    for (const f of after) expect([normColor(ink.home.fill), normColor(ink.away.fill)]).toContain(f);
+    expect(after[0]).toBe(normColor(TEAM_MARKER[slots.home] as string));
+    for (const f of after) expect([normColor(TEAM_MARKER[slots.home] as string), normColor(TEAM_MARKER[slots.away] as string)]).toContain(f);
     // The loop that was playing ran out (faded out), and the matchup came in with the next fade-in.
     const lastNeutral = d.frames.slice(0, boundary).reverse().find((f) => offenseFill(f) !== null) as Frame;
     expect(Math.max(...discs(lastNeutral.ops).map((o) => o.alpha)), "the neutral play ended in its fade-out").toBeLessThan(0.25);
-    const firstTeam = d.frames.slice(boundary).find((f) => offenseFill(f) !== null) as Frame;
+    const firstTeam = d.frames[boundary] as Frame;
     expect(Math.max(...discs(firstTeam.ops).map((o) => o.alpha)), "the matchup arrived with a fade-in").toBeLessThan(0.25);
     // The time from setScene to the boundary is the rest of the loop, not a cut.
     expect(((d.frames[boundary] as Frame).now - (d.frames[setAt] as Frame).now) / 1000).toBeGreaterThan((SPLASH_LOOP.hold + SPLASH_LOOP.fadeOut) / 1000);
   });
 
-  it("MB13: in the app, while the peek is awaited the field is neutral with no marks; 1 s after ready the first loop starts neutral; a late peek reaches the running loop via setScene, not a restart", { timeout: 120_000 }, () => {
+  it("MB13: in the app, while the peek is awaited the play is neutral with no marks; 1 s after ready the first loop starts neutral; a late peek reaches the running loop via setScene, not a restart", { timeout: 120_000 }, () => {
     let now = 50_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     const m = menuApp({ hasSave: true });
@@ -1491,21 +1509,20 @@ describe("MB13: the field changes from neutral to the matchup only before the fi
     m.call("render");
     const first = m.loop.runs[m.loop.runs.length - 1];
     expect(first?.art, "no marks while the peek is awaited").toBeNull();
-    expect(first?.scene.endZones).toBeUndefined();
+    expect(first?.teams).toBeNull();
     // 1 s later, still no answer: the loop starts neutral.
     now += 1001;
     wait?.fn();
     const started = m.loop.runs[m.loop.runs.length - 1];
     expect(started?.art).not.toBeNull();
-    expect(started?.scene.endZones).toBeUndefined();
-    expect(started?.scene.bottomName).toBe("");
+    expect(started?.teams).toBeNull();
     const runsBefore = m.loop.runs.length;
     // The peek arrives during the play: no restart, the teams wait for the boundary.
     m.call("onWorker", { t: "savePeek", peek: PEEK });
     expect(m.loop.runs.length, "the running loop is not restarted").toBe(runsBefore);
     const handed = m.loop.scenes[m.loop.scenes.length - 1];
     expect(handed?.human).toBe("home");
-    expect(handed?.scene.endZones).toEqual(menuScene({ away: PEEK.away, home: PEEK.home }).endZones);
+    expect(handed?.teams).toEqual(clipInk(PEEK));
     // The note appears when the peek answers.
     expect((byClass(continueRow(m.frame()) as FakeEl, "note")[0] as FakeEl).textContent.replace(/\s+/g, " ").trim()).toBe("Lanterns 7, Herons 10, 2nd 14:53");
   });
@@ -1521,7 +1538,7 @@ describe("MB13: the field changes from neutral to the matchup only before the fi
     const r = m.loop.runs[m.loop.runs.length - 1];
     expect(r?.art).not.toBeNull();
     expect(r?.human).toBe("home");
-    expect(r?.scene).toEqual(menuScene({ away: PEEK.away, home: PEEK.home }));
+    expect(r?.teams).toEqual(clipInk(PEEK));
   });
 
   it("MB13 (States): no save and blocked storage start the neutral loop at once", { timeout: 120_000 }, () => {
@@ -1530,12 +1547,11 @@ describe("MB13: the field changes from neutral to the matchup only before the fi
       m.call("render");
       const r = m.loop.runs[m.loop.runs.length - 1];
       expect(r?.art).not.toBeNull();
-      expect(r?.scene.endZones).toBeUndefined();
-      expect(r?.scene.homeName ?? "").toBe("");
+      expect(r?.teams).toBeNull();
     }
   });
 
-  it("MB13 (States, Decision 15): loading league data: the field box is there and painted neutral with no marks; the rows column shows the meter", { timeout: 120_000 }, () => {
+  it("MB13 (States, Decision 15): loading league data: the play's column is there and painted neutral with no marks; the rows column shows the meter", { timeout: 120_000 }, () => {
     const m = menuApp({ loading: { file: "data/teams/names.json", done: 2, total: 8 }, dataLoaded: false });
     m.call("render");
     const f = m.frame();
@@ -1546,10 +1562,10 @@ describe("MB13: the field changes from neutral to the matchup only before the fi
     expect(descendants(rows).some((e) => e.attrs.get("role") === "progressbar")).toBe(true);
     const r = m.loop.runs[m.loop.runs.length - 1];
     expect(r?.art).toBeNull();
-    expect(r?.scene.endZones).toBeUndefined();
+    expect(r?.teams).toBeNull();
   });
 
-  it("MB13 (States): checking for a save: Continue off, the field neutral with no marks", { timeout: 120_000 }, () => {
+  it("MB13 (States): checking for a save: Continue off, the play neutral with no marks", { timeout: 120_000 }, () => {
     const m = menuApp({ checking: true });
     m.call("render");
     const b = continueRow(m.frame()) as FakeEl;
@@ -1560,10 +1576,9 @@ describe("MB13: the field changes from neutral to the matchup only before the fi
 });
 
 // ================================================================= MB14: entrance and reduced motion
-
-describe("MB14: the entrance leaves the field alone; reduced motion is one still set frame", () => {
-  it("MB14: MENU_ENTER is the spec's: the wordmark 400 ms rising 12 px, the bar from 200 ms, the rows from 240 ms", () => {
-    expect(MENU_ENTER).toEqual({ wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12 });
+describe("MB14 (clipboard spec CL21): the entrance leaves the play alone, the clip snaps shut once; reduced motion is one still set frame", () => {
+  it("MB14: MENU_ENTER is the spec's: the wordmark 400 ms rising 12 px, the bar from 200 ms, the rows from 240 ms, the clip from 280 ms over 140 ms, open at scaleY(0.6) and 7 units down", () => {
+    expect(MENU_ENTER).toEqual({ wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12, clipAt: 280, clipMs: 140, clipOpenScale: 0.6, clipOpenDrop: 7 });
   });
 
   it("MB14: no CSS animation or transition on .menu-art-col, .menu-art or #menu-art, and the .enter rules don't reach them", () => {
@@ -1571,15 +1586,19 @@ describe("MB14: the entrance leaves the field alone; reduced motion is one still
     const field = rules.filter((r) => r.sels.some((s) => /menu-art|#menu-art/.test(s)));
     for (const r of field) expect(r.body, r.sels.join(", ")).not.toMatch(/\b(animation|transition)\s*:/);
     const enter = rules.filter((r) => r.sels.some((s) => /\.enter\b/.test(s)) && /\banimation/.test(r.body));
-    for (const r of enter) for (const s of r.sels) expect(s, "an entrance animation on the frame itself would move the field").not.toMatch(/^\.menu-frame\.enter$|^\.enter$|menu-art/);
+    for (const r of enter) for (const s of r.sels) expect(s, "an entrance animation on the frame itself would move the play").not.toMatch(/^\.menu-frame\.enter$|^\.enter$|menu-art/);
   });
 
-  it("MB14: first show after load: the frame and rows enter; the field box and canvas carry no animation class or style; keys act on the first frame", { timeout: 120_000 }, () => {
+  it("MB14: while loading the clip is open; on the first show after load it loses open in the frame that takes the entrance; the play's column and canvas carry no animation class or style; keys act on the first frame", { timeout: 120_000 }, () => {
     vi.spyOn(performance, "now").mockReturnValue(80_000);
-    const m = menuApp({ hasSave: false });
+    const m = menuApp({ hasSave: false, loading: { file: "data/teams/names.json", done: 2, total: 8 } });
+    m.call("render");
+    expect(byClass(m.frame(), "clip")[0]?.classes).toEqual(["clip", "open"]);
+    m.app["loading"] = null;
     m.call("render");
     const f = m.frame();
     expect(f.has("enter")).toBe(true);
+    expect(byClass(f, "clip")[0]?.classes).toEqual(["clip"]);
     expect(byClass(f, "rows")[0]?.has("enter")).toBe(true);
     const col = byClass(f, "menu-art-col")[0] as FakeEl;
     expect(col.classes).toEqual(["menu-art-col"]);
@@ -1592,62 +1611,85 @@ describe("MB14: the entrance leaves the field alone; reduced motion is one still
     expect(m.app["highlight"]).not.toBe(0);
   });
 
-  it("MB14: reduced motion: no entrance class, and the app asks for the still frame", { timeout: 120_000 }, () => {
+  it("MB14: a later return to the main menu shows the clip shut with no snap", { timeout: 120_000 }, () => {
+    let now = 80_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const m = menuApp({});
+    m.call("render");
+    now += 5000;
+    m.app["stack"] = [{ id: "title" }, { id: "settings" }];
+    m.call("render");
+    m.app["stack"] = [{ id: "title" }];
+    m.call("render");
+    const f = m.frame();
+    expect(f.has("enter")).toBe(false);
+    expect(byClass(f, "clip")[0]?.classes).toEqual(["clip"]);
+  });
+
+  it("MB14: reduced motion: no entrance class, the clip shut in one frame when the rows show, and the app asks for the still frame", { timeout: 120_000 }, () => {
     const m = menuApp({ reduced: true });
     m.call("render");
     expect(m.frame().has("enter")).toBe(false);
+    expect(byClass(m.frame(), "clip")[0]?.classes).toEqual(["clip"]);
     expect(byClass(m.frame(), "rows")[0]?.has("enter") ?? false).toBe(false);
     expect(m.loop.runs[m.loop.runs.length - 1]?.still).toBe(true);
   });
 
-  it("MB14, Decision 14: the still frame is SPLASH_CALL (shotgun play action against nickel Cover 3) at the set, the human's team on offense, no requestAnimationFrame", () => {
+  it("MB14, Decision 14: the still frame is SPLASH_CALL (shotgun play action against nickel Cover 3) at the set, the human's team on offense in its marker, attacking up, no requestAnimationFrame", () => {
     expect(SPLASH_CALL).toEqual({ formation: "shotgun", play: "playAction", pkg: "nickel", preset: "nickelCover3" });
-    const ink = matchupInk(PEEK.away.index, PEEK.home.index);
+    const slots = matchupSlots(PEEK.away.index, PEEK.home.index);
+    const marker: Record<Team, string> = { away: TEAM_MARKER[slots.away] as string, home: TEAM_MARKER[slots.home] as string };
+    const v = viewAt(FIT_A);
     for (const human of ["home", "away"] as const) {
       rafCalls = 0;
-      const d = driveLoop({ scene: menuScene({ away: PEEK.away, home: PEEK.home }), human, still: true, frames: 5 });
+      let keyed: Team | null = null;
+      const d = driveLoop({ teams: clipInk(PEEK), human, still: true, frames: 5, onLoop: (off) => (keyed = off) });
       expect(rafCalls, "no requestAnimationFrame under reduced motion").toBe(0);
       expect(d.frames).toHaveLength(1);
+      expect(keyed, "the key is set once for the still frame").toBe(human);
       const ops = d.frames[0]?.ops ?? [];
-      // The human's team has the ball, in its colors.
+      // The human's team has the ball, in its marker.
       const ds = discs(ops);
       expect(ds).toHaveLength(11);
-      for (const o of ds) expect(normColor(o.fill)).toBe(normColor(ink[human].fill));
-      // Lined up as the play cards draw shotgun play action and nickel Cover 3 at the offense's own 35.
-      const v = menuFieldView(976, markPx, 90);
-      const turn = human === "away" ? 90 : -90;
+      for (const o of ds) expect(normColor(o.fill)).toBe(normColor(marker[human]));
+      // Lined up as the play cards draw shotgun play action and nickel Cover 3 at the offense's own 35,
+      // moved as one by the toy's fit shift (fitShift, unchanged) when the 40-yard box needs it: the
+      // painted line of scrimmage says where the 35 went.
+      const losY = (ops.find(isLos) as Op).subpaths[0]?.[0]?.y ?? NaN;
+      const dy = v.cameraY - losY / v.s - 35;
+      expect(Math.abs(dy), "the shift is a few yards at most").toBeLessThanOrEqual(5);
       const off = offenseArt("shotgun", "playAction", slotsFromCounts(personnelJson.offense["shotgun"] ?? {}), TEMPLATES, 35, v.s);
       const def = defenseArt("nickel", "nickelCover3", slotsFromCounts(personnelJson.packages["nickel"] ?? {}), TEMPLATES, 35, v.s);
       for (const mk of off.marks) {
-        const q = toScreen(v, turn, mk.x, mk.y);
+        const q = toScreen(v, mk.x, mk.y + dy);
         expect(Math.min(...ds.map((o) => segLen(o.arcs[0]?.c as Pt, q))), `O ${mk.x.toFixed(1)},${mk.y.toFixed(1)}`).toBeLessThan(0.5);
       }
       const xs = crosses(ops).map(crossCenter);
       expect(xs).toHaveLength(11);
       for (const mk of def.marks) {
-        const q = toScreen(v, turn, mk.x, mk.y);
+        const q = toScreen(v, mk.x, mk.y + dy);
         expect(Math.min(...xs.map((c) => segLen(c, q))), `X ${mk.x.toFixed(1)},${mk.y.toFixed(1)}`).toBeLessThan(0.5);
       }
       // At the set: the designed paths at full strength, no ball flight.
-      const paths = pathStrokes(ops);
+      const paths = pathStrokes(ops).filter((o) => !isLos(o));
       expect(paths.length).toBeGreaterThan(5);
       expect(paths.every((o) => o.alpha === 1)).toBe(true);
       expect(ops.filter((o) => o.dash.length > 0 && o.op === "stroke")).toEqual([]);
     }
   });
 
-  it("MB14: the still frame with no save is neutral", () => {
-    const d = driveLoop({ scene: menuScene(null), human: "away", still: true, frames: 5 });
+  it("MB14: the still frame with no save is color.ink on the paper", () => {
+    const d = driveLoop({ teams: null, human: "away", still: true, frames: 5 });
     expect(rafCalls).toBe(0);
     const ds = discs(d.frames[0]?.ops ?? []);
     expect(ds).toHaveLength(11);
-    for (const o of ds) expect(same(o.fill, COLOR.line)).toBe(true);
+    for (const o of ds) expect(same(o.fill, COLOR.ink)).toBe(true);
   });
 });
 
 // ================================================================= MB15: contrast and colorblind figures
 
-describe("MB15: the new contrast figures, by the full method", () => {
+describe("MB15 (clipboard spec CL22): the clipboard contrast figures, by the full method", () => {
   const parse = (hex: string): [number, number, number] => {
     const h6 = hex.replace("#", "");
     return [parseInt(h6.slice(0, 2), 16), parseInt(h6.slice(2, 4), 16), parseInt(h6.slice(4, 6), 16)];
@@ -1692,42 +1734,63 @@ describe("MB15: the new contrast figures, by the full method", () => {
   };
   const visions = ["typical", "protanopia", "deuteranopia", "tritanopia"] as const;
   const near = (got: number, want: number, what: string): void => expect(Math.abs(got - want), `${what}: ${got.toFixed(4)} vs ${want}`).toBeLessThanOrEqual(0.01);
+  /** An rgba() color flattened over an opaque hex, as the eye sees it on that ground. */
+  const over = (rgba: string, base: string): string => {
+    const m = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/.exec(rgba);
+    if (m === null) return rgba;
+    const a = Number(m[4]);
+    const b = parse(base);
+    const mix = [1, 2, 3].map((i, k) => Math.round(a * Number(m[i]) + (1 - a) * (b[k] as number)));
+    return `#${mix.map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+  };
 
   it("MB15: the method reproduces DESIGN.md's typical figures (chalk 17.35, chalkSoft 9.09 on the stage)", () => {
     near(ratio(COLOR.chalk, COLOR.bg, "typical"), 17.35, "chalk on the stage");
     near(ratio(COLOR.chalkSoft, COLOR.bg, "typical"), 9.09, "chalkSoft on the stage");
   });
 
-  it("MB15: boundary band color.line against the sideline margin: 10.10, 9.73, 10.38, 10.17 (all 3:1 or better)", () => {
-    const want = [10.1, 9.73, 10.38, 10.17];
-    visions.forEach((vis, i) => {
-      const r = ratio(COLOR.line, COLOR.sideline, vis);
-      near(r, want[i] as number, `line on sideline, ${vis}`);
-      expect(r).toBeGreaterThanOrEqual(3);
-    });
+  it("MB15 (clipboard spec CL22): text on the sheet: ink 13.34, clipNote 5.56, clipNote on a key hint 4.80, ink on a key hint 11.50, on the highlighter 11.42, on gold 9.95 (all 4.5:1 or better)", () => {
+    const pairs: [string, string, number, string][] = [
+      [COLOR.ink, COLOR.clipSheet, 13.34, "ink on the paper"],
+      [COLOR.clipNote, COLOR.clipSheet, 5.56, "clipNote on the paper"],
+      [COLOR.clipNote, COLOR.clipKey, 4.8, "clipNote on a key hint"],
+      [COLOR.ink, COLOR.clipKey, 11.5, "ink on a key hint"],
+      [COLOR.clipSheet, COLOR.ink, 13.34, "the selected key hint"],
+      [COLOR.ink, COLOR.clipHighlight, 11.42, "ink on the highlighter"],
+      [COLOR.ink, COLOR.gold, 9.95, "ink on the pressed key"],
+    ];
+    for (const [a, b, want, what] of pairs) {
+      const r = ratio(a, b, "typical");
+      near(r, want, what);
+      expect(r, what).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
-  it("MB15: the sideline margin on the stage: 1.78, 1.85, 1.74, 1.77 (decorative)", () => {
-    const want = [1.78, 1.85, 1.74, 1.77];
-    visions.forEach((vis, i) => near(ratio(COLOR.sideline, COLOR.bg, vis), want[i] as number, `sideline on stage, ${vis}`));
-  });
-
-  it("MB15: end zone names, color.line on the lowest slot: 4.22 typical (red), 4.47 protanopia (cobalt), 3.66 deuteranopia (red), 4.24 tritanopia (red); all 3:1 or better", () => {
-    const want = [4.22, 4.47, 3.66, 4.24];
+  it("MB15 (clipboard spec CL22): the team markers on the paper: 4.11 typical at the lowest slot, 3:1 or better in every simulation (protanopia 4.25, deuteranopia 3.70, tritanopia 4.14)", () => {
+    const want = [4.11, 4.25, 3.7, 4.14];
     visions.forEach((vis, i) => {
-      const lows = TEAM_END_ZONE.map((ez) => ratio(COLOR.line, ez, vis));
-      const low = Math.min(...lows);
-      near(low, want[i] as number, `lowest end zone, ${vis}`);
+      const low = Math.min(...TEAM_MARKER.map((m) => ratio(m, COLOR.clipSheet, vis)));
+      near(low, want[i] as number, `lowest marker, ${vis}`);
       expect(low).toBeGreaterThanOrEqual(3);
     });
   });
 
-  it("MB15: the orange slot (LANTERNS): 4.31, 5.24, 3.86, 4.34", () => {
-    const orange = TEAM_END_ZONE[0] as string;
-    const [r, g, b] = parse(orange);
-    expect(r > g && g > b, `${orange} is the orange slot`).toBe(true);
-    const want = [4.31, 5.24, 3.86, 4.34];
-    visions.forEach((vis, i) => near(ratio(COLOR.line, orange, vis), want[i] as number, `orange end zone, ${vis}`));
+  it("MB15 (clipboard spec CL22): the ball 6.58 on the paper; the swatch ring over each swatch 3.45 or better against the paper (slot 3 the lowest)", () => {
+    near(ratio(COLOR.ball, COLOR.clipSheet, "typical"), 6.58, "the ball on the paper");
+    const rings = SWATCHES.map((s) => ratio(over(COLOR.clipRing, s), COLOR.clipSheet, "typical"));
+    const low = Math.min(...rings);
+    expect(low).toBeGreaterThanOrEqual(3.45);
+    expect(rings.indexOf(low)).toBe(3);
+  });
+
+  it("MB15 (clipboard spec CL22): the decorative pairs as DESIGN.md gives them: rules 1.20, highlighter 1.17, the gold bar 1.34, the board on the stage 1.51, the paper on the board 11.38, the steels on the board 8.04 and 4.14", () => {
+    near(ratio(COLOR.clipRule, COLOR.clipSheet, "typical"), 1.2, "rules on the paper");
+    near(ratio(COLOR.clipHighlight, COLOR.clipSheet, "typical"), 1.17, "highlighter on the paper");
+    near(ratio(COLOR.gold, COLOR.clipSheet, "typical"), 1.34, "the gold bar on the paper");
+    near(ratio(COLOR.clipBoard, COLOR.bg, "typical"), 1.51, "the board on the stage");
+    near(ratio(COLOR.clipSheet, COLOR.clipBoard, "typical"), 11.38, "the paper on the board");
+    near(ratio(COLOR.clipSteel, COLOR.clipBoard, "typical"), 8.04, "clipSteel on the board");
+    near(ratio(COLOR.clipSteelDark, COLOR.clipBoard, "typical"), 4.14, "clipSteelDark on the board");
   });
 });
 
@@ -1746,12 +1809,12 @@ describe("MB16: no gradient anywhere", () => {
     expect(hits).toEqual([]);
   });
 
-  it("MB16: painting the menu field and a whole play makes no gradient", () => {
-    const v = menuFieldView(976, markPx, 90);
+  it("MB16: painting the sheet's rules and a whole play makes no gradient", () => {
+    const v = viewAt(FIT_A);
     const t = tracker();
-    drawField(t.g, v, menuScene({ away: PEEK.away, home: PEEK.home }), 1);
+    paintRules(t.g, v, FIT_A.yards);
     const p = splashPlay(art, v, 3);
-    for (let step = 0; step < p.steps; step += 10) paintSplash(t.g, v, p, step, 1, NEUTRAL_INK);
+    for (let step = 0; step < p.steps; step += 10) paintSplash(t.g, v, p, step, 1, clipInk(PEEK));
     expect(t.gradCalls).toBe(0);
   });
 });
@@ -1762,7 +1825,7 @@ describe("MB17 (partial; the scrollWidth check needs a browser): rows reachable,
   for (const [w, h, t] of [[1280, 720, 100], [1280, 720, 200], [800, 536, 100], [800, 536, 200]] as const) {
     // Five rows since docs/specs/m4-franchise-screens.md F1 added 3 Franchise.
     it(`MB17: ${w}x${h} at ${t}%: five row buttons in the tab order and the footer keys in the rows column`, { timeout: 120_000 }, () => {
-      bandHeight = t === 200 ? 700 : 300;
+      rowsH = t === 200 ? 700 : 360;
       const m = menuApp({ w, h, textSize: t, hasSave: true });
       m.call("onWorker", { t: "savePeek", peek: PEEK });
       const f = m.frame();
@@ -1786,10 +1849,12 @@ describe("MB17 (partial; the scrollWidth check needs a browser): rows reachable,
     expect(band).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*calc\(var\(--menu-rows\)\s*\*\s*var\(--text-scale\)\)\)|grid-template-columns:\s*minmax\(0,\s*1fr\)\s+calc\(var\(--menu-rows\)\s*\*\s*var\(--text-scale\)\)/);
     expect(band).toMatch(/column-gap:\s*(48px|var\(--menu-gap\))/);
     expect(/--menu-rows:\s*400px/.test(css)).toBe(true);
-    expect(/--menu-field-gap:\s*32px/.test(css)).toBe(true);
+    // The sheet's gap (clipboard spec, styles.css :root): 40 px, CLIPBOARD.gap.
+    expect(/--menu-gap:\s*40px/.test(css)).toBe(true);
     expect(/\.menu-frame\.band-one \.menu-band\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)[^}]*max-width:\s*var\(--menu-narrow-max\)/.test(css)).toBe(true);
     expect(/--menu-narrow-max:\s*640px/.test(css)).toBe(true);
-    expect(/\.menu-art-col\s*\{[^}]*margin-top:\s*var\(--menu-field-gap\)/.test(css)).toBe(true);
+    // The play sits 24 px under the brand's text, in the brand column (clipboard spec, styles.css Diagram).
+    expect(/\.menu-brand > \.menu-art-col\s*\{[^}]*margin-top:\s*24px/.test(css)).toBe(true);
   });
 });
 
@@ -1829,12 +1894,23 @@ describe("MB18: turn absent or 0 paints exactly the portrait field", () => {
 // ================================================================= MB19: shadows fall down the screen
 
 describe("MB19: under a turn every mark's shadow still falls 2 px down the screen", () => {
+  // The menu no longer turns the field (clipboard spec, field.ts stays put): the turned frame is
+  // built here directly, and the marks drawn with drawMark's defaults (shadowed).
+  const pos = (q: Pt, pv: View): Pt => ({ x: pv.ox + (1 + q.x) * pv.s, y: (pv.cameraY - q.y) * pv.s });
   for (const turn of [90, -90] as const) {
     it(`MB19: turn ${turn}: every shadowed pass has shadowOffsetY 2 and shadowOffsetX 0`, () => {
-      const v = menuFieldView(976, markPx, turn);
-      const p = splashPlay(art, v, 2);
+      const v: View = { s: 8, ox: 0, width: 976, height: 442, columnWidth: 55.3 * 8, cameraY: 0, markPx: 14, turn };
+      const p = splashPlay(art, viewAt(FIT_A), 2);
+      const n = p.sides.length;
+      const at = Math.floor(p.steps / 2);
       const t = tracker();
-      paintSplash(t.g, v, p, Math.floor(p.steps / 2), 1, NEUTRAL_INK);
+      withTurn(t.g, v, (pv) => {
+        for (let j = 0; j < n; j++) {
+          const side = p.sides[j] === "X" ? "X" : "O";
+          const q = pos({ x: p.pos[(at * n + j) * 2] ?? 0, y: 80 - (p.pos[(at * n + j) * 2 + 1] ?? 0) }, pv);
+          drawMark(t.g, side, NEUTRAL_INK[side], q.x, q.y, pv.markPx / 2);
+        }
+      });
       const shadowed = t.ops.filter((o) => o.shadow.blur > 0 && !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(o.shadow.color));
       expect(shadowed.length, "one shadow pass a mark at least").toBeGreaterThanOrEqual(22);
       for (const o of shadowed) expect({ x: o.shadow.x, y: o.shadow.y }).toEqual({ x: 0, y: 2 });
@@ -1908,41 +1984,41 @@ function rowMinHeight(row: FakeEl): number {
   return best;
 }
 /**
- * The band as the browser would lay it out at 100% text: 300 px with four one-line rows; a row is as
+ * The rows column as the browser would lay it out at 100% text: 360 px with one-line rows; a row is as
  * tall as its content (48 px, or 20 px of padding plus two 21 px type.note lines when Continue's mini
  * bug wraps in the 400 px column, as the spec says it often will) or its CSS min-height, whichever is more.
  */
-const contentBand = (band: FakeEl): number =>
-  300 +
-  band
+const contentRows = (col: FakeEl): number =>
+  360 +
+  col
     .all()
     .filter((e) => e.tagName === "button" && e.has("row"))
     .reduce((sum, row) => sum + Math.max(48, rowMinHeight(row), row.all().some((x) => x.has("note") && x.all().some((y) => y.has("swatch"))) ? 20 + 2 * 21 : 48) - 48, 0);
 
-describe("Decision 15, MB13: the field doesn't move when Continue's note arrives (1280x720, height-limited)", () => {
-  it("Decision 15: with a save, the field's width and the loop stay put when the peek answers before the 1 s wait ends", { timeout: 120_000 }, () => {
+describe("Decision 15, MB13 (clipboard spec CL18): the play doesn't move when Continue's note or the key arrives (1280x720, height-limited)", () => {
+  it("Decision 15: with a save, the play's size and the loop stay put when the peek answers before the 1 s wait ends", { timeout: 120_000 }, () => {
     let now = 50_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
-    bandModel = contentBand;
+    rowsModel = contentRows;
     const m = menuApp({ w: 1280, h: 720, hasSave: true });
     m.call("askPeek", { save: 1 });
     m.call("render");
     const before = m.loop.runs[m.loop.runs.length - 1];
-    expect(before?.width, "the field shows at 1280x720").toBeGreaterThanOrEqual(640);
+    expect(sizeOf(before), "the play shows at 1280x720").not.toBeNull();
     expect(before?.art, "no marks while the peek is awaited").toBeNull();
     now += 300;
     m.call("onWorker", { t: "savePeek", peek: PEEK });
     expect((byClass(continueRow(m.frame()) as FakeEl, "note")[0] as FakeEl).textContent).toContain("Lanterns 7");
     const after = m.loop.runs[m.loop.runs.length - 1];
     expect(after?.art, "the first loop starts").not.toBeNull();
-    expect(after?.width, "the field is the same width as before the note").toBe(before?.width);
+    expect(after?.fit, "the play is the same size as before the note").toEqual(before?.fit);
     expect(m.frame().has("no-art")).toBe(false);
   });
 
   it("MB13: with a save, a peek that answers after the loop started neither resizes the field nor restarts the loop", { timeout: 120_000 }, () => {
     let now = 50_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
-    bandModel = contentBand;
+    rowsModel = contentRows;
     const m = menuApp({ w: 1280, h: 720, hasSave: true });
     m.call("askPeek", { save: 1 });
     m.call("render");
@@ -1954,7 +2030,7 @@ describe("Decision 15, MB13: the field doesn't move when Continue's note arrives
     m.call("onWorker", { t: "savePeek", peek: PEEK });
     expect((byClass(continueRow(m.frame()) as FakeEl, "note")[0] as FakeEl).textContent).toContain("Lanterns 7");
     expect(m.loop.runs.length, "no restart (a new run would be a new width or a cut mid-play)").toBe(count);
-    expect(m.loop.scenes[m.loop.scenes.length - 1]?.scene.endZones).toEqual(menuScene({ away: PEEK.away, home: PEEK.home }).endZones);
+    expect(m.loop.scenes[m.loop.scenes.length - 1]?.teams).toEqual(clipInk(PEEK));
     expect(m.frame().has("no-art")).toBe(false);
     // Another rebuild (a key press, a status change) still doesn't move it.
     m.call("render");
@@ -2009,7 +2085,7 @@ describe("Decision 10, MB11: a save made before the coin toss", () => {
 });
 
 describe("Decision 10, 12: a first save written while the main menu is up", () => {
-  it("Continue turns on with its note and swatches, and the field takes the teams at the next loop boundary", { timeout: 120_000 }, async () => {
+  it("Continue turns on with its note and swatches, and the play takes the teams at the next loop boundary", { timeout: 120_000 }, async () => {
     store.save = undefined;
     const m = menuApp({ hasSave: false });
     m.call("render");
@@ -2041,7 +2117,7 @@ describe("Decision 10, 12: a first save written while the main menu is up", () =
     // The running loop gets the teams for its next boundary, not a restart.
     expect(m.loop.runs.length).toBe(runs);
     const handed = m.loop.scenes[m.loop.scenes.length - 1];
-    expect(handed?.scene).toEqual(menuScene({ away: pk.peek.away, home: pk.peek.home }));
+    expect(handed?.teams).toEqual(clipInk(pk.peek));
     expect(handed?.human).toBe(pk.peek.human);
   });
 });

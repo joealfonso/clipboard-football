@@ -48,6 +48,26 @@ export const COLOR = {
   trail: "rgba(245, 247, 242, 0.45)",
   /** The sub line strip under a moment banner (color.surface at 0.96). */
   bannerStrip: "rgba(30, 38, 56, 0.96)",
+  /** The clipboard (DESIGN.md Color: the clipboard; main menu only). The board: flat graphite, a 1 px hairlineStrong ring. */
+  clipBoard: "#2B3240",
+  /** The sheet: flat off-white, square corners. Text on it is ink and clipNote. */
+  clipSheet: "#F3F1EA",
+  /** The printed rules under the play: ink at 0.10 over the sheet, flattened. Decorative. */
+  clipRule: "#DEDDD7",
+  /** Help text on the sheet (chalkSoft's job on paper): tagline, notes, status, key numbers. */
+  clipNote: "#566170",
+  /** A key hint's fill on the sheet, and a resting pointer's row: ink at 0.08 over the sheet, flattened. */
+  clipKey: "#E2E1DB",
+  /** The highlighter: the selected row's fill on the sheet, gold at 0.5 over the sheet, flattened. */
+  clipHighlight: "#F9DE94",
+  /** A team swatch's inset ring on the sheet. */
+  clipRing: "rgba(34, 39, 43, 0.45)",
+  /** The clip's jaw and roll. */
+  clipSteel: "#C7CDD6",
+  /** The clip's plate. */
+  clipSteelDark: "#8A939F",
+  /** The clip's one hard flat shadow on the sheet. */
+  clipShadow: "rgba(10, 13, 20, 0.28)",
 } as const;
 
 /** Canvas shadows (DESIGN.md Elevation): set, draw the outline pass, then reset with NO_SHADOW. */
@@ -107,16 +127,12 @@ export const BUG_MOTION = { firstDownFlash: 900, rowStagger: 24 } as const;
 
 /**
  * menu.enter (DESIGN.md Main menu, Prime Time), given in words, mirrored in styles.css
- * (--menu-enter, --menu-enter-rule-at, --menu-enter-rows-at): the wordmark fades in and rises
- * 12 px over 400 ms; the accent bar grows over dur.base from 200 ms; the rows enter from 240 ms.
+ * (--menu-enter, --menu-enter-rule-at, --menu-enter-rows-at, --menu-enter-clip-at, --menu-enter-clip):
+ * the wordmark fades in and rises 12 px over 400 ms; the accent bar grows over dur.base from 200 ms;
+ * the rows enter from 240 ms; the clip, open at scaleY(0.6) about its hinge with its shadow 7 box
+ * units lower, snaps shut at 280 ms over 140 ms ease.slam (docs/specs/m2-clipboard-menu.md, CL21).
  */
-export const MENU_ENTER = { wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12 } as const;
-
-/**
- * The main menu diagram's ink (docs/specs/m2-main-menu.md, Open 3): no game, so no team colors.
- * Both sides in color.line over a color.outlineDark ring; shape and line style carry the side.
- */
-export const SPLASH_INK = { O: COLOR.line, X: COLOR.line, outline: COLOR.outlineDark } as const;
+export const MENU_ENTER = { wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12, clipAt: 280, clipMs: 140, clipOpenScale: 0.6, clipOpenDrop: 7 } as const;
 
 /** font.ui: Inter when installed (no @font-face yet, asset intake). Mirrors styles.css --font-ui. */
 export const FONT_UI = '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -133,6 +149,11 @@ import { contrast, rgbOf } from "./overlay";
 export const SWATCHES = ["#F29A2E", "#C62F2F", "#3263D2", "#C3CCD3", "#1D1E22", "#7A4EBA", "#B99BE8", "#45A8E6"] as const;
 export const TEAM_OUTLINE: readonly string[] = [COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.outlineDark];
 export const TEAM_END_ZONE: readonly string[] = ["#B85A1E", "#CC4A3C", "#3263D2", "#5E6B78", "#62666C", "#7A4EBA", "#7656B0", "#1F6FA8"];
+/**
+ * A team's marker on the clipboard's paper (DESIGN.md Color: the clipboard): whichever of the slot's
+ * fill and end zone color has the lower relative luminance, so every slot reads on the sheet.
+ */
+export const TEAM_MARKER: readonly string[] = ["#B85A1E", "#C62F2F", "#3263D2", "#5E6B78", "#1D1E22", "#7A4EBA", "#7656B0", "#1F6FA8"];
 export type SwatchFamily = "orange" | "red" | "blue" | "neutral" | "purple";
 /** The hue family of each slot: a matchup never pairs two from one family. No green: it would vanish on grass. */
 export const SWATCH_FAMILY: readonly SwatchFamily[] = ["orange", "red", "blue", "neutral", "neutral", "purple", "purple", "blue"];

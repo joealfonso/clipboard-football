@@ -2,9 +2,67 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard").
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-12, Joseph: "make the main menu like an actual clipboard"
+
+His words that day, in order: "improve the visuals and make them more fun", then "make the main menu like an actual clipboard". The lead passed them on with his standing rules: modern and sleek, not retro; no gradients; phones first class; fun first; the five rows, their keys, focus order, the Continue note and the status lines unchanged; live text; no new dependency. That request is the reason for the amendment below. He has not seen it drawn or built.
+
+## 2026-12-12, art-director: the Clipboard main menu
+
+Source: docs/specs/m2-clipboard-menu.md (art-director, written with this amendment). It replaces "From the Booth" (2026-11-29) on the main menu only.
+
+### What changed and why
+
+1. **The main menu is a clipboard.** A graphite board on the stage, a sheet of paper on it under a steel clip, the wordmark printed at the top of the sheet, the five rows as its call list, and the toy play drawn on the sheet in marker. Why: Joseph asked for it by name, and it is the game's name made into the screen. It also gives the first screen one object you recognize from across the room, where the booth field was a picture under a band of dark type.
+2. **The field leaves the main menu.** `menu.splashArt` is now the diagram on the paper: printed 5-yard rules, a marker line of scrimmage, marks and paths in single marker strokes at the game's fill weights, the ball cut out of the paper. The offense always attacks up the sheet, as on a play card. Why: a lit green field and a white sheet on one screen are two lit things fighting; the clipboard is the request, so the paper is the lit thing. The play keeps the live generated loop, the draw-on rule and the dotted ball flight, so nothing about how it moves changes. The turned field, its yard numbers, end zone names and possession flip on phones are gone from the menu; `turn` stays in field.ts for now (Still open).
+3. **Principle 1 gains its one exception** (the clipboard's paper is the lit thing on the main menu, and its board, paper and steel are neutral material, not hues). **Principle 2** now says the menu's diagram is marker on paper. **Principle 6** names the board as the paper's backing, not a second surface. **The idea** says the menu is the coach's clipboard. Why: each of these said, or implied, that the menu shows the field or that no light surface exists.
+4. **Ten clipboard tokens and `TEAM_MARKER`.** Board, paper, rules, note text, key fill, highlighter, swatch ring, two steels and the clip's shadow, all flat. Why: every Rows and text color was chosen for the dark and fails on paper (`chalk` on paper is about 1.0). `color.ink` takes the dark-on-light text job on the paper instead of a new near-black. The team markers are the darker of each slot's fill and end zone color, because the four light-tier fills fall under 3:1 on paper (slot 3's fill is about 1.4), while their end zone colors clear 4.1. The token names avoid "paper", which the Under the Lights revision retired with the cream cards and tests still forbid.
+5. **Rows on the paper.** Same geometry, keys, travel and touch rules; the selected row is a gold highlighter fill, a marker arrow in a 34 px left gutter in place of the 3 px gold bar, weight 600 and an ink key hint. Why: the 3 px gold bar on a pale highlighter is about 1.2 to 1, invisible; the arrow is the route's own arrowhead, so the cursor speaks the diagram's language. Considered and not taken: a marker circle around the selected row (it is the banned ring), a check mark (it says "done", not "Enter goes here").
+6. **The clip snaps.** The clip shows open while the league data loads and snaps shut, 140 ms `ease.slam`, when the rows first show. Why: one small moment of fun that marks a real change (the game is ready), in 2D (a scale from the hinge line, not a 3D flip), with no overshoot. Considered and not taken: a page turn into a game (a 3D flip, banned, and the outgoing screen hides in one frame); a tilted board (it would tilt the type).
+7. **The diagram key.** With a save, one line under the diagram names whose play it is, with each team's mark in its marker color. Why: the end zone names did this job on the field.
+8. **Do not, Banned looks, Motion and Art slots** follow: the light-surface ban names the clipboard sheet as its one exception; marker is a color and a stroke weight, never a font; the clip is two flat steels, no chrome; the closing Motion list names the main menu's entrance and loop; five new slots (`menu.board`, `menu.sheet`, `menu.clip`, `menu.cursor`, `menu.diagramKey`), and `menu.splashArt` keeps its id.
+9. **Not changed:** the five rows and everything they do; the Continue note's words; the storage and status lines; the phone wordmark's fixed 44 px; `type.hero` and `type.wordmark`; the gold accent bar; no handwriting or marker font; no gradient; other menu-mode screens stay dark.
+
+### Figures
+
+All by hand from the token hexes with the formula in DESIGN.md Colorblind simulation (the hand weights, no clamp), not yet in a code test: `ink` on the paper 13.34; `clipNote` on the paper 5.56, on a key hint 4.80; `ink` on the highlighter 11.42; team markers on the paper 4.11 or better (slot 0), 3.70 under deuteranopia; the ball 6.58; the swatch ring 3.45 or better. Decorative: rules 1.20, the gold bar 1.34, the highlighter against the paper 1.17, the board against the stage 1.51. I first drafted `clipNote` as #5B6470 (5.31 on the paper, 4.58 on a key hint) and darkened it to #566170 so the key hint figure isn't within a rounding error of 4.5.
+
+## Moved from DESIGN.md on 2026-12-12, word for word
+
+The idea: "The main menu shows the field itself."
+
+Principle 1 and Principle 6 were added to, not replaced. Principle 2, the sentence replaced: "On the main menu with no saved game there is no team, so the marks and paths are `color.line` over a `color.outlineDark` ring."
+
+Tokens, `color.ink` use: "Text on gold and on signal".
+
+Field, first paragraph: "The one exception is the main menu on a wide frame, where the whole field runs left to right and the team with the ball attacks the other team's end zone, left or right, with no flip (Main menu)."
+
+Field, End zones: "On the main menu's turned field the name runs along the end zone, its baseline toward the goal line."
+
+Contrast checks, Field: "Main menu field: the boundary band against the sideline margin 10.10 (9.73 or better in every simulation), the margin against the stage 1.78, decorative; end zone names on every slot 4.22 or better, 3.66 under deuteranopia (red), large text."
+
+Banned looks: "Cream, paper or any light-colored tile or panel on a game screen."
+
+Main menu (menu mode), the lines replaced:
+
+- `menu.frame`: the full window on flat `color.bg`. Content frame centered, width `min(1040px, 100vw - 64px)`, padding 32 px. On the main menu it holds the band and, 32 px under it, the field (docs/specs/m2-main-menu-booth.md).
+- The band: two columns, top aligned, 48 px apart. Left, the brand: wordmark, accent bar, tagline, and the storage line when there is one. Right, `calc(400px * text scale)` wide: the rows, the status line, the footer keys. The band is one column, at most 640 px wide (brand, then rows), when the frame's inner width is under `(400 + 230) * text scale + 48` px, and always at text size 150% or more.
+- `menu.wordmark`: `type.hero` `chalk`, on two lines, "CLIPBOARD" over "FOOTBALL", left aligned, when the band is two columns and the frame's inner width is at least `(400 + 390) * text scale + 48` px; otherwise `type.wordmark` (may wrap). Live text.
+- Tagline: `type.body`, `chalkSoft`, 16 px under the accent bar.
+- Rows: as in Rows, straight on the stage, in the band's right column: Quick play, Continue, Franchise, Settings, Controls.
+- Continue row: "... in `type.note` `chalk`, selected or not, because it states facts." (the rest of the line is unchanged)
+- `menu.splashArt`: the field, seen from the press box. The game's own field (Field), turned a quarter so it runs left to right, end line to end line plus a yard past each, sideline to sideline plus a yard each side (122 by 55.3 yards). As wide as the frame, and only as tall as the window leaves under the band; hidden when that makes it under 640 px wide, at text size 150% or more, or without Canvas 2D. No card, border, fill or shadow around it. Yard numbers upright on the screen in two rows; the midfield name upright; end zone names along their end zones, baseline toward the goal line. No line of scrimmage, first-down line or down tag.
+  - With a saved game: away's end zone on the left, home's on the right, each in its `team.<id>.endZone` color with its nickname; the home nickname at midfield; marks and paths in the matchup's colors.
+  - With no saved game: end zones in `color.turf` with no name, no midfield name, marks and paths in `color.line` over a `color.outlineDark` ring.
+  - The play: a newly generated snap each loop, a designed toy and never model output. The human's team has the ball first, then the teams alternate, each attacking the other's end zone from its own 35. At the set the call's designed paths show at full strength; at the snap they fade over `dur.base`, then each path draws on behind its mark as in a game (Marks, Draw-on), stopping where the mark leaves it, with nothing drawn off a designed path; at the whistle the paths show in full through the hold; the ball in the air leaves the dotted ball line. Nothing on it shows a score, spot, down, clock, label or result, and no mark enters an end zone. Reduced motion: one still frame, shotgun play action against nickel Cover 3 at the set, paths drawn. This is the one loop in the app, and it is not on a game screen.
+- On a phone held upright (stacked): the wordmark in display 700 44 px at every text size (the one fixed size, Typography), on one line where "CLIPBOARD FOOTBALL" fits the frame, else on two, "CLIPBOARD" over "FOOTBALL", never under 44; the accent bar and tagline; then the field, full bleed, running up the screen in game framing, as in a game: it follows Field (the team with the ball attacks up, the view flips on a change of possession with the 200 ms crossfade) and every other `menu.splashArt` rule (no line of scrimmage, first-down line, down tag, label or score; no mark enters an end zone; neutral end zones and `color.line` marks with no save, the matchup's colors with one, the defending team's end zone at the top). Shown when at least 30 yards tall, else hidden; hidden at 150% text and up and without Canvas 2D; the loop pauses while the tab is hidden. Then the rows at the bottom. Sideways (short): brand left, rows right, the turned field by its width rule; the same fixed 44 px wordmark, on one line where it fits the brand column, else on two, because a sideways phone is short of height.
+- Entrance (`menu.enter`): on the first show after the app loads only, the wordmark fades in and rises 12 px over 400 ms `ease.out`; the accent bar grows from 0 to 64 px wide over `dur.base`, starting at 200 ms; the rows enter as in Rows, "Menu change", starting at 240 ms. The field has no entrance; the loop's own fade brings the marks. Keys work from the first frame. Reduced motion: all of it shows at once.
+- Other menu screens: "... no accent bar, no field." (now "no clipboard")
+
+Superseded: the 2026-11-29 entries below (Joseph's pick of C and art-director's From the Booth amendment), for the main menu. Their figures and Open 4 answers no longer apply to any built rule once the clipboard is built.
 
 ## 2026-12-12, art-director: the trade meter's partner side, and auto-draft with no beat
 
