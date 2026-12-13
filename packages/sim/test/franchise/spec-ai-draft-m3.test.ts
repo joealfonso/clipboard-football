@@ -168,7 +168,7 @@ describe("B15: a style's range bounds, at the edges", () => {
 });
 
 describe("the shipped data (milestone 3)", () => {
-  it("has a sharp style: no value tilts, need 1, an error range near 0, and starter-first lists", () => {
+  it("has a sharp style: no value tilts, need 1, an error range near 0, and starter-first lists with QB1 above the other starter slots", () => {
     const sharp = SHIPPED.styles["sharp"];
     expect(sharp).toBeDefined();
     if (sharp === undefined) return;
@@ -180,11 +180,17 @@ describe("the shipped data (milestone 3)", () => {
     const lists = sharp.slotNeed ?? {};
     const listed = Object.keys(lists) as Position[];
     expect(listed.length).toBeGreaterThan(0);
-    // Every starter slot (the 33 slot minimums) is equal and above every depth slot, and QB2 comes right after the starters.
-    const starters = listed.flatMap((p) => (lists[p] as readonly number[]).slice(0, SPEC_MIN[p]));
+    // Every non-QB starter slot (the slot minimums) is one value S; QB1 is strictly above S (Joseph, 2026-12-13,
+    // docs/specs/m4-ai-draft-qb.md: sharp teams value the QB); every depth slot, QB2 and QB3 included, is below S;
+    // and QB2 comes right after the starters.
+    const starters = listed.filter((p) => p !== "QB").flatMap((p) => (lists[p] as readonly number[]).slice(0, SPEC_MIN[p]));
     const depth = listed.flatMap((p) => (lists[p] as readonly number[]).slice(SPEC_MIN[p]));
     expect(new Set(starters).size).toBe(1);
-    for (const x of depth) expect(x).toBeLessThan(starters[0] as number);
+    const s = starters[0] as number;
+    const qb1 = lists.QB?.[0];
+    expect(qb1).toBeDefined();
+    expect(qb1 as number).toBeGreaterThan(s);
+    for (const x of depth) expect(x).toBeLessThan(s);
     const qb2 = lists.QB?.[1];
     expect(qb2).toBeDefined();
     for (const p of listed) for (const [i, x] of (lists[p] as readonly number[]).slice(SPEC_MIN[p]).entries()) if (!(p === "QB" && i === 0)) expect(x, `${p} depth ${i + 1}`).toBeLessThanOrEqual(qb2 as number);

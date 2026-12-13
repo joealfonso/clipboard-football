@@ -1,6 +1,6 @@
 # M4: the quarterback in the AI draft and in the draft gate
 
-Status: draft 1, 2026-12-12, for Joseph's decision. Branch `m4/ai-draft-qb`, off e7d995d (the head of PR #9, `m4/ai-draft-tuning`). This spec follows docs/specs/m4-ai-draft-tuning.md (the tuning spec). Where this spec says nothing, the tuning spec and docs/specs/m4-franchise-core.md hold.
+Status: milestones 1 and 2 built and gated, 2026-12-13 (docs/DECISIONS.md, The QB in the AI draft, milestones 1 and 2); milestone 3 (the relabel) held by Joseph until milestone 2's W3 reading. Draft 1, 2026-12-12; Joseph took every recommended answer. Branch `m4/ai-draft-qb`, off e7d995d (the head of PR #9, `m4/ai-draft-tuning`). This spec follows docs/specs/m4-ai-draft-tuning.md (the tuning spec). Where this spec says nothing, the tuning spec and docs/specs/m4-franchise-core.md hold.
 
 ## Goal
 
