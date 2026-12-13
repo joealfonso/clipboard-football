@@ -584,5 +584,231 @@
         "}"
       ]
     }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C13 (F3): the line release ends the hand fight, with no winner seed 1 play 49: both men of a pair end on the same key, before the whistle; after it each moves at most 1.15 x top and toward the play",
+    "reason": "PF-C13 seed 1 play 49 (a QB outside run to a touchdown): after the release DL3 and DL4 run upfield beside the carrier inside contract 3's 2.5 yd ring, past where the ball was, and OL1 and OL2 keep their blocking template, which F3 as built eases to a jog but does not turn toward the ball",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(4) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"OL1: not heading toward the play after the fight (dot -6.29)\",",
+        "  \"OL2: not heading toward the play after the fight (dot -3.68)\",",
+        "  \"DL3: not heading toward the play after the fight (dot -3.83)\",",
+        "  \"DL4: not heading toward the play after the fight (dot -2.22)\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C13 (F3): the line release ends the hand fight, with no winner seed 1 play 49, no ratings: both men of a pair end on the same key, before the whistle; after it each moves at most 1.15 x top and toward the play",
+    "reason": "PF-C13 seed 1 play 49 (a QB outside run to a touchdown): after the release DL3 and DL4 run upfield beside the carrier inside contract 3's 2.5 yd ring, past where the ball was, and OL1 and OL2 keep their blocking template, which F3 as built eases to a jog but does not turn toward the ball (the same with no ratings)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(4) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"OL1: not heading toward the play after the fight (dot -5.65)\",",
+        "  \"OL2: not heading toward the play after the fight (dot -3.59)\",",
+        "  \"DL3: not heading toward the play after the fight (dot -5.61)\",",
+        "  \"DL4: not heading toward the play after the fight (dot -4.59)\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 25 play 48: no two marks within apartYards for 1 s outside the exemptions",
+    "reason": "PF-C15 seed 25 play 48 (an interception return): ORB1 with XLB1 and OOL2 with XDL1 are chaser and blocker pairs; rulings 5 and 6 let a man sidestep off a teammate in pursuit, not off an opponent",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(2) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"ORB1 and XLB1 within 0.8 yd from 7763 ms\",",
+        "  \"OOL2 and XDL1 within 0.8 yd from 10413 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 1 play 49: at most two pursuers within 1.5 yd of the line behind the carrier (held 500 ms or more)",
+    "reason": "PF-C15 seed 1 play 49 (a QB run to a touchdown): three chasers hold one file behind him for 1100 ms; ruling 5 caps the sidestep at about 1 yd (pursuit.separation.capYards), which does not open a file behind a straight run (not traced further)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "ms with three or more in one file: expected 1100 to be less than 500",
+      "actualLines": [
+        "1100"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 1 play 49: a pursuer who gives up never drops below jogShare x top",
+    "reason": "PF-C15 seed 1 play 49: DL2, DL3 and DL4 dip to 0.39 to 0.42 x top at 3.4 to 3.7 s, the TM6b.4 ease (Joseph, 2026-11-28, 'Yes, ease them'), which the lead's call puts ahead of jogShare; the test's react.easedAt exemption does not reach these keys",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(3) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"DL2: 0.39 x top at 3446 ms, under jogShare 0.45\",",
+        "  \"DL3: 0.40 x top at 3657 ms, under jogShare 0.45\",",
+        "  \"DL4: 0.42 x top at 3680 ms, under jogShare 0.45\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 16 play 36: no two marks within apartYards for 1 s outside the exemptions",
+    "reason": "PF-C15 seed 16 play 36 (a strip-sack fumble DL3 returns for a touchdown): the offense's chasers (RB1, WR2, WR3, TE1) bunch at the loose ball's ring and behind the return; giving them ruling 6's sidestep while the ball is loose moved ORB1 before F on S seed 6 play 137 (TM-C20), so they take it only once a defender holds the ball",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(4) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"ORB1 and OWR2 within 0.8 yd from 6575 ms\",",
+        "  \"ORB1 and OWR3 within 0.8 yd from 5900 ms\",",
+        "  \"ORB1 and OTE1 within 0.8 yd from 4725 ms\",",
+        "  \"OWR2 and OTE1 within 0.8 yd from 5600 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 16 play 36: at most two pursuers within 1.5 yd of the line behind the carrier (held 500 ms or more)",
+    "reason": "PF-C15 seed 16 play 36: the offense's chasers trail DL3's return in one file for 9.1 s at the 10.5 yd/s return bound (fumble.returnMaxSpeed, LR1); they can't close, and ruling 6's 1 yd sidestep does not open the file",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "ms with three or more in one file: expected 9100 to be less than 500",
+      "actualLines": [
+        "9100"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 13 play 123: no two marks within apartYards for 1 s outside the exemptions",
+    "reason": "PF-C15 seed 13 play 123 (a fumble after the catch DL4 returns): 22 pairs, most of them the offense's standers, which the lead left as they are (2026-12-12)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(22) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"OQB1 and ORB1 within 0.8 yd from 6820 ms\",",
+        "  \"OQB1 and OWR1 within 0.8 yd from 7320 ms\",",
+        "  \"OQB1 and OWR2 within 0.8 yd from 10345 ms\",",
+        "  \"OQB1 and OTE1 within 0.8 yd from 7470 ms\",",
+        "  \"ORB1 and OWR1 within 0.8 yd from 6945 ms\",",
+        "  \"ORB1 and OWR2 within 0.8 yd from 9770 ms\",",
+        "  \"ORB1 and OWR3 within 0.8 yd from 3945 ms\",",
+        "  \"ORB1 and OTE1 within 0.8 yd from 6945 ms\",",
+        "  \"OWR1 and OWR2 within 0.8 yd from 9845 ms\",",
+        "  \"OWR1 and OWR3 within 0.8 yd from 6170 ms\",",
+        "  \"OWR1 and OTE1 within 0.8 yd from 5570 ms\",",
+        "  \"OWR1 and XLB3 within 0.8 yd from 5520 ms\",",
+        "  \"OWR2 and OWR3 within 0.8 yd from 8945 ms\",",
+        "  \"OWR2 and OTE1 within 0.8 yd from 11595 ms\",",
+        "  \"OWR3 and OTE1 within 0.8 yd from 4845 ms\",",
+        "  \"OWR3 and XS1 within 0.8 yd from 4395 ms\",",
+        "  \"OTE1 and XS1 within 0.8 yd from 4770 ms\",",
+        "  \"OOL2 and OOL3 within 0.8 yd from 10420 ms\",",
+        "  \"OOL5 and XDL3 within 0.8 yd from 9945 ms\",",
+        "  \"XDL2 and XDL5 within 0.8 yd from 6345 ms\",",
+        "  \"XDL2 and XCB1 within 0.8 yd from 7095 ms\",",
+        "  \"XLB1 and XS1 within 0.8 yd from 4770 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 13 play 123: at most two pursuers within 1.5 yd of the line behind the carrier (held 500 ms or more)",
+    "reason": "PF-C15 seed 13 play 123: chasers in one file for 5.7 s behind DL4's return, among them the standers the lead left as they are (2026-12-12; not traced further)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "ms with three or more in one file: expected 5700 to be less than 500",
+      "actualLines": [
+        "5700"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C15 (F1): pursuers fan out, keep apart and give up gradually seed 13 play 123: a pursuer who gives up never drops below jogShare x top",
+    "reason": "PF-C15 seed 13 play 123: RB1, WR3 and TE1, the offense's chasers, slow to 0.28 to 0.32 x top, the standers the lead left as they are (2026-12-12)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ …(3) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"RB1: 0.29 x top at 4078 ms, under jogShare 0.45\",",
+        "  \"WR3: 0.28 x top at 3645 ms, under jogShare 0.45\",",
+        "  \"TE1: 0.32 x top at 4991 ms, under jogShare 0.45\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C16 (F1): the ring holds for every defender, and his teammates are not in his wake seed 1 play 49: no teammate behind the carrier within 1.0 yd of the path he has run, for 1 s",
+    "reason": "PF-C16 seed 1 play 49: OL5 trails the QB's touchdown run within 1 yd of his path on his blocking template; on a scrimmage play F1's sidestep moves only defenders in pursuit (ruling 5)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ 'OL5 in his wake from 2802 ms' ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"OL5 in his wake from 2802 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C16 (F1): the ring holds for every defender, and his teammates are not in his wake seed 16 play 36: no teammate behind the carrier within 1.0 yd of the path he has run, for 1 s",
+    "reason": "PF-C16 seed 16 play 36: DL2 runs in DL3's wake on the return at the 10.5 yd/s bound (LR1); the escort's side offset does not open there (not traced further)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ 'DL2 in his wake from 4200 ms' ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"DL2 in his wake from 4200 ms\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "packages/app/test/motion-playtest.spec.test.ts",
+    "name": "PF-C16 (F1): the ring holds for every defender, and his teammates are not in his wake seed 13 play 123: no teammate behind the carrier within 1.0 yd of the path he has run, for 1 s",
+    "reason": "PF-C16 seed 13 play 123: DL2, DL3 and LB1 run in DL4's wake on his return, the play whose standers the lead left as they are (2026-12-12; not traced further)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ Array(3) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"DL2 in his wake from 3520 ms\",",
+        "  \"DL3 in his wake from 2720 ms\",",
+        "  \"LB1 in his wake from 5995 ms\",",
+        "]"
+      ]
+    }
   }
 ]

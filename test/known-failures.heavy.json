@@ -26,5 +26,73 @@
         "]"
       ]
     }
+  },
+  {
+    "file": "test/game/motion-playtest.heavy.test.ts",
+    "name": "motion playtest headline bars (seeds 1 to 30) PF-C2: stacked pairs, 503 at 2 s and 1448 at 1 s at b1da0a3: none at 2 s or more, at most 145 at 1 s or more",
+    "reason": "PF-C2 over 30 games: the stacks of 2 s or more are where no rule lets a mark move: offense chasers at a loose ball (ruling 6's sidestep there broke TM-C20), two stalkers on one CB (not pursuers, so F1 can't move them), marks at the ball's ring (contract 3), the seed 13 play 123 standers (left by the lead) and a punt (no F1 on kicks, KR8)",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected 11 to be +0 // Object.is equality",
+      "actualLines": [
+        "11"
+      ]
+    }
+  },
+  {
+    "file": "test/game/motion-playtest.heavy.test.ts",
+    "name": "motion playtest headline bars (seeds 1 to 30) PF-C3: carriers dead straight, 111 at 25 yd and 215 at 20 yd at b1da0a3: at most 5 at 25 yd or more, at most 25 at 20 yd or more",
+    "reason": "PF-C3 over 30 games, one over the bar of 5 at 25 yd: two fumble recoverers' runs to the loose ball before they hold it (under weave.minRunYards after), DL3 on seed 16 play 36 at the 10.5 yd/s return bound (LR1, a weave adds speed), and three carriers whose run before the weave (minRunYards) plus endMs passes 25 yd",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "seed 5 play 62 XS1 31.3 yd; seed 14 play 24 XLB1 26.0 yd; seed 16 play 36 XDL3 65.1 yd; seed 20 play 143 XCB1 41.8 yd; seed 21 play 50 XCB2 28.5 yd; seed 25 play 42 XCB1 26.1 yd: expected 6 to be less than or equal to 5",
+      "actualLines": [
+        "6"
+      ]
+    }
+  },
+  {
+    "file": "test/game/motion-playtest.heavy.test.ts",
+    "name": "motion playtest headline bars (seeds 1 to 30) PF-C5: interceptor over 1.35 x top (22 at b1da0a3) none; interceptor still 1.2 s or more in the open (7 at b1da0a3) none",
+    "reason": "PF-C5 over 30 games: XLB1 on seed 14 play 27 and XS1 on seed 17 play 36 need about 2.96 s and 2.17 s to reach the pick against flight.maxMs 1500; the pick's third and depth are engine facts, and starting before the throw breaks R-C9",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ 'seed 14 play 27 XLB1', …(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 14 play 27 XLB1\",",
+        "  \"seed 17 play 36 XS1\",",
+        "]"
+      ]
+    }
+  },
+  {
+    "file": "test/game/motion-playtest.heavy.test.ts",
+    "name": "motion playtest headline bars (seeds 1 to 30) PF-C7: DL over 1.5 x top within catchGive.ms of a non-OOB completion's catch (24 at b1da0a3) none",
+    "reason": "PF-C7 over 30 games: 12 linemen pushed over 1.5 x top at the catch where the carrier runs at him faster than ruling 2's give spreads the push (1.145 x top); no-leak forbids easing it before the catch",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 11 (\"Track as known limits\"; the bars stay as the spec sets them)",
+    "expect": {
+      "message": "expected [ 'seed 7 play 105 XDL1', …(11) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 7 play 105 XDL1\",",
+        "  \"seed 8 play 51 XDL1\",",
+        "  \"seed 8 play 102 XDL1\",",
+        "  \"seed 9 play 132 XDL1\",",
+        "  \"seed 10 play 29 XDL4\",",
+        "  \"seed 12 play 101 XDL1\",",
+        "  \"seed 13 play 10 XDL3\",",
+        "  \"seed 13 play 83 XDL3\",",
+        "  \"seed 17 play 84 XDL3\",",
+        "  \"seed 27 play 165 XDL1\",",
+        "  \"seed 28 play 17 XDL1\",",
+        "  \"seed 29 play 87 XDL4\",",
+        "]"
+      ]
+    }
   }
 ]
