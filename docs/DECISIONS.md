@@ -2362,7 +2362,7 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 
 ### The QB in the AI draft, milestone 2: sharp teams value the QB (engineer, 2026-12-12 to 2026-12-13; designed; passes its gate)
 
-- docs/specs/m4-ai-draft-qb.md, milestone 2, path (a) + (c) as Joseph settled it on 2026-12-12. Data only: data/franchise/draft-ai.json and the re-tuned data/franchise/pool.json. No code, engine, data/engine, data/game, save format or test change.
+- docs/specs/m4-ai-draft-qb.md, milestone 2, path (a) + (c) as Joseph settled it on 2026-12-12. Data only: data/franchise/draft-ai.json and the re-tuned data/franchise/pool.json. No code, engine, data/engine, data/game or save format change, and no test change except the one Joseph approved on 2026-12-13 (Test edit, below).
 - Candidates, read on tuning seeds only (`draft-strength.ts --from 100001 --count 200 --only needQB1,auto --file <candidate>`, old pool), the sharp style's QB list with QB2 8 and QB3 2. Q4 reads the sharp teams' mean QB1 against the other AI teams' (auto runs):
 
 | Sharp QB1 bonus | needQB1 mean rank | auto mean rank | Sharp QB1 against the other AI teams | Q4 |

@@ -104,7 +104,7 @@ export const B18_AT_MAX_SHARE_MAX = 0.15;
 
 /**
  * docs/specs/m4-ai-draft-tuning.md, T1 to T4, read by scripts/franchise/draft-strength.ts on seeds 1 to
- * 200 (B16's). T1: the careful hand drafter's (`need`) mean rank, share at rank 1 and share in the top 8.
+ * 200 (B16's). T1: the careful hand drafter's mean rank (`need` through PR #9; `needQB1` since docs/specs/m4-ai-draft-qb.md, see below), share at rank 1 and share in the top 8.
  * T2: auto-draft's mean rank, never better than T1's. T4: the drafted SD across teams against the
  * milestone 1 baseline on the same seeds (1.744, docs/DECISIONS.md, AI draft tuning).
  */
