@@ -1,14 +1,14 @@
 {
  "meta": {
-  "what": "PR-C1 baseline (docs/specs/m2-player-reactions.md): one digest per play from packages/app/test/pr-digest.ts. Re-recorded 2026-12-12 by docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 9 (\"Yes, re-record\"): the motion playtest fixes (docs/specs/m2-motion-playtest-fixes.md, F1 to F6, and rulings 1 to 10) move these drawings on purpose; the per-fix counts were shown to Joseph first (ruling 3): F5 186 of 722 unrated plays and 149 of 177 kneels; F6 68 plays and 26 extended; F3 177 plays, 69 of 131 kicks and 127 punt linemen; F4 43 plays plus pinned interception whistles; with F1 and F2, 607 of 722 unrated plays differ. Recaptured only by a person who has checked a change was intended.",
+  "what": "PR-C1 baseline (docs/specs/m2-player-reactions.md): one digest per play from packages/app/test/pr-digest.ts. Re-recorded 2026-12-12 by docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 9 (\"Yes, re-record\"): the motion playtest fixes (docs/specs/m2-motion-playtest-fixes.md, F1 to F6, and rulings 1 to 10) move these drawings on purpose; the per-fix counts were shown to Joseph first (ruling 3): F5 186 of 722 unrated plays and 149 of 177 kneels; F6 68 plays and 26 extended; F3 177 plays, 69 of 131 kicks and 127 punt linemen; F4 43 plays plus pinned interception whistles; with F1 and F2, 607 of 722 unrated plays differ. Recaptured only by a person who has checked a change was intended. Re-recorded again 2026-12-12 under docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 9 (\"Yes, re-record\"), after b02daf3: 3be08ea (a stretched carry's weave laid on the unstretched keys, TM-C7) and c94e86f (the pick reads the throw from the drawing with no ratings, PR-C3) move these entries.",
   "capturedOn": "2026-12-12",
-  "gitHead": "87de4ee0ea5a335815e876b0a0a85be51fb7266d",
+  "gitHead": "c94e86ff2b044de82f5505842598e22fe80decf2",
   "gitBranch": "ace/game-playtest-behavior-d31e50",
   "treeDirty": false,
-  "treeNote": "Captured by the engineer with the file's own procedure, run through vitest, on the worktree at commit 87de4ee (ace/game-playtest-behavior-d31e50, clean: no tracked file modified; only untracked capture files present). Node v26.14.0. scripts/game/pr-capture-baseline.ts no longer runs under Node's type stripping (its import chain reaches a parameter property in src/engine/session.ts), so its body (prDigest(), the fixture repeat check) ran in a vitest file.",
+  "treeNote": "Captured by the engineer with the same procedure as b02daf3, run through vitest, on the worktree at commit c94e86f (ace/game-playtest-behavior-d31e50, clean: no tracked file modified). Node v26.14.0. scripts/game/pr-capture-baseline.ts's body (prDigest(), the fixture repeat check) ran in a vitest file, as at b02daf3.",
   "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 9 (\"Yes, re-record\")",
   "sha256": {
-   "packages/app/src/ui/timeline.ts": "81c218a77e8165d2e2915e95317aaa379865d918f8f6bd826feee5776fb7d210",
+   "packages/app/src/ui/timeline.ts": "d9582870a22410fdf20cb658fbd747285a2d036496bcd3dbc07c683cdab288b6",
    "packages/app/src/ui/motion.ts": "902d37146a7918746bd07791abf6748ebce80ce748ce48c54506b1a95417097c",
    "packages/app/src/ui/natural.ts": "3c8fa29930d8ac674a33573fc0b7738d9daa4c924b611453d09f755bead47c7b",
    "packages/app/src/ui/templates.ts": "18ea5060b5c718c3e2776750c8a7097e4bc51518777c0f05ecaa6b1adfe6c7bb",
@@ -55,59 +55,82 @@
    "scrimmageWithTackler": 271
   },
   "changed": {
-   "noRatings": 607,
-   "withRatings": 610
+   "noRatings": 1,
+   "withRatings": 3
   },
   "previous": {
-   "capturedOn": "2026-12-05",
-   "gitHead": "f457eddf7563309d188bd5d6b3b025e2127dc109",
-   "gitBranch": "ci/motion-merge",
+   "capturedOn": "2026-12-12",
+   "gitHead": "87de4ee0ea5a335815e876b0a0a85be51fb7266d",
+   "gitBranch": "ace/game-playtest-behavior-d31e50",
    "treeDirty": false,
-   "treeNote": "Captured by test-writer with the file's own procedure on a byte copy of the merged tree at commit 88486a6 (ci/motion-merge, clean: no tracked file modified), the sha256 values below checked equal to the commit's.",
-   "decision": "docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03, \"Yes, re-record\")",
+   "treeNote": "Captured by the engineer with the file's own procedure, run through vitest, on the worktree at commit 87de4ee (ace/game-playtest-behavior-d31e50, clean: no tracked file modified; only untracked capture files present). Node v26.14.0. scripts/game/pr-capture-baseline.ts no longer runs under Node's type stripping (its import chain reaches a parameter property in src/engine/session.ts), so its body (prDigest(), the fixture repeat check) ran in a vitest file.",
+   "decision": "docs/DECISIONS.md, \"Three last rulings\" (Joseph, 2026-12-12), ruling 9 (\"Yes, re-record\")",
    "sha256": {
-    "packages/app/src/ui/timeline.ts": "7ab2197a5284fdf691289e638b82a10ef4981439f1292f97bcdbe096d6984d5f",
-    "packages/app/src/ui/motion.ts": "c02c18e96ca1b1a4f9f5edf8eb03c5f96d2a18360c07f1dc93a1a6469c72a131",
-    "packages/app/src/ui/natural.ts": "7a8045fe5e771309c0034432891640483b6be4fd4a4c5cbfdaebe39480fbed1f",
-    "packages/app/src/ui/templates.ts": "3abafebefeab47e0b52774d001f45087b00502dba417402b7dc61a7cacec1c68",
-    "data/ui/motion.json": "7b57f08f76c4b7e31b10053d07734461c86cc27c81bf86030e50d9d7e9b854de",
+    "packages/app/src/ui/timeline.ts": "81c218a77e8165d2e2915e95317aaa379865d918f8f6bd826feee5776fb7d210",
+    "packages/app/src/ui/motion.ts": "902d37146a7918746bd07791abf6748ebce80ce748ce48c54506b1a95417097c",
+    "packages/app/src/ui/natural.ts": "3c8fa29930d8ac674a33573fc0b7738d9daa4c924b611453d09f755bead47c7b",
+    "packages/app/src/ui/templates.ts": "18ea5060b5c718c3e2776750c8a7097e4bc51518777c0f05ecaa6b1adfe6c7bb",
+    "data/ui/motion.json": "9c897ec557bae32acb0cc55ab7a4087a477e90eb8d5b2368e47672142b753c28",
     "data/ui/templates.json": "57c9a68d816da893d00429b86c7630f03231b9889bdb3d90da2a34707403e117",
     "data/engine/personnel.json": "a3816cc3941cd6bbee57970b7ce405f5504f63193e2c0b9df6341b83d03862ff",
     "data/engine/participants.json": "58616e265c98cf00a862b4136f2689ab1cb1eb03b2f99518d4f663a167d5c839"
    },
-   "node": "v24.23.0",
-   "previous": {
-    "capturedOn": "2026-12-03",
-    "gitHead": "88486a6d21ffee49c52f49359f0012b4d5dd68c7",
-    "digest": "sha256 of JSON.stringify({ marks: [side:slot, keys] sorted by side:slot, ball, scale: ballScale, paths, liveEnd, total }), first 16 hex characters",
-    "node": "v25.6.0",
-    "previous": {
-     "capturedOn": "2026-11-28",
-     "gitHead": "ade7cf74b195b5f5c5d5f8212c9714f5769762a9",
-     "sha256": {
-      "packages/app/src/ui/timeline.ts": "cd5c79a447347ec81c6c6a9f13ba1d74ddb1b5c9bc1bf3518c47f444b0dc183c",
-      "packages/app/src/ui/motion.ts": "afa93c2bbc2f1cc82a407060b532560666d772a72434555e2cdffbd0f61d4641",
-      "packages/app/src/ui/natural.ts": "744fede01b948764cea0c9a7b392e82a0d4957d01b63dd22c7fcf673affefe7f",
-      "packages/app/src/ui/templates.ts": "937a7a6875eec28eb90b4c02e84e06df56e85d2e4f1e403c36d8f3d800e6301a",
-      "data/ui/motion.json": "3db35b3fcb47791e823fd61db08aa035dfd32d2315bcaef9d98d043224450d52",
-      "data/ui/templates.json": "53363e0a8ca02c1aff1363d2d1e4135439c0d7fd4c8613b0b1818da7459d6cdd",
-      "data/engine/personnel.json": "a3816cc3941cd6bbee57970b7ce405f5504f63193e2c0b9df6341b83d03862ff",
-      "data/engine/participants.json": "58616e265c98cf00a862b4136f2689ab1cb1eb03b2f99518d4f663a167d5c839"
-     },
-     "resaved2026-11-30": {
-      "ruling": "Joseph, 2026-11-30 (\"Yes, re-save once\"; DECISIONS.md, Plausible tackler): the PR-C1 kick digest and the TM6b entries for extended plays re-saved once, and no other entry. Lead, 2026-11-30: the extended entries after the engineer attributed every TM-C19 change (exceptions 4 and 5) on timeline.ts 71cb1ca94f94. Lead, 2026-11-30, reading Joseph's approval (\"every drawing the fixes changed\"): the scrimmage entries not extended whose digest changed are re-saved too.",
-      "entries": {
-       "kick": 128,
-       "extended": 186,
-       "notExtendedScrimmage": 237
-      },
-      "how": "prDigest() (pr-digest.ts) on the working tree. Kick entries (both sections) on timeline.ts sha256 bbd7913c9726..., shown the same with the OL-tackler fight-end hunk reverted and unchanged on 71cb1ca94f94. Extended entries (the whistle as drawn later than with the extension-off hook, in that section's drawing) on 71cb1ca94f94. Scrimmage entries not extended whose digest changed (129 with no ratings, 108 with ratings) re-saved on 71cb1ca94f94: every one equals the TM6 tree with TM-C19's five exceptions applied (the tackler-tm6.reference.json scratch copy), so each change is one of the five.",
-      "gitHead": "f45ea127cff3e23c7009770d0c3453ca3cebd61b",
-      "secondResave": "Same ruling, lead 2026-11-30: 12 sack entries (both sections) of seed 2 plays 83 and 103, seed 3 play 40 and seed 4 plays 31, 63 and 89 re-saved on timeline.ts eece267c9503, whose only change from 71cb1ca94f94 ends the sacker's hold at the sack and fades it over rampMs (a strip-sack regression fix, LC-C4). No other entry moved."
-     }
-    }
+   "node": "v26.14.0",
+   "changed": {
+    "noRatings": 607,
+    "withRatings": 610
    },
-   "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03)."
+   "previous": {
+    "capturedOn": "2026-12-05",
+    "gitHead": "f457eddf7563309d188bd5d6b3b025e2127dc109",
+    "gitBranch": "ci/motion-merge",
+    "treeDirty": false,
+    "treeNote": "Captured by test-writer with the file's own procedure on a byte copy of the merged tree at commit 88486a6 (ci/motion-merge, clean: no tracked file modified), the sha256 values below checked equal to the commit's.",
+    "decision": "docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03, \"Yes, re-record\")",
+    "sha256": {
+     "packages/app/src/ui/timeline.ts": "7ab2197a5284fdf691289e638b82a10ef4981439f1292f97bcdbe096d6984d5f",
+     "packages/app/src/ui/motion.ts": "c02c18e96ca1b1a4f9f5edf8eb03c5f96d2a18360c07f1dc93a1a6469c72a131",
+     "packages/app/src/ui/natural.ts": "7a8045fe5e771309c0034432891640483b6be4fd4a4c5cbfdaebe39480fbed1f",
+     "packages/app/src/ui/templates.ts": "3abafebefeab47e0b52774d001f45087b00502dba417402b7dc61a7cacec1c68",
+     "data/ui/motion.json": "7b57f08f76c4b7e31b10053d07734461c86cc27c81bf86030e50d9d7e9b854de",
+     "data/ui/templates.json": "57c9a68d816da893d00429b86c7630f03231b9889bdb3d90da2a34707403e117",
+     "data/engine/personnel.json": "a3816cc3941cd6bbee57970b7ce405f5504f63193e2c0b9df6341b83d03862ff",
+     "data/engine/participants.json": "58616e265c98cf00a862b4136f2689ab1cb1eb03b2f99518d4f663a167d5c839"
+    },
+    "node": "v24.23.0",
+    "previous": {
+     "capturedOn": "2026-12-03",
+     "gitHead": "88486a6d21ffee49c52f49359f0012b4d5dd68c7",
+     "digest": "sha256 of JSON.stringify({ marks: [side:slot, keys] sorted by side:slot, ball, scale: ballScale, paths, liveEnd, total }), first 16 hex characters",
+     "node": "v25.6.0",
+     "previous": {
+      "capturedOn": "2026-11-28",
+      "gitHead": "ade7cf74b195b5f5c5d5f8212c9714f5769762a9",
+      "sha256": {
+       "packages/app/src/ui/timeline.ts": "cd5c79a447347ec81c6c6a9f13ba1d74ddb1b5c9bc1bf3518c47f444b0dc183c",
+       "packages/app/src/ui/motion.ts": "afa93c2bbc2f1cc82a407060b532560666d772a72434555e2cdffbd0f61d4641",
+       "packages/app/src/ui/natural.ts": "744fede01b948764cea0c9a7b392e82a0d4957d01b63dd22c7fcf673affefe7f",
+       "packages/app/src/ui/templates.ts": "937a7a6875eec28eb90b4c02e84e06df56e85d2e4f1e403c36d8f3d800e6301a",
+       "data/ui/motion.json": "3db35b3fcb47791e823fd61db08aa035dfd32d2315bcaef9d98d043224450d52",
+       "data/ui/templates.json": "53363e0a8ca02c1aff1363d2d1e4135439c0d7fd4c8613b0b1818da7459d6cdd",
+       "data/engine/personnel.json": "a3816cc3941cd6bbee57970b7ce405f5504f63193e2c0b9df6341b83d03862ff",
+       "data/engine/participants.json": "58616e265c98cf00a862b4136f2689ab1cb1eb03b2f99518d4f663a167d5c839"
+      },
+      "resaved2026-11-30": {
+       "ruling": "Joseph, 2026-11-30 (\"Yes, re-save once\"; DECISIONS.md, Plausible tackler): the PR-C1 kick digest and the TM6b entries for extended plays re-saved once, and no other entry. Lead, 2026-11-30: the extended entries after the engineer attributed every TM-C19 change (exceptions 4 and 5) on timeline.ts 71cb1ca94f94. Lead, 2026-11-30, reading Joseph's approval (\"every drawing the fixes changed\"): the scrimmage entries not extended whose digest changed are re-saved too.",
+       "entries": {
+        "kick": 128,
+        "extended": 186,
+        "notExtendedScrimmage": 237
+       },
+       "how": "prDigest() (pr-digest.ts) on the working tree. Kick entries (both sections) on timeline.ts sha256 bbd7913c9726..., shown the same with the OL-tackler fight-end hunk reverted and unchanged on 71cb1ca94f94. Extended entries (the whistle as drawn later than with the extension-off hook, in that section's drawing) on 71cb1ca94f94. Scrimmage entries not extended whose digest changed (129 with no ratings, 108 with ratings) re-saved on 71cb1ca94f94: every one equals the TM6 tree with TM-C19's five exceptions applied (the tackler-tm6.reference.json scratch copy), so each change is one of the five.",
+       "gitHead": "f45ea127cff3e23c7009770d0c3453ca3cebd61b",
+       "secondResave": "Same ruling, lead 2026-11-30: 12 sack entries (both sections) of seed 2 plays 83 and 103, seed 3 play 40 and seed 4 plays 31, 63 and 89 re-saved on timeline.ts eece267c9503, whose only change from 71cb1ca94f94 ends the sacker's hold at the sack and fades it over rampMs (a strip-sack regression fix, LC-C4). No other entry moved."
+      }
+     }
+    },
+    "rounding": "Rounded 2026-12-05: every number is rounded to 1e-6 (-0 as 0) before it is hashed (packages/app/test/stable-digest.ts), because V8's C++ math (sin, cos, exp, pow, atan2) can differ by one ulp between arm64 and Linux x64: the CI run of 2026-12-04 failed these digests on Linux x64 while they passed on this Mac. Re-recorded with the file's own procedure on a copy of commit f457edd (ci/motion-merge) under Node 24.23.0. The drawing is unchanged (the full-precision digests of 2026-12-03 still pass on this Mac at f457edd), so the re-record stays under docs/DECISIONS.md, \"CI merge: references re-recorded, far-side tackler and two carries accepted\" (Joseph, 2026-12-03)."
+   }
   }
  },
  "inputs": {
@@ -160,7 +183,7 @@
    "seed 1 play 5 pass": "680ab45feadf2bac",
    "seed 1 play 6 run": "f64fa131d8d8f5e4",
    "seed 1 play 7 pass": "5f9b538cf769e234",
-   "seed 1 play 8 scramble": "0955281a8d522223",
+   "seed 1 play 8 scramble": "dbebeb15baa7071d",
    "seed 1 play 9 pass": "16b8287e6cfb0216",
    "seed 1 play 10 pass": "a3afc2d5c25ab96c",
    "seed 1 play 11 pass": "0ae2f88579c5bf60",
@@ -887,7 +910,7 @@
    "seed 1 play 5 pass": "30f0f60395b59f11",
    "seed 1 play 6 run": "b3623e001e8801fd",
    "seed 1 play 7 pass": "8618e6513ef05ff3",
-   "seed 1 play 8 scramble": "14be5dc94c0496a1",
+   "seed 1 play 8 scramble": "ea4e761fee63d8a5",
    "seed 1 play 9 pass": "48c2c19034b6fe29",
    "seed 1 play 10 pass": "bd459b88d32925a5",
    "seed 1 play 11 pass": "d5e71d104431f4a1",
@@ -1019,7 +1042,7 @@
    "seed 1 play 137 pass": "e3e37631ccaf41c9",
    "seed 1 play 138 pass": "870dd875dac7f4ee",
    "seed 1 play 139 run": "39a7ea1b11440c94",
-   "seed 1 play 140 pass": "4dcd8b3c00a923e6",
+   "seed 1 play 140 pass": "573f35b23e6d7d16",
    "seed 1 play 141 kneel": "c78ff79835ce437d",
    "seed 1 play 142 kneel": "2a28cedf9acf8322",
    "seed 1 play 143 spike": "83a7cd7f641d7d60",
@@ -1209,7 +1232,7 @@
    "seed 2 play 140 pass": "72f012d84b642010",
    "seed 2 play 141 fieldGoal": "6f4aab787447dcb9",
    "seed 2 play 142 kickoff": "f09fff0550de22ef",
-   "seed 2 play 143 scramble": "276e85734ce4ab5f",
+   "seed 2 play 143 scramble": "6a758e53210c3eca",
    "seed 2 play 144 pass": "a35fc8432602ee23",
    "seed 2 play 145 kneel": "3d6d90b4058af7b0",
    "seed 2 play 146 pass": "894719a5e4c8699a",
