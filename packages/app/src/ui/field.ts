@@ -511,11 +511,14 @@ function blockTick(g: CanvasRenderingContext2D, v: View, a: { x: number; y: numb
   g.stroke();
 }
 
-/** One mark (DESIGN.md Marks): a filled disc for O, a rounded X for D, each ringed, with shadow.mark. */
-export function drawMark(g: CanvasRenderingContext2D, side: "O" | "X", s: SideInk, cx: number, cy: number, r: number): void {
+/**
+ * One mark (DESIGN.md Marks): a filled disc for O, a rounded X for D, each ringed, with shadow.mark.
+ * `shadowed` false (the clipboard's paper, marker ink): no shadow on the disc or the X's ring pass.
+ */
+export function drawMark(g: CanvasRenderingContext2D, side: "O" | "X", s: SideInk, cx: number, cy: number, r: number, shadowed = true): void {
   if (side === "O") {
     const rr = Math.max(0.5, r - 0.75);
-    shadow(g, SHADOW.mark);
+    shadow(g, shadowed ? SHADOW.mark : NO_SHADOW);
     g.fillStyle = s.fill;
     g.beginPath();
     g.arc(cx, cy, rr, 0, Math.PI * 2);
@@ -541,7 +544,7 @@ export function drawMark(g: CanvasRenderingContext2D, side: "O" | "X", s: SideIn
   };
   g.lineCap = "round";
   if (s.ring !== null) {
-    shadow(g, SHADOW.mark);
+    shadow(g, shadowed ? SHADOW.mark : NO_SHADOW);
     g.strokeStyle = s.ring;
     g.lineWidth = 6;
     cross();
@@ -763,9 +766,9 @@ export function drawPaths(g: CanvasRenderingContext2D, v: View, prims: readonly 
   }
 }
 
-/** path.ball: the ball's flight from `a` to `b`, dotted color.line 2 px (dash 2, gap 5); the caller sets round caps. */
-export function drawBallFlight(g: CanvasRenderingContext2D, v: View, a: P, b: P): void {
-  g.strokeStyle = COLOR.line;
+/** path.ball: the ball's flight from `a` to `b`, dotted color.line 2 px (dash 2, gap 5); the caller sets round caps. `color`: the clipboard's paper draws it in color.ink. */
+export function drawBallFlight(g: CanvasRenderingContext2D, v: View, a: P, b: P, color: string = COLOR.line): void {
+  g.strokeStyle = color;
   g.lineWidth = 2;
   g.setLineDash([2, 5]);
   polyline(g, v, [a, b]);
@@ -1097,11 +1100,12 @@ function bottomRounded(g: CanvasRenderingContext2D, x: number, y: number, w: num
   else g.rect(x, y, w, h);
 }
 
-export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1): void {
+/** The ball: color.ball, a 1.5 px outline (color.line; color.clipSheet on the clipboard's paper), shadow.mark unless `style.shadowed` is false. */
+export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1, style: { readonly outline: string; readonly shadowed: boolean } = { outline: COLOR.line, shadowed: true }): void {
   g.fillStyle = COLOR.ball;
-  g.strokeStyle = COLOR.line;
+  g.strokeStyle = style.outline;
   g.lineWidth = 1.5;
-  shadow(g, SHADOW.mark);
+  shadow(g, style.shadowed ? SHADOW.mark : NO_SHADOW);
   g.beginPath();
   g.ellipse(X(v, x), Y(v, y), 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
   g.fill();

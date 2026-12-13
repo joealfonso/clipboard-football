@@ -53,6 +53,18 @@
   --zone-fill: rgba(0, 0, 0, 0.22);
   --trail: rgba(245, 247, 242, 0.45);
   --banner-strip: rgba(30, 38, 56, 0.96);
+  /* The clipboard (DESIGN.md Color: the clipboard; main menu only). */
+  --clip-board: #8a5a32;
+  --clip-sheet: #f3f1ea;
+  --clip-rule: #deddd7;
+  --clip-note: #566170;
+  --clip-key: #e2e1db;
+  --clip-highlight: #f9de94;
+  --clip-ring: rgba(34, 39, 43, 0.45);
+  --clip-steel: #dde2e8;
+  --clip-steel-dark: #9aa3ae;
+  --clip-shadow: rgba(10, 13, 20, 0.45);
+  --clip-under: #dad5c8;
   /* Field. */
   --turf: #16461d;
   --turf-stripe: #1a5422;
@@ -97,9 +109,10 @@
   /* font.ui and font.display: the @font-face faces above, then the system face while they load. */
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;
-  /* The main menu's visual values (docs/specs/m2-main-menu.md, art-director 2026-11-15; the band and
-     the field, docs/specs/m2-main-menu-booth.md), in one place. The widths the band and field rule
-     reads (menuLayout) are in ui/splash.ts (MENU_LAYOUT): the rows column and gaps match these. */
+  /* The main menu's visual values (docs/specs/m2-main-menu.md, art-director 2026-11-15; the band,
+     docs/specs/m2-main-menu-booth.md; the clipboard, docs/specs/m2-clipboard-menu.md), in one place.
+     The clipboard's sizes (boardBox, sheetColumns) are in ui/clipboard.ts (CLIPBOARD): the rows column
+     and gaps match these. */
   --menu-frame-max: 1040px;
   --menu-frame-padding: 32px;
   --menu-narrow-max: 640px;
@@ -107,10 +120,12 @@
   /* type.hero: the main menu wordmark, 96 px over two lines. */
   --menu-hero-size: 96px;
   /* menu.enter (Prime Time), given in DESIGN.md in words: the wordmark's 400 ms rise, the accent
-     bar from 200 ms, the rows from 240 ms (ui/tokens.ts MENU_ENTER). */
+     bar from 200 ms, the rows from 240 ms, the clip's snap from 280 ms over 140 ms (ui/tokens.ts MENU_ENTER). */
   --menu-enter: 400ms;
   --menu-enter-rule-at: 200ms;
   --menu-enter-rows-at: 240ms;
+  --menu-enter-clip-at: 280ms;
+  --menu-enter-clip: 140ms;
   /* moment.matchupIntro (Prime Time) timings, ms (ui/intro.ts INTRO). */
   --intro-wipe: 300ms;
   --intro-slam-at: 200ms;
@@ -123,10 +138,22 @@
   /* type.screenTitle: 44 px. */
   --menu-title-size: 44px;
   --menu-rule: var(--gold);
-  /* The band: the rows column (times the text scale), 48 px from the brand; the field 32 px under it. */
+  /* The band on the clipboard's sheet: the rows column (times the text scale), 40 px from the brand
+     (ui/clipboard.ts CLIPBOARD.gap). */
   --menu-rows: 400px;
-  --menu-gap: 48px;
-  --menu-field-gap: 32px;
+  --menu-gap: 40px;
+  /* The clipboard's chrome (ui/clipboard.ts CLIPBOARD.chrome), fixed px: the object, not text. The
+     compact set here (revision 2.1); the regular set from 900 px tall and the two phone sets below.
+     --clip-band is the clip band, the board's padding on the clip's side (top upright, left turned). */
+  --clip-stage: 12px;
+  --clip-band: 56px;
+  --clip-board-side: 16px;
+  --clip-board-bottom: 12px;
+  --clip-board-radius: 20px;
+  --clip-sheet-top: 16px;
+  --clip-sheet-side: 24px;
+  --clip-sheet-bottom: 12px;
+  --clip-scale: 0.8;
   /* The safe-area insets (phone layout spec, Decision 1 and PH19): 0 where the browser has none
      (every desktop). index.html's viewport-fit=cover lets the page run under a notch or a home
      indicator, so anything placed at a screen edge adds the matching inset. */
@@ -1506,8 +1533,13 @@ kbd,
 .row.off:active {
   transform: none;
 }
+/* The status line reserves exactly its rendered line: its line height is the 1.4em it holds, so a
+   message arriving (an off row's reason on hover or arrow keys) never grows the screen by the
+   difference (the inherited 1.45 made one line 0.75 to 1.5 px taller than the reserve, enough to
+   toggle a scrollbar on a menu that just fits). */
 .status {
   min-height: 1.4em;
+  line-height: 1.4;
   font-size: calc(15px * var(--text-scale));
   color: var(--chalk-soft);
 }
@@ -2127,7 +2159,7 @@ td.mono {
 }
 /* menu.wordmark: type.hero, display 700 96 px / 0.92, caps, 0.005em, on two
    lines ("CLIPBOARD" over "FOOTBALL"); type.wordmark (56 px / 1.0, 0.01em, may wrap) when the main
-   menu's band rule doesn't pick type.hero (.small, set by the app from menuLayout). */
+   other screens' rule picks it (.small). The main menu's clipboard sets its own 44 px title (below). */
 .wordmark {
   margin: 0;
   font-family: var(--font-display);
@@ -2219,9 +2251,10 @@ td.mono {
   color: var(--chalk);
   overflow-wrap: break-word;
 }
-/* The main menu's band (docs/specs/m2-main-menu-booth.md, Decision 2): the brand left, the rows
-   column right, top aligned, 48 px apart. One column (.band-one, set by the app from menuLayout):
-   brand, then rows, at most 640 px wide. */
+/* The main menu's band (docs/specs/m2-main-menu-booth.md, Decision 2; on the clipboard's sheet,
+   docs/specs/m2-clipboard-menu.md): the brand left, the rows column right, top aligned, --menu-gap
+   (40 px) apart. One column (.band-one): brand, then rows, at most
+   640 px wide. */
 .menu-band {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--menu-rows) * var(--text-scale)));
@@ -2267,21 +2300,12 @@ td.mono {
   margin: 0 0 8px;
   font-weight: 700;
 }
-/* menu.splashArt: the field, as wide as the frame and as tall as the window leaves (the app sizes the
-   canvas), 32 px under the band, centered, with no card, border, fill or shadow around it. */
+/* menu.splashArt: the play on the clipboard's sheet, in the brand column (the app sizes the canvas),
+   with no card, border, fill or shadow around it; the paper shows through. */
 .menu-art-col {
   min-width: 0;
-  margin-top: var(--menu-field-gap);
-  display: flex;
-  justify-content: center;
-  overflow: hidden;
   border: 0;
   box-shadow: none;
-  line-height: 0;
-}
-.menu-art {
-  display: block;
-  flex: none;
 }
 .progress-row {
   display: flex;
@@ -2298,6 +2322,538 @@ td.mono {
 }
 .main-menu .unit-cols {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+/* ---------------------------------------------------------------- the clipboard (main menu) */
+/* docs/specs/m2-clipboard-menu.md, revisions 2 and 2.1; DESIGN.md Main menu, The clipboard: one object on the
+   dark stage, a hardboard board (menu.board) upright like a letter-size board or turned on its side,
+   the paper on it with a second sheet under it (menu.sheet) and a spring clip (menu.clip): flat
+   tones, one hard flat shadow, no gradient, texture, ring, blur or drop shadow. The chrome is fixed
+   px (the object, not text): the compact set in :root, the regular set from 900 px tall
+   (CLIPBOARD.regularFromHeight in ui/clipboard.ts), the phone sets in the phone block below. The
+   board's size comes from app.ts (boardBox: --board-w, --board-h); the fallbacks are the desktop
+   upright board for the first paint, on the layout window (--layout-w, --layout-h: PH38 keeps vw and
+   vh in those two variables only). */
+@media (min-height: 900px) {
+  html:not(.layout-stacked) {
+    --clip-stage: 24px;
+    --clip-band: 72px;
+    --clip-board-side: 20px;
+    --clip-board-bottom: 20px;
+    --clip-board-radius: 20px;
+    --clip-sheet-top: 24px;
+    --clip-sheet-side: 28px;
+    --clip-sheet-bottom: 20px;
+    --clip-scale: 1;
+  }
+}
+/* menu.frame: the board centered both ways with the stage margin around it; no width of its own. */
+.menu-frame.splash {
+  padding: var(--clip-stage);
+  width: auto;
+}
+/* menu.board: flat color.clipBoard, the hardboard brown, the chrome's radius. No ring, border, shadow
+   or texture (3.32 against the stage). Its height is a minimum: content that can't fit makes it taller. */
+.clip-board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--board-w, min(calc(min(1000px, var(--layout-h) - 2 * var(--clip-stage)) * 0.72), var(--layout-w) - 2 * var(--clip-stage)));
+  min-height: var(--board-h, min(1000px, var(--layout-h) - 2 * var(--clip-stage)));
+  background: var(--clip-board);
+  border-radius: var(--clip-board-radius);
+  padding: var(--clip-band) var(--clip-board-side) var(--clip-board-bottom);
+}
+/* Turned: the clip band on the left, the board's side padding on the other three sides. */
+.menu-frame.splash.turned > .clip-board {
+  padding: var(--clip-board-side) var(--clip-board-side) var(--clip-board-side) var(--clip-band);
+}
+/* menu.sheet: the screen's one sheet. Flat color.clipSheet, square corners, no border; the sheet under
+   it (color.clipUnder, 3 px right and 4 px down) is its one box-shadow, zero blur and spread. */
+.clip-sheet {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--clip-sheet);
+  border-radius: 0;
+  border: 0;
+  box-shadow: 3px 4px 0 0 var(--clip-under);
+  padding: var(--clip-sheet-top) var(--clip-sheet-side) var(--clip-sheet-bottom);
+  color: var(--ink);
+}
+/* menu.clip: its 240 by 84 box scaled by the chrome. Upright, centered on the board's width, the
+   paper's top edge at y 64 of the box. Turned, rotated -90 degrees about its top-left corner, so the
+   box's top (the lip) is toward the board's left edge, its y 64 on the paper's left edge, and its
+   width centered on the board's height. Two flat steel tones and a flat shadow, each from its class. */
+.clip {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(var(--clip-band) - 64px * var(--clip-scale));
+  width: calc(240px * var(--clip-scale));
+  height: calc(84px * var(--clip-scale));
+  transform: translateX(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.menu-frame.splash.turned .clip {
+  top: 50%;
+  left: calc(var(--clip-band) - 64px * var(--clip-scale));
+  transform-origin: 0 0;
+  transform: rotate(-90deg) translateX(-50%);
+}
+.clip-plate,
+.clip-lip {
+  fill: var(--clip-steel-dark);
+}
+.clip-rivet,
+.clip-roll {
+  fill: var(--clip-steel);
+}
+.clip-lever {
+  fill: var(--clip-steel);
+  fill-rule: evenodd;
+  stroke: var(--clip-steel);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.clip-jaw {
+  fill: var(--clip-steel);
+  stroke: var(--clip-steel);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.clip-shadow {
+  fill: var(--clip-shadow);
+  stroke: var(--clip-shadow);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+/* The jaw and its shadow turn about the hinge line (y 48 of the box, the roll's center). Open while
+   loading: squashed toward the hinge, the shadow 7 units further down. The same turned. */
+.clip-jaw-part {
+  transform-box: view-box;
+  transform-origin: 120px 48px;
+}
+.clip.open .clip-jaw-part {
+  transform: scaleY(0.6);
+}
+.clip.open .clip-shadow {
+  transform: translateY(7px) scaleY(0.6);
+}
+/* menu.enter: the clip snaps shut at 280 ms over 140 ms ease.slam (fast in, hard stop, no
+   overshoot), on the first show after load only (app.ts drops .open in the same frame). */
+.menu-frame.enter .clip .clip-jaw-part {
+  animation: clip-snap var(--menu-enter-clip) var(--ease-slam) calc(var(--menu-enter-clip-at) - var(--since)) backwards;
+}
+.menu-frame.enter .clip .clip-shadow {
+  animation-name: clip-snap-shadow;
+}
+@keyframes clip-snap {
+  from {
+    transform: scaleY(0.6);
+  }
+}
+@keyframes clip-snap-shadow {
+  from {
+    transform: translateY(7px) scaleY(0.6);
+  }
+}
+/* The sheet's content (DESIGN.md On the sheet). Upright, and turned in one column: one column, the
+   brand at the top, the play in the room between (app.ts fitClipboard measures it, the canvas and the
+   key out of the flow), the rows at the bottom with at least 16 px above them. The band's two parts
+   become the sheet's own items. */
+.menu-frame.splash .clip-sheet > .menu-band {
+  display: contents;
+}
+.menu-frame.splash .clip-sheet > .menu-band > .menu-brand {
+  flex: 1 1 auto;
+}
+.menu-frame.splash.turned.band-one .clip-sheet > .menu-band > * {
+  max-width: var(--menu-narrow-max);
+}
+.menu-frame.splash .clip-sheet > .menu-band > .menu-rows-col {
+  margin-top: auto;
+  padding-top: 16px;
+}
+/* Turned, two columns: the brand and the play left, the rows column right (400 px times the text
+   scale, 40 px apart; phones: --menu-side, 16 px), the rows at the bottom of their column. */
+.menu-frame.splash.turned:not(.band-one) .clip-sheet > .menu-band {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--menu-rows) * var(--text-scale)));
+  column-gap: var(--menu-gap);
+  align-items: stretch;
+}
+.menu-frame.splash.turned:not(.band-one) .clip-sheet > .menu-band > .menu-rows-col {
+  margin-top: 0;
+  padding-top: 0;
+  justify-content: flex-end;
+}
+/* Where things go without the play (revision 2.1, R21-7). Desktop upright: the rows column 24 px under
+   the brand, the paper below the footer blank (html:not(.layout-stacked) is desktop: a sideways phone is
+   stacked too). Turned, two columns: the brand centered in its column. (The upright phone's rule is in
+   the phone block.) */
+html:not(.layout-stacked) .menu-frame.splash:not(.turned).no-art .clip-sheet > .menu-band > .menu-brand {
+  flex: 0 0 auto;
+}
+html:not(.layout-stacked) .menu-frame.splash:not(.turned).no-art .clip-sheet > .menu-band > .menu-rows-col {
+  margin-top: 24px;
+  padding-top: 0;
+}
+.menu-frame.splash.turned:not(.band-one).no-art .clip-sheet > .menu-band > .menu-brand {
+  justify-content: center;
+}
+/* The fit steps (revision 2.1, The ladder), measured by app.ts in order. Step 1: the rows 44 px tall,
+   4 px apart (the call tiles' reach step); Continue's slot gives up the same 4 px. Step 2: the tagline
+   visually hidden (screen readers still read it). Step 3 on desktop: the footer keys' line removed
+   (.fit-footer); on an upright phone the fitted one-line wordmark (.fit-wordmark, app.ts fitWordmark,
+   no CSS of its own). */
+.menu-frame.splash.fit-tagline .tagline {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows {
+  gap: 4px;
+}
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows > .row {
+  min-height: 44px;
+}
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows > .row.bug-slot {
+  min-height: calc(16px + 42px * var(--text-scale));
+}
+/* The 4 px the held slots give up at this step come out of their padding, so a save's note still fits
+   the held room (R21-0: the row's height never follows the save). */
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows > .row.bug-slot,
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows > .row.note-slot {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows:has(> .row.hl.bug-slot) > .row-hl > .hl-arrow,
+.menu-frame.splash.fit-rows44 .menu-rows-col > .rows:has(> .row.hl.note-slot) > .row-hl > .hl-arrow {
+  top: calc(8px + 11.05px * var(--text-scale));
+}
+.menu-frame.splash.fit-footer .menu-rows-col > .panel-foot {
+  display: none;
+}
+/* The footer keys in touch mode hold their line, hidden (R21-0, CL52): the rows don't drop when a finger lands. */
+html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
+  visibility: hidden;
+}
+/* No play: the art column leaves the flow while the ladder measures (app.ts removes it after). */
+/* The main menu's status line holds two lines on desktop in both input modes (DESIGN.md On the sheet),
+   so a reason that wraps at a large text size changes nothing either. Phones: one line (the phone block). */
+.clip-sheet .status {
+  min-height: calc(2 * 1.4em);
+}
+.menu-frame.splash.no-art .menu-art-col {
+  display: none;
+}
+/* menu.wordmark on the main menu: the sheet's printed title, display 700 44 px at every text size and
+   on every form (the one fixed font size, Typography), on one line only where "CLIPBOARD FOOTBALL"
+   fits its column (.one-line, app.ts fitWordmark), else "CLIPBOARD" over "FOOTBALL". On a sideways
+   phone, and an upright one at fit step 3, one line at a fitted size, 28 to 44 px (--wordmark-size,
+   set by fitWordmark on the frame); never a text-scale term. */
+.menu-frame.splash .wordmark,
+.menu-frame.splash .wordmark.small {
+  font-size: var(--wordmark-size, var(--menu-title-size));
+  line-height: 0.92;
+  letter-spacing: 0.005em;
+  overflow-wrap: normal;
+}
+.menu-frame.splash .wordmark .wm-line {
+  display: block;
+  white-space: nowrap;
+}
+.menu-frame.splash .wordmark.one-line {
+  white-space: nowrap;
+}
+.menu-frame.splash .wordmark.one-line .wm-line {
+  display: inline;
+}
+/* On the sheet: facts in color.ink, help in color.clipNote (chalkSoft's job on paper). */
+.clip-sheet .wordmark {
+  color: var(--ink);
+}
+.clip-sheet .tagline,
+.clip-sheet .storage-line,
+.clip-sheet .status,
+.clip-sheet .soft,
+.clip-sheet .chip,
+.clip-sheet .chip-label,
+.clip-sheet .progress-row span {
+  color: var(--clip-note);
+}
+.clip-sheet .menu-lead {
+  color: var(--ink);
+}
+.clip-sheet .progress {
+  background: var(--clip-rule);
+}
+.clip-sheet .progress-fill {
+  background: var(--ink);
+}
+.clip-sheet .chip kbd {
+  background: var(--clip-key);
+  color: var(--clip-note);
+}
+/* The rows in paper form (DESIGN.md On the sheet): every Rows rule but the colors, and a 34 px left
+   gutter for the cursor arrow. Scoped under .clip-sheet, so the dark rows are untouched. The pressed
+   key's gold reaches its keyframes through --row-press-fill. */
+.clip-sheet .row {
+  --row-press-fill: var(--gold);
+  color: var(--ink);
+  padding-left: 34px;
+}
+.clip-sheet .row::before {
+  display: none;
+}
+.clip-sheet .row .note,
+.clip-sheet .row .reason {
+  color: var(--clip-note);
+}
+.clip-sheet .row .key {
+  background: var(--clip-key);
+  color: var(--clip-note);
+}
+.clip-sheet .row.hl {
+  background: var(--clip-highlight);
+}
+.clip-sheet .row.hl .note {
+  color: var(--ink);
+}
+.clip-sheet .row.hl .key {
+  background: var(--ink);
+  color: var(--clip-sheet);
+}
+@media (hover: hover) {
+  .clip-sheet .row:hover {
+    background: var(--clip-highlight);
+  }
+  .clip-sheet .row:hover .note {
+    color: var(--ink);
+  }
+  .clip-sheet .row:hover .key {
+    background: var(--ink);
+    color: var(--clip-sheet);
+  }
+}
+/* menu.cursor: the highlighter and the marker arrow are the one highlight that slides. */
+.clip-sheet .row-hl {
+  background: var(--clip-highlight);
+}
+.clip-sheet .row-hl::before {
+  display: none;
+}
+.clip-sheet .row-hl > .hl-arrow {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 16px;
+  height: 12px;
+  transform: translateY(-50%);
+  color: var(--ink);
+}
+.clip-sheet .rows.travel > .row.hl {
+  background: transparent;
+}
+@media (hover: hover) {
+  .clip-sheet .rows.travel > .row:hover {
+    background: transparent;
+  }
+  .clip-sheet .rows.travel > .row:hover:not(.hl) .key {
+    background: var(--clip-key);
+    color: var(--clip-note);
+  }
+  .clip-sheet .rows.travel > .row:hover:not(.hl) .note {
+    color: var(--clip-note);
+  }
+  .clip-sheet .rows.travel > .row:hover:not(.hl) .note.bug-note {
+    color: var(--ink);
+  }
+  /* A resting pointer on a row that is not the selected one: color.clipKey, nothing else. */
+  .clip-sheet .rows.travel > .row:hover:not(.hl):not(.off) {
+    background: var(--clip-key);
+  }
+}
+.clip-sheet .rows.sliding > .row.hl .key {
+  background: var(--clip-key);
+  color: var(--clip-note);
+}
+/* Pressed: scale(0.98) as in Rows, and the key gold with ink text for dur.fast. */
+.clip-sheet .row:active .key {
+  background: var(--gold);
+  color: var(--ink);
+}
+.clip-sheet .row.pressed .key {
+  animation-name: press-key-paper;
+}
+@keyframes press-key-paper {
+  from {
+    background-color: var(--row-press-fill);
+    color: var(--ink);
+  }
+  to {
+    background-color: var(--row-press-fill);
+    color: var(--ink);
+  }
+}
+/* Off: color.clipNote, the key with no fill; off and selected, a 1 px dashed clipNote outline, no fill, no arrow. */
+.clip-sheet .row.off .label,
+.clip-sheet .row.off .reason,
+.clip-sheet .row.off.hl .note {
+  color: var(--clip-note);
+}
+.clip-sheet .row.off .key,
+.clip-sheet .row.off.hl .key {
+  background: transparent;
+  color: var(--clip-note);
+}
+.clip-sheet .row.off.hl {
+  background: transparent;
+  color: var(--clip-note);
+  outline: 1px dashed var(--clip-note);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .clip-sheet .row.off:hover {
+    background: transparent;
+    outline: 1px dashed var(--clip-note);
+    outline-offset: -2px;
+  }
+  .clip-sheet .row.off:hover .key,
+  .clip-sheet .row.off:hover .note {
+    background: transparent;
+    color: var(--clip-note);
+  }
+}
+.clip-sheet .row:focus-visible:not(.hl) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* Continue's note states facts: color.ink at rest and selected; a swatch's ring is color.clipRing on paper. */
+.clip-sheet .row .note.bug-note {
+  color: var(--ink);
+}
+/* The mini bug's groups sit at the top of their line, so each note line is exactly one type.note line
+   (on the baseline an inline-flex group adds half a pixel) and the note fits Continue's held room. */
+.clip-sheet .row .bug-group {
+  vertical-align: top;
+}
+/* Franchise's note (or its reason) is one line whatever its words, cut with an ellipsis, so the save
+   check settling or the note's full form arriving never changes the row's height (R21-0). */
+.clip-sheet .row.note-hold > .note,
+.clip-sheet .row.note-hold > .reason {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Without a save, Quick play's note is there but invisible (aria-hidden), so the row is as tall as it
+   is with one, wrapped or not (revision 2.1, CL48, CL50). */
+.clip-sheet .row .note.note-ghost {
+  visibility: hidden;
+}
+/* A held slot (Continue's bug-slot, Quick play's note-slot on a phone) keeps its label and note
+   together at the top, as a row with no held room has them, the spare height below; its key lines up
+   with the label's first line (the 24 px chip centered on the 22.1 px line), and so does the arrow. */
+.clip-sheet .row.bug-slot,
+.clip-sheet .row.note-slot {
+  align-items: flex-start;
+  align-content: start;
+}
+.clip-sheet .row.bug-slot > .key,
+.clip-sheet .row.note-slot > .key {
+  align-self: flex-start;
+  margin-top: calc((22.1px - 24px) * var(--text-scale) / 2);
+}
+.clip-sheet .rows:has(> .row.hl.bug-slot) > .row-hl > .hl-arrow,
+.clip-sheet .rows:has(> .row.hl.note-slot) > .row-hl > .hl-arrow {
+  top: calc(10px + 11.05px * var(--text-scale));
+}
+.clip-sheet .swatch,
+.clip-sheet .swatch.dark {
+  box-shadow: inset 0 0 0 1px var(--clip-ring);
+}
+/* Touch mode: no resting highlight on the paper either (the arrow rides in .row-hl, hidden at rest). */
+.input-touch .clip-sheet .row.hl {
+  background: transparent;
+}
+.input-touch .clip-sheet .row.hl .note:not(.bug-note) {
+  color: var(--clip-note);
+}
+.input-touch .clip-sheet .row.off.hl {
+  outline: none;
+}
+/* Under a held finger (CL11; app.ts holdMenuRow sets .holding on the rows while a finger holds a row):
+   the highlighter and its arrow show on that row, jumping there, and hide when the finger lifts or
+   slides off. The main menu's paper rows only; other menus keep no held highlight in touch mode. */
+.input-touch .clip-sheet .rows.holding > .row-hl {
+  visibility: visible;
+  transition: none;
+}
+/* menu.splashArt and menu.diagramKey: the play on the sheet, 16 px under the brand's text, transparent
+   (the paper shows through); the key 8 px under it, one line, held whenever the play shows (empty
+   without a save). The art column is the room between the brand and the rows (flex 1 1 0), measured
+   by app.ts fitClipboard with the canvas and the key out of the flow. The play and its key, as one
+   block, are centered in the column's height (--diagram-y); upright, both centered across it on whole
+   pixels app.ts sets (placeDiagram, placeDiagramKey: --diagram-x, --key-x), so the 1 px rules stay
+   crisp; turned, left aligned. */
+.menu-brand > .menu-art-col {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  margin-top: 16px;
+  border: 0;
+  box-shadow: none;
+}
+.menu-art {
+  display: block;
+  flex: none;
+}
+.menu-art-col > .menu-art {
+  position: absolute;
+  left: var(--diagram-x, 0px);
+  top: var(--diagram-y, 0px);
+}
+.menu-art-col > .diagram-key {
+  position: absolute;
+  left: var(--key-x, 0px);
+  top: calc(var(--diagram-y, 0px) + var(--diagram-h, 0px) + 8px);
+  margin: 0;
+  /* One type.small line at the text scale, at least 14 px (the glyphs), empty or filled (CL49). */
+  height: max(14px, calc(13px * 1.3 * var(--text-scale)));
+}
+.menu-frame.splash.turned .menu-art-col > .menu-art,
+.menu-frame.splash.turned .menu-art-col > .diagram-key {
+  left: 0;
+}
+.diagram-key {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 0;
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.3;
+  color: var(--clip-note);
+  white-space: nowrap;
+}
+.diagram-key .key-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.diagram-key .side-glyph {
+  display: inline-flex;
+  flex: none;
 }
 
 /* ---------------------------------------------------------------- calling screen pass (docs/specs/m2-calling-screen-pass.md) */
@@ -3157,6 +3713,10 @@ hr.hairline {
 .draft-skills {
   margin: 8px 0 0;
   min-height: 1.4em;
+}
+/* The draft's status line out of the room (not .status) reserves its one line exactly, as .status does. */
+.draft-status {
+  line-height: 1.4;
 }
 /* A3 tab strip: type.small 600 chalk, 28 px, radius.sm, 4 px apart; the selected tab has the select fill and 700. */
 /* A3: one line, never wraps; where it would, the gap between tabs goes to 0 (.tight, set by the app). */
@@ -5101,56 +5661,68 @@ html.layout-short .menu-frame > .sheet.pregame-sheet > .rows {
   margin-top: 0;
 }
 
-/* The main menu, upright: the brand, the field in game framing (full bleed, the room between the
-   brand and the rows; app.ts fitPhoneMenu shows it only at 30 yards or more), the rows at the bottom.
-   The band's two parts become the frame's own items so the field can sit between them. Written for
-   both phone modes; the sideways form below puts the band back. */
-html.layout-stacked .menu-frame.splash > .menu-band {
-  display: contents;
-}
-html.layout-stacked .menu-frame.splash > .menu-band > .menu-brand {
-  order: 1;
-}
-html.layout-stacked .menu-frame.splash > .menu-art-col {
-  order: 2;
-  flex: 1 1 0;
+/* The main menu on a phone (docs/specs/m2-clipboard-menu.md revision 2; DESIGN.md Main menu, Phones):
+   the board is never full bleed. Upright, the phone chrome: an 8 px stage margin plus each safe-area
+   inset, 16 px corners. Sideways, the turned board with the phone-turned chrome. The chrome variables
+   are set here, on the frame, so the insets are the page's own (under the floors the app sets --safe-*
+   on body). The board's size comes from app.ts (boardBox, with the same insets). */
+html.layout-stacked .menu-frame.splash {
+  --clip-stage: 8px;
+  --clip-band: 56px;
+  --clip-board-side: 12px;
+  --clip-board-bottom: 14px;
+  --clip-board-radius: 16px;
+  --clip-sheet-top: 16px;
+  --clip-sheet-side: 12px;
+  --clip-sheet-bottom: 14px;
+  --clip-scale: 0.7;
+  width: auto;
   min-height: 0;
-  position: relative;
-  margin: 24px calc(-16px - var(--safe-right)) 0 calc(-16px - var(--safe-left));
+  margin: auto;
+  align-self: auto;
+  padding: calc(var(--clip-stage) + var(--safe-top)) calc(var(--clip-stage) + var(--safe-right)) calc(var(--clip-stage) + max(0px, var(--safe-bottom) - (var(--clip-stage) + var(--clip-board-bottom) + var(--clip-sheet-bottom)))) calc(var(--clip-stage) + var(--safe-left));
 }
-html.layout-stacked .menu-frame.splash > .menu-art-col > .menu-art {
-  position: absolute;
-  left: 0;
-  top: 0;
+html.layout-short .menu-frame.splash {
+  --clip-stage: 6px;
+  --clip-band: 48px;
+  --clip-board-side: 8px;
+  --clip-board-bottom: 8px;
+  --clip-board-radius: 16px;
+  --clip-sheet-top: 8px;
+  --clip-sheet-side: 14px;
+  --clip-sheet-bottom: 8px;
+  --clip-scale: 0.6;
+  padding-bottom: calc(var(--clip-stage) + max(0px, var(--safe-bottom) - (var(--clip-stage) + var(--clip-board-side) + var(--clip-sheet-bottom))));
 }
-html.layout-stacked .menu-frame.splash > .menu-band > .menu-rows-col {
-  order: 3;
-  margin-top: auto;
-  padding-top: 24px;
+/* Sideways, two columns: the rows column in the side column's width (--menu-side), 16 px from the brand. */
+html.layout-short .menu-frame.splash.turned:not(.band-one) .clip-sheet > .menu-band {
+  grid-template-columns: minmax(0, 1fr) var(--menu-side, 320px);
+  column-gap: 16px;
 }
-/* The wordmark on a phone: display 700 44 px (type.screenTitle's size) with type.hero's break,
-   "CLIPBOARD" over "FOOTBALL", on one line only where it fits the frame (.one-line, app.ts
-   fitPhoneMenu). PH29 and R17: a fixed 44 px at every text size, the one fixed font size off the
-   field. It is the game's name set as a logotype, live text a screen reader reads at any size; at
-   88 px "CLIPBOARD" alone is wider than a 320 px phone's frame, and a word can't break. Pinch zoom
-   still enlarges it. */
-html.layout-stacked .menu-frame.splash .wordmark,
-html.layout-stacked .menu-frame.splash .wordmark.small {
-  font-size: var(--menu-title-size);
-  line-height: 0.92;
-  letter-spacing: 0.005em;
-  overflow-wrap: normal;
+/* Under the 44 px rows step, Continue's slot with its note under the label gives up the same 4 px, and
+   so does Quick play's one-line slot. */
+html.layout-stacked .menu-frame.splash.fit-rows44 .menu-rows-col > .rows.notes-under > .row.bug-slot {
+  min-height: calc(16px + 22.1px * var(--text-scale) + 42px * var(--text-scale));
 }
-html.layout-stacked .menu-frame.splash .wordmark .wm-line {
-  display: block;
+html.layout-stacked .menu-frame.splash.fit-rows44 .menu-rows-col > .rows.notes-under > .row.note-slot {
+  min-height: calc(16px + 22.1px * var(--text-scale) + 21px * var(--text-scale));
+}
+/* The status line on a phone holds one line in both input modes (revision 2.1, R21-3): a longer status
+   shows its first line with an ellipsis and never grows; the role=status element keeps the whole text.
+   Upright and sideways alike (html.layout-stacked is on for both). */
+html.layout-stacked .clip-sheet .status {
+  height: 1.4em;
+  min-height: 1.4em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-html.layout-stacked .menu-frame.splash .wordmark.one-line {
-  white-space: nowrap;
+/* Without the play on a phone (R21-7): the rows stay at the bottom, under the thumb, and the brand is
+   centered in the room above them (upright, and in the turned sheet's left column). */
+html.layout-stacked .menu-frame.splash.no-art .clip-sheet > .menu-band > .menu-brand {
+  justify-content: center;
 }
-html.layout-stacked .menu-frame.splash .wordmark.one-line .wm-line {
-  display: inline;
-}
+
 /* Screen titles on a phone (R19; type.screenTitle): 44 px times min(text scale, 1.5), so 66 px at
    150% and up. A one-word title can't wrap, and at 88 px "HALFTIME", "CONTROLS" and "SETTINGS" are
    wider than a 320 px sheet or a sideways column; 66 px fits the narrowest. Menu mode and game sheets alike. */
@@ -5158,35 +5730,6 @@ html.layout-stacked .panel h1,
 html.layout-stacked .menu-title {
   font-size: calc(44px * min(var(--text-scale), 1.5));
 }
-/* Sideways: brand left, the rows right in the side column's width (--menu-side), at the bottom of
-   their column; one column (brand, then rows) at 150% text and up, as on desktop; the turned field
-   under the band by its width rule, as built. */
-html.layout-short .menu-frame.splash > .menu-band {
-  display: grid;
-  flex: 1 0 auto;
-}
-html.layout-short .menu-frame.splash:not(.band-one) > .menu-band {
-  grid-template-columns: minmax(0, 1fr) var(--menu-side, 320px);
-  column-gap: 16px;
-  align-items: stretch;
-}
-html.layout-short .menu-frame.splash.band-one > .menu-band {
-  max-width: none;
-}
-html.layout-short .menu-frame.splash > .menu-band > .menu-rows-col {
-  margin-top: 0;
-  padding-top: 0;
-  justify-content: flex-end;
-}
-html.layout-short .menu-frame.splash > .menu-art-col {
-  flex: none;
-  position: static;
-  margin: var(--menu-field-gap) 0 0;
-}
-html.layout-short .menu-frame.splash > .menu-art-col > .menu-art {
-  position: static;
-}
-
 /* Controls on a phone: the touch and key tables' first column wraps at its spaces (R20 c's longer
    lines), so neither table is wider than its column (PH30); app.ts fitPhoneTables adds .lines when
    one still is. */
@@ -5228,9 +5771,20 @@ html.layout-stacked .rows.notes-under > .row > .note,
 html.layout-stacked .rows.notes-under > .row > .reason {
   grid-column: 2;
 }
-/* Continue's slot holds its label and the note's two lines, so the field doesn't move when it lands. */
+/* Continue's slot holds its label and the note's two lines, so the field doesn't move when it lands;
+   on the main menu Quick play's holds its label and one note line, with a save or without (R21-0). */
 html.layout-stacked .rows.notes-under > .row.bug-slot {
-  min-height: calc(20px + 22px * var(--text-scale) + 42px * var(--text-scale));
+  min-height: calc(20px + 22.1px * var(--text-scale) + 42px * var(--text-scale));
+}
+html.layout-stacked .rows.notes-under > .row.note-slot {
+  min-height: calc(20px + 22.1px * var(--text-scale) + 21px * var(--text-scale));
+}
+/* The held slots on a phone: the label and note at the top, the key on the label's line (not across
+   both), the spare height below (revision 2.1, lead's ruling). */
+html.layout-stacked .rows.notes-under > .row.bug-slot,
+html.layout-stacked .rows.notes-under > .row.note-slot {
+  align-items: start;
+  align-content: start;
 }
 
 /* The face-off on a phone (DESIGN.md Pregame, "On a phone"; Halftime and end of game): the band 140
