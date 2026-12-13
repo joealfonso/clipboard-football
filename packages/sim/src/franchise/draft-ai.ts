@@ -1,6 +1,6 @@
 // The draft AI (M4 milestone B, designed, data/franchise/draft-ai.json). Among the legal players
 // it takes the highest score, ties by player id. With v = position value x the style's value:
-// v x overall (or, at a position with a value curve, the style's value x the curve at his overall), plus the style's need x the slot's need bonus, plus v x the team's misreading of the
+// v x overall (or, at a position with a value curve, the style's value x the curve at his overall), plus the style's need x the slot's need bonus (the style's own slotNeed list where it has one), plus v x the team's misreading of the
 // player. Each AI team has a profile (a style and an evaluation error) fixed for the draft, derived
 // from the franchise seed and never stored. Its input is DraftAiInput, a narrowing of the draft view,
 // and its own profile, so it reads nothing a human cannot see on the board (B7). A misreading is of
@@ -38,7 +38,8 @@ export function draftProfile(config: DraftAiConfig, seed: number, team: number):
     at -= x.weight;
     if (at < 0) break;
   }
-  const { errorSdMin, errorSdMax } = config.evaluation;
+  // The drawn style's own range when it has one: the same two draws, from the same stream, in the same order.
+  const { errorSdMin, errorSdMax } = config.styles[style]?.evaluation ?? config.evaluation;
   return { seed, team, style, errorSd: errorSdMin + (errorSdMax - errorSdMin) * rng.nextFloat() };
 }
 
@@ -93,9 +94,11 @@ function scoreBoard(input: DraftAiInput, config: DraftAiConfig, profile: DraftPr
   const rules = input.onClock.positions;
   const bonus = {} as Record<Position, number>;
   const worth = {} as Record<Position, number>;
+  // The style's own list at a position it lists, the global list elsewhere.
+  const slotNeed: DraftAiConfig["slotNeed"] = style?.slotNeed === undefined ? config.slotNeed : { ...config.slotNeed, ...style.slotNeed };
   const tilt = {} as Record<Position, number>;
   for (const p of Object.keys(rules) as Position[]) {
-    bonus[p] = (style?.need ?? 1) * needBonus({ position: p, count: rules[p].count }, config.slotNeed);
+    bonus[p] = (style?.need ?? 1) * needBonus({ position: p, count: rules[p].count }, slotNeed);
     tilt[p] = style?.value?.[p] ?? 1;
     worth[p] = config.positionValue[p] * tilt[p];
   }

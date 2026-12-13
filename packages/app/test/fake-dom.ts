@@ -87,7 +87,15 @@ export class FakeEl {
     if (this.parentElement !== null) this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
     this.parentElement = null;
   }
-  get isConnected(): boolean {
+  replaceWith(...nodes: FakeNode[]): void {
+    const parent = this.parentElement;
+    if (parent === null) return;
+    const at = parent.children.indexOf(this);
+    for (const n of nodes) if (n instanceof FakeEl) n.parentElement = parent;
+    parent.children.splice(at, 1, ...nodes);
+    this.parentElement = null;
+  }
+    get isConnected(): boolean {
     return this.parentElement !== null;
   }
   contains(n: unknown): boolean {
@@ -133,6 +141,13 @@ export class FakeEl {
     let set: FakeEl[] = [this];
     for (const p of parts) set = [...new Set(set.flatMap((e) => e.all().filter((d) => matches(d, p))))];
     return set;
+  }
+  /** The nearest of this element and its ancestors matching one compound (as querySelectorAll's parts). */
+  closest(sel: string): FakeEl | null {
+    const hit = (e: FakeEl): boolean => e.parentElement !== null && e.parentElement.querySelectorAll(sel).includes(e);
+    if (hit(this)) return this;
+    for (let e = this.parentElement; e !== null; e = e.parentElement) if (hit(e)) return e;
+    return null;
   }
   querySelector(sel: string): FakeEl | null {
     return this.querySelectorAll(sel)[0] ?? null;

@@ -102,6 +102,10 @@ export interface DraftStyle {
   readonly value?: Readonly<Partial<Record<Position, number>>> | undefined;
   /** Multiplies the need bonus, 1 when absent. */
   readonly need?: number | undefined;
+  /** Its teams' evaluation error SD range, in place of the global one when present. */
+  readonly evaluation?: { readonly errorSdMin: number; readonly errorSdMax: number } | undefined;
+  /** Its own need bonus list at a listed position (same rules as the global list), the global list elsewhere. */
+  readonly slotNeed?: Readonly<Partial<Record<Position, readonly number[]>>> | undefined;
 }
 
 /** data/franchise/draft-ai.json (designed). */

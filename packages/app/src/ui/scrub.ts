@@ -112,3 +112,49 @@ export function replaySpeed(speed: "1x" | "2x" | "skip"): number {
 export function scrubValueText(tl: Pick<Timeline, "setAt" | "total">, markers: readonly ScrubMarker[], t: number): string {
   return `${readoutAt(markers, t)}, ${Math.round(trackShare(tl, t) * 100)}% through the play`;
 }
+
+// ---------------------------------------------------------------- phone replay mode
+
+/**
+ * Replay mode on phones (docs/specs/m2-phone-layout.md, Layout, Replay mode; DESIGN.md Layout,
+ * Phones): the track's ends 32 px in from the screen edges, a 44 px touch area, five 44 px buttons
+ * 12 px apart with 16 px glyphs, a release within 8 px of a tick settling on its marker, and the step
+ * buttons repeating every 100 ms after a 400 ms hold (designed).
+ */
+export const REPLAY_MODE = {
+  edge: 32,
+  touch: 44,
+  button: 44,
+  buttonGap: 12,
+  glyph: 16,
+  settlePx: 8,
+  repeatDelayMs: 400,
+  repeatMs: 100,
+  /** The panel's fixed parts, for when it can't be measured: 8 px, the readout line, the track, 8 px, the buttons, 8 px (plus the bottom inset). */
+  estimate: { padTop: 8, readout: 21, gap: 8, padBottom: 8 },
+} as const;
+
+/** The scrub panel's height without a measurement (the readout at one line of type.note at `textScale`). */
+export function replayPanelEstimate(textScale: number, bottomInset: number): number {
+  const e = REPLAY_MODE.estimate;
+  return e.padTop + Math.ceil(e.readout * textScale) + REPLAY_MODE.touch + e.gap + REPLAY_MODE.button + e.padBottom + bottomInset;
+}
+
+/**
+ * Where a release leaves the playhead (phone only: a fingertip can't hit a 2 px tick): on the marker
+ * whose tick is nearest the playhead when that tick is within 8 px of it on a track `width` px long,
+ * else where it was let go.
+ */
+export function settleT(tl: Pick<Timeline, "setAt" | "total">, markers: readonly ScrubMarker[], t: number, width: number): number {
+  const x = trackShare(tl, t) * width;
+  let best: number | null = null;
+  let bestD = Number.POSITIVE_INFINITY;
+  for (const m of markers) {
+    const d = Math.abs(trackShare(tl, m.t) * width - x);
+    if (d <= REPLAY_MODE.settlePx && d < bestD) {
+      best = m.t;
+      bestD = d;
+    }
+  }
+  return best ?? clampT(tl, t);
+}

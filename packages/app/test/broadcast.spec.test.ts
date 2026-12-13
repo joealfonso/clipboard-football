@@ -72,7 +72,9 @@ function parseCss(text: string): Rule[] {
   return out;
 }
 const rules = parseCss(css);
-const topRules = rules.filter((r) => r.at.length === 0);
+// Rules under `@media (hover: hover)` count as top level: the phone layout spec (Decision 6, PH14)
+// moved every :hover rule there, in place, and they must keep meeting the same checks.
+const topRules = rules.filter((r) => r.at.length === 0 || (r.at.length === 1 && r.at[0] === "@media (hover: hover)"));
 const rootVars: Record<string, string> = Object.fromEntries(topRules.filter((r) => r.selectors.includes(":root")).flatMap((r) => Object.entries(r.decls).filter(([k]) => k.startsWith("--"))));
 
 /** A value with :root custom properties substituted (not --text-scale). */
