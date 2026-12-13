@@ -512,7 +512,7 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
   if ("turnover" in play0 && play0.turnover === "interception" && (ctx as DrawCtx).pickFrom === undefined) {
     // F4: the interceptor's place at the throw, from a first drawing with no ratings, so nobody's rating moves the
     // pick, the ball or anyone else (PR-C3); the play is drawn from it.
-    const sink: { from?: PickFrom } = {};
+    const sink: { from?: PickFrom; flight?: PickFlight } = {};
     const { ratings: _ratings, ...unrated } = ctx;
     void _ratings;
     const pre = drawCore(input, templates, { ...unrated, pickSink: sink } satisfies DrawCtx, [], undefined, { ext: 0 });
@@ -520,7 +520,7 @@ function timelineOnce(input: TimelineInput, templates: Templates, ctx: TimelineC
       const tl0 = pre !== null && !Array.isArray(pre) && "marks" in pre ? (pre as Timeline) : null;
       const thrown = tl0?.paths.find((f) => f.kind === "ball")?.start;
       const line = tl0 === null || thrown === undefined ? [] : tl0.marks.filter((m) => m.position === "OL" || m.position === "DL").map((m) => cursorAt(m.keys)(thrown));
-      return drawPlay(input, templates, { ...ctx, pickFrom: { ...sink.from, line } } satisfies DrawCtx);
+      return drawPlay(input, templates, { ...ctx, pickFrom: { ...sink.from, line, ...(sink.flight === undefined ? {} : { flight: sink.flight }) } } satisfies DrawCtx);
     }
   }
   const first = drawPlay(input, templates, ctx);
@@ -551,13 +551,22 @@ interface DrawCtx extends TimelineCtx {
    */
   readonly pickFrom?: PickFrom;
   /** The first drawing writes the interceptor's place at the throw here. */
-  readonly pickSink?: { from?: PickFrom };
+  readonly pickSink?: { from?: PickFrom; flight?: PickFlight };
 }
 interface PickFrom {
   readonly p: Pt;
   readonly v: Pt;
   /** Every OL and DL at the throw on the same first drawing (no ratings), for the pick's line of flight. */
   readonly line?: readonly Pt[];
+  /**
+   * The throw on that first drawing (no ratings): where the ball leaves and its flight time to a point. The throw's time
+   * and place follow the target's and the QB's ratings, so the pick's place is read from these (PR-C3).
+   */
+  readonly flight?: PickFlight;
+}
+interface PickFlight {
+  readonly from: Pt;
+  readonly fly: (to: Pt) => number;
 }
 /** The drawings whose catch S6's chooser moved off the base (the fall-back checks only those). */
 const MOVED = new WeakSet<Timeline>();
@@ -1723,7 +1732,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const throwT = throwFor(parts.target, { x: px0, y: cy });
         const rel = release(throwT);
         const from = rel.from;
-        const fly0 = rel.fly({ x: px0, y: cy });
+        // The throw as the drawing with no ratings has it (PR-C3): the pick's place is read from it, never from
+        // this drawing's throw, which the target's and the QB's ratings move.
+        if (ctx.pickSink !== undefined && ctx.pickSink.flight === undefined) ctx.pickSink.flight = { from, fly: rel.fly };
+        const plainThrow: PickFlight = ctx.pickFrom?.flight ?? { from, fly: rel.fly };
+        const fly0 = plainThrow.fly({ x: px0, y: cy });
         // His time to the pick at his top: from where he is at the throw and how he moves then (pickFrom, read off a
         // first drawing), his speed-up shorter as he already moves toward it; else from his set spot, from rest.
         // Rating-free throughout (PR-C3): his position's top and speed-up with his own spread, and his place on the
@@ -1760,11 +1773,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
           const { pickLineYards, pickLineMs } = M.pursuit;
           const clearOf = (x: number): number => {
             const q = { x, y: cy };
-            const L = dist(from, q);
+            const f0 = plainThrow.from;
+            const L = dist(f0, q);
             if (L < 1e-9) return Infinity;
-            const reach = Math.min(L, (L * pickLineMs) / Math.max(1, rel.fly(q)));
-            const e = { x: from.x + ((q.x - from.x) / L) * reach, y: from.y + ((q.y - from.y) / L) * reach };
-            return ln.reduce((m, p) => Math.min(m, segDist(p, from, e)), Infinity);
+            const reach = Math.min(L, (L * pickLineMs) / Math.max(1, plainThrow.fly(q)));
+            const e = { x: f0.x + ((q.x - f0.x) / L) * reach, y: f0.y + ((q.y - f0.y) / L) * reach };
+            return ln.reduce((m, p) => Math.min(m, segDist(p, f0, e)), Infinity);
           };
           if (ln.length > 0 && clearOf(cx) < pickLineYards) {
             let best = cx;
