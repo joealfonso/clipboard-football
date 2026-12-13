@@ -3,21 +3,21 @@
   "franchises": [
     {
       "seed": 1,
-      "drafted": "3befd49ee6e83e2ab9081b418bece48cd9b9022d82e6453f681c49cc144035c9",
-      "regularSeason": "0b1b899594f2345e26b1eb3074b69fe384222063f3d909e112fa5dcd640ed949",
-      "final": "45b5f48dc676ec9ea6bf3ceec8fc0634e2f8d8f09240d4d5be49095464a5f662"
+      "drafted": "3f10806d2fa1fd2f762ccbcee0bc4d46a20a498dfc52ba22d0966aab27b66270",
+      "regularSeason": "afc86a26518c5d9c1b1c782500e74468e8bd9f72e6f6e9706a25fb4f056fb5e2",
+      "final": "00c53aa71046dd456a6f198c3be24b53d104c9b6b1fdc72ee3f60b80e2bc706b"
     },
     {
       "seed": 2,
-      "drafted": "3eda132c7c3c5d4567767526c25b64798f8e06a4f7d6d9f29c92ccfea1f43efc",
-      "regularSeason": "5c3ab539a17d3b273ab5b6bc4c635b80164d97dc906452d020554912d07b7ebb",
-      "final": "a7514ffd1a29a3047befe9a4cab42b23c4fd28e7cf9c7aa086f68e2dee8f1a5e"
+      "drafted": "58a18e2a83ff939b1932529710196d4b438d7507dd71ea2ec828b2c1a282327b",
+      "regularSeason": "66fd34256b974fccaea6d8aa9ee7f1f353dc76e9d48e77c94a92120ba2d3a6ac",
+      "final": "2265d12e37f7485051d349a3602b28ce9b9ed9dfda6091290d0425a738dd105a"
     },
     {
       "seed": 3,
-      "drafted": "16682dc21367b622858a9645f5422f23a2175e4909e168eb6f2ffee704d80962",
-      "regularSeason": "9a5dad628f0d23de10f56644227d2ff4fd7a681d5cac2c55af08791fe7e99cc3",
-      "final": "7586b3632fe83423798c66aaa76c5218bbb1124e4ad9cdafaa7c0c47dd4e9647"
+      "drafted": "4570cf9d1d2be57f3fe4be6277bbf4c4dfebe0eea05a81819784d419a19ce2bd",
+      "regularSeason": "d84a3657c4547b9d0ffe034ffd3e655299c749afc8e1a6611da1da89b0685369",
+      "final": "b917a02100592b1fe2d7406b26af10df7f0df56ccfee7169f7c0725f16b0c276"
     }
   ]
 }

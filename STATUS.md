@@ -6,9 +6,9 @@ Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECIS
 
 ## Branches
 
-The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2026-12-12 `m2/playable` is ahead of `m1/full-game`: it has PRs 6, 9, 10, 12, 13, 14, 15 and 17, which `m1/full-game` does not.
+The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026-12-13 `m2/playable` was merged into `m1/full-game` again, bringing PRs 6, 9, 10, 12, 13, 14, 15, 16 and 17.
 
-`m2/playable` also carries a second STATUS.md, dated 2026-12-09, that came in with phone layout chunk 5 (PR 14). This file, on `m1/full-game`, is the current one. Merging `m2/playable` into `m1/full-game` will conflict on STATUS.md.
+`m2/playable` carried an older STATUS.md (2026-12-09) from phone layout chunk 5. That merge kept this file and moved the older one's phone items into Next and Open questions below. `m2/playable` still has the older copy until `m1/full-game` is merged back into it.
 
 ## Done
 
@@ -25,13 +25,13 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2
   - [PR 9](https://github.com/joealfonso/clipboard-football/pull/9): M4 AI draft tuning.
   - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout, chunks 1 to 5.
   - [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec and its two research notes (docs only).
+  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16) (2026-12-13): the result tag and replay row spec, docs/specs/m2-result-label-and-replay.md. Its build had already landed with PR 14, so only the spec was left.
   - [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale (chunk 8, screens under the size floors play scaled). Retargeted from `m2/fix-http-digest` to `m2/playable` after PR 12 merged.
 - How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
 - CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
 
 ## In progress
 
-- [PR 16](https://github.com/joealfonso/clipboard-football/pull/16): result tag and replay row. On hold at Joseph's word (2026-12-12). Kept up to date with `m2/playable`; since PR 14 merged, it adds only its spec, docs/specs/m2-result-label-and-replay.md.
 - [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
@@ -40,15 +40,19 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2
 
 ## Next
 
-- Decide on PR 16, then PRs 23 and 24.
-- Merge `m2/playable` into `m1/full-game`, settling the two STATUS.md files.
+- Decide on PRs 23 and 24.
+- Phone layout, carried from the older STATUS.md (2026-12-09):
+  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
+  - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
+  - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
+  - The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
 - Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
 
 ## Open questions for Joseph
 
-- PR 16: merge, or keep holding? Since PR 14 merged it is only a spec.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
 - Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
 
@@ -58,6 +62,8 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2
   - a few round-1 picks no GM would make;
   - the soak digests are unverified on arm64.
 - DESIGN.md: the order of the scrub bar and the matchup strip.
+- Phone playtest items (from the older STATUS.md): on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
+- The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.
 - Older items still marked open in docs/DECISIONS.md:
   - deep drop depth (1700 or 1800 ms);
   - the plausible tackler's open questions.
