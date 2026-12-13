@@ -57,10 +57,12 @@ export function separationCap(raw: Record<string, unknown> = motionRaw): { reado
  * PR-C3 after ruling 5: what changed on mark `m` between two builds of the same play, when only defender D's
  * rating differed. Keys up to the read must be identical for every mark. After the read an offensive mark must
  * still be identical, and so must a defender not in open-field pursuit (react.pursueAt null in both builds);
- * a defender in pursuit may differ by at most the separation cap at each key time. Returns a reason or null.
+ * a defender in pursuit may differ by at most the separation cap at each key time. Ruling 6 (docs/DECISIONS.md,
+ * 2026-12-12): on a turnover (`turned`) the offense's marks chase the new carrier and may differ the same way,
+ * after the read only. Returns a reason or null.
  */
-export function movedByOther(base: Timeline, m: TLMark, n: TLMark, cap: number, until = Infinity): string | null {
-  const inPursuit = m.side === "X" && reactIf(m)?.pursueAt != null && reactIf(n)?.pursueAt != null;
+export function movedByOther(base: Timeline, m: TLMark, n: TLMark, cap: number, until = Infinity, turned = false): string | null {
+  const inPursuit = (m.side === "X" && reactIf(m)?.pursueAt != null && reactIf(n)?.pursueAt != null) || (turned && m.side === "O");
   const a = m.keys.filter((k) => k.t <= until);
   const b = n.keys.filter((k) => k.t <= until);
   const times = [...new Set([...a, ...b].map((k) => k.t))].sort((x, y) => x - y);
@@ -1489,6 +1491,13 @@ export function peakInputs(seed: number): string {
 /** The bar: 1.5 x his own top, or 1.10 x the same mark's peak before the build, whichever is higher. Test constants. */
 const PEAK = { share: 1.5, ofBefore: 1.1 };
 const peaksBefore = JSON.parse(readFileSync(join(import.meta.dirname, "pr-peaks.json"), "utf8")) as { readonly inputs: Readonly<Record<string, string>>; readonly peaks: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, number>>>>>> };
+/**
+ * The one accepted exception (Joseph's ruling 8, docs/DECISIONS.md "Three more rulings", 2026-12-12): on seed 2 play 61
+ * (index 60) a short lateral pick passes 1.15 yd from OOL1 187 ms after the throw. Clearing would take about 6.4 yd/s
+ * against his 5.25 top, and R-C9 forbids starting before the throw. This one mark on this one play is accepted; every
+ * other mark (seed 2 play 6 OOL2 included) still has to pass.
+ */
+export const PEAK_ACCEPTED: ReadonlySet<string> = new Set(["2:60:OOL1"]);
 /** The marks over the bar on `seeds`, worst first, by group, with the number of marks read, and the seeds whose games are not the ones captured. */
 export function peakCheck(seeds: readonly number[]): { readonly read: number; readonly over: Readonly<Record<Peak["group"], string[]>>; readonly otherGames: string[] } {
   const over: Record<Peak["group"], { share: number; line: string }[]> = { offense: [], defense: [], tackler: [] };
@@ -1501,6 +1510,7 @@ export function peakCheck(seeds: readonly number[]): { readonly read: number; re
       const [s, i, m] = p.key.split(":") as [string, string, string];
       const before = peaksBefore.peaks[s]?.[i]?.[m];
       if (p.share <= Math.max(PEAK.share, PEAK.ofBefore * (before ?? 0)) + 1e-9) continue;
+      if (PEAK_ACCEPTED.has(p.key)) continue;
       over[p.group].push({ share: p.share, line: `seed ${s} play ${Number(i) + 1} (index ${i}) ${p.kind} ${p.call} ${m}: ${p.share.toFixed(2)} x his top (${p.yps.toFixed(1)} yd/s) ${p.t.toFixed(0)} ms after the snap, before the build ${before === undefined ? "under 1.37" : before.toFixed(2)} x` });
     }
   }

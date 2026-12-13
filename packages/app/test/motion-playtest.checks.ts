@@ -8,7 +8,7 @@
 //
 // The bars are the spec's own, held as constants here so the data can't loosen its own test.
 
-import type { PlayEvent } from "../src/engine/types";
+import { readDetail, type PlayEvent } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { build, dist, motion, motionRaw, type Ratings } from "./player-reactions.checks";
 import { playGame } from "./support";
@@ -130,6 +130,8 @@ export interface Metrics {
   readonly allPileUpPlays: number;
   readonly allStacked1s: number;
   readonly allStacked2s: number;
+  /** Stacked pairs (>= 1 s) of a strip-sack's sacker with the QB he hit: a tackle, reported, not counted (lead's calls after review, 2026-12-12). */
+  readonly stripSackReported: string[];
   /** Carriers dead straight 25 yd or more in F2's scope: in bounds, in the open field after his designed path, not a kick return. */
   readonly carrierStraight25: string[];
   readonly carrierStraight20: number;
@@ -155,9 +157,32 @@ export const engagedAt = (m: TLMark, t: number): boolean => m.nat?.engaged !== u
  */
 export const freeDefense = (m: TLMark, turnover: boolean, t: number): boolean => !engagedAt(m, t) && (m.side === "X" || turnover);
 
+/** The sacker and the passer of a strip-sack (a fumble turnover with a sacker and a passer named by the engine), else null. */
+export function stripSackOf(ev: PlayEvent): { sacker: string; passer: string } | null {
+  const pl = ev.play as { turnover?: string };
+  if (pl.turnover !== "fumble") return null;
+  const parts = readDetail(ev.play).participants as { sacker?: string; passer?: string } | undefined;
+  return parts?.sacker !== undefined && parts.passer !== undefined ? { sacker: parts.sacker, passer: parts.passer } : null;
+}
+
+/** react.easedAt by player id (TM6b.4's eased pursuers; the test hook ctx.reportEased, as motion.test's easedOf reads it), on the same draw as auditBuild. */
+export function easedAtOf(seed: number, idx: number): Map<string, number> {
+  const g = auditGame(seed);
+  const ev = g.events[idx];
+  if (ev === undefined) throw new Error(`seed ${seed} has no play ${idx}`);
+  const human = ev.before.possession === g.human ? "offense" : "defense";
+  const tl = build(ev, g.ratings, motion, { reportEased: true }, human);
+  const out = new Map<string, number>();
+  for (const m of tl.marks) {
+    const e = m.nat?.react?.easedAt;
+    if (e !== undefined) out.set(m.playerId, e);
+  }
+  return out;
+}
+
 /** The audit's headline numbers over the given plays. */
 export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEvent; tl: Timeline }>): Metrics {
-  const out = { plays: 0, pileUpPlays: [] as string[], stacked1s: 0, stacked2s: 0, allPileUpPlays: 0, allStacked1s: 0, allStacked2s: 0, carrierStraight25: [] as string[], carrierStraight20: 0, carrierStraightOutside: { outOfBounds: 0, kickReturn: 0, beforeHold: 0 }, otherStraight25: 0, interceptorOver135: [] as string[], interceptorFreeze: [] as string[], kneelSpikeOlSpeed: [] as string[], catchJumps: [] as string[], jumps: 0, speedOver2: 0 };
+  const out = { plays: 0, pileUpPlays: [] as string[], stacked1s: 0, stacked2s: 0, allPileUpPlays: 0, allStacked1s: 0, allStacked2s: 0, stripSackReported: [] as string[], carrierStraight25: [] as string[], carrierStraight20: 0, carrierStraightOutside: { outOfBounds: 0, kickReturn: 0, beforeHold: 0 }, otherStraight25: 0, interceptorOver135: [] as string[], interceptorFreeze: [] as string[], kneelSpikeOlSpeed: [] as string[], catchJumps: [] as string[], jumps: 0, speedOver2: 0 };
   const giveMs = (motion.natural as { catchGive?: { ms: number } }).catchGive?.ms ?? 0; // absent before F6 (864efdd): the count is then 0
   for (const { game, idx, ev, tl } of plays) {
     out.plays++;
@@ -195,11 +220,11 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
       if (whole >= 25 && !isCarrierRole(m)) out.otherStraight25++;
       if (isCarrierRole(m) && whole >= 20) {
         // F2's scope as the spec words it: in bounds, in the open field after his designed path. Out-of-bounds runs
-        // (the sideline path owns them), kickoff and punt returns and the run before he holds the ball (a receiver's
+        // (the sideline path owns them), every kick return (kickoff, onside, punt, field goal, extra point: lead's calls after review, 2026-12-12) and the run before he holds the ball (a receiver's
         // route, a returner's lane) are printed, not asserted (lead's calls, 2026-12-12). Kick returns stay out of the
         // failing count because the spec says "kick returns keep their own cut (KR6) and take no weave" and KR8
         // forbids changing them; they are still reported (carrierStraightOutside.kickReturn).
-        const kickReturn = kind === "kickoff" || kind === "punt" || kind === "fieldGoal";
+        const kickReturn = kind === "kickoff" || kind === "onsideKick" || kind === "punt" || kind === "fieldGoal" || kind === "extraPoint";
         const oob = pl.outOfBounds === true;
         const holdAt = kind === "pass" ? (tl.paths.find((x) => x.kind === "ball")?.end ?? t0) : t0;
         const best = kickReturn || oob ? 0 : holdAt > t0 ? straightRun(m, holdAt, t1) : whole;
@@ -221,12 +246,16 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
     let pairs1s = 0;
     let allPairs1s = 0;
     const turnover = pl.turnover !== undefined;
+    const stripSack = stripSackOf(ev);
     for (let a = 0; a < tl.marks.length; a++)
       for (let b = a + 1; b < tl.marks.length; b++) {
         const A = tl.marks[a] as TLMark;
         const B = tl.marks[b] as TLMark;
         const ids = [A.playerId, B.playerId];
         if (ids.includes(tl.tackler ?? "~") && ids.includes(tl.holder ?? "~")) continue;
+        // A strip-sack's sacker lying on the QB is a tackle: found from the play's facts (the fumble turnover, the
+        // sacker and the passer the engine named), not from positions. Reported, not counted.
+        const strip = stripSack !== null && ids.includes(stripSack.sacker) && ids.includes(stripSack.passer);
         const sa = tracks[a] as { t: number; p: Pt }[];
         const sb = tracks[b] as { t: number; p: Pt }[];
         let run = 0;
@@ -252,6 +281,10 @@ export function measure(plays: Iterable<{ game: number; idx: number; ev: PlayEve
           out.allStacked1s++;
         }
         if (best * STEP >= 2000) out.allStacked2s++;
+        if (strip) {
+          if (freeBest * STEP >= 1000) out.stripSackReported.push(tag);
+          continue;
+        }
         if (freeBest >= win && freeBest * STEP >= 1000) {
           out.stacked1s++;
           pairs1s++;

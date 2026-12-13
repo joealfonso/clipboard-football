@@ -348,6 +348,11 @@ describe("PR-C3: monotonic, and nobody else moves (past the read, a defender in 
     expect(movedByOther(tl, pur, move(pur, CAP.yards * 2, tl.read + 25), CAP.yards)).not.toBeNull();
     expect(movedByOther(tl, pur, move(pur, 0.01, 0), CAP.yards)).not.toBeNull();
     expect(movedByOther(tl, off, move(off, 0.01, tl.read + 25), CAP.yards)).not.toBeNull();
+    // Ruling 6: on a turnover an offensive chaser may differ by up to the cap after the read; before it, or over it, nothing changes.
+    expect(movedByOther(tl, off, move(off, CAP.yards * 0.9, tl.read + 25), CAP.yards, Infinity, true)).toBeNull();
+    expect(movedByOther(tl, off, move(off, CAP.yards * 2, tl.read + 25), CAP.yards, Infinity, true)).not.toBeNull();
+    expect(movedByOther(tl, off, move(off, 0.01, 0), CAP.yards, Infinity, true)).not.toBeNull();
+    expect(movedByOther(tl, off, move(off, CAP.yards * 0.9, tl.read + 25), CAP.yards, Infinity, false)).not.toBeNull();
   });
   it("COMPLETE, RUN and every 11th play of S: each counted defender at awareness 40, 55, 70, 85 and 90 is never later as it rises and at least 200 ms sooner at 85 than at 40; every other mark's keys are identical", { timeout: 600_000 }, () => {
     const samples: Sample[] = [{ name: "COMPLETE", ev: COMPLETE, ratings: tableRatings(COMPLETE) }, { name: "RUN", ev: RUN, ratings: tableRatings(RUN) }, ...S().filter((_, i) => i % C3.everyNth === 0)];
@@ -384,7 +389,7 @@ describe("PR-C3: monotonic, and nobody else moves (past the read, a defender in 
             if (reactOf(m).stalkOf === D.playerId) continue;
             const n = markOf(tl, m.playerId);
             // Ruling 5 (2026-12-12): after the read a defender in open-field pursuit may differ by at most the separation cap.
-            const why = movedByOther(first, m, n, CAP.yards, until);
+            const why = movedByOther(first, m, n, CAP.yards, until, (s.ev.play as { turnover?: string }).turnover !== undefined);
             if (why !== null) {
               moved.push(`${who}: ${m.side}${m.slot} moves when only ${D.slot}'s awareness changes (${why})`);
               break;

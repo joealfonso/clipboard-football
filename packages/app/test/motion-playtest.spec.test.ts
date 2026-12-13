@@ -29,6 +29,7 @@ import {
   CATCH_GIVE,
   catchOf,
   d,
+  easedAtOf,
   engagedAt,
   freeDefense,
   LATERAL_ACCEL,
@@ -185,6 +186,24 @@ describe("PF-C12 (F6): out-of-bounds plays take no catch give", () => {
       if (JSON.stringify(a.marks.map((m) => m.keys)) !== JSON.stringify(b.marks.map((m) => m.keys))) differs++;
     }
     expect(differs, "at least one of the two short passes draws a give").toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ---------------------------------------------------------------- ruling 7: pursuit.pickWaitMs
+
+describe("ruling 7 (F4): the interception's pick wait is data, pursuit.pickWaitMs, validated in (0, 5000]", () => {
+  const withWait = (v: unknown): Record<string, unknown> => {
+    const raw = structuredClone(motionRaw) as { pursuit: Record<string, unknown> };
+    if (v === undefined) delete raw.pursuit["pickWaitMs"];
+    else raw.pursuit["pickWaitMs"] = v;
+    return raw as unknown as Record<string, unknown>;
+  };
+  it("the shipped value is 1600 ms, the old PICK_WAIT_S", () => {
+    expect(motion.pursuit.pickWaitMs).toBe(1600);
+  });
+  it("0, a negative, over 5000, a string and a missing key are rejected; 1 and 5000 are accepted", () => {
+    for (const bad of [0, -1, 5001, "1600", undefined]) expect(() => parseMotion(withWait(bad)), String(bad)).toThrow();
+    for (const ok of [1, 5000]) expect(() => parseMotion(withWait(ok)), String(ok)).not.toThrow();
   });
 });
 
@@ -354,9 +373,14 @@ describe("PF-C15 (F1): pursuers fan out, keep apart and give up gradually", () =
       const { tl } = named(seed, idx);
       const c = carrierOf(tl) as TLMark;
       const bad: string[] = [];
+      // TM6b.4 (Joseph, 2026-11-28, "Yes, ease them"; lead's call after review, 2026-12-12): a pursuer eased to sit.pace is
+      // exempt from the jog floor from his react.easedAt on, read as M5 reads it (ctx.reportEased).
+      const eased = easedAtOf(seed, idx);
       for (const m of pursuers(tl, c)) {
         const from = (reactIf(m)?.pursueAt as number) + 800;
+        const easeFrom = eased.get(m.playerId) ?? Infinity;
         for (let t = Math.max(from, tl.read); t <= tl.liveEnd - 400; t += STEP) {
+          if (t >= easeFrom) break;
           if (engagedAt(m, t)) continue; // inside his block window only; a released pursuer is checked
           if (d(at(m.keys, t), at(c.keys, t)) < 4) continue; // closed on him: braking at the ring is not giving up
           const v = d(at(m.keys, t), at(m.keys, t - 100)) / 0.1 / topOf(m);
