@@ -62,7 +62,12 @@ export function separationCap(raw: Record<string, unknown> = motionRaw): { reado
  * after the read only. Returns a reason or null.
  */
 export function movedByOther(base: Timeline, m: TLMark, n: TLMark, cap: number, until = Infinity, turned = false): string | null {
-  const inPursuit = (m.side === "X" && reactIf(m)?.pursueAt != null && reactIf(n)?.pursueAt != null) || (turned && m.side === "O");
+  const pursuing = reactIf(m)?.pursueAt != null && reactIf(n)?.pursueAt != null;
+  // Ruling 6 as timeline.ts applies it (separate(offMarks, "O") only `if (turned)`, and only to marks with a pursueAt):
+  // an offensive mark is a chaser only if he pursues, and only from the moment the ball is loose or picked.
+  const chaser = turned && m.side === "O" && pursuing;
+  const inPursuit = (m.side === "X" && pursuing) || chaser;
+  const from = chaser ? Math.max(base.read, turnoverAt(base)) : base.read;
   const a = m.keys.filter((k) => k.t <= until);
   const b = n.keys.filter((k) => k.t <= until);
   const times = [...new Set([...a, ...b].map((k) => k.t))].sort((x, y) => x - y);
@@ -71,11 +76,16 @@ export function movedByOther(base: Timeline, m: TLMark, n: TLMark, cap: number, 
   for (const t of times) {
     const pa = at(a, t);
     const pb = at(b, t);
-    if (t <= base.read + 1e-9 && !(pa.x === pb.x && pa.y === pb.y)) return `differs before the read at t=${t} ms`;
+    if (t <= from + 1e-9 && !(pa.x === pb.x && pa.y === pb.y)) return `differs before ${chaser ? "the turnover" : "the read"} at t=${t} ms`;
     const d = dist(pa, pb);
     if (d > cap + 1e-6) return `differs by ${d.toFixed(2)} yd at t=${t} ms, over the cap ${cap}`;
   }
   return null;
+}
+
+/** When the defense first has the ball loose or in hand: the earliest turnover, fumble or recovery label (ms on the drawn clock); Infinity if none. */
+export function turnoverAt(tl: Timeline): number {
+  return Math.min(Infinity, ...tl.labels.filter((l) => l.source === "turnover" || l.source === "participants.fumbleRecoverer" || l.source === "defensePossessedDuringPlay").map((l) => l.t));
 }
 
 export const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
