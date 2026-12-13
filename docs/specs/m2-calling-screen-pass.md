@@ -59,6 +59,7 @@ Assumptions that carry decisions:
   - The ball on the spot.
   - Both units, exactly as the calling spec's pre-snap states allow, and nothing more:
     - State 1 (no input yet in this call): the last play's whistle frame with its paths, or, after a change of possession, the idle frame (new offense attacking up, both sides in their huddles). This is the frame `restoreLast` and `idle` already choose.
+      - Changed 2026-12-05 (docs/specs/m2-play-scrubber.md, decision 4): while the board shows the last play, its camera is `followCamera`, the live play's camera at that time, so the ball stays on the board on a long gain. Previews, the idle frame and public lineups keep `boardCamera`.
     - State 2 (after the first input, or on any screen past the first): your unit lined up in the focused or picked formation or package, with the focused play's routes or coverage at 40%; their side in the labeled horseshoe huddle, no numbers, positions from the huddle template only (calling spec P1).
     - Public lineups (their kickoff, punt, field goal, extra point, kneel or spike, and your Kick and Kickoff rows on focus): both units lined up, as U8 and the calling spec already do.
   - New in this pass: focusing **Same call** or **Earlier call** (U5) previews that call, formation lineup plus play art at 40%, drawn from the call only (calling spec decision 9, P3).
@@ -74,7 +75,7 @@ Assumptions that carry decisions:
   1. two-column layout;
   2. text scale 125% or less;
   3. the call column, `content - 24 - boardW`, is at least 400 px, so the rows and their reasons fit on one line (content at least 953 px; at 1024x600 the board takes 529 px and the call column 423);
-  4. `boardH >= 180` px (about 19 yards at 9.44: your lineup, the line, and the near half of their huddle).
+  4. `boardH >= 180` px (about 19 yards at 9.44: your lineup, the line, and the near half of their huddle). The minimum is 19 yards of field, stated in yards; 180 px is its desktop figure at 9.44 px per yard. Phones apply the same 19 yards at their own scale (docs/specs/m2-phone-layout.md, approved 2026-12-05).
 
   | Window (100% text) | Content | Board W / sB | Call column | Cards row, my estimate from styles.css | Board H, state 1 / state 2 |
   |---|---|---|---|---|---|

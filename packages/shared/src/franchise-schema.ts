@@ -107,7 +107,17 @@ export const draftAiSchema = z
     // parseFranchiseData holds each list's length to the position's target.
     slotNeed: byPosition(z.array(z.number().min(0))),
     evaluation: z.strictObject({ errorSdMin: errorSd, errorSdMax: errorSd }),
-    styles: z.record(z.string().min(1), z.strictObject({ weight: z.number().positive(), value: z.partialRecord(position, z.number().positive()).optional(), need: z.number().min(0).optional() })),
+    // A style's evaluation and slotNeed, when given, replace the global ones for its teams (slotNeed position by position).
+    styles: z.record(
+      z.string().min(1),
+      z.strictObject({
+        weight: z.number().positive(),
+        value: z.partialRecord(position, z.number().positive()).optional(),
+        need: z.number().min(0).optional(),
+        evaluation: z.strictObject({ errorSdMin: errorSd, errorSdMax: errorSd }).optional(),
+        slotNeed: z.partialRecord(position, z.array(z.number().min(0))).optional(),
+      }),
+    ),
     autoPick: z.strictObject({ style: z.string(), errorSd }),
   })
   .superRefine((ai, ctx) => {
@@ -122,13 +132,18 @@ export const draftAiSchema = z
         if (v < pv) ctx.addIssue({ code: "custom", message: `valueCurve.${p}: value falls at point ${i + 1}` });
       }
     }
-    for (const p of POSITIONS) {
-      const list = ai.slotNeed[p];
-      for (let i = 1; i < list.length; i++) {
-        if ((list[i] as number) > (list[i - 1] as number)) ctx.addIssue({ code: "custom", message: `slotNeed.${p} rises at slot ${i + 1}` });
+    const lists: [string, Partial<Record<string, readonly number[]>>][] = [["slotNeed", ai.slotNeed], ...Object.entries(ai.styles).map(([name, st]): [string, Partial<Record<string, readonly number[]>>] => [`styles.${name}.slotNeed`, st.slotNeed ?? {}])];
+    for (const [where, need] of lists) {
+      for (const [p, list] of Object.entries(need)) {
+        for (let i = 1; i < (list ?? []).length; i++) {
+          if (((list as readonly number[])[i] as number) > ((list as readonly number[])[i - 1] as number)) ctx.addIssue({ code: "custom", message: `${where}.${p} rises at slot ${i + 1}` });
+        }
       }
     }
     if (ai.evaluation.errorSdMin > ai.evaluation.errorSdMax) ctx.addIssue({ code: "custom", message: "evaluation: errorSdMin is above errorSdMax" });
+    for (const [name, st] of Object.entries(ai.styles)) {
+      if (st.evaluation !== undefined && st.evaluation.errorSdMin > st.evaluation.errorSdMax) ctx.addIssue({ code: "custom", message: `styles.${name}.evaluation: errorSdMin is above errorSdMax` });
+    }
     if (!Object.hasOwn(ai.styles, ai.autoPick.style)) ctx.addIssue({ code: "custom", message: `autoPick.style ${ai.autoPick.style} is not a style` });
   });
 
@@ -356,6 +371,10 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
     for (const r of Object.keys(pool.adjust[p])) if (!Object.hasOwn(overallWeights[p] ?? {}, r)) throw new FranchiseDataError(`pool adjust.${p}: ${r} is not a rating the ${p} overall weighs`);
     const { target } = roster.positions[p];
     if (draftAi.slotNeed[p].length !== target) throw new FranchiseDataError(`draft-ai slotNeed.${p} has ${draftAi.slotNeed[p].length} slots, the target is ${target}`);
+    for (const [name, st] of Object.entries(draftAi.styles)) {
+      const list = st.slotNeed?.[p];
+      if (list !== undefined && list.length !== target) throw new FranchiseDataError(`draft-ai styles.${name}.slotNeed.${p} has ${list.length} slots, the target is ${target}`);
+    }
   }
   const pairs = game.engine.names.first.length * game.engine.names.last.length;
   if (pairs < players) throw new FranchiseDataError(`the pool has ${players} players, the name lists give ${pairs} unique full names`);
