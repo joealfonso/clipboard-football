@@ -610,7 +610,8 @@ describe("PH38: one scale, applied once", () => {
     it("the App hands the page's k to every canvas it sizes (the field, the menu field and the call board)", () => {
       const app = readFileSync(join(srcDir, "ui/app.ts"), "utf8");
       expect(app).toMatch(/new Animator\([^;]*\(\) => this\.pageK\(\)\)/);
-      expect(app).toMatch(/splashLoop\.run\([^;]*this\.pageK\(\)\)/);
+      // The menu field takes k as an argument (pageScale; the upright portrait frame comes after it).
+      expect(app).toMatch(/splashLoop\.run\([^;]*this\.pageK\(\)[,)]/);
       expect([...app.matchAll(/devicePixelRatio \|\| 1\) \* this\.pageK\(\)/g)].length, "the board's size and its paint").toBeGreaterThanOrEqual(2);
       for (const { file, text } of sources()) {
         const sized = [...text.matchAll(/\b\w+\.(width|height) = Math\.(round|max)[^;]*devicePixelRatio[^;]*;/g)];
