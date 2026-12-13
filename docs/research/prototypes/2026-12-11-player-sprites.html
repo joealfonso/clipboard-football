@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player figures prototype, 2026-12-11</title>
+<meta name="claude:search" content="A throwaway prototype comparing ways to draw football players on a top-down field: small upright 3/4-view 8-bit players with no disc or X under them (five drawn directions, three mirrored), discs and X's with a heading notch, and plain discs and X's as today. Switch size, scene, speed, grayscale and team tiers to watch players run, block and backpedal on green turf, and open the sprite sheet to see every frame. A sprite and animation test page.">
+<style>
+  :root { --bg:#0A0D14; --surface:#1E2638; --chalk:#F5F2E8; --soft:#A9B3B8; --gold:#FFCB3D; --ink:#22272B; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--chalk); font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 10px; }
+  h1 { font-size: 17px; margin: 4px 0 8px; font-weight: 700; }
+  .row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  [hidden] { display:none !important; }
+  .lab { flex:0 0 46px; font-size:12px; color:var(--soft); text-transform:uppercase; letter-spacing:.04em; }
+  .seg { flex:1; display:flex; gap:4px; }
+  button { font:inherit; font-size:14px; min-height:44px; padding:0 6px; border:0; border-radius:8px; background:var(--surface); color:var(--chalk); cursor:pointer; touch-action:manipulation; }
+  .seg { min-width:0; }
+  .seg button { flex:1 1 0; min-width:0; }
+  button:disabled { opacity:.35; cursor:default; }
+  main { min-width:0; }
+  #soloNote { font-size:12px; color:var(--gold); margin:0 0 6px; }
+  details { margin:8px 0 0; background:var(--surface); border-radius:8px; padding:0 10px 8px; }
+  summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-size:14px; }
+  .sheetwrap { overflow-x:auto; }
+  #sizeNote { font-size:12px; color:var(--gold); margin:0 0 6px; }
+  @media (max-width:479px) { .row { flex-direction:column; align-items:stretch; gap:2px; } .lab { flex:none; } .seg button { padding:0 2px; font-size:13px; } .seg[data-k="style"] { flex-wrap:wrap; } .seg[data-k="style"] button { flex:1 1 30%; } }
+  button[aria-pressed="true"] { background:var(--gold); color:var(--ink); font-weight:700; }
+  .acts { display:flex; gap:6px; margin-bottom:8px; }
+  .acts button { flex:1; }
+  .stage { width:100%; background:var(--bg); }
+  canvas { display:block; width:100%; }
+  #info { font-size:12px; color:var(--soft); margin:6px 0 0; white-space:pre-line; }
+  .foot { font-size:12px; color:var(--soft); margin:10px 0 24px; }
+  .key { font-size:12px; color:var(--chalk); margin:6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Player figures, throwaway prototype</h1>
+
+  <div class="row"><span class="lab">Style</span><div class="seg" data-k="style">
+    <button data-v="8bit">8-bit</button><button data-v="heading">Heading</button><button data-v="today">Today (reference)</button>
+  </div></div>
+  <p id="soloNote" hidden>No shape cue: only team color tells offense from defense (DESIGN.md principle 5 asks for shape).</p>
+  <div class="row"><span class="lab">Size</span><div class="seg" data-k="size">
+    <button data-v="14">14 phone</button><button data-v="18">18 720p</button><button data-v="23">23 900p</button>
+  </div></div>
+  <div class="row"><span class="lab">Scene</span><div class="seg" data-k="scene">
+    <button data-v="dirs">Directions</button><button data-v="play">Play</button>
+  </div></div>
+  <div class="row"><span class="lab">Speed</span><div class="seg" data-k="speed">
+    <button data-v="1">1x</button><button data-v="2">2x</button>
+  </div></div>
+  <p id="sizeNote" hidden></p>
+  <div class="acts">
+    <button id="pp" aria-pressed="false">Pause</button>
+    <button id="gray" aria-pressed="false">Grayscale</button>
+    <button id="swap" aria-pressed="false">Swap tiers</button>
+  </div>
+
+  <div class="stage" id="stage"><canvas id="c"></canvas></div>
+  <details id="sheet"><summary>Sprite sheet (every frame, both teams, x4)</summary>
+    <div class="sheetwrap"><canvas id="sheetCv"></canvas></div>
+    <p class="key">Columns: set (crouch), run 1 to 4, engaged 1 and 2. Rows: N, NE, E, SE, S are drawn; SW, W and NW are mirrors of SE, E and NE. Top block cobalt (dark tier), bottom block orange (light tier), on both turf stripes.</p>
+  </details>
+  <p class="key" id="key"></p>
+  <p id="info"></p>
+
+  <p class="foot">Throwaway prototype for the 2026-12-11 player sprites note. Not a shipped asset, nothing here is approved. It loops on purpose (the play restarts at the set after a pause) so you can watch it without touching anything. The soft mark shadow is left out everywhere so the styles compare on the same flat ground. "8-bit" is just a player, no disc or X, in a slight 3/4 top-down view (art-director brief, section 8, grids from section 9 of the note): 14 by 14 hand-drawn index grids with the outline inside the cell, three indices (clear, fill, ring), 7 frames in each of 5 drawn directions (N, NE, E, SE, S), the other three mirrored, nothing rotated, figures always upright. Only team color tells the sides apart. "Heading" is today's disc and X with a notch; "Today" is the reference. The backpedal rule (QB drop, the left safety) is a guess at what the engine data could support, and whether the timeline can tell a drop from a chase is open. The Directions scene turns it off so every facing shows.</p>
+</main>
+
+<script>
+'use strict';
+
+/* ---------- Named constants (the things being shown) ---------- */
+const STRIDE_YARDS = 0.5;   // distance per run frame: frame = floor(distance / STRIDE_YARDS) mod 4
+const HYST_DEG     = 10;    // facing holds until the heading is this far past the sector edge (22.5 deg)
+const MIN_SPEED    = 0.6;   // yards per second; below this, hold last facing and show the set frame
+const BACKPEDAL_DEG   = 50;  // moving within this angle of straight back from his side's forward direction
+const BACKPEDAL_MAX_YPS = 4.5; // yards per second: covers a QB drop (about 2.5) and a DB backpedal, not a sprint
+const MARK_YARDS   = 1.4;   // markPx = 1.4 yards (DESIGN.md Marks)
+const SRC          = 14;    // sprite source cell: 12 px figure plus a 1 px outline all round
+const VIEW_YARDS   = 22;    // canvas height in yards
+const VIEW_BOTTOM  = 82;    // yards from the offense's goal line at the bottom edge of the canvas
+const CENTER_X     = 26.65; // field center, yards from the left sideline
+const FIELD_W      = 53.33;
+const GOAL_LINE    = 100;   // the defense's goal line, the end zone sits above it
+const FRAMES = { SET: 0, RUN0: 1, ENG0: 5, COUNT: 7 };
+
+/* ---------- Real tokens (origin/m4/franchise-screens, tokens.ts) ---------- */
+const COLOR = { bg:'#0A0D14', turf:'#16461D', turfStripe:'#1A5422', line:'#F5F7F2', outlineDark:'#0A0D0B' };
+// Offense: slot 2 cobalt, a dark-tier team (white ring). Defense: slot 0 orange, a light-tier team (dark ring).
+const COBALT = { id: 'cobalt', name: 'Cobalt (dark tier)',  fill: '#3263D2', ring: COLOR.line,        endZone: '#3263D2' };
+const ORANGE = { id: 'orange', name: 'Orange (light tier)', fill: '#F29A2E', ring: COLOR.outlineDark, endZone: '#B85A1E' };
+// Swap tiers: light tier on offense, dark tier on defense.
+const teamFor = side => ((side === 'O') !== S.swap ? COBALT : ORANGE);
+
+/* ---------- Sprite source: 14x14 palette-index grids, outline inside the cell, slight 3/4 top-down view, figures always upright ----------
+   . = 0 clear, f = 1 team fill, o = 2 ring (color.line on dark tier, color.outlineDark on light tier). Three indices only.        */
+const IDX = { '.': 0, f: 1, o: 2 };
+/* The five drawn directions, 7 frames each (35 grids), 14x14, '.' clear, 'f' team fill, 'o' ring. W, SW and NW are mirrors; nothing is rotated. */
+const DRAWN = {
+  N: [
+    // 0 set: crouch, hands on thighs
+    ['..............', '....oooooo....', '...offooffo...', '...offooffo...', '...offooffo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', '.ofoffffffofo.', '..ofoffffofo..', '..offooooffo..', '..offo..offo..', '..oooo..oooo..'],
+    // 1 run: contact (right leg planted, left arm back)
+    ['....oooooo....', '...offooffo...', '...offooffo...', '...offooffo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', 'ofoffffffffoo.', 'ofooffffffo...', '.o.offooffo...', '...oooooffo...', '.......offo...', '.......oooo...'],
+    // 2 run: pass
+    ['....oooooo....', '...offooffo...', '...offooffo...', '...offooffo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', 'ofoffffffffofo', '.o.offffffo.o.', '...offooffo...', '...offooffo...', '...oooooooo...', '..............'],
+    // 3 run: contact (other foot)
+    ['....oooooo....', '...offooffo...', '...offooffo...', '...offooffo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', '.ooffffffffofo', '...offffffoofo', '...offooffo.o.', '...offooooo...', '...offo.......', '...oooo.......'],
+    // 4 run: pass
+    ['....oooooo....', '...offooffo...', '...offooffo...', '...offooffo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', 'ofoffffffffofo', '.o.offffffo.o.', '...offooffo...', '...offooffo...', '...oooooooo...', '..............'],
+    // 5 engaged 1: arms up beside the helmet
+    ['.o..oooooo..o.', 'ofooffooffoofo', 'ofooffooffoofo', 'ofooffooffoofo', 'ofooffffffoofo', 'offfoooooofffo', 'offffffffffffo', '.offffffffffo.', '..offffffffo..', '..offffffffo..', '..offooooffo..', '..offo..offo..', '..offo..offo..', '..oooo..oooo..'],
+    // 6 engaged 2: drive step
+    ['.o..oooooo..o.', 'ofooffooffoofo', 'ofooffooffoofo', 'ofooffooffoofo', 'ofooffffffoofo', 'offfoooooofffo', 'offffffffffffo', '.offffffffffo.', '..offffffffo..', '..offffffffo..', '..offooooffo..', '..offo..offo..', '..offo..oooo..', '..oooo........'],
+  ],
+  NE: [
+    // 0 set
+    ['..............', '......oooooo..', '.....offfoofo.', '.....offooffo.', '.....ofoofffo.', '...oooffffffo.', '..offfoooooofo', '..offffffffffo', '..offffffffofo', '...offffffofo.', '...offfffofo..', '..offooooffo..', '..offo..offo..', '..oooo..oooo..'],
+    // 1 run: contact (near arm forward)
+    ['......oooooo..', '.....offfoofo.', '.....offooffo.', '.....ofoofffo.', '...oooffffffo.', '..offfoooooofo', '..offffffffffo', '..offffffffofo', '..offffffffoo.', '...offffffo...', '...offooffo...', '...oooooffo...', '.......offo...', '.......oooo...'],
+    // 2 run: pass
+    ['......oooooo..', '.....offfoofo.', '.....offooffo.', '.....ofoofffo.', '...oooffffffo.', '..offfoooooofo', '..offffffffffo', '..offffffffofo', '..offffffffofo', '...offffffo.o.', '...offooffo...', '...offooffo...', '...oooooooo...', '..............'],
+    // 3 run: contact (near arm back)
+    ['......oooooo..', '.....offfoofo.', '.....offooffo.', '.....ofoofffo.', '...oooffffffo.', '..offfoooooofo', '..offffffffffo', '..offffffffofo', '..offffffffofo', '...offffffoofo', '...offooffo.o.', '...offooooo...', '...offo.......', '...oooo.......'],
+    // 4 run: pass
+    ['......oooooo..', '.....offfoofo.', '.....offooffo.', '.....ofoofffo.', '...oooffffffo.', '..offfoooooofo', '..offffffffffo', '..offffffffofo', '..offffffffofo', '...offffffo.o.', '...offooffo...', '...offooffo...', '...oooooooo...', '..............'],
+    // 5 engaged 1: near arm up beside the helmet
+    ['.....oooooo...', '....offfoofoo.', '....offooffofo', '....ofoofffofo', '...ooffffffofo', '..offooooooffo', '..offffffffffo', '..offfffffffo.', '..offffffffo..', '..offffffffo..', '..offooooffo..', '..offo..offo..', '..offo..offo..', '..oooo..oooo..'],
+    // 6 engaged 2: drive step
+    ['.....oooooo...', '....offfoofoo.', '....offooffofo', '....ofoofffofo', '...ooffffffofo', '..offooooooffo', '..offffffffffo', '..offfffffffo.', '..offffffffo..', '..offffffffo..', '..offooooffo..', '..offo..offo..', '..offo..oooo..', '..oooo........'],
+  ],
+  E: [
+    // 0 set: head 1 px further forward, hand on the front thigh
+    ['..............', '......oooooo..', '.....offffffo.', '.....offffffo.', '.....offffffoo', '..ooooffffffoo', '.offffooooooo.', '.offfffffffo..', '..offfffofo...', '..offffffofo..', '..offooooffo..', '..offo..offo..', '..offo..offo..', '...oooo..oooo.'],
+    // 1 run: contact, arm forward
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offffffoo.', '..oooffffffoo.', '.offfooooooo..', '.offfffffffo..', '..offfffofo...', '..offffffofo..', '...offfffoo...', '..offooooffo..', '..offo..offo..', '...oooo..oooo.', '..............'],
+    // 2 run: pass
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offffffoo.', '..oooffffffoo.', '.offfooooooo..', '.offfffffffo..', '..offfffofo...', '..offfffofo...', '...offffooo...', '....offffo....', '....offffo....', '.....oooooo...', '..............'],
+    // 3 run: contact, arm back
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offffffoo.', '..oooffffffoo.', '.offfooooooo..', '.offfffffffo..', '..ofofffffo...', '.ofoffffffo...', '..oofffffoo...', '..offooooffo..', '..offo..offo..', '...oooo..oooo.', '..............'],
+    // 4 run: pass
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offffffoo.', '..oooffffffoo.', '.offfooooooo..', '.offfffffffo..', '..offfffofo...', '..offfffofo...', '...offffooo...', '....offffo....', '....offffo....', '.....oooooo...', '..............'],
+    // 5 engaged 1: arms level, 2 px past the torso
+    ['......oooooo..', '.....offffffo.', '.....offffffo.', '.....offffffoo', '...oooffffffoo', '..offfooooooo.', '..offfffffffoo', '..offffffffffo', '..offffffffffo', '...offffffooo.', '..offooooffo..', '..offo..offo..', '..offo..offo..', '...oooo..oooo.'],
+    // 6 engaged 2: drive step
+    ['......oooooo..', '.....offffffo.', '.....offffffo.', '.....offffffoo', '...oooffffffoo', '..offfooooooo.', '..offfffffffoo', '..offffffffffo', '..offffffffffo', '...offffffooo.', '..offooooffo..', '..offo..offo..', '..offo..oooo..', '...oooo.......'],
+  ],
+  SE: [
+    // 0 set
+    ['..............', '.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', 'ofoffffffffo..', '.ofoffffffo...', '..ofofffffo...', '..offooooffo..', '..offo..offo..', '...oooo..oooo.'],
+    // 1 run: contact (near arm forward, right leg planted)
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', 'ofoffffffffo..', 'ofoffffffffo..', 'ofooffffffo...', '.o.offooffo...', '...oooooffo...', '.......offo...', '........oooo..'],
+    // 2 run: pass
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', 'ofoffffffffo..', 'ofoffffffffo..', '.o.offffffo...', '...offooffo...', '...offooffo...', '....oooooooo..', '..............'],
+    // 3 run: contact (near arm back, left leg planted)
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', 'ofoffffffffo..', '.ooffffffffo..', '...offffffo...', '...offooffo...', '...offooooo...', '...offo.......', '....oooo......'],
+    // 4 run: pass
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', 'ofoffffffffo..', 'ofoffffffffo..', '.o.offffffo...', '...offooffo...', '...offooffo...', '....oooooooo..', '..............'],
+    // 5 engaged 1: forearms forward on the facing side
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', '.offfffffffo..', '.offffoffffo..', '.offffoffffo..', '..offooooooo..', '..offo..offo..', '..offo..offo..', '...oooo..oooo.'],
+    // 6 engaged 2: drive step
+    ['.....oooooo...', '....offffffo..', '....offffffo..', '....offfooooo.', '.ooooffffffo..', 'offffooooooo..', 'offffffffffo..', '.offfffffffo..', '.offffoffffo..', '.offffoffffo..', '..offooooooo..', '..offo..offo..', '..offo..oooo..', '...oooo.......'],
+  ],
+  S: [
+    // 0 set
+    ['..............', '....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', '.ofoffffffofo.', '..ofoffffofo..', '..offooooffo..', '..offo..offo..', '..oooo..oooo..'],
+    // 1 run: contact
+    ['....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', 'ofoffffffffoo.', 'ofooffffffo...', '.o.offooffo...', '...oooooffo...', '.......offo...', '.......oooo...'],
+    // 2 run: pass
+    ['....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', 'ofoffffffffofo', '.o.offffffo.o.', '...offooffo...', '...offooffo...', '...oooooooo...', '..............'],
+    // 3 run: contact (other foot)
+    ['....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', '.ooffffffffofo', '...offffffoofo', '...offooffo.o.', '...offooooo...', '...offo.......', '...oooo.......'],
+    // 4 run: pass
+    ['....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', 'ofoffffffffofo', 'ofoffffffffofo', '.o.offffffo.o.', '...offooffo...', '...offooffo...', '...oooooooo...', '..............'],
+    // 5 engaged 1: forearm block in front of the belly
+    ['....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', '.offffffffffo.', '.offoffffoffo.', '.offoffffoffo.', '..offooooffo..', '..offo..offo..', '..offo..offo..', '..oooo..oooo..'],
+    // 6 engaged 2: drive step
+    ['....oooooo....', '...offffffo...', '...offffffo...', '...ofoooofo...', '.oooffffffooo.', 'offfoooooofffo', 'offffffffffffo', '.offffffffffo.', '.offoffffoffo.', '.offoffffoffo.', '..offooooffo..', '..offo..offo..', '..offo..oooo..', '..oooo........'],
+  ],
+};
+const toIdx = g => g.map(r => { if (r.length !== SRC) throw new Error('bad row ' + r); return r.split('').map(c => IDX[c]); });
+for (const k in DRAWN) { if (DRAWN[k].length !== FRAMES.COUNT || DRAWN[k].some(g => g.length !== SRC)) throw new Error('bad grids ' + k); }
+const mirrorGrid = g => g.map(r => r.slice().reverse());
+// dir index: 0 N, 1 NE, 2 E, 3 SE, 4 S, 5 SW, 6 W, 7 NW (clockwise from up). Drawn: N NE E SE S. Mirrored: SW from SE, W from E, NW from NE.
+const DIR_SRC = [['N', false], ['NE', false], ['E', false], ['SE', false], ['S', false], ['SE', true], ['E', true], ['NE', true]];
+function gridFor(frame, dir) {
+  const [name, mir] = DIR_SRC[dir], g = toIdx(DRAWN[name][frame]);
+  return mir ? mirrorGrid(g) : g;
+}
+function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function bakeAtlas(team) { // once at load: 7 frames across, 8 directions down, one 14x14 cell each
+  const cv = document.createElement('canvas');
+  cv.width = SRC * FRAMES.COUNT; cv.height = SRC * 8;
+  const g = cv.getContext('2d');
+  const img = g.createImageData(cv.width, cv.height);
+  const pal = [null, hex(team.fill), hex(team.ring)];
+  for (let d = 0; d < 8; d++) for (let f = 0; f < FRAMES.COUNT; f++) {
+    const grid = gridFor(f, d);
+    for (let r = 0; r < SRC; r++) for (let c = 0; c < SRC; c++) {
+      const p = pal[grid[r][c]]; if (!p) continue;
+      const o = ((d * SRC + r) * cv.width + f * SRC + c) * 4;
+      img.data[o] = p[0]; img.data[o + 1] = p[1]; img.data[o + 2] = p[2]; img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return cv;
+}
+
+const S = { style: '8bit', size: 14, scene: 'dirs', speed: 1, playing: true, gray: false, swap: false };
+
+/* ---------- Direction and stride logic ---------- */
+const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
+const headingDeg = (dx, dyUp) => (Math.atan2(dx, dyUp) * 180 / Math.PI + 360) % 360; // 0 = up, clockwise
+const sectorOf = h => Math.round(h / 45) % 8;
+function holdSector(cur, h) { // hysteresis: stay until past the edge by HYST_DEG
+  if (cur < 0) return sectorOf(h);
+  return Math.abs(angDiff(h, cur * 45)) > 22.5 + HYST_DEG ? sectorOf(h) : cur;
+}
+
+/* ---------- Players: keyframes {t, x, y} in yards (y is yards downfield, up the screen) ---------- */
+function makePlayer(side, kf, extra) {
+  const cum = [0];
+  for (let i = 1; i < kf.length; i++) cum.push(cum[i - 1] + Math.hypot(kf[i].x - kf[i - 1].x, kf[i].y - kf[i - 1].y));
+  return Object.assign({ side, kf, cum, total: cum[cum.length - 1], eng: [], initSector: side === 'O' ? 0 : 4, sector: -1 }, extra || {});
+}
+function sample(p, t) { // position, velocity of the surrounding keyframes, distance traveled
+  const kf = p.kf, last = kf.length - 1;
+  if (t >= kf[last].t) return { x: kf[last].x, y: kf[last].y, vx: 0, vy: 0, dist: p.total };
+  if (t <= kf[0].t) return { x: kf[0].x, y: kf[0].y, vx: 0, vy: 0, dist: 0 };
+  let i = 0; while (kf[i + 1].t <= t) i++;
+  const a = kf[i], b = kf[i + 1], dt = b.t - a.t, u = (t - a.t) / dt;
+  const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u;
+  return { x, y, vx: (b.x - a.x) / dt, vy: (b.y - a.y) / dt, dist: p.cum[i] + Math.hypot(x - a.x, y - a.y) };
+}
+
+function withExtent(sc) { // view centers on the keyframe x-extent
+  let lo = Infinity, hi = -Infinity;
+  sc.players.forEach(p => p.kf.forEach(k => { lo = Math.min(lo, k.x); hi = Math.max(hi, k.x); }));
+  sc.cx = (lo + hi) / 2; sc.extent = hi - lo;
+  return sc;
+}
+function buildPlay() {
+  const T = 8.0, WHISTLE = 6.0, SNAP = 1.0;
+  const cx = CENTER_X, ps = [];
+  const xs = [-3.2, -1.6, 0, 1.6, 3.2];
+  const olIdx = [], dlIdx = [];
+  xs.forEach((x, i) => { // offensive line: set, step up, hold engaged, push back a little
+    olIdx.push(ps.length);
+    ps.push(makePlayer('O', [{ t: 0, x: cx + x, y: 88.2 }, { t: SNAP, x: cx + x, y: 88.2 }, { t: 1.5 + 0.1 * i, x: cx + x, y: 88.55 }, { t: 4.9, x: cx + x, y: 87.9 }, { t: T, x: cx + x, y: 87.9 }]));
+  });
+  xs.forEach((x, i) => { // defensive line: set facing down, charge, meet, hold engaged
+    const dx = i === 4 ? 0.9 : 0; // one pair meets at an angle so a diagonal facing shows
+    dlIdx.push(ps.length);
+    ps.push(makePlayer('X', [{ t: 0, x: cx + x + dx, y: 89.9 }, { t: SNAP, x: cx + x + dx, y: 89.9 }, { t: 1.5 + 0.1 * i, x: cx + x + dx, y: 89.55 }, { t: 4.9, x: cx + x + dx, y: 88.9 }, { t: T, x: cx + x + dx, y: 88.9 }]));
+  });
+  for (let i = 0; i < 5; i++) {
+    ps[olIdx[i]].eng.push({ t0: 1.5 + 0.1 * i, t1: 4.9, partner: dlIdx[i] });
+    ps[dlIdx[i]].eng.push({ t0: 1.5 + 0.1 * i, t1: 4.9, partner: olIdx[i] });
+  }
+  // QB: set behind the center, drops back, then slides right
+  ps.push(makePlayer('O', [{ t: 0, x: cx, y: 86.6 }, { t: SNAP, x: cx, y: 86.6 }, { t: 2.2, x: cx, y: 83.6 }, { t: 3.4, x: cx + 1.2, y: 83.6 }, { t: T, x: cx + 1.2, y: 83.6 }]));
+  // Receiver: stem, sharp cut inside, then up the field
+  ps.push(makePlayer('O', [{ t: 0, x: cx + 8, y: 88 }, { t: SNAP, x: cx + 8, y: 88 }, { t: 2.4, x: cx + 8, y: 94.5 }, { t: 3.6, x: cx + 3.5, y: 97 }, { t: 5.0, x: cx + 3.5, y: 101.5 }, { t: T, x: cx + 3.5, y: 101.5 }]));
+  // Defender in pursuit
+  ps.push(makePlayer('X', [{ t: 0, x: cx + 6, y: 92 }, { t: SNAP, x: cx + 6, y: 92 }, { t: 1.8, x: cx + 7.2, y: 96 }, { t: 2.8, x: cx + 7, y: 97.5 }, { t: 3.8, x: cx + 4, y: 98.3 }, { t: 5.2, x: cx + 3, y: 101 }, { t: T, x: cx + 3, y: 101.2 }]));
+  // Safety: backpedals at the snap facing down (slow, straight back), then turns and runs once he speeds up
+  ps.push(makePlayer('X', [{ t: 0, x: cx - 6.5, y: 93.5 }, { t: SNAP, x: cx - 6.5, y: 93.5 }, { t: 2.4, x: cx - 6.5, y: 96.8 }, { t: 3.1, x: cx - 4.5, y: 99.4 }, { t: 4.5, x: cx - 4.5, y: 99.4 }, { t: T, x: cx - 4.5, y: 99.4 }]));
+  return withExtent({ id: 'play', T, resetOnWrap: true, backpedal: true, players: ps, snap: SNAP, whistle: WHISTLE });
+}
+
+function buildDirs() {
+  const T = 12, cx = CENTER_X, cy = 93, step = 1 / 30, ps = [];
+  // 3 x 3 grid, checkerboard of O and X. Each entry: kind, radius, period (seconds, divides 12)
+  const defs = [
+    ['circle', +1, 1.8, 4], ['circle', -1, 1.8, 6], ['eight', +1, 2.0, 6],
+    ['circle', -1, 1.2, 3], ['still', 0, 0, 0],     ['circle', +1, 1.2, 4],
+    ['eight', -1, 2.0, 12], ['circle', +1, 2.0, 6], ['circle', -1, 1.6, 4]
+  ];
+  defs.forEach((d, i) => {
+    const row = Math.floor(i / 3), col = i % 3;
+    const gx = cx + (col - 1) * 6.4, gy = cy + (1 - row) * 5.6; // row 0 on top
+    const side = (row + col) % 2 === 0 ? 'O' : 'X';
+    const kf = [];
+    for (let t = 0; t <= T + 1e-9; t += step) {
+      let x = gx, y = gy;
+      if (d[0] === 'circle') { const w = 2 * Math.PI * t / d[3]; x = gx + d[1] * d[2] * Math.sin(w); y = gy + d[2] * Math.cos(w); }
+      if (d[0] === 'eight')  { const w = 2 * Math.PI * t / d[3]; x = gx + d[1] * d[2] * 1.1 * Math.sin(w); y = gy + d[2] * 0.8 * Math.sin(2 * w); }
+      kf.push({ t, x, y });
+    }
+    const p = makePlayer(side, kf);
+    if (d[0] !== 'still') p.initSector = -1; // taken from the first heading
+    ps.push(p);
+  });
+  ps.forEach(p => { if (p.initSector < 0) { const a = p.kf[0], b = p.kf[1]; p.initSector = sectorOf(headingDeg(b.x - a.x, b.y - a.y)); } });
+  ps[4].still = true; // the one that stands still: set frame, never cycles
+  return withExtent({ id: 'dirs', T, resetOnWrap: false, backpedal: false, players: ps, snap: 0, whistle: T });
+}
+
+/* ---------- Ground marks (real geometry, drawMark in field.ts, without the soft shadow) ---------- */
+function drawMark(g, side, ink, cx, cy, r) {
+  if (side === 'O') {
+    const rr = Math.max(0.5, r - 0.75);
+    g.fillStyle = ink.fill; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = ink.ring; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
+    return;
+  }
+  const k = (r - 1) * Math.SQRT1_2 * 1.2;
+  const cross = () => { g.beginPath(); g.moveTo(cx - k, cy - k); g.lineTo(cx + k, cy + k); g.moveTo(cx + k, cy - k); g.lineTo(cx - k, cy + k); g.stroke(); };
+  g.lineCap = 'round';
+  g.strokeStyle = ink.ring; g.lineWidth = 6; cross();
+  g.strokeStyle = ink.fill; g.lineWidth = 3.5; cross();
+  g.lineCap = 'butt';
+}
+
+/* ---------- Style: disc and X with a heading cue ---------- */
+function drawHeadingCue(g, cx, cy, m, sector) {
+  const r = m / 2;
+  g.save(); g.translate(cx, cy); g.rotate(sector * Math.PI / 4);
+  g.fillStyle = COLOR.line; g.strokeStyle = COLOR.outlineDark; g.lineWidth = 1; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(0, -r); g.lineTo(-0.2 * m, -r + 0.32 * m); g.lineTo(0.2 * m, -r + 0.32 * m); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
+
+/* ---------- Field strip ---------- */
+function drawField(g, cssW, cssH, ppy, viewCx) {
+  const X = x => cssW / 2 + (x - viewCx) * ppy, Y = l => cssH - (l - VIEW_BOTTOM) * ppy;
+  g.fillStyle = COLOR.turf; g.fillRect(0, 0, cssW, cssH);
+  for (let k = Math.floor(VIEW_BOTTOM / 5); k * 5 < GOAL_LINE; k++) { // 5 yard bands from the goal line, turf then stripe
+    g.fillStyle = k % 2 === 0 ? COLOR.turf : COLOR.turfStripe;
+    g.fillRect(0, Y((k + 1) * 5), cssW, 5 * ppy + 0.5);
+  }
+  g.fillStyle = teamFor('X').endZone; g.fillRect(0, 0, cssW, Y(GOAL_LINE)); // the defense's end zone
+  g.fillStyle = COLOR.line;
+  for (let l = Math.ceil(VIEW_BOTTOM / 5) * 5; l <= GOAL_LINE; l += 5) {
+    const w = l === GOAL_LINE ? 3 : 2;
+    g.fillRect(0, Y(l) - w / 2, cssW, w);
+  }
+  g.font = '700 ' + Math.round(ppy * 1.7) + 'px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(245,247,242,0.9)';
+  for (let l = Math.ceil(VIEW_BOTTOM / 10) * 10; l < GOAL_LINE; l += 10) g.fillText(String(100 - l), 6, Y(l) + ppy * 1.6);
+  for (const sx of [0, FIELD_W]) { const px = X(sx); if (px > 0 && px < cssW) g.fillRect(px - 1, 0, 2, cssH); }
+}
+
+/* ---------- App state ---------- */
+
+let scene = buildDirs(), clock = 0, lastLoop = 0, atlas = null;
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const stage = document.getElementById('stage'), info = document.getElementById('info'), keyEl = document.getElementById('key');
+
+function resetScene(id) { scene = id === 'play' ? buildPlay() : buildDirs(); clock = 0; lastLoop = 0; resetStates(); }
+function resetStates() { scene.players.forEach(p => { p.sector = p.initSector; }); }
+
+function stepTable() {
+  return SIZES_LIST.map(m => m + ': ' + [1, 2, 3].map(d => 'DPR' + d + ' x' + Math.max(1, Math.floor(m * d / SRC + 1e-9))).join(' ')).join('\n');
+}
+const SIZES_LIST = [14, 18, 23];
+let sized = '', stats = '';
+
+function frameState(t, loopOffsetDist) {
+  const list = scene.players.map(p => {
+    const s = sample(p, t);
+    return { p, s, dist: s.dist + (loopOffsetDist ? loopOffsetDist * p.total : 0) };
+  });
+  for (const e of list) {
+    const p = e.p, speed = Math.hypot(e.s.vx, e.s.vy);
+    const win = p.eng.find(w => t >= w.t0 && t < w.t1);
+    if (win) {
+      const o = sample(scene.players[win.partner], t);
+      p.sector = holdSector(p.sector, headingDeg(o.x - e.s.x, o.y - e.s.y));
+      e.frame = FRAMES.ENG0;
+      e.eng = win;
+    } else if (scene.backpedal && speed >= MIN_SPEED && speed < BACKPEDAL_MAX_YPS &&
+               Math.abs(angDiff(headingDeg(e.s.vx, e.s.vy), ((p.side === 'O' ? 0 : 4) * 45 + 180) % 360)) <= BACKPEDAL_DEG) {
+      p.sector = holdSector(p.sector, (p.side === 'O' ? 0 : 4) * 45); // keeps facing forward
+      e.frame = FRAMES.RUN0 + ((4 - Math.floor(e.dist / STRIDE_YARDS) % 4) % 4); // cycle plays in reverse
+      e.back = true;
+    } else if (speed >= MIN_SPEED) {
+      p.sector = holdSector(p.sector, headingDeg(e.s.vx, e.s.vy));
+      e.frame = FRAMES.RUN0 + (Math.floor(e.dist / STRIDE_YARDS) % 4);
+    } else {
+      e.frame = FRAMES.SET; // hold last facing, set frame
+    }
+    e.sector = p.sector < 0 ? p.initSector : p.sector;
+  }
+  // engaged frame: alternate with the distance traveled since contact, never with the clock
+  for (const e of list) if (e.eng) {
+    const at = sample(e.p, e.eng.t0).dist;
+    e.frame = FRAMES.ENG0 + (Math.floor((e.s.dist - at) / STRIDE_YARDS) % 2);
+  }
+  return list;
+}
+
+function render() {
+  const dpr = window.devicePixelRatio || 1, m = S.size, ppy = m / MARK_YARDS;
+  const cssW = Math.floor(stage.clientWidth), cssH = Math.round(VIEW_YARDS * ppy);
+  const key = cssW + 'x' + cssH + '@' + dpr;
+  if (key !== sized) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); cv.style.height = cssH + 'px'; sized = key; }
+  const T = scene.T, loop = Math.floor(clock / T), t = clock - loop * T;
+  if (loop !== lastLoop) { lastLoop = loop; if (scene.resetOnWrap) resetStates(); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawField(g, cssW, cssH, ppy, scene.cx);
+
+  const list = frameState(t, scene.resetOnWrap ? 0 : loop).sort((a, b) => b.s.y - a.s.y);
+  const X = x => cssW / 2 + (x - scene.cx) * ppy, Y = l => cssH - (l - VIEW_BOTTOM) * ppy;
+  const k = Math.max(1, Math.floor(m * dpr / SRC + 1e-9)), size = SRC * k; // largest whole scale that fits markPx x DPR (Joseph, 2026-12-11: 1x is the proper size)
+  for (const e of list) {
+    const ink = teamFor(e.p.side), cx = X(e.s.x), cy = Y(e.s.y);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (S.style === 'heading') { drawMark(g, e.p.side, ink, cx, cy, m / 2); drawHeadingCue(g, cx, cy, m, e.sector); }
+    else if (S.style === 'today') drawMark(g, e.p.side, ink, cx, cy, m / 2);
+    else if (S.style === '8bit') {
+      g.setTransform(1, 0, 0, 1, 0, 0); // device pixels, positions snapped, no mark under the figure
+      g.imageSmoothingEnabled = false;
+      const dx = Math.round(cx * dpr - size / 2), dy = Math.round(cy * dpr - size / 2);
+      g.drawImage(atlas[ink.id], e.frame * SRC, e.sector * SRC, SRC, SRC, dx, dy, size, size);
+      g.imageSmoothingEnabled = true;
+    }
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+
+  let phase = '';
+  if (scene.id === 'play') phase = t < scene.snap ? 'set' : t < scene.whistle ? 'live' : 'whistle, holding';
+  const st = 'DPR ' + dpr + '. Mark ' + m + ' CSS px = ' + Math.round(m * dpr) + ' device px. 1 yard = ' + ppy.toFixed(1) + ' CSS px.\n' +
+    (S.style === '8bit' ? 'Sprite: ' + SRC + ' px source (12 plus a 1 px outline) x' + k + ' = ' + size + ' device px = ' + (size / dpr).toFixed(1) + ' CSS px, ' + Math.round(100 * size / (m * dpr)) + '% of the mark (largest whole scale that fits markPx x DPR).\n' : '') +
+    'Whole-scale steps (largest that fits the mark), by DPR:\n' + stepTable() + '\n' +
+    'Backpedal rule (Play scene only): within ' + BACKPEDAL_DEG + ' deg of straight back and under ' + BACKPEDAL_MAX_YPS + ' yd/s (a QB drop is about 2.5, a sprint is 6 or more), keep facing forward and run the frames in reverse.\n' +
+    't = ' + t.toFixed(1) + ' s' + (phase ? ', ' + phase : '') + '. STRIDE ' + STRIDE_YARDS + ' yd per frame, hysteresis ' + HYST_DEG + ' deg, min speed ' + MIN_SPEED + ' yd/s.';
+  if (st !== stats) { info.textContent = st; stats = st; }
+}
+
+/* ---------- Controls ---------- */
+function updateSizes() { // a size is off when the scene's x-extent plus one mark does not fit the canvas width
+  const cssW = Math.floor(stage.clientWidth), off = [];
+  document.querySelectorAll('.seg[data-k="size"] button').forEach(b => {
+    const m = Number(b.dataset.v), need = (scene.extent + MARK_YARDS) * m / MARK_YARDS;
+    b.disabled = need > cssW; if (b.disabled) off.push(b.dataset.v);
+  });
+  if (off.includes(String(S.size))) { S.size = Number(document.querySelector('.seg[data-k="size"] button:not(:disabled)').dataset.v); }
+  const note = document.getElementById('sizeNote');
+  note.hidden = off.length === 0;
+  note.textContent = off.length ? 'Size ' + off.join(' and ') + ' is off: this scene is ' + scene.extent.toFixed(1) + ' yd wide plus a mark, and the canvas is only ' + cssW + ' px.' : '';
+}
+function syncButtons() {
+  updateSizes();
+  document.querySelectorAll('.seg').forEach(seg => {
+    const key = seg.dataset.k;
+    seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(S[key]) === b.dataset.v ? 'true' : 'false'));
+  });
+  const pp = document.getElementById('pp'); pp.textContent = S.playing ? 'Pause' : 'Play'; pp.setAttribute('aria-pressed', S.playing ? 'false' : 'true');
+  const gr = document.getElementById('gray'); gr.setAttribute('aria-pressed', S.gray ? 'true' : 'false');
+  document.getElementById('swap').setAttribute('aria-pressed', S.swap ? 'true' : 'false');
+  document.getElementById('soloNote').hidden = S.style !== '8bit';
+  cv.style.filter = S.gray ? 'grayscale(1)' : 'none';
+  keyEl.textContent = 'Offense: ' + teamFor('O').name + (S.style === '8bit' ? ' figure, no mark' : ' disc') + ', facing up at the set. Defense: ' + teamFor('X').name + (S.style === '8bit' ? ' figure, no mark' : ' X\'s') + ', facing down at the set.' +
+    (scene.id === 'dirs' ? ' The center player stands still.' : ' Blockers face their partner.');
+}
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const key = seg.dataset.k, v = b.dataset.v;
+  S[key] = (key === 'size' || key === 'speed') ? Number(v) : v;
+  if (key === 'scene') resetScene(v);
+  stats = ''; syncButtons(); render();
+}));
+document.getElementById('pp').addEventListener('click', () => { S.playing = !S.playing; syncButtons(); });
+document.getElementById('gray').addEventListener('click', () => { S.gray = !S.gray; syncButtons(); });
+document.getElementById('swap').addEventListener('click', () => { S.swap = !S.swap; stats = ''; syncButtons(); render(); });
+window.addEventListener('resize', () => { sized = ''; stats = ''; syncButtons(); render(); });
+
+/* ---------- Sprite sheet panel ---------- */
+function drawSheet() {
+  const sc = document.getElementById('sheetCv'), dpr = window.devicePixelRatio || 1;
+  const k = Math.max(1, Math.round(4 * dpr)), cell = SRC * k, gap = Math.round(3 * dpr), lab = Math.round(30 * dpr); // x4 CSS px, a whole device multiple
+  const cols = FRAMES.COUNT, blockH = 8 * (cell + gap) + gap;
+  sc.width = lab + cols * (cell + gap) + gap; sc.height = 2 * blockH;
+  sc.style.width = sc.width / dpr + 'px'; sc.style.height = sc.height / dpr + 'px';
+  const x = sc.getContext('2d'); x.imageSmoothingEnabled = false;
+  const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  [COBALT, ORANGE].forEach((team, ti) => {
+    for (let d = 0; d < 8; d++) {
+      const y0 = ti * blockH + gap + d * (cell + gap);
+      x.fillStyle = COLOR.turf; x.fillRect(0, y0 - gap / 2, sc.width, cell + gap);
+      x.fillStyle = COLOR.turfStripe; x.fillRect(lab + 4 * (cell + gap) - gap / 2, y0 - gap / 2, 3 * (cell + gap) + gap, cell + gap); // frames 4 to 6 on the light stripe
+      x.fillStyle = 'rgba(245,247,242,0.85)'; x.font = Math.round(11 * dpr) + 'px system-ui, sans-serif'; x.textBaseline = 'middle';
+      x.fillText(names[d], Math.round(4 * dpr), y0 + cell / 2);
+      for (let f = 0; f < cols; f++) x.drawImage(atlas[team.id], f * SRC, d * SRC, SRC, SRC, lab + f * (cell + gap) + gap, y0, cell, cell);
+    }
+  });
+}
+document.getElementById('sheet').addEventListener('toggle', drawSheet);
+
+/* ---------- Boot ---------- */
+atlas = { cobalt: bakeAtlas(COBALT), orange: bakeAtlas(ORANGE) };
+drawSheet();
+// Optional deep link for checking a still: #style=8bit&size=23&scene=play&t=3&pause=1&gray=1
+new URLSearchParams(location.hash.slice(1)).forEach((v, k) => {
+  if (k === 'style' || k === 'scene') S[k] = v;
+  if (k === 'size' || k === 'speed') S[k] = Number(v);
+  if (k === 'pause') S.playing = false;
+  if (k === 'gray') S.gray = true;
+  if (k === 'swap') S.swap = true;
+  if (k === 'sheet') document.getElementById('sheet').open = true;
+});
+if (S.scene === 'play') scene = buildPlay();
+new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k === 't') clock = Number(v); });
+resetStates();
+syncButtons();
+let last = 0;
+function tick(now) {
+  const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+  if (S.playing) clock += dt * S.speed;
+  render();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+window.__proto = { S, get scene() { return scene; }, gridFor, setClock: v => { clock = v; }, step: dt => { clock += dt; } };
+</script>
+</body>
+</html>
