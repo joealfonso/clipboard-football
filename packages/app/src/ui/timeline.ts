@@ -559,13 +559,6 @@ interface PickFrom {
   /** Every OL and DL at the throw on the same first drawing (no ratings), for the pick's line of flight. */
   readonly line?: readonly Pt[];
 }
-/**
- * F4 and PR-C10: a pick's line of flight keeps this far (yd) from every lineman over its first PICK_LINE_MS: the flight
- * ring (natural.flightRingYards, 1.0) plus decorate's step-clear margin (0.45) plus 0.5 for where a rated drawing
- * stands him. A display shape constant.
- */
-const PICK_LINE_YARDS = 1.95;
-const PICK_LINE_MS = 350;
 /** The drawings whose catch S6's chooser moved off the base (the fall-back checks only those). */
 const MOVED = new WeakSet<Timeline>();
 /** The catch point S6 drew, on each drawing that ran S6's choice. */
@@ -1759,27 +1752,28 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
               else b = u;
             }
           cx = px0 + (far - px0) * b;
-          // PR-C10: where the first PICK_LINE_MS of that flight passes within PICK_LINE_YARDS of a lineman (where he
-          // stands at the throw on the first drawing), no step clear at his top can start in time (R-C9: none before the
-          // throw), so the pick moves on toward the interceptor, the nearest place inside the third that clears them
-          // (else the clearest); he reaches it sooner still.
+          // PR-C10 (ruling 10): where the first pursuit.pickLineMs of that flight passes within pursuit.pickLineYards of a
+          // lineman (where he stands at the throw on the first drawing), no step clear at his top can start in time (R-C9:
+          // none before the throw), so the pick moves on toward the interceptor, the nearest place inside the third that
+          // clears them (else the clearest); he reaches it sooner still.
           const ln = pf?.line ?? [];
+          const { pickLineYards, pickLineMs } = M.pursuit;
           const clearOf = (x: number): number => {
             const q = { x, y: cy };
             const L = dist(from, q);
             if (L < 1e-9) return Infinity;
-            const reach = Math.min(L, (L * PICK_LINE_MS) / Math.max(1, rel.fly(q)));
+            const reach = Math.min(L, (L * pickLineMs) / Math.max(1, rel.fly(q)));
             const e = { x: from.x + ((q.x - from.x) / L) * reach, y: from.y + ((q.y - from.y) / L) * reach };
             return ln.reduce((m, p) => Math.min(m, segDist(p, from, e)), Infinity);
           };
-          if (ln.length > 0 && clearOf(cx) < PICK_LINE_YARDS) {
+          if (ln.length > 0 && clearOf(cx) < pickLineYards) {
             let best = cx;
             let bestC = clearOf(cx);
             const n = Math.ceil(Math.abs(far - cx) / 0.25);
             for (let i = 1; i <= n; i++) {
               const x = cx + ((far - cx) * i) / n;
               const c0 = clearOf(x);
-              if (c0 >= PICK_LINE_YARDS) {
+              if (c0 >= pickLineYards) {
                 best = x;
                 break;
               }

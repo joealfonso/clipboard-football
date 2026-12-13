@@ -37,6 +37,8 @@ New keys, designed starting values, tuned in the audit, none fitted. Balance sta
 | `pursuit.giveUp.jogShare` | 0.45 | Jog speed, share of his own top (under N4's 0.5 x top cruise bar, as `natural.line.release.jogShare`) |
 | `pursuit.escort.sideYards` | 3.0 | Carrier's teammates hold this far to the side of his track |
 | `pursuit.pickWaitMs` | 1600 | Ruling 7 (Joseph, 2026-12-12): F4 moves an interception's dead spot x so the tackler, run from his set spot at his position's top, gets there no more than this long after the interceptor (above the 400 ms bar, as the estimate leaves out the tackler's head start). Validated in (0, 5000] |
+| `pursuit.pickLineYards` | 1.95 | Ruling 10 (Joseph, 2026-12-12, "Accept, as data"): where F4 has moved an interception's pick and its flight's first `pursuit.pickLineMs` would pass within this many yards of an OL or DL (where he stands at the throw on the drawing with no ratings), the pick moves on toward the interceptor to the nearest x inside the third that clears them, else the clearest (PR-C10, seed 2 play 6 OOL2). This goes past "only as far as that flight needs". The flight ring (1.0) plus decorate's step-clear margin (0.45) plus 0.5 for where a rated drawing stands him. Validated in (0, 10] |
+| `pursuit.pickLineMs` | 350 | Ruling 10: the part of the pick's flight, from the throw, that `pursuit.pickLineYards` is measured over. Validated in (0, 1500] (`flight.maxMs`) |
 | `natural.line.release.farYards` | 12 | Fight ends when the carrier is this far past the line |
 | `natural.line.release.afterReadMs` | 2500 | Or this long after the read, whichever is first |
 | `natural.line.release.easeMs` | 400 | Push and shuffle ramp to 0 over this |

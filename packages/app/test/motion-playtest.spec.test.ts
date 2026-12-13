@@ -207,6 +207,29 @@ describe("ruling 7 (F4): the interception's pick wait is data, pursuit.pickWaitM
   });
 });
 
+// ---------------------------------------------------------------- ruling 10: pursuit.pickLineYards and pursuit.pickLineMs
+
+describe("ruling 10 (F4, PR-C10): the pick's line clearance is data, pursuit.pickLineYards in (0, 10] and pursuit.pickLineMs in (0, 1500]", () => {
+  const withKey = (k: string, v: unknown): Record<string, unknown> => {
+    const raw = structuredClone(motionRaw) as { pursuit: Record<string, unknown> };
+    if (v === undefined) delete raw.pursuit[k];
+    else raw.pursuit[k] = v;
+    return raw as unknown as Record<string, unknown>;
+  };
+  it("the shipped values are 1.95 yd and 350 ms, the old PICK_LINE_YARDS and PICK_LINE_MS", () => {
+    expect(motion.pursuit.pickLineYards).toBe(1.95);
+    expect(motion.pursuit.pickLineMs).toBe(350);
+  });
+  it("pickLineYards: 0, a negative, over 10, a string and a missing key are rejected; 0.01 and 10 are accepted", () => {
+    for (const bad of [0, -1, 10.01, "1.95", undefined]) expect(() => parseMotion(withKey("pickLineYards", bad)), String(bad)).toThrow();
+    for (const ok of [0.01, 10]) expect(() => parseMotion(withKey("pickLineYards", ok)), String(ok)).not.toThrow();
+  });
+  it("pickLineMs: 0, a negative, over 1500, a string and a missing key are rejected; 1 and 1500 are accepted", () => {
+    for (const bad of [0, -1, 1501, "350", undefined]) expect(() => parseMotion(withKey("pickLineMs", bad)), String(bad)).toThrow();
+    for (const ok of [1, 1500]) expect(() => parseMotion(withKey("pickLineMs", ok)), String(ok)).not.toThrow();
+  });
+});
+
 // ---------------------------------------------------------------- PF-C13 (F3)
 
 describe("PF-C13 (F3): the line release ends the hand fight, with no winner", () => {

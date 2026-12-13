@@ -255,6 +255,14 @@ export interface Motion {
      * spot, gets there no more than this long after the interceptor (ms), so the returner never stands waiting.
      */
     readonly pickWaitMs: number;
+    /**
+     * Ruling 10 (Joseph, 2026-12-12): where F4 has moved an interception's pick and the first pickLineMs of its flight
+     * passes within pickLineYards of an OL or DL, the pick moves on toward the interceptor to the nearest x that clears
+     * them (PR-C10). 1.95 yd is the flight ring (1.0) plus decorate's step-clear margin (0.45) plus 0.5 for where a
+     * rated drawing stands him.
+     */
+    readonly pickLineYards: number;
+    readonly pickLineMs: number;
   };
   readonly release: { readonly carrierPastLineYards: number; readonly afterThrowMs: number };
   readonly convergeMs: number;
@@ -688,6 +696,8 @@ export function parseMotion(v: unknown): Motion {
   if ((sep["paceShare"] as number) <= 0 || (sep["paceShare"] as number) > 1) bad("pursuit.separation.paceShare must be a share in (0, 1]");
   if (!isNum(pu["apartYards"]) || (pu["apartYards"] as number) < 0) bad("pursuit.apartYards must be a number, not negative");
   if (!isNum(pu["pickWaitMs"]) || (pu["pickWaitMs"] as number) <= 0 || (pu["pickWaitMs"] as number) > 5000) bad("pursuit.pickWaitMs must be a number in (0, 5000]");
+  if (!isNum(pu["pickLineYards"]) || (pu["pickLineYards"] as number) <= 0 || (pu["pickLineYards"] as number) > 10) bad("pursuit.pickLineYards must be a number in (0, 10]");
+  if (!isNum(pu["pickLineMs"]) || (pu["pickLineMs"] as number) <= 0 || (pu["pickLineMs"] as number) > 1500) bad("pursuit.pickLineMs must be a number in (0, 1500]");
   for (const [k, b] of [["spread.topShare", spread["topShare"]], ["spread.accelShare", spread["accelShare"]], ["wobble.share", wobble["share"]]] as const) if ((b as number) > 0.2) bad(`natural.${k} must be a share in [0, 0.2]`);
   for (const [k, b] of [["wobble", wobble], ["line", line], ["idle", idle]] as const) if ((b["periodMinMs"] as number) > (b["periodMaxMs"] as number)) bad(`natural.${k}.periodMinMs is above periodMaxMs`);
   for (const [k, x] of [["wobble", "periodMinMs"], ["line", "periodMinMs"], ["idle", "periodMinMs"], ["line", "rampMs"], ["idle", "rampMs"]] as const) if ((({ wobble, line, idle })[k][x] as number) <= 0) bad(`natural.${k}.${x} must be above 0`);
