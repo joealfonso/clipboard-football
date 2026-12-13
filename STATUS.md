@@ -1,0 +1,73 @@
+# Status
+
+Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+
+Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
+
+## Branches
+
+The default branch is `m1/full-game`. Work lands in `m2/playable` first. Since 2026-12-12 `m2/playable` is ahead of `m1/full-game`: it has PRs 6, 9, 10, 12, 13, 14, 15 and 17, which `m1/full-game` does not.
+
+`m2/playable` also carries a second STATUS.md, dated 2026-12-09, that came in with phone layout chunk 5 (PR 14). This file, on `m1/full-game`, is the current one. Merging `m2/playable` into `m1/full-game` will conflict on STATUS.md.
+
+## Done
+
+- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. The calibration gate is not yet passed (docs/GAME_REPORT.md).
+- M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
+- M2 play scrubber: merged into `m2/playable` (PR 4).
+- M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
+- Merged into `m1/full-game`: [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable` as of 2026-12-11), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PRs 8, 11 and 22 (this file), [PR 21](https://github.com/joealfonso/clipboard-football/pull/21) (player figures exploration).
+- Merged into `m2/playable` on 2026-12-12 and 13, each after its CI passed:
+  - [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix, with Joseph's approved re-records (TM-C12, TM-C19 and SR10).
+  - [PR 12](https://github.com/joealfonso/clipboard-football/pull/12): plain-http load fix.
+  - [PR 10](https://github.com/joealfonso/clipboard-football/pull/10): data hashes in a fixed key order.
+  - [PR 6](https://github.com/joealfonso/clipboard-football/pull/6): M4 franchise screens.
+  - [PR 9](https://github.com/joealfonso/clipboard-football/pull/9): M4 AI draft tuning.
+  - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout, chunks 1 to 5.
+  - [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec and its two research notes (docs only).
+  - [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale (chunk 8, screens under the size floors play scaled). Retargeted from `m2/fix-http-digest` to `m2/playable` after PR 12 merged.
+- How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
+- CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
+
+## In progress
+
+- Motion playtest fixes (local branch `ace/game-playtest-behavior-d31e50`, not pushed, no PR yet; 2026-12-11 to 2026-12-12). Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
+  - pile-up plays 142 to 15;
+  - stacked pairs of 2 s or more 503 to 33;
+  - carriers dead straight for 25 yd 111 to 71;
+  - jumps 130 to 64;
+  - speed over 2x top 1063 to 220;
+  - kneel and spike lineman flags 1180 to 0;
+  - interceptor freezes 7 to 0.
+  References re-recorded with Joseph's approval (ruling 9). Seventeen PF checks the build can't meet are on the tracked lists with their reasons (ruling 11). run-ci passes, with R-C15's timing check rerun alone; typecheck and lint pass. The branch is stacked on PR 7's branch (already merged), so it needs `m2/playable` merged in and re-tested before a PR.
+- [PR 16](https://github.com/joealfonso/clipboard-football/pull/16): result tag and replay row. On hold at Joseph's word (2026-12-12). Kept up to date with `m2/playable`; since PR 14 merged, it adds only its spec, docs/specs/m2-result-label-and-replay.md.
+- [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
+- [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
+- The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
+- M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
+- Player figures exploration (2026-12-11, PR 21): Joseph asked for player figures that animate and show facing, 8-bit to start. Research note docs/research/2026-12-11-player-sprites.md (art-director; sections 8 and 9 are the 8-bit redraw brief and pixel pass). Throwaway prototype docs/research/prototypes/2026-12-11-player-sprites.html, also a private artifact: https://claude.ai/artifact/4AGvBXakk4hdfFNtXvt5GJ. Joseph keeps two directions: the heading notch (disc and X with a white facing notch) and 8-bit players alone, no disc or X, slight 3/4 view, 1x size (about 14 px on a phone). Up, down and side facings read at phone size; the four diagonals don't yet. Paused at Joseph's word ("Good for now"); next options are another diagonal pass or 4-direction art. Dropped: vector figures, 8-bit on a disc or X, 1.5x and 2x sizes. Not in DESIGN.md, a spec, docs/ASSETS.md or the game.
+
+## Next
+
+- Decide on PR 16, then PRs 23 and 24.
+- Merge `m2/playable` into `m1/full-game`, settling the two STATUS.md files.
+- Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
+- Pass the M1 calibration gate.
+- Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
+
+## Open questions for Joseph
+
+- Motion playtest fixes: open a PR into `m2/playable` once it is merged in and re-tested? Still reported and not fixed: punt tacklers making impossible runs, receivers standing still while targeted, and the 17 tracked PF limits.
+- PR 16: merge, or keep holding? Since PR 14 merged it is only a spec.
+- The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
+- Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
+
+- M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
+  - auto-draft builds the league's best roster;
+  - AI teams trade a starter for a player who never plays;
+  - a few round-1 picks no GM would make;
+  - the soak digests are unverified on arm64.
+- DESIGN.md: the order of the scrub bar and the matchup strip.
+- Older items still marked open in docs/DECISIONS.md:
+  - deep drop depth (1700 or 1800 ms);
+  - the plausible tackler's open questions.
