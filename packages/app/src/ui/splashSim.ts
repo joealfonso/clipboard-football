@@ -420,7 +420,9 @@ export function simulateSplash(call: SplashCall, marks: readonly SimMark[], boun
             dur = Math.max(0.3, dist(from, to) / 19);
             to = { x: tb.p.x + tb.dir.x * tb.vmax * dur * 0.8, y: tb.p.y + tb.dir.y * tb.vmax * dur * 0.8 };
           }
-          to = { x: Math.min(52, Math.max(1.3, to.x)), y: Math.min(bounds.top - 1.5, to.y) };
+          // The ball comes down inside the box, as every mark stays in it (a pitch or a screen thrown
+          // back toward the bottom edge included; clipboard spec CL53).
+          to = { x: Math.min(52, Math.max(1.3, to.x)), y: Math.min(bounds.top - 1.5, Math.max(bounds.bottom + 0.6, to.y)) };
           flight = { from, to, t0: t, dur, target };
           holder = -1;
           throwStep = step;
