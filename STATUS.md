@@ -1,39 +1,71 @@
 # Status
 
-Clipboard Football. Updated 2026-12-13. CLAUDE.md has the milestones, commands and rules; this file is where the work stands.
+Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+
+Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
+
+## Branches
+
+The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026-12-13 `m2/playable` was merged into `m1/full-game` again, bringing PRs 6, 9, 10, 12, 13, 14, 15, 16 and 17.
+
+`m2/playable` carried an older STATUS.md (2026-12-09) from phone layout chunk 5. That merge kept this file and moved the older one's phone items into Next and Open questions below. `m2/playable` still has the older copy until `m1/full-game` is merged back into it.
 
 ## Done
 
-- M1 steps 1 to 5: pipeline, caller, rules machine, play engine, full-game loop and headless CLI. The 10,000-game calibration gate is not yet passed (docs/GAME_REPORT.md).
-- M2 playable app (packages/app), and the play scrubber (PR #4, merged).
-- M4 franchise core, headless (PR #2, merged). Its screens are not built.
-- Phone layout (docs/specs/m2-phone-layout.md), branch m2/phone-layout, not pushed:
-  - Chunk 1: foundations (78b17bf).
-  - Chunk 2: upright game screens (1847fa3).
-  - Chunk 3: sideways game screens (f2f0cfe).
-  - Chunk 4: replay mode on phones, the save's replay hint, camera rulings R15 and R16 (733e74f).
-  - Chunk 5: the menu screens on phones, rulings R17 to R21.
+- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. The calibration gate is not yet passed (docs/GAME_REPORT.md).
+- M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
+- M2 play scrubber: merged into `m2/playable` (PR 4).
+- M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
+- Merged into `m1/full-game`: [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable` as of 2026-12-11), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PRs 8, 11 and 22 (this file), [PR 21](https://github.com/joealfonso/clipboard-football/pull/21) (player figures exploration).
+- Merged into `m2/playable` on 2026-12-12 and 13, each after its CI passed:
+  - [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix, with Joseph's approved re-records (TM-C12, TM-C19 and SR10).
+  - [PR 12](https://github.com/joealfonso/clipboard-football/pull/12): plain-http load fix.
+  - [PR 10](https://github.com/joealfonso/clipboard-football/pull/10): data hashes in a fixed key order.
+  - [PR 6](https://github.com/joealfonso/clipboard-football/pull/6): M4 franchise screens.
+  - [PR 9](https://github.com/joealfonso/clipboard-football/pull/9): M4 AI draft tuning.
+  - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout, chunks 1 to 5.
+  - [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec and its two research notes (docs only).
+  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16) (2026-12-13): the result tag and replay row spec, docs/specs/m2-result-label-and-replay.md. Its build had already landed with PR 14, so only the spec was left.
+  - [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale (chunk 8, screens under the size floors play scaled). Retargeted from `m2/fix-http-digest` to `m2/playable` after PR 12 merged.
+- How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
+- CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
 
 ## In progress
 
-- Clipboard main menu (2026-12-12 and 13, branch ace/visual-improvements-a02680, from m2/playable f0aed35). Joseph asked to "improve the visuals and make them more fun", then "make the main menu like an actual clipboard". The first build (52db71b) was a wide graphite panel; Joseph said "it should be like a clipboard" and reported a scrollbar when hovering an inactive row. Revision 2 and 2.1: an upright hardboard-brown clipboard sized to the window, a full spring clip (rivets, lever, hang hole) that snaps shut on first show, the paper on the board with an under-sheet peeking out, one column (wordmark, tagline, the looping toy play in marker, the five rows); turned sideways with the clip on the left on sideways phones and desktop windows under 760 px tall. The layout depends only on window, text size and fonts, never on hover, input mode or the save. Hover scroll cause (debugger): `.status` reserved 1.4em but inherited line-height 1.45, so a reason growing the line by under 2 px tipped the menu into a classic scrollbar; fixed for every `.status`. Direction in DESIGN.md "Main menu (menu mode)" and docs/DESIGN_HISTORY.md; spec docs/specs/m2-clipboard-menu.md (revisions 1, 2, 2.1). Checked in a browser at 16 sizes with and without a save, keys and touch. Needs CL46 (art-director screenshot review) and CL47 (Joseph's playtest on a real phone).
-
-- Phone layout chunk 8: windows under the phone floors drawn at a scale instead of the too-small screen (Decision 15, Joseph's goal of 2026-12-08). Built by the "Phone-playable server" session. Joseph split it (2026-12-08) onto its own branch, m2/phone-fit-scale (worktree .claude/worktrees/m2-phone-fit-scale, from 733e74f). Committed there as 1be2d4c, not pushed, ready to merge after chunk 5; expect overlap in app.ts, splash.ts and styles.css.
-
-- The http fix (branch m2/fix-http-digest, 3e8036f, from the "Phone-playable server" session): phones on the LAN over plain http couldn't load the game because crypto.subtle is missing there. Not yet merged into m2/phone-layout; needed for Joseph to play the :5199 site on his phone.
+- [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
+- [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
+- The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
+- M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
+- Player figures exploration (2026-12-11, PR 21): Joseph asked for player figures that animate and show facing, 8-bit to start. Research note docs/research/2026-12-11-player-sprites.md (art-director; sections 8 and 9 are the 8-bit redraw brief and pixel pass). Throwaway prototype docs/research/prototypes/2026-12-11-player-sprites.html, also a private artifact: https://claude.ai/artifact/4AGvBXakk4hdfFNtXvt5GJ. Joseph keeps two directions: the heading notch (disc and X with a white facing notch) and 8-bit players alone, no disc or X, slight 3/4 view, 1x size (about 14 px on a phone). Up, down and side facings read at phone size; the four diagonals don't yet. Paused at Joseph's word ("Good for now"); next options are another diagonal pass or 4-direction art. Dropped: vector figures, 8-bit on a disc or X, 1.5x and 2x sizes. Not in DESIGN.md, a spec, docs/ASSETS.md or the game.
+- [PR 29](https://github.com/joealfonso/clipboard-football/pull/29): clipboard main menu, into `m2/playable` (2026-12-12 and 13, branch ace/visual-improvements-a02680). Joseph asked to "improve the visuals and make them more fun", then "make the main menu like an actual clipboard". The first build (52db71b) was a wide graphite panel; Joseph said "it should be like a clipboard" and reported a scrollbar when hovering an inactive row. Revision 2 and 2.1: an upright hardboard-brown clipboard sized to the window, a full spring clip (rivets, lever, hang hole) that snaps shut on first show, the paper on the board with an under-sheet peeking out, one column (wordmark, tagline, the looping toy play in marker, the five rows); turned sideways with the clip on the left on sideways phones and desktop windows under 760 px tall. The layout depends only on window, text size and fonts, never on hover, input mode or the save. Hover scroll cause (debugger): `.status` reserved 1.4em but inherited line-height 1.45, so a reason growing the line by under 2 px tipped the menu into a classic scrollbar; fixed for every `.status`. Direction in DESIGN.md "Main menu (menu mode)" and docs/DESIGN_HISTORY.md; spec docs/specs/m2-clipboard-menu.md (revisions 1, 2, 2.1). Checked in a browser at 16 sizes with and without a save, keys and touch. Needs CL46 (art-director screenshot review) and CL47 (Joseph's playtest on a real phone).
 
 ## Next
 
-- Phone chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
-- Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
-- Push m2/phone-layout and open a PR.
-- Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
-- On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
-- The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
+- Decide on PRs 23, 24 and 29.
+- Phone layout, carried from the older STATUS.md (2026-12-09):
+  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
+  - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
+  - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
+  - The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
+- Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
+- Pass the M1 calibration gate.
+- Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
 
-## Open questions
+## Open questions for Joseph
 
 - Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
-- Phone playtest items: on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
-- Known failing tests: 22 motion tests in 7 files (test/known-failures.json), from before the phone work.
+- The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
+- Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
+
+- M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
+  - auto-draft builds the league's best roster;
+  - AI teams trade a starter for a player who never plays;
+  - a few round-1 picks no GM would make;
+  - the soak digests are unverified on arm64.
+- DESIGN.md: the order of the scrub bar and the matchup strip.
+- Phone playtest items (from the older STATUS.md): on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
 - The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.
+- Older items still marked open in docs/DECISIONS.md:
+  - deep drop depth (1700 or 1800 ms);
+  - the plausible tackler's open questions.
