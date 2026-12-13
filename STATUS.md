@@ -6,7 +6,7 @@ Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECIS
 
 ## Branches
 
-The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026-12-13 `m2/playable` was merged into `m1/full-game` again, bringing PRs 6, 9, 10, 12, 13, 14, 15 and 17.
+The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026-12-13 `m2/playable` was merged into `m1/full-game` again, bringing PRs 6, 9, 10, 12, 13, 14, 15, 16 and 17.
 
 `m2/playable` carried an older STATUS.md (2026-12-09) from phone layout chunk 5. That merge kept this file and moved the older one's phone items into Next and Open questions below. `m2/playable` still has the older copy until `m1/full-game` is merged back into it.
 
@@ -25,13 +25,13 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
   - [PR 9](https://github.com/joealfonso/clipboard-football/pull/9): M4 AI draft tuning.
   - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout, chunks 1 to 5.
   - [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec and its two research notes (docs only).
+  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16) (2026-12-13): the result tag and replay row spec, docs/specs/m2-result-label-and-replay.md. Its build had already landed with PR 14, so only the spec was left.
   - [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale (chunk 8, screens under the size floors play scaled). Retargeted from `m2/fix-http-digest` to `m2/playable` after PR 12 merged.
 - How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
 - CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
 
 ## In progress
 
-- [PR 16](https://github.com/joealfonso/clipboard-football/pull/16): result tag and replay row. On hold at Joseph's word (2026-12-12). Kept up to date with `m2/playable`; since PR 14 merged, it adds only its spec, docs/specs/m2-result-label-and-replay.md.
 - [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
@@ -40,7 +40,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## Next
 
-- Decide on PR 16, then PRs 23 and 24.
+- Decide on PRs 23 and 24.
 - Phone layout, carried from the older STATUS.md (2026-12-09):
   - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
   - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
@@ -53,7 +53,6 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## Open questions for Joseph
 
-- PR 16: merge, or keep holding? Since PR 14 merged it is only a spec.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
 - Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
 
