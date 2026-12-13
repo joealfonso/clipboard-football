@@ -794,5 +794,20 @@
         "]"
       ]
     }
+  },
+  {
+    "file": "packages/app/test/sideline-run.spec.test.ts",
+    "name": "SR10: plays that are not out-of-bounds carries draw identical keys, ball and liveEnd noRatings: every play of seeds 71 to 82 that is not out of bounds (and every other play that is not a carry, S7 and S8)",
+    "reason": "SR10 noRatings seed 73 play 164 (an outside run): its digest differs on CI (Linux x64) from the base recorded on macOS arm64 at 92c016f; it passes on macOS under Node 24 and 26, so the drawing differs by platform, most likely a last-bit difference in Math.cos or Math.sin on the carrier weave (not confirmed, no x64 machine here); the other 2034 plays match",
+    "since": "2026-12-12",
+    "decision": "docs/DECISIONS.md, \"Motion playtest fixes (2026-12-11)\", \"SR10 differs on CI by platform\" (lead, Auto-fix on PR 28, 2026-12-12)",
+    "expect": {
+      "message": "1 plays whose drawing changed: expected [ Array(1) ] to deeply equal []",
+      "actualLines": [
+        "[",
+        "  \"seed 73 play 164 run outsideRun: 95024a6e8c3a2f5d -> cb70b524c1212ad4\",",
+        "]"
+      ]
+    }
   }
 ]

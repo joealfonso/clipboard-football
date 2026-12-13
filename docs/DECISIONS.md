@@ -2502,3 +2502,9 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 
 - Joseph approved merging origin/m2/playable into this branch for a PR into m2/playable. Ruling 1's keys (pursuit fan, apartYards, separation, giveUp, escort, pickWaitMs, pickLineYards, pickLineMs; natural line.release, weave, catchGive) now sit in m2/playable's motion.json version 9 (there, 8 added the draft block and 9 the trade meter). They take no bump of their own, and the version asserts read 9.
 - The reference files were taken from m2/playable to finish the merge, then re-captured on the merged code under ruling 9, in a data-only commit of their own.
+
+### SR10 differs on CI by platform (lead, Auto-fix on PR 28, 2026-12-12)
+
+- On CI (Linux x64), SR10 with ratings off finds one play of 2035 drawn differently from the reference: seed 73 play 164, an outside run. The reference was recorded on macOS arm64 at 92c016f, and SR10 passes there under Node 24 (CI's version) and Node 26. The digest hashes raw key values, so a last-bit difference changes it. The likely source is `Math.cos` or `Math.sin` in the carrier weave, not confirmed without an x64 machine.
+- Joseph approved tracking it. It is pinned in test/known-failures.json to that one play and digest, so a change to any other play still fails CI. On macOS it shows as "passes and can come off the list", which does not block.
+- Open: make the digest round positions before hashing, or make the weave's trig identical across platforms. Either one would let the pin come off.
