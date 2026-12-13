@@ -16,7 +16,7 @@ Clipboard Football. Updated 2026-12-09. CLAUDE.md has the milestones, commands a
 
 ## In progress
 
-- Motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12; going into a PR into `m2/playable`). Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
+- [PR 28](https://github.com/joealfonso/clipboard-football/pull/28): motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12), into `m2/playable`. Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
   - pile-up plays 142 to 15;
   - stacked pairs of 2 s or more 503 to 33;
   - carriers dead straight for 25 yd 111 to 71;
@@ -40,7 +40,7 @@ Clipboard Football. Updated 2026-12-09. CLAUDE.md has the milestones, commands a
 
 ## Open questions
 
-- Motion playtest fixes (PR into `m2/playable`): still reported and not fixed: punt tacklers making impossible runs, receivers standing still while targeted, and the 17 tracked PF limits.
+- PR 28, motion playtest fixes: still reported and not fixed: punt tacklers making impossible runs, receivers standing still while targeted, and the 17 tracked PF limits.
 - Phone playtest items: on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
 - Known failing tests: 22 motion tests in 7 files (test/known-failures.json), from before the phone work.
 - The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.
