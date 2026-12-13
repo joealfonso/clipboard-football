@@ -87,6 +87,8 @@ export class Animator {
     private readonly layout: () => Layout,
     private readonly templates: () => Templates,
     private readonly frameOpts: () => FrameOpts,
+    /** The page's scale k (phone layout spec, Decision 15): the backing store is the CSS size times the pixel ratio times k. */
+    private readonly pageScale: () => number = () => 1,
   ) {}
 
   get playing(): boolean {
@@ -95,7 +97,7 @@ export class Animator {
 
   private ctx(): CanvasRenderingContext2D | null {
     const l = this.layout();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = (window.devicePixelRatio || 1) * this.pageScale();
     const w = Math.max(1, Math.round(l.field.width * dpr));
     const h = Math.max(1, Math.round(l.field.height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {

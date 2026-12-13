@@ -192,8 +192,10 @@ function bracketChampion(id: TeamId, t: FranchiseTeam | undefined, mine: boolean
 /**
  * After layout: the bracket's connectors as one SVG over the grid, 1 px hairlineStrong with square
  * corners, from each feeding game's outer edge out, along and into the game it feeds (A5).
+ * `pageScale`: the page's scale k (phone layout spec, Decision 15); the rects are in window px, so
+ * each offset is its distance over k.
  */
-export function drawBracketLinks(root: ParentNode): void {
+export function drawBracketLinks(root: ParentNode, pageScale = 1): void {
   const grid = root.querySelector<HTMLElement>(".bracket[data-links]");
   if (grid === null || typeof document.createElementNS !== "function") return;
   grid.querySelector(":scope > svg.br-links")?.remove();
@@ -211,11 +213,11 @@ export function drawBracketLinks(root: ParentNode): void {
     const a = grid.querySelector<HTMLElement>(`#${l.from}`)?.getBoundingClientRect();
     const b = grid.querySelector<HTMLElement>(`#${l.to}`)?.getBoundingClientRect();
     if (a === undefined || b === undefined) continue;
-    const ay = a.top + a.height / 2 - box.top;
-    const by = b.top + b.height / 2 - box.top;
+    const ay = (a.top + a.height / 2 - box.top) / pageScale;
+    const by = (b.top + b.height / 2 - box.top) / pageScale;
     const rightward = a.left < b.left;
-    const sx = (rightward ? a.right : a.left) - box.left;
-    const ex = (rightward ? b.left : b.right) - box.left;
+    const sx = ((rightward ? a.right : a.left) - box.left) / pageScale;
+    const ex = ((rightward ? b.left : b.right) - box.left) / pageScale;
     const mx = (sx + ex) / 2;
     const path = document.createElementNS(NS, "path");
     path.setAttribute("d", `M${px(sx)} ${px(ay)}H${px(mx)}V${px(by)}H${px(ex)}`);

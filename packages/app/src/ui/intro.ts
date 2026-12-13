@@ -38,9 +38,10 @@ export interface PlateRects {
 /**
  * The intro's overlay. `plates` reads the bug's name plates once laid out; each half gets the
  * translate and scale that lands it on its plate (DESIGN step 5). `done` runs once, at the end or
- * on a skip.
+ * on a skip. `pageScale`: the page's scale k (phone layout spec, Decision 15); the rects are in
+ * window px, so the translate is their distance over k.
  */
-export function matchupIntro(teams: Readonly<Record<Side, FaceoffTeam>>, you: Side, plates: () => PlateRects, done: () => void): { readonly el: HTMLElement; land(): void; skip(): void; setHidden(hidden: boolean): void } {
+export function matchupIntro(teams: Readonly<Record<Side, FaceoffTeam>>, you: Side, plates: () => PlateRects, done: () => void, pageScale: () => number = () => 1): { readonly el: HTMLElement; land(): void; skip(): void; setHidden(hidden: boolean): void } {
   const slot = (side: Side): HTMLElement => h("div", { class: `intro-slot ${side}` }, faceoffHalf(side, teams[side], you === side));
   const away = slot("away");
   const home = slot("home");
@@ -82,12 +83,13 @@ export function matchupIntro(teams: Readonly<Record<Side, FaceoffTeam>>, you: Si
     /** Measures the halves and the plates and sets each half's landing (call once both are laid out). */
     land(): void {
       const r = plates();
+      const k = pageScale();
       for (const [side, s] of [["away", away], ["home", home]] as const) {
         const to = r[side];
         const from = s.getBoundingClientRect();
         if (to === null || from.width === 0 || from.height === 0) continue;
-        s.style.setProperty("--to-x", `${Math.round(to.left - from.left)}px`);
-        s.style.setProperty("--to-y", `${Math.round(to.top - from.top)}px`);
+        s.style.setProperty("--to-x", `${Math.round((to.left - from.left) / k)}px`);
+        s.style.setProperty("--to-y", `${Math.round((to.top - from.top) / k)}px`);
         s.style.setProperty("--to-sx", String(to.width / from.width));
         s.style.setProperty("--to-sy", String(to.height / from.height));
       }
