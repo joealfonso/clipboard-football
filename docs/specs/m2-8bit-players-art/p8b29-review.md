@@ -188,3 +188,47 @@ Reviewed 2026-12-14 from p8b29/r3 and the zooms z_r3_sack, z_r3_wide and z_r3_di
 - At the sack fixture's hit frame, read back the pixel at the center of the QB's helmet window. It must be the QB's trim, not the sacker's.
 
 Then re-capture the sack between the hit and the down, and one tackle-for-loss frame at contact, for me.
+
+## Round 4: holder last (ed14d5e), coinciding marks
+
+Reviewed 2026-12-14 from p8b29/r4 and the zooms z_r4_sack_held, z_r4_tfl_wide and z_r4_handoff.
+
+**Holder last: ACCEPT.** The holder's helmet is on top in every frame and the ball sits under his facemask. The goal-line pile reads better than in round 1. Round 3 is fixed.
+
+**Coinciding marks: REVISE, one display-only rule in this build.**
+- Rule broken: DESIGN.md Marks, Player. Every player on the field is a figure.
+- When the tackler's mark lands on the holder's exact spot (the sack from the hit to the down, the tackle-for-loss pile at the down minus 100 ms), no draw order can show both. The tackler simply vanishes for 100 to 300 ms, at the moment of the tackle, and then reappears. That reads as a glitch on most tackles.
+- Before round 3 the carrier vanished instead, which was worse, so holder last stays.
+- The hit ring from the fun branch will mark the contact, but it won't bring back the missing man.
+
+**The fix: contact distance, drawn only.**
+- From the snap on, no other figure is drawn closer than `c = markPx / 2` to the ball holder.
+- If a figure's spot is within `c` of the holder's spot, it is drawn at `holder + u * c`. Here `u` is the unit vector from the holder to that figure's spot.
+- When the two spots are under 1 CSS px apart, `u` is frozen to its value at the last sampled time (every `facingStepMs`, as `poseTrack` does) when they were at least `c` apart. If there is no such time, `u` points straight up the screen.
+- At 14 px the tackler then stands half beside and half behind the carrier, wrapped up and visible. The holder is still drawn last, on top.
+- **It is continuous.** At distance `c` the drawn and true positions agree, so a tackler converging on the carrier stops at contact distance instead of disappearing.
+- **The holder never moves.** He, the ball and the carrier ring stay on his true spot, so the spot of the ball is never misdrawn.
+- **When the holder changes** (a hand-off, a catch, an interception), each figure's push eases between its old and new value over `ballHeldFadeMs` (100 ms), so nothing jumps.
+  - In the hand-off, the QB and RB sit `c` apart, and the order swap at the exchange is between two half-overlapping figures of one team. I accept that swap.
+- **Labels, rings and the pip** use the drawn position, so a label stays with its figure.
+- **Presentation only.** The timeline, the engine and every key stay as they are. Animation still decides nothing.
+- Pairs that don't involve the holder are not spread. Linemen in the pocket keep D8 overlap, as accepted in ruling 5.
+
+**Text (lead 2026-12-14):**
+- DESIGN.md Marks, Player (line 407).
+  - Old: "The cell's center is the player's spot (his torso)."
+  - New: "The cell's center is the player's spot (his torso). One exception: from the snap on, no other figure is drawn closer to the ball holder than half a mark; a man on the holder's spot is drawn half a mark off it, on the side he came from, so the tackler shows beside the carrier, who stays on his spot and on top (lead 2026-12-14)."
+- Spec D8, after the holder exception added in round 3.
+  - New: "Contact distance: from the snap on, a figure whose spot is within `markPx / 2` of the ball holder's is drawn at the holder's spot plus `markPx / 2` along the unit vector from the holder to him. When the two are under 1 CSS px apart, that vector is the last one sampled (every `facingStepMs`) while they were at least `markPx / 2` apart, or straight up the screen if none. The holder is never moved. After a change of holder, each push eases over `ballHeldFadeMs`. His label, ring and pip use the drawn position. Display only (lead 2026-12-14)."
+- Spec, new acceptance line.
+  - New: "- **P8B35.** On every fixture frame after the snap with a holder: every other figure's drawn center is at least `markPx / 2 - 0.01` from the holder's; the holder's drawn center equals his timeline spot. Between frames 16 ms apart no figure's drawn center moves more than its timeline motion plus `markPx / 2 * 16 / ballHeldFadeMs`. At the sack fixture's hit frame and the tackle-for-loss fixture's down minus 100 ms frame, the pixel at the center of the tackler's helmet window reads the tackler's trim (lead 2026-12-14)."
+
+**Hand-off order swap: ACCEPT as is.** With contact distance the two figures only half overlap, and the one-frame swap of a stripe for a bar on one team is the exchange itself.
+
+**Catch in traffic:** not captured. The rule covers it, because the push eases in at the catch. Capture one contested catch with the re-capture.
+
+**Then re-capture for me:**
+- the sack between the hit and the down;
+- the tackle-for-loss pile at the down minus 100 ms;
+- the hand-off;
+- one contested catch.

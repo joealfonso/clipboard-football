@@ -105,7 +105,7 @@ Mid-play, an isolated player's side is told by his team, and his team by the ton
 
 ### D8. Draw order
 
-Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`. One exception: from the snap on, the player holding the ball, standing or down, is drawn after every other figure, so a tackler on his spot never covers him and the ball always sits on its holder (lead 2026-12-14). Each player's carrier or focus ring and his elite pip are drawn right after his own figure, as today, so a figure below can cover them. The hit ring, the ball, labels, tags, chips, the plate and banners stay above every figure, in today's order.
+Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`. One exception: from the snap on, the player holding the ball, standing or down, is drawn after every other figure, so a tackler on his spot never covers him and the ball always sits on its holder (lead 2026-12-14). Known cost, accepted for this build: when a tackler's timeline spot is the holder's exact spot (a sack from the hit to the down, the bottom of a pile), the tackler is hidden under him; with the disc and X one of the two was hidden too. Art-director's display-only contact distance (docs/specs/m2-8bit-players-art/p8b29-review.md, Round 4, with a draft P8B35) is a follow-up for Joseph, not this build (lead 2026-12-14). Each player's carrier or focus ring and his elite pip are drawn right after his own figure, as today, so a figure below can cover them. The hit ring, the ball, labels, tags, chips, the plate and banners stay above every figure, in today's order.
 
 ### D9. What sits with the figures
 
