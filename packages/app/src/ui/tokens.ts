@@ -152,6 +152,12 @@ export const SWATCHES = ["#F29A2E", "#C62F2F", "#3263D2", "#C3CCD3", "#1D1E22", 
 export const TEAM_OUTLINE: readonly string[] = [COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.outlineDark];
 export const TEAM_END_ZONE: readonly string[] = ["#B85A1E", "#CC4A3C", "#3263D2", "#5E6B78", "#62666C", "#7A4EBA", "#7656B0", "#1F6FA8"];
 /**
+ * A team's trim (the Home Kit, Joseph 2026-12-13; DESIGN.md Team colors, "Trim"): the helmet and
+ * pants of its pixel players (grid letters 'h' and 'p'), on the field only. Values and their rules:
+ * docs/specs/m2-8bit-players-art/kit-and-builds.md, section 1. Black's trim is its fill (rule 4).
+ */
+export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#575359", "#34518E", "#8E9CAE", "#1D1E22", "#554872", "#C2C2C6", "#A9C4DE"];
+/**
  * A team's marker on the clipboard's paper (DESIGN.md Color: the clipboard): whichever of the slot's
  * fill and end zone color has the lower relative luminance, so every slot reads on the sheet.
  */
@@ -173,6 +179,8 @@ export interface TeamInk {
   readonly fill: string;
   readonly ring: string;
   readonly endZone: string;
+  /** TEAM_TRIM: the pixel players' helmet and pants (field only; fieldInk's clash kit sets it to the fill). */
+  readonly trim: string;
 }
 
 /**
@@ -189,7 +197,7 @@ export function darkTier(fill: string): boolean {
 
 export function teamInk(slotIndex: number): TeamInk {
   const k = slot(slotIndex);
-  return { fill: SWATCHES[k] as string, ring: TEAM_OUTLINE[k] as string, endZone: TEAM_END_ZONE[k] as string };
+  return { fill: SWATCHES[k] as string, ring: TEAM_OUTLINE[k] as string, endZone: TEAM_END_ZONE[k] as string, trim: TEAM_TRIM[k] as string };
 }
 
 /**
@@ -218,6 +226,21 @@ export function matchupSwatches(awayIndex: number, homeIndex: number): { readonl
 export function matchupInk(awayIndex: number, homeIndex: number): { readonly away: TeamInk; readonly home: TeamInk } {
   const s = matchupSlots(awayIndex, homeIndex);
   return { away: teamInk(s.away), home: teamInk(s.home) };
+}
+
+/**
+ * matchupInk as the field draws it (docs/specs/m2-8bit-players.md D5): when both slots are light
+ * tier (both ring in color.outlineDark), the one with the lower fill luminance takes color.line as
+ * its field ring, for its players, paths, zone edges and tethers, and plays in its clash kit: its
+ * trim is its fill for that game (kit-and-builds.md, rule 6). Nothing that sets text on a team block
+ * reads this: banners, chips, the plate, the bug and the face-off keep matchupInk.
+ */
+export function fieldInk(awayIndex: number, homeIndex: number): { readonly away: TeamInk; readonly home: TeamInk } {
+  const ink = matchupInk(awayIndex, homeIndex);
+  if (ink.away.ring !== COLOR.outlineDark || ink.home.ring !== COLOR.outlineDark) return ink;
+  const black = rgbOf("#000000");
+  const darker = contrast(rgbOf(ink.away.fill), black) < contrast(rgbOf(ink.home.fill), black) ? "away" : "home";
+  return { ...ink, [darker]: { ...ink[darker], ring: COLOR.line, trim: ink[darker].fill } };
 }
 
 /**

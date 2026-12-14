@@ -175,13 +175,16 @@ describe("timeline purity (A1)", () => {
 
   it("imports no Rng, no sim and no DOM, and never calls Math.random", () => {
     // Amended: also the motion builder and playArt; and natural.ts (natural motion revision, 2026-11-15).
-    for (const f of ["timeline.ts", "templates.ts", "motion.ts", "art.ts", "natural.ts", "sideline.ts"]) {
+    // Amended for docs/specs/m2-8bit-players.md (P8B30; P8B12 and D10, poses are a pure function of the
+    // timeline): timeline.ts reads poses.ts for the down's head, so poses.ts is held to the same rule
+    // here, and "./poses" (and its type-only "./timeline") join the allowed imports.
+    for (const f of ["timeline.ts", "templates.ts", "motion.ts", "art.ts", "natural.ts", "sideline.ts", "poses.ts"]) {
       // Code only: comments may say "window" or "Rng" in plain words.
       const src = readFileSync(join(import.meta.dirname, "../src/ui", f), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/.*$/gm, "");
       const imports = ts.preProcessFile(src, true, true).importedFiles.map((x) => x.fileName);
-      for (const i of imports) expect(["@clipboard-football/shared", "../engine/types", "./templates", "./art", "./motion", "./natural", "./sideline"], `${f} imports ${i}`).toContain(i);
+      for (const i of imports) expect(["@clipboard-football/shared", "../engine/types", "./templates", "./art", "./motion", "./natural", "./sideline", "./poses", "./timeline"], `${f} imports ${i}`).toContain(i);
       expect(src).not.toMatch(/Math\.random|document\.|window\.|performance\.|Date\./);
     }
   });

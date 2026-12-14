@@ -41,6 +41,7 @@ import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, 
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
 import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, acrossOut, type Across, type FollowOpts, type Key, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
+import { facingAt } from "./poses";
 import { chooseCatch, sidelinePath, type SidelineOpts } from "./sideline";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
 
@@ -64,6 +65,11 @@ export interface TLMark {
   readonly huddle: boolean;
   /** Natural motion (spec revision 2026-11-15): his own values and what the governor used, for tests. */
   readonly nat?: MarkNat;
+  /**
+   * Display only (docs/specs/m2-8bit-players.md, Timeline additions): the hand fight's window and
+   * partner, the same value as nat.engaged without its axis, for the figure's engaged pose. Moves no key.
+   */
+  readonly engaged?: { readonly from: number; readonly to: number; readonly partner: string | null };
 }
 
 /**
@@ -201,6 +207,19 @@ export interface Timeline {
    * that side was the id hash's (a tie at the cut). Absent on every other play.
    */
   readonly kickReturn?: { readonly returner: string; readonly blockers: readonly string[]; readonly coverage: readonly string[]; readonly blocks: readonly { readonly blocker: string; readonly coverage: string; readonly from: number }[]; readonly cutSide: -1 | 1 | null; readonly hashSide: -1 | 1 };
+  /**
+   * Display only (docs/specs/m2-8bit-players.md, Timeline additions), for the passer's throw pose: the
+   * mark with the passer role, the ball path's start (the release) and its last point. Present only on
+   * a pass with a drawn passer mark and a ball path. Moves no key.
+   */
+  readonly throw?: { readonly player: string; readonly t: number; readonly to: Pt };
+  /**
+   * Display only (same spec), for the down pose: the holder at the whistle, when the engine named a
+   * tackler or sacker, the play ended neither out of bounds nor in a touchdown, and the ball stays on
+   * him from the whistle to the end. `t` is liveEnd; `head` 1 is head to the right, away from the man
+   * who brought him down. Moves no key.
+   */
+  readonly down?: { readonly player: string; readonly t: number; readonly head: -1 | 1 };
 }
 
 /** How timeline() builds a kickoff return (KR7): the cut's side and how far upfield he runs before it. */
@@ -4904,6 +4923,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         ringMemo.clear();
       }
     }
+    // TLMark.engaged (docs/specs/m2-8bit-players.md): the hand fight's window and partner, display only.
+    for (let i = 0; i < out.length; i++) {
+      const m = out[i] as TLMark;
+      const e = engaged.get(m.playerId);
+      if (e !== undefined) out[i] = { ...m, engaged: { from: e.from, to: e.to, partner: e.partner } };
+    }
     return { marks: out, ball: ballG };
   }
 
@@ -4971,7 +4996,12 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   }
   scale.sort((a, b) => a.t - b.t);
 
-  const out: Timeline = {
+  // Timeline.throw (docs/specs/m2-8bit-players.md): the passer's release and where the ball goes.
+  const passerMark = kind === "pass" ? marks.find((m) => m.roles.includes("passer")) : undefined;
+  const flight = paths.find((p) => p.kind === "ball");
+  const throwTo = flight?.points[flight.points.length - 1];
+  const thrown = passerMark === undefined || flight === undefined || throwTo === undefined ? undefined : { player: passerMark.playerId, t: flight.start, to: throwTo };
+  const base: Timeline = {
     los,
     firstDown: before.phase === "scrimmage" && !before.goalToGo ? Math.min(100, before.spot + before.distance) : null,
     lineUpMs,
@@ -5000,7 +5030,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     warnings: [...warnings],
     ...(krReturner === null || krPlan === null ? {} : { kickReturn: { returner: krReturner, blockers: krPlan.blockers, coverage: krPlan.coverage, blocks: krPlan.pairs.map((p) => ({ blocker: p.blocker, coverage: p.coverage, from: p.from })), cutSide: (krCut as { readonly side: -1 | 1 } | null)?.side ?? null, hashSide: krHashSide(krReturner) } }),
     ...(missOut === null ? {} : { miss: { kind: missOut.kind, breaker: missOut.breaker?.id ?? null, at: missOut.at, catchT: missOut.target?.catchT ?? T((plan.miss as NonNullable<Plan["miss"]>).catchT), throwT: missOut.target?.throwT ?? T((plan.miss as NonNullable<Plan["miss"]>).throwT) } }),
+    ...(thrown === undefined ? {} : { throw: thrown }),
   };
+  const downed = downOf(base, ("outOfBounds" in play && play.outOfBounds === true) || scoredTd, templates.field.markYards / 2, M);
+  const out: Timeline = downed === undefined ? base : { ...base, down: downed };
   const tk = extends_ && tackler !== null ? marks.find((m) => m.playerId === tackler) : undefined;
   if (tk !== undefined) {
     PROBED.set(out, probeOf(tk));
@@ -5009,6 +5042,37 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   if (catchMoved) MOVED.add(out);
   if (catchAt !== undefined) CHOSE.set(out, catchAt);
   return out;
+}
+
+/**
+ * Timeline.down (docs/specs/m2-8bit-players.md, Timeline additions): the holder lies down from the
+ * whistle when he is drawn, the engine named a tackler or sacker (a mark with that role), the play
+ * ended neither out of bounds nor in a touchdown (`ended`), and the ball's drawn position stays
+ * within `footYards` of him from the whistle to the end (P8B17: the down grid is only drawn with the
+ * ball on it). His head falls away from the tackler (or, with none, the sacker); within 0.25 yards
+ * across, toward his facing at the whistle, and facing up or down, toward the field's center.
+ */
+export function downOf(tl: Timeline, ended: boolean, footYards: number, M: Pick<Motion, "players">): Timeline["down"] {
+  if (ended || tl.holder === null) return undefined;
+  const holder = tl.marks.find((m) => m.playerId === tl.holder);
+  const by = tl.marks.find((m) => m.playerId !== tl.holder && m.roles.includes("tackler")) ?? tl.marks.find((m) => m.playerId !== tl.holder && m.roles.includes("sacker"));
+  if (holder === undefined || by === undefined) return undefined;
+  const t0 = tl.liveEnd;
+  for (let t = t0; ; t = Math.min(tl.total, t + 25)) {
+    const b = at(tl.ball, t);
+    const h = at(holder.keys, t);
+    if (Math.hypot(b.x - h.x, b.y - h.y) > footYards + 1e-9) return undefined;
+    if (t >= tl.total) break;
+  }
+  const hx = at(holder.keys, t0).x;
+  const dx = hx - at(by.keys, t0).x;
+  let head: -1 | 1;
+  if (Math.abs(dx) >= 0.25) head = dx > 0 ? 1 : -1;
+  else {
+    const f = facingAt(tl, M.players, holder.playerId, t0);
+    head = f === "E" ? 1 : f === "W" ? -1 : hx <= MID_X ? 1 : -1;
+  }
+  return { player: holder.playerId, t: t0, head };
 }
 
 /**

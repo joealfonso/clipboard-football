@@ -1,16 +1,20 @@
 // Canvas 2D drawing of the portrait field and one frame of a timeline. Reads the timeline only;
 // decides nothing. DESIGN.md Field: the canvas is transparent outside the field column (the CSS
 // stage shows through) and the column casts no shadow; the grass is two flat mowing stripes with no
-// light or shade over them (No gradients); marks are team-colored discs and X's with a ring and
-// shadow.mark (Marks). Every small word on the grass sits on a tag pill.
+// light or shade over them (No gradients); players are team-colored pixel figures with no shadow
+// (Marks, Player; docs/specs/m2-8bit-players.md), and the disc and X (drawMark) stay for the main
+// menu's diagram. Every small word on the grass sits on a tag pill.
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
 import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFade, RING_GAP, type MarkPx, type P, type PathPrim } from "./marks";
 import type { LabelContent } from "./screens";
 import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, fitMomentWord, WORD_FIT, type Banner, type Moment } from "./moments";
+import { poseAt, poseTrackFor, STILL_POSES, type Pose } from "./poses";
+import { blitFigure, BUILDS, buildOf, cellOf, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
+import type { PlayersCfg } from "./templates";
 import { abbrev } from "./text";
-import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, matchupInk, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
+import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -18,6 +22,8 @@ export type MarkLabels = "involved" | "all" | "none";
 export interface SideInk {
   readonly fill: string;
   readonly ring: string | null;
+  /** The team's trim (TEAM_TRIM: the pixel players' helmet and pants). Absent: the fill. */
+  readonly trim?: string;
 }
 
 /** Mark and path colors by side: O is the team with the ball, X the other. */
@@ -60,18 +66,19 @@ export interface SceneTeam {
 /**
  * The field's scene with `possession` attacking up, for the game and the main menu alike: the end
  * zone names (bottom the team with the ball, top the other), and with a matchup its end zone colors,
- * the home name at midfield (team.<id>.abbrev, whatever the possession) and the marks' ink, all from
- * matchupInk. No matchup: no colors, no home name, empty names.
+ * the home name at midfield (team.<id>.abbrev, whatever the possession) and the players' ink, all from
+ * fieldInk (matchupInk with the field ring exception, docs/specs/m2-8bit-players.md D5). No matchup:
+ * no colors, no home name, empty names.
  */
 export function teamScene(teams: { readonly away: SceneTeam; readonly home: SceneTeam } | null, possession: "home" | "away", base: Omit<FieldScene, "bottomName" | "topName" | "endZones" | "ink" | "homeName">): FieldScene {
   const other = possession === "home" ? "away" : "home";
   const named: FieldScene = { ...base, bottomName: teams === null ? "" : teams[possession].nickname, topName: teams === null ? "" : teams[other].nickname };
   if (teams === null) return named;
   // The matchup's two slots color the marks, paths and end zones (DESIGN.md Team colors).
-  const inks = matchupInk(teams.away.index, teams.home.index);
+  const inks = fieldInk(teams.away.index, teams.home.index);
   const own = inks[possession];
   const opp = inks[other];
-  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring }, X: { fill: opp.fill, ring: opp.ring } } };
+  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring, trim: own.trim }, X: { fill: opp.fill, ring: opp.ring, trim: opp.trim } } };
 }
 
 export interface FrameOpts {
@@ -97,6 +104,16 @@ export interface FrameOpts {
   readonly live?: { readonly speed: number };
   /** The play's moment (banner or chips) after the whistle; absent: none drawn. */
   readonly moment?: MomentFrame;
+  /**
+   * The canvas's device pixels per CSS px (devicePixelRatio times the page scale k), for the
+   * figures' whole-number scale and their pixel-snapped blit (docs/specs/m2-8bit-players.md D4).
+   * Absent: 1.
+   */
+  readonly pixelRatio?: number;
+  /** motion.json `players`, for the figures' facing and pose. Absent: STILL_POSES (nobody steps or turns). */
+  readonly players?: PlayersCfg;
+  /** The figures' atlas cache. Absent: the app's (FIGURES). Tests inject one with a recording canvas factory. */
+  readonly figures?: FigureAtlases;
 }
 
 /** Field-to-canvas mapping; the canvas covers the window under the top bar, the column in it. */
@@ -850,23 +867,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const tr = carrierTrail(tl, t, TRAIL.windowMs * o.live.speed, TRAIL.maxYards, fadeMs);
     if (tr !== null) drawTrail(g, v, tr, v.markPx * TRAIL.widthMark);
   }
-  // Marks, then the ball-carrier ring (with glow.carrier) or the player-card focus ring (no glow).
-  for (const m of tl.marks) {
-    const p = at(m.keys, t);
-    const cx = X(v, p.x);
-    const cy = Y(v, p.y);
-    drawMark(g, m.side, ink[m.side], cx, cy, r);
-    const carrier = whistle && tl.rings.includes(m.playerId);
-    if (carrier || o.focused === m.playerId) {
-      if (carrier) shadow(g, SHADOW.carrier);
-      g.strokeStyle = COLOR.line;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
-      g.stroke();
-      shadow(g, NO_SHADOW);
-    }
-  }
+  drawPlayers(g, v, tl, t, o, ink);
   g.lineCap = "butt";
   // Mark labels: all at the set, named players during the live play, all at the whistle; the side
   // still in its huddle shows none until the set. One label per mark on a tag pill: the overall,
@@ -876,7 +877,6 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   g.font = `600 ${numberPx}px ${FONT_UI}`;
   g.textAlign = "center";
   const phase = t < tl.setAt ? "lineup" : t < tl.snapAt ? "set" : whistle ? "whistle" : "live";
-  const inside = o.markLabels === "all" && v.markPx >= 20;
   const placedMarks: MarkPx[] = tl.marks.flatMap((m) => {
     // Only real players have a label (the huddle and generic slots have no number).
     if (o.numbers[m.playerId] === undefined) return [];
@@ -887,15 +887,8 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
   const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
-  if (inside) {
-    for (const m of placedMarks) {
-      if (!m.show) continue;
-      const text = String(m.number);
-      taggedText(g, text, m.x, m.y, labelW(text), pillH);
-    }
-  } else {
-    for (const b of placeNumbers(placedMarks, v.markPx, numberPx)) taggedText(g, b.number, b.x, b.y, labelW(b.number), pillH);
-  }
+  // Every label goes through placeNumbers, under offense and above defense, so none covers a figure (P8B23).
+  for (const b of placeNumbers(placedMarks, v.markPx, numberPx)) taggedText(g, b.number, b.x, b.y, labelW(b.number), pillH);
   // field.huddleLabel: "Huddle" on a tag beside their horseshoe, only in a still Calling frame (in a
   // timeline the huddle breaks within the line-up, so it needs no label).
   const wordPx = Math.round(14 * o.textScale);
@@ -945,6 +938,68 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t));
   // fx.score and fx.turnover: the moment banner, after the whistle, on the half away from the ball.
   if (o.moment !== undefined && banner !== null && t >= tl.liveEnd && o.moment.bt >= 0) drawBanner(g, v, tl, o.moment, banner);
+}
+
+/**
+ * The players (DESIGN.md Marks, Player; docs/specs/m2-8bit-players.md): each a pixel figure in his
+ * team's palette, with nothing under it and no shadow, drawn in screen-y order (top of the screen
+ * first, ties by playerId) because 3/4 figures overlap upward. Each player's carrier ring (with
+ * glow.carrier) or focus ring comes right after his own figure, so a figure below covers it. The
+ * pose and facing come from the timeline and motion.json `players` (poses.ts), never the clock.
+ */
+function drawPlayers(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts, ink: FieldInk): void {
+  if (tl.marks.length === 0) return;
+  const r = v.markPx / 2;
+  const whistle = t >= tl.liveEnd;
+  const bs = o.pixelRatio ?? 1;
+  const k = figureScale(v.markPx, bs);
+  const figures = o.figures ?? FIGURES;
+  // Every build of both teams is baked on the first frame of a game (before the first snap), then reused.
+  const palette = { O: resolvePalette(ink.O), X: resolvePalette(ink.X) };
+  const atlas = { O: new Map(BUILDS.map((b) => [b, figures.atlas(palette.O, k, b)])), X: new Map(BUILDS.map((b) => [b, figures.atlas(palette.X, k, b)])) };
+  const track = poseTrackFor(tl, o.players ?? STILL_POSES);
+  const placed = tl.marks.map((m) => {
+    const p = at(m.keys, t);
+    return { m, cx: X(v, p.x), cy: Y(v, p.y) };
+  });
+  placed.sort((a, b) => a.cy - b.cy || (a.m.playerId < b.m.playerId ? -1 : a.m.playerId > b.m.playerId ? 1 : 0));
+  shadow(g, NO_SHADOW);
+  for (const { m, cx, cy } of placed) {
+    const a = atlas[m.side].get(buildOf(m.position)) as Atlas;
+    blitFigure(g, a, figureCell(a, poseAt(track, m.playerId, t)), cx, cy, bs);
+    const carrier = whistle && tl.rings.includes(m.playerId);
+    if (carrier || o.focused === m.playerId) {
+      if (carrier) shadow(g, SHADOW.carrier);
+      g.strokeStyle = COLOR.line;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
+      g.stroke();
+      shadow(g, NO_SHADOW);
+    }
+  }
+}
+
+/** The atlas cell for a pose: the down row (head right, then left), or the pose's column in its facing's row. */
+function figureCell(a: Parameters<typeof cellOf>[0], p: Pose): { readonly sx: number; readonly sy: number } {
+  if (p.cell === "down") return cellOf(a, "down", p.downHead === -1 ? 1 : 0);
+  return cellOf(a, p.facing, p.cell);
+}
+
+/**
+ * The elite pip's center (DESIGN.md Marks, Elite pip; P8B24 as changed by Joseph 2026-12-13): on the
+ * footprint's center line, at the figure's left edge when the figure drawn this frame faces E or is
+ * down head right (so it never covers the facemask jut or the helmet), else at its right edge. `pose`
+ * is the one poseAt gave that frame's blit.
+ */
+export function pipCenter(x: number, y: number, figurePxCss: number, pose: Pick<Pose, "facing" | "cell" | "downHead">): P {
+  const left = pose.cell === "down" ? pose.downHead !== -1 : pose.facing === "E";
+  return { x: left ? x - figurePxCss / 2 : x + figurePxCss / 2, y };
+}
+
+/** The figure's drawn size in CSS px for a view and pixel ratio (D4): `14k / bs`. */
+export function figureSizePx(markPx: number, bs: number): number {
+  return figurePx(figureScale(markPx, bs), bs);
 }
 
 /**

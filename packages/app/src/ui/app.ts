@@ -16,6 +16,7 @@ import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from ".
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
+import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLastForm, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type LastPlayForm, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
@@ -3938,6 +3939,8 @@ export class App {
       routeAlpha: this.phone() ? this.phoneRouteAlpha(this.templates?.timing.routeAlpha ?? 0.4) : (this.templates?.timing.routeAlpha ?? 0.4),
       // On a phone, field labels never draw over the 125% size (Decision 4, PH4).
       textScale: this.phone() ? Math.min(this.settings.textSize / 100, PHONE.labelTextCap) : this.settings.textSize / 100,
+      // The pixel players' poses (docs/specs/m2-8bit-players.md, Data).
+      ...(this.motion === null ? {} : { players: this.motion.players }),
     };
   }
 
@@ -3993,6 +3996,8 @@ export class App {
       this.stack = [{ id: "game" }];
       // Game mode from the first step: the cut (main menu spec decision 10).
       this.applyMode();
+      // The pixel players' atlases are baked again for this game's two teams (docs/specs/m2-8bit-players.md D11).
+      FIGURES.clear();
       if (!m.resumed)
         bumpLog((l) => {
           l.gamesStarted++;
@@ -9258,7 +9263,7 @@ export class App {
     // The carrier trail only while a replay runs, as it did live; never on a still (PS8).
     const live = this.animator.replaySpeed?.() ?? null;
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
-    drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, ...(live === null ? {} : { live: { speed: live } }) });
+    drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, pixelRatio: dpr, ...(live === null ? {} : { live: { speed: live } }) });
   }
 
   // ------------------------------------------------------------ the scrub bar (docs/specs/m2-play-scrubber.md)

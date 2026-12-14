@@ -25,6 +25,7 @@ import { readDetail } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { FAR_TACKLER } from "./far-tackler.fixture";
 import { stableHash } from "./stable-digest";
+import { stripped } from "./p8b18-timeline.capture";
 import { ALL_FIXTURES } from "./fixtures";
 import { KEY, leafOf, measure, motion, S, tableRatings, templates, type Ratings, type Sample } from "./player-reactions.checks";
 import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, easedBrakeZone, pursueDecel, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
@@ -93,7 +94,10 @@ interface Reference {
 }
 const REF = JSON.parse(readFileSync(join(import.meta.dirname, "tackler-tm6.reference.json"), "utf8")) as Reference;
 // Rounded to 1e-6 before hashing, so the byte-identity check holds across platforms (stable-digest.ts).
-const jsonHash = (tl: Timeline): string => stableHash(tl);
+// Rewritten for docs/specs/m2-8bit-players.md P8B18 and P8B30: the pixel players add three display-only
+// fields (TLMark.engaged, Timeline.throw, Timeline.down) that the TM6 tree never had, so they are stripped
+// before hashing; every key, the ball, labels, flags, hits, liveEnd and total are still compared byte for byte.
+const jsonHash = (tl: Timeline): string => stableHash(stripped(tl));
 
 describe("TM-C19: byte-identical where nothing was extended", () => {
   it("the reference holds every play of S and every scrimmage fixture, rated and not, and says what it was drawn from", () => {
