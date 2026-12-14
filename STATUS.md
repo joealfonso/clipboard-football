@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-14. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -33,7 +33,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## In progress
 
-- [PR 28](https://github.com/joealfonso/clipboard-football/pull/28): motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12), into `m2/playable`. Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
+- [PR 28](https://github.com/joealfonso/clipboard-football/pull/28): motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12), merged into `m2/playable` on 2026-12-14 as f96367f, with the SR10 platform pin still on. Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
   - pile-up plays 142 to 15;
   - stacked pairs of 2 s or more 503 to 33;
   - carriers dead straight for 25 yd 111 to 71;
@@ -64,6 +64,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## Open questions for Joseph
 
+- SR10 platform pin (branch `ace/sr10-js-atan2`, 2026-12-14): a pure-JS atan2 at pursue()'s one call (packages/app/src/ui/atan2.ts) makes seed 73 play 164 draw the same on arm64 and x64 and moves no other play. The pin stays until Joseph approves re-recording noRatings 73|164 from 95024a6e8c3a2f5d to cb70b524c1212ad4 (he said "Not yet" on 2026-12-13). Play 76|89, an out-of-bounds carry that SR10 does not fingerprint, still differs between chips; cause not traced.
 - PR 28, motion playtest fixes: still reported and not fixed: punt tacklers making impossible runs, receivers standing still while targeted, and the 17 tracked PF limits.
 - Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?

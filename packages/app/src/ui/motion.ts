@@ -3,6 +3,8 @@
 // reaction, pursuit and the settle. Pure: no Rng, no DOM, no clock. at() stays linear between
 // keys, so every drawn frame is a frame the tests check.
 
+import { atan2 } from "./atan2";
+
 export interface Pt {
   readonly x: number;
   readonly y: number;
@@ -463,7 +465,8 @@ export function pursue(o: PursueOpts): Key[] {
         tgt = ahead + sp.widenYards < lead ? { x: clampX(b0.x + dir.x * (ahead + along) + nx * lane), y: b0.y + dir.y * (ahead + along) + ny * lane } : { x: clampX(tgt.x + nx * lane + dir.x * along), y: tgt.y + ny * lane + dir.y * along };
       }
     }
-    const want = Math.atan2(tgt.y - y, tgt.x - x);
+    // The plain-JS atan2: the same bits on every platform, so a target near straight behind turns him the same way (atan2.ts).
+    const want = atan2(tgt.y - y, tgt.x - x);
     const diff = ((want - heading + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     // A player turns faster as he slows (he plants and turns), and slows when facing the wrong way.
     const slow = 1 - Math.min(1, speed / Math.max(1e-6, o.topSpeed));

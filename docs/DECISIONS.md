@@ -2508,3 +2508,12 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - On CI (Linux x64), SR10 with ratings off finds one play of 2035 drawn differently from the reference: seed 73 play 164, an outside run. The reference was recorded on macOS arm64 at 92c016f, and SR10 passes there under Node 24 (CI's version) and Node 26. The digest hashes raw key values, so a last-bit difference changes it. The likely source is `Math.cos` or `Math.sin` in the carrier weave, not confirmed without an x64 machine.
 - Joseph approved tracking it. It is pinned in test/known-failures.json to that one play and digest, so a change to any other play still fails CI. On macOS it shows as "passes and can come off the list", which does not block.
 - Open: make the digest round positions before hashing, or make the weave's trig identical across platforms. Either one would let the pin come off.
+
+### SR10's platform difference traced to one atan2 (lead, 2026-12-13 and 14)
+
+- Joseph asked for the pin to come off. Rounding the digest was not enough: stableHash already rounds to 1e-6, and the paths split by 1.66 yd.
+- Cause, found by debugger on an official x64 Node 24 under Rosetta, which reproduced CI's digest exactly: `Math.atan2` in pursue() (motion.ts) returns a result one ulp apart on arm64 and x64 for one input. At t 2750 Marrow Creek Rattlers-TE2 has overshot a stationary target, so the turn sits on the ±π wrap: arm64 turns him left, x64 right. The earlier guess (cos or sin in the carrier weave) was wrong.
+- Joseph ruled "Tie-break the turn": exactly behind always turns the same way. It made the chips agree but redrew about 280 noRatings plays on arm64 (up to 2.9 yd), so it was not committed.
+- Joseph then ruled "Try a JS atan2 instead": a plain-JS port of fdlibm's atan2 (packages/app/src/ui/atan2.ts), used only at that line in pursue(). Over seeds 71 to 82 it moves one play on arm64 (73|164, to the path CI already draws) and none on x64. It matched Math.atan2 bit for bit on x64 (under Rosetta) and within one ulp on arm64 over 200,000 sampled pairs; CI checks the one-ulp bound and a pinned digest of the outputs.
+- The pin stays until Joseph approves re-recording noRatings 73|164 to cb70b524c1212ad4 (he said "Not yet" on 2026-12-13). Until then SR10 fails as pinned on both platforms.
+- Still open: play 76|89, an out-of-bounds carry that SR10 does not fingerprint, differs between chips from another source, not traced.
