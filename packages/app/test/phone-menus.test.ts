@@ -323,7 +323,7 @@ describe("Controls' touch table", () => {
       ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
       ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
       ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
-      ["Replay", "Play, step or jump with the buttons; drag or tap the bar"],
+      ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
       ["Game log", "Scroll it with a finger"],
       ["Matchup intro", "Tap anywhere to skip it"],
     ]);

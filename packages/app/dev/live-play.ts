@@ -24,6 +24,10 @@ const distIn = $<HTMLInputElement>("live-distance");
 const whyOut = $("live-why");
 const resultOut = $("live-result");
 const bar = new ScrubBar();
+// The viewer always draws each player's path (it is for judging how players move), so the bar's
+// Paths toggle would be a dead control here (docs/specs/m2-hide-paths-replay-toggle.md). Inline
+// display, because .scrub-paths's own display would beat the hidden attribute.
+bar.paths.style.display = "none";
 $("live-scrub").append(bar.el);
 
 /** Field column: 53.3 yards plus a yard each side; the view shows about 50 yards top to bottom. */
@@ -70,7 +74,7 @@ function draw(): void {
   const v: View = { s, ox: (w - columnWidth) / 2, width: w, columnWidth, height: h, cameraY, markPx: Math.max(14, 1.4 * s) };
   const scene = sceneOf(reply.record, tl.los, tl.firstDown);
   drawField(g, v, scene, 1);
-  drawFrame(g, v, tl, t, { ...frameOptsOf(reply.record), ...(playing ? { live: { speed: 1 } } : {}) });
+  drawFrame(g, v, tl, t, { ...frameOptsOf(reply.record), paths: true, ...(playing ? { live: { speed: 1 } } : {}) });
   bar.update({ mode: "scrubbed", t, replaying: playing, reduced: false });
 }
 

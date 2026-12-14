@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-14. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -32,6 +32,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## In progress
 
+- Hide the drawn paths, with a Paths toggle in replay (2026-12-14, branch `ace/remove-player-movement-trail-ea62c7`, spec docs/specs/m2-hide-paths-replay-toggle.md). Joseph asked to remove "the trail the players leave when moving" and, asked which, chose the drawn paths, "but have an option for it to be turn on when replaying on the slider". Built, reviewed clean, tests written from the spec (78 new) and checked in the browser at 1440x900, 375 and 320 wide. The carrier streak, kick trails, pre-snap preview art, ball flight and the main menu loop are unchanged. The toggle is "Paths" (key P) at the end of the desktop scrub bar and before Done in phone replay mode, off by default, remembered in this browser (localStorage). DESIGN.md has the spec's delta. In review as [PR 36](https://github.com/joealfonso/clipboard-football/pull/36), into `m1/full-game`. The spec's four open questions went with the designer's defaults; they are listed under Open questions.
 - Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike"). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13): the tick-by-tick world in packages/sim/src/live, data in data/live, the controller seam, and a dev-only viewer at /dev/live-play.html (not in the production build or the save hash). Runs are stuffed at 0 to 1 yards for now: there is no blocking until milestone 3. Lead's amendments of 2026-12-12 are in the spec (tick cap 280 ticks, capped plays end as `whistled`). Next: milestone 3 (blocking, cuts, tackle contests, calibration) on a new branch, then 4; Joseph watches 20 spike plays before the fun thresholds are fixed.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
@@ -68,6 +69,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
   - a few round-1 picks no GM would make;
   - the soak digests are unverified on arm64.
 - DESIGN.md: the order of the scrub bar and the matchup strip.
+- Hidden paths (docs/specs/m2-hide-paths-replay-toggle.md, Open questions), built with the designer's defaults: the ball's dotted flight stays; with Paths on, the board shows paths at rest on the whistle frame; the main menu loop keeps its paths; no replay-keys group on the desktop Controls screen yet. Playtest: does Joseph turn Paths on, and leave it on for good?
 - Phone playtest items (from the older STATUS.md): on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
 - The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.
 - Older items still marked open in docs/DECISIONS.md:
