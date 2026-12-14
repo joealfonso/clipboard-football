@@ -59,6 +59,18 @@ export interface DecorateRing {
   readonly across?: Across;
   /** A defender on an out-of-bounds play: the catch pre-clear's ring (motion.ts, preClearRing), held through the offsets too. */
   readonly catchClear?: { readonly windowMs: number; readonly rampMs: number };
+  /**
+   * F6 (docs/specs/m2-motion-playtest-fixes.md, ruling 2): from `from` (a non-OOB catch) to `to` the held
+   * ring gives way to where his own keys stand, never more than `inside` yd inside it.
+   */
+  readonly give?: { readonly from: number; readonly to: number; readonly inside: number };
+  /**
+   * A lineman whose raw keys come within this many yards of a ball in the air: his drawn speed is held to his top
+   * through the flight and FLIGHT_AFTER_MS after, as a lineman's who steps clear of it, without stepping clear.
+   * Set on interceptions only (F4's longer flight); elsewhere, where the limit's catch-up after the flight would
+   * show (motion-fix section 6), only a lineman who steps clear is held.
+   */
+  readonly boundNear?: number;
 }
 
 export interface DecorateOpts {
@@ -252,10 +264,29 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
    * flight). Not every pass near him: where his raw keys already run at a steady speed, a limit there
    * holds him flat (N4, the field-goal rush).
    */
-  const nearFlight = avoid.length > 0;
+  const nearFlight =
+    avoid.length > 0 ||
+    (rg !== null &&
+      rg.boundNear !== undefined &&
+      rg.flights.some(([a0, b]) => {
+        if (a0 < o.from) return false;
+        for (let tau = Math.ceil(a0 / step - 1e-9) * step; tau <= Math.min(o.live, b + FLIGHT_AFTER_MS, rg.to) + 1e-9; tau += step) if (len(sub(R(tau), rg.ball(tau))) < (rg.boundNear as number)) return true;
+        return false;
+      }));
   // Where his raw motion may start to depend on the result (his departure, a throw or kick): a knot
   // just after one reads his speed one key back, so nothing before it changes (R-C9).
   const cuts = [o.dep, ...(o.ring?.flights.map((f) => f[0]) ?? [])];
+  /**
+   * The held ring at t around the ball b. Inside the catch's give (F6) it is where his own key stands (never
+   * past the held ring), less a slack for the offsets that shrinks from `inside` at the catch to nothing at
+   * the window's end, so an offset toward the ball is eased out rather than pushed in one key; never below the floor.
+   */
+  const heldAt = (t: number, b: Pt): number => {
+    const g = rg?.give;
+    if (rg === null || g === undefined || t < g.from - 1e-9 || t >= g.to - 1e-9) return rg?.heldRadius ?? 0;
+    const slack = g.inside * (1 - (t - g.from) / Math.max(1e-9, g.to - g.from));
+    return Math.max(rg.heldRadius - g.inside, Math.min(rg.heldRadius, len(sub(R(t), b))) - slack);
+  };
   /** His side of the field at `from`, for the idle sway's mirror (R-C2), read once (speed, round 12). */
   const sideFrom = R(o.from).x < 53.3 / 2 ? -1 : 1;
   /**
@@ -352,7 +383,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       // While he steps clear at his top (a budgeted avoid), he keeps a smaller key margin past the flight
       // ring: the full one would need more than his top (lead's call, 2026-11-29; test-writer round 3).
       const stepping = rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b);
-      const Rr = flying ? rg.radius + (stepping ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : rg.heldRadius;
+      const Rr = flying ? rg.radius + (stepping ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : heldAt(t, b);
       const d = Math.hypot(x - b.x, y - b.y);
       if (d >= 1.5 * Rr) sideMem = 0;
       const bv = flying ? sub(rg.ball(t + step / 2), rg.ball(t - step / 2)) : { x: 0, y: 0 };
@@ -409,8 +440,8 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
         const ly = prev.y + ((y - prev.y) * L) / d;
         // Contract 3 still wins (A3, N6): where the held key would be inside the ring itself (the
         // flight ring and its key margin in the air, else the held ring), he takes the ring's push there instead.
-        const ringR = rg === null ? 0 : rg.flights.some(([a0, e0]) => t >= a0 && t <= e0) ? rg.radius + (rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b) ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : rg.heldRadius;
         const bb = rg === null ? null : rg.ball(t);
+        const ringR = rg === null || bb === null ? 0 : rg.flights.some(([a0, e0]) => t >= a0 && t <= e0) ? rg.radius + (rg.sideways && avoid.some((v) => v.lin && t > v.a && t < v.b) ? STEP_KEY_YARDS : FLIGHT_KEY_YARDS) : heldAt(t, bb);
         const dl = bb === null ? Infinity : Math.hypot(lx - bb.x, ly - bb.y);
         if (rg === null || bb === null || !ringOn(t) || dl >= ringR) {
           const q = outOfClear({ x: lx, y: ly }, t);

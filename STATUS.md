@@ -33,6 +33,15 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## In progress
 
+- [PR 28](https://github.com/joealfonso/clipboard-football/pull/28): motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12), into `m2/playable`. Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
+  - pile-up plays 142 to 15;
+  - stacked pairs of 2 s or more 503 to 33;
+  - carriers dead straight for 25 yd 111 to 71;
+  - jumps 130 to 64;
+  - speed over 2x top 1063 to 220;
+  - kneel and spike lineman flags 1180 to 0;
+  - interceptor freezes 7 to 0.
+  References re-recorded with Joseph's approval (ruling 9). Seventeen PF checks the build can't meet are on the tracked lists with their reasons (ruling 11). On 2026-12-12 `m2/playable` was merged into the branch (Joseph's approval); its keys now sit in motion.json version 9, and the references were re-captured on the merged code (ruling 9). Next: push and open the PR into `m2/playable`.
 - [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
@@ -61,7 +70,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 - Follow-ups from the fun pass and the 8-bit build, each needing his OK: the sway-blend fix in natural.ts; the desktop figure size (28 px proposal); the tackler hidden on the ball carrier's exact spot; held-ball timings into motion.json (a schema change).
 - Fun pass leftovers, not fixed: pending plays don't show the "Touchdown"/"Safety" field labels (timeline.ts reads after.score); `playMoment(...).bigPlay` reads `after` for pending plays (unused by C5); the rulings marked "lead 2026-12-13" still need carrying into docs/specs/m2-result-label-and-replay.md; record the names decision in docs/DECISIONS.md.
-
+- PR 28, motion playtest fixes: still reported and not fixed: punt tacklers making impossible runs, receivers standing still while targeted, and the 17 tracked PF limits.
 - Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
 - 8-bit players: settled 2026-12-13, 8-bit figures are the base look, not a skin (PR 34). Still open: backpedal facing beyond the QB's drop.

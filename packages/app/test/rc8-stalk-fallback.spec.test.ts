@@ -29,6 +29,11 @@ import { abMotionFor, build, dist, KEY, markOf, mk, motion, n1, nearestDb, ring,
 
 /** The pre-fix build's digests: HEAD's timeline.ts, run with RC8_GEN=1, which prints them instead of comparing (header). */
 const PRE_FIX: Record<string, string> = {
+  // Re-taken 2026-12-12 on the merge into the motion playtest fixes (docs/DECISIONS.md, "Three last rulings", ruling 9,
+  // and "Merged into m2/playable (2026-12-12)"): the locked, rated, sack and far entries moved with F1 to F6 alone. Taken with
+  // RC8_GEN=1 on the merged timeline.ts with the R-C8 fallback line switched off (the pre-fix build); the merged build gives the
+  // same 9 digests, and the other 11 entries are unchanged. Old values: locked 3bffab4e13, 561e4459e0, 9c1b8d42bf; rated
+  // c3b775f2a7, 054c37caa4, e1f033c019; sack 6544f2b3f1, e6d5b9ce71; far 750ede499d.
   "pre underCenter outsideRun right +4": "d04ffc62d9",
   "pre underCenter outsideRun no location +4": "d04ffc62d9",
   "pre underCenter insideRun no location +15": "2f35dc8719",
@@ -40,15 +45,15 @@ const PRE_FIX: Record<string, string> = {
   "floor whole pistol complete -1": "6f426c842d",
   "floor pre underCenter interception 0": "b78c66031a",
   "floor whole underCenter interception 0": "1c3dfc8f55",
-  "locked shotgun insideRun left +4": "3bffab4e13",
-  "locked shotgun outsideRun left +4": "561e4459e0",
-  "locked underCenter insideRun left +4": "9c1b8d42bf",
-  "rated underCenter outsideRun right +4": "c3b775f2a7",
-  "rated underCenter outsideRun no location +4": "054c37caa4",
-  "rated underCenter insideRun no location +15": "e1f033c019",
-  "sack shotgun": "6544f2b3f1",
-  "sack underCenter": "e6d5b9ce71",
-  "far shotgun screen": "750ede499d",
+  "locked shotgun insideRun left +4": "b6d591ca6f",
+  "locked shotgun outsideRun left +4": "d14da1fdcc",
+  "locked underCenter insideRun left +4": "59201a6fa9",
+  "rated underCenter outsideRun right +4": "07dd743fc5",
+  "rated underCenter outsideRun no location +4": "13babea7f0",
+  "rated underCenter insideRun no location +15": "ee042e35e3",
+  "sack shotgun": "6594962bb9",
+  "sack underCenter": "c0b974d243",
+  "far shotgun screen": "6b9cdb6830",
 };
 const GEN = process.env["RC8_GEN"] === "1";
 const digest = (keys: readonly Key[], upTo = Infinity): string => createHash("sha1").update(JSON.stringify(keys.filter((k) => k.t <= upTo).map((k) => [k.t, k.x, k.y].map((v) => Math.round(v * 1e6) / 1e6)))).digest("hex").slice(0, 10);
