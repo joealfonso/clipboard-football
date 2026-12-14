@@ -50,6 +50,11 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
 - Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
+- Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
+  - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.
+  - Sim through part of a game and more speed steps, M3. Sim-through reverses the franchise default that a half-played game can't be simmed.
+  - Newspaper articles, real and funny, as the M4 news feed.
+  - Not scheduled: 3D 8-bit player models for a camera that moves, cheerleaders, funny halftime events.
 
 ## Open questions for Joseph
 
