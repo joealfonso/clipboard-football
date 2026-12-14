@@ -109,7 +109,7 @@ Players are drawn in screen-y order, the top of the screen first and the lowest 
 
 ### D9. What sits with the figures
 
-- **Ball:** unchanged. Always on top. When carried it sits on the figure's torso, since the anchor is the torso.
+- **Ball:** always on top. Held from the snap on, it sits on the torso below the helmet, its center `ballHeldDrop * figurePx` below the spot (DESIGN.md Marks, Ball), so it never covers the helmet, facemask, stripe or jut. After the release the drop fades to zero over `throwHoldMs`, and on other arrivals and departures over `ballHeldFadeMs`. Before the snap and on a down figure it sits on the spot (lead 2026-12-14).
 - **Labels:** unchanged placement code (`placeNumbers`): under offense, above defense, 2 px off the footprint. The branch in `markLabels` that centers labels on the mark when `markLabels === "all"` and `markPx >= 20` is removed, so a label never covers its own figure at any size. Every label goes through `placeNumbers`, which keeps an unnamed label off every other mark's footprint circle (radius `markPx / 2`), not off the figures' square boxes. A label may therefore touch the clear corner of a mid or slim figure's box, or a big figure's sideways overflow (up to about 2.2 CSS px). A named player's label always draws (DESIGN.md Spacing), even over another figure. Labels are drawn above every figure (D8).
 - **Elite pip:** its center moves from `(x + markPx / 2, y)` to the figure's back edge on the footprint's center line: `(x - figurePx / 2, y)` when the figure drawn on that frame faces E or is down head right, and `(x + figurePx / 2, y)` otherwise (N, S, W, down head left). The facing is the one `poseAt` gave the blit on that frame. On phones, for N, S and W, it is today's point. On desktop it keeps the pip touching the figure instead of floating beside it. At 14 px the star sits over the back and pad facing E, and over the right arm and pad otherwise. It never covers the E facemask jut (c12 or c13, P8B32) or the down figure's helmet: at the right edge the star's top spike covered the E jut, 100% in set and engaged (Joseph 2026-12-13). Spacing's `markPx + pipPx / 2 + 4` rule is unchanged, which is conservative.
 - **Carrier ring and focus ring:** unchanged geometry, radius `markPx / 2 + 6`, around the footprint. A down figure (14 by about 7) sits inside it. A big figure's corner outline pixels may sit under the ring's stroke by up to 1.22 CSS px (at 23 px, ratio 3); a test pins that figure so it can't grow (P8B25) (lead 2026-12-13).
@@ -408,6 +408,7 @@ Colors and side:
   Offense labels sit under their footprints and defense labels above, 2 px off.
 - **P8B24.** The pip's center is `(x - figurePx / 2, y)` on every frame where the figure blitted for that player faces E or is down head right, and `(x + figurePx / 2, y)` on every other frame. At 14 px on a phone, facing N, S or W, it equals today's point. For every build, pose and facing at 14 px, the pip's footprint square (`pipPx` on a side, at its center) covers no E or W jut pixel (P8B32's jut column and rows, mirrored for W) and no `h` pixel of the down grid's helmet (Joseph 2026-12-13). Here `figurePx` is the figure's drawn width, `16k / bs` for big (Joseph 2026-12-13).
 - **P8B25.** The carrier ring, focus ring, hit ring, standout plate, chips and banner tests pass unchanged. Tap hit-testing tests pass unchanged. A test pins the big figure's corner outline under the carrier and focus ring stroke at 1.22 CSS px or less (D9) (lead 2026-12-13).
+- **P8B34.** At figurePx 14 and 16, on every fixture frame after the snap where an upright figure holds the ball, the ball's outlined box lies wholly below that figure's last helmet row (P8B32's helmet window). Before the snap and on down frames the ball's center is the spot. In the first `throwHoldMs` after a release the ball's offset from its path shrinks every frame, monotonically, to zero (lead 2026-12-14).
 
 Performance:
 - **P8B26.** Atlases are baked only on the first frame of a game and on a change of `k`. A recording factory sees no canvas created during the frames of a play after the first. Baking both teams' atlases for all three builds at `k = 3` takes under 15 ms median on the PERF.md machine, and all six are baked before the first snap of a game (Joseph 2026-12-13).
@@ -423,7 +424,7 @@ Visual gate (art-director, then Joseph):
     - Someone who hasn't seen the grids names the facing of 8 figures in a 390x844 still and the team of 6 figures in a grayscale still.
     - On the deep pass, the ball is the first small thing the eye finds.
     - The pip doesn't hide the facemask in any facing or pose, or a down figure's helmet (Joseph 2026-12-13).
-    - No label covers a figure.
+    - No label covers its own figure, and no unnamed label covers another mark's footprint. A named player's label may sit over another figure in a pile (DESIGN.md Mark label) (lead 2026-12-14).
     - Kit and builds (Joseph 2026-12-13), the read tests in kit-and-builds.md 2b:
       - Phone: someone who hasn't seen the grids sorts 9 figures into big, mid and slim, with all 9 right (Joseph 2026-12-13). The 8-figure facing test passes in each build. Helmet, jersey and pants are named on each build. The ball stays the first small thing found with orange on the field.
       - Ratio-1 desktop: big and slim are told apart every time.
@@ -443,7 +444,7 @@ One chunk (Joseph 2026-12-13). The 22 mid grids are accepted and are re-lettered
 - every grid in playerGrids.ts for the three builds, in kit letters, the shared down grid included, with `NOTCHES` and `POSITION_BUILD`;
 - `TEAM_TRIM`, `TeamInk.trim` and the clash kit in `fieldInk`.
 
-Done when P8B1 to P8B33 pass, P8B29 last.
+Done when P8B1 to P8B34 pass, P8B29 last.
 
 ## Files likely touched
 
