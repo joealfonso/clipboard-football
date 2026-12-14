@@ -94,10 +94,14 @@ interface Reference {
 }
 const REF = JSON.parse(readFileSync(join(import.meta.dirname, "tackler-tm6.reference.json"), "utf8")) as Reference;
 // Rounded to 1e-6 before hashing, so the byte-identity check holds across platforms (stable-digest.ts).
-// Rewritten for docs/specs/m2-8bit-players.md P8B18 and P8B30: the pixel players add three display-only
-// fields (TLMark.engaged, Timeline.throw, Timeline.down) that the TM6 tree never had, so they are stripped
-// before hashing; every key, the ball, labels, flags, hits, liveEnd and total are still compared byte for byte.
-const jsonHash = (tl: Timeline): string => stableHash(stripped(tl));
+// Rewritten for docs/specs/m2-8bit-players.md P8B18 and P8B30: the pixel players add display-only
+// fields that the TM6 tree never had, so they are stripped before hashing, and so are the fun pass's
+// (docs/specs/m2-in-game-fun.md FUN13: fx.hit's `hits`, the plate's `standout`); every key, the ball,
+// labels, flags, liveEnd and total are still compared byte for byte.
+const jsonHash = ({ hits: _hits, standout: _standout, ...tl }: Timeline): string => {
+  void [_hits, _standout];
+  return stableHash(stripped(tl));
+};
 
 describe("TM-C19: byte-identical where nothing was extended", () => {
   it("the reference holds every play of S and every scrimmage fixture, rated and not, and says what it was drawn from", () => {

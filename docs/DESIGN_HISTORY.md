@@ -2,7 +2,7 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
@@ -139,6 +139,41 @@ Source: the message above, the research note, and the lead's brief. Build: docs/
 Not applied in this build: item 28 of the amendment (the standout plate's name), because the in-game fun pass owns the plate.
 
 Added: the status line's sentence, the field ring exception, the Team against team contrast line, the end zone note for cobalt and purple, the Player bullet in Marks, the Player poses bullet in Motion, the Do not on pixel art, and three Still open items.
+
+## 2026-12-13, art-director: the in-game fun pass (spec amendments A1 to A10)
+
+Source: Joseph asked on 2026-12-12 to "improve the visuals and make them more fun". The menu half shipped as the clipboard; the designer's docs/specs/m2-in-game-fun.md covers the game screen and proposed ten DESIGN.md amendments for its first chunk: the standout plate, the third-down stop chip, stakes on score banners and the hit ring. The lead asked me to rule on the look as specced (the spec's recommended options), with Joseph's standing direction: modern and sleek, broadcast polish, not retro, no gradients, no blur glow, phones first class, fun over realism. Joseph has not seen these rules, and is deciding which contacts get the ring, the stop chip's words and color, and whether every score banner carries stakes.
+
+### The rulings and why
+
+- **A1, Moments' first rule: accepted with changes.** The old rule ("never says anything the result line does not") was there so a moment never invents anything. The stakes (score arithmetic), the stop (the down before and after) and the plate (the engine's standout) are all committed facts the result line doesn't print, so the rule had to widen. The proposed "A moment never says why" contradicted the plate's own strip, which names the rating that made the play. The rule now lists what a moment may say, names the standout's rating as the one cause it may give, and keeps "never contradicts the result line".
+- **A2: accepted, with sequencing.** Two team blocks wiping in from the left on the same frame (a breakaway touchdown's banner and plate, often the same fill) have no read order. The plate now waits for the banner's sub strip to land, or for a chip's pop.
+- **A3: accepted with changes.** It kept "held 0.8 s" and removed "Standout" from the two tag lists (Typography and Marks) that still named it.
+- **A4, the hit ring: accepted with changes.** Three changes. (1) The stroke is 2 to 1 px, not 3 to 1: at phone scale a 3 px white ring matches the goal line, the heaviest paint, and outweighs the 2 px carrier ring, which marks the one player with the ball. (2) It never shares a frame with the carrier ring. A loss's ring fired at `liveEnd` would expand through the carrier ring and its glow on the whistle frame, a double ring (Banned looks). So it ends by the whistle. (3) A strip's ring starts when the ball leaves the carrier. The "Fumble" tag's time, which the spec proposed, comes 300 to 350 ms later at the loose ball's spot (timeline.ts:1222, 1255, 2025), where no contact happens. Color `color.line` stands: the field's own graphics are white or gold, gold is the line to gain, and dark-tier team fills fall under 2:1 on grass.
+- **A5: accepted with changes.** The stop chip is a `radius.sm` team block, not a pill. Slot 0's orange is a light-tier fill with dark text, as FIRST DOWN is dark text on gold, and under deuteranopia the two warm hues converge. A pill shape would leave color and the shared word "DOWN" as the only differences. The chip also never leaves the column. By my estimate "3RD DOWN STOP" is 189 to 209 px at 100% text, and beside a ball at midfield on a 390 px phone there are about 180 px on either side, so it breaks onto two lines when neither side fits. The plate is placed after the banner and the chips, which never move for it, and keeps 8 px from them so two blocks of one fill don't merge. The spec's order (the plate first, yet clear of chips not yet placed) contradicted itself. The chip at the ball is the game state the 4th-down call depends on, and the eye is already there.
+- **A6: accepted with changes.** The two-line strip's line height and padding are written out. The Moments table's sub examples now carry stakes.
+- **A7: accepted, extended.** The plate also joins the Chip shadow row of How depth works, and both join Elevation's `shadow.toast` line.
+- **A8: accepted with changes.** "Nothing else animates" lists sections, and Moments and Play animation already cover the three items. What would have rejected the plate is Banned looks' list of allowed wipes, so the plate goes there instead.
+- **A9: accepted with changes.** I recomputed from tokens.ts with the full formula. `CHIP_RING.dark` over #1D1E22 against `turfStripe` is 3.19, not 3.15. It passes 3:1, and it is 3.88 on the dark stripe. The same figure covers the moment banner's edge, which was never listed. In the defense's own end zone (slots 2 and 5) the edge falls to about 2.77. The words carry the block there.
+- **A10: accepted.**
+
+### Replaced in DESIGN.md, word for word
+
+- How depth works, Chip shadow row: "| Chip shadow (`shadow.toast`) | Chips and moment banners over the field | Lifts a graphic off the play it sits over |"
+- How depth works, Team block row, Where: "Bug plates, banners, face-off halves, end zones, card headers"
+- Elevation, `shadow.toast`: "0, 4 px. Under the first-down and big-play chips and the moment banner"
+- Typography, field table: "| Tags (Huddle, Flag, Challenge, Standout) | ui | 600 | 14 px times the text scale (on phones, times `min(textScale, 1.25)`) |"
+- Field, paint order, its end: "marks (each with its carrier ring and elite pip), ball, labels and tags, chips and banners."
+- Marks: "On-field tags (`field.huddleLabel`, the Flag, Challenge and Standout words):"
+- Motion, Play animation: "- Standout (`fx.standout`): the ball-carrier ring with `glow.carrier` plus a "Standout" tag by the mark, held 0.8 s."
+- Moments, first rule: "- Each fires only from a field of the committed PlayResult or a loop event (the "Fires on" column). A moment never says anything the result line does not."
+- Moments, second rule, its start: "A banner suppresses the chips;"
+- Banner anatomy, Sub strip: "- Sub strip: attached under the block, same width, 36 px, `radius.md` bottom corners, `color.bannerStrip`, the sub line in `type.momentSub` `chalk`, centered."
+- Moments table, sub lines: "sub "Outriders 13, Cranes 7" (scoring team first)", "sub "47 yds. Outriders 10, Cranes 7"", and for the safety and the two-point try "sub with the score".
+- Banned looks, the wipe list's start: "(moment banners, the matchup intro, menu change,"
+- Art slots: the `fx.` and `moment.` lines without `fx.stop`, `fx.hit`, `moment.stop` and `moment.standout`.
+
+Added: the status line's sentence, the Contrast checks line for team blocks on the field, the `moment.standout` type row, the Hit bullet, the Stakes bullet, and the Third-down stop and Standout plate rows.
 
 ## 2026-12-12, the lead: rulings on the built revision 2.1
 

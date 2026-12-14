@@ -324,10 +324,11 @@ describe("Type scale (DESIGN.md Typography): ten sizes off the field, the bug's 
     for (const n of sizes("bar-scale")) expect([12, 13, 15, 16, 22, 24, 26, 44], `${n}px`).toContain(n);
   });
 
-  it("type.result 24 / 1.25 at 600; type.small 13 / 1.3 for the drive line and the legend; the one-column last play keeps four lines of type.result", () => {
+  // C5 (FUN36, Joseph 2026-12-13): the one-column block's minimum is the label row plus two short lines (was four lines of type.result).
+  it("type.result 24 / 1.25 at 600; type.small 13 / 1.3 for the drive line and the legend; the one-column last play keeps the label row and two short lines", () => {
     expect(declsFor(".result")).toMatchObject({ "font-size": "calc(24px * var(--text-scale))", "line-height": "1.25", "font-weight": "600" });
     for (const sel of [".drive-line", ".panel-foot", ".chip"]) expect(declsFor(sel), sel).toMatchObject({ "font-size": "calc(13px * var(--text-scale))", "line-height": "1.3" });
-    expect(declsFor(".panel:not(.wide) .ov-report .report")["min-height"]).toBe("calc(4 * 24px * 1.25 * var(--text-scale))");
+    expect(declsFor(".panel:not(.wide) .ov-report .report")["min-height"]).toBe("calc(24px * var(--text-scale) + 4px + 2 * 22px * 1.1 * var(--text-scale))");
   });
 
   it("the snapped sizes (What changed from Prime Time): tagline, h2, h3, .hint, .note, .log-event, the face-off city, the window-too-small text", () => {

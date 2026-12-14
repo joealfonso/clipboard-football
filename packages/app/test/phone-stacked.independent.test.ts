@@ -396,7 +396,7 @@ describe("PH13 and gap ruling 5: the guard window from the switch until rowGuard
     clock = T0;
     vi.spyOn(performance, "now").mockImplementation(() => clock);
     const geo = stackedGeometry(390, 660, NO_INSETS);
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     expect(fit.board, "the 288 px sheet at 390x660 leaves a board").not.toBeNull();
     Object.assign(s.app, { phoneFit: o.board ? fit : { ...fit, board: null }, phoneScreen: "play", phoneWin: geo.play, animating: false, callingAt: 0 });
     // The switch.
@@ -481,7 +481,7 @@ describe("PH13 and gap ruling 5: the guard window from the switch until rowGuard
     clock = T0;
     vi.spyOn(performance, "now").mockImplementation(() => clock);
     const geo = stackedGeometry(390, 660, NO_INSETS);
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     Object.assign(s.app, { phoneFit: fit, phoneScreen: null, phoneWin: null, animating: false });
     s.hh.call("placePhoneField");
     clock = T0 + GUARD - 1;
@@ -979,42 +979,40 @@ describe("PH3 and PH6 at every spec phone size", () => {
 });
 
 describe("PH8: the fit steps at every phone size, each forced by height", () => {
-  const heights = { full: 90, noWhy: 66, first: 44 };
+  const heights = { full: 90 };
   it.each(PHONES)("%ix%i: sweeping the sheet's top, the board shows iff it is 19 yards tall, and the step is the first listed that leaves it so", (w, h) => {
     const geo = stackedGeometry(w, h, NO_INSETS);
     const minH = 19 * geo.s;
-    for (const state2 of [false, true]) {
-      for (let sheetTop = geo.stripBottom; sheetTop <= h; sheetTop += 5) {
-        const f = stackedFit({ stripBottom: geo.stripBottom, sheetTop, s: geo.s, textScale: 1, state2, heights, hasTracker: true });
-        // The oracle: the spec's five steps in order, each a stack of what is still shown above the board.
-        const stacks = [
-          28 + (state2 ? 44 : 90),
-          state2 ? 44 : 90,
-          state2 ? 44 : 66,
-          44,
-          0,
-        ];
-        let want = 5;
-        for (let i = 0; i < 5; i++) if (sheetTop - (geo.stripBottom + (stacks[i] as number)) >= minH) { want = i; break; }
-        expect(f.step, `${w}x${h} sheet at ${sheetTop} state2 ${state2}`).toBe(want);
-        expect(f.board === null, `${w}x${h} sheet at ${sheetTop}`).toBe(want === 5);
-        if (f.board !== null) expect(f.board.bottom - f.board.top).toBeGreaterThanOrEqual(minH - 1e-9);
-        // The strip's Last play button shows iff the line is hidden.
-        expect(f.lastPlay === "hidden", `${w}x${h} sheet at ${sheetTop}`).toBe(want === 4 || (want === 5 && (state2 ? 44 : 44) > sheetTop - geo.stripBottom));
-      }
+    // C5 (FUN32, Joseph 2026-12-13): one line form in both states; steps 2 and 3 (why leaves, first
+    // sentence) are gone, so the oracle is steps 0, 1 and 4, then 5.
+    for (let sheetTop = geo.stripBottom; sheetTop <= h; sheetTop += 5) {
+      const f = stackedFit({ stripBottom: geo.stripBottom, sheetTop, s: geo.s, textScale: 1, heights, hasTracker: true });
+      // The oracle: the spec's steps in order, each a stack of what is still shown above the board.
+      const stacks: readonly (readonly [number, number])[] = [
+        [0, 28 + 90],
+        [1, 90],
+        [4, 0],
+      ];
+      let want = 5;
+      for (const [step, stack] of stacks) if (sheetTop - (geo.stripBottom + stack) >= minH) { want = step; break; }
+      expect(f.step, `${w}x${h} sheet at ${sheetTop}`).toBe(want);
+      expect(f.board === null, `${w}x${h} sheet at ${sheetTop}`).toBe(want === 5);
+      if (f.board !== null) expect(f.board.bottom - f.board.top).toBeGreaterThanOrEqual(minH - 1e-9);
+      // The strip's Last play button shows iff the line is hidden.
+      expect(f.lastPlay === "hidden", `${w}x${h} sheet at ${sheetTop}`).toBe(want === 4 || (want === 5 && 90 > sheetTop - geo.stripBottom));
     }
   });
 
   it.each([1.5, 2])("text at %d: no board at any size, one step 5", (ts) => {
     for (const [w, h] of PHONES) {
       const geo = stackedGeometry(w, h, NO_INSETS);
-      expect(stackedFit({ stripBottom: geo.stripBottom, sheetTop: h, s: geo.s, textScale: ts, state2: false, heights, hasTracker: true }).board, `${w}x${h}`).toBeNull();
+      expect(stackedFit({ stripBottom: geo.stripBottom, sheetTop: h, s: geo.s, textScale: ts, heights, hasTracker: true }).board, `${w}x${h}`).toBeNull();
     }
   });
 
   it("text at 125% still shows the board where it fits", () => {
     const geo = stackedGeometry(430, 860, NO_INSETS);
-    expect(stackedFit({ stripBottom: geo.stripBottom, sheetTop: 860 - 200, s: geo.s, textScale: 1.25, state2: false, heights, hasTracker: false }).board).not.toBeNull();
+    expect(stackedFit({ stripBottom: geo.stripBottom, sheetTop: 860 - 200, s: geo.s, textScale: 1.25, heights, hasTracker: false }).board).not.toBeNull();
   });
 });
 
@@ -1099,8 +1097,8 @@ describe("gap ruling 3: the quarter-end line score takes the tracker's place, an
 
   it("the tracker's line is 28 px and the line score's 52 px, so a quarter end costs the board 24 px more (the fit takes the measured height)", () => {
     const geo = stackedGeometry(390, 660, NO_INSETS);
-    const heights = { full: 90, noWhy: 66, first: 44 };
-    const f = (trackerHeight: number, sheetTop: number): number => stackedFit({ stripBottom: geo.stripBottom, sheetTop, s: geo.s, textScale: 1, state2: false, heights, hasTracker: true, trackerHeight }).step;
+    const heights = { full: 90 };
+    const f = (trackerHeight: number, sheetTop: number): number => stackedFit({ stripBottom: geo.stripBottom, sheetTop, s: geo.s, textScale: 1, heights, hasTracker: true, trackerHeight }).step;
     const need28 = geo.stripBottom + 28 + 90 + 19 * geo.s;
     expect(f(28, need28)).toBe(0);
     expect(f(52, need28)).toBe(1);
@@ -1112,14 +1110,14 @@ describe("gap ruling 3: the quarter-end line score takes the tracker's place, an
 
 describe("PH7 at every phone size: the canvas never hides while the board shows, and its scale holds through the snap, the whistle and the return", () => {
   afterEach(() => vi.restoreAllMocks());
-  const heights = { full: 90, noWhy: 66, first: 44 };
+  const heights = { full: 90 };
 
   it.each(PHONES)("%ix%i: calling, snap, play, repeated placements during a hold, return, and a snap reversed mid-flight", (w, h) => {
     const r = stackedGame(w, h, { reduced: false });
     const geo = r.geo;
     const l = stackedLayout(geo, STYLE);
     const canvas = (r.app["root"] as { canvas: FakeEl }).canvas;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - 288, s: geo.s, textScale: 1, state2: false, heights, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - 288, s: geo.s, textScale: 1, heights, hasTracker: false });
     let now = 10_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     // The coin toss stage's scene: g.state null puts the 50 at 40% of the board.
@@ -1203,7 +1201,7 @@ describe("PH7 at every phone size: the canvas never hides while the board shows,
   it("reduced motion: the snap and the return are cuts, the canvas shown throughout", () => {
     const r = stackedGame(390, 660, { reduced: true });
     const canvas = (r.app["root"] as { canvas: FakeEl }).canvas;
-    const fit = stackedFit({ stripBottom: r.geo.stripBottom, sheetTop: 660 - 288, s: r.geo.s, textScale: 1, state2: false, heights, hasTracker: false });
+    const fit = stackedFit({ stripBottom: r.geo.stripBottom, sheetTop: 660 - 288, s: r.geo.s, textScale: 1, heights, hasTracker: false });
     Object.assign(r.app, { phoneFit: fit });
     r.hh.call("placePhoneField");
     expect(r.app["phoneWin"]).toEqual(fit.board);
@@ -1612,8 +1610,8 @@ describe("PH8, PH10, PH11 and R3/R5 through the App's fitPhone, on the real buil
     const cases: { sheetTop: number; form: string; tracker: boolean; hiddenClass: boolean; step: number }[] = [
       { sheetTop: need(28 + 90), form: "full", tracker: true, hiddenClass: false, step: 0 },
       { sheetTop: need(90), form: "full", tracker: false, hiddenClass: false, step: 1 },
-      { sheetTop: need(66), form: "noWhy", tracker: false, hiddenClass: false, step: 2 },
-      { sheetTop: need(44), form: "first", tracker: false, hiddenClass: false, step: 3 },
+      // C5 (FUN32, Joseph 2026-12-13): steps 2 and 3 (why leaves, first sentence) are gone; the line hides next.
+      { sheetTop: need(66), form: "hidden", tracker: false, hiddenClass: true, step: 4 },
       { sheetTop: need(0), form: "hidden", tracker: false, hiddenClass: true, step: 4 },
     ];
     for (const c of cases) {
@@ -1628,14 +1626,14 @@ describe("PH8, PH10, PH11 and R3/R5 through the App's fitPhone, on the real buil
       if (b.tracker !== null) expect(b.tracker.hidden, `step ${c.step}`).toBe(!c.tracker);
       expect(f.board).not.toBeNull();
     }
-    // Step 5: the board is gone; the line comes back in the largest form that fits the room.
-    const b5 = built(390, 760, { sheetH: 760 - geo.stripBottom - 60 });
+    // Step 5: the board is gone; the line comes back when its one form fits the room (C5: no smaller form).
+    const b5 = built(390, 760, { sheetH: 760 - geo.stripBottom - 95 });
     b5.r.hh.call("fitPhone");
     expect(b5.fit().step).toBe(5);
     expect(b5.fit().board).toBeNull();
-    expect(b5.last.getAttribute("data-form")).toBe("first");
+    expect(b5.last.getAttribute("data-form")).toBe("full");
     expect(b5.panel.has("phone-last-hidden")).toBe(false);
-    const b6 = built(390, 760, { sheetH: 760 - geo.stripBottom - 30 });
+    const b6 = built(390, 760, { sheetH: 760 - geo.stripBottom - 60 });
     b6.r.hh.call("fitPhone");
     expect(b6.fit().step).toBe(5);
     expect(b6.last.getAttribute("data-form")).toBe("hidden");
@@ -1673,7 +1671,7 @@ describe("gap ruling 5: the return's rise class and the guard come from one answ
   function returnTo(board: boolean, reduced: boolean): { classes: string[]; guardEnds: number; now: number } {
     const r = stackedGame(390, 760, { reduced: !reduced ? false : true });
     const geo = r.geo;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 760 - 288, s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 760 - 288, s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     const els = r.hh.call<FakeEl[]>("phoneGamePanel", r.hh.game, r.hh.game["state"]);
     r.hh.panel.replaceChildren(...els);
     const now = 3_000_000;

@@ -98,7 +98,7 @@ const withAfter = (ev: PlayEvent, after: Partial<PlayEvent["after"]>, before: Pa
 describe("playMoment: each moment fires only from the committed result", () => {
   it("touchdown: the scoring team's banner, sub line with the scoring team first", () => {
     const m = playMoment(TOUCHDOWN, ctx);
-    expect(m.banner).toEqual({ kind: "touchdown", team: "home", word: "TOUCHDOWN", sub: "Outriders 13, Cranes 3" });
+    expect(m.banner).toEqual({ kind: "touchdown", team: "home", word: "TOUCHDOWN", sub: "Outriders 13, Cranes 3. Leads by 10.", subLines: ["Outriders 13, Cranes 3.", "Leads by 10."] });
     expect(m.firstDown).toBe(false);
     expect(m.bigPlay).toBeNull();
     expect(m.minHoldMs).toBe(1800);
@@ -109,12 +109,12 @@ describe("playMoment: each moment fires only from the committed result", () => {
     const m = playMoment(pick6, ctx);
     expect(m.banner?.kind).toBe("touchdown");
     expect(m.banner?.team).toBe("away");
-    expect(m.banner?.sub).toBe("Cranes 9, Outriders 7");
+    expect(m.banner?.sub).toBe("Cranes 9, Outriders 7. Takes the lead.");
   });
 
   it("field goal: '47 yds.' from the kick spot, the kicking team first", () => {
     const m = playMoment(FIELD_GOAL_GOOD, ctx);
-    expect(m.banner).toEqual({ kind: "fieldGoal", team: "home", word: "FIELD GOAL", sub: "47 yds. Outriders 10, Cranes 3" });
+    expect(m.banner).toEqual({ kind: "fieldGoal", team: "home", word: "FIELD GOAL", sub: "47 yds. Outriders 10, Cranes 3. Leads by 7.", subLines: ["47 yds. Outriders 10, Cranes 3.", "Leads by 7."] });
     expect(m.minHoldMs).toBe(1400);
     expect(playMoment(FIELD_GOAL_MISS, ctx).banner).toBeNull();
   });
@@ -155,14 +155,14 @@ describe("playMoment: each moment fires only from the committed result", () => {
 
   it("safety and two-point try", () => {
     const sfty = withAfter(RUN, { phase: "kickoff", safetyKick: true, score: { home: 7, away: 5 } });
-    expect(playMoment(sfty, ctx).banner).toMatchObject({ kind: "safety", team: "away", word: "SAFETY", sub: "Cranes 5, Outriders 7" });
+    expect(playMoment(sfty, ctx).banner).toMatchObject({ kind: "safety", team: "away", word: "SAFETY", sub: "Cranes 5, Outriders 7. Within 2." });
     const two: PlayEvent = { ...TOUCHDOWN, play: { kind: "twoPoint", seconds: 0, end: { spot: 100, possession: "offense" } }, before: snap({ phase: "try", score: { home: 13, away: 3 } }), after: snap({ phase: "kickoff", score: { home: 15, away: 3 } }) };
-    expect(playMoment(two, ctx).banner).toMatchObject({ kind: "twoPoint", word: "TWO-POINT GOOD", sub: "Outriders 15, Cranes 3" });
+    expect(playMoment(two, ctx).banner).toMatchObject({ kind: "twoPoint", word: "TWO-POINT GOOD", sub: "Outriders 15, Cranes 3. Leads by 12." });
     expect(playMoment(two, ctx).minHoldMs).toBe(1200);
   });
 
   it("first down: the existing newFirstDown rule; big play: a gain from scrimmage of 20 or more that did not score", () => {
-    expect(playMoment(COMPLETE, ctx)).toEqual({ banner: null, firstDown: true, bigPlay: null, minHoldMs: 0 });
+    expect(playMoment(COMPLETE, ctx)).toEqual({ banner: null, firstDown: true, bigPlay: null, stop: false, standout: null, minHoldMs: 0 });
     const big = { ...COMPLETE, play: { ...COMPLETE.play, end: { spot: 74, possession: "offense" }, detail: { ...(COMPLETE.play.detail ?? {}), yards: 34 } }, after: { ...COMPLETE.after, spot: 74 } } as PlayEvent;
     const m = playMoment(big, ctx);
     expect(m.bigPlay).toBe(34);
@@ -313,7 +313,7 @@ describe("fx.score / fx.turnover banners and fx.firstDown / fx.bigPlay chips on 
     expect(word?.fill).toBe(COLOR.line);
     expect(r.ops.some((o) => o.op === "fill" && o.fill === "#C62F2F")).toBe(true);
     expect(r.ops.some((o) => o.op === "fill" && o.fill === COLOR.bannerStrip)).toBe(true);
-    expect(r.ops.find((o) => o.text === "Outriders 13, Cranes 3")?.fill).toBe(COLOR.chalk);
+    expect(r.ops.find((o) => o.text === "Outriders 13, Cranes 3. Leads by 10.")?.fill).toBe(COLOR.chalk);
     expect(r.ops.some((o) => o.text === "Touchdown")).toBe(false);
   });
 

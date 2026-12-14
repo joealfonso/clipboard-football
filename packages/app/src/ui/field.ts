@@ -9,7 +9,8 @@ import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
 import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFade, RING_GAP, type MarkPx, type P, type PathPrim } from "./marks";
 import type { LabelContent } from "./screens";
-import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, fitMomentWord, WORD_FIT, type Banner, type Moment } from "./moments";
+import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, fitMomentWord, subFit, WORD_FIT, type Banner, type Moment } from "./moments";
+import { PLATE, placePlate, plateLayout, plateStart, type Box, type KeepClear, type PlateLayout } from "./plate";
 import { poseAt, poseTrackFor, STILL_POSES, type Pose } from "./poses";
 import type { Build } from "./playerGrids";
 import { blitFigure, BUILDS, buildOf, cellOf, gridWidth, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
@@ -107,6 +108,11 @@ export interface FrameOpts {
    * wall-clock fades (dur.base) scale by it.
    */
   readonly live?: { readonly speed: number };
+  /**
+   * The reduced motion setting: no hit ring on any frame (fx.hit). Skip needs no flag: it draws only
+   * frames at or after the whistle, and every ring ends by then.
+   */
+  readonly reducedMotion?: boolean;
   /** The play's moment (banner or chips) after the whistle; absent: none drawn. */
   readonly moment?: MomentFrame;
   /**
@@ -797,8 +803,19 @@ export function drawBallFlight(g: CanvasRenderingContext2D, v: View, a: P, b: P,
   g.setLineDash([]);
 }
 
+/** What a frame drew that a pointer can hit beyond the marks: the standout plate (a tap opens his card). */
+export interface FrameDrawn {
+  readonly plate: { readonly player: string; readonly box: Box } | null;
+}
+
+/**
+ * fx.hit (docs/specs/m2-in-game-fun.md C4, DESIGN.md Play animation): radius 0.6 to 2.2 times markPx,
+ * stroke 2 to 1 px, opacity 0.9 to 0, over dur.slow of timeline time, ease.out.
+ */
+export const HIT_RING = { r0: 0.6, r1: 2.2, w0: 2, w1: 1, a0: 0.9 } as const;
+
 /** One frame of the timeline at time t (ms at 1x). */
-export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts): void {
+export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts): FrameDrawn {
   const ink = o.ink ?? NEUTRAL_INK;
   const whistle = t >= tl.liveEnd;
   const r = v.markPx / 2;
@@ -873,6 +890,10 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     if (tr !== null) drawTrail(g, v, tr, v.markPx * TRAIL.widthMark);
   }
   drawPlayers(g, v, tl, t, o, ink);
+  // fx.hit: after the marks, before the ball and every label. Its clock is the timeline's, so the same
+  // t draws the same ring live, on a scrub and in a replay (C4). Never under reduced motion; Skip draws
+  // no frame before the whistle, and every ring ends by liveEnd.
+  if (o.reducedMotion !== true) for (const h of tl.hits ?? []) if (t >= h.t && t < h.t + DUR.slow) drawHit(g, v, h.at, (t - h.t) / DUR.slow);
   g.lineCap = "butt";
   // Mark labels: all at the set, named players during the live play, all at the whistle; the side
   // still in its huddle shows none until the set. One label per mark on a tag pill: the overall,
@@ -881,19 +902,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   const pillH = numberPx + TAG.labelExtraH;
   g.font = `600 ${numberPx}px ${FONT_UI}`;
   g.textAlign = "center";
-  const phase = t < tl.setAt ? "lineup" : t < tl.snapAt ? "set" : whistle ? "whistle" : "live";
-  const placedMarks: MarkPx[] = tl.marks.flatMap((m) => {
-    // Only real players have a label (the huddle and generic slots have no number).
-    if (o.numbers[m.playerId] === undefined) return [];
-    const label = o.labelContent === "rating" ? o.ratings[m.playerId] : o.numbers[m.playerId];
-    if (label === undefined) return [];
-    const p = at(m.keys, t);
-    const named = tl.involved.includes(m.playerId);
-    return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
-  });
-  const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
-  // Every label goes through placeNumbers, under offense and above defense, so none covers a figure (P8B23).
-  for (const b of placeNumbers(placedMarks, v.markPx, numberPx)) taggedText(g, b.number, b.x, b.y, labelW(b.number), pillH);
+  for (const b of markLabels(g, v, tl, t, o, numberPx)) taggedText(g, b.text, b.x, b.y, b.w, pillH);
   // field.huddleLabel: "Huddle" on a tag beside their horseshoe, only in a still Calling frame (in a
   // timeline the huddle breaks within the line-up, so it needs no label).
   const wordPx = Math.round(14 * o.textScale);
@@ -930,21 +939,81 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   // Broadcast toast is retired; the score words a moment banner says are drawn there instead.
   const banner = o.moment?.moment.banner ?? null;
   g.font = `600 ${wordPx}px ${FONT_UI}`;
-  for (const l of tl.labels) {
-    if (t < l.t || (banner !== null && bannerCovers(l.source, l.text))) continue;
-    const w = g.measureText(l.text).width + 2 * TAG.wordPadX;
-    const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + w / 2 + 4), X(v, FIELD_WIDTH_YARDS + 1) - w / 2 - 4);
-    taggedText(g, l.text, lx, Y(v, l.at.y) - r - 10 - wordH / 2, w, wordH);
-  }
-  // fx.firstDown and fx.bigPlay: chips beside the ball's final spot, from the whistle (never with a banner).
-  if (o.moment !== undefined && banner === null && t >= tl.liveEnd && o.moment.bt >= 0) drawChips(g, v, tl, o.moment, o.textScale);
+  for (const l of eventLabels(g, v, tl, t, banner, wordPx)) taggedText(g, l.text, l.x, l.y, l.w, wordH);
+  // fx.firstDown, fx.stop and fx.bigPlay: chips beside the ball's final spot, from the whistle (never with a banner).
+  const chips = o.moment !== undefined && banner === null && whistle && o.moment.bt >= 0 ? drawChips(g, v, tl, o.moment, o.textScale) : [];
   // The ball, always on top; its size shows its height in flight. Held from the snap on, it sits on
   // the torso below the helmet (the held ball, lead 2026-12-14): its path is unchanged, only drawn lower.
   const b = at(tl.ball, t);
   const share = ballHeldShare(tl, t, (o.players ?? STILL_POSES).throwHoldMs);
   drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t), undefined, share === 0 ? 0 : ballHeldDropPx(v.markPx, o.pixelRatio ?? 1) * share);
+  // moment.standout: the plate beside the standout's mark, after the chips and before the banner.
+  const bannerUp = o.moment !== undefined && banner !== null && whistle && o.moment.bt >= 0 ? bannerRect(g, v, tl, o.moment, banner) : null;
+  const plate = whistle ? drawPlate(g, v, tl, o, chips, bannerUp) : null;
   // fx.score and fx.turnover: the moment banner, after the whistle, on the half away from the ball.
-  if (o.moment !== undefined && banner !== null && t >= tl.liveEnd && o.moment.bt >= 0) drawBanner(g, v, tl, o.moment, banner);
+  if (o.moment !== undefined && banner !== null && bannerUp !== null) drawBanner(g, o.moment, banner, bannerUp);
+  return { plate };
+}
+
+/** A mark's number tag as drawn: its text and center, canvas px, and its pill's width. */
+interface TagAt {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+}
+
+/**
+ * The marks' number tags at t: all at the set, named players during the live play, all at the whistle;
+ * the side still in its huddle shows none until the set. One label per mark on a tag pill: the
+ * overall, or the jersey number (Joseph, 2026-11-14). Leaves g.font at the tags' size.
+ */
+function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts, numberPx: number): TagAt[] {
+  g.font = `600 ${numberPx}px ${FONT_UI}`;
+  const whistle = t >= tl.liveEnd;
+  const phase = t < tl.setAt ? "lineup" : t < tl.snapAt ? "set" : whistle ? "whistle" : "live";
+  const placedMarks: MarkPx[] = tl.marks.flatMap((m) => {
+    // Only real players have a label (the huddle and generic slots have no number).
+    if (o.numbers[m.playerId] === undefined) return [];
+    const label = o.labelContent === "rating" ? o.ratings[m.playerId] : o.numbers[m.playerId];
+    if (label === undefined) return [];
+    const p = at(m.keys, t);
+    const named = tl.involved.includes(m.playerId);
+    return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
+  });
+  const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
+  // Every label goes through placeNumbers, under offense and above defense, so none covers a figure (P8B23).
+  return placeNumbers(placedMarks, v.markPx, numberPx).map((b) => ({ text: b.number, x: b.x, y: b.y, w: labelW(b.number) }));
+}
+
+/**
+ * The play's event tags shown at t, centered above their spots (a banner draws its own score words;
+ * the standout has his plate, never a "Standout" tag, C1). Leaves g.font at the tags' size.
+ */
+function eventLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, banner: Banner | null, wordPx: number): TagAt[] {
+  g.font = `600 ${wordPx}px ${FONT_UI}`;
+  const wordH = wordPx + TAG.wordExtraH;
+  const r = v.markPx / 2;
+  return tl.labels.flatMap((l) => {
+    if (t < l.t || l.source === "standout" || (banner !== null && bannerCovers(l.source, l.text))) return [];
+    const w = g.measureText(l.text).width + 2 * TAG.wordPadX;
+    const lx = Math.min(Math.max(X(v, l.at.x), X(v, -1) + w / 2 + 4), X(v, FIELD_WIDTH_YARDS + 1) - w / 2 - 4);
+    return [{ text: l.text, x: lx, y: Y(v, l.at.y) - r - 10 - wordH / 2, w }];
+  });
+}
+
+/** One hit ring at `f` (0 to 1) of its run: centered on `at`, ease.out, color.line, no shadow. */
+function drawHit(g: CanvasRenderingContext2D, v: View, p: P, f: number): void {
+  const e = ease(EASE.out, f);
+  const radius = v.markPx * (HIT_RING.r0 + (HIT_RING.r1 - HIT_RING.r0) * e);
+  shadow(g, NO_SHADOW);
+  g.globalAlpha = HIT_RING.a0 * (1 - e);
+  g.strokeStyle = COLOR.line;
+  g.lineWidth = HIT_RING.w0 + (HIT_RING.w1 - HIT_RING.w0) * e;
+  g.beginPath();
+  g.arc(X(v, p.x), Y(v, p.y), radius, 0, Math.PI * 2);
+  g.stroke();
+  g.globalAlpha = 1;
 }
 
 /**
@@ -1102,38 +1171,79 @@ export interface MomentFrame {
 }
 
 /** type.chip: display 700 28 px; the chip pill is the text plus 12 px tall, 12 px padding each side. */
-export const CHIP = { px: 28, extraH: 12, padX: 12, gapPx: 8, stackPx: 4, accentW: 3, outline: 1.5, popFrom: 0.92 } as const;
+export const CHIP = { px: 28, extraH: 12, padX: 12, gapPx: 8, stackPx: 4, accentW: 3, outline: 1.5, popFrom: 0.92, lineHeight: 1 } as const;
 
-function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, textScale: number): void {
+/** fx.stop's words (C2). */
+export const STOP_WORDS = "3RD DOWN STOP";
+
+/**
+ * The chips at the ball's final spot, stacked: "+N" (fx.bigPlay), then FIRST DOWN (fx.firstDown) or
+ * 3RD DOWN STOP (fx.stop). Returns each chip's final box (no pop scale), canvas px.
+ */
+function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, textScale: number): Box[] {
   const m = mf.moment;
-  if (!m.firstDown && m.bigPlay === null) return;
+  if (!m.firstDown && !m.stop && m.bigPlay === null) return [];
   const bt = mf.still ? Infinity : mf.bt;
   const ball = at(tl.ball, tl.liveEnd);
   const bx = X(v, ball.x);
   const by = Y(v, ball.y);
   const px = Math.round(CHIP.px * textScale);
-  const h = px + CHIP.extraH;
+  const h1 = px + CHIP.extraH;
   g.font = `700 ${px}px ${FONT_DISPLAY}`;
   g.textBaseline = "middle";
   g.textAlign = "center";
-  const items: { text: string; kind: "big" | "first" }[] = [];
-  if (m.bigPlay !== null) items.push({ text: `+${bigPlayCount(m.bigPlay, bt)}`, kind: "big" });
-  if (m.firstDown) items.push({ text: "FIRST DOWN", kind: "first" });
+  const left = X(v, -1);
   const right = X(v, FIELD_WIDTH_YARDS + 1);
-  let y = by - ((items.length - 1) * (h + CHIP.stackPx)) / 2;
+  const gap = v.markPx / 2 + CHIP.gapPx;
+  type Item = { readonly text: string; readonly kind: "big" | "first" | "stop"; readonly lines: readonly string[]; readonly w: number; readonly h: number };
+  const items: Item[] = [];
+  // Width from the final text, so the count never shifts the chip.
+  if (m.bigPlay !== null) items.push({ text: `+${bigPlayCount(m.bigPlay, bt)}`, kind: "big", lines: [], w: g.measureText(`+${m.bigPlay}`).width + 2 * CHIP.padX + CHIP.accentW, h: h1 });
+  if (m.firstDown) items.push({ text: "FIRST DOWN", kind: "first", lines: ["FIRST DOWN"], w: g.measureText("FIRST DOWN").width + 2 * CHIP.padX, h: h1 });
+  if (m.stop) {
+    // C2 Fit (art-director 2026-12-13): a chip never leaves the column. With room on neither side of
+    // the ball, its words break at the space nearest the middle onto two lines.
+    const w1 = g.measureText(STOP_WORDS).width + 2 * CHIP.padX;
+    const room = bx + gap + w1 <= right || bx - gap - w1 >= left;
+    const lines = room ? [STOP_WORDS] : breakWords(STOP_WORDS);
+    const w = room ? w1 : Math.max(...lines.map((l) => g.measureText(l).width)) + 2 * CHIP.padX;
+    items.push({ text: STOP_WORDS, kind: "stop", lines, w, h: lines.length * px * CHIP.lineHeight + CHIP.extraH });
+  }
+  const out: Box[] = [];
+  const total = items.reduce((sum, it) => sum + it.h, 0) + (items.length - 1) * CHIP.stackPx;
+  let top = by - total / 2;
   for (const it of items) {
-    // Width from the final text, so the count never shifts the chip.
-    const final = it.kind === "big" ? `+${m.bigPlay ?? 0}` : it.text;
-    const w = g.measureText(final).width + 2 * CHIP.padX + (it.kind === "big" ? CHIP.accentW : 0);
-    const gap = v.markPx / 2 + CHIP.gapPx;
-    const x0 = bx + gap + w > right ? bx - gap - w : bx + gap;
-    const pop = it.kind === "first" ? ease(EASE.out, bt / DUR.base) : 1;
+    const w = it.w;
+    const h = it.h;
+    const y = top + h / 2;
+    let x0 = bx + gap + w > right ? bx - gap - w : bx + gap;
+    // Only the stop chip is kept inside the column; FIRST DOWN and "+N" keep their built rule.
+    if (it.kind === "stop") x0 = Math.min(Math.max(x0, left), right - w);
+    out.push({ x0, y0: y - h / 2, x1: x0 + w, y1: y + h / 2 });
+    const pop = it.kind === "big" ? 1 : ease(EASE.out, bt / DUR.base);
     const scale = CHIP.popFrom + (1 - CHIP.popFrom) * pop;
     g.save();
     g.globalAlpha = pop;
     g.translate(x0 + w / 2, y);
     g.scale(scale, scale);
     shadow(g, SHADOW.toast);
+    if (it.kind === "stop") {
+      // A team block, never a pill (C2 Look): the defense's flat fill, radius.sm, the tier's 1 px inset ring, the outline color's words.
+      const fill = mf.ink?.fill ?? COLOR.surface;
+      g.fillStyle = fill;
+      roundedPath(g, -w / 2, -h / 2, w, h, RADIUS.sm);
+      g.fill();
+      shadow(g, NO_SHADOW);
+      g.strokeStyle = darkTier(fill) ? CHIP_RING.dark : CHIP_RING.light;
+      g.lineWidth = 1;
+      roundedPath(g, -w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, RADIUS.sm - 1);
+      g.stroke();
+      g.fillStyle = mf.ink?.ring ?? COLOR.chalk;
+      it.lines.forEach((line, i) => g.fillText(line, 0, (i - (it.lines.length - 1) / 2) * px * CHIP.lineHeight));
+      g.restore();
+      top += h + CHIP.stackPx;
+      continue;
+    }
     g.fillStyle = it.kind === "first" ? COLOR.signal : COLOR.tag;
     roundedPath(g, -w / 2, -h / 2, w, h, RADIUS.pill);
     g.fill();
@@ -1151,22 +1261,52 @@ function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Momen
     }
     g.fillText(it.text, it.kind === "big" ? CHIP.accentW : 0, 0);
     g.restore();
-    y += h + CHIP.stackPx;
+    top += h + CHIP.stackPx;
   }
+  return out;
 }
 
-function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, banner: Banner): void {
+/** Words broken at the space nearest the middle onto two lines; one word stays one line. */
+export function breakWords(text: string): readonly string[] {
+  const mid = text.length / 2;
+  let at = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === " " && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i;
+  return at < 0 ? [text] : [text.slice(0, at), text.slice(at + 1)];
+}
+
+/** Where the banner is on this frame: its box (with the sub strip's real height), its pose and its sub lines. */
+interface BannerRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly blockH: number;
+  readonly stripH: number;
+  readonly subLines: readonly string[];
+  readonly pose: ReturnType<typeof bannerPose>;
+  readonly columnWidth: number;
+}
+
+function bannerRect(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, banner: Banner): BannerRect | null {
   const pose = mf.still ? BANNER_STILL : bannerPose(mf.bt, mf.holdMs);
-  if (pose.right <= pose.left) return;
-  // Never over the ball, the carrier or the tackler: their final spots, from the timeline.
-  const people = tl.marks.filter((mk) => mk.playerId === tl.holder || mk.playerId === tl.tackler).map((mk) => Y(v, at(mk.keys, tl.total).y));
+  if (pose.right <= pose.left) return null;
+  // Never over the ball, the carrier, the tackler or the standout (his plate is beside him): their final spots, from the timeline.
+  const people = tl.marks.filter((mk) => mk.playerId === tl.holder || mk.playerId === tl.tackler || mk.playerId === tl.standout?.player).map((mk) => Y(v, at(mk.keys, tl.total).y));
   // Placed in the play's own window (stacked phone: under the "This play" lines), not the whole canvas.
   const win = v.window ?? { top: 0, height: v.height };
-  const box = bannerBox({ left: v.ox, width: v.columnWidth }, win.height, Y(v, at(tl.ball, tl.total).y), people, v.markPx / 2 + RING_GAP + 2, win.top);
+  // C3 Fit: one line when the whole sub fits the strip less its padding, else the score over the stakes in a 58 px strip.
+  g.font = `600 ${BANNER.subPx}px ${FONT_UI}`;
+  const w = Math.min(v.columnWidth - BANNER.sideGap, BANNER.maxW);
+  const subLines = subFit(banner, w, (text) => g.measureText(text).width);
+  const box = bannerBox({ left: v.ox, width: v.columnWidth }, win.height, Y(v, at(tl.ball, tl.total).y), people, v.markPx / 2 + RING_GAP + 2, win.top, subLines.length > 1 ? BANNER.stripH2 : BANNER.stripH);
+  return { ...box, subLines, pose, columnWidth: v.columnWidth };
+}
+
+function drawBanner(g: CanvasRenderingContext2D, mf: MomentFrame, banner: Banner, rect: BannerRect): void {
+  const { pose } = rect;
   const fill = mf.ink?.fill ?? COLOR.surface;
   const text = mf.ink?.ring ?? COLOR.chalk;
   const dark = darkTier(fill);
-  const { x, y, w, blockH, stripH } = box;
+  const { x, y, w, blockH, stripH } = rect;
   g.save();
   // The wipe: a clip from `left` to `right` across the banner (clip-path inset in DESIGN's CSS terms).
   g.beginPath();
@@ -1188,7 +1328,8 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   topRounded(g, x + 0.5, y + 0.5, w - 1, blockH - 0.5, RADIUS.md);
   g.stroke();
   // The word: type.momentWord in the slot's outline color, slamming in.
-  const wordPx = v.columnWidth < BANNER.narrowBelow ? BANNER.wordPxNarrow : BANNER.wordPx;
+  const columnWidth = rect.columnWidth;
+  const wordPx = columnWidth < BANNER.narrowBelow ? BANNER.wordPxNarrow : BANNER.wordPx;
   g.globalAlpha = pose.wordAlpha;
   g.fillStyle = text;
   g.textAlign = "center";
@@ -1199,13 +1340,14 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   g.scale(pose.wordScale, pose.wordScale);
   // Long words ("TURNOVER ON DOWNS") shrink to fit the block, never under 48 px; in a phone's column
   // never under 36 px, then onto two lines at the space nearest the middle (fitMomentWord, PH26).
-  const word = fitMomentWord(banner.word, w - 32, wordPx, v.columnWidth, (t) => g.measureText(t).width);
+  const word = fitMomentWord(banner.word, w - 32, wordPx, columnWidth, (t) => g.measureText(t).width);
   if (word.px !== wordPx) g.font = `700 ${word.px}px ${FONT_DISPLAY}`;
   if (word.lines.length === 1) g.fillText(banner.word, 0, 0);
   else word.lines.forEach((line, i) => g.fillText(line, 0, (i - (word.lines.length - 1) / 2) * word.px * WORD_FIT.lineHeight));
   if ("letterSpacing" in g) g.letterSpacing = "0px";
   g.restore();
-  // The sub strip: color.bannerStrip, radius.md bottom corners, type.momentSub chalk, dropping in.
+  // The sub strip: color.bannerStrip, radius.md bottom corners, type.momentSub chalk, dropping in;
+  // two centered lines (the score, then the stakes) in the 58 px strip.
   if (pose.subAlpha <= 0) return;
   g.save();
   g.beginPath();
@@ -1220,8 +1362,146 @@ function drawBanner(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   g.font = `600 ${BANNER.subPx}px ${FONT_UI}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(banner.sub, x + w / 2, sy + stripH / 2);
+  const lh = BANNER.subPx * BANNER.subLineHeight;
+  rect.subLines.forEach((line, i) => g.fillText(line, x + w / 2, sy + stripH / 2 + (i - (rect.subLines.length - 1) / 2) * lh));
   g.restore();
+}
+
+/** The plate's clearances (C1 Placement, art-director 2026-12-13): 8 px from the chips and the banner's box, 2 px from everything else. */
+export const PLATE_CLEAR = { softPx: 2, widePx: 8 } as const;
+
+/**
+ * moment.standout (C1): the plate beside the standout's mark where the play ended, from the whistle.
+ * Placed after the banner and the chips (which never move for it) on the frame at the play's end, so
+ * it stays put through the settle; wiped in from the left over dur.wipe once everything else the
+ * whistle brings has arrived; complete with no moment (the resting board, a scrubbed or replayed
+ * whistle frame) and on Skip and under reduced motion. A moment that fired no standout (a pending
+ * request's showing) draws none: it comes with the commit. Returns its box when drawn.
+ */
+function drawPlate(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOpts, chips: readonly Box[], banner: BannerRect | null): FrameDrawn["plate"] {
+  const who = tl.standout;
+  if (who === undefined || (o.moment !== undefined && o.moment.moment.standout === null)) return null;
+  const mark = tl.marks.find((m) => m.playerId === who.player);
+  if (mark === undefined) return null;
+  const mf = o.moment;
+  const f = mf === undefined || mf.still ? 1 : mf.bt < 0 ? 0 : ease(EASE.out, (mf.bt - plateStart(mf.moment, DUR.base, BANNER_T.subAt)) / DUR.wipe);
+  if (f <= 0) return null;
+  g.save();
+  const measure = (font: string, spacingEm: number) => (text: string, px: number): number => {
+    g.font = font.replace("{px}", String(px));
+    if ("letterSpacing" in g) g.letterSpacing = spacingEm === 0 ? "0px" : `${spacingEm}em`;
+    const w = g.measureText(text).width;
+    return "letterSpacing" in g ? w : w + text.length * spacingEm * px;
+  };
+  const blockFont = `700 {px}px ${FONT_DISPLAY}`;
+  const stripFont = `600 {px}px ${FONT_UI}`;
+  const lay = plateLayout(who, o.textScale, measure(blockFont, PLATE.blockSpacingEm), measure(stripFont, 0));
+  const box = plateBox(g, v, tl, o, mark, lay, chips, banner);
+  if (box === null) {
+    g.restore();
+    return null;
+  }
+  paintPlate(g, lay, box, (o.ink ?? NEUTRAL_INK)[mark.side], f, blockFont, stripFont);
+  g.restore();
+  return { player: who.player, box };
+}
+
+/** Where the plate goes (plate.placePlate) on the frame at the play's end, in this view; null when nowhere is valid. */
+function plateBox(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOpts, mark: Timeline["marks"][number], lay: PlateLayout, chips: readonly Box[], banner: BannerRect | null): Box | null {
+  const T = tl.total;
+  const r = v.markPx / 2;
+  const bs = o.pixelRatio ?? 1;
+  // Each player's box is his figure's (centered on his spot; big is wider, D4), and never less than his ring
+  // (or the disc's r) (the 8-bit players, lead 2026-12-14).
+  const half = (m: Timeline["marks"][number]): { readonly w: number; readonly h: number } => {
+    const ring = tl.rings.includes(m.playerId) || o.focused === m.playerId ? r + RING_GAP + 1 : r;
+    return { w: Math.max(ring, figureWidthPx(v.markPx, bs, buildOf(m.position)) / 2), h: Math.max(ring, figureSizePx(v.markPx, bs) / 2) };
+  };
+  const soft = PLATE_CLEAR.softPx;
+  const keep: KeepClear[] = [];
+  const add = (box: Box, pad: number): void => {
+    keep.push({ box, pad });
+  };
+  for (const m of tl.marks) {
+    const p = at(m.keys, T);
+    const k = half(m);
+    add({ x0: X(v, p.x) - k.w, y0: Y(v, p.y) - k.h, x1: X(v, p.x) + k.w, y1: Y(v, p.y) + k.h }, soft);
+  }
+  const numberPx = Math.round(12 * o.textScale);
+  const pillH = numberPx + TAG.labelExtraH;
+  for (const b of markLabels(g, v, tl, T, o, numberPx)) add({ x0: b.x - b.w / 2, y0: b.y - pillH / 2, x1: b.x + b.w / 2, y1: b.y + pillH / 2 }, soft);
+  const wordPx = Math.round(14 * o.textScale);
+  const wordH = wordPx + TAG.wordExtraH;
+  for (const l of eventLabels(g, v, tl, T, o.moment?.moment.banner ?? null, wordPx)) add({ x0: l.x - l.w / 2, y0: l.y - wordH / 2, x1: l.x + l.w / 2, y1: l.y + wordH / 2 }, soft);
+  g.font = `600 ${wordPx}px ${FONT_UI}`;
+  for (const fl of tl.flags) {
+    if (T < fl.t) continue;
+    const fx = X(v, fl.at.x);
+    const fy = Y(v, fl.at.y);
+    const w = g.measureText(fl.text).width + 2 * TAG.wordPadX;
+    add({ x0: fx - 7, y0: fy - 7, x1: fx + 7, y1: fy + 7 }, soft);
+    add({ x0: fx + 10, y0: fy - wordH / 2, x1: fx + 10 + w, y1: fy + wordH / 2 }, soft);
+  }
+  for (const c of chips) add(c, PLATE_CLEAR.widePx);
+  if (banner !== null) add({ x0: banner.x, y0: banner.y - BANNER_T.subRisePx, x1: banner.x + banner.w, y1: banner.y + banner.blockH + banner.stripH }, PLATE_CLEAR.widePx);
+  const ball = at(tl.ball, T);
+  const bx = X(v, ball.x);
+  const by = Y(v, ball.y);
+  const p = at(mark.keys, T);
+  const win = v.window ?? { top: 0, height: v.height };
+  const placed = placePlate({
+    anchor: { x: X(v, p.x), y: Y(v, p.y) },
+    w: lay.w,
+    h: lay.blockH + lay.stripH,
+    markPx: v.markPx,
+    // From his spot to the plate's near edge: the far side of his figure or ring, plus the 2 px clearance.
+    gap: Math.max(half(mark).w, half(mark).h) + soft,
+    sidelines: { left: X(v, 0), right: X(v, FIELD_WIDTH_YARDS) },
+    view: { x0: 0, y0: win.top, x1: v.width, y1: win.top + win.height },
+    ball: { x0: bx - 3.25, y0: by - 4.25, x1: bx + 3.25, y1: by + 4.25 },
+    keep,
+  });
+  return placed === null ? null : placed.box;
+}
+
+/**
+ * The plate: a team block (his flat fill, the tier's inset ring, radius.sm top corners) over a
+ * bannerStrip strip, shadow.toast under the whole, wiped in to `f`. With no strip, the block alone with
+ * radius.sm on every corner.
+ */
+function paintPlate(g: CanvasRenderingContext2D, lay: PlateLayout, box: Box, ink: SideInk, f: number, blockFont: string, stripFont: string): void {
+  const { x0: x, y0: y } = box;
+  const w = lay.w;
+  const h = lay.blockH + lay.stripH;
+  g.beginPath();
+  g.rect(x, y - 24, w * f, h + 48);
+  g.clip();
+  shadow(g, SHADOW.toast);
+  g.fillStyle = COLOR.bannerStrip;
+  roundedPath(g, x, y, w, h, RADIUS.sm);
+  g.fill();
+  shadow(g, NO_SHADOW);
+  const alone = lay.strip === null;
+  g.fillStyle = ink.fill;
+  if (alone) roundedPath(g, x, y, w, lay.blockH, RADIUS.sm);
+  else topRounded(g, x, y, w, lay.blockH, RADIUS.sm);
+  g.fill();
+  g.lineWidth = 1;
+  g.strokeStyle = darkTier(ink.fill) ? CHIP_RING.dark : CHIP_RING.light;
+  if (alone) roundedPath(g, x + 1.5, y + 1.5, w - 3, lay.blockH - 3, RADIUS.sm - 1);
+  else topRounded(g, x + 1.5, y + 1.5, w - 3, lay.blockH - 1.5, RADIUS.sm - 1);
+  g.stroke();
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillStyle = ink.ring ?? COLOR.chalk;
+  g.font = blockFont.replace("{px}", String(lay.blockPx));
+  setSpacing(g, PLATE.blockSpacingEm);
+  g.fillText(lay.block, x + lay.padX, y + lay.blockH / 2);
+  setSpacing(g, 0);
+  if (lay.strip === null) return;
+  g.fillStyle = COLOR.chalk;
+  g.font = stripFont.replace("{px}", String(lay.stripPx));
+  g.fillText(lay.strip, x + lay.padX, y + lay.blockH + lay.stripH / 2);
 }
 
 function topRounded(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
