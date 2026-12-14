@@ -319,6 +319,7 @@ Type scale. CSS sizes are times `var(--text-scale)`. Off the field there are ten
 | `type.screenTitle` | display | 700 | 44 / 1.0 | "SETTINGS", "HALFTIME", "FINAL"; letter-spacing 0.01em. On phones, times `min(text scale, 1.5)`: a one-word title can't wrap |
 | `type.plateSpot` | display | 600 | 28 / 1 | Situation line spot, "OPP 38" |
 | `type.chip` | display | 700 | 28 / 1 | "FIRST DOWN" chip, big-play yardage "+34", tabular |
+| `type.resultShort` | display | 600 | 22 / 1.1 | The calling screen's short last-play result ("9 YARD GAIN."), caps by CSS `text-transform: uppercase` (sentence case in the DOM), letter-spacing 0.02em, `chalk`, times the full text scale (docs/specs/m2-in-game-fun.md C5). (lead 2026-12-13, pending art-director) |
 | `type.cardName` | display | 700 | 28 / 1 | Player name on the player card. Also tale-of-the-tape values and "VS" |
 | line score | display | 700 | 22 / 1.1 | `hud.lineScore`, tabular |
 

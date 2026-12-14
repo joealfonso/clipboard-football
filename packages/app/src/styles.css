@@ -839,9 +839,10 @@ kbd,
 .ov-report {
   padding: 0;
 }
-/* One column: the last play keeps a fixed minimum height (four lines of type.result), so the rows never move. */
+/* One column: the last play keeps a fixed minimum height (C5): the label row (its height is the D
+   hint's 24 px key), 4 px, then two type.resultShort lines, so the rows never move when a result wraps. */
 .panel:not(.wide) .ov-report .report {
-  min-height: calc(4 * 24px * 1.25 * var(--text-scale));
+  min-height: calc(24px * var(--text-scale) + 4px + 2 * 22px * 1.1 * var(--text-scale));
 }
 /* hud.legend: key hints on the stage, no surface, no border, padding 10 0, type.small chalkSoft
    labels. Sticky at the bottom of the content, on a color.bg backing at 0.85 so rows passing under
@@ -1159,7 +1160,33 @@ kbd,
 .report p {
   margin: 4px 0;
 }
-/* type.result: the biggest sentence on screen. */
+/* type.resultShort (C5, lead 2026-12-13, pending art-director): the calling screen's short result,
+   display 600 22 px caps, letter-spacing 0.02em, chalk, at the full text scale. Sentence case in the
+   DOM, so screen readers and copy get the words; it wraps at spaces and is never cut. */
+.result-short {
+  font-family: var(--font-display);
+  font-size: calc(22px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--chalk);
+}
+.report .result-short {
+  margin: 4px 0 0;
+}
+/* Before the first play, and a play no row covers: help, not a fact (type.note chalkSoft), in a slot
+   one short line tall, so the board doesn't move at the first play. */
+.result-none {
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  color: var(--chalk-soft);
+  min-height: calc(22px * 1.1 * var(--text-scale));
+}
+.report .result-none {
+  margin: 4px 0 0;
+}
+/* type.result: the biggest sentence on screen (the full Last play card in D's sheet and the phone sheet). */
 .result {
   font-size: calc(24px * var(--text-scale));
   font-weight: 600;
@@ -2864,9 +2891,6 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
   gap: 16px;
   min-width: 0;
 }
-.call-left.swap-in {
-  animation: fade-in var(--dur-base) var(--ease-standard) both;
-}
 /* The board (DESIGN.md Calling screen, calling.board): radius.lg, its edge clips the marks, 1 px hairline, no shadow. */
 .call-board {
   display: block;
@@ -3367,19 +3391,17 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
     opacity: 0;
   }
 }
-/* U1: the compact Last play (state 2): the label and the D hint on one line. No padding: it is words on the stage. */
-.compact-head {
+/* C5 (docs/specs/m2-in-game-fun.md, Joseph 2026-12-13): the Last play block's label and its D hint on
+   one line, in every state. No padding: it is words on the stage. */
+.result-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
-.compact-head .section-label,
-.compact-head .key-hints {
+.result-head .section-label,
+.result-head .key-hints {
   margin: 0;
-}
-.compact-card .result {
-  margin: 4px 0 0;
 }
 /* K5 (calling screen pass review): text rows that would run past the legend take tighter spacing. */
 .ov-menu.tight {
@@ -5057,8 +5079,8 @@ html.bug-codes .phone-ls .nick {
   white-space: nowrap;
 }
 
-/* The Last play line: type.label, the result in Inter 600 17 px chalk, the why in type.note chalk.
-   data-form is the fit step's form (app.ts fitPhone). */
+/* The Last play line (C5): type.label, then the short result in type.resultShort (.result-short) or
+   "No plays yet." in type.note chalkSoft. One form; data-form is "hidden" at the fit step that hides it. */
 html.layout-stacked .phone-last {
   flex: none;
   padding: 8px calc(var(--safe-right) + 12px) 8px calc(var(--safe-left) + 12px);
@@ -5067,27 +5089,9 @@ html.layout-stacked .phone-last {
 html.layout-stacked .phone-last .section-label {
   margin: 0 0 2px;
 }
-.phone-last .lp-result {
+.phone-last .result-short,
+.phone-last .result-none {
   margin: 0;
-  font-size: calc(17px * var(--text-scale));
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--chalk);
-}
-.phone-last .lp-why {
-  margin: 2px 0 0;
-  font-size: calc(15px * var(--text-scale));
-  line-height: 1.4;
-  color: var(--chalk);
-}
-.phone-last .lp-first,
-.phone-last[data-form="first"] .lp-full,
-.phone-last[data-form="first"] .lp-why,
-.phone-last[data-form="noWhy"] .lp-why {
-  display: none;
-}
-.phone-last[data-form="first"] .lp-first {
-  display: block;
 }
 html.layout-stacked .phone-last[data-form="hidden"] {
   display: none;

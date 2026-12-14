@@ -1,6 +1,6 @@
 # M2: the in-game fun pass
 
-Status: draft for Joseph, 2026-12-13. Owner: Joseph. Author: designer. Branch: ace/in-game-fun (cut from origin/m2/playable at 0b125bd). Docs only. Nothing in this file is built.
+Status: draft for Joseph, 2026-12-13. Owner: Joseph. Author: designer. Branch: ace/in-game-fun (cut from origin/m2/playable at 0b125bd). Docs only. Nothing in this file is built. C5 (the short last-play result) and the nameless standout plate in C1 were added 2026-12-13 from Joseph's ask that day.
 
 Source: Joseph asked to "improve the visuals and make them more fun". The main menu half shipped as the clipboard (PR 29, docs/specs/m2-clipboard-menu.md). This file covers the other half: the game screen, where you call plays and watch them run. The lead's examples (celebrations, big hits) are examples, not the brief.
 
@@ -22,7 +22,7 @@ There is no docs/research/personas/ folder, so I have no persona to cite. The wo
 Assumptions that carry decisions:
 
 - **F-A1.** A graphic that shows on most plays is wallpaper by the 200th play. This drives the trigger rules: nothing in the chunk fires on most plays. The most frequent item, the stop chip, fires less often than the FIRST DOWN chip already does, because a drive has at most one third-down stop and usually several first downs. Test: FUN20 counts every chunk item per game over 100 headless games before sign-off.
-- **F-A2.** Players want to see their players' ratings matter (memory: player ratings and franchise wishes; prioritize fun). This drives the standout plate. Test: after a half of the playtest, ask Joseph to name one of his own players he saw make a play, without opening Details.
+- **F-A2.** Players want to see their players' ratings matter (memory: player ratings and franchise wishes; prioritize fun). This drives the standout plate. Test: after a half of the playtest, ask Joseph to name one of his own players he saw make a play, without opening Details. (Joseph 2026-12-13: the plate no longer names the player, C1. The test becomes: ask him which rating made a standout he saw, without opening Details.)
 - **F-A3.** At the whistle the eye is already on the ball (phone spec R15, result tag spec decision 3). This drives where the stop chip and the plate go. Test: in the playtest, ask whether he noticed the stop chip without being told about it.
 
 ## Survey: what happens today
@@ -71,6 +71,7 @@ Ranked by fun per unit of build, with time added as the tiebreak. "Time" is wall
 **1. Standout plate.** `moment.standout`, replacing the "Standout" word tag.
 - What you see: at the whistle, a small name plate in the player's team color beside his mark, where the play ended: "#22 D. OKAFOR", with a strip under it reading "Standout: speed 94".
 - Why it's fun: it is the one graphic that names your player and the rating that made the play. A star you drafted shows up by name.
+- (Joseph 2026-12-13) No name and no jersey number: the plate reads "STANDOUT" over "Speed 94". The rating is the payoff now. See C1.
 - On the 200th play: it fires 2.38 times a game, so it stays an event. If you have one elite back, you may see his plate twice a game, every game. That is the payoff of having him.
 - Phone: about 170 px wide at 390 (estimate). It slides at the sideline.
 - Time: 0.
@@ -183,21 +184,24 @@ The hit ring comes before all of these, during the live play, at the contact. On
 ### C1. The standout plate (`moment.standout`)
 
 ```
-            +---------------------+
-            | #22 D. OKAFOR       |   team block: the player's team fill, text in the slot's outline color
-            +---------------------+
-            | Standout: speed 94  |   strip: color.bannerStrip, chalk
-            +---------------------+
+            +------------+
+            | STANDOUT   |   team block: the player's team fill, text in the slot's outline color
+            +------------+
+            | Speed 94   |   strip: color.bannerStrip, chalk
+            +------------+
      (O)  <- his mark where the play ended, with the carrier ring as today
 ```
 
+(Joseph 2026-12-13, replacing "#22 D. OKAFOR" over "Standout: speed 94": "not player names or anything yet. everything is fake so names don't matter". The plate carries no name and no jersey number. Which player it is, is said by where it sits, beside his mark, and by his card one tap away.)
+
 - **Trigger.** The play event's standout, read as the timeline reads it: `event.standout`, falling back to the detail hook (timeline.ts:845). It exists only when the play stands after penalties (sim/src/loop/play.ts:98 to 99). There is no plate when the standout's player has no mark in the drawing.
-- **Words.**
-  - Line 1: `#{number} {name}` in caps.
-  - Line 2: `Standout: {ratingLabel in lower case} {value}`.
-  - Both come from the shared `Standout` type (packages/shared/src/play.ts:174 to 185). The app's local `Standout` (engine/types.ts:57) has no `name` or `ratingLabel`, so read the event's.
-  - These are the fields Details already prints (details.ts:76 to 81).
-  - No `ratingLabel` gives "Standout". No `name` gives "#22". Nothing is guessed.
+- **Words.** (Joseph 2026-12-13, replacing `#{number} {name}` over `Standout: {ratingLabel} {value}`.)
+  - Block: "STANDOUT", display caps. It is a moment word, in the family of TOUCHDOWN and FIRST DOWN, and it is the same every time, so the plate is learned on its first showing.
+  - Strip: `{ratingLabel, sentence case} {value}`, for example "Speed 94". The strip drops the old "Standout: " prefix because the block now says it.
+  - Why the word goes in the block and the rating in the strip: it is the banner's construction (the word in the team block, the detail in the strip), which the player already reads. The rating is the part that changes from play to play, so it sits where sub lines sit.
+  - The rating comes from the shared `Standout` type (packages/shared/src/play.ts:174 to 185), the field Details already prints (details.ts:76 to 81). The app's local `Standout` (engine/types.ts:57) has no `ratingLabel`, so read the event's.
+  - No `ratingLabel`: the block alone, with no strip. Nothing is guessed. `name` and `number` are no longer read for the plate.
+  - Rejected: "SPEED 94" in the block and "Standout" in the strip. That's louder on the fact, but a bare rating in a team block beside a mark reads as a label on the player, not as an event. Also rejected: the jersey number alone ("#22"). Joseph said "or anything", and the mark beside the plate already identifies the player.
 - **Anchor.** The standout's mark at the timeline's `total`, where he ended, not his lineup spot. The "Standout" word tag (timeline.ts:4951) is removed.
 - **Placement.** Final. Use the result tag spec's candidate search (decision 3): right, left, above, below, then the same four up to three steps further out, with its slide, valid and clear rules, anchored on the mark instead of the ball.
   - Keep clear of: every mark with its ring, every label, the ball, the flag square, the chips, and the banner's box while a banner is up. (art-director 2026-12-13: 8 px from the chips and the banner's box, 2 px from everything else. Two blocks of one fill 2 px apart read as one block, for example a sacker's plate beside the defense's stop chip.)
@@ -210,7 +214,7 @@ The hit ring comes before all of these, during the live play, at the contact. On
   - Strip: `color.bannerStrip`, `radius.sm` bottom corners, padding 4 px top and bottom and 10 px at the sides. Text in Inter 600 15 px, `color.chalk`, sentence case.
   - Both parts are as wide as the wider one, with `shadow.toast` under the whole plate.
   - It is a moment banner in miniature, so it borrows a construction the player already reads.
-- **Size.** Times `min(textScale, 1.25)` on every layout, the bug's cap, because the full sentence is one step away in the why. When the name line is wider than 60% of the field column, it wraps after the number ("#22" over "D. OKAFOR"). It is never cut.
+- **Size.** Times `min(textScale, 1.25)` on every layout, the bug's cap, because the full sentence is one step away in the why. (Joseph 2026-12-13) The block is one word, so it never wraps. The wrap after the number and `PLATE.wrapShare` go. It is never cut.
 - **Motion.**
   - In: a wipe from the left over `dur.wipe` (220 ms), `ease.out`, in wall-clock time from the whistle. On a play shown while a penalty or challenge was pending, it starts from the commit instead, through `replayMoment`.
   - Start (art-director 2026-12-13): the wipe waits until everything else the whistle brings has arrived. That is at the whistle (or the commit) when nothing else comes, `dur.base` (180 ms) later when a chip pops, and `BANNER_T.subAt` plus `dur.base` (500 ms) later with a banner. Why: a touchdown banner and a scorer's plate are often the same fill, and two team blocks wiping in from the left on one frame have no read order. Holds are unchanged. At 2x the standout hold is 400 ms, so a plate after a chip finishes on its last frame and stays on the resting board.
@@ -218,13 +222,14 @@ The hit ring comes before all of these, during the live play, at the contact. On
   - Skip and reduced motion: drawn complete at the whistle.
 - **Lifetime.** It shows on the play screen's hold and on the resting board's whistle frame. That means the calling screen's first screen on desktop, and the one canvas on phones. It hides when the result tag spec's decision 4 hides the tag: on a preview, at the next set, on scrubbed or replayed frames before `liveEnd`, across halftime and into overtime. A replay's whistle frame shows it.
 - **Hold.** Unchanged. A standout already holds 800 ms (timeline.ts:4958), and the resting board keeps the plate on screen while you call.
-- **A tap or click on the plate opens the player's card,** exactly as a tap on his mark does: same handler, same pause. Why: DESIGN.md says a name leads to a card. It adds no choice to the seven, because it is the mark's own target.
-- **Phones.**
-  - 390x844 upright: the field is 390 px wide, at about 7.05 px per yard, with marks at the 14 px floor. The plate is about 170 px wide at 100% text (estimate: "#22 D. OKAFOR" at about 11 px per display caps character), so it fits either side of a mark in the middle and slides at a sideline.
+- **A tap or click on the plate opens the player's card,** exactly as a tap on his mark does: same handler, same pause. It adds no choice to the seven, because it is the mark's own target. (Joseph 2026-12-13) The reason changes, the rule doesn't: the card is now where his name lives, so the plate is how you ask "who was that?". A plate that ignored a tap would also be a dead target right next to the mark the finger is going for.
+- **Phones.** (Joseph 2026-12-13, widths redone for the nameless plate. All estimates, measured in FUN21.)
+  - 390x844 upright: the field is 390 px wide, at about 7.05 px per yard, with marks at the 14 px floor. The plate is about 110 px wide at 100% text: "STANDOUT" at about 11 px per display caps character is 88 px, plus 20 px of padding. The old named plate was about 170 px. It fits either side of a mark across most of the field and slides at a sideline.
   - 844x390 sideways: the field column is about 430 px wide, and the same rules apply.
-  - At 125% text and up the plate is about 210 px wide (estimate).
+  - At 125% text and up the plate is about 135 px wide (estimate).
+  - The narrower plate clears a pile more often, which was C1's clutter risk (fun check).
 
-Fun check: it turns the engine's rarest personal event into the most readable thing near the ball, about twice a game. It also makes F-A2 testable. If it becomes annoying, the cause will be clutter at a pile, not frequency. The placement search and the wrap are the guards, and FUN21's screenshots check them.
+Fun check: it turns the engine's rarest personal event into the most readable thing near the ball, about twice a game. It also makes F-A2 testable. (Joseph 2026-12-13) With no name, the payoff is the rating. "Speed 94" is the number the player drafts for and will train, so this is the graphic that says his roster choices mattered. If it becomes annoying, the cause will be clutter at a pile, not frequency. The placement search and the wrap are the guards, and FUN21's screenshots check them.
 
 ### C2. The third-down stop chip (`moment.stop`, `fx.stop`)
 
@@ -265,6 +270,7 @@ Fun check: the defense gets a beat on the plays it actually wins, and the offens
 | d0 > 0 | Leads by {d1} |
 
 - **Clock clause.** When `after.period >= regulationPeriods`, the phase is not final and `after.clock <= 120`, add ", {m:ss} left" from the after snapshot. Overtime counts.
+  - (lead 2026-12-13) Not at 0:00. A score as the clock runs out leaves `after` in the try with the clock at 0:00, and ", 0:00 left" says nothing. The clause needs `0 < after.clock <= 120`.
 - **Sub line.** `{score}. {Stakes}.`, for example "Outriders 13, Cranes 7. Takes the lead, 0:42 left." The field goal's is "47 yds. Outriders 10, Cranes 7. Takes the lead." Turnover banners are unchanged, byte for byte.
 - **Fit.** One line when it fits the strip, less 24 px of padding, at `type.momentSub`. Otherwise two centered lines, the score line (with the field goal's yards) and then the stakes, in a strip about 58 px tall instead of 36 (2 × 17 × 1.25 plus 8 px of padding top and bottom, by estimate). `bannerBox` uses the real strip height. The bug still changes on the strip's first frame.
 - **Motion.** Nothing new. Both lines ride the strip's existing drop at 320 ms.
@@ -291,6 +297,184 @@ Fun check: the same banner now says something different each time, and the last 
 
 Fun check: the defense's biggest plays land with a thud you can see, and every one is a contact the engine named. About 4.9 sacks a game (GAME_REPORT.md:56), plus strips and tackles for loss, which are a gap to count (FUN20). Gate: if FUN20 puts the ring on more than 1 in 10 scrimmage plays, tackles for loss come out first. It adds no time, because it happens inside the live play.
 
+### C5. Short last-play result (Joseph 2026-12-13)
+
+Source, Joseph's words on a screenshot of the calling screen's Last play card, 2026-12-13: "remove this. we only need a small result. not player names or anything yet. everything is fake so names don't matter".
+
+**Problem.** The card opens the left column with a sentence that carries three team chips: "#11 Z. Castellane to #5 B. Galloway for 9, tackled by #15 U. Summerlin." That's two lines of `type.result` (Inter 600 24 px) with a team block on every name, and it is the loudest thing off the field. Before the next call the player needs one fact from it: how far the ball went, or what went wrong. The players are generated, so their names mean nothing yet. The card also has two forms (full, then compact after the first key), so the board's height jumps under the eye.
+
+**History, so this isn't flipped back by accident.** 2026-11-14: "names don't matter" (the note in text.ts `playText`). 2026-11-15: U2 brought names back, with Joseph's approval. 2026-11-28: he removed the calls and the why from this card. 2026-12-08: he asked for a short label instead of the sentence, in docs/specs/m2-result-label-and-replay.md ("the tag spec"), which has his answers and a wording table but is not built on this branch (Survey). Today he asks for the same thing on the card. The lead records today's ruling in docs/DECISIONS.md.
+
+**User.** As in the chunk. One assumption carries the decision:
+
+- **C5-A1.** On most plays the player needs one fact from the last play, and opens the full sentence only on plays he wants to understand (the tag spec's A2). Test (FUN38): count how often Joseph opens D or the Last play sheet in one half. If it's more than one play in five, the short result is missing a fact. Find which fact before adding text back.
+
+**What the viewer reads first on the calling screen, after C5.**
+
+1. The situation line: the down and distance (display 700 56 px) and the spot. That's the state the next call is made against.
+2. The short result, under the "Last play" label. It explains how the down got there.
+3. The board, with the standout plate when there is one.
+4. The call sheet.
+
+Why this order: a coach's next decision is about the next down. Today the sentence competes with the down for first read. After C5 it sits a clear step under it.
+
+#### Decision 1. The words: the tag spec's table, as one line
+
+The short result is the tag spec's "Tag wording": its line 1 and its note, from `resultTag(ev, ctx)`, built in a new `packages/app/src/ui/resulttag.ts` exactly as that spec's LR1 to LR6 say, with one fix (below). C5 writes it as one line: `{Line 1}.`, or `{Line 1}. {Note}.` The DOM text is sentence case and drawn in caps (Decision 2).
+
+Why: these are Joseph's own forms from 2026-12-08 ("15 yard gain", "sacked for a loss of 7 yards"). When the field tag is built, it says the same words, so the player learns one vocabulary. The table already covers every play shape, number agreement and a 30-character limit. Its rule is mine to keep: every number in it is a number the result line already prints (`gainOf`, `detail.gross`, the field goal distance `100 - kickSpot + endZoneYards`, return yards only when text.ts's spot check holds). It never invents a number.
+
+Rejected: the "Complete, 9 yards." form. It reads fine, but it would be a second vocabulary next to a table Joseph already worded, and it would have to be re-specified for every shape that table covers.
+
+| Outcome | Short result (DOM text; drawn in caps) | Tag spec row, note |
+|---|---|---|
+| Run, scramble or completed pass, gain | "9 yard gain." "1 yard gain." | 7 |
+| Same, no gain or a loss | "No gain." "3 yard loss." | 7 |
+| Same, the offense scores | "34 yard touchdown." | 6 |
+| Incomplete pass | "Incomplete pass." | 11 |
+| Sack | "Sacked for a loss of 7 yards." "Sacked for a loss of 1 yard." "Sacked for no gain." | 10 |
+| Sack, fumble lost | "Sacked, fumble lost." | 8 |
+| Sack for a safety | "Sacked for a safety." | 9 |
+| Run or catch for a safety | "2 yard loss. Safety." | 7, b |
+| Interception | "Intercepted." Returned for a score: "Intercepted. Touchdown." | 12, a |
+| Fumble lost | "Fumble lost." Returned for a score: "Fumble lost. Touchdown." | 5, a |
+| Fumble the offense kept | "4 yard gain. Fumble, offense recovers." | 7, j |
+| Turnover on downs | "2 yard gain. Turnover on downs." | 7, d |
+| Punt | "45 yard punt, fair catch." "45 yard punt, touchback." "45 yard punt, downed." "45 yard punt, out of bounds." "45 yard punt, 12 yard return." "45 yard punt, returned." (no return yards when the spots disagree) "Blocked punt." "Muffed punt. Kicking team recovers." "Muffed punt. Receivers recover." Returned for a score: "45 yard punt, returned. Touchdown." | 15 to 17, a, f, g |
+| Kickoff | "Kickoff, touchback." "Kickoff, fair catch." "Kickoff out of bounds." "Kickoff lands short." "Kickoff returned." (no yards: the engine reports only where the ball died, text.ts U2 O1) Returned for a score: "Kickoff returned. Touchdown." | 18, a, f |
+| Onside kick | "Onside kick. Kicking team recovers." "Onside kick. Receivers recover." "Onside kick. Out of bounds." | 19, e, f, g |
+| Field goal | "47 yard field goal, good." "47 yard field goal, no good." "47 yard field goal, blocked." | 20 |
+| Extra point | "Extra point, good." "Extra point, no good." | 21 |
+| Two-point try | "Two-point try, good." "Two-point try, no good." | 22 |
+| A flag took the play away (accepted, and the play didn't stand) | "Flag: holding." If the play had reached the end zone: "Flag: holding. Touchdown doesn't count." | 2, c |
+| An accepted flag enforced after a play that stood | "9 yard gain. Flag: unnecessary roughness." | 7, the fix below |
+| Offsetting fouls | "Offsetting fouls." | 1 |
+| Flag declined | "12 yard gain. Flag declined." | 7, h |
+| Pre-snap foul, declined (lead 2026-12-13) | "False start, declined." Any declined pre-snap foul takes this form, with no note (was "Flag: false start. Flag declined.") | 3 |
+| Kneel | "Kneel-down." | 13 |
+| Spike | "Spike, clock stopped." | 14 |
+| No play | Pre-snap foul: "Flag: false start." No foul: "No play." | 3, 4 |
+
+- **The fix to the tag table** (C5, for the lead to carry into the tag spec). Row 2 ("Flag: {accepted foul}" replaces line 1) is right only when the play didn't stand. For a foul enforced after the play (`playStood` true, topbar.ts:92, the succeeding-spot fouls), the tag table would drop a gain that counts. So row 2 applies only when `playStood` is false. When the play stood, line 1 is the play's own line, and the note is "Flag: {accepted foul}", ahead of notes d to j.
+- **A pending play's score comes from the play (lead 2026-12-13).** A play shown before a penalty prompt, a challenge or a review hasn't committed, so the score hasn't moved. Its touchdown, safety and try facts, who recovered a kick, and a turnover on downs come from the play as run or ruled on the field (where the ball died and who held it, the result line's "reached" rule), never from the score's change or the possession after it. So a penalty prompt on a 60 yard touchdown run reads "60 yard touchdown. Flag: defensive holding.", a review of a touchdown ruled on the field reads "60 yard touchdown.", a punt shown before a prompt reads "45 yard punt, 5 yard return. Flag: holding.", and "Touchdown doesn't count" shows only after a committed play whose foul took the score away. Committed plays read the score's change, as before.
+- **First down is never in it,** as on the tag. FIRST DOWN, the bug's flash and the new "1ST & 10" in the situation line already say it.
+- **No player name, no jersey number, no team nickname, no chip.** The table never had them. "Kicking team" and "Receivers" are roles, not names.
+- **Words are Joseph's to change** at any time, in one function. Final otherwise.
+
+#### Decision 2. Size and weight: display 600 22 px, caps
+
+| | Desktop | Phones (upright and sideways) |
+|---|---|---|
+| Face | `font.display`, 600, caps by CSS `text-transform: uppercase`, letter-spacing 0.02em, `color.chalk` | the same |
+| Size / line height | 22 / 1.1, times the full text scale | the same |
+| At 100% / 125% / 150% / 200% text | 22 / 27.5 / 33 / 44 px | the same |
+| Width | the left column (the board's width, 529 to 560 px); in one column under 760, the content width | the column less 12 px of padding each side |
+| Wrap | at spaces, never cut, never truncated | the same |
+
+- **Why display caps, not Inter.** The yardage is a fact of the game, and DESIGN.md's first voice is display caps for facts, 22 px and up. In Inter at 17 px it would read as one more row beside the call sheet, the sentence voice Joseph is moving away from.
+- **Why 22, the smallest display size.** Joseph said "small". 28 would tie with the spot ("OPP 38", `type.plateSpot` 600 28) and outrank it from lower on the screen. 22 sits a clear step under both lines of the situation line, so the order above holds. Barlow Condensed caps at 22 are about the width of Inter at 15, so the common results take one short line.
+- **Why 600, not 700.** 700 22 caps is the bug plate's team name. 600 is a step quieter, and on the flat stage it needs no extra weight (`chalk` on `color.bg` is 17.35).
+- **Why the full text scale, with no cap.** The caps in DESIGN.md are for fixed-height bands. Above 125% text there is no board on desktop or phones, so nothing competes for the height. A player who set 200% gets 200%.
+- **Token.** A new type role on an existing size, proposed as `type.resultShort` for art-director to rule on (the phone strip's spot already uses display 600 22). No new color, radius, shadow, motion or gradient.
+- **Motion.** None of its own. It arrives with the Last play block in the existing return stagger and changes in one frame.
+- **Rejected: display 700 28 px for line 1 and 600 22 px for the note,** the tag spec's no-board label line (its Decision 10). That's the size of a replacement for the field graphic, not a small result. C5 sets that line's size (open item for the lead below).
+
+Estimated sizes. These are estimates, measured in FUN37 into docs/PERF.md:
+
+| Viewport | Card or line today | After C5 | Longest common result at 100% |
+|---|---|---|---|
+| 1440x900 desktop | about 176 px on the first screen of a call, then the compact form (tag spec's figure) | about 48 px in every state: the label row with "D Details", then one line | "Sacked for a loss of 7 yards." about 290 px of 560, one line |
+| 390x844 upright | about 90 px (tag spec's figure) | about 52 px: the label row, then one line | about 290 px of 366, one line; at 200%, two lines |
+| 844x390 sideways | one or two lines under the label, by the R10 form ladder | the label, then one line | about 290 px of about 330 (the side column at 42% of the width, less padding), one line |
+
+On desktop the board gains about 128 px on the first screen of a call and no longer changes height at the first key. On a 390 phone it gains about 38 px, about 5 yards.
+
+#### Decision 3. What leaves the card, and where each thing goes
+
+The calling screen's Last play block becomes: the "Last play" label (`type.label`, `chalkSoft`), with "D Details" at the right end of the same row on desktop, then the short result. That's all.
+
+| Leaves the calling screen | Still on the game screen | One key or tap away | Also in |
+|---|---|---|---|
+| The full sentence, its names and team chips | The short result | Desktop: D, whose sheet now opens with the full Last play card (the tag spec's Decision 9). Phones: the Last play sheet, unchanged | Game log; the end screen's standout list |
+| The "Standout: " prefix | The plate beside the player (C1), when the board shows | The why headline ("Standout: #22 D. Okafor's speed (94) broke it ...", data/engine/why.json), first in D and in the Last play sheet | The full sentence keeps its prefix in D, the sheet and the log; the live region reads the why |
+| Event lines: timeout, run-off, two-minute warning, end of quarter, coin toss, review | Timeouts: the bug's bars dim. Run-off: the clock counts it down. Two-minute warning: the Under 2:00 tag. End of quarter: END 1ST and the line score. Coin toss and review: their own Continue screens (`continueText`) | The full card in D and in the sheet | Game log (except run-offs, as today); live region |
+| "Before that:" and its "L Game log" hint | Nothing: each auto-advanced play showed on the play screen | The full card in D and in the sheet | Game log |
+| The compact form (U1 state 2) | Nothing. There is one form, so the card is the same height in both states | | |
+| Phones: the why headline on the Last play line | Nothing (Joseph's 2026-12-08 answer 1 already took the why off the game screen) | The Last play sheet, first under the card | Game log; live region |
+
+- **Live region.** The announcement after a play now starts with the short result, then the next situation ("Your ball, 1st and 10 at OWN 35."), then, as today, the moment words, the calls, the event lines and the why. The full sentence is no longer read. Why: a screen reader user hears it about 150 times a game, and "number 11 Z. Castellane to number 5 B. Galloway for 9, tackled by number 15 U. Summerlin" takes several seconds each time. The why still names the standout and the kickers, and D has the rest. This changes the tag spec's "live region unchanged" line for the result's part only.
+- **The phone line's accessible name** becomes "Last play: {short result} Open details." instead of "Last play, open details". Its `aria-label` hid the result from screen readers.
+- **Phone fit steps.** Stacked: the steps where the why leaves the line and where the line takes the result's first sentence are gone, because the line has one form. The step where the line hides and the strip's Last play button stands in is unchanged, and the order of the other steps is unchanged. Short (sideways): R10's form ladder becomes one form, then the button.
+- **Desktop, one column (under 760 px).** The block keeps a fixed minimum height of the label row plus two short-result lines at the current text scale (was four lines of `type.result`), so the rows under it don't move when a result wraps. A result that needs a third line (a long penalty name at 200%) grows the block. That's rare, and words are never cut.
+- **Seven choices.** Nothing is added. The "L Game log" hint leaves the card, and L still works from the legend.
+
+#### Decision 4. Details, the Last play sheet and the game log keep names
+
+They keep them, and plainly so.
+
+- Joseph's words were about this card, the one he was looking at. "Yet" says names will matter later, when franchise players persist across seasons (M4).
+- The deeper views are opened on purpose, to ask who did what. There, a name is the answer.
+- The why headlines name players from the engine's own templates (data/engine/why.json). Changing them is a data change that his ask didn't make.
+- The team chips stay on the full card, only inside those sheets. Their job (which side each name is on) only exists where names are. On the calling screen there are no names, so there are no chips.
+
+Rejected: names out everywhere. It would touch why.json, Details' participants line, the log, the end screen and the player card links, for an ask about one card. Open: the end screen's standout list and the halftime and final top players still print names (Open, C5).
+
+#### Decision 5. The standout plate drops the name
+
+It's in C1, marked "Joseph 2026-12-13". The plate reads "STANDOUT" over "Speed 94". There is no jersey number. A tap still opens the player's card, where the name now lives.
+
+#### Decision 6. How C5 relates to the tag spec
+
+C5 builds two things from the tag spec: its wording function, and the text form of its result. Nothing else.
+
+- That spec's Decision 1 (the result as a tag beside the ball, and the text block gone wherever the board shows) stays approved and unbuilt.
+- When that spec is built, C5's line remains only where there is no board. That is where the tag spec already puts its result label line (`hud.resultLabel`), and C5 sets that line's size and its one-line form. The tag never shows on screen at the same time as C5's line, so the result is never said twice.
+- Rejected: building the tag spec now. It's the bigger build: a replay row on every layout, new fit steps, and the strip's Last play button on every phone screen, all touching the layout tests. Joseph's ask today is the card. C5 does what he asked, and its two parts are ones the tag build needs anyway (Decision for Joseph, C5).
+- Rejected: dropping the block now. Without the tag, desktop would show no result on the calling screen at all, and Joseph said "we only need a small result", not none.
+
+#### States
+
+| State | Desktop card | Phone line | Live region | |
+|---|---|---|---|---|
+| No play yet | The label and "D Details", then "No plays yet." in `type.note` `chalkSoft` (help, not a fact). The slot is held at one short line's height, so the board doesn't move at the first play | The label, then "No plays yet." | Nothing new | Final |
+| A committed play | The short result | The short result | Short result first | Final |
+| Penalty prompt (the play shown before it commits) | The play as run, with the note "Flag: {foul}" (the tag spec's pending form), for example "12 yard gain. Flag: holding." The choice rows say what each option does | The same | The same words, then as today | Final |
+| Challenge prompt, under review | The ruled play's short result | The same | The same | Final |
+| Review result | The play as it stands, from the committed event. "Ruling reversed." is on the Continue screen | The same | As today | Final |
+| A flag took the play away | "Flag: holding." | The same | The same | Final |
+| Auto-advance | Each play's short result commits as it runs. The calling screen shows the last one, and the earlier plays are under "Before that:" in D and the sheet | The same | Each play is announced, as today | Final |
+| Sim late ("Working...") | The last committed play until the next commit | The same | | Final |
+| Resumed save | The saved last play's short result, from the saved event (`resultTag` is pure). D and the sheet are rebuilt from the same event | The same | The resume's announcement, with the short result | Final |
+| After halftime, into overtime | The last play of the half, as today. It's text, not a graphic beside the kickoff ball, so the tag spec's hiding rule doesn't apply | The same | | Final |
+| Unknown play shape (`resultTag` null; should be unreachable) | "Press D for this play's result." in `type.note` `chalkSoft`, and one console warning per shape. Never a guess | "Tap for this play's result." | The full sentence, as today | Final |
+| Text 150% to 200% | Full scale, wraps. There's no board on desktop, so the height is free | Full scale, wraps. No board | | Final |
+| Phone fit, stacked and short | One form. Only the line-hides step remains (Decision 3) | | | Final |
+| `forced-colors: active` | Plain text | The same | | Final |
+| Permission denied | None in this feature: no storage, network or setting | | | Final |
+
+#### Accessibility
+
+- Contrast: `chalk` on the stage, 17.35. "No plays yet." in `chalkSoft` is 9.09.
+- Caps are CSS only, so screen readers and copy get sentence case.
+- The result is in words. No color, chip or icon carries it.
+- Text scale: full, wrapping, never cut.
+- Keys: D and L are unchanged. Nothing in the block is focusable on desktop. On phones the line stays one target that opens the sheet, with the accessible name above.
+
+#### Fun check
+
+The game is about 150 dead balls of read, then call. C5 turns the read into one glance at a few words in the voice of the bug, and the eye goes back to the field and the call. On desktop the board gets about 128 px taller on the first screen of a call and stops jumping at the first key, so the picture of your play is bigger and steadier. The standout plate now leads with the rating, which is the thing the player drafts for.
+
+On the 200th play it's still one short line, nothing to parse and no chips to scan. That's the point. The risk is that games feel anonymous without names. FUN38 asks Joseph about it, and because the names stay in D, the sheet and the log, bringing them back is a wording change, not a rebuild.
+
+#### DESIGN.md delta (for art-director to rule on)
+
+- Typography: the `type.resultShort` row (display 600 22 / 1.1, caps, 0.02em).
+- Report text: the result line becomes the full sentence of D and the Last play sheet. Add the short result as the calling screen's line.
+- Report text, `text.teamChip` "Where": "the full Last play card in D's sheet and the phone Last play sheet", not the calling screen.
+- Layout, Calling screen: the left column's last play is the label, the D hint and the short result, in one form (the compact form goes). The one-column minimum height becomes the label plus two short lines. Redraw the sketch's "Last play" block.
+- Layout, Phones: the Last play line is the label and the short result, with no why. Stacked fit steps 2 and 3 go. In short mode the form ladder goes.
+- Motion, Moments table, the standout plate row: "STANDOUT" over "{Rating} {value}", with no name and no number (C1).
+
 ### Shared rules for the chunk
 
 | Item | Starts | Runs | Holds | 2x | Skip | Reduced motion |
@@ -300,9 +484,11 @@ Fun check: the defense's biggest plays land with a thud you can see, and every o
 | Stop chip | the whistle, or the commit | 180 ms pop, wall | existing 400 ms | pop unchanged, hold halves | complete | complete, no hold added |
 | Stakes | the strip's drop, 320 ms | with the strip | the banner's | as banners | complete | complete, no hold added |
 
+- (lead 2026-12-13) On a commit (`replayMoment`, a play shown while a decision was pending), the chips and the plate get the play's own hold, as `play()` does through `momentEnd`: 400 ms for a chip, 800 ms with a standout, halved at 2x. So a commit whose only moment is FIRST DOWN now holds 400 ms. That is intended: before, the chip showed for one frame, which is invisible.
+
 - **Skip.** Space during a hold ends it (animator.ts:417 to 427, unchanged).
 - **Pending plays.** `replayMoment`'s early return (animator.ts:510) must also count `stop` and a standout. Otherwise neither fires on a play that was shown while a decision was pending.
-- **Live region.** "Third down stop." and the stakes sentence join the play's announcement once (app.ts:4263 to 4265). The standout is already in the why headline. If the headline turns out not to name the player, append "Standout: #22 D. Okafor, speed 94."
+- **Live region.** "Third down stop." and the stakes sentence join the play's announcement once (app.ts:4263 to 4265). The standout is already in the why headline. (Joseph 2026-12-13, replacing "If the headline turns out not to name the player, append ...") Checked: each of the five standout headlines in data/engine/why.json names the player and his rating, so nothing is appended. C5 changes the announcement's first part (C5, Decision 3).
 - **Tokens only.** The ring and the plate use `DUR.slow`, `DUR.wipe`, `RADIUS.sm`, `SHADOW.toast`, `COLOR.bannerStrip`, `COLOR.line` and the matchup's resolved team inks. There are no new tokens and no data keys.
 
 ## States
@@ -335,7 +521,7 @@ The engine is the only model here.
 
 ## Accessibility
 
-- **Never color alone.** The chip says STOP and the plate says the name. The ring is decorative, and its fact is in the result.
+- **Never color alone.** The chip says STOP and the plate says STANDOUT and the rating. (Joseph 2026-12-13, was "the plate says the name") Which player it is, is said by its place beside his mark and by his card one tap away. The ring is decorative, and its fact is in the result.
 - **Contrast.**
   - Plate and chip text, outline color on fill: 5.06 or better (carried).
   - Strip text, `chalk` on `bannerStrip`: 12.0 or better (carried).
@@ -349,7 +535,7 @@ The engine is the only model here.
 
 Checkable with a fake DOM, pure functions and the recording 2D context in field-paint.test.ts:
 
-- **FUN1.** `playMoment` gives `stop: true` for a 3rd-down run, pass, sack or scramble that stood, kept the ball, scored nothing and left `after` at 4th down in scrimmage with the same possession. It gives `false` when any one condition flips. One case each: 2nd down, a kneel, a spike, a penalty that replays the down, a score, a turnover, a conversion, a play that ends the half.
+- **FUN1.** `playMoment` gives `stop: true` for a 3rd-down run, pass, sack or scramble that stood, scored nothing and left `after` at 4th down in scrimmage with the same possession (`after.possession === before.possession`, the committed result; the play's `end.possession` is not read, since an accepted foul can give the ball back after the play ended in the defense's hands). It gives `false` when any one condition flips. One case each: 2nd down, a kneel, a spike, a penalty that replays the down, a score, a turnover, a conversion, a play that ends the half.
 - **FUN2.** `stop` and `firstDown` are never both true over every play event of the S set (seeds 1 to 6).
 - **FUN3.** A stop frame draws "3RD DOWN STOP" filled with the defense's resolved fill and its text in that slot's outline color. It is never drawn on a frame with a banner. (art-director 2026-12-13) Its path has `RADIUS.sm` corners, never `RADIUS.pill`. Its one edge stroke is the tier's `CHIP_RING`, and no stroke is in `outlineDark`.
 - **FUN3b** (art-director 2026-12-13). The chip never leaves the column. With a measuring stub that makes "3RD DOWN STOP" 209 px wide, on a 390 px column with the ball at midfield, at 100% and 125% text, it draws two lines, "3RD DOWN" then "STOP", and its box lies inside the column. On a column where one side has room, it draws one line. FIRST DOWN's drawing is unchanged.
@@ -357,7 +543,8 @@ Checkable with a fake DOM, pure functions and the recording 2D context in field-
   - 4th quarter at 2:00 adds ", 2:00 left".
   - 4th quarter at 2:01 adds nothing.
   - 3rd quarter at 0:30 adds nothing.
-  - Overtime adds the clause.
+  - Overtime at 2:00 or less adds the clause, and overtime over 2:00 adds nothing (C3's limit).
+  - (lead 2026-12-13) The 4th quarter at 0:00 adds nothing.
   - Final gives "Wins it" with no clause.
 - **FUN5.** Score banners' sub lines read `{score}. {Stakes}.` (the field goal's leads with its yards). Every turnover sub line is unchanged, byte for byte.
 - **FUN6.** With a measuring stub, a sub line that fits draws one line in a 36 px strip. One that doesn't draws two lines in a 58 px strip, and `bannerBox` lays out with 58.
@@ -366,7 +553,7 @@ Checkable with a fake DOM, pure functions and the recording 2D context in field-
 - **FUN9.** `placePlate` gives the same output for the same input. Its result never overlaps the ball, keeps 2 px from every keep-clear box when a clear place exists, and is null when no candidate is valid. (art-director 2026-12-13) It keeps 8 px from the chips' boxes and the banner's box. The chips and the banner are placed first and are the same with the plate on and off.
 - **FUN9b** (art-director 2026-12-13). The plate's wipe starts at bt 0 with no chip or banner, at `DUR.base` with a chip, and at `BANNER_T.subAt + DUR.base` with a banner. Recorded on a standout touchdown fixture, no frame has both the banner's block and the plate partly wiped. Under Skip and reduced motion the plate is complete on the whistle frame (FUN17).
 - **FUN10.** On a long-kick standout fixture with a FIELD GOAL banner, the banner's box clears the kicker's mark.
-- **FUN11.** Plate words are "#22 D. OKAFOR" over "Standout: speed 94". Missing `ratingLabel` gives "Standout". Missing `name` gives "#22". No mark means no plate.
+- **FUN11.** (Joseph 2026-12-13, replacing "#22 D. OKAFOR" over "Standout: speed 94", and the missing-name case) Plate words are "STANDOUT" over "Speed 94". Missing `ratingLabel` gives the block alone, with no strip. Over every standout in the S set (seeds 1 to 6), no plate draws "#", a jersey number or any part of a player's name. `plateLayout` has one block line at every text scale and column width (no wrap path). No mark means no plate.
 - **FUN12.** `Timeline.hits` fires on these fixtures:
   - A sack fixture: one hit, `sack`, at `sackT`.
   - A strip: `strip`, at the end of the carrier's last hold key (art-director 2026-12-13, was "at the "Fumble" label's t"), at the ball's spot then. One fixture each for a carry with a fumble spot, a carry without one, and a strip sack.
@@ -381,6 +568,7 @@ Checkable with a fake DOM, pure functions and the recording 2D context in field-
   - The same t gives the same ops through the live path and a scrub frame.
 - **FUN15.** Paint order: the ring's stroke comes after the last mark's ops, and before the ball's ellipse and every label's `fillText`.
 - **FUN16.** No added time. For every fixture play, `momentEnd` and the animator's hold at 1x, 2x, Skip and reduced motion are equal with the chunk's code on and off.
+  - (lead 2026-12-13) The one exception is a commit through `replayMoment`: its chips and plate now get the play's own hold (400 ms, 800 ms with a standout, halved at 2x), so a FIRST DOWN-only commit holds 400 ms where it held 0 before. That is intended, because a chip shown for one frame is invisible (the holds table).
 - **FUN17.** Under reduced motion, the whistle frame draws the plate and the chip complete (alpha 1, scale 1) and no ring.
 - **FUN18.** The live region gets "Third down stop." on a stop and the stakes sentence on a score banner, once each, and nothing new on any other play.
 - **FUN19.** The gradient scan stays green. The plate and the chip use no canvas shadow but `shadow.toast`, and the ring uses none.
@@ -404,11 +592,72 @@ Needs a browser or a person:
 - **FUN26.** Playtest (Joseph, one half or more):
   - Did he notice the stop chip and the ring without being told?
   - Did any item feel slow or repetitive?
-  - Can he name a player he saw make a standout?
+  - (Joseph 2026-12-13, was "Can he name a player he saw make a standout?") Can he say which rating made a standout he saw?
+
+### C5 acceptance criteria (Joseph 2026-12-13)
+
+Checkable with a fake DOM and pure functions:
+
+- **FUN27.** `resultTag(ev, ctx)` passes the tag spec's LR1 to LR6 (docs/specs/m2-result-label-and-replay.md), with C5's fix: on an accepted foul whose play stood (`playStood` true), line 1 is the play's own line and the note is "Flag: {foul}". There's one fixture with a 9-yard gain and an accepted succeeding-spot foul, and one where the accepted foul takes the play away.
+- **FUN28.** `shortResult(ev, ctx)` returns `{Line 1}.` or `{Line 1}. {Note}.`. One fixture for each example in C5's outcome table gives exactly that string.
+- **FUN29.** Over every play event of the S set (seeds 1 to 6), and every pending play shown before a prompt, no short result contains any of these:
+  - "#";
+  - a private-use reference mark (U+E000 to U+E002);
+  - a first or last name from either team's pool;
+  - either team's nickname.
+
+  Every run of digits in it also appears in `playResultText` of the same event, so it adds no number.
+- **FUN30.** The desktop Last play block has the same markup in state 1 and state 2: the "Last play" label, the "D Details" hint and one `.result-short`. It has no `.team-chip`, `.event`, "Before that:" or "Standout" anywhere in it. `boardLayout` gets the same card height in both states. The compact form and its constant are gone.
+- **FUN31.** `.result-short` resolves to `font.display`, weight 600, 22 px times the text scale (22, 27.5, 33 and 44 px at 100, 125, 150 and 200%), line height 1.1, `text-transform: uppercase`, letter-spacing 0.02em, `color.chalk`. Its `textContent` is sentence case. The phone line's `.result-short` gets the same.
+- **FUN32.** The phone Last play line holds the label and one `.result-short`. It has no why, no `.team-chip` and no first-sentence form. Its accessible name is "Last play: {short result} Open details." The stacked fit no longer has the why-leaves and first-sentence steps, the short form ladder has one form, and the line-hides step is unchanged.
+- **FUN33.** The deeper views keep names:
+  - Desktop D's sheet opens with the full Last play card: the sentence with team chips, the event lines, and "Before that:" with its L hint. The why headline and the four groups follow, as today.
+  - The phone Last play sheet's card is unchanged.
+  - The game log's text is unchanged byte for byte.
+  - `.team-chip` appears only inside those two sheets.
+- **FUN34.** After a committed play, the live region's text starts with the short result, then `nextText`. `playResultText` isn't in it. The moment words, calls, event lines and why follow, unchanged. On a pending play it starts with the ruled play's short result.
+- **FUN35.** The states:
+  - No play yet: "No plays yet." in `type.note` `chalkSoft`, in a slot one short line tall.
+  - Unknown shape: a stubbed null `resultTag` gives "Press D for this play's result." on desktop and "Tap for this play's result." on phones, one console warning per shape, and the full sentence in the live region.
+  - Resumed save: the short result of the saved last play.
+  - After halftime: the half's last play is still shown.
+- **FUN36.** The desktop one-column block's minimum height is the label row plus two short lines at the current text scale. With a stub that wraps a result to two lines, the first call row's top is the same as with a one-line result.
+
+Needs a browser or a person:
+
+- **FUN37.** Screenshots for art-director at 1440x900, 390x844 upright, 844x390 sideways and 320x568, at 100% and 200% text, in normal and grayscale.
+  - Scenes:
+    - no play yet;
+    - "9 yard gain.";
+    - "Sacked for a loss of 7 yards.";
+    - "Flag: offensive pass interference. Touchdown doesn't count." (the longest take-away; lead 2026-12-13, was "Flag: unnecessary roughness after the play. Touchdown doesn't count.", which C5's fix makes impossible: that foul is enforced after the play, so the touchdown stands);
+    - a penalty prompt;
+    - a nameless standout plate next to a pile.
+  - Measure the block's and the line's heights and the board's gain at each size into docs/PERF.md, replacing C5's estimates.
+- **FUN38.** Playtest, with FUN26, Joseph for one half or more:
+  - Did he miss the names, or any fact?
+  - How many times did he open D or the Last play sheet (C5-A1's gate: more than one play in five)?
+  - Did the result read at a glance?
+- **FUN39.** A screen reader (VoiceOver or TalkBack) hears the short result first after each play. On phones the Last play line's name includes it.
 
 ## Files likely touched
 
 moments.ts (`stop`, `stakesOf`, sub lines); field.ts (the stop chip's form, the plate, the ring, the `bannerBox` call); timeline.ts (`hits`, the Standout label out, the plate's anchor); a new pure plate.ts (`placePlate`); animator.ts:510; app.ts (`momentOf`'s ink, the announcement, the plate's hit test). Tests that pin the "Standout" label, the score sub lines or the announcement text will move. Engineer lists them. None may be weakened.
+
+C5 (Joseph 2026-12-13):
+- A new pure `resulttag.ts`: `resultTag` and `shortResult`.
+- text.ts: export the helpers the tag spec names.
+- app.ts:
+  - `lastPlayCard` splits into the short block on the calling screen and the full card in D's sheet and the phone Last play sheet;
+  - `phoneLastPlay` and its accessible name;
+  - `announce`;
+  - `compactCard` and `COMPACT_CARD_PX` go;
+  - `showPending`'s card text.
+- phone.ts: the stacked fit steps and the short `LastPlayForm`s.
+- styles.css: `.result-short`.
+- plate.ts: `plateWords`, and the wrap path in `plateLayout`.
+
+The tests that pin the named sentence on the card, its chips, the compact form or the phone line's forms change because Joseph changed the behavior. Each is replaced by its C5 criterion, never deleted without one. The tests that pin the sentence in the game log and the sheets stay as they are.
 
 ## What I chose not to do
 
@@ -495,3 +744,15 @@ and add:
 - Art-director: the plate's and the stop chip's look, the 3.15 edge figure, and the ring's weight (A1 to A10). (art-director 2026-12-13: ruled, see the note at the head of the amendments.) If Joseph picks an alternative: a neutral stop chip (`color.tag`, chalk) becomes a tag pill with no accent bar and is quieter than FIRST DOWN, which is acceptable, but it loses the team cue. "4TH DOWN" keeps the block and fits one line. No chip drops C2's look. A ring on every tackle needs a new ruling before the build: at most plays' whistle it would be the loudest stroke on the field, wallpaper (F-A1). Sacks only changes nothing in the look. Stakes in the 4th quarter only changes nothing in the look.
 - The lead: which branch holds the result tag build, if any (Survey).
 - To measure, in FUN20: stops, hits and plates per game, and the share of plays with any item. FUN21: the plate's real width at 320 and 390, and the 58 px strip.
+
+C5 (Joseph 2026-12-13):
+- **Joseph: C5 now, the field tag later?** Recommend yes. C5 is what he asked for today, and both of its parts carry into the tag build. Alternative: build the tag spec now, which takes the block off the screen wherever the board shows.
+- **Joseph: "Flag: holding" doesn't say on whom.** The tag table has no side, and the new down in the situation line tells it. Option: "Flag: holding, offense". It's cheap, one function. Recommend: leave it until the playtest asks.
+- **Joseph: names elsewhere.** The end screen's standout list, the halftime and final top players, and the why headlines still print names. Out of C5's scope unless he says otherwise.
+- **Joseph: when do names come back ("yet")?** My proposal: revisit when franchise players persist across seasons (M4 screens). The text builders keep names, so it's a wording change.
+- **The lead:**
+  - carry C5's two amendments into docs/specs/m2-result-label-and-replay.md: the row 2 fix (Decision 1), and the label line's size and one-line form (Decision 6);
+  - record today's ruling in docs/DECISIONS.md, with the history in C5;
+  - confirm which branch, if any, has `resultTag` before engineer writes a second one (Survey).
+- **Art-director:** rule on `type.resultShort` and C5's DESIGN.md delta.
+- **To measure, in FUN37:** the block and line heights and the board's gain at each size.

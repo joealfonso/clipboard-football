@@ -93,7 +93,11 @@ interface Reference {
 }
 const REF = JSON.parse(readFileSync(join(import.meta.dirname, "tackler-tm6.reference.json"), "utf8")) as Reference;
 // Rounded to 1e-6 before hashing, so the byte-identity check holds across platforms (stable-digest.ts).
-const jsonHash = (tl: Timeline): string => stableHash(tl);
+// docs/specs/m2-in-game-fun.md FUN13: compared with the chunk's display-only fields (fx.hit's `hits`, the plate's `standout`) left out.
+const jsonHash = ({ hits: _hits, standout: _standout, ...tl }: Timeline): string => {
+  void [_hits, _standout];
+  return stableHash(tl);
+};
 
 describe("TM-C19: byte-identical where nothing was extended", () => {
   it("the reference holds every play of S and every scrimmage fixture, rated and not, and says what it was drawn from", () => {
