@@ -133,3 +133,58 @@ None of these is a figure issue.
    - the ball-first read;
    - `PANTS_FOLLOW_MARK`;
    - the ratio-1 size question (ruling 7).
+
+## Round 2: the held ball (a178268)
+
+Reviewed 2026-12-14 from p8b29/r2 and the zooms in p8b29work: z_r2_held, z_r2_facing_e_mix, z_r2_qb and z_r2_1440deep.
+
+**ACCEPT for P8B29 and P8B33.** Ruling 1 is closed.
+
+- **Held frames** (`*_held`, release minus 150 ms, all three sizes):
+  - The helmet, the facemask and the jut are clear in every frame: the red QB's gray plate and red stripe, and the black QB's white U.
+  - The ball sits on the belly between the arms, as the DESIGN.md text says, and its bottom stays clear of the label pill.
+  - At 1440x900 ratio 1 it covers most of the belly, which is the torso's job (no carrying pose).
+  - The rule ruling 1 cited, DESIGN.md Marks Facing (D6), is now met.
+- **facing_e_mix, just after the release:** the whole plate shows now, where round 1 covered it.
+- **facing_w_throw, 13 to 32 ms after the release:** the ball is over the head area. That is the ball already travelling up its path, not the hold. It lasts one or two frames, with the throw pose and the facing already shown on the frames before it. P8B34 covers the hold, and I don't count this against it.
+- **The sack follow-up (the hold lasting to the down) and continuous fades on short holds:** ACCEPT on the rule as described. They don't change these frames. In the next capture, include one sack frame between the hit and the down, so I can see the sacked QB still showing his helmet.
+
+Remaining before merge: items 2 to 4 above.
+
+## Round 3: the sacked QB under the sacker (r3)
+
+Reviewed 2026-12-14 from p8b29/r3 and the zooms z_r3_sack, z_r3_wide and z_r3_diag.
+
+**The held ball: ACCEPT.** It sits on the QB's torso below his helmet, and 150 ms before the hit he reads fine.
+
+**Draw order at the hit: REVISE, build fix now.**
+- Rule broken: DESIGN.md Marks, Ball. The ball "sits on the carrier's torso", so whoever the ball is drawn on reads as its holder.
+- Between the hit and the down, the sacker's mark shares the QB's spot. Screen-y order (D8) draws the sacker last, so the frame shows a black helmet with the ball under it, which reads as "the black player has the ball".
+- Every tackle where the tackler's mark meets the carrier's has the same fault, and so does a goal-line pile.
+
+**The fix: the ball holder is the last figure drawn.**
+- From the snap on, the player who holds the ball is blitted after every other figure, with his carrier or focus ring right after him. That includes the player lying down at the whistle.
+- Everyone else keeps screen-y order.
+- Draw order only matters where boxes overlap, so this has the same effect as "after every figure within one footprint of him", with no distance test and no edge cases.
+- When nobody holds the ball (before the snap, in flight, a loose ball), D8 applies unchanged.
+- At a catch, an interception or a recovery, the new holder moves to the top on that frame. That one-frame change marks the event, and I accept it.
+- **Cost:** a figure below the holder on screen now sits behind him, against the 3/4 rule, for this one player. It is the right trade: the man with the ball is the one the eye looks for. A down holder drawn over the sacker's legs reads as "he went down at the sacker's feet". The sacker's head and shoulders still show, and his named label still draws.
+
+**Text (lead 2026-12-14):**
+- Spec D8 (line 108).
+  - Old: "Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`."
+  - New: "Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`. One exception: from the snap on, the player holding the ball, standing or down, is drawn after every other figure, so a tackler on his spot never covers him and the ball always sits on its holder (lead 2026-12-14)."
+- Spec P8B8 (line 355).
+  - Old: "- **P8B8.** Players are blitted in ascending screen y, ties by `playerId`. Each player's carrier or focus ring and elite pip come after his own blit and before the next player's."
+  - New: "- **P8B8.** Players are blitted in ascending screen y, ties by `playerId`, except that on every frame after the snap with a ball holder, his blit is the last figure blit (lead 2026-12-14). Each player's carrier or focus ring and elite pip come after his own blit and before the next player's."
+- DESIGN.md Paint order (line 374).
+  - Old: "players (pixel figures, the top of the screen first, each with its carrier ring and elite pip)"
+  - New: "players (pixel figures, the top of the screen first and the ball's holder last, each with its carrier ring and elite pip; lead 2026-12-14)"
+
+**Test idea (P8B8).**
+- On a recording context, over the sack, tackle-for-loss, goal-line-pile, completion and interception fixtures, check at every frame:
+  - after the snap with a holder, the last `drawImage` from a figure atlas is the holder's;
+  - before the snap and while the ball is in flight, the blits are in ascending screen y.
+- At the sack fixture's hit frame, read back the pixel at the center of the QB's helmet window. It must be the QB's trim, not the sacker's.
+
+Then re-capture the sack between the hit and the down, and one tackle-for-loss frame at contact, for me.

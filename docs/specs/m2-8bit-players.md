@@ -105,7 +105,7 @@ Mid-play, an isolated player's side is told by his team, and his team by the ton
 
 ### D8. Draw order
 
-Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`. Each player's carrier or focus ring and his elite pip are drawn right after his own figure, as today, so a figure below can cover them. The hit ring, the ball, labels, tags, chips, the plate and banners stay above every figure, in today's order.
+Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`. One exception: from the snap on, the player holding the ball, standing or down, is drawn after every other figure, so a tackler on his spot never covers him and the ball always sits on its holder (lead 2026-12-14). Each player's carrier or focus ring and his elite pip are drawn right after his own figure, as today, so a figure below can cover them. The hit ring, the ball, labels, tags, chips, the plate and banners stay above every figure, in today's order.
 
 ### D9. What sits with the figures
 
@@ -352,7 +352,7 @@ Art and atlas:
 - **P8B5.** On a recording context, every figure blit is `drawImage(atlas, sx, sy, w, 14k, dx, dy, w, 14k)` with `w = 16k` for big and `14k` otherwise (Joseph 2026-12-13) with whole-number arguments under an identity transform, `imageSmoothingEnabled` false, and `dx = round(cx * bs) - (width / 2)k`, `width` the grid's columns: `7k` for mid and slim, `8k` for big (Joseph 2026-12-13). The context's transform and smoothing are the same before and after `drawFrame`'s player pass.
 - **P8B6.** On every field fixture, `drawFrame` draws each player in `tl.marks` with exactly one figure blit per frame, and calls `drawMark` zero times. The main menu splash, side glyph, play card and matchup meter tests pass unchanged.
 - **P8B7.** No figure blit has a non-zero `shadowBlur` or a shadow color other than transparent. The ball is still drawn with `SHADOW.mark`.
-- **P8B8.** Players are blitted in ascending screen y, ties by `playerId`. Each player's carrier or focus ring and elite pip come after his own blit and before the next player's.
+- **P8B8.** Players are blitted in ascending screen y, ties by `playerId`, except that on every frame after the snap with a ball holder, his blit is the last figure blit (lead 2026-12-14). Each player's carrier or focus ring and elite pip come after his own blit and before the next player's.
 
 Poses (pure, `poses.ts`):
 - **P8B9.** Four-sector hysteresis, on synthetic keys:
