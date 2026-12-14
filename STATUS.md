@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-14. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -25,7 +25,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
   - [PR 9](https://github.com/joealfonso/clipboard-football/pull/9): M4 AI draft tuning.
   - [PR 14](https://github.com/joealfonso/clipboard-football/pull/14): phone layout, chunks 1 to 5.
   - [PR 15](https://github.com/joealfonso/clipboard-football/pull/15): phone polish spec and its two research notes (docs only).
-  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16) (2026-12-13): the result tag and replay row spec, docs/specs/m2-result-label-and-replay.md. Its build had already landed with PR 14, so only the spec was left.
+  - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16) (2026-12-13): the result tag and replay row spec, docs/specs/m2-result-label-and-replay.md. An earlier version of this file said its build had already landed with PR 14; it hadn't. The short result tag was built in the in-game fun pass (C5, `packages/app/src/ui/resulttag.ts`).
   - [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale (chunk 8, screens under the size floors play scaled). Retargeted from `m2/fix-http-digest` to `m2/playable` after PR 12 merged.
   - [PR 29](https://github.com/joealfonso/clipboard-football/pull/29) (2026-12-13): clipboard main menu. An upright brown clipboard with a spring clip that snaps shut on first show, paper on the board with an under-sheet, and one column (wordmark, tagline, the looping marker play, the five rows); turned with the clip on the left on sideways phones and desktop windows under 760 px tall. The sheet's layout depends only on window, text size and fonts. Also fixed the scrollbar on hovering an inactive row: `.status` reserved 1.4em but inherited line-height 1.45. Spec docs/specs/m2-clipboard-menu.md; direction in DESIGN.md "Main menu (menu mode)".
 - How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
@@ -38,6 +38,10 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
 - Player figures exploration (2026-12-11, PR 21): Joseph asked for player figures that animate and show facing, 8-bit to start. Research note docs/research/2026-12-11-player-sprites.md (art-director; sections 8 and 9 are the 8-bit redraw brief and pixel pass). Throwaway prototype docs/research/prototypes/2026-12-11-player-sprites.html, also a private artifact: https://claude.ai/artifact/4AGvBXakk4hdfFNtXvt5GJ. Joseph keeps two directions: the heading notch (disc and X with a white facing notch) and 8-bit players alone, no disc or X, slight 3/4 view, 1x size (about 14 px on a phone). Up, down and side facings read at phone size; the four diagonals don't yet. Paused at Joseph's word ("Good for now"); next options are another diagonal pass or 4-direction art. Dropped: vector figures, 8-bit on a disc or X, 1.5x and 2x sizes. Not in DESIGN.md, a spec, docs/ASSETS.md or the game.
+
+- In-game fun pass (2026-12-13 and 14, branch ace/in-game-fun, PR into `m2/playable`, to merge when CI is green on Joseph's word). Spec docs/specs/m2-in-game-fun.md (FUN1 to FUN39). C1 standout plate ("STANDOUT" over the best rating, no name or number; a tap opens the player card), C2 "3RD DOWN STOP" chip in the defense's color, C3 stakes line on every score banner, C4 hit ring on sacks, strips and TFLs, C5 the Last play card shows only a short result with no names (Joseph: "everything is fake so names don't matter"); Details, the phone sheet and the game log keep names. Sound is its own later pass. Joseph picks what comes next after he plays this chunk. Not yet checked by Joseph in a browser or on a phone.
+- 8-bit players as the base look ([PR 34](https://github.com/joealfonso/FootballGame/pull/34), branch ace/8bit-players-920733, its own session): four facings, Home Kit (helmet and jersey-color pants) plus Builds by position, the bold kit. Allows a `players` block in motion.json (Joseph approved the schema change). After the fun pass merges, it merges `m2/playable` and checks the hit ring and plate with the figures. Celebrations later; no disc/X setting.
+- Leftover worktree from PR 30 (ace/status-pr29-merged) can be removed.
 
 ## Next
 
@@ -55,9 +59,12 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## Open questions for Joseph
 
+- Follow-ups from the fun pass and the 8-bit build, each needing his OK: the sway-blend fix in natural.ts; the desktop figure size (28 px proposal); the tackler hidden on the ball carrier's exact spot; held-ball timings into motion.json (a schema change).
+- Fun pass leftovers, not fixed: pending plays don't show the "Touchdown"/"Safety" field labels (timeline.ts reads after.score); `playMoment(...).bigPlay` reads `after` for pending plays (unused by C5); the rulings marked "lead 2026-12-13" still need carrying into docs/specs/m2-result-label-and-replay.md; record the names decision in docs/DECISIONS.md.
+
 - Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
-- Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
+- 8-bit players: settled 2026-12-13, 8-bit figures are the base look, not a skin (PR 34). Still open: backpedal facing beyond the QB's drop.
 
 - M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
   - auto-draft builds the league's best roster;
