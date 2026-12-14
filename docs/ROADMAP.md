@@ -118,3 +118,10 @@ Also his, and blocking less: names, sound, the longer whistle hold, designs in t
 ## Possible future features (not scheduled)
 
 - Team momentum swings within a game.
+- 3D 8-bit player models, staged for a later version that lets the camera move (Joseph, 2026-12-13). Blocky, low-poly players that carry the 8-bit figures (docs/research/2026-12-11-player-sprites.md) into 3D, so the camera could tilt, orbit or drop to a sideline or end-zone view. What it would take:
+  - A 3D renderer. Today the field is Canvas 2D with a top-down camera that pans only up and down (DESIGN.md, Camera). A renderer is a new dependency, so ask first.
+  - Models and animation from art-director and artist, logged in docs/ASSETS.md.
+  - Camera rules in DESIGN.md for a camera that moves, judged on a phone first.
+  - A speed check on phones (docs/PERF.md).
+  - No sim change: the models read the play's positions and facing, and animation still never decides anything.
+  - Waits on: the open pick between the 2D 8-bit figures as a skin or as the base look (STATUS.md, Open questions).

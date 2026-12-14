@@ -50,6 +50,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
 - Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
+- Staged, not scheduled (2026-12-13): 3D 8-bit player models for a later version with a camera that moves. Listed in docs/ROADMAP.md, "Possible future features".
 
 ## Open questions for Joseph
 
