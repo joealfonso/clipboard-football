@@ -4,7 +4,7 @@
 // A failing pair or slot goes to art-director: the trim moves, a threshold is never lowered.
 
 import { describe, expect, it } from "vitest";
-import { COLOR, fieldInk, matchupInk, matchupSlots, SWATCHES, TEAM_OUTLINE, TEAM_TRIM, type TeamInk } from "../src/ui/tokens";
+import { COLOR, fieldInk, matchupInk, matchupSlots, PANTS_FOLLOW_MARK, SWATCHES, TEAM_OUTLINE, TEAM_TRIM, teamInk, type TeamInk } from "../src/ui/tokens";
 
 function rgb(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -66,21 +66,40 @@ const lightTier = (s: number): boolean => TEAM_OUTLINE[s] === COLOR.outlineDark;
 const PAIRS = SLOTS.flatMap((a) => SLOTS.map((h) => [a, h] as const));
 
 describe("P8B21: fieldInk is matchupInk except the light-light pairs, which get the white ring and the clash kit", () => {
+  // TeamInk.mark: the fill for a white-ring team whose trim is not its fill, the ring otherwise (bold pass).
+  // TeamInk.pants: the fill where the mark is the fill, the trim otherwise (lead 2026-12-13, PANTS_FOLLOW_MARK).
+  const wantMark = (t: TeamInk): string => (t.ring === COLOR.line && t.trim !== t.fill ? t.fill : t.ring);
+  const wantPants = (t: TeamInk): string => (PANTS_FOLLOW_MARK && t.mark === t.fill ? t.fill : t.trim);
   it.each(PAIRS)("away %d, home %d", (a, h) => {
     const s = matchupSlots(a, h);
     const m = matchupInk(a, h);
     const f = fieldInk(a, h);
-    // Every team's own trim is its TEAM_TRIM.
+    // Every team's own trim is its TEAM_TRIM; its mark and pants follow the rules above, on both inks.
     expect(m.away.trim).toBe(TEAM_TRIM[s.away]);
     expect(m.home.trim).toBe(TEAM_TRIM[s.home]);
+    for (const t of [m.away, m.home, f.away, f.home]) {
+      expect(t.mark).toBe(wantMark(t));
+      expect(t.pants).toBe(wantPants(t));
+      // At most four colors on a figure: clear, ring, fill and trim; mark and pants are among them.
+      expect([t.fill, t.ring]).toContain(t.mark);
+      expect([t.fill, t.trim]).toContain(t.pants);
+    }
     if (!(lightTier(s.away) && lightTier(s.home))) {
       expect(f).toEqual(m);
       return;
     }
     const darker = simLum(m.away.fill, VISIONS.typical as Mat) < simLum(m.home.fill, VISIONS.typical as Mat) ? "away" : "home";
     const other = darker === "away" ? "home" : "away";
-    expect(f[darker]).toEqual({ ...m[darker], ring: COLOR.line, trim: m[darker].fill });
+    // The clash kit: white ring, trim = fill, so white marks and pants in the fill.
+    expect(f[darker]).toEqual({ ...m[darker], ring: COLOR.line, trim: m[darker].fill, mark: COLOR.line, pants: m[darker].fill });
     expect(f[other]).toEqual(m[other]);
+  });
+  it("red, cobalt and purple carry jersey-color marks (and pants, with the switch on); every other team's marks are its ring", () => {
+    for (const s of SLOTS) {
+      const t = teamInk(s);
+      expect(t.mark, `slot ${s}`).toBe([1, 2, 5].includes(s) ? t.fill : t.ring);
+      expect(t.pants, `slot ${s}`).toBe([1, 2, 5].includes(s) && PANTS_FOLLOW_MARK ? t.fill : t.trim);
+    }
   });
 });
 
@@ -103,22 +122,32 @@ describe("P8B22: the two teams' figures tell apart in every matchup and every vi
   });
 });
 
-describe("D12 trim rules, all 8 slots (kit-and-builds.md section 1)", () => {
-  it.each(SLOTS)("slot %d: rules 2, 3 and 5 in all four visions, rule 7 in typical vision", (s) => {
+describe("D12 trim rules, all 8 slots (kit-and-builds.md section 1, as the bold pass rewrites them, Joseph 2026-12-13)", () => {
+  it.each(SLOTS)("slot %d: rules 2, 3 and 5 in all four visions, rule 7 for the light tier in typical vision", (s) => {
     const trim = TEAM_TRIM[s] as string;
     const fill = SWATCHES[s] as string;
+    const ink = teamInk(s);
     for (const [name, m] of Object.entries(VISIONS)) {
       // Rule 5: 1.6:1 or more below color.line.
       expect(simRatio(COLOR.line, trim, m), `${name} rule 5`).toBeGreaterThanOrEqual(1.6);
       expect(simLum(trim, m), `${name} rule 5: darker than the paint`).toBeLessThan(simLum(COLOR.line, m));
-      // Rule 2: dark tier, the white facemask on the helmet at 4.5:1. Rule 3: light tier, the helmet on the light stripe at 3:1.
+      // Rule 3: light tier, the helmet on the light stripe at 3:1.
       if (lightTier(s)) expect(simRatio(trim, COLOR.turfStripe, m), `${name} rule 3`).toBeGreaterThanOrEqual(3);
-      else expect(simRatio(COLOR.line, trim, m), `${name} rule 2`).toBeGreaterThanOrEqual(4.5);
+      // Rule 2: dark tier except black (red, cobalt, purple): jersey-color marks on the light helmet at 2.5:1.
+      else if (s !== BLACK) {
+        expect(ink.mark).toBe(fill);
+        expect(simRatio(ink.mark, trim, m), `${name} rule 2`).toBeGreaterThanOrEqual(2.5);
+      }
     }
-    // Rule 7 (with the family floor of the 2026-12-13 grid review): helmet against jersey in typical
-    // vision, black excepted: 1.4:1 for a trim in its slot's hue family, 1.2:1 for a near-neutral trim
-    // (HSL saturation 0.25 or less, from the hex).
-    if (s !== BLACK) expect(simRatio(trim, fill, VISIONS.typical as Mat), `rule 7 (saturation ${hslSaturation(trim).toFixed(2)})`).toBeGreaterThanOrEqual(hslSaturation(trim) <= 0.25 ? 1.2 : 1.4);
+    // Rule 7, light tier: helmet against jersey 1.2:1 or more in typical vision, with a near-neutral trim (HSL saturation 0.25 or less, from the hex).
+    if (lightTier(s)) {
+      expect(hslSaturation(trim), "rule 7: near-neutral").toBeLessThanOrEqual(0.25);
+      expect(simRatio(trim, fill, VISIONS.typical as Mat), "rule 7").toBeGreaterThanOrEqual(1.2);
+    }
+  });
+  it("black keeps white marks on its black helmet (rule 4)", () => {
+    expect(teamInk(BLACK).mark).toBe(COLOR.line);
+    expect(teamInk(BLACK).trim).toBe(SWATCHES[BLACK]);
   });
   it("rule 4: black's trim is its fill", () => {
     expect(TEAM_TRIM[BLACK]).toBe(SWATCHES[BLACK]);

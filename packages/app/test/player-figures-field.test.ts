@@ -5,13 +5,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { drawFrame, figureSizePx, NEUTRAL_INK, pipCenter, viewOf, type FieldInk, type FrameOpts, type View } from "../src/ui/field";
+import { drawFrame, figureSizePx, figureWidthPx, NEUTRAL_INK, pipCenter, viewOf, type FieldInk, type FrameOpts, type View } from "../src/ui/field";
 import { cameraAt, layoutFor, playStage } from "../src/ui/layout";
 import { DOWN_GRID, PLAYER_GRIDS } from "../src/ui/playerGrids";
-import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, resolvePalette, type AtlasCanvas } from "../src/ui/sprites";
+import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, gridWidth, resolvePalette, type AtlasCanvas } from "../src/ui/sprites";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
-import { SHADOW, SWATCHES, TEAM_OUTLINE, TEAM_TRIM } from "../src/ui/tokens";
+import { SHADOW, teamInk } from "../src/ui/tokens";
 import { ALL_FIXTURES, COMPLETE, KICKOFF_RETURN, PUNT_RETURNED, RUN } from "./fixtures";
 
 const root = join(import.meta.dirname, "../../..");
@@ -102,17 +102,24 @@ describe("P8B5: every figure blit is a whole-number 1:1 drawImage under the iden
     expect(bl).toHaveLength(tl.marks.length);
     const centers = tl.marks.map((m) => {
       const p = at(m.keys, t);
-      return { x: v.ox + (1 + p.x) * v.s, y: (v.cameraY - p.y) * v.s };
+      return { x: v.ox + (1 + p.x) * v.s, y: (v.cameraY - p.y) * v.s, position: m.position };
     });
+    let wide = 0;
     for (const b of bl) {
       const [, sx, sy, sw, sh, dx, dy, dw, dh] = b.args as number[];
       for (const n of [sx, sy, sw, sh, dx, dy, dw, dh]) expect(Number.isInteger(n)).toBe(true);
-      expect([sw, sh, dw, dh]).toEqual([14 * k, 14 * k, 14 * k, 14 * k]);
+      // The cell is the build's width by 14, times k (bold pass: 16k for big, 14k for mid and slim).
+      expect([16 * k, 14 * k]).toContain(sw);
+      expect([sh, dw, dh]).toEqual([14 * k, sw, 14 * k]);
+      if (sw === 16 * k) wide++;
       expect(b.transform).toEqual([1, 0, 0, 1, 0, 0]);
       expect(b.smoothing).toBe(false);
-      // dx = round(cx * bs) - 7k for one of the players (each blit matches exactly one).
-      expect(centers.some((c) => dx === Math.round(c.x * bs) - 7 * k && dy === Math.round(c.y * bs) - 7 * k)).toBe(true);
+      // dx = round(cx * bs) - (width / 2)k for one of the players of that build (each blit matches one).
+      expect(centers.some((c) => gridWidth(buildOf(c.position)) * k === sw && dx === Math.round(c.x * bs) - (sw as number) / 2 && dy === Math.round(c.y * bs) - 7 * k)).toBe(true);
     }
+    // The run fixture's linemen are big: 16k wide.
+    expect(wide).toBe(tl.marks.filter((m) => buildOf(m.position) === "big").length);
+    expect(wide).toBeGreaterThan(0);
   });
 });
 
@@ -164,7 +171,7 @@ describe("P8B8: screen-y order, ties by playerId, each player's rings right afte
     for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeGreaterThanOrEqual(ys[i - 1] as number);
     // Each ring on a player (carrier, focus) comes right after the last blit drawn at that player's spot, with no other blit between.
     // The hit ring has the same radius but sits on the ball's spot, after every figure, so it matches no blit.
-    const half = (14 * figureScale(v.markPx, bs)) / 2;
+    const k = figureScale(v.markPx, bs);
     const ringR = v.markPx / 2 + 6;
     const onPlayer = r.ops
       .map((o, i) => ({ o, i }))
@@ -173,7 +180,8 @@ describe("P8B8: screen-y order, ties by playerId, each player's rings right afte
         let blit = -1;
         for (let j = i - 1; j >= 0 && blit < 0; j--) {
           const b = r.ops[j] as Op;
-          if (b.op === "drawImage" && b.args[5] === Math.round((o.args[0] as number) * bs) - half && b.args[6] === Math.round((o.args[1] as number) * bs) - half) blit = j;
+          // Half the blit's own width (8k for big, 7k otherwise) and 7k down.
+          if (b.op === "drawImage" && b.args[5] === Math.round((o.args[0] as number) * bs) - (b.args[7] as number) / 2 && b.args[6] === Math.round((o.args[1] as number) * bs) - 7 * k) blit = j;
         }
         return { i, blit };
       })
@@ -191,7 +199,7 @@ describe("P8B8: screen-y order, ties by playerId, each player's rings right afte
     const v = viewAt(40);
     drawFrame(r.g, v, same, 0, opts());
     const xs = blits(r.ops).map((b) => b.args[5] as number);
-    const want = [...same.marks].sort((a, b) => (a.playerId < b.playerId ? -1 : 1)).map((m) => Math.round(v.ox + (1 + 10 + m.playerId.length) * v.s) - 7);
+    const want = [...same.marks].sort((a, b) => (a.playerId < b.playerId ? -1 : 1)).map((m) => Math.round(v.ox + (1 + 10 + m.playerId.length) * v.s) - gridWidth(buildOf(m.position)) / 2);
     expect(xs).toEqual(want);
   });
 });
@@ -203,7 +211,8 @@ describe("P8B20 (drawn): reduced motion and Skip draw the final frame's poses", 
       const r = recorder();
       drawFrame(r.g, v, tl, tl.total, opts());
       const cell = 14 * figureScale(v.markPx, 1);
-      const cols = blits(r.ops).map((b) => ({ col: (b.args[1] as number) / cell, row: ATLAS_ROWS[(b.args[2] as number) / cell] }));
+      // A column is the blit's own cell width (16k for big).
+      const cols = blits(r.ops).map((b) => ({ col: (b.args[1] as number) / (b.args[3] as number), row: ATLAS_ROWS[(b.args[2] as number) / cell] }));
       const downs = cols.filter((c) => c.row === "down").length;
       expect(downs, name).toBe(tl.down === undefined ? 0 : 1);
       for (const c of cols) if (c.row !== "down") expect(ATLAS_COLUMNS[c.col], name).toBe("pass");
@@ -211,29 +220,41 @@ describe("P8B20 (drawn): reduced motion and Skip draw the final frame's poses", 
   });
 });
 
-describe("P8B23 (as far as D9 allows): every label goes through placeNumbers, off its own figure", () => {
-  // D9 keeps placeNumbers unchanged: it keeps a label off other players' footprint circles (r = markPx / 2),
-  // not off their square figure boxes, and a named player's label always draws even when crowded
-  // (DESIGN.md Spacing). So P8B23's "no label pill meets any figure's drawn box" does not hold on every
-  // frame; engineer reported the conflict to the lead. These are the parts that hold.
-  it.each([14, 23])("markPx %d, markLabels all, every phase and bs 1 to 3: no label is centered on a figure, none meets its own figure, an unnamed one meets no other footprint", (markPx) => {
+describe("P8B23: every label goes through placeNumbers, off its own figure; unnamed labels off every other footprint (lead 2026-12-13)", () => {
+  // Rewritten for P8B23 as the lead ruled it (2026-12-13, ruling 4): placeNumbers and DESIGN.md Spacing
+  // are unchanged. A label never meets its own figure's drawn box, except one moved to the side of a big
+  // figure, which may overlap that figure's sideways overflow by under 0.5 CSS px (the replaced strict
+  // check). An unnamed label stays off every other mark's footprint circle. A named player's label always
+  // draws; the frames where it meets another figure's box are counted and printed, not failed. bs 1.5 and
+  // 2.625 are here for big linemen at the ratios where they overflow most.
+  it.each([14, 23])("markPx %d, markLabels all, every phase and bs 1 to 3", (markPx) => {
+    let namedOver = 0;
+    let frames = 0;
+    let sideOnBig = 0;
     for (const { name, tl } of FIX) {
       const numbers = Object.fromEntries(tl.marks.map((m, i) => [m.playerId, 10 + i]));
       const v = viewAt(tl.los, markPx);
-      for (const bs of [1, 2, 3]) {
-        const fp = figureSizePx(markPx, bs);
+      for (const bs of [1, 1.5, 2, 2.625, 3]) {
+        const fh = figureSizePx(markPx, bs);
         for (const t of frameTimes(tl)) {
+          frames++;
           const r = recorder();
           drawFrame(r.g, v, tl, t, opts({ numbers, markLabels: "all", pixelRatio: bs }));
           const players = new Map(
             tl.marks.map((m) => {
               const p = at(m.keys, t);
-              return [numbers[m.playerId] as number, { id: m.playerId, named: tl.involved.includes(m.playerId), cx: v.ox + (1 + p.x) * v.s, cy: (v.cameraY - p.y) * v.s }];
+              const b = buildOf(m.position);
+              return [numbers[m.playerId] as number, { id: m.playerId, big: b === "big", fw: figureWidthPx(markPx, bs, b), named: tl.involved.includes(m.playerId), cx: v.ox + (1 + p.x) * v.s, cy: (v.cameraY - p.y) * v.s }];
             }),
           );
+          // A figure's drawn box, CSS px: its build's width by 14k / bs, centered on its spot.
+          const boxOf = (f: { fw: number; cx: number; cy: number }) => ({ x0: f.cx - f.fw / 2, x1: f.cx + f.fw / 2, y0: f.cy - fh / 2, y1: f.cy + fh / 2 });
+          const overlapX = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0: number; x1: number; y0: number; y1: number }): number =>
+            a.y0 < b.y1 - 1e-6 && b.y0 < a.y1 - 1e-6 ? Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) : -1;
           // A mark label is a tag pill (roundRect) followed two ops later by its number's fillText.
           const pills = r.ops.flatMap((o, i) => (o.op === "roundRect" && r.ops[i + 2]?.op === "fillText" && /^\d+$/.test(String(r.ops[i + 2]?.args[0])) ? [{ o, n: Number(r.ops[i + 2]?.args[0]) }] : []));
           expect(pills.length, `${name} ${t}`).toBeGreaterThan(0);
+          let named = false;
           for (const { o, n } of pills) {
             const [x, y, w, h] = o.args as number[];
             const box = { x0: x as number, y0: y as number, x1: (x as number) + (w as number), y1: (y as number) + (h as number) };
@@ -243,23 +264,47 @@ describe("P8B23 (as far as D9 allows): every label goes through placeNumbers, of
             const at0 = `${name} t ${t.toFixed(0)} bs ${bs} #${n}`;
             // Not centered on the mark (the removed markPx >= 20 branch).
             expect(Math.hypot((box.x0 + box.x1) / 2 - me.cx, (box.y0 + box.y1) / 2 - me.cy), at0).toBeGreaterThan(markPx / 2);
-            // Off its own figure's drawn box.
-            const own = box.x0 < me.cx + fp / 2 - 1e-6 && me.cx - fp / 2 < box.x1 - 1e-6 && box.y0 < me.cy + fp / 2 - 1e-6 && me.cy - fp / 2 < box.y1 - 1e-6;
-            expect(own, at0).toBe(false);
-            if (me.named) continue;
+            // Off its own figure's drawn box; a side label on a big figure may overlap its overflow by under 0.5 CSS px.
+            const side = Math.abs((box.y0 + box.y1) / 2 - me.cy) < 1e-6;
+            const own = overlapX(box, boxOf(me));
+            if (side && me.big) {
+              sideOnBig++;
+              expect(own, `${at0}: side label on a big figure`).toBeLessThan(0.5);
+            } else expect(own <= 1e-6, `${at0}: on its own figure by ${own.toFixed(2)}`).toBe(true);
+            if (me.named) {
+              for (const f of players.values()) if (f.id !== me.id && overlapX(box, boxOf(f)) > 1e-6) named = true;
+              continue;
+            }
             for (const f of players.values()) {
               const nx = Math.max(box.x0, Math.min(f.cx, box.x1));
               const ny = Math.max(box.y0, Math.min(f.cy, box.y1));
               expect(Math.hypot(nx - f.cx, ny - f.cy) >= markPx / 2 - 1e-6, `${at0} on ${f.id}'s footprint`).toBe(true);
             }
           }
+          if (named) namedOver++;
         }
       }
     }
-  }, 120000);
+    console.log(`P8B23 markPx ${markPx}: a named label meets another figure's box on ${namedOver} of ${frames} frames (counted, not failed); side labels on big figures: ${sideOnBig}`);
+  }, 180000);
 });
 
-describe("P8B24: the elite pip's point (Joseph 2026-12-13: the left edge when facing E or down head right)", () => {
+describe("The big build's overflow against the carrier and focus rings (lead 2026-12-13, ruling 4)", () => {
+  it("at every size and ratio the ring's inner edge (markPx / 2 + RING_GAP - 1) clears the widest figure's half-width", () => {
+    for (const markPx of [14, 18, 23])
+      for (const bs of [1, 1.5, 2, 2.625, 3]) {
+        const inner = markPx / 2 + 6 - 1;
+        for (const b of BUILDS) {
+          const half = figureWidthPx(markPx, bs, b) / 2;
+          expect(half, `${b} markPx ${markPx} bs ${bs}`).toBeLessThan(inner);
+        }
+      }
+    // The ruling's worst case: 14 px on a 2.625 Android, big is 48 device px, 9.14 CSS px a side, under the inner edge 12.
+    expect(figureWidthPx(14, 2.625, "big") / 2).toBeCloseTo(9.14, 2);
+  });
+});
+
+describe("P8B24: the elite pip's point (Joseph 2026-12-13: the left edge when facing E or down head right; figurePx is the drawn width, 16k / bs for big)", () => {
   const stand = (facing: "N" | "E" | "S" | "W") => ({ facing, cell: "pass" as const });
   it("right edge for N, S, W and down head left; left edge for E and down head right; on the footprint's center line", () => {
     const fp = figureSizePx(14, 3);
@@ -270,6 +315,11 @@ describe("P8B24: the elite pip's point (Joseph 2026-12-13: the left edge when fa
     // At 14 px on a phone the right-edge point is the old (x + markPx / 2, y).
     expect(pipCenter(100, 50, figureSizePx(14, 2), stand("N"))).toEqual({ x: 107, y: 50 });
     expect(pipCenter(100, 50, figureSizePx(23, 2), stand("S"))).toEqual({ x: 110.5, y: 50 });
+    // Big's drawn width: 16k / bs (at 14 px and bs 3, 16 CSS px, so the edge is 8 out).
+    expect(figureWidthPx(14, 3, "big")).toBe(16);
+    expect(figureWidthPx(14, 3, "mid")).toBe(14);
+    expect(pipCenter(100, 50, figureWidthPx(14, 3, "big"), stand("N"))).toEqual({ x: 108, y: 50 });
+    expect(pipCenter(100, 50, figureWidthPx(14, 3, "big"), stand("E"))).toEqual({ x: 92, y: 50 });
   });
 
   it("the pip's footprint square covers no E or W jut pixel and no down helmet 'h' pixel, in every build, pose, size and pixel ratio", () => {
@@ -283,39 +333,45 @@ describe("P8B24: the elite pip's point (Joseph 2026-12-13: the left edge when fa
         for (const cx of [100, 100.3, 100.5, 100.77]) {
           const cy = 50.4;
           const k = figureScale(markPx, bs);
-          const fp = figureSizePx(markPx, bs);
           const pipPx = Math.max(10, Math.round(markPx / 2));
-          const dx = Math.round(cx * bs) - 7 * k;
           const dy = Math.round(cy * bs) - 7 * k;
-          // A grid cell's square in CSS px (the blit's device pixels over bs); mirrored for W and head left.
-          const cellBox = (r: number, c: number, mirror: boolean) => {
-            const col = mirror ? 13 - c : c;
+          // A grid cell's square in CSS px (the blit's device pixels over bs), in a cell `width` wide; mirrored for W and head left.
+          const cellBox = (width: number, r: number, c: number, mirror: boolean) => {
+            const dx = Math.round(cx * bs) - (width / 2) * k;
+            const col = mirror ? width - 1 - c : c;
             return { x0: (dx + col * k) / bs, x1: (dx + (col + 1) * k) / bs, y0: (dy + r * k) / bs, y1: (dy + (r + 1) * k) / bs };
           };
           const covers = (p: { x: number; y: number }, b: { x0: number; x1: number; y0: number; y1: number }): boolean => p.x - pipPx / 2 < b.x1 && b.x0 < p.x + pipPx / 2 && p.y - pipPx / 2 < b.y1 && b.y0 < p.y + pipPx / 2;
-          for (const b of BUILDS)
+          for (const b of BUILDS) {
+            const width = gridWidth(b);
+            const fp = figureWidthPx(markPx, bs, b);
             for (const pose of ATLAS_COLUMNS) {
-              const [c, ra, rb] = JUT[pose];
+              const [c0, ra, rb] = JUT[pose];
+              // P8B32: the jut sits where mid's does relative to the cell's center (one column right in big's 16).
+              const c = c0 + (width - 14) / 2;
               const g = PLAYER_GRIDS[b].E[pose];
               for (const r of [ra, rb]) expect((g[r] as string)[c], `${b} E ${pose} jut`).toBe("o");
               for (const facing of ["E", "W"] as const) {
                 const pip = pipCenter(cx, cy, fp, { facing, cell: pose });
-                for (const r of [ra, rb]) expect(covers(pip, cellBox(r, c, facing === "W")), `${b} ${facing} ${pose} markPx ${markPx} bs ${bs} cx ${cx}: jut r${r}`).toBe(false);
+                for (const r of [ra, rb]) expect(covers(pip, cellBox(width, r, c, facing === "W")), `${b} ${facing} ${pose} markPx ${markPx} bs ${bs} cx ${cx}: jut r${r}`).toBe(false);
                 checked++;
               }
             }
-          for (const head of [1, -1] as const) {
-            const pip = pipCenter(cx, cy, fp, { facing: "N", cell: "down", downHead: head });
-            for (const [r, c] of helmetCells) expect(covers(pip, cellBox(r, c, head === -1)), `down head ${head} markPx ${markPx} bs ${bs} cx ${cx}: h r${r} c${c}`).toBe(false);
-            checked++;
+            // The down grid is 14 wide, centered in the build's cell; its helmet against this build's pip.
+            const inset = (width - 14) / 2;
+            for (const head of [1, -1] as const) {
+              const pip = pipCenter(cx, cy, fp, { facing: "N", cell: "down", downHead: head });
+              for (const [r, c] of helmetCells) expect(covers(pip, cellBox(width, r, c + inset, head === -1)), `${b} down head ${head} markPx ${markPx} bs ${bs} cx ${cx}: h r${r} c${c}`).toBe(false);
+              checked++;
+            }
           }
         }
     expect(checked).toBeGreaterThan(1000);
   });
 });
 
-// A matchup's field ink: cobalt with the ball against orange (kit-and-builds.md trims).
-const MATCH: FieldInk = { O: { fill: SWATCHES[2] as string, ring: TEAM_OUTLINE[2] as string, trim: TEAM_TRIM[2] as string }, X: { fill: SWATCHES[0] as string, ring: TEAM_OUTLINE[0] as string, trim: TEAM_TRIM[0] as string } };
+// A matchup's field ink: cobalt with the ball against orange (the bold kit: trims, marks and pants).
+const MATCH: FieldInk = { O: teamInk(2), X: teamInk(0) };
 
 describe("P8B26 (frames): every atlas is baked on a play's first frame, and no canvas is made after it", () => {
   it.each([["KICKOFF_RETURN", KICKOFF_RETURN], ["PUNT_RETURNED", PUNT_RETURNED], ["COMPLETE", COMPLETE]] as const)("%s: two inks times three builds on frame 0 (before the snap), then none", (_n, ev) => {
@@ -354,14 +410,15 @@ describe("P8B31 (drawn): each player is blitted from his own side's atlas for bu
         const bl = blits(r.ops);
         for (const m of tl.marks) {
           const p = at(m.keys, t);
-          const dx = Math.round(v.ox + (1 + p.x) * v.s) - 7 * k;
+          const half = (gridWidth(buildOf(m.position)) / 2) * k;
+          const dx = Math.round(v.ox + (1 + p.x) * v.s) - half;
           const dy = Math.round((v.cameraY - p.y) * v.s) - 7 * k;
           const mine = bl.filter((b) => b.args[5] === dx && b.args[6] === dy);
           expect(mine.length, `${name} ${m.playerId}`).toBeGreaterThan(0);
           // Two players on one spot are told apart by side and build; every blit there is one of theirs.
           const here = tl.marks.filter((o) => {
             const q = at(o.keys, t);
-            return Math.round(v.ox + (1 + q.x) * v.s) - 7 * k === dx && Math.round((v.cameraY - q.y) * v.s) - 7 * k === dy;
+            return Math.round(v.ox + (1 + q.x) * v.s) - (gridWidth(buildOf(o.position)) / 2) * k === dx && Math.round((v.cameraY - q.y) * v.s) - 7 * k === dy;
           });
           if (here.length === 1) expect(mine.map((b) => b.args[0]), `${name} ${m.playerId} ${m.position}`).toEqual([canvasOf(m.side, buildOf(m.position))]);
           seen.add(`${m.position}:${buildOf(m.position)}`);

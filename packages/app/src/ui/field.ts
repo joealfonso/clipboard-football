@@ -11,7 +11,8 @@ import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFad
 import type { LabelContent } from "./screens";
 import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, fitMomentWord, WORD_FIT, type Banner, type Moment } from "./moments";
 import { poseAt, poseTrackFor, STILL_POSES, type Pose } from "./poses";
-import { blitFigure, BUILDS, buildOf, cellOf, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
+import type { Build } from "./playerGrids";
+import { blitFigure, BUILDS, buildOf, cellOf, gridWidth, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
 import type { PlayersCfg } from "./templates";
 import { abbrev } from "./text";
 import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
@@ -24,6 +25,10 @@ export interface SideInk {
   readonly ring: string | null;
   /** The team's trim (TEAM_TRIM: the pixel players' helmet and pants). Absent: the fill. */
   readonly trim?: string;
+  /** TeamInk.mark: the helmet's facemask bar and back stripe (grid letter 'm'). Absent: the ring. */
+  readonly mark?: string;
+  /** TeamInk.pants (grid letter 'p'). Absent: the trim. */
+  readonly pants?: string;
 }
 
 /** Mark and path colors by side: O is the team with the ball, X the other. */
@@ -78,7 +83,7 @@ export function teamScene(teams: { readonly away: SceneTeam; readonly home: Scen
   const inks = fieldInk(teams.away.index, teams.home.index);
   const own = inks[possession];
   const opp = inks[other];
-  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring, trim: own.trim }, X: { fill: opp.fill, ring: opp.ring, trim: opp.trim } } };
+  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring, trim: own.trim, mark: own.mark, pants: own.pants }, X: { fill: opp.fill, ring: opp.ring, trim: opp.trim, mark: opp.mark, pants: opp.pants } } };
 }
 
 export interface FrameOpts {
@@ -1000,6 +1005,11 @@ export function pipCenter(x: number, y: number, figurePxCss: number, pose: Pick<
 /** The figure's drawn size in CSS px for a view and pixel ratio (D4): `14k / bs`. */
 export function figureSizePx(markPx: number, bs: number): number {
   return figurePx(figureScale(markPx, bs), bs);
+}
+
+/** The figure's drawn width in CSS px (D4, bold pass): `16k / bs` for big, `14k / bs` for mid and slim. The elite pip reads it (P8B24). */
+export function figureWidthPx(markPx: number, bs: number, build: Build): number {
+  return figurePx(figureScale(markPx, bs), bs, gridWidth(build));
 }
 
 /**

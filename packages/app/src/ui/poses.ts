@@ -28,13 +28,15 @@ const CYCLE: readonly PoseCell[] = ["runA", "pass", "runB", "pass"];
 const JUMP_MS = 0.5;
 /** Closer than this (yards), a direction toward someone has no sector: the facing is kept. */
 const NEAR_YARDS = 0.05;
+/** Under this drawn speed (yd/s) a mover keeps his facing (facing rule 6). */
+const NEAR_SPEED = 0.05;
 
 /**
  * With no `players` data (a frame drawn without it): nobody steps or turns. Each player stands (or
  * sets) facing the line of scrimmage, and only the engine's named facts (down, engaged, the tackler
  * after the whistle) change a figure. Not a tuning: the absence of one.
  */
-export const STILL_POSES: PlayersCfg = { sectors: 4, strideYards: 1, hysteresisDeg: 0, minSpeedYps: Infinity, backpedalDeg: 0, backpedalMaxYps: Infinity, throwHoldMs: 0, facingStepMs: 16 };
+export const STILL_POSES: PlayersCfg = { sectors: 4, strideYards: 1, hysteresisDeg: 0, minSpeedYps: Infinity, poseWindowMs: Infinity, backpedalDeg: 0, backpedalMaxYps: Infinity, throwHoldMs: 0, facingStepMs: 16 };
 
 /** A heading's angle (degrees, 0 up the field, clockwise) of a vector in field yards (x across, y downfield). */
 export function headingOf(v: Pt): number {
@@ -141,8 +143,39 @@ function toward(from: Pt, to: Pt): Facing4 | null {
 }
 
 /**
- * Facing rules 2 to 4, evaluated at t (never sampled): the throw, the engaged window, and the
- * tackler or sacker after the whistle. Null when none applies (or applies with no direction).
+ * `netSpeed(t)`: the straight-line distance between his drawn positions at t - poseWindowMs / 2 and
+ * t + poseWindowMs / 2 over the window, yards per second (a time outside his keys holds the end key).
+ */
+function netSpeedAt(keys: readonly Key[], cfg: PlayersCfg, t: number): number {
+  const w = cfg.poseWindowMs;
+  if (!(w > 0) || !Number.isFinite(w)) return 0;
+  const a = at(keys, t - w / 2);
+  const b = at(keys, t + w / 2);
+  return (Math.hypot(b.x - a.x, b.y - a.y) / w) * 1000;
+}
+
+/**
+ * `moving(t)` (lead 2026-12-13, pose ruling 1): both his drawn speed and his net speed over
+ * poseWindowMs reach minSpeedYps. The first stops a run step after he has stopped; the second keeps
+ * back-and-forth wobble, the idle sway included, from counting as movement.
+ */
+function isMoving(keys: readonly Key[], cfg: PlayersCfg, t: number, speed: number): boolean {
+  return speed >= cfg.minSpeedYps && netSpeedAt(keys, cfg, t) >= cfg.minSpeedYps;
+}
+
+/**
+ * The drop window (lead 2026-12-13, pose ruling 2): only when the timeline has a passer, from the snap
+ * to the release (or the whistle, on a sack). Every mark on both sides is in it; outside it nobody backpedals.
+ */
+function inDropWindow(tl: Timeline, t: number): boolean {
+  if (!tl.marks.some((m) => m.roles.includes("passer"))) return false;
+  return t >= tl.snapAt && t < (tl.throw?.t ?? tl.liveEnd);
+}
+
+/**
+ * Facing rules 2 to 4 and 4a, evaluated at t (never sampled): the throw, the engaged window, the
+ * tackler or sacker after the whistle, and the set (his side's forward). Null when none applies (or
+ * applies with no direction).
  */
 function forcedFacing(tl: Timeline, cfg: PlayersCfg, m: TLMark, t: number, partners: ReadonlyMap<string, TLMark>): Facing4 | null {
   const id = m.playerId;
@@ -157,12 +190,18 @@ function forcedFacing(tl: Timeline, cfg: PlayersCfg, m: TLMark, t: number, partn
     const h = partners.get(tl.holder);
     if (h !== undefined) return toward(at(m.keys, tl.liveEnd), at(h.keys, tl.liveEnd));
   }
+  // 4a. Set: in the set pose he faces his side's forward (D6 item 1); hysteresis resumes from it at the snap.
+  if (t >= tl.setAt && t < tl.snapAt) {
+    const v = velocityAt(m.keys, t);
+    if (!isMoving(m.keys, cfg, t, Math.hypot(v.x, v.y))) return forwardOf(m.side);
+  }
   return null;
 }
 
-/** Facing rule 5 and pose rule 5: moving back slower than backpedalMaxYps, within backpedalDeg of straight back. */
-function backpedals(cfg: PlayersCfg, side: "O" | "X", v: Pt, speed: number): boolean {
-  return speed >= cfg.minSpeedYps && speed < cfg.backpedalMaxYps && angleBetween(headingOf(v), backHeading(side)) <= cfg.backpedalDeg;
+/** Facing rule 5 and pose rule 5, for a player who is moving: inside the drop window, slower than backpedalMaxYps, within backpedalDeg of straight back. */
+function backpedals(tl: Timeline, cfg: PlayersCfg, side: "O" | "X", v: Pt, speed: number, t: number): boolean {
+  // A speed read off the keys carries float noise: one drawn at exactly backpedalMaxYps counts as at it (1e-9).
+  return speed < cfg.backpedalMaxYps - 1e-9 && angleBetween(headingOf(v), backHeading(side)) <= cfg.backpedalDeg && inDropWindow(tl, t);
 }
 
 /** Every mark by id (the partners and the holder are looked up in it). */
@@ -193,7 +232,7 @@ export function poseTrack(tl: Timeline, cfg: PlayersCfg, only?: ReadonlySet<stri
       else {
         const v = velocityAt(m.keys, t);
         const speed = Math.hypot(v.x, v.y);
-        if (speed >= cfg.minSpeedYps) next = backpedals(cfg, m.side, v, speed) ? forwardOf(m.side) : turnWithHysteresis(cur, headingOf(v), cfg.hysteresisDeg);
+        if (speed >= NEAR_SPEED && isMoving(m.keys, cfg, t, speed)) next = backpedals(tl, cfg, m.side, v, speed, t) ? forwardOf(m.side) : turnWithHysteresis(cur, headingOf(v), cfg.hysteresisDeg);
       }
       if (next !== cur) {
         cur = next;
@@ -259,17 +298,31 @@ export function poseAt(track: PoseTrack, playerId: string, t: number): Pose {
   }
   const v = velocityAt(m.keys, t);
   const speed = Math.hypot(v.x, v.y);
+  const moving = isMoving(m.keys, cfg, t, speed);
   // 4. Set: from the set to the snap, while not moving.
-  if (t >= tl.setAt && t < tl.snapAt && speed < cfg.minSpeedYps) return { facing, pose: "set", cell: "set" };
-  if (speed >= cfg.minSpeedYps) {
+  if (t >= tl.setAt && t < tl.snapAt && !moving) return { facing, pose: "set", cell: "set" };
+  if (moving) {
     const step = Math.floor(distAt(m.keys, mt.cum, t) / cfg.strideYards + 1e-9);
-    // 5. Backpedal: the run grids in reverse.
-    if (backpedals(cfg, m.side, v, speed)) return { facing, pose: "backpedal", cell: CYCLE[(4 - (step % 4)) % 4] as PoseCell };
+    // 5. Backpedal: the run grids in reverse, only inside the drop window.
+    if (backpedals(tl, cfg, m.side, v, speed, t)) return { facing, pose: "backpedal", cell: CYCLE[(4 - (step % 4)) % 4] as PoseCell };
     // 6. Run: the step from the distance covered.
     return { facing, pose: "run", cell: CYCLE[step % 4] as PoseCell };
   }
   // 7. Stand: the pass grid.
   return { facing, pose: "stand", cell: "pass" };
+}
+
+/** The spec's `moving(t)` for one player on a track (tests read it rather than re-derive it). */
+export function movingAt(track: PoseTrack, playerId: string, t: number): boolean {
+  const mt = track.marks.get(playerId);
+  if (mt === undefined) return false;
+  const v = velocityAt(mt.mark.keys, t);
+  return isMoving(mt.mark.keys, track.cfg, t, Math.hypot(v.x, v.y));
+}
+
+/** The drop window at t on a timeline (pose ruling 2). */
+export function dropWindowAt(tl: Timeline, t: number): boolean {
+  return inDropWindow(tl, t);
 }
 
 const PARTNERS = new WeakMap<PoseTrack, Map<string, TLMark>>();

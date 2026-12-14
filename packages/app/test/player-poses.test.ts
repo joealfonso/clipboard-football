@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { PlayEvent } from "../src/engine/types";
 import { MID_X, type Key } from "../src/ui/motion";
-import { angleBetween, headingOf, poseAt, poseTrack, sectorOf, velocityAt, type Facing4, type PoseCell } from "../src/ui/poses";
+import { angleBetween, dropWindowAt, headingOf, movingAt, poseAt, poseTrack, sectorOf, velocityAt, type Facing4, type PoseCell } from "../src/ui/poses";
 import { parseMotion, parseTemplates, type PlayersCfg } from "../src/ui/templates";
 import { at, downOf, timeline, type Timeline, type TLMark } from "../src/ui/timeline";
 import { ALL_FIXTURES, INCOMPLETE, KICKOFF_RETURN, KNEEL, PUNT_RETURNED, RUN, RUN_OUT_OF_BOUNDS, SACK, TOUCHDOWN } from "./fixtures";
@@ -277,12 +277,59 @@ describe("P8B15: backpedal", () => {
     }
     expect(n).toBeGreaterThan(10);
   });
-  it("a mover going backward at backpedalMaxYps or more faces his heading and runs", () => {
-    const tl = synth([mark("o", "O", walk(20, 60, 60, CFG.backpedalMaxYps + 0.5, () => 180)), mark("x", "X", walk(30, 40, 60, CFG.backpedalMaxYps, () => 0))]);
+  it("a mover going backward at backpedalMaxYps or more, inside the drop window, faces his heading and runs", () => {
+    // Setup (P8B15 as rewritten, pose rulings 1 and 2): a pass play's drop window (a still passer, the
+    // throw at 6000 ms) and 4 s walks; the probes start 1000 ms in, poseWindowMs / 2 from the keys' start.
+    const qb = mark("qb", "O", [{ t: 0, x: 26, y: 45 }, { t: 6000, x: 26, y: 45 }], { position: "QB", roles: ["passer"] });
+    const tl = synth([mark("o", "O", walk(20, 60, 250, CFG.backpedalMaxYps + 0.5, () => 180)), mark("x", "X", walk(30, 10, 250, CFG.backpedalMaxYps, () => 0)), qb], { throw: { player: "qb", t: 6000, to: { x: 26, y: 70 } } });
     const tr = poseTrack(tl, CFG);
-    for (let t = 32; t < 900; t += 16) {
+    for (let t = 1000; t < 3000; t += 16) {
+      expect(dropWindowAt(tl, t)).toBe(true);
       expect(poseAt(tr, "o", t)).toMatchObject({ facing: "S", pose: "run" });
       expect(poseAt(tr, "x", t)).toMatchObject({ facing: "N", pose: "run" });
+    }
+  });
+  it("no mark is ever in backpedal outside the drop window: on every run, kick and return fixture, and after the throw (P8B15 as rewritten, lead 2026-12-13)", () => {
+    let outside = 0;
+    let backMovers = 0;
+    for (const { name, tl } of FIX) {
+      const tr = poseTrack(tl, CFG);
+      for (const m of tl.marks)
+        for (let t = 0; t <= tl.total; t += 8) {
+          if (dropWindowAt(tl, t)) continue;
+          outside++;
+          const p = poseAt(tr, m.playerId, t);
+          expect(p.pose, `${name} ${m.playerId} ${t}`).not.toBe("backpedal");
+          const v = velocityAt(m.keys, t);
+          if (movingAt(tr, m.playerId, t) && angleBetween(headingOf(v), m.side === "O" ? 180 : 0) <= CFG.backpedalDeg && p.pose === "run") backMovers++;
+        }
+      // Runs, kicks and returns have no window at all.
+      if (!tl.marks.some((m) => m.roles.includes("passer"))) for (let t = 0; t <= tl.total; t += 50) expect(dropWindowAt(tl, t), name).toBe(false);
+    }
+    expect(outside).toBeGreaterThan(10000);
+    // Backward movers outside the window run (they turn): there are some on the fixtures.
+    expect(backMovers).toBeGreaterThan(50);
+  });
+  it("a DL chasing a long run back up the field faces N, and a kick-return blocker running back to his wall faces his heading (TOUCHDOWN, KICKOFF_RETURN)", () => {
+    for (const name of ["TOUCHDOWN", "KICKOFF_RETURN"]) {
+      const tl = tlOf(name);
+      const tr = poseTrack(tl, CFG);
+      let n = 0;
+      for (const m of tl.marks) {
+        if (name === "TOUCHDOWN" && !(m.side === "X" && m.position === "DL")) continue;
+        // Sustained backward runs: 200 ms or more moving back within 30 degrees of straight back.
+        let held = 0;
+        for (let t = tl.snapAt; t < tl.liveEnd; t += CFG.facingStepMs) {
+          const v = velocityAt(m.keys, t);
+          const back = movingAt(tr, m.playerId, t) && angleBetween(headingOf(v), m.side === "O" ? 180 : 0) <= 30;
+          held = back ? held + CFG.facingStepMs : 0;
+          const p = poseAt(tr, m.playerId, t);
+          if (held < 200 || p.pose !== "run") continue;
+          n++;
+          expect(p.facing, `${name} ${m.playerId} ${t}`).toBe(m.side === "O" ? "S" : "N");
+        }
+      }
+      expect(n, name).toBeGreaterThan(5);
     }
   });
   it("no receiver running his route forward (upfield) is ever in backpedal, on every pass fixture (a comeback's backward steps may be)", () => {

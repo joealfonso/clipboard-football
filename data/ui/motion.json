@@ -102,11 +102,12 @@
     "rowGuardMs": 300
   },
   "players": {
-    "note": "docs/specs/m2-8bit-players.md, Data (schema change approved by Joseph 2026-12-13), designed, display only: the pixel players' facing and pose. sectors: facings drawn (4 only in this build). strideYards: distance per run step, one full cycle every 4 steps. hysteresisDeg: degrees past a sector edge before the facing turns. minSpeedYps: below this a player stands and keeps his facing (yd/s of timeline time at 1x, on the drawn keys). backpedalDeg: within this of straight back counts as a backpedal. backpedalMaxYps: at or above this, a backward mover turns and runs. throwHoldMs: the throw grid's time from the release (timeline ms at 1x). facingStepMs: poseTrack's sample step for the hysteresis. Starting values from the 2026-12-11 prototype, except two tuned by engineer on 2026-12-13 against drawn speeds on sample S (seeds 1 to 6): minSpeedYps 2.2 (was 0.6), above the idle sway's fastest drawn speed (about 1.4 yd/s steady, up to 2.13 yd/s where the sway ramps in), for P8B11; backpedalMaxYps 7.0 (was 4.5), above the passer's fastest drop (6.60 yd/s), so the QB faces up for his whole drop, for P8B15.",
+    "note": "docs/specs/m2-8bit-players.md, Data (schema change approved by Joseph 2026-12-13), designed, display only: the pixel players' facing and pose. sectors: facings drawn (4 only in this build). strideYards: distance per run step, one full cycle every 4 steps. hysteresisDeg: degrees past a sector edge before the facing turns. minSpeedYps: a player is moving only when both his drawn speed and his net speed over poseWindowMs reach this (yd/s of timeline time at 1x, on the drawn keys); otherwise he stands and keeps his facing. poseWindowMs: the window for the net speed (timeline ms at 1x); minSpeedYps * poseWindowMs / 1000 stays at 1.0 or more so the idle sway (with natural.ts's flip) never counts as moving. backpedalDeg: within this of straight back counts as a backpedal. backpedalMaxYps: inside the drop window (a passer's snap to release, or to the whistle on a sack), at or above this a backward mover turns and runs; outside it nobody backpedals. throwHoldMs: the throw grid's time from the release (timeline ms at 1x). facingStepMs: poseTrack's sample step for the hysteresis. Starting values from the 2026-12-11 prototype, except (lead's pose rulings, 2026-12-13): poseWindowMs 2000 (new), longer than the longest sway period and keeping a swaying player's net speed under 0.54 yd/s; backpedalMaxYps 7.0 (was 4.5), a ceiling just above the passer's fastest drop on sample S (6.60 yd/s).",
     "sectors": 4,
     "strideYards": 0.5,
     "hysteresisDeg": 10,
-    "minSpeedYps": 2.2,
+    "minSpeedYps": 0.6,
+    "poseWindowMs": 2000,
     "backpedalDeg": 50,
     "backpedalMaxYps": 7.0,
     "throwHoldMs": 240,

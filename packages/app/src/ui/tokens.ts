@@ -152,11 +152,12 @@ export const SWATCHES = ["#F29A2E", "#C62F2F", "#3263D2", "#C3CCD3", "#1D1E22", 
 export const TEAM_OUTLINE: readonly string[] = [COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.outlineDark];
 export const TEAM_END_ZONE: readonly string[] = ["#B85A1E", "#CC4A3C", "#3263D2", "#5E6B78", "#62666C", "#7A4EBA", "#7656B0", "#1F6FA8"];
 /**
- * A team's trim (the Home Kit, Joseph 2026-12-13; DESIGN.md Team colors, "Trim"): the helmet and
- * pants of its pixel players (grid letters 'h' and 'p'), on the field only. Values and their rules:
- * docs/specs/m2-8bit-players-art/kit-and-builds.md, section 1. Black's trim is its fill (rule 4).
+ * A team's trim (the Home Kit, Joseph 2026-12-13; DESIGN.md Team colors, "Trim"): the helmet of its
+ * pixel players (grid letter 'h') and, unless pantsOf gives the fill, their pants ('p'), on the field
+ * only. Values and their rules: docs/specs/m2-8bit-players-art/kit-and-builds.md section 1, as the
+ * bold pass rewrites them (bold-pass.md, Joseph 2026-12-13). Black's trim is its fill (rule 4).
  */
-export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#575359", "#34518E", "#8E9CAE", "#1D1E22", "#554872", "#C2C2C6", "#A9C4DE"];
+export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#C0C2C7", "#B8C4D6", "#8E9CAE", "#1D1E22", "#C0BACD", "#C6BEB0", "#C9BFAE"];
 /**
  * A team's marker on the clipboard's paper (DESIGN.md Color: the clipboard): whichever of the slot's
  * fill and end zone color has the lower relative luminance, so every slot reads on the sheet.
@@ -181,6 +182,30 @@ export interface TeamInk {
   readonly endZone: string;
   /** TEAM_TRIM: the pixel players' helmet and pants (field only; fieldInk's clash kit sets it to the fill). */
   readonly trim: string;
+  /**
+   * The helmet's marks, the facemask bar and back stripe (grid letter 'm'; bold pass, Joseph 2026-12-13):
+   * the fill for a white-ring team whose trim is not its fill (red, cobalt, purple), the ring otherwise.
+   */
+  readonly mark: string;
+  /** The pixel players' pants (grid letter 'p'): pantsOf. */
+  readonly pants: string;
+}
+
+/** TeamInk.mark from the other three (P8B21): no new token, never a fifth color. */
+export function markOf(fill: string, ring: string, trim: string): string {
+  return ring === COLOR.line && trim !== fill ? fill : ring;
+}
+
+/**
+ * Whether the pants follow the marks (lead 2026-12-13, pending Joseph's confirmation): the one switch.
+ * True: a team whose marks are its jersey color (red, cobalt, purple) wears pants in its jersey color.
+ * False: every team's pants are its trim, like its helmet.
+ */
+export const PANTS_FOLLOW_MARK = true;
+
+/** TeamInk.pants: the fill where the marks are the fill (and PANTS_FOLLOW_MARK), else the trim. Never a fifth color. */
+export function pantsOf(fill: string, trim: string, mark: string): string {
+  return PANTS_FOLLOW_MARK && mark === fill ? fill : trim;
 }
 
 /**
@@ -197,7 +222,11 @@ export function darkTier(fill: string): boolean {
 
 export function teamInk(slotIndex: number): TeamInk {
   const k = slot(slotIndex);
-  return { fill: SWATCHES[k] as string, ring: TEAM_OUTLINE[k] as string, endZone: TEAM_END_ZONE[k] as string, trim: TEAM_TRIM[k] as string };
+  const fill = SWATCHES[k] as string;
+  const ring = TEAM_OUTLINE[k] as string;
+  const trim = TEAM_TRIM[k] as string;
+  const mark = markOf(fill, ring, trim);
+  return { fill, ring, endZone: TEAM_END_ZONE[k] as string, trim, mark, pants: pantsOf(fill, trim, mark) };
 }
 
 /**
@@ -240,7 +269,10 @@ export function fieldInk(awayIndex: number, homeIndex: number): { readonly away:
   if (ink.away.ring !== COLOR.outlineDark || ink.home.ring !== COLOR.outlineDark) return ink;
   const black = rgbOf("#000000");
   const darker = contrast(rgbOf(ink.away.fill), black) < contrast(rgbOf(ink.home.fill), black) ? "away" : "home";
-  return { ...ink, [darker]: { ...ink[darker], ring: COLOR.line, trim: ink[darker].fill } };
+  // The clash kit: white ring, trim = fill, so its marks are the (white) ring.
+  const d = ink[darker];
+  const mark = markOf(d.fill, COLOR.line, d.fill);
+  return { ...ink, [darker]: { ...d, ring: COLOR.line, trim: d.fill, mark, pants: pantsOf(d.fill, d.fill, mark) } };
 }
 
 /**
