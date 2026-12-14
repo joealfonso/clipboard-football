@@ -864,6 +864,8 @@ function drawTimeline(input: TimelineInput, templates: Templates, ctx: DrawCtx, 
 /** The whole drawing, or with krOpt.planOnly the kickoff return's cut choices only (no marks are built), or with tackle.probe the tackler's run only. */
 function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, missSeen: readonly MissSeen[], krOpt?: KrOpt, tackle?: TackleOpt): Timeline | KrChoice[] | TackleProbe | null {
   const M = ctx.motion;
+  // The sway-free pose path (TLMark.poseKeys) is for the figures: a tackle probe reads only the tackler's drawn keys, so it draws none.
+  const wantFree = tackle?.probe !== true;
   const { event } = input;
   const { play, before, after } = event;
   const d = readDetail(play);
@@ -4151,7 +4153,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       settleFrom: liveEnd,
       demanded: [],
       cap: capOf(id),
-    });
+    }, wantFree);
     return { raw, drawn, drawnFree };
   }
 
@@ -4858,7 +4860,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const runOf = (kk: readonly Key[]): Key[] => breakerRun(kk, id, throwT, catchT, (brk as { hand: Pt }).hand).filter((q) => q.t <= liveEnd + 1e-9);
         const run = runOf(ks);
         const dOpts = (r: readonly Key[]): DecorateOpts => ({ ...(deco as NonNullable<typeof deco>), from: throwT, dep: throwT, anchors: [throwT, ...(catchT < liveEnd - 1e-9 ? [catchT] : [])], arcs: arcsOf(r), offset: null, ring: null, demanded: [] });
-        const both = deco === undefined ? { keys: run, free: run } : decorateBoth(run, dOpts(run));
+        const both = deco === undefined ? { keys: run, free: run } : decorateBoth(run, dOpts(run), wantFree);
         const drawn = both.keys;
         const lo = fitFrom.get(id);
         const s0 = lo === undefined ? S0 : latestFit(drawn, (k0, x) => settleWarp(k0, x, end, step), lo);
@@ -4866,8 +4868,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // The sway-free path (the pose measures): his run from his sway-free keys, decorated with the sway's weight at zero, the same settle.
         let free = kd;
         if (deco !== undefined && (ksFree !== undefined && ksFree !== ks ? true : both.free !== drawn)) {
-          const runF = ksFree === undefined || ksFree === ks ? run : runOf(ksFree);
-          const fr = decorateBoth(runF, dOpts(runF)).free;
+          // From the same raw run, the free path decorate already drew (no second decorate).
+          const fr = ksFree === undefined || ksFree === ks ? both.free : decorateBoth(runOf(ksFree), dOpts(runOf(ksFree)), wantFree).free;
           free = settleWarp(fr, s0, end, step);
         }
         return withPose({ ...m, fact: true, keys: kd, nat: { ...nat, settleFrom: s0 } }, free);
@@ -4918,7 +4920,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // Round 9: the recoverer's wobble starts again from nothing at the pick-up, as at a departure.
         ...(id === parts.fumbleRecoverer && pickUp !== undefined ? { wobbleFrom: pickUp } : {}),
       };
-      const both = decorateBoth(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts);
+      const both = decorateBoth(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts, wantFree);
       let g = both.keys;
       // His sway-free path (the pose measures, lead 2026-12-13): every step below applied to it the same.
       let gF = both.free;
@@ -4929,7 +4931,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // that self by a ring he is about to run through (Joseph, 2026-11-24).
         const from = Math.max(eventT, dep - OWN_PATH_MS);
         const idle = opts.idle === null ? null : { ...opts.idle, holds: selfSway };
-        const gsBoth = decorateBoth(self.keys, { ...opts, dep: playDep, anchors: [], arcs: arcsOf(self.keys), idle, ring: ringWith(self.ring), settleFrom: self.settleAt, demanded: [] });
+        const gsBoth = decorateBoth(self.keys, { ...opts, dep: playDep, anchors: [], arcs: arcsOf(self.keys), idle, ring: ringWith(self.ring), settleFrom: self.settleAt, demanded: [] }, wantFree);
         // What the two drawings differ by there (a ball in the air that self was easing clear of) fades out over his run.
         const B = Math.max(step, Math.min(NAT.anchorBlendMs, liveEnd - from));
         const blendSelf = (gs: readonly Key[], gg: readonly Key[]): Key[] => {
