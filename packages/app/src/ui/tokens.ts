@@ -197,7 +197,7 @@ export function markOf(fill: string, ring: string, trim: string): string {
 }
 
 /**
- * Whether the pants follow the marks (lead 2026-12-13, pending Joseph's confirmation): the one switch.
+ * Whether the pants follow the marks (lead 2026-12-13; Joseph picked jersey-color pants 2026-12-14): the one switch.
  * True: a team whose marks are its jersey color (red, cobalt, purple) wears pants in its jersey color.
  * False: every team's pants are its trim, like its helmet.
  */

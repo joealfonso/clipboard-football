@@ -1,6 +1,6 @@
 # M2: the pixel players (`mark.player`)
 
-Art-director, 2026-12-13. Build-ready spec for engineer. The DESIGN.md text it depends on is in docs/specs/m2-8bit-players-art/design-amendment.md (items 1 to 27 applied to DESIGN.md before the build; item 28 skipped, see D9). The artist's brief and the reference stills are in the same folder. Amended 2026-12-13 (art-director) for Joseph's pick that day, Home Kit plus Builds (Joseph 2026-12-13): What changes, D5, D6, D11, the new D12, The art, P8B1, P8B2, P8B21, P8B22, P8B26, P8B29, the new P8B31 to P8B33, Fun check, Chunks, Files likely touched, What I chose not to do and Joseph's decisions. Kit and build rules: docs/specs/m2-8bit-players-art/kit-and-builds.md, as changed by the bold pass, docs/specs/m2-8bit-players-art/bold-pass.md, which Joseph picked on 2026-12-13: light kits for red, cobalt and purple with jersey-color marks, big 16 wide and slim 10 wide (Joseph 2026-12-13).
+Art-director, 2026-12-13. Build-ready spec for engineer. The DESIGN.md text it depends on is in docs/specs/m2-8bit-players-art/design-amendment.md (items 1 to 27 applied to DESIGN.md before the build; item 28 skipped, see D9). The artist's brief and the reference stills are in the same folder. Amended 2026-12-13 (art-director) for Joseph's pick that day, Home Kit plus Builds (Joseph 2026-12-13): What changes, D5, D6, D11, the new D12, The art, P8B1, P8B2, P8B21, P8B22, P8B26, P8B29, the new P8B31 to P8B33, Fun check, Chunks, Files likely touched, What I chose not to do and Joseph's decisions. Kit and build rules: docs/specs/m2-8bit-players-art/kit-and-builds.md, as changed by the bold pass, docs/specs/m2-8bit-players-art/bold-pass.md, which Joseph picked on 2026-12-13: light kits for red, cobalt and purple with jersey-color marks, big 16 wide and slim 10 wide (Joseph 2026-12-13). Amended 2026-12-14 for Joseph's pick that day, jersey-color pants on red, cobalt and purple: What changes, D5, D12 and The art (Joseph 2026-12-14).
 
 ## Problem
 
@@ -12,7 +12,7 @@ His new message settles the open choice in the research note's section 1. The 8-
 
 ## What changes, in one paragraph
 
-On the field, in every game view (the play screen, the calling screen's board and phone replay mode), every player in `tl.marks` is drawn as a small pixel figure in his team's colors. The figures replace the disc and X, and nothing is drawn under them. Each figure faces one of four directions and takes one of eight poses (stand, set, four run steps, two engaged, throw, down). He wears his team's kit, a helmet and pants in the team's trim over a jersey in the team's fill, in one of three builds set by his position: big for OL and DL, slim for WR, CB and S, mid for everyone else (Joseph 2026-12-13). Every facing and pose comes from the timeline's keys and the engine's named facts, never from the clock. Off the field nothing changes. The disc and X stay on play cards, the side glyph, the matchup meter and the main menu's clipboard.
+On the field, in every game view (the play screen, the calling screen's board and phone replay mode), every player in `tl.marks` is drawn as a small pixel figure in his team's colors. The figures replace the disc and X, and nothing is drawn under them. Each figure faces one of four directions and takes one of eight poses (stand, set, four run steps, two engaged, throw, down). He wears his team's kit, a helmet in the team's trim over a jersey in the team's fill, with pants in the trim, or in the jersey color on red, cobalt and purple (Joseph 2026-12-14), in one of three builds set by his position: big for OL and DL, slim for WR, CB and S, mid for everyone else (Joseph 2026-12-13). Every facing and pose comes from the timeline's keys and the engine's named facts, never from the clock. Off the field nothing changes. The disc and X stay on play cards, the side glyph, the matchup meter and the main menu's clipboard.
 
 ## Decisions
 
@@ -80,7 +80,7 @@ Never a fractional scale: nearest-neighbor at a fractional scale gives uneven pi
 
 ### D5. Colors
 
-Each figure uses four colors (Joseph 2026-12-13): clear, the team fill (the jersey, sleeves and hands), the team trim (`TEAM_TRIM`: the helmet and pants), and the team's field ring. The ring is `color.line` for a dark-tier fill and `color.outlineDark` for a light-tier fill, as the disc's ring is today. Black's trim is its fill, and so is the white-ring team's under the exception below (its clash kit), so those figures show three. The trim rules are D12.
+Each figure uses four colors (Joseph 2026-12-13): clear, the team fill (the jersey, sleeves and hands), the team trim (`TEAM_TRIM`: the helmet), and the team's field ring. The pants are `TeamInk.pants`: the jersey on red, cobalt and purple, the trim otherwise, never a fifth color (Joseph 2026-12-14). The ring is `color.line` for a dark-tier fill and `color.outlineDark` for a light-tier fill, as the disc's ring is today. Black's trim is its fill, and so is the white-ring team's under the exception below (its clash kit), so those figures show three. The trim rules are D12.
 
 One exception, on the field only. When both slots of a resolved matchup are light tier, the slot with the lower fill luminance takes `color.line` as its field ring, for its players, its paths, its zone edges and its tethers. Under the matchup rule this happens only for silver against lilac and silver against azure, and the lilac or azure team gets the white ring. Text on that team's blocks (banners, chips, the plate, the bug) keeps the slot's outline color, unchanged. That team also plays in its clash kit, its trim equal to its fill for the game, so its white facemask sits on its fill (2.18 lilac, 2.43 azure) and never on its light helmet, where it would fall to about 1.6 (Joseph 2026-12-13).
 
@@ -95,7 +95,7 @@ With no disc or X, these carry the side and team. None of them is hue.
 1. **Where he sets and which way he faces at the set.** The offense sets below the line of scrimmage facing up, so you see backs and the helmet stripe. The defense sets above it facing down, so you see faces and the facemask bar. At the line, the two units read as a row of backs against a row of faces.
 2. **The label's side.** A label sits under an offense player and above a defense player, as it sits under an O and above an X today.
 3. **The path he leaves.** Offense routes are thick with an arrow or a block tick; defense paths are thin with a dot (Marks, unchanged).
-4. **Tone.** In every resolved matchup, the two teams' figures either ring in opposite tones (white against `outlineDark`) or, where both ring white (only black against red, cobalt or purple), have every part color (fill and trim) at least 2.0:1 from every part color of the other, in typical vision and all three simulations. The tier rule, D5 and D12 guarantee it. By hand the lowest is red's fill against black under protanopia, at about 2.2; the trims against black are 2.20 (red), 2.24 (purple) and 2.27 (cobalt). P8B22 puts it in a code test (Joseph 2026-12-13).
+4. **Tone.** In every resolved matchup, the two teams' figures either ring in opposite tones (white against `outlineDark`) or, where both ring white (only black against red, cobalt or purple), have every part color (fill and trim) at least 2.0:1 from every part color of the other, in typical vision and all three simulations. The tier rule, D5 and D12 guarantee it. By hand the lowest is red's fill against black under protanopia, at about 2.2; the trims against black are 8.8 (purple) or more, as in DESIGN.md. P8B22 puts it in a code test (Joseph 2026-12-13).
 
 Mid-play, an isolated player's side is told by his team, and his team by the tone of his figure. Possession is in the bug and the side glyphs.
 
@@ -139,9 +139,9 @@ Players are drawn in screen-y order, the top of the screen first and the lowest 
 
 Joseph, 2026-12-13, after seeing the stills of three directions: Home Kit and Builds, both in this build.
 
-- **Kit.** The helmet and pants are in the team's trim (`TEAM_TRIM`, one per slot in tokens.ts, like `TEAM_END_ZONE`; no schema change), and the jersey, sleeves and hands are in the fill. Grid letters: `h` helmet and `p` pants, both mapped to the trim slot. `m` (the facemask bar and the back stripe) maps to `TeamInk.mark`: the fill when the ring is `COLOR.line` and the trim is not the fill, otherwise the ring (Joseph 2026-12-13). The trim rules, from kit-and-builds.md:
+- **Kit.** The helmet is in the team's trim (`TEAM_TRIM`, one per slot in tokens.ts, like `TEAM_END_ZONE`; no schema change), and the jersey, sleeves and hands are in the fill. The pants are in the trim too, except on red, cobalt and purple, which wear them in the jersey color (Joseph 2026-12-14). Grid letters: `h` helmet, mapped to the trim slot, and `p` pants, mapped to `TeamInk.pants`: the jersey on red, cobalt and purple, the trim otherwise (`pantsOf`, with `PANTS_FOLLOW_MARK` true; Joseph 2026-12-14). `m` (the facemask bar and the back stripe) maps to `TeamInk.mark`: the fill when the ring is `COLOR.line` and the trim is not the fill, otherwise the ring (Joseph 2026-12-13). The trim rules, from kit-and-builds.md:
   1. Own family or neutral.
-  2. Dark tier, except black: light helmet and pants, marks in the jersey color at 2.5:1 or more on the helmet (Joseph 2026-12-13).
+  2. Dark tier, except black: light helmet, marks in the jersey color at 2.5:1 or more on the helmet (Joseph 2026-12-13), pants in the jersey color (Joseph 2026-12-14).
   3. Light tier: helmet on the light stripe at 3:1 or better.
   4. Black's trim is its fill.
   5. Every trim 1.6:1 or more below `color.line`.
@@ -152,7 +152,7 @@ Joseph, 2026-12-13, after seeing the stills of three directions: Home Kit and Bu
 - **Builds.** From `TLMark.position` only, by `POSITION_BUILD` in playerGrids.ts: big for OL and DL, slim for WR, CB and S, mid for every other position and for a mark with no position. The helmet is pixel-identical in every build, so every facing cue is the same. Builds differ below the chin seam. The down grid is shared.
 - **Jobs.**
   - The helmet's color says whose man is on top in a pile (lower figures cover the legs of the ones above).
-  - The pants make the stride read as legs moving under a still body, and the hands read on the thighs at the set.
+  - The pants make the stride read as legs moving under a still body, and the hands read on the thighs at the set. On red, cobalt and purple the pants are the jersey color, so the figure stays in its team's color and the helmet is its one light part; there the leg seam and the outline carry the stride and the set (Joseph 2026-12-14).
   - The build says the position group: the trenches against the skill players.
 
 ## Poses: the rules (pure, `packages/app/src/ui/poses.ts`)
@@ -231,7 +231,7 @@ Speeds are measured on the pose path (`poseKeys`, or the drawn keys where it is 
 
 ## The art (`packages/app/src/ui/playerGrids.ts`)
 
-The grid data is the artist's delivery, now `packages/app/src/ui/playerGrids.ts`. Its format: `'.'` is clear, `'o'` is the field ring, `'f'` is the jersey (team fill), `'h'` is the helmet and `'p'` the pants (both the team trim) (Joseph 2026-12-13), and `'m'` the mark, the facemask bar and back stripe (`TeamInk.mark`); 14 rows each, of 16 characters for big and 14 for mid and slim (Joseph 2026-12-13); named poses per facing for each build (mid, big, slim); each grid's allowed hand and arm notches (`NOTCHES`); the shared `DOWN_GRID`; and `POSITION_BUILD`.
+The grid data is the artist's delivery, now `packages/app/src/ui/playerGrids.ts`. Its format: `'.'` is clear, `'o'` is the field ring, `'f'` is the jersey (team fill), `'h'` is the helmet (the team trim) (Joseph 2026-12-13), `'p'` the pants (`TeamInk.pants`: the jersey on red, cobalt and purple, the trim otherwise; Joseph 2026-12-14), and `'m'` the mark, the facemask bar and back stripe (`TeamInk.mark`); 14 rows each, of 16 characters for big and 14 for mid and slim (Joseph 2026-12-13); named poses per facing for each build (mid, big, slim); each grid's allowed hand and arm notches (`NOTCHES`); the shared `DOWN_GRID`; and `POSITION_BUILD`.
 
 All 22 mid grids are accepted, the down grid after one revision (below). For the kit they are re-lettered by kit-and-builds.md 2a, with no shape change. The 42 big and slim grids are drawn from kit-and-builds.md 2b and wait on art-director ACCEPT (P8B33). All ship together. When pasting, fix the stale comment above `DOWN_GRID` that still mentions a stripe. The revised grid has none (Joseph 2026-12-13).
 

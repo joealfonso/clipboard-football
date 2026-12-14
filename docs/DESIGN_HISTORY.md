@@ -2,9 +2,30 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-14, Joseph: jersey-color pants
+
+Source: Joseph, 2026-12-14, verbatim: "Jersey-color pants". He saw the built stills: compare_bold_final_dpr3_pants.png and the red against black and purple against black comparisons. The build already drew it: `PANTS_FOLLOW_MARK = true` and `pantsOf` in packages/app/src/ui/tokens.ts, where `TeamInk.pants` is the fill when the marks are the fill, and the trim otherwise. Art-director accepted it as built in docs/specs/m2-8bit-players-art/p8b29-review.md, pending his look.
+
+### The rulings and why
+
+- **Red, cobalt and purple wear pants in the jersey color.** Those are the three teams whose marks are the jersey color. The light helmet with its jersey-color stripe and facemask bar stays.
+- **It keeps those figures reading as their team's color.** In the P8B29 review, red's jersey-color pants kept the red figures red.
+- **It cuts the light area.** The bold pass named it as the fallback that cuts the light area by about 40% (docs/specs/m2-8bit-players-art/bold-pass.md), so the ball stays the first small thing the eye finds. The helmet is now those figures' one light part.
+- **Still four colors, never a fifth.** The pants are the fill or the trim. Every other team keeps pants in its trim, and the clash kit's pants are its fill, as its trim is.
+- **No contrast figure moves.** The pants are a color the figure already had, so team against team still checks fill and trim. P8B22's code test passes with the jersey pants; by the lead's run the lowest pair is 2.208, red against black under protanopia.
+- **Cost.** On those three the pants no longer split the legs from the body by color. The leg seam and the outline carry the stride and the set there.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors, Trim: "Trim (`TEAM_TRIM`, Joseph 2026-12-13): on the field, a player's helmet and pants are in his team's trim, and his jersey, sleeves and hands are in its fill." and "Job: the helmet says whose man is on top in a pile, and the pants make the stride and the set read."
+- Team colors, Trim, rule 2: "2. Dark tier, except black: a light helmet and pants, with the marks in the jersey color at 2.5:1 or more on the helmet (above the clash kit's accepted 2.18). Black keeps white marks on its black helmet (rule 4) (Joseph 2026-12-13)."
+- Marks, Grid: "Four colors only (Joseph 2026-12-13): clear, the team fill (the jersey, sleeves and hands), the team trim (the helmet and the pants; Team colors, Trim), and the team's field ring"
+
+Added: the Pants row in the trim table and the sentence under it, and a sentence at the end of the Status line.
 
 ## 2026-12-13, Joseph: "Push it further"
 

@@ -13,6 +13,8 @@ Reviewed 2026-12-14 against DESIGN.md and docs/specs/m2-8bit-players.md, from th
 | P8B29, the three naming tests (facing of 8, team of 6 in grayscale, build sort of 9) | Not run yet. They need someone who hasn't seen the grids, which is Joseph's phone look. They gate the merge, not this review. |
 | `PANTS_FOLLOW_MARK = true` | ACCEPT as built. It still waits on Joseph's look, as the lead noted. |
 
+Joseph confirmed `PANTS_FOLLOW_MARK` on 2026-12-14 ("Jersey-color pants"), after seeing the built stills (Joseph 2026-12-14).
+
 What reads well on the field:
 - **The line.** The trenches read as a wall of big figures against the slim figures split wide, on every phone size.
 - **The kit.** The light helmets with jersey-color stripes show on red at every size.
