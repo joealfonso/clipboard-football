@@ -1,6 +1,6 @@
 # M2: the pixel players (`mark.player`)
 
-Art-director, 2026-12-13. Build-ready spec for engineer. The DESIGN.md text it depends on is in docs/specs/m2-8bit-players-art/design-amendment.md (items 1 to 27 applied to DESIGN.md before the build; item 28 skipped, see D9). The artist's brief and the reference stills are in the same folder.
+Art-director, 2026-12-13. Build-ready spec for engineer. The DESIGN.md text it depends on is in docs/specs/m2-8bit-players-art/design-amendment.md (items 1 to 27 applied to DESIGN.md before the build; item 28 skipped, see D9). The artist's brief and the reference stills are in the same folder. Amended 2026-12-13 (art-director) for Joseph's pick that day, Home Kit plus Builds (Joseph 2026-12-13): What changes, D5, D6, D11, the new D12, The art, P8B1, P8B2, P8B21, P8B22, P8B26, P8B29, the new P8B31 to P8B33, Fun check, Chunks, Files likely touched, What I chose not to do and Joseph's decisions. Kit and build rules: docs/specs/m2-8bit-players-art/kit-and-builds.md.
 
 ## Problem
 
@@ -12,7 +12,7 @@ His new message settles the open choice in the research note's section 1. The 8-
 
 ## What changes, in one paragraph
 
-On the field, in every game view (the play screen, the calling screen's board and phone replay mode), every player in `tl.marks` is drawn as a small pixel figure in his team's colors. The figures replace the disc and X, and nothing is drawn under them. Each figure faces one of four directions and takes one of eight poses (stand, set, four run steps, two engaged, throw, down). Every facing and pose comes from the timeline's keys and the engine's named facts, never from the clock. Off the field nothing changes. The disc and X stay on play cards, the side glyph, the matchup meter and the main menu's clipboard.
+On the field, in every game view (the play screen, the calling screen's board and phone replay mode), every player in `tl.marks` is drawn as a small pixel figure in his team's colors. The figures replace the disc and X, and nothing is drawn under them. Each figure faces one of four directions and takes one of eight poses (stand, set, four run steps, two engaged, throw, down). He wears his team's kit, a helmet and pants in the team's trim over a jersey in the team's fill, in one of three builds set by his position: big for OL and DL, slim for WR, CB and S, mid for everyone else (Joseph 2026-12-13). Every facing and pose comes from the timeline's keys and the engine's named facts, never from the clock. Off the field nothing changes. The disc and X stay on play cards, the side glyph, the matchup meter and the main menu's clipboard.
 
 ## Decisions
 
@@ -69,13 +69,13 @@ Never a fractional scale: nearest-neighbor at a fractional scale gives uneven pi
 
 ### D5. Colors
 
-Each figure uses three colors: clear, the team fill, and the team's field ring. The ring is `color.line` for a dark-tier fill and `color.outlineDark` for a light-tier fill, as the disc's ring is today.
+Each figure uses four colors (Joseph 2026-12-13): clear, the team fill (the jersey, sleeves and hands), the team trim (`TEAM_TRIM`: the helmet and pants), and the team's field ring. The ring is `color.line` for a dark-tier fill and `color.outlineDark` for a light-tier fill, as the disc's ring is today. Black's trim is its fill, and so is the white-ring team's under the exception below (its clash kit), so those figures show three. The trim rules are D12.
 
-One exception, on the field only. When both slots of a resolved matchup are light tier, the slot with the lower fill luminance takes `color.line` as its field ring, for its players, its paths, its zone edges and its tethers. Under the matchup rule this happens only for silver against lilac and silver against azure, and the lilac or azure team gets the white ring. Text on that team's blocks (banners, chips, the plate, the bug) keeps the slot's outline color, unchanged.
+One exception, on the field only. When both slots of a resolved matchup are light tier, the slot with the lower fill luminance takes `color.line` as its field ring, for its players, its paths, its zone edges and its tethers. Under the matchup rule this happens only for silver against lilac and silver against azure, and the lilac or azure team gets the white ring. Text on that team's blocks (banners, chips, the plate, the bug) keeps the slot's outline color, unchanged. That team also plays in its clash kit, its trim equal to its fill for the game, so its white facemask sits on its fill (2.18 lilac, 2.43 azure) and never on its light helmet, where it would fall to about 1.6 (Joseph 2026-12-13).
 
 Why: both of those pairs are light fills with dark rings, 1.45 and 1.61 apart, and those were the weakest pairs in the table even with shape carrying the side. With the exception, one team's figures are light inside with a dark edge, and the other's are mid-tone inside with a white edge. That difference holds in grayscale and every simulation. Cost: on those teams the white facemask and stripe sit at about 2.18 (lilac) and 2.43 (azure) against the fill. They still read by shape. On grass both the fill (3.42 or better) and the white ring (8.34) carry the figure.
 
-Implementation: a `fieldInk(awayIndex, homeIndex)` in tokens.ts returns `matchupInk` with the exception applied. Field drawing reads `fieldInk`. Nothing that sets text on a team block reads it.
+Implementation: a `fieldInk(awayIndex, homeIndex)` in tokens.ts returns `matchupInk` with the exception applied, trims included (`TeamInk.trim` from `TEAM_TRIM`; the exception's white-ring team gets `trim` equal to `fill`). Field drawing reads `fieldInk`. Nothing that sets text on a team block reads it (Joseph 2026-12-13).
 
 ### D6. The side without hue (Principle 5 as amended)
 
@@ -84,7 +84,7 @@ With no disc or X, these carry the side and team. None of them is hue.
 1. **Where he sets and which way he faces at the set.** The offense sets below the line of scrimmage facing up, so you see backs and the helmet stripe. The defense sets above it facing down, so you see faces and the facemask bar. At the line, the two units read as a row of backs against a row of faces.
 2. **The label's side.** A label sits under an offense player and above a defense player, as it sits under an O and above an X today.
 3. **The path he leaves.** Offense routes are thick with an arrow or a block tick; defense paths are thin with a dot (Marks, unchanged).
-4. **Tone.** In every resolved matchup, the two teams' figures either ring in opposite tones (white against `outlineDark`) or have fills at least 2.0:1 apart, in typical vision and all three simulations. The tier rule plus D5 guarantee it. By hand the lowest is red against black under protanopia, at about 2.2. P8B22 puts it in a code test.
+4. **Tone.** In every resolved matchup, the two teams' figures either ring in opposite tones (white against `outlineDark`) or, where both ring white (only black against red, cobalt or purple), have every part color (fill and trim) at least 2.0:1 from every part color of the other, in typical vision and all three simulations. The tier rule, D5 and D12 guarantee it. By hand the lowest is red's fill against black under protanopia, at about 2.2; the trims against black are 2.20 (red), 2.24 (purple) and 2.27 (cobalt). P8B22 puts it in a code test (Joseph 2026-12-13).
 
 Mid-play, an isolated player's side is told by his team, and his team by the tone of his figure. Possession is in the bug and the side glyphs.
 
@@ -117,12 +117,32 @@ Players are drawn in screen-y order, the top of the screen first and the lowest 
 
 ### D11. Performance
 
-- **Atlas.** One offscreen canvas per (fill, ring, k). Columns are poses (set, runA, pass, runB, engaged1, engaged2, throw). Rows are N, E, S and W, with W pre-mirrored, plus one row for down (head right, then head left). Cells are `14k` square.
+- **Atlas.** One offscreen canvas per (fill, ring, trim, build, k) (Joseph 2026-12-13). Columns are poses (set, runA, pass, runB, engaged1, engaged2, throw). Rows are N, E, S and W, with W pre-mirrored, plus one row for down (head right, then head left; the down grid is shared by the three builds). Cells are `14k` square.
 - **Baking.** The atlas is baked from a pure RGBA function (`spritePixels`) into `ImageData`, once per game and team, and again only when `k` changes (a ratio or page-scale change, or the board's canvas using another `k`). It is never baked or recolored inside a frame after the first.
-- **Cache.** The cache holds at most the current game's two inks times the `k` values in use, and is cleared on a new game.
+- **Cache.** The cache holds at most the current game's two inks times three builds times the `k` values in use, and is cleared on a new game (Joseph 2026-12-13).
 - **Blit.** Each figure is one `drawImage` from the atlas at 1:1, no scaling. The transform is identity, `imageSmoothingEnabled` is false for the blit, and the context's state is restored after it. The destination is `dx = round(cx * bs) - 7k` and `dy = round(cy * bs) - 7k`, with `cx` and `cy` the player's CSS position on the canvas. Since `14k` is always even, the cell's center lands on the nearest device pixel.
 - **Poses.** The pose track for each timeline (Poses, below) is built once, beside the timeline, not per frame. Per frame each player costs a binary search and some arithmetic.
 - **DOM.** The canvas factory is injected, so the atlas code runs in tests without a DOM.
+
+### D12. Kit and builds (Joseph 2026-12-13)
+
+Joseph, 2026-12-13, after seeing the stills of three directions: Home Kit and Builds, both in this build.
+
+- **Kit.** The helmet and pants are in the team's trim (`TEAM_TRIM`, one per slot in tokens.ts, like `TEAM_END_ZONE`; no schema change), and the jersey, sleeves and hands are in the fill. Grid letters: `h` helmet and `p` pants, both mapped to the trim slot. The trim rules, from kit-and-builds.md:
+  1. Own family or neutral.
+  2. Dark tier: white facemask on the helmet at 4.5:1 or better.
+  3. Light tier: helmet on the light stripe at 3:1 or better.
+  4. Black's trim is its fill.
+  5. Every trim 1.6:1 or more below `color.line`.
+  6. The clash kit (D5).
+  7. Helmet against jersey 1.2:1 or more in typical vision, black excepted.
+
+  All seven hold in all four visions, except rule 7, which is in typical vision.
+- **Builds.** From `TLMark.position` only, by `POSITION_BUILD` in playerGrids.ts: big for OL and DL, slim for WR, CB and S, mid for every other position and for a mark with no position. The helmet is pixel-identical in every build, so every facing cue is the same. Builds differ below the chin seam. The down grid is shared.
+- **Jobs.**
+  - The helmet's color says whose man is on top in a pile (lower figures cover the legs of the ones above).
+  - The pants make the stride read as legs moving under a still body, and the hands read on the thighs at the set.
+  - The build says the position group: the trenches against the skill players.
 
 ## Poses: the rules (pure, `packages/app/src/ui/poses.ts`)
 
@@ -191,9 +211,9 @@ Speeds are measured on the drawn keys, which run on the screen clock (timeline.t
 
 ## The art (`packages/app/src/ui/playerGrids.ts`)
 
-The grid data is the artist's delivery, now `packages/app/src/ui/playerGrids.ts`. Its format: `'.'` is clear, `'f'` is the team fill, `'o'` is the field ring; 14 rows of 14 characters each; named poses per facing; and `DOWN_GRID`.
+The grid data is the artist's delivery, now `packages/app/src/ui/playerGrids.ts`. Its format: `'.'` is clear, `'o'` is the field ring, `'f'` is the jersey (team fill), `'h'` is the helmet and `'p'` the pants (both the team trim) (Joseph 2026-12-13); 14 rows of 14 characters each; named poses per facing for each build (mid, big, slim); each grid's allowed hand and arm notches (`NOTCHES`); the shared `DOWN_GRID`; and `POSITION_BUILD`.
 
-All 22 grids are accepted, the down grid after one revision (below), and all ship together. When pasting, fix the stale comment above `DOWN_GRID` that still mentions a stripe. The revised grid has none.
+All 22 mid grids are accepted, the down grid after one revision (below). For the kit they are re-lettered by kit-and-builds.md 2a, with no shape change. The 42 big and slim grids are drawn from kit-and-builds.md 2b and wait on art-director ACCEPT (P8B33). All ship together. When pasting, fix the stale comment above `DOWN_GRID` that still mentions a stripe. The revised grid has none (Joseph 2026-12-13).
 
 ### Verdict on the prototype's sprite art
 
@@ -289,6 +309,10 @@ Why this makes the game more fun:
 - The down pose gives every tackle its landing, not only the sacks, strips and losses that get the hit ring. On a 4-yard run the tackle lands too, at no cost in time.
 - The throw pose puts the start of every pass where the eye already is.
 - The 200th play costs nothing. There is no new hold, nothing runs on a timer, and a still player never fidgets.
+- Kits and builds (Joseph 2026-12-13): teams look like teams, so you learn the bay-blue Herons on sight, and the field reads like football as fans see it, big men in the trenches and slim receivers split wide. The matchups you call show up as bodies: a slim corner on a slim receiver, big men meeting at the line. Risks:
+  - A fourth color and three body types on 22 figures could read as busy at 14 px.
+  - On a ratio-1 desktop the 2 to 4 px between builds may not read.
+  - Gate: if the phone playtest calls the line "noise", it comes back to art-director. Mapping `h` and `p` to the fill gives today's colors with no redraw.
 
 The risk is noise: 22 moving figures at 14 px could be busier than 22 discs. These guard against it: three colors, no shadow, steps from distance only, still players standing still, and four facings with hysteresis so nothing flickers. Gate: if Joseph's phone playtest calls the line of scrimmage "noise", it comes back to art-director before any new pose is added.
 
@@ -297,8 +321,12 @@ The risk is noise: 22 moving figures at 14 px could be busier than 22 discs. The
 Checkable with pure functions, the recording 2D context in field-paint.test.ts, and an injected canvas factory.
 
 Art and atlas:
-- **P8B1.** The grid data in `playerGrids.ts` is well formed: every grid has 14 rows of 14 characters from `.`, `f` and `o`; there is no `f` in row 0, row 13, column 0 or column 13; and no `f` is 4-adjacent to a `.`. Every pose exists for N, E and S, plus `DOWN_GRID`.
-- **P8B2.** `spritePixels(grid, ink, k)` returns a `14k` square RGBA buffer that contains exactly three values: transparent, the fill and the ring. Each source pixel becomes a solid `k` by `k` block.
+- **P8B1.** The grid data in `playerGrids.ts` is well formed:
+  - every grid has 14 rows of 14 characters from `.`, `o`, `f`, `h` and `p`;
+  - there is no `f`, `h` or `p` in row 0, row 13, column 0 or column 13, and none of them is 4-adjacent to a `.`;
+  - every `.` with `o` on three sides is in that grid's `NOTCHES`;
+  - every pose exists for N, E and S in each build (mid, big, slim), plus the shared `DOWN_GRID` (Joseph 2026-12-13).
+- **P8B2.** `spritePixels(grid, ink, k)` returns a `14k` square RGBA buffer that contains exactly the ink's values: transparent, the fill, the ring and the trim, or three values when the trim equals the fill (black, the clash kit). `h` and `p` both map to the trim. Each source pixel becomes a solid `k` by `k` block (Joseph 2026-12-13).
 - **P8B3.** The W row of the atlas is the E row mirrored, pixel for pixel. Head left is head right mirrored.
 - **P8B4.** `figureScale(markPx, bs)` gives every row of D4's table, and 1 whenever `14 > (markPx + 2) * bs`.
 - **P8B5.** On a recording context, every figure blit is `drawImage(atlas, sx, sy, 14k, 14k, dx, dy, 14k, 14k)` with whole-number arguments under an identity transform, `imageSmoothingEnabled` false, and `dx = round(cx * bs) - 7k`. The context's transform and smoothing are the same before and after `drawFrame`'s player pass.
@@ -341,50 +369,63 @@ Poses (pure, `poses.ts`):
 - **P8B20.** Reduced motion and Skip draw only the final frame. In it no player is in a run, backpedal, engaged or throw pose. The holder is down exactly when `tl.down` is present.
 
 Colors and side:
-- **P8B21.** `fieldInk` equals `matchupInk` for every pair except those whose two slots are both light tier. In those pairs, the lower-luminance slot's ring is `COLOR.line`. Banner, chip, plate, bug and face-off text colors are byte-identical with and without this change over every pair.
-- **P8B22.** For all 64 (away, home) slot pairs through `matchupSlots` and `fieldInk`, the two teams either have different rings or fills at least 2.0:1 apart. This holds in typical vision and under protanopia, deuteranopia and tritanopia, with the full method in the existing colorblind test file. A failing pair goes to art-director; the threshold is never lowered to pass.
+- **P8B21.** `fieldInk` equals `matchupInk` for every pair except those whose two slots are both light tier. In those pairs, the lower-luminance slot's ring is `COLOR.line` and its trim equals its fill (the clash kit). Every other team's trim is its `TEAM_TRIM` (Joseph 2026-12-13). Banner, chip, plate, bug and face-off text colors are byte-identical with and without this change over every pair.
+- **P8B22.** For all 64 (away, home) slot pairs through `matchupSlots` and `fieldInk`, the two teams either have different rings, or every part color of one (fill, trim) is at least 2.0:1 from every part color of the other. This holds in typical vision and under protanopia, deuteranopia and tritanopia, with the full method in the existing colorblind test file. The same file checks D12's trim rules for all 8 slots:
+  - in all four visions: rule 2 (4.5:1), rule 3 (3:1 on `turfStripe`), rule 5 (1.6:1 below `color.line`) and rule 4 (black's trim equals its fill);
+  - in typical vision: rule 7 (1.2:1).
+
+  A failing pair or slot goes to art-director. The trim moves; a threshold is never lowered to pass (Joseph 2026-12-13).
 - **P8B23.** At `markPx` 14 and 23, with `markLabels` "all" at every phase, no label pill's box intersects any figure's drawn box. Offense labels sit under their footprints and defense labels above, 2 px off.
 - **P8B24.** The pip's center is `(x + figurePx / 2, y)`. At 14 px on a phone it equals today's point.
 - **P8B25.** The carrier ring, focus ring, hit ring, standout plate, chips and banner tests pass unchanged. Tap hit-testing tests pass unchanged.
 
 Performance:
-- **P8B26.** Atlases are baked only on the first frame of a game and on a change of `k`. A recording factory sees no canvas created during the frames of a play after the first. Baking both teams' atlases at `k = 3` takes under 5 ms median on the PERF.md machine.
+- **P8B26.** Atlases are baked only on the first frame of a game and on a change of `k`. A recording factory sees no canvas created during the frames of a play after the first. Baking both teams' atlases for all three builds at `k = 3` takes under 15 ms median on the PERF.md machine, and all six are baked before the first snap of a game (Joseph 2026-12-13).
 - **P8B27.** `drawField` plus `drawFrame`, measured by PERF.md's kick-trail method (OffscreenCanvas 1280x656, KICKOFF_RETURN, PUNT_RETURNED and COMPLETE, every 16 ms from the snap to the whistle, three passes). Median and p95 must be no more than 0.3 ms above the same run with discs. Under Chromium's 4x CPU throttle, p95 must be under 8 ms (half a 60 fps frame) on COMPLETE. The figures are recorded in docs/PERF.md.
 
 Visual gate (art-director, then Joseph):
 - **P8B28.** docs/ASSETS.md has the `mark.player` row (design-amendment.md has the text).
 - **P8B29.** Screenshots for review:
   - Sizes: 390x844 at ratio 3, 844x390, a 412x915 Android at 2.625, 1280x720 at ratio 1, and 1440x900 at ratios 1 and 2.
-  - Scenes: a goal-line run ending in a pile in an end zone, a dropback pass with a deep throw (one shot at the release, one in flight), a sack, a tackle for loss with the hit ring, a kickoff return, silver against lilac, red against black, and an elite player facing E.
+  - Scenes: a goal-line run ending in a pile in an end zone, a dropback pass with a deep throw (one shot at the release, one in flight), a sack, a tackle for loss with the hit ring, a kickoff return, silver against lilac (lilac in its clash kit), red against black, an elite player facing E, and a line of scrimmage with five big against four big and two slim split wide (Joseph 2026-12-13).
   - Each in normal, grayscale and the three simulations.
   - Pass lines:
     - Someone who hasn't seen the grids names the facing of 8 figures in a 390x844 still and the team of 6 figures in a grayscale still.
     - On the deep pass, the ball is the first small thing the eye finds.
     - The pip doesn't hide the E facemask.
     - No label covers a figure.
+    - Kit and builds (Joseph 2026-12-13), the read tests in kit-and-builds.md 2b:
+      - Phone: someone who hasn't seen the grids sorts 9 figures into big, mid and slim, with every big and slim right and at most one mid misplaced. The 8-figure facing test passes in each build. Helmet, jersey and pants are named on each build. The ball stays the first small thing found with orange on the field.
+      - Ratio-1 desktop: big and slim are told apart every time.
 - **P8B30.** No test is weakened or deleted. Tests that asserted a disc or X on the field are rewritten to assert the figure, each citing the P8B criterion it now serves. The PR lists them.
+
+Kit and builds (Joseph 2026-12-13):
+- **P8B31.** `buildOf(position)` returns big for OL and DL, slim for WR, CB and S, and mid for every other position, an unknown string and `undefined`. On every fixture each player's blit comes from his build's atlas, and nothing else (rating, role, phase) changes it.
+- **P8B32.** For every facing and pose, the big and slim grids have exactly the mid grid's `h` pixels and the same `o` pixels in the helmet rows above the chin seam. Every build's E grids keep the jut on c12, rows 3 and 4.
+- **P8B33.** docs/ASSETS.md's `mark.player` row lists the kit and the builds, and art-director has marked the 42 big and slim grids ACCEPT before they merge.
 
 ## Chunks
 
-One chunk. All 22 grids are accepted, so nothing waits on art. It covers:
+One chunk (Joseph 2026-12-13). The 22 mid grids are accepted and are re-lettered for the kit. The 42 big and slim grids wait on the artist and on art-director ACCEPT (P8B33), so engineer can build against the mid set and the build lookup first. It covers:
 - the atlas, the blit, the scale, the poses module, `fieldInk`;
 - `TLMark.engaged`, `Timeline.throw` and `Timeline.down`;
 - labels, pip, order and no shadow;
-- every grid in playerGrids.ts, the down grid included.
+- every grid in playerGrids.ts for the three builds, in kit letters, the shared down grid included, with `NOTCHES` and `POSITION_BUILD`;
+- `TEAM_TRIM`, `TeamInk.trim` and the clash kit in `fieldInk`.
 
-Done when P8B1 to P8B30 pass, P8B29 last.
+Done when P8B1 to P8B33 pass, P8B29 last.
 
 ## Files likely touched
 
 - New:
-  - `packages/app/src/ui/playerGrids.ts` (art data);
+  - `packages/app/src/ui/playerGrids.ts` (art data: the mid, big and slim grids in kit letters, `NOTCHES`, the shared `DOWN_GRID`, `POSITION_BUILD`; Joseph 2026-12-13);
   - `packages/app/src/ui/poses.ts` (pure);
   - `packages/app/src/ui/sprites.ts` (`spritePixels`, `figureScale`, the atlas cache with an injected canvas factory, the blit);
   - tests beside them.
 - Changed:
   - `field.ts` (the player pass, the label branch, the pip point, no mark shadow);
   - `timeline.ts` (three display fields);
-  - `tokens.ts` (`fieldInk`);
+  - `tokens.ts` (`fieldInk`, `TEAM_TRIM`, `TeamInk.trim`; Joseph 2026-12-13);
   - `animator.ts` and `app.ts` (`pixelRatio` in `FrameOpts`, ink from `fieldInk`);
   - `data/ui/motion.json` and its zod schema;
   - docs/ASSETS.md and docs/PERF.md.
@@ -395,7 +436,9 @@ Done when P8B1 to P8B30 pass, P8B29 last.
 
 - Eight facings. They are kept as a data path, not as art.
 - A carrying pose, and kick, dive, juke, stiff-arm or celebration poses.
-- A second team color (trim) in the figure: that needs a per-team token, which is a schema change and a DESIGN.md amendment. The end zone color equals the fill for cobalt and purple, so it can't serve.
+- A trim in team data (`team.<id>.trim` in a data file). The trim is a per-slot token in tokens.ts (`TEAM_TRIM`), like `TEAM_END_ZONE`, so it needs no schema change. (Corrected 2026-12-13: this list had called a trim a schema change; it is one only if trims move into team data. Joseph chose the kit on 2026-12-13.) The end zone color still can't serve as the trim: it equals the fill for cobalt and purple.
+- Builds from player size: the game has no height or weight, so build comes from position only (Joseph 2026-12-13).
+- A helmet that differs by build: it would move the facing cues that passed at 14 px.
 - Jersey numbers or letters in the figure: at 14 px they would be gibberish. Numbers stay in the label.
 - Any shadow under the figures.
 - Bigger figures on DPR 1 desktops through a fractional scale.
@@ -408,6 +451,7 @@ Done when P8B1 to P8B30 pass, P8B29 last.
 2. A disc and X setting for accessibility: not in this build. He'll revisit after a phone playtest.
 3. Celebration poses (arms up on a touchdown): later, not in this build.
 4. Player names: they stay on the end screen and in the halftime and final top-player lists. Only the Last play card and the standout plate drop them (design-amendment.md item 28). This is outside this build's scope unless the lead folds it in.
+5. Home Kit plus Builds, both in this build (Joseph 2026-12-13), after he saw docs/specs/m2-8bit-players-art/compare_dpr3.png. He has not seen the tuned trims (kit-and-builds.md part 1), Big E runA or Slim N set.
 
 ## Open (for the review gate, not Joseph)
 
