@@ -1021,32 +1021,32 @@ export function ballHeldDropPx(markPx: number, bs: number): number {
 
 /**
  * How much of the held drop the ball has at t, 0 to 1, from `tl.held` (display only; lead
- * 2026-12-14). In a hold it is 1, fading in over BALL_HELD_FADE_MS from the hold's start unless the
- * ball came straight from another holder (a hand-off keeps the full drop). After a hold it fades
- * out: over `throwHoldMs` after the passer's release, at once into a hand-off, else over
- * BALL_HELD_FADE_MS. The holder at the whistle keeps it to the end. Before the snap, and once the
- * holder is down (`tl.down`), it is 0: the ball sits on the spot.
+ * 2026-12-14). A hold fades in at 1 / BALL_HELD_FADE_MS per ms from the share the ball had when it
+ * arrived (0 from the snap, a catch or a loose ball; the giver's share on a hand-off, so a hand-off
+ * at full drop keeps it). After a hold the share fades from what it had reached to zero: over
+ * `throwHoldMs` after the passer's release, at once into a hand-off, else over BALL_HELD_FADE_MS. So
+ * it never jumps, however short a hold. The holder at the whistle keeps it to the end. Before the
+ * snap, and once the holder is down (`tl.down`), it is 0: the ball sits on the spot.
  */
 export function ballHeldShare(tl: Pick<Timeline, "held" | "snapAt" | "liveEnd" | "holder" | "throw" | "down">, t: number, throwHoldMs: number): number {
   const held = tl.held;
   if (held === undefined || t < tl.snapAt || (tl.down !== undefined && t >= tl.down.t)) return 0;
   const eps = 1e-6;
-  const endOf = (h: (typeof held)[number]): number => (h.player === tl.holder && h.to >= tl.liveEnd - eps ? Infinity : h.to);
-  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-  let share = 0;
+  // The share left after the previous hold, as a function of time (none before the first).
+  let after: (u: number) => number = () => 0;
   for (const h of held) {
-    if (t < h.from - eps) continue;
-    const end = endOf(h);
-    const handedIn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.to - h.from) < eps);
-    if (t <= end + eps) share = Math.max(share, handedIn ? 1 : clamp((t - h.from) / BALL_HELD_FADE_MS));
-    else {
-      const handedOn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.from - h.to) < eps);
-      const thrown = tl.throw !== undefined && tl.throw.player === h.player && Math.abs(tl.throw.t - h.to) < 1;
-      const span = handedOn ? 0 : thrown ? throwHoldMs : BALL_HELD_FADE_MS;
-      if (span > 0) share = Math.max(share, clamp(1 - (t - end) / span));
-    }
+    if (t < h.from - eps) break;
+    const s0 = after(h.from);
+    const inside = (u: number): number => Math.min(1, s0 + Math.max(0, u - h.from) / BALL_HELD_FADE_MS);
+    const end = h.player === tl.holder && h.to >= tl.liveEnd - eps ? Infinity : h.to;
+    if (t <= end + eps) return inside(t);
+    const e = inside(end);
+    const handedOn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.from - end) < eps);
+    const thrown = tl.throw !== undefined && tl.throw.player === h.player && Math.abs(tl.throw.t - end) < 1;
+    const span = handedOn ? 0 : thrown ? throwHoldMs : BALL_HELD_FADE_MS;
+    after = (u) => (u <= end + eps ? e : span <= 0 ? 0 : e * Math.max(0, 1 - (u - end) / span));
   }
-  return share;
+  return after(t);
 }
 
 /** The figure's drawn size in CSS px for a view and pixel ratio (D4): `14k / bs`. */

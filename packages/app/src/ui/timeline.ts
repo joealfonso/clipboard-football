@@ -5063,7 +5063,16 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   const thrown = passerMark === undefined || flight === undefined || throwTo === undefined ? undefined : { player: passerMark.playerId, t: flight.start, to: throwTo };
   // Timeline.held (the held ball, lead 2026-12-14): the same holds the ball rides, for drawn marks only.
   const drawnIds = new Set(marks.map((m) => m.playerId));
-  const held = [...holdsOf].filter(([id]) => drawnIds.has(id)).flatMap(([player, l]) => l.map(([from, to]) => ({ player, from, to }))).sort((a, b) => a.from - b.from || a.to - b.to);
+  // The ball's last engine segment: when it is a hold by the holder at the whistle, the ball never
+  // leaves him after it (a sack: his hold ends at the sack time, the whistle comes later), so his hold
+  // runs to the whistle. A strip-sack's ball pops after it, so it is not the last segment. Display only.
+  let tail: BallSeg | undefined;
+  for (const sg of plan.ball) if (tail === undefined || (sg.kind === "jump" ? sg.t : sg.t1) >= (tail.kind === "jump" ? tail.t : tail.t1)) tail = sg;
+  const tailHold = tail?.kind === "hold" && tail.id === plan.holder ? Math.min(liveEnd, Math.max(T(tail.t0) + 1, T(tail.t1))) : undefined;
+  const held = [...holdsOf]
+    .filter(([id]) => drawnIds.has(id))
+    .flatMap(([player, l]) => l.map(([from, to]) => ({ player, from, to: tailHold !== undefined && player === plan.holder && Math.abs(to - tailHold) < 1e-6 ? Math.max(to, liveEnd) : to })))
+    .sort((a, b) => a.from - b.from || a.to - b.to);
   const base: Timeline = {
     los,
     firstDown: before.phase === "scrimmage" && !before.goalToGo ? Math.min(100, before.spot + before.distance) : null,
