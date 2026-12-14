@@ -195,9 +195,10 @@ Idle sway (natural motion) moves some still players, at up to about 1.4 yd/s ste
 
 ## Timeline additions (display only, timeline.ts)
 
-None of these moves a key, changes `liveEnd` or `total`, or adds a scrub tick. With all four stripped, every fixture's timeline is equal before and after (P8B18) (lead 2026-12-13).
+None of these moves a key, changes `liveEnd` or `total`, or adds a scrub tick. With all five stripped, every fixture's timeline is equal before and after (P8B18) (lead 2026-12-13; five, lead 2026-12-14).
 
 - **`TLMark.poseKeys?`** (the same type as `keys`; lead 2026-12-13). The mark's sway-free path: the same drawing with the idle sway's weight at zero, built in the same timeline pass. Present only where it differs from `keys`. Display only: the poses read it for `speed`, `heading` and `dist`, and nothing draws it.
+- **`Timeline.held?`**, a list of `{ holder: string; from: number; to: number }` (lead 2026-12-14). Who holds the ball and from when to when, in timeline ms, taken from the ball's existing hold intervals, for drawn marks only. Display only: it moves no key, and the held-ball drop (D9, Ball) reads it.
 - **`TLMark.engaged?: { from: number; to: number; partner: string | null }`.** Copied from the hand fight's `engaged` map, the same value `nat.engaged` holds. Today `nat` is test-only ("Never shown"), so the display reads this field and never `nat`. Kick-return blocks get it too, since they are in the same map.
 - **`Timeline.throw?: { player: string; t: number; to: Pt }`.** On a play with a pass: the mark with the `passer` role, `t` the ball path's start (the release), and `to` the ball path's last point. Absent on runs, sacks, kicks, kneels and spikes, and when no passer mark is drawn.
 - **`Timeline.down?: { player: string; t: number; head: -1 | 1 }`.** Present only when all of these hold:
@@ -389,7 +390,7 @@ Poses (pure, `poses.ts`):
   - `head` follows the rule in Timeline additions, with one case for each branch.
   - After `liveEnd`, the tackler or sacker faces the holder.
   - (art-director 2026-12-13) The down grid is only ever drawn with the ball on it. On every fixture with `tl.down`, the ball's drawn position from `tl.down.t` to `total` lies inside the holder's footprint. If it doesn't, `tl.down` is not set and he stands. Without the ball the figure reads as a capsule, not a man.
-- **P8B18.** With `engaged`, `throw`, `down` and `poseKeys` stripped (lead 2026-12-13), every fixture's timeline is equal before and after this change: marks' keys, ball, labels, flags, hits, `liveEnd` and `total`.
+- **P8B18.** With `engaged`, `throw`, `down`, `poseKeys` and `held` stripped (lead 2026-12-13; `held`, lead 2026-12-14), every fixture's timeline is equal before and after this change: marks' keys, ball, labels, flags, hits, `liveEnd` and `total`.
 - **P8B19.** For every fixture and 200 random times, `poseAt` gives the same result whether the times are visited in order, reversed or shuffled.
 - **P8B20.** Reduced motion and Skip draw only the final frame. In it no player is in a run, backpedal, engaged or throw pose. The holder is down exactly when `tl.down` is present.
 
@@ -408,7 +409,7 @@ Colors and side:
   Offense labels sit under their footprints and defense labels above, 2 px off.
 - **P8B24.** The pip's center is `(x - figurePx / 2, y)` on every frame where the figure blitted for that player faces E or is down head right, and `(x + figurePx / 2, y)` on every other frame. At 14 px on a phone, facing N, S or W, it equals today's point. For every build, pose and facing at 14 px, the pip's footprint square (`pipPx` on a side, at its center) covers no E or W jut pixel (P8B32's jut column and rows, mirrored for W) and no `h` pixel of the down grid's helmet (Joseph 2026-12-13). Here `figurePx` is the figure's drawn width, `16k / bs` for big (Joseph 2026-12-13).
 - **P8B25.** The carrier ring, focus ring, hit ring, standout plate, chips and banner tests pass unchanged. Tap hit-testing tests pass unchanged. A test pins the big figure's corner outline under the carrier and focus ring stroke at 1.22 CSS px or less (D9) (lead 2026-12-13).
-- **P8B34.** At figurePx 14 and 16, on every fixture frame after the snap where an upright figure holds the ball, the ball's outlined box lies wholly below that figure's last helmet row (P8B32's helmet window). Before the snap and on down frames the ball's center is the spot. In the first `throwHoldMs` after a release the ball's offset from its path shrinks every frame, monotonically, to zero (lead 2026-12-14).
+- **P8B34.** At figurePx 14 and 16, on every fixture frame after the snap where an upright figure holds the ball, the ball's outlined box lies wholly below that figure's last helmet row (P8B32's helmet window). Before the snap and on down frames the ball's center is the spot. In the first `throwHoldMs` after a release the ball's offset from its path shrinks every frame, monotonically, to zero (lead 2026-12-14). The box check is waived during the first `ballHeldFadeMs` (100 ms) of a hold that begins with an arrival (snap receipt, catch, recovery), since the drop is still fading in (lead 2026-12-14).
 
 Performance:
 - **P8B26.** Atlases are baked only on the first frame of a game and on a change of `k`. A recording factory sees no canvas created during the frames of a play after the first. Baking both teams' atlases for all three builds at `k = 3` takes under 15 ms median on the PERF.md machine, and all six are baked before the first snap of a game (Joseph 2026-12-13).
