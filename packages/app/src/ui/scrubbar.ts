@@ -1,5 +1,5 @@
 // The scrub bar's elements (docs/specs/m2-play-scrubber.md, DESIGN.md Layout, the scrub bar): the
-// play or pause button, the track with its ticks, fill and playhead, and the readout. Kept across
+// play or pause button, the track with its ticks, fill and playhead, the readout and the Paths toggle. Kept across
 // renders. A rebuild still takes it out of the page for a moment, and the browser drops focus and a
 // drag's pointer capture then: the App puts focus back, retakes the capture while the button is
 // down, and ends a drag on any release. It shows what it is told and decides nothing; the App wires
@@ -52,6 +52,15 @@ export const PHONE_GLYPH = {
 /** The phone form's button names (Layout, Replay mode). */
 export const PHONE_SCRUB_LABEL = { prevMarker: "Previous marker", stepBack: "Step back", replay: "Replay", pause: "Pause", stepForward: "Step forward", nextMarker: "Next marker" } as const;
 
+/**
+ * The Paths toggle (docs/specs/m2-hide-paths-replay-toggle.md, Look): a text button with
+ * `aria-pressed`, its name its visible word. The face carries the look, so on a phone the same 32 px
+ * visual sits in a 44 px tall target. Desktop adds the P shortcut.
+ */
+export function pathsToggle(phone: boolean): HTMLElement {
+  return h("button", { class: "scrub-paths", type: "button", "aria-pressed": "false", "aria-keyshortcuts": phone ? undefined : "P" }, h("span", { class: "scrub-paths-face" }, "Paths"));
+}
+
 /** The phone form's five buttons, left to right. */
 export interface PhoneScrubButtons {
   readonly prevMarker: HTMLElement;
@@ -76,6 +85,8 @@ export class ScrubBar {
   private glyph: "play" | "pause" | null = null;
   /** The phone form (replay mode): the readout over the track, the five buttons under it; null on desktop. */
   readonly buttons: PhoneScrubButtons | null;
+  /** The Paths toggle: the desktop bar's last child; in the phone form the App puts it in replay mode's strip line, before Done. */
+  readonly paths: HTMLElement;
 
   constructor(phone = false) {
     this.button = h("button", { class: "scrub-button", type: "button", "aria-label": phone ? PHONE_SCRUB_LABEL.replay : SCRUB_LABEL.replay });
@@ -85,9 +96,10 @@ export class ScrubBar {
     this.rail = h("span", { class: "scrub-rail", "aria-hidden": "true" }, this.fill, this.ticks, this.head);
     this.track = h("div", { class: "scrub-track", role: "slider", tabindex: "0", "aria-label": SCRUB_LABEL.track, "aria-valuemin": "0" }, this.rail);
     this.readout = h("span", { class: "scrub-readout", "aria-hidden": "true" });
+    this.paths = pathsToggle(phone);
     if (!phone) {
       this.buttons = null;
-      this.el = h("div", { class: "scrub" }, this.button, this.track, this.readout);
+      this.el = h("div", { class: "scrub" }, this.button, this.track, this.readout, this.paths);
       return;
     }
     const btn = (glyph: keyof typeof PHONE_GLYPH, label: string): HTMLElement => {
@@ -158,6 +170,11 @@ export class ScrubBar {
     this.button.setAttribute("aria-label", phone ? (v.replaying ? PHONE_SCRUB_LABEL.pause : PHONE_SCRUB_LABEL.replay) : v.replaying ? SCRUB_LABEL.pause : SCRUB_LABEL.replay);
     this.button.classList.toggle("off", v.reduced);
     this.button.setAttribute("aria-disabled", v.reduced ? "true" : "false");
+  }
+
+  /** The Paths toggle's state (aria-pressed; the look follows it). */
+  setPaths(on: boolean): void {
+    this.paths.setAttribute("aria-pressed", on ? "true" : "false");
   }
 
   /** The track's drawn length, px (the rail inside the touch area). */

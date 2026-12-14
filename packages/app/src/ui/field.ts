@@ -95,6 +95,12 @@ export interface FrameOpts {
    * wall-clock fades (dur.base) scale by it.
    */
   readonly live?: { readonly speed: number };
+  /**
+   * True only for a replay frame with the Paths toggle on (docs/specs/m2-hide-paths-replay-toggle.md):
+   * each mark's drawn path from the snap. Absent or false: none (the preview art, kick trails, the
+   * ball's flight and the carrier trail draw either way).
+   */
+  readonly paths?: boolean;
   /** The play's moment (banner or chips) after the whistle; absent: none drawn. */
   readonly moment?: MomentFrame;
 }
@@ -783,7 +789,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   // Wall-clock fades (dur.base) in timeline ms at the current speed.
   const fadeMs = DUR.base * (o.live?.speed ?? 1);
   // The preview art's zones and depth bands sit under everything else, faint; after the snap the
-  // whole preview fades out over dur.base while the drawn paths take over.
+  // whole preview fades out over dur.base (the drawn paths take over only in a replay with Paths on).
   const fade = tl.preview === null ? 0 : previewFade(tl, t, fadeMs);
   if (fade > 0 && tl.preview !== null) {
     // Bands and zones: color.zoneFill (darker than the grass) times the preview strength.
@@ -810,8 +816,9 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   // field.downTag: on the line of scrimmage in the set phase, fading out over dur.base at the snap.
   const tagAlpha = downTagAlpha(tl, t, fadeMs);
   if (o.downTag !== undefined && o.downTag !== "" && tagAlpha > 0) drawDownTag(g, v, tl.los, o.downTag, o.textScale, tagAlpha);
-  // Paths (pure: marks.pathPrimitives), each drawn on behind its mark and stopping at its edge.
-  const prims = pathPrimitives(tl, t, (r + 1) / v.s, fadeMs);
+  // Paths (pure: marks.pathPrimitives), each drawn on behind its mark and stopping at its edge, only
+  // in a replay with Paths on (o.paths).
+  const prims = pathPrimitives(tl, t, (r + 1) / v.s, fadeMs, o.paths === true);
   // Kick trails (Q4): a kickoff can have about 2,000 pieces in a frame, so they are stroked as one
   // path per side and alpha step (the alpha rounded to TRAIL_ALPHA_STEPS), under every other path.
   const buckets = new Map<string, { side: "O" | "X"; alpha: number; pieces: (typeof prims)[number][] }>();

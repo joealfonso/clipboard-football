@@ -1,0 +1,75 @@
+{
+  "version": 0,
+  "spikeOnly": true,
+  "note": "Live play spike (docs/specs/spike-live-play-sim.md), milestone 1: the inside run's clock, bodies, ratings-to-physics tables and scripted assignments. Every value is a designed starting value, untuned (milestone 3 tunes them to fitted targets on 2016 to 2023 inside runs). Speeds are yards per second, times are ms. topSpeed, accel and start by position are copies of data/ui/motion.json's speed, accelMs and startMs (designed, unverified), kept here so display tuning cannot move calibration; reaction by position is motion.json's reactionMs spread to every position. Tables are [rating or value, result] points, linear between and flat past the ends, centered so a 65 rating (the median of every position's distribution) gives the position's value. turnPerTick is the cosine and sine of 30 degrees, the largest heading change in one 50 ms tick at speed (the sim uses no trig). Milestone 1 has no block, shed, cut or tackle contests: the nearest defender within tackle.radiusYards who asks to tackle wraps the carrier and he is down. maxTicks is 280 (14 s), amended 2026-12-12 from 160 (spec, Locked decision 3); a capped play is a safeguard, never a designed ending.",
+  "labels": {
+    "clock": "designed",
+    "field": "designed",
+    "body": "designed",
+    "ratings": "designed",
+    "handoff": "designed",
+    "carrier": "designed",
+    "offense": "designed",
+    "defense": "designed",
+    "box": "designed",
+    "tackle": "designed"
+  },
+  "clock": { "tickMs": 50, "maxTicks": 280 },
+  "field": { "widthYards": 53.3, "endZoneYards": 10 },
+  "formations": ["shotgun", "underCenter", "pistol", "heavy"],
+  "body": {
+    "radiusYards": 0.4,
+    "separationShare": 1.0,
+    "turnFreeSpeed": 2.0,
+    "turnPerTick": { "cos": 0.8660254037844387, "sin": 0.5 },
+    "turnSpeedShare": [[-1, 0.2], [0, 0.5], [0.8660254037844387, 0.9], [1, 1]]
+  },
+  "ratings": {
+    "topSpeed": {
+      "byPosition": { "QB": 8.5, "RB": 10, "WR": 10.5, "TE": 9.5, "OL": 5, "DL": 5, "LB": 9.5, "CB": 10.5, "S": 10 },
+      "bySpeed": [[0, 0.88], [65, 1.0], [99, 1.1]]
+    },
+    "accel": {
+      "msByPosition": { "QB": 450, "RB": 650, "WR": 650, "TE": 600, "OL": 300, "DL": 300, "LB": 600, "CB": 650, "S": 650 },
+      "byAgility": [[0, 1.2], [65, 1.0], [99, 0.85]]
+    },
+    "decelMs": 350,
+    "start": {
+      "msByPosition": { "QB": 0, "RB": 60, "WR": 30, "TE": 20, "OL": 0, "DL": 60, "LB": 140, "CB": 120, "S": 150 },
+      "noiseMs": 30
+    },
+    "reaction": {
+      "msByPosition": { "QB": 150, "RB": 150, "WR": 150, "TE": 150, "OL": 150, "DL": 250, "LB": 150, "CB": 200, "S": 200 },
+      "byAwareness": [[0, 150], [65, 0], [99, -100]],
+      "noiseMs": 60
+    },
+    "noiseDraws": 4
+  },
+  "handoff": {
+    "byFormation": {
+      "shotgun": { "tick": 14, "qb": { "x": 0.1, "y": -5 }, "rb": { "x": 0.9, "y": -4.3 }, "laneX": -1.0 },
+      "underCenter": { "tick": 12, "qb": { "x": 0.3, "y": -3.2 }, "rb": { "x": 1.2, "y": -3.2 }, "laneX": 1.1 },
+      "pistol": { "tick": 14, "qb": { "x": 0.2, "y": -4.3 }, "rb": { "x": 1.0, "y": -4.8 }, "laneX": 1.1 },
+      "heavy": { "tick": 12, "qb": { "x": 0.3, "y": -3.2 }, "rb": { "x": 1.2, "y": -3.2 }, "laneX": 1.1 }
+    },
+    "reachYards": 1.3,
+    "keepAfterTicks": 10,
+    "arriveYards": 1.5,
+    "qbFake": { "x": -3, "y": -1 },
+    "qbFakeEffort": 0.5,
+    "qbFakeStopYards": 0.25
+  },
+  "carrier": {
+    "aimYards": 5,
+    "avoidYards": 4,
+    "avoidWeight": 2.5,
+    "sidelineYards": 4,
+    "sidelineWeight": 1.5,
+    "minForward": 0.5,
+    "avoidBehindYards": 1
+  },
+  "offense": { "stalkStopYards": 1.5, "stalkEffort": 0.3, "leadBlockYards": 1 },
+  "defense": { "leadSeconds": 0.25, "lbStepEffort": 0.3, "dbBackpedalEffort": 0.3, "dlGapYards": -0.5, "deepInsetYards": 1 },
+  "box": { "halfWidthYards": 8, "depthYards": 7 },
+  "tackle": { "radiusYards": 1.0 }
+}

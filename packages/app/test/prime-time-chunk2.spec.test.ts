@@ -616,7 +616,8 @@ describe("Field, midfield wordmark: the home name in caps at the 50, color.midfi
 
 describe("Marks, paths: solid, told apart by weight and end cap; the ball path the only dotted line", () => {
   const tl = tlOf(COMPLETE);
-  const end = frame(tl, tl.total);
+  // Paths as a replay with Paths on draws them (docs/specs/m2-hide-paths-replay-toggle.md, AC 7).
+  const end = frame(tl, tl.total, { paths: true });
   const v = end.v;
 
   it("offense routes: team fill 3 px over the ring color 5.5 px, round caps and joins", () => {
@@ -697,7 +698,7 @@ describe("Marks, paths: solid, told apart by weight and end cap; the ball path t
     for (const [name, ev] of Object.entries(ALL_FIXTURES)) {
       const t = tlOf(ev, "offense");
       for (const at_ of [t.setAt, (t.snapAt + t.liveEnd) / 2, t.total]) {
-        const f = frame(t, at_);
+        const f = frame(t, at_, { paths: true });
         const fld = recorder();
         drawField(fld.g, f.v, { ...baseScene, los: t.los, firstDown: t.firstDown, homeName: "Outriders", endZones: { bottom: "#B85A1E", top: "#3263D2" } }, 1);
         for (const o of [...f.ops, ...fld.ops].filter((x) => x.dash.length > 0 && (x.op === "stroke" || x.op === "strokeRect"))) {
@@ -777,7 +778,7 @@ describe("Marks, draw-on: faint preview at 40% before the snap, fading over dur.
     let checked = 0;
     for (const f of [0.25, 0.5, 0.75]) {
       const t = tl.snapAt + DUR.base + 1 + f * (span - DUR.base - 1);
-      const r = frame(tl, t);
+      const r = frame(tl, t, { paths: true });
       // Every mark's track from the snap to now, in canvas px.
       const tracks = tl.marks.map((m) => {
         const pts: Pt[] = [];
@@ -805,7 +806,7 @@ describe("Marks, draw-on: faint preview at 40% before the snap, fading over dur.
 
   it("during the live play a path is shorter than it is at the whistle (it is drawing on, not shown in full)", () => {
     const pathLen = (t: number): number =>
-      frame(tl, t)
+      frame(tl, t, { paths: true })
         .ops.filter((o) => isPathStroke(o) && o.alpha === 1 && (o.lineWidth === 3 || o.lineWidth === 2))
         .flatMap(segs)
         .reduce((a, [p, q]) => a + len(p, q), 0);
@@ -818,12 +819,12 @@ describe("Marks, draw-on: faint preview at 40% before the snap, fading over dur.
   it("after the whistle every path is drawn in full and stays until the next snap (the frame at the whistle and at the end of the hold match)", () => {
     const geo = (t: number): string =>
       JSON.stringify(
-        frame(tl, t)
+        frame(tl, t, { paths: true })
           .ops.filter(isPathStroke)
           .map((o) => [String(o.strokeStyle), o.lineWidth, o.subs.map((s) => s.pts.map((p) => [Math.round(p.x), Math.round(p.y)]))]),
       );
     expect(geo(tl.total)).toBe(geo(tl.liveEnd + 1));
-    expect(frame(tl, tl.total).ops.filter(isPathStroke).length).toBeGreaterThan(0);
+    expect(frame(tl, tl.total, { paths: true }).ops.filter(isPathStroke).length).toBeGreaterThan(0);
   });
 });
 
@@ -941,7 +942,9 @@ describe("fx.carrierTrail: a tapered streak behind the ball over the last 0.5 s,
 
 // ================================================================ The animator: reduced motion, Skip and live play
 
-describe("Animator: live play draws the trail; reduced motion and Skip show the final frame with full paths and no trail", () => {
+// docs/specs/m2-hide-paths-replay-toggle.md (AC 8, DESIGN.md Motion): reduced motion and Skip show the
+// final frame with no drawn paths, whatever the Paths toggle says; this block used to expect full paths.
+describe("Animator: live play draws the trail; reduced motion and Skip show the final frame with no drawn paths and no trail", () => {
   const g = globalThis as unknown as Record<string, unknown>;
   const saved = { window: g["window"], document: g["document"], raf: g["requestAnimationFrame"], caf: g["cancelAnimationFrame"] };
   let rafQ: ((now: number) => void)[] = [];
@@ -963,7 +966,8 @@ describe("Animator: live play draws the trail; reduced motion and Skip show the 
   const make = (): { anim: Animator; rec: () => ReturnType<typeof recorder> } => {
     let r = recorder();
     const canvas = { width: 0, height: 0, style: {}, getContext: () => r.g } as unknown as HTMLCanvasElement;
-    const anim = new Animator(canvas, () => layout, () => templates, () => optsFor(tl));
+    // The Paths toggle on: a play still draws no path (AC 8).
+    const anim = new Animator(canvas, () => layout, () => templates, () => optsFor(tl, { paths: true }));
     return {
       anim,
       rec: () => {
@@ -978,17 +982,17 @@ describe("Animator: live play draws the trail; reduced motion and Skip show the 
   it.each([
     ["reduced motion", { speed: "1x" as const, reducedMotion: true }],
     ["Skip", { speed: "skip" as const, reducedMotion: false }],
-  ])("%s: one frame, the final one, with every path drawn in full and no trail", (_n, o) => {
+  ])("%s: one frame, the final one, with no drawn path and no trail", (_n, o) => {
     rafQ = [];
     const { anim, rec } = make();
     rec();
     void anim.play(tl, scene, { ...o, onClock: () => undefined });
     const r = rec();
     expect(linFill(r)).toBe(false);
-    // The same paths as the whistle frame drawn directly.
+    // The same path strokes as the whistle frame drawn directly with no paths, and fewer than with them.
     const want = frame(tl, tl.total).ops.filter(isPathStroke).length;
     expect(r.ops.filter(isPathStroke).length).toBe(want);
-    expect(want).toBeGreaterThan(0);
+    expect(frame(tl, tl.total, { paths: true }).ops.filter(isPathStroke).length).toBeGreaterThan(want);
     anim.stop();
   });
 

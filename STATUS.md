@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-14. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -8,7 +8,9 @@ Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECIS
 
 The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026-12-13 `m2/playable` was merged into `m1/full-game` again, bringing PRs 6, 9, 10, 12, 13, 14, 15, 16 and 17.
 
-`m2/playable` carried an older STATUS.md (2026-12-09) from phone layout chunk 5. That merge kept this file and moved the older one's phone items into Next and Open questions below. `m2/playable` still has the older copy until `m1/full-game` is merged back into it.
+`m2/playable` carried an older STATUS.md (2026-12-09) from phone layout chunk 5. That merge kept this file and moved the older one's phone items into Next and Open questions below.
+
+On 2026-12-14 `m1/full-game` (through PR 36; PR 37 was not in it) was merged into `m2/playable` on branch `ace/merge-m1-into-m2-playable`, bringing PRs 23, 31, 32, 33 and 36. Conflicts in this file, docs/DECISIONS.md and packages/app/src/ui/app.ts were resolved by keeping both sides.
 
 ## Done
 
@@ -16,7 +18,8 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
 - M2 play scrubber: merged into `m2/playable` (PR 4).
 - M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
-- Merged into `m1/full-game`: [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable` as of 2026-12-11), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PRs 8, 11 and 22 (this file), [PR 21](https://github.com/joealfonso/clipboard-football/pull/21) (player figures exploration).
+- Merged into `m1/full-game`: [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable` as of 2026-12-11), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PRs 8, 11 and 22 (this file), [PR 21](https://github.com/joealfonso/clipboard-football/pull/21) (player figures exploration), [PR 23](https://github.com/joealfonso/clipboard-football/pull/23) (live play sim spike, milestones 1 and 2; merged 2026-12-13 after all 20 CI checks passed).
+- Merged into `m1/full-game` on 2026-12-14: [PR 36](https://github.com/joealfonso/clipboard-football/pull/36), hide the drawn paths with a Paths toggle in replay (spec docs/specs/m2-hide-paths-replay-toggle.md), after all 20 CI checks passed. Joseph asked to remove "the trail the players leave when moving" and chose the drawn paths, "but have an option for it to be turn on when replaying on the slider". The toggle is "Paths" (key P) at the end of the desktop scrub bar and before Done in phone replay mode, off by default, remembered in this browser. The carrier streak, kick trails, pre-snap preview art, ball flight and main menu loop are unchanged. Built, reviewed clean, tests written from the spec (78 new) and checked in the browser at 1440x900, 375 and 320 wide. DESIGN.md has the spec's delta.
 - Merged into `m2/playable` on 2026-12-12 and 13, each after its CI passed:
   - [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix, with Joseph's approved re-records (TM-C12, TM-C19 and SR10).
   - [PR 12](https://github.com/joealfonso/clipboard-football/pull/12): plain-http load fix.
@@ -28,21 +31,21 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
   - [PR 16](https://github.com/joealfonso/clipboard-football/pull/16) (2026-12-13): the result tag and replay row spec, docs/specs/m2-result-label-and-replay.md. Its build had already landed with PR 14, so only the spec was left.
   - [PR 13](https://github.com/joealfonso/clipboard-football/pull/13): phone fit and scale (chunk 8, screens under the size floors play scaled). Retargeted from `m2/fix-http-digest` to `m2/playable` after PR 12 merged.
   - [PR 29](https://github.com/joealfonso/clipboard-football/pull/29) (2026-12-13): clipboard main menu. An upright brown clipboard with a spring clip that snaps shut on first show, paper on the board with an under-sheet, and one column (wordmark, tagline, the looping marker play, the five rows); turned with the clip on the left on sideways phones and desktop windows under 760 px tall. The sheet's layout depends only on window, text size and fonts. Also fixed the scrollbar on hovering an inactive row: `.status` reserved 1.4em but inherited line-height 1.45. Spec docs/specs/m2-clipboard-menu.md; direction in DESIGN.md "Main menu (menu mode)".
+  - [PR 28](https://github.com/joealfonso/clipboard-football/pull/28) (merged 2026-12-14): motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12), into `m2/playable`. Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
+    - pile-up plays 142 to 15;
+    - stacked pairs of 2 s or more 503 to 33;
+    - carriers dead straight for 25 yd 111 to 71;
+    - jumps 130 to 64;
+    - speed over 2x top 1063 to 220;
+    - kneel and spike lineman flags 1180 to 0;
+    - interceptor freezes 7 to 0.
+    References re-recorded with Joseph's approval (ruling 9). Seventeen PF checks the build can't meet are on the tracked lists with their reasons (ruling 11). On 2026-12-12 `m2/playable` was merged into the branch (Joseph's approval); its keys now sit in motion.json version 9, and the references were re-captured on the merged code (ruling 9).
 - How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
 - CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
 
 ## In progress
 
-- [PR 28](https://github.com/joealfonso/clipboard-football/pull/28): motion playtest fixes (branch `ace/game-playtest-behavior-d31e50`, 2026-12-11 to 2026-12-12), into `m2/playable`. Joseph asked for a playtest of odd player behavior. The audit is scripts/game/motion-audit.ts and the spec docs/specs/m2-motion-playtest-fixes.md. Eleven rulings are in docs/DECISIONS.md, "Motion playtest fixes". Over 30 games (5,370 plays), before to after:
-  - pile-up plays 142 to 15;
-  - stacked pairs of 2 s or more 503 to 33;
-  - carriers dead straight for 25 yd 111 to 71;
-  - jumps 130 to 64;
-  - speed over 2x top 1063 to 220;
-  - kneel and spike lineman flags 1180 to 0;
-  - interceptor freezes 7 to 0.
-  References re-recorded with Joseph's approval (ruling 9). Seventeen PF checks the build can't meet are on the tracked lists with their reasons (ruling 11). On 2026-12-12 `m2/playable` was merged into the branch (Joseph's approval); its keys now sit in motion.json version 9, and the references were re-captured on the merged code (ruling 9). Next: push and open the PR into `m2/playable`.
-- [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game`.
+- Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike"). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13): the tick-by-tick world in packages/sim/src/live, data in data/live, the controller seam, and a dev-only viewer at /dev/live-play.html (not in the production build or the save hash). Runs are stuffed at 0 to 1 yards for now: there is no blocking until milestone 3. Lead's amendments of 2026-12-12 are in the spec (tick cap 280 ticks, capped plays end as `whistled`). Next: milestone 3 (blocking, cuts, tackle contests, calibration) on a new branch, then 4; Joseph watches 20 spike plays before the fun thresholds are fixed.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
@@ -50,7 +53,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## Next
 
-- Decide on PRs 23 and 24.
+- Decide on PR 24.
 - Clipboard menu: art-director screenshot review (CL46) and Joseph's playtest on a real phone (CL47).
 - Phone layout, carried from the older STATUS.md (2026-12-09):
   - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
@@ -61,12 +64,18 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
 - Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
+- Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
+  - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.
+  - Sim through part of a game and more speed steps, M3. Sim-through reverses the franchise default that a half-played game can't be simmed.
+  - Newspaper articles, real and funny, as the M4 news feed.
+  - Not scheduled: 3D 8-bit player models for a camera that moves, cheerleaders, funny halftime events.
 
 ## Open questions for Joseph
 
 - PR 28, motion playtest fixes: still reported and not fixed: punt tacklers making impossible runs, receivers standing still while targeted, and the 17 tracked PF limits.
 - Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
+- Live sim spike: the golden digest (packages/sim/test/live/live-golden.json) was recorded on arm64; CI's fast suite on linux x64 matched it on 2026-12-12 without regenerating. A clean speed reading is owed (the last one ran under load): 144 us per play with very short plays; projected near 445 us at realistic play length, which is the spec's hybrid band.
 - Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
 
 - M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
@@ -75,6 +84,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
   - a few round-1 picks no GM would make;
   - the soak digests are unverified on arm64.
 - DESIGN.md: the order of the scrub bar and the matchup strip.
+- Hidden paths (docs/specs/m2-hide-paths-replay-toggle.md, Open questions), built with the designer's defaults: the ball's dotted flight stays; with Paths on, the board shows paths at rest on the whistle frame; the main menu loop keeps its paths; no replay-keys group on the desktop Controls screen yet. Playtest: does Joseph turn Paths on, and leave it on for good?
 - Phone playtest items (from the older STATUS.md): on kicks you receive, are deep returners off the field when sideways? Near the goal line on an upright phone, is the deepest player cut off? Did Joseph find replay on his own?
 - The m3 spec sets `touch-action: none` on the field; it needs R7's ruling (pinch-zoom) before M3.
 - Older items still marked open in docs/DECISIONS.md:
