@@ -315,6 +315,29 @@ export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
   ["Matchup intro", "Tap anywhere to skip it"],
 ];
 
+/**
+ * Controls' key table, in order. The last four are the replay keys (docs/specs/m2-hide-paths-replay-toggle.md,
+ * Open question 4, Joseph 2026-12-14): R, , . and < > from the play scrubber (PS11) and P from the Paths toggle,
+ * so a player can find P without the legend.
+ */
+export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
+  ["1-7", "Pick the numbered row"],
+  ["Esc, Backspace", "Back one menu; on a first screen, the pause menu"],
+  ["T", "Timeout (first screen only)"],
+  ["D", "Last play details"],
+  ["Space, Enter", "Continue; during the animation, skip to the end"],
+  ["S", "Animation speed 1x, 2x, skip (during the animation)"],
+  ["Arrows", "Move the highlight; Enter picks it. Left and right page player cards"],
+  ["Arrows", "On play cards, move across and down the grid"],
+  ["M", "Player card for each mark in turn; Esc or Enter closes it"],
+  ["L", "Game log (drives and plays); L or Esc closes it"],
+  ["Space", "Continue a dead ball"],
+  ["R", "Replay the last play; R again pauses it"],
+  [", .", "Step the replay back or forward"],
+  ["< >", "Jump the replay to the previous or next marker"],
+  ["P", "Paths: draw each player's path in the replay, on or off"],
+];
+
 /** Menu-mode screens with rows only: the frame is at most 640 px wide (main menu spec). */
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
@@ -9647,19 +9670,7 @@ export class App {
           h(
             "table",
             { class: "keys" },
-            ...[
-              ["1-7", "Pick the numbered row"],
-              ["Esc, Backspace", "Back one menu; on a first screen, the pause menu"],
-              ["T", "Timeout (first screen only)"],
-              ["D", "Last play details"],
-              ["Space, Enter", "Continue; during the animation, skip to the end"],
-              ["S", "Animation speed 1x, 2x, skip (during the animation)"],
-              ["Arrows", "Move the highlight; Enter picks it. Left and right page player cards"],
-              ["Arrows", "On play cards, move across and down the grid"],
-              ["M", "Player card for each mark in turn; Esc or Enter closes it"],
-              ["L", "Game log (drives and plays); L or Esc closes it"],
-              ["Space", "Continue a dead ball"],
-            ].map(([k, v]) => h("tr", {}, h("th", { class: "mono" }, k as string), h("td", {}, v as string))),
+            ...CONTROL_KEYS.map(([k, v]) => h("tr", {}, h("th", { class: "mono" }, k), h("td", {}, v))),
           ),
         ];
       }
