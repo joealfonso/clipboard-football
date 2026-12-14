@@ -8,12 +8,13 @@ import { describe, expect, it } from "vitest";
 import { BALL_HELD_FADE_MS, ballHeldDropPx, ballHeldShare, drawFrame, figureSizePx, figureWidthPx, NEUTRAL_INK, pipCenter, viewOf, type FieldInk, type FrameOpts, type View } from "../src/ui/field";
 import { cameraAt, layoutFor, playStage } from "../src/ui/layout";
 import { DOWN_GRID, PLAYER_GRIDS } from "../src/ui/playerGrids";
-import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, gridWidth, resolvePalette, type AtlasCanvas } from "../src/ui/sprites";
+import { ATLAS_COLUMNS, ATLAS_ROWS, atlasPixels, BUILDS, buildOf, FigureAtlases, figureScale, gridWidth, resolvePalette, rgbaOf, type AtlasCanvas, type Pixels } from "../src/ui/sprites";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
 import { poseAt, poseTrackFor } from "../src/ui/poses";
 import { COLOR, SHADOW, teamInk } from "../src/ui/tokens";
-import { ALL_FIXTURES, COMPLETE, KICKOFF_RETURN, PUNT_RETURNED, RUN, SACK } from "./fixtures";
+import type { PlayEvent } from "../src/engine/types";
+import { ALL_FIXTURES, COMPLETE, INTERCEPTION, KICKOFF_RETURN, PUNT_RETURNED, RUN, SACK, TOUCHDOWN } from "./fixtures";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));
@@ -168,8 +169,16 @@ describe("P8B8: screen-y order, ties by playerId, each player's rings right afte
     const r = recorder();
     const bs = 2;
     drawFrame(r.g, v, tl, t, opts({ pixelRatio: bs, focused: tl.marks[3]?.playerId ?? null }));
-    const ys = blits(r.ops).map((b) => (b.args[6] as number));
+    // P8B8 as amended (lead 2026-12-14): after the snap the ball's holder (here the downed carrier at
+    // the whistle) is the last blit, so the order is checked on the others; the holder is checked below.
+    const all = blits(r.ops);
+    const ys = all.slice(0, -1).map((b) => (b.args[6] as number));
     for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeGreaterThanOrEqual(ys[i - 1] as number);
+    const rb = tl.marks.find((m) => m.playerId === tl.holder);
+    if (rb === undefined) throw new Error("RUN has a holder at the whistle");
+    const q = at(rb.keys, t);
+    const kk = figureScale(v.markPx, bs);
+    expect(all.at(-1)?.args.slice(5, 7)).toEqual([Math.round((v.ox + (1 + q.x) * v.s) * bs) - (gridWidth(buildOf(rb.position)) / 2) * kk, Math.round((v.cameraY - q.y) * v.s * bs) - 7 * kk]);
     // Each ring on a player (carrier, focus) comes right after the last blit drawn at that player's spot, with no other blit between.
     // The hit ring has the same radius but sits on the ball's spot, after every figure, so it matches no blit.
     const k = figureScale(v.markPx, bs);
@@ -474,6 +483,36 @@ describe("P8B31 (drawn): each player is blitted from his own side's atlas for bu
   }, 120000);
 });
 
+/**
+ * The holder, read without tl.held (code review 2026-12-14): from the snap on, outside the ball's
+ * flights (tl.paths), every mark whose drawn spot is within RIDE_YARDS of the ball's path on this
+ * frame and the one before (the ball rides its holder's drawn keys). `since` is the first frame of
+ * that ride; a rider who takes the ball straight from another (a hand-off) keeps the giver's.
+ * Call once per frame, in time order. Shared by P8B34 and P8B8.
+ */
+// Tight, since a holder's keys are the ball's (0.0000 yd in every fixture hold): a runner closing on a
+// loose ball at 9 yd/s is inside it about 0.1 ms before his pickup, which RIDE_MARGIN_MS covers.
+const RIDE_YARDS = 0.001;
+const RIDE_MARGIN_MS = 1;
+const holdTracker = (tl: Timeline): ((t: number) => { player: string; since: number }[]) => {
+  const flights = tl.paths.filter((p) => p.kind === "ball");
+  let prev = new Map<string, number>();
+  return (t) => {
+    const now = new Map<string, number>();
+    if (t >= tl.snapAt && !flights.some((p) => t >= p.start && t <= p.end)) {
+      const b = at(tl.ball, t);
+      const inherited = prev.size > 0 ? Math.min(...prev.values()) : t;
+      for (const m of tl.marks) {
+        const q = at(m.keys, t);
+        if (Math.hypot(q.x - b.x, q.y - b.y) < RIDE_YARDS) now.set(m.playerId, prev.get(m.playerId) ?? inherited);
+      }
+    }
+    const out = [...now].filter(([id]) => prev.has(id)).map(([player, since]) => ({ player, since }));
+    prev = now;
+    return out;
+  };
+};
+
 describe("P8B34: a held ball sits below the holder's helmet; before the snap and on a down figure it sits on the spot; after the release its drop shrinks to zero (lead 2026-12-14)", () => {
   // figurePx 14 at ratios 1 and 3, 16 at 2.625 (the Android), all at markPx 14.
   const CASES = [
@@ -491,35 +530,6 @@ describe("P8B34: a held ball sits below the holder's helmet; before the snap and
     return { x: x as number, y: y as number, ry: ry as number };
   };
   const spotY = (v: View, tl: Timeline, t: number): number => (v.cameraY - at(tl.ball, t).y) * v.s;
-  /**
-   * The holder, read without tl.held (code review 2026-12-14): from the snap on, outside the ball's
-   * flights (tl.paths), every mark whose drawn spot is within RIDE_YARDS of the ball's path on this
-   * frame and the one before (the ball rides its holder's drawn keys). `since` is the first frame of
-   * that ride; a rider who takes the ball straight from another (a hand-off) keeps the giver's.
-   * Call once per frame, in time order.
-   */
-  // Tight, since a holder's keys are the ball's (0.0000 yd in every fixture hold): a runner closing on a
-  // loose ball at 9 yd/s is inside it about 0.1 ms before his pickup, which RIDE_MARGIN_MS covers.
-  const RIDE_YARDS = 0.001;
-  const RIDE_MARGIN_MS = 1;
-  const holdTracker = (tl: Timeline): ((t: number) => { player: string; since: number }[]) => {
-    const flights = tl.paths.filter((p) => p.kind === "ball");
-    let prev = new Map<string, number>();
-    return (t) => {
-      const now = new Map<string, number>();
-      if (t >= tl.snapAt && !flights.some((p) => t >= p.start && t <= p.end)) {
-        const b = at(tl.ball, t);
-        const inherited = prev.size > 0 ? Math.min(...prev.values()) : t;
-        for (const m of tl.marks) {
-          const q = at(m.keys, t);
-          if (Math.hypot(q.x - b.x, q.y - b.y) < RIDE_YARDS) now.set(m.playerId, prev.get(m.playerId) ?? inherited);
-        }
-      }
-      const out = [...now].filter(([id]) => prev.has(id)).map(([player, since]) => ({ player, since }));
-      prev = now;
-      return out;
-    };
-  };
   const lastHelmetRow = (rows: readonly string[]): number => rows.reduce((last, r, i) => (r.includes("h") ? i : last), -1);
 
   it.each(CASES)("at bs $bs (figurePx $px), on every fixture frame", ({ bs, px }) => {
@@ -701,5 +711,136 @@ describe("P8B34: a held ball sits below the holder's helmet; before the snap and
     expect(off(pass, catcher.from)).toBeCloseTo(0, 9);
     expect(off(pass, catcher.from + BALL_HELD_FADE_MS / 2)).toBeCloseTo(drop / 2, 9);
     expect(off(pass, catcher.from + BALL_HELD_FADE_MS)).toBeCloseTo(drop, 9);
+  });
+});
+
+describe("P8B8 as amended: from the snap on, the ball's holder is the last figure blit; otherwise screen-y order (lead 2026-12-14)", () => {
+  // The review's five: sack, tackle for loss, goal-line pile, completion, interception. The tackle for
+  // loss and the goal-line pile are RUN and TOUCHDOWN moved (a loss of 3; a 1-yard score from the 1).
+  const TFL = { ...RUN, play: { ...RUN.play, end: { spot: 37, possession: "offense" }, detail: { ...(RUN.play.detail as object), yards: -3 } }, after: { ...RUN.after, spot: 37, down: 3, distance: 10 } } as PlayEvent;
+  const PILE = { ...TOUCHDOWN, before: { ...TOUCHDOWN.before, spot: 99, distance: 1, goalToGo: true }, offense: { call: "insideRun", formation: "shotgun" }, play: { ...TOUCHDOWN.play, detail: { ...(TOUCHDOWN.play.detail as object), yards: 1 } } } as PlayEvent;
+  const CASES = [["SACK", SACK], ["TFL", TFL], ["PILE", PILE], ["COMPLETE", COMPLETE], ["INTERCEPTION", INTERCEPTION]] as const;
+  const STEP = 1000 / 60;
+  const BS = 2;
+
+  it.each(CASES)("%s: every 60 fps frame", (name, ev) => {
+    const tl = build(ev);
+    const v = viewAt(tl.los);
+    const k = figureScale(v.markPx, BS);
+    const flights = tl.paths.filter((p) => p.kind === "ball");
+    const blitOf = (id: string, t: number): readonly [number, number] => {
+      const m = tl.marks.find((x) => x.playerId === id) as Timeline["marks"][number];
+      const q = at(m.keys, t);
+      return [Math.round((v.ox + (1 + q.x) * v.s) * BS) - (gridWidth(buildOf(m.position)) / 2) * k, Math.round((v.cameraY - q.y) * v.s * BS) - 7 * k];
+    };
+    const riders = holdTracker(tl);
+    let held = 0;
+    let open = 0;
+    for (let t = 0; t <= tl.total; t += STEP) {
+      const ride = riders(t);
+      const r = recorder();
+      drawFrame(r.g, v, tl, t, opts({ pixelRatio: BS }));
+      const bl = blits(r.ops);
+      expect(bl, `${name} t ${t.toFixed(1)}`).toHaveLength(tl.marks.length);
+      const ys = bl.map((b) => b.args[6] as number);
+      const ascending = (xs: readonly number[]): boolean => xs.every((y, i) => i === 0 || y >= (xs[i - 1] as number));
+      // Everyone but the last blit is always in screen-y order.
+      expect(ascending(ys.slice(0, -1)), `${name} t ${t.toFixed(1)}`).toBe(true);
+      if (t < tl.snapAt || flights.some((p) => t >= p.start && t <= p.end)) {
+        // Before the snap and with the ball in flight nobody holds it: D8 unchanged, all ascending.
+        expect(ascending(ys), `${name} t ${t.toFixed(1)}`).toBe(true);
+        open++;
+      } else if (ride.length > 0) {
+        // The ball rides a holder (read from the drawn ball and marks, not tl.held): his blit is last.
+        const last = (bl.at(-1) as Op).args.slice(5, 7);
+        expect(ride.map((h) => [...blitOf(h.player, t)]), `${name} t ${t.toFixed(1)}`).toContainEqual(last);
+        held++;
+      }
+    }
+    expect(held, name).toBeGreaterThan(20);
+    expect(open, name).toBeGreaterThan(20);
+  });
+
+  it("a hand-off and a catch move the new holder to the top on that frame", () => {
+    for (const [name, ev] of [["RUN", RUN], ["COMPLETE", COMPLETE]] as const) {
+      const tl = build(ev);
+      const v = viewAt(tl.los);
+      const k = figureScale(v.markPx, BS);
+      const to = (tl.held ?? []).find((h) => h.player === tl.holder);
+      if (to === undefined) throw new Error(`${name} has a holder at the whistle`);
+      const m = tl.marks.find((x) => x.playerId === to.player) as Timeline["marks"][number];
+      const lastAt = (t: number): readonly unknown[] => {
+        const r = recorder();
+        drawFrame(r.g, v, tl, t, opts({ pixelRatio: BS }));
+        return (blits(r.ops).at(-1) as Op).args.slice(5, 7);
+      };
+      const q = at(m.keys, to.from);
+      expect(lastAt(to.from), name).toEqual([Math.round((v.ox + (1 + q.x) * v.s) * BS) - (gridWidth(buildOf(m.position)) / 2) * k, Math.round((v.cameraY - q.y) * v.s * BS) - 7 * k]);
+    }
+  });
+
+  // The fixture's sacker comes from above the QB on screen, so screen-y order alone already draws the
+  // QB on top there. "On his spot" is the review's frame (seed 24 play 30): the same play with the
+  // sacker's mark on the QB's, a tenth of a yard lower on screen, where D8 alone would draw him over.
+  const SACK_TL = build(SACK);
+  const qbOf = (tl: Timeline): Timeline["marks"][number] => tl.marks.find((m) => m.roles.includes("passer")) as Timeline["marks"][number];
+  const ON_SPOT: Timeline = { ...SACK_TL, marks: SACK_TL.marks.map((m) => (m.roles.includes("sacker") ? { ...m, keys: qbOf(SACK_TL).keys.map((q) => ({ ...q, y: q.y - 0.1 })) } : m)) };
+  it.each([["the fixture", SACK_TL], ["the sacker on his spot", ON_SPOT]] as const)("SACK, %s: between the hit and the down, the pixel at the center of the QB's helmet window is the QB's trim, not the sacker's", (_n, tl) => {
+    const v = viewAt(tl.los);
+    const k = figureScale(v.markPx, BS);
+    const figures = new FigureAtlases(recordingFactory().make);
+    const palette = { O: resolvePalette(MATCH.O), X: resolvePalette(MATCH.X) };
+    const qb = tl.marks.find((m) => m.roles.includes("passer"));
+    const sacker = tl.marks.find((m) => m.roles.includes("sacker"));
+    if (qb === undefined || sacker === undefined || tl.down === undefined) throw new Error("SACK has a QB, a sacker and a down");
+    expect(qb.side).not.toBe(sacker.side);
+    const trim = (side: "O" | "X"): string => rgbaOf(palette[side].h as string).join(",");
+    expect(trim(qb.side)).not.toBe(trim(sacker.side));
+    // Every atlas canvas, with its pixels, to composite the frame's blits in order.
+    const px = new Map<unknown, Pixels>();
+    for (const side of ["O", "X"] as const) for (const b of BUILDS) px.set(figures.atlas(palette[side], k, b).canvas, atlasPixels(palette[side], k, PLAYER_GRIDS[b]));
+    const track = poseTrackFor(tl, motion.players);
+    let covered = 0;
+    // Between the hit and the down: the last 400 ms before he goes down (the sack time comes about
+    // 300 ms before the whistle), while he holds the ball.
+    for (let t = tl.down.t - 400; t < tl.down.t; t += STEP) {
+      const pose = poseAt(track, qb.playerId, t);
+      if (pose.cell === "down") continue;
+      // The QB's helmet window center: the h pixel nearest the centroid of his grid's h pixels.
+      const grid = PLAYER_GRIDS[buildOf(qb.position)][pose.facing === "W" ? "E" : pose.facing][pose.cell];
+      const cols = (grid[0] ?? "").length;
+      const hs = grid.flatMap((row, ri) => [...row].map((c, ci) => ({ c, ri, ci: pose.facing === "W" ? cols - 1 - ci : ci })).filter((x) => x.c === "h"));
+      const cr = hs.reduce((a, x) => a + x.ri, 0) / hs.length;
+      const cc = hs.reduce((a, x) => a + x.ci, 0) / hs.length;
+      const hc = hs.reduce((a, x) => (Math.hypot(x.ri - cr, x.ci - cc) < Math.hypot(a.ri - cr, a.ci - cc) ? x : a));
+      const q = at(qb.keys, t);
+      const dx = Math.round((v.ox + (1 + q.x) * v.s) * BS) - (cols / 2) * k;
+      const dy = Math.round((v.cameraY - q.y) * v.s * BS) - 7 * k;
+      const X0 = dx + hc.ci * k + Math.floor(k / 2);
+      const Y0 = dy + hc.ri * k + Math.floor(k / 2);
+      const r = recorder();
+      drawFrame(r.g, v, tl, t, opts({ pixelRatio: BS, ink: MATCH, figures }));
+      // Composite: the last blit with an opaque pixel there wins. Note whether the sacker's covers it.
+      let color: string | null = null;
+      let sackerOpaque = false;
+      const s = at(sacker.keys, t);
+      const sdx = Math.round((v.ox + (1 + s.x) * v.s) * BS) - (gridWidth(buildOf(sacker.position)) / 2) * k;
+      const sdy = Math.round((v.cameraY - s.y) * v.s * BS) - 7 * k;
+      for (const b of blits(r.ops)) {
+        const [img, sx, sy, sw, sh, bx, by] = b.args as [unknown, number, number, number, number, number, number];
+        if (X0 < bx || X0 >= bx + sw || Y0 < by || Y0 >= by + sh) continue;
+        const p = px.get(img) as Pixels;
+        const i = ((sy + Y0 - by) * p.width + (sx + X0 - bx)) * 4;
+        if ((p.data[i + 3] as number) === 0) continue;
+        color = [p.data[i], p.data[i + 1], p.data[i + 2], p.data[i + 3]].join(",");
+        if (bx === sdx && by === sdy) sackerOpaque = true;
+      }
+      if (!sackerOpaque) continue;
+      // The sacker's figure is opaque on the QB's helmet center on this frame: the QB's trim shows.
+      expect(color, `t ${t.toFixed(1)}`).toBe(trim(qb.side));
+      covered++;
+    }
+    // The hit: the sacker's figure covers the QB's helmet center on several frames before the down.
+    expect(covered).toBeGreaterThan(3);
   });
 });

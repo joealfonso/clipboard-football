@@ -970,6 +970,11 @@ function drawPlayers(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numb
     return { m, cx: X(v, p.x), cy: Y(v, p.y) };
   });
   placed.sort((a, b) => a.cy - b.cy || (a.m.playerId < b.m.playerId ? -1 : a.m.playerId > b.m.playerId ? 1 : 0));
+  // D8's one exception (lead 2026-12-14): from the snap on, the ball's holder, standing or down, is
+  // drawn after every other figure, his ring right after him, so a tackler on his spot never covers him.
+  const holder = ballHolderAt(tl, t);
+  const hi = holder === null ? -1 : placed.findIndex((p) => p.m.playerId === holder);
+  if (hi >= 0) placed.push(...placed.splice(hi, 1));
   shadow(g, NO_SHADOW);
   for (const { m, cx, cy } of placed) {
     const a = atlas[m.side].get(buildOf(m.position)) as Atlas;
@@ -1019,6 +1024,25 @@ export function ballHeldDropPx(markPx: number, bs: number): number {
   return Math.round(BALL_HELD_DROP * figureSizePx(markPx, bs) * bs) / bs;
 }
 
+/** Where a hold in `tl.held` ends for drawing: the holder at the whistle keeps the ball to the end (lead 2026-12-14). */
+function heldEnd(tl: Pick<Timeline, "liveEnd" | "holder">, h: NonNullable<Timeline["held"]>[number]): number {
+  return h.player === tl.holder && h.to >= tl.liveEnd - 1e-6 ? Infinity : h.to;
+}
+
+/**
+ * Who holds the ball at t for drawing, from `tl.held`, the held drop's source (spec D8 as amended,
+ * lead 2026-12-14): the hold that contains t, the later one at a hand-off or catch, so the new holder
+ * takes over on that frame. The holder at the whistle keeps it to the end, standing or down. Null
+ * before the snap, with the ball in flight or loose, and on a timeline without `held`.
+ */
+export function ballHolderAt(tl: Pick<Timeline, "held" | "snapAt" | "liveEnd" | "holder">, t: number): string | null {
+  if (tl.held === undefined || t < tl.snapAt) return null;
+  const eps = 1e-6;
+  let best: NonNullable<Timeline["held"]>[number] | undefined;
+  for (const h of tl.held) if (t >= h.from - eps && t <= heldEnd(tl, h) + eps && (best === undefined || h.from >= best.from)) best = h;
+  return best?.player ?? null;
+}
+
 /**
  * How much of the held drop the ball has at t, 0 to 1, from `tl.held` (display only; lead
  * 2026-12-14). A hold fades in at 1 / BALL_HELD_FADE_MS per ms from the share the ball had when it
@@ -1038,7 +1062,7 @@ export function ballHeldShare(tl: Pick<Timeline, "held" | "snapAt" | "liveEnd" |
     if (t < h.from - eps) break;
     const s0 = after(h.from);
     const inside = (u: number): number => Math.min(1, s0 + Math.max(0, u - h.from) / BALL_HELD_FADE_MS);
-    const end = h.player === tl.holder && h.to >= tl.liveEnd - eps ? Infinity : h.to;
+    const end = heldEnd(tl, h);
     if (t <= end + eps) return inside(t);
     const e = inside(end);
     const handedOn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.from - end) < eps);
