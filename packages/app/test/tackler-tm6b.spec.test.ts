@@ -262,7 +262,7 @@ const C21 = cache((): Pair[] => [...EXT(), ...games(1, 6).filter((s) => s.ev.pla
  */
 const C21_ACCEPTED: readonly { readonly play: string; readonly slot?: string; readonly decel: number; readonly off: number }[] = [
   { play: "seed 3 play 75 ", slot: "TE1", decel: 39.06, off: 34.15 },
-  { play: "seed 5 play 39 ", slot: "S2", decel: 46.04, off: 32.81 },
+  // Seed 5 play 39 S2 dropped (motion playtest fixes, 2026-12-12): no longer over the bar, and the list may only shrink.
   { play: "seed 3 play 114 ", slot: "TE1", decel: 12.89, off: 10.03 },
   { play: "seed 4 play 80 ", decel: 26.65, off: 23.71 },
   // Seed 1 plays 87, 90 and 98 are dropped (agreed with the tackler session, 2026-11-30): the sway clamp of

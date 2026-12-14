@@ -18,6 +18,7 @@ import { readDetail, type PlayEvent } from "../src/engine/types";
 import { RAMP } from "../src/ui/motion";
 import { parseMotion, parseTemplates, type Motion } from "../src/ui/templates";
 import { at, FIELD_WIDTH, MID_X, timeline, type Key, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
+import { ringWithGive } from "./catch-give";
 import { ALL_FIXTURES, snap } from "./fixtures";
 import { prFixtureRating } from "./pr-digest";
 import { simGame } from "./sim-games";
@@ -36,6 +37,57 @@ export const personnel = read("data/engine/personnel.json") as {
 
 /** The key grid the criteria are measured on (ms). */
 export const KEY = 25;
+
+/**
+ * Ruling 5 (Joseph, 2026-12-12, docs/DECISIONS.md "Two more rulings", "Allow sidestepping"): after the read,
+ * a defender in open-field pursuit may shift up to about 1 yd to keep off a teammate in pursuit. The cap is
+ * read from data: pursuit.separation.capYards (or pursuit.separationCapYards) if the engineer adds one,
+ * otherwise pursuit.apartYards + natural.idle.swayYards (0.8 + 0.2 = 1.0). `source` says which.
+ */
+export function separationCap(raw: Record<string, unknown> = motionRaw): { readonly yards: number; readonly source: string } {
+  const p = raw.pursuit as Record<string, unknown>;
+  const n = raw.natural as { idle: { swayYards: number } };
+  const sep = p.separation as { capYards?: number; maxYards?: number } | undefined;
+  for (const [k, v] of [["pursuit.separation.capYards", sep?.capYards], ["pursuit.separation.maxYards", sep?.maxYards], ["pursuit.separationCapYards", p.separationCapYards]] as const)
+    if (typeof v === "number") return { yards: v, source: k };
+  return { yards: (p.apartYards as number) + n.idle.swayYards, source: "pursuit.apartYards + natural.idle.swayYards" };
+}
+
+/**
+ * PR-C3 after ruling 5: what changed on mark `m` between two builds of the same play, when only defender D's
+ * rating differed. Keys up to the read must be identical for every mark. After the read an offensive mark must
+ * still be identical, and so must a defender not in open-field pursuit (react.pursueAt null in both builds);
+ * a defender in pursuit may differ by at most the separation cap at each key time. Ruling 6 (docs/DECISIONS.md,
+ * 2026-12-12): on a turnover (`turned`) the offense's marks chase the new carrier and may differ the same way,
+ * after the read only. Returns a reason or null.
+ */
+export function movedByOther(base: Timeline, m: TLMark, n: TLMark, cap: number, until = Infinity, turned = false): string | null {
+  const pursuing = reactIf(m)?.pursueAt != null && reactIf(n)?.pursueAt != null;
+  // Ruling 6 as timeline.ts applies it (separate(offMarks, "O") only `if (turned)`, and only to marks with a pursueAt):
+  // an offensive mark is a chaser only if he pursues, and only from the moment the ball is loose or picked.
+  const chaser = turned && m.side === "O" && pursuing;
+  const inPursuit = (m.side === "X" && pursuing) || chaser;
+  const from = chaser ? Math.max(base.read, turnoverAt(base)) : base.read;
+  const a = m.keys.filter((k) => k.t <= until);
+  const b = n.keys.filter((k) => k.t <= until);
+  const times = [...new Set([...a, ...b].map((k) => k.t))].sort((x, y) => x - y);
+  const exact = (k: { t: number; x: number; y: number }, j: { t: number; x: number; y: number }): boolean => k.x === j.x && k.y === j.y;
+  if (!inPursuit) return a.length === b.length && a.every((k, i) => k.t === (b[i] as typeof k).t && exact(k, b[i] as typeof k)) ? null : "keys differ";
+  for (const t of times) {
+    const pa = at(a, t);
+    const pb = at(b, t);
+    if (t <= from + 1e-9 && !(pa.x === pb.x && pa.y === pb.y)) return `differs before ${chaser ? "the turnover" : "the read"} at t=${t} ms`;
+    const d = dist(pa, pb);
+    if (d > cap + 1e-6) return `differs by ${d.toFixed(2)} yd at t=${t} ms, over the cap ${cap}`;
+  }
+  return null;
+}
+
+/** When the defense first has the ball loose or in hand: the earliest turnover, fumble or recovery label (ms on the drawn clock); Infinity if none. */
+export function turnoverAt(tl: Timeline): number {
+  return Math.min(Infinity, ...tl.labels.filter((l) => l.source === "turnover" || l.source === "participants.fumbleRecoverer" || l.source === "defensePossessedDuringPlay").map((l) => l.t));
+}
+
 export const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 export const median = (a: readonly number[]): number => {
   const s = [...a].sort((x, y) => x - y);
@@ -512,6 +564,8 @@ export function ring(b: Built): string[] {
   const bad: string[] = [];
   const R = templates.field.clearOfBallYards;
   const inAir = (t: number): boolean => tl.paths.some((f) => f.kind === "ball" && t >= f.start && t <= f.end);
+  // Amended (PF-C11, F6, ruling 2 of 2026-12-11): the catch's give, natural.catchGive, and nothing else.
+  const give = ringWithGive(b.ev, tl, motion);
   for (const m of tl.marks) {
     if (m.fact) continue;
     for (let t = tl.snapWindowEnd; t < tl.liveEnd - 1; t += 12.5) {
@@ -521,7 +575,7 @@ export function ring(b: Built): string[] {
         bad.push(`${tag(b, m)} touches the ball at ${(t - tl.snapAt).toFixed(0)} ms`);
         break;
       }
-      if (onKey && m.side === "X" && r < (inAir(t) ? Math.min(R, motion.natural.flightRingYards) : R) - 1e-6) {
+      if (onKey && m.side === "X" && r < give(t, inAir(t) ? Math.min(R, motion.natural.flightRingYards) : R) - 1e-6) {
         bad.push(`${tag(b, m)} inside the ring at ${(t - tl.snapAt).toFixed(0)} ms (${r.toFixed(2)} yd)`);
         break;
       }
@@ -1447,6 +1501,13 @@ export function peakInputs(seed: number): string {
 /** The bar: 1.5 x his own top, or 1.10 x the same mark's peak before the build, whichever is higher. Test constants. */
 const PEAK = { share: 1.5, ofBefore: 1.1 };
 const peaksBefore = JSON.parse(readFileSync(join(import.meta.dirname, "pr-peaks.json"), "utf8")) as { readonly inputs: Readonly<Record<string, string>>; readonly peaks: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, number>>>>>> };
+/**
+ * The one accepted exception (Joseph's ruling 8, docs/DECISIONS.md "Three more rulings", 2026-12-12): on seed 2 play 61
+ * (index 60) a short lateral pick passes 1.15 yd from OOL1 187 ms after the throw. Clearing would take about 6.4 yd/s
+ * against his 5.25 top, and R-C9 forbids starting before the throw. This one mark on this one play is accepted; every
+ * other mark (seed 2 play 6 OOL2 included) still has to pass.
+ */
+export const PEAK_ACCEPTED: ReadonlySet<string> = new Set(["2:60:OOL1"]);
 /** The marks over the bar on `seeds`, worst first, by group, with the number of marks read, and the seeds whose games are not the ones captured. */
 export function peakCheck(seeds: readonly number[]): { readonly read: number; readonly over: Readonly<Record<Peak["group"], string[]>>; readonly otherGames: string[] } {
   const over: Record<Peak["group"], { share: number; line: string }[]> = { offense: [], defense: [], tackler: [] };
@@ -1459,6 +1520,7 @@ export function peakCheck(seeds: readonly number[]): { readonly read: number; re
       const [s, i, m] = p.key.split(":") as [string, string, string];
       const before = peaksBefore.peaks[s]?.[i]?.[m];
       if (p.share <= Math.max(PEAK.share, PEAK.ofBefore * (before ?? 0)) + 1e-9) continue;
+      if (PEAK_ACCEPTED.has(p.key)) continue;
       over[p.group].push({ share: p.share, line: `seed ${s} play ${Number(i) + 1} (index ${i}) ${p.kind} ${p.call} ${m}: ${p.share.toFixed(2)} x his top (${p.yps.toFixed(1)} yd/s) ${p.t.toFixed(0)} ms after the snap, before the build ${before === undefined ? "under 1.37" : before.toFixed(2)} x` });
     }
   }

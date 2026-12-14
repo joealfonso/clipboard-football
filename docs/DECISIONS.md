@@ -2452,3 +2452,59 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - The playtest of PR #24 (400 paired seasons through the playoffs, T00 on auto-draft, no trades, pre-change data against this PR's on the same code) passed with notes. The champion was a 1 seed in 38.8% of seasons (34.1% to 43.6%) against 35.0% before; the paired difference, +3.7 points with SE 3.4, can't be told from zero. The soak's 24% to 46% is 100 seasons with trades, about ±10 points either way. NFL champions were 1 seeds in 10 of 27 seasons from 1999 to 2025 (37%, nflverse schedules; 1990 to 1998 not checked).
 - The finding Joseph decided: sharp teams (22.7% of the league) now win 42.8% of titles (was 22.8%) and hold 43% of 1 seeds (was 26%). T00 on auto-draft still wins 0.589 and 8.2% of titles, above the sharp teams' average. Joseph merged as is: a franchise has one season, so a dynasty can't form yet and there is nothing to tune against.
 - Gate for the multi-season (rollover) spec, whoever writes it: a soak across chained seasons reports repeat champions and the sharp styles' share of titles over time, with confidence intervals, and the spec sets bands for both before tuning. The same spec carries the playtest's reporting notes: the franchise report's 1-seed figure gets an interval and the NFL comparison, and the draft log's early bestPlayer backup QB is checked for how it reads.
+
+## Motion playtest fixes (2026-12-11)
+
+### Three rulings (Joseph, 2026-12-11; designed, display only)
+
+- Date: 2026-12-11. Joseph asked for a playtest of player behavior (long straight lines, odd players). The motion audit (scripts/game/motion-audit.ts, b1da0a3) found six faults, F1 to F6. Spec: docs/specs/m2-motion-playtest-fixes.md. The lead asked three questions in a dialog and Joseph answered each with the recommended option.
+- 1. Schema: "Yes, add the keys". data/ui/motion.json goes from 7 to 8 with new keys for pursuit spread, give-up, line release and the carrier weave, plus the catch window. Names and values are in the spec. Balance stays in data.
+- 2. Catch ring: "Yes, let it give way". This is the saved fix named in "Open: the catch's ring push" (2026-12-03), now approved. On non-OOB completions the 2.5 yd ring may give way for 350 ms after the catch, at most 1.1 yd inside it, with the push spread at 1.145 x top. It amends contract 3 (Final) for that window only, and the contract 3 ring tests (spec PF-C11) are amended for it and nothing else. OOB plays keep PR 7's pre-clear.
+- 3. Baselines: "Show me the diff first". pr-baseline.json, pr-peaks.json, kr8-baseline.json, TM-C8, TM-C12, TM-C19, probe-reduced.reference.json, LC-C5 and any other frame digests are not re-recorded in the build. The engineer reports changed entries per fix (F1 to F6) and Joseph approves before any re-record.
+- Supersessions: contract 3's "at all times" (above, window only). NM7 and the 2026-11-16 "no cruise wobble while he holds the ball": the carrier weave applies to a carrier in the open field after his designed path, not to the QB holding the ball before the throw, who stays exempt. The 2026-11-29 N5 hand fight to the whistle: it now ends at the line release (spec F3), still with no winner.
+- Not changed: the engine's facts, anchors, tackler identity, every N1 to N7 bar. Reported, not fixed: punt tackler impossible runs, receivers standing while targeted, OL jitter flags that are the hand fight.
+
+### Two more rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12. Both asked in a dialog during M-D; Joseph picked the recommended option each time.
+- 4. Weave after the catch: "Allow the weave". F2's carrier weave (0.5 to 1.0 yd side to side) also applies to an in-bounds completion's run after the catch. The two oob-carry section 5 tests that require that run to be the straight line from catch to dead spot are amended: the run may stay within the weave's amplitude (1.0 yd) of the straight line, and still may not go upfield-then-cut. Every other part of those tests stands.
+- 5. Pile-up separation: "Allow sidestepping". PR-C3's "every other mark's keys are identical" is narrowed: after the read, a defender in open-field pursuit may shift up to about 1 yd to keep off a teammate in pursuit, so one defender's rating may move a teammate by that much. Before the read, and by more than that, ratings still move no one else. Why: with the separation, pile-up plays went 145 to 1 over 30 games; without it, 145 to 35.
+
+### Lead's calls on the PF counts (2026-12-12)
+
+- Ruling 5 lets only defenders move, so PF-C1, PF-C2 and PF-C15's apart check count defense marks that are not engaged in a block (pursuers, and escorts after a turnover). Engaged OL/DL pairs and offensive template stacks are reported by the audit, not failed; about 16 of the remaining pile-up plays are those.
+- PF-C3 counts only carriers in F2's scope as the spec words it (in bounds, in the open field after his designed path). Out-of-bounds runs, kickoff returns (KR8 forbids changing them) and runs before the hold are reported, not failed.
+- Escorts after a turnover (X marks blocking for the returner) may take ruling 5's sidestep too. PR-C3 as amended already accepts it, and it cuts stacks.
+
+### Three more rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12, after code review of 864efdd..6b9f3c3. Asked in a dialog; Joseph picked the recommended option each time.
+- 6. Turnover chasers: "Yes, same sidestep". After an interception or fumble, the offense's chasers may take ruling 5's sidestep (up to about 1 yd, after the read, to keep off a teammate in pursuit). PR-C3 is narrowed for them the same way as for defenders.
+- 7. Pick wait: "Yes, add the key". The interception's wait for the pick (`PICK_WAIT_S`, 1.6 s, in timeline.ts) moves into data/ui/motion.json as a validated key. Balance lives in data.
+- 8. One lineman by a short pick: "Pin it as a known exception". On seed 2 play 61, a short lateral pick passes 1.15 yd from OOL1 187 ms after the throw. Clearing would need about 6.4 yd/s against his 5.25 top, and R-C9 forbids starting before the throw. PR-C10's per-mark check accepts this one mark on this one play, with the reason; every other mark still has to pass.
+
+### Lead's calls after review (2026-12-12)
+
+- The interceptor's pick is timed rating-free (review flag; PR-C3). His own ratings may change his own return, as before F4.
+- No kick takes the weave or the F1 sidestep: kickoff, onside, punt, field goal, extra point (spec: kick returns take no weave; KR8). So PF-C3 reports onside kicks and every other kick return and does not fail them.
+- The PF counts exclude a lineman only inside his engaged window, not for the whole play (review flag: the whole-play skip hid released DL pursuers).
+- A pursuer that TM6b.4 eases to `sit.pace` (Joseph, 2026-11-28, "Yes, ease them") is exempt from PF-C15's give-up jog floor from his `react.easedAt` on, as M5 already reads it. The earlier ruling wins over `jogShare`.
+- A strip-sack's sacker lying on the QB is a tackle, not a pile-up: PF-C2 reports that pair and does not fail it.
+
+### Three last rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12, after the full suite at ad23035. Asked in a dialog; Joseph picked the recommended option each time.
+- 9. References: "Yes, re-record". Every reference and digest these fixes changed is re-recorded in one commit of its own, with nothing else in it. That covers pr-baseline.json, pr-peaks.json, kr8-baseline.json, TM-C7, TM-C8, TM-C12, TM-C19, probe-reduced.reference.json, LC-C5 (d) and SR10, plus the new pins of the 12 tracked tests that now fail differently. Per-fix counts were shown first, as ruling 3 asked: F5 186 of 722 unrated plays and 149 of 177 kneels; F6 68 plays and 26 extended; F3 177 plays, 69 of 131 kicks and 127 punt linemen; F4 43 plays plus pinned interception whistles. With F1 and F2, 607 of 722 unrated plays differ.
+- 10. Catch point clears the line: "Accept, as data". Where F4 has moved the pick and the first 350 ms of flight would pass within 1.95 yd of an OL or DL, the pick moves on toward the interceptor to the nearest x that clears them (seed 2 play 6 OOL2). This goes past the spec's "only as far as that flight needs". Both numbers move into data/ui/motion.json.
+- 11. What the build can't meet: "Track as known limits". Each playtest check (PF) that still fails goes on the tracked-failure lists (test/known-failures.json, test/known-failures.heavy.json) with the rule that blocks it. That covers PF-C13, PF-C15 and PF-C16 on their named plays, plus PF-C2, PF-C3, PF-C5 and PF-C7 in the heavy file. This is an exception to "the list may only shrink", approved for these entries only. The bars stay as the spec sets them.
+
+### Merged into m2/playable (2026-12-12)
+
+- Joseph approved merging origin/m2/playable into this branch for a PR into m2/playable. Ruling 1's keys (pursuit fan, apartYards, separation, giveUp, escort, pickWaitMs, pickLineYards, pickLineMs; natural line.release, weave, catchGive) now sit in m2/playable's motion.json version 9 (there, 8 added the draft block and 9 the trade meter). They take no bump of their own, and the version asserts read 9.
+- The reference files were taken from m2/playable to finish the merge, then re-captured on the merged code under ruling 9, in a data-only commit of their own.
+
+### SR10 differs on CI by platform (lead, Auto-fix on PR 28, 2026-12-12)
+
+- On CI (Linux x64), SR10 with ratings off finds one play of 2035 drawn differently from the reference: seed 73 play 164, an outside run. The reference was recorded on macOS arm64 at 92c016f, and SR10 passes there under Node 24 (CI's version) and Node 26. The digest hashes raw key values, so a last-bit difference changes it. The likely source is `Math.cos` or `Math.sin` in the carrier weave, not confirmed without an x64 machine.
+- Joseph approved tracking it. It is pinned in test/known-failures.json to that one play and digest, so a change to any other play still fails CI. On macOS it shows as "passes and can come off the list", which does not block.
+- Open: make the digest round positions before hashing, or make the weave's trig identical across platforms. Either one would let the pin come off.
