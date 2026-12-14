@@ -10,7 +10,7 @@ import type { DecisionRequest, Team } from "../src/engine/types";
 import { Animator, withScene } from "../src/ui/animator";
 import { drawField, drawFrame, type FrameOpts } from "../src/ui/field";
 import { alignment, offenseArt } from "../src/ui/art";
-import { boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from "../src/ui/board";
+import { boardViewOf, ownLinedUpYs } from "../src/ui/board";
 import { BOARD, boardCamera, boardLayout, CALLING_ESTIMATE, callingContent, estimatedCardsRow, layoutFor } from "../src/ui/layout";
 import { openMenu, rows } from "../src/ui/menu";
 import { callingFrame, kickoffFrame, ownSlots } from "../src/ui/presnap";
@@ -20,14 +20,17 @@ import { appHarness, appLabels, FakeEl, installFakeDom, MOTION, TEMPLATES } from
 import { simGames } from "./sim-games";
 
 const FULL_CARD = 210;
+// C5 (Joseph 2026-12-13): COMPACT_CARD_PX went with the compact form. boardLayout takes the Last play
+// block's measured height; these tables keep the old compact card's 60 px as one input height.
+const SHORT_CARD = 60;
 
 describe("CB1: boardLayout", () => {
   it("the table's widths and scales at 1024x600, 1280x720 and 1920x1080 at 100% text", () => {
     const at = (w: number, h: number, card: number) => boardLayout({ width: w, height: h }, 1, card);
-    const a = at(1024, 600, COMPACT_CARD_PX);
+    const a = at(1024, 600, SHORT_CARD);
     expect(a).toMatchObject({ boardW: 529, callW: 423, content: 976 });
     expect(a?.sB).toBeCloseTo(9.45, 2);
-    const b = at(1280, 720, COMPACT_CARD_PX);
+    const b = at(1280, 720, SHORT_CARD);
     expect(b).toMatchObject({ boardW: 560, callW: 576, content: 1160 });
     expect(b?.sB).toBeCloseTo(10, 9);
     const c = at(1920, 1080, FULL_CARD);
@@ -37,7 +40,6 @@ describe("CB1: boardLayout", () => {
     // plate), the compact last play has no card padding (COMPACT_CARD_PX 60, was 64) and the legend is
     // about 73 px (type.small 13 / 1.3, no border; was 75): 32 + 4 + 2 px more board.
     expect(CALLING_ESTIMATE).toEqual({ panelTop: 24, plate: 64, legend: 73 });
-    expect(COMPACT_CARD_PX).toBe(60);
     expect(a?.boardH).toBe(267);
     expect(b?.boardH).toBe(387);
     expect(c?.boardH).toBe(597);
@@ -109,7 +111,7 @@ describe("CB5: the board never adds height", () => {
     for (let w = 800; w <= 1920; w += 40)
       for (let hh = 536; hh <= 1080; hh += 24)
         for (const ts of [1, 1.25])
-          for (const card of [COMPACT_CARD_PX * ts, FULL_CARD * ts]) {
+          for (const card of [SHORT_CARD * ts, FULL_CARD * ts]) {
             const row = estimatedCardsRow(hh, ts);
             const l = boardLayout({ width: w, height: hh }, ts, card, row);
             if (l === null) continue;
@@ -174,14 +176,21 @@ describe("CB2 and CB6: the board's frame is the play canvas's, and the left colu
     const { g, req, events } = pick();
     const c = calling(req, g, events);
     const shown = (): Timeline | undefined => c.animator.shown()?.tl;
-    const compact = (): boolean => c.h.call<boolean>("compactCard", c.h.game);
-    // State 1: no input yet, the field's own frame (idle here), the full card.
+    // C5 (FUN30, Joseph 2026-12-13): the Last play block is one form, so its markup is the same in
+    // state 1 and state 2 (it was the full card, then the compact card).
+    const block = (): string => {
+      const el = c.h.call<FakeEl>("lastPlayBlock", c.h.game);
+      return `${el.querySelectorAll(".result-short").length} ${el.querySelectorAll(".team-chip").length} ${el.textContent}`;
+    };
+    // State 1: no input yet, the field's own frame (idle here).
     c.h.call("updatePreview");
     expect(c.h.app["previewFrame"]).toBeNull();
-    expect(compact()).toBe(false);
-    // The first input on the first screen: state 2, the compact card.
+    const state1 = block();
+    // At most one short result, never a chip (this harness may have no last play: "No plays yet.").
+    expect(state1).toMatch(/^[01] 0 /);
+    // The first input on the first screen: state 2, the same block.
     c.move(0);
-    expect(compact()).toBe(true);
+    expect(block()).toBe(state1);
     c.key("1");
     c.move(0);
     expect(shown()).toBe(c.h.app["previewFrame"]);
@@ -194,17 +203,17 @@ describe("CB2 and CB6: the board's frame is the play canvas's, and the left colu
       expect(f).toBe(c.h.app["previewFrame"]);
       expect(f.preview).not.toBeNull();
       // The board's view draws that same frame at its own scale.
-      const lay = boardLayout({ width: 1280, height: 720 }, 1, COMPACT_CARD_PX) as NonNullable<ReturnType<typeof boardLayout>>;
+      const lay = boardLayout({ width: 1280, height: 720 }, 1, SHORT_CARD) as NonNullable<ReturnType<typeof boardLayout>>;
       const v = boardViewOf(lay, { tl: f, t: c.animator.shown()?.t ?? 0 }, "O", TEMPLATES);
       expect(v.s).toBeCloseTo(10, 9);
-      expect(compact()).toBe(true);
+      expect(block()).toBe(state1);
     }
     c.key("Esc");
     c.key("Esc");
     c.key("Esc");
-    // Back on the first screen: state 1 and the full card again.
+    // Back on the first screen: state 1, the same block.
     expect((c.h.game["menu"] as { screens: string[] }).screens).toHaveLength(1);
-    expect(compact()).toBe(false);
+    expect(block()).toBe(state1);
   });
 
   it("CB2: the board's canvas draws the animator's shown frame at the board's scale, and follows focus", { timeout: 600_000 }, () => {
@@ -229,7 +238,7 @@ describe("CB2 and CB6: the board's frame is the play canvas's, and the left colu
     };
     const { g, req, events } = pick();
     const c = calling(req, g, events);
-    const lay = boardLayout({ width: 1280, height: 720 }, 1, COMPACT_CARD_PX) as NonNullable<ReturnType<typeof boardLayout>>;
+    const lay = boardLayout({ width: 1280, height: 720 }, 1, SHORT_CARD) as NonNullable<ReturnType<typeof boardLayout>>;
     let rec = recorder();
     const canvas = new FakeEl("canvas");
     canvas.parentElement = new FakeEl("div");

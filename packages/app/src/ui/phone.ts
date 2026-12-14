@@ -67,8 +67,6 @@ export const PHONE = {
   markHitPad: 8,
   /** The coin toss stage: the 50 at 40% from the top of the field area. */
   tossFromTop: 0.4,
-  /** Short mode's Last play line: "one or two lines" of text under its label (Layout, Short). */
-  shortLastLines: 2,
 } as const;
 
 /**
@@ -178,8 +176,8 @@ export function thisPlayFit(geo: StackedGeometry, textScale: number, height: (ca
 
 // ---------------------------------------------------------------- the calling screen's fit steps
 
-/** How the Last play line is drawn: full (result and why), without the why, the first sentence only, or hidden. */
-export type LastPlayForm = "full" | "noWhy" | "first" | "hidden";
+/** How the Last play line is drawn: shown (the label and the short result, one form since C5) or hidden. */
+export type LastPlayForm = "full" | "hidden";
 
 export interface StackedFit {
   /** The first fit step that leaves the board 19 yards tall (0: none needed; 5: no board). */
@@ -193,45 +191,37 @@ export interface StackedFit {
 
 /**
  * The stacked calling fit steps (spec, Layout, Stacked), in order, stopping at the first that leaves
- * the board at least 19 yards tall: 1, the drive tracker line hides; 2, the why headline leaves the
- * line; 3, the line shows the result's first sentence only; 4, the line hides (the strip gains a
- * "Last play" button); 5, the board hides. `heights`: the Last play line measured in each form.
- * State 2 (past the first screen of a call) draws the first sentence only, so steps 1 to 3 give the
- * same line there. At step 5 the board's space goes to the Last play line in the largest form that
- * fits between the strip and the sheet (chunk 2 build rulings, R5): state 1 tries the full line, then
- * without the why, then the first sentence; state 2 the first sentence; else it stays hidden. Text
- * over 125%: no board, the line as in state 1 or 2, nothing else hides.
+ * the board at least 19 yards tall: 1, the drive tracker line hides; 4, the line hides (the strip gains
+ * a "Last play" button); 5, the board hides. Steps 2 (the why left the line) and 3 (the line took the
+ * result's first sentence) went with C5 (docs/specs/m2-in-game-fun.md, Joseph 2026-12-13): the line is
+ * the label and the short result, in one form, so the line-hides step keeps its number. `heights`:
+ * the Last play line measured. At step 5 the board's space goes to the line when it fits between the
+ * strip and the sheet, else it stays hidden. Text over 125%: no board, the line shown, nothing else hides.
  */
 export function stackedFit(o: {
   readonly stripBottom: number;
   readonly sheetTop: number;
   readonly s: number;
   readonly textScale: number;
-  readonly state2: boolean;
-  readonly heights: { readonly full: number; readonly noWhy: number; readonly first: number };
+  readonly heights: { readonly full: number };
   /** Whether there is a tracker to show (a drive on the field); false skips step 0's tracker. */
   readonly hasTracker: boolean;
   /** The tracker line's height: 28 px, or the quarter-end line score's, which takes its place (gap ruling 3). */
   readonly trackerHeight?: number;
 }): StackedFit {
-  const own: LastPlayForm = o.state2 ? "first" : "full";
   const minH = PHONE.boardMinYards * o.s;
-  const tall = (form: LastPlayForm): number => (form === "hidden" ? 0 : o.heights[form]);
-  if (o.textScale > PHONE.maxBoardText) return { step: 5, tracker: false, lastPlay: own, board: null };
+  const tall = (form: LastPlayForm): number => (form === "hidden" ? 0 : o.heights.full);
+  if (o.textScale > PHONE.maxBoardText) return { step: 5, tracker: false, lastPlay: "full", board: null };
   const tries: readonly { step: StackedFit["step"]; tracker: boolean; lastPlay: LastPlayForm }[] = [
-    { step: 0, tracker: o.hasTracker, lastPlay: own },
-    { step: 1, tracker: false, lastPlay: own },
-    { step: 2, tracker: false, lastPlay: o.state2 ? "first" : "noWhy" },
-    { step: 3, tracker: false, lastPlay: "first" },
+    { step: 0, tracker: o.hasTracker, lastPlay: "full" },
+    { step: 1, tracker: false, lastPlay: "full" },
     { step: 4, tracker: false, lastPlay: "hidden" },
   ];
   for (const t of tries) {
     const top = o.stripBottom + (t.tracker ? (o.trackerHeight ?? PHONE.tracker) : 0) + tall(t.lastPlay);
     if (o.sheetTop - top >= minH) return { ...t, board: { top, bottom: o.sheetTop } };
   }
-  const forms: readonly LastPlayForm[] = o.state2 ? ["first"] : ["full", "noWhy", "first"];
-  const room = o.sheetTop - o.stripBottom;
-  return { step: 5, tracker: false, lastPlay: forms.find((f) => tall(f) <= room) ?? "hidden", board: null };
+  return { step: 5, tracker: false, lastPlay: tall("full") <= o.sheetTop - o.stripBottom ? "full" : "hidden", board: null };
 }
 
 // ---------------------------------------------------------------- short (sideways phone), chunk 3
@@ -298,20 +288,10 @@ export function shortLayout(geo: ShortGeometry, style: FieldStyle): Layout {
   };
 }
 
-/**
- * The Last play line in the side column, "one or two lines" (Layout, Short): the largest form whose
- * text (result and why, under the label) takes at most two lines; in state 2 the first sentence. When
- * not even the first sentence fits two lines it still shows whole: words are never cut.
- */
-export function shortLastForm(lines: { readonly full: number; readonly noWhy: number; readonly first: number }, state2: boolean): LastPlayForm {
-  const forms: readonly ("full" | "noWhy" | "first")[] = state2 ? ["first"] : ["full", "noWhy", "first"];
-  return forms.find((f) => lines[f] <= PHONE.shortLastLines) ?? "first";
-}
-
 export interface ShortFit {
   /** The first step at which the side column fits (0: the Last play line shows, in `lastPlay`; 4: the sheet scrolls). */
   readonly step: 0 | 1 | 2 | 3 | 4;
-  /** The Last play line's form: its own, or a smaller one (R10); "hidden" from step 1, when the strip's Last play button shows. */
+  /** The Last play line's form: shown at step 0; "hidden" from step 1, when the strip's Last play button shows. */
   readonly lastPlay: LastPlayForm;
   /** The note line shows (else the status takes the breadcrumb's place while it shows). */
   readonly note: boolean;
@@ -321,25 +301,19 @@ export interface ShortFit {
 
 /**
  * The short calling fit steps (Layout, Short; Chunk 3 rulings, R10), in order, stopping at the first
- * at which the side column's content fits its height: the Last play line takes its next smaller form,
- * one at a time, down to the first sentence (step 0 in each); 1, the line becomes the strip's "Last
+ * at which the side column's content fits its height: 0, the Last play line shows (one form since C5,
+ * docs/specs/m2-in-game-fun.md, so R10's form ladder is gone); 1, the line becomes the strip's "Last
  * play" button; 2, the note line hides; 3, tiles drop to 44 px with 4 px gaps; 4, the sheet scrolls
  * inside itself. The matchup strip's step comes first once it is built (R6); it is not built, so it
  * takes no space and has no step here. The field never hides. `room`: the side column's height under
- * the strip; `last`: the Last play line's height in `lastPlay`; `smaller`: its smaller forms in order,
- * each with its height (none when `lastPlay` is already the first sentence); `sheet(note, compact)`:
- * the call sheet's own height so.
+ * the strip; `last`: the Last play line's height; `sheet(note, compact)`: the call sheet's own height so.
  */
 export function shortFit(o: {
   readonly room: number;
-  readonly lastPlay: LastPlayForm;
   readonly last: number;
-  readonly smaller?: readonly { readonly form: LastPlayForm; readonly height: number }[];
   readonly sheet: (note: boolean, compact: boolean) => number;
 }): ShortFit {
-  const lines: readonly { readonly form: LastPlayForm; readonly height: number }[] = [{ form: o.lastPlay, height: o.last }, ...(o.smaller ?? [])];
-  const full = o.sheet(true, false);
-  for (const l of lines) if ((l.form === "hidden" ? 0 : l.height) + full <= o.room + 0.5) return { step: 0, lastPlay: l.form, note: true, compact: false };
+  if (o.last + o.sheet(true, false) <= o.room + 0.5) return { step: 0, lastPlay: "full", note: true, compact: false };
   const tries: readonly ShortFit[] = [
     { step: 1, lastPlay: "hidden", note: true, compact: false },
     { step: 2, lastPlay: "hidden", note: false, compact: false },
