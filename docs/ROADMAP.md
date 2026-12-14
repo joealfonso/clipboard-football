@@ -31,7 +31,7 @@ Reinstated by Joseph on 2026-11-11: ticket prices, revenue and off-season stadiu
 
 ## Request of 2026-11-23: four features pulled forward
 
-Six specs were written that day, in parallel. docs/specs/m3-m4-reconciliation.md lists where they disagree, the fix for each and one list of decisions for Joseph. Nothing below is finished or tested.
+Six specs were written that day, in parallel. docs/specs/m3-m4-reconciliation.md lists where they disagree, the fix for each and one list of decisions for Joseph. Updated 2026-12-13: "Where it stands" below says what is built.
 
 ### Where each feature sits
 
@@ -54,29 +54,30 @@ Six specs were written that day, in parallel. docs/specs/m3-m4-reconciliation.md
 - M4, with its own spec still to write: season player stats and leaders, and the news feed.
 - M10 and M9: unchanged.
 
-### Being built now
+### Where it stands (2026-12-13)
 
-Both are in progress. Both are new files only, and engine output is unchanged.
-
-- Franchise core milestones A and B: league structure, the player pool, overall, team views, and the draft. They include the additions the screens asked for (saved draft targets, an auto-pick preview with its reason, a starter, depth or extra label, a must-fill list, the user's next pick).
-- Playbook milestones A and B: the catalog data and its schema, and the path classifier.
+- **Franchise mode.** Built and merged into `m2/playable` and `m1/full-game`: the core, milestones A to I, headless (PR 2), the screens (PR 6) and the AI draft tuning (PR 9). Not built yet: the bracket, the trade value meter and the target mark (DESIGN.md, Franchise screens). The M4 screens' playtest is not finished. The spec for the QB in the AI draft and the draft gate is merged (PR 24), not built.
+- **Bigger playbook and drawn routes.** Milestones A and B are built: the catalog in data/plays and the path classifier in packages/sim/src/playbook. C to G are not started.
+- **Recommendations and coordinator styles.** Not started.
+- **Visuals and feel.** The spec, docs/specs/m3-visual-and-feel-pass.md, is still a draft. DESIGN.md's "Under the Lights" revision was approved on 2026-11-27, and its Build delta lists what the code still has to change. The phone layout and the main menu went ahead of the rest of this pass.
+- **Not part of this request, started since:** the live play sim spike (PR 23, milestones 1 and 2) and the player figures exploration (PR 21). See STATUS.md.
 
 ### Build order
 
 What can run side by side, and what has to wait.
 
 1. Now, in parallel, no answer from Joseph needed:
-   - Franchise core A and B (in progress), then C (schedule) and D (standings and tiebreakers), which only need A.
-   - Playbook A and B (in progress).
+   - Franchise core A to D. Done.
+   - Playbook A and B. Done.
    - Recommendations A to E (coordinators, lineups and values, opponent belief, play and decision advice), as pure sim in new files that stay out of the calibration import graph.
    - The parts of the visual pass that wait on nobody: field paint on today's greens, removing the boxes and glass, type sizes, the two-column bottom edge, the main menu's art.
-2. After Joseph signs off the schema changes (one sign-off covers all of them):
-   - Franchise core E (season weeks), F (playoffs), G (trades), H (save and worker messages), I (headless season, soak and the playtest gate).
+2. After Joseph signs off the schema changes (signed off 2026-11-24, decision 1):
+   - Franchise core E (season weeks), F (playoffs), G (trades), H (save and worker messages), I (headless season, soak and the playtest gate). Done.
    - Playbook C (designs and drawings travel in the calls), D (design effects), E (drawings change the play), with F (animation) beside D and E.
    - Recommendations F (worker message), G (headless check and playtest gate), H (AI teams call through their coordinators).
 3. Screens, in this order, because each is drawn with tokens and data the step before provides:
    - Visual pass selection, chrome, type and chalk cards first. Both new sets of screens are specified on those tokens.
-   - Franchise screens: setup and the draft room (needs core A and B plus the draft's worker messages), then the hub, league, roster and week results (needs C to F), then trades (needs G).
+   - Franchise screens: setup and the draft room (needs core A and B plus the draft's worker messages), then the hub, league, roster and week results (needs C to F), then trades (needs G). Done, except the bracket, the trade value meter and the target mark.
    - Calling screen: Home and the Why sheet (needs recommendations F), then playbook browsing and design cards (needs playbook C and D), then the line and route drawing (needs playbook E and F).
 4. Last: playbook G turns designs on, with the playtest and calibration. Every M3 edit to a pinned file is re-pinned once there, with one counted holdout run, if Joseph agrees.
 
@@ -84,16 +85,9 @@ Each milestone still ends with code-reviewer and test-writer, and a playtest gat
 
 ### Waiting on Joseph
 
-The full list, with a default for each and what it blocks, is at the end of docs/specs/m3-m4-reconciliation.md. The ones that hold up the most work:
+On 2026-11-24 Joseph approved the recommended defaults for decisions 1 to 11 in docs/specs/m3-m4-reconciliation.md (docs/DECISIONS.md, "Defaults approved for decisions 1 to 11"). That settled the schema changes, rosters of 53, the four DESIGN.md items, stopping at the line on every call, play type first in the playbook, AI coach styles in with injuries left in M5, names, sound, the whistle hold and designs in the baseline.
 
-1. Schema changes, as one sign-off: the franchise save and worker messages, designs and drawings in the calls and the game record, the recommendations message, and one app save version bump.
-2. Roster size in a franchise: 53 or 33. The build in progress uses 53.
-3. The four open DESIGN.md items (turf, stage, white line of scrimmage, the smaller gold highlight).
-4. Stop at the line on every call, which reverses the M2 decision that the last key snaps.
-5. Playbook browse order, which reverses the formation-first decision of 2026-11-14.
-6. M3 scope: AI coach styles in, injuries left in M5.
-
-Also his, and blocking less: names, sound, the longer whistle hold, designs in the calibrated baseline with one counted holdout run, and the threshold for a drawing exploit.
+Still open: decision 12, the threshold for a drawing exploit. Joseph sets it after the first soak report (playbook E9).
 
 ## The new features in a line or two each
 
