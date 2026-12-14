@@ -2,9 +2,35 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-13, Joseph: "Push it further"
+
+Source: Joseph, 2026-12-13, verbatim: "Push it further". The lead's read, which Joseph saw: orange's kit shows, cobalt looks almost the same as before (navy on blue barely shows at 14 px), and the builds are subtle on the field. Art-director wrote a bolder pass with the kit and the builds as separate options, docs/specs/m2-8bit-players-art/bold-pass.md, and the artist drew stills from it. Joseph saw compare_bold_dpr3.png, the red against black and purple against black comparisons and the bold sample sheet, and picked both, the bold kit and the bold builds, final (Joseph 2026-12-13).
+
+### The rulings and why
+
+- **Light kits for red, cobalt and purple.** Between rule 2's white facemask floor and black's 2.0 floor, a dark helmet on a dark jersey can split from it by about 1.45 at most, and that did not show at 14 px. So those three wear light helmets and pants (mesa platinum, bay ice, sentinel heather), and their facemask bar and back stripe take the jersey color, at 2.5:1 or more on the helmet in all four visions. For the dark tier, rule 7 is now rule 2's 2.5.
+- **A mark letter, not a fifth color.** `m` is the facemask bar and the back stripe, drawn in the ring color or, on a light helmet, the jersey color. Figures still use four colors, and the N stripe and S bar keep their shapes, so the facing cues hold.
+- **Black stays all black.** Every part of black must be 2.0:1 from every part of red, cobalt and purple, and against their light trims and cobalt's jersey both limits can't hold at once.
+- **Lilac and azure take warm neutrals** (loon linen, kingfisher sand), opposite their cool jerseys, so the helmet reads by hue where gray read only by losing color. Orange and silver keep their trims.
+- **Big 16 wide, slim 10 wide, mid 14.** The 14/14/12 builds were too close to read on the field. Big's grid widens to 16 at the same `k`, so it can reach up to about 2.2 CSS px past its footprint sideways; slim narrows to the helmet's width plus one pixel a side. Every build stays 14 tall, so labels are unaffected, and the helmet stays pixel-identical and centered on the spot.
+- **Read test 1 tightens.** On the phone all 9 figures are sorted right; at ratio 1, big, mid and slim are told apart every time.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors, Trim, rule 2: "2. Dark tier: the white facemask on the helmet at 4.5:1 or better."
+- Team colors, Trim, rule 7: "7. Helmet against jersey in typical vision, black excepted: 1.4:1 or more for a trim in its slot's hue family, 1.2:1 or more for a near-neutral trim (HSL saturation 0.25 or less), whose loss of the jersey's color carries the rest. A same-hue helmet has only value to split it, and at 1.25 it vanished on cobalt at gameplay distance (Joseph 2026-12-13)."
+- The trim table rows: "| Trim | #CBBFAC | #575359 | #34518E | #8E9CAE | #1D1E22 (fill) | #554872 | #C2C2C6 | #A9C4DE |" and "| Name | lantern glass | mesa basalt | bay navy | marsh steel | iron | sentinel plum | loon gray | kingfisher ice |"
+- Contrast checks, Field, team against team: "Lowest: the trims against black, 2.03 (purple, typical), 2.05 (cobalt, deuteranopia), 2.20 (red); among the fills, red's against black under protanopia, about 2.2 (Joseph 2026-12-13)."
+- Contrast checks, Trims: "Dark tier, white facemask on the helmet: 6.66 (cobalt, protanopia) or better.", "Every trim against `color.line`: 1.61 (azure, protanopia) or more." and "Helmet against jersey in typical vision, black excepted: near-neutral trims 1.23 (orange) or more; trims in their slot's family 1.42 (cobalt) or more (Joseph 2026-12-13). Under protanopia red's helmet and jersey meet at about 1.0, and the chin seam splits them."
+- Marks, Grid: "Inside a figure, ring pixels have five jobs only: the chin seam, the arm splits, the leg seam, the facemask and the back-view helmet stripe."
+- Marks, Build: "Big is full width, with no neck and 3 px legs; slim is 12 wide, with a pinched waist and a longer stride; mid is the base figure. The helmet is pixel-identical in every build,"
+- Marks, Facing: "Up (back view: a plain shell with a 2 px ring stripe down from the crown), down (front view: a 4 px ring facemask bar across the helmet)"
+
+Added: the marks sentence in Team colors, Trim, the Marks row in the trim table, and big's sideways overflow in Marks, Size.
 
 ## 2026-12-13, Joseph: Home Kit plus Builds
 

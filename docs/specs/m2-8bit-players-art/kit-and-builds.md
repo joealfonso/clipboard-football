@@ -24,6 +24,8 @@ Suggested home in the repo: docs/specs/m2-8bit-players-art/kit-and-builds.md, wi
 
 ## 1. `TEAM_TRIM`
 
+Superseded in part: this part's trims for red, cobalt, purple, lilac and azure, and its rules 2 and 7, are replaced by docs/specs/m2-8bit-players-art/bold-pass.md (the bold kit) (Joseph 2026-12-13).
+
 ### The rules (DESIGN.md Team colors, "Trim")
 
 1. **Family.** A trim is in its own slot's hue family or neutral, never in another family. So hue never points at a team the slot can meet.
@@ -301,7 +303,7 @@ The facemask jut in every E grid stays where Mid's is: c12, rows 3 and 4, in run
 ### Read tests at 14 px (each build must pass; part of P8B29)
 
 On a phone (390x844 at ratio 3, and a phone at ratio 2), in color and grayscale:
-1. **Build.** Someone who hasn't seen the grids sorts 9 figures of one team (3 per build, mixed facings, set and stand) into big, mid and slim. Pass: every big and slim right, at most one mid misplaced.
+1. **Build.** Someone who hasn't seen the grids sorts 9 figures of one team (3 per build, mixed facings, set and stand) into big, mid and slim. Pass: all 9 right (Joseph 2026-12-13).
 2. **Facing.** The existing 8-figure facing test passes in each build.
 3. **Pose.** Set, stand, run and engaged are named apart in big and in slim, and throw apart from engaged in each.
 4. **Line.** Five big N set against four big S set, and two slim split wide, reads as backs against faces in grayscale.
@@ -309,7 +311,7 @@ On a phone (390x844 at ratio 3, and a phone at ratio 2), in color and grayscale:
 6. **Ball.** On the deep pass the ball is the first small thing the eye finds, with orange on the field.
 
 On a ratio-1 desktop (1280x720 and 1440x900; 14 px inside an 18 to 23 px footprint):
-1. Big and slim are told apart every time. A mid confused with either is reported, not a fail.
+1. Big, mid and slim are told apart every time (Joseph 2026-12-13).
 2. Facing and kit as on the phone.
 3. If big against slim fails here, it comes back to art-director. The answer is not a fractional scale.
 
