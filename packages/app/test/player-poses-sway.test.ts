@@ -7,7 +7,7 @@
 // Added for P8B11 and P8B15 as the lead rewrote them (2026-12-13, pose rulings 1 and 2): the data
 // bound, the flip-play windows, the no-slide check, the synthetic get-off and creep movers, and on
 // the S set the drop's top speed against backpedalMaxYps, no backpedal outside the drop window, and
-// the count of backpedal/run alternations at the ceiling (printed, for the lead's ruling).
+// the backpedal ceiling's hysteresis band (round 3, lead 2026-12-13), with its turns and returns printed.
 
 import { describe, expect, it } from "vitest";
 import { at, MID_X, type Key } from "../src/ui/motion";
@@ -77,10 +77,12 @@ describe("P8B11: on sample S, a mark whose only motion is the idle sway shows no
 });
 
 describe("P8B11 (lead 2026-12-13): sway cannot drive a pose", () => {
-  it("data: minSpeedYps * poseWindowMs / 1000 >= 1.0 (the sway and flip bound)", () => {
+  // The data bound test (minSpeedYps * poseWindowMs / 1000 >= 1.0) went with pose ruling 1's moving
+  // window, which the lead replaced on 2026-12-13 (round 3): the pose measures read the sway-free path
+  // (TLMark.poseKeys), so there is no window to bound. Replacing a rule, not weakening a test.
+  it("data: minSpeedYps stays 0.6, and the moving window is gone from the players block", () => {
     expect(CFG.minSpeedYps).toBe(0.6);
-    expect(CFG.poseWindowMs).toBe(2000);
-    expect((CFG.minSpeedYps * CFG.poseWindowMs) / 1000).toBeGreaterThanOrEqual(1.0);
+    expect("poseWindowMs" in CFG).toBe(false);
   });
 
   it("the debugger's flip play (seed 5 play 46, the Herons' OL1 near 3300 ms): no run, backpedal or engaged-by-motion pose there, and his facing holds", () => {
@@ -172,58 +174,91 @@ describe("P8B11 (lead 2026-12-13): sway cannot drive a pose", () => {
 });
 
 describe("P8B15 (lead 2026-12-13): backpedal lives only in the drop window", () => {
-  it("on the S set: no backpedal outside the drop window; the passer's fastest drop is at most 0.95 of backpedalMaxYps; alternations at the ceiling are counted", () => {
+  // Round 3 (lead 2026-12-13): the speeds are read where poses.ts reads them, on the sway-free path (TLMark.poseKeys).
+  const measure = (m: TLMark): readonly Key[] => m.poseKeys ?? m.keys;
+  it("on the S set: no backpedal outside the drop window; the passer's fastest drop is at most 0.95 of backpedalMaxYps", () => {
     const outside: string[] = [];
     let qbTop = 0;
     let qbTopAt = "";
     let allTop = 0;
     let over95 = 0;
-    let alternations = 0;
-    const altAt: string[] = [];
     let inWindow = 0;
     for (const { smp, tl, track } of builtS()) {
       const passer = tl.throw?.player ?? tl.marks.find((m) => m.roles.includes("passer"))?.playerId;
       for (const m of tl.marks) {
-        let prev: string | null = null;
         for (let t = 0; t <= tl.total; t += STEP) {
           const p = poseAt(track, m.playerId, t);
           const inside = dropWindowAt(tl, t);
-          const v = velocityAt(m.keys, t);
+          const v = velocityAt(measure(m), t);
           const speed = Math.hypot(v.x, v.y);
+          if (inside) inWindow++;
           if (p.pose === "backpedal") {
             if (!inside) outside.push(`${smp.name} ${m.playerId} t ${t}`);
             allTop = Math.max(allTop, speed);
             if (speed > 0.95 * CFG.backpedalMaxYps) over95++;
-            if (m.playerId === passer && speed > qbTop) {
-              qbTop = speed;
-              qbTopAt = `${smp.name} t ${t}`;
-            }
           }
           // The passer's drop: in the window, moving back within the cone, whatever pose the ceiling gave.
           if (inside && m.playerId === passer && speed >= CFG.minSpeedYps && angleBetween(headingOf(v), 180) <= CFG.backpedalDeg && speed > qbTop) {
             qbTop = speed;
             qbTopAt = `${smp.name} t ${t}`;
           }
-          // An alternation at the ceiling: backpedal to run or back, in the window, moving back within the cone, within 1 yd/s of backpedalMaxYps.
-          const back = angleBetween(headingOf(v), m.side === "O" ? 180 : 0) <= CFG.backpedalDeg;
-          const near = Math.abs(speed - CFG.backpedalMaxYps) < 1.0;
-          if (inside) inWindow++;
-          const kind = p.pose === "backpedal" || p.pose === "run" ? p.pose : null;
-          if (inside && back && near && kind !== null && prev !== null && kind !== prev) {
-            alternations++;
-            if (altAt.length < 10) altAt.push(`${smp.name} ${m.playerId} t ${t} ${prev} to ${kind} at ${speed.toFixed(2)}`);
-          }
-          prev = kind;
         }
       }
     }
-    console.log(
-      `P8B15 on S: passer's fastest drop ${qbTop.toFixed(2)} yd/s (${qbTopAt}), 0.95 x backpedalMaxYps = ${(0.95 * CFG.backpedalMaxYps).toFixed(2)}; fastest backpedal of anyone ${allTop.toFixed(2)}; backpedal samples above 0.95 x the ceiling ${over95}; ` +
-        `backpedal/run alternations at the ceiling ${alternations}${altAt.length > 0 ? ` (${altAt.join("; ")})` : ""}; mark-samples in a drop window ${inWindow}`,
-    );
+    console.log(`P8B15 on S: passer's fastest drop ${qbTop.toFixed(2)} yd/s (${qbTopAt}), 0.95 x backpedalMaxYps = ${(0.95 * CFG.backpedalMaxYps).toFixed(2)}; fastest backpedal of anyone ${allTop.toFixed(2)}; backpedal samples above 0.95 x the ceiling ${over95}; mark-samples in a drop window ${inWindow}`);
     expect(inWindow).toBeGreaterThan(1000);
     expect(outside.slice(0, 20)).toEqual([]);
     expect(qbTop).toBeGreaterThan(0);
     expect(qbTop, qbTopAt).toBeLessThanOrEqual(0.95 * CFG.backpedalMaxYps);
+  }, 900000);
+
+  it("the ceiling's hysteresis (backpedalBandYps): in one stretch in the drop window's cone, a mark who turned to run returns to backpedal only below backpedalMaxYps - backpedalBandYps; returns counted with and without the band", () => {
+    expect(CFG.backpedalBandYps).toBe(1.0);
+    const count = (cfg: typeof CFG): { turns: number; returns: number; quick: number; early: string[] } => {
+      let turns = 0;
+      let returns = 0;
+      // Returns within 250 ms of the turn: the flicker the band is for (a slower one is a real slow-down).
+      let quick = 0;
+      const early: string[] = [];
+      for (const { smp, tl } of builtS()) {
+        const track = cfg === CFG ? (builtS().find((b) => b.tl === tl) as { track: PoseTrack }).track : poseTrack(tl, cfg);
+        for (const m of tl.marks) {
+          // A stretch: consecutive samples where the pose is backpedal or run, in the window, moving back within the cone.
+          let prev: "backpedal" | "run" | null = null;
+          let turned = false;
+          let turnT = 0;
+          for (let t = 0; t <= tl.total; t += STEP) {
+            const p = poseAt(track, m.playerId, t);
+            const v = velocityAt(measure(m), t);
+            const speed = Math.hypot(v.x, v.y);
+            const cone = dropWindowAt(tl, t) && speed >= cfg.minSpeedYps && angleBetween(headingOf(v), m.side === "O" ? 180 : 0) <= cfg.backpedalDeg;
+            const kind = cone && (p.pose === "backpedal" || p.pose === "run") ? p.pose : null;
+            if (kind === null) {
+              prev = null;
+              turned = false;
+              continue;
+            }
+            if (prev === "backpedal" && kind === "run") {
+              turns++;
+              turned = true;
+              turnT = t;
+            }
+            if (prev === "run" && kind === "backpedal" && turned) {
+              returns++;
+              if (t - turnT <= 250) quick++;
+              if (speed >= cfg.backpedalMaxYps - cfg.backpedalBandYps - 1e-9 && early.length < 10) early.push(`${smp.name} ${m.playerId} t ${t} at ${speed.toFixed(2)}`);
+            }
+            prev = kind;
+          }
+        }
+      }
+      return { turns, returns, quick, early };
+    };
+    const banded = count(CFG);
+    const bare = count({ ...CFG, backpedalBandYps: 0 });
+    console.log(`P8B15 ceiling on S: with backpedalBandYps ${CFG.backpedalBandYps}, ${banded.turns} turns to run and ${banded.returns} returns to backpedal in the same stretch (${banded.quick} within 250 ms of the turn); with no band, ${bare.turns} turns and ${bare.returns} returns (${bare.quick} within 250 ms)`);
+    // With the band a return comes only below the ceiling minus the band (sampled 16 ms: the speed at the return's frame).
+    expect(banded.early).toEqual([]);
+    expect(banded.returns).toBeLessThanOrEqual(bare.returns);
   }, 900000);
 });

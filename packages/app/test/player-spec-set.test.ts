@@ -1,6 +1,6 @@
 // test-writer's spec test for the set's facing (docs/specs/m2-8bit-players.md D6 item 1 and the States
-// table: "Set: set crouch, facing up (offense) or down (defense)"). The offense passes. The defense is
-// a FLAG: see the assertion's message. Written from the spec, not the poses module.
+// table: "Set: set crouch, facing up (offense) or down (defense)"). Both sides pass since pose ruling 3
+// (facing rule 4a). Written from the spec, not the poses module.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

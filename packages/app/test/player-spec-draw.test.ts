@@ -10,9 +10,9 @@ import { drawFrame, NEUTRAL_INK, viewOf, type FieldInk, type FrameOpts, type Vie
 import { cameraAt, layoutFor, playStage } from "../src/ui/layout";
 import { DOWN_GRID, PLAYER_GRIDS, type PlayerGrid } from "../src/ui/playerGrids";
 import { poseAt, poseTrack, velocityAt } from "../src/ui/poses";
-import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, type AtlasCanvas } from "../src/ui/sprites";
+import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, gridWidth, resolvePalette, type AtlasCanvas } from "../src/ui/sprites";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
-import { at, timeline, type Timeline } from "../src/ui/timeline";
+import { at, timeline, type Timeline, type TLMark } from "../src/ui/timeline";
 import { COLOR, fieldInk, matchupInk, matchupSlots, SWATCHES, teamInk, TEAM_END_ZONE, TEAM_OUTLINE, TEAM_TRIM } from "../src/ui/tokens";
 import { ALL_FIXTURES, COMPLETE, RUN } from "./fixtures";
 
@@ -79,24 +79,40 @@ const build = (ev = COMPLETE): Timeline => timeline({ event: ev, runoffSeconds: 
 const opts = (over: Partial<FrameOpts> = {}): FrameOpts => ({ numbers: {}, ratings: {}, labelContent: "number", focused: null, markLabels: "none", routeAlpha: 0.4, textScale: 1, players: motion.players, figures: new FigureAtlases(recordingFactory().make), ...over });
 const blits = (ops: Op[]): Op[] => ops.filter((o) => o.op === "drawImage");
 const FIX = Object.entries(ALL_FIXTURES).map(([name, ev]) => ({ name, ev, tl: build(ev) }));
-const MATCH: FieldInk = { O: { fill: SWATCHES[2] as string, ring: TEAM_OUTLINE[2] as string, trim: TEAM_TRIM[2] as string }, X: { fill: SWATCHES[0] as string, ring: TEAM_OUTLINE[0] as string, trim: TEAM_TRIM[0] as string } };
+// Bold pass (Joseph 2026-12-13, spec P8B2 and D5): a side's ink carries TeamInk.mark (grid letter 'm', the fill or the ring) and
+// TeamInk.pants, both derived from fill, ring and trim, so the palette has the same four colors as the field's own.
+const sideInk = (slot: number): FieldInk["O"] => {
+  const t = teamInk(slot);
+  return { fill: t.fill, ring: t.ring, trim: t.trim, mark: t.mark, pants: t.pants };
+};
+const MATCH: FieldInk = { O: sideInk(2), X: sideInk(0) };
 const SWAPPED: FieldInk = { O: MATCH.X, X: MATCH.O };
 
-/** The blit drawn for a mark at t (matched by its destination), decoded to its atlas cell; null when another mark shares the spot. */
+/**
+ * A mark's blit destination at t (spec P8B5, bold pass, Joseph 2026-12-13): `dx = round(cx * bs) - (width / 2)k`, `width` the
+ * grid's columns (16 for big, 14 for mid and slim), `dy = round(cy * bs) - 7k`.
+ */
+function destOf(v: View, m: TLMark, t: number, bs: number): { dx: number; dy: number; w: number } {
+  const k = figureScale(v.markPx, bs);
+  const width = gridWidth(buildOf(m.position));
+  const p = at(m.keys, t);
+  return { dx: Math.round((v.ox + (1 + p.x) * v.s) * bs) - (width / 2) * k, dy: Math.round((v.cameraY - p.y) * v.s * bs) - 7 * k, w: width * k };
+}
+
+/** The blit drawn for a mark at t (matched by its destination), decoded to its atlas cell (cells are `width * k` wide, 14k tall: P8B5); null when another mark shares the spot. */
 function cellDrawn(tl: Timeline, v: View, t: number, bs: number, ops: Op[], id: string): { row: string; col: string } | null {
   const k = figureScale(v.markPx, bs);
-  const spot = (pid: string): string => {
-    const m = tl.marks.find((x) => x.playerId === pid)!;
-    const p = at(m.keys, t);
-    return `${Math.round((v.ox + (1 + p.x) * v.s) * bs) - 7 * k},${Math.round((v.cameraY - p.y) * v.s * bs) - 7 * k}`;
+  const key = (m: TLMark): string => {
+    const d = destOf(v, m, t, bs);
+    return `${d.dx},${d.dy}`;
   };
-  const mine = spot(id);
-  if (tl.marks.some((m) => m.playerId !== id && spot(m.playerId) === mine)) return null;
+  const me = tl.marks.find((x) => x.playerId === id)!;
+  const mine = key(me);
+  if (tl.marks.some((m) => m.playerId !== id && key(m) === mine)) return null;
   const b = blits(ops).find((o) => `${o.args[5]},${o.args[6]}` === mine);
   if (b === undefined) throw new Error(`no blit for ${id}`);
-  const cell = 14 * k;
-  const ci = (b.args[1] as number) / cell;
-  const ri = (b.args[2] as number) / cell;
+  const ci = (b.args[1] as number) / destOf(v, me, t, bs).w;
+  const ri = (b.args[2] as number) / (14 * k);
   return { row: ATLAS_ROWS[ri] as string, col: ri === 4 ? `down${ci}` : (ATLAS_COLUMNS[ci] as string) };
 }
 
@@ -144,7 +160,8 @@ describe("kit-and-builds.md 2a: the mid grids' pants (p) are exactly the listed 
     // With the helmet's columns given, every cell of its rectangle is helmet or facemask/stripe ring, and nothing in it is jersey.
     if (hc !== null) for (const cell of rect(hr[0], hr[1], hc[0], hc[1])) {
       const [r, c] = cell.split(",").map(Number) as [number, number];
-      expect(["h", "o"], `${f} ${pose} ${cell}`).toContain(g[r]![c]);
+      // Bold pass (Joseph 2026-12-13, spec P8B1 and kit-and-builds.md): the facemask bar and back stripe are the mark letter 'm'.
+      expect(["h", "o", "m"], `${f} ${pose} ${cell}`).toContain(g[r]![c]);
     }
   });
   it("the shared down grid: helmet cells only in c9 to c12, pants only in c1 to c4, and every cell of c5 to c7 that is not ring is jersey", () => {
@@ -211,15 +228,13 @@ describe("P8B31 (spec): buildOf from position only", () => {
     const r = recorder();
     drawFrame(r.g, v, tl, tl.total, opts({ figures, ink: MATCH }));
     const k = figureScale(v.markPx, 1);
-    const canvas = (side: "O" | "X", b: (typeof BUILDS)[number]): unknown => figures.atlas({ ".": null, f: MATCH[side].fill, o: MATCH[side].ring, h: MATCH[side].trim, p: MATCH[side].trim }, k, b).canvas;
+    const canvas = (side: "O" | "X", b: (typeof BUILDS)[number]): unknown => figures.atlas(resolvePalette(MATCH[side]), k, b).canvas; // the palette has 'm' and the pants slot (spec P8B2, bold pass)
     tl.marks.forEach((m, i) => {
       if (i % 3 === 2) return;
-      const p = at(m.keys, tl.total);
-      const dx = Math.round(v.ox + (1 + p.x) * v.s) - 7 * k;
-      const dy = Math.round((v.cameraY - p.y) * v.s) - 7 * k;
+      const { dx, dy } = destOf(v, m, tl.total, 1); // P8B5: 8k for a 16-wide big grid, 7k otherwise
       const same = tl.marks.filter((o) => {
-        const q = at(o.keys, tl.total);
-        return Math.round(v.ox + (1 + q.x) * v.s) - 7 * k === dx && Math.round((v.cameraY - q.y) * v.s) - 7 * k === dy;
+        const q = destOf(v, o, tl.total, 1);
+        return q.dx === dx && q.dy === dy;
       });
       if (same.length > 1) return;
       const b = blits(r.ops).find((o) => o.args[5] === dx && o.args[6] === dy);
@@ -286,12 +301,11 @@ describe("P8B20 and D6 (drawn): the poses the figures show", () => {
       const cell = 14 * figureScale(v.markPx, 1);
       const down = blits(r.ops).filter((b) => (b.args[2] as number) === 4 * cell);
       expect(down, name).toHaveLength(1);
-      expect((down[0]?.args[1] as number) / cell, name).toBe(tl.down.head === 1 ? 0 : 1);
       const h = tl.marks.find((m) => m.playerId === tl.down?.player)!;
-      const p = at(h.keys, tl.total);
-      const k = figureScale(v.markPx, 1);
-      expect(down[0]?.args[5], name).toBe(Math.round(v.ox + (1 + p.x) * v.s) - 7 * k);
-      expect(down[0]?.args[6], name).toBe(Math.round((v.cameraY - p.y) * v.s) - 7 * k);
+      const d = destOf(v, h, tl.total, 1); // P8B5: the cell is as wide as the holder's build's grid
+      expect((down[0]?.args[1] as number) / d.w, name).toBe(tl.down.head === 1 ? 0 : 1);
+      expect(down[0]?.args[5], name).toBe(d.dx);
+      expect(down[0]?.args[6], name).toBe(d.dy);
       if (tl.down.head === 1) right++;
       else left++;
     }

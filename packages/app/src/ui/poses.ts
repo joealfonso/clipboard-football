@@ -36,7 +36,7 @@ const NEAR_SPEED = 0.05;
  * sets) facing the line of scrimmage, and only the engine's named facts (down, engaged, the tackler
  * after the whistle) change a figure. Not a tuning: the absence of one.
  */
-export const STILL_POSES: PlayersCfg = { sectors: 4, strideYards: 1, hysteresisDeg: 0, minSpeedYps: Infinity, poseWindowMs: Infinity, backpedalDeg: 0, backpedalMaxYps: Infinity, throwHoldMs: 0, facingStepMs: 16 };
+export const STILL_POSES: PlayersCfg = { sectors: 4, strideYards: 1, hysteresisDeg: 0, minSpeedYps: Infinity, backpedalDeg: 0, backpedalMaxYps: Infinity, backpedalBandYps: 0, throwHoldMs: 0, facingStepMs: 16 };
 
 /** A heading's angle (degrees, 0 up the field, clockwise) of a vector in field yards (x across, y downfield). */
 export function headingOf(v: Pt): number {
@@ -67,14 +67,32 @@ const forwardOf = (side: "O" | "X"): Facing4 => (side === "O" ? "N" : "S");
 /** Straight back from his side's forward, as a heading. */
 const backHeading = (side: "O" | "X"): number => (side === "O" ? 180 : 0);
 
-/** One mark's measures on his drawn keys, precomputed once. */
+/**
+ * The keys the pose measures read (speed, heading, distance): his sway-free path where the timeline
+ * has one (TLMark.poseKeys, lead 2026-12-13), else his drawn keys. Positions (toward a partner, a
+ * tackler) still read the drawn keys.
+ */
+const measureKeys = (m: TLMark): readonly Key[] => m.poseKeys ?? m.keys;
+
+/**
+ * The backpedal's mode inside the drop window (lead 2026-12-13, backpedalBandYps): "bp" backpedals,
+ * "run" has turned at the ceiling; null outside the window, the cone or motion (a fresh start).
+ */
+type BpMode = "bp" | "run" | null;
+
+/** One mark's measures on his pose keys, precomputed once. */
 interface MarkTrack {
   readonly mark: TLMark;
+  /** measureKeys(mark). */
+  readonly keys: readonly Key[];
   /** Path length from the first key to each key, yards (respots add nothing). */
   readonly cum: Float64Array;
   /** Sample times at which his sampled facing changes, and the facing from each. */
   readonly times: number[];
   readonly facings: Facing4[];
+  /** Sample times at which his backpedal mode changes, and the mode from each. */
+  readonly bpTimes: number[];
+  readonly bpModes: BpMode[];
 }
 
 export interface PoseTrack {
@@ -143,24 +161,11 @@ function toward(from: Pt, to: Pt): Facing4 | null {
 }
 
 /**
- * `netSpeed(t)`: the straight-line distance between his drawn positions at t - poseWindowMs / 2 and
- * t + poseWindowMs / 2 over the window, yards per second (a time outside his keys holds the end key).
+ * `moving(t)`: his speed on the sway-free path reaches minSpeedYps (lead 2026-12-13, replacing the
+ * moving window of pose ruling 1: the sway is left out of the measure instead of averaged out).
  */
-function netSpeedAt(keys: readonly Key[], cfg: PlayersCfg, t: number): number {
-  const w = cfg.poseWindowMs;
-  if (!(w > 0) || !Number.isFinite(w)) return 0;
-  const a = at(keys, t - w / 2);
-  const b = at(keys, t + w / 2);
-  return (Math.hypot(b.x - a.x, b.y - a.y) / w) * 1000;
-}
-
-/**
- * `moving(t)` (lead 2026-12-13, pose ruling 1): both his drawn speed and his net speed over
- * poseWindowMs reach minSpeedYps. The first stops a run step after he has stopped; the second keeps
- * back-and-forth wobble, the idle sway included, from counting as movement.
- */
-function isMoving(keys: readonly Key[], cfg: PlayersCfg, t: number, speed: number): boolean {
-  return speed >= cfg.minSpeedYps && netSpeedAt(keys, cfg, t) >= cfg.minSpeedYps;
+function isMoving(cfg: PlayersCfg, speed: number): boolean {
+  return speed >= cfg.minSpeedYps;
 }
 
 /**
@@ -192,16 +197,26 @@ function forcedFacing(tl: Timeline, cfg: PlayersCfg, m: TLMark, t: number, partn
   }
   // 4a. Set: in the set pose he faces his side's forward (D6 item 1); hysteresis resumes from it at the snap.
   if (t >= tl.setAt && t < tl.snapAt) {
-    const v = velocityAt(m.keys, t);
-    if (!isMoving(m.keys, cfg, t, Math.hypot(v.x, v.y))) return forwardOf(m.side);
+    const v = velocityAt(measureKeys(m), t);
+    if (!isMoving(cfg, Math.hypot(v.x, v.y))) return forwardOf(m.side);
   }
   return null;
 }
 
-/** Facing rule 5 and pose rule 5, for a player who is moving: inside the drop window, slower than backpedalMaxYps, within backpedalDeg of straight back. */
-function backpedals(tl: Timeline, cfg: PlayersCfg, side: "O" | "X", v: Pt, speed: number, t: number): boolean {
-  // A speed read off the keys carries float noise: one drawn at exactly backpedalMaxYps counts as at it (1e-9).
-  return speed < cfg.backpedalMaxYps - 1e-9 && angleBetween(headingOf(v), backHeading(side)) <= cfg.backpedalDeg && inDropWindow(tl, t);
+/** Facing rule 5 and pose rule 5's place: moving, inside the drop window, within backpedalDeg of straight back (the speed is the mode's). */
+function inBackpedalCone(tl: Timeline, cfg: PlayersCfg, side: "O" | "X", v: Pt, speed: number, t: number): boolean {
+  return isMoving(cfg, speed) && angleBetween(headingOf(v), backHeading(side)) <= cfg.backpedalDeg && inDropWindow(tl, t);
+}
+
+/**
+ * The backpedal's hysteresis on the ceiling (lead 2026-12-13): a backpedaler turns to run at
+ * backpedalMaxYps or more, and a runner returns to backpedal only below backpedalMaxYps -
+ * backpedalBandYps. From no mode (he just entered the cone) he backpedals below the ceiling. A speed
+ * read off the keys carries float noise: one at exactly the ceiling counts as at it (1e-9).
+ */
+function nextMode(prev: BpMode, speed: number, cfg: PlayersCfg): "bp" | "run" {
+  if (prev === "run") return speed < cfg.backpedalMaxYps - cfg.backpedalBandYps - 1e-9 ? "bp" : "run";
+  return speed < cfg.backpedalMaxYps - 1e-9 ? "bp" : "run";
 }
 
 /** Every mark by id (the partners and the holder are looked up in it). */
@@ -220,20 +235,32 @@ export function poseTrack(tl: Timeline, cfg: PlayersCfg, only?: ReadonlySet<stri
   const step = Math.max(1, cfg.facingStepMs);
   for (const m of tl.marks) {
     if (only !== undefined && !only.has(m.playerId)) continue;
+    const keys = measureKeys(m);
     let cur = initialFacing(m, tl.los);
     const times = [0];
     const facings: Facing4[] = [cur];
+    let mode: BpMode = null;
+    const bpTimes = [0];
+    const bpModes: BpMode[] = [null];
     const n = Math.floor(tl.total / step);
     for (let i = 0; i <= n; i++) {
       const t = i * step;
+      const v = velocityAt(keys, t);
+      const speed = Math.hypot(v.x, v.y);
+      // The backpedal mode, every sample (path-dependent, so sampled here like the facing).
+      const nm: BpMode = inBackpedalCone(tl, cfg, m.side, v, speed, t) ? nextMode(mode, speed, cfg) : null;
+      if (nm !== mode) {
+        mode = nm;
+        if (bpTimes[bpTimes.length - 1] === t) bpModes[bpModes.length - 1] = mode;
+        else {
+          bpTimes.push(t);
+          bpModes.push(mode);
+        }
+      }
       const f = forcedFacing(tl, cfg, m, t, all);
       let next = cur;
       if (f !== null) next = f;
-      else {
-        const v = velocityAt(m.keys, t);
-        const speed = Math.hypot(v.x, v.y);
-        if (speed >= NEAR_SPEED && isMoving(m.keys, cfg, t, speed)) next = backpedals(tl, cfg, m.side, v, speed, t) ? forwardOf(m.side) : turnWithHysteresis(cur, headingOf(v), cfg.hysteresisDeg);
-      }
+      else if (speed >= NEAR_SPEED && isMoving(cfg, speed)) next = mode === "bp" ? forwardOf(m.side) : turnWithHysteresis(cur, headingOf(v), cfg.hysteresisDeg);
       if (next !== cur) {
         cur = next;
         if (times[times.length - 1] === t) facings[facings.length - 1] = cur;
@@ -243,7 +270,7 @@ export function poseTrack(tl: Timeline, cfg: PlayersCfg, only?: ReadonlySet<stri
         }
       }
     }
-    marks.set(m.playerId, { mark: m, cum: cumulative(m.keys), times, facings });
+    marks.set(m.playerId, { mark: m, keys, cum: cumulative(keys), times, facings, bpTimes, bpModes });
   }
   return { tl, cfg, marks };
 }
@@ -259,18 +286,28 @@ export function poseTrackFor(tl: Timeline, cfg: PlayersCfg): PoseTrack {
   return track;
 }
 
-/** His sampled facing at the last sample at or before t. */
-function sampledFacing(mt: MarkTrack, t: number): Facing4 {
-  const ts = mt.times;
+/** The index of the last sample at or before t in a change list. */
+function lastAt(ts: readonly number[], t: number): number {
   let lo = 0;
   let hi = ts.length - 1;
-  if (t >= (ts[hi] as number)) return mt.facings[hi] as Facing4;
+  if (t >= (ts[hi] as number)) return hi;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
     if ((ts[mid] as number) <= t) lo = mid;
     else hi = mid;
   }
-  return mt.facings[lo] as Facing4;
+  return lo;
+}
+
+/** His sampled facing at the last sample at or before t. */
+function sampledFacing(mt: MarkTrack, t: number): Facing4 {
+  return mt.facings[lastAt(mt.times, t)] as Facing4;
+}
+
+/** Backpedal at t: in the cone at t, and the mode from the last sample's, stepped by the speed at t (so any t reads the same). */
+function backpedalsAt(mt: MarkTrack, tl: Timeline, cfg: PlayersCfg, v: Pt, speed: number, t: number): boolean {
+  if (!inBackpedalCone(tl, cfg, mt.mark.side, v, speed, t)) return false;
+  return nextMode(mt.bpModes[lastAt(mt.bpTimes, t)] as BpMode, speed, cfg) === "bp";
 }
 
 /**
@@ -293,18 +330,18 @@ export function poseAt(track: PoseTrack, playerId: string, t: number): Pose {
   // 3. Engaged: inside his window, the drive step while the engine moves the pair.
   const e = m.engaged;
   if (e !== undefined && t >= e.from && t < e.to) {
-    const d = distAt(m.keys, mt.cum, t) - distAt(m.keys, mt.cum, e.from);
+    const d = distAt(mt.keys, mt.cum, t) - distAt(mt.keys, mt.cum, e.from);
     return { facing, pose: "engaged", cell: Math.floor(d / cfg.strideYards + 1e-9) % 2 === 1 ? "engaged2" : "engaged1" };
   }
-  const v = velocityAt(m.keys, t);
+  const v = velocityAt(mt.keys, t);
   const speed = Math.hypot(v.x, v.y);
-  const moving = isMoving(m.keys, cfg, t, speed);
+  const moving = isMoving(cfg, speed);
   // 4. Set: from the set to the snap, while not moving.
   if (t >= tl.setAt && t < tl.snapAt && !moving) return { facing, pose: "set", cell: "set" };
   if (moving) {
-    const step = Math.floor(distAt(m.keys, mt.cum, t) / cfg.strideYards + 1e-9);
-    // 5. Backpedal: the run grids in reverse, only inside the drop window.
-    if (backpedals(tl, cfg, m.side, v, speed, t)) return { facing, pose: "backpedal", cell: CYCLE[(4 - (step % 4)) % 4] as PoseCell };
+    const step = Math.floor(distAt(mt.keys, mt.cum, t) / cfg.strideYards + 1e-9);
+    // 5. Backpedal: the run grids in reverse, only inside the drop window, with the ceiling's hysteresis.
+    if (backpedalsAt(mt, tl, cfg, v, speed, t)) return { facing, pose: "backpedal", cell: CYCLE[(4 - (step % 4)) % 4] as PoseCell };
     // 6. Run: the step from the distance covered.
     return { facing, pose: "run", cell: CYCLE[step % 4] as PoseCell };
   }
@@ -312,12 +349,12 @@ export function poseAt(track: PoseTrack, playerId: string, t: number): Pose {
   return { facing, pose: "stand", cell: "pass" };
 }
 
-/** The spec's `moving(t)` for one player on a track (tests read it rather than re-derive it). */
+/** The spec's `moving(t)` for one player on a track, on his sway-free path (tests read it rather than re-derive it). */
 export function movingAt(track: PoseTrack, playerId: string, t: number): boolean {
   const mt = track.marks.get(playerId);
   if (mt === undefined) return false;
-  const v = velocityAt(mt.mark.keys, t);
-  return isMoving(mt.mark.keys, track.cfg, t, Math.hypot(v.x, v.y));
+  const v = velocityAt(mt.keys, t);
+  return isMoving(track.cfg, Math.hypot(v.x, v.y));
 }
 
 /** The drop window at t on a timeline (pose ruling 2). */

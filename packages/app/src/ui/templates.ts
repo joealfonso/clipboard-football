@@ -349,19 +349,19 @@ export interface Motion {
 /**
  * motion.json `players` (docs/specs/m2-8bit-players.md, Data), designed: the facing sectors (4 only in
  * this build), yards per run step, the hysteresis past a sector edge (degrees), the speed under which
- * a player stands (yd/s of timeline time at 1x, on the drawn keys), the window for his net speed
- * (timeline ms at 1x), the backpedal cone (degrees) and its top speed, the throw grid's hold from the
- * release (timeline ms at 1x), and poseTrack's sample step (ms).
+ * a player stands (yd/s of timeline time at 1x, on his sway-free path), the backpedal cone (degrees),
+ * its top speed and that ceiling's hysteresis band (yd/s), the throw grid's hold from the release
+ * (timeline ms at 1x), and poseTrack's sample step (ms).
  */
 export interface PlayersCfg {
   readonly sectors: number;
   readonly strideYards: number;
   readonly hysteresisDeg: number;
   readonly minSpeedYps: number;
-  /** netSpeed's window (pose ruling 1, lead 2026-12-13): moving needs his drawn speed and his net speed over it to reach minSpeedYps. */
-  readonly poseWindowMs: number;
   readonly backpedalDeg: number;
   readonly backpedalMaxYps: number;
+  /** The ceiling's hysteresis (lead 2026-12-13): a runner in the drop window returns to backpedal only below backpedalMaxYps minus this. */
+  readonly backpedalBandYps: number;
   readonly throwHoldMs: number;
   readonly facingStepMs: number;
 }
@@ -369,13 +369,14 @@ export interface PlayersCfg {
 function parsePlayers(v: unknown, bad: (m: string) => never): void {
   if (!isObj(v)) bad("players must be an object");
   const p = v as Record<string, unknown>;
-  for (const k of ["sectors", "strideYards", "hysteresisDeg", "minSpeedYps", "poseWindowMs", "backpedalDeg", "backpedalMaxYps", "throwHoldMs", "facingStepMs"]) if (!isNum(p[k]) || (p[k] as number) < 0) bad(`players.${k} must be a number, not negative`);
+  for (const k of ["sectors", "strideYards", "hysteresisDeg", "minSpeedYps", "backpedalDeg", "backpedalMaxYps", "backpedalBandYps", "throwHoldMs", "facingStepMs"]) if (!isNum(p[k]) || (p[k] as number) < 0) bad(`players.${k} must be a number, not negative`);
   const n = p as Record<string, number>;
   if (n["sectors"] !== 4) bad("players.sectors must be 4 (only N, E, S and W are drawn in this build)");
-  for (const k of ["strideYards", "facingStepMs", "poseWindowMs"]) if ((n[k] as number) <= 0) bad(`players.${k} must be above 0`);
+  for (const k of ["strideYards", "facingStepMs"]) if ((n[k] as number) <= 0) bad(`players.${k} must be above 0`);
   if ((n["hysteresisDeg"] as number) >= 45) bad("players.hysteresisDeg must be below 45");
   if ((n["backpedalDeg"] as number) > 90) bad("players.backpedalDeg must be 90 or less");
   if ((n["minSpeedYps"] as number) >= (n["backpedalMaxYps"] as number)) bad("players.minSpeedYps must be below players.backpedalMaxYps");
+  if ((n["backpedalBandYps"] as number) >= (n["backpedalMaxYps"] as number) - (n["minSpeedYps"] as number)) bad("players.backpedalBandYps must leave room above minSpeedYps under backpedalMaxYps");
 }
 
 /** motion.json `kickReturn` (version 4): yards in the kicking team's frame, paces as shares of top speed, times in ms. */

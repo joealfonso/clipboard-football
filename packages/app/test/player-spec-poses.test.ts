@@ -196,7 +196,7 @@ describe("P8B13 (spec): set is exactly [setAt, snapAt) and only while not moving
         for (const m of tl.marks) {
           const p = poseAt(tr, m.playerId, t);
           if (p.pose === "engaged" || p.pose === "throw" || p.pose === "down") continue;
-          // The spec's moving(t) (pose ruling 1): poses.ts's movingAt, not the instantaneous speed alone.
+          // The spec's moving(t): poses.ts's movingAt, his speed on the sway-free path (lead 2026-12-13, replacing pose ruling 1's window).
           if (!movingAt(tr, m.playerId, t)) {
             still++;
             expect(p.pose, `${name} ${m.playerId} ${t}`).toBe("set");
@@ -366,6 +366,26 @@ describe("P8B15 (spec): backpedal's thresholds", () => {
   it("a defender moving down the field (his side's forward) is a run, never a backpedal, and an offensive player moving up the field likewise", () => {
     expect(poseAt(poseTrack(dropSynth([mark("d", "X", walk(26, 60, 250, MID, () => 180))]), CFG), "d", PROBE)).toMatchObject({ pose: "run", facing: "S" });
     expect(poseAt(poseTrack(dropSynth([mark("o", "O", walk(26, 40, 250, MID, () => 0))]), CFG), "o", PROBE)).toMatchObject({ pose: "run", facing: "N" });
+  });
+  it("(pose ruling 2) a backpedal exists only in a pass play's drop window: the same backward walk on a run play, or after the throw, is a run", () => {
+    // The ruling: a backward mover outside the drop window (snap to release) turns and runs, at any speed.
+    const keys = walk(20, 40, 250, MID, () => 180);
+    const run = synth([mark("o", "O", keys)], { snapAt: 0 });
+    expect(poseAt(poseTrack(run, CFG), "o", PROBE)).toMatchObject({ pose: "run", facing: "S" });
+    const pass = dropSynth([mark("o", "O", keys)], 1000);
+    expect(poseAt(poseTrack(pass, CFG), "o", 500)).toMatchObject({ pose: "backpedal", facing: "N" });
+    expect(poseAt(poseTrack(pass, CFG), "o", 1500)).toMatchObject({ pose: "run", facing: "S" });
+  });
+  // Engineer, round 3 (lead 2026-12-13): pose ruling 1's moving window is replaced, not weakened. The pose
+  // measures now read the sway-free path (TLMark.poseKeys), so poseWindowMs and its data bound
+  // (minSpeedYps * poseWindowMs / 1000 >= 1) are gone with the rule. The wobble below is drawn sway, so
+  // the setup gives the mark the sway-free path the timeline would (his still spot) as poseKeys; the
+  // assertion, always stand, is unchanged.
+  it("(lead 2026-12-13) sway-like wobble never steps: a 0.2 yd back and forth for 4 s on the drawn keys, still on the sway-free path, stands", () => {
+    const keys: Key[] = Array.from({ length: 251 }, (_, i) => ({ t: i * 16, x: 20 + 0.2 * Math.sin((i * 16 * 2 * Math.PI) / 1500), y: 45 }));
+    const tl = synth([mark("w", "O", keys, { poseKeys: still(20, 45, 4000) })], { setAt: 0, snapAt: 0, liveEnd: 4000, total: 4000 });
+    const tr = poseTrack(tl, CFG);
+    for (let t = 1000; t < 3000; t += 16) expect(poseAt(tr, "w", t).pose, `t ${t}`).toBe("stand");
   });
   it("the backpedal's cells follow (4 - floor(dist / strideYards) mod 4) mod 4 into (runA, pass, runB, pass)", () => {
     const CYCLE: PoseCell[] = ["runA", "pass", "runB", "pass"];

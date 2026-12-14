@@ -304,6 +304,46 @@ describe("The big build's overflow against the carrier and focus rings (lead 202
   });
 });
 
+describe("Big's corner outline under the carrier and focus ring stroke (accepted, lead 2026-12-13)", () => {
+  // The ring (D9's geometry): radius markPx / 2 + RING_GAP, stroke 2, so its inner edge is markPx / 2 + 5.
+  // Big's 16-wide cell puts its bottom corner outline pixels (r13 c0 and c15, and r1 and r12 at 23 px)
+  // a little past that edge: under the stroke by 0.15 px (14 px at bs 2.625; 18 px at 1.5 and 3) up to
+  // 1.22 px (23 px at bs 3). Only ring-colored outline pixels, only on big. Accepted by the lead
+  // (2026-12-13), not fixed; this pins the current maximum so it can't grow. Measured from the blit's
+  // cell center, each pixel's farthest corner, every build, facing, pose and the down grid.
+  it("the furthest drawn pixel corner reaches past the ring's inner edge by at most the pinned 1.22 CSS px, and only big's does", () => {
+    const PINNED = 1.22;
+    let worst = 0;
+    let where = "";
+    for (const markPx of [14, 18, 23])
+      for (const bs of [1, 1.5, 2, 2.625, 3]) {
+        const k = figureScale(markPx, bs);
+        const inner = markPx / 2 + 6 - 1;
+        for (const b of BUILDS) {
+          const W = gridWidth(b);
+          const grids = [...(["N", "E", "S"] as const).flatMap((f) => ATLAS_COLUMNS.map((p) => [`${f} ${p}`, PLAYER_GRIDS[b][f][p], 0] as const)), ["down", DOWN_GRID, (W - 14) / 2] as const];
+          for (const [name, g, inset] of grids)
+            g.forEach((row, r) =>
+              [...row].forEach((ch, c0) => {
+                if (ch === ".") return;
+                const c = c0 + inset;
+                const d = Math.max(...[c, c + 1].flatMap((cc) => [r, r + 1].map((rr) => Math.hypot(((cc - W / 2) * k) / bs, ((rr - 7) * k) / bs))));
+                const over = d - inner;
+                if (over > 1e-9 && b !== "big") expect.fail(`${b} ${name} r${r} c${c0} reaches past the ring at markPx ${markPx} bs ${bs}`);
+                if (over > worst) {
+                  worst = over;
+                  where = `${b} ${name} r${r} c${c0} ${ch} at markPx ${markPx} bs ${bs}`;
+                }
+              }),
+            );
+        }
+      }
+    console.log(`big's furthest corner past the ring's inner edge: ${worst.toFixed(3)} CSS px (${where})`);
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThanOrEqual(PINNED);
+  });
+});
+
 describe("P8B24: the elite pip's point (Joseph 2026-12-13: the left edge when facing E or down head right; figurePx is the drawn width, 16k / bs for big)", () => {
   const stand = (facing: "N" | "E" | "S" | "W") => ({ facing, cell: "pass" as const });
   it("right edge for N, S, W and down head left; left edge for E and down head right; on the footprint's center line", () => {
