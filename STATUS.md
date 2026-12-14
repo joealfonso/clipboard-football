@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-13. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-14. Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -37,10 +37,12 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
+- 8-bit player figures (branch `ace/8bit-players-920733`, PR into `m2/playable`, 2026-12-14): the disc and X leave the field; every player is an 8-bit figure, about 14 px on a phone, in a slight 3/4 view, facing from engine data only (N, E, S drawn, W mirrored). Joseph's picks 2026-12-13: Home Kit plus Builds, then the bold pass (light helmet with a jersey-color stripe and bar for red, cobalt and purple; big linemen 16 wide, mid 14, slim 14 with a 10-wide body). Poses (stand, set, run, backpedal, engaged, throw, down) are display only and read a sway-free path (`TLMark.poseKeys`), so idle sway never drives a pose. A held ball sits below the helmet. Spec docs/specs/m2-8bit-players.md (P8B1 to P8B34), art and rulings in docs/specs/m2-8bit-players-art/. Code review and test-writer clean; full suite shows only the known failures.
 - Player figures exploration (2026-12-11, PR 21): Joseph asked for player figures that animate and show facing, 8-bit to start. Research note docs/research/2026-12-11-player-sprites.md (art-director; sections 8 and 9 are the 8-bit redraw brief and pixel pass). Throwaway prototype docs/research/prototypes/2026-12-11-player-sprites.html, also a private artifact: https://claude.ai/artifact/4AGvBXakk4hdfFNtXvt5GJ. Joseph keeps two directions: the heading notch (disc and X with a white facing notch) and 8-bit players alone, no disc or X, slight 3/4 view, 1x size (about 14 px on a phone). Up, down and side facings read at phone size; the four diagonals don't yet. Paused at Joseph's word ("Good for now"); next options are another diagonal pass or 4-direction art. Dropped: vector figures, 8-bit on a disc or X, 1.5x and 2x sizes. Not in DESIGN.md, a spec, docs/ASSETS.md or the game.
 
 ## Next
 
+- 8-bit figures: Joseph's phone look (name the facing of 8 figures, the team of 6 in grayscale, sort 9 by build; the ball is the first small thing found on a deep pass). When `ace/in-game-fun` lands in `m2/playable`, merge it into the 8-bit branch and check the hit ring and the standout plate against the figures. The elite pip is designed but not built; gate its pass line when it is.
 - Decide on PRs 23 and 24.
 - Clipboard menu: art-director screenshot review (CL46) and Joseph's playtest on a real phone (CL47).
 - Phone layout, carried from the older STATUS.md (2026-12-09):
@@ -57,7 +59,8 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 - Clipboard menu (spec open items, DESIGN.md Still open): the brown is the only non-team hue in the app; the wordmark is 44 px on desktop (was 96); the turned board on sideways phones and short desktop windows; no play at 800x536, 390x664, 375x667, 320x568 and 667x375; at 320x568 and at 150 to 200% text Continue's note can outgrow its held room so the layout differs with a save; a Franchise note longer than its line is cut with an ellipsis; the fit ladder reruns on every arrow key (measure in docs/PERF.md); 320x480 scrolls sideways with classic scrollbars.
 - The phone polish work in the local `m2-phone-polish` worktree: commit it on a new branch, or drop it?
-- Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
+- 8-bit figures: keep jersey-color pants on red, cobalt and purple (built on, one switch `PANTS_FOLLOW_MARK` in tokens.ts), or the light pants first picked? Should desktop figures grow (art-director proposes the largest k with 14k <= 1.25 * markPx * bs, so 1440x900 goes from 14 to 28 px; its own spec)? Approve the natural.ts sway blend fix as a follow-up (it re-records eight sets of fixtures)? Should the held-ball drop and fade move into motion.json (a schema change; now constants in field.ts)?
+- (Settled 2026-12-13: 8-bit figures are the base look, not a skin.) Heading notch and 8-bit players: does 8-bit become an optional skin, or does it replace the base look? Without the marks, only team color tells the sides apart (DESIGN.md principle 5 says shape must), and the 8-bit ban in the base game would need revising. Then: when to take the pick into the game (DESIGN.md amendment by art-director, then spec, build and check), and in which milestone (M3's visual pass is the likely home). Backpedal facing (QB drops, DBs) is a guess; whether the engine's timeline can tell a drop from a chase is open.
 
 - M4 franchise findings (docs/DECISIONS.md, "Open: M4 franchise findings for Joseph"):
   - auto-draft builds the league's best roster;
