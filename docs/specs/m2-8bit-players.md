@@ -100,7 +100,7 @@ Players are drawn in screen-y order, the top of the screen first and the lowest 
 
 - **Ball:** unchanged. Always on top. When carried it sits on the figure's torso, since the anchor is the torso.
 - **Labels:** unchanged placement code (`placeNumbers`): under offense, above defense, 2 px off the footprint. The branch in `markLabels` that centers labels on the mark when `markLabels === "all"` and `markPx >= 20` is removed, so a label never covers a figure at any size. Every label goes through `placeNumbers`.
-- **Elite pip:** its center moves from `(x + markPx / 2, y)` to `(x + figurePx / 2, y)`, the figure's right edge on the footprint's center line. On phones the two are the same point. On desktop it keeps the pip touching the figure instead of floating beside it. At 14 px the star sits over the right arm and pad, and its top point clears the E facemask (rows 3 and 4, col 12). Spacing's `markPx + pipPx / 2 + 4` rule is unchanged, which is conservative.
+- **Elite pip:** its center moves from `(x + markPx / 2, y)` to the figure's back edge on the footprint's center line: `(x - figurePx / 2, y)` when the figure drawn on that frame faces E or is down head right, and `(x + figurePx / 2, y)` otherwise (N, S, W, down head left). The facing is the one `poseAt` gave the blit on that frame. On phones, for N, S and W, it is today's point. On desktop it keeps the pip touching the figure instead of floating beside it. At 14 px the star sits over the back and pad facing E, and over the right arm and pad otherwise. It never covers the E facemask jut (c12 or c13, P8B32) or the down figure's helmet: at the right edge the star's top spike covered the E jut, 100% in set and engaged (Joseph 2026-12-13). Spacing's `markPx + pipPx / 2 + 4` rule is unchanged, which is conservative.
 - **Carrier ring and focus ring:** unchanged geometry, radius `markPx / 2 + 6`, around the footprint. A down figure (14 by about 7) sits inside it.
 - **Hit ring:** unchanged. It is centered on the ball's spot and drawn after the figures, before the ball.
 - **Standout plate, chips, banner:** unchanged by this spec. Their keep-clear boxes use the footprint, as today. Separately, Joseph decided on 2026-12-13 that the standout plate and the Last play card drop player names. Names stay on the end screen and in the halftime and final top-player lists. So the plate reads "#22" over "Standout: speed 94", the no-name form in-game-fun's FUN11 already defines. That text change is design-amendment.md item 28; it is not part of this build. The lead skipped it: the in-game fun pass owns the plate and makes it read "STANDOUT" over, for example, "Speed 94", with no name and no number. The plate's placement takes its real size either way.
@@ -376,7 +376,7 @@ Colors and side:
 
   A failing pair or slot goes to art-director. The trim moves; a threshold is never lowered to pass (Joseph 2026-12-13).
 - **P8B23.** At `markPx` 14 and 23, with `markLabels` "all" at every phase, no label pill's box intersects any figure's drawn box. Offense labels sit under their footprints and defense labels above, 2 px off.
-- **P8B24.** The pip's center is `(x + figurePx / 2, y)`. At 14 px on a phone it equals today's point.
+- **P8B24.** The pip's center is `(x - figurePx / 2, y)` on every frame where the figure blitted for that player faces E or is down head right, and `(x + figurePx / 2, y)` on every other frame. At 14 px on a phone, facing N, S or W, it equals today's point. For every build, pose and facing at 14 px, the pip's footprint square (`pipPx` on a side, at its center) covers no E or W jut pixel (P8B32's jut column and rows, mirrored for W) and no `h` pixel of the down grid's helmet (Joseph 2026-12-13).
 - **P8B25.** The carrier ring, focus ring, hit ring, standout plate, chips and banner tests pass unchanged. Tap hit-testing tests pass unchanged.
 
 Performance:
@@ -387,12 +387,12 @@ Visual gate (art-director, then Joseph):
 - **P8B28.** docs/ASSETS.md has the `mark.player` row (design-amendment.md has the text).
 - **P8B29.** Screenshots for review:
   - Sizes: 390x844 at ratio 3, 844x390, a 412x915 Android at 2.625, 1280x720 at ratio 1, and 1440x900 at ratios 1 and 2.
-  - Scenes: a goal-line run ending in a pile in an end zone, a dropback pass with a deep throw (one shot at the release, one in flight), a sack, a tackle for loss with the hit ring, a kickoff return, silver against lilac (lilac in its clash kit), red against black, an elite player facing E, and a line of scrimmage with five big against four big and two slim split wide (Joseph 2026-12-13).
+  - Scenes: a goal-line run ending in a pile in an end zone, a dropback pass with a deep throw (one shot at the release, one in flight), a sack, a tackle for loss with the hit ring, a kickoff return, silver against lilac (lilac in its clash kit), red against black, an elite player facing E and facing W, in set, run, engaged and throw, and one down head right (Joseph 2026-12-13), and a line of scrimmage with five big against four big and two slim split wide (Joseph 2026-12-13).
   - Each in normal, grayscale and the three simulations.
   - Pass lines:
     - Someone who hasn't seen the grids names the facing of 8 figures in a 390x844 still and the team of 6 figures in a grayscale still.
     - On the deep pass, the ball is the first small thing the eye finds.
-    - The pip doesn't hide the E facemask.
+    - The pip doesn't hide the facemask in any facing or pose, or a down figure's helmet (Joseph 2026-12-13).
     - No label covers a figure.
     - Kit and builds (Joseph 2026-12-13), the read tests in kit-and-builds.md 2b:
       - Phone: someone who hasn't seen the grids sorts 9 figures into big, mid and slim, with every big and slim right and at most one mid misplaced. The 8-figure facing test passes in each build. Helmet, jersey and pants are named on each build. The ball stays the first small thing found with orange on the field.
