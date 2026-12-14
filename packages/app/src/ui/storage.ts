@@ -76,6 +76,30 @@ export function saveTouchHintSeen(): void {
   }
 }
 
+/**
+ * The replay Paths toggle (docs/specs/m2-hide-paths-replay-toggle.md, decision 6): "1" when on,
+ * absent when off, so the default is off. Kept beside the settings, not in them or in the save: a
+ * view choice, not a Settings row. Blocked storage: it works for the page and says nothing.
+ */
+const REPLAY_PATHS_KEY = "clipboard-football.replayPaths";
+
+export function loadReplayPaths(): boolean {
+  try {
+    return localStorage.getItem(REPLAY_PATHS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveReplayPaths(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(REPLAY_PATHS_KEY, "1");
+    else localStorage.removeItem(REPLAY_PATHS_KEY);
+  } catch {
+    // Blocked storage: the toggle lasts for this page.
+  }
+}
+
 /** Stores the settings; false when the browser refused (they last for this page: Settings says so). */
 export function saveSettings(s: Settings): boolean {
   try {

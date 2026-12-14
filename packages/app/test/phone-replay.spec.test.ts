@@ -683,9 +683,11 @@ describe("Layout, Replay mode: the strip line reads 'Replay: last play' with Don
     const title = strip.querySelector(".replay-title") as FakeEl;
     expect(title.textContent).toBe("Replay: last play");
     const buttons = strip.querySelectorAll("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Done"]);
+    // The Paths toggle sits before Done (docs/specs/m2-hide-paths-replay-toggle.md, AC 11).
+    expect(buttons.map((b) => b.textContent)).toEqual(["Paths", "Done"]);
     expect(strip.elements[0]).toBe(title);
-    expect(strip.elements[strip.elements.length - 1]?.contains(buttons[0])).toBe(true);
+    // Done (now the last of the two) is in the strip's last element.
+    expect(strip.elements[strip.elements.length - 1]?.contains(buttons[buttons.length - 1])).toBe(true);
     // Decision 14: replay mode replaces the strip's down with its own line.
     expect(strip.querySelectorAll(".sit-dd")).toEqual([]);
     expect(strip.textContent).not.toMatch(/Menu|Last play button/);
