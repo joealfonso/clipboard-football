@@ -282,6 +282,17 @@ describe("a pending play's score facts come from the play as run or ruled, never
     expect(short(pendingOf(vary(runFor(2), { before: { down: 3, distance: 3 } })))).toBe("2 yard gain.");
   });
 
+  it("a 4th-down stop as the clock runs out: the committed tag still says turnover on downs, the same as the pending one", () => {
+    // The 2nd quarter's last snap: the committed after-state is the second half's kickoff.
+    const half = vary(runFor(2), { before: { down: 4, distance: 3, period: 2, clock: 3 }, after: { phase: "kickoff", period: 3, clock: 900 } });
+    expect(short(half)).toBe("2 yard gain. Turnover on downs.");
+    expect(short(pendingOf(half))).toBe(short(half));
+    // A tied 4th quarter: the committed after-state is the overtime toss.
+    const tied = vary(INCOMPLETE, { before: { down: 4, distance: 3, period: 4, clock: 2 }, after: { phase: "overtimeToss", period: 4, clock: 0 } });
+    expect(short(tied)).toBe("Incomplete pass. Turnover on downs.");
+    expect(short(pendingOf(tied))).toBe(short(tied));
+  });
+
   it("a committed play keeps reading the score: a foul that really took the score away still says so", () => {
     // The same 60-yard run, committed with the holding accepted: the score didn't move.
     const wiped = vary(tdWith("offensiveHolding", "offense"), { penalty: { kind: "accept", foul: 0 }, after: { phase: "scrimmage", spot: 30, down: 2, distance: 17, score: { home: 7, away: 3 } } });

@@ -129,7 +129,10 @@ export function resultTag(ev: PlayEvent, ctx: ResultCtx): ResultTag | null {
   const scored = pending ? scoredAsRun(ev) : scoredCommitted(ev);
   // Read only by the kick recovery notes, which apply to kicks only.
   const kickHeld = KICKS.has(play.kind) ? kickHeldAsRun(ev) : null;
-  const downs = pending ? downsAsRun(ev) : playMoment(ev, ctx).banner?.word === "TURNOVER ON DOWNS";
+  // A committed play reads playMoment's banner, which needs a scrimmage after-state. When the clock runs
+  // out on the play (end of the half, the game or an overtime period), the state has already moved on,
+  // so it reads the play as run, the same as a pending showing (lead 2026-12-14).
+  const downs = pending || ev.after.phase !== "scrimmage" ? downsAsRun(ev) : playMoment(ev, ctx).banner?.word === "TURNOVER ON DOWNS";
   const tryKind = play.kind === "extraPoint" || play.kind === "twoPoint";
   const end = "end" in play ? play.end : undefined;
   const lost = end !== undefined && end.possession === "defense";
