@@ -2,7 +2,7 @@
 
 **Scope (Joseph 2026-12-13):** both the Home Kit and the Builds ship in the 8-bit players build. A stale answer button briefly read as "A now, C later"; Joseph confirmed "A and C together" the same day.
 
-Art-director, 2026-12-13. Joseph saw stills/compare_dpr3.png and chose A (Home Kit) and C (Builds) together, both in this build (Joseph 2026-12-13). This brief supersedes the trims in directions.md. Joseph has not seen the tuned trims below; he saw the first-pass ones in the stills.
+Art-director, 2026-12-13. Joseph saw stills/compare_dpr3.png and chose A (Home Kit) and C (Builds) together, both in this build (Joseph 2026-12-13). This brief supersedes the trims in directions.md. Joseph saw the first-pass trims in the stills, and the first tuned trims below in the final comparison still (compare_final_dpr3.png) on 2026-12-13. Cobalt's and purple's trims were changed after his look, at the grid review the same day, and he hasn't seen those two.
 
 Suggested home in the repo: docs/specs/m2-8bit-players-art/kit-and-builds.md, with the spec and DESIGN.md pointing to it (part 3).
 
@@ -32,7 +32,7 @@ Suggested home in the repo: docs/specs/m2-8bit-players-art/kit-and-builds.md, wi
 4. **Black.** Black's trim is its fill. In the white-ring matchups, red under protanopia sits 2.2 from black, so any visible dark trim would land between the two teams.
 5. **Ceiling (new).** Every trim is 1.6:1 or more darker than `color.line` in all four visions (L 0.558 or less). Why: the paint, the white rings and the ball's white outline stay the brightest small things on the field, so the ball is still the first small thing the eye finds. This is the orange fix.
 6. **Clash kit (new).** Under the field ring exception (silver against lilac or azure), the team that rings white plays in its fill: trim = fill for that game, in `fieldInk`. Why: a white facemask on a light helmet falls to about 1.6, and on the fill it keeps the 2.18 (lilac) and 2.43 (azure) DESIGN.md already accepts. It costs those two teams their kit in two of the 64 pairings. Real teams change kits for a clash too.
-7. **Split (new).** Helmet against jersey is 1.2:1 or more in typical vision, black excepted (rule 4). Why: the parts must read apart without hue. The ring's chin seam still does the rest, in every vision.
+7. **Split (new).** Helmet against jersey in typical vision, black excepted (rule 4): 1.4:1 or more for a trim in its slot's hue family, 1.2:1 or more for a near-neutral trim (HSL saturation 0.25 or less). Why: the parts must read apart. A near-neutral helmet drops the jersey's color as well as its value; a same-hue helmet has only value, and 1.25 vanished on cobalt at the grid review. The ring's chin seam still does the rest, in every vision (Joseph 2026-12-13).
 
 **Team against team (P8B22, with the extension).** In every matchup the two figures either ring in opposite tones, or both ring white. Both ring white only for black against red, cobalt or purple, and then every part color of one team (fill, trim) is 2.0:1 or more from every part color of the other, in all four visions. Rule 4 makes all of black 0.013, so the extension comes down to red, cobalt and purple trims at L 0.0764 or more in every vision. Mixed-tier pairs ring in opposite tones. Light-light pairs ring in opposite tones through `fieldInk`.
 
@@ -42,15 +42,15 @@ Suggested home in the repo: docs/specs/m2-8bit-players-art/kit-and-builds.md, wi
 |---|---|---|---|---|---|---|
 | 0 | Harborview Lanterns | light | #F29A2E | **#CBBFAC** | lantern glass | neutral (warm) |
 | 1 | Red Mesa Comets | dark | #C62F2F | **#575359** | mesa basalt | neutral |
-| 2 | Cobalt Bay Herons | dark | #3263D2 | **#2D54B8** | bay blue | blue |
+| 2 | Cobalt Bay Herons | dark | #3263D2 | **#34518E** | bay navy | blue |
 | 3 | Saltmarsh Otters | light | #C3CCD3 | **#8E9CAE** | marsh steel | neutral (cool) |
 | 4 | Iron Hollow Smelters | dark | #1D1E22 | **#1D1E22** | (its fill, rule 4) | neutral |
-| 5 | Northgate Sentinels | dark | #7A4EBA | **#5E44A6** | sentinel violet | purple |
+| 5 | Northgate Sentinels | dark | #7A4EBA | **#554872** | sentinel plum | purple (near-neutral) |
 | 6 | Lake Verity Loons | light | #B99BE8 | **#C2C2C6** | loon gray | neutral |
 | 7 | Brightwater Kingfishers | light | #45A8E6 | **#A9C4DE** | kingfisher ice | blue |
 
 ```ts
-export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#575359", "#2D54B8", "#8E9CAE", "#1D1E22", "#5E44A6", "#C2C2C6", "#A9C4DE"];
+export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#575359", "#34518E", "#8E9CAE", "#1D1E22", "#554872", "#C2C2C6", "#A9C4DE"];
 ```
 
 ### Hand figures
@@ -69,10 +69,10 @@ Trim L:
 |---|---|---|---|---|
 | 0 orange #CBBFAC | 0.530 | 0.519 | 0.536 | 0.528 |
 | 1 red #575359 | 0.090 | 0.089 | 0.090 | 0.090 |
-| 2 cobalt #2D54B8 | 0.104 | 0.122 | 0.093 | 0.111 |
+| 2 cobalt #34518E | 0.086 | 0.096 | 0.079 | 0.089 |
 | 3 silver #8E9CAE | 0.326 | 0.335 | 0.321 | 0.328 |
 | 4 black #1D1E22 | 0.013 | 0.013 | 0.013 | 0.013 |
-| 5 purple #5E44A6 | 0.093 | 0.098 | 0.091 | 0.098 |
+| 5 purple #554872 | 0.078 | 0.078 | 0.078 | 0.080 |
 | 6 lilac #C2C2C6 | 0.542 | 0.542 | 0.541 | 0.542 |
 | 7 azure #A9C4DE | 0.532 | 0.553 | 0.519 | 0.535 |
 
@@ -82,24 +82,26 @@ Rule checks, worst of the four visions (each column shows the lowest figure and 
 |---|---|---|---|---|---|---|
 | 0 orange | | 4.66 (prot) | 10.8 | 1.66 (deut) | 1.23 (1.14 deut) | |
 | 1 red | 6.96 | | | | 1.38 (1.01 prot) | 2.20 |
-| 2 cobalt | 5.65 (prot) | | | | 1.25 (1.24 deut) | 2.27 (deut) |
+| 2 cobalt | 6.66 (prot) | | | | 1.42 (1.37 deut) | 2.05 (deut) |
 | 3 silver | | 3.16 (prot) | 7.0 | 2.53 | 1.72 (1.69 prot) | |
 | 4 black | 15.4 (its fill) | | | | 1.00 (rule 4) | |
-| 5 purple | 6.56 (trit) | | | | 1.27 (1.24 prot) | 2.24 (deut) |
+| 5 purple | 7.51 (trit) | | | | 1.42 (1.42 typ) | 2.03 (typ) |
 | 6 lilac | | 4.85 (prot) | 11.0 | 1.64 | 1.33 (1.30 trit) | |
 | 7 azure | | 4.94 (prot) | 10.8 | 1.61 (prot) | 1.46 (1.36 prot) | |
+
+Cobalt and purple were recomputed at the grid review with the exact sRGB transfer, not the step-8 table (Joseph 2026-12-13).
 
 The fills against black stay as today: red 2.21 (prot), cobalt 2.83, purple 2.89. Under the clash kit, lilac and azure show their fill as the helmet, with the white mask at 2.18 and 2.43 (DESIGN.md, already accepted).
 
 ### What each fix does, and what it can't do
 
 - **Orange (lantern glass).** It drops from L 0.77 (cream) to 0.53, 1.66 below the paint in the worst vision, so it no longer rivals the ball's white outline. It stays the light, warm "glass" helmet the artist read as a uniform. The split from the jersey is modest: 1.23 typical, 1.14 deuteranopia. The chin seam carries it.
-- **Cobalt (bay blue).** A saturated deeper blue in the blue family, not a gray. In grayscale it sits at 0.10, well away from orange's 0.42. Limit: rule 2 caps it at 0.166, and the extension floors it at 0.0764, so the helmet is split from the jersey by value and saturation (1.25), not hue.
+- **Cobalt (bay navy).** A navy in cobalt's hue, less saturated than the fill and 1.42 darker. Revised at the grid review: bay blue's 1.25 vanished on the field. Limit: the extension floors it at about 0.076 and rule 7 caps it at about 0.088, so if it still reads weak, the next step is a grayer navy, never a lighter helmet, which would cost the white facemask (Joseph 2026-12-13).
 - **Silver (marsh steel).** It goes from 1.47 to 1.72 against the jersey, the strongest split of the light teams. It sits near the rule 3 floor (3.16 under protanopia).
 - **Lilac (loon gray).** A light neutral helmet against the lavender jersey, 1.33 in every vision, up from 1.11. Lilac's fill sits in the middle of the band rules 3 and 5 allow (0.32 to 0.56). Nothing in the band can get past about 1.36, so 1.33 is close to the maximum. Rule 6 is what makes a light helmet possible here.
 - **Azure (kingfisher ice).** A pale in-family blue, 1.46 typical, by the same logic as lilac.
 - **Red (mesa basalt).** A near-black graphite. No red-family trim works: maroon falls under the black floor under protanopia, and a lighter red can't split from the fill under rule 2. The split is 1.38 typical but 1.01 under protanopia, where red itself darkens to near the basalt. There the chin seam is the split.
-- **Purple (sentinel violet).** A deeper violet in the purple family, 1.27.
+- **Purple (sentinel plum).** A dusky, near-neutral plum in purple's hue, 1.42 darker than the fill, so it splits by color and value as orange's does. Revised at the grid review from sentinel violet (1.27) (Joseph 2026-12-13).
 
 ---
 
@@ -113,7 +115,7 @@ The alphabet is `.` clear, `o` field ring, `f` jersey (with the sleeves and hand
 - `h` is every fill pixel of the head above the chin seam. An arm raised beside the helmet stays `f`.
 - `p` is every leg pixel, plus the waist row: the row directly above the legs, except where an arm or forearm crosses it, which stays `f`. Hands and sleeves stay `f`.
 - **The helmet is identical in every build.** For each facing and pose, the `h` pixels and the helmet's `o` pixels (outline, facemask, stripe, jut) are exactly the Mid grid's. Builds differ only below the chin seam. P8B32 tests this.
-- **Notches.** A `.` with `o` on three sides is allowed only as a hand or arm notch: the clear pixel where an arm or hand ends. Each one is listed in the grid's `NOTCHES` entry, and art-director confirms each at review. A notch at the crotch, between the legs, at the neck or on the helmet is a fault.
+- **Notches.** A `.` with `o` on three sides is allowed only as a hand or arm notch: the clear pixel where an arm or hand ends. Each one is listed in the grid's `NOTCHES` entry, and art-director confirms each at review. Also allowed: the jaw gap under the E engaged jut (r5 c13), and every notch already in the accepted mid shapes (mid E r11 c6 under the stride, r9 c2 at the back of the hip, runB r7 c1 at the elbow). A new notch drawn at the crotch, between the legs, at the neck or on the helmet in a big or slim grid is a fault (Joseph 2026-12-13).
 - **On the artist's checker flags: confirmed, allowed.** The flags in the A and Slim samples are all hand or arm notches:
   - A, on Mid's shapes: N and S runA r10 c2; pass r9 c2 and c11; runB r10 c11; E runs r7 c11 (arm) and r9 c11 (hand). These are in the accepted grids.
   - Slim S set: r10 c2 and c11 (the hand on the thigh).
@@ -290,7 +292,7 @@ Slim E runA (notches r7 c11, r9 c11)
 .oooo....oooo.
 ```
 
-The facemask jut in every E grid stays on c12, rows 3 and 4, as Mid's, so the elite pip still clears it (spec D9).
+The facemask jut in every E grid stays where Mid's is: c12, rows 3 and 4, in runA, pass, runB and throw; c13, rows 4 and 5, in set; c13, rows 3 and 4, in engaged1 and engaged2 (P8B32's helmet window) (Joseph 2026-12-13).
 
 ### Build lookup
 

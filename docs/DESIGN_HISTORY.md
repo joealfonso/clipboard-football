@@ -19,6 +19,7 @@ Source: Joseph, 2026-12-13, verbatim: "make it an 8 bit style but add something 
   - a 1.2 floor on helmet against jersey, because silver's and lilac's first trims barely showed.
 
   Cobalt went from slate to a saturated bay blue, because slate read as dull gray and sat near orange in grayscale.
+- **Rule 7 raised for same-hue trims, at the grid review (art-director, 2026-12-13).** On the drawn grids cobalt's bay blue helmet vanished into its jersey at 1.25, while orange's near-neutral helmet read at 1.23. A trim in its own family now needs 1.4, a near-neutral one 1.2. Cobalt went to bay navy #34518E and purple to sentinel plum #554872, both boxed between black's 2.0 floor and the new split.
 - **Team against team extended.** Where both teams ring white (black against red, cobalt or purple), every part must be 2:1 from every part. Black keeps its fill as trim, because any dark trim would sit between it and red under protanopia.
 - **Builds by position only, helmet identical.** The helmet carries every facing cue that passed at 14 px, so it never changes. The game has no size data, so position is the only honest source.
 - **One shared down grid.** Under the ball, only the two ends show.
@@ -31,6 +32,10 @@ Source: Joseph, 2026-12-13, verbatim: "make it an 8 bit style but add something 
 - Marks, Grid: "Three colors only: clear, the team fill, the team's field ring (white for dark tier, `color.outlineDark` for light tier, and the field ring exception in Team colors)."
 - Banned looks: "more than three colors".
 - Asset intake 3: "(stand, run and engaged, facing up, right and down)".
+- At the grid review (2026-12-13), Team colors, Trim, rule 7: "7. Helmet against jersey 1.2:1 or more in typical vision, black excepted."
+- At the grid review, the trim table rows: "| Trim | #CBBFAC | #575359 | #2D54B8 | #8E9CAE | #1D1E22 (fill) | #5E44A6 | #C2C2C6 | #A9C4DE |" and "| Name | lantern glass | mesa basalt | bay blue | marsh steel | iron | sentinel violet | loon gray | kingfisher ice |"
+- At the grid review, Contrast checks, Field, team against team: "Lowest: red's fill against black under protanopia, about 2.2; the trims against black, 2.20 (red), 2.24 (purple), 2.27 (cobalt) (Joseph 2026-12-13)."
+- At the grid review, Contrast checks, Trims: "Dark tier, white facemask on the helmet: 5.65 (cobalt, protanopia) or better." and "Helmet against jersey in typical vision: 1.23 (orange) or more, black excepted."
 
 Added: the clash kit, the Trim paragraph, rules and table, the trim contrast line, the Build bullet in Marks, `team.<id>.trim` in Art slots, and a Still open item.
 

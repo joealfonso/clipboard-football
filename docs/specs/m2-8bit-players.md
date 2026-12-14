@@ -135,7 +135,7 @@ Joseph, 2026-12-13, after seeing the stills of three directions: Home Kit and Bu
   4. Black's trim is its fill.
   5. Every trim 1.6:1 or more below `color.line`.
   6. The clash kit (D5).
-  7. Helmet against jersey 1.2:1 or more in typical vision, black excepted.
+  7. Helmet against jersey in typical vision, black excepted: 1.4:1 or more for a trim in its slot's hue family, 1.2:1 or more for a near-neutral trim (HSL saturation 0.25 or less) (Joseph 2026-12-13).
 
   All seven hold in all four visions, except rule 7, which is in typical vision.
 - **Builds.** From `TLMark.position` only, by `POSITION_BUILD` in playerGrids.ts: big for OL and DL, slim for WR, CB and S, mid for every other position and for a mark with no position. The helmet is pixel-identical in every build, so every facing cue is the same. Builds differ below the chin seam. The down grid is shared.
@@ -372,7 +372,7 @@ Colors and side:
 - **P8B21.** `fieldInk` equals `matchupInk` for every pair except those whose two slots are both light tier. In those pairs, the lower-luminance slot's ring is `COLOR.line` and its trim equals its fill (the clash kit). Every other team's trim is its `TEAM_TRIM` (Joseph 2026-12-13). Banner, chip, plate, bug and face-off text colors are byte-identical with and without this change over every pair.
 - **P8B22.** For all 64 (away, home) slot pairs through `matchupSlots` and `fieldInk`, the two teams either have different rings, or every part color of one (fill, trim) is at least 2.0:1 from every part color of the other. This holds in typical vision and under protanopia, deuteranopia and tritanopia, with the full method in the existing colorblind test file. The same file checks D12's trim rules for all 8 slots:
   - in all four visions: rule 2 (4.5:1), rule 3 (3:1 on `turfStripe`), rule 5 (1.6:1 below `color.line`) and rule 4 (black's trim equals its fill);
-  - in typical vision: rule 7 (1.2:1).
+  - in typical vision: rule 7 (1.4:1 for a trim in its slot's hue family, 1.2:1 for a near-neutral trim, HSL saturation 0.25 or less, computed from the hex) (Joseph 2026-12-13).
 
   A failing pair or slot goes to art-director. The trim moves; a threshold is never lowered to pass (Joseph 2026-12-13).
 - **P8B23.** At `markPx` 14 and 23, with `markLabels` "all" at every phase, no label pill's box intersects any figure's drawn box. Offense labels sit under their footprints and defense labels above, 2 px off.
@@ -401,7 +401,7 @@ Visual gate (art-director, then Joseph):
 
 Kit and builds (Joseph 2026-12-13):
 - **P8B31.** `buildOf(position)` returns big for OL and DL, slim for WR, CB and S, and mid for every other position, an unknown string and `undefined`. On every fixture each player's blit comes from his build's atlas, and nothing else (rating, role, phase) changes it.
-- **P8B32.** For every facing and pose, the big and slim grids have exactly the mid grid's `h` pixels and the same `o` pixels in the helmet rows above the chin seam. Every build's E grids keep the jut on c12, rows 3 and 4.
+- **P8B32.** For every facing and pose, the big and slim grids have exactly the mid grid's `h` pixels, and every pixel of the mid grid's helmet window: the rows from the crown outline to the last `h` row, the columns from the helmet's outline to its other outline, plus, in E, the jut column (c12 in runA, pass, runB and throw; c13 in set and engaged). So the outline, facemask, stripe and jut match in every build (Joseph 2026-12-13).
 - **P8B33.** docs/ASSETS.md's `mark.player` row lists the kit and the builds, and art-director has marked the 42 big and slim grids ACCEPT before they merge.
 
 ## Chunks
@@ -451,7 +451,7 @@ Done when P8B1 to P8B33 pass, P8B29 last.
 2. A disc and X setting for accessibility: not in this build. He'll revisit after a phone playtest.
 3. Celebration poses (arms up on a touchdown): later, not in this build.
 4. Player names: they stay on the end screen and in the halftime and final top-player lists. Only the Last play card and the standout plate drop them (design-amendment.md item 28). This is outside this build's scope unless the lead folds it in.
-5. Home Kit plus Builds, both in this build (Joseph 2026-12-13), after he saw docs/specs/m2-8bit-players-art/compare_dpr3.png. He has not seen the tuned trims (kit-and-builds.md part 1), Big E runA or Slim N set.
+5. Home Kit plus Builds, both in this build (Joseph 2026-12-13), after he saw docs/specs/m2-8bit-players-art/compare_dpr3.png. He saw the first tuned trims (kit-and-builds.md part 1) in the final comparison still (compare_final_dpr3.png) on 2026-12-13; cobalt's and purple's were changed after his look, at the grid review the same day, and he hasn't seen those two. He has not seen Big E runA or Slim N set.
 
 ## Open (for the review gate, not Joseph)
 
