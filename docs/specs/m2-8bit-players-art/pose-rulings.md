@@ -304,3 +304,15 @@ Nothing blocks the build. Two items, both optional for this build:
 - Open: does any backpedal/run alternation at the 7.0 ceiling show on the S set? The engineer counts them. If yes, a hysteresis band is needed, value to be ruled.
 - Open: how many S-set stretches break the 2.0 yd no-slide bound. Measured by the engineer.
 - Open: whether a named label over a neighbor reads badly in play. For the in-game fun pass.
+
+---
+
+## Addendum (lead 2026-12-13): ruling 1's window replaced
+
+Ruling 1's centered window (`netSpeed` over `poseWindowMs`, the two-part `moving(t)`) is replaced. Why: it let a player run in place for up to 1 s after he stopped, while the sway ramped in, and it let fast moves that reverse direction slide standing, because their net movement over the window was small.
+
+The new rule, now in docs/specs/m2-8bit-players.md:
+- `speed(t)`, `heading(t)` and `dist(t)` are read from the mark's sway-free path, `TLMark.poseKeys`: the same drawing with the idle sway's weight at zero, built in the same timeline pass, present only where it differs from `keys`. It is display only and stripped in P8B18 like `engaged`, `throw` and `down`. Positions used to face a partner or the tackler still read the drawn keys.
+- `moving(t)` is `speed(t) >= minSpeedYps` (0.6). `netSpeed`, the `poseWindowMs` key and P8B11's data bound are gone. P8B11 keeps the sway-only windows and the 2 yd no-slide check: failures are reported, and the bound is never raised.
+- A backpedal band, `backpedalBandYps` 1.0: inside the drop window a backpedaler turns to run at `backpedalMaxYps` or more and returns to backpedal only below `backpedalMaxYps - backpedalBandYps`. It is sampled in `poseTrack` like facing, so P8B19 holds. This answers ruling 2's open hysteresis question.
+- D9: a big figure's corner outline pixels may sit under the carrier and focus ring stroke by up to 1.22 CSS px (at 23 px, ratio 3), pinned by a test so it can't grow. This replaces ruling 4's ring clearance figures.
