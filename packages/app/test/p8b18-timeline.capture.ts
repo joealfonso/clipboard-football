@@ -1,6 +1,6 @@
 // The capture of p8b18-timeline.before.json (not run by vitest: the name has no .test). It hashes
 // every fixture's Timeline with the display-only fields of docs/specs/m2-8bit-players.md
-// (TLMark.engaged, TLMark.poseKeys, Timeline.throw, Timeline.down) stripped, for P8B18. Written 2026-12-13 from
+// (TLMark.engaged, TLMark.poseKeys, Timeline.throw, Timeline.down, Timeline.held) stripped, for P8B18. Written 2026-12-13 from
 // commit 5ceb7dc, before those fields existed. To recapture, which only a person who has checked a
 // change was intended does, never to make a test pass:
 // node --import ./scripts/engine/register.mjs packages/app/test/p8b18-timeline.capture.ts > packages/app/test/p8b18-timeline.before.json
@@ -20,9 +20,11 @@ const personnel = read("data/engine/personnel.json") as { presetPackage: Record<
 
 /** A Timeline without the pixel players' display fields, as P8B18 compares it. */
 export function stripped(tl: Timeline): unknown {
-  const { throw: _t, down: _d, ...rest } = tl as Timeline & { throw?: unknown; down?: unknown };
+  // Timeline.held (the held ball, lead 2026-12-14) is display only too: stripped like throw and down (P8B18, P8B34).
+  const { throw: _t, down: _d, held: _h, ...rest } = tl as Timeline & { throw?: unknown; down?: unknown; held?: unknown };
   void _t;
   void _d;
+  void _h;
   return { ...rest, marks: rest.marks.map((m) => {
     // TLMark.poseKeys (the sway-free path, lead 2026-12-13) is display only too: stripped like engaged (P8B18).
     const { engaged: _e, poseKeys: _p, ...mk } = m as typeof m & { engaged?: unknown; poseKeys?: unknown };

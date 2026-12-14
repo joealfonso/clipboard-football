@@ -227,6 +227,13 @@ export interface Timeline {
    * who brought him down. Moves no key.
    */
   readonly down?: { readonly player: string; readonly t: number; readonly head: -1 | 1 };
+  /**
+   * Display only (same spec, the held ball, lead 2026-12-14): who holds the ball when, from the
+   * engine's ball segments (a carry, a passer up to his release, a receiver from his catch), in
+   * timeline ms, each player's back-to-back holds as one, only for drawn marks. field.ts reads it to
+   * draw a held ball on the torso below the helmet. Absent when nobody holds the ball. Moves no key.
+   */
+  readonly held?: readonly { readonly player: string; readonly from: number; readonly to: number }[];
 }
 
 /** How timeline() builds a kickoff return (KR7): the cut's side and how far upfield he runs before it. */
@@ -5054,6 +5061,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   const flight = paths.find((p) => p.kind === "ball");
   const throwTo = flight?.points[flight.points.length - 1];
   const thrown = passerMark === undefined || flight === undefined || throwTo === undefined ? undefined : { player: passerMark.playerId, t: flight.start, to: throwTo };
+  // Timeline.held (the held ball, lead 2026-12-14): the same holds the ball rides, for drawn marks only.
+  const drawnIds = new Set(marks.map((m) => m.playerId));
+  const held = [...holdsOf].filter(([id]) => drawnIds.has(id)).flatMap(([player, l]) => l.map(([from, to]) => ({ player, from, to }))).sort((a, b) => a.from - b.from || a.to - b.to);
   const base: Timeline = {
     los,
     firstDown: before.phase === "scrimmage" && !before.goalToGo ? Math.min(100, before.spot + before.distance) : null,
@@ -5084,6 +5094,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     ...(krReturner === null || krPlan === null ? {} : { kickReturn: { returner: krReturner, blockers: krPlan.blockers, coverage: krPlan.coverage, blocks: krPlan.pairs.map((p) => ({ blocker: p.blocker, coverage: p.coverage, from: p.from })), cutSide: (krCut as { readonly side: -1 | 1 } | null)?.side ?? null, hashSide: krHashSide(krReturner) } }),
     ...(missOut === null ? {} : { miss: { kind: missOut.kind, breaker: missOut.breaker?.id ?? null, at: missOut.at, catchT: missOut.target?.catchT ?? T((plan.miss as NonNullable<Plan["miss"]>).catchT), throwT: missOut.target?.throwT ?? T((plan.miss as NonNullable<Plan["miss"]>).throwT) } }),
     ...(thrown === undefined ? {} : { throw: thrown }),
+    ...(held.length === 0 ? {} : { held }),
   };
   const downed = downOf(base, ("outOfBounds" in play && play.outOfBounds === true) || scoredTd, templates.field.markYards / 2, M);
   const out: Timeline = downed === undefined ? base : { ...base, down: downed };

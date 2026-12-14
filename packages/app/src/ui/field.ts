@@ -938,9 +938,11 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   }
   // fx.firstDown and fx.bigPlay: chips beside the ball's final spot, from the whistle (never with a banner).
   if (o.moment !== undefined && banner === null && t >= tl.liveEnd && o.moment.bt >= 0) drawChips(g, v, tl, o.moment, o.textScale);
-  // The ball, always on top; its size shows its height in flight.
+  // The ball, always on top; its size shows its height in flight. Held from the snap on, it sits on
+  // the torso below the helmet (the held ball, lead 2026-12-14): its path is unchanged, only drawn lower.
   const b = at(tl.ball, t);
-  drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t));
+  const share = ballHeldShare(tl, t, (o.players ?? STILL_POSES).throwHoldMs);
+  drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t), undefined, share === 0 ? 0 : ballHeldDropPx(v.markPx, o.pixelRatio ?? 1) * share);
   // fx.score and fx.turnover: the moment banner, after the whistle, on the half away from the ball.
   if (o.moment !== undefined && banner !== null && t >= tl.liveEnd && o.moment.bt >= 0) drawBanner(g, v, tl, o.moment, banner);
 }
@@ -1000,6 +1002,51 @@ function figureCell(a: Parameters<typeof cellOf>[0], p: Pose): { readonly sx: nu
 export function pipCenter(x: number, y: number, figurePxCss: number, pose: Pick<Pose, "facing" | "cell" | "downHead">): P {
   const left = pose.cell === "down" ? pose.downHead !== -1 : pose.facing === "E";
   return { x: left ? x - figurePxCss / 2 : x + figurePxCss / 2, y };
+}
+
+/**
+ * The held ball's drop (DESIGN.md Marks, Ball; spec D9; lead 2026-12-14): its center sits this share
+ * of the figure's drawn size below the holder's spot, so its top lands on the chin seam and the
+ * helmet, facemask, stripe and jut always show. A constant here, not in motion.json, until Joseph
+ * rules on adding keys there (a schema change).
+ */
+export const BALL_HELD_DROP = 0.23;
+/** How long the drop fades in or out when the ball arrives or leaves other than by a throw (snap receipt, catch, fumble), timeline ms (lead 2026-12-14). */
+export const BALL_HELD_FADE_MS = 100;
+
+/** The held ball's full drop in CSS px: `BALL_HELD_DROP * figurePx`, on the device pixel (3 px at 14 px and ratio 1). */
+export function ballHeldDropPx(markPx: number, bs: number): number {
+  return Math.round(BALL_HELD_DROP * figureSizePx(markPx, bs) * bs) / bs;
+}
+
+/**
+ * How much of the held drop the ball has at t, 0 to 1, from `tl.held` (display only; lead
+ * 2026-12-14). In a hold it is 1, fading in over BALL_HELD_FADE_MS from the hold's start unless the
+ * ball came straight from another holder (a hand-off keeps the full drop). After a hold it fades
+ * out: over `throwHoldMs` after the passer's release, at once into a hand-off, else over
+ * BALL_HELD_FADE_MS. The holder at the whistle keeps it to the end. Before the snap, and once the
+ * holder is down (`tl.down`), it is 0: the ball sits on the spot.
+ */
+export function ballHeldShare(tl: Pick<Timeline, "held" | "snapAt" | "liveEnd" | "holder" | "throw" | "down">, t: number, throwHoldMs: number): number {
+  const held = tl.held;
+  if (held === undefined || t < tl.snapAt || (tl.down !== undefined && t >= tl.down.t)) return 0;
+  const eps = 1e-6;
+  const endOf = (h: (typeof held)[number]): number => (h.player === tl.holder && h.to >= tl.liveEnd - eps ? Infinity : h.to);
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  let share = 0;
+  for (const h of held) {
+    if (t < h.from - eps) continue;
+    const end = endOf(h);
+    const handedIn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.to - h.from) < eps);
+    if (t <= end + eps) share = Math.max(share, handedIn ? 1 : clamp((t - h.from) / BALL_HELD_FADE_MS));
+    else {
+      const handedOn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.from - h.to) < eps);
+      const thrown = tl.throw !== undefined && tl.throw.player === h.player && Math.abs(tl.throw.t - h.to) < 1;
+      const span = handedOn ? 0 : thrown ? throwHoldMs : BALL_HELD_FADE_MS;
+      if (span > 0) share = Math.max(share, clamp(1 - (t - end) / span));
+    }
+  }
+  return share;
 }
 
 /** The figure's drawn size in CSS px for a view and pixel ratio (D4): `14k / bs`. */
@@ -1165,14 +1212,17 @@ function bottomRounded(g: CanvasRenderingContext2D, x: number, y: number, w: num
   else g.rect(x, y, w, h);
 }
 
-/** The ball: color.ball, a 1.5 px outline (color.line; color.clipSheet on the clipboard's paper), shadow.mark unless `style.shadowed` is false. */
-export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1, style: { readonly outline: string; readonly shadowed: boolean } = { outline: COLOR.line, shadowed: true }): void {
+/**
+ * The ball: color.ball, a 1.5 px outline (color.line; color.clipSheet on the clipboard's paper), shadow.mark unless `style.shadowed` is false.
+ * `dyPx` draws it that many CSS px below its spot (the held ball's drop; the spot itself is unchanged).
+ */
+export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1, style: { readonly outline: string; readonly shadowed: boolean } = { outline: COLOR.line, shadowed: true }, dyPx = 0): void {
   g.fillStyle = COLOR.ball;
   g.strokeStyle = style.outline;
   g.lineWidth = 1.5;
   shadow(g, style.shadowed ? SHADOW.mark : NO_SHADOW);
   g.beginPath();
-  g.ellipse(X(v, x), Y(v, y), 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+  g.ellipse(X(v, x), Y(v, y) + dyPx, 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
   g.fill();
   shadow(g, NO_SHADOW);
   g.stroke();

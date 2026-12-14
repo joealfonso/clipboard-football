@@ -1,17 +1,18 @@
 // Engineer's tests for the pixel players on the field (docs/specs/m2-8bit-players.md, P8B5 to P8B8,
-// P8B20's drawing, P8B23, P8B24 and P8B26's frames). A recording 2D context with a transform stack,
+// P8B20's drawing, P8B23, P8B24, P8B26's frames and P8B34). A recording 2D context with a transform stack,
 // and an injected canvas factory. test-writer's spec tests are separate.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { drawFrame, figureSizePx, figureWidthPx, NEUTRAL_INK, pipCenter, viewOf, type FieldInk, type FrameOpts, type View } from "../src/ui/field";
+import { BALL_HELD_FADE_MS, ballHeldDropPx, drawFrame, figureSizePx, figureWidthPx, NEUTRAL_INK, pipCenter, viewOf, type FieldInk, type FrameOpts, type View } from "../src/ui/field";
 import { cameraAt, layoutFor, playStage } from "../src/ui/layout";
 import { DOWN_GRID, PLAYER_GRIDS } from "../src/ui/playerGrids";
 import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, gridWidth, resolvePalette, type AtlasCanvas } from "../src/ui/sprites";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
-import { SHADOW, teamInk } from "../src/ui/tokens";
+import { poseAt, poseTrackFor } from "../src/ui/poses";
+import { COLOR, SHADOW, teamInk } from "../src/ui/tokens";
 import { ALL_FIXTURES, COMPLETE, KICKOFF_RETURN, PUNT_RETURNED, RUN } from "./fixtures";
 
 const root = join(import.meta.dirname, "../../..");
@@ -471,4 +472,144 @@ describe("P8B31 (drawn): each player is blitted from his own side's atlas for bu
     expect([...seen].some((x) => x.endsWith(":mid"))).toBe(true);
     console.log(`positions on the fixtures' marks: ${[...seen].sort().join(", ")}`);
   }, 120000);
+});
+
+describe("P8B34: a held ball sits below the holder's helmet; before the snap and on a down figure it sits on the spot; after the release its drop shrinks to zero (lead 2026-12-14)", () => {
+  // figurePx 14 at ratios 1 and 3, 16 at 2.625 (the Android), all at markPx 14.
+  const CASES = [
+    { bs: 1, px: 14 },
+    { bs: 3, px: 14 },
+    { bs: 2.625, px: 16 },
+  ];
+  const STEP = 1000 / 60;
+  const EPS = 1e-6;
+  /** The ball's ellipse in the frame: the last one filled with color.ball. */
+  const ballOp = (ops: Op[]): { x: number; y: number; ry: number } => {
+    const e = ops.filter((o) => o.op === "ellipse" && o.fillStyle === COLOR.ball).at(-1);
+    if (e === undefined) throw new Error("no ball drawn");
+    const [x, y, , ry] = e.args as number[];
+    return { x: x as number, y: y as number, ry: ry as number };
+  };
+  const spotY = (v: View, tl: Timeline, t: number): number => (v.cameraY - at(tl.ball, t).y) * v.s;
+  /** The holder at t from tl.held (the holder at the whistle keeps the ball to the end), or undefined. */
+  const holdAt = (tl: Timeline, t: number): { player: string; from: number; handedIn: boolean } | undefined => {
+    let cur: { player: string; from: number; to: number } | undefined;
+    for (const h of tl.held ?? []) {
+      const to = h.player === tl.holder && h.to >= tl.liveEnd - EPS ? Infinity : h.to;
+      if (t >= h.from - EPS && t <= to + EPS && (cur === undefined || h.from >= cur.from)) cur = { ...h, to };
+    }
+    if (cur === undefined) return undefined;
+    const c = cur;
+    return { player: c.player, from: c.from, handedIn: (tl.held ?? []).some((p) => p.player !== c.player && Math.abs(p.to - c.from) < EPS) };
+  };
+  const lastHelmetRow = (rows: readonly string[]): number => rows.reduce((last, r, i) => (r.includes("h") ? i : last), -1);
+
+  it.each(CASES)("at bs $bs (figurePx $px), on every fixture frame", ({ bs, px }) => {
+    expect(figureSizePx(14, bs)).toBe(px);
+    const k = figureScale(14, bs);
+    const drop = ballHeldDropPx(14, bs);
+    let upright = 0;
+    let presnap = 0;
+    let down = 0;
+    for (const { name, tl } of FIX) {
+      const v = viewAt(tl.los, 14);
+      const track = poseTrackFor(tl, motion.players);
+      for (let t = 0; t <= tl.total; t += STEP) {
+        const r = recorder();
+        r.g.setTransform(bs, 0, 0, bs, 0, 0);
+        drawFrame(r.g, v, tl, t, opts({ pixelRatio: bs }));
+        const b = ballOp(r.ops);
+        const at0 = `${name} t ${t.toFixed(1)}`;
+        if (t < tl.snapAt) {
+          // Before the snap the ball's center is the spot.
+          expect(b.y, at0).toBeCloseTo(spotY(v, tl, t), 9);
+          presnap++;
+          continue;
+        }
+        if (tl.down !== undefined && t >= tl.down.t) {
+          // On a down figure the ball's center is the spot.
+          expect(b.y, at0).toBeCloseTo(spotY(v, tl, t), 9);
+          down++;
+          continue;
+        }
+        const h = holdAt(tl, t);
+        // An upright figure holds the ball. Inside the ruling's fade-in on an arrival (snap receipt,
+        // catch, recovery: ballHeldFadeMs) the drop is still growing, so the box is checked from its end.
+        if (h === undefined || (!h.handedIn && t - h.from < BALL_HELD_FADE_MS)) continue;
+        const m = tl.marks.find((x) => x.playerId === h.player);
+        if (m === undefined) throw new Error(`${at0}: holder ${h.player} not drawn`);
+        const pose = poseAt(track, m.playerId, t);
+        expect(pose.cell, at0).not.toBe("down");
+        if (pose.cell === "down") continue;
+        // W is E mirrored across, so it has E's rows.
+        const grid = PLAYER_GRIDS[buildOf(m.position)][pose.facing === "W" ? "E" : pose.facing][pose.cell];
+        const cy = (v.cameraY - at(m.keys, t).y) * v.s;
+        // The blit's top row (P8B5: round(cy * bs) - 7k device px) plus the rows through the last h row.
+        const helmetBottom = (Math.round(cy * bs) - 7 * k + (lastHelmetRow(grid) + 1) * k) / bs;
+        // The ball's outlined box: its ellipse plus half the 1.5 px outline.
+        expect(b.y - b.ry - 0.75, at0).toBeGreaterThanOrEqual(helmetBottom - 1e-9);
+        // Its center is the full drop below the spot, on the device pixel.
+        expect(b.y - spotY(v, tl, t), at0).toBeCloseTo(drop, 9);
+        expect(Number.isInteger(Math.round(drop * bs * 1e9) / 1e9)).toBe(true);
+        upright++;
+      }
+    }
+    expect(upright).toBeGreaterThan(500);
+    expect(presnap).toBeGreaterThan(100);
+    expect(down).toBeGreaterThan(50);
+  }, 240000);
+
+  it.each(CASES)("at bs $bs, after every release the offset from the path shrinks every frame to zero over throwHoldMs", ({ bs }) => {
+    const hold = motion.players.throwHoldMs;
+    let throws = 0;
+    for (const { name, tl } of FIX) {
+      if (tl.throw === undefined) continue;
+      const v = viewAt(tl.los, 14);
+      const off = (t: number): number => {
+        const r = recorder();
+        r.g.setTransform(bs, 0, 0, bs, 0, 0);
+        drawFrame(r.g, v, tl, t, opts({ pixelRatio: bs }));
+        return ballOp(r.ops).y - spotY(v, tl, t);
+      };
+      // At the release the ball is at the held low point.
+      expect(off(tl.throw.t), name).toBeCloseTo(ballHeldDropPx(14, bs), 9);
+      let prev = off(tl.throw.t);
+      for (let t = tl.throw.t + STEP; t < tl.throw.t + hold; t += STEP) {
+        const o = off(t);
+        expect(o, `${name} t ${t.toFixed(1)}`).toBeLessThan(prev);
+        expect(o, `${name} t ${t.toFixed(1)}`).toBeGreaterThan(0);
+        prev = o;
+      }
+      expect(off(tl.throw.t + hold), name).toBeCloseTo(0, 9);
+      expect(off(tl.throw.t + hold + STEP), name).toBeCloseTo(0, 9);
+      throws++;
+    }
+    expect(throws).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a hand-off keeps the full drop; a snap receipt and a catch fade it in over ballHeldFadeMs", () => {
+    const bs = 3;
+    const drop = ballHeldDropPx(14, bs);
+    const off = (tl: Timeline, t: number): number => {
+      const v = viewAt(tl.los, 14);
+      const r = recorder();
+      r.g.setTransform(bs, 0, 0, bs, 0, 0);
+      drawFrame(r.g, v, tl, t, opts({ pixelRatio: bs }));
+      return ballOp(r.ops).y - spotY(v, tl, t);
+    };
+    const run = build(RUN);
+    const [qb, rb] = run.held ?? [];
+    if (qb === undefined || rb === undefined) throw new Error("RUN has a snap receipt and a hand-off");
+    expect(Math.abs(qb.to - rb.from)).toBeLessThan(EPS);
+    expect(off(run, rb.from + 1)).toBeCloseTo(drop, 9);
+    expect(off(run, qb.from)).toBeCloseTo(0, 9);
+    expect(off(run, qb.from + BALL_HELD_FADE_MS / 2)).toBeCloseTo(drop / 2, 9);
+    expect(off(run, qb.from + BALL_HELD_FADE_MS)).toBeCloseTo(drop, 9);
+    const pass = build(COMPLETE);
+    const catcher = (pass.held ?? []).find((h) => h.player === pass.holder);
+    if (catcher === undefined) throw new Error("COMPLETE has a catch");
+    expect(off(pass, catcher.from)).toBeCloseTo(0, 9);
+    expect(off(pass, catcher.from + BALL_HELD_FADE_MS / 2)).toBeCloseTo(drop / 2, 9);
+    expect(off(pass, catcher.from + BALL_HELD_FADE_MS)).toBeCloseTo(drop, 9);
+  });
 });
