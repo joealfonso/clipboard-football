@@ -87,14 +87,14 @@ describe("PH6: the stacked play screen shows at least 40 yards at every phone si
 // ---------------------------------------------------------------- PH7: one field through the snap and the return
 
 describe("PH7: one field, the snap and the return keep the line of scrimmage in the window on every frame", () => {
-  const heights = { full: 90, noWhy: 66, first: 44 };
+  const heights = { full: 90 };
 
   it.each(PHONES)("%ix%i: board to play and back, frame by frame on ease.standard, the scale constant", (w, h) => {
     const geo = stackedGeometry(w, h, NO_INSETS);
     const l = stackedLayout(geo, STYLE);
     const canvasTop = canvasSpan(geo).top;
     // A sheet of four tile lines (about 288 px at 390, the spec's example).
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - 288, s: geo.s, textScale: 1, state2: false, heights, hasTracker: true });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - 288, s: geo.s, textScale: 1, heights, hasTracker: true });
     if (fit.board === null) return; // Without the board: DESIGN.md's fade, not this motion.
     const boardYards = (fit.board.bottom - fit.board.top) / geo.s;
     for (const los of [5, 20, 50, 80, 99]) {
@@ -156,7 +156,7 @@ describe("PH7: one field, the snap and the return keep the line of scrimmage in 
       const geo = stackedGeometry(390, 660, NO_INSETS);
       const l = stackedLayout(geo, STYLE);
       const canvas = (app["root"] as { canvas: FakeEl }).canvas;
-      const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, state2: false, heights, hasTracker: false });
+      const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, heights, hasTracker: false });
       let now = 1000;
       vi.spyOn(performance, "now").mockImplementation(() => now);
       Object.assign(app, { layoutModeNow: "stacked", phoneGeo: geo, layoutNow: l, phoneFit: fit, phoneWin: null, phoneScreen: null, phoneTween: null, routeFadeAt: null, callingAt: 0, reducedQuery: { matches: false } });
@@ -205,7 +205,7 @@ describe("PH7: one field, the snap and the return keep the line of scrimmage in 
       const app = hh.app as unknown as Record<string, unknown>;
       const geo = stackedGeometry(390, 660, NO_INSETS);
       const l = stackedLayout(geo, STYLE);
-      const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, state2: false, heights, hasTracker: false });
+      const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, heights, hasTracker: false });
       Object.assign(app, { layoutModeNow: "stacked", phoneGeo: geo, layoutNow: l, phoneFit: fit, phoneWin: null, phoneScreen: null, phoneTween: null, routeFadeAt: null, callingAt: 0, animator: { cameraY: () => 0, redraw: () => undefined, shown: () => null } });
       hh.call("placePhoneField");
       app["animating"] = true;
@@ -222,17 +222,17 @@ describe("PH8: the stacked calling board shows iff it is 19 yards tall at its s 
   const geo = stackedGeometry(390, 660, NO_INSETS);
   const s = geo.s;
   const minH = 19 * s;
-  const heights = { full: 90, noWhy: 66, first: 44 };
-  const at = (sheetTop: number, o: Partial<Parameters<typeof stackedFit>[0]> = {}): ReturnType<typeof stackedFit> => stackedFit({ stripBottom: geo.stripBottom, sheetTop, s, textScale: 1, state2: false, heights, hasTracker: true, ...o });
+  const heights = { full: 90 };
+  const at = (sheetTop: number, o: Partial<Parameters<typeof stackedFit>[0]> = {}): ReturnType<typeof stackedFit> => stackedFit({ stripBottom: geo.stripBottom, sheetTop, s, textScale: 1, heights, hasTracker: true, ...o });
 
   it("each step is the first that fits, in the listed order (heights forced)", () => {
     const top = geo.stripBottom;
     expect(at(top + 28 + 90 + minH).step).toBe(0);
     expect(at(top + 28 + 90 + minH).tracker).toBe(true);
     expect(at(top + 28 + 90 + minH - 1)).toMatchObject({ step: 1, tracker: false, lastPlay: "full" });
-    expect(at(top + 90 + minH - 1)).toMatchObject({ step: 2, lastPlay: "noWhy" });
-    expect(at(top + 66 + minH - 1)).toMatchObject({ step: 3, lastPlay: "first" });
-    expect(at(top + 44 + minH - 1)).toMatchObject({ step: 4, lastPlay: "hidden" });
+    // C5 (FUN32, Joseph 2026-12-13): the why-leaves and first-sentence steps (2 and 3) are gone; the line hides next.
+    expect(at(top + 90 + minH - 1)).toMatchObject({ step: 4, lastPlay: "hidden" });
+    expect(at(top + minH)).toMatchObject({ step: 4, lastPlay: "hidden" });
     expect(at(top + minH - 1)).toMatchObject({ step: 5, board: null });
   });
 
@@ -245,19 +245,17 @@ describe("PH8: the stacked calling board shows iff it is 19 yards tall at its s 
     }
   });
 
-  it("state 2 draws the first sentence from the start, so steps 1 to 3 give the same line", () => {
-    const top = geo.stripBottom;
-    expect(at(top + 28 + 44 + minH, { state2: true })).toMatchObject({ step: 0, lastPlay: "first" });
-    expect(at(top + 44 + minH, { state2: true })).toMatchObject({ step: 1, lastPlay: "first" });
+  // C5 (FUN32): the line has one form in both states, so state 2 no longer draws a first sentence.
+  it("one form: no step gives a why-less or first-sentence line", () => {
+    for (let sheetTop = geo.stripBottom; sheetTop < 660; sheetTop += 3) expect(["full", "hidden"]).toContain(at(sheetTop).lastPlay);
   });
 
   it("R5: at step 5 the Last play line comes back in the largest form that fits between the strip and the sheet", () => {
     const top = geo.stripBottom;
     expect(at(top + 90)).toMatchObject({ step: 5, lastPlay: "full", board: null });
-    expect(at(top + 89)).toMatchObject({ step: 5, lastPlay: "noWhy" });
-    expect(at(top + 65)).toMatchObject({ step: 5, lastPlay: "first" });
+    // C5: one form, so a line that doesn't fit hides (it was the why-less, then the first-sentence form).
+    expect(at(top + 89)).toMatchObject({ step: 5, lastPlay: "hidden" });
     expect(at(top + 43)).toMatchObject({ step: 5, lastPlay: "hidden" });
-    expect(at(top + 89, { state2: true })).toMatchObject({ step: 5, lastPlay: "first" });
   });
 
   it("the tracker's line takes its measured height (the quarter-end line score's 52 px)", () => {
@@ -771,7 +769,7 @@ function callingApp(w: number, h: number, o: { reduced?: boolean } = {}): { hh: 
 
 describe("Review fix 1: the return's rise class and the misfire guard come from one fit", () => {
   afterEach(() => vi.restoreAllMocks());
-  const heights = { full: 90, noWhy: 66, first: 44 };
+  const heights = { full: 90 };
 
   it("callingReturn: rise-after exactly when the sheet appears dur.snap + 40 ms after the switch; rise-now without the board; none on other arrivals or under reduced motion", () => {
     for (const fromPlay of [true, false])
@@ -794,7 +792,7 @@ describe("Review fix 1: the return's rise class and the misfire guard come from 
     const now = 5_000_000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     const geo = r.geo;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, state2: false, heights, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, heights, hasTracker: false });
     expect(fit.board).not.toBeNull();
     const noBoard = { ...fit, board: null };
     Object.assign(r.app, { phoneFit: o.stale ? fit : noBoard, phoneScreen: "play", phoneWin: geo.play, animating: false, callingAt: 0 });

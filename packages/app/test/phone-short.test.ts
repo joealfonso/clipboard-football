@@ -10,7 +10,7 @@ import { ClickPicker } from "../src/ui/click";
 import type { FieldScene, FrameOpts } from "../src/ui/field";
 import { cameraAt, COLUMN_YARDS, followCamera, layoutFor, layoutMode, NO_INSETS, PHONE_MIN_S, shortScale, type Insets } from "../src/ui/layout";
 import { openMenu, rows as menuRows, type MenuState } from "../src/ui/menu";
-import { PHONE, shortFit, shortGeometry, shortLastForm, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS } from "../src/ui/phone";
+import { PHONE, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS } from "../src/ui/phone";
 import { timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { DUR } from "../src/ui/tokens";
 import { appHarness, FakeEl, installFakeDom, MOTION, TEMPLATES } from "./fake-dom";
@@ -87,20 +87,18 @@ describe("short geometry (Layout, Short)", () => {
 describe("short fit steps, in order, stopping at the first that fits", () => {
   const sheet = (base: number) => (note: boolean, compact: boolean): number => base - (note ? 0 : 21) - (compact ? 16 : 0);
   it("each step in turn", () => {
-    expect(shortFit({ room: 300, lastPlay: "first", last: 60, sheet: sheet(240) })).toEqual({ step: 0, lastPlay: "first", note: true, compact: false });
-    expect(shortFit({ room: 250, lastPlay: "first", last: 60, sheet: sheet(240) })).toEqual({ step: 1, lastPlay: "hidden", note: true, compact: false });
-    expect(shortFit({ room: 220, lastPlay: "first", last: 60, sheet: sheet(240) })).toEqual({ step: 2, lastPlay: "hidden", note: false, compact: false });
-    expect(shortFit({ room: 205, lastPlay: "first", last: 60, sheet: sheet(240) })).toEqual({ step: 3, lastPlay: "hidden", note: false, compact: true });
-    expect(shortFit({ room: 100, lastPlay: "first", last: 60, sheet: sheet(240) })).toEqual({ step: 4, lastPlay: "hidden", note: false, compact: true });
+    // C5 (FUN32): one line form, so step 0 shows "full" (state 2's first sentence is gone).
+    expect(shortFit({ room: 300, last: 60, sheet: sheet(240) })).toEqual({ step: 0, lastPlay: "full", note: true, compact: false });
+    expect(shortFit({ room: 250, last: 60, sheet: sheet(240) })).toEqual({ step: 1, lastPlay: "hidden", note: true, compact: false });
+    expect(shortFit({ room: 220, last: 60, sheet: sheet(240) })).toEqual({ step: 2, lastPlay: "hidden", note: false, compact: false });
+    expect(shortFit({ room: 205, last: 60, sheet: sheet(240) })).toEqual({ step: 3, lastPlay: "hidden", note: false, compact: true });
+    expect(shortFit({ room: 100, last: 60, sheet: sheet(240) })).toEqual({ step: 4, lastPlay: "hidden", note: false, compact: true });
   });
 
-  it("the Last play line: the largest form in two lines; state 2 the first sentence; never cut", () => {
-    expect(PHONE.shortLastLines).toBe(2);
-    expect(shortLastForm({ full: 2, noWhy: 1, first: 1 }, false)).toBe("full");
-    expect(shortLastForm({ full: 4, noWhy: 2, first: 1 }, false)).toBe("noWhy");
-    expect(shortLastForm({ full: 4, noWhy: 3, first: 2 }, false)).toBe("first");
-    expect(shortLastForm({ full: 5, noWhy: 4, first: 3 }, false)).toBe("first");
-    expect(shortLastForm({ full: 1, noWhy: 1, first: 1 }, true)).toBe("first");
+  // C5 (FUN32, Joseph 2026-12-13): the short form ladder (full, noWhy, first in two lines) has one form now.
+  it("the Last play line has one form: it shows whole at step 0 or becomes the strip's button", () => {
+    expect("shortLastLines" in PHONE).toBe(false);
+    for (let room = 400; room >= 100; room -= 3) expect(["full", "hidden"]).toContain(shortFit({ room, last: 60, sheet: sheet(240) }).lastPlay);
   });
 });
 
@@ -206,20 +204,12 @@ function shortApp(w: number, h: number, o: { inputMode?: "touch" | "mouse"; redu
   return { hh, app };
 }
 
-describe("R10: the Last play line steps down through its smaller forms before it hides", () => {
+// C5 (FUN32, Joseph 2026-12-13): R10's form ladder is gone; the line has one form, then hides.
+describe("R10 after C5: the Last play line shows whole or hides; no smaller forms", () => {
   const sheet = (note: boolean, compact: boolean): number => 240 - (note ? 0 : 21) - (compact ? 16 : 0);
-  const smaller = [
-    { form: "noWhy" as const, height: 60 },
-    { form: "first" as const, height: 40 },
-  ];
-  it("full, then the result alone, then the first sentence, then hidden; one form at a time", () => {
-    expect(shortFit({ room: 330, lastPlay: "full", last: 90, smaller, sheet })).toEqual({ step: 0, lastPlay: "full", note: true, compact: false });
-    expect(shortFit({ room: 300, lastPlay: "full", last: 90, smaller, sheet })).toEqual({ step: 0, lastPlay: "noWhy", note: true, compact: false });
-    expect(shortFit({ room: 280, lastPlay: "full", last: 90, smaller, sheet })).toEqual({ step: 0, lastPlay: "first", note: true, compact: false });
-    expect(shortFit({ room: 279, lastPlay: "full", last: 90, smaller, sheet })).toEqual({ step: 1, lastPlay: "hidden", note: true, compact: false });
-  });
-  it("a line already at its first sentence (state 2) has nothing smaller and goes straight to hidden", () => {
-    expect(shortFit({ room: 279, lastPlay: "first", last: 40, sheet })).toMatchObject({ step: 1, lastPlay: "hidden" });
+  it("the whole line while it fits, then hidden at step 1", () => {
+    expect(shortFit({ room: 330, last: 90, sheet })).toEqual({ step: 0, lastPlay: "full", note: true, compact: false });
+    expect(shortFit({ room: 329, last: 90, sheet })).toEqual({ step: 1, lastPlay: "hidden", note: true, compact: false });
   });
 });
 

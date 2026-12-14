@@ -288,7 +288,7 @@ describe("Short calling fit steps, in order: Last play becomes the strip's butto
   it("every room from 120 to 400 gives the oracle's step, and the steps only advance as the room shrinks", () => {
     let prev = 0;
     for (let room = 400; room >= 120; room -= 1) {
-      const fit = shortFit({ room, lastPlay: "first", last: 60, sheet });
+      const fit = shortFit({ room, last: 60, sheet });
       const want = oracle(room, 60, sheet);
       expect(fit.step, `room ${room}`).toBe(want.step);
       expect(fit.lastPlay === "hidden", `room ${room}`).toBe(want.lastHidden);
@@ -300,13 +300,13 @@ describe("Short calling fit steps, in order: Last play becomes the strip's butto
   });
 
   it("the Last play line goes first, even when only it needs to go; step 4 is the sheet scrolling inside itself", () => {
-    expect(shortFit({ room: 260, lastPlay: "full", last: 70, sheet }).step).toBe(1);
-    expect(shortFit({ room: 100, lastPlay: "full", last: 70, sheet })).toMatchObject({ step: 4, lastPlay: "hidden", note: false, compact: true });
+    expect(shortFit({ room: 260, last: 70, sheet }).step).toBe(1);
+    expect(shortFit({ room: 100, last: 70, sheet })).toMatchObject({ step: 4, lastPlay: "hidden", note: false, compact: true });
   });
 
   it("each step undoes nothing that an earlier step did (no step brings a hidden part back)", () => {
     const seen: ReturnType<typeof shortFit>[] = [];
-    for (let room = 300; room >= 100; room -= 5) seen.push(shortFit({ room, lastPlay: "first", last: 60, sheet }));
+    for (let room = 300; room >= 100; room -= 5) seen.push(shortFit({ room, last: 60, sheet }));
     for (let i = 1; i < seen.length; i++) {
       const a = seen[i - 1] as ReturnType<typeof shortFit>;
       const b = seen[i] as ReturnType<typeof shortFit>;
@@ -1057,40 +1057,28 @@ describe("R8: the strip's fit steps 4 and 5 follow 1 to 3 (stacked and short, 32
   });
 });
 
-describe("R10: the short Last play line steps down through its smaller forms, one at a time, before it becomes the strip's button", () => {
+// C5 (FUN32, Joseph 2026-12-13): the short form ladder has one form. The line shows whole at step 0,
+// then becomes the strip's button (step 1); the steps after it are unchanged. (Was R10's ladder:
+// full, the result without the why, then the first sentence, each tried before the button.)
+describe("R10 after C5: the short Last play line shows whole or becomes the strip's button; the later steps are unchanged", () => {
   const sheet = (note: boolean, compact: boolean): number => 240 - (note ? 0 : 21) - (compact ? 16 : 0);
-  const smaller = [
-    { form: "noWhy" as const, height: 50 },
-    { form: "first" as const, height: 30 },
-  ];
 
-  it("room for the full line: it stays full at step 0", () => {
-    expect(shortFit({ room: 240 + 70, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 0, lastPlay: "full", note: true, compact: false });
+  it("room for the line: it stays at step 0", () => {
+    expect(shortFit({ room: 240 + 70, last: 70, sheet })).toMatchObject({ step: 0, lastPlay: "full", note: true, compact: false });
   });
-  it("one pixel short of the full line: the result line without the why", () => {
-    expect(shortFit({ room: 240 + 70 - 1, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 0, lastPlay: "noWhy" });
-    expect(shortFit({ room: 240 + 50, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 0, lastPlay: "noWhy" });
+  it("one pixel short: the line becomes the strip's button (step 1), then the note line, tiles, scroll", () => {
+    expect(shortFit({ room: 240 + 70 - 1, last: 70, sheet })).toMatchObject({ step: 1, lastPlay: "hidden", note: true });
+    expect(shortFit({ room: 240 - 1, last: 70, sheet })).toMatchObject({ step: 2, lastPlay: "hidden", note: false, compact: false });
+    expect(shortFit({ room: 240 - 21 - 1, last: 70, sheet })).toMatchObject({ step: 3, compact: true });
+    expect(shortFit({ room: 100, last: 70, sheet })).toMatchObject({ step: 4, lastPlay: "hidden" });
   });
-  it("then the first sentence, still at step 0 (it is a fit step, the note line keeps showing)", () => {
-    expect(shortFit({ room: 240 + 49, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 0, lastPlay: "first", note: true });
-    expect(shortFit({ room: 240 + 30, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 0, lastPlay: "first" });
-  });
-  it("only when not even the first sentence fits does the line become the strip's button (step 1), then the note line, tiles, scroll", () => {
-    expect(shortFit({ room: 240 + 29, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 1, lastPlay: "hidden", note: true });
-    expect(shortFit({ room: 240 - 1, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 2, lastPlay: "hidden", note: false, compact: false });
-    expect(shortFit({ room: 240 - 21 - 1, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 3, compact: true });
-    expect(shortFit({ room: 100, lastPlay: "full", last: 70, smaller, sheet })).toMatchObject({ step: 4, lastPlay: "hidden" });
-  });
-  it("a line that starts at the first sentence has nothing smaller: it goes straight to the button", () => {
-    expect(shortFit({ room: 240 + 29, lastPlay: "first", last: 30, sheet })).toMatchObject({ step: 1, lastPlay: "hidden" });
-  });
-  it("the largest form that fits wins at every room, and the form only ever gets smaller as the room shrinks", () => {
-    const rank = { full: 3, noWhy: 2, first: 1, hidden: 0 } as const;
-    let prev = 4;
+  it("the line is whole or hidden at every room, and never comes back as the room shrinks", () => {
+    let hidden = false;
     for (let room = 330; room >= 150; room--) {
-      const f = shortFit({ room, lastPlay: "full", last: 70, smaller, sheet });
-      expect(rank[f.lastPlay], `room ${room}`).toBeLessThanOrEqual(prev);
-      prev = rank[f.lastPlay];
+      const f = shortFit({ room, last: 70, sheet });
+      expect(["full", "hidden"], `room ${room}`).toContain(f.lastPlay);
+      if (hidden) expect(f.lastPlay, `room ${room}`).toBe("hidden");
+      hidden = f.lastPlay === "hidden";
     }
   });
 });

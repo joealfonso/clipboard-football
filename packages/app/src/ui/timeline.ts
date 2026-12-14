@@ -201,6 +201,54 @@ export interface Timeline {
    * that side was the id hash's (a tie at the cut). Absent on every other play.
    */
   readonly kickReturn?: { readonly returner: string; readonly blockers: readonly string[]; readonly coverage: readonly string[]; readonly blocks: readonly { readonly blocker: string; readonly coverage: string; readonly from: number }[]; readonly cutSide: -1 | 1 | null; readonly hashSide: -1 | 1 };
+  /**
+   * fx.hit (docs/specs/m2-in-game-fun.md C4): the contact the engine named, at most one a play (a strip
+   * beats a sack, which beats a tackle for a loss), at the ball's spot at `t` (timeline ms), by the
+   * defender it names. Display only: built from the plan's anchors, it moves no key and adds no scrub
+   * tick. Every hit ends by the whistle (`t + dur.slow <= liveEnd`). Absent on a play with none.
+   */
+  readonly hits?: readonly Hit[];
+  /**
+   * moment.standout (C1): the play event's standout, when his mark is drawn; the plate goes beside
+   * his mark where the play ended. The same fields as moments.StandoutWho. Absent on every other play.
+   */
+  readonly standout?: { readonly player: string; readonly number: number; readonly name?: string; readonly ratingLabel?: string; readonly value: number };
+}
+
+/**
+ * fx.hit's run, timeline ms: tokens.ts DUR.slow, written here because timeline.ts imports no UI
+ * module (A1). in-game-fun.test.ts holds the two equal.
+ */
+export const HIT_MS = 260;
+
+/**
+ * Whether a play counts as run, as topbar.playStood reads it (the sim's playStands), for fx.hit's
+ * tackle for a loss: not a no-play, no offsetting fouls, any accepted foul enforced after the down.
+ */
+function stoodFor(ev: PlayEvent, penalties: Readonly<Record<string, { readonly enforcement: string }>>): boolean {
+  if (ev.play.kind === "noPlay") return false;
+  const p = ev.penalty;
+  if (p === null || (p.kind !== "offset" && p.kind !== "accept")) return true;
+  if (p.kind === "offset") return false;
+  const foul = (ev.play.fouls ?? [])[p.foul ?? -1] as { readonly penalty?: string } | undefined;
+  return foul === undefined || penalties[foul.penalty ?? ""]?.enforcement === "succeedingSpot";
+}
+
+/** The gain from scrimmage as text.gainOf reads it: the engine's yards when the offense kept the ball, else to the end spot. */
+function gainFor(ev: PlayEvent): number {
+  const { play, before } = ev;
+  if (!("end" in play) || play.end === undefined) return 0;
+  const yards = readDetail(play).yards;
+  if (yards !== undefined && play.end.possession === "offense") return Math.min(yards, 100 - before.spot);
+  return Math.max(0, Math.min(100, play.end.spot)) - before.spot;
+}
+
+/** One fx.hit: when (timeline ms) and where (field yards) the ring starts, and whose contact it is. */
+export interface Hit {
+  readonly t: number;
+  readonly at: Pt;
+  readonly by: string;
+  readonly kind: "strip" | "sack" | "loss";
 }
 
 /** How timeline() builds a kickoff return (KR7): the cut's side and how far upfield he runs before it. */
@@ -307,6 +355,11 @@ export interface TimelineCtx {
    * (docs/specs/m2-player-reactions.md). A player with none moves at his position's values.
    */
   readonly ratings?: Readonly<Record<string, Readonly<Partial<Record<RatingName, number>>>>>;
+  /**
+   * rules.penalties (each penalty's enforcement), for whether a tackle for a loss stood (fx.hit, C4,
+   * read as the result line reads it). Absent: a play with an accepted foul counts as not standing.
+   */
+  readonly penalties?: Readonly<Record<string, { readonly enforcement: string }>>;
 }
 
 // ---------------------------------------------------------------- units
@@ -437,6 +490,9 @@ interface Plan {
    * clock, once it is known, so nothing before the throw depends on the kind of miss.
    */
   miss: { readonly id: string | null; readonly throwT: number; readonly catchT: number; readonly from: Pt; readonly aim: Pt; readonly apex: number } | null;
+  /** fx.hit's anchors (docs/specs/m2-in-game-fun.md C4), raw ms: the ball leaving the fumbling carrier (the end of his last hold), and the sack. */
+  loose?: number;
+  sackAt?: number;
 }
 
 /** N1 and NM3: a mark runs at most this share of his own top speed; a leg whose mean is above it is anchor-demanded. */
@@ -1258,6 +1314,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         const loose = { x: ob ? (e.x < MID_X ? M.sidelineMarginYards : FIELD_WIDTH - M.sidelineMarginYards) : e.x, y: d.fumbleSpot };
         const toLoose = [...pts, ...obPath(last, loose, laneBy, lead, 0)];
         const tl = endOf(toLoose);
+        plan.loose = tl;
         leg(carrier, { pts: toLoose, t0, t1: tl, restStart: t0 === 0, restEnd: true, ...withFil });
         if (known(carrier)) plan.ball.push({ kind: "hold", id: carrier, t0: ballT0, t1: tl });
         else plan.ball.push({ kind: "move", pts: toLoose, t0, t1: tl, apex: 1, endScale: 1 });
@@ -1278,6 +1335,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       // key. The engine sets no fumble on a kickoff or punt today, so a kick return gets here only
       // from a built fixture or an old record.
       const tl = t1 - 350;
+      plan.loose = tl;
       leg(carrier, { pts: route, t0, t1: tl, restStart: t0 === 0, restEnd: true, ...withFil });
       if (known(carrier)) plan.ball.push({ kind: "hold", id: carrier, t0: ballT0, t1: tl });
       else plan.ball.push({ kind: "move", pts: route, t0, t1: tl, apex: 1, endScale: 1 });
@@ -2181,6 +2239,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     // sack spot at his own top speed, from rest to rest (his drop ends at rest at drop + hitch).
     const walk = known(passer) ? (dist(dropPt, sp) / speedOf(passer)) * 1000 + (RAMP * (accOf(passer) + M.decelMs)) / 2 : 0;
     const sackT = Math.max(drop + M.sack.minDelayMs, arrive, drop + M.hitchMs + walk);
+    plan.sackAt = sackT;
+    if (fumbled) plan.loose = sackT;
     if (known(passer)) {
       // QD4: the same drop legs as the pass (to drop + hitch), so nothing differs before the read.
       plan.legs.delete(passer);
@@ -5756,6 +5816,9 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     else if (gOff >= 6 || gDef >= 6) labels.push({ text: "Touchdown", at: finalBall, t: liveEnd, source: "after.score" });
     else if (gDef === 2 && after.safetyKick) labels.push({ text: "Safety", at: finalBall, t: liveEnd, source: "after.score" });
   }
+  // The standout's entry stays a fact of the drawing (its hold, the scrub bar skips it), but the field
+  // never draws it as a tag (docs/specs/m2-in-game-fun.md C1, FUN8): the plate, from `standout` below,
+  // names him beside his mark where the play ended.
   if (star !== undefined) labels.push({ text: "Standout", at: startOf.get(star.player) ?? finalBall, t: liveEnd, source: "standout" });
   const flags: TLLabel[] = (play.fouls ?? []).map((f) => ({ text: "Flag", at: { x: MID_X + 4, y: f.spot ?? los }, t: play.kind === "noPlay" ? snapAt : liveEnd, source: "fouls" }));
 
@@ -5778,6 +5841,28 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     else paths.push({ kind: "ball", points: sg.pts, start: T(sg.t0), end: T(sg.t1) });
   }
   scale.sort((a, b) => a.t - b.t);
+
+  // fx.hit (C4): the play as drawn (on a pending play, the ruling on the field). Scrimmage plays only,
+  // never a kick. A strip (a named fumble forcer with a mark) at the ball leaving the carrier, beats a
+  // sack (a named sacker) at the sack, beats a run or scramble that stood and that a named tackler
+  // stopped behind the line, dur.slow before the whistle. Each ends by the whistle, so it never shares
+  // a frame with the carrier ring.
+  const hits: Hit[] = [];
+  const hitAt = (raw: number): number => Math.min(T(raw), liveEnd - HIT_MS);
+  const contact = play.kind === "run" || play.kind === "pass" || play.kind === "sack" || play.kind === "scramble";
+  if (contact && fumbled && known(parts.fumbleForcer) && plan.loose !== undefined) {
+    const t = hitAt(plan.loose);
+    hits.push({ t, at: at(ballOut, t), by: parts.fumbleForcer, kind: "strip" });
+  } else if (play.kind === "sack" && known(parts.sacker) && plan.sackAt !== undefined) {
+    const t = hitAt(plan.sackAt);
+    hits.push({ t, at: at(ballOut, t), by: parts.sacker, kind: "sack" });
+  } else if ((play.kind === "run" || play.kind === "scramble") && tackler !== null && stoodFor(event, ctx.penalties ?? {}) && gainFor(event) < 0) {
+    const t = liveEnd - HIT_MS;
+    hits.push({ t, at: at(ballOut, t), by: tackler, kind: "loss" });
+  }
+  // C1: the standout's words read only these fields (the loop's standout has a name and a rating label; the detail hook has neither).
+  const starWords = (star ?? {}) as { readonly name?: unknown; readonly ratingLabel?: unknown };
+  const who: Timeline["standout"] | null = star === undefined ? null : { player: star.player, number: star.number, value: star.value, ...(typeof starWords.name === "string" && starWords.name !== "" ? { name: starWords.name } : {}), ...(typeof starWords.ratingLabel === "string" && starWords.ratingLabel !== "" ? { ratingLabel: starWords.ratingLabel } : {}) };
 
   const out: Timeline = {
     los,
@@ -5807,6 +5892,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     ...(play.kind === "punt" || play.kind === "kickoff" || play.kind === "onsideKick" ? { kickTrail: { fadeMs: M.kickTrail.fadeMs } } : {}),
     warnings: [...warnings],
     ...(krReturner === null || krPlan === null ? {} : { kickReturn: { returner: krReturner, blockers: krPlan.blockers, coverage: krPlan.coverage, blocks: krPlan.pairs.map((p) => ({ blocker: p.blocker, coverage: p.coverage, from: p.from })), cutSide: (krCut as { readonly side: -1 | 1 } | null)?.side ?? null, hashSide: krHashSide(krReturner) } }),
+    ...(hits.length === 0 ? {} : { hits }),
+    ...(who !== null && startOf.has(who.player) ? { standout: who } : {}),
     ...(missOut === null ? {} : { miss: { kind: missOut.kind, breaker: missOut.breaker?.id ?? null, at: missOut.at, catchT: missOut.target?.catchT ?? T((plan.miss as NonNullable<Plan["miss"]>).catchT), throwT: missOut.target?.throwT ?? T((plan.miss as NonNullable<Plan["miss"]>).throwT) } }),
   };
   const tk = extends_ && tackler !== null ? marks.find((m) => m.playerId === tackler) : undefined;
