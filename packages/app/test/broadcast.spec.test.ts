@@ -949,7 +949,9 @@ describe("Calling screen: content width, two columns, the one call sheet, the le
   });
 
   it("the last play and the situation line are words on the stage: no surface class, no padding, no fill", () => {
-    expect(appSource).toMatch(/class: compact \? "ov-report compact" : "ov-report"/);
+    // C5 (FUN30, Joseph 2026-12-13): one form, so the section has no compact class any more.
+    expect(appSource).toMatch(/h\("section", \{ class: "ov-report", "aria-label": "Last play" \}, playText\)/);
+    expect(appSource).not.toMatch(/ov-report compact/);
     expect(appSource).toMatch(/h\("section", \{ class: "situation-plate", "aria-label": "Situation" \}\)/);
     expect(declsFor(".ov-report")["padding"]).toBe("0");
     for (const sel of [".ov-report", ".ov-report.compact", ".situation-plate", ".panel > .situation-plate"]) {

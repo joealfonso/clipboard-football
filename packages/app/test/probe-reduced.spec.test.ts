@@ -107,7 +107,10 @@ describe("probe-reduced search: the final drawing is the one drawn with every ma
     for (const [key, hash] of Object.entries(REF.plays)) {
       const { name, variant } = split(key);
       const s = samples.get(name) as Sample;
-      const now = stableHash(build(s.ev, s.ratings as Ratings | undefined, motion, VARIANTS[variant]));
+      // docs/specs/m2-in-game-fun.md FUN13: the drawing is compared with the chunk's display-only fields (fx.hit's `hits`, the plate's `standout`) left out.
+      const { hits: _hits, standout: _standout, ...drawing } = build(s.ev, s.ratings as Ratings | undefined, motion, VARIANTS[variant]);
+      void [_hits, _standout];
+      const now = stableHash(drawing);
       if (now !== hash) bad.push(`${key}: ${now}, reference ${hash}`);
     }
     expect(bad.length === 0 ? [] : [`${bad.length} of ${Object.keys(REF.plays).length} differ`, ...bad.slice(0, 25)]).toEqual([]);

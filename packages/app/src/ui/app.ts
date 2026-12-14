@@ -12,12 +12,12 @@ import { whyHeadline } from "../engine/headline";
 import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SeasonView, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, withScene } from "./animator";
-import { BOARD_ROUTE_ALPHA, boardViewOf, COMPACT_CARD_PX, ownLinedUpYs } from "./board";
+import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
-import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameOpts, type SideInk, type View } from "./field";
+import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
-import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLastForm, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type LastPlayForm, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
+import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
 import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
@@ -256,6 +256,7 @@ import {
   eventLineRefs,
   requestEventLineRefs,
   continueText,
+  nextText,
   other,
   penaltyChoiceText,
   penaltyTextRefs,
@@ -264,7 +265,6 @@ import {
   playResultRefs,
   playResultText,
   playTextRefs,
-  resultHeadRefs,
   reasonText,
   resultLine,
   sideText,
@@ -284,7 +284,8 @@ import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presn
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
-import { lineScore, NO_MOMENT, playMoment, type Moment } from "./moments";
+import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
+import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, tableOver } from "./denseTable";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
@@ -817,10 +818,19 @@ function withReplay(save: SaveData, hint: SaveReplay | undefined): SaveData {
   return hint === undefined ? rest : { ...rest, replay: hint };
 }
 
-/** The play event a request's showing draws (showPending): the ruled play from the state before it, nothing enforced yet. */
+/**
+ * The play event a request's showing draws (showPending): the ruled play from the state before it,
+ * nothing enforced yet. `after` is `before` itself, which is how the short result knows it's pending
+ * (pending.ts isPendingShowing) and takes its score facts from the play, not the unmoved score.
+ */
 function pendingEvent(s: PlayEvent["before"], req: PendingPlay): PlayEvent {
   const before = { period: s.period, clock: s.clock, phase: s.phase, possession: s.possession, spot: s.spot, down: s.down, distance: s.distance, goalToGo: s.goalToGo, score: s.score, timeouts: s.timeouts, clockRunning: s.clockRunning, safetyKick: s.safetyKick };
   return { t: "play", before, offense: req.offenseCall, defense: req.defenseCall, play: req.play, penalty: null, runoffTimeout: false, after: before };
+}
+
+/** The standout plate's player when (x, y) is on the plate drawn, else null. */
+function plateAt(plate: FrameDrawn["plate"] | undefined, x: number, y: number): string | null {
+  return plate !== null && plate !== undefined && x >= plate.box.x0 && x <= plate.box.x1 && y >= plate.box.y0 && y <= plate.box.y1 ? plate.player : null;
 }
 
 /** Two drawings of a play agree from the set on: every mark and the ball, every 50 ms of the span. */
@@ -953,8 +963,8 @@ export class App {
   private readonly board: HTMLCanvasElement;
   private boardShown: BoardLayout | null = null;
   private boardView: View | null = null;
-  /** The compact card was showing with the board at the last fit (the switch crossfades). */
-  private boardCompact = false;
+  /** The standout plate the board drew last (a hover on it opens his card, as his mark does), board px; null with none. */
+  private boardPlate: FrameDrawn["plate"] = null;
   /** The open player card was opened by hovering the board (mouse-off closes it), not with M (N4). */
   private markCardHovered = false;
   /** The scrub bar under the board (docs/specs/m2-play-scrubber.md), built on its first show and kept across renders. */
@@ -3938,6 +3948,7 @@ export class App {
       routeAlpha: this.phone() ? this.phoneRouteAlpha(this.templates?.timing.routeAlpha ?? 0.4) : (this.templates?.timing.routeAlpha ?? 0.4),
       // On a phone, field labels never draw over the 125% size (Decision 4, PH4).
       textScale: this.phone() ? Math.min(this.settings.textSize / 100, PHONE.labelTextCap) : this.settings.textSize / 100,
+      reducedMotion: this.reducedMotion(),
     };
   }
 
@@ -4252,16 +4263,43 @@ export class App {
   private setPlayText(g: GameView, ev: PlayEvent): void {
     const ctx = this.textCtx(g);
     g.lastPlay = ev;
-    g.result = resultLine(ev, ctx);
+    // C5 (Joseph 2026-12-13): the live region starts with the short result, then where things stand;
+    // the full sentence only when no row covers the play (resultTag null).
+    const short = this.shortOf(g, ev);
+    g.result = short === null ? resultLine(ev, ctx) : `${short} ${nextText(ev.after, ctx)}`;
     g.cardResult = playResultRefs(ev, ctx);
     g.calls = callsLine(ev, ctx);
     g.why = whyHeadline(ev.play, ev.standout);
     if (g.why === null) console.warn(`No explanation for play ${ev.after.period}:${ev.before.clock} (seed ${g.matchup.seed}, event ${g.events.length - 1}).`);
-    this.announce(g);
+    this.announce(g, this.momentWords(g, ev));
   }
 
-  private announce(g: GameView): void {
-    this.say([g.result, g.calls, ...g.eventLines.map(plainText), g.why ?? "No explanation for this play."].filter((x) => x !== "").join(" "));
+  /** The context the short result reads (resulttag.ts): the moments' and the result line's. Null before the data loads. */
+  private resultCtx(g: GameView): ResultCtx | null {
+    if (this.motion === null || this.ui === null) return null;
+    return { teams: g.matchup, human: g.human, endZoneYards: this.ui.rules.field.endZoneYards, penalties: this.ui.rules.penalties ?? {}, moments: this.motion.moments, regulationPeriods: this.ui.rules.game.regulationPeriods, labels: this.labels };
+  }
+
+  /** A play's short result (C5), sentence case; null when no row covers it or the data isn't loaded. */
+  private shortOf(g: GameView, ev: PlayEvent): string | null {
+    const ctx = this.resultCtx(g);
+    return ctx === null ? null : shortResult(ev, ctx);
+  }
+
+  /** `moment`: what the play's moment says beyond the result (a stop, a score's stakes), once, after the result. */
+  private announce(g: GameView, moment = ""): void {
+    this.say([g.result, moment, g.calls, ...g.eventLines.map(plainText), g.why ?? "No explanation for this play."].filter((x) => x !== "").join(" "));
+  }
+
+  /**
+   * The live region's words for a committed play's moment (docs/specs/m2-in-game-fun.md, Live region):
+   * "Third down stop." on a stop, the stakes sentence on a score banner, nothing on any other play. The
+   * standout is already in the why headline, which names him.
+   */
+  private momentWords(g: GameView, ev: PlayEvent): string {
+    const m = this.momentOf(g, ev).moment;
+    if (m.stop) return "Third down stop.";
+    return m.banner?.subLines?.[1] ?? "";
   }
 
   /** The bug shows this committed play's state from now on (the banner's sub line, or the play's commit). */
@@ -4275,8 +4313,10 @@ export class App {
   /** The moment a committed play fires, with its banner team's colors (DESIGN.md Moments). */
   private momentOf(g: GameView, ev: PlayEvent): { readonly moment: Moment; readonly ink: SideInk | null } {
     if (this.motion === null || this.ui === null) return { moment: NO_MOMENT, ink: null };
-    const moment = playMoment(ev, { teams: g.matchup, human: g.human, endZoneYards: this.ui.rules.field.endZoneYards, penalties: this.ui.rules.penalties ?? {}, moments: this.motion.moments });
-    const ink = moment.banner === null ? null : this.inks(g.matchup)[moment.banner.team];
+    const moment = playMoment(ev, { teams: g.matchup, human: g.human, endZoneYards: this.ui.rules.field.endZoneYards, penalties: this.ui.rules.penalties ?? {}, moments: this.motion.moments, regulationPeriods: this.ui.rules.game.regulationPeriods });
+    // The banner's team colors; a 3rd-down stop takes the defense's (C2 Ink).
+    const team = moment.banner !== null ? moment.banner.team : moment.stop ? (ev.before.possession === "home" ? "away" : "home") : null;
+    const ink = team === null ? null : this.inks(g.matchup)[team];
     return { moment, ink: ink === null ? null : { fill: ink.fill, ring: ink.ring } };
   }
 
@@ -4287,7 +4327,7 @@ export class App {
   private async replayMoment(g: GameView, ev: PlayEvent): Promise<void> {
     const mo = this.momentOf(g, ev);
     const m = mo.moment;
-    if (m.banner === null && !m.firstDown && m.bigPlay === null) return;
+    if (m.banner === null && !m.firstDown && !m.stop && m.bigPlay === null && m.standout === null) return;
     this.animating = true;
     this.render();
     await this.animator.replayMoment(mo, { speed: this.settings.speed, reducedMotion: this.reducedMotion(), onMoment: () => this.showCommitted(g, ev) });
@@ -4373,7 +4413,8 @@ export class App {
     await this.animate(g, ev, 0, g.state, false);
     g.shownPending = key;
     g.lastPlay = ev;
-    g.result = result;
+    // C5: the ruled play's short result, with its flag as the note ("12 yard gain. Flag: holding.").
+    g.result = this.shortOf(g, ev) ?? result;
     g.cardResult = marked;
     g.before = [];
     g.calls = callsLine(ev, ctx);
@@ -5776,8 +5817,10 @@ export class App {
     const rect = this.rectOf(this.root.canvas);
     const p = this.pointOf(e);
     const hit = markAt(this.phoneMarks(), p.x - rect.left, p.y - rect.top, this.layoutNow.markPx);
-    if (hit === null) return;
-    this.openMarkCard(hit.id);
+    // The standout plate opens his card, as a tap on his mark does (C1).
+    const id = hit?.id ?? plateAt(this.animator.plate?.() ?? null, p.x - rect.left, p.y - rect.top);
+    if (id === null) return;
+    this.openMarkCard(id);
     this.markCardHovered = false;
   }
 
@@ -6090,10 +6133,10 @@ export class App {
 
   /** The stacked fit steps on the measured Last play line and tracker (Layout, Stacked; PH8). */
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
-    const heights = { full: height("full"), noWhy: height("noWhy"), first: height("first") };
+    const heights = { full: height("full") };
     height("hidden");
     const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, state2: this.callingState2(g), heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
     if (last !== null) last.dataset["form"] = fit.lastPlay;
     if (tracker !== null) tracker.hidden = !fit.tracker;
     panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
@@ -6102,9 +6145,8 @@ export class App {
 
   /**
    * The short fit steps (Layout, Short; Chunk 3 rulings, R10), measured in the side column: the Last
-   * play line in its own form ("one or two lines"), then, while the column's content runs past its
-   * bottom, in order: the line steps down through its smaller forms, the line becomes the strip's Last
-   * play button, the note line hides, the tiles drop to 44 px with 4 px gaps, the sheet scrolls inside
+   * play line (one form since C5), then, while the column's content runs past its bottom, in order: the
+   * line becomes the strip's Last play button, the note line hides, the tiles drop to 44 px with 4 px gaps, the sheet scrolls inside
    * itself. The board is the whole field column; there is no tracker line.
    */
   private fitShort(g: GameView, panel: HTMLElement, sheet: HTMLElement, tiles: HTMLElement | null, last: HTMLElement | null, height: (form: string) => number): void {
@@ -6114,22 +6156,8 @@ export class App {
     // status it can show on this menu (.crumb-cand), then held at that height (PH10).
     const cell = sheet.querySelector<HTMLElement>(".crumb-cell");
     if (cell !== null) cell.style.height = "";
-    // The text lines each form takes under the label (the result, and the why when it shows).
-    const lines = (form: string): number => {
-      if (last === null) return 0;
-      last.dataset["form"] = form;
-      let n = 0;
-      for (const p of last.querySelectorAll<HTMLElement>(".lp-result, .lp-why")) {
-        const lh = parseFloat(getComputedStyle(p).lineHeight);
-        const ph = this.rectOf(p).height;
-        if (lh > 0 && ph > 0) n += Math.round(ph / lh);
-      }
-      return n;
-    };
-    const form = shortLastForm({ full: lines("full"), noWhy: lines("noWhy"), first: lines("first") }, this.callingState2(g));
-    const lastH = height(form);
-    const order: readonly LastPlayForm[] = ["full", "noWhy", "first"];
-    const smaller = order.slice(order.indexOf(form) + 1).map((f) => ({ form: f, height: height(f) }));
+    // The line has one form since C5: the label and the short result.
+    const lastH = height("full");
     height("hidden");
     // The sheet's own height (it fills the column's bottom when it is shorter), so measured unstretched.
     const sheetH = (note: boolean, compact: boolean): number => {
@@ -6140,7 +6168,7 @@ export class App {
       panel.classList.remove("short-measuring");
       return hgt;
     };
-    const fit = shortFit({ room: geo.height - geo.stripBottom, lastPlay: form, last: lastH, smaller, sheet: sheetH });
+    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, sheet: sheetH });
     sheet.classList.toggle("note-off", !fit.note);
     tiles?.classList.toggle("reach", fit.compact);
     if (cell !== null && !fit.note) {
@@ -6253,12 +6281,15 @@ export class App {
   }
 
   /**
-   * The Last play line (Decision 7): "Last play", the result line, the why headline. Each form the
-   * fit steps use is in the element (data-form picks one); the whole block opens the Last play sheet.
+   * The Last play line (Decision 7; C5, Joseph 2026-12-13): "Last play" and the short result, in one
+   * form, with no why, no names and no chips. The whole block opens the Last play sheet, which keeps
+   * the full card. Its accessible name carries the result ("Last play: 9 yard gain. Open details.").
    */
   private phoneLastPlay(g: GameView): HTMLElement {
     const ev = g.lastPlay;
-    const sec = h("section", { class: "ov-report phone-last", "aria-label": "Last play, open details", role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, "Last play"));
+    const short = ev === null || g.cardResult === "" ? null : this.shortOf(g, ev);
+    const name = ev === null || g.cardResult === "" ? "Last play: none yet. Open details." : short === null ? "Last play. Open details." : `Last play: ${short} Open details.`;
+    const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, "Last play"));
     opensOnPress(sec, () => this.openLastPlaySheet());
     // A role=button: Enter or Space opens it too (a held key's repeat goes on to onKey's repeat guard).
     sec.addEventListener("keydown", (e: KeyboardEvent) => {
@@ -6266,14 +6297,9 @@ export class App {
       e.preventDefault();
       this.openLastPlaySheet();
     });
-    if (ev === null || g.cardResult === "") {
-      sec.append(h("p", { class: "lp-result" }, "No plays yet."));
-      return sec;
-    }
-    const inks = this.inks(g.matchup);
-    const ctx = this.textCtx(g);
-    sec.append(h("p", { class: "lp-result lp-full" }, ...teamChips(g.cardResult, inks)), h("p", { class: "lp-result lp-first" }, ...teamChips(resultHeadRefs(ev, ctx), inks)));
-    if (g.why !== null && g.why !== "") sec.append(h("p", { class: "lp-why" }, g.why));
+    if (ev === null || g.cardResult === "") sec.append(h("p", { class: "result-none" }, "No plays yet."));
+    else if (short === null) sec.append(h("p", { class: "result-none" }, "Tap for this play's result."));
+    else sec.append(h("p", { class: "result-short" }, short));
     return sec;
   }
 
@@ -6486,16 +6512,15 @@ export class App {
     const out: HTMLElement[] = [];
     // The quarter-end line score heads the sheet when it yielded its line on the calling screen (gap ruling 3).
     if (g.periodEnd != null && onField && this.phoneFit?.tracker !== true) out.push(h("div", { class: "phone-tracker phone-ls-line" }, this.phoneLineScore(g, performance.now(), true)));
-    if (g.lastPlay !== null) out.push(h("section", { class: "ov-report", "aria-label": "Last play" }, this.lastPlayCard(g, false)));
+    if (g.lastPlay !== null) out.push(h("section", { class: "ov-report", "aria-label": "Last play" }, this.fullLastPlayCard(g)));
     if (onField && s !== null) out.push(h("div", { class: "phone-tracker" }, this.driveTracker(g, s, performance.now(), this.reducedMotion())));
     return [...out, ...this.detailsBody()];
   }
 
-
   /** What timeline() reads besides the event: the data, the jerseys and ratings, and the field's scale now. */
   private timelineCtx(): TimelineCtx {
     const ui = this.ui as UiData;
-    return { presetPackage: ui.presetPackage, endZoneYards: ui.rules.field.endZoneYards, numbers: this.numbers(), ratings: this.motionRatings(), pxPerYard: this.layoutNow.s, markPx: this.layoutNow.markPx, motion: this.motion as Motion };
+    return { presetPackage: ui.presetPackage, endZoneYards: ui.rules.field.endZoneYards, numbers: this.numbers(), ratings: this.motionRatings(), pxPerYard: this.layoutNow.s, markPx: this.layoutNow.markPx, motion: this.motion as Motion, penalties: ui.rules.penalties ?? {} };
   }
 
   /**
@@ -6520,6 +6545,11 @@ export class App {
       let tl: Timeline;
       if (hint !== undefined && hint.plays === plays.length && plays[plays.length - 1] === ev) {
         tl = timeline({ event: hint.pending ? shown(hint.clock) : ev, runoffSeconds: hint.runoffSeconds, ...(hint.tryKickSpot === undefined ? {} : { tryKickSpot: hint.tryKickSpot }), human, ownStart: hint.ownStart }, templates, ctx);
+        // A pending play was drawn before its standout was decided: the committed one joins the
+        // drawing, as Animator.replayMoment adds it at the commit, so the resting board keeps the plate
+        // (docs/specs/m2-in-game-fun.md C1). Display only: no key of the drawing changes.
+        const star = hint.pending ? standoutOf(ev) : null;
+        if (star !== null && tl.standout === undefined && tl.marks.some((mk) => mk.playerId === star.player)) tl = { ...tl, standout: star };
       } else {
         if (ev.play.kind === "extraPoint" || (ev.play.kind === "noPlay" && ev.offense.call === "extraPoint")) return;
         let runoff = 0;
@@ -6830,12 +6860,13 @@ export class App {
     const x = p.x - rect.left;
     const y = p.y - rect.top;
     const r = this.layoutNow.markPx / 2 + 4;
-    const hit = this.animator.marks().find((m) => Math.hypot(m.x - x, m.y - y) <= r);
-    if (hit === undefined) {
+    // His mark, or the standout plate, which opens his card as his mark does (C1).
+    const id = this.animator.marks().find((m) => Math.hypot(m.x - x, m.y - y) <= r)?.id ?? plateAt(this.animator.plate?.() ?? null, x, y);
+    if (id === null) {
       if (this.markCard !== null) this.closeMarkCard();
       return;
     }
-    if (hit.id !== this.markCard) this.openMarkCard(hit.id);
+    if (id !== this.markCard) this.openMarkCard(id);
   }
 
   private openMarkCard(id: string): void {
@@ -9045,9 +9076,8 @@ export class App {
     if (g === null || this.ui === null) return [];
     const s = this.hudState(g);
     if (this.phone()) return this.phoneGamePanel(g, s);
-    // U1: in state 2 the Last play card goes compact so the board takes the height it frees.
-    const compact = this.compactCard(g);
-    const playText = this.lastPlayCard(g, compact);
+    // C5: one form of the Last play block in every state, so the board never changes height at the first key.
+    const playText = this.lastPlayBlock(g);
     // The situation plate, then the report, then the call (DESIGN.md Prime Time, Calling screen):
     // the down and distance and "You're on..." left the call card for the plate.
     const out: HTMLElement[] = [];
@@ -9068,33 +9098,47 @@ export class App {
     out.push(h("p", { class: "status", role: "status" }));
     // The left column: the Last play card, then the board when it fits (U1, placed by fitBoard).
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
-    const left = h("div", { class: "call-left" }, h("section", { class: compact ? "ov-report compact" : "ov-report", "aria-label": "Last play" }, playText));
+    const left = h("div", { class: "call-left" }, h("section", { class: "ov-report", "aria-label": "Last play" }, playText));
     return [this.situationPlate(g, s), left, h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out), this.footer(true)];
   }
 
   /**
-   * The Last play card: the result line with names and the D Details hint, the event lines, then
-   * "Before that:" with the auto-advanced plays (Q1). No calls line and no why headline: Joseph
-   * removed both again on 2026-11-28 (docs/DECISIONS.md). The why stays in Details and the game log.
-   * Compact (U1 state 2): the label, the result's first sentence and the hint.
+   * The calling screen's Last play block (C5, Joseph 2026-12-13: "we only need a small result. not
+   * player names or anything yet"): the label with "D Details" on its line, then the short result in
+   * type.resultShort. One form in every state. Before the first play, "No plays yet." in type.note; a
+   * play no row covers (resultTag null, unreachable by design) points to D rather than guessing.
    */
-  private lastPlayCard(g: GameView, compact: boolean): HTMLElement {
+  private lastPlayBlock(g: GameView): HTMLElement {
+    const ev = g.lastPlay;
+    const head = h("div", { class: "result-head" }, h("p", { class: "section-label" }, "Last play"), h("p", { class: "key-hints" }, keyHint("D", "Details")));
+    if (ev === null || g.cardResult === "") return h("div", { class: "report" }, head, h("p", { class: "result-none" }, "No plays yet."));
+    const short = this.shortOf(g, ev);
+    return h("div", { class: "report" }, head, short === null ? h("p", { class: "result-none" }, "Press D for this play's result.") : h("p", { class: "result-short" }, short));
+  }
+
+  /**
+   * The full Last play card, unchanged, now only in D's sheet and the phone Last play sheet (C5
+   * Decision 4: the deeper views keep names): the result line with names and the D Details hint, the
+   * event lines, then "Before that:" with the auto-advanced plays (Q1). No calls line and no why
+   * headline: Joseph removed both again on 2026-11-28 (docs/DECISIONS.md). The why stays in Details
+   * and the game log. In desktop D's own sheet the D Details hint would point at itself, so it drops
+   * (`hint` false); the phone sheet's card keeps it, unchanged.
+   */
+  private fullLastPlayCard(g: GameView, hint = true): HTMLElement {
     const ev = g.lastPlay;
     const label = h("p", { class: "section-label" }, "Last play");
-    const hint = h("p", { class: "key-hints" }, keyHint("D", "Details"));
     if (ev === null || g.cardResult === "") return h("div", { class: "report" }, label, h("p", { class: "result soft" }, "No plays yet."));
     const ctx = this.textCtx(g);
-    // The label and the D hint share one line, so the compact card is the result's first sentence plus one line.
     // text.teamChip: each player and nickname the text builders marked sits on its team's chip.
     const inks = this.inks(g.matchup);
-    if (compact) return h("div", { class: "report compact-card" }, h("div", { class: "compact-head" }, label, hint), h("p", { class: "result" }, ...teamChips(resultHeadRefs(ev, ctx), inks)));
+    const hints = hint ? [h("p", { class: "key-hints" }, keyHint("D", "Details"))] : [];
     const before = g.before.length === 0 ? [] : [h("p", { class: "before-label" }, "Before that:"), ...g.before.map((b) => h("p", { class: "event before" }, ...teamChips(playResultRefs(b, ctx), inks))), h("p", { class: "key-hints" }, keyHint("L", "Game log"))];
     return h(
       "div",
       { class: "report" },
       label,
       h("p", { class: "result" }, ...teamChips(g.cardResult, inks)),
-      hint,
+      ...hints,
       ...g.eventLines.map((l) => h("p", { class: "event" }, ...teamChips(l, inks))),
       ...before,
     );
@@ -9107,14 +9151,6 @@ export class App {
     return !isFirstScreen(g.menu) || this.previewArmed;
   }
 
-  /** The compact card only where the board then fits (else the full card alone, as before U1). */
-  private compactCard(g: GameView): boolean {
-    if (!this.callingState2(g) || this.animating || this.autoAdvancing) return false;
-    const win = this.pageNow();
-    const ts = this.settings.textSize / 100;
-    return boardLayout(win, ts, Math.round(COMPACT_CARD_PX * ts), this.cardsRow ?? undefined) !== null;
-  }
-
   /**
    * U1: shows the board under the Last play card when all four conditions hold, measured on the
    * built panel (the cards row from the plate to the legend, the card's own height). It never adds
@@ -9125,7 +9161,6 @@ export class App {
     const left = panel.querySelector<HTMLElement>(".call-left");
     const g = this.game;
     panel.style.gridTemplateColumns = "";
-    const was = this.boardShown;
     this.boardShown = null;
     this.boardView = null;
     const win = this.pageNow();
@@ -9150,11 +9185,6 @@ export class App {
     let row = { top: this.rectOf(plate).bottom + BOARD.rowGap, legendTop: pr.bottom - this.rectOf(foot).height };
     this.cardsRow = row;
     let lay = boardLayout(win, ts, this.rectOf(report).height, row);
-    // The compact card was chosen from the last measurement; with no room after all, the full card comes back.
-    if (lay === null && report.querySelector(".compact-card") !== null) {
-      report.classList.remove("compact");
-      report.replaceChildren(this.lastPlayCard(g, false));
-    }
     if (lay === null) {
       panel.style.gridTemplateColumns = "";
       this.board.remove();
@@ -9190,10 +9220,6 @@ export class App {
       this.scrubOn = true;
       this.recapture(bar);
     }
-    // The compact switch crossfades in the left column only (dur.base; reduced motion: a cut).
-    const compact = report.querySelector(".compact-card") !== null;
-    if (was !== null && (this.boardCompact !== compact) && !this.reducedMotion()) restartAnimation(left, "swap-in");
-    this.boardCompact = compact;
     lay = { ...lay };
     this.boardShown = lay;
     this.drawBoard();
@@ -9258,7 +9284,8 @@ export class App {
     // The carrier trail only while a replay runs, as it did live; never on a still (PS8).
     const live = this.animator.replaySpeed?.() ?? null;
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
-    drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, ...(live === null ? {} : { live: { speed: live } }) });
+    const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
+    this.boardPlate = drawn?.plate ?? null;
   }
 
   // ------------------------------------------------------------ the scrub bar (docs/specs/m2-play-scrubber.md)
@@ -9530,14 +9557,14 @@ export class App {
     const p = this.pointOf(e);
     const x = p.x - rect.left;
     const y = p.y - rect.top;
-    const hit = markPositions(v, f.tl, f.t).find((m) => Math.hypot(m.x - x, m.y - y) <= v.markPx / 2 + 4);
-    if (hit === undefined) {
+    const id = markPositions(v, f.tl, f.t).find((m) => Math.hypot(m.x - x, m.y - y) <= v.markPx / 2 + 4)?.id ?? plateAt(this.boardPlate, x, y);
+    if (id === null) {
       // Only a card hovering opened closes when the mouse leaves the marks; one opened with M stays (N4).
       if (this.markCard !== null && this.markCardHovered) this.closeMarkCard();
       return;
     }
-    if (hit.id !== this.markCard) {
-      this.openMarkCard(hit.id);
+    if (id !== this.markCard) {
+      this.openMarkCard(id);
       this.markCardHovered = true;
     }
   }
@@ -9768,7 +9795,9 @@ export class App {
       case "box":
         return this.boxBody(top.tab);
       case "details":
-        return this.phone() ? this.lastPlaySheetBody() : this.detailsBody();
+        // C5 Decision 3: desktop D's sheet opens with the full Last play card, which left the calling screen.
+        if (this.phone()) return this.lastPlaySheetBody();
+        return [...(this.game?.lastPlay == null ? [] : [h("section", { class: "ov-report", "aria-label": "Last play" }, this.fullLastPlayCard(this.game, false))]), ...this.detailsBody()];
       case "controls": {
         // In touch mode on a phone the touch table comes first, then the keys (Every screen, Controls).
         const touch = this.phone() && this.inputMode === "touch";
