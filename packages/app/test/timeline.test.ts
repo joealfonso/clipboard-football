@@ -11,6 +11,7 @@ import { readDetail, type PlayEvent } from "../src/engine/types";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { MID_X, at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { ALL_FIXTURES, COMPLETE, FALSE_START, FIELD_GOAL_MISS, INCOMPLETE, INTERCEPTION, KICKOFF_RETURN, RUN_OUT_OF_BOUNDS, SACK, UNNAMED_COMPLETE } from "./fixtures";
+import { ringWithGive } from "./catch-give";
 import { playGame } from "./support";
 
 const templates = parseTemplates(JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/templates.json"), "utf8")));
@@ -142,6 +143,9 @@ function checkPlay(ev: PlayEvent, label: string): void {
   // Amended (natural motion, NM-Open 1, approved by Joseph 2026-11-15): while the ball is in the air
   // (a pass or a kick, drawn as a ball path) the ring is motion.json natural.flightRingYards.
   const inAir = (t: number): boolean => tl.paths.some((f) => f.kind === "ball" && t >= f.start && t <= f.end);
+  // Amended (PF-C11, F6, ruling 2 of 2026-12-11): for natural.catchGive.ms after a non-OOB completion's
+  // catch the ring may give way by natural.catchGive.insideYards, and nowhere else.
+  const give = ringWithGive(ev, tl, motion);
   const touches: string[] = [];
   const ballBefore = (t: number) => at(tl.ball, Math.min(t, tl.liveEnd - 1));
   for (const m of tl.marks) {
@@ -152,7 +156,7 @@ function checkPlay(ev: PlayEvent, label: string): void {
       const b = ballBefore(t);
       const r = Math.hypot(a.x - b.x, a.y - b.y);
       if (r < 1) touches.push(`${m.slot} touches the ball at ${t.toFixed(0)} ms`);
-      else if (onKey && m.side === "X" && r < (inAir(t) ? Math.min(ring, motion.natural.flightRingYards) : ring) - 1e-6) touches.push(`${m.slot} inside the ring at ${t.toFixed(0)} ms (${r.toFixed(2)} yd)`);
+      else if (onKey && m.side === "X" && r < give(t, inAir(t) ? Math.min(ring, motion.natural.flightRingYards) : ring) - 1e-6) touches.push(`${m.slot} inside the ring at ${t.toFixed(0)} ms (${r.toFixed(2)} yd)`);
     }
   }
   expect(touches, `${label}: diagram marks too close to the ball`).toEqual([]);
