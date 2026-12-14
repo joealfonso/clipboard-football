@@ -16,7 +16,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 - M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
 - M2 play scrubber: merged into `m2/playable` (PR 4).
 - M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
-- Merged into `m1/full-game`: [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable` as of 2026-12-11), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PRs 8, 11 and 22 (this file), [PR 21](https://github.com/joealfonso/clipboard-football/pull/21) (player figures exploration).
+- Merged into `m1/full-game`: [PR 1](https://github.com/joealfonso/clipboard-football/pull/1) (`m2/playable` as of 2026-12-11), [PR 5](https://github.com/joealfonso/clipboard-football/pull/5) (sideline run), [PR 7](https://github.com/joealfonso/clipboard-football/pull/7) (ring fix), PRs 8, 11 and 22 (this file), [PR 21](https://github.com/joealfonso/clipboard-football/pull/21) (player figures exploration), [PR 23](https://github.com/joealfonso/clipboard-football/pull/23) (live play sim spike, milestones 1 and 2; merged 2026-12-13 after all 20 CI checks passed).
 - Merged into `m2/playable` on 2026-12-12 and 13, each after its CI passed:
   - [PR 17](https://github.com/joealfonso/clipboard-football/pull/17): R-C8 stalker fix, with Joseph's approved re-records (TM-C12, TM-C19 and SR10).
   - [PR 12](https://github.com/joealfonso/clipboard-football/pull/12): plain-http load fix.
@@ -32,7 +32,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## In progress
 
-- [PR 23](https://github.com/joealfonso/clipboard-football/pull/23): live play sim spike, milestones 1 and 2, into `m1/full-game` (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike"; branch `ace/gameplay-outcome-timing-080a95`). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are built and passed code-reviewer and test-writer: the tick-by-tick world in packages/sim/src/live, data in data/live, the controller seam, and a dev-only viewer at /dev/live-play.html (not in the production build or the save hash). Runs are stuffed at 0 to 1 yards for now: there is no blocking until milestone 3. Lead's amendments of 2026-12-12 are in the spec (tick cap 280 ticks, capped plays end as `whistled`). Joseph said to merge it once CI is green. Next: milestone 3 (blocking, cuts, tackle contests, calibration), then 4.
+- Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike"). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13): the tick-by-tick world in packages/sim/src/live, data in data/live, the controller seam, and a dev-only viewer at /dev/live-play.html (not in the production build or the save hash). Runs are stuffed at 0 to 1 yards for now: there is no blocking until milestone 3. Lead's amendments of 2026-12-12 are in the spec (tick cap 280 ticks, capped plays end as `whistled`). Next: milestone 3 (blocking, cuts, tackle contests, calibration) on a new branch, then 4; Joseph watches 20 spike plays before the fun thresholds are fixed.
 - [PR 24](https://github.com/joealfonso/clipboard-football/pull/24): spec for the QB in the AI draft and the draft gate, into `m2/playable`.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
 - M3 (recommendations, bigger playbook, drawn routes, visual pass), started early on Joseph's request of 2026-11-23. See docs/ROADMAP.md, "Request of 2026-11-23".
@@ -40,7 +40,7 @@ The default branch is `m1/full-game`. Work lands in `m2/playable` first. On 2026
 
 ## Next
 
-- Decide on PRs 23 and 24.
+- Decide on PR 24.
 - Phone layout, carried from the older STATUS.md (2026-12-09):
   - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
   - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
