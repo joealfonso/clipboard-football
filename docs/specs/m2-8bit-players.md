@@ -1,0 +1,416 @@
+# M2: the pixel players (`mark.player`)
+
+Art-director, 2026-12-13. Build-ready spec for engineer. The DESIGN.md text it depends on is in docs/specs/m2-8bit-players-art/design-amendment.md (items 1 to 27 applied to DESIGN.md before the build; item 28 skipped, see D9). The artist's brief and the reference stills are in the same folder.
+
+## Problem
+
+Joseph, 2026-12-13: "improve the players. use 8 bit graphics".
+
+On 2026-12-11 he tried docs/research/prototypes/2026-12-11-player-sprites.html and kept two directions. One was the heading notch on today's disc and X. The other was 8-bit players alone, with no disc or X under them ("just a player"). He settled the 8-bit players at 1x (one mark, about 14 px on a phone; 1.5x and 2x rejected) and in a slight 3/4 view, because pure overhead read as blobs at 14 px. He had their quality improved (research note sections 8 and 9). Up, down and side facings read at phone size. The four diagonals don't yet.
+
+His new message settles the open choice in the research note's section 1. The 8-bit players become the in-game player look, the base look and not a settings skin. That applies to the players only: the rest of the UI stays modern, sleek and flat, with no gradients (his 2026-11 rule).
+
+## What changes, in one paragraph
+
+On the field, in every game view (the play screen, the calling screen's board and phone replay mode), every player in `tl.marks` is drawn as a small pixel figure in his team's colors. The figures replace the disc and X, and nothing is drawn under them. Each figure faces one of four directions and takes one of eight poses (stand, set, four run steps, two engaged, throw, down). Every facing and pose comes from the timeline's keys and the engine's named facts, never from the clock. Off the field nothing changes. The disc and X stay on play cards, the side glyph, the matchup meter and the main menu's clipboard.
+
+## Decisions
+
+### D1. Base look, no setting
+
+The figures are the only way a player is drawn on the field. This spec adds no setting. Joseph decided on 2026-12-13: no disc and X setting in this build, and he'll revisit after a phone playtest. `drawMark` stays for its off-field callers (the main menu's splash, and nothing else on a canvas today). The side glyph and play cards keep their own SVG and diagram code.
+
+### D2. Four facings, not eight
+
+Facings are N, E, S and W. N, E and S are drawn, and W is E mirrored. Headings are quantized into four 90 degree sectors centered on up, right, down and left.
+
+Why four:
+- Joseph found that the diagonals did not read at phone size, even after the section 9 redraw. A facing that reads wrong is worse than a coarser one that reads right.
+- In this game most movement runs up and down the field, which N and S show. Lateral pursuit and sweeps show E or W.
+- Schlitter (research note, Sources) notes that 4-direction art reads acceptably for 8-direction movement.
+- It cuts the drawn art from five directions to three.
+
+The research note's NE and SE grids are not shipped. If a later grid set passes a facing test at 14 px, the sector count is a data change (`players.sectors`, 4 or 8) and the atlas gains rows. Nothing else moves.
+
+### D3. Poses
+
+| Pose | Grids | Shown when | Job |
+|---|---|---|---|
+| Stand | none of its own: the run's pass grid | Still before the set, still after the snap, after the whistle, in the huddle, on the resting board | A player who isn't moving |
+| Set | 1 per facing | From `setAt` to `snapAt`, while not moving | Says "about to snap": the crouch is the set phase made visible |
+| Run | 3 per facing (contact A, pass, contact B; the cycle is A, pass, B, pass) | Moving at `minSpeedYps` or more | He is moving, at a stride you can see scale with his speed |
+| Engaged | 2 per facing | Inside his engaged window | Blocking or being blocked; the second grid is the drive step |
+| Throw | 1 per facing (new, artist) | The passer, for `throwHoldMs` from the release | The ball left his hand here |
+| Down | 1, head right; head left is its mirror (new, artist) | From the whistle, the holder, when the engine names his tackler or sacker | The tackle landed, and here is where |
+
+Not drawn, and why:
+- **Carrying.** The ball is drawn over the carrier's torso, the ball-carrier ring marks him at the whistle, and the trail follows him in the live play. A tucked-ball arm at 14 px would sit under the 5 by 7 px ball.
+- **Kick, dive, juke, stiff-arm.** Either the engine doesn't name them, or (the kick) the ball's flight already says it.
+- **Celebrate** (arms up on a touchdown). Joseph, 2026-12-13: celebration poses come later, not in this build.
+
+### D4. Size: a whole-number scale near one mark
+
+`bs` is the canvas's device pixels per CSS px: `devicePixelRatio` times the page scale k (phone layout spec, Decision 15), as animator.ts and app.ts already compute it. It is passed into `drawFrame` as `FrameOpts.pixelRatio`.
+
+The figure's scale `k` is the largest whole number with `14k <= (markPx + 2) * bs`, and never under 1. That lets a figure overflow its footprint by at most 1 CSS px on each side. Drawn size in CSS px: `figurePx = 14k / bs`.
+
+| Case | markPx | bs | k | figurePx |
+|---|---|---|---|---|
+| iPhone 390x844 | 14 | 3 | 3 | 14 |
+| Phone at ratio 2 | 14 | 2 | 2 | 14 |
+| Android at 2.625 | 14 | 2.625 | 3 | 16 |
+| 1280x720, ratio 1 | about 18 | 1 | 1 | 14 |
+| 1440x900, ratio 1 | about 23 | 1 | 1 | 14 |
+| 1280x720, ratio 1.5 | about 18 | 1.5 | 2 | 18.7 |
+| 1280x720, ratio 2 | about 18 | 2 | 2 | 14 |
+| 1440x900, ratio 2 | about 23 | 2 | 3 | 21 |
+
+Never a fractional scale: nearest-neighbor at a fractional scale gives uneven pixel widths that shimmer in motion. `markPx` stays the footprint for spacing, labels, the rings, the plate and taps. `figurePx` is used for one thing, the pip.
+
+### D5. Colors
+
+Each figure uses three colors: clear, the team fill, and the team's field ring. The ring is `color.line` for a dark-tier fill and `color.outlineDark` for a light-tier fill, as the disc's ring is today.
+
+One exception, on the field only. When both slots of a resolved matchup are light tier, the slot with the lower fill luminance takes `color.line` as its field ring, for its players, its paths, its zone edges and its tethers. Under the matchup rule this happens only for silver against lilac and silver against azure, and the lilac or azure team gets the white ring. Text on that team's blocks (banners, chips, the plate, the bug) keeps the slot's outline color, unchanged.
+
+Why: both of those pairs are light fills with dark rings, 1.45 and 1.61 apart, and those were the weakest pairs in the table even with shape carrying the side. With the exception, one team's figures are light inside with a dark edge, and the other's are mid-tone inside with a white edge. That difference holds in grayscale and every simulation. Cost: on those teams the white facemask and stripe sit at about 2.18 (lilac) and 2.43 (azure) against the fill. They still read by shape. On grass both the fill (3.42 or better) and the white ring (8.34) carry the figure.
+
+Implementation: a `fieldInk(awayIndex, homeIndex)` in tokens.ts returns `matchupInk` with the exception applied. Field drawing reads `fieldInk`. Nothing that sets text on a team block reads it.
+
+### D6. The side without hue (Principle 5 as amended)
+
+With no disc or X, these carry the side and team. None of them is hue.
+
+1. **Where he sets and which way he faces at the set.** The offense sets below the line of scrimmage facing up, so you see backs and the helmet stripe. The defense sets above it facing down, so you see faces and the facemask bar. At the line, the two units read as a row of backs against a row of faces.
+2. **The label's side.** A label sits under an offense player and above a defense player, as it sits under an O and above an X today.
+3. **The path he leaves.** Offense routes are thick with an arrow or a block tick; defense paths are thin with a dot (Marks, unchanged).
+4. **Tone.** In every resolved matchup, the two teams' figures either ring in opposite tones (white against `outlineDark`) or have fills at least 2.0:1 apart, in typical vision and all three simulations. The tier rule plus D5 guarantee it. By hand the lowest is red against black under protanopia, at about 2.2. P8B22 puts it in a code test.
+
+Mid-play, an isolated player's side is told by his team, and his team by the tone of his figure. Possession is in the bug and the side glyphs.
+
+### D7. No shadow on the figures
+
+`shadow.mark` is no longer drawn under players. A 6 px soft blur under hard pixels reads as a smear at 14 px. A hard offset shadow would tilt the plan view, which the 3/4 convention forbids (research note section 8). The ring and the fill carry each figure on grass. The ball keeps `shadow.mark`. Dropping 22 blurred shadows also saves frame time.
+
+### D8. Draw order
+
+Players are drawn in screen-y order, the top of the screen first and the lowest last, because 3/4 figures overlap upward. Ties go by `playerId`. Each player's carrier or focus ring and his elite pip are drawn right after his own figure, as today, so a figure below can cover them. The hit ring, the ball, labels, tags, chips, the plate and banners stay above every figure, in today's order.
+
+### D9. What sits with the figures
+
+- **Ball:** unchanged. Always on top. When carried it sits on the figure's torso, since the anchor is the torso.
+- **Labels:** unchanged placement code (`placeNumbers`): under offense, above defense, 2 px off the footprint. The branch in `markLabels` that centers labels on the mark when `markLabels === "all"` and `markPx >= 20` is removed, so a label never covers a figure at any size. Every label goes through `placeNumbers`.
+- **Elite pip:** its center moves from `(x + markPx / 2, y)` to `(x + figurePx / 2, y)`, the figure's right edge on the footprint's center line. On phones the two are the same point. On desktop it keeps the pip touching the figure instead of floating beside it. At 14 px the star sits over the right arm and pad, and its top point clears the E facemask (rows 3 and 4, col 12). Spacing's `markPx + pipPx / 2 + 4` rule is unchanged, which is conservative.
+- **Carrier ring and focus ring:** unchanged geometry, radius `markPx / 2 + 6`, around the footprint. A down figure (14 by about 7) sits inside it.
+- **Hit ring:** unchanged. It is centered on the ball's spot and drawn after the figures, before the ball.
+- **Standout plate, chips, banner:** unchanged by this spec. Their keep-clear boxes use the footprint, as today. Separately, Joseph decided on 2026-12-13 that the standout plate and the Last play card drop player names. Names stay on the end screen and in the halftime and final top-player lists. So the plate reads "#22" over "Standout: speed 94", the no-name form in-game-fun's FUN11 already defines. That text change is design-amendment.md item 28; it is not part of this build. The lead skipped it: the in-game fun pass owns the plate and makes it read "STANDOUT" over, for example, "Speed 94", with no name and no number. The plate's placement takes its real size either way.
+- **Carrier trail:** unchanged, under every figure.
+- **Taps:** unchanged footprint hit-testing.
+
+### D10. Reduced motion, Skip, scrub, replay
+
+- Every pose and facing is a pure function of the timeline and `t` (Poses, below), so a scrub, a step, a replay and a live play draw the same figure at the same `t`.
+- Reduced motion and Skip draw the final frame. Every player is in his final pose: stand, or down for a tackled holder, at his final facing. No run cycle is ever seen.
+- Reduced-motion replay steps through stills. Each still shows the pose at its `t`, which may be a run step. A still isn't motion.
+- The desktop snap growth is a CSS scale on the canvas for `dur.snap`, so the browser resamples it and the figures are briefly soft. That is accepted. Do not set `image-rendering: pixelated` on the canvas: it would make every line and word jagged.
+- Figures are never rotated. No game view turns today. If `withTurn` ever paints players, each figure is drawn upright at its turned spot.
+
+### D11. Performance
+
+- **Atlas.** One offscreen canvas per (fill, ring, k). Columns are poses (set, runA, pass, runB, engaged1, engaged2, throw). Rows are N, E, S and W, with W pre-mirrored, plus one row for down (head right, then head left). Cells are `14k` square.
+- **Baking.** The atlas is baked from a pure RGBA function (`spritePixels`) into `ImageData`, once per game and team, and again only when `k` changes (a ratio or page-scale change, or the board's canvas using another `k`). It is never baked or recolored inside a frame after the first.
+- **Cache.** The cache holds at most the current game's two inks times the `k` values in use, and is cleared on a new game.
+- **Blit.** Each figure is one `drawImage` from the atlas at 1:1, no scaling. The transform is identity, `imageSmoothingEnabled` is false for the blit, and the context's state is restored after it. The destination is `dx = round(cx * bs) - 7k` and `dy = round(cy * bs) - 7k`, with `cx` and `cy` the player's CSS position on the canvas. Since `14k` is always even, the cell's center lands on the nearest device pixel.
+- **Poses.** The pose track for each timeline (Poses, below) is built once, beside the timeline, not per frame. Per frame each player costs a binary search and some arithmetic.
+- **DOM.** The canvas factory is injected, so the atlas code runs in tests without a DOM.
+
+## Poses: the rules (pure, `packages/app/src/ui/poses.ts`)
+
+Inputs are the `Timeline`, the data block `players` (below), and the per-mark fields in Timeline additions. `poseTrack(tl, cfg)` builds once per timeline. `poseAt(track, playerId, t)` returns `{ facing: "N" | "E" | "S" | "W", pose, downHead?: -1 | 1 }`. Neither reads the clock, the DOM or the speed setting.
+
+**Measures**, from the drawn keys (`at`, `velocity` in motion.ts):
+- `speed(t)`: the drawn velocity's length, in yards per second of timeline time at 1x.
+- `heading(t)`: the drawn velocity's angle, 0 up the field, clockwise.
+- `dist(t)`: the path length along the keys from the first key to `t`, from cumulative lengths precomputed per key.
+
+**Facing, in order of precedence:**
+1. **Down:** no facing; the down grid with `downHead`.
+2. **Throw** (passer, from `throw.t` to `throw.t + throwHoldMs`): the sector of the direction from his drawn position at `throw.t` to `throw.to`.
+3. **Engaged** (inside `engaged.from` to `engaged.to`): the sector toward the partner's drawn position at `t`. With no partner, or a partner whose mark isn't drawn, his side's forward (O: N, X: S).
+4. **After the whistle,** for the marks with the roles `tackler` or `sacker`: the sector toward the holder's drawn position at `liveEnd`, held to the end.
+5. **Backpedal:** `minSpeedYps <= speed < backpedalMaxYps`, and the heading within `backpedalDeg` of straight back from his side's forward (O: down, X: up). Facing is his side's forward.
+6. **Moving** (`speed >= minSpeedYps`): the sector of `heading`, with hysteresis. The facing changes only when the heading is more than `45 + hysteresisDeg` degrees from the current sector's center.
+7. **Still:** keep the current facing.
+8. **Initial,** before his first sample, at `t = 0`: toward the line of scrimmage, up if his first key is below `tl.los` and down if above. Exactly on it, his side's forward.
+
+Facing is path dependent (hysteresis), so `poseTrack` samples every mark from 0 to `tl.total` at a fixed `facingStepMs` and stores the times where his sector changes. `poseAt` looks up the sector at the last sample at or before `t`. The facing at `t` therefore never depends on which frames were drawn before it. Rules 1 to 4 are evaluated directly at `t`, not sampled, so a throw or an engagement starts on its exact frame. When a forced rule ends, hysteresis resumes from the sector that rule set.
+
+**Pose, in order of precedence:**
+1. **Down:** `tl.down` names him and `t >= tl.down.t`.
+2. **Throw:** `tl.throw` names him and `throw.t <= t < throw.t + throwHoldMs`.
+3. **Engaged:** inside his window. Grid engaged1, alternating to engaged2 when `floor((dist(t) - dist(engaged.from)) / strideYards)` is odd. A held block that the engine doesn't move stays on engaged1.
+4. **Set:** `setAt <= t < snapAt` and `speed < minSpeedYps`.
+5. **Backpedal:** as facing rule 5. The run grids in reverse: index `(4 - floor(dist / strideYards) mod 4) mod 4` into (runA, pass, runB, pass).
+6. **Run:** `speed >= minSpeedYps`. Index `floor(dist(t) / strideYards) mod 4` into (runA, pass, runB, pass).
+7. **Stand:** everything else. It is the pass grid.
+
+Idle sway (natural motion) moves some still players slowly. It stays under `minSpeedYps`, so a swaying player stands and never steps. P8B11 checks that against the sway's real speeds. If any sway crosses the threshold, raise the threshold in data, not the sway.
+
+## Timeline additions (display only, timeline.ts)
+
+None of these moves a key, changes `liveEnd` or `total`, or adds a scrub tick. With all three stripped, every fixture's timeline is equal before and after (P8B18).
+
+- **`TLMark.engaged?: { from: number; to: number; partner: string | null }`.** Copied from the hand fight's `engaged` map, the same value `nat.engaged` holds. Today `nat` is test-only ("Never shown"), so the display reads this field and never `nat`. Kick-return blocks get it too, since they are in the same map.
+- **`Timeline.throw?: { player: string; t: number; to: Pt }`.** On a play with a pass: the mark with the `passer` role, `t` the ball path's start (the release), and `to` the ball path's last point. Absent on runs, sacks, kicks, kneels and spikes, and when no passer mark is drawn.
+- **`Timeline.down?: { player: string; t: number; head: -1 | 1 }`.** Present only when all of these hold:
+  - `tl.holder` is not null and his mark is drawn;
+  - the engine named a tackler or a sacker for the play (a mark with the role `tackler` or `sacker`);
+  - the play did not end out of bounds (`play.outOfBounds !== true`);
+  - the play did not end in a touchdown.
+
+  `t` is `liveEnd`. `head` is the sign of `holder.x - tacklerOrSacker.x` at `liveEnd`, so he falls away from the man who brought him down, 1 meaning head to the right. When `|dx|` is under 0.25 yards, it is the sign of his facing at `liveEnd` (E is 1, W is -1). When that facing is N or S, it is toward the field's center (`MID_X`), with 1 at the center.
+
+## Data (`data/ui/motion.json`, new block `players`, zod-validated)
+
+These are designed values. The starting values are the prototype's; engineer may tune them only to pass P8B9 to P8B16, and records any change and why in the PR.
+
+| Key | Start | Meaning |
+|---|---|---|
+| `sectors` | 4 | Facing sectors (4 only in this build) |
+| `strideYards` | 0.5 | Distance per run step (one full cycle every 2 yards) |
+| `hysteresisDeg` | 10 | Degrees past a sector edge before the facing turns |
+| `minSpeedYps` | 0.6 | Below this a player stands and keeps his facing |
+| `backpedalDeg` | 50 | Within this of straight back counts as a backpedal |
+| `backpedalMaxYps` | 4.5 | At or above this, a backward mover turns and runs |
+| `throwHoldMs` | 240 | The throw grid's time from the release, timeline ms at 1x |
+| `facingStepMs` | 16 | `poseTrack`'s sample step for the hysteresis |
+
+Joseph approved the `players` block in motion.json's zod schema on 2026-12-13 (CLAUDE.md, "Ask first": schema changes).
+
+Speeds are measured on the drawn keys, which run on the screen clock (timeline.ts's live scale `k`), not on the engine's raw clock. Check the backpedal pair against drawn speeds on the fixtures in P8B15.
+
+## The art (`packages/app/src/ui/playerGrids.ts`)
+
+The grid data is the artist's delivery, now `packages/app/src/ui/playerGrids.ts`. Its format: `'.'` is clear, `'f'` is the team fill, `'o'` is the field ring; 14 rows of 14 characters each; named poses per facing; and `DOWN_GRID`.
+
+All 22 grids are accepted, the down grid after one revision (below), and all ship together. When pasting, fix the stale comment above `DOWN_GRID` that still mentions a stripe. The revised grid has none.
+
+### Verdict on the prototype's sprite art
+
+**Usable after named fixes, and the artist is needed for four new grids.** Checked against DESIGN.md as amended and the intake checklist:
+
+- **N, E and S, all seven frames (the section 9.3 grids now in the prototype): ACCEPT for the build,** with three fixes, none of them pixel changes:
+  1. Ship N, E and S only; NE and SE are dropped (D2). Rule: intake 3, reads at gameplay distance. Joseph found the diagonals don't read at 14 px.
+  2. Port them to `playerGrids.ts` as named poses, with frame 4 deduplicated. Rule: Marks as amended, the grid format.
+  3. Add the docs/ASSETS.md row for `mark.player` before intake. Rule: intake 5. There is no row today, and a missing row is a reject.
+
+  I re-checked the N, E and S grids by hand: closed outlines, no fill on the cell edge, and no 1 px gap except the hand notch. They match the 9.2 rules.
+- **Throw (N, E, S) and down: needed from the artist.** Brief: artist-brief.md.
+
+### Review of the artist's delivery (2026-12-13)
+
+Delivered: playerGrids.ts, 22 grids, plus stills, the ASSETS.md row and check scripts. The artist did not run the blind tests, so I judged the 14 px stills myself. I am not blind to these grids (I wrote the brief), but I didn't draw them.
+
+| Grid | Verdict | Note |
+|---|---|---|
+| N, E, S: set, runA, pass, runB, engaged1, engaged2 (18) | ACCEPT | Byte-identical to section 9.3, by the artist's verify_ts.py; I spot-checked by hand. At 14 px the line of scrimmage reads as a row of backs (stripe) against a row of faces (bar), in color and grayscale |
+| N throw | ACCEPT | One arm up on the right against engaged1's two. Tells apart from engaged1 at 14 px, DPR 2. Outline closed |
+| E throw | ACCEPT | Arm cocked behind the helmet with the 2 px gap; facemask jut untouched; reads apart from E engaged1 (arms level forward) at 14 px |
+| S throw | ACCEPT | Arm up on the screen's left, facemask bar unchanged; reads apart from S engaged1 |
+| Down | REVISE, then ACCEPT on the revision | The two changes below, made the same day |
+| assets-row.md | ACCEPT | Matches the amendment's row (all 22 accepted, the down grid revised 2026-12-13) |
+
+What reads at 14 px (DPR 2 and 3 stills, color and grayscale):
+- N, S and E/W facings at a glance.
+- Set against stand against run.
+- Both engaged frames.
+- All three throws, told apart from engaged.
+- The lilac (white ring) against silver (dark ring) pair in grayscale: the field ring exception works.
+
+What doesn't read: the down grid.
+
+**Down: REVISE, two changes.**
+1. **Thicker legs and a closed foot end.** Each leg is one pixel thick, and the leg seam (r7, c0 to c3) runs out to the outline at c0. At 14 px the leg end reads as the two prongs of a plug, and with the ball over the middle the whole figure reads as an object (a plug or a bolt), not a man lying down. Make each leg two rows thick (about r5 to r6 and r8 to r9) with the seam between them, and stop the seam one pixel short of the foot outline so the feet close. Rule: Asset intake 3 (reads at gameplay distance, next to the reference figures).
+2. **No helmet stripe on the down grid.** The ball covers about c4 to c9, so only c10 to c12 of the helmet shows. The stripe at r7 splits it into two bars, the same "=" as the leg end, so the two ends mirror each other and the head can't be found. Leave the shell solid, with its clear corners; the head end then reads as the plain block and the foot end as the seamed one. Rule: Principle 8, every detail has a job. The stripe's job ("head this way") fails once the ball is on, and it makes the head end look like the foot end. This revises my own brief.
+
+**The revision, reviewed 2026-12-13: ACCEPT.**
+- Both changes are in. The legs are two rows thick, and the seam (r7, c2 to c4) stops short of the foot outline, so the feet close. The shell is solid, with clear corners.
+- The grid passes the outline rules. Its interior ring has three jobs: the chin seam (c8), the leg seam and the arm split.
+- In the stills (still5 at DPR 2 and 3, still2 re-shot in screen-y order), the head end (a solid block) and the foot end (seamed) now differ. With the ball on it, it reads as a man down with the ball, and a tackler standing over him reads as the tackle.
+- Without the ball it reads as a capsule lying on its side, as the coordinator saw. That form never shows in a game: the down pose is only for the player holding the ball at the whistle, and the ball is always drawn on him, on top. P8B17 now guards that.
+- Only one grayscale still5 was delivered (cobalt, DPR 2). The shape reads in it. The orange grayscale is the same shape in reversed tones, and P8B29 shoots it in the build.
+
+Not needed before the build: color-blind simulation and DPR 1 shots of the art.
+- The grids carry no hue of their own; every color is a team slot filled in code. The grayscale stills are the stricter hue-free test for telling teams apart, and they pass. The team-against-team figures in the three simulations are a property of the slots, checked in code by P8B22.
+- At DPR 1 the figure is the grid itself at one device pixel a cell, with no resampling, so the zoomed sheets already show exactly what DPR 1 draws, only larger.
+- Both are in the build's visual gate (P8B29), where they belong: they test the build on real screens, not the art. I didn't shoot them: this session has no shell to run a script.
+
+## States
+
+| State | What the figures do |
+|---|---|
+| Line-up, huddle still | Stand, facing the line of scrimmage |
+| Line-up, walking to the set | Run steps from distance, facing the way he walks |
+| Set | Set crouch, facing up (offense) or down (defense) |
+| Live, moving | Run, or backpedal, or engaged, or throw, by the rules |
+| Live, still | Stand, last facing |
+| Whistle and hold | Settling players step until they stop, then stand. The holder is down (if `tl.down`) or stands. The tackler and sacker face him |
+| Resting board (calling screen) | The whistle frame's poses. A tackled holder stays down until the next snap: it shows where he went down |
+| New possession's lineup on the board | Stand or set, by the lineup frame's `t` |
+| Player card open (paused) | The frame at the paused `t`, frozen |
+| Replay, scrub, phone replay mode | The pose at the playhead's `t`, exact |
+| Reduced motion, Skip | The final frame's poses only |
+| Possession flip | The existing 200 ms crossfade. Figures are team-colored, so nothing swaps |
+| Kicks | No kick grid. Kicker, punter, coverage and returner follow the same rules; return blockers get engaged frames from their blocks |
+
+## When the engine is wrong or says nothing
+
+- No tackler or sacker named: no down pose; the holder stands.
+- No passer mark: no throw pose.
+- No engaged window: no engaged pose, even if two players touch.
+- An engaged partner who isn't drawn: face his side's forward.
+- A play that's called back by a penalty is still drawn as run, so its poses are too. A down pose there shows only the tackle the animation shows.
+- No pose shows an outcome the result didn't name: no fall without a named tackle, no throw without a pass, and no celebration.
+
+## Accessibility
+
+- **Color blindness and close pairs:** D5 and D6, checked in code by P8B22.
+- **Grayscale:** the same check covers it. The visual gate (P8B29) shoots every scene in grayscale.
+- **Reduced motion:** D10.
+- **Text size:** labels are unchanged, and spacing still widens the line for them.
+- **Touch:** tap targets are unchanged (the footprint).
+- **Flashing:** a run step is a pose change tied to movement, not a flash. At the fastest drawn sprint it changes about 16 times a second, never on a still player, and never at full-field scale.
+
+## Fun check
+
+Why this makes the game more fun:
+- The play now reads as football, not as a diagram. You see backs and faces meet at the line, a lineman lock up and drive, a safety turn and run, and a carrier go down where he was hit. That is what Joseph asked for ("improve the players").
+- Every pose is a fact you can trust, because each comes from data the engine or the timeline committed. The dropback really was a backpedal; the block really held, which is why that lineman is still on engaged1.
+- The down pose gives every tackle its landing, not only the sacks, strips and losses that get the hit ring. On a 4-yard run the tackle lands too, at no cost in time.
+- The throw pose puts the start of every pass where the eye already is.
+- The 200th play costs nothing. There is no new hold, nothing runs on a timer, and a still player never fidgets.
+
+The risk is noise: 22 moving figures at 14 px could be busier than 22 discs. These guard against it: three colors, no shadow, steps from distance only, still players standing still, and four facings with hysteresis so nothing flickers. Gate: if Joseph's phone playtest calls the line of scrimmage "noise", it comes back to art-director before any new pose is added.
+
+## Acceptance criteria
+
+Checkable with pure functions, the recording 2D context in field-paint.test.ts, and an injected canvas factory.
+
+Art and atlas:
+- **P8B1.** The grid data in `playerGrids.ts` is well formed: every grid has 14 rows of 14 characters from `.`, `f` and `o`; there is no `f` in row 0, row 13, column 0 or column 13; and no `f` is 4-adjacent to a `.`. Every pose exists for N, E and S, plus `DOWN_GRID`.
+- **P8B2.** `spritePixels(grid, ink, k)` returns a `14k` square RGBA buffer that contains exactly three values: transparent, the fill and the ring. Each source pixel becomes a solid `k` by `k` block.
+- **P8B3.** The W row of the atlas is the E row mirrored, pixel for pixel. Head left is head right mirrored.
+- **P8B4.** `figureScale(markPx, bs)` gives every row of D4's table, and 1 whenever `14 > (markPx + 2) * bs`.
+- **P8B5.** On a recording context, every figure blit is `drawImage(atlas, sx, sy, 14k, 14k, dx, dy, 14k, 14k)` with whole-number arguments under an identity transform, `imageSmoothingEnabled` false, and `dx = round(cx * bs) - 7k`. The context's transform and smoothing are the same before and after `drawFrame`'s player pass.
+- **P8B6.** On every field fixture, `drawFrame` draws each player in `tl.marks` with exactly one figure blit per frame, and calls `drawMark` zero times. The main menu splash, side glyph, play card and matchup meter tests pass unchanged.
+- **P8B7.** No figure blit has a non-zero `shadowBlur` or a shadow color other than transparent. The ball is still drawn with `SHADOW.mark`.
+- **P8B8.** Players are blitted in ascending screen y, ties by `playerId`. Each player's carrier or focus ring and elite pip come after his own blit and before the next player's.
+
+Poses (pure, `poses.ts`):
+- **P8B9.** Four-sector hysteresis, on synthetic keys:
+  - a straight run at 30 degrees shows N;
+  - one at 60 degrees shows E;
+  - a 45 degree run that starts from N stays N, and one that starts from E stays E;
+  - a curve from 0 to 90 degrees turns to E only once the heading passes 55 degrees, and a curve back turns to N only below 35 degrees.
+- **P8B10.** Before his first move, a player set below `tl.los` faces N and one above faces S. One exactly on it faces his side's forward.
+- **P8B11.** A player under `minSpeedYps` is in stand (or set in the set window) and keeps his facing. On every fixture in the S set (seeds 1 to 6), no mark whose only motion in a window is the idle sway shows a run, backpedal or engaged pose in that window.
+- **P8B12.** The run index is `floor(dist / strideYards) mod 4` over (runA, pass, runB, pass). `poseAt` takes no clock or speed-setting input. Two timelines with the same keys give the same pose at the same `t`.
+- **P8B13.** Set shows only for `setAt <= t < snapAt`, never after the snap.
+- **P8B14.** Engaged:
+  - On a run fixture with a hand fight, each engaged lineman is in engaged1 or engaged2 exactly inside his `TLMark.engaged` window, facing his partner's drawn position.
+  - With `partner` null, he faces his side's forward.
+  - A pair that the keys hold still stays on engaged1.
+  - `TLMark.engaged` equals `nat.engaged` wherever `nat` is present.
+- **P8B15.** Backpedal:
+  - On a dropback pass fixture, the QB faces N for the whole drop, with the run grids in reverse.
+  - On a fixture with a deep defender dropping at under `backpedalMaxYps`, he faces S during the drop.
+  - A mover going backward at `backpedalMaxYps` or more faces his heading.
+  - No receiver on a forward route is ever in backpedal.
+- **P8B16.** Throw:
+  - On every pass fixture, `tl.throw` names the `passer` mark, its `t` equals the ball path's start and its `to` equals the ball path's last point.
+  - The passer is in throw for `[t, t + throwHoldMs)`, facing the sector toward `to`.
+  - `tl.throw` is absent on run, sack, kick, kneel and spike fixtures.
+- **P8B17.** Down:
+  - Present: a tackled run (holder named, tackler named, in the field of play) and a sack with a sacker named, each from `liveEnd`.
+  - Absent: a run out of bounds, a touchdown, an incompletion, a kneel, and a tackle with no tackler named.
+  - `head` follows the rule in Timeline additions, with one case for each branch.
+  - After `liveEnd`, the tackler or sacker faces the holder.
+  - (art-director 2026-12-13) The down grid is only ever drawn with the ball on it. On every fixture with `tl.down`, the ball's drawn position from `tl.down.t` to `total` lies inside the holder's footprint. If it doesn't, `tl.down` is not set and he stands. Without the ball the figure reads as a capsule, not a man.
+- **P8B18.** With `engaged`, `throw` and `down` stripped, every fixture's timeline is equal before and after this change: marks' keys, ball, labels, flags, hits, `liveEnd` and `total`.
+- **P8B19.** For every fixture and 200 random times, `poseAt` gives the same result whether the times are visited in order, reversed or shuffled.
+- **P8B20.** Reduced motion and Skip draw only the final frame. In it no player is in a run, backpedal, engaged or throw pose. The holder is down exactly when `tl.down` is present.
+
+Colors and side:
+- **P8B21.** `fieldInk` equals `matchupInk` for every pair except those whose two slots are both light tier. In those pairs, the lower-luminance slot's ring is `COLOR.line`. Banner, chip, plate, bug and face-off text colors are byte-identical with and without this change over every pair.
+- **P8B22.** For all 64 (away, home) slot pairs through `matchupSlots` and `fieldInk`, the two teams either have different rings or fills at least 2.0:1 apart. This holds in typical vision and under protanopia, deuteranopia and tritanopia, with the full method in the existing colorblind test file. A failing pair goes to art-director; the threshold is never lowered to pass.
+- **P8B23.** At `markPx` 14 and 23, with `markLabels` "all" at every phase, no label pill's box intersects any figure's drawn box. Offense labels sit under their footprints and defense labels above, 2 px off.
+- **P8B24.** The pip's center is `(x + figurePx / 2, y)`. At 14 px on a phone it equals today's point.
+- **P8B25.** The carrier ring, focus ring, hit ring, standout plate, chips and banner tests pass unchanged. Tap hit-testing tests pass unchanged.
+
+Performance:
+- **P8B26.** Atlases are baked only on the first frame of a game and on a change of `k`. A recording factory sees no canvas created during the frames of a play after the first. Baking both teams' atlases at `k = 3` takes under 5 ms median on the PERF.md machine.
+- **P8B27.** `drawField` plus `drawFrame`, measured by PERF.md's kick-trail method (OffscreenCanvas 1280x656, KICKOFF_RETURN, PUNT_RETURNED and COMPLETE, every 16 ms from the snap to the whistle, three passes). Median and p95 must be no more than 0.3 ms above the same run with discs. Under Chromium's 4x CPU throttle, p95 must be under 8 ms (half a 60 fps frame) on COMPLETE. The figures are recorded in docs/PERF.md.
+
+Visual gate (art-director, then Joseph):
+- **P8B28.** docs/ASSETS.md has the `mark.player` row (design-amendment.md has the text).
+- **P8B29.** Screenshots for review:
+  - Sizes: 390x844 at ratio 3, 844x390, a 412x915 Android at 2.625, 1280x720 at ratio 1, and 1440x900 at ratios 1 and 2.
+  - Scenes: a goal-line run ending in a pile in an end zone, a dropback pass with a deep throw (one shot at the release, one in flight), a sack, a tackle for loss with the hit ring, a kickoff return, silver against lilac, red against black, and an elite player facing E.
+  - Each in normal, grayscale and the three simulations.
+  - Pass lines:
+    - Someone who hasn't seen the grids names the facing of 8 figures in a 390x844 still and the team of 6 figures in a grayscale still.
+    - On the deep pass, the ball is the first small thing the eye finds.
+    - The pip doesn't hide the E facemask.
+    - No label covers a figure.
+- **P8B30.** No test is weakened or deleted. Tests that asserted a disc or X on the field are rewritten to assert the figure, each citing the P8B criterion it now serves. The PR lists them.
+
+## Chunks
+
+One chunk. All 22 grids are accepted, so nothing waits on art. It covers:
+- the atlas, the blit, the scale, the poses module, `fieldInk`;
+- `TLMark.engaged`, `Timeline.throw` and `Timeline.down`;
+- labels, pip, order and no shadow;
+- every grid in playerGrids.ts, the down grid included.
+
+Done when P8B1 to P8B30 pass, P8B29 last.
+
+## Files likely touched
+
+- New:
+  - `packages/app/src/ui/playerGrids.ts` (art data);
+  - `packages/app/src/ui/poses.ts` (pure);
+  - `packages/app/src/ui/sprites.ts` (`spritePixels`, `figureScale`, the atlas cache with an injected canvas factory, the blit);
+  - tests beside them.
+- Changed:
+  - `field.ts` (the player pass, the label branch, the pip point, no mark shadow);
+  - `timeline.ts` (three display fields);
+  - `tokens.ts` (`fieldInk`);
+  - `animator.ts` and `app.ts` (`pixelRatio` in `FrameOpts`, ink from `fieldInk`);
+  - `data/ui/motion.json` and its zod schema;
+  - docs/ASSETS.md and docs/PERF.md.
+
+  DESIGN.md and docs/DESIGN_HISTORY.md change by the lead's paste of design-amendment.md.
+
+## What I chose not to do
+
+- Eight facings. They are kept as a data path, not as art.
+- A carrying pose, and kick, dive, juke, stiff-arm or celebration poses.
+- A second team color (trim) in the figure: that needs a per-team token, which is a schema change and a DESIGN.md amendment. The end zone color equals the fill for cobalt and purple, so it can't serve.
+- Jersey numbers or letters in the figure: at 14 px they would be gibberish. Numbers stay in the label.
+- Any shadow under the figures.
+- Bigger figures on DPR 1 desktops through a fractional scale.
+- An image-file or Aseprite pipeline. The grids are text, like every other on-field asset.
+- A settings toggle.
+
+## Joseph's decisions (2026-12-13)
+
+1. The `players` block in motion.json's zod schema: approved.
+2. A disc and X setting for accessibility: not in this build. He'll revisit after a phone playtest.
+3. Celebration poses (arms up on a touchdown): later, not in this build.
+4. Player names: they stay on the end screen and in the halftime and final top-player lists. Only the Last play card and the standout plate drop them (design-amendment.md item 28). This is outside this build's scope unless the lead folds it in.
+
+## Open (for the review gate, not Joseph)
+
+- Desktop at ratio 1: the figure is 14 px inside an 18 to 23 px footprint (61 to 78%). If it reads small in P8B29, it comes back to art-director, and the answer is not a fractional scale.
+- Red against black under protanopia is about 2.2 by hand, the lowest team-against-team figure. Watch it in the gate.
+- The four diagonals stay in the research note. They return only through a grid set that passes a facing test at 14 px.
