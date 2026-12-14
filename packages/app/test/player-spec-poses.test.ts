@@ -12,6 +12,7 @@ import { headingOf, movingAt, poseAt, poseTrack, poseTrackFor, sectorOf, velocit
 import { parseMotion, parseTemplates, type PlayersCfg } from "../src/ui/templates";
 import { at, downOf, timeline, type Timeline, type TLMark } from "../src/ui/timeline";
 import { ALL_FIXTURES, SACK } from "./fixtures";
+import { stripped } from "./p8b18-timeline.capture";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));
@@ -616,5 +617,119 @@ describe("P8B20 (spec): the final frame", () => {
   });
   it("the throw is over by the end: tl.throw.t + throwHoldMs is within the timeline", () => {
     for (const { name, tl } of FIX) if (tl.throw !== undefined) expect(tl.throw.t + CFG.throwHoldMs, name).toBeLessThanOrEqual(tl.total);
+  });
+});
+
+// ------------------------------------------------------------------ round 3 to 6 (lead 2026-12-13 and 2026-12-14)
+
+describe("P8B11 and Poses, Measures (lead 2026-12-13): speeds and positions are measured on the pose path, TLMark.poseKeys, or on the drawn keys where it is absent", () => {
+  const drawnWobble: Key[] = Array.from({ length: 251 }, (_, i) => ({ t: i * 16, x: 20 + 0.6 * Math.sin((i * 16 * 2 * Math.PI) / 400), y: 45 }));
+  it("drawn keys that jitter fast over a still sway-free path stand, and keep their facing", () => {
+    const tl = synth([mark("w", "O", drawnWobble, { poseKeys: still(20, 45, 4000) })], { liveEnd: 4000, total: 4000 });
+    const tr = poseTrack(tl, CFG);
+    for (let t = 200; t < 3800; t += 16) expect(poseAt(tr, "w", t), `t ${t}`).toMatchObject({ pose: "stand", facing: "N" });
+  });
+  it("a sway-free path that moves over drawn keys that sit still runs, facing the pose path's heading", () => {
+    const free = walk(20, 45, 250, CFG.minSpeedYps + 2, () => 90);
+    const tl = synth([mark("w", "O", still(20, 45, 4000), { poseKeys: free })], { liveEnd: 4000, total: 4000 });
+    const tr = poseTrack(tl, CFG);
+    for (let t = 800; t < 3200; t += 16) expect(poseAt(tr, "w", t), `t ${t}`).toMatchObject({ pose: "run", facing: "E" });
+  });
+  it("with no poseKeys the drawn keys are measured (a mark without them walks as before)", () => {
+    const keys = walk(20, 45, 250, CFG.minSpeedYps + 2, () => 90);
+    const tr = poseTrack(synth([mark("w", "O", keys)], { liveEnd: 4000, total: 4000 }), CFG);
+    expect(poseAt(tr, "w", 2000)).toMatchObject({ pose: "run", facing: "E" });
+  });
+});
+
+describe("P8B15 (spec): the band, the throw turn", () => {
+  it("inside the drop window a backpedaler who reaches backpedalMaxYps runs, and backpedals again only below backpedalMaxYps - backpedalBandYps", () => {
+    const max = CFG.backpedalMaxYps;
+    const band = CFG.backpedalBandYps;
+    expect(band).toBeGreaterThan(0);
+    // 40 steps of 16 ms at each speed, straight back: under the ceiling, over it, inside the band, under the band.
+    const speeds = [max - 2, max + 0.2, max - band / 2, max - band - 0.5];
+    const keys: Key[] = [{ t: 0, x: 26, y: 45 }];
+    for (const sp of speeds) for (const k of walk(26, (keys[keys.length - 1] as Key).y, 40, sp, () => 180, (keys[keys.length - 1] as Key).t).slice(1)) keys.push({ ...k, x: 26 });
+    const tr = poseTrack(dropSynth([mark("o", "O", keys)], 9000, { liveEnd: 9000, total: 9000 }), CFG);
+    const probe = (seg: number): ReturnType<typeof poseAt> => poseAt(tr, "o", seg * 640 + 320);
+    expect(probe(0)).toMatchObject({ pose: "backpedal", facing: "N" });
+    expect(probe(1)).toMatchObject({ pose: "run", facing: "S" });
+    // Inside the band (below the ceiling, not below ceiling - band): still running.
+    expect(probe(2)).toMatchObject({ pose: "run", facing: "S" });
+    expect(probe(3)).toMatchObject({ pose: "backpedal", facing: "N" });
+  });
+  it("a deep defender backing up faces S through the drop and turns to his heading at tl.throw.t if he is still moving back", () => {
+    const sp = (CFG.minSpeedYps + CFG.backpedalMaxYps) / 2;
+    const tl = dropSynth([mark("d", "X", walk(26, 60, 250, sp, () => 0))], 2000, { liveEnd: 4000, total: 4000 });
+    const tr = poseTrack(tl, CFG);
+    for (let t = 400; t < 1990; t += 16) expect(poseAt(tr, "d", t), `t ${t}`).toMatchObject({ pose: "backpedal", facing: "S" });
+    for (let t = 2100; t < 3500; t += 16) expect(poseAt(tr, "d", t), `t ${t}`).toMatchObject({ pose: "run", facing: "N" });
+  });
+});
+
+describe("P8B13 (spec): the set's facing carries through the snap", () => {
+  it("every player in the set at the last ms before the snap, and not yet moving at the snap, faces his side's forward at the snap and 16 ms after", () => {
+    let n = 0;
+    for (const { name, tl } of FIX) {
+      if (!(tl.snapAt > tl.setAt)) continue;
+      const tr = poseTrack(tl, CFG);
+      for (const m of tl.marks) {
+        if (poseAt(tr, m.playerId, tl.snapAt - 1).pose !== "set") continue;
+        for (const t of [tl.snapAt, tl.snapAt + 16]) {
+          if (movingAt(tr, m.playerId, t) || poseAt(tr, m.playerId, t).pose === "engaged") continue;
+          n++;
+          expect(poseAt(tr, m.playerId, t).facing, `${name} ${m.playerId} ${t}`).toBe(m.side === "O" ? "N" : "S");
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(200);
+  });
+});
+
+describe("P8B18 (spec): the five display fields are exactly what the comparison strips, and the fixtures carry all five", () => {
+  it("stripped() drops throw, down and held from the timeline and engaged and poseKeys from every mark", () => {
+    const seen = { throw: 0, down: 0, held: 0, engaged: 0, poseKeys: 0 };
+    for (const { name, tl } of FIX) {
+      const raw = tl as unknown as Record<string, unknown>;
+      if (raw.throw !== undefined) seen.throw++;
+      if (raw.down !== undefined) seen.down++;
+      if (raw.held !== undefined) seen.held++;
+      for (const m of tl.marks) {
+        if (m.engaged !== undefined) seen.engaged++;
+        if (m.poseKeys !== undefined) seen.poseKeys++;
+      }
+      const out = stripped(tl) as Record<string, unknown> & { marks: Record<string, unknown>[] };
+      for (const k of ["throw", "down", "held"]) expect(k in out, `${name} ${k}`).toBe(false);
+      for (const m of out.marks) for (const k of ["engaged", "poseKeys"]) expect(k in m, `${name} ${k}`).toBe(false);
+      // Nothing else was dropped: the marks, their keys and the ball are all still there.
+      expect(out.marks.length).toBe(tl.marks.length);
+      expect(out.ball).toEqual(tl.ball);
+    }
+    for (const [k, v] of Object.entries(seen)) expect(v, `no fixture carries ${k}, so P8B18 would not test it`).toBeGreaterThan(0);
+  });
+});
+
+describe("Timeline.held (spec Timeline additions, lead 2026-12-14): who holds the ball and when, for drawn marks only", () => {
+  const who = (h: unknown): string => ((h as { holder?: string; player?: string }).holder ?? (h as { player?: string }).player) as string;
+  it("each interval is non-empty, inside the timeline, names a drawn mark, and no two overlap except at a hand-off instant", () => {
+    let n = 0;
+    for (const { name, tl } of FIX) {
+      const held = tl.held ?? [];
+      const ids = new Set(tl.marks.map((m) => m.playerId));
+      for (const h of held) {
+        n++;
+        expect(ids.has(who(h)), `${name} ${who(h)} is not drawn`).toBe(true);
+        expect(h.to, name).toBeGreaterThanOrEqual(h.from);
+        expect(h.from, name).toBeGreaterThanOrEqual(0);
+        expect(h.to, name).toBeLessThanOrEqual(tl.total + 1e-6);
+      }
+      const sorted = [...held].sort((a, b) => a.from - b.from);
+      for (let i = 1; i < sorted.length; i++) expect((sorted[i - 1] as { to: number }).to, `${name} overlap`).toBeLessThanOrEqual((sorted[i] as { from: number }).from + 1e-6);
+    }
+    expect(n).toBeGreaterThan(10);
+  });
+  it("the spec names the holder field `player` (spec corrected to the code, lead 2026-12-14)", () => {
+    for (const { name, tl } of FIX) for (const h of tl.held ?? []) expect(Object.keys(h).sort(), name).toEqual(["from", "player", "to"]);
   });
 });
