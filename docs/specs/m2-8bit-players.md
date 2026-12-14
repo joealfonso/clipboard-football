@@ -110,7 +110,7 @@ Players are drawn in screen-y order, the top of the screen first and the lowest 
 ### D9. What sits with the figures
 
 - **Ball:** unchanged. Always on top. When carried it sits on the figure's torso, since the anchor is the torso.
-- **Labels:** unchanged placement code (`placeNumbers`): under offense, above defense, 2 px off the footprint. The branch in `markLabels` that centers labels on the mark when `markLabels === "all"` and `markPx >= 20` is removed, so a label never covers a figure at any size. Every label goes through `placeNumbers`.
+- **Labels:** unchanged placement code (`placeNumbers`): under offense, above defense, 2 px off the footprint. The branch in `markLabels` that centers labels on the mark when `markLabels === "all"` and `markPx >= 20` is removed, so a label never covers its own figure at any size. Every label goes through `placeNumbers`, which keeps an unnamed label off every other mark's footprint circle (radius `markPx / 2`), not off the figures' square boxes. A label may therefore touch the clear corner of a mid or slim figure's box, or a big figure's sideways overflow (up to about 2.2 CSS px). A named player's label always draws (DESIGN.md Spacing), even over another figure. Labels are drawn above every figure (D8).
 - **Elite pip:** its center moves from `(x + markPx / 2, y)` to the figure's back edge on the footprint's center line: `(x - figurePx / 2, y)` when the figure drawn on that frame faces E or is down head right, and `(x + figurePx / 2, y)` otherwise (N, S, W, down head left). The facing is the one `poseAt` gave the blit on that frame. On phones, for N, S and W, it is today's point. On desktop it keeps the pip touching the figure instead of floating beside it. At 14 px the star sits over the back and pad facing E, and over the right arm and pad otherwise. It never covers the E facemask jut (c12 or c13, P8B32) or the down figure's helmet: at the right edge the star's top spike covered the E jut, 100% in set and engaged (Joseph 2026-12-13). Spacing's `markPx + pipPx / 2 + 4` rule is unchanged, which is conservative.
 - **Carrier ring and focus ring:** unchanged geometry, radius `markPx / 2 + 6`, around the footprint. A down figure (14 by about 7) sits inside it.
 - **Hit ring:** unchanged. It is centered on the ball's spot and drawn after the figures, before the ball.
@@ -163,14 +163,17 @@ Inputs are the `Timeline`, the data block `players` (below), and the per-mark fi
 - `speed(t)`: the drawn velocity's length, in yards per second of timeline time at 1x.
 - `heading(t)`: the drawn velocity's angle, 0 up the field, clockwise.
 - `dist(t)`: the path length along the keys from the first key to `t`, from cumulative lengths precomputed per key.
+- `netSpeed(t)`: the straight-line distance between his drawn positions at `t - poseWindowMs / 2` and `t + poseWindowMs / 2`, divided by `poseWindowMs`. A time outside his keys holds his first or last key.
+- `moving(t)`: `speed(t) >= minSpeedYps` and `netSpeed(t) >= minSpeedYps`. Both must hold. The first keeps a player from showing a run step after he has stopped; the second keeps back-and-forth wobble, the idle sway included, from ever counting as movement, because the wobble's own net movement over the window is a fraction of its peak speed.
 
 **Facing, in order of precedence:**
 1. **Down:** no facing; the down grid with `downHead`.
 2. **Throw** (passer, from `throw.t` to `throw.t + throwHoldMs`): the sector of the direction from his drawn position at `throw.t` to `throw.to`.
 3. **Engaged** (inside `engaged.from` to `engaged.to`): the sector toward the partner's drawn position at `t`. With no partner, or a partner whose mark isn't drawn, his side's forward (O: N, X: S).
 4. **After the whistle,** for the marks with the roles `tackler` or `sacker`: the sector toward the holder's drawn position at `liveEnd`, held to the end.
-5. **Backpedal:** `minSpeedYps <= speed < backpedalMaxYps`, and the heading within `backpedalDeg` of straight back from his side's forward (O: down, X: up). Facing is his side's forward.
-6. **Moving** (`speed >= minSpeedYps`): the sector of `heading`, with hysteresis. The facing changes only when the heading is more than `45 + hysteresisDeg` degrees from the current sector's center.
+4a. **Set:** while the pose is set (`setAt <= t < snapAt` and not `moving(t)`): his side's forward (O: N, X: S). This is D6 item 1. It is evaluated at `t`, not sampled, so the first frame of the set already shows it, and the facing at the snap is where hysteresis resumes.
+5. **Backpedal:** `moving(t)`, `t` inside the drop window (below), `speed < backpedalMaxYps`, and the heading within `backpedalDeg` of straight back from his side's forward (O: down, X: up). Facing is his side's forward. Outside the drop window a backward mover is just moving: rule 6 gives him the sector of his heading, so he turns and runs.
+6. **Moving** (`moving(t)`): the sector of `heading`, with hysteresis. The facing changes only when the heading is more than `45 + hysteresisDeg` degrees from the current sector's center. If `speed` is under 0.05 yd/s at that instant, he keeps his facing.
 7. **Still:** keep the current facing.
 8. **Initial,** before his first sample, at `t = 0`: toward the line of scrimmage, up if his first key is below `tl.los` and down if above. Exactly on it, his side's forward.
 
@@ -180,12 +183,14 @@ Facing is path dependent (hysteresis), so `poseTrack` samples every mark from 0 
 1. **Down:** `tl.down` names him and `t >= tl.down.t`.
 2. **Throw:** `tl.throw` names him and `throw.t <= t < throw.t + throwHoldMs`.
 3. **Engaged:** inside his window. Grid engaged1, alternating to engaged2 when `floor((dist(t) - dist(engaged.from)) / strideYards)` is odd. A held block that the engine doesn't move stays on engaged1.
-4. **Set:** `setAt <= t < snapAt` and `speed < minSpeedYps`.
-5. **Backpedal:** as facing rule 5. The run grids in reverse: index `(4 - floor(dist / strideYards) mod 4) mod 4` into (runA, pass, runB, pass).
-6. **Run:** `speed >= minSpeedYps`. Index `floor(dist(t) / strideYards) mod 4` into (runA, pass, runB, pass).
+4. **Set:** `setAt <= t < snapAt` and not `moving(t)`.
+5. **Backpedal:** as facing rule 5 (the same conditions). The run grids in reverse: index `(4 - floor(dist / strideYards) mod 4) mod 4` into (runA, pass, runB, pass).
+6. **Run:** `moving(t)`. Index `floor(dist(t) / strideYards) mod 4` into (runA, pass, runB, pass).
 7. **Stand:** everything else. It is the pass grid.
 
-Idle sway (natural motion) moves some still players slowly. It stays under `minSpeedYps`, so a swaying player stands and never steps. P8B11 checks that against the sway's real speeds. If any sway crosses the threshold, raise the threshold in data, not the sway.
+**The drop window** (lead 2026-12-13): present when the timeline has a mark with the `passer` role; from `tl.snapAt` to `tl.throw.t`, or to `tl.liveEnd` when `tl.throw` is absent (a sack). Every mark on both sides is in it. It is read from the timeline's display fields, which come from the engine's named facts, so it decides nothing. Backward movement outside it is a turn and a run at any speed: a lineman chasing a long run, a coverage man chasing a catch, a return team running back to its wall. At the throw, a defender still backing up turns to run, which tells the viewer the ball is out.
+
+Idle sway (natural motion) moves some still players, at up to about 1.4 yd/s steady and 2.1 on its ramp-in, and on about one play in 200 a single-key shape change (natural.ts's NM7 `near` flip) jumps one by 0.1 to 0.6 yd. That speed is above `minSpeedYps`, so the speed alone cannot keep him standing; the net test does. Sway is bounded: its displacement inside any window is at most `hypot(2 * swayYards, swayYards)`, 0.447 yd, and a flip adds at most 0.62 yd, so a swaying player's `netSpeed` is under `1.07 / poseWindowMs`. The data keeps `minSpeedYps * poseWindowMs / 1000 >= 1.0` (a test checks it). The sway is not removed from the keys and no sway flag is carried: it is not separable there. Blending the flip in natural.ts is a separate change that needs Joseph's approval to re-record the timeline fixtures. It is not part of this build, and when it lands `poseWindowMs` may drop to 1000.
 
 ## Timeline additions (display only, timeline.ts)
 
@@ -201,7 +206,7 @@ None of these moves a key, changes `liveEnd` or `total`, or adds a scrub tick. W
 
   `t` is `liveEnd`. `head` is the sign of `holder.x - tacklerOrSacker.x` at `liveEnd`, so he falls away from the man who brought him down, 1 meaning head to the right. When `|dx|` is under 0.25 yards, it is the sign of his facing at `liveEnd` (E is 1, W is -1). When that facing is N or S, it is toward the field's center (`MID_X`), with 1 at the center.
 
-## Data (`data/ui/motion.json`, new block `players`, zod-validated)
+## Data (`data/ui/motion.json`, new block `players`, checked by the hand-written `parseMotion` in templates.ts; the app has no zod, and bundle.test.ts keeps it out)
 
 These are designed values. The starting values are the prototype's; engineer may tune them only to pass P8B9 to P8B16, and records any change and why in the PR.
 
@@ -210,15 +215,16 @@ These are designed values. The starting values are the prototype's; engineer may
 | `sectors` | 4 | Facing sectors (4 only in this build) |
 | `strideYards` | 0.5 | Distance per run step (one full cycle every 2 yards) |
 | `hysteresisDeg` | 10 | Degrees past a sector edge before the facing turns |
-| `minSpeedYps` | 0.6 | Below this a player stands and keeps his facing |
+| `minSpeedYps` | 0.6 | He is moving only when both his drawn speed and his net speed over `poseWindowMs` reach this; below it he stands and keeps his facing |
+| `poseWindowMs` | 2000 | The window for `netSpeed`, timeline ms at 1x. At least `1.0 * 1000 / minSpeedYps` (the sway bound) |
 | `backpedalDeg` | 50 | Within this of straight back counts as a backpedal |
-| `backpedalMaxYps` | 4.5 | At or above this, a backward mover turns and runs |
+| `backpedalMaxYps` | 7.0 | Inside the drop window, at or above this a backward mover turns and runs. Just above the QB's fastest drop on the S set (6.60) |
 | `throwHoldMs` | 240 | The throw grid's time from the release, timeline ms at 1x |
 | `facingStepMs` | 16 | `poseTrack`'s sample step for the hysteresis |
 
-Joseph approved the `players` block in motion.json's zod schema on 2026-12-13 (CLAUDE.md, "Ask first": schema changes).
+Joseph approved the `players` block in motion.json's schema (`parseMotion` and `PlayersCfg` in templates.ts) on 2026-12-13 (CLAUDE.md, "Ask first": schema changes).
 
-Speeds are measured on the drawn keys, which run on the screen clock (timeline.ts's live scale `k`), not on the engine's raw clock. Check the backpedal pair against drawn speeds on the fixtures in P8B15.
+Speeds are measured on the drawn keys, which run on the screen clock (timeline.ts's live scale `k`), not on the engine's raw clock. `poseWindowMs` is timeline time at 1x, on the same keys. Check the backpedal pair against drawn speeds on the fixtures in P8B15.
 
 ## The art (`packages/app/src/ui/playerGrids.ts`)
 
@@ -282,7 +288,7 @@ Not needed before the build: color-blind simulation and DPR 1 shots of the art.
 |---|---|
 | Line-up, huddle still | Stand, facing the line of scrimmage |
 | Line-up, walking to the set | Run steps from distance, facing the way he walks |
-| Set | Set crouch, facing up (offense) or down (defense) |
+| Set | Set crouch, facing up (offense) or down (defense), whichever way he walked into the alignment |
 | Live, moving | Run, or backpedal, or engaged, or throw, by the rules |
 | Live, still | Stand, last facing |
 | Whistle and hold | Settling players step until they stop, then stand. The holder is down (if `tl.down`) or stands. The tackler and sacker face him |
@@ -352,18 +358,24 @@ Poses (pure, `poses.ts`):
   - a 45 degree run that starts from N stays N, and one that starts from E stays E;
   - a curve from 0 to 90 degrees turns to E only once the heading passes 55 degrees, and a curve back turns to N only below 35 degrees.
 - **P8B10.** Before his first move, a player set below `tl.los` faces N and one above faces S. One exactly on it faces his side's forward.
-- **P8B11.** A player under `minSpeedYps` is in stand (or set in the set window) and keeps his facing. On every fixture in the S set (seeds 1 to 6), no mark whose only motion in a window is the idle sway shows a run, backpedal or engaged pose in that window.
+- **P8B11.** Sway cannot drive a pose.
+  - A player who is not `moving(t)` is in stand (or set in the set window) and keeps his facing.
+  - On every run and pass play of the S set (seeds 1 to 6), every mark and every 16 ms where the same play built with `natural.idle.swayYards = 0` has him still 150 ms either side (the existing sway-only window), no run, backpedal or engaged-by-motion pose shows and his facing holds. This includes the windows that contain the debugger's flip plays (seed 5 play 46, Herons OL1 near 3300 ms). The test file keeps its two-build definition of "sway only".
+  - Data: `minSpeedYps * poseWindowMs / 1000 >= 1.0`.
+  - No slide: outside an engaged, throw or down pose, no contiguous stand or set stretch on the S set has a net displacement of more than 2.0 yd. If some stretch fails, the test lists it and the lead decides; the bound is not raised to pass.
+  - A synthetic mover at 1.25 and at 1.75 yd/s for 3 s is in a run step from within 100 ms of starting; one at 0.55 yd/s for 4 s is never in a run step.
 - **P8B12.** The run index is `floor(dist / strideYards) mod 4` over (runA, pass, runB, pass). `poseAt` takes no clock or speed-setting input. Two timelines with the same keys give the same pose at the same `t`.
-- **P8B13.** Set shows only for `setAt <= t < snapAt`, never after the snap.
+- **P8B13.** Set shows only for `setAt <= t < snapAt`, never after the snap. Every player in the set pose faces N (offense) or S (defense), on every fixture; a player who walked in facing E or W shows his side's forward from `setAt`, and at `snapAt` he is still facing that sector.
 - **P8B14.** Engaged:
   - On a run fixture with a hand fight, each engaged lineman is in engaged1 or engaged2 exactly inside his `TLMark.engaged` window, facing his partner's drawn position.
   - With `partner` null, he faces his side's forward.
   - A pair that the keys hold still stays on engaged1.
   - `TLMark.engaged` equals `nat.engaged` wherever `nat` is present.
 - **P8B15.** Backpedal:
-  - On a dropback pass fixture, the QB faces N for the whole drop, with the run grids in reverse.
-  - On a fixture with a deep defender dropping at under `backpedalMaxYps`, he faces S during the drop.
-  - A mover going backward at `backpedalMaxYps` or more faces his heading.
+  - On a dropback pass fixture, the QB faces N for the whole drop (snap to release), with the run grids in reverse. Over the S set his fastest drop is at most 0.95 of `backpedalMaxYps`.
+  - On a fixture with a deep defender dropping at under `backpedalMaxYps` before the throw, he faces S during the drop and turns to his heading at `tl.throw.t` if he is still moving back.
+  - A mover going backward at `backpedalMaxYps` or more, inside the window, faces his heading.
+  - No mark is ever in backpedal outside the drop window, at any speed: on every run fixture, on the kickoff and punt return fixtures, and after the throw. A DL chasing a long run back up the field faces N, as does a kick-return blocker running back to the wall.
   - No receiver on a forward route is ever in backpedal.
 - **P8B16.** Throw:
   - On every pass fixture, `tl.throw` names the `passer` mark, its `t` equals the ball path's start and its `to` equals the ball path's last point.
@@ -386,7 +398,12 @@ Colors and side:
   - in typical vision: rule 7 for the light tier (1.2:1, near-neutral trim, HSL saturation 0.25 or less, computed from the hex) (Joseph 2026-12-13).
 
   A failing pair or slot goes to art-director. The trim moves; a threshold is never lowered to pass (Joseph 2026-12-13).
-- **P8B23.** At `markPx` 14 and 23, with `markLabels` "all" at every phase, no label pill's box intersects any figure's drawn box. Offense labels sit under their footprints and defense labels above, 2 px off.
+- **P8B23.** At `markPx` 14 and 23, `bs` 1 to 3, with `markLabels` "all" at every phase:
+  - every label comes from `placeNumbers` and none is centered on its own mark;
+  - no label's box meets its own figure's drawn box, except a label moved to the side of a big figure, which may overlap that figure's sideways overflow by under 0.5 CSS px;
+  - an unnamed label's box is at least `markPx / 2` from every other mark's center (the footprint circle);
+  - a named player's label always draws. The test counts the frames where it meets another figure's box and prints the count. It does not fail on it.
+  Offense labels sit under their footprints and defense labels above, 2 px off.
 - **P8B24.** The pip's center is `(x - figurePx / 2, y)` on every frame where the figure blitted for that player faces E or is down head right, and `(x + figurePx / 2, y)` on every other frame. At 14 px on a phone, facing N, S or W, it equals today's point. For every build, pose and facing at 14 px, the pip's footprint square (`pipPx` on a side, at its center) covers no E or W jut pixel (P8B32's jut column and rows, mirrored for W) and no `h` pixel of the down grid's helmet (Joseph 2026-12-13). Here `figurePx` is the figure's drawn width, `16k / bs` for big (Joseph 2026-12-13).
 - **P8B25.** The carrier ring, focus ring, hit ring, standout plate, chips and banner tests pass unchanged. Tap hit-testing tests pass unchanged.
 
@@ -438,7 +455,7 @@ Done when P8B1 to P8B33 pass, P8B29 last.
   - `timeline.ts` (three display fields);
   - `tokens.ts` (`fieldInk`, `TEAM_TRIM`, `TeamInk.trim`; Joseph 2026-12-13);
   - `animator.ts` and `app.ts` (`pixelRatio` in `FrameOpts`, ink from `fieldInk`);
-  - `data/ui/motion.json` and its zod schema;
+  - `data/ui/motion.json`, `parseMotion` and `PlayersCfg` in templates.ts;
   - docs/ASSETS.md and docs/PERF.md.
 
   DESIGN.md and docs/DESIGN_HISTORY.md change by the lead's paste of design-amendment.md.
@@ -458,7 +475,7 @@ Done when P8B1 to P8B33 pass, P8B29 last.
 
 ## Joseph's decisions (2026-12-13)
 
-1. The `players` block in motion.json's zod schema: approved.
+1. The `players` block in motion.json's schema (`parseMotion`): approved.
 2. A disc and X setting for accessibility: not in this build. He'll revisit after a phone playtest.
 3. Celebration poses (arms up on a touchdown): later, not in this build.
 4. Player names: they stay on the end screen and in the halftime and final top-player lists. Only the Last play card and the standout plate drop them (design-amendment.md item 28). This is outside this build's scope unless the lead folds it in.
