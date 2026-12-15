@@ -181,14 +181,15 @@ describe("timeline purity (A1)", () => {
     // Amended: also the motion builder and playArt; and natural.ts (natural motion revision, 2026-11-15).
     // Amended for docs/specs/m2-8bit-players.md (P8B30; P8B12 and D10, poses are a pure function of the
     // timeline): timeline.ts reads poses.ts for the down's head, so poses.ts is held to the same rule
-    // here, and "./poses" (and its type-only "./timeline") join the allowed imports.
-    for (const f of ["timeline.ts", "templates.ts", "motion.ts", "art.ts", "natural.ts", "sideline.ts", "poses.ts"]) {
+    // here, and "./poses" (and its type-only "./timeline") join the allowed imports. And atan2.ts, the
+    // plain-JS atan2 motion.ts steers with (2026-12-13).
+    for (const f of ["timeline.ts", "templates.ts", "motion.ts", "art.ts", "natural.ts", "sideline.ts", "poses.ts", "atan2.ts"]) {
       // Code only: comments may say "window" or "Rng" in plain words.
       const src = readFileSync(join(import.meta.dirname, "../src/ui", f), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/.*$/gm, "");
       const imports = ts.preProcessFile(src, true, true).importedFiles.map((x) => x.fileName);
-      for (const i of imports) expect(["@clipboard-football/shared", "../engine/types", "./templates", "./art", "./motion", "./natural", "./sideline", "./poses", "./timeline"], `${f} imports ${i}`).toContain(i);
+      for (const i of imports) expect(["@clipboard-football/shared", "../engine/types", "./templates", "./art", "./motion", "./natural", "./sideline", "./poses", "./timeline", "./atan2"], `${f} imports ${i}`).toContain(i);
       expect(src).not.toMatch(/Math\.random|document\.|window\.|performance\.|Date\./);
     }
   });
