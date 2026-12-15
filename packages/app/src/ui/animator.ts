@@ -97,9 +97,14 @@ export class Animator {
     return this.finish !== null;
   }
 
+  /** The canvas's device pixels per CSS px: the pixel ratio times the page scale k. */
+  private pixelRatio(): number {
+    return (window.devicePixelRatio || 1) * this.pageScale();
+  }
+
   private ctx(): CanvasRenderingContext2D | null {
     const l = this.layout();
-    const dpr = (window.devicePixelRatio || 1) * this.pageScale();
+    const dpr = this.pixelRatio();
     const w = Math.max(1, Math.round(l.field.width * dpr));
     const h = Math.max(1, Math.round(l.field.height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -221,7 +226,7 @@ export class Animator {
     this.drawnPlate = null;
     if (this.current !== null) {
       drawField(g, v, this.current.scene, this.frameOpts().textScale);
-      const o = withScene(this.frameOpts(), this.current.scene);
+      const o = { ...withScene(this.frameOpts(), this.current.scene), pixelRatio: this.pixelRatio() };
       const m = this.moment;
       const drawn = drawFrame(g, v, this.current.tl, this.t, { ...o, ...(this.liveSpeed === null ? {} : { live: { speed: this.liveSpeed } }), ...(m === null ? {} : { moment: { moment: m.moment, ink: m.ink, bt: m.bt, holdMs: m.holdMs, still: m.still } }) }) as FrameDrawn | undefined;
       // A wrapped drawFrame (a test's spy) may give nothing back: no plate then.

@@ -40,7 +40,8 @@ import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-footbal
 import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
 import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, acrossOut, type Across, type FollowOpts, type Key, type PursueSpread, type RingEase, type Pt, type RouteWp } from "./motion";
-import { decorate, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
+import { decorateBoth, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
+import { facingAt } from "./poses";
 import { chooseCatch, sidelinePath, type SidelineOpts } from "./sideline";
 import type { Motion, Pair, RatingBy, Route, Templates } from "./templates";
 
@@ -64,6 +65,18 @@ export interface TLMark {
   readonly huddle: boolean;
   /** Natural motion (spec revision 2026-11-15): his own values and what the governor used, for tests. */
   readonly nat?: MarkNat;
+  /**
+   * Display only (docs/specs/m2-8bit-players.md, Timeline additions): the hand fight's window and
+   * partner, the same value as nat.engaged without its axis, for the figure's engaged pose. Moves no key.
+   */
+  readonly engaged?: { readonly from: number; readonly to: number; readonly partner: string | null };
+  /**
+   * Display only (docs/specs/m2-8bit-players.md, the pose measures, lead 2026-12-13): his sway-free
+   * path, the same drawing with the idle sway's weight at zero (every other offset, the ring, the
+   * speed limits and the settle applied the same), which the figure's speed, heading and stride read.
+   * Present only where it differs from `keys`. Moves no key.
+   */
+  readonly poseKeys?: readonly Key[];
 }
 
 /**
@@ -201,6 +214,26 @@ export interface Timeline {
    * that side was the id hash's (a tie at the cut). Absent on every other play.
    */
   readonly kickReturn?: { readonly returner: string; readonly blockers: readonly string[]; readonly coverage: readonly string[]; readonly blocks: readonly { readonly blocker: string; readonly coverage: string; readonly from: number }[]; readonly cutSide: -1 | 1 | null; readonly hashSide: -1 | 1 };
+  /**
+   * Display only (docs/specs/m2-8bit-players.md, Timeline additions), for the passer's throw pose: the
+   * mark with the passer role, the ball path's start (the release) and its last point. Present only on
+   * a pass with a drawn passer mark and a ball path. Moves no key.
+   */
+  readonly throw?: { readonly player: string; readonly t: number; readonly to: Pt };
+  /**
+   * Display only (same spec), for the down pose: the holder at the whistle, when the engine named a
+   * tackler or sacker, the play ended neither out of bounds nor in a touchdown, and the ball stays on
+   * him from the whistle to the end. `t` is liveEnd; `head` 1 is head to the right, away from the man
+   * who brought him down. Moves no key.
+   */
+  readonly down?: { readonly player: string; readonly t: number; readonly head: -1 | 1 };
+  /**
+   * Display only (same spec, the held ball, lead 2026-12-14): who holds the ball when, from the
+   * engine's ball segments (a carry, a passer up to his release, a receiver from his catch), in
+   * timeline ms, each player's back-to-back holds as one, only for drawn marks. field.ts reads it to
+   * draw a held ball on the torso below the helmet. Absent when nobody holds the ball. Moves no key.
+   */
+  readonly held?: readonly { readonly player: string; readonly from: number; readonly to: number }[];
   /**
    * fx.hit (docs/specs/m2-in-game-fun.md C4): the contact the engine named, at most one a play (a strip
    * beats a sack, which beats a tackle for a loss), at the ball's spot at `t` (timeline ms), by the
@@ -937,6 +970,8 @@ function drawTimeline(input: TimelineInput, templates: Templates, ctx: DrawCtx, 
 /** The whole drawing, or with krOpt.planOnly the kickoff return's cut choices only (no marks are built), or with tackle.probe the tackler's run only. */
 function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, missSeen: readonly MissSeen[], krOpt?: KrOpt, tackle?: TackleOpt): Timeline | KrChoice[] | TackleProbe | null {
   const M = ctx.motion;
+  // The sway-free pose path (TLMark.poseKeys) is for the figures: a tackle probe reads only the tackler's drawn keys, so it draws none.
+  const wantFree = tackle?.probe !== true;
   const { event } = input;
   const { play, before, after } = event;
   const d = readDetail(play);
@@ -4664,7 +4699,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * comes back). Pushes the ball's flight, its roll or deflection, the jump to the spot, the label
    * and the breaker's converge. Nothing here changes a frame before the throw.
    */
-  function resolveMiss(m: NonNullable<Plan["miss"]>): { kind: MissKind | null; at: Pt; breaker: { id: string; hand: Pt } | null; target: { id: string; throwT: number; catchT: number; reach: Pt; track: Key[]; drawn: Key[] } | null } {
+  function resolveMiss(m: NonNullable<Plan["miss"]>): { kind: MissKind | null; at: Pt; breaker: { id: string; hand: Pt } | null; target: { id: string; throwT: number; catchT: number; reach: Pt; track: Key[]; drawn: Key[]; drawnFree: Key[] } | null } {
     const MS = M.miss;
     const tThrow = T(m.throwT);
     const tCatch = T(m.catchT);
@@ -4680,6 +4715,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     let reach: Pt = { x: 0, y: 0 };
     let track: Key[] = [];
     let drawnTarget: Key[] = [];
+    let drawnTargetFree: Key[] = [];
     let deflectFor: ((P: Pt, hand: Pt) => Pt) | null = null;
     if (m.id !== null) {
       const id = m.id;
@@ -4713,6 +4749,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       const md = missTargetDrawn(id, trackOf(id, snapAt, k, liveEnd, stalkCover).keys, tThrow, tCatch, ballPre);
       track = md.raw;
       drawnTarget = md.drawn;
+      drawnTargetFree = md.drawnFree;
       // Where he is drawn at the arrival (natural motion on: through the governor), so the gap at
       // the arrival is the drawn gap.
       const drawn = md.drawn;
@@ -4890,7 +4927,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     plan.ball.push({ kind: "jump", to: { x: MID_X, y: end?.spot ?? los }, t: plan.whistle });
     // A5: the breaker is exactly his unnamed self until the throw (he is built and governed as
     // one), then gets a hand to the ball and idles (naturalPass redraws him from the throw on).
-    return { kind, at: P, breaker: breaker !== null && hand !== null ? { id: breaker, hand } : null, target: m.id === null ? null : { id: m.id, throwT: tThrow, catchT: tCatch, reach, track, drawn: drawnTarget } };
+    return { kind, at: P, breaker: breaker !== null && hand !== null ? { id: breaker, hand } : null, target: m.id === null ? null : { id: m.id, throwT: tThrow, catchT: tCatch, reach, track, drawn: drawnTarget, drawnFree: drawnTargetFree } };
   }
 
   /**
@@ -4928,17 +4965,17 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * anchors, no hand fight, his ring to the throw, the settle from the whistle), the ball before the
    * throw as it is drawn. naturalPass draws him from these keys, so P is placed off where he is.
    */
-  function missTargetDrawn(id: string, track: readonly Key[], tThrow: number, tCatch: number, ballPre: (t: number) => Pt): { raw: Key[]; drawn: Key[] } {
+  function missTargetDrawn(id: string, track: readonly Key[], tThrow: number, tCatch: number, ballPre: (t: number) => Pt): { raw: Key[]; drawn: Key[]; drawnFree: Key[] } {
     const set = startOf.get(id) as Pt;
     const R0 = 1.5;
     const inAir = (t: number): boolean => t >= tThrow - 1e-9 && t <= tCatch + 1e-9;
     const radius = (t: number): number => (inAir(t) ? Math.min(R0, NAT.flightRingYards) : R0);
     const raw = ringFix([...track], ballPre, R0, snapWindowEnd, tThrow, "radial", -1, radius);
     const keys = join([{ t: 0, ...set }, { t: snapAt, ...set }], raw).filter((q) => q.t <= liveEnd + 1e-9);
-    if (!natural || live <= 0) return { raw, drawn: keys };
+    if (!natural || live <= 0) return { raw, drawn: keys, drawnFree: keys };
     const topS = topOf(id) / k;
     const accMs = accOf(id);
-    const drawn = decorate(keys, {
+    const { keys: drawn, free: drawnFree } = decorateBoth(keys, {
       keyMs: step,
       from: snapAt,
       live: liveEnd,
@@ -4954,8 +4991,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       settleFrom: liveEnd,
       demanded: [],
       cap: capOf(id),
-    });
-    return { raw, drawn };
+    }, wantFree);
+    return { raw, drawn, drawnFree };
   }
 
   /**
@@ -5475,6 +5512,17 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
    * holders go first so the ball rides their final keys (NM3) and everyone else keeps clear of the
    * ball as drawn. With ctx.natural false the keys are the built ones (States), same records.
    */
+  /** A mark with his sway-free path (TLMark.poseKeys) where it differs from his drawn keys. */
+  function withPose(m: TLMark, free: readonly Key[]): TLMark {
+    if (free === m.keys) return m;
+    const ks = m.keys;
+    const same = free.length === ks.length && free.every((q, j) => {
+      const r = ks[j] as Key;
+      return q.t === r.t && q.x === r.x && q.y === r.y;
+    });
+    return same ? m : { ...m, poseKeys: free };
+  }
+
   function naturalPass(raw: readonly TLMark[]): { marks: TLMark[]; ball: Key[] } {
     let ballG: Key[] = [...ball];
     if (live <= 0) return { marks: [...raw], ball: ballG };
@@ -5668,20 +5716,32 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
       // up to the throw, then runs to his hand point and idles.
       const mt = missOut?.target ?? null;
       if (mt !== null && mt.id === id) {
-        out[i] = { ...m, keys: settled(withReach(mt.drawn, mt.throwT, mt.catchT, mt.reach)), nat };
+        const kt = settled(withReach(mt.drawn, mt.throwT, mt.catchT, mt.reach));
+        out[i] = withPose({ ...m, keys: kt, nat }, mt.drawnFree === mt.drawn ? kt : settled(withReach(mt.drawnFree, mt.throwT, mt.catchT, mt.reach)));
         continue;
       }
       const brk = missOut?.breaker ?? null;
       const breakerHere = brk !== null && mt !== null && brk.id === id;
       // His run after the throw is decorated like anyone's (2026-11-28), from his drawn place at the throw
       // to his hand at the ball, both kept exact; no ring (he runs to the ball) and no hand fight.
-      const asBreaker = (ks: readonly Key[], deco?: Omit<DecorateOpts, "from" | "dep" | "anchors" | "arcs" | "offset" | "ring" | "demanded">): TLMark => {
+      const asBreaker = (ks: readonly Key[], deco?: Omit<DecorateOpts, "from" | "dep" | "anchors" | "arcs" | "offset" | "ring" | "demanded">, ksFree?: readonly Key[]): TLMark => {
         const { throwT, catchT } = mt as { throwT: number; catchT: number };
-        const run = breakerRun(ks, id, throwT, catchT, (brk as { hand: Pt }).hand).filter((q) => q.t <= liveEnd + 1e-9);
-        const drawn = deco === undefined ? run : decorate(run, { ...deco, from: throwT, dep: throwT, anchors: [throwT, ...(catchT < liveEnd - 1e-9 ? [catchT] : [])], arcs: arcsOf(run), offset: null, ring: null, demanded: [] });
+        const runOf = (kk: readonly Key[]): Key[] => breakerRun(kk, id, throwT, catchT, (brk as { hand: Pt }).hand).filter((q) => q.t <= liveEnd + 1e-9);
+        const run = runOf(ks);
+        const dOpts = (r: readonly Key[]): DecorateOpts => ({ ...(deco as NonNullable<typeof deco>), from: throwT, dep: throwT, anchors: [throwT, ...(catchT < liveEnd - 1e-9 ? [catchT] : [])], arcs: arcsOf(r), offset: null, ring: null, demanded: [] });
+        const both = deco === undefined ? { keys: run, free: run } : decorateBoth(run, dOpts(run), wantFree);
+        const drawn = both.keys;
         const lo = fitFrom.get(id);
         const s0 = lo === undefined ? S0 : latestFit(drawn, (k0, x) => settleWarp(k0, x, end, step), lo);
-        return { ...m, fact: true, keys: settleWarp(drawn, s0, end, step), nat: { ...nat, settleFrom: s0 } };
+        const kd = settleWarp(drawn, s0, end, step);
+        // The sway-free path (the pose measures): his run from his sway-free keys, decorated with the sway's weight at zero, the same settle.
+        let free = kd;
+        if (deco !== undefined && (ksFree !== undefined && ksFree !== ks ? true : both.free !== drawn)) {
+          // From the same raw run, the free path decorate already drew (no second decorate).
+          const fr = ksFree === undefined || ksFree === ks ? both.free : decorateBoth(runOf(ksFree), dOpts(runOf(ksFree)), wantFree).free;
+          free = settleWarp(fr, s0, end, step);
+        }
+        return withPose({ ...m, fact: true, keys: kd, nat: { ...nat, settleFrom: s0 } }, free);
       };
       // The QB after his throw starts his settle at the latest time that fits N2 (WS-C1, WS-C5), on the keys
       // as they are drawn: raw keys with natural off too (round 6), so the two drawings agree.
@@ -5731,7 +5791,10 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // Round 9: the recoverer's wobble starts again from nothing at the pick-up, as at a departure.
         ...(id === parts.fumbleRecoverer && pickUp !== undefined ? { wobbleFrom: pickUp } : {}),
       };
-      let g = decorate(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts);
+      const both = decorateBoth(m.keys.filter((q) => q.t <= liveEnd + 1e-9), opts, wantFree);
+      let g = both.keys;
+      // His sway-free path (the pose measures, lead 2026-12-13): every step below applied to it the same.
+      let gF = both.free;
       if (self !== undefined) {
         // PR6: until OWN_PATH_MS before his departure a rated tackler is drawn from his unnamed self's own
         // keys, so nothing of his run (a wobble that reads a few ms ahead, a ring that ends at his
@@ -5739,34 +5802,56 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
         // that self by a ring he is about to run through (Joseph, 2026-11-24).
         const from = Math.max(eventT, dep - OWN_PATH_MS);
         const idle = opts.idle === null ? null : { ...opts.idle, holds: selfSway };
-        const gs = decorate(self.keys, { ...opts, dep: playDep, anchors: [], arcs: arcsOf(self.keys), idle, ring: ringWith(self.ring), settleFrom: self.settleAt, demanded: [] });
+        const gsBoth = decorateBoth(self.keys, { ...opts, dep: playDep, anchors: [], arcs: arcsOf(self.keys), idle, ring: ringWith(self.ring), settleFrom: self.settleAt, demanded: [] }, wantFree);
         // What the two drawings differ by there (a ball in the air that self was easing clear of) fades out over his run.
-        const a = at(gs, from);
-        const b = at(g, from);
         const B = Math.max(step, Math.min(NAT.anchorBlendMs, liveEnd - from));
-        const own = g.filter((q) => q.t > from + 1e-9).map((q) => {
-          const f = 1 - smoothstepT((q.t - from) / B);
-          return f <= 0 ? q : { ...q, x: clampX(q.x + (a.x - b.x) * f), y: q.y + (a.y - b.y) * f };
-        });
-        g = join(gs.filter((q) => q.t < from - 1e-9), [{ t: from, ...a }], own);
+        const blendSelf = (gs: readonly Key[], gg: readonly Key[]): Key[] => {
+          const a = at(gs, from);
+          const b = at(gg, from);
+          const own = gg.filter((q) => q.t > from + 1e-9).map((q) => {
+            const f = 1 - smoothstepT((q.t - from) / B);
+            return f <= 0 ? q : { ...q, x: clampX(q.x + (a.x - b.x) * f), y: q.y + (a.y - b.y) * f };
+          });
+          return join(gs.filter((q) => q.t < from - 1e-9), [{ t: from, ...a }], own);
+        };
+        const swayFree = gF !== g || gsBoth.free !== gsBoth.keys;
+        g = blendSelf(gsBoth.keys, g);
+        gF = swayFree ? blendSelf(gsBoth.free, gF) : g;
       }
       // KR6: the kick returner's drawn keys keep his cut arcs' flags (only his: every other mark is drawn as before).
       const arcT = id === krReturner ? new Set(m.keys.filter((q) => q.arc === true).map((q) => Math.round(q.t * 1000))) : null;
       // The ball rides his keys as drawn before the cap up to the first key at or after the event, so
       // nobody's frames before the event (kept off the ball there) change with it (R-C9).
-      if (tackles && !extends_ && id === tackler) g = capPerKey(g, dep, (TOP_SHARE - 0.005) * topS);
+      const hasFree = gF !== g;
+      if (tackles && !extends_ && id === tackler) {
+        g = capPerKey(g, dep, (TOP_SHARE - 0.005) * topS);
+        gF = hasFree ? capPerKey(gF, dep, (TOP_SHARE - 0.005) * topS) : g;
+      }
       const gFree = g;
-      if (tackle?.carrierCap !== undefined && id === plan.holder && !fumbled) g = capCarry(g, tackle.carrierCap);
+      if (tackle?.carrierCap !== undefined && id === plan.holder && !fumbled) {
+        g = capCarry(g, tackle.carrierCap);
+        gF = hasFree ? capCarry(gF, tackle.carrierCap) : g;
+      }
       const gk = arcT === null || arcT.size === 0 ? g : g.map((q) => (arcT.has(Math.round(q.t * 1000)) ? { ...q, arc: true as const } : q));
       if (drawn(id)) {
         fitSettle(gk);
-        out[i] = breakerHere ? asBreaker(gk, opts) : { ...m, keys: settled(gk), nat: fitNat() };
+        if (breakerHere) out[i] = asBreaker(gk, opts, hasFree ? gF : gk);
+        else {
+          const kd = settled(gk);
+          out[i] = withPose({ ...m, keys: kd, nat: fitNat() }, hasFree ? settled(gF) : kd);
+        }
       } else out[i] = m;
       // The ball rides its holder's final keys.
       if (holdsOf.has(id)) {
         ballG = ballG.map((q) => (inHold(id, q.t) ? { t: q.t, ...at(q.t <= afterEvent + 1e-9 ? gFree : g, q.t) } : q));
         ringMemo.clear();
       }
+    }
+    // TLMark.engaged (docs/specs/m2-8bit-players.md): the hand fight's window and partner, display only.
+    for (let i = 0; i < out.length; i++) {
+      const m = out[i] as TLMark;
+      const e = engaged.get(m.playerId);
+      if (e !== undefined) out[i] = { ...m, engaged: { from: e.from, to: e.to, partner: e.partner } };
     }
     return { marks: out, ball: ballG };
   }
@@ -5863,8 +5948,24 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   // C1: the standout's words read only these fields (the loop's standout has a name and a rating label; the detail hook has neither).
   const starWords = (star ?? {}) as { readonly name?: unknown; readonly ratingLabel?: unknown };
   const who: Timeline["standout"] | null = star === undefined ? null : { player: star.player, number: star.number, value: star.value, ...(typeof starWords.name === "string" && starWords.name !== "" ? { name: starWords.name } : {}), ...(typeof starWords.ratingLabel === "string" && starWords.ratingLabel !== "" ? { ratingLabel: starWords.ratingLabel } : {}) };
-
-  const out: Timeline = {
+  // Timeline.throw (docs/specs/m2-8bit-players.md): the passer's release and where the ball goes.
+  const passerMark = kind === "pass" ? marks.find((m) => m.roles.includes("passer")) : undefined;
+  const flight = paths.find((p) => p.kind === "ball");
+  const throwTo = flight?.points[flight.points.length - 1];
+  const thrown = passerMark === undefined || flight === undefined || throwTo === undefined ? undefined : { player: passerMark.playerId, t: flight.start, to: throwTo };
+  // Timeline.held (the held ball, lead 2026-12-14): the same holds the ball rides, for drawn marks only.
+  const drawnIds = new Set(marks.map((m) => m.playerId));
+  // The ball's last engine segment: when it is a hold by the holder at the whistle, the ball never
+  // leaves him after it (a sack: his hold ends at the sack time, the whistle comes later), so his hold
+  // runs to the whistle. A strip-sack's ball pops after it, so it is not the last segment. Display only.
+  let tail: BallSeg | undefined;
+  for (const sg of plan.ball) if (tail === undefined || (sg.kind === "jump" ? sg.t : sg.t1) >= (tail.kind === "jump" ? tail.t : tail.t1)) tail = sg;
+  const tailHold = tail?.kind === "hold" && tail.id === plan.holder ? Math.min(liveEnd, Math.max(T(tail.t0) + 1, T(tail.t1))) : undefined;
+  const held = [...holdsOf]
+    .filter(([id]) => drawnIds.has(id))
+    .flatMap(([player, l]) => l.map(([from, to]) => ({ player, from, to: tailHold !== undefined && player === plan.holder && Math.abs(to - tailHold) < 1e-6 ? Math.max(to, liveEnd) : to })))
+    .sort((a, b) => a.from - b.from || a.to - b.to);
+  const base: Timeline = {
     los,
     firstDown: before.phase === "scrimmage" && !before.goalToGo ? Math.min(100, before.spot + before.distance) : null,
     lineUpMs,
@@ -5895,7 +5996,11 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
     ...(hits.length === 0 ? {} : { hits }),
     ...(who !== null && startOf.has(who.player) ? { standout: who } : {}),
     ...(missOut === null ? {} : { miss: { kind: missOut.kind, breaker: missOut.breaker?.id ?? null, at: missOut.at, catchT: missOut.target?.catchT ?? T((plan.miss as NonNullable<Plan["miss"]>).catchT), throwT: missOut.target?.throwT ?? T((plan.miss as NonNullable<Plan["miss"]>).throwT) } }),
+    ...(thrown === undefined ? {} : { throw: thrown }),
+    ...(held.length === 0 ? {} : { held }),
   };
+  const downed = downOf(base, ("outOfBounds" in play && play.outOfBounds === true) || scoredTd, templates.field.markYards / 2, M);
+  const out: Timeline = downed === undefined ? base : { ...base, down: downed };
   const tk = extends_ && tackler !== null ? marks.find((m) => m.playerId === tackler) : undefined;
   if (tk !== undefined) {
     PROBED.set(out, probeOf(tk));
@@ -5904,6 +6009,37 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   if (catchMoved) MOVED.add(out);
   if (catchAt !== undefined) CHOSE.set(out, catchAt);
   return out;
+}
+
+/**
+ * Timeline.down (docs/specs/m2-8bit-players.md, Timeline additions): the holder lies down from the
+ * whistle when he is drawn, the engine named a tackler or sacker (a mark with that role), the play
+ * ended neither out of bounds nor in a touchdown (`ended`), and the ball's drawn position stays
+ * within `footYards` of him from the whistle to the end (P8B17: the down grid is only drawn with the
+ * ball on it). His head falls away from the tackler (or, with none, the sacker); within 0.25 yards
+ * across, toward his facing at the whistle, and facing up or down, toward the field's center.
+ */
+export function downOf(tl: Timeline, ended: boolean, footYards: number, M: Pick<Motion, "players">): Timeline["down"] {
+  if (ended || tl.holder === null) return undefined;
+  const holder = tl.marks.find((m) => m.playerId === tl.holder);
+  const by = tl.marks.find((m) => m.playerId !== tl.holder && m.roles.includes("tackler")) ?? tl.marks.find((m) => m.playerId !== tl.holder && m.roles.includes("sacker"));
+  if (holder === undefined || by === undefined) return undefined;
+  const t0 = tl.liveEnd;
+  for (let t = t0; ; t = Math.min(tl.total, t + 25)) {
+    const b = at(tl.ball, t);
+    const h = at(holder.keys, t);
+    if (Math.hypot(b.x - h.x, b.y - h.y) > footYards + 1e-9) return undefined;
+    if (t >= tl.total) break;
+  }
+  const hx = at(holder.keys, t0).x;
+  const dx = hx - at(by.keys, t0).x;
+  let head: -1 | 1;
+  if (Math.abs(dx) >= 0.25) head = dx > 0 ? 1 : -1;
+  else {
+    const f = facingAt(tl, M.players, holder.playerId, t0);
+    head = f === "E" ? 1 : f === "W" ? -1 : hx <= MID_X ? 1 : -1;
+  }
+  return { player: holder.playerId, t: t0, head };
 }
 
 /**

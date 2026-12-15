@@ -134,8 +134,21 @@ const inAny = (t: number, iv: readonly (readonly [number, number])[]): boolean =
  * key at t uses his raw keys up to t, and a thrown ball's path only from the first key after the throw.
  */
 export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
+  return decorateBoth(raw, o, false).keys;
+}
+
+/**
+ * decorate's keys and, with `wantFree`, his sway-free path (docs/specs/m2-8bit-players.md, the pose
+ * measures, lead 2026-12-13): the same drawing with the idle sway's weight held at zero, every other
+ * offset, the ring and the speed limit applied the same, in the same pass. The drawn keys are exactly
+ * decorate's. `free` is `keys` itself when the sway never moved him.
+ */
+export function decorateBoth(raw: readonly Key[], o: DecorateOpts, wantFree = true): { readonly keys: Key[]; readonly free: Key[] } {
   const step = o.keyMs;
-  if (raw.length === 0 || o.live <= o.from) return [...raw];
+  if (raw.length === 0 || o.live <= o.from) {
+    const same = [...raw];
+    return { keys: same, free: same };
+  }
   const set = new Set<number>();
   for (let t = Math.ceil(o.from / step - 1e-9) * step; t < o.live - 1e-6; t += step) set.add(t);
   // No key at the departure or the throw: their times depend on the result, and a key there would
@@ -295,9 +308,11 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
    * a demanded move, its own step added to his limit (round 6, code review 2026-11-30): it is never
    * held back to be made up in one key, and no other step clear loses its limit.
    */
-  const drawKnots = (free: ReadonlySet<number>): { out: Key[]; escaped: Set<number> } => {
+  // `sway` false: the sway-free path (the idle sway's weight held at zero); `swayed` says whether the sway ever moved him.
+  const drawKnots = (free: ReadonlySet<number>, sway = true): { out: Key[]; escaped: Set<number>; swayed: boolean } => {
   const out: Key[] = raw.filter((q) => q.t < (ts[0] as number) - 1e-9);
   const escaped = new Set<number>();
+  let swayed = false;
   let idleW = 0;
   let sideMem = 0;
   ts.forEach((t, i) => {
@@ -318,7 +333,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     }
     // NM7: the idle sway once his own motion has died away (never with the ball): an ellipse, so he
     // is never still; near the ball along the ring and outward only.
-    if (o.idle !== null) {
+    if (o.idle !== null && sway) {
       const I = o.idle;
       // His speed over the key that ends here (R-C5: the key after he comes to rest already sways),
       // or one key back when a cut falls inside that key.
@@ -330,6 +345,7 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
       // into an anchor (a catch) doesn't pop back in after it (2026-11-28).
       idleW = Math.min(want > idleW ? Math.min(want, idleW + dt / I.rampMs) : Math.max(want, idleW - dt / I.rampMs), keepAt[i] as number);
       if (idleW > 0) {
+        swayed = true;
         const ph = (2 * Math.PI * t) / I.period + I.phase;
         // Mirrored with his side of the field, so a mirrored formation sways as a mirror image (R-C2).
         const sideX = sideFrom;
@@ -462,10 +478,11 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     }
     out.push({ t, x, y });
   });
-  return { out, escaped };
+  return { out, escaped, swayed };
   };
-  const first = drawKnots(new Set());
-  const out = first.escaped.size === 0 ? first.out : drawKnots(first.escaped).out;
+  const finish = (sway: boolean): { out: Key[]; swayed: boolean } => {
+  const first = drawKnots(new Set(), sway);
+  const out = first.escaped.size === 0 ? first.out : drawKnots(first.escaped, sway).out;
   // His raw keys between knots (a key at an incompletion's throw, a leg's start) stay keys: there he
   // is his raw key plus the offsets interpolated between the knots, so a frame before a throw never
   // depends on the knot after it (R-C9, R-C20).
@@ -484,5 +501,9 @@ export function decorate(raw: readonly Key[], o: DecorateOpts): Key[] {
     const ob = offAt(j + 1);
     extra.push({ t: q.t, x: clampX(q.x + oa.x + (ob.x - oa.x) * f), y: q.y + oa.y + (ob.y - oa.y) * f });
   }
-  return extra.length === 0 ? out : [...out, ...extra].sort((p, q) => p.t - q.t);
+  return { out: extra.length === 0 ? out : [...out, ...extra].sort((p, q) => p.t - q.t), swayed: first.swayed };
+  };
+  const drawn = finish(true);
+  // The sway-free path only where the sway moved him at all (else it is the drawing itself).
+  return { keys: drawn.out, free: wantFree && drawn.swayed ? finish(false).out : drawn.out };
 }
