@@ -97,9 +97,14 @@ export class Animator {
     return this.finish !== null;
   }
 
+  /** The canvas's device pixels per CSS px: the pixel ratio times the page scale k. */
+  private pixelRatio(): number {
+    return (window.devicePixelRatio || 1) * this.pageScale();
+  }
+
   private ctx(): CanvasRenderingContext2D | null {
     const l = this.layout();
-    const dpr = (window.devicePixelRatio || 1) * this.pageScale();
+    const dpr = this.pixelRatio();
     const w = Math.max(1, Math.round(l.field.width * dpr));
     const h = Math.max(1, Math.round(l.field.height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -221,7 +226,7 @@ export class Animator {
     this.drawnPlate = null;
     if (this.current !== null) {
       drawField(g, v, this.current.scene, this.frameOpts().textScale);
-      const { paths: want, ...o } = withScene(this.frameOpts(), this.current.scene);
+      const { paths: want, ...o } = { ...withScene(this.frameOpts(), this.current.scene), pixelRatio: this.pixelRatio() };
       const m = this.moment;
       // Paths only on the record's scrub or replay frames (phone replay mode, Paths on); never while a
       // play runs, through its whistle hold, on Skip or reduced motion (docs/specs/m2-hide-paths-replay-toggle.md, AC 8).

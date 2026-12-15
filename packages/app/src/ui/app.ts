@@ -16,6 +16,7 @@ import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
+import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
@@ -3974,6 +3975,8 @@ export class App {
       textScale: this.phone() ? Math.min(this.settings.textSize / 100, PHONE.labelTextCap) : this.settings.textSize / 100,
       // Phone replay mode with Paths on (the animator draws them on the record's frames only); the desktop board sets its own (drawBoard).
       ...(this.replay != null && this.replayPaths ? { paths: true } : {}),
+      // The pixel players' poses (docs/specs/m2-8bit-players.md, Data).
+      ...(this.motion === null ? {} : { players: this.motion.players }),
       reducedMotion: this.reducedMotion(),
     };
   }
@@ -4030,6 +4033,8 @@ export class App {
       this.stack = [{ id: "game" }];
       // Game mode from the first step: the cut (main menu spec decision 10).
       this.applyMode();
+      // The pixel players' atlases are baked again for this game's two teams (docs/specs/m2-8bit-players.md D11).
+      FIGURES.clear();
       if (!m.resumed)
         bumpLog((l) => {
           l.gamesStarted++;
@@ -9318,7 +9323,7 @@ export class App {
     // paused or replaying); never on a preview, a lineup or rest-away (docs/specs/m2-hide-paths-replay-toggle.md, AC 9).
     const paths = this.replayPaths && this.scrubOn === true && rec !== null && f.tl === rec.tl;
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
-    const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, paths, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
+    const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, pixelRatio: dpr, paths, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
     this.boardPlate = drawn?.plate ?? null;
   }
 

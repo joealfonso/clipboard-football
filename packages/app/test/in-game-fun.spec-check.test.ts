@@ -227,7 +227,7 @@ interface Box {
 }
 interface Op {
   readonly i: number;
-  readonly op: "fill" | "stroke" | "fillText" | "clip" | "fillRect";
+  readonly op: "fill" | "stroke" | "fillText" | "clip" | "fillRect" | "drawImage";
   readonly fillStyle: string;
   readonly strokeStyle: string;
   readonly lineWidth: number;
@@ -309,6 +309,7 @@ function recorder(measure: Measure = half): Rec {
     },
     fillText: (s: string, x: number, y: number) => log("fillText", x, y, String(s)),
     fill: () => log("fill"),
+    drawImage: (_img: unknown, x: number, y: number) => log("drawImage", x, y), // a figure blit (8-bit players)
     clip: () => log("clip"),
     fillRect: (x: number, y: number, w: number, h: number) => {
       box = null;
@@ -912,9 +913,10 @@ describe("FUN14 and FUN15: the ring's geometry and paint order", () => {
     const r = frame(sack, hit.t + 130, o);
     const added = ringOps(sack, hit.t + 130, o).filter((x) => x.op === "stroke")[0] as Op;
     const ring = r.ops.find((x) => x.op === "stroke" && x.path?.kind === "arc" && x.alpha !== 1 && Math.abs(x.lineWidth - added.lineWidth) < 1e-9 && x.path.r === added.path?.r) as Op;
-    const markFills = r.ops.filter((x) => x.op === "fill" && (x.fillStyle.toLowerCase() === INK.O.fill.toLowerCase() || x.fillStyle.toLowerCase() === INK.X.fill.toLowerCase()));
-    expect(markFills.length).toBeGreaterThan(10);
-    expect(Math.max(...markFills.map((x) => x.i))).toBeLessThan(ring.i);
+    // The players are pixel figures now: each is one drawImage blit of the baked atlas.
+    const blits = r.ops.filter((x) => x.op === "drawImage");
+    expect(blits.length).toBeGreaterThanOrEqual(sack.marks.length);
+    expect(Math.max(...blits.map((x) => x.i))).toBeLessThan(ring.i);
     const ball = r.ops.find((x) => x.op === "fill" && x.fillStyle.toLowerCase() === COLOR.ball.toLowerCase()) as Op;
     expect(ring.i).toBeLessThan(ball.i);
     const labels = r.ops.filter((x) => x.op === "fillText");

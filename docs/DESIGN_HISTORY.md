@@ -2,9 +2,143 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the in-game fun pass, 2026-12-13).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-14, Joseph: jersey-color pants
+
+Source: Joseph, 2026-12-14, verbatim: "Jersey-color pants". He saw the built stills: compare_bold_final_dpr3_pants.png and the red against black and purple against black comparisons. The build already drew it: `PANTS_FOLLOW_MARK = true` and `pantsOf` in packages/app/src/ui/tokens.ts, where `TeamInk.pants` is the fill when the marks are the fill, and the trim otherwise. Art-director accepted it as built in docs/specs/m2-8bit-players-art/p8b29-review.md, pending his look.
+
+### The rulings and why
+
+- **Red, cobalt and purple wear pants in the jersey color.** Those are the three teams whose marks are the jersey color. The light helmet with its jersey-color stripe and facemask bar stays.
+- **It keeps those figures reading as their team's color.** In the P8B29 review, red's jersey-color pants kept the red figures red.
+- **It cuts the light area.** The bold pass named it as the fallback that cuts the light area by about 40% (docs/specs/m2-8bit-players-art/bold-pass.md), so the ball stays the first small thing the eye finds. The helmet is now those figures' one light part.
+- **Still four colors, never a fifth.** The pants are the fill or the trim. Every other team keeps pants in its trim, and the clash kit's pants are its fill, as its trim is.
+- **No contrast figure moves.** The pants are a color the figure already had, so team against team still checks fill and trim. P8B22's code test passes with the jersey pants; by the lead's run the lowest pair is 2.208, red against black under protanopia.
+- **Cost.** On those three the pants no longer split the legs from the body by color. The leg seam and the outline carry the stride and the set there.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors, Trim: "Trim (`TEAM_TRIM`, Joseph 2026-12-13): on the field, a player's helmet and pants are in his team's trim, and his jersey, sleeves and hands are in its fill." and "Job: the helmet says whose man is on top in a pile, and the pants make the stride and the set read."
+- Team colors, Trim, rule 2: "2. Dark tier, except black: a light helmet and pants, with the marks in the jersey color at 2.5:1 or more on the helmet (above the clash kit's accepted 2.18). Black keeps white marks on its black helmet (rule 4) (Joseph 2026-12-13)."
+- Marks, Grid: "Four colors only (Joseph 2026-12-13): clear, the team fill (the jersey, sleeves and hands), the team trim (the helmet and the pants; Team colors, Trim), and the team's field ring"
+
+Added: the Pants row in the trim table and the sentence under it, and a sentence at the end of the Status line.
+
+## 2026-12-13, Joseph: "Push it further"
+
+Source: Joseph, 2026-12-13, verbatim: "Push it further". The lead's read, which Joseph saw: orange's kit shows, cobalt looks almost the same as before (navy on blue barely shows at 14 px), and the builds are subtle on the field. Art-director wrote a bolder pass with the kit and the builds as separate options, docs/specs/m2-8bit-players-art/bold-pass.md, and the artist drew stills from it. Joseph saw compare_bold_dpr3.png, the red against black and purple against black comparisons and the bold sample sheet, and picked both, the bold kit and the bold builds, final (Joseph 2026-12-13).
+
+### The rulings and why
+
+- **Light kits for red, cobalt and purple.** Between rule 2's white facemask floor and black's 2.0 floor, a dark helmet on a dark jersey can split from it by about 1.45 at most, and that did not show at 14 px. So those three wear light helmets and pants (mesa platinum, bay ice, sentinel heather), and their facemask bar and back stripe take the jersey color, at 2.5:1 or more on the helmet in all four visions. For the dark tier, rule 7 is now rule 2's 2.5.
+- **A mark letter, not a fifth color.** `m` is the facemask bar and the back stripe, drawn in the ring color or, on a light helmet, the jersey color. Figures still use four colors, and the N stripe and S bar keep their shapes, so the facing cues hold.
+- **Black stays all black.** Every part of black must be 2.0:1 from every part of red, cobalt and purple, and against their light trims and cobalt's jersey both limits can't hold at once.
+- **Lilac and azure take warm neutrals** (loon linen, kingfisher sand), opposite their cool jerseys, so the helmet reads by hue where gray read only by losing color. Orange and silver keep their trims.
+- **Big 16 wide, slim 10 wide, mid 14.** The 14/14/12 builds were too close to read on the field. Big's grid widens to 16 at the same `k`, so it can reach up to about 2.2 CSS px past its footprint sideways; slim narrows to the helmet's width plus one pixel a side. Every build stays 14 tall, so labels are unaffected, and the helmet stays pixel-identical and centered on the spot.
+- **Read test 1 tightens.** On the phone all 9 figures are sorted right; at ratio 1, big, mid and slim are told apart every time.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors, Trim, rule 2: "2. Dark tier: the white facemask on the helmet at 4.5:1 or better."
+- Team colors, Trim, rule 7: "7. Helmet against jersey in typical vision, black excepted: 1.4:1 or more for a trim in its slot's hue family, 1.2:1 or more for a near-neutral trim (HSL saturation 0.25 or less), whose loss of the jersey's color carries the rest. A same-hue helmet has only value to split it, and at 1.25 it vanished on cobalt at gameplay distance (Joseph 2026-12-13)."
+- The trim table rows: "| Trim | #CBBFAC | #575359 | #34518E | #8E9CAE | #1D1E22 (fill) | #554872 | #C2C2C6 | #A9C4DE |" and "| Name | lantern glass | mesa basalt | bay navy | marsh steel | iron | sentinel plum | loon gray | kingfisher ice |"
+- Contrast checks, Field, team against team: "Lowest: the trims against black, 2.03 (purple, typical), 2.05 (cobalt, deuteranopia), 2.20 (red); among the fills, red's against black under protanopia, about 2.2 (Joseph 2026-12-13)."
+- Contrast checks, Trims: "Dark tier, white facemask on the helmet: 6.66 (cobalt, protanopia) or better.", "Every trim against `color.line`: 1.61 (azure, protanopia) or more." and "Helmet against jersey in typical vision, black excepted: near-neutral trims 1.23 (orange) or more; trims in their slot's family 1.42 (cobalt) or more (Joseph 2026-12-13). Under protanopia red's helmet and jersey meet at about 1.0, and the chin seam splits them."
+- Marks, Grid: "Inside a figure, ring pixels have five jobs only: the chin seam, the arm splits, the leg seam, the facemask and the back-view helmet stripe."
+- Marks, Build: "Big is full width, with no neck and 3 px legs; slim is 12 wide, with a pinched waist and a longer stride; mid is the base figure. The helmet is pixel-identical in every build,"
+- Marks, Facing: "Up (back view: a plain shell with a 2 px ring stripe down from the crown), down (front view: a 4 px ring facemask bar across the helmet)"
+
+Added: the marks sentence in Team colors, Trim, the Marks row in the trim table, and big's sideways overflow in Marks, Size.
+
+## 2026-12-13, Joseph: Home Kit plus Builds
+
+Source: Joseph, 2026-12-13, verbatim: "make it an 8 bit style but add something unique, either in style, model, uniform, something that makes this less bland". Art-director proposed three directions: Home Kit (helmet and pants in a trim), Big Helmet (a new proportion) and Builds (body type by position). The artist drew stills. Joseph saw compare_dpr3.png and chose Home Kit and Builds together, both in this build. A stale answer button briefly read as "A now, C later"; he confirmed both the same day (Joseph 2026-12-13).
+
+### The rulings and why
+
+- **A trim per slot, not per team in data.** It sits in tokens.ts like the end zone color, so it is no schema change. The pixel players spec had called a trim a schema change; that was wrong, and is corrected there.
+- **Seven trim rules.** Four came from the directions brief (family, dark-tier facemask at 4.5, light-tier carry at 3, black's trim is its fill). Three came from the stills:
+  - a ceiling of 1.6 below the paint, because the cream orange helmet rivalled the ball;
+  - the clash kit, so lilac and azure can wear light helmets without losing their white facemask against silver;
+  - a 1.2 floor on helmet against jersey, because silver's and lilac's first trims barely showed.
+
+  Cobalt went from slate to a saturated bay blue, because slate read as dull gray and sat near orange in grayscale.
+- **Rule 7 raised for same-hue trims, at the grid review (art-director, 2026-12-13).** On the drawn grids cobalt's bay blue helmet vanished into its jersey at 1.25, while orange's near-neutral helmet read at 1.23. A trim in its own family now needs 1.4, a near-neutral one 1.2. Cobalt went to bay navy #34518E and purple to sentinel plum #554872, both boxed between black's 2.0 floor and the new split.
+- **Team against team extended.** Where both teams ring white (black against red, cobalt or purple), every part must be 2:1 from every part. Black keeps its fill as trim, because any dark trim would sit between it and red under protanopia.
+- **Builds by position only, helmet identical.** The helmet carries every facing cue that passed at 14 px, so it never changes. The game has no size data, so position is the only honest source.
+- **One shared down grid.** Under the ball, only the two ends show.
+- **The elite pip moves to the back edge (art-director, 2026-12-13).** Centered on the right edge, its top spike covered the E facemask jut in every build, against the pip's own rule. Lowering it covered the stride, and moving it out left it floating, so facing E (and lying head right) it sits on the left edge, over the back.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors: "Each team slot has a fill, an outline and an end zone color. Slots are by league index mod 8, in `packages/app/src/ui/tokens.ts` (`SWATCHES`, `TEAM_OUTLINE`, `TEAM_END_ZONE`). No schema change. This revision changes no team color."
+- Contrast checks, Field: "in every matchup the two teams' figures either ring in opposite tones (`color.line` against `color.outlineDark`) or have fills 2.0:1 or more apart, in typical vision and the three simulations. Lowest: red against black under protanopia, about 2.2."
+- Colorblind simulation, Result: "differ in ring tone or by 2:1 in fill".
+- Marks, Grid: "Three colors only: clear, the team fill, the team's field ring (white for dark tier, `color.outlineDark` for light tier, and the field ring exception in Team colors)."
+- Banned looks: "more than three colors".
+- Asset intake 3: "(stand, run and engaged, facing up, right and down)".
+- At the grid review (2026-12-13), Team colors, Trim, rule 7: "7. Helmet against jersey 1.2:1 or more in typical vision, black excepted."
+- At the grid review, the trim table rows: "| Trim | #CBBFAC | #575359 | #2D54B8 | #8E9CAE | #1D1E22 (fill) | #5E44A6 | #C2C2C6 | #A9C4DE |" and "| Name | lantern glass | mesa basalt | bay blue | marsh steel | iron | sentinel violet | loon gray | kingfisher ice |"
+- At the grid review, Contrast checks, Field, team against team: "Lowest: red's fill against black under protanopia, about 2.2; the trims against black, 2.20 (red), 2.24 (purple), 2.27 (cobalt) (Joseph 2026-12-13)."
+- At the grid review, Contrast checks, Trims: "Dark tier, white facemask on the helmet: 5.65 (cobalt, protanopia) or better." and "Helmet against jersey in typical vision: 1.23 (orange) or more, black excepted."
+- At the grid review, Marks, Elite pip: "Center on the figure's right edge on the footprint's center line, `(x + figurePx / 2, y)`, `figurePx` the figure's drawn size in CSS px (on phones, `markPx`). At 14 px it covers the right arm and pad, never the facemask."
+
+Added: the clash kit, the Trim paragraph, rules and table, the trim contrast line, the Build bullet in Marks, `team.<id>.trim` in Art slots, and a Still open item.
+
+## 2026-12-13, Joseph: "improve the players. use 8 bit graphics"
+
+Source: Joseph, 2026-12-13, verbatim: "improve the players. use 8 bit graphics". On 2026-12-11 he had tried the player sprites prototype (docs/research/prototypes/2026-12-11-player-sprites.html) and kept two directions: the heading notch on the disc and X, and 8-bit players alone with no disc or X under them. He settled the figures at 1x (one mark, 1.5x and 2x rejected) in a slight 3/4 view, had their quality improved (research note sections 8 and 9), and found that up, down and side facings read at phone size and the four diagonals didn't. The lead took the new message as making the 8-bit players the in-game base look, not a settings skin, with the rest of the UI staying modern, sleek and flat.
+
+## 2026-12-13, art-director: the pixel players
+
+Source: the message above, the research note, and the lead's brief. Build: docs/specs/m2-8bit-players.md. Joseph has not seen these rules.
+
+### The rulings and why
+
+- **The ban is lifted for the on-field players only.** "Retro and 8-bit tells" and "Rendered players or helmets in place of X's and O's in the base game" were Joseph's 2026-11 "modern, sleek, not retro" call in rule form. His 2026-12-13 message reverses it for the players and nothing else. So the retro tells stay banned everywhere but the figures, a new Do not keeps pixel art from spreading, and the new banned look names every way a figure could drift (fractional scale, smoothing, rotation, shadow, shading, extra colors, text, diagonals, invented poses).
+- **Principle 5 rewritten.** With no disc or X, shape can't say the side on the field. Hue alone isn't allowed to (Do not). So the side is carried by where a player sets and faces at the set (backs against faces at the line), his label's side, his path's style, and his figure's tone. Off the field the disc and X keep their job, because play cards, the side glyph and the matchup meter are diagrams.
+- **The field ring exception.** Without shape, the weakest matchups were the two light-tier pairs that both ring dark: silver against lilac (1.45) and silver against azure (1.61). Giving the darker fill a white ring makes the two teams' figures opposite in edge tone. By hand, every matchup then either rings in opposite tones or keeps its fills 2.0:1 apart in every simulation (lowest red against black under protanopia, about 2.2). Text on team blocks is unaffected, so no text contrast moves. Cost: the white facemask on lilac or azure is about 2.2 to 2.4 against the fill, and reads by its shape.
+- **Four facings, not eight.** The diagonals didn't read at 14 px even after the 2026-12-11 quality pass. A facing that reads wrong is worse than a coarser one that reads right, and most movement runs up and down the field.
+- **No shadow on the figures.** A soft blur under hard pixels smears at 14 px, and a hard offset shadow would tilt the plan view. The ball keeps `shadow.mark`.
+- **Size by whole-number scale, up to 1 px past the footprint.** Fractional nearest-neighbor scaling shimmers. Allowing 1 CSS px of overflow on each side lets a 2.625-ratio Android show a 16 px figure instead of 10.7 px, nearer Joseph's "one mark".
+- **Labels never on a figure.** The old inside-the-mark label at 20 px and up would cover a figure entirely.
+- **The pip moves to the figure's edge.** On phones it is the same point. On desktop, where the figure is smaller than the footprint, it would otherwise float beside the figure.
+- **Poses only from data.** Stand, set, run (by distance), engaged (by the timeline's window), throw (by the engine's passer and the ball's release) and down (by a named tackler or sacker, not out of bounds, not a touchdown). No carrying pose, since the ball covers the torso. No celebration, since it is not an engine fact; Joseph, 2026-12-13: celebration poses come later, not in this build.
+- **Joseph's answers, 2026-12-13.** The `players` block in `data/ui/motion.json`'s schema: approved. A disc and X setting: not in this build; he revisits after a phone playtest. Celebration poses: later. Player names: they stay on the end screen and in the halftime and final top-player lists; only the Last play card and the standout plate drop them (item 28 of the amendment, docs/specs/m2-8bit-players-art/design-amendment.md).
+- **The artist's grids, reviewed the same day.** The 18 ported grids and the three throws: ACCEPT. The down grid: REVISE. Its one-pixel legs with a seam run out to the outline, and a helmet stripe that mirrors the leg seam, read as a plug at 14 px with the ball over the middle. So the down grid has two-row legs, a closed foot end and a solid shell, with no stripe. That revises the 2026-12-13 brief, which asked for the stripe. The artist revised it the same day, and I accepted the revision. With the ball on it, it reads as a man down. The down pose only ever shows with the ball, because without it the figure reads as a capsule (spec P8B17).
+
+### Replaced in DESIGN.md, word for word
+
+- The idea: "On the grass the coach's diagram plays out in team colors: discs for the offense, X's for the defense, routes, the ball. Off the grass the same diagram is drawn in chalk white on the dark: on the play cards and beside each team's call."
+- Principle 2: "The diagram (disc, X, route, ball) is the game's handwriting. On the field it is in team colors."
+- Principle 5: "5. Shape says the side, color says the team. A disc is offense and an X is defense, on every screen, for both teams. Color never says the side on its own."
+- How depth works: "| Mark shadow (`shadow.mark`) | Under every mark and the ball | Lifts players off the grass so the eye finds them before the paint |"
+- Elevation: "Canvas shadows are drawn on the mark's outline pass only, never on labels. If 22 shadowed marks cost frames at 60 fps, cache each mark (team, side, size) as an offscreen sprite; the look must not change."
+- Team colors: "On grass, each mark has one light part that carries it at 3:1 or better: the white ring for a dark-tier fill, the fill itself for a light-tier fill. In an end zone the ring carries both tiers. The dark ring of a light-tier mark is its edge against white paint, end zones and other marks." and "The marks, paths and end zones of a game use the two slots it returns (`matchupInk`)."
+- Contrast checks, Field: "- Marks on grass: white ring 8.34 or better. Light-tier fill 3.42 or better (azure on the light stripe, the lowest; 3.29 under deuteranopia). Fill vs ring 5.06 or better (carried)." and "- Marks in an end zone: white ring 4.22 or better, dark ring 3.37 or better (both carried). End zones are flat team color with nothing over them but paint, so these never move."
+- Colorblind simulation, Result: "both lines carry on their cores alone, and shape (disc or X) carries the side, so a team pair that loses its hue still reads."
+- Field: "On a change of possession the view flips, so the team with the ball is always the discs, always moving up." and "Anti-aliased everywhere; 1 px lines snap to half pixels so they stay sharp." and, in the paint order, "marks (each with its carrier ring and elite pip)".
+- Marks: "Shape is the side cue: a disc is offense, an X is defense, on every screen, for both teams. Color is the team cue. Mark size `markPx` is 1.4 yards, never under 14 px. The drawn footprint, ring included, is `markPx` across." and "- O (`mark.offense`): a filled disc. Fill: team fill. Ring: 1.5 px in the team's ring color (white for dark tier, `color.outlineDark` for light tier), stroked on a circle of radius `markPx / 2 - 0.75`, so its outer edge sits at `markPx / 2`. `shadow.mark` on the disc." and "- X (`mark.defense`): two crossed strokes corner to corner (half-diagonal `(markPx / 2 - 1) * 0.707 * 1.2`), round caps. Drawn twice: first 6 px in the ring color, then 3.5 px in the team fill. `shadow.mark` on the first pass only."
+- Marks, Ball: "No laces. Always on top of marks and labels."
+- Marks, Mark label: "Under an O, above an X, 2 px off the mark."
+- Marks, Elite pip: "Center on the mark's right edge on its center line, `(x + markPx / 2, y)`, for the disc and the X."
+- Marks, Ball-carrier ring: "2 px `color.line` ring, 6 px outside the mark, with `glow.carrier`."
+- Marks, Side glyph: "- Side glyph (`hud.sideGlyph`): a mark drawn off the field, exactly as on it (fill, ring, no shadow, no label, no pip), in a team's colors."
+- Spacing: "Marks never overlap at the snap, rings included."
+- Layout, situation line: "- Side glyph: your mark for this play, 24 px, in your team's colors: a disc when your unit is drawn as discs on the board, an X when it is drawn as X's. Then 12 px."
+- Motion, Play animation: "- During the play, marks move along straight segments with easing only at start and stop. No squash, no bounce, no camera shake." and "- Reduced motion: skip to the final frame with paths drawn; moments appear in their end state with no motion and add no hold."
+- Art slots: "- `mark.offense`, `mark.defense`, `mark.number`, `mark.label`, `mark.ballCarrier`, `mark.elitePip`, `ball`"
+- Do: "- Keep the disc for offense and the X for defense everywhere, including menus, cards and glyphs." and "- Give every mark on grass a light part at 3:1 or better: a white ring on a dark fill, the fill itself on a light one. Put every small on-field word on a tag."
+- Do not: "- Do not use color alone to carry meaning. Team color is never the side cue; gold is never the only selection cue."
+- Banned looks: "- Retro and 8-bit tells: pixel fonts, monospace headings, boxed keycap chips in front of menu rows, hard 1 px black or cream borders around selected items, solid inverted slabs as the selection, hollow hard-edged marks with butt caps." and "- Rendered players or helmets in place of X's and O's in the base game."
+- Asset intake checklist: "3. It reads at gameplay distance and speed, next to the reference disc and X, on both turf stripes and in an end zone, in grayscale and the three simulations."
+
+Not applied in this build: item 28 of the amendment (the standout plate's name), because the in-game fun pass owns the plate.
+
+Added: the status line's sentence, the field ring exception, the Team against team contrast line, the end zone note for cobalt and purple, the Player bullet in Marks, the Player poses bullet in Motion, the Do not on pixel art, and three Still open items.
 
 ## 2026-12-13, art-director: the in-game fun pass (spec amendments A1 to A10)
 
