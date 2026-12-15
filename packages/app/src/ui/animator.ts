@@ -1,5 +1,5 @@
 // Plays a timeline on the field canvas with requestAnimationFrame. Speed 1x, 2x or skip; Space
-// skips to the whistle. Reduced motion shows only the final frame with paths, and cuts the camera
+// skips to the whistle. Reduced motion shows only the final frame (no paths), and cuts the camera
 // and the possession flip. A jump to the end (reduced motion, skip) still holds the whistle frame
 // for at least the designed hold, so it is painted before a flip replaces it (Space ends the
 // hold; a player card pauses it).
@@ -226,9 +226,12 @@ export class Animator {
     this.drawnPlate = null;
     if (this.current !== null) {
       drawField(g, v, this.current.scene, this.frameOpts().textScale);
-      const o = { ...withScene(this.frameOpts(), this.current.scene), pixelRatio: this.pixelRatio() };
+      const { paths: want, ...o } = { ...withScene(this.frameOpts(), this.current.scene), pixelRatio: this.pixelRatio() };
       const m = this.moment;
-      const drawn = drawFrame(g, v, this.current.tl, this.t, { ...o, ...(this.liveSpeed === null ? {} : { live: { speed: this.liveSpeed } }), ...(m === null ? {} : { moment: { moment: m.moment, ink: m.ink, bt: m.bt, holdMs: m.holdMs, still: m.still } }) }) as FrameDrawn | undefined;
+      // Paths only on the record's scrub or replay frames (phone replay mode, Paths on); never while a
+      // play runs, through its whistle hold, on Skip or reduced motion (docs/specs/m2-hide-paths-replay-toggle.md, AC 8).
+      const paths = want === true && this.scrubRest !== null;
+      const drawn = drawFrame(g, v, this.current.tl, this.t, { ...o, ...(paths ? { paths } : {}), ...(this.liveSpeed === null ? {} : { live: { speed: this.liveSpeed } }), ...(m === null ? {} : { moment: { moment: m.moment, ink: m.ink, bt: m.bt, holdMs: m.holdMs, still: m.still } }) }) as FrameDrawn | undefined;
       // A wrapped drawFrame (a test's spy) may give nothing back: no plate then.
       this.drawnPlate = drawn?.plate ?? null;
     } else if (this.idleScene !== null) {

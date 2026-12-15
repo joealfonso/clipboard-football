@@ -129,8 +129,10 @@ export function previewFade(tl: Pick<Timeline, "snapAt">, t: number, fadeMs: num
  * (the read for unnamed players, the whistle for named ones: decision 13), cut back to the mark's
  * edge (DESIGN.md Shapes). Once a path has ended it takes its end cap: a block tick for linemen
  * who blocked, an arrowhead for other offense, a dot for defense. Every path is solid.
+ * `drawn` false leaves those drawn paths out and keeps the preview art and kick trails as they are:
+ * paths show only in a replay with Paths on (docs/specs/m2-hide-paths-replay-toggle.md).
  */
-export function pathPrimitives(tl: Timeline, t: number, edgeYards: number, fadeMs = 0): PathPrim[] {
+export function pathPrimitives(tl: Timeline, t: number, edgeYards: number, fadeMs = 0, drawn = true): PathPrim[] {
   const out: PathPrim[] = [];
   const fade = previewFade(tl, t, fadeMs);
   if (fade > 0) {
@@ -148,6 +150,7 @@ export function pathPrimitives(tl: Timeline, t: number, edgeYards: number, fadeM
       out.push(...trailPieces(m, tl, t, trail.fadeMs, edgeYards));
       continue;
     }
+    if (!drawn) continue;
     const upto = Math.min(t, m.pathEnd);
     if (upto <= tl.snapAt) continue;
     const keys = m.keys.filter((k: TKey) => k.t >= tl.snapAt && k.t < upto);
@@ -157,10 +160,10 @@ export function pathPrimitives(tl: Timeline, t: number, edgeYards: number, fadeM
     if (len < 0.25) continue;
     // Cut back to the edge of the mark only where the mark is (the path's end is the mark now).
     const atMark = upto >= t - 1e-9;
-    const drawn = atMark ? trimEnd(pts, edgeYards) : pts;
-    if (drawn === null) continue;
+    const shown = atMark ? trimEnd(pts, edgeYards) : pts;
+    if (shown === null) continue;
     const ended = t >= m.pathEnd;
-    out.push({ side: m.side, points: drawn, end: !ended ? "none" : m.side === "X" ? "dot" : m.pathStyle, faint: false, fade: 1, slot: m.slot });
+    out.push({ side: m.side, points: shown, end: !ended ? "none" : m.side === "X" ? "dot" : m.pathStyle, faint: false, fade: 1, slot: m.slot });
   }
   return out;
 }

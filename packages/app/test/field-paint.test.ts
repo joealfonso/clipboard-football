@@ -314,7 +314,8 @@ describe("paths: solid, weight and end cap, drawn on behind their marks", () => 
   it("no stroke on the field is dashed except the ball's dotted flight (2 on, 5 off)", () => {
     for (const t of [tl.snapAt - 1, tl.snapAt + 50, (tl.snapAt + tl.liveEnd) / 2, tl.total]) {
       const r = recorder();
-      drawFrame(r.g, v, tl, t, opts());
+      // Paths as a replay with Paths on draws them (docs/specs/m2-hide-paths-replay-toggle.md, AC 7).
+      drawFrame(r.g, v, tl, t, opts({ paths: true }));
       for (const o of r.ops.filter((x) => x.op === "stroke" || x.op === "strokeRect")) {
         if (o.dash.length > 0) {
           expect(o.dash).toEqual([2, 5]);
@@ -327,7 +328,8 @@ describe("paths: solid, weight and end cap, drawn on behind their marks", () => 
 
   it("offense paths 3 px over 5.5 px, defense 2 px over 4 px; defense ends on a 6 px dot after its path ends", () => {
     const r = recorder();
-    drawFrame(r.g, v, tl, tl.total, opts({ ink: { O: { fill: "#F29A2E", ring: COLOR.outlineDark }, X: { fill: "#C62F2F", ring: COLOR.line } } }));
+    // Paths as a replay with Paths on draws them (docs/specs/m2-hide-paths-replay-toggle.md, AC 7).
+    drawFrame(r.g, v, tl, tl.total, opts({ ink: { O: { fill: "#F29A2E", ring: COLOR.outlineDark }, X: { fill: "#C62F2F", ring: COLOR.line } }, paths: true }));
     const strokes = r.ops.filter((o) => o.op === "stroke");
     const widths = (c: string) => new Set(strokes.filter((o) => o.strokeStyle === c.toUpperCase()).map((o) => o.lineWidth));
     expect(widths("#F29A2E").has(PATH.offense.fill)).toBe(true);
