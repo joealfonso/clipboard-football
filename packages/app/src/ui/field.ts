@@ -1,8 +1,9 @@
 // Canvas 2D drawing of the portrait field and one frame of a timeline. Reads the timeline only;
 // decides nothing. DESIGN.md Field: the canvas is transparent outside the field column (the CSS
 // stage shows through) and the column casts no shadow; the grass is two flat mowing stripes with no
-// light or shade over them (No gradients); marks are team-colored discs and X's with a ring and
-// shadow.mark (Marks). Every small word on the grass sits on a tag pill.
+// light or shade over them (No gradients); players are team-colored pixel figures with no shadow
+// (Marks, Player; docs/specs/m2-8bit-players.md), and the disc and X (drawMark) stay for the main
+// menu's diagram. Every small word on the grass sits on a tag pill.
 
 import { FIELD_WIDTH_YARDS, type Layout } from "./layout";
 import { at, MID_X, scaleAt, type Timeline } from "./timeline";
@@ -10,8 +11,12 @@ import { numberShown, pathPrimitives, placeHuddleLabel, placeNumbers, previewFad
 import type { LabelContent } from "./screens";
 import { BANNER, BANNER_STILL, BANNER_T, bannerBox, bannerCovers, bannerPose, bigPlayCount, fitMomentWord, subFit, WORD_FIT, type Banner, type Moment } from "./moments";
 import { PLATE, placePlate, plateLayout, plateStart, type Box, type KeepClear, type PlateLayout } from "./plate";
+import { poseAt, poseTrackFor, STILL_POSES, type Pose } from "./poses";
+import type { Build } from "./playerGrids";
+import { blitFigure, BUILDS, buildOf, cellOf, gridWidth, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
+import type { PlayersCfg } from "./templates";
 import { abbrev } from "./text";
-import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, FONT_DISPLAY, FONT_UI, matchupInk, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
+import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -19,6 +24,12 @@ export type MarkLabels = "involved" | "all" | "none";
 export interface SideInk {
   readonly fill: string;
   readonly ring: string | null;
+  /** The team's trim (TEAM_TRIM: the pixel players' helmet and pants). Absent: the fill. */
+  readonly trim?: string;
+  /** TeamInk.mark: the helmet's facemask bar and back stripe (grid letter 'm'). Absent: the ring. */
+  readonly mark?: string;
+  /** TeamInk.pants (grid letter 'p'). Absent: the trim. */
+  readonly pants?: string;
 }
 
 /** Mark and path colors by side: O is the team with the ball, X the other. */
@@ -61,18 +72,19 @@ export interface SceneTeam {
 /**
  * The field's scene with `possession` attacking up, for the game and the main menu alike: the end
  * zone names (bottom the team with the ball, top the other), and with a matchup its end zone colors,
- * the home name at midfield (team.<id>.abbrev, whatever the possession) and the marks' ink, all from
- * matchupInk. No matchup: no colors, no home name, empty names.
+ * the home name at midfield (team.<id>.abbrev, whatever the possession) and the players' ink, all from
+ * fieldInk (matchupInk with the field ring exception, docs/specs/m2-8bit-players.md D5). No matchup:
+ * no colors, no home name, empty names.
  */
 export function teamScene(teams: { readonly away: SceneTeam; readonly home: SceneTeam } | null, possession: "home" | "away", base: Omit<FieldScene, "bottomName" | "topName" | "endZones" | "ink" | "homeName">): FieldScene {
   const other = possession === "home" ? "away" : "home";
   const named: FieldScene = { ...base, bottomName: teams === null ? "" : teams[possession].nickname, topName: teams === null ? "" : teams[other].nickname };
   if (teams === null) return named;
   // The matchup's two slots color the marks, paths and end zones (DESIGN.md Team colors).
-  const inks = matchupInk(teams.away.index, teams.home.index);
+  const inks = fieldInk(teams.away.index, teams.home.index);
   const own = inks[possession];
   const opp = inks[other];
-  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring }, X: { fill: opp.fill, ring: opp.ring } } };
+  return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring, trim: own.trim, mark: own.mark, pants: own.pants }, X: { fill: opp.fill, ring: opp.ring, trim: opp.trim, mark: opp.mark, pants: opp.pants } } };
 }
 
 export interface FrameOpts {
@@ -103,6 +115,16 @@ export interface FrameOpts {
   readonly reducedMotion?: boolean;
   /** The play's moment (banner or chips) after the whistle; absent: none drawn. */
   readonly moment?: MomentFrame;
+  /**
+   * The canvas's device pixels per CSS px (devicePixelRatio times the page scale k), for the
+   * figures' whole-number scale and their pixel-snapped blit (docs/specs/m2-8bit-players.md D4).
+   * Absent: 1.
+   */
+  readonly pixelRatio?: number;
+  /** motion.json `players`, for the figures' facing and pose. Absent: STILL_POSES (nobody steps or turns). */
+  readonly players?: PlayersCfg;
+  /** The figures' atlas cache. Absent: the app's (FIGURES). Tests inject one with a recording canvas factory. */
+  readonly figures?: FigureAtlases;
 }
 
 /** Field-to-canvas mapping; the canvas covers the window under the top bar, the column in it. */
@@ -867,23 +889,7 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
     const tr = carrierTrail(tl, t, TRAIL.windowMs * o.live.speed, TRAIL.maxYards, fadeMs);
     if (tr !== null) drawTrail(g, v, tr, v.markPx * TRAIL.widthMark);
   }
-  // Marks, then the ball-carrier ring (with glow.carrier) or the player-card focus ring (no glow).
-  for (const m of tl.marks) {
-    const p = at(m.keys, t);
-    const cx = X(v, p.x);
-    const cy = Y(v, p.y);
-    drawMark(g, m.side, ink[m.side], cx, cy, r);
-    const carrier = whistle && tl.rings.includes(m.playerId);
-    if (carrier || o.focused === m.playerId) {
-      if (carrier) shadow(g, SHADOW.carrier);
-      g.strokeStyle = COLOR.line;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
-      g.stroke();
-      shadow(g, NO_SHADOW);
-    }
-  }
+  drawPlayers(g, v, tl, t, o, ink);
   // fx.hit: after the marks, before the ball and every label. Its clock is the timeline's, so the same
   // t draws the same ring live, on a scrub and in a replay (C4). Never under reduced motion; Skip draws
   // no frame before the whistle, and every ring ends by liveEnd.
@@ -936,9 +942,11 @@ export function drawFrame(g: CanvasRenderingContext2D, v: View, tl: Timeline, t:
   for (const l of eventLabels(g, v, tl, t, banner, wordPx)) taggedText(g, l.text, l.x, l.y, l.w, wordH);
   // fx.firstDown, fx.stop and fx.bigPlay: chips beside the ball's final spot, from the whistle (never with a banner).
   const chips = o.moment !== undefined && banner === null && whistle && o.moment.bt >= 0 ? drawChips(g, v, tl, o.moment, o.textScale) : [];
-  // The ball, always on top; its size shows its height in flight.
+  // The ball, always on top; its size shows its height in flight. Held from the snap on, it sits on
+  // the torso below the helmet (the held ball, lead 2026-12-14): its path is unchanged, only drawn lower.
   const b = at(tl.ball, t);
-  drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t));
+  const share = ballHeldShare(tl, t, (o.players ?? STILL_POSES).throwHoldMs);
+  drawBall(g, v, b.x, b.y, scaleAt(tl.ballScale, t), undefined, share === 0 ? 0 : ballHeldDropPx(v.markPx, o.pixelRatio ?? 1) * share);
   // moment.standout: the plate beside the standout's mark, after the chips and before the banner.
   const bannerUp = o.moment !== undefined && banner !== null && whistle && o.moment.bt >= 0 ? bannerRect(g, v, tl, o.moment, banner) : null;
   const plate = whistle ? drawPlate(g, v, tl, o, chips, bannerUp) : null;
@@ -964,7 +972,6 @@ function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numbe
   g.font = `600 ${numberPx}px ${FONT_UI}`;
   const whistle = t >= tl.liveEnd;
   const phase = t < tl.setAt ? "lineup" : t < tl.snapAt ? "set" : whistle ? "whistle" : "live";
-  const inside = o.markLabels === "all" && v.markPx >= 20;
   const placedMarks: MarkPx[] = tl.marks.flatMap((m) => {
     // Only real players have a label (the huddle and generic slots have no number).
     if (o.numbers[m.playerId] === undefined) return [];
@@ -975,7 +982,7 @@ function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numbe
     return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
   const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
-  if (inside) return placedMarks.filter((m) => m.show).map((m) => ({ text: String(m.number), x: m.x, y: m.y, w: labelW(String(m.number)) }));
+  // Every label goes through placeNumbers, under offense and above defense, so none covers a figure (P8B23).
   return placeNumbers(placedMarks, v.markPx, numberPx).map((b) => ({ text: b.number, x: b.x, y: b.y, w: labelW(b.number) }));
 }
 
@@ -1007,6 +1014,142 @@ function drawHit(g: CanvasRenderingContext2D, v: View, p: P, f: number): void {
   g.arc(X(v, p.x), Y(v, p.y), radius, 0, Math.PI * 2);
   g.stroke();
   g.globalAlpha = 1;
+}
+
+/**
+ * The players (DESIGN.md Marks, Player; docs/specs/m2-8bit-players.md): each a pixel figure in his
+ * team's palette, with nothing under it and no shadow, drawn in screen-y order (top of the screen
+ * first, ties by playerId) because 3/4 figures overlap upward. Each player's carrier ring (with
+ * glow.carrier) or focus ring comes right after his own figure, so a figure below covers it. The
+ * pose and facing come from the timeline and motion.json `players` (poses.ts), never the clock.
+ */
+function drawPlayers(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: number, o: FrameOpts, ink: FieldInk): void {
+  if (tl.marks.length === 0) return;
+  const r = v.markPx / 2;
+  const whistle = t >= tl.liveEnd;
+  const bs = o.pixelRatio ?? 1;
+  const k = figureScale(v.markPx, bs);
+  const figures = o.figures ?? FIGURES;
+  // Every build of both teams is baked on the first frame of a game (before the first snap), then reused.
+  const palette = { O: resolvePalette(ink.O), X: resolvePalette(ink.X) };
+  const atlas = { O: new Map(BUILDS.map((b) => [b, figures.atlas(palette.O, k, b)])), X: new Map(BUILDS.map((b) => [b, figures.atlas(palette.X, k, b)])) };
+  const track = poseTrackFor(tl, o.players ?? STILL_POSES);
+  const placed = tl.marks.map((m) => {
+    const p = at(m.keys, t);
+    return { m, cx: X(v, p.x), cy: Y(v, p.y) };
+  });
+  placed.sort((a, b) => a.cy - b.cy || (a.m.playerId < b.m.playerId ? -1 : a.m.playerId > b.m.playerId ? 1 : 0));
+  // D8's one exception (lead 2026-12-14): from the snap on, the ball's holder, standing or down, is
+  // drawn after every other figure, his ring right after him, so a tackler on his spot never covers him.
+  const holder = ballHolderAt(tl, t);
+  const hi = holder === null ? -1 : placed.findIndex((p) => p.m.playerId === holder);
+  if (hi >= 0) placed.push(...placed.splice(hi, 1));
+  shadow(g, NO_SHADOW);
+  for (const { m, cx, cy } of placed) {
+    const a = atlas[m.side].get(buildOf(m.position)) as Atlas;
+    blitFigure(g, a, figureCell(a, poseAt(track, m.playerId, t)), cx, cy, bs);
+    const carrier = whistle && tl.rings.includes(m.playerId);
+    if (carrier || o.focused === m.playerId) {
+      if (carrier) shadow(g, SHADOW.carrier);
+      g.strokeStyle = COLOR.line;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, r + RING_GAP, 0, Math.PI * 2);
+      g.stroke();
+      shadow(g, NO_SHADOW);
+    }
+  }
+}
+
+/** The atlas cell for a pose: the down row (head right, then left), or the pose's column in its facing's row. */
+function figureCell(a: Parameters<typeof cellOf>[0], p: Pose): { readonly sx: number; readonly sy: number } {
+  if (p.cell === "down") return cellOf(a, "down", p.downHead === -1 ? 1 : 0);
+  return cellOf(a, p.facing, p.cell);
+}
+
+/**
+ * The elite pip's center (DESIGN.md Marks, Elite pip; P8B24 as changed by Joseph 2026-12-13): on the
+ * footprint's center line, at the figure's left edge when the figure drawn this frame faces E or is
+ * down head right (so it never covers the facemask jut or the helmet), else at its right edge. `pose`
+ * is the one poseAt gave that frame's blit.
+ */
+export function pipCenter(x: number, y: number, figurePxCss: number, pose: Pick<Pose, "facing" | "cell" | "downHead">): P {
+  const left = pose.cell === "down" ? pose.downHead !== -1 : pose.facing === "E";
+  return { x: left ? x - figurePxCss / 2 : x + figurePxCss / 2, y };
+}
+
+/**
+ * The held ball's drop (DESIGN.md Marks, Ball; spec D9; lead 2026-12-14): its center sits this share
+ * of the figure's drawn size below the holder's spot, so its top lands on the chin seam and the
+ * helmet, facemask, stripe and jut always show. A constant here, not in motion.json, until Joseph
+ * rules on adding keys there (a schema change).
+ */
+export const BALL_HELD_DROP = 0.23;
+/** How long the drop fades in or out when the ball arrives or leaves other than by a throw (snap receipt, catch, fumble), timeline ms (lead 2026-12-14). */
+export const BALL_HELD_FADE_MS = 100;
+
+/** The held ball's full drop in CSS px: `BALL_HELD_DROP * figurePx`, on the device pixel (3 px at 14 px and ratio 1). */
+export function ballHeldDropPx(markPx: number, bs: number): number {
+  return Math.round(BALL_HELD_DROP * figureSizePx(markPx, bs) * bs) / bs;
+}
+
+/** Where a hold in `tl.held` ends for drawing: the holder at the whistle keeps the ball to the end (lead 2026-12-14). */
+function heldEnd(tl: Pick<Timeline, "liveEnd" | "holder">, h: NonNullable<Timeline["held"]>[number]): number {
+  return h.player === tl.holder && h.to >= tl.liveEnd - 1e-6 ? Infinity : h.to;
+}
+
+/**
+ * Who holds the ball at t for drawing, from `tl.held`, the held drop's source (spec D8 as amended,
+ * lead 2026-12-14): the hold that contains t, the later one at a hand-off or catch, so the new holder
+ * takes over on that frame. The holder at the whistle keeps it to the end, standing or down. Null
+ * before the snap, with the ball in flight or loose, and on a timeline without `held`.
+ */
+export function ballHolderAt(tl: Pick<Timeline, "held" | "snapAt" | "liveEnd" | "holder">, t: number): string | null {
+  if (tl.held === undefined || t < tl.snapAt) return null;
+  const eps = 1e-6;
+  let best: NonNullable<Timeline["held"]>[number] | undefined;
+  for (const h of tl.held) if (t >= h.from - eps && t <= heldEnd(tl, h) + eps && (best === undefined || h.from >= best.from)) best = h;
+  return best?.player ?? null;
+}
+
+/**
+ * How much of the held drop the ball has at t, 0 to 1, from `tl.held` (display only; lead
+ * 2026-12-14). A hold fades in at 1 / BALL_HELD_FADE_MS per ms from the share the ball had when it
+ * arrived (0 from the snap, a catch or a loose ball; the giver's share on a hand-off, so a hand-off
+ * at full drop keeps it). After a hold the share fades from what it had reached to zero: over
+ * `throwHoldMs` after the passer's release, at once into a hand-off, else over BALL_HELD_FADE_MS. So
+ * it never jumps, however short a hold. The holder at the whistle keeps it to the end. Before the
+ * snap, and once the holder is down (`tl.down`), it is 0: the ball sits on the spot.
+ */
+export function ballHeldShare(tl: Pick<Timeline, "held" | "snapAt" | "liveEnd" | "holder" | "throw" | "down">, t: number, throwHoldMs: number): number {
+  const held = tl.held;
+  if (held === undefined || t < tl.snapAt || (tl.down !== undefined && t >= tl.down.t)) return 0;
+  const eps = 1e-6;
+  // The share left after the previous hold, as a function of time (none before the first).
+  let after: (u: number) => number = () => 0;
+  for (const h of held) {
+    if (t < h.from - eps) break;
+    const s0 = after(h.from);
+    const inside = (u: number): number => Math.min(1, s0 + Math.max(0, u - h.from) / BALL_HELD_FADE_MS);
+    const end = heldEnd(tl, h);
+    if (t <= end + eps) return inside(t);
+    const e = inside(end);
+    const handedOn = held.some((p) => p !== h && p.player !== h.player && Math.abs(p.from - end) < eps);
+    const thrown = tl.throw !== undefined && tl.throw.player === h.player && Math.abs(tl.throw.t - end) < 1;
+    const span = handedOn ? 0 : thrown ? throwHoldMs : BALL_HELD_FADE_MS;
+    after = (u) => (u <= end + eps ? e : span <= 0 ? 0 : e * Math.max(0, 1 - (u - end) / span));
+  }
+  return after(t);
+}
+
+/** The figure's drawn size in CSS px for a view and pixel ratio (D4): `14k / bs`. */
+export function figureSizePx(markPx: number, bs: number): number {
+  return figurePx(figureScale(markPx, bs), bs);
+}
+
+/** The figure's drawn width in CSS px (D4, bold pass): `16k / bs` for big, `14k / bs` for mid and slim. The elite pip reads it (P8B24). */
+export function figureWidthPx(markPx: number, bs: number, build: Build): number {
+  return figurePx(figureScale(markPx, bs), bs, gridWidth(build));
 }
 
 /**
@@ -1267,7 +1410,13 @@ function drawPlate(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameO
 function plateBox(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOpts, mark: Timeline["marks"][number], lay: PlateLayout, chips: readonly Box[], banner: BannerRect | null): Box | null {
   const T = tl.total;
   const r = v.markPx / 2;
-  const reach = (id: string): number => (tl.rings.includes(id) || o.focused === id ? r + RING_GAP + 1 : r);
+  const bs = o.pixelRatio ?? 1;
+  // Each player's box is his figure's (centered on his spot; big is wider, D4), and never less than his ring
+  // (or the disc's r) (the 8-bit players, lead 2026-12-14).
+  const half = (m: Timeline["marks"][number]): { readonly w: number; readonly h: number } => {
+    const ring = tl.rings.includes(m.playerId) || o.focused === m.playerId ? r + RING_GAP + 1 : r;
+    return { w: Math.max(ring, figureWidthPx(v.markPx, bs, buildOf(m.position)) / 2), h: Math.max(ring, figureSizePx(v.markPx, bs) / 2) };
+  };
   const soft = PLATE_CLEAR.softPx;
   const keep: KeepClear[] = [];
   const add = (box: Box, pad: number): void => {
@@ -1275,8 +1424,8 @@ function plateBox(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOp
   };
   for (const m of tl.marks) {
     const p = at(m.keys, T);
-    const k = reach(m.playerId);
-    add({ x0: X(v, p.x) - k, y0: Y(v, p.y) - k, x1: X(v, p.x) + k, y1: Y(v, p.y) + k }, soft);
+    const k = half(m);
+    add({ x0: X(v, p.x) - k.w, y0: Y(v, p.y) - k.h, x1: X(v, p.x) + k.w, y1: Y(v, p.y) + k.h }, soft);
   }
   const numberPx = Math.round(12 * o.textScale);
   const pillH = numberPx + TAG.labelExtraH;
@@ -1297,7 +1446,9 @@ function plateBox(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOp
   if (banner !== null) add({ x0: banner.x, y0: banner.y - BANNER_T.subRisePx, x1: banner.x + banner.w, y1: banner.y + banner.blockH + banner.stripH }, PLATE_CLEAR.widePx);
   const ball = at(tl.ball, T);
   const bx = X(v, ball.x);
-  const by = Y(v, ball.y);
+  // The ball as drawn at the end: a held ball sits lower, on the torso (the held ball, lead 2026-12-14).
+  const heldShare = ballHeldShare(tl, T, (o.players ?? STILL_POSES).throwHoldMs);
+  const by = Y(v, ball.y) + (heldShare === 0 ? 0 : ballHeldDropPx(v.markPx, bs) * heldShare);
   const p = at(mark.keys, T);
   const win = v.window ?? { top: 0, height: v.height };
   const placed = placePlate({
@@ -1305,8 +1456,8 @@ function plateBox(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOp
     w: lay.w,
     h: lay.blockH + lay.stripH,
     markPx: v.markPx,
-    // From his mark's center to the plate's near edge: his ring's outer edge plus the 2 px clearance.
-    gap: reach(mark.playerId) + soft,
+    // From his spot to the plate's near edge: the far side of his figure or ring, plus the 2 px clearance.
+    gap: Math.max(half(mark).w, half(mark).h) + soft,
     sidelines: { left: X(v, 0), right: X(v, FIELD_WIDTH_YARDS) },
     view: { x0: 0, y0: win.top, x1: v.width, y1: win.top + win.height },
     ball: { x0: bx - 3.25, y0: by - 4.25, x1: bx + 3.25, y1: by + 4.25 },
@@ -1367,14 +1518,17 @@ function bottomRounded(g: CanvasRenderingContext2D, x: number, y: number, w: num
   else g.rect(x, y, w, h);
 }
 
-/** The ball: color.ball, a 1.5 px outline (color.line; color.clipSheet on the clipboard's paper), shadow.mark unless `style.shadowed` is false. */
-export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1, style: { readonly outline: string; readonly shadowed: boolean } = { outline: COLOR.line, shadowed: true }): void {
+/**
+ * The ball: color.ball, a 1.5 px outline (color.line; color.clipSheet on the clipboard's paper), shadow.mark unless `style.shadowed` is false.
+ * `dyPx` draws it that many CSS px below its spot (the held ball's drop; the spot itself is unchanged).
+ */
+export function drawBall(g: CanvasRenderingContext2D, v: View, x: number, y: number, scale = 1, style: { readonly outline: string; readonly shadowed: boolean } = { outline: COLOR.line, shadowed: true }, dyPx = 0): void {
   g.fillStyle = COLOR.ball;
   g.strokeStyle = style.outline;
   g.lineWidth = 1.5;
   shadow(g, style.shadowed ? SHADOW.mark : NO_SHADOW);
   g.beginPath();
-  g.ellipse(X(v, x), Y(v, y), 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+  g.ellipse(X(v, x), Y(v, y) + dyPx, 2.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
   g.fill();
   shadow(g, NO_SHADOW);
   g.stroke();
