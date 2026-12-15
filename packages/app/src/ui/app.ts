@@ -96,11 +96,13 @@ import {
   DEFAULT_SETTINGS,
   bumpLog,
   deleteSave,
+  loadReplayPaths,
   loadSettings,
   loadTouchHintSeen,
   quickSaveWrittenAt,
   readFranchiseSave,
   readSave,
+  saveReplayPaths,
   saveSettings,
   saveTouchHintSeen,
   setSaveAside,
@@ -312,7 +314,7 @@ export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
   ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
   ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
   ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
-  ["Replay", "Play, step or jump with the buttons; drag or tap the bar"],
+  ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
   ["Game log", "Scroll it with a finger"],
   ["Matchup intro", "Tap anywhere to skip it"],
 ];
@@ -729,14 +731,30 @@ function recoverableDraftError(error: Extract<FranchiseReply, { op: "error" }>["
  * The strip's fit steps (chunk 2 build rulings, R2; ui/phone.ts STRIP_FIT_STEPS), in order until it
  * fits: the side words visually hidden (still read), the side glyph hidden, the down at 22 px.
  */
-function fitStrip(strip: HTMLElement): void {
+function fitStrip(strip: HTMLElement, over: () => boolean = () => false): void {
   // R2's three steps, then R8's two (the side padding to 8 px, the strip to 100% text).
   const steps = [...STRIP_FIT_STEPS, ...STRIP_FIT_MORE];
   strip.classList.remove(...steps);
   for (const step of steps) {
-    if (strip.scrollWidth <= strip.clientWidth) break;
+    if (strip.scrollWidth <= strip.clientWidth && !over()) break;
     strip.classList.add(step);
   }
+}
+
+/** Replay mode's strip title, and its short form when the line is too narrow. */
+const REPLAY_TITLE = { full: "Replay: last play", short: "Replay" } as const;
+
+/**
+ * Replay mode's strip line (docs/specs/m2-hide-paths-replay-toggle.md, Look, Phone strip fit): the
+ * title reads "Replay" first, then the strip's own steps run. Paths and Done never hide.
+ */
+function fitReplayStrip(strip: HTMLElement): void {
+  const title = strip.querySelector<HTMLElement>(".replay-title");
+  const over = (): boolean => title !== null && title.scrollWidth > title.clientWidth;
+  strip.classList.remove(...STRIP_FIT_STEPS, ...STRIP_FIT_MORE);
+  if (title !== null) title.textContent = REPLAY_TITLE.full;
+  if (title !== null && (over() || strip.scrollWidth > strip.clientWidth)) title.textContent = REPLAY_TITLE.short;
+  fitStrip(strip, over);
 }
 
 /**
@@ -1100,6 +1118,11 @@ export class App {
   private menuHeld: string | null = null;
   /** The call sheet's one-time help has been seen (a row was held). */
   private touchHintSeen = false;
+  /**
+   * The replay Paths toggle (docs/specs/m2-hide-paths-replay-toggle.md): each player's path draws on
+   * the replay record while the desktop bar shows or phone replay mode is open. Kept in this browser.
+   */
+  private replayPaths = false;
   /** The field's 1 px hairlines, top and bottom, on the stacked field's visible window. */
   private fieldFrame: HTMLElement | undefined;
   /** A finger down on the stacked player card, for a sideways swipe. */
@@ -1154,6 +1177,7 @@ export class App {
     // Stacked mode draws the calling board on the field itself, at the board's camera (Decision 2).
     this.animator.cameraOverride = () => this.phoneCamera();
     this.touchHintSeen = loadTouchHintSeen();
+    this.replayPaths = loadReplayPaths();
     this.client = new SimClient(
       (m) => this.onWorker(m),
       (slow) => {
@@ -3949,6 +3973,8 @@ export class App {
       routeAlpha: this.phone() ? this.phoneRouteAlpha(this.templates?.timing.routeAlpha ?? 0.4) : (this.templates?.timing.routeAlpha ?? 0.4),
       // On a phone, field labels never draw over the 125% size (Decision 4, PH4).
       textScale: this.phone() ? Math.min(this.settings.textSize / 100, PHONE.labelTextCap) : this.settings.textSize / 100,
+      // Phone replay mode with Paths on (the animator draws them on the record's frames only); the desktop board sets its own (drawBoard).
+      ...(this.replay != null && this.replayPaths ? { paths: true } : {}),
       // The pixel players' poses (docs/specs/m2-8bit-players.md, Data).
       ...(this.motion === null ? {} : { players: this.motion.players }),
       reducedMotion: this.reducedMotion(),
@@ -6659,9 +6685,12 @@ export class App {
     // Press-based, as every phone control here: the browser's click after the tap that opened replay
     // mode (the Last play sheet's Replay row) lands on whatever now sits under the finger.
     opensOnPress(done, () => this.closeReplay());
-    const strip = h("section", { class: "phone-strip replay-strip", "aria-label": "Replay" }, h("span", { class: "replay-title" }, "Replay: last play"), h("span", { class: "strip-btns" }, done));
     const gap = h("div", { class: "board-gap", "aria-hidden": "true" });
     const bar = new ScrubBar(true);
+    // The Paths toggle sits in the strip line before Done (docs/specs/m2-hide-paths-replay-toggle.md, decision 4).
+    bar.setPaths(this.replayPaths);
+    opensOnPress(bar.paths, () => this.togglePaths(false));
+    const strip = h("section", { class: "phone-strip replay-strip", "aria-label": "Replay" }, h("span", { class: "replay-title" }, REPLAY_TITLE.full), h("span", { class: "strip-btns" }, bar.paths, done));
     const b = bar.buttons as NonNullable<ScrubBar["buttons"]>;
     opensOnPress(b.play, () => this.replayToggle());
     const jump = (dir: 1 | -1) => (): void => this.replayMove((tl, t) => jumpT(tl, bar.markers, t, dir));
@@ -6745,7 +6774,7 @@ export class App {
     el.style.height = `${Math.max(0, geo.height - geo.bandBottom)}px`;
     this.railKey = "";
     if (c.strip.parentElement !== el || c.bar.el.parentElement !== el) el.replaceChildren(c.strip, c.gap, c.bar.el);
-    fitStrip(c.strip);
+    fitReplayStrip(c.strip);
     this.syncReplayBar();
     const sg = this.phoneGeo;
     const canvas = this.phoneCanvas();
@@ -6831,6 +6860,8 @@ export class App {
     else if (k === "<" || k === ">") this.replayMove((tl, t) => jumpT(tl, bar?.markers ?? [], t, k === ">" ? 1 : -1));
     else if (k === "r" || k === "R") {
       if (!e.repeat) this.replayToggle();
+    } else if (k === "p" || k === "P") {
+      if (!e.repeat) this.togglePaths(false);
     } else if (!focused) return;
     else if (k === "ArrowLeft" || k === "ArrowDown") step(-SCRUB.stepMs);
     else if (k === "ArrowRight" || k === "ArrowUp") step(SCRUB.stepMs);
@@ -9288,8 +9319,11 @@ export class App {
     drawField(c, view, f.scene, this.settings.textSize / 100);
     // The carrier trail only while a replay runs, as it did live; never on a still (PS8).
     const live = this.animator.replaySpeed?.() ?? null;
+    // Paths only with the toggle on, the bar showing and the board on the record (at rest, scrubbed,
+    // paused or replaying); never on a preview, a lineup or rest-away (docs/specs/m2-hide-paths-replay-toggle.md, AC 9).
+    const paths = this.replayPaths && this.scrubOn === true && rec !== null && f.tl === rec.tl;
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
-    const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, pixelRatio: dpr, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
+    const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, pixelRatio: dpr, paths, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
     this.boardPlate = drawn?.plate ?? null;
   }
 
@@ -9306,10 +9340,10 @@ export class App {
     return rec !== null && rec.tl.total > rec.tl.setAt ? rec.tl : null;
   }
 
-  /** The legend's "R Replay" and ", . Step" while the bar can show (PS18); fitBoard drops them when it doesn't. */
+  /** The legend's "R Replay", ", . Step" and "P Paths" while the bar can show (PS18); fitBoard drops them when it doesn't. */
   private scrubKeys(): HTMLElement[] {
     if (this.scrubRecord(this.game) === null) return [];
-    return [keyHint("R", "Replay"), keyHint(", .", "Step")].map((c) => {
+    return [keyHint("R", "Replay"), keyHint(", .", "Step"), keyHint("P", "Paths")].map((c) => {
       c.classList.add("scrub-key");
       return c;
     });
@@ -9383,6 +9417,16 @@ export class App {
       this.scrubToggle();
       this.focusSelectedRow();
     });
+    bar.paths.addEventListener("pointerdown", (e) => {
+      if (e.button === 0) this.closeHoverCard();
+    });
+    bar.paths.addEventListener("click", (e) => {
+      // A keyboard click (detail 0) was the key's already (scrubKey). After a pointer press focus goes back to the row (PS10).
+      if (e.detail === 0 || this.scrubOn !== true) return;
+      this.togglePaths(false);
+      this.focusSelectedRow();
+    });
+    bar.setPaths(this.replayPaths);
     this.scrubBar = bar;
     return bar;
   }
@@ -9452,6 +9496,28 @@ export class App {
     this.animator.replay(now === null ? rec.tl.setAt : replayFrom(rec.tl, now), replaySpeed(this.settings.speed), () => this.syncScrub());
   }
 
+  /**
+   * The Paths toggle (docs/specs/m2-hide-paths-replay-toggle.md): the desktop bar's button or P, phone
+   * replay mode's button or P. From rest-away the first press cuts the board to the record at its end
+   * (PS6). The choice is kept in this browser; P on desktop says it in the status line (`spoken`).
+   */
+  private togglePaths(spoken: boolean): void {
+    if (this.replay == null) {
+      const rec = this.animator.replayRecord();
+      if (this.scrubOn !== true || rec === null) return;
+      if (this.scrubT() === null) this.scrubAt(rec.tl.total);
+    }
+    this.replayPaths = !this.replayPaths;
+    saveReplayPaths(this.replayPaths);
+    this.scrubBar?.setPaths(this.replayPaths);
+    this.replayChrome?.bar.setPaths(this.replayPaths);
+    this.animator.redraw();
+    if (spoken && this.replay == null) {
+      this.status = `Replay paths: ${this.replayPaths ? "on" : "off"}`;
+      this.renderStatus();
+    }
+  }
+
   /** The scrub bar's keys (PS11, PS12), true when the key was the bar's. A player card or an overlay leaves them to the rest of onKey. */
   private scrubKey(e: KeyboardEvent): boolean {
     const bar = this.scrubBar;
@@ -9466,7 +9532,11 @@ export class App {
     else if (k === "<" || k === ">") this.scrubMove((tl, t) => jumpT(tl, bar.markers, t, k === ">" ? 1 : -1));
     else if (k === "r" || k === "R") {
       if (!e.repeat) this.scrubToggle();
+    } else if (k === "p" || k === "P") {
+      if (!e.repeat) this.togglePaths(true);
     } else if (!focused) done = false;
+    // Space and Enter on the focused Paths toggle press it.
+    else if ((k === " " || k === "Enter") && document.activeElement === bar.paths) this.togglePaths(false);
     // Focused (the ARIA slider): the arrows, pages, Home, End, Space and Enter drive the bar, never the menu.
     else if (k === "ArrowLeft" || k === "ArrowDown") step(-SCRUB.stepMs);
     else if (k === "ArrowRight" || k === "ArrowUp") step(SCRUB.stepMs);
