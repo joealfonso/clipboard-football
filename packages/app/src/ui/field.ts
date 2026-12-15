@@ -1446,7 +1446,9 @@ function plateBox(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOp
   if (banner !== null) add({ x0: banner.x, y0: banner.y - BANNER_T.subRisePx, x1: banner.x + banner.w, y1: banner.y + banner.blockH + banner.stripH }, PLATE_CLEAR.widePx);
   const ball = at(tl.ball, T);
   const bx = X(v, ball.x);
-  const by = Y(v, ball.y);
+  // The ball as drawn at the end: a held ball sits lower, on the torso (the held ball, lead 2026-12-14).
+  const heldShare = ballHeldShare(tl, T, (o.players ?? STILL_POSES).throwHoldMs);
+  const by = Y(v, ball.y) + (heldShare === 0 ? 0 : ballHeldDropPx(v.markPx, bs) * heldShare);
   const p = at(mark.keys, T);
   const win = v.window ?? { top: 0, height: v.height };
   const placed = placePlate({

@@ -1,7 +1,9 @@
 // The capture of p8b18-timeline.before.json (not run by vitest: the name has no .test). It hashes
 // every fixture's Timeline with the display-only fields of docs/specs/m2-8bit-players.md
 // (TLMark.engaged, TLMark.poseKeys, Timeline.throw, Timeline.down, Timeline.held) stripped, for P8B18. Written 2026-12-13 from
-// commit 5ceb7dc, before those fields existed. To recapture, which only a person who has checked a
+// commit 5ceb7dc, before those fields existed. Re-recorded 2026-12-14 from m2/playable at 9d84311 (after PR 28's
+// motion fixes and PR 35's fun pass moved the drawing on purpose), which has none of those fields; the merged
+// tree's stripped timelines hashed identical to it on all 60 entries before the re-record. To recapture, which only a person who has checked a
 // change was intended does, never to make a test pass:
 // node --import ./scripts/engine/register.mjs packages/app/test/p8b18-timeline.capture.ts > packages/app/test/p8b18-timeline.before.json
 
