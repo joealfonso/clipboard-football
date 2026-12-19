@@ -195,7 +195,7 @@ describe("intent validation is idempotent and clamps any finite direction to a u
 });
 
 describe("the defense chases whoever carries the ball, handoff or not", () => {
-  it("a non-AI back runs away from the mesh: the quarterback keeps, and every one of 200 plays from the 40 ends in his tackle, none capped", () => {
+  it("a non-AI back runs away from the mesh: the quarterback keeps, and every one of 200 plays from the 40 ends with the defense on him, none capped", () => {
     const flee: Controller = {
       decide: (view): Intent => {
         const q = view.players.find((p) => p.position === "QB") as PlayerView["players"][number];
@@ -203,6 +203,7 @@ describe("the defense chases whoever carries the ball, handoff or not", () => {
       },
     };
     let sum = 0;
+    let outs = 0;
     for (let k = 0; k < 200; k++) {
       const input: LiveInput = { ...fixedInput(k, 40000), yardLine100: 60, formation: FORMATIONS[k % 4] as LiveInput["formation"], preset: PRESETS[k % 13] as string };
       const ids = run(input).players;
@@ -213,14 +214,18 @@ describe("the defense chases whoever carries the ball, handoff or not", () => {
       expect(r.tickCapped, `play ${k}`).toBe(false);
       // Milestone 3 adds fumbles at tackle contact (spec, Fumble): the defense still stops him, by
       // a tackle or by a hit that knocks the ball out; either way the event is on him.
-      const stop = r.events.find((e) => e.type === "tackle" || e.type === "fumble");
-      expect(stop?.type === "fumble" ? ["fumbleLost", "fumbleRetained"] : ["tackled"], `play ${k}`).toContain(r.endState);
+      // Since the calibration a defender can miss him too: a keep that runs out of bounds counts
+      // only after a defender got to him (a missed or broken tackle on him).
+      const stop = r.events.find((e) => e.type === "tackle" || e.type === "fumble" || (r.endState === "outOfBounds" && (e.type === "missedTackle" || e.type === "brokenTackle")));
+      expect(stop?.type === "fumble" ? ["fumbleLost", "fumbleRetained"] : stop?.type === "tackle" ? ["tackled"] : ["outOfBounds"], `play ${k}`).toContain(r.endState);
       expect(stop?.carrier, `play ${k}`).toBe(qb);
       expect(stop?.other, `play ${k}`).not.toBeNull();
+      if (r.endState === "outOfBounds") outs++;
       sum += r.yards;
     }
     // A quarterback keeping into a defense that reads him is no breakaway (the bug ran every one to the cap at about +50).
     expect(sum / 200).toBeLessThan(10);
+    expect(outs).toBeLessThanOrEqual(2);
   }, 120000);
 });
 

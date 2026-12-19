@@ -1,7 +1,7 @@
 {
-  "note": "Live play spike, criterion 1.4: sha256 over the 64-bit pattern of every number in the records and results of plays 0 to 999 of support.ts fixedInput (seed base 1000), recorded on Joseph's machine. Must match on every machine; CI (linux x64) checks it in live-determinism.test.ts. Regenerate only when the sim's code or data/live changes on purpose, never to make one machine pass. Regenerated 2026-12-12 for the amended tick cap (160 to 280 ticks, a capped play no longer reads tackled): 4 of the 1,000 plays were capped at 160 and now run to touchdowns. Regenerated 2026-12-18 for milestone 3 (blocks, carrier reads, tackle contests, fumbles and their draws): every play changes; previous digest 104966429576369ca3a827512022e7e1466c38c4342e9ea63f6c335f3f56c2aa.",
+  "note": "Live play spike, criterion 1.4: sha256 over the 64-bit pattern of every number in the records and results of plays 0 to 999 of support.ts fixedInput (seed base 1000), recorded on Joseph's machine. Must match on every machine; CI (linux x64) checks it in live-determinism.test.ts. Regenerate only when the sim's code or data/live changes on purpose, never to make one machine pass. Regenerated 2026-12-12 for the amended tick cap (160 to 280 ticks, a capped play no longer reads tackled): 4 of the 1,000 plays were capped at 160 and now run to touchdowns. Regenerated 2026-12-18 for milestone 3 (blocks, carrier reads, tackle contests, fumbles and their draws): every play changes; previous digest 104966429576369ca3a827512022e7e1466c38c4342e9ea63f6c335f3f56c2aa. Regenerated 2026-12-19 for milestone 3 calibration (run direction mirrored at the snap, the code review fixes, the calibration mechanics and the tuned inside-run.json values): every play changes; previous digest 8766db447d0a2cf4032c8e23f695eaab68b16fba09c16b62653628726b8ce7ab.",
   "plays": 1000,
   "seedBase": 1000,
-  "recordedOn": "Apple M4, darwin arm64, Node v26.14.0, 2026-12-18",
-  "digest": "8766db447d0a2cf4032c8e23f695eaab68b16fba09c16b62653628726b8ce7ab"
+  "recordedOn": "Apple M4, darwin arm64, Node v26.14.0, 2026-12-19",
+  "digest": "1ad317c411e967d064b05d381217c5797425cc2bb4e252cd7dbff89d5b0054a4"
 }
