@@ -14,7 +14,23 @@ export const LIVE_VIEW = { keyMs: 25, setMs: 600, holdMs: 1200 } as const;
 const MID_X = 53.3 / 2;
 
 /** The scrub bar's and the field's word for each event (display only). */
-export const EVENT_WORDS: Readonly<Record<LiveEventType, string>> = { handoff: "Handoff", tackle: "Tackle", touchdown: "Touchdown", safety: "Safety", outOfBounds: "Out of bounds", tickCap: "Whistle" };
+export const EVENT_WORDS: Readonly<Record<LiveEventType, string>> = {
+  handoff: "Handoff",
+  holeOpened: "Hole",
+  blockBeaten: "Shed",
+  cut: "Cut",
+  bounce: "Bounce",
+  missedTackle: "Missed tackle",
+  brokenTackle: "Broken tackle",
+  stuffed: "Stuffed",
+  bigHit: "Big hit",
+  fumble: "Fumble",
+  tackle: "Tackle",
+  touchdown: "Touchdown",
+  safety: "Safety",
+  outOfBounds: "Out of bounds",
+  tickCap: "Whistle",
+};
 
 /** Every key time from the snap to the whistle: each keyMs, and the whistle itself. */
 export function keyTimes(snapAt: number, liveEnd: number, keyMs: number): number[] {

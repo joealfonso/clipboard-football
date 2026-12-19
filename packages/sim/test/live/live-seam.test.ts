@@ -211,8 +211,12 @@ describe("the defense chases whoever carries the ball, handoff or not", () => {
       const r = run(input, new Map([[rb, flee]]));
       expect(r.events.some((e) => e.type === "handoff"), `play ${k}`).toBe(false);
       expect(r.tickCapped, `play ${k}`).toBe(false);
-      expect(r.endState, `play ${k}`).toBe("tackled");
-      expect(r.events.find((e) => e.type === "tackle")?.carrier, `play ${k}`).toBe(qb);
+      // Milestone 3 adds fumbles at tackle contact (spec, Fumble): the defense still stops him, by
+      // a tackle or by a hit that knocks the ball out; either way the event is on him.
+      const stop = r.events.find((e) => e.type === "tackle" || e.type === "fumble");
+      expect(stop?.type === "fumble" ? ["fumbleLost", "fumbleRetained"] : ["tackled"], `play ${k}`).toContain(r.endState);
+      expect(stop?.carrier, `play ${k}`).toBe(qb);
+      expect(stop?.other, `play ${k}`).not.toBeNull();
       sum += r.yards;
     }
     // A quarterback keeping into a defense that reads him is no breakaway (the bug ran every one to the cap at about +50).

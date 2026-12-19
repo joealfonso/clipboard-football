@@ -5,7 +5,7 @@ import type { Player, Position, Slots, TeamPool } from "../../../shared/src/engi
 import { onField } from "../engine/players";
 import type { Rng } from "../rng";
 import { noise, tableAt } from "./math";
-import type { Assignment, Intent, LiveData, LiveEndState, LiveEvent, LiveFormation, LiveHandoffSpot, LiveInput, LivePoint, LiveSide, PlayerId } from "./types";
+import type { Assignment, Intent, LiveData, LiveEndState, LiveEvent, LiveFormation, LiveHandoffSpot, LiveInput, LivePoint, LiveSide, LiveTable, LiveWeights, PlayerId } from "./types";
 
 /** Error for a play the data cannot set up (a missing front, alignment or slot). */
 export class LiveError extends Error {
@@ -45,8 +45,52 @@ export interface World {
   readonly decelStep: Float64Array;
   readonly startMs: Float64Array;
   readonly reactionMs: Float64Array;
-  /** 1 when a body, a sideline or a tackle changed his motion this tick. */
+  /** 1 when a body, a sideline, a block or a tackle changed his motion this tick. */
   readonly contact: Uint8Array;
+  // Contest powers, fixed at the snap from ratings (edges over the league average; no draws).
+  /** Block contest: a blocker's power, a defender's power to shed. */
+  readonly blockPow: Float64Array;
+  readonly shedPow: Float64Array;
+  /** Tackle contest: a defender's tackling power, a carrier's power to avoid or break it. */
+  readonly tacklePow: Float64Array;
+  readonly carryPow: Float64Array;
+  /** Cut contest: the carrier's cut power and the share of speed he keeps on a cut; a defender's power against it. */
+  readonly cutPow: Float64Array;
+  readonly cutKeep: Float64Array;
+  readonly cutDefPow: Float64Array;
+  /** Wrap a tackler adds, times the data's wrapHit or wrapHold (his Strength table). */
+  readonly wrapStr: Float64Array;
+  /** The fumble chance multiplier by his ballSecurity (league average without the skill). */
+  readonly ballSec: Float64Array;
+  // Blocks, by player index.
+  /** A blocker's defender, or -1. */
+  readonly engagedTo: Int32Array;
+  /** A defender's first and second blocker, or -1. */
+  readonly blockA: Int32Array;
+  readonly blockB: Int32Array;
+  /** A defender's leverage: positive, his blockers are winning. */
+  readonly lev: Float64Array;
+  /** The block's axis, a unit vector from the first blocker to the defender when it formed. */
+  readonly axisX: Float64Array;
+  readonly axisY: Float64Array;
+  /** The defender has shed a block this play. */
+  readonly shed: Uint8Array;
+  /** Before this tick he cannot engage (a shed blocker) or tackle (a beaten tackler). */
+  readonly stunUntil: Int32Array;
+  /** Before this tick the carrier cannot cut. */
+  readonly cutUntil: Int32Array;
+  // The tackle.
+  /** A tackler wrapped up on the carrier. */
+  readonly attached: Uint8Array;
+  /** Wrap each tackler has put on the carrier. */
+  readonly wrapBy: Float64Array;
+  wrapTotal: number;
+  /** The first tackler still wrapped on the carrier, or -1. */
+  firstTackler: number;
+  /** The carrier has crossed the line of scrimmage (the lane events are emitted once, at the crossing). */
+  crossed: boolean;
+  /** x of the called hole: the inside lane nearest the formation's laneX. Blocks wash defenders away from it. */
+  readonly holeX: number;
   readonly dt: number;
   readonly tickMs: number;
   readonly handoff: LiveHandoffSpot;
@@ -122,34 +166,101 @@ function place(input: LiveInput, data: LiveData, endLineY: number): Placed[] {
   return out;
 }
 
-/** Milestone 1 assignments (designed): linemen and tight ends take the nearest box defender not yet taken, receivers the nearest defensive back. */
+/**
+ * Blocking assignments at the snap (designed; spec, Blocking). Line blockers (linemen and tight
+ * ends on the line), from the center out, take the front defender man over them or shaded to their
+ * inside; an uncovered one doubles the nearest covered front defender and then climbs to the
+ * nearest linebacker, or climbs straight away if no double is near; a back or tight end off the line
+ * takes the nearest second-level defender left; receivers stalk the nearest defensive back.
+ */
 function assign(placed: readonly Placed[], data: LiveData): Assignment[] {
   const box = data.insideRun.box;
+  const b = data.insideRun.block;
   const inBox = (p: Placed): boolean => p.side === "X" && Math.abs(p.at.x) <= box.halfWidthYards && p.at.y <= box.depthYards;
-  const d2 = (a: LivePoint, b: LivePoint): number => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+  const d2 = (a: LivePoint, c: LivePoint): number => (a.x - c.x) * (a.x - c.x) + (a.y - c.y) * (a.y - c.y);
   const nearest = (from: Placed, pool: readonly Placed[]): Placed | null => {
     let best: Placed | null = null;
     for (const q of pool) if (best === null || d2(from.at, q.at) < d2(from.at, best.at)) best = q;
     return best;
   };
-  const boxDefenders = placed.filter(inBox);
+  const front = placed.filter((p) => inBox(p) && p.at.y <= b.lineDepthYards);
+  const second = placed.filter((p) => inBox(p) && p.at.y > b.lineDepthYards);
   const dbs = placed.filter((p) => p.side === "X" && (p.player.position === "CB" || p.player.position === "S"));
-  const taken = new Set<string>();
+  const onLine = (p: Placed): boolean => p.side === "O" && (p.player.position === "OL" || p.player.position === "TE") && p.at.y > -b.lineDepthYards;
+  const line = placed.filter(onLine).sort((p, q) => Math.abs(p.at.x) - Math.abs(q.at.x) || p.at.x - q.at.x);
+  const target = new Map<Placed, Placed>();
+  const then = new Map<Placed, Placed>();
+  const blockers = new Map<Placed, number>();
+  const take = (who: Placed, t: Placed): void => {
+    target.set(who, t);
+    blockers.set(t, (blockers.get(t) ?? 0) + 1);
+  };
+  // Man over or inside shade.
+  for (const ol of line) {
+    const inward = ol.at.x > 0 ? -1 : ol.at.x < 0 ? 1 : 0;
+    let best: Placed | null = null;
+    for (const d of front) {
+      if (blockers.has(d)) continue;
+      const dx = d.at.x - ol.at.x;
+      const ok = Math.abs(dx) <= b.overYards || (inward !== 0 && dx * inward > 0 && Math.abs(dx) <= b.insideYards);
+      if (ok && (best === null || Math.abs(dx) < Math.abs(best.at.x - ol.at.x))) best = d;
+    }
+    if (best !== null) take(ol, best);
+  }
+  const climbTo = (who: Placed): Placed | null => nearest(who, second.filter((q) => !blockers.has(q)));
+  // Uncovered: double a covered front defender near him, then climb; or climb now.
+  for (const ol of line) {
+    if (target.has(ol)) continue;
+    const dbl = nearest(ol, front.filter((d) => (blockers.get(d) ?? 0) === 1 && d2(ol.at, d.at) <= b.doubleYards * b.doubleYards));
+    const lb = climbTo(ol);
+    if (dbl !== null) {
+      take(ol, dbl);
+      if (lb !== null) {
+        then.set(ol, lb);
+        blockers.set(lb, (blockers.get(lb) ?? 0) + 1);
+      }
+    } else if (lb !== null) take(ol, lb);
+  }
+  // Backs and tight ends off the line lead to the second level.
+  for (const p of placed) {
+    if (p.side !== "O" || onLine(p) || !(p.player.position === "TE")) continue;
+    const t = climbTo(p) ?? nearest(p, [...front, ...second].filter((q) => !blockers.has(q)));
+    if (t !== null) take(p, t);
+  }
   return placed.map((p): Assignment => {
     const pos = p.player.position;
-    if (p.side === "X") return { text: pos === "DL" ? "Rush the ball" : pos === "LB" ? "Read, then fill" : "Read, then support", target: null };
-    if (pos === "QB") return { text: "Hand off", target: null };
-    if (pos === "RB") return { text: "Carry: inside run", target: null };
+    if (p.side === "X") return { text: pos === "DL" ? "Rush the ball" : pos === "LB" ? "Read, then fill" : "Read, then support", target: null, then: null };
+    if (pos === "QB") return { text: "Hand off", target: null, then: null };
+    if (pos === "RB") return { text: "Carry: inside run", target: null, then: null };
     if (pos === "WR") {
       const t = nearest(p, dbs);
-      return { text: t === null ? "Stalk" : `Stalk ${t.slot}`, target: t?.player.id ?? null };
+      return { text: t === null ? "Stalk" : `Stalk ${t.slot}`, target: t?.player.id ?? null, then: null };
     }
-    const free = boxDefenders.filter((q) => !taken.has(q.player.id));
-    const t = nearest(p, free.length > 0 ? free : boxDefenders);
-    if (t === null) return { text: "Block", target: null };
-    taken.add(t.player.id);
-    return { text: `Block ${t.slot}`, target: t.player.id };
+    const t = target.get(p);
+    if (t === undefined) return { text: "Block", target: null, then: null };
+    const n = then.get(p);
+    return { text: n === undefined ? `Block ${t.slot}` : `Double ${t.slot}, then ${n.slot}`, target: t.player.id, then: n?.player.id ?? null };
   });
+}
+
+/** A rating or skill; a skill the player does not have counts as the league average (65). */
+function value(p: Player, name: string): number {
+  const r = (p.ratings as Readonly<Record<string, number>>)[name];
+  if (r !== undefined) return r;
+  return p.skills[name] ?? 65;
+}
+
+/** The weighted sum of a player's rating edges over the league average; `skill` reads the position's skill from the map. */
+function power(p: Player, w: LiveWeights, skills: Readonly<Record<string, string>> | null, edge: LiveTable): number {
+  let s = 0;
+  const skill = skills === null ? undefined : skills[p.position];
+  if (w.skill !== undefined && skill !== undefined) s += w.skill * tableAt(edge, value(p, skill));
+  if (w.speed !== undefined) s += w.speed * tableAt(edge, p.ratings.speed);
+  if (w.strength !== undefined) s += w.strength * tableAt(edge, p.ratings.strength);
+  if (w.agility !== undefined) s += w.agility * tableAt(edge, p.ratings.agility);
+  if (w.awareness !== undefined) s += w.awareness * tableAt(edge, p.ratings.awareness);
+  if (w.elusiveness !== undefined) s += w.elusiveness * tableAt(edge, value(p, "elusiveness"));
+  return s;
 }
 
 /** Builds the world at the snap (tick 0) and makes the snap-time draws, 2 noise terms per player in index order. */
@@ -173,6 +284,16 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const decelStep = f64();
   const startMs = f64();
   const reactionMs = f64();
+  const blockPow = f64();
+  const shedPow = f64();
+  const tacklePow = f64();
+  const carryPow = f64();
+  const cutPow = f64();
+  const cutKeep = f64();
+  const cutDefPow = f64();
+  const wrapStr = f64();
+  const ballSec = f64();
+  const none = (): Int32Array => new Int32Array(n).fill(-1);
   const dt = ir.clock.tickMs / 1000;
   const r = ir.ratings;
   placed.forEach((p, i) => {
@@ -192,6 +313,20 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     const reactNoise = noise(rng, r.noiseDraws);
     startMs[i] = Math.max(0, need(r.start.msByPosition[pos], `inside-run.json has no start for ${pos}`) + startNoise * r.start.noiseMs);
     reactionMs[i] = Math.max(0, need(r.reaction.msByPosition[pos], `inside-run.json has no reaction for ${pos}`) + tableAt(r.reaction.byAwareness, rating(p.player, "awareness")) + reactNoise * r.reaction.noiseMs);
+    // Contest powers (no draws).
+    const pl = p.player;
+    const edge = r.edge;
+    const bk = ir.block;
+    const tk = ir.tackle;
+    blockPow[i] = (bk.blockerBase[pos] ?? 0) + power(pl, bk.blockerWeights, bk.skill, edge);
+    shedPow[i] = (bk.defenderBase[pos] ?? 0) + power(pl, bk.defenderWeights, bk.defenderSkill, edge);
+    tacklePow[i] = (tk.tacklerBase[pos] ?? 0) + power(pl, tk.skill[pos] === undefined ? tk.noSkill : tk.withSkill, tk.skill, edge);
+    carryPow[i] = power(pl, tk.carrierWeights, null, edge);
+    cutPow[i] = power(pl, ir.cut.carrierWeights, null, edge);
+    cutKeep[i] = tableAt(ir.cut.keepByEdge, cutPow[i] as number);
+    cutDefPow[i] = power(pl, ir.cut.defenderWeights, null, edge);
+    wrapStr[i] = tableAt(tk.wrapByStrength, pl.ratings.strength);
+    ballSec[i] = tableAt(ir.fumble.byBallSecurity, value(pl, "ballSecurity"));
   });
   const ids = placed.map((p) => p.player.id);
   const qb = placed.findIndex((p) => p.player.position === "QB");
@@ -225,6 +360,30 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     startMs,
     reactionMs,
     contact: new Uint8Array(n),
+    blockPow,
+    shedPow,
+    tacklePow,
+    carryPow,
+    cutPow,
+    cutKeep,
+    cutDefPow,
+    wrapStr,
+    ballSec,
+    engagedTo: none(),
+    blockA: none(),
+    blockB: none(),
+    lev: f64(),
+    axisX: f64(),
+    axisY: f64(),
+    shed: new Uint8Array(n),
+    stunUntil: new Int32Array(n),
+    cutUntil: new Int32Array(n),
+    attached: new Uint8Array(n),
+    wrapBy: f64(),
+    wrapTotal: 0,
+    firstTackler: -1,
+    crossed: false,
+    holeX: ir.lanes.inside.reduce((best, l) => (Math.abs(l.x - spot.laneX) < Math.abs(best - spot.laneX) ? l.x : best), Infinity),
     dt,
     tickMs: ir.clock.tickMs,
     handoff,

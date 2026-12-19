@@ -43,15 +43,36 @@ export function decisiveEvent(why: LiveWhy, events: readonly LiveEvent[]): LiveE
   return best;
 }
 
-/** The one-line why for a play: `yards` is the play's whole-yard gain, `names` id to display name. */
-export function renderWhy(why: LiveWhy, events: readonly LiveEvent[], yards: number, names: ReadonlyMap<PlayerId, string>): string {
-  const e = decisiveEvent(why, events);
-  if (e === null) return fill(bucket(why.plain, yards), { gain: yardsText(why, yards) });
+/** The event's sentence: its template by the sign of its whole-yard progress, slots from its fields only. */
+function sentence(why: LiveWhy, e: LiveEvent, names: ReadonlyMap<PlayerId, string>): string {
   const at = wholeYards(e.progress);
   const t = why.templates[e.type] as { readonly gain: string; readonly none: string; readonly loss: string };
   return fill(bucket(t, at), {
     carrier: names.get(e.carrier),
     other: e.other === null ? null : names.get(e.other),
+    blocker: e.blocker === null || e.blocker === undefined ? null : names.get(e.blocker),
+    lane: e.lane === null || e.lane === undefined ? null : why.lanes[e.lane],
     gain: yardsText(why, at),
   });
+}
+
+/** The play's ending told after the decisive event: the last event of a type in why.json's `tell`, with a template, if it is not the decisive one. */
+export function toldEnding(why: LiveWhy, events: readonly LiveEvent[], decisive: LiveEvent | null): LiveEvent | null {
+  for (let k = events.length - 1; k >= 0; k--) {
+    const e = events[k] as LiveEvent;
+    if (why.tell.includes(e.type) && why.templates[e.type] !== undefined) return e === decisive ? null : e;
+  }
+  return null;
+}
+
+/**
+ * The why line for a play: `yards` is the play's whole-yard gain, `names` id to display name. The
+ * decisive event's sentence, then the play's ending (a touchdown, safety, fumble or out of bounds)
+ * when that is not the decisive event, so a score is always told. No decisive event: the plain gain.
+ */
+export function renderWhy(why: LiveWhy, events: readonly LiveEvent[], yards: number, names: ReadonlyMap<PlayerId, string>): string {
+  const e = decisiveEvent(why, events);
+  if (e === null) return fill(bucket(why.plain, yards), { gain: yardsText(why, yards) });
+  const end = toldEnding(why, events, e);
+  return end === null ? sentence(why, e, names) : `${sentence(why, e, names)} ${sentence(why, end, names)}`;
 }

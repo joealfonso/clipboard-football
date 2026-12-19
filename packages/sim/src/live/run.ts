@@ -30,18 +30,33 @@ function aiFor(data: LiveData): Controller {
 function seenAll(w: World): readonly SeenPlayer[] {
   const out: SeenPlayer[] = new Array<SeenPlayer>(w.n);
   for (let i = 0; i < w.n; i++) {
-    out[i] = Object.freeze({ id: w.ids[i] as string, side: w.side[i] as "O" | "X", position: w.position[i] as string, x: w.x[i] as number, y: w.y[i] as number, vx: w.vx[i] as number, vy: w.vy[i] as number, hasBall: i === w.carrier });
+    const engaged = (w.engagedTo[i] as number) >= 0 || (w.blockA[i] as number) >= 0;
+    out[i] = Object.freeze({ id: w.ids[i] as string, side: w.side[i] as "O" | "X", position: w.position[i] as string, x: w.x[i] as number, y: w.y[i] as number, vx: w.vx[i] as number, vy: w.vy[i] as number, hasBall: i === w.carrier, engaged });
   }
   return Object.freeze(out);
+}
+
+/** Ticks until his actions can be used again (the next tick counts as one): fresh each view, empty when none. */
+function cooldownsOf(w: World, i: number): PlayerView["self"]["cooldowns"] {
+  const next = w.tick + 1;
+  if (i === w.carrier) {
+    const c = (w.cutUntil[i] as number) - next;
+    return c > 0 ? { cut: c } : NO_COOLDOWNS;
+  }
+  const s = (w.stunUntil[i] as number) - next;
+  if (s <= 0) return NO_COOLDOWNS;
+  return w.side[i] === "X" ? { tackle: s } : { engage: s };
 }
 
 function viewOf(w: World, i: number, players: readonly SeenPlayer[], ball: PlayerView["ball"]): PlayerView {
   const me = players[i] as SeenPlayer;
   const nextMs = (w.tick + 1) * w.tickMs;
+  const holds = w.side[i] === "O" ? (w.engagedTo[i] as number) : (w.blockA[i] as number);
+  const status = i === w.carrier ? "carrier" : holds >= 0 ? "engaged" : nextMs < (w.startMs[i] as number) ? "waiting" : "moving";
   return {
     tick: w.tick,
     tickMs: w.tickMs,
-    self: { ...me, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status: i === w.carrier ? "carrier" : nextMs < (w.startMs[i] as number) ? "waiting" : "moving", reactionMs: w.reactionMs[i] as number, cooldowns: NO_COOLDOWNS },
+    self: { ...me, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status, reactionMs: w.reactionMs[i] as number, cooldowns: cooldownsOf(w, i), engagedWith: holds >= 0 ? (w.ids[holds] as string) : null },
     players,
     ball,
     handoff: w.handoff,
@@ -72,7 +87,8 @@ function toSource(controllers: ReadonlyMap<string, Controller> | ControllerSourc
 
 /**
  * Runs one inside run. `rng` must come from `input.seed` (the seed is logged with the play). The
- * snap-time draws (2 noise terms per player, index order) are the only randomness in milestone 1.
+ * snap-time draws (2 noise terms per player, index order) come first; after the snap the only
+ * randomness is the contests' draws inside step().
  * `controllers` maps a player id to his controller, or is read every tick through controllerFor;
  * anyone without one gets the AI.
  */

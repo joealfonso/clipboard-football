@@ -62,6 +62,8 @@ export interface LiveInsideRun {
     readonly accel: { readonly msByPosition: Readonly<Record<string, number>>; readonly byAgility: LiveTable };
     /** Milliseconds from top speed to rest. */
     readonly decelMs: number;
+    /** A rating's edge over the league average (65 is 0), used by every contest. */
+    readonly edge: LiveTable;
     /** When he may first move after the snap: ms by position plus noise. */
     readonly start: { readonly msByPosition: Readonly<Record<string, number>>; readonly noiseMs: number };
     /** How long after the read (the handoff, or the quarterback keeping) a defender reacts to it: ms by position, plus the Awareness table, plus noise. */
@@ -77,6 +79,10 @@ export interface LiveInsideRun {
     readonly keepAfterTicks: number;
     /** A player heading to a spot slows inside this distance. */
     readonly arriveYards: number;
+    /** The back holds at meshMinEffort until a full-effort start meets the mesh on time, taking his average speed as meshStartShare of meshSpeed (yd/s). */
+    readonly meshSpeed: number;
+    readonly meshStartShare: number;
+    readonly meshMinEffort: number;
     /** After the handoff the quarterback carries out his fake toward this offset from his mesh spot, mirrored away from the back. */
     readonly qbFake: LivePoint;
     readonly qbFakeEffort: number;
@@ -105,8 +111,13 @@ export interface LiveInsideRun {
     readonly leadBlockYards: number;
   };
   readonly defense: {
-    /** Pursuers aim at where the carrier will be this many seconds ahead. */
+    /** Pursuers aim at where they meet the carrier (an intercept at their position's top speed times pursuitSpeedShare), at least leadSeconds and at most leadMaxSeconds ahead. */
     readonly leadSeconds: number;
+    readonly leadMaxSeconds: number;
+    readonly pursuitSpeedShare: number;
+    /** Off the line, a pursuer aims no deeper than fillYards (y) while the carrier is behind the line, unless the carrier is within fillChaseYards. */
+    readonly fillYards: number;
+    readonly fillChaseYards: number;
     /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
     readonly lbStepEffort: number;
     readonly dbBackpedalEffort: number;
@@ -117,10 +128,177 @@ export interface LiveInsideRun {
   };
   /** The box: |x| at most halfWidthYards and y at most depthYards at the snap. */
   readonly box: { readonly halfWidthYards: number; readonly depthYards: number };
-  readonly tackle: {
-    /** Milestone 1: the nearest defender within this distance who asks to tackle wraps the carrier and he is down. */
-    readonly radiusYards: number;
+  readonly block: LiveBlockKnobs;
+  readonly lanes: LiveLaneKnobs;
+  readonly cut: LiveCutKnobs;
+  readonly tackle: LiveTackleKnobs;
+  readonly bigHit: {
+    /** Closing speed (yd/s, the tackler's velocity toward the carrier minus the carrier's toward him) at or above which a hit is big. */
+    readonly closingSpeed: number;
+    /** The carrier is alone when no other player is within this distance of him. */
+    readonly aloneYards: number;
+    /** Wrap a big hit adds on top of the ordinary hit. */
+    readonly wrapBonus: number;
   };
+  readonly fumble: {
+    /** Chance of a fumble at each new tackler's first wrap, before the two tables. */
+    readonly perHit: number;
+    /** Multiplier by the carrier's ballSecurity (a carrier without the skill counts as the league average, 65). */
+    readonly byBallSecurity: LiveTable;
+    /** Multiplier by the hit's closing speed, yd/s. */
+    readonly byForce: LiveTable;
+    /** Share of fumbles the defense recovers. */
+    readonly lostShare: number;
+  };
+}
+
+/** A weighted sum of rating edges: the skill (by position, from a skill map), and base ratings. */
+export interface LiveWeights {
+  readonly skill?: number | undefined;
+  readonly speed?: number | undefined;
+  readonly strength?: number | undefined;
+  readonly agility?: number | undefined;
+  readonly awareness?: number | undefined;
+  readonly elusiveness?: number | undefined;
+}
+
+/** data/live/inside-run.json block: assignments at the snap and the leverage contest. */
+export interface LiveBlockKnobs {
+  /** Defenders at the snap with y at most this are the front (linemen and walked-up players); deeper box defenders are the second level. */
+  readonly lineDepthYards: number;
+  /** A line blocker takes a front defender within this x of him (man over)... */
+  readonly overYards: number;
+  /** ...or this far to his inside (inside shade). */
+  readonly insideYards: number;
+  /** An uncovered line blocker doubles a front defender within this distance, then climbs. */
+  readonly doubleYards: number;
+  /** The second man of a double leaves for his linebacker once the handoff is made or the linebacker is this close. */
+  readonly climbYards: number;
+  /** A blocker who asks to engage a defender within this distance engages him. */
+  readonly engageYards: number;
+  /** Engaged bodies hold this distance apart. */
+  readonly contactYards: number;
+  /** Share of the gap to contact distance a blocker closes in one tick. */
+  readonly holdShare: number;
+  readonly maxBlockers: number;
+  /** An engagement ends quietly once the carrier (after the handoff) is this far past the defender. */
+  readonly releaseYards: number;
+  readonly skill: Readonly<Record<string, string>>;
+  readonly blockerWeights: LiveWeights;
+  /** Power by the blocker's position, added to his weighted edges. */
+  readonly blockerBase: Readonly<Record<string, number>>;
+  readonly defenderSkill: Readonly<Record<string, string>>;
+  readonly defenderWeights: LiveWeights;
+  readonly defenderBase: Readonly<Record<string, number>>;
+  /** A double team adds this, plus doubleShare of the second blocker's power. */
+  readonly doubleBonus: number;
+  readonly doubleShare: number;
+  /** Taken from a defender's power on a tick he does not ask to shed. */
+  readonly passivePenalty: number;
+  /** Leverage per tick: driftPerTick x (blocker power - defender power) + biasPerTick + noise x noisePerTick. */
+  readonly driftPerTick: number;
+  readonly biasPerTick: number;
+  readonly noisePerTick: number;
+  /** Leverage at first contact: noise x startNoise (the get-off), before any drift. */
+  readonly startNoise: number;
+  readonly noiseDraws: number;
+  /** At or above driveAt the defender is driven back; leverage is held at driveMax at most. */
+  readonly driveAt: number;
+  readonly driveMax: number;
+  /** At or below -shedAt the defender sheds the block (blockBeaten). */
+  readonly shedAt: number;
+  /** The block's axis: downfield (1) plus this much sideways away from the called hole, made a unit vector. */
+  readonly washLateral: number;
+  /** Speed of the engaged pair along the block's axis by leverage, yd/s (negative: the defender pushes the blocker back). */
+  readonly pushByLeverage: LiveTable;
+  /** Share of a defender's top speed he can slide sideways along the block while engaged. */
+  readonly slideShare: number;
+  /** Ticks a shed blocker cannot engage. */
+  readonly stunTicks: number;
+}
+
+export type LiveLane = "aLeft" | "aRight" | "bLeft" | "bRight" | "bounce";
+
+/** data/live/inside-run.json lanes: the designed lanes the carrier reads. */
+export interface LiveLaneKnobs {
+  /** The four inside lanes by x at the line. */
+  readonly inside: readonly { readonly id: Exclude<LiveLane, "bounce">; readonly x: number }[];
+  /** A carrier who crosses the line at |x| at or past this has bounced. */
+  readonly bounceX: number;
+  /** The bounce lane he reads is at this |x|, on the designed lane's side. */
+  readonly bounceAimX: number;
+  /** The lane point's y (just past the line). */
+  readonly readY: number;
+  /** Open space is the distance from the lane point to the nearest defender, at most this. */
+  readonly openCapYards: number;
+  /** An engaged defender counts this much farther from a lane. */
+  readonly engagedExtraYards: number;
+  /** Score lost per yard the lane is across from the carrier. */
+  readonly distanceCost: number;
+  /** Score added to the called lane (nearest the formation's laneX). */
+  readonly designBonus: number;
+  /** Score added, after his read, to the lane he is already heading for. */
+  readonly commitBonus: number;
+  /** Within creaseFromYards of the lane line he aims at the crease: the most room between bodies at the line, over creaseSteps steps each side of his lane out to creaseSpanYards. */
+  readonly creaseFromYards: number;
+  readonly creaseSpanYards: number;
+  readonly creaseSteps: number;
+  /** At the tick he crosses the line, no free defender within this distance in front of him means the hole opened. */
+  readonly holeYards: number;
+}
+
+/** data/live/inside-run.json cut: the carrier's cut and the contest with the defender closing on him. */
+export interface LiveCutKnobs {
+  /** The AI cuts when a free defender in front of him is within this distance; the sim resolves a cut on a defender within it. */
+  readonly rangeYards: number;
+  /** In front: the cosine between his heading and the defender is at least this. */
+  readonly frontCos: number;
+  readonly cooldownTicks: number;
+  /** The largest heading change on a cut tick (unit rotation, no trig in the sim). */
+  readonly turnPerTick: { readonly cos: number; readonly sin: number };
+  /** Share of his speed he keeps on a cut, by his cut edge. */
+  readonly keepByEdge: LiveTable;
+  readonly carrierWeights: LiveWeights;
+  readonly defenderWeights: LiveWeights;
+  /** Chance the cut beats the defender, by the carrier's cut power minus the defender's. */
+  readonly winByEdge: LiveTable;
+  /** A beaten defender cannot tackle for this many ticks and keeps this share of his speed. */
+  readonly stunTicks: number;
+  readonly stunSpeedShare: number;
+}
+
+/** data/live/inside-run.json tackle: the tackle contest and the wrap total. */
+export interface LiveTackleKnobs {
+  /** A free defender within this distance who asks to tackle rolls a contest each tick. */
+  readonly radiusYards: number;
+  readonly skill: Readonly<Record<string, string>>;
+  /** Tackler weights for a position with a tackling skill, and for one without (corners and safeties: Strength and Speed). */
+  readonly withSkill: LiveWeights;
+  readonly noSkill: LiveWeights;
+  readonly tacklerBase: Readonly<Record<string, number>>;
+  readonly carrierWeights: LiveWeights;
+  /** Added to the tackler's score by the cosine between the carrier's heading and the line from tackler to carrier (-1 head on, 1 from behind). */
+  readonly angleEdge: LiveTable;
+  /** First contact, by score (tackler minus carrier): chance of a wrap, and of the carrier running through (the rest is a miss). */
+  readonly wrapByScore: LiveTable;
+  readonly breakByScore: LiveTable;
+  /** Each later tick a wrapped tackler holds on, the chance the carrier breaks free, by score. */
+  readonly holdBreakByScore: LiveTable;
+  /** A defender held in a block who reaches for the carrier: chance of a wrap by score (an arm tackle: a wrap or nothing). */
+  readonly offBlockWrapByScore: LiveTable;
+  /** Wrap added by the first contact and by each tick held, times the tackler's Strength table. */
+  readonly wrapHit: number;
+  readonly wrapHold: number;
+  readonly wrapByStrength: LiveTable;
+  /** The carrier is down when the wrap total reaches this. */
+  readonly downAt: number;
+  /** Speed (yd/s) the carrier loses each tick for each tackler on him. */
+  readonly dragPerTackler: number;
+  /** A missed tackler cannot tackle for this many ticks and keeps this share of his speed. */
+  readonly missStunTicks: number;
+  readonly missSpeedShare: number;
+  /** A tackler the carrier broke cannot tackle for this many ticks. */
+  readonly brokenStunTicks: number;
 }
 
 /** data/live/alignments.json: offense spots by formation, slot to point, in index order. */
@@ -158,9 +336,13 @@ export interface LiveWhy {
   readonly order: readonly LiveEventType[];
   /** Templates by event type and by the gain's sign: gain (more than 0), none (0), loss (less than 0). */
   readonly templates: Readonly<Partial<Record<LiveEventType, { readonly gain: string; readonly none: string; readonly loss: string }>>>;
+  /** Endings told after the decisive event when they are not it: the play's last event of these types. */
+  readonly tell: readonly LiveEventType[];
   /** The line for a play with no decisive event: only the gain, never a cause. */
   readonly plain: { readonly gain: string; readonly none: string; readonly loss: string };
   readonly units: { readonly one: string; readonly many: string };
+  /** The {lane} slot's words. */
+  readonly lanes: Readonly<Record<LiveLane, string>>;
 }
 
 export interface LiveData {
@@ -200,14 +382,18 @@ export interface SeenPlayer {
   readonly vx: number;
   readonly vy: number;
   readonly hasBall: boolean;
+  /** Locked in a block (a blocker and the defender he holds); anyone can see it. */
+  readonly engaged: boolean;
 }
 
-export type LivePlayerStatus = "waiting" | "moving" | "carrier" | "down";
+export type LivePlayerStatus = "waiting" | "moving" | "carrier" | "engaged" | "down";
 
 /** A player's assignment at the snap, as text, with the player it names (if any). */
 export interface Assignment {
   readonly text: string;
   readonly target: PlayerId | null;
+  /** A blocker's second target: the linebacker he climbs to after a double team. */
+  readonly then: PlayerId | null;
 }
 
 /**
@@ -225,8 +411,10 @@ export interface PlayerView {
     readonly status: LivePlayerStatus;
     /** His own reaction to the handoff, ms (he knows himself). */
     readonly reactionMs: number;
-    /** Ticks until each action can be used again (milestone 1 has none in use). */
+    /** Ticks until each action can be used again: cut (the carrier), tackle (a defender who missed or was beaten), engage (a blocker who was shed). */
     readonly cooldowns: Readonly<Partial<Record<IntentAction, number>>>;
+    /** Who he is locked in a block with (for a defender held by two, the first blocker); else null. */
+    readonly engagedWith: PlayerId | null;
   };
   /** Every player on the field, in index order, including self. */
   readonly players: readonly SeenPlayer[];
@@ -251,15 +439,27 @@ export interface ControllerSource {
 
 // ---------------------------------------------------------------- events, record, result
 
-export type LiveEventType = "handoff" | "tackle" | "touchdown" | "safety" | "outOfBounds" | "tickCap";
+export const LIVE_EVENT_TYPES = [
+  "handoff", "holeOpened", "blockBeaten", "cut", "bounce", "missedTackle", "brokenTackle", "stuffed", "bigHit", "fumble", "tackle", "touchdown", "safety", "outOfBounds", "tickCap",
+] as const;
+export type LiveEventType = (typeof LIVE_EVENT_TYPES)[number];
 
 export interface LiveEvent {
   readonly type: LiveEventType;
   readonly tick: number;
-  /** The ball carrier the event is about. */
+  /** The ball carrier at the event (the quarterback before the handoff). */
   readonly carrier: PlayerId;
-  /** The other player in it: the quarterback on a handoff, the tackler on a tackle; else null. */
+  /**
+   * The other player in it: the quarterback on a handoff; the defender on blockBeaten (who shed),
+   * cut (who was beaten), missedTackle, brokenTackle, bigHit, fumble (who hit him), tackle and
+   * stuffed (the first tackler still on him); on holeOpened the engaged defender nearest the hole,
+   * if any; else null.
+   */
   readonly other: PlayerId | null;
+  /** The offensive blocker in it: blockBeaten (who was beaten), holeOpened (who holds the defender in other); else null. */
+  readonly blocker?: PlayerId | null;
+  /** holeOpened and bounce: the lane he crossed the line in; else null. */
+  readonly lane?: LiveLane | null;
   /** The carrier's forward progress at the event, yards from the line of scrimmage. */
   readonly progress: number;
   /** Change in forward progress from this event to the next event (or the whistle). Set when the play ends. */

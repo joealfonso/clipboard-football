@@ -3,12 +3,16 @@
 // the same next world on every engine (spec, Locked decision 4: + - * /, comparisons, abs, min,
 // max, floor, imul only). It moves the world in place and returns it (no copy per tick, for speed).
 //
-// Order (spec, Tick loop): validate the intents; move (acceleration, top speed, turn limit), then
-// soft separation; contests (milestone 1 has only the tackle: the nearest defender within reach
-// who asks to tackle wraps the carrier); events and the whistle.
+// Order (spec, Tick loop): validate the intents; move (free players by acceleration, top speed and
+// turn limit, a carrier's cut by its own turn and speed share; engaged pairs by their leverage;
+// tacklers wrapped on the carrier with him), then soft separation; the ball (handoff, the lane he
+// crosses the line in, the goal lines and sidelines); then the contests in a fixed order, each
+// drawing from the one Rng: blocks (engage, release, leverage, shed), the carrier's cut, tackles
+// (wrap, miss, break, big hit, fumble); then the whistle.
 
-import { clampUnit, len2, sqrtN, tableAt } from "./math";
-import { INTENT_ACTIONS, type Intent, type IntentAction, type LiveEvent, type LiveEventType } from "./types";
+import { clampUnit, len2, noise, sqrtN, tableAt } from "./math";
+import { INTENT_ACTIONS, type Intent, type IntentAction, type LiveEvent, type LiveEventType, type LiveLane } from "./types";
+import { wholeYards } from "./why";
 import type { World } from "./world";
 
 const NO_INTENT: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
@@ -38,8 +42,17 @@ export function validateIntent(w: World, i: number, intent: Intent | undefined):
   return { move, action, target };
 }
 
-function emit(w: World, type: LiveEventType, carrier: number, other: number, progress: number): void {
-  const e: LiveEvent = { type, tick: w.tick, carrier: w.ids[carrier] as string, other: other < 0 ? null : (w.ids[other] as string), progress, swing: 0 };
+function emit(w: World, type: LiveEventType, carrier: number, other: number, progress: number, blocker = -1, lane: LiveLane | null = null): void {
+  const e: LiveEvent = {
+    type,
+    tick: w.tick,
+    carrier: w.ids[carrier] as string,
+    other: other < 0 ? null : (w.ids[other] as string),
+    blocker: blocker < 0 ? null : (w.ids[blocker] as string),
+    lane,
+    progress,
+    swing: 0,
+  };
   w.events.push(e);
   w.tickEvents.push(e);
 }
@@ -49,12 +62,69 @@ function whistle(w: World, state: NonNullable<World["endState"]>): void {
   w.endState = state;
 }
 
+/** Speed of player i cut to his top speed; writes vx, vy and speed. */
+function setVelocity(w: World, i: number, vx: number, vy: number): void {
+  const t = w.top[i] as number;
+  const sp = len2(vx, vy);
+  if (sp > t) {
+    w.vx[i] = (vx * t) / sp;
+    w.vy[i] = (vy * t) / sp;
+    w.speed[i] = t;
+  } else {
+    w.vx[i] = vx;
+    w.vy[i] = vy;
+    w.speed[i] = sp;
+  }
+}
+
+/** Ends defender j's block: his blockers are free (stunned until `stun` if he shed them). */
+function release(w: World, j: number, stun: number): void {
+  for (const b of [w.blockA[j] as number, w.blockB[j] as number]) {
+    if (b < 0) continue;
+    w.engagedTo[b] = -1;
+    if (stun > w.tick) w.stunUntil[b] = stun;
+  }
+  w.blockA[j] = -1;
+  w.blockB[j] = -1;
+}
+
+/** Takes blocker b off defender j's block (he stopped asking, or drifted off). */
+function dropBlocker(w: World, j: number, b: number): void {
+  w.engagedTo[b] = -1;
+  if (w.blockA[j] === b) {
+    w.blockA[j] = w.blockB[j] as number;
+    w.blockB[j] = -1;
+  } else if (w.blockB[j] === b) w.blockB[j] = -1;
+}
+
+function detach(w: World, i: number): void {
+  w.attached[i] = 0;
+  w.wrapTotal -= w.wrapBy[i] as number;
+  w.wrapBy[i] = 0;
+  if (w.firstTackler === i) {
+    w.firstTackler = -1;
+    for (let j = 0; j < w.n; j++) if (w.attached[j] === 1) {
+      w.firstTackler = j;
+      break;
+    }
+  }
+}
+
+/** Beats defender i for `ticks`: he cannot tackle and keeps `share` of his speed. */
+function stun(w: World, i: number, ticks: number, share: number): void {
+  w.stunUntil[i] = w.tick + ticks;
+  w.vx[i] = (w.vx[i] as number) * share;
+  w.vy[i] = (w.vy[i] as number) * share;
+  w.speed[i] = (w.speed[i] as number) * share;
+  w.contact[i] = 1;
+}
+
 /** Advances the world one tick with one intent per player (index order). Does nothing once the whistle has blown. */
 export function step(w: World, intents: readonly (Intent | undefined)[]): World {
   if (w.over) return w;
   const ir = w.data.insideRun;
   const n = w.n;
-  const { x, y, vx, vy, hx, hy, speed, top, contact } = w;
+  const { x, y, vx, vy, hx, hy, speed, top, contact, engagedTo, blockA, blockB, attached } = w;
   const dt = w.dt;
   w.tick += 1;
   w.tickEvents = [];
@@ -63,29 +133,41 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   const valid: Intent[] = new Array<Intent>(n);
   for (let i = 0; i < n; i++) valid[i] = validateIntent(w, i, intents[i]);
   w.intents = valid;
+  const k0 = w.carrier;
+  let tacklers = 0;
+  let slowest = Infinity;
+  for (let i = 0; i < n; i++) if (attached[i] === 1) {
+    tacklers++;
+    slowest = Math.min(slowest, top[i] as number);
+  }
 
-  // 1. Move: turn limit, then acceleration toward the wanted speed (never above top).
+  // 1. Move free players: turn limit, then acceleration toward the wanted speed (never above top).
   const freeSpeed = ir.body.turnFreeSpeed;
-  const c = ir.body.turnPerTick.cos;
-  const s = ir.body.turnPerTick.sin;
   for (let i = 0; i < n; i++) {
+    if ((engagedTo[i] as number) >= 0 || (blockA[i] as number) >= 0 || attached[i] === 1) continue;
     if (nowMs < (w.startMs[i] as number)) {
       vx[i] = 0;
       vy[i] = 0;
       speed[i] = 0;
       continue;
     }
-    const m = (valid[i] as Intent).move;
+    const it = valid[i] as Intent;
+    const m = it.move;
     const effort = len2(m.x, m.y);
     let sp = speed[i] as number;
+    // A carrier's cut: his own turn limit, and he keeps only his cut share of his speed.
+    const cutting = i === k0 && it.action === "cut" && w.tick >= (w.cutUntil[i] as number) && effort > 0;
+    const c = cutting ? ir.cut.turnPerTick.cos : ir.body.turnPerTick.cos;
+    const s = cutting ? ir.cut.turnPerTick.sin : ir.body.turnPerTick.sin;
     let share = 1;
+    if (cutting) sp *= w.cutKeep[i] as number;
     if (effort > 0) {
       const dx = m.x / effort;
       const dy = m.y / effort;
       const ox = hx[i] as number;
       const oy = hy[i] as number;
       const dot = ox * dx + oy * dy;
-      share = tableAt(ir.body.turnSpeedShare, dot);
+      share = cutting ? 1 : tableAt(ir.body.turnSpeedShare, dot);
       if (dot >= c) {
         hx[i] = dx;
         hy[i] = dy;
@@ -107,12 +189,53 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     const want = effort * (top[i] as number) * share;
     if (want > sp) sp = Math.min(want, sp + (w.accelStep[i] as number));
     else sp = Math.max(want, sp - (w.decelStep[i] as number));
+    // Tacklers wrapped on him drag him down, and he goes no faster than the slowest of them.
+    if (i === k0 && tacklers > 0) {
+      sp = Math.max(0, Math.min(sp, (speed[i] as number) - ir.tackle.dragPerTackler * tacklers, slowest));
+      contact[i] = 1;
+    }
     speed[i] = sp;
     vx[i] = (hx[i] as number) * sp;
     vy[i] = (hy[i] as number) * sp;
   }
 
-  // 2. Soft separation, velocity level, sorted pairs: bodies do not stack.
+  // 1b. Engaged pairs move along the block's axis by leverage; the defender slides along it.
+  const bk = ir.block;
+  for (let j = 0; j < n; j++) {
+    const a = blockA[j] as number;
+    if (a < 0) continue;
+    const ax = w.axisX[j] as number;
+    const ay = w.axisY[j] as number;
+    const push = tableAt(bk.pushByLeverage, w.lev[j] as number);
+    const m = (valid[j] as Intent).move;
+    const slide = (m.x * -ay + m.y * ax) * (top[j] as number) * bk.slideShare;
+    setVelocity(w, j, ax * push - ay * slide, ay * push + ax * slide);
+    hx[j] = -ax;
+    hy[j] = -ay;
+    contact[j] = 1;
+    const pjx = (x[j] as number) + (vx[j] as number) * dt;
+    const pjy = (y[j] as number) + (vy[j] as number) * dt;
+    for (const b of [a, blockB[j] as number]) {
+      if (b < 0) continue;
+      // He holds contact distance behind the defender along the axis.
+      const tx = pjx - ax * bk.contactYards;
+      const ty = pjy - ay * bk.contactYards;
+      setVelocity(w, b, (tx - (x[b] as number)) * (bk.holdShare / dt), (ty - (y[b] as number)) * (bk.holdShare / dt));
+      hx[b] = ax;
+      hy[b] = ay;
+      contact[b] = 1;
+    }
+  }
+
+  // 1c. Tacklers wrapped on the carrier go with him.
+  for (let i = 0; i < n; i++) {
+    if (attached[i] !== 1) continue;
+    setVelocity(w, i, vx[k0] as number, vy[k0] as number);
+    contact[i] = 1;
+  }
+
+  // 2. Soft separation, velocity level, sorted pairs: bodies do not stack. A block's bodies and a
+  // tackle's bodies are in contact on purpose and are left together.
   const minD = 2 * ir.body.radiusYards;
   const minD2 = minD * minD;
   const shareSep = (ir.body.separationShare * 0.5) / dt;
@@ -126,6 +249,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
       if (dy >= minD || dy <= -minD) continue;
       const d2 = dx * dx + dy * dy;
       if (d2 >= minD2) continue;
+      if (engagedTo[i] === j || engagedTo[j] === i || ((engagedTo[i] as number) >= 0 && engagedTo[i] === engagedTo[j])) continue;
+      if ((attached[i] === 1 || i === k0) && (attached[j] === 1 || j === k0)) continue;
       const d = sqrtN(d2);
       const nx = d > 0 ? dx / d : 1;
       const ny = d > 0 ? dy / d : 0;
@@ -172,7 +297,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     y[i] = ny;
   }
 
-  // 4. The ball: handoff, then progress, the goal lines and sidelines, then the tackle.
+  // 4. The ball: handoff, then progress, the line, the goal lines and sidelines.
   if (w.handoffTick === null && w.carrier === w.qb && w.tick >= w.handoff.tick) {
     const dx = (x[w.qb] as number) - (x[w.rb] as number);
     const dy = (y[w.qb] as number) - (y[w.rb] as number);
@@ -180,6 +305,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
       w.carrier = w.rb;
       w.handoffTick = w.tick;
       w.progress = y[w.rb] as number;
+      // Anyone wrapped on the quarterback lets go: the tackle is on the back now.
+      for (let i = 0; i < n; i++) if (attached[i] === 1) detach(w, i);
       emit(w, "handoff", w.rb, w.qb, w.progress);
     }
   }
@@ -187,6 +314,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   w.ballX = x[k] as number;
   w.ballY = y[k] as number;
   w.progress = Math.max(w.progress, w.ballY);
+  if (!w.crossed && w.ballY >= 0) crossLine(w, k);
   if (w.progress >= w.goalLineY) {
     w.progress = w.goalLineY;
     emit(w, "touchdown", k, -1, w.progress);
@@ -203,31 +331,9 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
       whistle(w, "outOfBounds");
     }
   } else {
-    const carrierId = w.ids[k];
-    const r2 = ir.tackle.radiusYards * ir.tackle.radiusYards;
-    let best = -1;
-    let bestD2 = 0;
-    for (let i = 0; i < n; i++) {
-      if (w.side[i] !== "X") continue;
-      const it = valid[i] as Intent;
-      if (it.action !== "tackle" || it.target !== carrierId) continue;
-      const dx = (x[i] as number) - w.ballX;
-      const dy = (y[i] as number) - w.ballY;
-      const d2 = dx * dx + dy * dy;
-      if (d2 <= r2 && (best < 0 || d2 < bestD2)) {
-        best = i;
-        bestD2 = d2;
-      }
-    }
-    if (best >= 0) {
-      contact[best] = 1;
-      contact[k] = 1;
-      emit(w, "tackle", k, best, w.progress);
-      if (w.progress < w.ownGoalLineY) {
-        emit(w, "safety", k, best, w.progress);
-        whistle(w, "safety");
-      } else whistle(w, "tackled");
-    }
+    blocks(w, valid, k);
+    cut(w, valid, k);
+    tackles(w, valid, k);
   }
   if (!w.over && w.tick >= ir.clock.maxTicks) {
     // The cap is a safeguard, never a designed ending: the ball is dead at forward progress and the
@@ -238,4 +344,257 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     whistle(w, w.progress < w.ownGoalLineY ? "safety" : "whistled");
   }
   return w;
+}
+
+/** The carrier crosses the line: the lane he crossed in; a hole if no free defender is near in front, a bounce outside the box. */
+function crossLine(w: World, k: number): void {
+  const L = w.data.insideRun.lanes;
+  w.crossed = true;
+  const cx = w.x[k] as number;
+  const cy = w.y[k] as number;
+  if (Math.abs(cx) >= L.bounceX) {
+    emit(w, "bounce", k, -1, w.progress, -1, "bounce");
+    return;
+  }
+  let lane: LiveLane = "aLeft";
+  let best = Infinity;
+  for (const l of L.inside) {
+    const d = Math.abs(l.x - cx);
+    if (d < best) {
+      best = d;
+      lane = l.id;
+    }
+  }
+  const r2 = L.holeYards * L.holeYards;
+  let held = -1;
+  let heldD2 = Infinity;
+  for (let i = 0; i < w.n; i++) {
+    if (w.side[i] !== "X") continue;
+    const dx = (w.x[i] as number) - cx;
+    const dy = (w.y[i] as number) - cy;
+    const d2 = dx * dx + dy * dy;
+    if ((w.blockA[i] as number) >= 0) {
+      if (d2 < heldD2) {
+        held = i;
+        heldD2 = d2;
+      }
+      continue;
+    }
+    if (dy >= -w.data.insideRun.body.radiusYards && d2 <= r2 && w.tick >= (w.stunUntil[i] as number)) return;
+  }
+  const near = held >= 0 && heldD2 <= 4 * r2;
+  emit(w, "holeOpened", k, near ? held : -1, w.progress, near ? (w.blockA[held] as number) : -1, lane);
+}
+
+/** Blocks: release, engage, then each engaged defender's leverage contest (index order), with the shed. */
+function blocks(w: World, valid: readonly Intent[], k: number): void {
+  const bk = w.data.insideRun.block;
+  const n = w.n;
+  const past = w.handoffTick !== null || k !== w.qb;
+  // Release: a blocker who stops asking, or drifts off; the whole block once the carrier is past.
+  for (let j = 0; j < n; j++) {
+    if ((w.blockA[j] as number) < 0) continue;
+    if (past && (w.y[k] as number) > (w.y[j] as number) + bk.releaseYards) {
+      release(w, j, 0);
+      continue;
+    }
+    for (const b of [w.blockB[j] as number, w.blockA[j] as number]) {
+      if (b < 0) continue;
+      const it = valid[b] as Intent;
+      const dx = (w.x[b] as number) - (w.x[j] as number);
+      const dy = (w.y[b] as number) - (w.y[j] as number);
+      if (it.action !== "engage" || it.target !== w.ids[j] || dx * dx + dy * dy > 4 * bk.engageYards * bk.engageYards) dropBlocker(w, j, b);
+    }
+  }
+  // Engage: a blocker who asks, in range, on a defender with room for him.
+  const e2 = bk.engageYards * bk.engageYards;
+  for (let i = 0; i < n; i++) {
+    if (w.side[i] !== "O" || i === k || (w.engagedTo[i] as number) >= 0 || w.tick < (w.stunUntil[i] as number)) continue;
+    const it = valid[i] as Intent;
+    if (it.action !== "engage" || it.target === null) continue;
+    const j = w.index.get(it.target) as number;
+    if (w.side[j] !== "X" || w.attached[j] === 1 || (w.blockB[j] as number) >= 0 || (bk.maxBlockers < 2 && (w.blockA[j] as number) >= 0)) continue;
+    const dx = (w.x[j] as number) - (w.x[i] as number);
+    const dy = (w.y[j] as number) - (w.y[i] as number);
+    if (dx * dx + dy * dy > e2) continue;
+    w.engagedTo[i] = j;
+    if ((w.blockA[j] as number) < 0) {
+      w.blockA[j] = i;
+      // The get-off: who wins the first step starts the block ahead (a contest draw at contact).
+      w.lev[j] = noise(w.rng, bk.noiseDraws) * bk.startNoise;
+      // The block washes him downfield and away from the called hole (toward his side of it; a
+      // defender on the hole goes away from his blocker's side).
+      let side = (w.x[j] as number) - w.holeX;
+      if (side > -0.01 && side < 0.01) side = dx;
+      const ax = side > 0 ? bk.washLateral : side < 0 ? -bk.washLateral : 0;
+      const l = len2(ax, 1);
+      w.axisX[j] = ax / l;
+      w.axisY[j] = 1 / l;
+    } else w.blockB[j] = i;
+    w.contact[i] = 1;
+    w.contact[j] = 1;
+  }
+  // Leverage: drift from the rating edge plus noise; driven back at one threshold, shed at the
+  // other (only by a defender who asks to shed).
+  for (let j = 0; j < n; j++) {
+    const a = w.blockA[j] as number;
+    if (a < 0) continue;
+    const b = w.blockB[j] as number;
+    const B = (w.blockPow[a] as number) + (b >= 0 ? bk.doubleBonus + bk.doubleShare * (w.blockPow[b] as number) : 0);
+    const shedding = (valid[j] as Intent).action === "shed";
+    const D = (w.shedPow[j] as number) - (shedding ? 0 : bk.passivePenalty);
+    let lev = (w.lev[j] as number) + bk.driftPerTick * (B - D) + bk.biasPerTick + noise(w.rng, bk.noiseDraws) * bk.noisePerTick;
+    // He sheds only on a tick he asks to; otherwise he is held at the edge.
+    if (lev <= -bk.shedAt && !shedding) lev = -bk.shedAt;
+    else if (lev <= -bk.shedAt) {
+      emit(w, "blockBeaten", k, j, w.progress, a);
+      w.shed[j] = 1;
+      release(w, j, w.tick + bk.stunTicks);
+      lev = 0;
+    }
+    w.lev[j] = Math.min(lev, bk.driveMax);
+  }
+}
+
+/** The carrier's cut: one contest against the defender he cut on. */
+function cut(w: World, valid: readonly Intent[], k: number): void {
+  const it = valid[k] as Intent;
+  if (it.action !== "cut" || w.tick < (w.cutUntil[k] as number) || len2(it.move.x, it.move.y) === 0) return;
+  const ck = w.data.insideRun.cut;
+  w.cutUntil[k] = w.tick + ck.cooldownTicks;
+  if (it.target === null) return;
+  const j = w.index.get(it.target) as number;
+  if (w.side[j] !== "X" || (w.blockA[j] as number) >= 0 || w.attached[j] === 1 || w.tick < (w.stunUntil[j] as number)) return;
+  const dx = (w.x[j] as number) - (w.x[k] as number);
+  const dy = (w.y[j] as number) - (w.y[k] as number);
+  if (dx * dx + dy * dy > ck.rangeYards * ck.rangeYards) return;
+  if (w.rng.nextFloat() < tableAt(ck.winByEdge, (w.cutPow[k] as number) - (w.cutDefPow[j] as number))) {
+    stun(w, j, ck.stunTicks, ck.stunSpeedShare);
+    emit(w, "cut", k, j, w.progress);
+  }
+}
+
+/**
+ * Tackles: each defender in reach who asks rolls a contest (index order); the wrap total puts the
+ * carrier down. A free one wraps, misses or is run through; one held in a block gets only an arm
+ * tackle (offBlockWrapByScore), which ends his block if he wraps.
+ */
+function tackles(w: World, valid: readonly Intent[], k: number): void {
+  const ir = w.data.insideRun;
+  const tk = ir.tackle;
+  const n = w.n;
+  const carrierId = w.ids[k];
+  const r2 = tk.radiusYards * tk.radiusYards;
+  const kx = w.x[k] as number;
+  const ky = w.y[k] as number;
+  const ksp = w.speed[k] as number;
+  const khx = ksp > 0 ? (w.vx[k] as number) / ksp : (w.hx[k] as number);
+  const khy = ksp > 0 ? (w.vy[k] as number) / ksp : (w.hy[k] as number);
+  for (let i = 0; i < n; i++) {
+    if (w.side[i] !== "X" || w.tick < (w.stunUntil[i] as number)) continue;
+    const it = valid[i] as Intent;
+    if (it.action !== "tackle" || it.target !== carrierId) continue;
+    const held = (w.blockA[i] as number) >= 0;
+    const dx = kx - (w.x[i] as number);
+    const dy = ky - (w.y[i] as number);
+    const d2 = dx * dx + dy * dy;
+    if (d2 > r2) continue;
+    const d = sqrtN(d2);
+    const ux = d > 0 ? dx / d : -khx;
+    const uy = d > 0 ? dy / d : -khy;
+    // Score: his tackling and the angle (head on is best) against the carrier's.
+    const score = (w.tacklePow[i] as number) + tableAt(tk.angleEdge, khx * ux + khy * uy) - (w.carryPow[k] as number);
+    w.contact[i] = 1;
+    w.contact[k] = 1;
+    const u = w.rng.nextFloat();
+    if (held) {
+      // An arm tackle off a block: only a wrap counts (he comes off the block); else the block held.
+      if (u >= tableAt(tk.offBlockWrapByScore, score)) continue;
+      release(w, i, 0);
+      w.attached[i] = 1;
+      if (w.firstTackler < 0) w.firstTackler = i;
+      const add = tk.wrapHit * (w.wrapStr[i] as number);
+      w.wrapBy[i] = add;
+      w.wrapTotal += add;
+      if (fumbleAt(w, k, i, 0)) return;
+      continue;
+    }
+    if (w.attached[i] === 1) {
+      if (u < tableAt(tk.holdBreakByScore, score)) {
+        detach(w, i);
+        w.stunUntil[i] = w.tick + tk.brokenStunTicks;
+        emit(w, "brokenTackle", k, i, w.progress);
+      } else {
+        const add = tk.wrapHold * (w.wrapStr[i] as number);
+        w.wrapBy[i] = (w.wrapBy[i] as number) + add;
+        w.wrapTotal += add;
+      }
+      continue;
+    }
+    // First contact.
+    const closing = ((w.vx[i] as number) - (w.vx[k] as number)) * ux + ((w.vy[i] as number) - (w.vy[k] as number)) * uy;
+    const big = w.shed[i] === 1 && closing >= ir.bigHit.closingSpeed && alone(w, k, i);
+    const pWrap = tableAt(tk.wrapByScore, score);
+    if (big || u < pWrap) {
+      w.attached[i] = 1;
+      if (w.firstTackler < 0) w.firstTackler = i;
+      const add = tk.wrapHit * (w.wrapStr[i] as number) + (big ? ir.bigHit.wrapBonus : 0);
+      w.wrapBy[i] = add;
+      w.wrapTotal += add;
+      if (big) emit(w, "bigHit", k, i, w.progress);
+      if (fumbleAt(w, k, i, closing)) return;
+    } else if (u < pWrap + tableAt(tk.breakByScore, score)) {
+      w.stunUntil[i] = w.tick + tk.brokenStunTicks;
+      emit(w, "brokenTackle", k, i, w.progress);
+    } else {
+      stun(w, i, tk.missStunTicks, tk.missSpeedShare);
+      emit(w, "missedTackle", k, i, w.progress);
+    }
+  }
+  if (w.wrapTotal >= tk.downAt && w.firstTackler >= 0) {
+    const t = w.firstTackler;
+    emit(w, "tackle", k, t, w.progress);
+    if (w.progress < w.ownGoalLineY) {
+      emit(w, "safety", k, t, w.progress);
+      whistle(w, "safety");
+      return;
+    }
+    if (wholeYards(w.progress) <= 0) emit(w, "stuffed", k, t, w.progress);
+    whistle(w, "tackled");
+  }
+}
+
+/**
+ * A fumble, at tackle contact only (a new tackler's wrap): the chance from the carrier's
+ * ballSecurity and the hit's closing speed; lost or kept by the lost share. No loose ball: the play
+ * ends at the spot (kept behind his own goal line, it is a safety). True when he fumbled.
+ */
+function fumbleAt(w: World, k: number, tackler: number, closing: number): boolean {
+  const f = w.data.insideRun.fumble;
+  if (w.rng.nextFloat() >= f.perHit * (w.ballSec[k] as number) * tableAt(f.byForce, closing)) return false;
+  emit(w, "fumble", k, tackler, w.progress);
+  const lost = w.rng.nextFloat() < f.lostShare;
+  if (!lost && w.progress < w.ownGoalLineY) {
+    emit(w, "safety", k, tackler, w.progress);
+    whistle(w, "safety");
+  } else whistle(w, lost ? "fumbleLost" : "fumbleRetained");
+  return true;
+}
+
+/**
+ * The carrier is alone with the tackler: no other defender within aloneYards of him, and no
+ * teammate who could help (one engaged in a block or just shed is out of it).
+ */
+function alone(w: World, k: number, tackler: number): boolean {
+  const r = w.data.insideRun.bigHit.aloneYards;
+  const kx = w.x[k] as number;
+  const ky = w.y[k] as number;
+  for (let i = 0; i < w.n; i++) {
+    if (i === k || i === tackler) continue;
+    if (w.side[i] === "O" && ((w.engagedTo[i] as number) >= 0 || w.tick < (w.stunUntil[i] as number))) continue;
+    const dx = (w.x[i] as number) - kx;
+    const dy = (w.y[i] as number) - ky;
+    if (dx * dx + dy * dy < r * r) return false;
+  }
+  return true;
 }

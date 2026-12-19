@@ -1,7 +1,7 @@
 {
   "version": 0,
   "spikeOnly": true,
-  "note": "Live play spike (docs/specs/spike-live-play-sim.md), milestone 1: the inside run's clock, bodies, ratings-to-physics tables and scripted assignments. Every value is a designed starting value, untuned (milestone 3 tunes them to fitted targets on 2016 to 2023 inside runs). Speeds are yards per second, times are ms. topSpeed, accel and start by position are copies of data/ui/motion.json's speed, accelMs and startMs (designed, unverified), kept here so display tuning cannot move calibration; reaction by position is motion.json's reactionMs spread to every position. Tables are [rating or value, result] points, linear between and flat past the ends, centered so a 65 rating (the median of every position's distribution) gives the position's value. turnPerTick is the cosine and sine of 30 degrees, the largest heading change in one 50 ms tick at speed (the sim uses no trig). Milestone 1 has no block, shed, cut or tackle contests: the nearest defender within tackle.radiusYards who asks to tackle wraps the carrier and he is down. maxTicks is 280 (14 s), amended 2026-12-12 from 160 (spec, Locked decision 3); a capped play is a safeguard, never a designed ending.",
+  "note": "Live play spike (docs/specs/spike-live-play-sim.md), milestones 1 and 3: the inside run's clock, bodies, ratings-to-physics tables, assignments and the contests. Every value is a designed starting value, untuned: milestone 3 calibration tunes them to fitted targets on 2016 to 2023 inside runs, only after data/live/tolerances.json is committed. The one fitted value is fumble.lostShare (0.61: fumbles lost over fumbles on all runs, 2016 to 2023, 0.45% / 0.74%, docs/ENGINE_REPORT.md section 2), hence fumble is mixed. Speeds are yards per second, times are ms. topSpeed, accel and start by position are copies of data/ui/motion.json's speed, accelMs and startMs (designed, unverified), kept here so display tuning cannot move calibration; reaction by position is motion.json's reactionMs spread to every position. Rating tables are [rating or value, result] points, linear between and flat past the ends, centered so a 65 rating (the median of every position's distribution) gives the position's value; ratings.edge turns any rating into an edge over the league average (65 is 0), and every contest power is a weighted sum of edges plus a base by position, so two league-average teams meet at 0. A skill the player does not have (a quarterback's ballSecurity) counts as 65. turnPerTick and cut.turnPerTick are the cosine and sine of 30 and 45 degrees (the sim uses no trig). maxTicks is 280 (14 s), amended 2026-12-12 from 160 (spec, Locked decision 3); a capped play is a safeguard, never a designed ending. Milestone 3 (designed): block (assignments at the snap: man over or inside shade, an uncovered lineman doubles then climbs to a linebacker, a tight end off the line leads to the second level; an engagement is a leverage value that starts at noise x startNoise (the get-off) and drifts by driftPerTick x the power gap plus noise, driven back at driveAt, shed at -shedAt only on a tick the defender asks to shed, the pair moving along an axis washed away from the called hole); lanes (the carrier's read of the A and B gaps and the bounce by open space, the crease near the line, and the lane he crosses in, which makes holeOpened or bounce); cut (the carrier's cut: a sharper turn at a speed cost, and a contest that stuns the defender); tackle (each tick a defender in reach who asks rolls: wrap, miss or run through; a wrapped tackler holds or is broken; the carrier is down at downAt wrap; a defender held in a block gets only an arm tackle); bigHit (a defender who shed a block meets a lone carrier at closingSpeed or more); fumble (at each new tackler's wrap only).",
   "labels": {
     "clock": "designed",
     "field": "designed",
@@ -12,7 +12,12 @@
     "offense": "designed",
     "defense": "designed",
     "box": "designed",
-    "tackle": "designed"
+    "tackle": "designed",
+    "block": "designed",
+    "lanes": "designed",
+    "cut": "designed",
+    "bigHit": "designed",
+    "fumble": "mixed"
   },
   "clock": { "tickMs": 50, "maxTicks": 280 },
   "field": { "widthYards": 53.3, "endZoneYards": 10 },
@@ -34,10 +39,8 @@
       "byAgility": [[0, 1.2], [65, 1.0], [99, 0.85]]
     },
     "decelMs": 350,
-    "start": {
-      "msByPosition": { "QB": 0, "RB": 60, "WR": 30, "TE": 20, "OL": 0, "DL": 60, "LB": 140, "CB": 120, "S": 150 },
-      "noiseMs": 30
-    },
+    "edge": [[30, -1], [65, 0], [99, 1]],
+    "start": { "msByPosition": { "QB": 0, "RB": 60, "WR": 30, "TE": 20, "OL": 0, "DL": 60, "LB": 140, "CB": 120, "S": 150 }, "noiseMs": 30 },
     "reaction": {
       "msByPosition": { "QB": 150, "RB": 150, "WR": 150, "TE": 150, "OL": 150, "DL": 250, "LB": 150, "CB": 200, "S": 200 },
       "byAwareness": [[0, 150], [65, 0], [99, -100]],
@@ -47,7 +50,7 @@
   },
   "handoff": {
     "byFormation": {
-      "shotgun": { "tick": 14, "qb": { "x": 0.1, "y": -5 }, "rb": { "x": 0.9, "y": -4.3 }, "laneX": -1.0 },
+      "shotgun": { "tick": 14, "qb": { "x": 0.1, "y": -5 }, "rb": { "x": 0.9, "y": -4.3 }, "laneX": 1.1 },
       "underCenter": { "tick": 12, "qb": { "x": 0.3, "y": -3.2 }, "rb": { "x": 1.2, "y": -3.2 }, "laneX": 1.1 },
       "pistol": { "tick": 14, "qb": { "x": 0.2, "y": -4.3 }, "rb": { "x": 1.0, "y": -4.8 }, "laneX": 1.1 },
       "heavy": { "tick": 12, "qb": { "x": 0.3, "y": -3.2 }, "rb": { "x": 1.2, "y": -3.2 }, "laneX": 1.1 }
@@ -55,21 +58,107 @@
     "reachYards": 1.3,
     "keepAfterTicks": 10,
     "arriveYards": 1.5,
+    "meshSpeed": 10,
+    "meshStartShare": 0.5,
+    "meshMinEffort": 0,
     "qbFake": { "x": -3, "y": -1 },
     "qbFakeEffort": 0.5,
     "qbFakeStopYards": 0.25
   },
-  "carrier": {
-    "aimYards": 5,
-    "avoidYards": 4,
-    "avoidWeight": 2.5,
-    "sidelineYards": 4,
-    "sidelineWeight": 1.5,
-    "minForward": 0.5,
-    "avoidBehindYards": 1
-  },
+  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 2.5, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.6, "avoidBehindYards": 1 },
   "offense": { "stalkStopYards": 1.5, "stalkEffort": 0.3, "leadBlockYards": 1 },
-  "defense": { "leadSeconds": 0.25, "lbStepEffort": 0.3, "dbBackpedalEffort": 0.3, "dlGapYards": -0.5, "deepInsetYards": 1 },
+  "defense": {
+    "leadSeconds": 0.25,
+    "leadMaxSeconds": 2.0,
+    "pursuitSpeedShare": 0.95,
+    "fillYards": 1.0,
+    "fillChaseYards": 1.5,
+    "lbStepEffort": 0.3,
+    "dbBackpedalEffort": 0.3,
+    "dlGapYards": -0.5,
+    "deepInsetYards": 1
+  },
   "box": { "halfWidthYards": 8, "depthYards": 7 },
-  "tackle": { "radiusYards": 1.0 }
+  "block": {
+    "lineDepthYards": 2.0,
+    "overYards": 1.3,
+    "insideYards": 2.6,
+    "doubleYards": 3.0,
+    "climbYards": 3.0,
+    "engageYards": 1.2,
+    "contactYards": 0.8,
+    "holdShare": 0.5,
+    "maxBlockers": 2,
+    "releaseYards": 1.0,
+    "skill": { "OL": "runBlock", "TE": "runBlock" },
+    "blockerWeights": { "skill": 0.6, "strength": 0.4 },
+    "blockerBase": { "OL": 0, "TE": -0.15, "RB": -0.3, "QB": -0.5, "WR": -0.45 },
+    "defenderSkill": { "DL": "runStop", "LB": "tackling" },
+    "defenderWeights": { "skill": 0.6, "strength": 0.4 },
+    "defenderBase": { "DL": 0, "LB": -0.1, "CB": -0.3, "S": -0.25 },
+    "doubleBonus": 0.8,
+    "doubleShare": 0.5,
+    "passivePenalty": 0.5,
+    "driftPerTick": 0.04,
+    "biasPerTick": 0.0,
+    "noisePerTick": 0.25, "startNoise": 0.9,
+    "noiseDraws": 2,
+    "driveAt": 1.0,
+    "driveMax": 2.0,
+    "shedAt": 1.0,
+    "washLateral": 1.0,
+    "pushByLeverage": [[-1, -2.5], [0, 0], [1, 1.0], [2, 1.5]],
+    "slideShare": 0.25,
+    "stunTicks": 8
+  },
+  "lanes": {
+    "inside": [{ "id": "aLeft", "x": -1.1 }, { "id": "aRight", "x": 1.1 }, { "id": "bLeft", "x": -3.3 }, { "id": "bRight", "x": 3.3 }],
+    "bounceX": 5.5,
+    "bounceAimX": 8,
+    "readY": 1.0,
+    "openCapYards": 6,
+    "engagedExtraYards": 1.5,
+    "distanceCost": 0.35,
+    "designBonus": 0.3,
+    "commitBonus": 0.3,
+    "creaseFromYards": 3,
+    "creaseSpanYards": 1.5,
+    "creaseSteps": 3,
+    "holeYards": 2.0
+  },
+  "cut": {
+    "rangeYards": 2.5,
+    "frontCos": 0.3,
+    "cooldownTicks": 6,
+    "turnPerTick": { "cos": 0.7071067811865476, "sin": 0.7071067811865476 },
+    "keepByEdge": [[-1, 0.55], [0, 0.7], [1, 0.85]],
+    "carrierWeights": { "elusiveness": 0.6, "agility": 0.4 },
+    "defenderWeights": { "agility": 0.5, "awareness": 0.5 },
+    "winByEdge": [[-1.5, 0.1], [0, 0.35], [1.5, 0.65]],
+    "stunTicks": 6,
+    "stunSpeedShare": 0.4
+  },
+  "tackle": {
+    "radiusYards": 1.0,
+    "skill": { "LB": "tackling", "DL": "runStop" },
+    "withSkill": { "skill": 0.5, "strength": 0.5 },
+    "noSkill": { "strength": 0.6, "speed": 0.4 },
+    "tacklerBase": { "DL": 0, "LB": 0.1, "CB": -0.15, "S": 0 },
+    "carrierWeights": { "elusiveness": 0.4, "strength": 0.35, "speed": 0.25 },
+    "angleEdge": [[-1, 0.3], [0, 0], [1, -0.3]],
+    "wrapByScore": [[-2, 0.45], [0, 0.8], [2, 0.95]],
+    "breakByScore": [[-2, 0.2], [0, 0.07], [2, 0.02]],
+    "holdBreakByScore": [[-2, 0.15], [0, 0.05], [2, 0.01]],
+    "offBlockWrapByScore": [[-2, 0.02], [0, 0.06], [2, 0.15]],
+    "wrapHit": 0.6,
+    "wrapHold": 0.35,
+    "wrapByStrength": [[30, 0.8], [65, 1.0], [99, 1.2]],
+    "downAt": 1.0,
+    "dragPerTackler": 2.5,
+    "missStunTicks": 10,
+    "missSpeedShare": 0.3,
+    "brokenStunTicks": 10
+  },
+  "bigHit": { "closingSpeed": 5, "aloneYards": 2, "wrapBonus": 0.6 },
+  "fumble": { "perHit": 0.005, "byBallSecurity": [[30, 1.6], [65, 1.0], [99, 0.5]], "byForce": [[0, 0.5], [8, 1.0], [16, 2.0]], "lostShare": 0.61 }
 }

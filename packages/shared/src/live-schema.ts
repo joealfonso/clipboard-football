@@ -14,7 +14,11 @@ const share = z.number().min(0).max(1);
 const label = z.enum(["fitted", "designed", "mixed"]);
 const point = z.strictObject({ x: num, y: num });
 const formation = z.enum(["shotgun", "underCenter", "pistol", "heavy"]);
-const eventType = z.enum(["handoff", "tackle", "touchdown", "safety", "outOfBounds", "tickCap"]);
+const eventType = z.enum(["handoff", "holeOpened", "blockBeaten", "cut", "bounce", "missedTackle", "brokenTackle", "stuffed", "bigHit", "fumble", "tackle", "touchdown", "safety", "outOfBounds", "tickCap"]);
+const lane = z.enum(["aLeft", "aRight", "bLeft", "bRight", "bounce"]);
+const unitRotation = z.strictObject({ cos: z.number().gt(0).lt(1), sin: z.number().gt(0).lt(1) });
+const weights = z.strictObject({ skill: num.optional(), speed: num.optional(), strength: num.optional(), agility: num.optional(), awareness: num.optional(), elusiveness: num.optional() });
+const tickCount = z.number().int().nonnegative();
 
 /** [x, y] points with x strictly rising. */
 const table = (y: z.ZodType<number>) =>
@@ -47,6 +51,7 @@ export const liveInsideRunSchema = z.strictObject({
     topSpeed: z.strictObject({ byPosition: byPosition(pos), bySpeed: table(pos) }),
     accel: z.strictObject({ msByPosition: byPosition(pos), byAgility: table(pos) }),
     decelMs: pos,
+    edge: table(num),
     start: z.strictObject({ msByPosition: byPosition(nonNeg), noiseMs: nonNeg }),
     reaction: z.strictObject({ msByPosition: byPosition(nonNeg), byAwareness: table(num), noiseMs: nonNeg }),
     noiseDraws: z.number().int().min(1).max(12),
@@ -56,15 +61,100 @@ export const liveInsideRunSchema = z.strictObject({
     reachYards: pos,
     keepAfterTicks: z.number().int().nonnegative(),
     arriveYards: pos,
+    meshSpeed: pos,
+    meshStartShare: share,
+    meshMinEffort: share,
     qbFake: point,
     qbFakeEffort: share,
     qbFakeStopYards: nonNeg,
   }),
   carrier: z.strictObject({ aimYards: pos, avoidYards: pos, avoidWeight: nonNeg, sidelineYards: pos, sidelineWeight: nonNeg, minForward: z.number().min(-1).max(1), avoidBehindYards: num }),
   offense: z.strictObject({ stalkStopYards: nonNeg, stalkEffort: share, leadBlockYards: num }),
-  defense: z.strictObject({ leadSeconds: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
+  defense: z.strictObject({ leadSeconds: nonNeg, leadMaxSeconds: nonNeg, pursuitSpeedShare: pos, fillYards: num, fillChaseYards: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
   box: z.strictObject({ halfWidthYards: pos, depthYards: pos }),
-  tackle: z.strictObject({ radiusYards: pos }),
+  block: z.strictObject({
+    lineDepthYards: num,
+    overYards: nonNeg,
+    insideYards: nonNeg,
+    doubleYards: nonNeg,
+    climbYards: nonNeg,
+    engageYards: pos,
+    contactYards: pos,
+    holdShare: share,
+    maxBlockers: z.union([z.literal(1), z.literal(2)]),
+    releaseYards: num,
+    skill: z.record(z.string(), z.string()),
+    blockerWeights: weights,
+    blockerBase: byPosition(num),
+    defenderSkill: z.record(z.string(), z.string()),
+    defenderWeights: weights,
+    defenderBase: byPosition(num),
+    doubleBonus: num,
+    doubleShare: nonNeg,
+    passivePenalty: nonNeg,
+    driftPerTick: nonNeg,
+    biasPerTick: num,
+    noisePerTick: nonNeg,
+    startNoise: nonNeg,
+    noiseDraws: z.number().int().min(1).max(12),
+    driveAt: pos,
+    driveMax: pos,
+    shedAt: pos,
+    washLateral: nonNeg,
+    pushByLeverage: table(num),
+    slideShare: share,
+    stunTicks: tickCount,
+  }),
+  lanes: z.strictObject({
+    inside: z.array(z.strictObject({ id: z.enum(["aLeft", "aRight", "bLeft", "bRight"]), x: num })).length(4),
+    bounceX: pos,
+    bounceAimX: pos,
+    readY: num,
+    openCapYards: pos,
+    engagedExtraYards: nonNeg,
+    distanceCost: nonNeg,
+    designBonus: num,
+    commitBonus: num,
+    creaseFromYards: nonNeg,
+    creaseSpanYards: nonNeg,
+    creaseSteps: z.number().int().min(1).max(8),
+    holeYards: pos,
+  }),
+  cut: z.strictObject({
+    rangeYards: pos,
+    frontCos: z.number().min(-1).max(1),
+    cooldownTicks: z.number().int().min(2),
+    turnPerTick: unitRotation,
+    keepByEdge: table(share),
+    carrierWeights: weights,
+    defenderWeights: weights,
+    winByEdge: table(share),
+    stunTicks: tickCount,
+    stunSpeedShare: share,
+  }),
+  tackle: z.strictObject({
+    radiusYards: pos,
+    skill: z.record(z.string(), z.string()),
+    withSkill: weights,
+    noSkill: weights,
+    tacklerBase: byPosition(num),
+    carrierWeights: weights,
+    angleEdge: table(num),
+    wrapByScore: table(share),
+    breakByScore: table(share),
+    holdBreakByScore: table(share),
+    offBlockWrapByScore: table(share),
+    wrapHit: nonNeg,
+    wrapHold: nonNeg,
+    wrapByStrength: table(nonNeg),
+    downAt: pos,
+    dragPerTackler: nonNeg,
+    missStunTicks: tickCount,
+    missSpeedShare: share,
+    brokenStunTicks: tickCount,
+  }),
+  bigHit: z.strictObject({ closingSpeed: pos, aloneYards: nonNeg, wrapBonus: nonNeg }),
+  fumble: z.strictObject({ perHit: share, byBallSecurity: table(nonNeg), byForce: table(nonNeg), lostShare: share }),
 });
 
 export const liveAlignmentsSchema = z.strictObject({
@@ -91,9 +181,11 @@ export const liveWhySchema = z.strictObject({
   label,
   note: z.string(),
   order: z.array(eventType),
+  tell: z.array(eventType),
   templates: z.partialRecord(eventType, forms),
   plain: forms,
   units: z.strictObject({ one: z.string().min(1), many: z.string().min(1) }),
+  lanes: z.record(lane, z.string().min(1)),
 });
 
 export interface LiveFiles {
@@ -173,8 +265,18 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
       if (m[p] === undefined) bad.push(`inside-run.json ${name} has no value for ${p}`);
     }
   }
-  const { cos, sin } = insideRun.body.turnPerTick;
-  if (Math.abs(cos * cos + sin * sin - 1) > 1e-12) bad.push(`inside-run.json body.turnPerTick is not a unit rotation (cos^2 + sin^2 = ${cos * cos + sin * sin})`);
+  for (const [where, { cos, sin }] of [["body.turnPerTick", insideRun.body.turnPerTick], ["cut.turnPerTick", insideRun.cut.turnPerTick]] as const) {
+    if (Math.abs(cos * cos + sin * sin - 1) > 1e-12) bad.push(`inside-run.json ${where} is not a unit rotation (cos^2 + sin^2 = ${cos * cos + sin * sin})`);
+  }
+  // Two cuts in two ticks must stay under the 120-degree reversal the physics check allows a free runner.
+  if (insideRun.cut.turnPerTick.cos < 0.5) bad.push(`inside-run.json cut.turnPerTick turns more than 60 degrees in one tick`);
+  for (const t of [insideRun.tackle.wrapByScore, insideRun.tackle.breakByScore]) if (t.length === 0) bad.push("inside-run.json tackle tables need a point");
+  const lo = Math.min(...insideRun.tackle.wrapByScore.map((q) => q[0]), ...insideRun.tackle.breakByScore.map((q) => q[0]));
+  const hi = Math.max(...insideRun.tackle.wrapByScore.map((q) => q[0]), ...insideRun.tackle.breakByScore.map((q) => q[0]));
+  for (const sc of [lo, hi, ...insideRun.tackle.wrapByScore.map((q) => q[0]), ...insideRun.tackle.breakByScore.map((q) => q[0])]) {
+    const sum = tableAt(insideRun.tackle.wrapByScore, sc) + tableAt(insideRun.tackle.breakByScore, sc);
+    if (sum > 1) bad.push(`inside-run.json tackle: wrap and break chances sum to ${sum} at score ${sc}, over 1`);
+  }
   const dt = insideRun.clock.tickMs / 1000;
   const fastest = Math.max(...r.topSpeed.bySpeed.map((q) => q[1]));
   const quickest = Math.min(...r.accel.byAgility.map((q) => q[1]));
@@ -186,7 +288,7 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
   if (!(tableAt(r.topSpeed.bySpeed, 65) === 1 && tableAt(r.accel.byAgility, 65) === 1 && tableAt(r.reaction.byAwareness, 65) === 0)) bad.push("inside-run.json rating tables must be centered: 1 (or 0 for reaction) at a 65 rating");
   const slotsIn = (t: string): string[] => [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1] as string);
   for (const [type, f] of Object.entries(why.templates)) {
-    for (const t of [f.gain, f.none, f.loss]) for (const s of slotsIn(t)) if (!["carrier", "other", "gain"].includes(s)) bad.push(`why.json ${type} uses unknown slot {${s}}`);
+    for (const t of [f.gain, f.none, f.loss]) for (const s of slotsIn(t)) if (!["carrier", "other", "blocker", "lane", "gain"].includes(s)) bad.push(`why.json ${type} uses unknown slot {${s}}`);
   }
   for (const t of [why.plain.gain, why.plain.none, why.plain.loss]) for (const s of slotsIn(t)) if (s !== "gain") bad.push(`why.json plain uses slot {${s}}; it may only say {gain}`);
   if (bad.length > 0) throw new LiveDataError(bad);
