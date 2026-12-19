@@ -273,6 +273,9 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const ir = data.insideRun;
   if (!ir.formations.includes(input.formation)) throw new LiveError("badInput", `the inside run is not built for formation ${input.formation}`);
   if (!Number.isInteger(input.yardLine100) || input.yardLine100 < 1 || input.yardLine100 > 99) throw new LiveError("badInput", `yardLine100 must be 1 to 99, got ${input.yardLine100}`);
+  // The distance sets the line to gain the linebackers read (PlayerView.toGainY, capped at the goal
+  // line): it must be a finite number of yards, at least 1.
+  if (typeof input.distance !== "number" || !Number.isFinite(input.distance) || input.distance < 1) throw new LiveError("badInput", `distance must be a finite number of yards, at least 1, got ${input.distance}`);
   const goalLineY = input.yardLine100;
   const ownGoalLineY = input.yardLine100 - 100;
   const endLineY = goalLineY + ir.field.endZoneYards;
