@@ -5,7 +5,7 @@
 // by path.
 
 import { z } from "zod";
-import type { Personnel } from "./engine";
+import { BASE_RATINGS, POSITION_SKILLS, type Personnel } from "./engine";
 
 const num = z.number().refine(Number.isFinite, "must be finite");
 const pos = z.number().positive().refine(Number.isFinite, "must be finite");
@@ -14,7 +14,12 @@ const share = z.number().min(0).max(1);
 const label = z.enum(["fitted", "designed", "mixed"]);
 const point = z.strictObject({ x: num, y: num });
 const formation = z.enum(["shotgun", "underCenter", "pistol", "heavy"]);
-const eventType = z.enum(["handoff", "tackle", "touchdown", "safety", "outOfBounds", "tickCap"]);
+const eventType = z.enum(["handoff", "holeOpened", "blockBeaten", "cut", "bounce", "missedTackle", "brokenTackle", "stuffed", "bigHit", "fumble", "tackle", "touchdown", "safety", "outOfBounds", "tickCap"]);
+const count = z.number().int().nonnegative();
+/** A unit rotation as cosine and sine, both in (0, 1). */
+const rotation = z.strictObject({ cos: z.number().gt(0).lt(1), sin: z.number().gt(0).lt(1) });
+/** Position to { base, rating or skill: weight }. */
+const mix = z.record(z.string(), z.record(z.string(), num));
 
 /** [x, y] points with x strictly rising. */
 const table = (y: z.ZodType<number>) =>
@@ -40,7 +45,7 @@ export const liveInsideRunSchema = z.strictObject({
     radiusYards: pos,
     separationShare: share,
     turnFreeSpeed: pos,
-    turnPerTick: z.strictObject({ cos: z.number().gt(0).lt(1), sin: z.number().gt(0).lt(1) }),
+    turnPerTick: rotation,
     turnSpeedShare: table(share),
   }),
   ratings: z.strictObject({
@@ -62,9 +67,70 @@ export const liveInsideRunSchema = z.strictObject({
   }),
   carrier: z.strictObject({ aimYards: pos, avoidYards: pos, avoidWeight: nonNeg, sidelineYards: pos, sidelineWeight: nonNeg, minForward: z.number().min(-1).max(1), avoidBehindYards: num }),
   offense: z.strictObject({ stalkStopYards: nonNeg, stalkEffort: share, leadBlockYards: num }),
-  defense: z.strictObject({ leadSeconds: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
+  defense: z.strictObject({ leadSeconds: nonNeg, leadPerYard: nonNeg, leadMaxSeconds: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg, shedReachYards: nonNeg }),
   box: z.strictObject({ halfWidthYards: pos, depthYards: pos }),
-  tackle: z.strictObject({ radiusYards: pos }),
+  lanes: z.strictObject({
+    aMaxX: pos,
+    bMaxX: pos,
+    aim: z.strictObject({ aLeft: num, aRight: num, bLeft: num, bRight: num, bounceLeft: num, bounceRight: num }),
+  }),
+  read: z.strictObject({
+    pointYards: num,
+    engagedFactor: pos,
+    openCapYards: pos,
+    designBonusYards: num,
+    lateralCost: nonNeg,
+    stickYards: num,
+    stickSeconds: nonNeg,
+    commitYards: nonNeg,
+    engagedAvoidShare: share,
+  }),
+  cut: z.strictObject({
+    triggerYards: pos,
+    laneHalfWidthYards: pos,
+    lateral: nonNeg,
+    forward: pos,
+    cooldownTicks: count,
+    minSpeed: nonNeg,
+    maxTurn: rotation,
+    keepShare: table(share),
+  }),
+  ratingScale: z.strictObject({ center: num, spread: pos }),
+  mixes: z.strictObject({ blockPower: mix, shedPower: mix, tacklePower: mix, breakPower: mix, elusion: mix, ballSecurity: mix }),
+  block: z.strictObject({
+    engageYards: pos,
+    maxBlockers: z.number().int().min(1),
+    driftBase: num,
+    driftPerEdge: nonNeg,
+    doubleTeam: num,
+    shedAction: nonNeg,
+    noise: nonNeg,
+    driveAt: pos,
+    shedAt: pos,
+    leverCap: pos,
+    leverSpeed: nonNeg,
+    moveShare: share,
+    beatenStunTicks: count,
+  }),
+  tackle: z.strictObject({
+    radiusYards: pos,
+    wrapChance: table(share),
+    closingWeight: nonNeg,
+    missShare: table(share),
+    engagedShare: share,
+    wrapBase: num,
+    wrapPerPower: num,
+    wrapThreshold: pos,
+    dragShare: share,
+    gripYards: pos,
+    missStunTicks: count,
+    brokenStunTicks: count,
+    stunSpeedShare: share,
+    brokenSpeedShare: share,
+    stuffedMaxYards: num,
+    bigHit: z.strictObject({ closingSpeed: nonNeg, openFieldYards: nonNeg, wrap: nonNeg }),
+  }),
+  fumble: z.strictObject({ base: share, bySecurity: table(nonNeg), byHit: table(nonNeg), lostShare: share }),
 });
 
 export const liveAlignmentsSchema = z.strictObject({
@@ -173,6 +239,29 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
       if (m[p] === undefined) bad.push(`inside-run.json ${name} has no value for ${p}`);
     }
   }
+  // Rating mixes: every position that can be in each contest has a mix, and every name in a mix is a base rating or that position's skill.
+  const offense = new Set<string>();
+  const defense = new Set<string>();
+  for (const f of insideRun.formations) for (const s of Object.keys(alignments.formations[f])) offense.add(s.replace(/\d+$/, ""));
+  for (const front of Object.values(fronts.presets)) for (const s of Object.keys(front.spots)) defense.add(s.replace(/\d+$/, ""));
+  const mixNeeds: readonly (readonly [keyof typeof insideRun.mixes, Iterable<string>])[] = [
+    ["blockPower", offense],
+    ["shedPower", defense],
+    ["tacklePower", defense],
+    ["breakPower", ["QB", "RB"]],
+    ["elusion", ["QB", "RB"]],
+    ["ballSecurity", ["QB", "RB"]],
+  ];
+  for (const [name, need] of mixNeeds) for (const p of need) if (insideRun.mixes[name][p] === undefined) bad.push(`inside-run.json mixes.${name} has no ${p}`);
+  for (const [name, m] of Object.entries(insideRun.mixes)) {
+    for (const [p, weights] of Object.entries(m)) {
+      const allowed = new Set<string>(["base", ...BASE_RATINGS, ...((POSITION_SKILLS as Readonly<Record<string, readonly string[]>>)[p] ?? [])]);
+      for (const r of Object.keys(weights)) if (!allowed.has(r)) bad.push(`inside-run.json mixes.${name}.${p} names ${r}, which a ${p} does not have`);
+    }
+  }
+  if (!(insideRun.lanes.aMaxX < insideRun.lanes.bMaxX)) bad.push("inside-run.json lanes.aMaxX must be under lanes.bMaxX");
+  const turn = insideRun.cut.maxTurn;
+  if (Math.abs(turn.cos * turn.cos + turn.sin * turn.sin - 1) > 1e-12) bad.push(`inside-run.json cut.maxTurn is not a unit rotation (cos^2 + sin^2 = ${turn.cos * turn.cos + turn.sin * turn.sin})`);
   const { cos, sin } = insideRun.body.turnPerTick;
   if (Math.abs(cos * cos + sin * sin - 1) > 1e-12) bad.push(`inside-run.json body.turnPerTick is not a unit rotation (cos^2 + sin^2 = ${cos * cos + sin * sin})`);
   const dt = insideRun.clock.tickMs / 1000;

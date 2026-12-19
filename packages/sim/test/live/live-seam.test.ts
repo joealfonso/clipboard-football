@@ -211,7 +211,8 @@ describe("the defense chases whoever carries the ball, handoff or not", () => {
       const r = run(input, new Map([[rb, flee]]));
       expect(r.events.some((e) => e.type === "handoff"), `play ${k}`).toBe(false);
       expect(r.tickCapped, `play ${k}`).toBe(false);
-      expect(r.endState, `play ${k}`).toBe("tackled");
+      // Milestone 3: a tackle can force a fumble, so the play ends tackled or in a fumble at the tackle.
+      expect(["tackled", "fumbleLost", "fumbleRetained"], `play ${k}`).toContain(r.endState);
       expect(r.events.find((e) => e.type === "tackle")?.carrier, `play ${k}`).toBe(qb);
       sum += r.yards;
     }

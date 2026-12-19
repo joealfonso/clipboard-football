@@ -1,13 +1,14 @@
 // Live play spike, milestone 1: criteria 1.2 (same seed and input, the same record at the integer
 // bit level over 1,000 plays; a different seed changes at least one) and 1.4 (the golden digest of
-// 1,000 fixed plays). The golden was recorded on Joseph's machine (darwin arm64); CI (linux x64)
-// runs this same test, so a match there is the cross-machine check. Never update the golden to
+// 1,000 fixed plays). The golden was first recorded on Joseph's machine (darwin arm64); since
+// milestone 3 part A it was recorded on linux x64 (live-golden.json says where), so a match on the
+// other architecture is the cross-machine check. Never update the golden to
 // make CI pass: a mismatch means the sim's arithmetic is not portable (spec, Determinism).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLiveInsideRun, type LiveRun } from "../../src/live/index";
+import { createAiController, createWorld, runLiveInsideRun, type ControllerSource, type LiveRun } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { digest, fixedInput, loadLiveData, recordBits } from "./support";
 
@@ -39,16 +40,28 @@ describe("1.2 same seed and input, same bits", () => {
     expect(changed).toBeGreaterThanOrEqual(1);
   }, 120000);
 
-  it("the snap-time draws are the only randomness: 2 noise terms per player, however long the play runs", () => {
+  it("the snap-time draws come first (2 noise terms per player); after the snap only the sim's contests draw, never a controller", () => {
+    let contestDraws = 0;
     for (let k = 0; k < 50; k++) {
       const input = fixedInput(k);
       const real = Rng.fromSeed(input.seed);
       let draws = 0;
       const counting = { nextFloat: () => (draws++, real.nextFloat()), nextUint32: () => (draws++, real.nextUint32()) } as unknown as Rng;
-      const r = runLiveInsideRun(input, counting, data);
-      expect(r.ticks).toBeGreaterThan(0);
+      createWorld(input, counting, data);
       expect(draws).toBe(22 * 2 * data.insideRun.ratings.noiseDraws);
+      // The same play with the AI behind a wrapper that counts draws made while any controller decides.
+      draws = 0;
+      const ai = createAiController(data);
+      let inDecide = 0;
+      const watched: ControllerSource = { controllerFor: () => ({ decide: (v) => { const before = draws; const out = ai.decide(v); inDecide += draws - before; return out; } }) };
+      const r = runLiveInsideRun(input, counting, data, watched);
+      expect(r.ticks).toBeGreaterThan(0);
+      expect(inDecide).toBe(0);
+      expect(draws).toBeGreaterThanOrEqual(22 * 2 * data.insideRun.ratings.noiseDraws);
+      contestDraws += draws - 22 * 2 * data.insideRun.ratings.noiseDraws;
     }
+    // The contests (blocks, tackles, fumble) do draw.
+    expect(contestDraws).toBeGreaterThan(0);
   });
 });
 

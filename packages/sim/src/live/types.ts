@@ -105,8 +105,10 @@ export interface LiveInsideRun {
     readonly leadBlockYards: number;
   };
   readonly defense: {
-    /** Pursuers aim at where the carrier will be this many seconds ahead. */
+    /** Pursuers aim at where the carrier will be leadSeconds plus leadPerYard x their distance to him ahead, at most leadMaxSeconds (milestone 3 added the distance term). */
     readonly leadSeconds: number;
+    readonly leadPerYard: number;
+    readonly leadMaxSeconds: number;
     /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
     readonly lbStepEffort: number;
     readonly dbBackpedalEffort: number;
@@ -114,14 +116,142 @@ export interface LiveInsideRun {
     readonly dlGapYards: number;
     /** A deep defender near the goal line lines up this far short of the end line. */
     readonly deepInsetYards: number;
+    /** A blocked defender asks to shed when the carrier is this close (milestone 3). */
+    readonly shedReachYards: number;
   };
   /** The box: |x| at most halfWidthYards and y at most depthYards at the snap. */
   readonly box: { readonly halfWidthYards: number; readonly depthYards: number };
+  /** The carrier's lanes (milestone 3, designed): x of each aiming point, and where a lane's x range ends. */
+  readonly lanes: {
+    /** |x| below this is an A gap, below bMaxX a B gap, else a bounce (outside the tackles). */
+    readonly aMaxX: number;
+    readonly bMaxX: number;
+    /** The aiming x of each lane the carrier reads: A and B gaps each side, and a bounce each side. */
+    readonly aim: Readonly<Record<LiveAimLane, number>>;
+  };
+  /** The carrier's read of the lanes after the handoff (milestone 3, designed; the AI only). */
+  readonly read: {
+    /** A lane's open space is measured at its aiming x, this far past the line. */
+    readonly pointYards: number;
+    /** An engaged defender counts as this many times further from the lane point. */
+    readonly engagedFactor: number;
+    /** Open space is counted up to this distance. */
+    readonly openCapYards: number;
+    /** Score bonus for the play's designed lane (handoff.laneX's lane). */
+    readonly designBonusYards: number;
+    /** Score cost per yard of sideways distance from the carrier to the lane. */
+    readonly lateralCost: number;
+    /** Score bonus for the lane nearest where he is heading (his x plus his x speed times stickSeconds). */
+    readonly stickYards: number;
+    readonly stickSeconds: number;
+    /** Inside this distance behind the line he stops reading and runs what he picked. */
+    readonly commitYards: number;
+    /** An engaged defender pushes his path this share as hard as a free one. */
+    readonly engagedAvoidShare: number;
+  };
+  /** The carrier's cut (milestone 3, designed). */
+  readonly cut: {
+    /** The AI cuts when a free defender is this close, ahead of him and inside laneHalfWidthYards of his x. */
+    readonly triggerYards: number;
+    readonly laneHalfWidthYards: number;
+    /** The cut's wanted direction: sideways away from the defender, and forward. */
+    readonly lateral: number;
+    readonly forward: number;
+    /** Ticks before he can cut again. */
+    readonly cooldownTicks: number;
+    /** A cut needs at least this speed (yd/s). */
+    readonly minSpeed: number;
+    /** The largest heading change of one cut, as a unit rotation (no trig in the sim). */
+    readonly maxTurn: { readonly cos: number; readonly sin: number };
+    /** Share of his speed he keeps through a cut, by his elusion (the elusion mix). */
+    readonly keepShare: LiveTable;
+  };
+  /** How ratings become contest powers: (rating - center) / spread, so a 65 is 0 and a 99 is +1. */
+  readonly ratingScale: { readonly center: number; readonly spread: number };
+  /** Rating mixes by position (milestone 3, designed): `base` plus weight x the scaled rating, for each rating or skill named. */
+  readonly mixes: {
+    readonly blockPower: LiveMix;
+    readonly shedPower: LiveMix;
+    readonly tacklePower: LiveMix;
+    /** The carrier's strength against a tackle (a broken tackle). */
+    readonly breakPower: LiveMix;
+    /** The carrier's elusion (a missed tackle, a cut). */
+    readonly elusion: LiveMix;
+    readonly ballSecurity: LiveMix;
+  };
+  /** The block contest (milestone 3, designed): a leverage value per engagement. */
+  readonly block: {
+    /** A blocker asking to engage his target takes him on inside this distance. */
+    readonly engageYards: number;
+    /** At most this many blockers on one defender (a double team at 2). */
+    readonly maxBlockers: number;
+    /** Leverage drift per second: base, plus perEdge x (block power - shed power), plus doubleTeam on a double team, minus shedAction when the defender asks to shed. */
+    readonly driftBase: number;
+    readonly driftPerEdge: number;
+    readonly doubleTeam: number;
+    readonly shedAction: number;
+    /** Each tick leverage moves by a uniform draw in [-noise, noise). */
+    readonly noise: number;
+    /** At driveAt the defender is driven back (holeOpened); at -shedAt he sheds (blockBeaten). */
+    readonly driveAt: number;
+    readonly shedAt: number;
+    /** Leverage is held at or under this. */
+    readonly leverCap: number;
+    /** The pair moves along the blocker-to-defender line at leverSpeed x leverage (yd/s). */
+    readonly leverSpeed: number;
+    /** An engaged defender keeps this share of his own wanted velocity. */
+    readonly moveShare: number;
+    /** A beaten blocker cannot engage for this many ticks. */
+    readonly beatenStunTicks: number;
+  };
   readonly tackle: {
-    /** Milestone 1: the nearest defender within this distance who asks to tackle wraps the carrier and he is down. */
+    /** A free defender within this distance who asks to tackle rolls the tackle contest. */
     readonly radiusYards: number;
+    /** Wrap chance by the tackle edge: tackle power - break power + closingWeight x closing speed. */
+    readonly wrapChance: LiveTable;
+    readonly closingWeight: number;
+    /** Of a failed tackle, the share that is a miss (the rest are broken), by elusion - break power. */
+    readonly missShare: LiveTable;
+    /** An engaged defender's wrap chance is times this (an arm tackle off a block). */
+    readonly engagedShare: number;
+    /** Each attached tackler adds his wrap each tick (base plus perPower x tackle power); the carrier is down at wrapThreshold. */
+    readonly wrapBase: number;
+    readonly wrapPerPower: number;
+    readonly wrapThreshold: number;
+    /** The carrier's wanted speed is times this per attached tackler (the pile moves). */
+    readonly dragShare: number;
+    /** A tackler who falls this far from the carrier loses his grip (brokenTackle). */
+    readonly gripYards: number;
+    /** A defender who missed, or whose tackle was broken, cannot tackle for this many ticks, at stunSpeedShare of his speed. */
+    readonly missStunTicks: number;
+    readonly brokenStunTicks: number;
+    readonly stunSpeedShare: number;
+    /** The carrier keeps this share of his speed through a broken tackle. */
+    readonly brokenSpeedShare: number;
+    /** A tackle at or behind this forward progress (yards) is also a stuff. */
+    readonly stuffedMaxYards: number;
+    /** A big hit: a defender who shed a block, alone (no teammate within openFieldYards of the carrier), closing at closingSpeed or more. Adds wrap. */
+    readonly bigHit: { readonly closingSpeed: number; readonly openFieldYards: number; readonly wrap: number };
+  };
+  /** The fumble (milestone 3, designed rule; rate and lost share are the fitted targets): rolled once when the carrier is down by a tackle. */
+  readonly fumble: {
+    readonly base: number;
+    /** Times the base, by the carrier's ball security mix. */
+    readonly bySecurity: LiveTable;
+    /** Times the base, by the hardest closing speed of a wrap on him (yd/s). */
+    readonly byHit: LiveTable;
+    /** Share of fumbles the defense recovers. */
+    readonly lostShare: number;
   };
 }
+
+/** The lanes the carrier aims at. */
+export type LiveAimLane = "aLeft" | "aRight" | "bLeft" | "bRight" | "bounceLeft" | "bounceRight";
+/** The lanes events name: A and B gaps each side, or a bounce outside the tackles. */
+export type LiveLane = "aLeft" | "aRight" | "bLeft" | "bRight" | "bounce";
+
+/** Position to { base, rating or skill name: weight } (inside-run.json mixes). */
+export type LiveMix = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 /** data/live/alignments.json: offense spots by formation, slot to point, in index order. */
 export interface LiveAlignments {
@@ -200,9 +330,11 @@ export interface SeenPlayer {
   readonly vx: number;
   readonly vy: number;
   readonly hasBall: boolean;
+  /** In a block, or wrapped on the carrier (anyone can see two players locked up). */
+  readonly engaged: boolean;
 }
 
-export type LivePlayerStatus = "waiting" | "moving" | "carrier" | "down";
+export type LivePlayerStatus = "waiting" | "moving" | "carrier" | "engaged" | "down";
 
 /** A player's assignment at the snap, as text, with the player it names (if any). */
 export interface Assignment {
@@ -225,7 +357,7 @@ export interface PlayerView {
     readonly status: LivePlayerStatus;
     /** His own reaction to the handoff, ms (he knows himself). */
     readonly reactionMs: number;
-    /** Ticks until each action can be used again (milestone 1 has none in use). */
+    /** Ticks until each action can be used again (the cut, milestone 3). */
     readonly cooldowns: Readonly<Partial<Record<IntentAction, number>>>;
   };
   /** Every player on the field, in index order, including self. */
@@ -251,15 +383,40 @@ export interface ControllerSource {
 
 // ---------------------------------------------------------------- events, record, result
 
-export type LiveEventType = "handoff" | "tackle" | "touchdown" | "safety" | "outOfBounds" | "tickCap";
+export const LIVE_EVENT_TYPES = [
+  "handoff",
+  "holeOpened",
+  "blockBeaten",
+  "cut",
+  "bounce",
+  "missedTackle",
+  "brokenTackle",
+  "stuffed",
+  "bigHit",
+  "fumble",
+  "tackle",
+  "touchdown",
+  "safety",
+  "outOfBounds",
+  "tickCap",
+] as const;
+export type LiveEventType = (typeof LIVE_EVENT_TYPES)[number];
 
 export interface LiveEvent {
   readonly type: LiveEventType;
   readonly tick: number;
   /** The ball carrier the event is about. */
   readonly carrier: PlayerId;
-  /** The other player in it: the quarterback on a handoff, the tackler on a tackle; else null. */
+  /**
+   * The other player in it: the quarterback on a handoff; the defender on a block event (holeOpened,
+   * blockBeaten), a cut (the one he cut away from) and every tackle event (tackle, missedTackle,
+   * brokenTackle, stuffed, bigHit, fumble: the tackler); else null.
+   */
   readonly other: PlayerId | null;
+  /** The blocker on a block event (holeOpened: who drove him back, blockBeaten: who was beaten). */
+  readonly blocker?: PlayerId;
+  /** The lane of a holeOpened (the defender's side) or a bounce. */
+  readonly lane?: LiveLane;
   /** The carrier's forward progress at the event, yards from the line of scrimmage. */
   readonly progress: number;
   /** Change in forward progress from this event to the next event (or the whistle). Set when the play ends. */
