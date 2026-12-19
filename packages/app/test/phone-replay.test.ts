@@ -675,7 +675,7 @@ describe("Layout, Stacked: the board's camera on the last play's whistle frame i
     const tl = timeline({ event: ev, runoffSeconds: 0, human: ev.before.possession === g.human ? "offense" : "defense" }, TEMPLATES, ctx);
     const other = timeline({ event: g.plays[g.plays.indexOf(ev) + 1] as PlayEvent, runoffSeconds: 0 }, TEMPLATES, ctx);
     const geo = stackedGeometry(390, 660, NO_INSETS);
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 660 - 288, s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     const shown = shownRecord ? { tl, t: tl.total } : { tl: other, t: 0 };
     Object.assign(hh.game, { state: ev.after, framePossession: ev.before.possession });
     Object.assign(hh.app, { layoutModeNow: "stacked", phoneGeo: geo, layoutNow: stackedLayout(geo, TEMPLATES.field), phoneFit: fit, animator: { shown: () => shown, replayRecord: () => ({ tl, scene: {} }) } });

@@ -1199,7 +1199,7 @@ async function r15Sweep(w: number, h: number, o: { snapOnly?: boolean } = {}): P
   const geo = mode === "stacked" ? stackedGeometry(w, h, NO_INSETS) : null;
   const sgeo = mode === "short" ? shortGeometry(w, h, NO_INSETS) : null;
   const layout = geo !== null ? stackedLayout(geo, F) : shortLayout(sgeo as NonNullable<typeof sgeo>, F);
-  const fit = geo !== null ? stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - (h >= 600 ? 288 : 250), s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false }) : { step: 0, tracker: false, lastPlay: "first", board: (sgeo as NonNullable<typeof sgeo>).field };
+  const fit = geo !== null ? stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - (h >= 600 ? 288 : 250), s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false }) : { step: 0, tracker: false, lastPlay: "first", board: (sgeo as NonNullable<typeof sgeo>).field };
   const board = fit.board as { top: number; bottom: number };
   expect(board, `${w}x${h}: the calling screen shows the board`).not.toBeNull();
   const canvas = geo !== null ? canvasSpan(geo) : (sgeo as NonNullable<typeof sgeo>).field;

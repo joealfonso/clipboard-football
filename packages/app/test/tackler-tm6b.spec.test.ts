@@ -25,6 +25,7 @@ import { readDetail } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { FAR_TACKLER } from "./far-tackler.fixture";
 import { stableHash } from "./stable-digest";
+import { stripped } from "./p8b18-timeline.capture";
 import { ALL_FIXTURES } from "./fixtures";
 import { KEY, leafOf, measure, motion, S, tableRatings, templates, type Ratings, type Sample } from "./player-reactions.checks";
 import { build, buildOff, CAP, carryFrom, departOf, dist, eventOf, FIX, flightOf, games, heldCtx, markOf, natOf, rawWhistle, reactOf, easedBrakeZone, pursueDecel, ringBand, ringR, ringRelease, topOf, unclamped, whistleAndCarrier } from "./tackler-timeline.checks";
@@ -93,7 +94,14 @@ interface Reference {
 }
 const REF = JSON.parse(readFileSync(join(import.meta.dirname, "tackler-tm6.reference.json"), "utf8")) as Reference;
 // Rounded to 1e-6 before hashing, so the byte-identity check holds across platforms (stable-digest.ts).
-const jsonHash = (tl: Timeline): string => stableHash(tl);
+// Rewritten for docs/specs/m2-8bit-players.md P8B18 and P8B30: the pixel players add display-only
+// fields that the TM6 tree never had, so they are stripped before hashing, and so are the fun pass's
+// (docs/specs/m2-in-game-fun.md FUN13: fx.hit's `hits`, the plate's `standout`); every key, the ball,
+// labels, flags, liveEnd and total are still compared byte for byte.
+const jsonHash = ({ hits: _hits, standout: _standout, ...tl }: Timeline): string => {
+  void [_hits, _standout];
+  return stableHash(stripped(tl));
+};
 
 describe("TM-C19: byte-identical where nothing was extended", () => {
   it("the reference holds every play of S and every scrimmage fixture, rated and not, and says what it was drawn from", () => {
@@ -262,7 +270,7 @@ const C21 = cache((): Pair[] => [...EXT(), ...games(1, 6).filter((s) => s.ev.pla
  */
 const C21_ACCEPTED: readonly { readonly play: string; readonly slot?: string; readonly decel: number; readonly off: number }[] = [
   { play: "seed 3 play 75 ", slot: "TE1", decel: 39.06, off: 34.15 },
-  { play: "seed 5 play 39 ", slot: "S2", decel: 46.04, off: 32.81 },
+  // Seed 5 play 39 S2 dropped (motion playtest fixes, 2026-12-12): no longer over the bar, and the list may only shrink.
   { play: "seed 3 play 114 ", slot: "TE1", decel: 12.89, off: 10.03 },
   { play: "seed 4 play 80 ", decel: 26.65, off: 23.71 },
   // Seed 1 plays 87, 90 and 98 are dropped (agreed with the tackler session, 2026-11-30): the sway clamp of

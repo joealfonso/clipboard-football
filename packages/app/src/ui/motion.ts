@@ -3,6 +3,8 @@
 // reaction, pursuit and the settle. Pure: no Rng, no DOM, no clock. at() stays linear between
 // keys, so every drawn frame is a frame the tests check.
 
+import { atan2 } from "./atan2";
+
 export interface Pt {
   readonly x: number;
   readonly y: number;
@@ -364,6 +366,36 @@ export interface PursueOpts {
   readonly ahead?: (t: number, u: number) => Pt;
   /** TM6b (Joseph, 2026-11-28, "ease them"): after `at` his speed eases to `top` (yd/s), his own pace, at his own deceleration. */
   readonly ease?: { readonly at: number; readonly top: number };
+  /** F1 (docs/specs/m2-motion-playtest-fixes.md): the fan, the escort and the give-up, after the read and only for open-field pursuit; none when absent. */
+  readonly spread?: PursueSpread;
+}
+
+/**
+ * F1, pile-up and single file (docs/specs/m2-motion-playtest-fixes.md, designed): what pursuit adds when
+ * the ball has a carrier. The carrier's track is read from the ball's place at t and at t + leadMs.
+ */
+export interface PursueSpread {
+  /** At t: -1 the other team holds the ball (he pursues), 1 his own team (he escorts), 0 nobody holds it (in the air, loose). */
+  readonly role: (t: number) => -1 | 0 | 1;
+  /** Pursuit: his own signed offset off the carrier's track (yards, + to the left of it), never wider than he stood outside the ring when the chase began. */
+  readonly fan: number;
+  /** Far behind, he steers for his lane this far ahead of where he is (or as far as he is off his lane, if more). */
+  readonly widenYards: number;
+  /** Escort: he steers this far to the side of the carrier's track he is on (`sign` when he is on it), and this far ahead of the carrier's lead point (negative: behind it). */
+  readonly escortYards: number;
+  readonly escortAlong: number;
+  readonly sign: -1 | 1;
+  /**
+   * Behind by gapYards past the ring and not gaining for afterMs: his pace eases to `jog` (yd/s: jogShare x his
+   * own top) over easeMs, then stays there; a pace already at or under it is kept. It only ever slows him.
+   */
+  readonly giveUp?: { readonly gapYards: number; readonly afterMs: number; readonly easeMs: number; readonly jog: number };
+  /**
+   * Escort: the carrier's track behind him, read from the ball alone (every 4 keys from leadMs behind him, nearer
+   * his ring keeps them off, back to `from(t)`, where his hold began; null: no hold), which he keeps `yards` off:
+   * never in his wake (the hard ring still wins).
+   */
+  readonly wake?: { readonly yards: number; readonly from: (t: number) => number | null };
 }
 
 /**
@@ -381,12 +413,60 @@ export function pursue(o: PursueOpts): Key[] {
   const accel = (o.topSpeed / Math.max(1, o.accelMs)) * dt;
   const ball = o.ball;
   const look: (t: number, u: number) => Pt = o.ahead ?? ((_t, u) => ball(u));
+  const sp = o.spread;
+  // F1: the carrier's last readable direction, the escort's side, the give-up's start and his distances to the ball.
+  let dir: Pt | null = null;
+  let escortSide: -1 | 1 | null = null;
+  let fanCap: number | null = null;
+  let gaveUp: number | null = null;
+  const gaps: number[] = [];
+  const back = sp?.giveUp === undefined ? 0 : Math.max(1, Math.round(sp.giveUp.afterMs / dt));
   for (const t of grid(o.t0, o.t1, dt).slice(1)) {
     const step = (t - (out[out.length - 1] as Key).t) / 1000;
     const tb = look(t, Math.min(t + o.leadMs, o.t1));
     const off = o.aim?.(t, { x, y });
-    const tgt = off === undefined ? tb : { x: clampX(tb.x + off.x), y: tb.y + off.y };
-    const want = Math.atan2(tgt.y - y, tgt.x - x);
+    let tgt = off === undefined ? tb : { x: clampX(tb.x + off.x), y: tb.y + off.y };
+    // TM6b's ease (after its `at`) is his own jog at the ball: no fan, escort or give-up then.
+    const easing = o.ease !== undefined && t > o.ease.at + 1e-9;
+    const role = sp === undefined || easing ? 0 : sp.role(t);
+    if (sp !== undefined && off === undefined) {
+      const b0 = o.ball(t);
+      const cl = Math.hypot(tb.x - b0.x, tb.y - b0.y);
+      // His track's direction where the carrier moves (a 0.3 yd look ahead at least), else the last one read.
+      if (cl > 0.3) dir = { x: (tb.x - b0.x) / cl, y: (tb.y - b0.y) / cl };
+      if (role !== 1) escortSide = null;
+      if (dir !== null && role !== 0) {
+        const nx = -dir.y;
+        const ny = dir.x;
+        let lane: number;
+        let along = 0;
+        if (role === -1) {
+          // Pursuit: his own lane at any distance (the ring keeps him off the ball), but never wider than he stood
+          // outside the ring when he took up the chase, so nobody runs off the ball to take it.
+          fanCap ??= Math.max(0, Math.hypot(x - b0.x, y - b0.y) - (o.ringAt?.(t) ?? o.ring));
+          lane = Math.sign(sp.fan) * Math.min(Math.abs(sp.fan), fanCap);
+        } else {
+          // Escort: beside the carrier's track on the side he is on, his own way out from it and ahead of or
+          // behind the carrier's lead point (escortAlong), never in his wake.
+          if (escortSide === null) {
+            const c = (x - b0.x) * nx + (y - b0.y) * ny;
+            escortSide = Math.abs(c) > 1e-6 ? (c > 0 ? 1 : -1) : sp.sign;
+          }
+          lane = escortSide * sp.escortYards;
+          along = sp.escortAlong;
+        }
+        // Far behind, he steers for his lane widenYards ahead of where he is, or as far ahead as he is off his lane
+        // if that is more (never more than 45 degrees off the track), so he is in it soon and runs on in it, rather
+        // than for the carrier's lead point, which a man far behind would close on only at the end. When that point
+        // is within widenYards of the lead point, he steers for the lead point in his lane.
+        const mine = (x - b0.x) * dir.x + (y - b0.y) * dir.y;
+        const lead = (tb.x - b0.x) * dir.x + (tb.y - b0.y) * dir.y;
+        const ahead = mine + Math.max(sp.widenYards, Math.abs((x - b0.x) * nx + (y - b0.y) * ny - lane));
+        tgt = ahead + sp.widenYards < lead ? { x: clampX(b0.x + dir.x * (ahead + along) + nx * lane), y: b0.y + dir.y * (ahead + along) + ny * lane } : { x: clampX(tgt.x + nx * lane + dir.x * along), y: tgt.y + ny * lane + dir.y * along };
+      }
+    }
+    // The plain-JS atan2: the same bits on every platform, so a target near straight behind turns him the same way (atan2.ts).
+    const want = atan2(tgt.y - y, tgt.x - x);
     const diff = ((want - heading + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     // A player turns faster as he slows (he plants and turns), and slows when facing the wrong way.
     const slow = 1 - Math.min(1, speed / Math.max(1e-6, o.topSpeed));
@@ -409,6 +489,27 @@ export function pursue(o: PursueOpts): Key[] {
       const d = Math.hypot(b.x - x, b.y - y);
       const away = d < 1e-9 || t - tp < 1e-9 ? 0 : (((b.x - bp.x) * (b.x - x) + (b.y - bp.y) * (b.y - y)) / d / (t - tp)) * 1000;
       target = Math.min(o.topSpeed * facing * Math.max(0, Math.min(1, gap / o.brakeYards)), Math.max(target, away));
+    }
+    const gu = sp?.giveUp;
+    if (gu !== undefined) {
+      // F1 give-up: behind by gapYards and not gaining over afterMs (his distance to the ball no less than it
+      // was then), he eases to his jog over easeMs and stays at it, gradually, never a stop.
+      const far = Math.hypot(b.x - x, b.y - y);
+      gaps.push(far);
+      const was = gaps.length > back ? (gaps[gaps.length - 1 - back] as number) : Infinity;
+      if (gaveUp === null && role !== 0 && gap >= gu.gapYards && far >= was - 1e-9) gaveUp = t;
+      if (gaveUp !== null && !easing) {
+        const f = Math.max(0, Math.min(1, (t - gaveUp) / Math.max(1e-9, gu.easeMs)));
+        const end = Math.min(o.topSpeed, gu.jog);
+        const jog = o.topSpeed - (o.topSpeed - end) * f * f * (3 - 2 * f);
+        // Only ever slower than he would run: his pace eases down to the jog, and the brake and his facing still slow him.
+        target = gap >= o.brakeYards ? Math.min(target, jog) : target;
+      }
+      // PF-C15: off the pile (outside the ring and the brake), an open-field pursuer or escort moving at his jog or
+      // faster never slows below it, whether he gave up or is turning back to the ball: he jogs through the turn
+      // rather than walking it. One still below it (from rest) speeds up as he would, and his first turn onto the
+      // ball (easeMs from his start) is his own, so a pursuer's first keys are the plain pursuit's (TM-C3).
+      if (role !== 0 && !easing && gap >= o.brakeYards && t - o.t0 >= gu.easeMs) target = Math.max(target, Math.min(o.topSpeed, gu.jog, speed));
     }
     speed = speed < target ? Math.min(target, speed + accel) : Math.max(target, speed - 2 * accel);
     x += Math.cos(heading) * speed * step;
@@ -438,6 +539,35 @@ export function pursue(o: PursueOpts): Key[] {
       const last = out[out.length - 1] as Key;
       const far = Math.hypot(x - last.x, y - last.y);
       if (o.ringCap !== false && far > o.topSpeed * step) {
+        x = last.x + ((x - last.x) / far) * o.topSpeed * step;
+        y = last.y + ((y - last.y) / far) * o.topSpeed * step;
+      }
+    }
+    const wk = sp?.wake;
+    if (sp !== undefined && wk !== undefined && role === 1 && wk.yards > 0) {
+      // F1 escort: off the carrier's track behind him by `yards`, then back off the ring if that put him inside
+      // it; the whole move from his last key stays within his top, as the ring's push does.
+      const last = out[out.length - 1] as Key;
+      const pts: Pt[] = [];
+      const a = wk.from(t);
+      if (a !== null) for (let u = t - o.leadMs; u >= a; u -= 4 * dt) pts.push(ball(u));
+      for (let pass = 0; pass < 2; pass++) {
+        for (const q of pts) {
+          const dq = Math.hypot(x - q.x, y - q.y);
+          if (dq >= wk.yards) continue;
+          const ux = dq > 1e-9 ? (x - q.x) / dq : -Math.sin(heading) * sp.sign;
+          const uy = dq > 1e-9 ? (y - q.y) / dq : Math.cos(heading) * sp.sign;
+          x = q.x + ux * wk.yards;
+          y = q.y + uy * wk.yards;
+        }
+        const rr = Math.hypot(x - b.x, y - b.y);
+        if (rr < ringNow && o.hardRing !== false && rr > 1e-9) {
+          x = b.x + ((x - b.x) / rr) * ringNow;
+          y = b.y + ((y - b.y) / rr) * ringNow;
+        }
+      }
+      const far = Math.hypot(x - last.x, y - last.y);
+      if (far > o.topSpeed * step) {
         x = last.x + ((x - last.x) / far) * o.topSpeed * step;
         y = last.y + ((y - last.y) / far) * o.topSpeed * step;
       }
@@ -472,8 +602,10 @@ function pushOutOfSegment(p: Pt, a: Pt, b: Pt, h: number): Pt {
  * own motion when that is faster.
  */
 export interface RingEase {
-  /** His drawn speed limit, yards per ms (capOf in timeline.ts: just under 1.15 x his top). */
+  /** His drawn speed limit, yards per ms (his top in timeline.ts's easeOf). */
   readonly vmax: number;
+  /** F6, the catch's give (non-OOB completions): a key in (from, to] may move vmax x pace (natural.catchGive.pace). */
+  readonly give?: { readonly from: number; readonly to: number; readonly pace: number };
   /** No key at or before this moves for a push after it (the key after the first at or after the event: the wobble reads a few ms ahead, R-C9 and TM-C4). */
   readonly lock: number;
   /**
@@ -489,6 +621,16 @@ export interface RingEase {
    * before it. The catch point is fixed at the throw, so no key before the throw reads it.
    */
   readonly catchClear?: { readonly flights: readonly (readonly [number, number])[]; readonly windowMs: number; readonly rampMs: number };
+  /**
+   * Keys from here on may be pulled toward a push (never pushed themselves before the ring's `from`), so
+   * a step clear can start before the ring does (PF-C9: a kneel's or spike's center, from the snap). Absent: from `from`.
+   */
+  readonly pullFrom?: number;
+  /**
+   * PR-C10: while the ball lies loose (a fumble, neither held nor in the air), a lineman's push is the lesser of the
+   * sideways one and the radial one, so a ball bouncing straight at him backs him off instead of throwing him aside.
+   */
+  readonly loose?: (t: number) => boolean;
 }
 
 /**
@@ -590,7 +732,7 @@ export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: num
     const raw = r.keys.map((q, i) => ((keys[i] as Key).t <= ax.read + 1e-9 ? (side[i] as Key) : q));
     return ringEase(keys, raw, ball, ring, from, to, mode, radius, { ...ease, locks: [...(ease.locks ?? []), ax.read] }, { a: ax, after: ax.read, kinds: r.kinds });
   }
-  const raw = ringFixRaw(keys, ball, ring, from, to, mode, away, radius, ax === undefined ? undefined : { a: ax, after: ax.read, vmax: Infinity }).keys;
+  const raw = ringFixRaw(keys, ball, ring, from, to, mode, away, radius, ax === undefined ? undefined : { a: ax, after: ax.read, vmax: Infinity }, ease?.loose).keys;
   if (ease !== undefined) return ringEase(keys, raw, ball, ring, from, to, mode, radius, ease);
   // A mark that was pushed eases back to his own path, at most `back` yards a key beyond his own
   // movement, so a ball that has just passed can't be clipped between two keys.
@@ -614,6 +756,14 @@ export function ringFix(keys: readonly Key[], ball: (t: number) => Pt, ring: num
     out.push({ t: k.t, x: clampX(nat.x + off.x), y: nat.y + off.y });
   });
   return out;
+}
+
+/** placeOut, or with `loose` (RingEase.loose) for a lineman the lesser of the sideways and the radial push. */
+function lesserOut(q: Pt, b: Pt, R: number, mode: "radial" | "sideways", loose: boolean): Pt {
+  const s = placeOut(q, b, R, mode);
+  if (!loose || mode !== "sideways" || dist(q, b) < 1e-9) return s;
+  const r = placeOut(q, b, R, "radial");
+  return clampX(r.x) === r.x && dist(r, q) < dist({ x: clampX(s.x), y: s.y }, q) - 1e-9 ? r : s;
 }
 
 /** Out of the ring at the ball b, as ringFixRaw pushes: sideways for a lineman, else radially. */
@@ -641,8 +791,11 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   const n = keys.length;
   const first = keys.findIndex((q) => q.t >= from - 1e-9);
   if (first < 0) return [...raw];
+  const firstPull = e.pullFrom === undefined ? first : Math.min(first, Math.max(0, keys.findIndex((q) => q.t >= (e.pullFrom as number) - 1e-9)));
   const p: Pt[] = raw.map((q) => ({ x: q.x, y: q.y }));
-  const lim = keys.map((q, i) => (i === 0 ? 0 : Math.max(e.vmax * (q.t - (keys[i - 1] as Key).t), dist(q, keys[i - 1] as Key))));
+  const g = e.give;
+  const vAt = (t: number): number => (g !== undefined && t > g.from + 1e-9 && t <= g.to + 1e-9 ? e.vmax * g.pace : e.vmax);
+  const lim = keys.map((q, i) => (i === 0 ? 0 : Math.max(vAt(q.t) * (q.t - (keys[i - 1] as Key).t), dist(q, keys[i - 1] as Key))));
   const ringed = (i: number): boolean => {
     const t = (keys[i] as Key).t;
     return t >= from && t <= to;
@@ -665,7 +818,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
     const b = ball(Math.min(t, to - 1));
     const R = radius?.(t) ?? ring;
     if (dist(p[i] as Pt, b) >= R - 1e-9) return cleared;
-    p[i] = ax === undefined ? placeOut(p[i] as Pt, b, R, mode) : acrossOut(p[i] as Pt, b, R, Math.min(t, to - 1), ball, ax.a, ax.after, ax.kinds[i] ?? 0);
+    p[i] = ax === undefined ? lesserOut(p[i] as Pt, b, R, mode, e.loose?.(t) === true) : acrossOut(p[i] as Pt, b, R, Math.min(t, to - 1), ball, ax.a, ax.after, ax.kinds[i] ?? 0);
     return true;
   };
   // A ball that comes down at the lock (a kick landing near him): by then he is clear of it by the
@@ -716,14 +869,14 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
   };
   for (let pass = 0; pass < 8; pass++) {
     let moved = false;
-    for (let i = n - 2; i >= first; i--) {
+    for (let i = n - 2; i >= firstPull; i--) {
       if (((keys[i] as Key).t <= e.lock + 1e-9 && (keys[i + 1] as Key).t > e.lock + 1e-9) || lockedAt.has(i)) continue;
       if (pull(i, i + 1)) {
         keepOut(i);
         moved = true;
       }
     }
-    for (let i = Math.max(first, 1); i < n; i++)
+    for (let i = Math.max(firstPull, 1); i < n; i++)
       if (pull(i, i - 1)) {
         keepOut(i);
         moved = true;
@@ -738,7 +891,7 @@ function ringEase(keys: readonly Key[], raw: readonly Key[], ball: (t: number) =
  * push after `ax.after` and the yield before the sideline, each key's kind recorded for ringEase
  * (0 none, 1 sideways, 2 depth, 3 depth capped at `ax.vmax` and then pushed out radially).
  */
-function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number, ax?: { readonly a: Across; readonly after: number; readonly vmax: number }): { keys: Key[]; kinds: (0 | 1 | 2 | 3)[] } {
+function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number, from: number, to: number, mode: "radial" | "sideways", away: -1 | 1, radius?: (t: number) => number, ax?: { readonly a: Across; readonly after: number; readonly vmax: number }, loose?: (t: number) => boolean): { keys: Key[]; kinds: (0 | 1 | 2 | 3)[] } {
   let dir: number | null = null;
   let side = 0;
   // The across push's memory: whether the key before was pushed and where, and whether a depth contact is on.
@@ -824,6 +977,13 @@ function ringFixRaw(keys: readonly Key[], ball: (t: number) => Pt, ring0: number
       if (side === 0) side = ax !== undefined && pushedPrev && prevOut !== null && Math.abs(prevOut.x - b.x) > 1e-9 ? Math.sign(prevOut.x - b.x) : mySide;
       pushedPrev = true;
       const want = b.x + side * Math.max(Math.sqrt(Math.max(0, ring * ring - dy * dy)), side * (k.x - b.x));
+      if (ax === undefined && loose?.(k.t) === true && d < ring) {
+        const r = d < 1e-9 ? null : placeOut(k, b, ring, "radial");
+        if (r !== null && clampX(r.x) === r.x && dist(r, k) < Math.abs(clampX(want) - k.x) - 1e-9) {
+          prevOut = r;
+          return { t: k.t, x: r.x, y: r.y };
+        }
+      }
       const x = clampX(want);
       prevOut = { x, y: k.y };
       if (x === want) return { t: k.t, x, y: k.y };

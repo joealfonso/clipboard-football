@@ -9,14 +9,29 @@
   <body>
     <section id="main-menu" class="main-menu" aria-label="Main menu">
       <div class="menu-frame splash">
-        <div class="menu-band">
-          <div class="menu-brand">
-            <h1 class="wordmark"><span class="wm-line">Clipboard</span> <span class="wm-line">Football</span></h1>
-            <div class="menu-rule" aria-hidden="true"></div>
-            <p class="tagline">Call the plays. The X's and O's run them.</p>
-          </div>
-          <div class="menu-rows-col">
-            <p class="menu-lead">Loading...</p>
+        <div class="clip-board">
+          <!-- clipSvg(true): the same markup clipboard.ts builds (CLIP_SVG); a test compares them -->
+          <svg class="clip open" viewBox="0 0 240 84" aria-hidden="true" focusable="false">
+            <path class="clip-shadow clip-jaw-part" d="M48 61 L192 61 L204 77 L36 77 Z"/>
+            <rect class="clip-plate" x="12" y="30" width="216" height="24" rx="6"/>
+            <circle class="clip-rivet" cx="30" cy="42" r="5"/>
+            <circle class="clip-rivet" cx="210" cy="42" r="5"/>
+            <path class="clip-lever" fill-rule="evenodd" d="M72 10 L168 10 L184 38 L56 38 Z M129 24 A9 9 0 1 0 111 24 A9 9 0 1 0 129 24 Z"/>
+            <rect class="clip-lip" x="66" y="4" width="108" height="10" rx="5"/>
+            <rect class="clip-roll" x="40" y="42" width="160" height="12" rx="6"/>
+            <path class="clip-jaw clip-jaw-part" d="M48 58 L192 58 L204 74 L36 74 Z"/>
+          </svg>
+          <div class="clip-sheet">
+            <div class="menu-band">
+              <div class="menu-brand">
+                <h1 class="wordmark"><span class="wm-line">Clipboard</span> <span class="wm-line">Football</span></h1>
+                <div class="menu-rule" aria-hidden="true"></div>
+                <p class="tagline">Call the plays. The X's and O's run them.</p>
+              </div>
+              <div class="menu-rows-col">
+                <p class="menu-lead">Loading...</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

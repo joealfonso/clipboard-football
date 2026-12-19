@@ -174,6 +174,29 @@ export function gainOf(ev: PlayEvent): number {
   return Math.max(0, Math.min(100, play.end.spot)) - before.spot;
 }
 
+/** Whether the play's carrier fumbled (the result line's "fumble ... recovered by"), whoever recovered. */
+export function fumbledOn(play: PlayEvent["play"]): boolean {
+  const cls = readDetail(play).class;
+  return cls === "fumble" || cls === "fumbleCatch" || ("turnover" in play && play.turnover === "fumble");
+}
+
+/**
+ * A punt's return yards when the result line prints them: only when the spots agree (a field clamp
+ * can move the end spot after the draw). Null otherwise, and on every other play.
+ */
+export function puntReturnShown(ev: PlayEvent): number | null {
+  const { play, before } = ev;
+  if (play.kind !== "punt") return null;
+  const d = readDetail(play);
+  const end = play.end.spot;
+  return d.gross !== undefined && d.returnYards !== undefined && before.spot + d.gross - d.returnYards === end ? d.returnYards : null;
+}
+
+/** A foul's name: its label (why.json labels, else its id), lowercase, with a leading "a " or "an " dropped ("false start"). */
+export function foulName(penalty: string, labels: Readonly<Record<string, string>>): string {
+  return (labels[penalty] ?? penalty).toLowerCase().replace(/^(a|an) /, "");
+}
+
 const PUNT_CLASS_TEXT: Readonly<Record<string, string>> = {
   touchback: "touchback",
   touchbackEndZone: "touchback",
@@ -213,7 +236,7 @@ export function playTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
     const t = P("tackler");
     return t === undefined ? "" : `, tackled by ${t}`;
   };
-  const fumbled = d.class === "fumble" || d.class === "fumbleCatch" || ("turnover" in play && play.turnover === "fumble");
+  const fumbled = fumbledOn(play);
   const withFumble = (base: string): string => {
     if (!fumbled) return base;
     const forcer = P("fumbleForcer");
@@ -271,9 +294,8 @@ export function playTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
       if (cls.startsWith("outOfBounds")) return `${head}, out of bounds${spot === null ? "" : ` at ${at(spot)}`}`;
       if (returner !== undefined || cls.startsWith("returned")) {
         // Return yards only when the spots agree (a field clamp can move the end spot after the draw).
-        const end = "end" in play && play.end !== undefined ? play.end.spot : null;
-        const agree = d.gross !== undefined && d.returnYards !== undefined && end !== null && before.spot + d.gross - d.returnYards === end;
-        const yards = agree ? ` ${d.returnYards} yard${d.returnYards === 1 ? "" : "s"}` : "";
+        const r = puntReturnShown(ev);
+        const yards = r !== null ? ` ${r} yard${r === 1 ? "" : "s"}` : "";
         const to = spot === null ? "" : ` to ${at(spot)}`;
         return returner === undefined ? `${head}, returned${yards}${to}${tackled()}` : `${head}. ${returner} returns it${yards}${to}${tackled()}`;
       }

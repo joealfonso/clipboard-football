@@ -2,7 +2,7 @@
 // the key that says the play event that follows is that same play, so it isn't animated twice.
 
 import type { OffenseCallChoice, PlayResult } from "@clipboard-football/shared";
-import type { DecisionRequest } from "../engine/types";
+import type { DecisionRequest, PlayEvent } from "../engine/types";
 
 export interface PendingPlay {
   readonly play: PlayResult;
@@ -26,6 +26,16 @@ export function unruledPlay(play: PlayResult): PlayResult {
   const { verdict: _v, ...shown } = cc as Readonly<Record<string, unknown>>;
   void _v;
   return { ...play, detail: { ...detail, closeCall: shown } } as PlayResult;
+}
+
+/**
+ * Whether a play event is a request's showing (app.ts `pendingEvent`): the play as run or ruled on
+ * the field, with nothing enforced yet, so its `after` is its `before` itself and its score hasn't
+ * moved. The sim's play events always take two snapshots (packages/sim loop/play.ts), so a committed
+ * play is never read as pending.
+ */
+export function isPendingShowing(ev: PlayEvent): boolean {
+  return ev.after === ev.before;
 }
 
 /**
