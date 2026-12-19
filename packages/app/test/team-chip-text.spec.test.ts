@@ -137,6 +137,8 @@ describe("text.teamChip: the inside and outside of a chip, over simulated games"
   });
 });
 
+// C5 (Joseph 2026-12-13): the full card with its chips left the calling screen for D's sheet and the
+// phone Last play sheet (fullLastPlayCard, FUN33); these tests now read it there.
 describe("text.teamChip on the Last play card: color, scope, not a control", () => {
   beforeAll(() => installFakeDom(1280, 720));
   const labels = appLabels();
@@ -156,7 +158,7 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
         if (slots.home !== hm) moved++;
         const h = appHarness({ matchup: m, human: g.human });
         h.call("setPlayText", h.game, ev);
-        const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+        const card = h.call<FakeEl>("fullLastPlayCard", h.game);
         const want = textSegs(playResultRefs(ev, c)).filter((s) => s.team);
         const got = card.querySelectorAll(".team-chip");
         expect(got.length).toBe(want.length);
@@ -177,7 +179,7 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
     const ev = withBoth as PlayEvent;
     const h = appHarness({ matchup: g.matchup, human: g.human });
     h.call("setPlayText", h.game, ev);
-    const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+    const card = h.call<FakeEl>("fullLastPlayCard", h.game);
     for (const el of card.querySelectorAll(".team-chip")) {
       expect(el.style["background"]).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(el.style["color"]).toMatch(/^#[0-9A-Fa-f]{6}$/);
@@ -189,7 +191,7 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
     const ev = withBoth as PlayEvent;
     const h = appHarness({ matchup: g.matchup, human: g.human });
     h.call("setPlayText", h.game, ev);
-    const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+    const card = h.call<FakeEl>("fullLastPlayCard", h.game);
     const chipEls = card.querySelectorAll(".team-chip");
     expect(chipEls.length).toBeGreaterThan(0);
     for (const el of chipEls) {
@@ -207,7 +209,7 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
     const h = appHarness({ matchup: g.matchup, human: g.human });
     h.call("setPlayText", h.game, ev);
     h.game["before"] = prev;
-    const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+    const card = h.call<FakeEl>("fullLastPlayCard", h.game);
     const before = card.querySelectorAll(".event.before");
     expect(before.length).toBe(prev.length);
     before.forEach((p, i) => {
@@ -238,7 +240,7 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
     const log = logs[0] as FakeEl;
     const results = log.querySelectorAll(".log-play .result").map((e) => e.textContent);
     expect(results).toContain(playResultText(ev, c));
-    const rendered = h.call<FakeEl>("lastPlayCard", h.game, false);
+    const rendered = h.call<FakeEl>("fullLastPlayCard", h.game);
     expect(rendered.querySelector(".calls")).toBeNull();
   });
 });
@@ -258,11 +260,15 @@ describe("text.teamChip: screen readers and copy read the same words, with no ma
     h.call("announce", h.game);
     const live = (h.app["root"] as unknown as { live: FakeEl }).live.textContent;
     expect(live).not.toMatch(PUA);
-    expect(live).toContain(resultLine(ev, c));
+    // C5 (FUN34): the live region starts with the short result and where things stand, not the sentence.
+    const short = h.call<string | null>("shortOf", h.game, ev);
+    expect(short).not.toBeNull();
+    expect(live.startsWith(`${short} ${nextText(ev.after, c)}`)).toBe(true);
+    expect(live).not.toContain(playResultText(ev, c));
     expect(live).toContain(eventLine(timeout, c) as string);
     expect(live).toContain(callsLine(ev, c));
     // and the card's own text, which the chips sit in, reads the same
-    const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+    const card = h.call<FakeEl>("fullLastPlayCard", h.game);
     expect(card.textContent).not.toMatch(PUA);
     expect(card.textContent).toContain(playResultText(ev, c));
     expect(card.textContent).toContain(eventLine(timeout, c) as string);
@@ -276,9 +282,12 @@ describe("text.teamChip: screen readers and copy read the same words, with no ma
     const h = appHarness({ matchup: g.matchup, human: g.human });
     for (const ev of g.plays.slice(0, 40)) {
       h.call("setPlayText", h.game, ev);
-      const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+      const card = h.call<FakeEl>("fullLastPlayCard", h.game);
       expect(card.querySelector(".result")?.textContent).toBe(playResultText(ev, c));
-      expect(h.call<FakeEl>("lastPlayCard", h.game, true).querySelector(".result")?.textContent).toBe(resultHead(ev, c));
+      // C5 (FUN30): the calling screen's block is the short result alone, with no chip (was the compact card's first sentence).
+      const block = h.call<FakeEl>("lastPlayBlock", h.game);
+      expect(block.querySelector(".result-short")?.textContent).toBe(h.call<string | null>("shortOf", h.game, ev));
+      expect(block.querySelectorAll(".team-chip")).toEqual([]);
     }
   });
 });
@@ -322,7 +331,7 @@ describe("no private-use character reaches any user-visible string, over simulat
     expect(strings).toBeGreaterThan(1000);
   });
 
-  it("the whole rendered panel (card, compact card, game log, details) and the live region, one game", { timeout: 300_000 }, () => {
+  it("the whole rendered panel (full card, short block, game log, details) and the live region, one game", { timeout: 300_000 }, () => {
     installFakeDom(1280, 720);
     const g = simGames(1)[0];
     if (g === undefined) throw new Error("no game");
@@ -332,8 +341,8 @@ describe("no private-use character reaches any user-visible string, over simulat
       h.call("setPlayText", h.game, ev);
       h.call("announce", h.game);
       expect((h.app["root"] as unknown as { live: FakeEl }).live.textContent).not.toMatch(PUA);
-      expect(h.call<FakeEl>("lastPlayCard", h.game, false).textContent).not.toMatch(PUA);
-      expect(h.call<FakeEl>("lastPlayCard", h.game, true).textContent).not.toMatch(PUA);
+      expect(h.call<FakeEl>("fullLastPlayCard", h.game).textContent).not.toMatch(PUA);
+      expect(h.call<FakeEl>("lastPlayBlock", h.game).textContent).not.toMatch(PUA);
     }
     for (const l of h.call<FakeEl[]>("gameLogBody", h.game)) expect(l.textContent).not.toMatch(PUA);
     for (const d of h.call<FakeEl[]>("detailsBody")) expect(d.textContent).not.toMatch(PUA);

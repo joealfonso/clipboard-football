@@ -857,31 +857,33 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
    * recapture it only when a change to plays with no fumble spot was meant, never to make (d) pass.
    */
   const BEFORE_LC5: Readonly<Record<string, string>> = {
+    // Re-recorded 2026-12-12 on the merge of origin/m2/playable (docs/DECISIONS.md, "Three last rulings", ruling 9, and "Merged into
+    // m2/playable (2026-12-12)"): every value below is the digest on merge commit bd1677f, the motion playtest fixes on m2/playable; 13 of 15 changed.
     // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): every value below is that tree's digest; the CI motion changes moved them all.
     // Rounded 2026-12-05: re-recorded from commit f457edd under Node 24 with digest() rounding every number to 1e-6
     // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
-    "run lost, known recoverer": "286150c0b8c61c74",
-    "run lost, no recoverer": "92b99d7402a5f5d1",
-    "sneak lost, known recoverer": "a26bdb67d8770816",
-    "scramble lost, no recoverer": "a9549853b214a695",
-    "pass lost, known recoverer": "9aaf8b4de03ec514",
-    "pass lost, no recoverer": "606781cb5acbc269",
-    "run fumble the offense keeps": "124584b5e2d81572",
+    "run lost, known recoverer": "972424a9617b1529",
+    "run lost, no recoverer": "bc55bc10154f27d5",
+    "sneak lost, known recoverer": "b5485bd71b4280cb",
+    "scramble lost, no recoverer": "7d2b3fc62014ebad",
+    "pass lost, known recoverer": "f4f0f3bd859c3088",
+    "pass lost, no recoverer": "c4ab0ef4a6453602",
+    "run fumble the offense keeps": "143b4f6683da85da",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"; DECISIONS.md, Plausible tackler): old value
     // 4ae9b3a2e584ca28. Drawn on the working tree (timeline.ts sha256 bbd7913c9726...); the same digest with the
     // OL-tackler fight-end hunk reverted, and the play names no tackler, so it is never extended.
     // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value 3333c1ce7db76a10. Its unrated WR1 never locks on his shadow and takes the fallback engagement after the read; drawn on the working tree.
-    "run fumble the offense keeps, no forcer named": "bbd1969ba895cde9",
-    "pass fumble the offense keeps": "8375dd070574ee31",
+    "run fumble the offense keeps, no forcer named": "553907f8fd60db83",
+    "pass fumble the offense keeps": "88fd811e7c188f05",
     // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value 8ff25e0b1fa0d485. Its unrated WR1 never locks on his shadow and takes the fallback engagement after the read; drawn on the working tree.
-    "try lost on a run, known recoverer": "eb105bbbe62562f1",
-    "try lost on a pass, no recoverer": "b3fe704932abb707",
+    "try lost on a run, known recoverer": "00aaf8c69c1d9257",
+    "try lost on a pass, no recoverer": "97264c0f0461a678",
     // Re-saved once, Joseph 2026-11-30 ("Yes, re-save once"): old values 24f6b01750aa6666 and
     // 6c98403392206cda. Kicks, never extended; the same digests with the OL-tackler fight-end hunk reverted.
     "kickoff return fumble, kicking team recovers, known recoverer": "b22ea762a89cbb3c",
     "kickoff return fumble, no recoverer": "59622439d9447e58",
-    "punt return fumble, kicking team recovers, known recoverer": "1ae9136ecf715f1e",
-    "punt return fumble, no recoverer": "bee50a8f92c02646",
+    "punt return fumble, kicking team recovers, known recoverer": "b65401e85227c7dd",
+    "punt return fumble, no recoverer": "480d70bb9ec64f08",
   };
 
   /**
@@ -892,24 +894,26 @@ describe("LC-C5 (d): an event with no detail.fumbleSpot is drawn as before LC5",
    * make (d) pass.
    */
   const BEFORE_LC5_BUT_TACKLER: Readonly<Record<string, string>> = {
+    // Re-recorded 2026-12-12 on the merge of origin/m2/playable (docs/DECISIONS.md, "Three last rulings", ruling 9, and "Merged into
+    // m2/playable (2026-12-12)"): every value below is the digest on merge commit bd1677f, the motion playtest fixes on m2/playable; 8 of 8 changed.
     // Re-recorded 2026-12-03 from the merged tree at commit 88486a6 (docs/DECISIONS.md, "CI merge: references re-recorded, far-side tackler and two carries accepted" (Joseph, 2026-12-03)): every value below is that tree's digest; the CI motion changes moved them all.
     // Rounded 2026-12-05: re-recorded from commit f457edd under Node 24 with digest() rounding every number to 1e-6
     // (stable-digest.ts), as the CI run of 2026-12-04 showed a one-ulp difference on Linux x64; the drawing is unchanged.
-    "run lost, known recoverer": "d8d036ad8c8db01e",
-    "run lost, no recoverer": "ad1254bd4f6b18b9",
+    "run lost, known recoverer": "e4d80d0969abfa71",
+    "run lost, no recoverer": "f6a89238984e6383",
     // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value a74d9721ff03d46b. Its unrated WR1 and WR2 never lock on their shadows and take the fallback engagement after the read; drawn on the working tree.
-    "sneak lost, known recoverer": "bb34c124a91f942e",
-    "scramble lost, no recoverer": "25d8f4fe01df2dcc",
-    "pass lost, known recoverer": "3e9ccf3d44828d7d",
+    "sneak lost, known recoverer": "fedffba360ecc6f5",
+    "scramble lost, no recoverer": "f19e82f54eb6825b",
+    "pass lost, known recoverer": "d7d3d155afd20ce9",
     // Recaptured 2026-11-28 by Joseph's decision, for the NM3 anchor correction in timeline.ts offRing
     // (an anchor key stays exact). Old value 3dc9f689b7310ded. A frame diff of this drawing with and
     // without that one guard showed one change only: carrier O-TE1's key at his leave anchor (t 2914.0 ms)
     // was pushed 1.5 yd off it (x 19.17) and now sits on it (x 20.67, y 55); every other mark key, every
     // ball key, the whistle and the total are unchanged. The ball no longer leaves him 14 ms early.
-    "pass lost, no recoverer": "64824ab7676692d7",
+    "pass lost, no recoverer": "42815c57399872a2",
     // Re-recorded 2026-12-07 by docs/DECISIONS.md, "R-C8 stalk fallback on miss" (Joseph, 2026-12-07; "Yes, re-record"): old value 8a0ddff8c3f478ed. Its unrated WR1 never locks on his shadow and takes the fallback engagement after the read; drawn on the working tree.
-    "run fumble the offense keeps": "1771c0523cbeec9d",
-    "pass fumble the offense keeps": "aad7eb3fd1c9e797",
+    "run fumble the offense keeps": "254ee5c7f2d5f008",
+    "pass fumble the offense keeps": "c385ae466e799f69",
   };
   const butTackler = (tl: Timeline): string => digest({ ...tl, marks: tl.marks.filter((m) => m.playerId !== tl.tackler) });
 

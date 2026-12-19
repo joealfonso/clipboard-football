@@ -33,8 +33,8 @@
 import { describe, expect, it } from "vitest";
 import type { PlayEvent } from "../src/engine/types";
 import { at, type Timeline, type TLMark } from "../src/ui/timeline";
-import { COMPLETE, RUN } from "./fixtures";
-import { abMotion, AWARENESS_SWEEP, build, counted, dist, dlReleaseRises, FIXTURES, flightOf, KEY, markOf, median, motion, natOf, reactIf, reactOf, S, SCRIMMAGE_FIXTURES, specRead, tableRatings, tacklerAway, tacklerReversal, topOf, withRating, type Ratings, type Sample } from "./player-reactions.checks";
+import { COMPLETE, INTERCEPTION, RUN } from "./fixtures";
+import { abMotion, AWARENESS_SWEEP, build, counted, dist, dlReleaseRises, FIXTURES, flightOf, KEY, markOf, median, motion, movedByOther, natOf, reactIf, reactOf, S, SCRIMMAGE_FIXTURES, separationCap, specRead, tableRatings, tacklerAway, tacklerReversal, topOf, turnoverAt, withRating, type Ratings, type Sample } from "./player-reactions.checks";
 import { heldCtx, rawWhistle, ringBound } from "./tackler-timeline.checks";
 
 // ---------------------------------------------------------------- the criteria's floors (test constants)
@@ -332,7 +332,42 @@ describe("PR-C4: play to play", () => {
 
 // ---------------------------------------------------------------- PR-C3
 
-describe("PR-C3: monotonic, and nobody else moves", () => {
+// Ruling 5 (docs/DECISIONS.md "Two more rulings", 2026-12-12), narrowing PR-C3: see separationCap in the checks file.
+const CAP = separationCap();
+describe("PR-C3: monotonic, and nobody else moves (past the read, a defender in open-field pursuit may sidestep by the separation cap)", () => {
+  it("the cap is about 1 yd and is read from data", () => {
+    expect(CAP.yards, CAP.source).toBeGreaterThan(0.5);
+    expect(CAP.yards, CAP.source).toBeLessThanOrEqual(1.25);
+  });
+  it("can fail: a pursuer moved 2 caps, an offensive mark moved 0.01 yd, or a pre-read key moved, is caught", () => {
+    const tl = build(COMPLETE, tableRatings(COMPLETE));
+    const move = (m: TLMark, dx: number, from: number): TLMark => ({ ...m, keys: m.keys.map((k) => (k.t >= from ? { ...k, x: k.x + dx } : k)) });
+    const pur = tl.marks.find((m) => m.side === "X" && reactOf(m).pursueAt !== null) as TLMark;
+    const off = tl.marks.find((m) => m.side === "O") as TLMark;
+    expect(movedByOther(tl, pur, move(pur, CAP.yards * 0.9, tl.read + 25), CAP.yards)).toBeNull();
+    expect(movedByOther(tl, pur, move(pur, CAP.yards * 2, tl.read + 25), CAP.yards)).not.toBeNull();
+    expect(movedByOther(tl, pur, move(pur, 0.01, 0), CAP.yards)).not.toBeNull();
+    expect(movedByOther(tl, off, move(off, 0.01, tl.read + 25), CAP.yards)).not.toBeNull();
+    // Ruling 6 (narrowed after review): on a turnover only an offensive CHASER (he has react.pursueAt) may differ by up to the
+    // cap, and only from the turnover on. A blocker moved before it, a non-pursuer, and a chaser before it are all caught.
+    const turnTl = build(INTERCEPTION, tableRatings(INTERCEPTION));
+    const T0 = turnoverAt(turnTl);
+    expect(Number.isFinite(T0), "the interception draws a turnover label").toBe(true);
+    const chasers = turnTl.marks.filter((m) => m.side === "O" && reactOf(m).pursueAt !== null);
+    const blockers = turnTl.marks.filter((m) => m.side === "O" && reactOf(m).pursueAt === null && m.position === "OL");
+    expect(chasers.length, "an offensive chaser on the interception").toBeGreaterThan(0);
+    expect(blockers.length, "an offensive blocker on the interception").toBeGreaterThan(0);
+    const ch = chasers[0] as TLMark;
+    const bl = blockers[0] as TLMark;
+    const after = Math.max(turnTl.read, T0) + 25;
+    expect(movedByOther(turnTl, ch, move(ch, CAP.yards * 0.9, after), CAP.yards, Infinity, true)).toBeNull();
+    expect(movedByOther(turnTl, ch, move(ch, CAP.yards * 2, after), CAP.yards, Infinity, true)).not.toBeNull();
+    expect(movedByOther(turnTl, ch, move(ch, 0.5, 0), CAP.yards, Infinity, true), "a chaser before the turnover").not.toBeNull();
+    expect(movedByOther(turnTl, ch, move(ch, CAP.yards * 0.9, after), CAP.yards, Infinity, false), "no turnover").not.toBeNull();
+    // The flag's scenario: an O blocker shifted 0.5 yd before the turnover (after the read) must be caught, and so must one after it.
+    expect(movedByOther(turnTl, bl, move(bl, 0.5, turnTl.read + 25), CAP.yards, Infinity, true), "a blocker, before the turnover").not.toBeNull();
+    expect(movedByOther(turnTl, bl, move(bl, 0.5, after), CAP.yards, Infinity, true), "a blocker, after the turnover").not.toBeNull();
+  });
   it("COMPLETE, RUN and every 11th play of S: each counted defender at awareness 40, 55, 70, 85 and 90 is never later as it rises and at least 200 ms sooner at 85 than at 40; every other mark's keys are identical", { timeout: 600_000 }, () => {
     const samples: Sample[] = [{ name: "COMPLETE", ev: COMPLETE, ratings: tableRatings(COMPLETE) }, { name: "RUN", ev: RUN, ratings: tableRatings(RUN) }, ...S().filter((_, i) => i % C3.everyNth === 0)];
     const later: string[] = [];
@@ -367,11 +402,10 @@ describe("PR-C3: monotonic, and nobody else moves", () => {
             // The one exception: the receiver whose stalk target is D (slice 2, nat.react.stalkOf).
             if (reactOf(m).stalkOf === D.playerId) continue;
             const n = markOf(tl, m.playerId);
-            const a = m.keys.filter((k) => k.t <= until);
-            const b = n.keys.filter((k) => k.t <= until);
-            const same = a.length === b.length && a.every((k, i) => k.t === (b[i] as typeof k).t && k.x === (b[i] as typeof k).x && k.y === (b[i] as typeof k).y);
-            if (!same) {
-              moved.push(`${who}: ${m.side}${m.slot} moves when only ${D.slot}'s awareness changes`);
+            // Ruling 5 (2026-12-12): after the read a defender in open-field pursuit may differ by at most the separation cap.
+            const why = movedByOther(first, m, n, CAP.yards, until, (s.ev.play as { turnover?: string }).turnover !== undefined);
+            if (why !== null) {
+              moved.push(`${who}: ${m.side}${m.slot} moves when only ${D.slot}'s awareness changes (${why})`);
               break;
             }
           }

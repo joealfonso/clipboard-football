@@ -21,7 +21,7 @@ import type { GameEvent, PlayEvent, Team } from "../src/engine/types";
 import { Animator, type PlayOpts } from "../src/ui/animator";
 import { drawFrame, viewOf, type FieldScene, type FrameOpts, type SideInk } from "../src/ui/field";
 import { cameraAt, layoutFor, playStage } from "../src/ui/layout";
-import { bannerBox, bannerPose, lineScore, playMoment, type Moment, type MomentCtx } from "../src/ui/moments";
+import { bannerBox, bannerPose, lineScore, playMoment, stakesOf, type Moment, type MomentCtx } from "../src/ui/moments";
 import { MotionError, parseMotion, parseTemplates } from "../src/ui/templates";
 import { resultLine, yardLineText, type TextCtx } from "../src/ui/text";
 import { timeline, type Timeline } from "../src/ui/timeline";
@@ -287,7 +287,8 @@ describe("Moments: what each committed play fires, over seeded games through the
       const b = m.banner;
       if (b === null) continue;
       const o: Team = b.team === "home" ? "away" : "home";
-      const score = `${NICK[b.team]} ${ev.after.score[b.team]}, ${NICK[o]} ${ev.after.score[o]}`;
+      // docs/specs/m2-in-game-fun.md C3 (FUN5): a score banner's sub line is `{score}. {Stakes}.`.
+      const score = `${NICK[b.team]} ${ev.after.score[b.team]}, ${NICK[o]} ${ev.after.score[o]}. ${stakesOf(ev, b.team, { regulationPeriods: 4 })}.`;
       if (["TOUCHDOWN", "SAFETY", "TWO-POINT GOOD"].includes(b.word)) expect(b.sub, `seed ${g.seed}`).toBe(score);
       if (b.word === "FIELD GOAL") {
         const mm = /^(\d+) yds\. (.*)$/.exec(b.sub);
@@ -636,7 +637,7 @@ describe("Banner timing: in from the left over dur.wipe (ease.out), the word sla
 
 describe("Chips: FIRST DOWN in ink on a signal pill with an outlineDark edge; the big-play count from +0 to the gain over 500 ms ease.out, beside the ball", () => {
   const tl = tlOf(RUN);
-  const big: Moment = { banner: null, firstDown: false, bigPlay: 34, minHoldMs: 900 };
+  const big: Moment = { banner: null, firstDown: false, bigPlay: 34, stop: false, standout: null, minHoldMs: 900 };
   const text = (bt: number): string | undefined => drawn(tl, tl.liveEnd + bt, { moment: big, ink: null, endT: tl.liveEnd + 900, still: false }).ops.find((o) => o.op === "fillText" && /^\+\d+$/.test(o.text ?? ""))?.text;
 
   it.each([0, 100, 250, 400, 500, 800])("at %i ms after the whistle the chip reads +round(34 * ease.out(t / 500))", (bt) => {
@@ -653,7 +654,7 @@ describe("Chips: FIRST DOWN in ink on a signal pill with an outlineDark edge; th
   });
 
   it("the FIRST DOWN chip: ink text on a signal pill, display 700 28 px; only after the whistle", () => {
-    const fd: Moment = { banner: null, firstDown: true, bigPlay: null, minHoldMs: 0 };
+    const fd: Moment = { banner: null, firstDown: true, bigPlay: null, stop: false, standout: null, minHoldMs: 0 };
     const r = drawn(tl, tl.liveEnd + 400, { moment: fd, ink: null, endT: tl.total, still: false });
     const t = r.ops.find((o) => o.text === "FIRST DOWN");
     expect(same(t?.fillStyle, COLOR.ink)).toBe(true);
@@ -773,7 +774,7 @@ describe("The hold: the larger of the play's own hold and the moment's minimum f
   });
 
   it("a play with no moment ends at its own hold", async () => {
-    const r = await runLive(tl, { banner: null, firstDown: false, bigPlay: null, minHoldMs: 0 }, "1x");
+    const r = await runLive(tl, { banner: null, firstDown: false, bigPlay: null, stop: false, standout: null, minHoldMs: 0 }, "1x");
     expect(r.resolvedAtT).toBeLessThanOrEqual(tl.total + 40);
   });
 
@@ -802,7 +803,7 @@ describe("The hold: the larger of the play's own hold and the moment's minimum f
   });
 
   it("Skip keeps the minimum hold only for banners: a big play adds none", async () => {
-    const r = await jumpHold({ banner: null, firstDown: false, bigPlay: 34, minHoldMs: 900 }, { speed: "skip", reducedMotion: false });
+    const r = await jumpHold({ banner: null, firstDown: false, bigPlay: 34, stop: false, standout: null, minHoldMs: 900 }, { speed: "skip", reducedMotion: false });
     expect(r.resolvesAfter).toBeLessThanOrEqual(base + 10);
   });
 
