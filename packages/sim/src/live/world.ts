@@ -266,7 +266,8 @@ function power(p: Player, w: LiveWeights, skills: Readonly<Record<string, string
 /**
  * Builds the world at the snap (tick 0) and makes the snap-time draws: first the run's direction
  * (one draw: half the plays are the formation, front and handoff mirrored left for right), then 2
- * noise terms per player in index order.
+ * noise terms per player in index order, then 2 more per defensive back (his depth and reaction
+ * stagger) in index order.
  */
 export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const ir = data.insideRun;
@@ -335,6 +336,18 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     cutDefPow[i] = power(pl, ir.cut.defenderWeights, null, edge, r.average);
     wrapStr[i] = tableAt(tk.wrapByStrength, pl.ratings.strength);
     ballSec[i] = tableAt(ir.fumble.byBallSecurity, value(pl, "ballSecurity", r.average));
+  });
+  // The second level's stagger (designed): each defensive back, in index order, draws his own
+  // depth off the front's spot and his own reaction, so the safeties and corners do not arrive as
+  // one wave. Never in front of the line, never past the end line's inset. The assignments read
+  // the front's spots, as called.
+  const dbDeepY = endLineY - ir.defense.deepInsetYards;
+  placed.forEach((p, i) => {
+    if (p.player.position !== "CB" && p.player.position !== "S") return;
+    const depthNoise = noise(rng, r.noiseDraws);
+    const reactNoise = noise(rng, r.noiseDraws);
+    y[i] = Math.min(dbDeepY, Math.max(0, (y[i] as number) + depthNoise * ir.defense.dbDepthSpreadYards));
+    reactionMs[i] = Math.max(0, (reactionMs[i] as number) + reactNoise * ir.defense.dbReactionSpreadMs);
   });
   const ids = placed.map((p) => p.player.id);
   const qb = placed.findIndex((p) => p.player.position === "QB");

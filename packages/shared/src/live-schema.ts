@@ -72,7 +72,7 @@ export const liveInsideRunSchema = z.strictObject({
   }),
   carrier: z.strictObject({ aimYards: pos, avoidYards: pos, avoidWeight: nonNeg, sidelineYards: pos, sidelineWeight: nonNeg, minForward: z.number().min(-1).max(1), avoidBehindYards: num, pressEffort: share, pressUntilY: num, speedShare: share }),
   offense: z.strictObject({ stalkStopYards: nonNeg, stalkEffort: share, leadBlockYards: num }),
-  defense: z.strictObject({ leadSeconds: nonNeg, leadMaxSeconds: nonNeg, pursuitSpeedShare: pos, fillYards: num, fillToGainShare: nonNeg, fillChaseYards: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
+  defense: z.strictObject({ leadSeconds: nonNeg, leadMaxSeconds: nonNeg, pursuitSpeedShare: pos, fillYards: num, fillToGainShare: nonNeg, fillChaseYards: nonNeg, dbDepthSpreadYards: nonNeg, dbReactionSpreadMs: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
   box: z.strictObject({ halfWidthYards: pos, depthYards: pos }),
   block: z.strictObject({
     lineDepthYards: num,

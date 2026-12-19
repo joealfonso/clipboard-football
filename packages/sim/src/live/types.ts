@@ -129,6 +129,9 @@ export interface LiveInsideRun {
     /** ...and no farther from the line than this share of the line to gain (view.toGainY). */
     readonly fillToGainShare: number;
     readonly fillChaseYards: number;
+    /** The second level's stagger: each defensive back's depth (yards) and reaction (ms) move off the front's by a snap-time noise term times these. */
+    readonly dbDepthSpreadYards: number;
+    readonly dbReactionSpreadMs: number;
     /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
     readonly lbStepEffort: number;
     readonly dbBackpedalEffort: number;

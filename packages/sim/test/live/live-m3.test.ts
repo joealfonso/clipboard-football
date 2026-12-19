@@ -172,6 +172,46 @@ describe("calibration mechanics read their knobs (milestone 3 calibration)", () 
     expect(digestWith(change)).not.toBe(base);
   }, 60000);
 
+  it("the second level's stagger: each defensive back's snap depth and reaction move off the front's by his own draw, inside the field; without it every one starts on his spot", () => {
+    const spreadData = (depth: number, ms: number): LiveData => {
+      const d = structuredClone(data);
+      const def = d.insideRun.defense as unknown as Record<string, number>;
+      def["dbDepthSpreadYards"] = depth;
+      def["dbReactionSpreadMs"] = ms;
+      return d;
+    };
+    const flat = spreadData(0, 0);
+    const spread = spreadData(3, 200);
+    const sd = (v: readonly number[]): number => {
+      const m = v.reduce((a, c) => a + c, 0) / v.length;
+      return Math.sqrt(v.reduce((a, c) => a + (c - m) * (c - m), 0) / v.length);
+    };
+    const offFlat: number[] = [];
+    const offSpread: number[] = [];
+    const reactFlat: number[] = [];
+    const reactSpread: number[] = [];
+    for (let k = 0; k < 200; k++) {
+      const input = { ...fixedInput(k, 68000), yardLine100: 1 + ((k * 7) % 99) };
+      const spots = data.fronts.presets[input.preset]?.spots as Record<string, { y: number }>;
+      const deepY = input.yardLine100 + data.insideRun.field.endZoneYards - data.insideRun.defense.deepInsetYards;
+      const a = createWorld(input, Rng.fromSeed(input.seed), flat);
+      const b = createWorld(input, Rng.fromSeed(input.seed), spread);
+      a.players.forEach((p, i) => {
+        if (p.position !== "CB" && p.position !== "S") return;
+        const spotY = Math.min(spots[a.slot[i] as string]?.y as number, deepY);
+        offFlat.push((a.y[i] as number) - spotY);
+        offSpread.push((b.y[i] as number) - spotY);
+        reactFlat.push(a.reactionMs[i] as number);
+        reactSpread.push(b.reactionMs[i] as number);
+        expect(b.y[i]).toBeGreaterThanOrEqual(0);
+        expect(b.y[i]).toBeLessThanOrEqual(deepY);
+      });
+    }
+    expect(offFlat.every((v) => v === 0)).toBe(true);
+    expect(sd(offSpread)).toBeGreaterThan(0.5);
+    expect(sd(reactSpread)).toBeGreaterThan(sd(reactFlat) + 20);
+  });
+
   it("a fall forward never lands on or past the goal line short of a touchdown: from the 3 with a 5-yard fall, a tackle keeps at most 2 yards and the rest score", () => {
     const d = structuredClone(data);
     (d.insideRun.tackle as unknown as Record<string, unknown>)["fallByCarry"] = [[0, 5]];
