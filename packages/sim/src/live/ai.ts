@@ -263,8 +263,9 @@ export function createAiController(data: LiveData): Controller {
     const lead = Math.max(d.leadSeconds, Math.min(d.leadMaxSeconds, t));
     let ty = carrier.y + carrier.vy * lead;
     // Gap integrity: off the line, he fills at the line and does not chase into the backfield
-    // while the carrier is behind it (unless the carrier is right there).
-    if (me.position !== "DL" && carrier.y < 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, d.fillYards);
+    // while the carrier is behind it and coming forward (unless the carrier is right there). A
+    // carrier who stops or turns back is chased.
+    if (me.position !== "DL" && carrier.y < 0 && carrier.vy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, d.fillYards);
     return toward(me.x, me.y, carrier.x + carrier.vx * lead, ty, 1, "tackle", carrier.id);
   };
 
