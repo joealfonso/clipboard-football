@@ -1,0 +1,234 @@
+// Live play spike, milestone 3: the realism check (criteria 3.3 to 3.5). Replays every in-sample
+// inside run in data/live/situations.insample.json K times (tolerances.json simulationsPerPlay)
+// with its yard line, down, distance and formation, a defense preset drawn from its situation's
+// shares and 32 generated league-average teams, from tolerances.json's seed, and scores the replay
+// against data/live/targets.insample.json under the pre-registered tolerances. In-sample only: it
+// reads no other targets or situations file, and refuses one whose seasons leave 2016-2023.
+//
+//   node --import ./scripts/engine/register.mjs scripts/live/replay.ts [--report] [--workers 8]
+//
+// --report writes docs/LIVE_REPORT.md. Exits 1 on any gated miss (after writing the report), 2 on
+// bad input. The play loop runs in worker threads, each on a contiguous run of situations with
+// the seeds the whole set gives them, so the result does not depend on the worker count.
+// Tuning aids (never with --report): --k <n> replays n times per real play instead; --set
+// <path>=<json> overrides one inside-run.json value for this run (repeatable); --log <file>
+// appends one line per run (the knob overrides and the gate summary).
+
+import { createHash } from "node:crypto";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism, cpus } from "node:os";
+import { join } from "node:path";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { generateTeam } from "../../packages/sim/src/engine/players";
+import { replayBins, replayInsideRuns, replayMetrics } from "../../packages/sim/src/live/index";
+import type { LiveData, ReplayPlay, ReplayRow, ReplaySituation } from "../../packages/sim/src/live/index";
+import { Rng } from "../../packages/sim/src/rng";
+import { liveReplaySituations, liveSituationsSchema, liveTargetsSchema, liveTolerancesSchema, parseLiveData } from "../../packages/shared/src/live-schema";
+import type { TeamPool } from "../../packages/shared/src/engine";
+import { loadGameData, REPO } from "../game/data";
+
+const TOLERANCES = "data/live/tolerances.json";
+const TARGETS = "data/live/targets.insample.json";
+const SITUATIONS = "data/live/situations.insample.json";
+const INSIDE_RUN = "data/live/inside-run.json";
+const REPORT = "docs/LIVE_REPORT.md";
+const TEAMS = 32;
+
+const read = (p: string): unknown => JSON.parse(readFileSync(join(REPO, p), "utf8"));
+const sha = (p: string): string => createHash("sha256").update(readFileSync(join(REPO, p))).digest("hex");
+
+/** inside-run.json with the --set overrides applied (path a.b.c, value JSON). */
+function insideRun(sets: readonly string[]): unknown {
+  const ir = read(INSIDE_RUN) as Record<string, unknown>;
+  for (const s of sets) {
+    const at = s.indexOf("=");
+    const path = s.slice(0, at).split(".");
+    let o = ir;
+    for (const k of path.slice(0, -1)) o = o[k] as Record<string, unknown>;
+    const last = path[path.length - 1] as string;
+    if (!(last in o)) throw new Error(`--set ${s}: inside-run.json has no ${path.join(".")}`);
+    o[last] = JSON.parse(s.slice(at + 1));
+  }
+  return ir;
+}
+
+interface Job {
+  readonly sets: readonly string[];
+  readonly k: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+function loadData(sets: readonly string[]): LiveData {
+  const engine = loadGameData().engine;
+  return parseLiveData({ insideRun: insideRun(sets), alignments: read("data/live/alignments.json"), fronts: read("data/live/fronts.json"), why: read("data/live/why.json") }, engine.personnel);
+}
+
+function loadSet(): { situations: ReplaySituation[]; presets: string[]; seed: number; k: number; teams: TeamPool[] } {
+  const tol = liveTolerancesSchema.parse(read(TOLERANCES));
+  const sit = liveSituationsSchema.parse(read(SITUATIONS));
+  const [lo, hi] = tol.inSampleSeasons;
+  if (sit.seasons.some((s) => s < lo || s > hi)) throw new Error(`${SITUATIONS} holds a season outside ${lo}-${hi}`);
+  const engine = loadGameData().engine;
+  const teamRng = Rng.fromSeed(tol.seed);
+  const teams = Array.from({ length: TEAMS }, (_, i) => generateTeam(teamRng, engine, `T${i}`));
+  return { situations: liveReplaySituations(sit), presets: sit.presets, seed: tol.seed, k: tol.simulationsPerPlay, teams };
+}
+
+/** One worker's share: situations [from, to), with the real-play index the whole set gives the first. */
+function runJob(job: Job): ReplayPlay[] {
+  const set = loadSet();
+  let first = 0;
+  for (let i = 0; i < job.from; i++) first += (set.situations[i] as ReplaySituation).count;
+  return replayInsideRuns(set.situations.slice(job.from, job.to), loadData(job.sets), { presets: set.presets, k: job.k, seed: set.seed, teams: set.teams, firstPlay: first });
+}
+
+if (!isMainThread) {
+  const plays = runJob(workerData as Job);
+  const n = plays.length;
+  const yards = new Int32Array(n);
+  const fumble = new Uint8Array(n);
+  const sit = new Int32Array(3 * n);
+  plays.forEach((p, i) => {
+    yards[i] = p.yards;
+    fumble[i] = p.fumble ? 1 : 0;
+    sit[3 * i] = p.yardLine100;
+    sit[3 * i + 1] = p.down;
+    sit[3 * i + 2] = p.distance;
+  });
+  parentPort?.postMessage({ yards, fumble, sit }, [yards.buffer, fumble.buffer, sit.buffer]);
+} else {
+  await main();
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const opt = (name: string): string | undefined => {
+    const i = args.indexOf(`--${name}`);
+    return i < 0 ? undefined : args[i + 1];
+  };
+  const sets: string[] = [];
+  args.forEach((a, i) => {
+    if (a === "--set") sets.push(args[i + 1] as string);
+  });
+  const report = args.includes("--report");
+  const set = loadSet();
+  const k = opt("k") === undefined ? set.k : Number(opt("k"));
+  if (report && (sets.length > 0 || k !== set.k)) {
+    console.error("--report runs the committed data at tolerances.json's K only (no --set, no --k)");
+    process.exit(2);
+  }
+  loadData(sets); // fail fast on a bad override
+  const workers = Math.max(1, Number(opt("workers") ?? Math.max(1, availableParallelism() - 2)));
+  const total = set.situations.reduce((s, x) => s + x.count, 0);
+  // Contiguous chunks of about equal real plays.
+  const bounds: number[] = [0];
+  let acc = 0;
+  set.situations.forEach((s, i) => {
+    acc += s.count;
+    if (acc >= (total * bounds.length) / workers && bounds.length < workers) bounds.push(i + 1);
+  });
+  bounds.push(set.situations.length);
+  const started = process.hrtime.bigint();
+  const parts = await Promise.all(
+    bounds.slice(0, -1).map(
+      (from, w) =>
+        new Promise<{ yards: Int32Array; fumble: Uint8Array; sit: Int32Array }>((resolve, reject) => {
+          const job: Job = { sets, k, from, to: bounds[w + 1] as number };
+          const worker = new Worker(new URL(import.meta.url), { workerData: job });
+          worker.once("message", resolve);
+          worker.once("error", reject);
+        }),
+    ),
+  );
+  const seconds = Number(process.hrtime.bigint() - started) / 1e9;
+  const plays: ReplayPlay[] = [];
+  for (const p of parts) for (let i = 0; i < p.yards.length; i++) plays.push({ yards: p.yards[i] as number, fumble: p.fumble[i] === 1, yardLine100: p.sit[3 * i] as number, down: p.sit[3 * i + 1] as number, distance: p.sit[3 * i + 2] as number });
+
+  const tol = liveTolerancesSchema.parse(read(TOLERANCES));
+  const tg = liveTargetsSchema.parse(read(TARGETS));
+  const rows = replayMetrics(plays, tol, tg, { fumbleTarget: "allInsideRuns", scope: "insample" });
+  const bins = replayBins(plays, tol, tg);
+  const misses = rows.filter((r) => r.status === "miss");
+  console.log(`replay: ${total} real plays x ${k} = ${plays.length} sim plays, seed ${set.seed}, ${parts.length} workers, ${seconds.toFixed(1)} s (${cpus()[0]?.model ?? "cpu"})`);
+  console.log(table(rows));
+  console.log(`bins (sim / real, %): ${bins.map((b) => `${b.id} ${(100 * b.sim).toFixed(1)}/${(100 * b.real).toFixed(1)}`).join("  ")}`);
+  console.log(misses.length === 0 ? "all gated metrics pass" : `gated misses: ${misses.map((m) => m.id).join(", ")}`);
+  const log = opt("log");
+  if (log !== undefined) {
+    const brief = rows.filter((r) => r.status !== "report").map((r) => `${r.id}=${fmt(r.predicted, r.unit)}${r.status === "miss" ? "!" : ""}`).join(" ");
+    appendFileSync(log, `${new Date().toISOString()} k=${k} ${sets.length === 0 ? "(committed)" : sets.join(" ")} | misses ${misses.length} | ${brief}\n`);
+  }
+  if (report) writeFileSync(join(REPO, REPORT), reportText(rows, bins, { total, sims: plays.length, seed: set.seed, k, tolHash: sha(TOLERANCES), irHash: sha(INSIDE_RUN), targetsHash: sha(TARGETS), situationsHash: sha(SITUATIONS) }));
+  process.exit(misses.length === 0 ? 0 : 1);
+}
+
+function fmt(v: number | null, unit: string): string {
+  if (v === null || Number.isNaN(v)) return "-";
+  return unit === "tv" ? v.toFixed(4) : v.toFixed(2);
+}
+
+function table(rows: readonly ReplayRow[]): string {
+  const head = "| metric | predicted | actual | real n | sim n | 95% interval of actual | tolerance | gap | status |\n|---|---|---|---|---|---|---|---|---|";
+  const body = rows.map((r) => {
+    const unit = r.unit === "pp" || r.unit === "interval" ? " %" : r.unit === "yd" ? " yd" : r.unit === "relative" ? " yd (SD)" : "";
+    const tol = r.tolerance === null ? "-" : r.unit === "interval" ? `inside the interval widened ${r.tolerance}x` : `${r.tolerance} ${r.unit}`;
+    const ci = r.ci95 === null ? "-" : `${r.ci95[0].toFixed(2)} to ${r.ci95[1].toFixed(2)}`;
+    const gap = r.gap === null ? "-" : r.unit === "relative" ? `${(100 * r.gap).toFixed(1)}%` : fmt(r.gap, r.unit);
+    return `| \`${r.id}\` | ${fmt(r.predicted, r.unit)}${unit} | ${fmt(r.actual, r.unit)}${r.actual === null ? "" : unit} | ${r.n.toLocaleString("en-US")} | ${r.simN.toLocaleString("en-US")} | ${ci} | ${tol} | ${gap} | ${r.status} |`;
+  });
+  return [head, ...body].join("\n");
+}
+
+interface Meta {
+  readonly total: number;
+  readonly sims: number;
+  readonly seed: number;
+  readonly k: number;
+  readonly tolHash: string;
+  readonly irHash: string;
+  readonly targetsHash: string;
+  readonly situationsHash: string;
+}
+
+/** The engine's step 4 in-sample inside-run rows (docs/ENGINE_REPORT.md section 2), for comparison. */
+function engineRows(): string[] {
+  const text = readFileSync(join(REPO, "docs/ENGINE_REPORT.md"), "utf8");
+  const s2 = text.slice(text.indexOf("## 2."), text.indexOf("## 3."));
+  return s2.split("\n").filter((l) => /^\| `(meanYards\.insideRun|classShare\.insideRun\.[a-z0-9_]+)` \|/.test(l));
+}
+
+function reportText(rows: readonly ReplayRow[], bins: readonly { id: string; sim: number; real: number }[], m: Meta): string {
+  const misses = rows.filter((r) => r.status === "miss");
+  return `# LIVE_REPORT.md
+
+Generated by \`node --import ./scripts/engine/register.mjs scripts/live/replay.ts --report\` from the repo root. Do not edit by hand; rerun the command. Live play spike, milestone 3 (docs/specs/spike-live-play-sim.md, criteria 3.3 to 3.5).
+
+Tolerances \`${TOLERANCES}\` sha256 \`${m.tolHash}\` (pre-registered; docs/DECISIONS.md, "Milestone 3: tolerances pre-registered"). Knobs \`${INSIDE_RUN}\` sha256 \`${m.irHash}\`. Targets \`${TARGETS}\` sha256 \`${m.targetsHash}\`. Situations \`${SITUATIONS}\` sha256 \`${m.situationsHash}\`.
+
+## 1. In-sample realism check, 2016-2023 (the tuning set)
+
+${misses.length === 0 ? "All gated metrics pass." : `Gated misses: ${misses.map((r) => `\`${r.id}\``).join(", ")}.`} ${m.total.toLocaleString("en-US")} real inside runs (shotgun, underCenter, pistol and heavy) replayed ${m.k} times each, ${m.sims.toLocaleString("en-US")} sim plays, seed ${m.seed}, a defense preset per play drawn from the step 2 defense caller's shares for its situation, ${TEAMS} generated league-average teams. Actuals are unweighted, one count per real play. Shares are percent. The SD's tolerance is relative (|predicted - actual| / actual). binnedTv is the total variation distance over the tolerance bins (actual 0 by definition). The tail check puts the sim's 40+ share over all ${m.sims.toLocaleString("en-US")} sim plays (at least tail.simPlays, 100,000) inside the real share's 95% Wilson interval widened 2x; its real n counts real 40+ plays. The longest play is reported, not gated. The fumble gate compares against every inside run's fumble rate (\`allInsideRuns.fumbleRate\`, lead 2026-12-18), not the replayed plays' 0.51%, which misses fumbles on plays with no recorded formation.
+
+${table(rows)}
+
+Yards distribution over the tolerance bins, sim against real (percent of plays):
+
+| bin | ${bins.map((b) => b.id).join(" | ")} |
+|---|${bins.map(() => "---").join("|")}|
+| sim | ${bins.map((b) => (100 * b.sim).toFixed(2)).join(" | ")} |
+| real | ${bins.map((b) => (100 * b.real).toFixed(2)).join(" | ")} |
+
+## 2. Beside the engine (step 4, in-sample)
+
+The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md section 2, copied as they are. They are season-weighted (weighted n 20,475 of 50,832 plays) and use the engine's classes (loss is yards below zero, fumbles in their own class), so they are not the same measures as section 1: the mean is the closest comparison (spike ${fmt(rows.find((r) => r.id === "meanYards")?.predicted ?? null, "yd")} yd against the engine's predicted mean below).
+
+| metric | what | predicted | actual | plays | n (weighted) | effective n | 95% interval of actual | tolerance | status |
+|---|---|---|---|---|---|---|---|---|---|
+${engineRows().join("\n")}
+
+## 3. The fit (criterion 3.4)
+
+See docs/DECISIONS.md, "Milestone 3: calibration" (the knobs tuned, the number of targets, the method and the number of evaluations). Every value lives in ${INSIDE_RUN}; none is in code.
+`;
+}
