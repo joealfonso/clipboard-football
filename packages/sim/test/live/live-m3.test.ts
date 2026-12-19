@@ -155,6 +155,40 @@ describe("outcome numbers live in inside-run.json (code review 2026-12-18, flag 
   });
 });
 
+describe("calibration mechanics read their knobs (milestone 3 calibration)", () => {
+  const digestWith = (change: (ir: Record<string, Record<string, unknown>>) => void): string => {
+    const d = structuredClone(data);
+    change(d.insideRun as unknown as Record<string, Record<string, unknown>>);
+    return digest(Array.from({ length: 200 }, (_, k) => run(fixedInput(k, 67000), undefined, d, true)));
+  };
+  const base = digestWith(() => {});
+
+  it.each([
+    ["carrier.pressEffort and pressUntilY", (ir: Record<string, Record<string, unknown>>) => { (ir["carrier"] as Record<string, unknown>)["pressEffort"] = 0.5; (ir["carrier"] as Record<string, unknown>)["pressUntilY"] = 3; }],
+    ["carrier.speedShare", (ir: Record<string, Record<string, unknown>>) => { (ir["carrier"] as Record<string, unknown>)["speedShare"] = 0.8; }],
+    ["defense.fillToGainShare", (ir: Record<string, Record<string, unknown>>) => { (ir["defense"] as Record<string, unknown>)["fillYards"] = 6; (ir["defense"] as Record<string, unknown>)["fillToGainShare"] = 0.1; }],
+    ["tackle.fallByCarry", (ir: Record<string, Record<string, unknown>>) => { (ir["tackle"] as Record<string, unknown>)["fallByCarry"] = [[0, 1]]; }],
+  ])("%s is read: changing it changes the 200 fixed plays", (_, change) => {
+    expect(digestWith(change)).not.toBe(base);
+  }, 60000);
+
+  it("a fall forward never lands on or past the goal line short of a touchdown: from the 3 with a 5-yard fall, a tackle keeps at most 2 yards and the rest score", () => {
+    const d = structuredClone(data);
+    (d.insideRun.tackle as unknown as Record<string, unknown>)["fallByCarry"] = [[0, 5]];
+    const ends: Record<string, number> = {};
+    for (let k = 0; k < 200; k++) {
+      const r = run({ ...fixedInput(k, 67500), yardLine100: 3, distance: 3 }, undefined, d);
+      ends[r.endState] = (ends[r.endState] ?? 0) + 1;
+      if (r.endState === "tackled") {
+        expect(r.yards, `play ${k} progress ${r.progress}`).toBeLessThanOrEqual(2);
+        expect(r.progress).toBeLessThan(3);
+      }
+      if (r.endState === "touchdown") expect(r.yards).toBe(3);
+    }
+    expect(ends["touchdown"] ?? 0).toBeGreaterThan(0);
+  }, 60000);
+});
+
 /** Scrimmage states from step 3's random-game generator, as the engine's contract test samples them. */
 function scrimmageStates(n: number): GameState[] {
   const { rules, hash } = loadRules();

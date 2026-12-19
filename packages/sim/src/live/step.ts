@@ -186,7 +186,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         hy[i] = dy;
       }
     }
-    const want = effort * (top[i] as number) * share;
+    // Carrying the ball he runs at carrier.speedShare of his top speed.
+    const want = effort * (top[i] as number) * share * (i === k0 ? ir.carrier.speedShare : 1);
     if (want > sp) sp = Math.min(want, sp + (w.accelStep[i] as number));
     else sp = Math.max(want, sp - (w.decelStep[i] as number));
     // Tacklers wrapped on him drag him down, and he goes no faster than the slowest of them.
@@ -561,6 +562,15 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
   }
   if (w.wrapTotal >= tk.downAt && w.firstTackler >= 0) {
     const t = w.firstTackler;
+    // He falls forward: the ball comes down ahead of him by fallByCarry (his carry power's edge),
+    // as forward progress; a fall across the goal line breaks the plane.
+    w.progress = Math.max(w.progress, (w.y[k] as number) + tableAt(tk.fallByCarry, w.carryPow[k] as number));
+    if (w.progress >= w.goalLineY) {
+      w.progress = w.goalLineY;
+      emit(w, "touchdown", k, -1, w.progress);
+      whistle(w, "touchdown");
+      return;
+    }
     emit(w, "tackle", k, t, w.progress);
     if (w.progress < w.ownGoalLineY) {
       emit(w, "safety", k, t, w.progress);

@@ -169,6 +169,8 @@ export function createAiController(data: LiveData): Controller {
     if (l === 0) return { move: { x: 0, y: 1 }, action: null, target: null };
     let ux = dx / l;
     let uy = dy / l;
+    // He presses the hole: short of pressUntilY, at pressEffort.
+    const press = me.y < c.pressUntilY ? c.pressEffort : 1;
     if (uy < c.minForward) {
       uy = c.minForward;
       ux = (ux < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
@@ -198,10 +200,10 @@ export function createAiController(data: LiveData): Controller {
           ry = c.minForward;
           rx = (rx < 0 ? -1 : 1) * sqrtN(1 - ry * ry);
         }
-        return { move: { x: rx, y: ry }, action: "cut", target: threat.id };
+        return { move: { x: rx * press, y: ry * press }, action: "cut", target: threat.id };
       }
     }
-    return { move: { x: ux, y: uy }, action: null, target: null };
+    return { move: { x: ux * press, y: uy * press }, action: null, target: null };
   };
 
   const block = (view: PlayerView): Intent => {
@@ -265,7 +267,9 @@ export function createAiController(data: LiveData): Controller {
     // Gap integrity: off the line, he fills at the line and does not chase into the backfield
     // while the carrier is behind it and coming forward (unless the carrier is right there). A
     // carrier who stops or turns back is chased.
-    if (me.position !== "DL" && carrier.y < 0 && carrier.vy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, d.fillYards);
+    // He fills no deeper than fillToGainShare of the line to gain: on short yardage and at the goal
+    // line he plays downhill.
+    if (me.position !== "DL" && carrier.y < 0 && carrier.vy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * view.toGainY));
     return toward(me.x, me.y, carrier.x + carrier.vx * lead, ty, 1, "tackle", carrier.id);
   };
 

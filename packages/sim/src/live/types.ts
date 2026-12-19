@@ -106,6 +106,11 @@ export interface LiveInsideRun {
     readonly minForward: number;
     /** A defender more than this far behind him (his y minus theirs) does not push his path. */
     readonly avoidBehindYards: number;
+    /** Pressing the hole: short of pressUntilY (the line is 0) the carrier runs at pressEffort of his top speed. */
+    readonly pressEffort: number;
+    readonly pressUntilY: number;
+    /** Carrying the ball, he runs at this share of his top speed. */
+    readonly speedShare: number;
   };
   readonly offense: {
     /** A receiver stalking a defensive back stops closing inside this distance. */
@@ -121,6 +126,8 @@ export interface LiveInsideRun {
     readonly pursuitSpeedShare: number;
     /** Off the line, a pursuer aims no deeper than fillYards (y) while the carrier is behind the line, unless the carrier is within fillChaseYards. */
     readonly fillYards: number;
+    /** ...and no farther from the line than this share of the line to gain (view.toGainY). */
+    readonly fillToGainShare: number;
     readonly fillChaseYards: number;
     /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
     readonly lbStepEffort: number;
@@ -305,6 +312,8 @@ export interface LiveTackleKnobs {
   readonly wrapByStrength: LiveTable;
   /** The carrier is down when the wrap total reaches this. */
   readonly downAt: number;
+  /** Down, he falls forward: forward progress gains this many yards by his carry power's edge. */
+  readonly fallByCarry: LiveTable;
   /** Speed (yd/s) the carrier loses each tick for each tackler on him. */
   readonly dragPerTackler: number;
   /** A missed tackler cannot tackle for this many ticks and keeps this share of his speed. */
@@ -436,6 +445,8 @@ export interface PlayerView {
   readonly handoff: LiveHandoffSpot;
   /** Line of scrimmage is y = 0. */
   readonly goalLineY: number;
+  /** The line to gain (the first-down line, or the goal line when it is nearer), y from the line of scrimmage: what the scoreboard shows. */
+  readonly toGainY: number;
   readonly ownGoalLineY: number;
   readonly sidelineX: number;
   readonly assignment: Assignment;

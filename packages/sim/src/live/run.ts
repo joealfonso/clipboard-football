@@ -61,6 +61,7 @@ function viewOf(w: World, i: number, players: readonly SeenPlayer[], ball: Playe
     ball,
     handoff: w.handoff,
     goalLineY: w.goalLineY,
+    toGainY: Math.min(w.input.distance, w.goalLineY),
     ownGoalLineY: w.ownGoalLineY,
     sidelineX: w.sidelineX,
     assignment: w.assignment[i] as World["assignment"][number],
