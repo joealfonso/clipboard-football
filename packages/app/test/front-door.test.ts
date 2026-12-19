@@ -327,8 +327,10 @@ describe("matchup intro review fixes", () => {
 // ---------------------------------------------------------------- main menu hero, entrance, pushes, sheets
 
 describe("menu.hero, menu.enter, screen push and sheets", () => {
-  it("menu.enter's timings (400 ms rise of 12 px, the bar from 200 ms over dur.base, the rows from 240 ms) are mirrored in :root", () => {
-    expect(MENU_ENTER).toEqual({ wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12 });
+  // Amended by docs/specs/m2-clipboard-menu.md (CL21): the clip's snap from 280 ms over 140 ms joins them.
+  it("menu.enter's timings (400 ms rise of 12 px, the bar from 200 ms over dur.base, the rows from 240 ms, the clip from 280 ms over 140 ms) are mirrored in :root", () => {
+    expect(MENU_ENTER).toEqual({ wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12, clipAt: 280, clipMs: 140, clipOpenScale: 0.6, clipOpenDrop: 7 });
+    expect([rootVar("--menu-enter-clip-at"), rootVar("--menu-enter-clip")]).toEqual(["280ms", "140ms"]);
     // type.hero is 96 (Under the Lights, chunk 5).
     expect([rootVar("--menu-enter"), rootVar("--menu-enter-rule-at"), rootVar("--menu-enter-rows-at"), rootVar("--menu-hero-size")]).toEqual(["400ms", "200ms", "240ms", "96px"]);
     expect(css).toMatch(/@keyframes hero-in\s*\{\s*from\s*\{\s*opacity: 0;\s*transform: translateY\(12px\);/);
@@ -383,17 +385,20 @@ describe("menu.hero, menu.enter, screen push and sheets", () => {
     expect(show((app["stack"] as unknown[])[1]).classes).toEqual([]);
   });
 
-  // Amended by the booth spec (MB3): the small class comes from menuLayout(...).hero, the band rule.
-  it("the hero wordmark is two lines, CLIPBOARD over FOOTBALL; small (56 px) exactly when menuLayout's band rule doesn't pick the hero", () => {
-    expect(appSource).toMatch(/h\("span", \{ class: "wm-line" \}, "Clipboard"\), " ", h\("span", \{ class: "wm-line" \}, "Football"\)/);
-    expect(appSource).toMatch(/class: hero \? "wordmark" : "wordmark small"/);
-    expect(appSource).toMatch(/this\.splashBrand\(lay\.hero\)/);
-    expect(appSource).toMatch(/const lay = this\.menuLayoutNow\(\)/);
-    // Decision 15 (phone layout spec, PH38): the window's size comes from the page as last fitted (the one layout-window read).
-    expect(appSource).toMatch(/const win = this\.pageNow\(\);\n\s*return menuLayout\(\{ windowWidth: win\.width, windowHeight: win\.height, textSize: this\.settings\.textSize/);
+  // Amended by the booth spec (MB3), then the clipboard spec (CL5, CL9): the small class comes from clipLayout(...).hero.
+  // Revision 2 (CL40, "Tests that move"): the hero rule is retired for the main menu; the wordmark is a
+  // fixed 44 px printed title on every form, never small, on one line where it fits (fitWordmark).
+  it("the wordmark is two lines, CLIPBOARD over FOOTBALL, unless one fits its column; never small on the main menu", () => {
+    expect(appSource).toMatch(/h\("h1", \{ class: "wordmark" \}, h\("span", \{ class: "wm-line" \}, "Clipboard"\), " ", h\("span", \{ class: "wm-line" \}, "Football"\)\)/);
+    expect(appSource).not.toMatch(/"wordmark small"/);
+    expect(appSource).toMatch(/this\.splashBrand\(\)/);
+    expect(appSource).not.toMatch(/clipLayoutNow|clipLayout\(/);
+    // fitWordmark runs on every form (the ladder's apply step), not on phones only.
+    expect(appSource).not.toMatch(/if \(this\.phone\(\)\) fitWordmark\(frame\)/);
     expect(appSource).not.toMatch(/innerWidth - 64 < 720/);
     expect(declsFor(".wordmark .wm-line")["display"]).toBe("block");
   });
+
 });
 
 describe("the score hero on the halftime and end screens", () => {

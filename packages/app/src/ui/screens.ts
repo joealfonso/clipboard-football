@@ -67,6 +67,9 @@ export interface FranchiseRowState {
   readonly off?: string;
 }
 
+/** Quick play's note with a saved game (usability pass U9); without one the main menu holds its room with an invisible copy. */
+export const QUICK_PLAY_SAVE_NOTE = "replaces your saved game";
+
 /**
  * The main menu (docs/specs/m2-main-menu.md, decision 3, amended by docs/specs/m4-franchise-screens.md
  * F1): Quick play, Continue, Franchise, Settings, Controls. The three play rows sit together.
@@ -94,7 +97,7 @@ export function titleScreen(o: {
     title: "Clipboard Football",
     // A new game replaces the autosave: say so once, as a note, not a confirm step (usability pass U9).
     rows: [
-      row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: "replaces your saved game" } : {}),
+      row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: QUICK_PLAY_SAVE_NOTE } : {}),
       can ? row("2", "Continue", "continue", note) : row("2", "Continue", "continue", { on: false, reason }),
       f.off !== undefined ? row("3", "Franchise", "franchise", { on: false, reason: f.off }) : row("3", "Franchise", "franchise", fNote === undefined || fNote === "" ? {} : { note: fNote }),
       row("4", "Settings", "settings"),

@@ -181,7 +181,8 @@ describe("text.teamChip on the Last play card", () => {
       h.call("setPlayText", h.game, ev);
       const timeout = { t: "timeout", before: ev.before, team: "away", side: "defense", left: 2 } as unknown as GameEvent;
       h.game["eventLines"] = [eventLineRefs(timeout, c)];
-      const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+      // C5 (FUN33): the full card with its chips lives in the sheets now.
+      const card = h.call<FakeEl>("fullLastPlayCard", h.game);
       const [, result, , event] = card.elements;
       expect(result?.textContent).toBe(playResultText(ev, c));
       expect(event?.textContent).toBe(eventLine(timeout, c));
@@ -195,9 +196,10 @@ describe("text.teamChip on the Last play card", () => {
         expect(el.attrs.has("role") || el.attrs.has("aria-label") || el.attrs.has("tabindex")).toBe(false);
         seen++;
       });
-      const compact = h.call<FakeEl>("lastPlayCard", h.game, true);
-      expect(compact.querySelector(".result")?.textContent).toBe(resultHead(ev, c));
-      expect(compact.querySelectorAll(".team-chip").map((e) => e.textContent)).toEqual(chips(resultHeadRefs(ev, c)).map((s) => s.text));
+      // C5 (FUN30): the calling screen's block (was the compact card's chipped first sentence) is the short result, no chip.
+      const block = h.call<FakeEl>("lastPlayBlock", h.game);
+      expect(block.querySelector(".result-short")?.textContent).toBe(h.call<string | null>("shortOf", h.game, ev));
+      expect(block.querySelectorAll(".team-chip")).toEqual([]);
     }
     expect(seen).toBeGreaterThan(60);
   });

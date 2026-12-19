@@ -16,7 +16,6 @@ import { afterAll, describe, expect, it } from "vitest";
 import { App } from "../src/ui/app";
 import { COUNT_UP_MS, faceoffBand, lineScoreTable, taleOfTape, type FaceoffTeam } from "../src/ui/faceoff";
 import { INTRO, matchupIntro } from "../src/ui/intro";
-import { menuLayout } from "../src/ui/splash";
 import { COLOR, darkTier, DUR, matchupInk } from "../src/ui/tokens";
 import type { GameEvent } from "../src/engine/types";
 
@@ -259,15 +258,14 @@ describe("Main menu, menu.wordmark (menu.hero): type.hero 96 / 0.92 caps on two 
     expect(declsFor(".wordmark.small .wm-line")["display"]).toBe("inline");
   });
 
-  // Replaced by the booth spec (MB2): the hero cases of menuLayout's table; still small at 150%.
-  it("small exactly when menuLayout's band rule doesn't pick the hero: hero at W >= (400 + 390) * t + 48 in two columns, never at 150% or more", () => {
-    const hero = (windowWidth: number, textSize: number): boolean => menuLayout({ windowWidth, windowHeight: 900, textSize, canvas2d: true, bandHeight: 300 }).hero;
-    expect([hero(1440, 100), hero(1280, 100), hero(1280, 125), hero(900, 100), hero(800, 100)]).toEqual([true, true, false, false, false]);
-    // The 100% edge: W = 838 (a 966 px window) is hero, 837 is not.
-    expect([hero(966, 100), hero(965, 100)]).toEqual([true, false]);
-    // Still small at 150% and 200%, however wide.
-    for (const w of [1440, 1920, 3840]) expect([hero(w, 150), hero(w, 200)]).toEqual([false, false]);
+  // Revision 2 (CL40, "Tests that move"): the hero rule is retired for the main menu. The 96 and 56 px
+  // CSS values stay as written (other uses); the main menu's wordmark is a fixed 44 px on every form.
+  it("the main menu's wordmark is 44 px on every form, with no text-scale term and no small class from a layout rule", () => {
+    // Revision 2.1 (CL40): the fitted one-line size where fitWordmark sets it, else 44 px.
+    expect(norm(declsFor(".menu-frame.splash .wordmark")["font-size"] ?? "")).toBe("var(--wordmark-size, var(--menu-title-size))");
+    expect(norm(readFileSync(join(appDir, "src/ui/app.ts"), "utf8"))).not.toMatch(/wordmark small/);
   });
+
 
   it("menu.rule: the accent bar, 64 by 4 px, radius 2, color.gold, 16 px under the wordmark", () => {
     const d = declsFor(".menu-rule");
@@ -293,6 +291,23 @@ describe("Main menu, menu.enter: the wordmark fades in and rises 12 px over 400 
     const from = kf(a.name, "from");
     expect(norm(from["transform"] ?? from["width"])).toMatch(/^(scalex\(0\)|0(px)?)$/);
     if (from["transform"] !== undefined) expect(declsFor(".menu-rule")["transform-origin"]).toMatch(/^left/);
+  });
+
+  // The clipboard spec (CL21): the clip's jaw and its shadow snap shut from the open transforms at
+  // 280 ms over 140 ms ease.slam (fast in, hard stop, no overshoot), held open until then.
+  it("CSS: the clip's jaw snaps shut from scaleY(0.6) at 280 ms over 140 ms ease.slam; its shadow also from 7 units lower", () => {
+    const a = anim(declsFor(".menu-frame.enter .clip .clip-jaw-part")["animation"]);
+    expect([a.ms, a.ease]).toEqual([140, SLAM]);
+    expect(a.rest).toMatch(/calc\(280ms - var\(--since\)\) backwards$/);
+    expect(norm(kf(a.name, "from")["transform"])).toBe("scaley(0.6)");
+    const shadowName = declsFor(".menu-frame.enter .clip .clip-shadow")["animation-name"] ?? "";
+    expect(norm(kf(shadowName, "from")["transform"])).toBe("translatey(7px) scaley(0.6)");
+    // Open while loading: the same transforms, about the hinge (y 31 of the 200 by 64 box).
+    expect(norm(declsFor(".clip.open .clip-jaw-part")["transform"])).toBe("scaley(0.6)");
+    expect(norm(declsFor(".clip.open .clip-shadow")["transform"])).toBe("translatey(7px) scaley(0.6)");
+    // Revision 2 (CL37): the hinge is y 48 of the 240 by 84 box, its center x 120.
+    expect(norm(declsFor(".clip-jaw-part")["transform-origin"])).toBe("120px 48px");
+    expect(declsFor(".clip-jaw-part")["transform-box"]).toBe("view-box");
   });
 
   /** The App with only what menuMotion reads. */
@@ -805,5 +820,7 @@ describe("Tokens: every color and duration in tokens.ts is mirrored in :root; th
     expect(norm(rootVars["--menu-hero-size"])).toBe("96px");
     expect(norm(rootVars["--menu-wordmark-size"])).toBe("56px");
     expect([rootVars["--menu-enter"], rootVars["--menu-enter-rule-at"], rootVars["--menu-enter-rows-at"]].map(norm)).toEqual(["400ms", "200ms", "240ms"]);
+    // The clipboard's snap (docs/specs/m2-clipboard-menu.md CL21): from 280 ms over 140 ms.
+    expect([rootVars["--menu-enter-clip-at"], rootVars["--menu-enter-clip"]].map(norm)).toEqual(["280ms", "140ms"]);
   });
 });

@@ -215,18 +215,24 @@ describe("PH29, R17: the phone wordmark is 44 px at every text size (a fixed siz
     expect(fontSizePx(tag, p.env)).toBeCloseTo(17 * (t / 100), 5);
   });
 
+  // Clipboard spec revision 2 (CL40, "Tests that move"): the same 44 px now holds on every form, so the rule is `.menu-frame.splash .wordmark`.
   it("the phone wordmark's declaration names no --text-scale (R17: a term that does nothing has no job)", () => {
-    const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => /html\.layout-stacked \.menu-frame\.splash \.wordmark\b/.test(m[1] as string) && /font-size/.test(m[2] as string));
+    const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => /(^|\n|,)\s*\.menu-frame\.splash \.wordmark\b/.test(m[1] as string) && /font-size/.test(m[2] as string));
     expect(rule, "no phone wordmark rule").toBeDefined();
     const fs = /font-size:\s*([^;]+);/.exec(rule?.[2] ?? "")?.[1]?.trim();
-    expect(fs).toBe("var(--menu-title-size)");
+    // Revision 2.1 (CL40): 44 px except the fitted cases (a sideways phone, an upright one at fit step 3),
+    // where fitWordmark sets --wordmark-size (28 to 44 px); no text-scale term either way.
+    expect(fs).toBe("var(--wordmark-size, var(--menu-title-size))");
+    expect(fs).not.toMatch(/text-scale/);
   });
 
-  it("desktop is unchanged: with no phone class the wordmark still scales with the text size", () => {
+  it("desktop's main menu takes the same 44 px (clipboard spec revision 2, CL40); a wordmark outside the main menu's frame still scales with the text size", () => {
     const desk = htmlFor("stacked", 200);
     const noPhone: El = { ...desk, classes: [] };
     const wm = el("h1", ["wordmark"], el("div", ["menu-brand"], el("div", ["menu-frame", "splash"], el("section", ["main-menu"], el("body", [], noPhone)))));
-    expect(fontSizePx(wm, { width: 1280, height: 720, hover: true })).toBe(96 * 2);
+    expect(fontSizePx(wm, { width: 1280, height: 720, hover: true })).toBe(44);
+    const other = el("h1", ["wordmark"], el("div", ["menu-brand"], el("div", ["menu-frame"], el("section", ["main-menu"], el("body", [], noPhone)))));
+    expect(fontSizePx(other, { width: 1280, height: 720, hover: true })).toBe(96 * 2);
   });
 });
 

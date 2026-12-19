@@ -232,7 +232,7 @@ describe("R16 review: the stacked limit at large text", () => {
     expect(PHONE.labelTextCap).toBe(1.25);
     installFakeDom(320, 480);
     const geo = stackedGeometry(320, 480, NO_INSETS);
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 480 - 250, s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 480 - 250, s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     const cams = (textSize: TextSize): number[] => {
       const hh = appHarness({ matchup: g.matchup, human: g.human, settings: { textSize } });
       Object.assign(hh.app, { layoutModeNow: "stacked", phoneGeo: geo, layoutNow: stackedLayout(geo, F), phoneFit: fit });

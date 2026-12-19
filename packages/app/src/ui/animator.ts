@@ -5,7 +5,7 @@
 // hold; a player card pauses it).
 // The animator reads the timeline and decides nothing.
 
-import { drawField, drawFrame, markPositions, viewOf, type FieldScene, type FrameOpts, type SideInk } from "./field";
+import { drawField, drawFrame, markPositions, viewOf, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk } from "./field";
 import { BANNER_T, momentEnd, type Moment } from "./moments";
 import { cameraAt, followCamera, panCamera, respotCamera, respotOf, screenX, type Layout, type RespotPan } from "./layout";
 import { DUR } from "./tokens";
@@ -81,6 +81,8 @@ export class Animator {
   private scrubRaf = 0;
   /** A replay is running (paused by a player card included). */
   private replaying = false;
+  /** The standout plate on the frame painted last (a tap on it opens his card), canvas px; null with none. */
+  private drawnPlate: FrameDrawn["plate"] = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -95,9 +97,14 @@ export class Animator {
     return this.finish !== null;
   }
 
+  /** The canvas's device pixels per CSS px: the pixel ratio times the page scale k. */
+  private pixelRatio(): number {
+    return (window.devicePixelRatio || 1) * this.pageScale();
+  }
+
   private ctx(): CanvasRenderingContext2D | null {
     const l = this.layout();
-    const dpr = (window.devicePixelRatio || 1) * this.pageScale();
+    const dpr = this.pixelRatio();
     const w = Math.max(1, Math.round(l.field.width * dpr));
     const h = Math.max(1, Math.round(l.field.height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -216,14 +223,17 @@ export class Animator {
     if (g === null) return;
     const l = this.layout();
     const v = viewOf(l, this.shownCamera());
+    this.drawnPlate = null;
     if (this.current !== null) {
       drawField(g, v, this.current.scene, this.frameOpts().textScale);
-      const { paths: want, ...o } = withScene(this.frameOpts(), this.current.scene);
+      const { paths: want, ...o } = { ...withScene(this.frameOpts(), this.current.scene), pixelRatio: this.pixelRatio() };
       const m = this.moment;
       // Paths only on the record's scrub or replay frames (phone replay mode, Paths on); never while a
       // play runs, through its whistle hold, on Skip or reduced motion (docs/specs/m2-hide-paths-replay-toggle.md, AC 8).
       const paths = want === true && this.scrubRest !== null;
-      drawFrame(g, v, this.current.tl, this.t, { ...o, ...(paths ? { paths } : {}), ...(this.liveSpeed === null ? {} : { live: { speed: this.liveSpeed } }), ...(m === null ? {} : { moment: { moment: m.moment, ink: m.ink, bt: m.bt, holdMs: m.holdMs, still: m.still } }) });
+      const drawn = drawFrame(g, v, this.current.tl, this.t, { ...o, ...(paths ? { paths } : {}), ...(this.liveSpeed === null ? {} : { live: { speed: this.liveSpeed } }), ...(m === null ? {} : { moment: { moment: m.moment, ink: m.ink, bt: m.bt, holdMs: m.holdMs, still: m.still } }) }) as FrameDrawn | undefined;
+      // A wrapped drawFrame (a test's spy) may give nothing back: no plate then.
+      this.drawnPlate = drawn?.plate ?? null;
     } else if (this.idleScene !== null) {
       drawField(g, v, this.idleScene, this.frameOpts().textScale);
       // The ball waits on the line.
@@ -311,6 +321,11 @@ export class Animator {
   ballX(): number | null {
     if (this.current === null) return null;
     return screenX(this.layout(), at(this.current.tl.ball, this.t).x);
+  }
+
+  /** The standout plate on the frame shown (moment.standout), for a tap or click on it: his id and its box, canvas px. */
+  plate(): FrameDrawn["plate"] {
+    return this.current === null ? null : this.drawnPlate;
   }
 
   /** The current frame's marks in canvas px, for hovering a mark. */
@@ -503,16 +518,26 @@ export class Animator {
   /**
    * A play already shown (a pending penalty, run-off, challenge or review) whose committed result
    * fires a moment: its banner or chips on the last play's whistle frame, from now. Same rules as
-   * play(): the hold is the moment's minimum (halved at 2x), Space ends it, Skip shows the end state
+   * play(): the hold is the play's own (the whistle hold or the moment's minimum, halved at 2x), Space ends it, Skip shows the end state
    * and keeps a banner's minimum, reduced motion shows the end state with no hold. `onMoment` fires
    * once, on the banner's sub-line frame (at once with no banner or no motion).
    */
   replayMoment(mo: { readonly moment: Moment; readonly ink: SideInk | null }, o: Pick<PlayOpts, "speed" | "reducedMotion" | "onMoment">): Promise<void> {
     const m = mo.moment;
-    const last = this.last;
-    if (last === null || (m.banner === null && !m.firstDown && m.bigPlay === null)) {
+    let last = this.last;
+    if (last === null || (m.banner === null && !m.firstDown && !m.stop && m.bigPlay === null && m.standout === null)) {
       o.onMoment?.();
       return Promise.resolve();
+    }
+    // The ruled play was drawn before the loop decided its standout (it counts only if the play
+    // stood): the committed one joins that drawing, so the plate shows from the commit and stays on
+    // the resting board. Display only: no key of the drawing changes.
+    if (m.standout !== null && last.tl.standout === undefined && last.tl.marks.some((mk) => mk.playerId === m.standout?.player)) {
+      const was = last.tl;
+      const tl = { ...was, standout: m.standout };
+      last = { ...last, tl };
+      this.last = last;
+      if (this.record?.tl === was) this.record = { tl, scene: this.record.scene };
     }
     this.stop();
     cancelAnimationFrame(this.stillRaf);
@@ -522,7 +547,12 @@ export class Animator {
     this.skipRequested = false;
     this.speedFactor = o.speed === "2x" ? 2 : 1;
     const still = o.reducedMotion || o.speed === "skip";
-    const holdMs = o.reducedMotion ? 0 : o.speed === "skip" ? (m.banner === null ? 0 : m.minHoldMs) : m.minHoldMs / this.speedFactor;
+    // The play's own hold, as play() gets it (momentEnd): the drawing's whistle hold or the moment's
+    // minimum, whichever is longer, so a chip or a plate with no banner keeps the 400 ms (800 ms with a
+    // standout, docs/specs/m2-in-game-fun.md holds table) to pop and wipe in. The drawing was made
+    // before the standout was decided, so its hold is the standout's when it has one.
+    const ownHold = Math.max(momentEnd(last.tl, m) - last.tl.liveEnd, m.standout === null ? 0 : this.templates().timing.scoreHoldMs);
+    const holdMs = o.reducedMotion ? 0 : o.speed === "skip" ? (m.banner === null ? 0 : m.minHoldMs) : ownHold / this.speedFactor;
     this.moment = { moment: m, ink: mo.ink, bt: 0, holdMs, still };
     let told = false;
     const tell = (): void => {

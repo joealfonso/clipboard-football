@@ -2,9 +2,414 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-14, Joseph: jersey-color pants
+
+Source: Joseph, 2026-12-14, verbatim: "Jersey-color pants". He saw the built stills: compare_bold_final_dpr3_pants.png and the red against black and purple against black comparisons. The build already drew it: `PANTS_FOLLOW_MARK = true` and `pantsOf` in packages/app/src/ui/tokens.ts, where `TeamInk.pants` is the fill when the marks are the fill, and the trim otherwise. Art-director accepted it as built in docs/specs/m2-8bit-players-art/p8b29-review.md, pending his look.
+
+### The rulings and why
+
+- **Red, cobalt and purple wear pants in the jersey color.** Those are the three teams whose marks are the jersey color. The light helmet with its jersey-color stripe and facemask bar stays.
+- **It keeps those figures reading as their team's color.** In the P8B29 review, red's jersey-color pants kept the red figures red.
+- **It cuts the light area.** The bold pass named it as the fallback that cuts the light area by about 40% (docs/specs/m2-8bit-players-art/bold-pass.md), so the ball stays the first small thing the eye finds. The helmet is now those figures' one light part.
+- **Still four colors, never a fifth.** The pants are the fill or the trim. Every other team keeps pants in its trim, and the clash kit's pants are its fill, as its trim is.
+- **No contrast figure moves.** The pants are a color the figure already had, so team against team still checks fill and trim. P8B22's code test passes with the jersey pants; by the lead's run the lowest pair is 2.208, red against black under protanopia.
+- **Cost.** On those three the pants no longer split the legs from the body by color. The leg seam and the outline carry the stride and the set there.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors, Trim: "Trim (`TEAM_TRIM`, Joseph 2026-12-13): on the field, a player's helmet and pants are in his team's trim, and his jersey, sleeves and hands are in its fill." and "Job: the helmet says whose man is on top in a pile, and the pants make the stride and the set read."
+- Team colors, Trim, rule 2: "2. Dark tier, except black: a light helmet and pants, with the marks in the jersey color at 2.5:1 or more on the helmet (above the clash kit's accepted 2.18). Black keeps white marks on its black helmet (rule 4) (Joseph 2026-12-13)."
+- Marks, Grid: "Four colors only (Joseph 2026-12-13): clear, the team fill (the jersey, sleeves and hands), the team trim (the helmet and the pants; Team colors, Trim), and the team's field ring"
+
+Added: the Pants row in the trim table and the sentence under it, and a sentence at the end of the Status line.
+
+## 2026-12-13, Joseph: "Push it further"
+
+Source: Joseph, 2026-12-13, verbatim: "Push it further". The lead's read, which Joseph saw: orange's kit shows, cobalt looks almost the same as before (navy on blue barely shows at 14 px), and the builds are subtle on the field. Art-director wrote a bolder pass with the kit and the builds as separate options, docs/specs/m2-8bit-players-art/bold-pass.md, and the artist drew stills from it. Joseph saw compare_bold_dpr3.png, the red against black and purple against black comparisons and the bold sample sheet, and picked both, the bold kit and the bold builds, final (Joseph 2026-12-13).
+
+### The rulings and why
+
+- **Light kits for red, cobalt and purple.** Between rule 2's white facemask floor and black's 2.0 floor, a dark helmet on a dark jersey can split from it by about 1.45 at most, and that did not show at 14 px. So those three wear light helmets and pants (mesa platinum, bay ice, sentinel heather), and their facemask bar and back stripe take the jersey color, at 2.5:1 or more on the helmet in all four visions. For the dark tier, rule 7 is now rule 2's 2.5.
+- **A mark letter, not a fifth color.** `m` is the facemask bar and the back stripe, drawn in the ring color or, on a light helmet, the jersey color. Figures still use four colors, and the N stripe and S bar keep their shapes, so the facing cues hold.
+- **Black stays all black.** Every part of black must be 2.0:1 from every part of red, cobalt and purple, and against their light trims and cobalt's jersey both limits can't hold at once.
+- **Lilac and azure take warm neutrals** (loon linen, kingfisher sand), opposite their cool jerseys, so the helmet reads by hue where gray read only by losing color. Orange and silver keep their trims.
+- **Big 16 wide, slim 10 wide, mid 14.** The 14/14/12 builds were too close to read on the field. Big's grid widens to 16 at the same `k`, so it can reach up to about 2.2 CSS px past its footprint sideways; slim narrows to the helmet's width plus one pixel a side. Every build stays 14 tall, so labels are unaffected, and the helmet stays pixel-identical and centered on the spot.
+- **Read test 1 tightens.** On the phone all 9 figures are sorted right; at ratio 1, big, mid and slim are told apart every time.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors, Trim, rule 2: "2. Dark tier: the white facemask on the helmet at 4.5:1 or better."
+- Team colors, Trim, rule 7: "7. Helmet against jersey in typical vision, black excepted: 1.4:1 or more for a trim in its slot's hue family, 1.2:1 or more for a near-neutral trim (HSL saturation 0.25 or less), whose loss of the jersey's color carries the rest. A same-hue helmet has only value to split it, and at 1.25 it vanished on cobalt at gameplay distance (Joseph 2026-12-13)."
+- The trim table rows: "| Trim | #CBBFAC | #575359 | #34518E | #8E9CAE | #1D1E22 (fill) | #554872 | #C2C2C6 | #A9C4DE |" and "| Name | lantern glass | mesa basalt | bay navy | marsh steel | iron | sentinel plum | loon gray | kingfisher ice |"
+- Contrast checks, Field, team against team: "Lowest: the trims against black, 2.03 (purple, typical), 2.05 (cobalt, deuteranopia), 2.20 (red); among the fills, red's against black under protanopia, about 2.2 (Joseph 2026-12-13)."
+- Contrast checks, Trims: "Dark tier, white facemask on the helmet: 6.66 (cobalt, protanopia) or better.", "Every trim against `color.line`: 1.61 (azure, protanopia) or more." and "Helmet against jersey in typical vision, black excepted: near-neutral trims 1.23 (orange) or more; trims in their slot's family 1.42 (cobalt) or more (Joseph 2026-12-13). Under protanopia red's helmet and jersey meet at about 1.0, and the chin seam splits them."
+- Marks, Grid: "Inside a figure, ring pixels have five jobs only: the chin seam, the arm splits, the leg seam, the facemask and the back-view helmet stripe."
+- Marks, Build: "Big is full width, with no neck and 3 px legs; slim is 12 wide, with a pinched waist and a longer stride; mid is the base figure. The helmet is pixel-identical in every build,"
+- Marks, Facing: "Up (back view: a plain shell with a 2 px ring stripe down from the crown), down (front view: a 4 px ring facemask bar across the helmet)"
+
+Added: the marks sentence in Team colors, Trim, the Marks row in the trim table, and big's sideways overflow in Marks, Size.
+
+## 2026-12-13, Joseph: Home Kit plus Builds
+
+Source: Joseph, 2026-12-13, verbatim: "make it an 8 bit style but add something unique, either in style, model, uniform, something that makes this less bland". Art-director proposed three directions: Home Kit (helmet and pants in a trim), Big Helmet (a new proportion) and Builds (body type by position). The artist drew stills. Joseph saw compare_dpr3.png and chose Home Kit and Builds together, both in this build. A stale answer button briefly read as "A now, C later"; he confirmed both the same day (Joseph 2026-12-13).
+
+### The rulings and why
+
+- **A trim per slot, not per team in data.** It sits in tokens.ts like the end zone color, so it is no schema change. The pixel players spec had called a trim a schema change; that was wrong, and is corrected there.
+- **Seven trim rules.** Four came from the directions brief (family, dark-tier facemask at 4.5, light-tier carry at 3, black's trim is its fill). Three came from the stills:
+  - a ceiling of 1.6 below the paint, because the cream orange helmet rivalled the ball;
+  - the clash kit, so lilac and azure can wear light helmets without losing their white facemask against silver;
+  - a 1.2 floor on helmet against jersey, because silver's and lilac's first trims barely showed.
+
+  Cobalt went from slate to a saturated bay blue, because slate read as dull gray and sat near orange in grayscale.
+- **Rule 7 raised for same-hue trims, at the grid review (art-director, 2026-12-13).** On the drawn grids cobalt's bay blue helmet vanished into its jersey at 1.25, while orange's near-neutral helmet read at 1.23. A trim in its own family now needs 1.4, a near-neutral one 1.2. Cobalt went to bay navy #34518E and purple to sentinel plum #554872, both boxed between black's 2.0 floor and the new split.
+- **Team against team extended.** Where both teams ring white (black against red, cobalt or purple), every part must be 2:1 from every part. Black keeps its fill as trim, because any dark trim would sit between it and red under protanopia.
+- **Builds by position only, helmet identical.** The helmet carries every facing cue that passed at 14 px, so it never changes. The game has no size data, so position is the only honest source.
+- **One shared down grid.** Under the ball, only the two ends show.
+- **The elite pip moves to the back edge (art-director, 2026-12-13).** Centered on the right edge, its top spike covered the E facemask jut in every build, against the pip's own rule. Lowering it covered the stride, and moving it out left it floating, so facing E (and lying head right) it sits on the left edge, over the back.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors: "Each team slot has a fill, an outline and an end zone color. Slots are by league index mod 8, in `packages/app/src/ui/tokens.ts` (`SWATCHES`, `TEAM_OUTLINE`, `TEAM_END_ZONE`). No schema change. This revision changes no team color."
+- Contrast checks, Field: "in every matchup the two teams' figures either ring in opposite tones (`color.line` against `color.outlineDark`) or have fills 2.0:1 or more apart, in typical vision and the three simulations. Lowest: red against black under protanopia, about 2.2."
+- Colorblind simulation, Result: "differ in ring tone or by 2:1 in fill".
+- Marks, Grid: "Three colors only: clear, the team fill, the team's field ring (white for dark tier, `color.outlineDark` for light tier, and the field ring exception in Team colors)."
+- Banned looks: "more than three colors".
+- Asset intake 3: "(stand, run and engaged, facing up, right and down)".
+- At the grid review (2026-12-13), Team colors, Trim, rule 7: "7. Helmet against jersey 1.2:1 or more in typical vision, black excepted."
+- At the grid review, the trim table rows: "| Trim | #CBBFAC | #575359 | #2D54B8 | #8E9CAE | #1D1E22 (fill) | #5E44A6 | #C2C2C6 | #A9C4DE |" and "| Name | lantern glass | mesa basalt | bay blue | marsh steel | iron | sentinel violet | loon gray | kingfisher ice |"
+- At the grid review, Contrast checks, Field, team against team: "Lowest: red's fill against black under protanopia, about 2.2; the trims against black, 2.20 (red), 2.24 (purple), 2.27 (cobalt) (Joseph 2026-12-13)."
+- At the grid review, Contrast checks, Trims: "Dark tier, white facemask on the helmet: 5.65 (cobalt, protanopia) or better." and "Helmet against jersey in typical vision: 1.23 (orange) or more, black excepted."
+- At the grid review, Marks, Elite pip: "Center on the figure's right edge on the footprint's center line, `(x + figurePx / 2, y)`, `figurePx` the figure's drawn size in CSS px (on phones, `markPx`). At 14 px it covers the right arm and pad, never the facemask."
+
+Added: the clash kit, the Trim paragraph, rules and table, the trim contrast line, the Build bullet in Marks, `team.<id>.trim` in Art slots, and a Still open item.
+
+## 2026-12-13, Joseph: "improve the players. use 8 bit graphics"
+
+Source: Joseph, 2026-12-13, verbatim: "improve the players. use 8 bit graphics". On 2026-12-11 he had tried the player sprites prototype (docs/research/prototypes/2026-12-11-player-sprites.html) and kept two directions: the heading notch on the disc and X, and 8-bit players alone with no disc or X under them. He settled the figures at 1x (one mark, 1.5x and 2x rejected) in a slight 3/4 view, had their quality improved (research note sections 8 and 9), and found that up, down and side facings read at phone size and the four diagonals didn't. The lead took the new message as making the 8-bit players the in-game base look, not a settings skin, with the rest of the UI staying modern, sleek and flat.
+
+## 2026-12-13, art-director: the pixel players
+
+Source: the message above, the research note, and the lead's brief. Build: docs/specs/m2-8bit-players.md. Joseph has not seen these rules.
+
+### The rulings and why
+
+- **The ban is lifted for the on-field players only.** "Retro and 8-bit tells" and "Rendered players or helmets in place of X's and O's in the base game" were Joseph's 2026-11 "modern, sleek, not retro" call in rule form. His 2026-12-13 message reverses it for the players and nothing else. So the retro tells stay banned everywhere but the figures, a new Do not keeps pixel art from spreading, and the new banned look names every way a figure could drift (fractional scale, smoothing, rotation, shadow, shading, extra colors, text, diagonals, invented poses).
+- **Principle 5 rewritten.** With no disc or X, shape can't say the side on the field. Hue alone isn't allowed to (Do not). So the side is carried by where a player sets and faces at the set (backs against faces at the line), his label's side, his path's style, and his figure's tone. Off the field the disc and X keep their job, because play cards, the side glyph and the matchup meter are diagrams.
+- **The field ring exception.** Without shape, the weakest matchups were the two light-tier pairs that both ring dark: silver against lilac (1.45) and silver against azure (1.61). Giving the darker fill a white ring makes the two teams' figures opposite in edge tone. By hand, every matchup then either rings in opposite tones or keeps its fills 2.0:1 apart in every simulation (lowest red against black under protanopia, about 2.2). Text on team blocks is unaffected, so no text contrast moves. Cost: the white facemask on lilac or azure is about 2.2 to 2.4 against the fill, and reads by its shape.
+- **Four facings, not eight.** The diagonals didn't read at 14 px even after the 2026-12-11 quality pass. A facing that reads wrong is worse than a coarser one that reads right, and most movement runs up and down the field.
+- **No shadow on the figures.** A soft blur under hard pixels smears at 14 px, and a hard offset shadow would tilt the plan view. The ball keeps `shadow.mark`.
+- **Size by whole-number scale, up to 1 px past the footprint.** Fractional nearest-neighbor scaling shimmers. Allowing 1 CSS px of overflow on each side lets a 2.625-ratio Android show a 16 px figure instead of 10.7 px, nearer Joseph's "one mark".
+- **Labels never on a figure.** The old inside-the-mark label at 20 px and up would cover a figure entirely.
+- **The pip moves to the figure's edge.** On phones it is the same point. On desktop, where the figure is smaller than the footprint, it would otherwise float beside the figure.
+- **Poses only from data.** Stand, set, run (by distance), engaged (by the timeline's window), throw (by the engine's passer and the ball's release) and down (by a named tackler or sacker, not out of bounds, not a touchdown). No carrying pose, since the ball covers the torso. No celebration, since it is not an engine fact; Joseph, 2026-12-13: celebration poses come later, not in this build.
+- **Joseph's answers, 2026-12-13.** The `players` block in `data/ui/motion.json`'s schema: approved. A disc and X setting: not in this build; he revisits after a phone playtest. Celebration poses: later. Player names: they stay on the end screen and in the halftime and final top-player lists; only the Last play card and the standout plate drop them (item 28 of the amendment, docs/specs/m2-8bit-players-art/design-amendment.md).
+- **The artist's grids, reviewed the same day.** The 18 ported grids and the three throws: ACCEPT. The down grid: REVISE. Its one-pixel legs with a seam run out to the outline, and a helmet stripe that mirrors the leg seam, read as a plug at 14 px with the ball over the middle. So the down grid has two-row legs, a closed foot end and a solid shell, with no stripe. That revises the 2026-12-13 brief, which asked for the stripe. The artist revised it the same day, and I accepted the revision. With the ball on it, it reads as a man down. The down pose only ever shows with the ball, because without it the figure reads as a capsule (spec P8B17).
+
+### Replaced in DESIGN.md, word for word
+
+- The idea: "On the grass the coach's diagram plays out in team colors: discs for the offense, X's for the defense, routes, the ball. Off the grass the same diagram is drawn in chalk white on the dark: on the play cards and beside each team's call."
+- Principle 2: "The diagram (disc, X, route, ball) is the game's handwriting. On the field it is in team colors."
+- Principle 5: "5. Shape says the side, color says the team. A disc is offense and an X is defense, on every screen, for both teams. Color never says the side on its own."
+- How depth works: "| Mark shadow (`shadow.mark`) | Under every mark and the ball | Lifts players off the grass so the eye finds them before the paint |"
+- Elevation: "Canvas shadows are drawn on the mark's outline pass only, never on labels. If 22 shadowed marks cost frames at 60 fps, cache each mark (team, side, size) as an offscreen sprite; the look must not change."
+- Team colors: "On grass, each mark has one light part that carries it at 3:1 or better: the white ring for a dark-tier fill, the fill itself for a light-tier fill. In an end zone the ring carries both tiers. The dark ring of a light-tier mark is its edge against white paint, end zones and other marks." and "The marks, paths and end zones of a game use the two slots it returns (`matchupInk`)."
+- Contrast checks, Field: "- Marks on grass: white ring 8.34 or better. Light-tier fill 3.42 or better (azure on the light stripe, the lowest; 3.29 under deuteranopia). Fill vs ring 5.06 or better (carried)." and "- Marks in an end zone: white ring 4.22 or better, dark ring 3.37 or better (both carried). End zones are flat team color with nothing over them but paint, so these never move."
+- Colorblind simulation, Result: "both lines carry on their cores alone, and shape (disc or X) carries the side, so a team pair that loses its hue still reads."
+- Field: "On a change of possession the view flips, so the team with the ball is always the discs, always moving up." and "Anti-aliased everywhere; 1 px lines snap to half pixels so they stay sharp." and, in the paint order, "marks (each with its carrier ring and elite pip)".
+- Marks: "Shape is the side cue: a disc is offense, an X is defense, on every screen, for both teams. Color is the team cue. Mark size `markPx` is 1.4 yards, never under 14 px. The drawn footprint, ring included, is `markPx` across." and "- O (`mark.offense`): a filled disc. Fill: team fill. Ring: 1.5 px in the team's ring color (white for dark tier, `color.outlineDark` for light tier), stroked on a circle of radius `markPx / 2 - 0.75`, so its outer edge sits at `markPx / 2`. `shadow.mark` on the disc." and "- X (`mark.defense`): two crossed strokes corner to corner (half-diagonal `(markPx / 2 - 1) * 0.707 * 1.2`), round caps. Drawn twice: first 6 px in the ring color, then 3.5 px in the team fill. `shadow.mark` on the first pass only."
+- Marks, Ball: "No laces. Always on top of marks and labels."
+- Marks, Mark label: "Under an O, above an X, 2 px off the mark."
+- Marks, Elite pip: "Center on the mark's right edge on its center line, `(x + markPx / 2, y)`, for the disc and the X."
+- Marks, Ball-carrier ring: "2 px `color.line` ring, 6 px outside the mark, with `glow.carrier`."
+- Marks, Side glyph: "- Side glyph (`hud.sideGlyph`): a mark drawn off the field, exactly as on it (fill, ring, no shadow, no label, no pip), in a team's colors."
+- Spacing: "Marks never overlap at the snap, rings included."
+- Layout, situation line: "- Side glyph: your mark for this play, 24 px, in your team's colors: a disc when your unit is drawn as discs on the board, an X when it is drawn as X's. Then 12 px."
+- Motion, Play animation: "- During the play, marks move along straight segments with easing only at start and stop. No squash, no bounce, no camera shake." and "- Reduced motion: skip to the final frame with paths drawn; moments appear in their end state with no motion and add no hold."
+- Art slots: "- `mark.offense`, `mark.defense`, `mark.number`, `mark.label`, `mark.ballCarrier`, `mark.elitePip`, `ball`"
+- Do: "- Keep the disc for offense and the X for defense everywhere, including menus, cards and glyphs." and "- Give every mark on grass a light part at 3:1 or better: a white ring on a dark fill, the fill itself on a light one. Put every small on-field word on a tag."
+- Do not: "- Do not use color alone to carry meaning. Team color is never the side cue; gold is never the only selection cue."
+- Banned looks: "- Retro and 8-bit tells: pixel fonts, monospace headings, boxed keycap chips in front of menu rows, hard 1 px black or cream borders around selected items, solid inverted slabs as the selection, hollow hard-edged marks with butt caps." and "- Rendered players or helmets in place of X's and O's in the base game."
+- Asset intake checklist: "3. It reads at gameplay distance and speed, next to the reference disc and X, on both turf stripes and in an end zone, in grayscale and the three simulations."
+
+Not applied in this build: item 28 of the amendment (the standout plate's name), because the in-game fun pass owns the plate.
+
+Added: the status line's sentence, the field ring exception, the Team against team contrast line, the end zone note for cobalt and purple, the Player bullet in Marks, the Player poses bullet in Motion, the Do not on pixel art, and three Still open items.
+
+## 2026-12-13, art-director: the in-game fun pass (spec amendments A1 to A10)
+
+Source: Joseph asked on 2026-12-12 to "improve the visuals and make them more fun". The menu half shipped as the clipboard; the designer's docs/specs/m2-in-game-fun.md covers the game screen and proposed ten DESIGN.md amendments for its first chunk: the standout plate, the third-down stop chip, stakes on score banners and the hit ring. The lead asked me to rule on the look as specced (the spec's recommended options), with Joseph's standing direction: modern and sleek, broadcast polish, not retro, no gradients, no blur glow, phones first class, fun over realism. Joseph has not seen these rules, and is deciding which contacts get the ring, the stop chip's words and color, and whether every score banner carries stakes.
+
+### The rulings and why
+
+- **A1, Moments' first rule: accepted with changes.** The old rule ("never says anything the result line does not") was there so a moment never invents anything. The stakes (score arithmetic), the stop (the down before and after) and the plate (the engine's standout) are all committed facts the result line doesn't print, so the rule had to widen. The proposed "A moment never says why" contradicted the plate's own strip, which names the rating that made the play. The rule now lists what a moment may say, names the standout's rating as the one cause it may give, and keeps "never contradicts the result line".
+- **A2: accepted, with sequencing.** Two team blocks wiping in from the left on the same frame (a breakaway touchdown's banner and plate, often the same fill) have no read order. The plate now waits for the banner's sub strip to land, or for a chip's pop.
+- **A3: accepted with changes.** It kept "held 0.8 s" and removed "Standout" from the two tag lists (Typography and Marks) that still named it.
+- **A4, the hit ring: accepted with changes.** Three changes. (1) The stroke is 2 to 1 px, not 3 to 1: at phone scale a 3 px white ring matches the goal line, the heaviest paint, and outweighs the 2 px carrier ring, which marks the one player with the ball. (2) It never shares a frame with the carrier ring. A loss's ring fired at `liveEnd` would expand through the carrier ring and its glow on the whistle frame, a double ring (Banned looks). So it ends by the whistle. (3) A strip's ring starts when the ball leaves the carrier. The "Fumble" tag's time, which the spec proposed, comes 300 to 350 ms later at the loose ball's spot (timeline.ts:1222, 1255, 2025), where no contact happens. Color `color.line` stands: the field's own graphics are white or gold, gold is the line to gain, and dark-tier team fills fall under 2:1 on grass.
+- **A5: accepted with changes.** The stop chip is a `radius.sm` team block, not a pill. Slot 0's orange is a light-tier fill with dark text, as FIRST DOWN is dark text on gold, and under deuteranopia the two warm hues converge. A pill shape would leave color and the shared word "DOWN" as the only differences. The chip also never leaves the column. By my estimate "3RD DOWN STOP" is 189 to 209 px at 100% text, and beside a ball at midfield on a 390 px phone there are about 180 px on either side, so it breaks onto two lines when neither side fits. The plate is placed after the banner and the chips, which never move for it, and keeps 8 px from them so two blocks of one fill don't merge. The spec's order (the plate first, yet clear of chips not yet placed) contradicted itself. The chip at the ball is the game state the 4th-down call depends on, and the eye is already there.
+- **A6: accepted with changes.** The two-line strip's line height and padding are written out. The Moments table's sub examples now carry stakes.
+- **A7: accepted, extended.** The plate also joins the Chip shadow row of How depth works, and both join Elevation's `shadow.toast` line.
+- **A8: accepted with changes.** "Nothing else animates" lists sections, and Moments and Play animation already cover the three items. What would have rejected the plate is Banned looks' list of allowed wipes, so the plate goes there instead.
+- **A9: accepted with changes.** I recomputed from tokens.ts with the full formula. `CHIP_RING.dark` over #1D1E22 against `turfStripe` is 3.19, not 3.15. It passes 3:1, and it is 3.88 on the dark stripe. The same figure covers the moment banner's edge, which was never listed. In the defense's own end zone (slots 2 and 5) the edge falls to about 2.77. The words carry the block there.
+- **A10: accepted.**
+
+### Replaced in DESIGN.md, word for word
+
+- How depth works, Chip shadow row: "| Chip shadow (`shadow.toast`) | Chips and moment banners over the field | Lifts a graphic off the play it sits over |"
+- How depth works, Team block row, Where: "Bug plates, banners, face-off halves, end zones, card headers"
+- Elevation, `shadow.toast`: "0, 4 px. Under the first-down and big-play chips and the moment banner"
+- Typography, field table: "| Tags (Huddle, Flag, Challenge, Standout) | ui | 600 | 14 px times the text scale (on phones, times `min(textScale, 1.25)`) |"
+- Field, paint order, its end: "marks (each with its carrier ring and elite pip), ball, labels and tags, chips and banners."
+- Marks: "On-field tags (`field.huddleLabel`, the Flag, Challenge and Standout words):"
+- Motion, Play animation: "- Standout (`fx.standout`): the ball-carrier ring with `glow.carrier` plus a "Standout" tag by the mark, held 0.8 s."
+- Moments, first rule: "- Each fires only from a field of the committed PlayResult or a loop event (the "Fires on" column). A moment never says anything the result line does not."
+- Moments, second rule, its start: "A banner suppresses the chips;"
+- Banner anatomy, Sub strip: "- Sub strip: attached under the block, same width, 36 px, `radius.md` bottom corners, `color.bannerStrip`, the sub line in `type.momentSub` `chalk`, centered."
+- Moments table, sub lines: "sub "Outriders 13, Cranes 7" (scoring team first)", "sub "47 yds. Outriders 10, Cranes 7"", and for the safety and the two-point try "sub with the score".
+- Banned looks, the wipe list's start: "(moment banners, the matchup intro, menu change,"
+- Art slots: the `fx.` and `moment.` lines without `fx.stop`, `fx.hit`, `moment.stop` and `moment.standout`.
+
+Added: the status line's sentence, the Contrast checks line for team blocks on the field, the `moment.standout` type row, the Hit bullet, the Stakes bullet, and the Third-down stop and Standout plate rows.
+
+## 2026-12-12, the lead: rulings on the built revision 2.1
+
+Source: the lead, from the engineer's measurements and screenshots of the built 2.1. (1) Quick play's note, "(replaces your saved game)", wrapped at 125% text and on the narrowest phones, so its row grew with a save; it is now there without a save too, invisible and `aria-hidden`, on every form. Continue keeps its fixed two-line room. (2) In a held slot without a save, the label and its note were pulled apart, top and bottom, with the key in the middle; now they sit together at the top, the key on the label's line, the spare height below. (3) The play's bottom marks were cut at the canvas's edge: the play kept a mark's center 0.6 yd inside its box, less than a 14 px mark's radius at 5.25 px a yard; the box is now pulled in by the radius plus 1.5 px. (4) CL48's gate is 100% and 125% text at the listed sizes 360 px wide and up. (5) From code review: the Franchise row's note ("checking for a saved franchise" while the save is checked) went when the check settled, so on phones the row lost a note line and the fit could rerun with different steps; Franchise's note is now one line, held on phones.
+
+Replaced in DESIGN.md, word for word:
+
+- Main menu, Room the save would change: "Room the save would change: Continue always holds its note's two lines (the built `bug-slot`, with or without a save, and while the save is checked), and on phones, where notes sit under the labels, Quick play always holds one note line under its label, empty without a save. A note longer than its held room (the longest names on the narrowest phones) grows its row; that is the one case where a save changes a height, and the fit runs again when the save is read."
+- The play on the sheet, Size: "`availH` the room measured for it (Fit) less the key's line with a save."
+- The play on the sheet, the diagram's yards: "Every mark stays inside it (the toy's box)."
+
+## 2026-12-12, art-director: the Clipboard, revision 2.1 (rulings on the built revision 2)
+
+Source: the lead, the same day, after revision 2 was built: "Revision 2 is built and now clearly reads as a clipboard." From screenshots at every size in the spec's list, with and without a save, the lead named four gaps and made a call on each, "with fun first", for me to turn into rules. These are the lead's calls and my rules; Joseph has not seen them. Build: docs/specs/m2-clipboard-menu.md, Revision 2.1.
+
+What I saw in the screenshots, besides the four gaps: the board, the clip and the sheet under the paper read as a clipboard at every size. At 1280x720 and 1366x768 with a save, a blank band of about 125 px between the tagline and the rows, no play. On the sideways phones the wordmark on two lines at the top left and nothing under it, and a scroll in keys mode with a save. Without a save at 1280x720 and 390x844 the play's bottom marks are cut off at the canvas's lower edge: the room the play was fitted in shrank after the fit. My read of the cause: the sheet's layout changed with the input mode (the footer keys and the phone status line come and go with it), which the fit doesn't rerun for. Ruling 0 below removes the cause.
+
+### The rulings and why
+
+0. **One layout whatever the input mode or the save.** The sheet's layout follows the window, the text size and the fonts only. The footer keys keep their line in touch mode; the status line keeps the same room in both modes; Continue keeps its two-line note room and, on phones, Quick play its one note line, with or without a save; the play's key keeps its line. Why: each of the four gaps, and the cut-off play, is a height that changed after the fit. With nothing to change, a finger landing never moves a row, a first save never resizes the play or restarts its loop, and the fit is the same in every state, so it can be tested once per size.
+1. **The play on laptops (the lead's call: it must show at 1280x720, 1366x768 and 1470x823 with a save, the board upright).** Four changes. (a) The compact chrome is slimmer: stage 12, clip band 56, bottom 12, sheet padding 16 / 24 / 12 (was 16, 60, 16 and 20 / 24 / 16), 24 px more height. (b) The regular chrome now starts at 900 px tall, not 760, so 760 to 899 px windows (1366x768, a 1470x823 MacBook) get the compact chrome and about 64 px more paper. The turn threshold stays 760. (c) The gaps above the play and above the rows are 16 px (were 24), and the play and its key are centered in their room, so free paper goes to the play and no blank band is left. (d) Fit steps: the rows at 44 px come first (4 px a row nobody sees, before the tagline, which says what the game is), then the tagline, then a third step that removes the footer keys on desktop. The footer keys are the least needed words on the sheet: the rows carry their number keys, and Controls lists every key. By my estimate: 1280x720 shows the play at step 2 (290 by 142); 1366x768 with no step (290 by 131); 1470x823 with no step (290 by 184); step 3 is about 40 px of margin. Not taken: a lower minimum scale (5.25 px a yard is where the 14 px marks still separate on the line; under it the line is a smear); fewer yards (the routes leave the box); a wider board on short windows (the play is limited by height, not width, and the upright shape is what reads); 40 px rows on desktop (a touch laptop still needs 44).
+2. **The sideways phone.** (a) The board may reach into the bottom safe-area inset, as backgrounds may; the sheet's content still clears it (DESIGN.md Size). On an 844x390 iPhone that is 21 px more paper; on a 390x844 one, 34 px. (b) The wordmark on a sideways phone is one line, sized to its column from 44 down to 28 px (40 px at 844x390, 29 at 667x375, 44 at 932x430). (c) The status line holds one line on phones (ruling 3). (d) When the left column can't show the play (667x375, where it is 235 px wide), the brand is centered in it, a title page beside the form, instead of a title over blank paper. By my estimate 844x390 then shows the play under the wordmark with no fit step (290 by 179) and 932x430 too (344 by 249), with no scroll in either mode. Not taken: a narrower rows column at 667x375 (its notes wrap to three lines and the column overflows); the brand across both columns (it takes the rows column's height, the scarce one).
+3. **The status line on phones: one line in both modes.** The lead's call. A row's reason on a phone is on the row in both modes (it was kept out of the status line in touch mode only), so the status line carries only a press's status and "Working...". A status longer than one line shows its first line with an ellipsis, the whole text still in the `role=status` element, and the main menu's statuses are written to fit one line at 320 px. Why: the lead's own example (let it grow into the rows' bottom padding) leaves the paper on the sideways phone, whose sheet has 8 px below the rows; the codebase already drops a phone status that doesn't fit its held room rather than move the tiles (the breadcrumb cell). Desktop keeps two lines in both modes.
+4. **The key's line is held whenever the play shows**, empty and `aria-hidden` without a save. The lead's call. With ruling 0 this makes the booth spec's test "Decision 10, 12: ... the play takes the teams at the next loop boundary" true as written in a real browser, not only in the test's fake DOM.
+
+Also: **the upright phone's third step** is the wordmark on one line, fitted (as on sideways phones). By my estimate it is what lets a 375x667 phone and a 390x664 one show the play with a save. The 44 px two-line wordmark stays wherever the play fits without it. **The desktop's short-window order** now prefers the play to the upright form: a window under 760 px tall turns when only the turned board shows the play (1024x600, as built), and stays upright otherwise.
+
+## Moved from DESIGN.md on 2026-12-12 (revision 2.1), word for word
+
+Status line, the sentence replaced: "Joseph has not seen it, and none of revision 2 is built."
+
+Typography, the line added to (the two exceptions follow it): "The one fixed font size off the field: the main menu's wordmark, printed on the clipboard's sheet (Main menu), display 700 44 px at every text size, on desktop and on phones, written with no text-scale term."
+
+Main menu, The clipboard, Turned, the sentence replaced: "A desktop window under 760 px tall only when the upright board can't hold the sheet's content even with both fit steps (Fit, step 4)."
+
+Main menu, the chrome table, the rows replaced:
+
+- "| When | the window at least 760 px tall | under 760 px tall, upright or turned | stacked | short, always turned |"
+- "| Stage margin (on phones plus each safe-area inset on its side) | 24 | 16 | 8 | 6 |"
+- "| Clip band: the board's padding on the clip's side (top upright, left turned) | 72 | 60 | 56 | 48 |"
+- "| Board padding on the other sides: upright sides / bottom; turned top, right and bottom | 20 / 20 | 16 / 16 | 12 / 14 | 8 |"
+- "| Sheet padding, top / sides / bottom | 24 / 28 / 20 | 20 / 24 / 16 | 16 / 12 / 14 | 8 / 14 / 8 |"
+
+Main menu, On the sheet, the bullets replaced:
+
+- "Upright: one column, top to bottom: the wordmark, the accent bar, the tagline, the storage line when there is one; then the play and its key, centered across the sheet, 24 px under them, when they fit; then, at the bottom of the sheet with at least 24 px above it, the rows column: the rows, the status line, the footer keys. Paper the play doesn't use stays blank between the play and the rows: a sheet with a title at the top and the calls at the bottom."
+- "Turned: two columns when the sheet's inner width is at least the rows column plus the gap plus 200 px (desktop `400 * text scale + 40 + 200`; phones `--menu-side + 16 + 200`), at any text size. Left, `minmax(0, 1fr)`: the brand, then the play and its key, left aligned. Right, the rows column, `calc(400px * text scale)` on desktop and `--menu-side` on phones, with the rows at the bottom of the column, under the thumb. Otherwise one column, laid out as upright, at most 640 px wide."
+- "`menu.wordmark`: display 700 44 px at every text size and on every form (the one fixed font size, Typography), `color.ink`, live text, caps by CSS, left aligned; on one line where "CLIPBOARD FOOTBALL" fits its column, else "CLIPBOARD" over "FOOTBALL". It is the sheet's printed title: the sheet's size doesn't follow the text size, so neither does its title. Job: the game's name, printed where a form prints its name."
+- "Status line: `type.note` `color.clipNote`. It always holds two lines of height, except on a phone in touch mode, where it holds one: there a row's reason is on the row and never in the status line. A reason arriving with the pointer or the highlight therefore moves nothing. Footer keys: key hints in the paper form, labels `type.small` `color.clipNote`; hidden in touch mode, as in Rows."
+
+Main menu, The play on the sheet, the text replaced:
+
+- "A canvas in the room between the brand and the rows (upright, and turned in one column) or under the brand in the left column (turned, two columns), 24 px under the last line above it. Upright, it and its key are centered across the sheet on whole-pixel offsets, `floor((column width - its width) / 2)`, so the 1 px rules stay sharp; turned, left aligned under the brand."
+- "It is the first thing on the sheet to give way: the title, the rows and the clipboard's chrome never shrink for it."
+- "`menu.diagramKey`, with a save only: 8 px under the diagram, one line in `type.small` `color.clipNote`:"
+- "Its line is held whenever there is a save, so nothing moves when the save is read."
+
+Main menu, Fit, the text replaced:
+
+"One ladder on every form, desktop and phones alike, run after every build of the main menu (a resize, a text-size change, the fonts arriving, the save check settling). It reads sizes only: never the pointer, the highlight or a held finger, so nothing on the sheet moves when they do.
+
+1. The form. Upright phones are upright and sideways phones turned. Desktop starts upright.
+2. Steps, in order, each measured: none; then (1) the tagline visually hidden (screen readers still read it); then (2) the rows 44 px tall with 4 px between them, never under the 44 px target. The first count of steps at which the sheet's content fits inside the board and the play fits its room is kept, with the play.
+3. If no count shows the play: the play and its key are hidden, and the fewest steps with which the content fits inside the board are kept.
+4. A desktop window under 760 px tall: if the upright board can't hold the content even with both steps, the board turns, and 2 and 3 run again turned. A window 760 px tall or more never turns.
+5. If the content still doesn't fit (large text, the smallest phones): both steps stay on, the play is hidden, the board grows taller than its size and the menu scrolls vertically, never sideways."
+
+Still open, the clipboard item, the parts replaced: "(2) the play gives way first on an upright sheet: by my estimate it shows on desktop windows from about 800 px tall with a save (both fit steps on; the tagline back from about 830, the rows at 48 px from about 870), and not on most laptop windows under that, where the built version showed it;" and "(4) the turned board (clip on the left edge) on sideways phones and on desktop windows under 760 px tall that can't hold the upright one;".
+
+## 2026-12-12, Joseph: "it should be like a clipboard"
+
+He looked at the built clipboard menu (commit 52db71b) and said: "it should be like a clipboard". It did not read as one to him. The lead's read from screenshots, passed on with his words: on desktop a wide landscape panel almost the size of the window, a dark graphite frame with a thin rim around a full-width off-white panel and a small flat clip tab, which reads as a tablet, a monitor bezel or a card; on phones an 8 px rim around a full-screen sheet, so the board almost disappears. The lead also passed on a scroll Joseph saw when hovering an inactive row (a debugger is on it). The standing rules came with it unchanged: modern, not retro; no gradients, textures or blur; phones first class; text size 100 to 200%; reduced motion; at most seven choices; the rows, keys, focus order, touch, the Continue note and the status line behave as now; no new font without his OK.
+
+## 2026-12-12, art-director: the Clipboard, revision 2
+
+Source: docs/specs/m2-clipboard-menu.md, revision 2 (art-director, written with this amendment). It replaces the clipboard's shape, materials, clip, sizing and fit; the sheet's colors, the paper rows, the cursor, the play's drawing and its loop are unchanged.
+
+### What changed and why
+
+I checked the lead's read against the built CSS. It holds, for four reasons: the board was `min(1040px, window - 48)` wide and as tall as its content, so on a laptop it was a landscape slab nearly the window's size; graphite against the stage is 1.51, so the board read as a bezel and needed a hairline ring to show at all; the clip was 200 by 64 units with a plate, a roll and a jaw, and no lever, lip, rivets or hole, the parts that make a clip a clip; and on phones the board was full bleed with an 8 px rim.
+
+1. **Upright, sized to the window.** The desktop board is portrait, 0.72 wide for its height (a 9 by 12.5 inch board), as tall as the window less the stage margin, at most 1000 px, centered with the dark visible on both sides. Upright phones get a stage margin and rounded corners instead of full bleed. Why: the silhouette is the strongest cue there is, and a letter clipboard is upright.
+2. **The turned form.** Sideways phones, and desktop windows under 760 px tall that can't hold the upright board's content, get the board turned a quarter, the clip on its left edge, type upright. Why: on a short window the clip band has to come out of width, not height; the turned board is still the same object. Considered and not taken: a landscape board with the clip on the top edge (the band eats the height a short window lacks); scaling the whole sheet down to fit (it would print the text under the player's text-size setting).
+3. **Hardboard brown** (`color.clipBoard` #8A5A32, was graphite #2B3240). Why: the material is the second strongest cue, and at 3.32 against the stage the board's edge reads with no ring. It is the one hue in the app that is not a team, so Principle 4 names it, and Principle 1's exception says "material, not a team". Considered and not taken: graphite (the bezel read); a light tan (the paper's edge against it falls to about 2.5); wood grain (banned).
+4. **A clip you recognize.** A 240 by 84 box: a plate with two rivets, a lever with a hang hole through it and a rolled lip, the hinge roll and the jaw, two flat steels and one flat shadow, with 2-unit seams between parts. The steels are lighter (#DDE2E8, #9AA3AE) to read on brown, and the shadow darker (0.45) because the jaw on the paper is 1.15 and the shadow line is its edge (3.04). Considered and not taken: a wire hang loop (thin strokes blur at 0.6 scale); a hole in the board above the clip (more clip band, and the hole reads as part of the clip anyway).
+5. **The sheet under the paper.** One sliver of a second sheet, 3 px right and 4 px down, drawn as a zero-blur box-shadow. Why: it makes the white a pad of paper on a board, not a card. One, not two: the second adds nothing a glance needs.
+6. **No printed form lines.** I considered a header rule, a margin rule and ruled lines under the calls. The margin rule and the ruled lines fight the sliding highlighter and the arrow, the header rule competes with the play's 5-yard rules, and with the board, the clip and the sheet under it the paper already reads as paper. No printed form words either: words with no job.
+7. **The play gives way first.** One column on a portrait sheet leaves the play the room the title and the five calls don't take. On a laptop window that is often none. The fit ladder (tagline hidden, then rows at 44 px) runs for the play on desktop too. Why: the clipboard's shape is the request; the play is the bonus. This costs the play on most laptop windows under about 800 px tall with a save, and it is the first item in Still open for Joseph.
+8. **The wordmark is a fixed 44 px printed title everywhere.** Why: the 96 px hero is 177 px of a 576 px sheet at 1280x720; the sheet's size doesn't follow the text size, so its printed title doesn't either. `type.hero` and `type.wordmark` stay as tokens, unused.
+9. **One fit ladder for every form**, measured, replacing the desktop rule (`clipLayout`) and the phone rules. The 150% rule that hid the play is gone: the play shows wherever it fits. Why: one path is less code and fewer special cases, and the board's height is now fixed by the window, so the room is a measurement, not a formula.
+10. **The status line holds two lines** (one on a phone in touch mode, where reasons are on the rows). Why: a reason arriving with the pointer or the highlight must never change the sheet's height, which on a window-sized board would start a scroll.
+11. **No new motion.** I considered the board settling in with a small drop on first show. The first paint is already the board (index.html), so the drop would run at page load, before the in-game reduced-motion setting is known. The clip's snap stays the one moment.
+12. **Not changed:** the paper, its text colors, the rows and their four selection cues, the cursor arrow, the Continue note, the play's drawing, markers, loop and key, the snap's timing, no marker font, no gradient, other menu screens dark.
+
+### Figures
+
+By hand with the full WCAG formula: the board against the stage 3.32; the paper against the board 5.18; `clipUnder` against the board 3.99 and the paper 1.30; `clipSteel` against the board 4.49; `clipSteelDark` against the board 2.29 and `clipSteel` 1.96; the jaw against the paper 1.15; `clipShadow` (0.45) over the paper against the paper 3.04, and the jaw against it 2.64. Text figures on the paper are unchanged.
+
+## Moved from DESIGN.md on 2026-12-12 (revision 2), word for word
+
+Principle 1, the sentence replaced: "The one exception is the main menu, which shows no field: there the clipboard's paper (`menu.sheet`) is the lit thing, and its board, paper and steel are neutral material, not hues (Main menu)."
+
+Principle 4, the sentence added to: "Every other hue on screen is a team, flat and solid."
+
+Principle 6, the sentence replaced: "On the main menu the sheet is the clipboard's paper, and the board under it is its backing, not a second surface."
+
+How depth works, the row replaced: "| Clipboard steps | The main menu: board, paper, clip | Makes one object you recognize from across the room: a flat board tone, a flat paper tone, two flat steel tones |"
+
+Color: the clipboard, the rows replaced:
+
+- "| `color.clipBoard` | #2B3240 | The board: a graphite step above `color.overlay`, still darker than the grass |"
+- "| `color.clipSteel` | #C7CDD6 | The clip's jaw and hinge roll |"
+- "| `color.clipSteelDark` | #8A939F | The clip's back plate |"
+- "| `color.clipShadow` | rgba(10, 13, 20, 0.28) | The clip's hard shadow, a flat shape (How depth works) |"
+
+Elevation, the paragraph added to: "The clip's shadow on the main menu is not in either table: it is a flat shape in `color.clipShadow`, with no blur (How depth works). Nothing drawn on the clipboard's paper takes a canvas shadow."
+
+Contrast checks, Main menu clipboard, the line replaced: "Decorative, nothing depends on them: the 5-yard rules 1.20 (the stripes' 1.21, on paper); the gold accent bar on the paper 1.34; the board against the stage 1.51 (the paper, at 11.38 against the board, and the clip carry the object's edge); `clipSteel` on the board 8.04 and `clipSteelDark` 4.14, the two steels against each other 1.94; the jaw on the paper 1.41, with its shadow line under it."
+
+Typography, the line replaced: "The one fixed font size off the field: the phone wordmark (Main menu), display 700 44 px at every text size, written with no text-scale term. It is the game's name set as a logotype, live text, and a one-word line: at 88 px "CLIPBOARD" alone is wider than a 320 px phone's frame (by estimate). Pinch zoom still enlarges it."
+
+Type table, the uses replaced: `type.hero` "Main menu wordmark, two lines, letter-spacing 0.005em"; `type.wordmark` "The wordmark when the main menu's band rule does not pick `type.hero` (Main menu); letter-spacing 0.01em".
+
+Banned looks, the line added to: "Photo textures, grass texture beyond the two stripes, fake paper grain, noise."
+
+Main menu, the opening paragraph: "The main menu is the coach's clipboard. On the dark stage sits one object: a graphite board, a sheet of paper under a steel clip, the game's name printed at the top of the sheet, the menu as the sheet's call list, and a play drawn beside it in marker that runs, clears and is drawn again. It is the only light surface in the app (Principle 1), and it is not on a game screen. Build: docs/specs/m2-clipboard-menu.md."
+
+Main menu, The clipboard, whole:
+
+- `menu.frame`: the full window on flat `color.bg`. The clipboard is centered in it both ways, with at least the stage margin around it. The window scrolls vertically if it must, never sideways.
+- Chrome: fixed px, not scaled by the text size. Desktop takes the regular set when the window (less the safe-area insets) is at least 760 px tall, else the compact set. Phones (stacked and short) take the phone set.
+
+| | Regular | Compact | Phones |
+|---|---|---|---|
+| Stage margin | 24 | 16 | 0: the board is full bleed |
+| Board padding, top / sides / bottom | 48 / 16 / 16 | 40 / 12 / 12 | 40 + top inset / 8 + side inset / 8 + bottom inset |
+| Sheet padding, top / sides / bottom | 32 / 28 / 24 | 24 / 20 / 16 | 24 / 16 / 16 |
+| Clip, width by height (scale of its 200 by 64 box) | 200 by 64 (1) | 160 by 51.2 (0.8) | 160 by 51.2 (0.8) |
+| Gap between the sheet's two columns | 40 | 40 | 16 (sideways) |
+
+- `menu.board`: flat `color.clipBoard`, `radius.lg`, a 1 px `color.hairlineStrong` inset ring, no shadow. Width `min(1040px, window - 2 * stage margin)` when the sheet has two columns; in one column the sheet's inner width is at most 640 px and the board shrinks to fit it. Height: its content. On phones it is full bleed: no radius, no ring. Job: says "clipboard" before anything is read, and frames the sheet against the dark.
+- `menu.sheet`: fills the board inside its padding. Flat `color.clipSheet`, square corners, no border, no shadow, no texture. It is the screen's one sheet (Principle 6): everything you read or pick on the main menu is on it.
+- `menu.clip`: inline SVG, `aria-hidden`, drawn in a 200 by 64 box and scaled uniformly (the chrome table), horizontally centered on the board, placed so the sheet's top edge falls at y 42 of its box. Three flat parts and one shadow, back to front:
+  1. Shadow: the jaw's shape (below) moved 3 units down, `color.clipShadow`, no blur. It falls on the paper. Job: the jaw presses on the paper.
+  2. Back plate: x 30, y 4, 140 by 30, radius 8, `color.clipSteelDark`. Job: anchors the clip to the board.
+  3. Hinge roll: x 56, y 26, 88 by 10, radius 5, `color.clipSteel`. Job: the pivot the jaw snaps on.
+  4. Jaw: the trapezoid (54, 40), (146, 40), (158, 56), (42, 56), filled and stroked 4 units in `color.clipSteel` with round joins, which rounds its corners (its drawn extent is y 38 to 58). Job: holds the sheet.
+  - The 2 units between the roll's bottom (36) and the jaw's top (38) show the board: that is the seam. The jaw lies on the paper below y 42.
+  - Two flat steel tones only: no rivets, hang hole, highlight streak, bevel, sheen or gradient.
+
+Main menu, On the sheet, the bullets replaced:
+
+- Two columns when the text size is under 150% and, on desktop, the sheet's inner width is at least `(400 + 230) * text scale + 40` px; sideways, at every text size under 150%. Left, the brand column, `minmax(0, 1fr)`: the wordmark, the accent bar, the tagline, the storage line when there is one, then the diagram and its key. Right, the rows column, `calc(400px * text scale)` (sideways: the side column's width, `--menu-side`): the rows, the status line, the footer keys. Top aligned on desktop; sideways the rows sit at the bottom of their column, under the thumb.
+- One column otherwise (150% text and up, narrow desktop windows, upright phones): the brand, then (upright phones only) the diagram, then the rows. Upright, the rows sit at the bottom of the sheet.
+- `menu.wordmark`: `color.ink`, live text, caps by CSS, left aligned. `type.hero` on two lines, "CLIPBOARD" over "FOOTBALL", when the sheet has two columns, the chrome is regular and the brand column is at least `390 * text scale` px wide. Otherwise `type.wordmark`, on one line where "CLIPBOARD FOOTBALL" fits the column, else wrapping. On phones, display 700 44 px at every text size (the one fixed size, Typography), on one line where it fits its column, else "CLIPBOARD" over "FOOTBALL".
+- Status line: `type.note` `color.clipNote`. Footer keys: key hints in the paper form, labels `type.small` `color.clipNote`; hidden in touch mode, as in Rows.
+
+Main menu, The play on the sheet, the bullets replaced:
+
+- A canvas in the brand column, left aligned (centered across the sheet on an upright phone, Phones), 24 px under the last line above it. Transparent: the paper shows through. `aria-hidden`, not a target. No card, border, fill or shadow of its own.
+- Size. `colW` is the brand column's width, `availH` the height it may take. `sW = colW / 55.3`. If `sW` is under 5.25 it is hidden. Else `s = min(sW, availH / 40)`; if `s` is at least 5.25 it shows 40 yards at `s`; else it shows `floor(availH / 5.25)` yards at 5.25 px per yard when that is at least 24, and is hidden when it is not. Width `round(55.3 * s)`, height `round(yards * s)`.
+  - Desktop, two columns: `availH` is the window's height less the stage margins, the board and sheet padding, the brand's text, the 24 px gap and, with a save, the key's line, but never less than what makes the brand column as tall as the rows column.
+  - Sideways phones: `availH` is the room under the brand in its column, measured, but never past the window: it ends where the sheet's and the board's bottom padding (with the safe-area inset) meet the window's bottom edge, less the key's line with a save. Upright phones: Phones, below.
+  - Hidden on desktop in one column, at text size 150% or more, and without Canvas 2D.
+
+Main menu, Phones, whole (replaced by Fit):
+
+- Upright (stacked): the board full bleed; the sheet in one column: the brand, the diagram in the room between the brand and the rows (`colW` the sheet's inner width, `availH` that room, measured), the rows at the bottom. The diagram and its key are centered across the sheet: a play limited by the room's height is narrower than the sheet, and left aligned it left an empty strip on one side. When the diagram would be hidden by its size rule, these fit steps run in order, stopping at the first that shows it: (1) the tagline is visually hidden (screen readers still read it); (2) the rows drop to 44 px tall with 4 px between them, the call tiles' reach step, never under the 44 px target. If neither shows it, both revert and the diagram is hidden.
+- Sideways (short): the board full bleed; two columns (one at 150% text and up, with no diagram), the brand and the diagram on the left, both left aligned, the rows on the right at the bottom of the column. When the board is taller than the window, the rows drop to 44 px tall with 4 px between them (fit step 2's form), measured. If it is still taller (a save's two-line notes on the shortest phones), the menu scrolls vertically (`menu.frame`); the diagram and its key still end inside the window.
+- Both: hidden at 150% text and up and without Canvas 2D; the loop pauses while the tab is hidden.
+
+Main menu, Entrance, the bullet replaced: "Until the main menu's rows first show (the first paint and loading league data), the clip is open: the jaw and its shadow at `scaleY(0.6)` about the hinge line (y 31 in the clip's box), the shadow 7 units further down."
+
+Still open, the item replaced: "The clipboard main menu (2026-12-12, docs/specs/m2-clipboard-menu.md, Open): (1) the board's tone: graphite `color.clipBoard` as written, or a warm hardboard brown, decided on the built screen; (2) on an upright phone the diagram shows only where there is room, and by my estimate a 390 by 664 browser window shows it only after both fit steps, so on many phones the menu is the sheet and the rows without a play; (3) Settings, Controls and the other menu-mode screens stay dark, not on the clipboard; (4) no marker or handwriting font (still banned); (5) the white sheet is the brightest surface in the app, so going from it into the dark game is a big step in brightness, to judge on the built screen."
+
+Still open, Code checks, the item replaced: "The clipboard figures (Contrast checks, Main menu clipboard), all by hand on 2026-12-12; the spec's CL22 puts them in a code test with the full method. Watch: `clipNote` on a key hint (4.80) and the team markers under deuteranopia (3.70, slot 0)."
+
+Superseded: the 2026-12-12 "Clipboard main menu" entry below, for the board's tone (its Open 1 is answered: brown), its clip, its sizes and its phone layout. Its rows, colors, cursor and play still describe the build.
+
+## 2026-12-12, Joseph: "make the main menu like an actual clipboard"
+
+His words that day, in order: "improve the visuals and make them more fun", then "make the main menu like an actual clipboard". The lead passed them on with his standing rules: modern and sleek, not retro; no gradients; phones first class; fun first; the five rows, their keys, focus order, the Continue note and the status lines unchanged; live text; no new dependency. That request is the reason for the amendment below. He has not seen it drawn or built.
+
+## 2026-12-12, art-director: the Clipboard main menu
+
+Source: docs/specs/m2-clipboard-menu.md (art-director, written with this amendment). It replaces "From the Booth" (2026-11-29) on the main menu only.
+
+### What changed and why
+
+1. **The main menu is a clipboard.** A graphite board on the stage, a sheet of paper on it under a steel clip, the wordmark printed at the top of the sheet, the five rows as its call list, and the toy play drawn on the sheet in marker. Why: Joseph asked for it by name, and it is the game's name made into the screen. It also gives the first screen one object you recognize from across the room, where the booth field was a picture under a band of dark type.
+2. **The field leaves the main menu.** `menu.splashArt` is now the diagram on the paper: printed 5-yard rules, a marker line of scrimmage, marks and paths in single marker strokes at the game's fill weights, the ball cut out of the paper. The offense always attacks up the sheet, as on a play card. Why: a lit green field and a white sheet on one screen are two lit things fighting; the clipboard is the request, so the paper is the lit thing. The play keeps the live generated loop, the draw-on rule and the dotted ball flight, so nothing about how it moves changes. The turned field, its yard numbers, end zone names and possession flip on phones are gone from the menu; `turn` stays in field.ts for now (Still open).
+3. **Principle 1 gains its one exception** (the clipboard's paper is the lit thing on the main menu, and its board, paper and steel are neutral material, not hues). **Principle 2** now says the menu's diagram is marker on paper. **Principle 6** names the board as the paper's backing, not a second surface. **The idea** says the menu is the coach's clipboard. Why: each of these said, or implied, that the menu shows the field or that no light surface exists.
+4. **Ten clipboard tokens and `TEAM_MARKER`.** Board, paper, rules, note text, key fill, highlighter, swatch ring, two steels and the clip's shadow, all flat. Why: every Rows and text color was chosen for the dark and fails on paper (`chalk` on paper is about 1.0). `color.ink` takes the dark-on-light text job on the paper instead of a new near-black. The team markers are the darker of each slot's fill and end zone color, because the four light-tier fills fall under 3:1 on paper (slot 3's fill is about 1.4), while their end zone colors clear 4.1. The token names avoid "paper", which the Under the Lights revision retired with the cream cards and tests still forbid.
+5. **Rows on the paper.** Same geometry, keys, travel and touch rules; the selected row is a gold highlighter fill, a marker arrow in a 34 px left gutter in place of the 3 px gold bar, weight 600 and an ink key hint. Why: the 3 px gold bar on a pale highlighter is about 1.2 to 1, invisible; the arrow is the route's own arrowhead, so the cursor speaks the diagram's language. Considered and not taken: a marker circle around the selected row (it is the banned ring), a check mark (it says "done", not "Enter goes here").
+6. **The clip snaps.** The clip shows open while the league data loads and snaps shut, 140 ms `ease.slam`, when the rows first show. Why: one small moment of fun that marks a real change (the game is ready), in 2D (a scale from the hinge line, not a 3D flip), with no overshoot. Considered and not taken: a page turn into a game (a 3D flip, banned, and the outgoing screen hides in one frame); a tilted board (it would tilt the type).
+7. **The diagram key.** With a save, one line under the diagram names whose play it is, with each team's mark in its marker color. Why: the end zone names did this job on the field.
+8. **Do not, Banned looks, Motion and Art slots** follow: the light-surface ban names the clipboard sheet as its one exception; marker is a color and a stroke weight, never a font; the clip is two flat steels, no chrome; the closing Motion list names the main menu's entrance and loop; five new slots (`menu.board`, `menu.sheet`, `menu.clip`, `menu.cursor`, `menu.diagramKey`), and `menu.splashArt` keeps its id.
+9. **Not changed:** the five rows and everything they do; the Continue note's words; the storage and status lines; the phone wordmark's fixed 44 px; `type.hero` and `type.wordmark`; the gold accent bar; no handwriting or marker font; no gradient; other menu-mode screens stay dark.
+
+### Figures
+
+All by hand from the token hexes with the formula in DESIGN.md Colorblind simulation (the hand weights, no clamp), not yet in a code test: `ink` on the paper 13.34; `clipNote` on the paper 5.56, on a key hint 4.80; `ink` on the highlighter 11.42; team markers on the paper 4.11 or better (slot 0), 3.70 under deuteranopia; the ball 6.58; the swatch ring 3.45 or better. Decorative: rules 1.20, the gold bar 1.34, the highlighter against the paper 1.17, the board against the stage 1.51. I first drafted `clipNote` as #5B6470 (5.31 on the paper, 4.58 on a key hint) and darkened it to #566170 so the key hint figure isn't within a rounding error of 4.5.
+
+## Moved from DESIGN.md on 2026-12-12, word for word
+
+The idea: "The main menu shows the field itself."
+
+Principle 1 and Principle 6 were added to, not replaced. Principle 2, the sentence replaced: "On the main menu with no saved game there is no team, so the marks and paths are `color.line` over a `color.outlineDark` ring."
+
+Tokens, `color.ink` use: "Text on gold and on signal".
+
+Field, first paragraph: "The one exception is the main menu on a wide frame, where the whole field runs left to right and the team with the ball attacks the other team's end zone, left or right, with no flip (Main menu)."
+
+Field, End zones: "On the main menu's turned field the name runs along the end zone, its baseline toward the goal line."
+
+Contrast checks, Field: "Main menu field: the boundary band against the sideline margin 10.10 (9.73 or better in every simulation), the margin against the stage 1.78, decorative; end zone names on every slot 4.22 or better, 3.66 under deuteranopia (red), large text."
+
+Banned looks: "Cream, paper or any light-colored tile or panel on a game screen."
+
+Main menu (menu mode), the lines replaced:
+
+- `menu.frame`: the full window on flat `color.bg`. Content frame centered, width `min(1040px, 100vw - 64px)`, padding 32 px. On the main menu it holds the band and, 32 px under it, the field (docs/specs/m2-main-menu-booth.md).
+- The band: two columns, top aligned, 48 px apart. Left, the brand: wordmark, accent bar, tagline, and the storage line when there is one. Right, `calc(400px * text scale)` wide: the rows, the status line, the footer keys. The band is one column, at most 640 px wide (brand, then rows), when the frame's inner width is under `(400 + 230) * text scale + 48` px, and always at text size 150% or more.
+- `menu.wordmark`: `type.hero` `chalk`, on two lines, "CLIPBOARD" over "FOOTBALL", left aligned, when the band is two columns and the frame's inner width is at least `(400 + 390) * text scale + 48` px; otherwise `type.wordmark` (may wrap). Live text.
+- Tagline: `type.body`, `chalkSoft`, 16 px under the accent bar.
+- Rows: as in Rows, straight on the stage, in the band's right column: Quick play, Continue, Franchise, Settings, Controls.
+- Continue row: "... in `type.note` `chalk`, selected or not, because it states facts." (the rest of the line is unchanged)
+- `menu.splashArt`: the field, seen from the press box. The game's own field (Field), turned a quarter so it runs left to right, end line to end line plus a yard past each, sideline to sideline plus a yard each side (122 by 55.3 yards). As wide as the frame, and only as tall as the window leaves under the band; hidden when that makes it under 640 px wide, at text size 150% or more, or without Canvas 2D. No card, border, fill or shadow around it. Yard numbers upright on the screen in two rows; the midfield name upright; end zone names along their end zones, baseline toward the goal line. No line of scrimmage, first-down line or down tag.
+  - With a saved game: away's end zone on the left, home's on the right, each in its `team.<id>.endZone` color with its nickname; the home nickname at midfield; marks and paths in the matchup's colors.
+  - With no saved game: end zones in `color.turf` with no name, no midfield name, marks and paths in `color.line` over a `color.outlineDark` ring.
+  - The play: a newly generated snap each loop, a designed toy and never model output. The human's team has the ball first, then the teams alternate, each attacking the other's end zone from its own 35. At the set the call's designed paths show at full strength; at the snap they fade over `dur.base`, then each path draws on behind its mark as in a game (Marks, Draw-on), stopping where the mark leaves it, with nothing drawn off a designed path; at the whistle the paths show in full through the hold; the ball in the air leaves the dotted ball line. Nothing on it shows a score, spot, down, clock, label or result, and no mark enters an end zone. Reduced motion: one still frame, shotgun play action against nickel Cover 3 at the set, paths drawn. This is the one loop in the app, and it is not on a game screen.
+- On a phone held upright (stacked): the wordmark in display 700 44 px at every text size (the one fixed size, Typography), on one line where "CLIPBOARD FOOTBALL" fits the frame, else on two, "CLIPBOARD" over "FOOTBALL", never under 44; the accent bar and tagline; then the field, full bleed, running up the screen in game framing, as in a game: it follows Field (the team with the ball attacks up, the view flips on a change of possession with the 200 ms crossfade) and every other `menu.splashArt` rule (no line of scrimmage, first-down line, down tag, label or score; no mark enters an end zone; neutral end zones and `color.line` marks with no save, the matchup's colors with one, the defending team's end zone at the top). Shown when at least 30 yards tall, else hidden; hidden at 150% text and up and without Canvas 2D; the loop pauses while the tab is hidden. Then the rows at the bottom. Sideways (short): brand left, rows right, the turned field by its width rule; the same fixed 44 px wordmark, on one line where it fits the brand column, else on two, because a sideways phone is short of height.
+- Entrance (`menu.enter`): on the first show after the app loads only, the wordmark fades in and rises 12 px over 400 ms `ease.out`; the accent bar grows from 0 to 64 px wide over `dur.base`, starting at 200 ms; the rows enter as in Rows, "Menu change", starting at 240 ms. The field has no entrance; the loop's own fade brings the marks. Keys work from the first frame. Reduced motion: all of it shows at once.
+- Other menu screens: "... no accent bar, no field." (now "no clipboard")
+
+Superseded: the 2026-11-29 entries below (Joseph's pick of C and art-director's From the Booth amendment), for the main menu. Their figures and Open 4 answers no longer apply to any built rule once the clipboard is built.
 
 ## 2026-12-12, art-director: the trade meter's partner side, and auto-draft with no beat
 

@@ -22,6 +22,7 @@ import type { PlayEvent } from "../src/engine/types";
 import type { Timeline } from "../src/ui/timeline";
 import { build, mk, motion, S, tableRatings, type Ratings, type Sample } from "./player-reactions.checks";
 import { stableHash } from "./stable-digest";
+import { stripped } from "./p8b18-timeline.capture";
 import { FIX } from "./tackler-timeline.checks";
 
 const LONG = { timeout: 600_000 };
@@ -107,7 +108,12 @@ describe("probe-reduced search: the final drawing is the one drawn with every ma
     for (const [key, hash] of Object.entries(REF.plays)) {
       const { name, variant } = split(key);
       const s = samples.get(name) as Sample;
-      const now = stableHash(build(s.ev, s.ratings as Ratings | undefined, motion, VARIANTS[variant]));
+      // Rewritten for docs/specs/m2-8bit-players.md P8B18 and P8B30: the display-only fields the pixel
+      // players add are stripped, and (docs/specs/m2-in-game-fun.md FUN13) so are the fun pass's (fx.hit's
+      // `hits`, the plate's `standout`); everything else is hashed as before.
+      const { hits: _hits, standout: _standout, ...drawing } = build(s.ev, s.ratings as Ratings | undefined, motion, VARIANTS[variant]);
+      void [_hits, _standout];
+      const now = stableHash(stripped(drawing));
       if (now !== hash) bad.push(`${key}: ${now}, reference ${hash}`);
     }
     expect(bad.length === 0 ? [] : [`${bad.length} of ${Object.keys(REF.plays).length} differ`, ...bad.slice(0, 25)]).toEqual([]);

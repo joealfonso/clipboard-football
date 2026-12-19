@@ -15,13 +15,6 @@ import { at, type Timeline } from "./timeline";
  */
 export const BOARD_ROUTE_ALPHA = 1;
 
-/**
- * The compact Last play's height at 100% text: the label and the D hint on one line (about 26 px),
- * 4 px, then one result line in type.result (24 px at 1.25, 30 px). No card padding: it is words on
- * the stage (DESIGN.md Calling screen). About 60 px.
- */
-export const COMPACT_CARD_PX = 60;
-
 /** Your lined-up marks' field y in a frame (your side's marks that aren't in a huddle). */
 export function ownLinedUpYs(tl: Timeline, t: number, own: "O" | "X"): number[] {
   return tl.marks.filter((m) => m.side === own && !m.huddle && !m.playerId.startsWith("huddle:")).map((m) => at(m.keys, t).y);
