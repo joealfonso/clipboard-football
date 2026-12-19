@@ -562,9 +562,14 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
   }
   if (w.wrapTotal >= tk.downAt && w.firstTackler >= 0) {
     const t = w.firstTackler;
-    // He falls forward: the ball comes down ahead of him by fallByCarry (his carry power's edge),
-    // as forward progress; a fall across the goal line breaks the plane.
-    w.progress = Math.max(w.progress, (w.y[k] as number) + tableAt(tk.fallByCarry, w.carryPow[k] as number));
+    // He falls forward: the ball comes down ahead of him by fallByCarry (his carry power's edge).
+    // The ball is there in the record, so forward progress stays the furthest point the ball
+    // reached; a fall across the goal line breaks the plane.
+    const fall = (w.y[k] as number) + tableAt(tk.fallByCarry, w.carryPow[k] as number);
+    if (fall > w.progress) {
+      w.progress = fall;
+      w.ballY = fall;
+    }
     if (w.progress >= w.goalLineY) {
       w.progress = w.goalLineY;
       emit(w, "touchdown", k, -1, w.progress);
