@@ -477,7 +477,8 @@ function cut(w: World, valid: readonly Intent[], k: number): void {
 /**
  * Tackles: each defender in reach who asks rolls a contest (index order); the wrap total puts the
  * carrier down. A free one wraps, misses or is run through; one held in a block gets only an arm
- * tackle (offBlockWrapByScore), which ends his block if he wraps.
+ * tackle (offBlockWrapByScore), which ends his block if he wraps, and none while driven back
+ * (leverage at block.driveAt or more).
  */
 function tackles(w: World, valid: readonly Intent[], k: number): void {
   const ir = w.data.insideRun;
@@ -495,6 +496,8 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
     const it = valid[i] as Intent;
     if (it.action !== "tackle" || it.target !== carrierId) continue;
     const held = (w.blockA[i] as number) >= 0;
+    // Driven back (leverage at driveAt or more), he is out of the play: no arm tackle.
+    if (held && (w.lev[i] as number) >= ir.block.driveAt) continue;
     const dx = kx - (w.x[i] as number);
     const dy = ky - (w.y[i] as number);
     const d2 = dx * dx + dy * dy;

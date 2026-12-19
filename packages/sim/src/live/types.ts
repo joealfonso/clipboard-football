@@ -211,7 +211,7 @@ export interface LiveBlockKnobs {
   /** Leverage at first contact: noise x startNoise (the get-off), before any drift. */
   readonly startNoise: number;
   readonly noiseDraws: number;
-  /** At or above driveAt the defender is driven back; leverage is held at driveMax at most. */
+  /** At or above driveAt the defender is driven back and gets no arm tackle; leverage is held at driveMax at most. */
   readonly driveAt: number;
   readonly driveMax: number;
   /** At or below -shedAt the defender sheds the block (blockBeaten). */

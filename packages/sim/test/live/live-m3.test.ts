@@ -138,6 +138,10 @@ describe("outcome numbers live in inside-run.json (code review 2026-12-18, flag 
     expect(digestWith(change)).not.toBe(base);
   }, 60000);
 
+  it("block.driveAt is read (code review flag 3): a defender driven back gets no arm tackle, so every held defender driven changes the plays", () => {
+    expect(digestWith((d) => ((d.insideRun["block"] as Record<string, unknown>)["driveAt"] = -1))).not.toBe(base);
+  }, 60000);
+
   it("a skill a player does not have counts as ratings.average, the center of ratings.edge", () => {
     const d = structuredClone(data);
     const r = d.insideRun.ratings as unknown as { average: number; edge: [number, number][] };
