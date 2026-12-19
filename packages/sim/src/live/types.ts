@@ -544,6 +544,7 @@ export interface LiveInput {
   /** Yards to the opponent's goal line, 1 to 99. */
   readonly yardLine100: number;
   readonly down: number;
+  /** Yards to the line to gain, at least 1. A distance past the goal line plays as goal to go: the line to gain is capped at the goal line, not refused. */
   readonly distance: number;
   readonly formation: LiveFormation;
   readonly preset: string;
