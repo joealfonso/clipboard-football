@@ -33,7 +33,7 @@ export const EVENT_WORDS: Readonly<Record<LiveEventType, string>> = {
 };
 
 /** The events that end a play. */
-const ENDINGS: ReadonlySet<LiveEventType> = new Set(["tackle", "touchdown", "safety", "outOfBounds", "tickCap"]);
+const ENDINGS: ReadonlySet<LiveEventType> = new Set(["tackle", "touchdown", "safety", "outOfBounds", "fumble", "tickCap"]);
 
 /** Every key time from the snap to the whistle: each keyMs, and the whistle itself. */
 export function keyTimes(snapAt: number, liveEnd: number, keyMs: number): number[] {

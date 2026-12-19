@@ -118,6 +118,21 @@ describe("2.1 the dev page: seed, scrub, why line, same call new seed", () => {
     expect(names[names.length - 1]).toMatch(/Tackle|Touchdown|Safety|Out of bounds|Whistle/);
   });
 
+  it("on its last tick the play's ending names the marker, not another event there: a big hit that forces a fumble reads Fumble (code review 2026-12-19)", () => {
+    const rec = ok(host.handle({ ...DEFAULT_REQUEST, seed: 12 })).record;
+    const last = rec.ticks.length - 1;
+    const end = rec.ticks[last] as LiveRecord["ticks"][number];
+    const carrier = rec.ticks[0]?.ball.carrierId as string;
+    const hitter = rec.players.find((p) => p.side === "X")?.id as string;
+    const ev = (type: "bigHit" | "fumble" | "blockBeaten" | "tackle"): LiveRecord["ticks"][number]["events"][number] => ({ type, tick: last, carrier, other: hitter, blocker: null, lane: null, progress: 3, swing: 0 });
+    const lastName = (events: LiveRecord["ticks"][number]["events"]): string | undefined => {
+      const ticks = rec.ticks.map((t, i) => (i === last ? { ...end, events } : t));
+      return scrubMarkers(recordToTimeline({ ...rec, ticks })).at(-1)?.name;
+    };
+    expect(lastName([ev("bigHit"), ev("fumble")])).toBe("Fumble");
+    expect(lastName([ev("blockBeaten"), ev("tackle")])).toBe("Tackle");
+  });
+
   it("same call, new seed: the next seed and a different play, the call and situation unchanged", () => {
     let differ = 0;
     let req = { ...DEFAULT_REQUEST, seed: 40 };
