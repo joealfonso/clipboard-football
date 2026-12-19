@@ -2568,6 +2568,20 @@ For Joseph to see.
 - Speed: headless mean 321 us a play, over the 300 us line (docs/PERF.md, 2026-12-19). The tuned plays are longer (47.7 ticks against 43.4 untuned); per tick it is 6.7 us.
 - Golden digest regenerated once, at the end: 8766db44... to 1ad317c4....
 
+### Milestone 3: the second level's stagger (engineer, 2026-12-19; designed mechanism, values fitted)
+
+- Ruling (Joseph, 2026-12-19, through the lead): try one designed mechanism for the binnedTv miss, re-tune once, and accept the miss if it remains.
+- Mechanism (the one the ruling named): at the snap, after the per-player draws, each defensive back in index order draws two noise terms. His depth moves off the front's spot by `defense.dbDepthSpreadYards` times the first, never in front of the line or past the deep inset. His reaction moves by `defense.dbReactionSpreadMs` times the second. Assignments still read the front's spots, as called. The snap draws are now 1 + 22 x 2 + 2 per defensive back noise terms.
+- Why this cause: on fixed plays, the defender who makes a tackle first reaches the carrier at a median 2.1 yards for a linebacker, 5.6 for a safety and 6.9 for a corner. After that the carrier gains about 0.8 more yards, so tackles bunch at 2 to 3 and at 6 to 7, with a gap at 4 to 5. I kept to the mechanism the ruling named. The probes showed the stagger moves the bins less than the linebackers' step and reaction, which are existing knobs. So I added `defense.lbStepEffort` and the linebackers' reaction to the re-tune's search. The search kept both at their starting values.
+- Re-tune: same method and objective, from the committed knobs plus the stagger knobs. 135 evaluations: 95 at K = 1 and 40 at K = 4, counting the confirmation (docs/LIVE_REPORT.md section 3). Moved: `dbDepthSpreadYards` 0 to 1, `pursuitSpeedShare` 0.95 to 1.025, `fallByCarry` down 0.025, `tacklerBase` CB -1.3 and S -1.15. `dbReactionSpreadMs` was searched and stays 0. A K = 4 search pass aimed at the tolerance-weighted objective left 10+ outside (7.53%). The committed values are a hand step from it that passes every gate but binnedTv.
+
+### Milestone 3: binnedTv miss accepted, Joseph 2026-12-19, after one mechanism attempt
+
+- binnedTv in-sample: 0.0671 after the first fit, 0.0617 after the stagger and the re-tune, against a tolerance of 0.03. tolerances.json is unchanged.
+- Every other gate passes at K = 4 (201,928 sim plays): mean 4.16 against 4.02 (gap 0.145, tolerance 0.15), stuffed 17.5% against 16.8%, 10+ 7.7% against 8.4% (gap 0.68 of 0.75), 20+ 2.0% against 1.7%, fumbles 0.78% against 0.76%, SD 5.80 against 5.61, 40+ 0.46% (widened interval 0.29 to 0.51), all four slices inside. The longest play is 98 against 99.
+- The shape that misses, sim against real: 4 yards 8.9% against 11.2%, 5 yards 7.6% against 8.3%, 6 yards 7.7% against 5.6%, 7 yards 5.7% against 3.8%, 11 to 19 yards 4.4% against 5.5%.
+- No second mechanism. Calibration stops here; the holdout is untouched.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".

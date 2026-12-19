@@ -26,6 +26,13 @@ Runtime and peak memory of each pipeline command, cold and warm cache.
 
 Dated results, newest first.
 
+- 2026-12-19, live play spike, milestone 3 after the second level's stagger and the re-tune, by engineer. Same machine and command as the entry below, load average 3.7 to 4.6 at the start. Two runs: headless mean 311.4 and 316.5 us, p99 680.2 and 697.6 us, 47.7 ticks a play, 6.53 and 6.64 us a tick; recorded mean 313.3 and 311.8 us, p99 682.2 and 682.9 us. Inside the spec's 300 to 600 us band, over the 300 us line. Lever plan, by the share of the headless profile each would cut (estimates, not measured; also in docs/LIVE_REPORT.md section 4):
+  - Done: the view's self built field by field instead of by an object spread (about 3%, same bits).
+  - The built-in AI reads the world directly instead of a copied, frozen view; outside controllers keep the copy. Cuts most of building the player list (9%), the views (7%) and validating the AI's own intents (5%): about 15 to 20%. A seam change, so it needs a ruling.
+  - A cheaper square root (a better first guess, 3 Newton steps instead of 5): about 4% of its 10%. Changes last bits; the golden digest and calibration move.
+  - Skip contest checks for players far from the ball with a squared-distance test first: about 2%, same bits.
+  - Look a target up by index rather than by id: about 2% of the AI's 5.5% lookup, same bits.
+  - Decide far-off players every other tick: 10 to 20%. Changes plays, so it needs a ruling and a calibration re-run.
 - 2026-12-19, live play spike, milestone 3 after calibration (docs/specs/spike-live-play-sim.md, Speed), by engineer. Apple M4 (darwin arm64), 10 cores, Node v26.14.0, load average 5.3 at the start (no other heavy process). Command: `node --import ./scripts/engine/register.mjs scripts/live/speed.ts` (100,000 plays per mode after 2,000 warm-up plays, the same synthetic set as below).
   - headless: mean 321.1 us, median 304.1 us, p99 676.7 us, max 2,711.6 us per play; 47.7 ticks per play (2.39 s), 6.73 us per tick. Over the spike's proposed 300 us line.
   - recorded: mean 326.6 us, median 309.0 us, p99 689.3 us, max 2,663.3 us per play; 6.84 us per tick.

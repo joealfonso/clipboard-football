@@ -35,10 +35,19 @@ const INSIDE_RUN = "data/live/inside-run.json";
 const REPORT = "docs/LIVE_REPORT.md";
 const TEAMS = 32;
 /** Section 3, the fit (criterion 3.4): how the committed knob values were found. Prose for the report, not a knob. */
-const FIT = `- Knobs tuned: 18, against 17 gated targets (the 9 overall rows less the reported longest play, with binnedTv over 15 bins, and the 8 slice rows). defense.fillYards, fillToGainShare, fillChaseYards, dbBackpedalEffort; carrier.pressEffort, pressUntilY, speedShare; block.startNoise, driftPerTick, pushByLeverage at -1; cut.winByEdge; tackle.wrapByScore, offBlockWrapByScore, fallByCarry, dragPerTackler, missStunTicks, tacklerBase (CB and S); fumble.perHit. A table counts as one knob: it moves as a whole with its shape fixed (fallByCarry, wrapByScore, offBlockWrapByScore and cut.winByEdge shift; CB stays 0.15 under S). Two more were searched and kept at their starting values: defense.pursuitSpeedShare and the defensive backs' reaction ms. fumble.lostShare is fitted directly (0.465, targets.insample.json), not tuned.
-- Method: coordinate search. Each pass tries every knob one step up, then down, keeps the first move that lowers the objective and halves a knob's step when neither does. The objective is the sum over gated rows of (gap / tolerance) squared, binnedTv weighted 3 (8 in one pass), plus 4 x the squared distance of the 40+ share outside the widened interval in half-widths. The search ran at K = 1 (50,482 sim plays an evaluation); a last pass and the confirmation ran at K = 4, the committed setting, because a K = 1 optimum put share10Plus 0.05 pp outside at K = 4. Four designed mechanisms were added before the search (carrier press, fall forward, the fill to the line to gain and the carrying speed); their knobs are among the 18.
-- Evaluations: 488 replay runs after the code review fixes: 469 at K = 1 (425 in five search passes, 44 by hand) and 19 at K = 4 (16 in the search pass, the untuned baseline and 2 confirmations). 4 earlier runs, before the review fixes, were discarded and are not counted.
-- Result: every gate passes but binnedTv. The sim has too few 4 and 5 yard runs, too many 6 and 7 (the second level, mostly safeties, arrives as one wave) and too few 11 to 19. No coordinate move closed it without breaking the mean, 10+ or stuffed gates; the tolerance is unchanged.`;
+const FIT = `- Knobs tuned: 20, against 17 gated targets (the 9 overall rows less the reported longest play, with binnedTv over 15 bins, and the 8 slice rows). defense.fillYards, fillToGainShare, fillChaseYards, dbBackpedalEffort, pursuitSpeedShare, dbDepthSpreadYards; carrier.pressEffort, pressUntilY, speedShare; block.startNoise, driftPerTick, pushByLeverage at -1; cut.winByEdge; tackle.wrapByScore, offBlockWrapByScore, fallByCarry, dragPerTackler, missStunTicks, tacklerBase (CB and S); fumble.perHit. A table counts as one knob: it moves as a whole with its shape fixed (fallByCarry, wrapByScore, offBlockWrapByScore and cut.winByEdge shift; CB moves with S). Searched and kept at their starting values: the defensive backs' reaction ms, defense.dbReactionSpreadMs (0), defense.lbStepEffort and the linebackers' reaction ms. fumble.lostShare is fitted directly (0.465, targets.insample.json), not tuned.
+- Method: coordinate search. Each pass tries every knob one step up, then down, keeps the first move that lowers the objective and halves a knob's step when neither does. The objective is the sum over gated rows of (gap / tolerance) squared, binnedTv weighted 3 (8 in one pass of the first fit, 1 in the last K = 4 pass of the re-tune), plus 4 x the squared distance of the 40+ share outside the widened interval in half-widths. Searches ran at K = 1 (50,482 sim plays an evaluation); the last passes and the confirmations ran at K = 4, the committed setting, because the marginal gates (mean, 10+) move by a few hundredths between K = 1 and K = 4. Designed mechanisms added for the fit: carrier press, fall forward, the fill to the line to gain and the carrying speed (first fit), then the second level's stagger (one mechanism, Joseph's ruling 2026-12-19) and one re-tune.
+- Evaluations: 623 replay runs after the code review fixes. First fit: 488 (469 at K = 1: 425 in five search passes, 44 by hand; 19 at K = 4: 16 in the search pass, the untuned baseline and 2 confirmations). Re-tune after the stagger: 135 (95 at K = 1: 85 in the search, 10 by hand; 40 at K = 4: 32 in two search passes, 7 by hand and the confirmation). 4 earlier runs, before the review fixes, were discarded and are not counted.
+- Result: every gate passes but binnedTv: 0.0671 after the first fit, 0.0617 after the stagger and the re-tune (tolerance 0.03). The sim still has too few 4 and 5 yard runs, too many 6 and 7 and too few 11 to 19. Joseph accepted the miss after the one mechanism attempt (docs/DECISIONS.md, "Milestone 3: binnedTv miss accepted"); the tolerance is unchanged.`;
+
+/** Section 4, speed (spec, Speed: a lever plan in the 300 to 600 us band). Prose for the report. */
+const SPEED = `scripts/live/speed.ts on Joseph's machine (docs/PERF.md, 2026-12-19): headless mean 311 and 317 us, p99 680 and 698 us a play over two runs, 47.7 ticks a play at 6.5 to 6.6 us a tick, inside the spec's 300 to 600 us band, over the 300 us line. Levers, by the share of the headless profile they would cut (estimates, not measured):
+- Done: the view's self is built field by field instead of by an object spread (about 3%, same bits).
+- The built-in AI reads the world directly instead of a copied, frozen view; outside controllers keep the copy. Cuts most of building the player list (9%), the views (7%) and validating the AI's own intents (5%): about 15 to 20%. Same decisions if the AI reads the same values; it changes the seam (the AI no longer goes through the controller's view), so it needs a ruling.
+- A cheaper square root: a better first guess and 3 Newton steps instead of 5 (about 4 of its 10%). Changes last bits, so the golden digest and calibration move.
+- Skip contest checks (block, cut, tackle reach) for players far from the ball by a squared-distance test first (about 2%, same bits).
+- Look a target up by index rather than by id (part of the 5.5% in the AI's player lookup; about 2%, same bits).
+- Decide far-off players (receivers stalking, backside linemen) every other tick (10 to 20%). Changes plays, so it needs a ruling and a re-run of the calibration.`;
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(REPO, p), "utf8"));
 const sha = (p: string): string => createHash("sha256").update(readFileSync(join(REPO, p))).digest("hex");
@@ -239,6 +248,10 @@ ${engineRows().join("\n")}
 
 ${FIT}
 
-Every value lives in ${INSIDE_RUN}; none is in code. More in docs/DECISIONS.md, "Milestone 3: calibration".
+Every value lives in ${INSIDE_RUN}; none is in code. More in docs/DECISIONS.md, "Milestone 3: calibration", "Milestone 3: the second level's stagger" and "Milestone 3: binnedTv miss accepted".
+
+## 4. Speed
+
+${SPEED}
 `;
 }
