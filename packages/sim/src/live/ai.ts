@@ -83,7 +83,7 @@ export function createAiController(data: LiveData): Controller {
     const design = designX(view.handoff.laneX);
     if (!read) return design;
     // Where his heading meets the lane line: the lane he is already heading for.
-    const ahead = me.hy > 0.1 ? me.x + (me.hx * (L.readY - me.y)) / me.hy : me.x;
+    const ahead = me.hy > L.commitHeadingY ? me.x + (me.hx * (L.readY - me.y)) / me.hy : me.x;
     const bounce = (view.handoff.laneX < 0 ? -1 : 1) * L.bounceAimX;
     let bestX = design;
     let bestScore = -Infinity;
@@ -223,9 +223,9 @@ export function createAiController(data: LiveData): Controller {
     if (t !== null && t.engaged && !(t === first && then !== null)) t = null;
     if (t === null) {
       // Lost his man: the nearest free defender in front of him within reach of a climb.
-      let best = 2 * b.climbYards;
+      let best = b.searchYards;
       for (const p of view.players) {
-        if (p.side === "O" || p.engaged || p.y < me.y - 1) continue;
+        if (p.side === "O" || p.engaged || p.y < me.y - b.searchBehindYards) continue;
         const d = len2(p.x - me.x, p.y - me.y);
         if (d < best) {
           best = d;

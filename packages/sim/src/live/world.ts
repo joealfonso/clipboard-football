@@ -243,23 +243,23 @@ function assign(placed: readonly Placed[], data: LiveData): Assignment[] {
   });
 }
 
-/** A rating or skill; a skill the player does not have counts as the league average (65). */
-function value(p: Player, name: string): number {
+/** A rating or skill; a skill the player does not have counts as the league average (ratings.average). */
+function value(p: Player, name: string, average: number): number {
   const r = (p.ratings as Readonly<Record<string, number>>)[name];
   if (r !== undefined) return r;
-  return p.skills[name] ?? 65;
+  return p.skills[name] ?? average;
 }
 
 /** The weighted sum of a player's rating edges over the league average; `skill` reads the position's skill from the map. */
-function power(p: Player, w: LiveWeights, skills: Readonly<Record<string, string>> | null, edge: LiveTable): number {
+function power(p: Player, w: LiveWeights, skills: Readonly<Record<string, string>> | null, edge: LiveTable, average: number): number {
   let s = 0;
   const skill = skills === null ? undefined : skills[p.position];
-  if (w.skill !== undefined && skill !== undefined) s += w.skill * tableAt(edge, value(p, skill));
+  if (w.skill !== undefined && skill !== undefined) s += w.skill * tableAt(edge, value(p, skill, average));
   if (w.speed !== undefined) s += w.speed * tableAt(edge, p.ratings.speed);
   if (w.strength !== undefined) s += w.strength * tableAt(edge, p.ratings.strength);
   if (w.agility !== undefined) s += w.agility * tableAt(edge, p.ratings.agility);
   if (w.awareness !== undefined) s += w.awareness * tableAt(edge, p.ratings.awareness);
-  if (w.elusiveness !== undefined) s += w.elusiveness * tableAt(edge, value(p, "elusiveness"));
+  if (w.elusiveness !== undefined) s += w.elusiveness * tableAt(edge, value(p, "elusiveness", average));
   return s;
 }
 
@@ -326,15 +326,15 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     const edge = r.edge;
     const bk = ir.block;
     const tk = ir.tackle;
-    blockPow[i] = (bk.blockerBase[pos] ?? 0) + power(pl, bk.blockerWeights, bk.skill, edge);
-    shedPow[i] = (bk.defenderBase[pos] ?? 0) + power(pl, bk.defenderWeights, bk.defenderSkill, edge);
-    tacklePow[i] = (tk.tacklerBase[pos] ?? 0) + power(pl, tk.skill[pos] === undefined ? tk.noSkill : tk.withSkill, tk.skill, edge);
-    carryPow[i] = power(pl, tk.carrierWeights, null, edge);
-    cutPow[i] = power(pl, ir.cut.carrierWeights, null, edge);
+    blockPow[i] = (bk.blockerBase[pos] ?? 0) + power(pl, bk.blockerWeights, bk.skill, edge, r.average);
+    shedPow[i] = (bk.defenderBase[pos] ?? 0) + power(pl, bk.defenderWeights, bk.defenderSkill, edge, r.average);
+    tacklePow[i] = (tk.tacklerBase[pos] ?? 0) + power(pl, tk.skill[pos] === undefined ? tk.noSkill : tk.withSkill, tk.skill, edge, r.average);
+    carryPow[i] = power(pl, tk.carrierWeights, null, edge, r.average);
+    cutPow[i] = power(pl, ir.cut.carrierWeights, null, edge, r.average);
     cutKeep[i] = tableAt(ir.cut.keepByEdge, cutPow[i] as number);
-    cutDefPow[i] = power(pl, ir.cut.defenderWeights, null, edge);
+    cutDefPow[i] = power(pl, ir.cut.defenderWeights, null, edge, r.average);
     wrapStr[i] = tableAt(tk.wrapByStrength, pl.ratings.strength);
-    ballSec[i] = tableAt(ir.fumble.byBallSecurity, value(pl, "ballSecurity"));
+    ballSec[i] = tableAt(ir.fumble.byBallSecurity, value(pl, "ballSecurity", r.average));
   });
   const ids = placed.map((p) => p.player.id);
   const qb = placed.findIndex((p) => p.player.position === "QB");

@@ -403,7 +403,7 @@ function blocks(w: World, valid: readonly Intent[], k: number): void {
       const it = valid[b] as Intent;
       const dx = (w.x[b] as number) - (w.x[j] as number);
       const dy = (w.y[b] as number) - (w.y[j] as number);
-      if (it.action !== "engage" || it.target !== w.ids[j] || dx * dx + dy * dy > 4 * bk.engageYards * bk.engageYards) dropBlocker(w, j, b);
+      if (it.action !== "engage" || it.target !== w.ids[j] || dx * dx + dy * dy > bk.dropYards * bk.dropYards) dropBlocker(w, j, b);
     }
   }
   // Engage: a blocker who asks, in range, on a defender with room for him.
@@ -425,7 +425,7 @@ function blocks(w: World, valid: readonly Intent[], k: number): void {
       // The block washes him downfield and away from the called hole (toward his side of it; a
       // defender on the hole goes away from his blocker's side).
       let side = (w.x[j] as number) - w.holeX;
-      if (side > -0.01 && side < 0.01) side = dx;
+      if (side > -bk.washCenterYards && side < bk.washCenterYards) side = dx;
       const ax = side > 0 ? bk.washLateral : side < 0 ? -bk.washLateral : 0;
       const l = len2(ax, 1);
       w.axisX[j] = ax / l;

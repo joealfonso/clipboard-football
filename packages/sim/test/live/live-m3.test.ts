@@ -7,12 +7,12 @@
 import { describe, expect, it } from "vitest";
 import { applyPlay } from "../../src/game/machine";
 import type { GameState } from "../../src/game/types";
-import { decisiveEvent, liveRunToPlayResult, runLiveInsideRun, type Controller, type LiveData, type LiveEventType, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
+import { createWorld, decisiveEvent, liveRunToPlayResult, runLiveInsideRun, tableAt, type Controller, type LiveData, type LiveEventType, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { scrimmage } from "../game/helpers";
 import { randomGame } from "../support/random-game";
 import { loadRules } from "../support/rules";
-import { FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
+import { digest, FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const run = (input: LiveInput, controllers?: Map<string, Controller>, d: LiveData = data, record = false): LiveRun => runLiveInsideRun(input, Rng.fromSeed(input.seed), d, controllers, { record });
@@ -117,6 +117,38 @@ describe("a ball short of a goal line never rounds onto it (code review 2026-12-
     // The case the flag found is exercised: some balls stopped within half a yard of a goal line.
     expect(near).toBeGreaterThan(0);
   }, 120000);
+});
+
+describe("outcome numbers live in inside-run.json (code review 2026-12-18, flag 2; Locked decision 7)", () => {
+  /** The 200 fixed plays' digest with one knob changed on a copy of the data. */
+  const digestWith = (change: (d: { insideRun: Record<string, Record<string, unknown>> }) => void): string => {
+    const d = structuredClone(data);
+    change(d as unknown as { insideRun: Record<string, Record<string, unknown>> });
+    return digest(Array.from({ length: 200 }, (_, k) => run(fixedInput(k, 66000), undefined, d, true)));
+  };
+  const base = digestWith(() => {});
+
+  it.each([
+    ["block.dropYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["dropYards"] = 1.25)],
+    ["block.washCenterYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["washCenterYards"] = 3)],
+    ["block.searchYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["searchYards"] = 0)],
+    ["block.searchBehindYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["searchBehindYards"] = 30)],
+    ["lanes.commitHeadingY", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["lanes"] as Record<string, unknown>)["commitHeadingY"] = 0.99)],
+  ])("%s is read by the sim: changing it changes the 200 fixed plays", (_, change) => {
+    expect(digestWith(change)).not.toBe(base);
+  }, 60000);
+
+  it("a skill a player does not have counts as ratings.average, the center of ratings.edge", () => {
+    const d = structuredClone(data);
+    const r = d.insideRun.ratings as unknown as { average: number; edge: [number, number][] };
+    r.average = 80;
+    r.edge = [[30, -1], [80, 0], [99, 1]];
+    const input = fixedInput(0, 66000);
+    const w = createWorld(input, Rng.fromSeed(input.seed), d);
+    const qb = w.players.findIndex((p) => p.position === "QB");
+    expect(w.players[qb]?.skills["ballSecurity"]).toBeUndefined();
+    expect(w.ballSec[qb]).toBe(tableAt(d.insideRun.fumble.byBallSecurity, 80));
+  });
 });
 
 /** Scrimmage states from step 3's random-game generator, as the engine's contract test samples them. */

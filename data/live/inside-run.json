@@ -1,7 +1,7 @@
 {
   "version": 0,
   "spikeOnly": true,
-  "note": "Live play spike (docs/specs/spike-live-play-sim.md), milestones 1 and 3: the inside run's clock, bodies, ratings-to-physics tables, assignments and the contests. Every value is a designed starting value, untuned: milestone 3 calibration tunes them to fitted targets on 2016 to 2023 inside runs, only after data/live/tolerances.json is committed. The one fitted value is fumble.lostShare (0.465: fumbles lost over fumbles on inside runs, 2016 to 2023, unweighted, targets.insample.json fumbleLostShare; lead 2026-12-18), hence fumble is mixed. handoff.mirrorShare is the share of plays run mirrored left for right, drawn once at the snap (lead 2026-12-18), so every formation runs both ways. Speeds are yards per second, times are ms. topSpeed, accel and start by position are copies of data/ui/motion.json's speed, accelMs and startMs (designed, unverified), kept here so display tuning cannot move calibration; reaction by position is motion.json's reactionMs spread to every position. Rating tables are [rating or value, result] points, linear between and flat past the ends, centered so a 65 rating (the median of every position's distribution) gives the position's value; ratings.edge turns any rating into an edge over the league average (65 is 0), and every contest power is a weighted sum of edges plus a base by position, so two league-average teams meet at 0. A skill the player does not have (a quarterback's ballSecurity) counts as 65. turnPerTick and cut.turnPerTick are the cosine and sine of 30 and 45 degrees (the sim uses no trig). maxTicks is 280 (14 s), amended 2026-12-12 from 160 (spec, Locked decision 3); a capped play is a safeguard, never a designed ending. Milestone 3 (designed): block (assignments at the snap: man over or inside shade, an uncovered lineman doubles then climbs to a linebacker, a tight end off the line leads to the second level; an engagement is a leverage value that starts at noise x startNoise (the get-off) and drifts by driftPerTick x the power gap plus noise, driven back at driveAt, shed at -shedAt only on a tick the defender asks to shed, the pair moving along an axis washed away from the called hole); lanes (the carrier's read of the A and B gaps and the bounce by open space, the crease near the line, and the lane he crosses in, which makes holeOpened or bounce); cut (the carrier's cut: a sharper turn at a speed cost, and a contest that stuns the defender); tackle (each tick a defender in reach who asks rolls: wrap, miss or run through; a wrapped tackler holds or is broken; the carrier is down at downAt wrap; a defender held in a block gets only an arm tackle); bigHit (a defender who shed a block meets a lone carrier at closingSpeed or more); fumble (at each new tackler's wrap only).",
+  "note": "Live play spike (docs/specs/spike-live-play-sim.md), milestones 1 and 3: the inside run's clock, bodies, ratings-to-physics tables, assignments and the contests. Every value is a designed starting value, untuned: milestone 3 calibration tunes them to fitted targets on 2016 to 2023 inside runs, only after data/live/tolerances.json is committed. The one fitted value is fumble.lostShare (0.465: fumbles lost over fumbles on inside runs, 2016 to 2023, unweighted, targets.insample.json fumbleLostShare; lead 2026-12-18), hence fumble is mixed. handoff.mirrorShare is the share of plays run mirrored left for right, drawn once at the snap (lead 2026-12-18), so every formation runs both ways. Speeds are yards per second, times are ms. topSpeed, accel and start by position are copies of data/ui/motion.json's speed, accelMs and startMs (designed, unverified), kept here so display tuning cannot move calibration; reaction by position is motion.json's reactionMs spread to every position. Rating tables are [rating or value, result] points, linear between and flat past the ends, centered so a rating of ratings.average (65, the median of every position's distribution) gives the position's value; ratings.edge turns any rating into an edge over the league average (0 at ratings.average), and every contest power is a weighted sum of edges plus a base by position, so two league-average teams meet at 0. A skill the player does not have (a quarterback's ballSecurity) counts as ratings.average. turnPerTick and cut.turnPerTick are the cosine and sine of 30 and 45 degrees (the sim uses no trig). maxTicks is 280 (14 s), amended 2026-12-12 from 160 (spec, Locked decision 3); a capped play is a safeguard, never a designed ending. Milestone 3 (designed): block (assignments at the snap: man over or inside shade, an uncovered lineman doubles then climbs to a linebacker, a tight end off the line leads to the second level; an engagement is a leverage value that starts at noise x startNoise (the get-off) and drifts by driftPerTick x the power gap plus noise, driven back at driveAt, shed at -shedAt only on a tick the defender asks to shed, the pair moving along an axis washed away from the called hole); lanes (the carrier's read of the A and B gaps and the bounce by open space, the crease near the line, and the lane he crosses in, which makes holeOpened or bounce); cut (the carrier's cut: a sharper turn at a speed cost, and a contest that stuns the defender); tackle (each tick a defender in reach who asks rolls: wrap, miss or run through; a wrapped tackler holds or is broken; the carrier is down at downAt wrap; a defender held in a block gets only an arm tackle); bigHit (a defender who shed a block meets a lone carrier at closingSpeed or more); fumble (at each new tackler's wrap only).",
   "labels": {
     "clock": "designed",
     "field": "designed",
@@ -39,6 +39,7 @@
       "byAgility": [[0, 1.2], [65, 1.0], [99, 0.85]]
     },
     "decelMs": 350,
+    "average": 65,
     "edge": [[30, -1], [65, 0], [99, 1]],
     "start": { "msByPosition": { "QB": 0, "RB": 60, "WR": 30, "TE": 20, "OL": 0, "DL": 60, "LB": 140, "CB": 120, "S": 150 }, "noiseMs": 30 },
     "reaction": {
@@ -86,7 +87,10 @@
     "insideYards": 2.6,
     "doubleYards": 3.0,
     "climbYards": 3.0,
+    "searchYards": 6.0,
+    "searchBehindYards": 1.0,
     "engageYards": 1.2,
+    "dropYards": 2.4,
     "contactYards": 0.8,
     "holdShare": 0.5,
     "maxBlockers": 2,
@@ -109,6 +113,7 @@
     "driveMax": 2.0,
     "shedAt": 1.0,
     "washLateral": 1.0,
+    "washCenterYards": 0.01,
     "pushByLeverage": [[-1, -2.5], [0, 0], [1, 1.0], [2, 1.5]],
     "slideShare": 0.25,
     "stunTicks": 8
@@ -118,6 +123,7 @@
     "bounceX": 5.5,
     "bounceAimX": 8,
     "readY": 1.0,
+    "commitHeadingY": 0.1,
     "openCapYards": 6,
     "engagedExtraYards": 1.5,
     "distanceCost": 0.35,

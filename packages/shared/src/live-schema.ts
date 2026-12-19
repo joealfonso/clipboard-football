@@ -51,6 +51,7 @@ export const liveInsideRunSchema = z.strictObject({
     topSpeed: z.strictObject({ byPosition: byPosition(pos), bySpeed: table(pos) }),
     accel: z.strictObject({ msByPosition: byPosition(pos), byAgility: table(pos) }),
     decelMs: pos,
+    average: num,
     edge: table(num),
     start: z.strictObject({ msByPosition: byPosition(nonNeg), noiseMs: nonNeg }),
     reaction: z.strictObject({ msByPosition: byPosition(nonNeg), byAwareness: table(num), noiseMs: nonNeg }),
@@ -79,7 +80,10 @@ export const liveInsideRunSchema = z.strictObject({
     insideYards: nonNeg,
     doubleYards: nonNeg,
     climbYards: nonNeg,
+    searchYards: nonNeg,
+    searchBehindYards: nonNeg,
     engageYards: pos,
+    dropYards: pos,
     contactYards: pos,
     holdShare: share,
     maxBlockers: z.union([z.literal(1), z.literal(2)]),
@@ -102,6 +106,7 @@ export const liveInsideRunSchema = z.strictObject({
     driveMax: pos,
     shedAt: pos,
     washLateral: nonNeg,
+    washCenterYards: nonNeg,
     pushByLeverage: table(num),
     slideShare: share,
     stunTicks: tickCount,
@@ -111,6 +116,7 @@ export const liveInsideRunSchema = z.strictObject({
     bounceX: pos,
     bounceAimX: pos,
     readY: num,
+    commitHeadingY: share,
     openCapYards: pos,
     engagedExtraYards: nonNeg,
     distanceCost: nonNeg,
@@ -286,7 +292,7 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
     const step = (top / (((r.accel.msByPosition[p] ?? 1) * quickest) / 1000)) * dt;
     if (!(step < insideRun.body.turnFreeSpeed)) bad.push(`inside-run.json: a ${p} can gain ${step} yd/s in one tick, not less than body.turnFreeSpeed ${insideRun.body.turnFreeSpeed}`);
   }
-  if (!(tableAt(r.topSpeed.bySpeed, 65) === 1 && tableAt(r.accel.byAgility, 65) === 1 && tableAt(r.reaction.byAwareness, 65) === 0)) bad.push("inside-run.json rating tables must be centered: 1 (or 0 for reaction) at a 65 rating");
+  if (!(tableAt(r.topSpeed.bySpeed, r.average) === 1 && tableAt(r.accel.byAgility, r.average) === 1 && tableAt(r.reaction.byAwareness, r.average) === 0 && tableAt(r.edge, r.average) === 0)) bad.push(`inside-run.json rating tables must be centered on ratings.average ${r.average}: 1 (or 0 for reaction and edge) there`);
   const slotsIn = (t: string): string[] => [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1] as string);
   for (const [type, f] of Object.entries(why.templates)) {
     for (const t of [f.gain, f.none, f.loss]) for (const s of slotsIn(t)) if (!["carrier", "other", "blocker", "lane", "gain"].includes(s)) bad.push(`why.json ${type} uses unknown slot {${s}}`);

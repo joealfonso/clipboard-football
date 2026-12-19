@@ -62,7 +62,9 @@ export interface LiveInsideRun {
     readonly accel: { readonly msByPosition: Readonly<Record<string, number>>; readonly byAgility: LiveTable };
     /** Milliseconds from top speed to rest. */
     readonly decelMs: number;
-    /** A rating's edge over the league average (65 is 0), used by every contest. */
+    /** The league-average rating: every rating table is centered on it, and a skill a player does not have counts as it. */
+    readonly average: number;
+    /** A rating's edge over the league average (0 at `average`), used by every contest. */
     readonly edge: LiveTable;
     /** When he may first move after the snap: ms by position plus noise. */
     readonly start: { readonly msByPosition: Readonly<Record<string, number>>; readonly noiseMs: number };
@@ -145,7 +147,7 @@ export interface LiveInsideRun {
   readonly fumble: {
     /** Chance of a fumble at each new tackler's first wrap, before the two tables. */
     readonly perHit: number;
-    /** Multiplier by the carrier's ballSecurity (a carrier without the skill counts as the league average, 65). */
+    /** Multiplier by the carrier's ballSecurity (a carrier without the skill counts as ratings.average). */
     readonly byBallSecurity: LiveTable;
     /** Multiplier by the hit's closing speed, yd/s. */
     readonly byForce: LiveTable;
@@ -176,8 +178,13 @@ export interface LiveBlockKnobs {
   readonly doubleYards: number;
   /** The second man of a double leaves for his linebacker once the handoff is made or the linebacker is this close. */
   readonly climbYards: number;
+  /** A blocker who has lost his man takes the nearest free defender within this distance, ignoring any more than searchBehindYards behind him. */
+  readonly searchYards: number;
+  readonly searchBehindYards: number;
   /** A blocker who asks to engage a defender within this distance engages him. */
   readonly engageYards: number;
+  /** A blocker this far from his man (or no longer asking) drops the block. */
+  readonly dropYards: number;
   /** Engaged bodies hold this distance apart. */
   readonly contactYards: number;
   /** Share of the gap to contact distance a blocker closes in one tick. */
@@ -211,6 +218,8 @@ export interface LiveBlockKnobs {
   readonly shedAt: number;
   /** The block's axis: downfield (1) plus this much sideways away from the called hole, made a unit vector. */
   readonly washLateral: number;
+  /** A defender within this of the hole's x is washed away from his blocker's side instead. */
+  readonly washCenterYards: number;
   /** Speed of the engaged pair along the block's axis by leverage, yd/s (negative: the defender pushes the blocker back). */
   readonly pushByLeverage: LiveTable;
   /** Share of a defender's top speed he can slide sideways along the block while engaged. */
@@ -231,6 +240,8 @@ export interface LiveLaneKnobs {
   readonly bounceAimX: number;
   /** The lane point's y (just past the line). */
   readonly readY: number;
+  /** His heading names the lane he is committed to once its downfield part is over this. */
+  readonly commitHeadingY: number;
   /** Open space is the distance from the lane point to the nearest defender, at most this. */
   readonly openCapYards: number;
   /** An engaged defender counts this much farther from a lane. */
