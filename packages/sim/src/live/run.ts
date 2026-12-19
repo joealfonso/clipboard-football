@@ -56,7 +56,7 @@ function viewOf(w: World, i: number, players: readonly SeenPlayer[], ball: Playe
   return {
     tick: w.tick,
     tickMs: w.tickMs,
-    self: { ...me, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status, reactionMs: w.reactionMs[i] as number, cooldowns: cooldownsOf(w, i), engagedWith: holds >= 0 ? (w.ids[holds] as string) : null },
+    self: { id: me.id, side: me.side, position: me.position, x: me.x, y: me.y, vx: me.vx, vy: me.vy, hasBall: me.hasBall, engaged: me.engaged, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status, reactionMs: w.reactionMs[i] as number, cooldowns: cooldownsOf(w, i), engagedWith: holds >= 0 ? (w.ids[holds] as string) : null },
     players,
     ball,
     handoff: w.handoff,
