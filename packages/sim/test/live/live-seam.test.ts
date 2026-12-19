@@ -223,3 +223,45 @@ describe("the defense chases whoever carries the ball, handoff or not", () => {
     expect(sum / 200).toBeLessThan(10);
   }, 120000);
 });
+
+describe("a wrapped tackler who stops tackling lets go (code review 2026-12-18, flag 4)", () => {
+  it("a scripted linebacker wraps the back and then sends no action: he lets go and the back runs on, never held to the cap", () => {
+    // Every first contact wraps, a wrap alone never puts him down, no fumbles.
+    const d = structuredClone(data);
+    const tk = d.insideRun.tackle as unknown as { wrapByScore: [number, number][]; breakByScore: [number, number][]; holdBreakByScore: [number, number][]; wrapHit: number; wrapHold: number; radiusYards: number };
+    tk.wrapByScore = [[0, 1]];
+    tk.breakByScore = [[0, 0]];
+    tk.holdBreakByScore = [[0, 0]];
+    tk.wrapHit = 0.1;
+    tk.wrapHold = 0;
+    // A long reach, so a linebacker the back runs past still gets his hands on him.
+    tk.radiusYards = 2;
+    (d.insideRun.fumble as unknown as { perHit: number }).perHit = 0;
+    let checked = 0;
+    for (let k = 0; k < 80 && checked < 5; k++) {
+      const input: LiveInput = { ...fixedInput(k, 41000), yardLine100: 60 };
+      const ids = runLiveInsideRun(input, Rng.fromSeed(input.seed), d).players;
+      const lb = ids.find((p) => p.position === "LB")?.id as string;
+      // He asks to tackle for 3 ticks once the back is in reach (every contact wraps, and a held
+      // wrap adds nothing), then only follows him with no action.
+      let inReach = 0;
+      const once: Controller = {
+        decide: (v) => {
+          const c = v.players.find((p) => p.id === v.ball.carrierId);
+          if (v.ball.handoffTick === null || c === undefined) return { move: { x: 0, y: 0 }, action: null, target: null };
+          const toward = { x: c.x - v.self.x, y: c.y - v.self.y };
+          if (inReach > 0 || len2(toward.x, toward.y) <= d.insideRun.tackle.radiusYards) inReach++;
+          return { move: toward, action: inReach > 0 && inReach <= 3 ? "tackle" : null, target: inReach > 0 && inReach <= 3 ? c.id : null };
+        },
+      };
+      const still: Controller = { decide: () => ({ move: { x: 0, y: 0 }, action: null, target: null }) };
+      const controllers = new Map<string, Controller>(ids.filter((p) => p.side === "X").map((p) => [p.id, p.id === lb ? once : still]));
+      const r = runLiveInsideRun(input, Rng.fromSeed(input.seed), d, controllers);
+      if (inReach < 4) continue;
+      checked++;
+      expect(r.tickCapped, `play ${k}`).toBe(false);
+      expect(["touchdown", "outOfBounds"], `play ${k}`).toContain(r.endState);
+    }
+    expect(checked).toBe(5);
+  }, 60000);
+});

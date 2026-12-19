@@ -492,9 +492,14 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
   const khx = ksp > 0 ? (w.vx[k] as number) / ksp : (w.hx[k] as number);
   const khy = ksp > 0 ? (w.vy[k] as number) / ksp : (w.hy[k] as number);
   for (let i = 0; i < n; i++) {
-    if (w.side[i] !== "X" || w.tick < (w.stunUntil[i] as number)) continue;
+    if (w.side[i] !== "X") continue;
     const it = valid[i] as Intent;
-    if (it.action !== "tackle" || it.target !== carrierId) continue;
+    // A wrapped tackler who stops asking to tackle the carrier lets go (no event, no stun).
+    if (it.action !== "tackle" || it.target !== carrierId) {
+      if (w.attached[i] === 1) detach(w, i);
+      continue;
+    }
+    if (w.tick < (w.stunUntil[i] as number)) continue;
     const held = (w.blockA[i] as number) >= 0;
     // Driven back (leverage at driveAt or more), he is out of the play: no arm tackle.
     if (held && (w.lev[i] as number) >= ir.block.driveAt) continue;
