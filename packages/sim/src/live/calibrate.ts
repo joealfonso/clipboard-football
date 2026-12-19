@@ -4,8 +4,8 @@
 // from its situation's defense-caller shares (normalized) and generated league-average teams, from
 // one seed. The metrics compare the replay to data/live/targets.insample.json under the
 // pre-registered data/live/tolerances.json. Pure: no clock, no Math beyond the sim's own list, the
-// seed fixes everything. The files' shapes are restated here as plain interfaces (the sim may not
-// import the zod schemas); scripts/live/replay.ts parses them first.
+// seed fixes everything. The files' shapes are restated here as plain interfaces (the sim imports no
+// schema code); scripts/live/replay.ts parses the files first.
 
 import type { TeamPool } from "../../../shared/src/types";
 import { Rng } from "../rng";
