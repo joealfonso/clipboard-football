@@ -3,8 +3,9 @@
 
 export { createAiController } from "./ai";
 export { len2, noise, sqrtN, tableAt } from "./math";
+export { liveRunToPlayResult } from "./result";
 export { replayControllers, runLiveInsideRun } from "./run";
-export { step, validateIntent } from "./step";
+export { laneOf, step, validateIntent } from "./step";
 export { decisiveEvent, renderWhy, wholeYards } from "./why";
 export { createWorld, LiveError } from "./world";
 export type { World } from "./world";

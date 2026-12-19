@@ -5,7 +5,7 @@ import type { Player, Position, Slots, TeamPool } from "../../../shared/src/engi
 import { onField } from "../engine/players";
 import type { Rng } from "../rng";
 import { noise, tableAt } from "./math";
-import type { Assignment, Intent, LiveData, LiveEndState, LiveEvent, LiveFormation, LiveHandoffSpot, LiveInput, LivePoint, LiveSide, PlayerId } from "./types";
+import type { Assignment, Intent, LiveData, LiveEndState, LiveEvent, LiveFormation, LiveHandoffSpot, LiveInput, LiveMix, LivePoint, LiveSide, PlayerId } from "./types";
 
 /** Error for a play the data cannot set up (a missing front, alignment or slot). */
 export class LiveError extends Error {
@@ -45,8 +45,42 @@ export interface World {
   readonly decelStep: Float64Array;
   readonly startMs: Float64Array;
   readonly reactionMs: Float64Array;
-  /** 1 when a body, a sideline or a tackle changed his motion this tick. */
+  /** 1 when a body, a sideline, a block or a tackle changed his motion this tick. */
   readonly contact: Uint8Array;
+  // Contest powers from the rating mixes (inside-run.json mixes), fixed at the snap.
+  readonly blockPow: Float64Array;
+  readonly shedPow: Float64Array;
+  readonly tacklePow: Float64Array;
+  readonly breakPow: Float64Array;
+  readonly elusion: Float64Array;
+  readonly security: Float64Array;
+  // Contest state (milestone 3).
+  /** For a blocker, the index of the defender he is engaged with, else -1. */
+  readonly engagedTo: Int16Array;
+  /** For a defender, how many blockers are on him. */
+  readonly blockers: Uint8Array;
+  /** For a blocker, the engagement's leverage: positive drives the defender back, negative is the defender winning. */
+  readonly lever: Float64Array;
+  /** For a blocker, 1 once his engagement has emitted holeOpened. */
+  readonly drove: Uint8Array;
+  /** For a defender, 1 once he has shed a block this play. */
+  readonly shed: Uint8Array;
+  /** He cannot engage or tackle before this tick (a beaten blocker, a missed or broken tackle), and moves at stunSpeedShare. */
+  readonly busyUntil: Int32Array;
+  /** For a defender, 1 while he is wrapped on the carrier. */
+  readonly attached: Uint8Array;
+  /** The carrier's wrap total; he is down at tackle.wrapThreshold. */
+  wrap: number;
+  /** The first defender who wrapped the current carrier (the tackler), or -1. */
+  firstWrap: number;
+  /** The hardest closing speed of a wrap on the carrier (yd/s): the hit force for the fumble. */
+  hardestHit: number;
+  /** The carrier cannot cut before this tick. */
+  cutReadyAt: number;
+  /** The defender the carrier cut away from this tick, or -1 (the cut event is emitted with the contests). */
+  cutFrom: number;
+  /** 1 once the carrier has crossed the line of scrimmage. */
+  crossed: boolean;
   readonly dt: number;
   readonly tickMs: number;
   readonly handoff: LiveHandoffSpot;
@@ -79,6 +113,27 @@ const DEFENSE_ORDER: readonly Position[] = ["DL", "LB", "CB", "S"];
 
 function rating(p: Player, name: "speed" | "strength" | "agility" | "awareness"): number {
   return p.ratings[name];
+}
+
+/** A rating mix: `base` plus weight x (rating - center) / spread for each rating or skill it names. Throws when the position has no mix and needs one. */
+function mixOf(p: Player, mix: LiveMix, center: number, spread: number, required: boolean, what: string): number {
+  const m = mix[p.position];
+  if (m === undefined) {
+    if (required) throw new LiveError("badData", `inside-run.json mixes.${what} has no ${p.position}`);
+    return 0;
+  }
+  let v = 0;
+  for (const name of Object.keys(m)) {
+    const wgt = m[name] as number;
+    if (name === "base") {
+      v += wgt;
+      continue;
+    }
+    const r = name in p.ratings ? p.ratings[name as keyof Player["ratings"]] : p.skills[name];
+    if (r === undefined) throw new LiveError("badData", `inside-run.json mixes.${what}.${p.position} names ${name}, which a ${p.position} does not have`);
+    v += (wgt * (r - center)) / spread;
+  }
+  return v;
 }
 
 function need<T>(v: T | undefined, what: string): T {
@@ -173,6 +228,14 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const decelStep = f64();
   const startMs = f64();
   const reactionMs = f64();
+  const blockPow = f64();
+  const shedPow = f64();
+  const tacklePow = f64();
+  const breakPow = f64();
+  const elusion = f64();
+  const security = f64();
+  const { center, spread } = ir.ratingScale;
+  const mx = ir.mixes;
   const dt = ir.clock.tickMs / 1000;
   const r = ir.ratings;
   placed.forEach((p, i) => {
@@ -192,6 +255,15 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     const reactNoise = noise(rng, r.noiseDraws);
     startMs[i] = Math.max(0, need(r.start.msByPosition[pos], `inside-run.json has no start for ${pos}`) + startNoise * r.start.noiseMs);
     reactionMs[i] = Math.max(0, need(r.reaction.msByPosition[pos], `inside-run.json has no reaction for ${pos}`) + tableAt(r.reaction.byAwareness, rating(p.player, "awareness")) + reactNoise * r.reaction.noiseMs);
+    // Contest powers (no draws). Only the quarterback and the back can carry.
+    const o = p.side === "O";
+    const carries = pos === "QB" || pos === "RB";
+    blockPow[i] = o ? mixOf(p.player, mx.blockPower, center, spread, true, "blockPower") : 0;
+    shedPow[i] = o ? 0 : mixOf(p.player, mx.shedPower, center, spread, true, "shedPower");
+    tacklePow[i] = o ? 0 : mixOf(p.player, mx.tacklePower, center, spread, true, "tacklePower");
+    breakPow[i] = o ? mixOf(p.player, mx.breakPower, center, spread, carries, "breakPower") : 0;
+    elusion[i] = o ? mixOf(p.player, mx.elusion, center, spread, carries, "elusion") : 0;
+    security[i] = o ? mixOf(p.player, mx.ballSecurity, center, spread, carries, "ballSecurity") : 0;
   });
   const ids = placed.map((p) => p.player.id);
   const qb = placed.findIndex((p) => p.player.position === "QB");
@@ -225,6 +297,25 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     startMs,
     reactionMs,
     contact: new Uint8Array(n),
+    blockPow,
+    shedPow,
+    tacklePow,
+    breakPow,
+    elusion,
+    security,
+    engagedTo: new Int16Array(n).fill(-1),
+    blockers: new Uint8Array(n),
+    lever: f64(),
+    drove: new Uint8Array(n),
+    shed: new Uint8Array(n),
+    busyUntil: new Int32Array(n),
+    attached: new Uint8Array(n),
+    wrap: 0,
+    firstWrap: -1,
+    hardestHit: 0,
+    cutReadyAt: 0,
+    cutFrom: -1,
+    crossed: false,
     dt,
     tickMs: ir.clock.tickMs,
     handoff,
