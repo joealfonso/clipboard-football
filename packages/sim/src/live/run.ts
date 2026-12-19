@@ -7,7 +7,7 @@ import type { Rng } from "../rng";
 import { createAiController } from "./ai";
 import { step } from "./step";
 import { LIVE_RECORD_KIND, type Controller, type ControllerSource, type Intent, type LiveData, type LiveInput, type LiveOptions, type LiveRecord, type LiveRecordPlayer, type LiveRecordTick, type LiveRun, type PlayerView, type SeenPlayer } from "./types";
-import { renderWhy, wholeYards } from "./why";
+import { renderWhy, fieldYards } from "./why";
 import { createWorld, type World } from "./world";
 
 const NO_COOLDOWNS: Readonly<Record<string, number>> = Object.freeze({});
@@ -118,9 +118,8 @@ export function runLiveInsideRun(input: LiveInput, rng: Rng, data: LiveData, con
     e.swing = (next === undefined ? w.progress : next.progress) - e.progress;
   }
   const players: LiveRecordPlayer[] = w.players.map((p, i) => ({ id: p.id, side: w.side[i] as "O" | "X", position: p.position, slot: w.slot[i] as string, number: p.number, name: p.name }));
-  let yards = wholeYards(w.progress);
-  if (w.endState === "touchdown") yards = input.yardLine100;
-  if (w.endState === "safety") yards = Math.min(yards, w.ownGoalLineY - 1);
+  // Short of a goal line never rounds onto it (fieldYards); the why line counts the same way.
+  const yards = fieldYards(w.progress, input.yardLine100);
   const names = new Map(players.map((p) => [p.id, p.name]));
   const record: LiveRecord | null = keep
     ? { version: 0, kind: LIVE_RECORD_KIND, seed: input.seed, tickMs: w.tickMs, yardLine100: input.yardLine100, down: input.down, distance: input.distance, formation: input.formation, preset: input.preset, players, ticks }
@@ -133,7 +132,7 @@ export function runLiveInsideRun(input: LiveInput, rng: Rng, data: LiveData, con
     tickCapped: w.tickCapped,
     ticks: w.tick,
     events: evs,
-    why: renderWhy(data.why, evs, yards, names),
+    why: renderWhy(data.why, evs, yards, names, input.yardLine100),
     players,
     record,
   };

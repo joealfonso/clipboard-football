@@ -11,6 +11,19 @@ export function wholeYards(progress: number): number {
   return Math.floor(progress + 0.5);
 }
 
+/**
+ * Whole yards of forward progress on a play from `yardLine100`, as the play reports them: halves
+ * up, except that a ball short of a goal line never rounds onto it. At or past the goal line it is
+ * the touchdown's yardLine100; behind the own goal line, at least a yard into the end zone; any
+ * other ball stays in the field, from the own 1 (yardLine100 - 99) to the 1 (yardLine100 - 1).
+ */
+export function fieldYards(progress: number, yardLine100: number): number {
+  if (progress >= yardLine100) return yardLine100;
+  const whole = wholeYards(progress);
+  if (progress < yardLine100 - 100) return Math.min(whole, yardLine100 - 101);
+  return Math.max(yardLine100 - 99, Math.min(yardLine100 - 1, whole));
+}
+
 function yardsText(why: LiveWhy, yards: number): string {
   const a = Math.abs(yards);
   return `${a} ${a === 1 ? why.units.one : why.units.many}`;
@@ -44,8 +57,8 @@ export function decisiveEvent(why: LiveWhy, events: readonly LiveEvent[]): LiveE
 }
 
 /** The event's sentence: its template by the sign of its whole-yard progress, slots from its fields only. */
-function sentence(why: LiveWhy, e: LiveEvent, names: ReadonlyMap<PlayerId, string>): string {
-  const at = wholeYards(e.progress);
+function sentence(why: LiveWhy, e: LiveEvent, names: ReadonlyMap<PlayerId, string>, yardLine100: number | undefined): string {
+  const at = yardLine100 === undefined ? wholeYards(e.progress) : fieldYards(e.progress, yardLine100);
   const t = why.templates[e.type] as { readonly gain: string; readonly none: string; readonly loss: string };
   return fill(bucket(t, at), {
     carrier: names.get(e.carrier),
@@ -69,10 +82,12 @@ export function toldEnding(why: LiveWhy, events: readonly LiveEvent[], decisive:
  * The why line for a play: `yards` is the play's whole-yard gain, `names` id to display name. The
  * decisive event's sentence, then the play's ending (a touchdown, safety, fumble or out of bounds)
  * when that is not the decisive event, so a score is always told. No decisive event: the plain gain.
+ * With `yardLine100`, an event's yards are counted as the play counts its own (fieldYards), so the
+ * line never says a gain the result does not have.
  */
-export function renderWhy(why: LiveWhy, events: readonly LiveEvent[], yards: number, names: ReadonlyMap<PlayerId, string>): string {
+export function renderWhy(why: LiveWhy, events: readonly LiveEvent[], yards: number, names: ReadonlyMap<PlayerId, string>, yardLine100?: number): string {
   const e = decisiveEvent(why, events);
   if (e === null) return fill(bucket(why.plain, yards), { gain: yardsText(why, yards) });
   const end = toldEnding(why, events, e);
-  return end === null ? sentence(why, e, names) : `${sentence(why, e, names)} ${sentence(why, end, names)}`;
+  return end === null ? sentence(why, e, names, yardLine100) : `${sentence(why, e, names, yardLine100)} ${sentence(why, end, names, yardLine100)}`;
 }

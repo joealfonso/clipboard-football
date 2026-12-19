@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPlay } from "../../src/game/machine";
 import type { GameState } from "../../src/game/types";
-import { liveRunToPlayResult, runLiveInsideRun, type Controller, type LiveData, type LiveEventType, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
+import { decisiveEvent, liveRunToPlayResult, runLiveInsideRun, type Controller, type LiveData, type LiveEventType, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { scrimmage } from "../game/helpers";
 import { randomGame } from "../support/random-game";
@@ -92,6 +92,30 @@ describe("3.1 the event set over 20,000 plays", () => {
       expect(d).toBeLessThanOrEqual(data.insideRun.tackle.radiusYards + 1e-9);
     }
     expect(fumbles).toBeGreaterThan(0);
+  }, 120000);
+});
+
+describe("a ball short of a goal line never rounds onto it (code review 2026-12-18, flag 1)", () => {
+  it("from the 1, 2 and 3 and the own 1: a non-scoring play's yards stay in the field, and the PlayResult and the why line read the same yards", () => {
+    let near = 0;
+    for (const yl of [1, 2, 3, 99]) {
+      for (let k = 0; k < 1500; k++) {
+        const input: LiveInput = { ...fixedInput(k, 65000 + yl * 10000), yardLine100: yl };
+        const r = run(input);
+        if (r.endState === "touchdown" || r.endState === "safety") continue;
+        if (r.endState === "fumbleLost" && r.progress < yl - 100) continue;
+        const where = `yard line ${yl} play ${k} ${r.endState} progress ${r.progress.toFixed(2)}`;
+        expect(r.yards, where).toBeLessThanOrEqual(yl - 1);
+        expect(r.yards, where).toBeGreaterThanOrEqual(yl - 99);
+        if (r.progress > yl - 0.5 || r.progress < yl - 99.5) near++;
+        const play = liveRunToPlayResult(r, input, data);
+        expect(play.end.spot, where).toBe(100 - yl + r.yards);
+        const e = decisiveEvent(data.why, r.events);
+        if (e?.type === "tackle") expect(r.why, where).toContain(r.yards === 0 ? "no gain" : `${Math.abs(r.yards)} yard`);
+      }
+    }
+    // The case the flag found is exercised: some balls stopped within half a yard of a goal line.
+    expect(near).toBeGreaterThan(0);
   }, 120000);
 });
 

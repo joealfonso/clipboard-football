@@ -12,7 +12,7 @@
 
 import { clampUnit, len2, noise, sqrtN, tableAt } from "./math";
 import { INTENT_ACTIONS, type Intent, type IntentAction, type LiveEvent, type LiveEventType, type LiveLane } from "./types";
-import { wholeYards } from "./why";
+import { fieldYards } from "./why";
 import type { World } from "./world";
 
 const NO_INTENT: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
@@ -559,7 +559,7 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
       whistle(w, "safety");
       return;
     }
-    if (wholeYards(w.progress) <= 0) emit(w, "stuffed", k, t, w.progress);
+    if (fieldYards(w.progress, w.input.yardLine100) <= 0) emit(w, "stuffed", k, t, w.progress);
     whistle(w, "tackled");
   }
 }
