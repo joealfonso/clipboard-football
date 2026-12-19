@@ -12,7 +12,8 @@
 // the seeds the whole set gives them, so the result does not depend on the worker count.
 // Tuning aids (never with --report): --k <n> replays n times per real play instead; --set
 // <path>=<json> overrides one inside-run.json value for this run (repeatable); --log <file>
-// appends one line per run (the knob overrides and the gate summary).
+// appends one line per run (the knob overrides and the gate summary); --json <file> writes the
+// rows and bins as JSON.
 
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -159,6 +160,8 @@ async function main(): Promise<void> {
     const brief = rows.filter((r) => r.status !== "report").map((r) => `${r.id}=${fmt(r.predicted, r.unit)}${r.status === "miss" ? "!" : ""}`).join(" ");
     appendFileSync(log, `${new Date().toISOString()} k=${k} ${sets.length === 0 ? "(committed)" : sets.join(" ")} | misses ${misses.length} | ${brief}\n`);
   }
+  const json = opt("json");
+  if (json !== undefined) writeFileSync(json, JSON.stringify({ k, sets, rows, bins }));
   if (report) writeFileSync(join(REPO, REPORT), reportText(rows, bins, { total, sims: plays.length, seed: set.seed, k, tolHash: sha(TOLERANCES), irHash: sha(INSIDE_RUN), targetsHash: sha(TARGETS), situationsHash: sha(SITUATIONS) }));
   process.exit(misses.length === 0 ? 0 : 1);
 }
