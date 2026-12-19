@@ -2539,6 +2539,14 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
   - A lost fumble counts at its real yards (the engine's pool keeps 0 yards and the yards in `ty`).
   - Formations other than shotgun, underCenter, pistol and heavy are dropped, with Empty and unknown counted separately.
 
+### Milestone 3: in-sample targets and situation set (2026-12-18)
+
+- Built after the tolerances commit: `python -m pipeline.live` writes data/live/targets.insample.json and data/live/situations.insample.json from 2016-2023 only. Its seasons come from tolerances.json; it takes no arguments, and it refuses any other season before loading anything (tests in pipeline/tests/test_live.py). Nothing for 2024 or 2025 was loaded or computed.
+- Selection is the engine's (pipeline.engine's loader and `training_scrimmage`, leaf insideRun): 50,832 plays, the same count as the engine's insideRun pool in docs/ENGINE_REPORT.md. Dropped from the replay: 139 Empty and 211 with no mapped formation, leaving 50,482.
+- Finding for the lead: the 211 unknown-formation plays hold 130 of the 387 fumbles (participation has no `offense_formation` on most fumbled plays in 2016-2018, 2020 and 2021). So the fumble rate is 0.51% over the replayed plays against 0.76% over all inside runs. targets.insample.json keeps both (`targets.fumbleRate`, `allInsideRuns.fumbleRate`); which one the fumble gate compares against is open.
+- Situation set format: one row per distinct (yardLine100, down, distance, formation), then a (shares index, count) pair for each distinct defense-caller share vector its plays have. That is 6,697 rows and 675 share vectors, 325 KB. The flat `[yardLine100, down, distance, formation, shareIndex, count]` form was 581 KB, over the 400 KB line. Shares are rounded to 6 decimals; normalize before drawing.
+- defendersInBox (for K7) uses the step 2 caller's own bins, down x dist3 x zone3, and pools the within-bin 8-against-6 difference, weighting each bin by its smaller arm.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
