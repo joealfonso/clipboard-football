@@ -248,3 +248,51 @@ def test_committed_files_agree_and_hold_no_holdout_season() -> None:
     assert all(len(v) == len(s["presets"]) for v in s["shares"])
     assert all(0 <= r[3] < len(s["formations"]) and all(0 <= i < len(s["shares"]) for i in r[4::2]) for r in s["rows"])
     assert (REPO / build.SITUATIONS_PATH).stat().st_size <= build.SIZE_BUDGET_BYTES
+
+
+# ---------------------------------------------------------------- spec gaps (test-writer, milestone 3)
+
+
+def test_selection_drops_both_holdout_seasons_and_keeps_the_boundary_seasons() -> None:
+    f = mapped(*({"yards_gained": float(i), "season": s} for i, s in enumerate([2015, 2016, 2023, 2024, 2025, 2026])))
+    out = build.select_inside_runs(f, engine_cfg())
+    assert sorted(set(out["season"].to_list())) == [2016, 2023]
+    assert out["yards"].to_list() == [1, 2]
+
+
+def test_empty_and_unknown_formations_are_dropped_from_the_replay_and_counted_apart() -> None:
+    f = mapped(
+        {"formation": "shotgun"},
+        {"formation": "empty"},
+        {"formation": "empty"},
+        {"formation": None},
+        {"formation": "pistol", "season": 2024},  # holdout: never selected, so never counted
+    )
+    runs = build.select_inside_runs(f, engine_cfg())
+    counts = build.formation_counts(runs)
+    assert (counts["empty"], counts["unknown"], counts["shotgun"], counts["pistol"]) == (2, 1, 1, 0)
+    s = build.situation_set(runs, StubCaller(), ["baseCover3", "runStuff"], counts, {}, [2016, 2023])  # type: ignore[arg-type]
+    assert s["plays"] == 1 and s["dropped"] == {"empty": 2, "unknown": 1}
+    assert s["plays"] + sum(s["dropped"].values()) == runs.height
+
+
+def test_a_frame_of_only_empty_plays_gives_an_empty_situation_set() -> None:
+    runs = build.select_inside_runs(mapped({"formation": "empty"}, {"formation": "empty"}), engine_cfg())
+    s = build.situation_set(runs, StubCaller(), ["baseCover3", "runStuff"], build.formation_counts(runs), {}, [2016, 2023])  # type: ignore[arg-type]
+    assert s["plays"] == 0 and s["rows"] == [] and s["dropped"] == {"empty": 2, "unknown": 0}
+
+
+def test_the_committed_drop_counts_match_the_decisions_log() -> None:
+    t = json.loads((REPO / build.TARGETS_PATH).read_text())
+    decisions = (REPO / "docs/DECISIONS.md").read_text()
+    f = t["formations"]
+    assert f"{f['empty']} Empty and {f['unknown']} with no mapped formation" in decisions
+    assert t["allInsideRuns"]["n"] == t["targets"]["n"] + f["empty"] + f["unknown"]
+
+
+def test_build_reads_no_holdout_season_even_when_asked_through_the_load_helper() -> None:
+    src = ExplodingSource()
+    for seasons in ([2024], [2025], [2016, 2025]):
+        with pytest.raises(HoldoutRefused):
+            build.load(src, seasons, tol(), log=lambda m: None)  # type: ignore[arg-type]
+    assert src.calls == []
