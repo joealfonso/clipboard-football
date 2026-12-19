@@ -2,8 +2,8 @@
 // it: nothing in the game imports this folder, and packages/sim/src/index.ts does not export it.
 
 export { createAiController } from "./ai";
-export { replayBins, replayInsideRuns, replayMetrics } from "./calibrate";
-export type { ReplayMetricOptions, ReplayOptions, ReplayPlay, ReplayRow, ReplaySituation, ReplayTargets, ReplayTolerances } from "./calibrate";
+export { replayBins, replayHarnessPlay, replayInsideRuns, replayMetrics } from "./calibrate";
+export type { ReplayedPlay, ReplayMetricOptions, ReplayOptions, ReplayPlay, ReplayRow, ReplaySituation, ReplayTargets, ReplayTolerances } from "./calibrate";
 export { len2, noise, sqrtN, tableAt } from "./math";
 export { liveRunToPlayResult } from "./result";
 export { replayControllers, runLiveInsideRun } from "./run";

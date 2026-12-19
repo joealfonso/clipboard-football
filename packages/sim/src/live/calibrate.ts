@@ -11,7 +11,7 @@ import type { TeamPool } from "../../../shared/src/types";
 import { Rng } from "../rng";
 import { sqrtN } from "./math";
 import { runLiveInsideRun } from "./run";
-import type { LiveData, LiveFormation } from "./types";
+import type { LiveData, LiveFormation, LiveInput, LiveOptions, LiveRun } from "./types";
 
 /** One real situation and how many real plays it holds (packages/shared live-schema, LiveReplaySituation). */
 export interface ReplaySituation {
@@ -30,6 +30,16 @@ export interface ReplayPlay {
   readonly yardLine100: number;
   readonly down: number;
   readonly distance: number;
+}
+
+/** A replayed play as the harness returns it: the metrics' fields, and what replays it (replayHarnessPlay). */
+export interface ReplayedPlay extends ReplayPlay {
+  /** The real play's index in the whole set and the simulation's index, 0 to K - 1. */
+  readonly realPlay: number;
+  readonly sim: number;
+  readonly seed: number;
+  /** The preset drawn for it. */
+  readonly preset: string;
 }
 
 export interface ReplayOptions {
@@ -61,26 +71,45 @@ function drawPreset(shares: readonly number[], rng: Rng): number {
 }
 
 /**
- * Replays the situations K times each. Real play i (counted across the whole set, from firstPlay),
- * simulation j: seed `seed + i * k + j`, one draw from that seed's Rng for the preset, then the play on
- * the same Rng; offense teams[(i * 7 + j) % T], defense teams[(i * 13 + j * 5 + 1) % T] (another
- * team when they meet), as scripts/engine/validate.ts pairs them. Headless.
+ * The input and Rng of one harness play: real play i (counted across the whole set) of situation s,
+ * simulation j. Seed `o.seed + i * o.k + j`; that seed's Rng makes one draw for the preset (from the
+ * situation's shares), and the play runs on the same Rng after it, so the Rng handed to
+ * runLiveInsideRun has made that one draw (LiveInput.seed). Offense teams[(i * 7 + j) % T], defense
+ * teams[(i * 13 + j * 5 + 1) % T] (another team when they meet), as scripts/engine/validate.ts pairs
+ * them.
  */
-export function replayInsideRuns(situations: readonly ReplaySituation[], data: LiveData, o: ReplayOptions): ReplayPlay[] {
-  const out: ReplayPlay[] = [];
+function harnessInput(s: ReplaySituation, i: number, j: number, o: ReplayOptions): { readonly input: LiveInput; readonly rng: Rng } {
   const t = o.teams.length;
+  const seed = o.seed + i * o.k + j;
+  const rng = Rng.fromSeed(seed);
+  const preset = o.presets[drawPreset(s.shares, rng)] as string;
+  const offense = o.teams[(i * 7 + j) % t] as TeamPool;
+  let defense = o.teams[(i * 13 + j * 5 + 1) % t] as TeamPool;
+  if (defense === offense) defense = o.teams[(i + 1) % t] as TeamPool;
+  return { input: { seed, yardLine100: s.yardLine100, down: s.down, distance: s.distance, formation: s.formation, preset, offense, defense }, rng };
+}
+
+/**
+ * Replays one harness play exactly: the play replayInsideRuns ran for real play `realPlay` (its index
+ * in the whole set, ReplayedPlay.realPlay) of situation s, simulation `sim`, with the same options
+ * (presets, k, seed, teams). Pass `{ record: true }` to watch it. The seed alone is not enough: the
+ * harness's Rng draws the preset before the play.
+ */
+export function replayHarnessPlay(s: ReplaySituation, realPlay: number, sim: number, data: LiveData, o: ReplayOptions, options: LiveOptions = { record: false }): LiveRun {
+  const { input, rng } = harnessInput(s, realPlay, sim, o);
+  return runLiveInsideRun(input, rng, data, undefined, options);
+}
+
+/** Replays the situations K times each (harnessInput), headless; each play carries what replays it. */
+export function replayInsideRuns(situations: readonly ReplaySituation[], data: LiveData, o: ReplayOptions): ReplayedPlay[] {
+  const out: ReplayedPlay[] = [];
   let i = o.firstPlay ?? 0;
   for (const s of situations) {
     for (let c = 0; c < s.count; c++, i++) {
       for (let j = 0; j < o.k; j++) {
-        const seed = o.seed + i * o.k + j;
-        const rng = Rng.fromSeed(seed);
-        const preset = o.presets[drawPreset(s.shares, rng)] as string;
-        const offense = o.teams[(i * 7 + j) % t] as TeamPool;
-        let defense = o.teams[(i * 13 + j * 5 + 1) % t] as TeamPool;
-        if (defense === offense) defense = o.teams[(i + 1) % t] as TeamPool;
-        const r = runLiveInsideRun({ seed, yardLine100: s.yardLine100, down: s.down, distance: s.distance, formation: s.formation, preset, offense, defense }, rng, data, undefined, { record: false });
-        out.push({ yards: r.yards, fumble: r.events.some((e) => e.type === "fumble"), yardLine100: s.yardLine100, down: s.down, distance: s.distance });
+        const { input, rng } = harnessInput(s, i, j, o);
+        const r = runLiveInsideRun(input, rng, data, undefined, { record: false });
+        out.push({ yards: r.yards, fumble: r.events.some((e) => e.type === "fumble"), yardLine100: s.yardLine100, down: s.down, distance: s.distance, realPlay: i, sim: j, seed: input.seed, preset: input.preset });
       }
     }
   }

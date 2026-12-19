@@ -535,7 +535,11 @@ export interface LiveRecord {
 }
 
 export interface LiveInput {
-  /** Logged with the play. The Rng passed in must come from it (Rng.fromSeed(seed)). */
+  /**
+   * Logged with the play. The Rng passed in must come from it (Rng.fromSeed(seed)), either fresh or
+   * after draws made the same way every time before the play: the replay harness draws the defense
+   * preset first, so its plays replay through replayHarnessPlay, not from the seed alone.
+   */
   readonly seed: number;
   /** Yards to the opponent's goal line, 1 to 99. */
   readonly yardLine100: number;

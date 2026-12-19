@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { liveReplaySituations, liveSituationsSchema, liveTargetsSchema, liveTolerancesSchema } from "../../../shared/src/live-schema";
 import { generateTeam } from "../../src/engine/players";
-import { replayInsideRuns, replayMetrics, type ReplayPlay } from "../../src/live/index";
+import { replayHarnessPlay, replayInsideRuns, replayMetrics, runLiveInsideRun, type ReplayPlay } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { repoRoot } from "../caller/load-data";
 import { loadEngineData } from "../support/engine-data";
@@ -45,6 +45,31 @@ describe("the replay of real inside runs", () => {
     expect(replayInsideRuns(slice, data, opts)).toEqual(a);
     expect(replayInsideRuns(slice, data, { ...opts, seed: tol.seed + 1 })).not.toEqual(a);
   }, 60000);
+
+  it("every harness play replays exactly through replayHarnessPlay, from its real play, simulation, seed and preset (code review 2026-12-19)", () => {
+    const slice = all.slice(200, 230);
+    const first = all.slice(0, 200).reduce((s, x) => s + x.count, 0);
+    const plays = replayInsideRuns(slice, data, { ...opts, firstPlay: first });
+    let fromSeedDiffers = 0;
+    let p = 0;
+    let real = first;
+    for (const s of slice) {
+      for (let c = 0; c < s.count; c++, real++) {
+        for (let j = 0; j < opts.k; j++, p++) {
+          const got = plays[p] as (typeof plays)[number];
+          expect([got.realPlay, got.sim, got.seed]).toEqual([real, j, opts.seed + real * opts.k + j]);
+          const again = replayHarnessPlay(s, got.realPlay, got.sim, data, opts, { record: true });
+          expect([again.yards, again.events.some((e) => e.type === "fumble")]).toEqual([got.yards, got.fumble]);
+          expect([again.record?.seed, again.record?.preset]).toEqual([got.seed, got.preset]);
+          // The seed alone (a fresh Rng) is not the harness play: the preset draw comes first.
+          const fresh = runLiveInsideRun({ seed: got.seed, yardLine100: s.yardLine100, down: s.down, distance: s.distance, formation: s.formation, preset: got.preset, offense: opts.teams[(real * 7 + j) % 32] as (typeof opts.teams)[number], defense: opts.teams[(real * 13 + j * 5 + 1) % 32] as (typeof opts.teams)[number] }, Rng.fromSeed(got.seed), data, undefined, { record: true });
+          if (JSON.stringify(fresh.record?.ticks) !== JSON.stringify(again.record?.ticks)) fromSeedDiffers++;
+        }
+      }
+    }
+    expect(p).toBe(plays.length);
+    expect(fromSeedDiffers).toBeGreaterThan(0);
+  }, 120000);
 
 });
 
