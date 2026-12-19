@@ -61,6 +61,7 @@ export const liveInsideRunSchema = z.strictObject({
     reachYards: pos,
     keepAfterTicks: z.number().int().nonnegative(),
     arriveYards: pos,
+    mirrorShare: share,
     meshSpeed: pos,
     meshStartShare: share,
     meshMinEffort: share,

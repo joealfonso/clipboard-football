@@ -193,22 +193,21 @@ describe("3.6 a LiveRun is a PlayResult step 3 accepts", () => {
     expect(checked).toBe(10);
   });
 
-  it("a fumble lost in the offense's own end zone is a defensive touchdown", () => {
+  it("a fumble lost in the offense's own end zone is a defensive touchdown (every hit fumbles and is lost; the back stands in his end zone after the handoff)", () => {
     const d = structuredClone(data);
     (d.insideRun.fumble as { perHit: number; lostShare: number }).perHit = 1;
     (d.insideRun.fumble as { perHit: number; lostShare: number }).lostShare = 1;
-    let found = 0;
-    for (let k = 0; k < 400 && found === 0; k++) {
-      const s = scrimmage({ spot: 1 });
-      const input: LiveInput = { ...inputFor(s, k), formation: (["underCenter", "pistol", "heavy"] as const)[k % 3] as LiveInput["formation"] };
-      const r = run(input, undefined, d);
-      if (r.endState !== "fumbleLost" || r.progress >= -1) continue;
-      found++;
-      const play = liveRunToPlayResult(r, input, d);
-      expect(play).toMatchObject({ turnover: "fumble", touchdown: true, end: { possession: "defense" } });
-      expect(applyPlay(s, rules, play).score.away - s.score.away).toBe(6);
-    }
-    expect(found).toBe(1);
+    const s = scrimmage({ spot: 1 });
+    const input: LiveInput = { ...inputFor(s, 3), seed: 8, formation: "underCenter" };
+    const rb = run(input, undefined, d).players.find((p) => p.position === "RB")?.id as string;
+    let had = false;
+    const stand: Controller = { decide: (v) => ((had = had || v.self.hasBall), had ? { move: { x: 0, y: 0 }, action: null, target: null } : { move: { x: v.handoff.rb.x - v.self.x, y: v.handoff.rb.y - v.self.y }, action: null, target: null }) };
+    const r = run(input, new Map([[rb, stand]]), d);
+    expect(r.endState).toBe("fumbleLost");
+    expect(r.progress).toBeLessThan(-1);
+    const play = liveRunToPlayResult(r, input, d);
+    expect(play).toMatchObject({ turnover: "fumble", touchdown: true, end: { possession: "defense" } });
+    expect(applyPlay(s, rules, play).score.away - s.score.away).toBe(6);
   });
 
   it("seconds are the play's ticks in whole seconds; out of bounds is flagged; the why rides in detail", () => {

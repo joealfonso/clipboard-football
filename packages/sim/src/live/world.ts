@@ -263,7 +263,11 @@ function power(p: Player, w: LiveWeights, skills: Readonly<Record<string, string
   return s;
 }
 
-/** Builds the world at the snap (tick 0) and makes the snap-time draws, 2 noise terms per player in index order. */
+/**
+ * Builds the world at the snap (tick 0) and makes the snap-time draws: first the run's direction
+ * (one draw: half the plays are the formation, front and handoff mirrored left for right), then 2
+ * noise terms per player in index order.
+ */
 export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const ir = data.insideRun;
   if (!ir.formations.includes(input.formation)) throw new LiveError("badInput", `the inside run is not built for formation ${input.formation}`);
@@ -272,7 +276,11 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const ownGoalLineY = input.yardLine100 - 100;
   const endLineY = goalLineY + ir.field.endZoneYards;
   const ownEndLineY = ownGoalLineY - ir.field.endZoneYards;
-  const placed = place(input, data, endLineY);
+  // The run's direction (lead 2026-12-18): one draw, then the whole play is mirrored across the
+  // middle of the field (offense, front and handoff), so every formation runs both ways.
+  const mirror = rng.nextFloat() < ir.handoff.mirrorShare;
+  const placed = mirror ? place(input, data, endLineY).map((p) => ({ ...p, at: { x: -p.at.x, y: p.at.y } })) : place(input, data, endLineY);
+  const m = mirror ? -1 : 1;
   const n = placed.length;
   const f64 = (): Float64Array => new Float64Array(n);
   const x = f64();
@@ -334,7 +342,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   if (qb < 0 || rb < 0) throw new LiveError("badData", `${input.formation} needs a quarterback and a running back for the inside run`);
   const spot = need(ir.handoff.byFormation[input.formation as LiveFormation], `inside-run.json has no handoff for ${input.formation}`);
   // The world's own frozen copies: controllers see these, so nothing they do reaches the data.
-  const handoff: LiveHandoffSpot = Object.freeze({ tick: spot.tick, qb: Object.freeze({ x: spot.qb.x, y: spot.qb.y }), rb: Object.freeze({ x: spot.rb.x, y: spot.rb.y }), laneX: spot.laneX });
+  const handoff: LiveHandoffSpot = Object.freeze({ tick: spot.tick, qb: Object.freeze({ x: m * spot.qb.x, y: spot.qb.y }), rb: Object.freeze({ x: m * spot.rb.x, y: spot.rb.y }), laneX: m * spot.laneX });
   return {
     data,
     rng,
@@ -383,7 +391,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     wrapTotal: 0,
     firstTackler: -1,
     crossed: false,
-    holeX: ir.lanes.inside.reduce((best, l) => (Math.abs(l.x - spot.laneX) < Math.abs(best - spot.laneX) ? l.x : best), Infinity),
+    holeX: ir.lanes.inside.reduce((best, l) => (Math.abs(l.x - handoff.laneX) < Math.abs(best - handoff.laneX) ? l.x : best), Infinity),
     dt,
     tickMs: ir.clock.tickMs,
     handoff,

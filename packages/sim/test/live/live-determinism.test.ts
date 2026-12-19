@@ -41,10 +41,12 @@ describe("1.2 same seed and input, same bits", () => {
 
   // Milestone 3 (spec, Tick loop: "after the snap the only randomness is contest draws"): the
   // milestone 1 form of this test (the snap draws are all the draws) no longer holds, since the
-  // contests draw. What stays: the snap draws are exactly 2 noise terms per player; controllers
+  // contests draw. What stays: the snap draws are exactly the run's direction (one draw, added by
+  // the lead's 2026-12-18 ruling) and 2 noise terms per player; controllers
   // draw nothing; with no contest possible, no draw after the snap however long the play runs.
-  it("the snap-time draws are 2 noise terms per player; controllers never draw; with no contest, nothing is drawn after the snap", () => {
-    const snap = 22 * 2 * data.insideRun.ratings.noiseDraws;
+  it("the snap-time draws are the run's direction and 2 noise terms per player; controllers never draw; with no contest, nothing is drawn after the snap", () => {
+    // The run's direction (one draw, lead 2026-12-18), then 2 noise terms per player.
+    const snap = 1 + 22 * 2 * data.insideRun.ratings.noiseDraws;
     const counting = (seed: number): { rng: Rng; draws: () => number } => {
       const real = Rng.fromSeed(seed);
       let draws = 0;

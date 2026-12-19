@@ -79,6 +79,8 @@ export interface LiveInsideRun {
     readonly keepAfterTicks: number;
     /** A player heading to a spot slows inside this distance. */
     readonly arriveYards: number;
+    /** Share of plays run mirrored (left for right), drawn once at the snap. */
+    readonly mirrorShare: number;
     /** The back holds at meshMinEffort until a full-effort start meets the mesh on time, taking his average speed as meshStartShare of meshSpeed (yd/s). */
     readonly meshSpeed: number;
     readonly meshStartShare: number;
