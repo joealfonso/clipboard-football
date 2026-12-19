@@ -194,3 +194,74 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
 }
 
 export type ParsedLiveData = ReturnType<typeof parseLiveData>;
+
+// ---------------------------------------------------------------- Milestone 3: pre-registered tolerances
+// data/live/tolerances.json (designed, pre-registered before the first calibration and holdout run;
+// its sha256 is in docs/DECISIONS.md, "Live play sim spike"). Kept in this file so simCodeHash, which
+// skips live-schema.ts, does not move.
+
+const liveBinSchema = z
+  .strictObject({ id: z.string().min(1), min: z.number().int().nullable(), max: z.number().int().nullable() })
+  .refine((b) => b.min === null || b.max === null || b.min <= b.max, "bin min must not exceed max");
+
+const liveSliceSchema = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  field: z.enum(["distance", "yardLine100", "down"]),
+  op: z.enum(["le", "ge", "eq"]),
+  value: z.number().int(),
+});
+
+const liveToleranceMetricSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    label: z.string().min(1),
+    scope: z.string().min(1),
+    tolerance: z.strictObject({ insample: pos, holdout: pos }).nullable(),
+    unit: z.enum(["yd", "pp", "relative", "tv", "interval"]),
+    minN: z.number().int().nonnegative(),
+    kind: z.enum(["prediction", "report"]),
+  })
+  .refine((m) => (m.kind === "report") === (m.tolerance === null), "a gated metric needs a tolerance; a report metric has none");
+
+export const liveTolerancesSchema = z
+  .strictObject({
+    version: z.literal(0),
+    spikeOnly: z.literal(true),
+    designed: z.literal(true),
+    preRegistered: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    spec: z.string().min(1),
+    note: z.string(),
+    validationSeasons: z.array(z.number().int()).min(1),
+    inSampleSeasons: z.tuple([z.number().int(), z.number().int()]),
+    simulationsPerPlay: z.number().int().positive(),
+    seed: z.number().int().nonnegative(),
+    stuffedAtMost: z.number().int(),
+    bins: z.array(liveBinSchema).min(2),
+    tail: z.strictObject({ atLeast: z.number().int().positive(), simPlays: z.number().int().positive(), interval: z.literal("wilson95"), widen: pos }),
+    slices: z.array(liveSliceSchema).min(1),
+    metrics: z.array(liveToleranceMetricSchema).min(1),
+    known_deviations: z.array(z.strictObject({ metric: z.string().min(1), scope: z.enum(["insample", "holdout"]), approved_by: z.literal("Joseph"), date: z.string().min(1), reason: z.string().min(1) })),
+  })
+  .superRefine((t, ctx) => {
+    const [lo, hi] = t.inSampleSeasons;
+    if (!(lo <= hi)) ctx.addIssue({ code: "custom", message: "inSampleSeasons must be [from, to]" });
+    for (const s of t.validationSeasons) if (s >= lo && s <= hi) ctx.addIssue({ code: "custom", message: `holdout season ${s} is inside the in-sample range` });
+    const b = t.bins;
+    if ((b[0] as { min: number | null }).min !== null) ctx.addIssue({ code: "custom", message: "the first bin must be open below (min null)" });
+    if ((b[b.length - 1] as { max: number | null }).max !== null) ctx.addIssue({ code: "custom", message: "the last bin must be open above (max null)" });
+    for (let i = 1; i < b.length; i++) {
+      const prev = (b[i - 1] as { max: number | null }).max;
+      const min = (b[i] as { min: number | null }).min;
+      if (prev === null || min === null || min !== prev + 1) ctx.addIssue({ code: "custom", message: `bins must be contiguous integers at bin ${i}` });
+    }
+    const ids = t.metrics.map((m) => m.id);
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "a metric id is listed twice" });
+    const sliceIds = new Set(t.slices.map((s) => s.id));
+    for (const id of ids) {
+      const m = /^slice\.([^.]+)\./.exec(id);
+      if (m !== null && !sliceIds.has(m[1] as string)) ctx.addIssue({ code: "custom", message: `metric ${id} names unknown slice ${m[1]}` });
+    }
+  });
+
+export type LiveTolerances = z.infer<typeof liveTolerancesSchema>;

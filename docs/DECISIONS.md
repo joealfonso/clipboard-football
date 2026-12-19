@@ -2526,6 +2526,19 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Joseph accepted every recommended answer in the spec ("Accept all"): new data/live schemas for the spike only; 20 Hz ticks; the pipeline's existing insideRun mapping (`run_location` middle or `run_gap` guard) is close enough to "between the guards" for the spike, revisit at go; no tracking data for now; the spike's line is 300 microseconds per play, and the 25 ms per game gate is decided only after the spike; Empty excluded, its share reported; fumbles as a rate only; Joseph watches 20 spike plays before the fun thresholds are fixed; the dev page is a separate Vite entry outside the production build; the tolerances are committed as written before the first calibration run; fun dials inside the realism tolerances need no approval, any outside them do; a hybrid (live when watched or steered, the current engine for headless games) is acceptable if speed lands at 300 to 600 microseconds and the other go criteria hold.
 - Designed, not fitted: every mechanic in the spike. Fitted: only its targets. The model as a whole is mixed.
 
+### Milestone 3: tolerances pre-registered (2026-12-18)
+
+- Decision: data/live/tolerances.json is frozen (spec criterion 3.2). It was committed alone, in the commit "Live sim M3: tolerances pre-registered", before any milestone 3 calibration run, before the in-sample targets were computed and before any holdout run, with sha256 `6329e02ed5b967a472ba601a2ead7482d1303be60d51facca602c2aeed93ffa5`. Any later change is a post-registration revision and is logged here. Only Joseph adds known_deviations.
+- Content: the spec's "Realism targets and tolerances" table as Joseph confirmed it (resolved question 10), in-sample (2016-2023) and holdout (2024-2025) tolerances per metric, K = 4, the bins of the binned distance, the 40+ tail check and the four situation slices. Schema `liveTolerancesSchema`, appended to packages/shared/src/live-schema.ts so simCodeHash is unchanged.
+- Readings of the table the spec left open (lead 2026-12-18, for Joseph to see):
+  - The blank Min n cells read as the 1,000 above them.
+  - The tail interval is a Wilson 95% interval on the real 40+ share, each side's distance from the share doubled; its Min n (50) counts real 40+ plays.
+  - The longest play is reported, not gated: the table gives it no rule.
+  - One row per metric, `tolerance: {insample, holdout}`; seed 20261218.
+  - Targets are unweighted, one count per real play. The engine's step 4 in-sample numbers are season-weighted (weighted n 20,475 of 50,832 plays); a report that puts them side by side says so.
+  - A lost fumble counts at its real yards (the engine's pool keeps 0 yards and the yards in `ty`).
+  - Formations other than shotgun, underCenter, pistol and heavy are dropped, with Empty and unknown counted separately.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
