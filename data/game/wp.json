@@ -1,0 +1,321 @@
+{
+  "generated": true,
+  "form": "logistic",
+  "seasons": [2016,2017,2018,2019,2020,2021,2022,2023],
+  "features": ["possession","margin","marginLate","home","yardsLive","yardsLateLive","possessionLate","down3Live","down4Live","distanceLive","kneelOut","overtime"],
+  "coefficients": [0.365623126625,0.428041913951,0.759745871179,0.121626508615,-0.2190291375,-0.46406268594,0.346855024275,-0.179017930974,-0.387559942761,-0.0949998525304,0.333719145918,0.0944489920702],
+  "constants": {
+    "seconds": 3600,
+    "timeK": 0.01,
+    "marginScale": 10,
+    "yardScale": 100,
+    "distanceCap": 20,
+    "distanceScale": 10,
+    "playClock": 40
+  },
+  "clamp": [1,999],
+  "openingSpot": 25.3,
+  "rows": 291433,
+  "homeTermExcludes": {
+    "seasons": [2020],
+    "neutralSite": true
+  },
+  "configHash": "1e09aba76a7bdc26f45ba7ddb8152827a455191b1d2e6119b5f278d0ef500879",
+  "wpConfigHash": "3039b230020b6a0b78eaaf0bb08036c5bb8b7a41300830286172014b18d1699a",
+  "golden": [
+    {
+      "state": {
+        "margin": 0,
+        "secs": 3600,
+        "ot": 0,
+        "ydl": 75,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 3,
+        "home": 1
+      },
+      "logit": 0.226791855025
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 3600,
+        "ot": 0,
+        "ydl": 75,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 3,
+        "home": 0
+      },
+      "logit": 0.10516534641
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 3600,
+        "ot": 0,
+        "ydl": 75,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 3,
+        "home": -1
+      },
+      "logit": -0.0164611622049
+    },
+    {
+      "state": {
+        "margin": 7,
+        "secs": 1800,
+        "ot": 0,
+        "ydl": 40,
+        "down": 2,
+        "dist": 6,
+        "pto": 2,
+        "dto": 3,
+        "home": 1
+      },
+      "logit": 1.61273440491
+    },
+    {
+      "state": {
+        "margin": -3,
+        "secs": 300,
+        "ot": 0,
+        "ydl": 25,
+        "down": 3,
+        "dist": 4,
+        "pto": 1,
+        "dto": 2,
+        "home": -1
+      },
+      "logit": -0.146647599356
+    },
+    {
+      "state": {
+        "margin": -7,
+        "secs": 120,
+        "ot": 0,
+        "ydl": 60,
+        "down": 4,
+        "dist": 12,
+        "pto": 0,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": -2.67148111123
+    },
+    {
+      "state": {
+        "margin": 3,
+        "secs": 30,
+        "ot": 0,
+        "ydl": 95,
+        "down": 1,
+        "dist": 10,
+        "pto": 0,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 5.07277750911
+    },
+    {
+      "state": {
+        "margin": -1,
+        "secs": 5,
+        "ot": 0,
+        "ydl": 5,
+        "down": 1,
+        "dist": 5,
+        "pto": 1,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 2.70683582803
+    },
+    {
+      "state": {
+        "margin": 14,
+        "secs": 900,
+        "ot": 0,
+        "ydl": 50,
+        "down": 3,
+        "dist": 25,
+        "pto": 3,
+        "dto": 1,
+        "home": -1
+      },
+      "logit": 2.67588879395
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 600,
+        "ot": 1,
+        "ydl": 70,
+        "down": 1,
+        "dist": 10,
+        "pto": 2,
+        "dto": 2,
+        "home": 1
+      },
+      "logit": 0.385746296766
+    },
+    {
+      "state": {
+        "margin": -3,
+        "secs": 240,
+        "ot": 1,
+        "ydl": 35,
+        "down": 2,
+        "dist": 7,
+        "pto": 1,
+        "dto": 2,
+        "home": -1
+      },
+      "logit": -0.0901969271286
+    },
+    {
+      "state": {
+        "margin": 21,
+        "secs": 60,
+        "ot": 0,
+        "ydl": 80,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 13.4924708748
+    },
+    {
+      "state": {
+        "margin": -28,
+        "secs": 2000,
+        "ot": 0,
+        "ydl": 10,
+        "down": 4,
+        "dist": 1,
+        "pto": 3,
+        "dto": 3,
+        "home": 1
+      },
+      "logit": -3.55942792617
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 0,
+        "ot": 0,
+        "ydl": 50,
+        "down": 1,
+        "dist": 10,
+        "pto": 0,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 1.30934551839
+    },
+    {
+      "state": {
+        "margin": -2,
+        "secs": 1,
+        "ot": 0,
+        "ydl": 99,
+        "down": 1,
+        "dist": 10,
+        "pto": 0,
+        "dto": 3,
+        "home": -1
+      },
+      "logit": -2.76262227697
+    },
+    {
+      "state": {
+        "margin": 3,
+        "secs": 80,
+        "ot": 0,
+        "ydl": 70,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": 4.15139358457
+    },
+    {
+      "state": {
+        "margin": 3,
+        "secs": 81,
+        "ot": 0,
+        "ydl": 70,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": 4.13768040709
+    },
+    {
+      "state": {
+        "margin": 1,
+        "secs": 40,
+        "ot": 0,
+        "ydl": 60,
+        "down": 4,
+        "dist": 2,
+        "pto": 0,
+        "dto": 0,
+        "home": -1
+      },
+      "logit": 3.53063292332
+    },
+    {
+      "state": {
+        "margin": 1,
+        "secs": 70,
+        "ot": 0,
+        "ydl": 71,
+        "down": 3,
+        "dist": 12,
+        "pto": 2,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 3.32790351494
+    },
+    {
+      "state": {
+        "margin": 1,
+        "secs": 70,
+        "ot": 0,
+        "ydl": 71,
+        "down": 3,
+        "dist": 12,
+        "pto": 2,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": 0.625514066201
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 3,
+        "ot": 0,
+        "ydl": 30,
+        "down": 4,
+        "dist": 25,
+        "pto": 0,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 5.5773063804
+    }
+  ]
+}

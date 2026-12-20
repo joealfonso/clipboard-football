@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Settings of the win probability fit (docs/specs/m3-win-probability.md, docs/MODEL.md 'Win probability'). Designed: the feature list, the constants, the L2 weight, the clamp and the baseline. Seasons, season weights, the holdout and the home-field exclusion are read from data/game/config.json by value. The feature list was picked by leave-one-season-out validation inside 2016-2023 before any 2024-2025 row was read; field position, down and distance were then made to count only outside kneel-out states, post hoc, for spec WP16 (docs/DECISIONS.md, 'Win probability fit').",
+  "features": ["possession", "margin", "marginLate", "home", "yardsLive", "yardsLateLive", "possessionLate", "down3Live", "down4Live", "distanceLive", "kneelOut", "overtime"],
+  "constants": {
+    "seconds": 3600,
+    "timeK": 0.01,
+    "marginScale": 10,
+    "yardScale": 100,
+    "distanceCap": 20,
+    "distanceScale": 10,
+    "playClock": 40
+  },
+  "l2": 1.0,
+  "clamp": [1, 999],
+  "baseline": {
+    "marginTime": ["margin", "marginLate"]
+  }
+}

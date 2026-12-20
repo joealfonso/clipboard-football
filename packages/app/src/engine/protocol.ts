@@ -29,6 +29,7 @@ import type {
   TradePreview,
   TradeRecord,
   UserGameOnLoad,
+  WinProbabilityReply,
 } from "@clipboard-football/shared";
 import type { BoxScore, GameType } from "@clipboard-football/sim";
 import type { SaveData } from "./session";
@@ -176,7 +177,12 @@ export type FranchiseRequest =
    */
   | { readonly op: "slotPicks"; readonly slot: number }
   /** W4: a read-only look at the user's game in progress, for the hub's Resume note. Changes nothing. */
-  | { readonly op: "peekUserGame" };
+  | { readonly op: "peekUserGame" }
+  /**
+   * M3 (docs/specs/m3-win-probability.md): a final game's stored win probability series, read only.
+   * Answered with `winProbability`. Never re-sims and never computes a series from a seed; changes nothing.
+   */
+  | { readonly op: "gameWinProbability"; readonly gameId: string };
 
 export type FranchiseOp = FranchiseRequest["op"];
 
@@ -239,6 +245,11 @@ export type FranchiseReply =
   | { readonly op: "slotPicks"; readonly slot: number; readonly picks: readonly number[] }
   /** W4: null with no game in progress, or when its log does not replay under this build. */
   | { readonly op: "userGamePeek"; readonly peek: FranchiseGamePeek | null }
+  /**
+   * M3: the answer to gameWinProbability: the series, or `{ unavailable }` with why (notStored: a game
+   * final before this feature; unknownGame; notPlayed). `gameId` echoes the request's.
+   */
+  | { readonly op: "winProbability"; readonly gameId: string; readonly reply: WinProbabilityReply }
   /**
    * After create or load. `userGame` says what loading did with a game in progress (H4). `warnings`:
    * the rule-dependent checks a save written under another build no longer meets (empty after create).
@@ -318,4 +329,10 @@ export type FromWorker =
   /** `franchiseId`: set when the error answers a franchise request that carried an id (in place of its reply). */
   | { readonly t: "simError"; readonly error: SimErrorInfo; readonly franchiseId?: number }
   /** `id`: the request's, when it carried one. */
-  | { readonly t: "franchise"; readonly id?: number; readonly res: FranchiseReply };
+  | { readonly t: "franchise"; readonly id?: number; readonly res: FranchiseReply }
+  /**
+   * M3: quick play's win probability series, sent right after the `step` whose state is final (and
+   * again after resuming a final game). `seed` is the game's (Matchup.seed). Computed from the game's
+   * record, never stored (spec OQ6). `{ unavailable: "noModel" }` when data/game/wp.json did not load.
+   */
+  | { readonly t: "winProbability"; readonly seed: number; readonly reply: WinProbabilityReply };

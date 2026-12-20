@@ -18,6 +18,10 @@ import type { TeamBox } from "../loop/box";
 import type { CoachPolicies } from "../loop/coach";
 import { averageCoachFor, teamLabel } from "../loop/league";
 import type { GameRecord, GameSetup } from "../loop/play";
+import type { StoredWinProbability, WinProbabilityReply } from "../../../shared/src/franchise";
+import type { Team } from "../game/types";
+import { winProbabilitySeries } from "../wp/series";
+import type { WinProbabilityKit } from "../wp/types";
 import { fmix, idKey, STREAMS, streamSeed } from "./streams";
 import { depthChart } from "./summary";
 
@@ -123,9 +127,48 @@ type BoxKeysDiffer = Exclude<keyof TeamBox, keyof StoredTeamBox> | Exclude<keyof
 type Stored = [BoxKeysDiffer] extends [never] ? StoredTeamBox : { readonly boxKeysDiffer: BoxKeysDiffer };
 const stored = (b: TeamBox): Stored => b;
 
-/** What the franchise keeps of a final record. The caller has checked it is final and is this game's. */
-export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "away">, record: GameRecord, rules: RuleSet, playedBy: PlayedBy): SeasonResult {
+/**
+ * M3: the franchise data as the worker passes it, with the win probability kit hung on it. Runtime
+ * only: the kit is not a data file, is in no hash and is never saved. Without it, games are kept with
+ * no series, as before this feature.
+ */
+export type FranchiseDataWithWp = FranchiseData & { readonly winProbability?: WinProbabilityKit };
+
+/** What resultOf needs to keep a game's win probability series. */
+export interface ResultWp {
+  readonly kit: WinProbabilityKit;
+  readonly setup: GameSetup;
+  readonly neutralSite: boolean;
+  readonly userSide: Team | null;
+  readonly teams: Readonly<Record<Team, { readonly name: string; readonly nickname: string }>>;
+}
+
+/** The series context of one game, or null when the worker hung no kit on the data. */
+export function resultWp(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "home" | "away">, setup: GameSetup, neutralSite: boolean): ResultWp | null {
+  const kit = (data as FranchiseDataWithWp).winProbability;
+  if (kit === undefined) return null;
+  const names = (id: TeamId): { readonly name: string; readonly nickname: string } => {
+    const t = state.teams.find((x) => x.id === id);
+    return { name: teamName(state, id), nickname: t?.nickname ?? id };
+  };
+  const user = state.settings.userTeam;
+  return { kit, setup, neutralSite, userSide: game.home === user ? "home" : game.away === user ? "away" : null, teams: { home: names(game.home), away: names(game.away) } };
+}
+
+/** The stored series of a final record (the series minus its seed, teams and result, which the result has), or undefined when it can't be built. */
+function storedSeries(record: GameRecord, wp: ResultWp): StoredWinProbability | undefined {
+  const r = winProbabilitySeries(record, wp.kit.model, { neutralSite: wp.neutralSite, describe: wp.kit.describer({ setup: wp.setup, teams: wp.teams, userSide: wp.userSide }) });
+  return r.ok ? { version: r.series.version, neutralSite: r.series.neutralSite, points: r.series.points } : undefined;
+}
+
+/**
+ * What the franchise keeps of a final record. The caller has checked it is final and is this game's.
+ * M3: with `wp`, the game's win probability series is built here from the same record and kept;
+ * the record, its digest and every other field are unchanged by it.
+ */
+export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "away">, record: GameRecord, rules: RuleSet, playedBy: PlayedBy, wp: ResultWp | null = null): SeasonResult {
   const box = boxScore(record, rules);
+  const series = wp === null ? undefined : storedSeries(record, wp);
   return {
     gameId: game.id,
     week: game.week,
@@ -138,6 +181,7 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
     playedBy,
     box: { home: stored(box.home), away: stored(box.away) },
     digest: recordDigest(record),
+    ...(series === undefined ? {} : { wp: series }),
   };
 }
 
@@ -213,4 +257,28 @@ export function runGames<G extends { readonly id: string }>(
     options.onGame?.({ result, state: cur, played: count.done + played.length, total: count.total });
   }
   return { state: cur, played, stopped: false, failed: null };
+}
+
+/**
+ * M3, the worker's `gameWinProbability(gameId)` read: a final game's stored series with its seed,
+ * teams and result put back from the stored result, or why there is none. It reads only the stored
+ * result: it never re-sims and never reads current rosters (WP24), and it changes no state.
+ */
+export function gameWinProbability(state: FranchiseState, gameId: string): WinProbabilityReply {
+  const { season } = state;
+  const result = season.results.find((r) => r.gameId === gameId) ?? season.playoffs.results.find((r) => r.gameId === gameId);
+  if (result === undefined) {
+    const scheduled = season.schedule.some((g) => g.id === gameId) || season.playoffs.games.some((g) => g.id === gameId);
+    return { unavailable: scheduled ? "notPlayed" : "unknownGame" };
+  }
+  if (result.wp === undefined) return { unavailable: "notStored" };
+  const { home, away } = result.score;
+  return {
+    version: result.wp.version,
+    seed: result.seed,
+    teams: { home: teamName(state, result.home), away: teamName(state, result.away) },
+    neutralSite: result.wp.neutralSite,
+    result: home > away ? "home" : away > home ? "away" : "tie",
+    points: result.wp.points,
+  };
 }

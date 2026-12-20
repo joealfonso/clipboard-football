@@ -46,6 +46,7 @@ Credit: nflverse.
 | --- | --- |
 | `data/game/tempo.json`, `data/game/timeouts.json`, `data/game/onside.json` | Fitted coach decision tables (`python -m pipeline.game`) |
 | `data/game/ep.json` | Expected points table, from play-by-play's `ep` column |
+| `data/game/wp.json`, `data/game/wp.validation.json` | Win probability model (coefficients fitted to 2016-2023 regular-season snaps, `python -m pipeline.game`) and its 2024-2025 holdout validation summary, which also carries nflfastR's `wp` column as a reference line (docs/WP_REPORT.md) |
 | `data/game/golden.json`, `data/game/actuals.json`, `data/game/coach.validation.json` | Coach golden situations, real game aggregates and coach validation summary |
 | `data/game/c3.real.json`, `data/game/investigations.real.json`, `data/game/checks5c.real.json`, `data/game/checks5d.real.json` | Real-side report files (`python -m pipeline.game.c3`, `pipeline.game.investigate`, `pipeline.game.checks5c`, `pipeline.game.checks5d`) |
 | `data/engine/kickoff.json` | Designed kickoff weights, tuned by hand until simulated kickoffs match 2025 play-by-play (docs/DECISIONS.md, "Kickoffs are designed, tuned to 2025") |

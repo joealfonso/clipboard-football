@@ -40,7 +40,7 @@ import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { Rng } from "../rng";
 import { err, ok } from "./errors";
-import { finishUserGame, gameSetup, resultOf, runGames, scoreConsistent } from "./games";
+import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
 import type { SimOptions, SimRun } from "./games";
 import { standings } from "./standings";
 
@@ -254,7 +254,7 @@ function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: Pl
   const setup = gameSetup(state, data, game, "postseason");
   // A postseason game cannot end tied (rule set overtime.postseason.canEndTied false), so no tie check here; the franchise layer never throws.
   const record = playGame(setup, playoffKit(data, kit, game), Rng.fromSeed(setup.seed));
-  return resultOf(game, record, data.game.engine.rules, "sim");
+  return resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, neutralRound(data, game.round)));
 }
 
 export interface UserPlayoffGame {
@@ -305,7 +305,7 @@ export function completeUserPlayoffGame(state: FranchiseState, data: FranchiseDa
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
   if (record.final.score.home === record.final.score.away) return reject("tied");
-  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user")));
+  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, neutralRound(data, game.round)))));
 }
 
 /** Plays one game of the open round headless, the user's own included. A game that throws is not caught here. */

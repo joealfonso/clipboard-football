@@ -11,7 +11,7 @@
 // save taken at any point resumes there. A game the session finishes is handed in at once.
 
 import { decisionRequestSchema, parseFranchiseSave } from "@clipboard-football/shared";
-import type { DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState } from "@clipboard-football/shared";
+import type { DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState, SeasonResult, WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -29,6 +29,7 @@ import {
   draftLog,
   draftView,
   evaluateTrade,
+  gameWinProbability,
   leagueSummaries,
   leagueTeams,
   makePick,
@@ -54,18 +55,40 @@ import {
   teamCount,
   tradeWindow,
   type CurrentUserGame,
+  type FranchiseDataWithWp,
   type Session as EngineSession,
   type SimRun,
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
 import { openDrive } from "./session";
+import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
 export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
 
-export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string): PreparedFranchise {
-  return loaded.ok ? { ok: true, data: loaded.data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash } } : loaded;
+/**
+ * `wp`: data/game/wp.json (M3). With it, the win probability kit is hung on the franchise data, so
+ * every game that becomes final keeps its series (sim games.ts resultOf). Runtime only: it changes
+ * no hash and no save's build. Without it, games are kept with no series.
+ */
+export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string, wp: WpModel | null = null): PreparedFranchise {
+  if (!loaded.ok) return loaded;
+  const kit = wpKit(loaded.data.game, wp);
+  const data: FranchiseDataWithWp = kit === null ? loaded.data : { ...loaded.data, winProbability: kit };
+  return { ok: true, data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash } };
+}
+
+/**
+ * A result without its stored series, for the replies the hub reads often (season views, sim runs,
+ * the user's game): a season of series is megabytes, and the chart reads one game's through
+ * gameWinProbability. The state and the save keep every series.
+ */
+function lean(r: SeasonResult): SeasonResult {
+  if (r.wp === undefined) return r;
+  const out = { ...r };
+  Reflect.deleteProperty(out, "wp");
+  return out;
 }
 
 interface UserGame {
@@ -117,9 +140,9 @@ export class FranchiseSession {
       openWeek: openWeek(state),
       openRound: openRound(state),
       schedule: state.season.schedule,
-      results: state.season.results,
+      results: state.season.results.map(lean),
       playoffGames: state.season.playoffs.games,
-      playoffResults: state.season.playoffs.results,
+      playoffResults: state.season.playoffs.results.map(lean),
       userGame: user === null ? null : { gameId: user.gameId, side: user.side, gameType: user.gameType },
       inProgress: held === undefined || held === null ? null : held.gameId,
       tradeClosed: tradeWindow(state, data),
@@ -161,7 +184,7 @@ export class FranchiseSession {
 
   private simReply(run: SimRun, data: FranchiseData): void {
     this.state = run.state;
-    this.reply({ op: "sim", played: run.played, stopped: run.stopped, failed: run.failed, view: this.seasonView(run.state, data) });
+    this.reply({ op: "sim", played: run.played.map(lean), stopped: run.stopped, failed: run.failed, view: this.seasonView(run.state, data) });
   }
 
   /** Sends the user's game as it stands; when the session has ended, hands the record in first. */
@@ -183,7 +206,8 @@ export class FranchiseSession {
       if (!done.ok) return this.fail(op, done.error);
       this.state = done.value;
       const all = [...done.value.season.results, ...done.value.season.playoffs.results];
-      result = all.find((r) => r.gameId === g.cur.gameId) ?? null;
+      const found = all.find((r) => r.gameId === g.cur.gameId);
+      result = found === undefined ? null : lean(found);
       this.game = null;
     }
     this.reply({
@@ -273,6 +297,8 @@ export class FranchiseSession {
     }
 
     const state = this.state;
+    // M3: the win probability read answers in its own reply shape, with or without a franchise open.
+    if (req.op === "gameWinProbability") return this.reply({ op: "winProbability", gameId: req.gameId, reply: state === null ? { unavailable: "noFranchise" } : gameWinProbability(state, req.gameId) });
     if (state === null) return this.fail(req.op, { code: "noFranchise" });
     const draftReply = (next: FranchiseState, picks: readonly DraftPickEntry[]): void => {
       this.state = next;

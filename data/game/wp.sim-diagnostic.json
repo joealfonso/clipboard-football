@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "note": "Reported, not gated, never tuned toward (docs/specs/m3-win-probability.md). Written by scripts/game/wp-diagnostic.ts.",
+  "command": "node --import ./scripts/engine/register.mjs scripts/game/wp-diagnostic.ts",
+  "scheme": "scripts/game/calibrate.ts's scheme: run seed 20261112, 10 leagues x 1000 games, regular season, home site",
+  "games": 10000,
+  "snaps": 1477636,
+  "homeWinRate": 0.5644,
+  "tieRate": 0.006,
+  "startWp": 0.530282,
+  "brier": 0.161504,
+  "bins": [
+    {
+      "bin": "bottom1",
+      "predicted": 0.002936,
+      "actual": 0.000233,
+      "gap": 0.002704,
+      "snaps": 34370,
+      "games": 3223
+    },
+    {
+      "bin": "0.0-0.1",
+      "predicted": 0.036747,
+      "actual": 0.018882,
+      "gap": 0.017865,
+      "snaps": 117361,
+      "games": 4071
+    },
+    {
+      "bin": "0.1-0.2",
+      "predicted": 0.151184,
+      "actual": 0.131667,
+      "gap": 0.019518,
+      "snaps": 84019,
+      "games": 4733
+    },
+    {
+      "bin": "0.2-0.3",
+      "predicted": 0.251707,
+      "actual": 0.258129,
+      "gap": -0.006422,
+      "snaps": 99305,
+      "games": 5867
+    },
+    {
+      "bin": "0.3-0.4",
+      "predicted": 0.352883,
+      "actual": 0.372494,
+      "gap": -0.019611,
+      "snaps": 127641,
+      "games": 7263
+    },
+    {
+      "bin": "0.4-0.5",
+      "predicted": 0.453461,
+      "actual": 0.481408,
+      "gap": -0.027947,
+      "snaps": 180965,
+      "games": 9166
+    },
+    {
+      "bin": "0.5-0.6",
+      "predicted": 0.550962,
+      "actual": 0.573035,
+      "gap": -0.022073,
+      "snaps": 209036,
+      "games": 9860
+    },
+    {
+      "bin": "0.6-0.7",
+      "predicted": 0.648231,
+      "actual": 0.667551,
+      "gap": -0.019321,
+      "snaps": 179351,
+      "games": 8897
+    },
+    {
+      "bin": "0.7-0.8",
+      "predicted": 0.749181,
+      "actual": 0.766423,
+      "gap": -0.017243,
+      "snaps": 145466,
+      "games": 7528
+    },
+    {
+      "bin": "0.8-0.9",
+      "predicted": 0.849474,
+      "actual": 0.870838,
+      "gap": -0.021364,
+      "snaps": 132384,
+      "games": 6491
+    },
+    {
+      "bin": "0.9-1.0",
+      "predicted": 0.963853,
+      "actual": 0.978766,
+      "gap": -0.014914,
+      "snaps": 202108,
+      "games": 5650
+    },
+    {
+      "bin": "top1",
+      "predicted": 0.997172,
+      "actual": 0.999515,
+      "gap": -0.002343,
+      "snaps": 61873,
+      "games": 4605
+    }
+  ],
+  "series": {
+    "games": 1000,
+    "pointsMean": 148.77,
+    "pointsP5": 135,
+    "pointsP95": 166,
+    "bytesMean": 36792.5,
+    "bytesP95": 41125,
+    "msMedian": 1.588
+  }
+}

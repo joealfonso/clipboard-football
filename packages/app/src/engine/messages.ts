@@ -30,6 +30,12 @@ const isPeek = (v: unknown): boolean =>
   (v["started"] === undefined || typeof v["started"] === "boolean") &&
   isInt(v["regulation"]);
 
+/**
+ * A win probability reply's outline: `{ unavailable }` with a reason, or a series with its points.
+ * Each point's fields are the chart's to check (it shows Unavailable for a malformed series).
+ */
+const isWpReply = (v: unknown): boolean => isObj(v) && (isStr(v["unavailable"]) || (v["version"] === 1 && isInt(v["seed"]) && Array.isArray(v["points"])));
+
 /** An answer as the engine takes it: a positive seq and a non-empty path of ids. */
 export function isAnswerShape(v: unknown): boolean {
   return isObj(v) && isInt(v["seq"]) && (v["seq"] as number) > 0 && Array.isArray(v["path"]) && v["path"].length > 0 && v["path"].every(isStr);
@@ -77,6 +83,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "answerUserGame":
       return isAnswerShape(v["answer"]);
     case "simGame":
+    case "gameWinProbability":
       return isStr(v["gameId"]);
     case "simWeek":
       return isBool(v["includeUser"]);
@@ -155,6 +162,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
       return isObj(v["error"]) && isStr(v["error"]["message"]);
     case "franchise":
       return (v["id"] === undefined || isInt(v["id"])) && isObj(v["res"]) && isStr(v["res"]["op"]);
+    case "winProbability":
+      return isInt(v["seed"]) && isWpReply(v["reply"]);
     default:
       return false;
   }

@@ -257,6 +257,8 @@ describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
     hairline: "rgba(255, 255, 255, 0.08)",
     hairlineStrong: "rgba(255, 255, 255, 0.14)",
     track: "rgba(255, 255, 255, 0.12)",
+    // The win probability chart's one neutral area (DESIGN.md Color: stage and surfaces, art-director 2026-12-19).
+    wpArea: "rgba(245, 242, 232, 0.10)",
     chalk: "#F5F2E8",
     chalkSoft: "#A9B3B8",
     gold: "#FFCB3D",

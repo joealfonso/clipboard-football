@@ -10,6 +10,7 @@ import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseStat
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
 import { decisionAnswerSchema } from "./m2-schema";
+import { storedWinProbabilitySchema } from "./wp-schema";
 
 const position = z.enum(POSITIONS);
 const posInt = z.number().int().positive();
@@ -437,6 +438,9 @@ const seasonResult = z.strictObject({
   playedBy: z.enum(["user", "sim"]),
   box: z.strictObject({ home: storedBox, away: storedBox }),
   digest: z.string().regex(/^[0-9a-f]{16}$/),
+  // M3 (docs/specs/m3-win-probability.md, approved by Joseph 2026-12-19): the game's win probability
+  // series, kept when it became final. Optional: a save from before this feature has none.
+  wp: storedWinProbabilitySchema.optional(),
 });
 
 const poolPlayer = z

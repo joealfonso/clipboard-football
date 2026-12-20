@@ -25,7 +25,7 @@ import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { Rng } from "../rng";
 import { err, ok } from "./errors";
-import { finishUserGame, gameSetup, resultOf, runGames, scoreConsistent } from "./games";
+import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
 import type { SimOptions, SimRun } from "./games";
 import { withPlayoffField } from "./playoffs";
 
@@ -117,13 +117,13 @@ export function completeUserGame(state: FranchiseState, data: FranchiseData, rec
   if (record.gameType !== setup.gameType) return reject("wrongGameType");
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
-  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user")));
+  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false))));
 }
 
 function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): SeasonResult {
   const setup = gameSetup(state, data, game);
   const record = playGame(setup, kit, Rng.fromSeed(setup.seed));
-  return resultOf(game, record, data.game.engine.rules, "sim");
+  return resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false));
 }
 
 /** Plays one game of the open week headless, the user's own included. A game that throws is not caught here. */
