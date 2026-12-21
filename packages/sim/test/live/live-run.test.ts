@@ -57,6 +57,13 @@ describe("1.1 every formation against every preset", () => {
     expect(() => run(input({ formation: "empty" as never }))).toThrow(/badInput/);
     expect(() => run(input({ yardLine100: 0 }))).toThrow(/badInput/);
   });
+
+  it("refuses a distance that is not a finite number of yards, at least 1, with a typed error (code review 2026-12-19)", () => {
+    for (const distance of [0, 0.5, -3, Number.NaN, Number.POSITIVE_INFINITY, "10" as unknown as number, undefined as unknown as number]) {
+      expect(() => run(input({ distance })), String(distance)).toThrow(/badInput/);
+    }
+    expect(run(input({ distance: 1 })).ticks).toBeGreaterThan(0);
+  });
 });
 
 describe("1.6 every play ends", () => {
