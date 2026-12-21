@@ -3701,8 +3701,11 @@ html.layout-stacked .wp-card {
   align-items: center;
   gap: 8px;
 }
+/* A held width, so the step button after it doesn't move under a tapping thumb when the label changes. */
 .wp-label {
+  flex: 0 1 16em;
   color: var(--chalk-soft);
+  font-variant-numeric: tabular-nums;
   font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   line-height: 1.2;

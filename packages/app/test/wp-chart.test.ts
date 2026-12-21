@@ -479,6 +479,12 @@ describe("Look (DESIGN.md Win probability chart, WPC11)", () => {
     expect(plot.querySelectorAll(".wp-guide")).toHaveLength(1);
     expect(plot.querySelectorAll(".wp-bar")).toHaveLength(1);
   });
+  it("the label between the step buttons has a held width, so the next button doesn't move as the label changes", () => {
+    const rule = /\n\.wp-label \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toMatch(/flex: 0 1 \d+em;/);
+    const row = el(el(wpChart(CLOSE, gameOf(CLOSE), 10, () => undefined).el).querySelector(".wp-label-row"));
+    expect(row.elements.map((e) => (e.getAttribute("class") ?? "").split(" ")[0])).toEqual(["wp-step", "wp-label", "wp-step"]);
+  });
   it("the possession dot is one unit with its team's situation, so a wrap never leaves it behind", () => {
     const root = el(wpChart(CLOSE, gameOf(CLOSE), 10, () => undefined).el);
     const who = el(root.querySelector(".wp-who"));
