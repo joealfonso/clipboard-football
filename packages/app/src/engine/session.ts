@@ -3,7 +3,7 @@
 // The game itself is the engine's step-wise loop (packages/sim loop/session.ts): startSession,
 // answerSession, replaySession, sessionRecord. A save is the seed plus the engine's answer log.
 
-import { decisionAnswerSchema, decisionRequestSchema, type GameData, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
+import { decisionAnswerSchema, decisionRequestSchema, winProbabilityReplySchema, type GameData, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -266,7 +266,7 @@ export class Session {
     const save = resumed && g.replay !== undefined ? { ...this.save(g), replay: g.replay } : this.save(g);
     this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g) });
     // M3: once the game is final (and again when a final game is resumed), its win probability series.
-    if (run?.state.phase === "final") this.send({ t: "winProbability", seed: g.matchup.seed, reply: this.winProbability(g) });
+    if (run?.state.phase === "final") this.send({ t: "winProbability", seed: g.matchup.seed, reply: checkedReply(() => this.winProbability(g)) });
   }
 
   /** The quick game's series, computed from its record (docs/specs/m3-win-probability.md). Never stored (spec OQ6). */
@@ -412,4 +412,23 @@ export type { TeamPool };
 function codeOf(nm: { readonly nickname: string } | undefined, codes: TeamCodes): { readonly code?: string } {
   const c = nm === undefined ? undefined : codes[nm.nickname];
   return c === undefined ? {} : { code: c };
+}
+
+/**
+ * A win probability reply as it may leave the worker: built by `make`, then checked in full against
+ * the shared schema. A throw or a reply the schema rejects becomes `{ unavailable: "noSeries" }`, so a
+ * failure here never fails a game or a franchise request (spec WP18). Worker-only (it reads zod).
+ */
+export function checkedReply(make: () => WinProbabilityReply): WinProbabilityReply {
+  let reply: WinProbabilityReply;
+  try {
+    reply = make();
+  } catch (e) {
+    console.warn("wp series build failed", e);
+    return { unavailable: "noSeries" };
+  }
+  const r = winProbabilityReplySchema.safeParse(reply);
+  if (r.success) return reply;
+  console.warn("wp series failed its schema", r.error.issues[0]);
+  return { unavailable: "noSeries" };
 }

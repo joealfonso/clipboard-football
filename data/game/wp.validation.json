@@ -2,13 +2,13 @@
   "generated": true,
   "trainingSeasons": [2016,2017,2018,2019,2020,2021,2022,2023],
   "startWp": {
-    "home": 0.530282423959,
+    "home": 0.530342281587,
     "neutral": 0.5
   },
   "holdoutSeasons": [2024,2025],
   "tolerancesSha256": "93d4f93b4f345249aad9351f1ef9603435dccce4af5515984a5eff22b370a53f",
-  "features": ["possession","margin","marginLate","home","yardsLive","yardsLateLive","possessionLate","down3Live","down4Live","distanceLive","kneelOut","overtime"],
-  "coefficients": [0.365623126625,0.428041913951,0.759745871179,0.121626508615,-0.2190291375,-0.46406268594,0.346855024275,-0.179017930974,-0.387559942761,-0.0949998525304,0.333719145918,0.0944489920702],
+  "features": ["possession","margin","marginLate","marginSharp","home","yardsFree","yardsLateLead","yardsLateNoLead","possessionLate","down3Free","down4Free","distanceFree","runOut","overtime"],
+  "coefficients": [0.349970785598,0.454757226227,0.613259491529,0.112851352269,0.12176776085,-0.21222827632,-0.428733252301,-0.48250601501,0.354358509315,-0.179467648918,-0.388325661899,-0.0947765310276,0.837920798188,0.112558704495],
   "baseline": {
     "features": ["margin","marginLate"],
     "coefficients": [0.619937934869,0.586007576552]
@@ -22,8 +22,8 @@
         "logLoss": 0.693147
       },
       "model": {
-        "brier": 0.160904,
-        "logLoss": 0.481228
+        "brier": 0.160863,
+        "logLoss": 0.481171
       },
       "marginTime": {
         "brier": 0.166851,
@@ -41,8 +41,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.206058,
-            "logLoss": 0.59854
+            "brier": 0.206015,
+            "logLoss": 0.598457
           },
           "marginTime": {
             "brier": 0.211252,
@@ -60,8 +60,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.142191,
-            "logLoss": 0.439592
+            "brier": 0.142142,
+            "logLoss": 0.43953
           },
           "marginTime": {
             "brier": 0.146439,
@@ -79,8 +79,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.103766,
-            "logLoss": 0.331771
+            "brier": 0.103779,
+            "logLoss": 0.331842
           },
           "marginTime": {
             "brier": 0.108662,
@@ -98,8 +98,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.0781516,
-            "logLoss": 0.248823
+            "brier": 0.0780684,
+            "logLoss": 0.248737
           },
           "marginTime": {
             "brier": 0.0905367,
@@ -117,8 +117,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.185327,
-            "logLoss": 0.628204
+            "brier": 0.18518,
+            "logLoss": 0.627874
           },
           "marginTime": {
             "brier": 0.219756,
@@ -139,8 +139,8 @@
         "logLoss": 0.693147
       },
       "model": {
-        "brier": 0.164168,
-        "logLoss": 0.484723
+        "brier": 0.164163,
+        "logLoss": 0.484755
       },
       "marginTime": {
         "brier": 0.169503,
@@ -158,8 +158,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.210827,
-            "logLoss": 0.60628
+            "brier": 0.210855,
+            "logLoss": 0.606351
           },
           "marginTime": {
             "brier": 0.214535,
@@ -177,8 +177,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.14667,
-            "logLoss": 0.446072
+            "brier": 0.146608,
+            "logLoss": 0.446099
           },
           "marginTime": {
             "brier": 0.150612,
@@ -196,8 +196,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.106565,
-            "logLoss": 0.334885
+            "brier": 0.106615,
+            "logLoss": 0.335059
           },
           "marginTime": {
             "brier": 0.110572,
@@ -215,8 +215,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.0789131,
-            "logLoss": 0.246289
+            "brier": 0.0788055,
+            "logLoss": 0.245984
           },
           "marginTime": {
             "brier": 0.0932121,
@@ -234,8 +234,8 @@
             "logLoss": 0.693147
           },
           "model": {
-            "brier": 0.160407,
-            "logLoss": 0.531235
+            "brier": 0.160338,
+            "logLoss": 0.5309
           },
           "marginTime": {
             "brier": 0.219358,
@@ -254,145 +254,145 @@
       "bin": "bottom1",
       "lo": 0.0,
       "hi": 0.01,
-      "snaps": 2138,
-      "games": 192,
-      "predicted": 0.00338724,
+      "snaps": 2107,
+      "games": 193,
+      "predicted": 0.00339239,
       "actual": 0.0,
-      "gap": 0.00338724,
-      "gapLo": 0.00315242,
-      "gapHi": 0.00364214
+      "gap": 0.00339239,
+      "gapLo": 0.00315595,
+      "gapHi": 0.00364983
     },
     {
       "bin": "0.0-0.1",
       "lo": 0.0,
       "hi": 0.1,
-      "snaps": 6941,
+      "snaps": 6915,
       "games": 247,
-      "predicted": 0.0362575,
-      "actual": 0.0314076,
-      "gap": 0.00484995,
-      "gapLo": -0.017946,
-      "gapHi": 0.0230115
+      "predicted": 0.0367153,
+      "actual": 0.0312364,
+      "gap": 0.00547886,
+      "gapLo": -0.0168742,
+      "gapHi": 0.0234783
     },
     {
       "bin": "0.1-0.2",
       "lo": 0.1,
       "hi": 0.2,
-      "snaps": 4707,
-      "games": 274,
-      "predicted": 0.149144,
-      "actual": 0.143616,
-      "gap": 0.00552814,
-      "gapLo": -0.0520114,
-      "gapHi": 0.0549503
+      "snaps": 4748,
+      "games": 276,
+      "predicted": 0.149288,
+      "actual": 0.143639,
+      "gap": 0.00564826,
+      "gapLo": -0.0517881,
+      "gapHi": 0.0550649
     },
     {
       "bin": "0.2-0.3",
       "lo": 0.2,
       "hi": 0.3,
-      "snaps": 5062,
-      "games": 324,
-      "predicted": 0.251889,
-      "actual": 0.269064,
-      "gap": -0.0171742,
-      "gapLo": -0.0783017,
-      "gapHi": 0.0374231
+      "snaps": 5153,
+      "games": 322,
+      "predicted": 0.251837,
+      "actual": 0.271686,
+      "gap": -0.0198498,
+      "gapLo": -0.081245,
+      "gapHi": 0.0367727
     },
     {
       "bin": "0.3-0.4",
       "lo": 0.3,
       "hi": 0.4,
-      "snaps": 6489,
+      "snaps": 6437,
       "games": 397,
-      "predicted": 0.353418,
-      "actual": 0.354985,
-      "gap": -0.00156767,
-      "gapLo": -0.0614537,
-      "gapHi": 0.0589995
+      "predicted": 0.352681,
+      "actual": 0.355367,
+      "gap": -0.00268652,
+      "gapLo": -0.0611924,
+      "gapHi": 0.0575008
     },
     {
       "bin": "0.4-0.5",
       "lo": 0.4,
       "hi": 0.5,
-      "snaps": 8886,
+      "snaps": 8781,
       "games": 483,
-      "predicted": 0.453313,
-      "actual": 0.454085,
-      "gap": -0.000772176,
-      "gapLo": -0.0505651,
-      "gapHi": 0.0551289
+      "predicted": 0.453423,
+      "actual": 0.454219,
+      "gap": -0.000796676,
+      "gapLo": -0.0511192,
+      "gapHi": 0.0532273
     },
     {
       "bin": "0.5-0.6",
       "lo": 0.5,
       "hi": 0.6,
-      "snaps": 10148,
+      "snaps": 10202,
       "games": 532,
-      "predicted": 0.551952,
-      "actual": 0.532223,
-      "gap": 0.0197292,
-      "gapLo": -0.0329146,
-      "gapHi": 0.0697673
+      "predicted": 0.551524,
+      "actual": 0.53166,
+      "gap": 0.0198637,
+      "gapLo": -0.0321402,
+      "gapHi": 0.0699096
     },
     {
       "bin": "0.6-0.7",
       "lo": 0.6,
       "hi": 0.7,
-      "snaps": 8712,
+      "snaps": 8545,
       "games": 470,
-      "predicted": 0.648443,
-      "actual": 0.617367,
-      "gap": 0.0310765,
-      "gapLo": -0.0200723,
-      "gapHi": 0.0844645
+      "predicted": 0.648703,
+      "actual": 0.617145,
+      "gap": 0.0315587,
+      "gapLo": -0.0202793,
+      "gapHi": 0.0839295
     },
     {
       "bin": "0.7-0.8",
       "lo": 0.7,
       "hi": 0.8,
-      "snaps": 6686,
-      "games": 395,
-      "predicted": 0.748168,
-      "actual": 0.741026,
-      "gap": 0.00714153,
-      "gapLo": -0.0449877,
-      "gapHi": 0.0614771
+      "snaps": 6810,
+      "games": 398,
+      "predicted": 0.748391,
+      "actual": 0.738179,
+      "gap": 0.0102115,
+      "gapLo": -0.042199,
+      "gapHi": 0.0636133
     },
     {
       "bin": "0.8-0.9",
       "lo": 0.8,
       "hi": 0.9,
-      "snaps": 5886,
-      "games": 327,
-      "predicted": 0.850039,
-      "actual": 0.891437,
-      "gap": -0.0413978,
-      "gapLo": -0.080661,
-      "gapHi": 0.00350966
+      "snaps": 5950,
+      "games": 328,
+      "predicted": 0.85008,
+      "actual": 0.890588,
+      "gap": -0.0405082,
+      "gapLo": -0.079456,
+      "gapHi": 0.00415815
     },
     {
       "bin": "0.9-1.0",
       "lo": 0.9,
       "hi": 1.0,
-      "snaps": 9801,
+      "snaps": 9777,
       "games": 277,
-      "predicted": 0.965929,
-      "actual": 0.97939,
-      "gap": -0.0134609,
-      "gapLo": -0.0255997,
-      "gapHi": 0.00324308
+      "predicted": 0.965601,
+      "actual": 0.979544,
+      "gap": -0.0139431,
+      "gapLo": -0.0259199,
+      "gapHi": 0.00248466
     },
     {
       "bin": "top1",
       "lo": 0.99,
       "hi": 1.0,
-      "snaps": 3344,
-      "games": 219,
-      "predicted": 0.996893,
+      "snaps": 3277,
+      "games": 220,
+      "predicted": 0.996891,
       "actual": 1.0,
-      "gap": -0.00310676,
-      "gapLo": -0.00332218,
-      "gapHi": -0.00291493
+      "gap": -0.00310893,
+      "gapLo": -0.00332405,
+      "gapHi": -0.00291551
     }
   ],
   "overtimeCalibration": [
@@ -424,37 +424,37 @@
       "bin": "0.1-0.2",
       "lo": 0.1,
       "hi": 0.2,
-      "snaps": 14,
+      "snaps": 16,
       "games": 6,
-      "predicted": 0.175789,
+      "predicted": 0.179728,
       "actual": 0.0,
-      "gap": 0.175789,
-      "gapLo": 0.168514,
-      "gapHi": 0.189052
+      "gap": 0.179728,
+      "gapLo": 0.165058,
+      "gapHi": 0.190732
     },
     {
       "bin": "0.2-0.3",
       "lo": 0.2,
       "hi": 0.3,
-      "snaps": 33,
+      "snaps": 31,
       "games": 9,
-      "predicted": 0.248688,
-      "actual": 0.151515,
-      "gap": 0.0971726,
-      "gapLo": -0.291718,
-      "gapHi": 0.262142
+      "predicted": 0.252056,
+      "actual": 0.16129,
+      "gap": 0.0907654,
+      "gapLo": -0.282138,
+      "gapHi": 0.262634
     },
     {
       "bin": "0.3-0.4",
       "lo": 0.3,
       "hi": 0.4,
-      "snaps": 44,
-      "games": 14,
-      "predicted": 0.354227,
-      "actual": 0.25,
-      "gap": 0.104227,
-      "gapLo": -0.177682,
-      "gapHi": 0.353639
+      "snaps": 43,
+      "games": 13,
+      "predicted": 0.35523,
+      "actual": 0.255814,
+      "gap": 0.0994165,
+      "gapLo": -0.182273,
+      "gapHi": 0.352943
     },
     {
       "bin": "0.4-0.5",
@@ -462,59 +462,59 @@
       "hi": 0.5,
       "snaps": 70,
       "games": 21,
-      "predicted": 0.446219,
-      "actual": 0.414286,
-      "gap": 0.0319336,
-      "gapLo": -0.225945,
-      "gapHi": 0.24304
+      "predicted": 0.446887,
+      "actual": 0.407143,
+      "gap": 0.0397446,
+      "gapLo": -0.223263,
+      "gapHi": 0.252886
     },
     {
       "bin": "0.5-0.6",
       "lo": 0.5,
       "hi": 0.6,
-      "snaps": 71,
+      "snaps": 73,
       "games": 21,
-      "predicted": 0.564715,
-      "actual": 0.746479,
-      "gap": -0.181764,
-      "gapLo": -0.34908,
-      "gapHi": 0.0720712
+      "predicted": 0.565349,
+      "actual": 0.760274,
+      "gap": -0.194925,
+      "gapLo": -0.354125,
+      "gapHi": 0.0515899
     },
     {
       "bin": "0.6-0.7",
       "lo": 0.6,
       "hi": 0.7,
-      "snaps": 67,
+      "snaps": 66,
       "games": 22,
-      "predicted": 0.64922,
-      "actual": 0.835821,
-      "gap": -0.186601,
-      "gapLo": -0.299278,
-      "gapHi": -0.0121501
+      "predicted": 0.650047,
+      "actual": 0.818182,
+      "gap": -0.168135,
+      "gapLo": -0.281768,
+      "gapHi": 0.0179058
     },
     {
       "bin": "0.7-0.8",
       "lo": 0.7,
       "hi": 0.8,
-      "snaps": 65,
+      "snaps": 64,
       "games": 18,
-      "predicted": 0.742415,
-      "actual": 0.830769,
-      "gap": -0.0883541,
-      "gapLo": -0.24713,
-      "gapHi": 0.0771051
+      "predicted": 0.742249,
+      "actual": 0.828125,
+      "gap": -0.0858755,
+      "gapLo": -0.248831,
+      "gapHi": 0.0819566
     },
     {
       "bin": "0.8-0.9",
       "lo": 0.8,
       "hi": 0.9,
-      "snaps": 31,
+      "snaps": 32,
       "games": 13,
-      "predicted": 0.825971,
-      "actual": 0.951613,
-      "gap": -0.125642,
-      "gapLo": -0.178326,
-      "gapHi": -0.00984624
+      "predicted": 0.826967,
+      "actual": 0.953125,
+      "gap": -0.126158,
+      "gapLo": -0.177483,
+      "gapHi": -0.0178958
     },
     {
       "bin": "0.9-1.0",
@@ -522,11 +522,11 @@
       "hi": 1.0,
       "snaps": 2,
       "games": 2,
-      "predicted": 0.923087,
+      "predicted": 0.925543,
       "actual": 1.0,
-      "gap": -0.0769131,
-      "gapLo": -0.0770422,
-      "gapHi": -0.076784
+      "gap": -0.0744575,
+      "gapLo": -0.0751497,
+      "gapHi": -0.0737652
     },
     {
       "bin": "top1",
@@ -545,84 +545,84 @@
     {
       "id": "bin.bottom1",
       "status": "pass",
-      "value": 0.00338724,
+      "value": 0.00339239,
       "intervalContainsDiagonal": false
     },
     {
       "id": "bin.0.0-0.1",
       "status": "pass",
-      "value": 0.00484995,
+      "value": 0.00547886,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.1-0.2",
       "status": "pass",
-      "value": 0.00552814,
+      "value": 0.00564826,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.2-0.3",
       "status": "pass",
-      "value": -0.0171742,
+      "value": -0.0198498,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.3-0.4",
       "status": "pass",
-      "value": -0.00156767,
+      "value": -0.00268652,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.4-0.5",
       "status": "pass",
-      "value": -0.000772176,
+      "value": -0.000796676,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.5-0.6",
       "status": "pass",
-      "value": 0.0197292,
+      "value": 0.0198637,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.6-0.7",
       "status": "pass",
-      "value": 0.0310765,
+      "value": 0.0315587,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.7-0.8",
       "status": "pass",
-      "value": 0.00714153,
+      "value": 0.0102115,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.8-0.9",
       "status": "pass",
-      "value": -0.0413978,
+      "value": -0.0405082,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.0.9-1.0",
       "status": "pass",
-      "value": -0.0134609,
+      "value": -0.0139431,
       "intervalContainsDiagonal": true
     },
     {
       "id": "bin.top1",
       "status": "pass",
-      "value": -0.00310676,
+      "value": -0.00310893,
       "intervalContainsDiagonal": false
     },
     {
       "id": "brier.vsMarginTime",
-      "value": 0.00533565,
+      "value": 0.00534036,
       "threshold": 0.002,
       "status": "pass"
     },
     {
       "id": "brier.vsTraining",
-      "value": 0.00326416,
+      "value": 0.00330042,
       "threshold": 0.01,
       "status": "pass"
     }

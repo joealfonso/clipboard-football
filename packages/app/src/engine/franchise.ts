@@ -61,21 +61,20 @@ import {
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
-import { openDrive } from "./session";
+import { checkedReply, openDrive } from "./session";
 import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
 export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
 
 /**
- * `wp`: data/game/wp.json (M3). With it, the win probability kit is hung on the franchise data, so
- * every game that becomes final keeps its series (sim games.ts resultOf). Runtime only: it changes
- * no hash and no save's build. Without it, games are kept with no series.
+ * `wp`: data/game/wp.json (M3). The win probability kit is hung on the franchise data, so every game
+ * that becomes final keeps its series (sim games.ts resultOf); without a model the kit is null and
+ * each game keeps a "noModel" marker instead. Runtime only: it changes no hash and no save's build.
  */
 export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string, wp: WpModel | null = null): PreparedFranchise {
   if (!loaded.ok) return loaded;
-  const kit = wpKit(loaded.data.game, wp);
-  const data: FranchiseDataWithWp = kit === null ? loaded.data : { ...loaded.data, winProbability: kit };
+  const data: FranchiseDataWithWp = { ...loaded.data, winProbability: wpKit(loaded.data.game, wp) };
   return { ok: true, data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash } };
 }
 
@@ -298,7 +297,7 @@ export class FranchiseSession {
 
     const state = this.state;
     // M3: the win probability read answers in its own reply shape, with or without a franchise open.
-    if (req.op === "gameWinProbability") return this.reply({ op: "winProbability", gameId: req.gameId, reply: state === null ? { unavailable: "noFranchise" } : gameWinProbability(state, req.gameId) });
+    if (req.op === "gameWinProbability") return this.reply({ op: "winProbability", gameId: req.gameId, reply: state === null ? { unavailable: "noFranchise" } : checkedReply(() => gameWinProbability(state, req.gameId)) });
     if (state === null) return this.fail(req.op, { code: "noFranchise" });
     const draftReply = (next: FranchiseState, picks: readonly DraftPickEntry[]): void => {
       this.state = next;

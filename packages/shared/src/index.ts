@@ -53,4 +53,4 @@ export type { FranchiseFiles } from "./franchise-schema";
 export { scheduleSchema } from "./franchise-schema";
 // M3 post-game win probability: the series contract shared by the sim, the worker and the chart.
 export * from "./wp";
-export { parseWpModel, storedWinProbabilitySchema, WP_FEATURES, wpModelSchema, wpPointSchema } from "./wp-schema";
+export { parseWpModel, storedWinProbabilitySchema, winProbabilityReplySchema, WP_FEATURES, wpModelSchema, wpPointSchema } from "./wp-schema";

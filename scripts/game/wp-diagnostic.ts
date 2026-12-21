@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gameFrame, snapshotWinProbability, startWinProbability, winProbabilitySeries } from "../../packages/sim/src/wp/index";
+import { gameFrame, packSeries, snapshotWinProbability, startWinProbability, winProbabilitySeries } from "../../packages/sim/src/wp/index";
 import { REPO, loadGameData } from "./data";
 import { runLeagues } from "./metrics";
 import { loadWpModel, scriptDescriber } from "./wp-data";
@@ -82,7 +82,9 @@ runLeagues(data, {
       ms.push(performance.now() - t0);
       if (!r.ok) throw new Error(`game ${record.seed}: no series (${r.error})`);
       points.push(r.series.points.length);
-      bytes.push(JSON.stringify({ version: 1, neutralSite: r.series.neutralSite, points: r.series.points }).length);
+      const packed = packSeries(r.series, f.regulationPeriods, f.periodSeconds);
+      if (packed === null) throw new Error(`game ${record.seed}: the series does not pack`);
+      bytes.push(Buffer.byteLength(JSON.stringify(packed)));
     }
   },
 });

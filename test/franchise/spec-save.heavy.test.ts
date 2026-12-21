@@ -11,8 +11,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { FranchiseState } from "../../packages/shared/src/franchise";
 import { BUILD_A, champion, H5_MAX_BYTES, load, OTHER_BUILDS, referenceRun, steps } from "../../packages/sim/test/franchise/spec-save-support";
 import { shippedData } from "../../packages/sim/test/franchise/spec-support";
+import { wpKit } from "../../packages/app/src/engine/wpText";
+import { loadWpModel } from "../../scripts/game/wp-data";
 
-const data = shippedData();
+// The franchise as the app's worker plays it: every game stores its win probability series
+// (docs/specs/m3-win-probability.md), so H5 measures the save the app writes.
+const plain = shippedData();
+const data = { ...plain, winProbability: wpKit(plain.game, loadWpModel()) };
 const STEPS = steps();
 const LONG = 1_800_000;
 let ref: FranchiseState[];

@@ -37,33 +37,80 @@ const otherSide = (s: Side): Side => (s === "home" ? "away" : "home");
 
 // ---------------------------------------------------------------- checking a reply (States, Unavailable)
 
-export type WpCheck = { readonly ok: true; readonly series: WinProbabilitySeries } | { readonly ok: false; readonly notStored: boolean; readonly cause: string };
+/**
+ * Why a chart isn't shown, as its words need it: a save from before the feature ("notStored"), a game
+ * whose series was never made (the model didn't load, or the record gave none: "notRecorded"), or
+ * anything else, an unknown reason or a malformed series included ("other").
+ */
+export type WpWhy = "notStored" | "notRecorded" | "other";
+
+export type WpCheck = { readonly ok: true; readonly series: WinProbabilitySeries } | { readonly ok: false; readonly why: WpWhy; readonly cause: string };
+
+/** The worker's reasons that mean the game was played but its series was never made (shared WpUnavailableReason, plus names it may grow). */
+const NOT_RECORDED: ReadonlySet<string> = new Set(["noModel", "noSeries", "buildSkipped", "notRecorded"]);
+
+/** A worker reason as the chart words it; a reason it doesn't know reads as the generic line. */
+export function wpWhy(reason: unknown): WpWhy {
+  if (reason === "notStored") return "notStored";
+  return typeof reason === "string" && NOT_RECORDED.has(reason) ? "notRecorded" : "other";
+}
 
 const terminal = (r: WinProbabilitySeries["result"]): number => (r === "home" ? 1000 : r === "away" ? 0 : 500);
 
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => Number.isSafeInteger(v);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isScore = (v: unknown): v is WpPoint["score"] => isObj(v) && isInt(v["home"]) && isInt(v["away"]) && v["home"] >= 0 && v["away"] >= 0;
+
+/**
+ * What is wrong with point i against the contract (docs/specs/m3-win-probability.md, Data contract), or
+ * null: every field the chart reads, with its type and range. `text` may be absent (the storage fallback).
+ */
+function pointFault(p: unknown, i: number, last: number): string | null {
+  if (!isObj(p)) return "not an object";
+  if (p["index"] !== i) return `index ${String(p["index"])} (an index gap)`;
+  const start = i === 0;
+  if (p["kind"] !== (start ? "start" : "play")) return `kind ${String(p["kind"])}`;
+  if (!isNum(p["elapsed"]) || p["elapsed"] < 0) return `elapsed ${String(p["elapsed"])}`;
+  if (!isInt(p["period"]) || p["period"] < 1) return `period ${String(p["period"])}`;
+  if (!isNum(p["clock"]) || p["clock"] < 0) return `clock ${String(p["clock"])}`;
+  const wp = p["wp"];
+  if (!isInt(wp) || wp < 0 || wp > 1000) return `wp ${String(wp)} out of range`;
+  if (i < last && (wp < 1 || wp > 999)) return `wp ${wp} before the last point`;
+  if (start ? p["possession"] !== null : p["possession"] !== "home" && p["possession"] !== "away") return `possession ${String(p["possession"])}`;
+  if (!isInt(p["down"]) || (start ? p["down"] !== 0 : p["down"] < 1 || p["down"] > 4)) return `down ${String(p["down"])}`;
+  if (!isNum(p["distance"]) || p["distance"] < 0) return `distance ${String(p["distance"])}`;
+  if (!isNum(p["spot"]) || p["spot"] < 0 || p["spot"] > 100) return `spot ${String(p["spot"])}`;
+  if (typeof p["goalToGo"] !== "boolean") return `goalToGo ${String(p["goalToGo"])}`;
+  if (!isScore(p["score"])) return "no score";
+  if (p["text"] !== undefined && typeof p["text"] !== "string") return "text is not a string";
+  return null;
+}
+
 /**
  * Whether a reply can be drawn, all or nothing: the series, or why not. Refused: a reply that says
- * unavailable, an unknown version, fewer than two points, an index gap, a start point anywhere but
- * first, a wp that is not an integer from 1 to 999 before the last point, a last point that is not
- * terminal for the result, or a series whose result or final score is not this game's.
+ * unavailable, anything that isn't a series object, an unknown version or result, fewer than two
+ * points, any point that breaks the contract (pointFault: a missing or mistyped field, an index gap,
+ * a start point anywhere but first, a wp that is not an integer from 1 to 999 before the last point),
+ * a last point that is not terminal for the result, or a series whose result or final score is not
+ * this game's. Reads nothing it hasn't checked, so a malformed reply never throws.
  */
-export function checkSeries(reply: WinProbabilityReply, game: Pick<WpGame, "score">): WpCheck {
-  if ("unavailable" in reply) return { ok: false, notStored: reply.unavailable === "notStored", cause: `the worker said ${reply.unavailable}` };
-  const s = reply;
-  const no = (cause: string): WpCheck => ({ ok: false, notStored: false, cause });
-  if (s.version !== 1) return no(`version ${String(s.version)}`);
-  if (s.result !== "home" && s.result !== "away" && s.result !== "tie") return no(`result ${String(s.result)}`);
-  const pts = s.points;
+export function checkSeries(reply: unknown, game: Pick<WpGame, "score">): WpCheck {
+  const no = (cause: string): WpCheck => ({ ok: false, why: "other", cause });
+  if (!isObj(reply)) return no("the reply is not an object");
+  if ("unavailable" in reply) return { ok: false, why: wpWhy(reply["unavailable"]), cause: `the worker said ${String(reply["unavailable"])}` };
+  if (reply["version"] !== 1) return no(`version ${String(reply["version"])}`);
+  const result = reply["result"];
+  if (result !== "home" && result !== "away" && result !== "tie") return no(`result ${String(result)}`);
+  const pts: unknown = reply["points"];
   if (!Array.isArray(pts) || pts.length < 2) return no("fewer than two points");
   const last = pts.length - 1;
   for (let i = 0; i <= last; i++) {
-    const p = pts[i] as WpPoint;
-    if (p.index !== i) return no(`an index gap at point ${i}`);
-    if ((i === 0) !== (p.kind === "start")) return no(`point ${i} is ${p.kind}`);
-    if (!Number.isInteger(p.wp) || p.wp < 0 || p.wp > 1000) return no(`wp ${p.wp} out of range at point ${i}`);
-    if (i < last && (p.wp < 1 || p.wp > 999)) return no(`wp ${p.wp} before the last point (${i})`);
+    const fault = pointFault(pts[i], i, last);
+    if (fault !== null) return no(`point ${i}: ${fault}`);
   }
-  const end = pts[last] as WpPoint;
+  const s = reply as unknown as WinProbabilitySeries;
+  const end = s.points[last] as WpPoint;
   if (end.wp !== terminal(s.result)) return no(`the last point is not terminal (wp ${end.wp}, result ${s.result})`);
   const won: Side | "tie" = game.score.home > game.score.away ? "home" : game.score.home < game.score.away ? "away" : "tie";
   if (s.result !== won || end.score.home !== game.score.home || end.score.away !== game.score.away) return no(`it ends ${end.score.away}-${end.score.home} (${s.result}), the game ${game.score.away}-${game.score.home}`);
@@ -85,12 +132,45 @@ export function wpPercents(wp: number, last: boolean): { readonly home: string; 
   return { home: `${home}%`, away: `${100 - home}%` };
 }
 
-/** Decision 6: the play point with the largest |wp[i] - wp[i-1]|, i from 1, the last point included; the later on a tie. */
+/**
+ * Which side's displayed percentage is higher, or null when they read the same ("50%" and "50%", as
+ * at any wp from 495 to 504): the trailing side's readout is chalkSoft, both chalk when they match.
+ * Read from the words shown, never from wp, so the dimming never disagrees with the numbers.
+ */
+export function pctLead(pc: { readonly home: string; readonly away: string }): Side | null {
+  const n = (t: string): number => (t === "<1%" ? 0.5 : t === ">99%" ? 99.5 : Number(t.replace("%", "")));
+  const h = n(pc.home);
+  const a = n(pc.away);
+  return h === a ? null : h > a ? "home" : "away";
+}
+
+/**
+ * Whether point i may be a biggest swing. The last point jumps to 100, 0 or 50 because the game is
+ * over, so it counts only when the score changed on it (a walk-off score); a clock-out play is never
+ * the swing (lead's ruling 2026-12-20, from the playtest: 17 of 200 games opened on a kneel or a stop).
+ */
+function swingCandidate(points: readonly WpPoint[], i: number): boolean {
+  if (i < 1) return false;
+  if (i < points.length - 1) return true;
+  const a = (points[i - 1] as WpPoint).score;
+  const b = (points[i] as WpPoint).score;
+  return a.home !== b.home || a.away !== b.away;
+}
+
+/** The swing into point i: |wp[i] - wp[i-1]|. */
+const swingAt = (points: readonly WpPoint[], i: number): number => Math.abs((points[i] as WpPoint).wp - (points[i - 1] as WpPoint).wp);
+
+/**
+ * Decision 6: the play point with the largest |wp[i] - wp[i-1]|, i from 1, the later on a tie. The last
+ * point is a candidate only when the score changed on it (swingCandidate); with no other play point
+ * (a start and a last point only) it is the last point.
+ */
 export function biggestSwing(points: readonly WpPoint[]): number {
-  let at = 1;
+  let at = points.length - 1;
   let best = -1;
   for (let i = 1; i < points.length; i++) {
-    const d = Math.abs((points[i] as WpPoint).wp - (points[i - 1] as WpPoint).wp);
+    if (!swingCandidate(points, i)) continue;
+    const d = swingAt(points, i);
     if (d >= best) {
       best = d;
       at = i;
@@ -277,8 +357,8 @@ export function wpSummary(series: WinProbabilitySeries, game: WpGame): string {
   const inPlay = pts.slice(0, -1);
   const lowAt = inPlay.reduce((best, p, i) => ((team === "home" ? p.wp < (inPlay[best] as WpPoint).wp : p.wp > (inPlay[best] as WpPoint).wp) ? i : best), 0);
   const swings = pts
-    .map((p, i) => ({ i, d: i === 0 ? -1 : Math.abs(p.wp - (pts[i - 1] as WpPoint).wp) }))
-    .filter((x) => x.i > 0)
+    .map((_, i) => ({ i, d: i === 0 ? -1 : swingAt(pts, i) }))
+    .filter((x) => swingCandidate(pts, x.i))
     .sort((a, b) => b.d - a.d || b.i - a.i)
     .slice(0, 3)
     .map(({ i }) => {
@@ -301,6 +381,7 @@ export const WP_WORDS = {
   help: "Each team's chance to win after every snap, from real NFL games in the same situation. It doesn't know either team's ratings.",
   loading: "Loading win probability...",
   notStored: "Win probability isn't available for this game. It was played before the game kept it.",
+  notRecorded: "Win probability wasn't recorded for this game.",
   unavailable: "Win probability isn't available for this game.",
   keysTouch: "Drag along the chart, or use the arrows, to see any play.",
 } as const;
@@ -338,7 +419,7 @@ export function wpSectionFor(hold: WpHold, key: string, reply: WinProbabilityRep
       hold.warned.add(key);
       console.warn(`Win probability not shown for seed ${game.seed}: ${c.cause}`);
     }
-    return wpUnavailable(c.notStored);
+    return wpUnavailable(c.why);
   }
   if (hold.sel?.key !== key) hold.sel = { key, index: biggestSwing(c.series.points) };
   const sel = hold.sel;
@@ -414,10 +495,10 @@ export function wpLoading(game: WpGame): HTMLElement {
   );
 }
 
-/** Unavailable (States): the heading and one line; no rows, plot, card or key line. */
-export function wpUnavailable(notStored: boolean): HTMLElement {
+/** Unavailable (States): the heading and one line, worded by why (WpWhy); no rows, plot, card or key line. */
+export function wpUnavailable(why: WpWhy): HTMLElement {
   const id = `wp-h-${++sectionCount}`;
-  return h("section", { class: "wp-section wp-state-unavailable", "aria-labelledby": id }, ...head(id, false), h("p", { class: "wp-unavailable note soft" }, notStored ? WP_WORDS.notStored : WP_WORDS.unavailable));
+  return h("section", { class: "wp-section wp-state-unavailable", "aria-labelledby": id }, ...head(id, false), h("p", { class: "wp-unavailable note soft" }, why === "notStored" ? WP_WORDS.notStored : why === "notRecorded" ? WP_WORDS.notRecorded : WP_WORDS.unavailable));
 }
 
 export interface WpChart {
@@ -518,8 +599,9 @@ export function wpChart(series: WinProbabilitySeries, game: WpGame, sel: number,
     const pc = pctOf(pts, i);
     home.pct.textContent = pc.home;
     away.pct.textContent = pc.away;
-    home.pct.classList.toggle("trail", p.wp < 500);
-    away.pct.classList.toggle("trail", p.wp > 500);
+    const lead = pctLead(pc);
+    home.pct.classList.toggle("trail", lead === "away");
+    away.pct.classList.toggle("trail", lead === "home");
     plot.setAttribute("aria-valuenow", String(i));
     plot.setAttribute("aria-valuetext", wpValueText(series, i, game));
     const c = wpCard(series, i, game, swing);

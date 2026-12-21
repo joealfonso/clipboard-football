@@ -100,7 +100,7 @@ def _sim(sim: dict[str, Any] | None) -> list[str]:
         s = sim["series"]
         lines += [
             f"Series size over the first {s['games']:,} of these games: points per game mean {s['pointsMean']:.1f}, p5 {s['pointsP5']}, p95 {s['pointsP95']}; "
-            f"JSON bytes per stored series (franchise form, text included) mean {s['bytesMean']:,.0f}, p95 {s['bytesP95']:,}. "
+            f"JSON bytes per stored series (the franchise save's packed form, text included) mean {s['bytesMean']:,.0f}, p95 {s['bytesP95']:,}. "
             f"Build time per series (median of the run, this machine): {s['msMedian']:.2f} ms.",
             "",
         ]

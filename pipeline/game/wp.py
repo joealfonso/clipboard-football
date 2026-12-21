@@ -29,6 +29,7 @@ LOAD_COLS = [
     "game_id", "play_id", "season", "season_type", "qtr", "down", "ydstogo", "yardline_100", "game_seconds_remaining",
     "posteam", "defteam", "home_team", "location", "play_type", "score_differential", "posteam_score", "defteam_score",
     "posteam_timeouts_remaining", "defteam_timeouts_remaining", "result", "wp", "two_point_attempt", "extra_point_attempt",
+    "field_goal_result",
 ]
 
 
@@ -39,9 +40,14 @@ def season_snaps(pbp: pl.DataFrame) -> pl.DataFrame:
     """One row per regular-season scrimmage snap (no tries, no kickoffs), in play order, in the
     possessing team's view, with the home result and nflfastR's `wp` turned to the home view."""
     df = pbp.select([pl.col(c) if c in pbp.columns else pl.lit(None).alias(c) for c in LOAD_COLS])
+    # Who receives the second-half kickoff: the receiving team of the game's first third-quarter kickoff
+    # (`posteam` names the receiving team on a kickoff row, docs/DATA.md).
+    second_half = (df.filter((pl.col("season_type") == "REG") & (pl.col("qtr") == 3) & (pl.col("play_type") == "kickoff") & pl.col("posteam").is_not_null())
+                   .sort(["game_id", "play_id"]).group_by("game_id", maintain_order=True).agg(pl.col("posteam").first().alias("receives2HTeam")))
     is_try = (pl.col("two_point_attempt").cast(pl.Float64).fill_null(0) == 1) | (pl.col("extra_point_attempt").cast(pl.Float64).fill_null(0) == 1)
     df = df.filter((pl.col("season_type") == "REG") & pl.col("play_type").is_in(list(SNAPS)) & pl.col("down").is_not_null() & ~is_try
                    & (pl.col("ydstogo") >= 1) & pl.col("posteam").is_not_null()).sort(["game_id", "play_id"])
+    df = df.join(second_half, on="game_id", how="left")
     home_has = pl.col("posteam") == pl.col("home_team")
     neutral = pl.col("location") == "Neutral"
     result = pl.col("result").cast(pl.Float64)
@@ -67,6 +73,12 @@ def season_snaps(pbp: pl.DataFrame) -> pl.DataFrame:
         pl.when(home_has).then(y_home).otherwise(1.0 - y_home).alias("y"),
         pl.when(home_has).then(pl.col("wp").cast(pl.Float64)).otherwise(1.0 - pl.col("wp").cast(pl.Float64)).alias("fastrHome"),
         (pl.col("posteam_score").cast(pl.Float64).fill_null(0) + pl.col("defteam_score").cast(pl.Float64).fill_null(0)).alias("total"),
+        # +1 when the possessing team receives the second-half kickoff, -1 when the other team does, 0 in
+        # the second half, overtime, or a game with no third-quarter kickoff row.
+        pl.when((pl.col("qtr") <= 2) & pl.col("receives2HTeam").is_not_null())
+        .then(pl.when(pl.col("posteam") == pl.col("receives2HTeam")).then(1.0).otherwise(-1.0)).otherwise(0.0).alias("r2h"),
+        pl.col("play_type").cast(pl.String).alias("playType"),
+        ((pl.col("play_type") == "field_goal") & (pl.col("field_goal_result") == "made")).fill_null(False).alias("fgMade"),
     )
 
 
@@ -91,6 +103,28 @@ def _features(c: dict[str, float]) -> dict[str, Callable[[], pl.Expr]]:
     late = 1.0 / (tau + c["timeK"]).sqrt()
     margin = pl.col("margin") / c["marginScale"]
     yards = pl.col("ydl") / c["yardScale"]
+    regulation = pl.col("ot") == 0
+
+    def run_out() -> pl.Expr:
+        # Graded: the leader has the ball in regulation; `burn` is the clock he can run before the defense
+        # gets it back: a play clock between each of his snaps left in the series (5 - down snaps, so
+        # 4 - down gaps) that the defense's timeouts don't stop, plus a few seconds per snap. 1 when the
+        # time left is within burn, falling to 0 over kneelRamp more seconds.
+        snaps = 5.0 - pl.col("down")
+        burn = c["playClock"] * (snaps - 1.0 - pl.col("dto")).clip(0, None) + c["kneelSeconds"] * snaps
+        graded = (1.0 - (pl.col("secs") - burn) / c["kneelRamp"]).clip(0.0, 1.0)
+        return pl.when((pl.col("margin") > 0) & regulation).then(graded).otherwise(0.0)
+
+    def half_end() -> pl.Expr:
+        # 1 at the end of the first half, falling to 0 halfEnd seconds before it.
+        half = c["seconds"] / 2.0
+        return pl.when(regulation & (pl.col("secs") > half)).then((1.0 - (pl.col("secs") - half) / c["halfEnd"]).clip(0.0, 1.0)).otherwise(0.0)
+
+    def tied_end() -> pl.Expr:
+        # A tie in regulation: 1 at the end of regulation, falling to 0 tiedEnd seconds before it.
+        return pl.when(regulation & (pl.col("margin") == 0)).then((1.0 - pl.col("secs") / c.get("tiedEnd", 60.0)).clip(0.0, 1.0)).otherwise(0.0)
+
+    sharp = 1.0 / (tau + c.get("timeKSharp", 1.0)).sqrt()
     return {
         "possession": lambda: pl.lit(1.0),
         "margin": lambda: margin,
@@ -108,6 +142,30 @@ def _features(c: dict[str, float]) -> dict[str, Callable[[], pl.Expr]]:
         "distanceLive": lambda: pl.col("dist").clip(None, c["distanceCap"]) / c["distanceScale"] * (1.0 - kneel),
         "home": lambda: pl.col("home"),
         "overtime": lambda: pl.col("ot"),
+        # The graded run-out and the terms it switches off (M3 fix round, 2026-12-20).
+        "runOut": run_out,
+        "yardsFree": lambda: yards * (1.0 - run_out()),
+        "yardsLateFree": lambda: yards * late * (1.0 - run_out()),
+        "yardsLateLead": lambda: yards * late * (1.0 - run_out()) * (pl.col("margin") > 0).cast(pl.Float64),
+        "yardsLateNoLead": lambda: yards * late * (pl.col("margin") <= 0).cast(pl.Float64),
+        "down3Free": lambda: (pl.col("down") == 3).cast(pl.Float64) * (1.0 - run_out()),
+        "down4Free": lambda: (pl.col("down") == 4).cast(pl.Float64) * (1.0 - run_out()),
+        "distanceFree": lambda: pl.col("dist").clip(None, c["distanceCap"]) / c["distanceScale"] * (1.0 - run_out()),
+        "leadLate": lambda: (pl.col("margin") > 0).cast(pl.Float64) * late,
+        "trailLate": lambda: (pl.col("margin") < 0).cast(pl.Float64) * late,
+        "marginSharp": lambda: margin * sharp,
+        "receives2H": lambda: pl.col("r2h"),
+        "tiedEnd": tied_end,
+        "tiedEndYards": lambda: tied_end() * yards,
+        "tiedLate": lambda: ((pl.col("margin") == 0) & regulation).cast(pl.Float64) * late,
+        "tiedYardsLate": lambda: ((pl.col("margin") == 0) & regulation).cast(pl.Float64) * yards * late,
+        "halfEnd": half_end,
+        "halfEndYards": lambda: half_end() * yards,
+        "yards": lambda: yards,
+        "yardsLate": lambda: yards * late,
+        "down3": lambda: (pl.col("down") == 3).cast(pl.Float64),
+        "down4": lambda: (pl.col("down") == 4).cast(pl.Float64),
+        "distance": lambda: pl.col("dist").clip(None, c["distanceCap"]) / c["distanceScale"],
     }
 
 
@@ -150,9 +208,12 @@ def _sum(s: pl.Series) -> float:
     return math.fsum(s.to_list())
 
 
-def fit_logistic(x: pl.DataFrame, y: pl.Series, w: pl.Series, l2: float, *, max_iter: int = 50, tol: float = 1e-10) -> list[float]:
-    """Weighted logistic regression with a fractional target, by Newton steps; penalty l2 x |beta|^2 / 2."""
+def fit_logistic(x: pl.DataFrame, y: pl.Series, w: pl.Series, l2: float, *, max_iter: int = 50, tol: float = 1e-10, exact: bool = True) -> list[float]:
+    """Weighted logistic regression with a fractional target, by Newton steps; penalty l2 x |beta|^2 / 2.
+    `exact`: sums by math.fsum, so the shipped fit is byte-identical on every rebuild; False sums in
+    polars, faster and good to about 1e-12, for the feature selection's many fits (wp_select.py)."""
     names = x.columns
+    total = _sum if exact else (lambda s: float(s.sum()))
     n = len(names)
     beta = [0.0] * n
     frame = x.with_columns(_y=y, _w=w)
@@ -160,11 +221,11 @@ def fit_logistic(x: pl.DataFrame, y: pl.Series, w: pl.Series, l2: float, *, max_
         eta = pl.sum_horizontal([pl.col(c) * beta[i] for i, c in enumerate(names)])
         step = frame.with_columns(_p=1.0 / (1.0 + (-eta).exp()))
         step = step.with_columns(_r=pl.col("_w") * (pl.col("_y") - pl.col("_p")), _h=pl.col("_w") * pl.col("_p") * (1.0 - pl.col("_p")))
-        g = [_sum(step.select(pl.col("_r") * pl.col(c)).to_series()) - l2 * beta[i] for i, c in enumerate(names)]
+        g = [total(step.select(pl.col("_r") * pl.col(c)).to_series()) - l2 * beta[i] for i, c in enumerate(names)]
         h = [[0.0] * n for _ in range(n)]
         for i in range(n):
             for j in range(i, n):
-                v = _sum(step.select(pl.col("_h") * pl.col(names[i]) * pl.col(names[j])).to_series())
+                v = total(step.select(pl.col("_h") * pl.col(names[i]) * pl.col(names[j])).to_series())
                 h[i][j] = h[j][i] = v + (l2 if i == j else 0.0)
         delta = _solve(h, g)
         beta = [b + d for b, d in zip(beta, delta)]
@@ -187,10 +248,10 @@ def training_rows(rows: pl.DataFrame, cfg: dict[str, Any]) -> pl.DataFrame:
     return train.with_columns(home=pl.when(pl.col("season").is_in(list(s["homeFieldExclude"]))).then(0.0).otherwise(pl.col("home")))
 
 
-def fit_model(train: pl.DataFrame, names: list[str], consts: dict[str, float], l2: float, weights: dict[int, float]) -> list[float]:
+def fit_model(train: pl.DataFrame, names: list[str], consts: dict[str, float], l2: float, weights: dict[int, float], *, exact: bool = True) -> list[float]:
     x = design(train, names, consts)
     w = train.select(pl.col("season").replace_strict(weights, return_dtype=pl.Float64)).to_series()
-    return fit_logistic(x, train["y"], w, l2)
+    return fit_logistic(x, train["y"], w, l2, exact=exact)
 
 
 def opening_spot(train: pl.DataFrame, weights: dict[int, float]) -> float:
@@ -228,9 +289,12 @@ def build_model(train: pl.DataFrame, cfg: dict[str, Any], wcfg: dict[str, Any], 
     }
 
 
+STATE_KEYS = ("margin", "secs", "ot", "ydl", "down", "dist", "pto", "dto", "home")
+
+
 def logit_of(state: dict[str, float], model: dict[str, Any]) -> float:
     """state: margin, secs, ot, ydl, down, dist, pto, dto, home, from the possessing team's view."""
-    row = pl.DataFrame({k: [float(state[k])] for k in ("margin", "secs", "ot", "ydl", "down", "dist", "pto", "dto", "home")})
+    row = pl.DataFrame({k: [float(state[k])] for k in STATE_KEYS})
     x = design(row, model["features"], model["constants"]).row(0)
     return math.fsum(b * v for b, v in zip(model["coefficients"], x))
 
@@ -263,6 +327,10 @@ def golden_states(model: dict[str, Any]) -> list[dict[str, Any]]:
         (-28, 2000, 0, 10, 4, 1, 3, 3, 1), (0, 0, 0, 50, 1, 10, 0, 0, 0), (-2, 1, 0, 99, 1, 10, 0, 3, -1),
         (3, 80, 0, 70, 1, 10, 3, 1, 1), (3, 81, 0, 70, 1, 10, 3, 1, 1), (1, 40, 0, 60, 4, 2, 0, 0, -1),
         (1, 70, 0, 71, 3, 12, 2, 0, 1), (1, 70, 0, 71, 3, 12, 2, 1, 1), (2, 3, 0, 30, 4, 25, 0, 0, 0),
+        # Run-out ramp (designed: 40*(4 - down - dto) + 2*(5 - down) seconds, then 40 more): inside, midway, past it.
+        (2, 84, 0, 80, 2, 10, 3, 0, 1), (2, 104, 0, 80, 2, 10, 3, 0, 1), (2, 130, 0, 80, 2, 10, 3, 0, 1),
+        # The end of the first half: 1:00 and 3:00 before it.
+        (0, 1860, 0, 30, 1, 10, 2, 2, 1), (-4, 1980, 0, 70, 2, 8, 1, 3, -1),
     ]:
         st = {"margin": margin, "secs": secs, "ot": ot, "ydl": ydl, "down": down, "dist": dist, "pto": pto, "dto": dto, "home": home}
         out.append({"state": st, "logit": _r(logit_of(st, model))})

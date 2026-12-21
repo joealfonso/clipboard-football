@@ -1,8 +1,23 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "Settings of the win probability fit (docs/specs/m3-win-probability.md, docs/MODEL.md 'Win probability'). Designed: the feature list, the constants, the L2 weight, the clamp and the baseline. Seasons, season weights, the holdout and the home-field exclusion are read from data/game/config.json by value. The feature list was picked by leave-one-season-out validation inside 2016-2023 before any 2024-2025 row was read; field position, down and distance were then made to count only outside kneel-out states, post hoc, for spec WP16 (docs/DECISIONS.md, 'Win probability fit').",
-  "features": ["possession", "margin", "marginLate", "home", "yardsLive", "yardsLateLive", "possessionLate", "down3Live", "down4Live", "distanceLive", "kneelOut", "overtime"],
+  "note": "Settings of the win probability fit (docs/specs/m3-win-probability.md, docs/MODEL.md 'Win probability'). Designed: the feature list, the constants, the L2 weight, the clamp and the baseline. Seasons, season weights, the holdout and the home-field exclusion are read from data/game/config.json by value. Every feature list was picked by leave-one-season-out validation inside 2016-2023 (pipeline/game/wp_select.py); the first before any 2024-2025 row was read, the later two after holdout runs, post hoc, for spec WP16 and the fix round of 2026-12-20 (docs/DECISIONS.md, 'Win probability fit').",
+  "features": [
+    "possession",
+    "margin",
+    "marginLate",
+    "marginSharp",
+    "home",
+    "yardsFree",
+    "yardsLateLead",
+    "yardsLateNoLead",
+    "possessionLate",
+    "down3Free",
+    "down4Free",
+    "distanceFree",
+    "runOut",
+    "overtime"
+  ],
   "constants": {
     "seconds": 3600,
     "timeK": 0.01,
@@ -10,11 +25,20 @@
     "yardScale": 100,
     "distanceCap": 20,
     "distanceScale": 10,
-    "playClock": 40
+    "playClock": 40,
+    "kneelSeconds": 2,
+    "kneelRamp": 40,
+    "timeKSharp": 0.001
   },
   "l2": 1.0,
-  "clamp": [1, 999],
+  "clamp": [
+    1,
+    999
+  ],
   "baseline": {
-    "marginTime": ["margin", "marginLate"]
+    "marginTime": [
+      "margin",
+      "marginLate"
+    ]
   }
 }

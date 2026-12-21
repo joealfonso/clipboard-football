@@ -39,3 +39,4 @@ export function describerFor(data: GameData): (game: WpGame) => Describe {
 export function wpKit(data: GameData, model: WpModel | null): WinProbabilityKit | null {
   return model === null ? null : { model, describer: describerFor(data) };
 }
+

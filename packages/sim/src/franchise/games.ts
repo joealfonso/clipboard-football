@@ -20,7 +20,8 @@ import { averageCoachFor, teamLabel } from "../loop/league";
 import type { GameRecord, GameSetup } from "../loop/play";
 import type { StoredWinProbability, WinProbabilityReply } from "../../../shared/src/franchise";
 import type { Team } from "../game/types";
-import { winProbabilitySeries } from "../wp/series";
+import { packSeries, storedPoints } from "../wp/pack";
+import { gameFrame, winProbabilitySeries } from "../wp/series";
 import type { WinProbabilityKit } from "../wp/types";
 import { fmix, idKey, STREAMS, streamSeed } from "./streams";
 import { depthChart } from "./summary";
@@ -129,14 +130,15 @@ const stored = (b: TeamBox): Stored => b;
 
 /**
  * M3: the franchise data as the worker passes it, with the win probability kit hung on it. Runtime
- * only: the kit is not a data file, is in no hash and is never saved. Without it, games are kept with
- * no series, as before this feature.
+ * only: the kit is not a data file, is in no hash and is never saved. Absent (headless scripts and
+ * tests), games are kept with no series, as before this feature. null: the worker has no model
+ * (data/game/wp.json missing or invalid), and each game keeps a "noModel" marker.
  */
-export type FranchiseDataWithWp = FranchiseData & { readonly winProbability?: WinProbabilityKit };
+export type FranchiseDataWithWp = FranchiseData & { readonly winProbability?: WinProbabilityKit | null };
 
 /** What resultOf needs to keep a game's win probability series. */
 export interface ResultWp {
-  readonly kit: WinProbabilityKit;
+  readonly kit: WinProbabilityKit | null;
   readonly setup: GameSetup;
   readonly neutralSite: boolean;
   readonly userSide: Team | null;
@@ -155,10 +157,22 @@ export function resultWp(state: FranchiseState, data: FranchiseData, game: Pick<
   return { kit, setup, neutralSite, userSide: game.home === user ? "home" : game.away === user ? "away" : null, teams: { home: names(game.home), away: names(game.away) } };
 }
 
-/** The stored series of a final record (the series minus its seed, teams and result, which the result has), or undefined when it can't be built. */
-function storedSeries(record: GameRecord, wp: ResultWp): StoredWinProbability | undefined {
-  const r = winProbabilitySeries(record, wp.kit.model, { neutralSite: wp.neutralSite, describe: wp.kit.describer({ setup: wp.setup, teams: wp.teams, userSide: wp.userSide }) });
-  return r.ok ? { version: r.series.version, neutralSite: r.series.neutralSite, points: r.series.points } : undefined;
+/**
+ * The stored series of a final record (packed; the series minus its seed, teams and result, which the
+ * result has), or a marker saying why there is none. Never throws: a failure in the play text or the
+ * builder keeps the marker and the game is kept as it would be without the feature (spec WP18).
+ */
+function storedSeries(record: GameRecord, wp: ResultWp): StoredWinProbability {
+  const { kit } = wp;
+  if (kit === null) return { version: 2, unavailable: "noModel" };
+  try {
+    const r = winProbabilitySeries(record, kit.model, { neutralSite: wp.neutralSite, describe: kit.describer({ setup: wp.setup, teams: wp.teams, userSide: wp.userSide }) });
+    if (!r.ok) return { version: 2, unavailable: "noSeries" };
+    const f = gameFrame(record);
+    return packSeries(r.series, f.regulationPeriods, f.periodSeconds) ?? { version: 2, unavailable: "noSeries" };
+  } catch {
+    return { version: 2, unavailable: "noSeries" };
+  }
 }
 
 /**
@@ -271,14 +285,18 @@ export function gameWinProbability(state: FranchiseState, gameId: string): WinPr
     const scheduled = season.schedule.some((g) => g.id === gameId) || season.playoffs.games.some((g) => g.id === gameId);
     return { unavailable: scheduled ? "notPlayed" : "unknownGame" };
   }
-  if (result.wp === undefined) return { unavailable: "notStored" };
+  const stored = result.wp;
+  if (stored === undefined) return { unavailable: "notStored" };
+  if ("unavailable" in stored) return { unavailable: stored.unavailable };
+  const points = storedPoints(stored);
+  if (points === null) return { unavailable: "noSeries" };
   const { home, away } = result.score;
   return {
-    version: result.wp.version,
+    version: 1,
     seed: result.seed,
     teams: { home: teamName(state, result.home), away: teamName(state, result.away) },
-    neutralSite: result.wp.neutralSite,
+    neutralSite: stored.neutralSite,
     result: home > away ? "home" : away > home ? "away" : "tie",
-    points: result.wp.points,
+    points,
   };
 }

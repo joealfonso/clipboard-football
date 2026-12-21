@@ -13,6 +13,7 @@ import {
   checkSeries,
   nearestIndex,
   newWpHold,
+  pctLead,
   periodStarts,
   sideChanges,
   spreadLabels,
@@ -70,14 +71,81 @@ describe("checkSeries (States, Unavailable): all or nothing", () => {
     for (const [name, s] of MALFORMED) {
       const c = checkSeries(s, { score: FINAL(CLOSE) });
       expect(c.ok, name).toBe(false);
-      if (!c.ok) expect(c.notStored, name).toBe(false);
+      if (!c.ok) expect(c.why, name).toBe("other");
     }
   });
-  it("an unavailable reply: notStored only for a save from before the feature", () => {
-    const a = checkSeries(UNAVAILABLE_NOT_STORED, { score: { home: 0, away: 0 } });
-    const b = checkSeries(UNAVAILABLE_NO_MODEL, { score: { home: 0, away: 0 } });
-    expect(a.ok === false && a.notStored).toBe(true);
-    expect(b.ok === false && !b.notStored).toBe(true);
+  it("an unavailable reply: notStored for a save from before the feature, notRecorded for a game whose series was never made, other for the rest and any unknown reason", () => {
+    const why = (reason: string): string | undefined => {
+      const c = checkSeries({ unavailable: reason }, { score: { home: 0, away: 0 } });
+      return c.ok ? undefined : c.why;
+    };
+    expect(why("notStored")).toBe("notStored");
+    for (const r of ["noModel", "noSeries", "buildSkipped", "notRecorded"]) expect(why(r), r).toBe("notRecorded");
+    for (const r of ["unknownGame", "notPlayed", "noFranchise", "somethingNew", ""]) expect(why(r), r).toBe("other");
+    expect(checkSeries(UNAVAILABLE_NO_MODEL, { score: { home: 0, away: 0 } })).toMatchObject({ ok: false, why: "notRecorded" });
+  });
+  it("a malformed reply never throws and is refused: not an object, no points array, a null point, a point missing a field or holding the wrong type", () => {
+    const score = FINAL(CLOSE);
+    const at = (i: number, p: unknown): unknown => ({ ...CLOSE, points: CLOSE.points.map((x, k) => (k === i ? p : x)) });
+    const drop = (i: number, field: string): unknown => {
+      const p: Record<string, unknown> = { ...(CLOSE.points[i] as WpPoint) };
+      delete p[field];
+      return at(i, p);
+    };
+    const set = (i: number, field: string, v: unknown): unknown => at(i, { ...(CLOSE.points[i] as WpPoint), [field]: v });
+    const lastI = CLOSE.points.length - 1;
+    const bad: [string, unknown][] = [
+      ["null", null],
+      ["a string", "series"],
+      ["an array", []],
+      ["points not an array", { ...CLOSE, points: { length: 3 } }],
+      ["no points", { ...CLOSE, points: undefined }],
+      ["a null point", at(30, null)],
+      ["a null start point", at(0, null)],
+      ["a null last point", at(lastI, null)],
+      ["a point that is a number", at(30, 7)],
+      ["a point with no score", drop(30, "score")],
+      ["the last point with no score", drop(lastI, "score")],
+      ["a score of null", set(30, "score", null)],
+      ["a score with a string", set(30, "score", { home: "7", away: 0 })],
+      ["a negative score", set(30, "score", { home: -7, away: 0 })],
+      ["no index", drop(30, "index")],
+      ["no wp", drop(30, "wp")],
+      ["wp as a string", set(30, "wp", "512")],
+      ["no kind", drop(30, "kind")],
+      ["no period", drop(30, "period")],
+      ["a period of 0", set(30, "period", 0)],
+      ["a clock of NaN", set(30, "clock", Number.NaN)],
+      ["no elapsed", drop(30, "elapsed")],
+      ["possession null on a play", set(30, "possession", null)],
+      ["possession on the start point", set(0, "possession", "home")],
+      ["down 5", set(30, "down", 5)],
+      ["down 0 on a play", set(30, "down", 0)],
+      ["a distance as a string", set(30, "distance", "10")],
+      ["a spot past 100", set(30, "spot", 140)],
+      ["goalToGo as a number", set(30, "goalToGo", 1)],
+      ["text as a number", set(30, "text", 42)],
+    ];
+    for (const [name, reply] of bad) {
+      let c: ReturnType<typeof checkSeries> | undefined;
+      expect(() => (c = checkSeries(reply, { score })), name).not.toThrow();
+      expect(c?.ok, name).toBe(false);
+      // null is "no reply yet" to wpSectionFor (Loading); checkSeries above still refuses it.
+      if (reply === null) continue;
+      const hold = newWpHold();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      let root: FakeEl | undefined;
+      expect(() => (root = el(wpSectionFor(hold, `m:${name}`, reply as WinProbabilitySeries, gameOf(CLOSE)))), name).not.toThrow();
+      warn.mockRestore();
+      expect(root?.has("wp-state-unavailable"), name).toBe(true);
+      expect(root?.textContent, name).toBe(`Win probability${WP_WORDS.unavailable}`);
+      expect(hold.live, name).toBeNull();
+    }
+  });
+  it("a point with no text passes (the storage fallback)", () => {
+    const p: Record<string, unknown> = { ...(CLOSE.points[30] as WpPoint) };
+    delete p["text"];
+    expect(checkSeries({ ...CLOSE, points: CLOSE.points.map((x, k) => (k === 30 ? p : x)) }, { score: FINAL(CLOSE) }).ok).toBe(true);
   });
   it("a series that isn't this game's (another final score) is refused", () => {
     expect(checkSeries(CLOSE, { score: { home: 24, away: 20 } }).ok).toBe(false);
@@ -108,11 +176,39 @@ describe("percentages (decision 9)", () => {
 });
 
 describe("selection and the x axis (decisions 4, 6, 11)", () => {
-  it("biggest swing: the largest |wp[i] - wp[i-1]|, the later on a tie, the last point included", () => {
-    const pts = (wps: number[]): WpPoint[] => wps.map((wp, i) => ({ ...(CLOSE.points[Math.min(i, 1)] as WpPoint), index: i, kind: i === 0 ? "start" : "play", wp }));
-    expect(biggestSwing(pts([500, 600, 500, 600]))).toBe(3);
+  it("biggest swing: the largest |wp[i] - wp[i-1]|, the later on a tie; the last point only when the score changed on it", () => {
+    // `scores`: the home score after each point (away stays 0), so a change on the last point is a walk-off score.
+    const pts = (wps: number[], scores?: number[]): WpPoint[] => wps.map((wp, i) => ({ ...(CLOSE.points[Math.min(i, 1)] as WpPoint), index: i, kind: i === 0 ? "start" : "play", wp, score: { home: scores?.[i] ?? 0, away: 0 } }));
+    expect(biggestSwing(pts([500, 600, 500, 600]))).toBe(2);
     expect(biggestSwing(pts([500, 520, 900, 910, 1000]))).toBe(2);
-    expect(biggestSwing(pts([500, 510, 520, 1000]))).toBe(3);
+    // A clock-out last play (no score change) is never the swing, however large its jump.
+    expect(biggestSwing(pts([500, 510, 520, 1000]))).toBe(2);
+    expect(biggestSwing(pts([500, 700, 801, 0]))).toBe(1);
+    expect(biggestSwing(pts([500, 600, 801, 0]))).toBe(2);
+    // A walk-off score on the last play is a candidate and wins when it is the largest.
+    expect(biggestSwing(pts([500, 700, 401, 1000], [0, 0, 0, 3]))).toBe(3);
+    expect(biggestSwing(pts([500, 900, 870, 1000], [0, 7, 7, 10]))).toBe(1);
+    // A start and a last point only: the last point.
+    expect(biggestSwing(pts([500, 1000]))).toBe(1);
+  });
+  it("the fixtures: a clock-out end never opens the chart or leads the summary's swings; the overtime walk-off field goal is a candidate", () => {
+    for (const s of [CLOSE, BLOWOUT, TIE, NO_TEXT]) {
+      const last = s.points.length - 1;
+      expect((s.points[last] as WpPoint).score).toEqual((s.points[last - 1] as WpPoint).score);
+      expect(biggestSwing(s.points)).toBeLessThan(last);
+      const hold = newWpHold();
+      wpSectionFor(hold, "s", s, gameOf(s));
+      expect(hold.live?.sel).toBeLessThan(last);
+      const swings = wpSummary(s, gameOf(s)).split("Biggest swings: ")[1] ?? "";
+      const p = s.points[last] as WpPoint;
+      expect(swings).not.toContain(`${p.period === 5 ? "OT" : ["", "1st", "2nd", "3rd", "4th"][p.period]} ${Math.floor(p.clock / 60)}:${String(p.clock % 60).padStart(2, "0")},`);
+    }
+    const ot = OVERTIME.points;
+    const last = ot.length - 1;
+    expect(ot[last]?.score.home).not.toBe(ot[last - 1]?.score.home);
+    const d = (i: number): number => Math.abs((ot[i] as WpPoint).wp - (ot[i - 1] as WpPoint).wp);
+    expect(d(last)).toBe(Math.max(...ot.map((_, i) => (i === 0 ? -1 : d(i)))));
+    expect(biggestSwing(ot)).toBe(last);
   });
   it("period dividers sit at each period's first snap; x is index / last", () => {
     const starts = periodStarts(OVERTIME.points);
@@ -285,6 +381,22 @@ describe("the section's DOM (Layout, Accessibility, Look)", () => {
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top).toBeLessThanOrEqual(100);
   });
+  it("the trailing side's readout dims by the percentages shown: both chalk wherever they read 50% and 50% (wp 495 to 504)", () => {
+    for (let wp = 480; wp <= 520; wp++) {
+      const s: WinProbabilitySeries = { ...CLOSE, points: CLOSE.points.map((p, i) => (i === 10 ? { ...p, wp } : p)) };
+      const hold = newWpHold();
+      const root = el(wpSectionFor(hold, `t:${wp}`, s, gameOf(s)));
+      hold.live?.select(10);
+      const [h, a] = root.querySelectorAll(".wp-pct");
+      const pc = wpPercents(wp, false);
+      expect([h?.textContent, a?.textContent]).toEqual([pc.home, pc.away]);
+      if (pc.home === pc.away) expect([h?.has("trail"), a?.has("trail")], `wp ${wp}`).toEqual([false, false]);
+      else expect([h?.has("trail"), a?.has("trail")], `wp ${wp}`).toEqual(pc.home < pc.away ? [true, false] : [false, true]);
+    }
+    expect(pctLead({ home: "<1%", away: ">99%" })).toBe("away");
+    expect(pctLead({ home: "100%", away: "0%" })).toBe("home");
+    expect(pctLead({ home: "50%", away: "50%" })).toBeNull();
+  });
   it("loading: the rows read '-', the plot box with gridlines and the note, no line", () => {
     const root = el(wpLoading(gameOf(CLOSE)));
     expect(texts(root, ".wp-pct")).toEqual(["-", "-"]);
@@ -294,7 +406,11 @@ describe("the section's DOM (Layout, Accessibility, Look)", () => {
     expect(root.querySelectorAll(".wp-card")).toHaveLength(1);
   });
   it("unavailable: the heading and one line, no plot; a refused series warns once with the seed and asks for nothing", () => {
-    expect(el(wpUnavailable(true)).textContent).toBe(`Win probability${WP_WORDS.notStored}`);
+    expect(el(wpUnavailable("notStored")).textContent).toBe(`Win probability${WP_WORDS.notStored}`);
+    expect(el(wpUnavailable("notRecorded")).textContent).toBe("Win probabilityWin probability wasn't recorded for this game.");
+    expect(el(wpUnavailable("other")).textContent).toBe(`Win probability${WP_WORDS.unavailable}`);
+    expect(el(wpSectionFor(newWpHold(), "nm", UNAVAILABLE_NO_MODEL, gameOf(CLOSE))).textContent).toContain(WP_WORDS.notRecorded);
+    expect(el(wpSectionFor(newWpHold(), "uk", { unavailable: "brandNewReason" } as unknown as WinProbabilitySeries, gameOf(CLOSE))).textContent).toContain(WP_WORDS.unavailable);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const hold = newWpHold();
     for (const [, s] of MALFORMED) {

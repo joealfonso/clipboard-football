@@ -8,21 +8,37 @@ import { exp } from "./exp";
 
 type FeatureFn = (s: WpState, c: WpConstants, late: number) => number;
 
-/** The team with the ball leads in regulation and can snap until the clock runs out, one play clock per snap, before the defense's timeouts stop it (designed; pipeline/game/wp.py). */
-const kneelOut = (s: WpState, c: WpConstants): number => (s.margin > 0 && s.ot === 0 && s.secs <= c.playClock * Math.max(0, 5 - s.down - s.dto) ? 1 : 0);
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+
+/**
+ * Graded run-out (designed): the leader has the ball in regulation; `burn` is the clock he can run
+ * before the defense gets it back: a play clock between each of his snaps left in the series (5 - down
+ * snaps, so 4 - down gaps) that the defense's timeouts don't stop, plus kneelSeconds a snap. 1 when the
+ * time left is within burn, falling to 0 over kneelRamp more seconds.
+ */
+function runOut(s: WpState, c: WpConstants): number {
+  if (!(s.margin > 0 && s.ot === 0)) return 0;
+  const snaps = 5 - s.down;
+  const burn = c.playClock * Math.max(0, snaps - 1 - s.dto) + c.kneelSeconds * snaps;
+  return clamp01(1 - (s.secs - burn) / c.kneelRamp);
+}
+
+const yards = (s: WpState, c: WpConstants): number => s.ydl / c.yardScale;
 
 const FEATURES: Readonly<Record<WpFeature, FeatureFn>> = {
   possession: () => 1,
   margin: (s, c) => s.margin / c.marginScale,
   marginLate: (s, c, late) => (s.margin / c.marginScale) * late,
+  marginSharp: (s, c) => (s.margin / c.marginScale) / Math.sqrt(s.secs / c.seconds + c.timeKSharp),
   possessionLate: (_s, _c, late) => late,
-  // Field position, down and distance count only when the leader can't kneel out.
-  yardsLive: (s, c) => (s.ydl / c.yardScale) * (1 - kneelOut(s, c)),
-  yardsLateLive: (s, c, late) => (s.ydl / c.yardScale) * late * (1 - kneelOut(s, c)),
-  down3Live: (s, c) => (s.down === 3 ? 1 : 0) * (1 - kneelOut(s, c)),
-  down4Live: (s, c) => (s.down === 4 ? 1 : 0) * (1 - kneelOut(s, c)),
-  distanceLive: (s, c) => (Math.min(s.dist, c.distanceCap) / c.distanceScale) * (1 - kneelOut(s, c)),
-  kneelOut,
+  // Field position, down and distance count only as far as the leader can't run the clock out.
+  yardsFree: (s, c) => yards(s, c) * (1 - runOut(s, c)),
+  yardsLateLead: (s, c, late) => yards(s, c) * late * (1 - runOut(s, c)) * (s.margin > 0 ? 1 : 0),
+  yardsLateNoLead: (s, c, late) => yards(s, c) * late * (s.margin <= 0 ? 1 : 0),
+  down3Free: (s, c) => (s.down === 3 ? 1 : 0) * (1 - runOut(s, c)),
+  down4Free: (s, c) => (s.down === 4 ? 1 : 0) * (1 - runOut(s, c)),
+  distanceFree: (s, c) => (Math.min(s.dist, c.distanceCap) / c.distanceScale) * (1 - runOut(s, c)),
+  runOut,
   home: (s) => s.home,
   overtime: (s) => s.ot,
 };

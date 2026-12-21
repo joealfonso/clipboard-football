@@ -48,7 +48,10 @@ export function wpReadRequest(gameId: string): FranchiseRequest & WpFranchiseRea
   return { op: WP_WIRE.franchiseRead, gameId };
 }
 
-/** Whether a reply holds a series or a reason; its contents are checked by checkSeries (wpchart.ts). */
+/**
+ * Whether a reply has the outline of a series or a reason. Only the outline: checkSeries (wpchart.ts)
+ * checks every point against the contract and shows Unavailable for anything malformed.
+ */
 function isReply(v: unknown): v is WinProbabilityReply {
   return isObj(v) && (typeof v["unavailable"] === "string" || Array.isArray(v["points"]));
 }

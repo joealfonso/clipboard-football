@@ -3,6 +3,6 @@
 // docs/specs/m3-win-probability.md "Data contract". The types are declared in franchise.ts, a type-only
 // file packages/sim may import (packages/sim/test/imports.test.ts); this module re-exports them under one name.
 
-export type { StoredWinProbability, WinProbabilityReply, WinProbabilitySeries, WpConstants, WpFeature, WpModel, WpPoint, WpState, WpUnavailableReason } from "./franchise";
+export type { PackedWinProbability, StoredWinProbability, StoredWinProbabilityPoints, StoredWpUnavailable, WinProbabilityReply, WinProbabilitySeries, WpConstants, WpFeature, WpModel, WpPoint, WpState, WpUnavailableReason } from "./franchise";
 
 export const WP_SERIES_VERSION = 1;

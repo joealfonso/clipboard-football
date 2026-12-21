@@ -7,104 +7,104 @@
   "snaps": 1477636,
   "homeWinRate": 0.5644,
   "tieRate": 0.006,
-  "startWp": 0.530282,
-  "brier": 0.161504,
+  "startWp": 0.530342,
+  "brier": 0.161454,
   "bins": [
     {
       "bin": "bottom1",
-      "predicted": 0.002936,
-      "actual": 0.000233,
-      "gap": 0.002704,
-      "snaps": 34370,
-      "games": 3223
+      "predicted": 0.002918,
+      "actual": 0.000206,
+      "gap": 0.002712,
+      "snaps": 33949,
+      "games": 3359
     },
     {
       "bin": "0.0-0.1",
-      "predicted": 0.036747,
-      "actual": 0.018882,
-      "gap": 0.017865,
-      "snaps": 117361,
-      "games": 4071
+      "predicted": 0.037021,
+      "actual": 0.018779,
+      "gap": 0.018242,
+      "snaps": 116780,
+      "games": 4102
     },
     {
       "bin": "0.1-0.2",
-      "predicted": 0.151184,
-      "actual": 0.131667,
-      "gap": 0.019518,
-      "snaps": 84019,
-      "games": 4733
+      "predicted": 0.151143,
+      "actual": 0.130988,
+      "gap": 0.020155,
+      "snaps": 84966,
+      "games": 4763
     },
     {
       "bin": "0.2-0.3",
-      "predicted": 0.251707,
-      "actual": 0.258129,
-      "gap": -0.006422,
-      "snaps": 99305,
-      "games": 5867
+      "predicted": 0.25177,
+      "actual": 0.259317,
+      "gap": -0.007547,
+      "snaps": 101137,
+      "games": 5895
     },
     {
       "bin": "0.3-0.4",
-      "predicted": 0.352883,
-      "actual": 0.372494,
-      "gap": -0.019611,
-      "snaps": 127641,
-      "games": 7263
+      "predicted": 0.352508,
+      "actual": 0.37409,
+      "gap": -0.021582,
+      "snaps": 127543,
+      "games": 7259
     },
     {
       "bin": "0.4-0.5",
-      "predicted": 0.453461,
-      "actual": 0.481408,
-      "gap": -0.027947,
-      "snaps": 180965,
-      "games": 9166
+      "predicted": 0.453617,
+      "actual": 0.481478,
+      "gap": -0.027861,
+      "snaps": 177571,
+      "games": 9144
     },
     {
       "bin": "0.5-0.6",
-      "predicted": 0.550962,
-      "actual": 0.573035,
-      "gap": -0.022073,
-      "snaps": 209036,
-      "games": 9860
+      "predicted": 0.550447,
+      "actual": 0.572996,
+      "gap": -0.022549,
+      "snaps": 210060,
+      "games": 9868
     },
     {
       "bin": "0.6-0.7",
-      "predicted": 0.648231,
-      "actual": 0.667551,
-      "gap": -0.019321,
-      "snaps": 179351,
-      "games": 8897
+      "predicted": 0.648428,
+      "actual": 0.666673,
+      "gap": -0.018245,
+      "snaps": 176375,
+      "games": 8882
     },
     {
       "bin": "0.7-0.8",
-      "predicted": 0.749181,
-      "actual": 0.766423,
-      "gap": -0.017243,
-      "snaps": 145466,
-      "games": 7528
+      "predicted": 0.749358,
+      "actual": 0.765203,
+      "gap": -0.015845,
+      "snaps": 147438,
+      "games": 7544
     },
     {
       "bin": "0.8-0.9",
-      "predicted": 0.849474,
-      "actual": 0.870838,
-      "gap": -0.021364,
-      "snaps": 132384,
-      "games": 6491
+      "predicted": 0.849383,
+      "actual": 0.870701,
+      "gap": -0.021317,
+      "snaps": 134115,
+      "games": 6531
     },
     {
       "bin": "0.9-1.0",
-      "predicted": 0.963853,
-      "actual": 0.978766,
-      "gap": -0.014914,
-      "snaps": 202108,
-      "games": 5650
+      "predicted": 0.963525,
+      "actual": 0.978802,
+      "gap": -0.015277,
+      "snaps": 201651,
+      "games": 5672
     },
     {
       "bin": "top1",
-      "predicted": 0.997172,
-      "actual": 0.999515,
-      "gap": -0.002343,
-      "snaps": 61873,
-      "games": 4605
+      "predicted": 0.997178,
+      "actual": 0.999574,
+      "gap": -0.002395,
+      "snaps": 61001,
+      "games": 4723
     }
   ],
   "series": {
@@ -112,8 +112,8 @@
     "pointsMean": 148.77,
     "pointsP5": 135,
     "pointsP95": 166,
-    "bytesMean": 36792.5,
-    "bytesP95": 41125,
-    "msMedian": 1.588
+    "bytesMean": 12620.7,
+    "bytesP95": 14246,
+    "msMedian": 1.908
   }
 }

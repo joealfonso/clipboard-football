@@ -1124,13 +1124,55 @@ export interface WinProbabilitySeries {
 }
 
 /**
- * What a franchise game keeps (SeasonResult.wp): the series minus the fields the result already has
- * (seed, teams, result). The worker rebuilds the full series from it and the result.
+ * What a franchise game keeps (SeasonResult.wp), one of:
+ * - PackedWinProbability (version 2, written by this build): the series, packed;
+ * - StoredWinProbabilityPoints (version 1, written by the first M3 build): the points as they are;
+ * - StoredWpUnavailable: the game was played in a build with the feature, but no series was kept.
+ * The series' seed, teams and result are the result's own, so none of them is stored. The worker
+ * rebuilds the same WinProbabilitySeries from any of the first two (packages/sim/src/wp/pack.ts).
  */
-export interface StoredWinProbability {
+export type StoredWinProbability = PackedWinProbability | StoredWinProbabilityPoints | StoredWpUnavailable;
+
+/** Version 1: the series' points as they are. */
+export interface StoredWinProbabilityPoints {
   readonly version: 1;
   readonly neutralSite: boolean;
   readonly points: readonly WpPoint[];
+}
+
+/**
+ * Version 2: the same series in columns, nothing lost. The start point is rebuilt (index 0, "start",
+ * elapsed 0, period 1, the clock at a full period, no possession, down 0, 0 to 0, "Kickoff") but for
+ * its `wp`. Each play point's `index` and `kind` follow from its place, and its `elapsed` from its
+ * period and clock with `frame`. Columns hold one entry per play point unless said otherwise.
+ */
+export interface PackedWinProbability {
+  readonly version: 2;
+  readonly neutralSite: boolean;
+  /** Seconds in a regulation period, regulation periods, then each overtime period's length in order. */
+  readonly frame: readonly number[];
+  /** Every point's wp, the start point's first (one more entry than the other columns). */
+  readonly wp: readonly number[];
+  readonly clock: readonly number[];
+  /** Pairs: a play point's place (0 for the first play) and the period from that place on. */
+  readonly period: readonly number[];
+  /** One character a play point: "h" home, "a" away. */
+  readonly possession: string;
+  /** One digit a play point. */
+  readonly down: string;
+  readonly distance: readonly number[];
+  readonly spot: readonly number[];
+  /** The places of the play points that are goal to go. */
+  readonly goalToGo: readonly number[];
+  /** Triples: a play point's place and the home and away score from that place on (0 to 0 before the first). */
+  readonly score: readonly number[];
+  readonly text: readonly string[];
+}
+
+/** A game played with the feature on that has no series: the model was missing ("noModel") or the build failed ("noSeries"). */
+export interface StoredWpUnavailable {
+  readonly version: 2;
+  readonly unavailable: "noModel" | "noSeries";
 }
 
 /**
@@ -1150,7 +1192,21 @@ export type WinProbabilityReply = WinProbabilitySeries | { readonly unavailable:
 // ---------------------------------------------------------------- the model file (data/game/wp.json)
 
 /** The features the evaluator knows, from the possessing team's view (pipeline/game/wp.py, packages/sim/src/wp/model.ts; the list is WP_FEATURES in wp-schema.ts). */
-export type WpFeature = "possession" | "margin" | "marginLate" | "possessionLate" | "yardsLive" | "yardsLateLive" | "down3Live" | "down4Live" | "distanceLive" | "kneelOut" | "home" | "overtime";
+export type WpFeature =
+  | "possession"
+  | "margin"
+  | "marginLate"
+  | "marginSharp"
+  | "possessionLate"
+  | "yardsFree"
+  | "yardsLateLead"
+  | "yardsLateNoLead"
+  | "down3Free"
+  | "down4Free"
+  | "distanceFree"
+  | "runOut"
+  | "home"
+  | "overtime";
 
 export interface WpConstants {
   /** Regulation length in seconds: tau, the share of regulation left, is seconds left over this. */
@@ -1161,8 +1217,14 @@ export interface WpConstants {
   readonly yardScale: number;
   readonly distanceCap: number;
   readonly distanceScale: number;
-  /** Seconds a snap can take off the clock, for `kneelOut`. */
+  /** The play clock: seconds the leader can run off between snaps, for `runOut`. */
   readonly playClock: number;
+  /** Seconds a kneel itself takes, for `runOut`. */
+  readonly kneelSeconds: number;
+  /** Seconds past the run-out over which `runOut` falls from 1 to 0. */
+  readonly kneelRamp: number;
+  /** marginSharp = margin / sqrt(tau + timeKSharp): the margin over a sharper time scale than `late`. */
+  readonly timeKSharp: number;
 }
 
 /** A state from the possessing team's view, as the fit reads a snap. */

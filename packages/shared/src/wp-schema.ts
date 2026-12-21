@@ -2,10 +2,25 @@
 // missing or invalid file means no series, never a failed game (docs/specs/m3-win-probability.md WP18).
 
 import { z } from "zod";
-import type { StoredWinProbability, WpFeature, WpModel } from "./franchise";
+import type { StoredWinProbability, WinProbabilityReply, WpFeature, WpModel } from "./franchise";
 
 /** The features the evaluator knows, in no particular order (wp.json lists the ones a fit uses). */
-export const WP_FEATURES = ["possession", "margin", "marginLate", "possessionLate", "yardsLive", "yardsLateLive", "down3Live", "down4Live", "distanceLive", "kneelOut", "home", "overtime"] as const satisfies readonly WpFeature[];
+export const WP_FEATURES = [
+  "possession",
+  "margin",
+  "marginLate",
+  "marginSharp",
+  "possessionLate",
+  "yardsFree",
+  "yardsLateLead",
+  "yardsLateNoLead",
+  "down3Free",
+  "down4Free",
+  "distanceFree",
+  "runOut",
+  "home",
+  "overtime",
+] as const satisfies readonly WpFeature[];
 
 const num = z.number().finite();
 const state = z.strictObject({ margin: num, secs: num, ot: num, ydl: num, down: num, dist: num, pto: num, dto: num, home: num });
@@ -25,6 +40,9 @@ export const wpModelSchema = z
       distanceCap: num.positive(),
       distanceScale: num.positive(),
       playClock: num.positive(),
+      kneelSeconds: num.nonnegative(),
+      kneelRamp: num.positive(),
+      timeKSharp: num.positive(),
     }),
     clamp: z.tuple([z.number().int().min(1), z.number().int().max(999)]),
     openingSpot: num.min(1).max(99),
@@ -62,9 +80,38 @@ export const wpPointSchema = z.strictObject({
   text: z.string(),
 });
 
-/** A franchise game's stored series (SeasonResult.wp): the series minus the seed, teams and result its result already has. */
-export const storedWinProbabilitySchema = z.strictObject({
-  version: z.literal(1),
-  neutralSite: z.boolean(),
-  points: z.array(wpPointSchema).min(2),
-}) as unknown as z.ZodType<StoredWinProbability>;
+const finite = z.array(num);
+
+/** A franchise game's stored series (SeasonResult.wp): version 2 packed, version 1 points, or why none was kept. */
+export const storedWinProbabilitySchema = z.union([
+  z.strictObject({
+    version: z.literal(2),
+    neutralSite: z.boolean(),
+    frame: z.array(num.nonnegative()).min(2),
+    wp: z.array(z.number().int().min(0).max(1000)).min(2),
+    clock: finite,
+    period: z.array(whole),
+    possession: z.string().regex(/^[ha]*$/),
+    down: z.string().regex(/^[1-4]*$/),
+    distance: z.array(whole),
+    spot: finite,
+    goalToGo: z.array(whole),
+    score: z.array(whole),
+    text: z.array(z.string()),
+  }),
+  z.strictObject({ version: z.literal(1), neutralSite: z.boolean(), points: z.array(wpPointSchema).min(2) }),
+  z.strictObject({ version: z.literal(2), unavailable: z.enum(["noModel", "noSeries"]) }),
+]) as unknown as z.ZodType<StoredWinProbability>;
+
+/** The worker's reply to a win probability read, checked in full before it leaves the worker. */
+export const winProbabilityReplySchema = z.union([
+  z.strictObject({
+    version: z.literal(1),
+    seed: z.number().int(),
+    teams: z.strictObject({ home: z.string(), away: z.string() }),
+    neutralSite: z.boolean(),
+    result: z.enum(["home", "away", "tie"]),
+    points: z.array(wpPointSchema).min(2),
+  }),
+  z.strictObject({ unavailable: z.enum(["notStored", "unknownGame", "notPlayed", "noModel", "noSeries", "noFranchise"]) }),
+]) as unknown as z.ZodType<WinProbabilityReply>;

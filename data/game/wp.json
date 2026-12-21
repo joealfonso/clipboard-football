@@ -2,8 +2,8 @@
   "generated": true,
   "form": "logistic",
   "seasons": [2016,2017,2018,2019,2020,2021,2022,2023],
-  "features": ["possession","margin","marginLate","home","yardsLive","yardsLateLive","possessionLate","down3Live","down4Live","distanceLive","kneelOut","overtime"],
-  "coefficients": [0.365623126625,0.428041913951,0.759745871179,0.121626508615,-0.2190291375,-0.46406268594,0.346855024275,-0.179017930974,-0.387559942761,-0.0949998525304,0.333719145918,0.0944489920702],
+  "features": ["possession","margin","marginLate","marginSharp","home","yardsFree","yardsLateLead","yardsLateNoLead","possessionLate","down3Free","down4Free","distanceFree","runOut","overtime"],
+  "coefficients": [0.349970785598,0.454757226227,0.613259491529,0.112851352269,0.12176776085,-0.21222827632,-0.428733252301,-0.48250601501,0.354358509315,-0.179467648918,-0.388325661899,-0.0947765310276,0.837920798188,0.112558704495],
   "constants": {
     "seconds": 3600,
     "timeK": 0.01,
@@ -11,7 +11,10 @@
     "yardScale": 100,
     "distanceCap": 20,
     "distanceScale": 10,
-    "playClock": 40
+    "playClock": 40,
+    "kneelSeconds": 2,
+    "kneelRamp": 40,
+    "timeKSharp": 0.001
   },
   "clamp": [1,999],
   "openingSpot": 25.3,
@@ -21,7 +24,7 @@
     "neutralSite": true
   },
   "configHash": "1e09aba76a7bdc26f45ba7ddb8152827a455191b1d2e6119b5f278d0ef500879",
-  "wpConfigHash": "3039b230020b6a0b78eaaf0bb08036c5bb8b7a41300830286172014b18d1699a",
+  "wpConfigHash": "4ddb8490b7f6169b67acc85e6676d0dcd28248625daf677f98a935942e3511ff",
   "golden": [
     {
       "state": {
@@ -35,7 +38,7 @@
         "dto": 3,
         "home": 1
       },
-      "logit": 0.226791855025
+      "logit": 0.21030713154
     },
     {
       "state": {
@@ -49,7 +52,7 @@
         "dto": 3,
         "home": 0
       },
-      "logit": 0.10516534641
+      "logit": 0.08853937069
     },
     {
       "state": {
@@ -63,7 +66,7 @@
         "dto": 3,
         "home": -1
       },
-      "logit": -0.0164611622049
+      "logit": -0.03322839016
     },
     {
       "state": {
@@ -77,7 +80,7 @@
         "dto": 3,
         "home": 1
       },
-      "logit": 1.61273440491
+      "logit": 1.61709401086
     },
     {
       "state": {
@@ -91,7 +94,7 @@
         "dto": 2,
         "home": -1
       },
-      "logit": -0.146647599356
+      "logit": -0.132381926828
     },
     {
       "state": {
@@ -105,7 +108,7 @@
         "dto": 1,
         "home": 1
       },
-      "logit": -2.67148111123
+      "logit": -2.65296633842
     },
     {
       "state": {
@@ -119,7 +122,7 @@
         "dto": 0,
         "home": 0
       },
-      "logit": 5.07277750911
+      "logit": 5.65063298174
     },
     {
       "state": {
@@ -133,7 +136,7 @@
         "dto": 0,
         "home": 1
       },
-      "logit": 2.70683582803
+      "logit": 2.65714669224
     },
     {
       "state": {
@@ -147,7 +150,7 @@
         "dto": 1,
         "home": -1
       },
-      "logit": 2.67588879395
+      "logit": 2.6634098099
     },
     {
       "state": {
@@ -161,7 +164,7 @@
         "dto": 2,
         "home": 1
       },
-      "logit": 0.385746296766
+      "logit": 0.38046512299
     },
     {
       "state": {
@@ -175,7 +178,7 @@
         "dto": 2,
         "home": -1
       },
-      "logit": -0.0901969271286
+      "logit": -0.0610076373091
     },
     {
       "state": {
@@ -189,7 +192,7 @@
         "dto": 0,
         "home": 0
       },
-      "logit": 13.4924708748
+      "logit": 13.9822723462
     },
     {
       "state": {
@@ -203,7 +206,7 @@
         "dto": 3,
         "home": 1
       },
-      "logit": -3.55942792617
+      "logit": -3.52043262346
     },
     {
       "state": {
@@ -217,7 +220,7 @@
         "dto": 0,
         "home": 0
       },
-      "logit": 1.30934551839
+      "logit": 1.28013513451
     },
     {
       "state": {
@@ -231,7 +234,7 @@
         "dto": 3,
         "home": -1
       },
-      "logit": -2.76262227697
+      "logit": -3.22531349865
     },
     {
       "state": {
@@ -245,7 +248,7 @@
         "dto": 1,
         "home": 1
       },
-      "logit": 4.15139358457
+      "logit": 4.66724831936
     },
     {
       "state": {
@@ -259,7 +262,7 @@
         "dto": 1,
         "home": 1
       },
-      "logit": 4.13768040709
+      "logit": 4.65308765538
     },
     {
       "state": {
@@ -273,7 +276,7 @@
         "dto": 0,
         "home": -1
       },
-      "logit": 3.53063292332
+      "logit": 1.08924504157
     },
     {
       "state": {
@@ -287,7 +290,7 @@
         "dto": 0,
         "home": 1
       },
-      "logit": 3.32790351494
+      "logit": 1.87030594888
     },
     {
       "state": {
@@ -301,7 +304,7 @@
         "dto": 1,
         "home": 1
       },
-      "logit": 0.625514066201
+      "logit": 0.80078910559
     },
     {
       "state": {
@@ -315,7 +318,77 @@
         "dto": 0,
         "home": 0
       },
-      "logit": 5.5773063804
+      "logit": 6.32105851665
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 84,
+        "ot": 0,
+        "ydl": 80,
+        "down": 2,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 4.15799354245
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 104,
+        "ot": 0,
+        "ydl": 80,
+        "down": 2,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 2.67126378727
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 130,
+        "ot": 0,
+        "ydl": 80,
+        "down": 2,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 1.03942818605
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 1860,
+        "ot": 0,
+        "ydl": 30,
+        "down": 1,
+        "dist": 10,
+        "pto": 2,
+        "dto": 2,
+        "home": 1
+      },
+      "logit": 0.602120176806
+    },
+    {
+      "state": {
+        "margin": -4,
+        "secs": 1980,
+        "ot": 0,
+        "ydl": 70,
+        "down": 2,
+        "dist": 8,
+        "pto": 1,
+        "dto": 3,
+        "home": -1
+      },
+      "logit": -0.544505677227
     }
   ]
 }
