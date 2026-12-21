@@ -576,8 +576,8 @@ describe("WP20 platform", () => {
 });
 
 // Re-recorded 2026-12-20 on arm64 (Apple silicon) after the disclosed model refit, from the shipped data/game/wp.json
-// with the stub describer. A refit of wp.json changes it by design; re-record it then, from the same command. x64 is
-// to be confirmed by CI (linux x64).
+// with the stub describer. A refit of wp.json changes it by design; re-record it then, from the same command. Linux
+// x64 matched it in PR 49's CI on 2026-12-21.
 const GOLDEN_SEED_1 = "d755f442475aa17682b06e520b36e5335b8d1d26f000ac86457af56b815cdda2";
 
 describe("WP21 speed", () => {
