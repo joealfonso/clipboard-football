@@ -30,6 +30,54 @@ const isPeek = (v: unknown): boolean =>
   (v["started"] === undefined || typeof v["started"] === "boolean") &&
   isInt(v["regulation"]);
 
+const WP_REASONS = new Set(["notStored", "unknownGame", "notPlayed", "noModel", "noSeries", "noFranchise"]);
+const isWhole = (v: unknown): boolean => isInt(v) && (v as number) >= 0;
+/** One series point (shared WpPoint): every field and its range, as wpPointSchema checks it in the worker. */
+const isWpPoint = (v: unknown, i: number): boolean =>
+  isObj(v) &&
+  v["index"] === i &&
+  (v["kind"] === "start" || v["kind"] === "play") &&
+  isNum(v["elapsed"]) &&
+  (v["elapsed"] as number) >= 0 &&
+  isInt(v["period"]) &&
+  (v["period"] as number) >= 1 &&
+  isNum(v["clock"]) &&
+  (v["clock"] as number) >= 0 &&
+  isInt(v["wp"]) &&
+  (v["wp"] as number) >= 0 &&
+  (v["wp"] as number) <= 1000 &&
+  (v["possession"] === null || isTeam(v["possession"])) &&
+  isInt(v["down"]) &&
+  (v["down"] as number) >= 0 &&
+  (v["down"] as number) <= 4 &&
+  isWhole(v["distance"]) &&
+  isNum(v["spot"]) &&
+  (v["spot"] as number) >= 0 &&
+  (v["spot"] as number) <= 100 &&
+  isBool(v["goalToGo"]) &&
+  isObj(v["score"]) &&
+  isWhole(v["score"]["home"]) &&
+  isWhole(v["score"]["away"]) &&
+  isStr(v["text"]);
+/**
+ * A win probability reply (shared WinProbabilityReply): `{ unavailable }` with a known reason, or a
+ * series with at least two points, each point whole. The worker has already checked it against the
+ * shared zod schema (session.ts checkedReply); this is the boundary's own structural check.
+ */
+const isWpReply = (v: unknown): boolean =>
+  isObj(v) &&
+  (WP_REASONS.has(v["unavailable"] as string) ||
+    (v["version"] === 1 &&
+      isInt(v["seed"]) &&
+      isObj(v["teams"]) &&
+      isStr(v["teams"]["home"]) &&
+      isStr(v["teams"]["away"]) &&
+      isBool(v["neutralSite"]) &&
+      (v["result"] === "home" || v["result"] === "away" || v["result"] === "tie") &&
+      Array.isArray(v["points"]) &&
+      v["points"].length >= 2 &&
+      v["points"].every(isWpPoint)));
+
 /** An answer as the engine takes it: a positive seq and a non-empty path of ids. */
 export function isAnswerShape(v: unknown): boolean {
   return isObj(v) && isInt(v["seq"]) && (v["seq"] as number) > 0 && Array.isArray(v["path"]) && v["path"].length > 0 && v["path"].every(isStr);
@@ -77,6 +125,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "answerUserGame":
       return isAnswerShape(v["answer"]);
     case "simGame":
+    case "gameWinProbability":
       return isStr(v["gameId"]);
     case "simWeek":
       return isBool(v["includeUser"]);
@@ -155,6 +204,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
       return isObj(v["error"]) && isStr(v["error"]["message"]);
     case "franchise":
       return (v["id"] === undefined || isInt(v["id"])) && isObj(v["res"]) && isStr(v["res"]["op"]);
+    case "winProbability":
+      return isInt(v["seed"]) && isWpReply(v["reply"]);
     default:
       return false;
   }

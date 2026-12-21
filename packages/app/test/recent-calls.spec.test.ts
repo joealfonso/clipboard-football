@@ -43,7 +43,8 @@ function play(seed: number, human: Team): { seen: Seen[]; errors: string[]; earl
   let earlierSent = 0;
   let n = 0;
   for (let guard = 0; guard < 6000; guard++) {
-    const last = sent[sent.length - 1];
+    // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+    const last = [...sent].reverse().find((m) => m.t !== "winProbability");
     if (last === undefined) break;
     if (last.t === "answerError") {
       errors.push(`${seed}: ${last.code} ${last.message}`);

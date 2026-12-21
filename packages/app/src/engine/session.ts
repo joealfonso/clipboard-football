@@ -3,7 +3,7 @@
 // The game itself is the engine's step-wise loop (packages/sim loop/session.ts): startSession,
 // answerSession, replaySession, sessionRecord. A save is the seed plus the engine's answer log.
 
-import { decisionAnswerSchema, decisionRequestSchema, type GameData, type TeamPool } from "@clipboard-football/shared";
+import { decisionAnswerSchema, decisionRequestSchema, winProbabilityReplySchema, type GameData, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -19,6 +19,7 @@ import {
   sessionRecord,
   setupGame,
   startSession,
+  winProbabilitySeries,
   type GameKit,
   type GameSetup,
   type GameType,
@@ -29,6 +30,7 @@ import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, RatingRanks, Team } from "./types";
+import { describerFor } from "./wpText";
 
 export const DEFAULT_LEAGUE_SEED = 2026;
 /**
@@ -115,11 +117,13 @@ export interface Prepared {
   readonly codeHash: string;
   /** data/teams/codes.json by nickname: display only, in no hash (engine/data.ts). */
   readonly teamCodes: TeamCodes;
+  /** M3: data/game/wp.json, in no hash (engine/data.ts WP_FILE); null when it did not load. */
+  readonly wp: WpModel | null;
   league(leagueSeed: number): readonly LeagueTeam[];
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}): Prepared {
+export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null): Prepared {
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
   const league = (seed: number): readonly LeagueTeam[] => {
@@ -136,6 +140,7 @@ export function prepare(data: GameData, dataHash: string, codeHash: string, team
     dataHash,
     codeHash,
     teamCodes,
+    wp,
     league,
     ranks(seed) {
       let r = ranks.get(seed);
@@ -260,6 +265,18 @@ export class Session {
     }
     const save = resumed && g.replay !== undefined ? { ...this.save(g), replay: g.replay } : this.save(g);
     this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g) });
+    // M3: once the game is final (and again when a final game is resumed), its win probability series.
+    if (run?.state.phase === "final") this.send({ t: "winProbability", seed: g.matchup.seed, reply: checkedReply(() => this.winProbability(g)) });
+  }
+
+  /** The quick game's series, computed from its record (docs/specs/m3-win-probability.md). Never stored (spec OQ6). */
+  private winProbability(g: Game): WinProbabilityReply {
+    if (this.p.wp === null) return { unavailable: "noModel" };
+    const record = sessionRecord(g.session, g.setup, this.p.kit);
+    const team = (t: TeamSummary): { readonly name: string; readonly nickname: string } => ({ name: t.name, nickname: t.nickname });
+    const describe = describerFor(this.p.data)({ setup: g.setup, teams: { home: team(g.matchup.home), away: team(g.matchup.away) }, userSide: g.human });
+    const r = winProbabilitySeries(record, this.p.wp, { neutralSite: false, describe });
+    return r.ok ? r.series : { unavailable: "noSeries" };
   }
 
   /** The drive in progress (openDrive). */
@@ -395,4 +412,23 @@ export type { TeamPool };
 function codeOf(nm: { readonly nickname: string } | undefined, codes: TeamCodes): { readonly code?: string } {
   const c = nm === undefined ? undefined : codes[nm.nickname];
   return c === undefined ? {} : { code: c };
+}
+
+/**
+ * A win probability reply as it may leave the worker: built by `make`, then checked in full against
+ * the shared schema. A throw or a reply the schema rejects becomes `{ unavailable: "noSeries" }`, so a
+ * failure here never fails a game or a franchise request (spec WP18). Worker-only (it reads zod).
+ */
+export function checkedReply(make: () => WinProbabilityReply): WinProbabilityReply {
+  let reply: WinProbabilityReply;
+  try {
+    reply = make();
+  } catch (e) {
+    console.warn("wp series build failed", e);
+    return { unavailable: "noSeries" };
+  }
+  const r = winProbabilityReplySchema.safeParse(reply);
+  if (r.success) return reply;
+  console.warn("wp series failed its schema", r.error.issues[0]);
+  return { unavailable: "noSeries" };
 }

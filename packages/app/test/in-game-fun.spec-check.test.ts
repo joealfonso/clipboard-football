@@ -89,7 +89,8 @@ function playGame(seed: number, human: Team): PlayEvent[] {
   session.handle({ t: "newGame", leagueSeed: 2026, seed, human });
   const events: GameEvent[] = [];
   for (let guard = 0; guard < 5000; guard++) {
-    const last = sent[sent.length - 1];
+    // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+    const last = [...sent].reverse().find((m) => m.t !== "winProbability");
     if (last === undefined || last.t !== "step") throw new Error("no step");
     events.push(...last.events);
     if (last.request === null) break;

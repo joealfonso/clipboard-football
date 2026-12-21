@@ -186,6 +186,8 @@ const SPEC_COLOR: Readonly<Record<string, string>> = {
   midfieldPaint: "rgba(0, 0, 0, 0.28)",
   zoneFill: "rgba(0, 0, 0, 0.22)",
   trail: "rgba(245, 247, 242, 0.45)",
+  // The win probability chart's one neutral area (DESIGN.md Color: stage and surfaces, art-director 2026-12-19).
+  wpArea: "rgba(245, 242, 232, 0.10)",
   // The clipboard (DESIGN.md Color: the clipboard, main menu only; docs/specs/m2-clipboard-menu.md CL2, revision 2 CL31).
   clipBoard: "#8A5A32",
   clipSheet: "#F3F1EA",

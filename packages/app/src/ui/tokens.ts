@@ -36,6 +36,8 @@ export const COLOR = {
   signal: "#FFCB3D",
   /** Text on gold and on signal. */
   ink: "#22272B",
+  /** The win probability chart's area, both sides of the 50 line (DESIGN.md Win probability chart): chalk at 0.10, never a team color. */
+  wpArea: "rgba(245, 242, 232, 0.10)",
   /** Well: the darkest, recessed surface, for the biggest numbers (score boxes, the VS disc, the "You" tag). */
   scoreBox: "#06080D",
   /** Line of scrimmage core, on the field and the board (DESIGN.md Field): white like the paint, always cased in outlineDark. */
