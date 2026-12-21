@@ -16,6 +16,7 @@ import { matchupInk } from "../src/ui/tokens";
 import { WP_WIRE } from "../src/ui/wpWire";
 import { biggestSwing, checkSeries, newWpHold, periodStarts, wpCard, wpPercents, wpSectionFor, wpSummary, wpValueText, WP_WORDS, type WpGame } from "../src/ui/wpchart";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
+import { boxScreen, endScreen } from "../src/ui/screens";
 import { simGame } from "./sim-games";
 import { scriptedAnswer } from "./support";
 import { data as simData, game as simPlayedGame, model, series as simSeries } from "../../sim/test/wp/wp-support";
@@ -128,8 +129,13 @@ describe("WPC2 opening on the biggest swing, on real series", () => {
     for (let seed = 1; seed <= 150; seed++) {
       const s = real(seed);
       let best = -1;
-      let at = 1;
+      let at = s.points.length - 1; // with no other candidate, the last point
       for (let i = 1; i < s.points.length; i++) {
+        // Ruled 2026-12-20: the last point counts only when the score changed on it.
+        const lastPt = i === s.points.length - 1;
+        const a = s.points[i - 1]!.score;
+        const b = s.points[i]!.score;
+        if (lastPt && a.home === b.home && a.away === b.away) continue;
         const d = Math.abs(s.points[i]!.wp - s.points[i - 1]!.wp);
         if (d >= best) {
           best = d;
@@ -144,13 +150,26 @@ describe("WPC2 opening on the biggest swing, on real series", () => {
       expect(root.querySelector(".wp-plot")?.getAttribute("aria-valuenow")).toBe(String(at));
     }
   });
-  it("a series whose biggest swing is the last point opens on it and says 'last play' too", () => {
+  it("a game that ends on a score can open on the last point; one that ends on a clock-out play never does", () => {
     const s = BLOWOUT;
     const swing = biggestSwing(s.points);
     const hold = newWpHold();
     const root = el(wpSectionFor(hold, "b", s, gameOf(s)));
     expect(hold.live?.sel).toBe(swing);
     expect(root.querySelector(".wp-label")?.textContent).toContain("biggest swing");
+    // A game whose last play changed no score never opens there, whatever the jump to 0, 100 or 50 percent.
+    let clockOuts = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const r = real(seed);
+      const n = r.points.length - 1;
+      if (r.points[n]!.score.home !== r.points[n - 1]!.score.home || r.points[n]!.score.away !== r.points[n - 1]!.score.away) continue;
+      clockOuts++;
+      expect(biggestSwing(r.points), `seed ${seed}`).toBeLessThan(n);
+    }
+    expect(clockOuts).toBeGreaterThan(20);
+    // With only a start and a last point, the last point it is.
+    const two = { ...CLOSE, points: [CLOSE.points[0]!, CLOSE.points.at(-1)!].map((p, i) => ({ ...p, index: i })) } as WinProbabilitySeries;
+    expect(biggestSwing(two.points)).toBe(1);
   });
 });
 
@@ -415,7 +434,8 @@ describe("WPC9 Unavailable: every refusal, and the worker is never asked to comp
   it.each(["notStored", "noModel", "noSeries", "unknownGame", "notPlayed", "noFranchise"] as const)("a worker reply of %s shows the heading and one line; only notStored says it predates the feature", (reason) => {
     const root = el(wpSectionFor(newWpHold(), "k", { unavailable: reason }, goodGame));
     expect(root.querySelectorAll(".wp-plot")).toHaveLength(0);
-    expect(root.textContent).toBe(`Win probability${reason === "notStored" ? WP_WORDS.notStored : WP_WORDS.unavailable}`);
+    const line = reason === "notStored" ? "Win probability isn't available for this game. It was played before the game kept it." : reason === "noModel" || reason === "noSeries" ? "Win probability wasn't recorded for this game." : "Win probability isn't available for this game.";
+    expect(root.textContent).toBe(`Win probability${line}`);
   });
 
   it("the wire has one read, by game id, and no request that takes a seed to compute a series", () => {
@@ -556,9 +576,11 @@ describe("WPC12 accessibility", () => {
         side = sg;
       }
       expect(sum).toContain(`changed sides ${crossings} ${crossings === 1 ? "time" : "times"}`);
-      const ranked = s.points.map((p, i) => ({ i, d: i === 0 ? -1 : Math.abs(p.wp - s.points[i - 1]!.wp) })).filter((x) => x.i > 0).sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 3);
+      const nPts = s.points.length - 1;
+      const scored = (i: number): boolean => i < nPts || s.points[i]!.score.home !== s.points[i - 1]!.score.home || s.points[i]!.score.away !== s.points[i - 1]!.score.away;
+      const ranked = s.points.map((p, i) => ({ i, d: i === 0 ? -1 : Math.abs(p.wp - s.points[i - 1]!.wp) })).filter((x) => x.i > 0 && scored(x.i)).sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 3);
       const swingText = sum.slice(sum.indexOf("Biggest swings: ") + "Biggest swings: ".length).split("; ");
-      expect(swingText).toHaveLength(Math.min(3, s.points.length - 1));
+      expect(swingText).toHaveLength(Math.min(3, ranked.length));
       ranked.forEach((r, k) => {
         const p = s.points[r.i]!;
         expect(swingText[k], `seed ${seed} swing ${k}`).toContain(`${periodWord(p.period)[0]}${periodWord(p.period).slice(1).toLowerCase()} ${clockWord(p.clock)}`);
@@ -744,5 +766,24 @@ describe("a tie reads 50% and 50% on the last point and 'Tie.' on the card", () 
     const t = tie as WinProbabilitySeries;
     expect(checkSeries(t, { score: gameOf(t).score }).ok).toBe(true);
     expect(wpCard(t, t.points.length - 1, gameOf(t), -1).chance).toMatch(/Tie\.$/);
+  });
+});
+
+describe("WPC13 the chart adds no decision (decision 13 house counting)", () => {
+  it("the Final and box screens keep their rows; the chart counts once on top, within the seven-choice cap", () => {
+    // Decision 13: quick play Final is Box score, Rematch, New matchup, Esc plus the chart (5); a franchise Final is Box score, Continue plus the chart (3).
+    expect(endScreen().rows.map((r) => r.label)).toEqual(["Box score", "Rematch", "New matchup", "Main menu"]);
+    expect(endScreen().rows.length + 1).toBe(5);
+    expect(endScreen({ franchise: true }).rows.map((r) => r.label)).toEqual(["Box score", "Continue"]);
+    expect(endScreen({ franchise: true }).rows.length + 1).toBe(3);
+    for (const m of [endScreen(), endScreen({ franchise: true }), boxScreen("Team")]) expect(m.rows.length + 1, m.id).toBeLessThanOrEqual(7);
+  });
+  it("the section is one control, a slider, in every state; the step buttons are its own and no screen row is added", () => {
+    const s = CLOSE;
+    const ready = el(wpSectionFor(newWpHold(), "w13", s, gameOf(s)));
+    const sliders = (x: FakeEl): number => x.querySelectorAll(".wp-plot").filter((e) => e.getAttribute("role") === "slider").length;
+    expect(sliders(ready)).toBe(1);
+    const loading = el(wpSectionFor(newWpHold(), "w13l", null, gameOf(s)));
+    expect(sliders(loading)).toBe(0);
   });
 });

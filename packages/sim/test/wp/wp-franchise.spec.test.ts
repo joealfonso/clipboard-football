@@ -168,6 +168,56 @@ describe("WP22 every path that makes a game final stores its series, equal to th
   });
 });
 
+describe("WP18 on the user's playoff path, and the packed storage over a whole season", () => {
+  const throwingKit: FranchiseData = {
+    ...base,
+    winProbability: {
+      model,
+      describer: () => () => {
+        throw new Error("play text failed");
+      },
+    },
+  } as FranchiseData;
+
+  it("completeUserPlayoffGame with a builder that throws still completes the game, and the read says noSeries", () => {
+    const regular = value(simFranchiseTo(seasonStart(throwingKit, SEED), throwingKit, throwingKit.schedule.weeks + 1)).state;
+    expect(regular.phase).toBe("playoffs");
+    const cur = value(currentUserGame(regular, throwingKit));
+    expect(cur, "the user is out of the playoffs, so the user playoff path is not exercised").not.toBeNull();
+    const g = cur as NonNullable<typeof cur>;
+    const record = playGame(g.setup, g.kit, Rng.fromSeed(g.setup.seed));
+    const after = value(completeCurrentUserGame(regular, throwingKit, record));
+    const result = after.season.playoffs.results.find((r) => r.gameId === g.gameId) as SeasonResult;
+    expect(result, "the user's playoff game was not completed").toBeDefined();
+    expect(result.digest).toBe(recordDigest(record));
+    expect(result.score).toEqual({ home: record.final.score.home, away: record.final.score.away });
+    expect(read(after, g.gameId)).toEqual({ unavailable: "noSeries" });
+    // The state is the one a run without the feature gives, apart from the marker.
+    const bare = value(completeCurrentUserGame(value(simFranchiseTo(seasonStart(base, SEED), base, base.schedule.weeks + 1)).state, base, record));
+    const bareResult = bare.season.playoffs.results.find((r) => r.gameId === g.gameId) as SeasonResult;
+    const { wp: _a, ...rest } = result as SeasonResult & { wp?: unknown };
+    const { wp: _b, ...bareRest } = bareResult as SeasonResult & { wp?: unknown };
+    void _a;
+    void _b;
+    expect(rest).toEqual(bareRest);
+  });
+
+  it("every one of the 272 regular season games reads back as exactly the series recomputed from its own record", () => {
+    let s = seasonStart(withKit, SEED);
+    const order = [...s.season.schedule].sort((a, b) => a.week - b.week);
+    let checked = 0;
+    for (const game of order) {
+      const before = s;
+      const done = value(simFranchiseGame(before, withKit, game.id));
+      s = done.state;
+      const { record, setup } = replay(before, withKit, game, done.result, false);
+      expect(read(s, game.id), game.id).toEqual(expectedFor(before, game, record, setup, false));
+      checked++;
+    }
+    expect(checked).toBe(272);
+  });
+});
+
 describe("WP26 the record's own numbers do not move", () => {
   const start = seasonStart(withKit, SEED);
   it("with and without the series, every result is identical except for the wp field; digests and scores match", () => {

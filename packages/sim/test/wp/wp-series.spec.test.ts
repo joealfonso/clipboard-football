@@ -183,6 +183,7 @@ const problems = { shape: [] as string[], ends: [] as string[], count: [] as str
 let pointsTotal = 0;
 let games = 0;
 let otGames = 0;
+let timeoutExempt = 0;
 const kneelPairs: { seed: number; index: number; before: number; after: number; leaderIsHome: boolean }[] = [];
 
 /** The score at the settled state after scrimmage event k, from the record's own events: the next scrimmage snap's before, else the final. */
@@ -250,12 +251,24 @@ beforeAll(() => {
     }
 
     // WP16: the leader kneeling in the last two minutes
-    plays.forEach(({ e }, i) => {
+    plays.forEach(({ e, k }, i) => {
       // Fourth-down kneels hand the ball over (the sim's coach does it); they are not kneel-outs.
       if (e.play.kind !== "kneel" || e.before.period !== 4 || e.before.clock > 120 || e.before.down === 4) return;
       const poss = e.before.possession;
       const other = poss === "home" ? "away" : "home";
       if (e.before.score[poss] <= e.before.score[other]) return; // the kneeling team leads
+      // Ruled 2026-12-20: a kneel followed by a timeout is exempt (a stopped clock really lowers the leader's chance). Nothing else is.
+      let j = k + 1;
+      let timeoutAfter = false;
+      for (; j < record.events.length; j++) {
+        const nx = record.events[j] as GameRecord["events"][number];
+        if (nx.t === "play" && nx.before.phase === "scrimmage") break; // the next snap ends the look
+        if (nx.t === "timeout") timeoutAfter = true;
+      }
+      if (timeoutAfter) {
+        timeoutExempt++;
+        return;
+      }
       const prev = s.points[i] as WpPoint;
       const cur = s.points[i + 1] as WpPoint;
       const lead = (x: WpPoint): number => (poss === "home" ? x.wp : 1000 - x.wp);
@@ -403,6 +416,7 @@ describe("WP15 neutral site", () => {
 describe("WP16 kneels", () => {
   it("a leader's kneel in the last two minutes never lowers his WP", () => {
     expect(kneelPairs.length, "no late kneel by a leader in 1,000 sim games").toBeGreaterThan(50);
+    expect(timeoutExempt, "the timeout exemption must stay narrow (about 5% of kneels: 68 of 1,287)").toBeLessThan((kneelPairs.length + timeoutExempt) / 10);
     const bad = kneelPairs.filter((k) => k.after < k.before);
     expect(bad.slice(0, 5), `${bad.length} of ${kneelPairs.length} kneel points dropped the leader's WP`).toEqual([]);
   });
@@ -561,9 +575,10 @@ describe("WP20 platform", () => {
   });
 });
 
-// Recorded 2026-12-19 on arm64 (Apple silicon) from the shipped data/game/wp.json with the stub describer. A refit
-// of wp.json changes it by design; re-record it then, from the same command, and have CI's linux x64 confirm it.
-const GOLDEN_SEED_1 = "e09137ac65b4be5d7570da5345bbf91aeacda415f2aca0a29a56e12fd1d997c5";
+// Re-recorded 2026-12-20 on arm64 (Apple silicon) after the disclosed model refit, from the shipped data/game/wp.json
+// with the stub describer. A refit of wp.json changes it by design; re-record it then, from the same command. x64 is
+// to be confirmed by CI (linux x64).
+const GOLDEN_SEED_1 = "d755f442475aa17682b06e520b36e5335b8d1d26f000ac86457af56b815cdda2";
 
 describe("WP21 speed", () => {
   it("a series builds in well under a frame; the budget is open in the spec, so the check is a generous 20 ms median", () => {

@@ -153,6 +153,7 @@ describe("a damaged stored series costs only its own chart", () => {
     ["not an object", () => "damaged"],
     ["null", () => null],
     ["a missing column", () => ({ ...packed, clock: undefined })],
+    ["possession letters that name no team", () => ({ ...packed, possession: "x".repeat(packed.possession.length) })],
     ["version 1 without its points", () => ({ version: 1, neutralSite: false })],
     ["an unknown marker", () => ({ version: 2, unavailable: "lost" })],
     ["one wp too few", () => ({ ...packed, wp: packed.wp.slice(1) })],

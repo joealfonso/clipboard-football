@@ -36,7 +36,7 @@ function placesInOrder(list: readonly number[], size: number, plays: number): bo
  */
 function columnsAgree(s: PackedWinProbability): boolean {
   if (![s.frame, s.wp, s.clock, s.period, s.distance, s.spot, s.goalToGo, s.score, s.text].every((c) => Array.isArray(c))) return false;
-  if (typeof s.possession !== "string" || typeof s.down !== "string") return false;
+  if (typeof s.possession !== "string" || !/^[ha]*$/.test(s.possession) || typeof s.down !== "string") return false;
   const plays = s.clock.length;
   if (plays === 0 || s.wp.length !== plays + 1) return false;
   if ([s.possession, s.down, s.distance, s.spot, s.text].some((c) => c.length !== plays)) return false;

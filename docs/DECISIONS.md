@@ -2612,4 +2612,4 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 ## Franchise save cap raised to 5 MB (Joseph, 2026-12-20)
 
-H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.35 to 4.39 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
+H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
