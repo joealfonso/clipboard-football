@@ -31,6 +31,9 @@ WCFG = json.loads((REPO / "data/game/wp-config.json").read_text())
 TOL = json.loads((REPO / "data/game/wp-tolerances.json").read_text())
 VAL = json.loads((REPO / "data/game/wp.validation.json").read_text())
 SPEC_COMMIT = "a138d2f"  # the commit that holds the specs, before the build
+# The build's last commit before m2/playable was merged in. WP2 is about what this build changed, so it ends here:
+# against HEAD it would fail on any other feature's data edit (the live sim's data/live, 2026-12-20).
+BUILD_COMMIT = "bc7946a"
 
 
 def sha(path: str) -> str:
@@ -115,9 +118,10 @@ def git(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_wp2_existing_data_files_are_byte_identical_to_before_the_build():
-    if git("cat-file", "-e", SPEC_COMMIT).returncode != 0:
+    if any(git("cat-file", "-e", c).returncode != 0 for c in (SPEC_COMMIT, BUILD_COMMIT)):
         pytest.skip("git history is not available")
-    changed = git("diff", "--name-only", SPEC_COMMIT, "HEAD", "--", "data", "test/fixtures").stdout.split()
+    changed = git("diff", "--name-only", SPEC_COMMIT, BUILD_COMMIT, "--", "data", "test/fixtures").stdout.split()
+    assert "data/game/wp.json" in changed, "the range must hold the build"
     # Added files are fine; a data file or fixture that existed before the build and was edited is not.
     existed = [f for f in changed if git("cat-file", "-e", f"{SPEC_COMMIT}:{f}").returncode == 0]
     assert existed == [], f"files that existed before the build changed: {existed}"
