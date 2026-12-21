@@ -3550,19 +3550,22 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 .wp-pct.trail {
   color: var(--chalk-soft);
 }
+/* The focus ring ends 4 px outside the plot (2 px at offset 2 px): the labels start 8 px out, clear of it. */
 .wp-plot-wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 28px;
-  column-gap: 4px;
+  column-gap: 8px;
   margin-top: 8px;
 }
 /* On a phone the plot starts 16 px further in, so a drag never starts within 32 px of the screen edge. */
 html.layout-stacked .wp-plot-wrap {
   margin-left: 16px;
 }
-/* The plot: 0.45 of its width, 120 to 200 px, not scaled by text size; the 100 lines 8 px inside. */
+/* The plot: 0.45 of its width, 120 to 200 px, not scaled by text size; the 100 lines 8 px inside.
+   Isolated: the playhead's z-indexes stay inside it, so pinned rows and the sticky legend cover it all. */
 .wp-plot {
   position: relative;
+  isolation: isolate;
   grid-column: 1;
   grid-row: 1;
   align-self: start;
@@ -3672,6 +3675,7 @@ html.layout-stacked .wp-plot-wrap {
   grid-column: 1;
   grid-row: 2;
   height: 18px;
+  margin-top: 8px;
   line-height: 18px;
 }
 .wp-period {
@@ -3739,9 +3743,18 @@ html.layout-stacked .wp-step {
   font-size: calc(22px * var(--text-scale));
   line-height: 1.1;
 }
+/* The dot and the situation are one unit: a narrow line wraps before the dot, never after it. */
+.wp-who {
+  display: flex;
+  align-items: flex-start;
+  column-gap: 6px;
+  min-width: 0;
+}
 .wp-glyph {
   display: inline-flex;
-  margin-right: -6px;
+  flex: none;
+  align-items: center;
+  height: 1.1em;
 }
 .wp-glyph[hidden] {
   display: none;

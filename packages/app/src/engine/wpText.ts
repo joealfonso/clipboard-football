@@ -15,7 +15,7 @@ export function textLabels(data: GameData): Record<string, string> {
 
 /**
  * The play-text maker for one game. Yard lines read from the user's side ("OWN 30", as his game log
- * does); an AI-only franchise game has no user side and reads from the home team's.
+ * does); a game with no human team names the team whose half it is ("the Otters 30").
  */
 export function describerFor(data: GameData): (game: WpGame) => Describe {
   const labels = textLabels(data);
@@ -30,6 +30,7 @@ export function describerFor(data: GameData): (game: WpGame) => Describe {
       labels,
       regulationPeriods: rules.game.regulationPeriods,
       endZoneYards: rules.field.endZoneYards,
+      yardLinesByTeam: game.userSide === null,
     };
     return (ev) => playResultText(ev, ctx);
   };

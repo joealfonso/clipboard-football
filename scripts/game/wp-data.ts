@@ -19,7 +19,7 @@ export function loadWpModel(root: string = REPO): WpModel {
   return parseWpModel(JSON.parse(readFileSync(join(root, WP_FILE), "utf8")));
 }
 
-/** The play text of a quick-play style game (two league teams), read from the user's side when given, else the home team's. */
+/** The play text of a quick-play style game (two league teams), yard lines from the user's side when given, else by team name. */
 export function scriptDescriber(data: GameData): (record: GameRecord, userSide?: "home" | "away") => Describe {
   const make = describerFor(data);
   const coach = averageCoachFor(data);

@@ -21,6 +21,10 @@ from pipeline.caller.config import REPO
 MODEL = Path("data/game/wp.json")
 VALIDATION = Path("data/game/wp.validation.json")
 SIM = Path("data/game/wp.sim-diagnostic.json")
+TOLERANCES = Path("data/game/wp-tolerances.json")
+# Distinct fits scored on the holdout seasons, the committed one included. No file records it: raise it by hand
+# with each new fit that is scored (docs/DECISIONS.md, "Win probability fix round", lists them).
+FITS_SCORED = 5
 REPORT = Path("docs/WP_REPORT.md")
 
 SCORE_ROWS = (
@@ -107,7 +111,25 @@ def _sim(sim: dict[str, Any] | None) -> list[str]:
     return lines
 
 
-def render(model: dict[str, Any], val: dict[str, Any], sim: dict[str, Any] | None) -> str:
+def _caveat(val: dict[str, Any], tol: dict[str, Any]) -> list[str]:
+    """What the holdout result can't claim: it was looked at more than once while the features changed."""
+    seasons = val["holdoutSeasons"]
+    span = f"{seasons[0]}-{seasons[-1]}"
+    most = tol["gate"]["binMaxGap"]
+    status = {g["id"]: g["status"] for g in val["gate"]}
+    wide = [b for b in val["calibration"] if status.get("bin." + b["bin"]) == "pass" and abs(b["gap"]) > most]
+    lines = [
+        f"- **Not a one-shot test.** {FITS_SCORED} distinct fits have been scored on {span}, this one included. Features were revised after earlier "
+        "runs; each list was chosen on the training seasons only (docs/DECISIONS.md, \"Win probability fix round\"). The gate was pre-registered, the model was not.",
+    ]
+    if wide:
+        named = "; ".join(f"{b['bin']} (gap {b['gap']:.4f}, interval {b['gapLo']:.4f} to {b['gapHi']:.4f})" for b in wide)
+        lines.append(f"- Bins over the {most} gap limit that pass only because their interval contains 0: {named}.")
+    lines.append(f"- Treat {span} as used for any further feature choice. The next untouched test is the {seasons[-1] + 1} season.")
+    return lines
+
+
+def render(model: dict[str, Any], val: dict[str, Any], sim: dict[str, Any] | None, tol: dict[str, Any]) -> str:
     gate = {g["id"]: g["status"] for g in val["gate"]}
     failed = [g for g in val["gate"] if g["status"] == "fail"]
     tr = val["scores"]["training"]
@@ -125,6 +147,7 @@ def render(model: dict[str, Any], val: dict[str, Any], sim: dict[str, Any] | Non
         f"- Gate: data/game/wp-tolerances.json, sha256 `{val['tolerancesSha256']}` (pre-registered, docs/DECISIONS.md).",
         f"- Gate result: **{'pass' if not failed else 'fail'}** ({len([g for g in val['gate'] if g['status'] == 'pass'])} pass, {len(failed)} fail, "
         f"{len([g for g in val['gate'] if g['status'].startswith('not gated')])} not gated).",
+        *_caveat(val, tol),
         "",
         "## Model",
         "",
@@ -182,7 +205,7 @@ def read(root: Path, p: Path) -> Any:
 
 def render_files(root: Path = REPO) -> str:
     sim = read(root, SIM) if (root / SIM).exists() else None
-    return render(read(root, MODEL), read(root, VALIDATION), sim)
+    return render(read(root, MODEL), read(root, VALIDATION), sim, read(root, TOLERANCES))
 
 
 def main(argv: list[str] | None = None) -> int:

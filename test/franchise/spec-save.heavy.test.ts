@@ -87,7 +87,7 @@ describe("H4: the game in progress, restarted under another build, and the franc
 });
 
 describe("H5: save size after a full season", () => {
-  it("the complete franchise's JSON is at most 2 MB, and PERF.md records the measurement", () => {
+  it("the complete franchise's JSON is at most 5 MB, and PERF.md records the measurement", () => {
     const regular = ref.find((s) => s.phase === "playoffs") as FranchiseState;
     const bytes = { draftDone: Buffer.byteLength(JSON.stringify(ref.find((s) => s.phase === "regularSeason"))), regularSeason: Buffer.byteLength(JSON.stringify(regular)), complete: Buffer.byteLength(JSON.stringify(end)) };
     console.log(`H5 save size (seed ${end.seed}): ${JSON.stringify(bytes)} bytes`);

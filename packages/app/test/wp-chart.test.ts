@@ -6,7 +6,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SeasonResult, WinProbabilitySeries, WpPoint } from "@clipboard-football/shared";
+import type { SeasonResult, TeamId, WinProbabilitySeries, WpPoint } from "@clipboard-football/shared";
+import { boxView, teamCell } from "../src/ui/seasonDom";
 import { COLOR, SWATCHES, matchupInk } from "../src/ui/tokens";
 import {
   biggestSwing,
@@ -464,6 +465,40 @@ describe("Look (DESIGN.md Win probability chart, WPC11)", () => {
     expect(css).toMatch(/\.wp-guide \{[^}]*z-index: 1;/);
     expect(css).toMatch(/\.wp-bar \{[^}]*z-index: 2;/);
   });
+  it("the focus ring (2 px at offset 2 px) clears the period labels and the 100 / 50 / 100 labels", () => {
+    expect(css).toMatch(/\n:focus-visible \{\s*outline: 2px solid var\(--chalk\);\s*outline-offset: 2px;/);
+    const gap = (re: RegExp): number => Number(re.exec(css)?.[1]);
+    expect(gap(/\.wp-plot-wrap \{[^}]*column-gap: (\d+)px;/)).toBeGreaterThan(4);
+    expect(gap(/\n\.wp-periods \{[^}]*margin-top: (\d+)px;/)).toBeGreaterThan(4);
+  });
+  it("the playhead's z-indexes stay inside the plot: it is its own stacking context, so pinned rows and the legend cover it", () => {
+    const rule = /\n\.wp-plot \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain("isolation: isolate;");
+    expect(rule).not.toContain("z-index");
+    const plot = el(el(wpChart(CLOSE, gameOf(CLOSE), 10, () => undefined).el).querySelector(".wp-plot"));
+    expect(plot.querySelectorAll(".wp-guide")).toHaveLength(1);
+    expect(plot.querySelectorAll(".wp-bar")).toHaveLength(1);
+  });
+  it("the possession dot is one unit with its team's situation, so a wrap never leaves it behind", () => {
+    const root = el(wpChart(CLOSE, gameOf(CLOSE), 10, () => undefined).el);
+    const who = el(root.querySelector(".wp-who"));
+    expect(who.elements).toHaveLength(2);
+    expect(who.elements[0]?.has("wp-glyph")).toBe(true);
+    expect(who.elements[1]?.has("wp-situation")).toBe(true);
+    expect(css).toMatch(/\.wp-who \{\s*display: flex;/); // no flex-wrap
+    expect(/\.wp-who \{[^}]*\}/.exec(css)?.[0]).not.toContain("wrap");
+  });
+  it("touch mode hides the key hints and shows the touch line, by the app's own .input-touch class", () => {
+    const root = el(wpChart(CLOSE, gameOf(CLOSE), 10, () => undefined).el);
+    expect(root.querySelector(".wp-keys-keys")?.textContent).toContain("Left Right");
+    expect(css).toMatch(/html\.input-touch \.wp-keys-keys,\s*html:not\(\.input-touch\) \.wp-keys-touch \{\s*visibility: hidden;/);
+    const hh = appHarness({ matchup: simGame(1, "home").matchup, human: "home", events: [] });
+    const html = new FakeEl("html");
+    (document as unknown as Record<string, unknown>)["documentElement"] = html;
+    hh.app["inputMode"] = "keys";
+    hh.call("noteInput", { type: "pointerdown", pointerType: "touch" });
+    expect(html.has("input-touch")).toBe(true);
+  });
   it("the two areas never overlap: above stays on or over the 50 line, below on or under it", () => {
     for (const s of ALL) {
       const { above, below } = wpShapes(s.points);
@@ -558,6 +593,23 @@ describe("the App: the chart on Final and the franchise box score only", () => {
     expect(parts()[1]?.textContent).toContain(WP_WORDS.notStored);
   });
 
+  it("franchise box score: the line score and the chart's plates show each team in the same matchup color, on every pair of slots", () => {
+    const { hh } = finalApp();
+    Object.assign(hh.app, { game: null, stack: [{ id: "title" }], seasonNick: (id: string) => id, userTeamId: () => null });
+    (hh.app as unknown as { wp: ReturnType<typeof newWpHold> }).wp.read = { gameId: "w1-g3", reply: CLOSE } as never;
+    for (let a = 0; a < 8; a++)
+      for (let b = 0; b < 8; b++) {
+        const r = { gameId: "w1-g3", week: 1, away: `T0${a}`, home: `T${String(b + 8).padStart(2, "0")}`, score: FINAL(CLOSE), seed: 99, overtime: false, box: { home: { byPeriod: [7, 0, 0, 17] }, away: { byPeriod: [0, 7, 3, 7] } } } as unknown as SeasonResult;
+        const [ls, chart] = hh.call<FakeEl[]>("withWp", boxView(r, ["1st", "2nd", "3rd", "4th"], (id) => id), r);
+        const m = matchupInk(a, b);
+        expect(el(ls).querySelectorAll(".swatch").map((s) => s.style["background"])).toEqual([m.away.fill, m.home.fill]);
+        const plate = (side: string): unknown => el(el(chart).querySelector(`.wp-${side}`)).querySelector(".wp-plate")?.style["--team-fill"];
+        expect([plate("away"), plate("home")]).toEqual([m.away.fill, m.home.fill]);
+      }
+    // Other tables keep the team's own color, whoever it plays.
+    expect(el(teamCell("T08" as TeamId, "Prospectors", false)).querySelector(".swatch")?.style["background"]).toBe(SWATCHES[0]);
+  });
+
   it("keys on Final: Right steps the chart; Up and Down still move the rows when the chart isn't focused", () => {
     const { hh, body } = finalApp();
     hh.call("onWorker", { t: WP_WIRE.quickPush, seed: g.matchup.seed, reply: CLOSE });
@@ -574,6 +626,61 @@ describe("the App: the chart on Final and the franchise box score only", () => {
     hh.call("onKey", ev("ArrowDown"));
     expect(live.sel).toBe(0);
     expect(hh.app["highlight"]).toBe(1);
+  });
+
+  // The chart makes Final taller than its window: rows start at 1100 px in a 844 px scrollport.
+  function tallFinal(o: { franchise?: string; highlight?: number; phone?: boolean }) {
+    const f = finalApp(o.franchise);
+    const { app, panel } = { app: f.hh.app, panel: f.hh.panel };
+    const port = { top: 64, height: 844 };
+    const rowTop = (i: number): number => port.top + 1100 + i * 52 - panel.scrollTop;
+    const layout = (): void => {
+      panel.rect = { left: 0, top: port.top, width: 1211, height: port.height, right: 1211, bottom: port.top + port.height };
+      panel.clientHeight = port.height;
+      for (const b of panel.all().filter((e) => e.tagName === "button" && e.attrs.has("data-i"))) {
+        const i = Number(b.attrs.get("data-i"));
+        b.getBoundingClientRect = () => ({ left: 24, width: 600, right: 624, height: 48, top: rowTop(i), bottom: rowTop(i) + 48 });
+      }
+    };
+    const none = (): void => undefined;
+    delete (app as Record<string, unknown>)["render"];
+    (document as unknown as Record<string, unknown>)["documentElement"] = new FakeEl("html");
+    Object.assign(app, {
+      screenTrail: { open: none, close: () => 0 },
+      animator: { resume: none, redraw: none, pause: none },
+      ...Object.fromEntries(["renderTopBar", "renderRail", "renderStatus", "fitBoard", "fitTracker", "fitPhone", "placePhoneField", "fitPhoneTables", "fitSplitRows", "fitSheetRows", "placeOverlays", "placeCallingCard", "updatePreview", "syncScrub"].map((k) => [k, none])),
+      placeHighlights: layout,
+      ...(o.phone === true ? { phone: () => true } : {}),
+      bugShown: null, sheetShown: null, hlShown: null, menuEnter: null, pressed: null, pointerAt: null,
+      highlight: o.highlight ?? 0,
+    });
+    panel.scrollTop = 300; // the last screen's scroll
+    return { ...f, app, panel, rowTop, port };
+  }
+  const down = { key: "ArrowDown", repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined };
+
+  it.each([
+    ["quick play", {}],
+    ["quick play, a row further down highlighted", { highlight: 2 }],
+    ["franchise", { franchise: "w2-g5" }],
+    ["a phone before any touch", { phone: true }],
+  ])("Final opens at its top with its rows below the fold, and a late series doesn't move it: %s", (_name, o) => {
+    const t = tallFinal(o);
+    t.app["revealPending"] = true; // the key that ended the last play
+    t.hh.call("render");
+    expect(t.panel.scrollTop).toBe(0);
+    expect(t.rowTop(0)).toBeGreaterThan(t.port.top + t.port.height);
+    t.hh.call("onWorker", { t: WP_WIRE.quickPush, seed: g.matchup.seed, reply: CLOSE });
+    expect(t.panel.scrollTop).toBe(0);
+  });
+
+  it("Final: Down still scrolls the highlighted row into view", () => {
+    const t = tallFinal({});
+    t.hh.call("render");
+    t.hh.call("onKey", down);
+    expect(t.app["highlight"]).toBe(1);
+    expect(t.panel.scrollTop).toBeGreaterThan(0);
+    expect(t.rowTop(1) + 48).toBeLessThanOrEqual(t.port.top + t.port.height);
   });
 
   it("no other screen shows it: halftime and the in-game box score", () => {

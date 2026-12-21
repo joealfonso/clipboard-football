@@ -80,6 +80,12 @@ export const wpPointSchema = z.strictObject({
   text: z.string(),
 });
 
+/** A series' points: the kickoff and at least one play, each one's index its place. */
+const wpPoints = z
+  .array(wpPointSchema)
+  .min(2)
+  .refine((ps) => ps.every((p, i) => p.index === i), { message: "a point's index is not its place" });
+
 const finite = z.array(num);
 
 /** A franchise game's stored series (SeasonResult.wp): version 2 packed, version 1 points, or why none was kept. */
@@ -99,7 +105,7 @@ export const storedWinProbabilitySchema = z.union([
     score: z.array(whole),
     text: z.array(z.string()),
   }),
-  z.strictObject({ version: z.literal(1), neutralSite: z.boolean(), points: z.array(wpPointSchema).min(2) }),
+  z.strictObject({ version: z.literal(1), neutralSite: z.boolean(), points: wpPoints }),
   z.strictObject({ version: z.literal(2), unavailable: z.enum(["noModel", "noSeries"]) }),
 ]) as unknown as z.ZodType<StoredWinProbability>;
 
@@ -111,7 +117,7 @@ export const winProbabilityReplySchema = z.union([
     teams: z.strictObject({ home: z.string(), away: z.string() }),
     neutralSite: z.boolean(),
     result: z.enum(["home", "away", "tie"]),
-    points: z.array(wpPointSchema).min(2),
+    points: wpPoints,
   }),
   z.strictObject({ unavailable: z.enum(["notStored", "unknownGame", "notPlayed", "noModel", "noSeries", "noFranchise"]) }),
 ]) as unknown as z.ZodType<WinProbabilityReply>;

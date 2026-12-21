@@ -159,20 +159,28 @@ export function resultWp(state: FranchiseState, data: FranchiseData, game: Pick<
 
 /**
  * The stored series of a final record (packed; the series minus its seed, teams and result, which the
- * result has), or a marker saying why there is none. Never throws: a failure in the play text or the
- * builder keeps the marker and the game is kept as it would be without the feature (spec WP18).
+ * result has), or a marker saying why there is none. A failure in the play text, the builder or the
+ * worker's check keeps the marker, hands the reason to the kit, and the game is kept as it would be
+ * without the feature (spec WP18).
  */
-function storedSeries(record: GameRecord, wp: ResultWp): StoredWinProbability {
+function storedSeries(gameId: string, record: GameRecord, wp: ResultWp): StoredWinProbability {
   const { kit } = wp;
   if (kit === null) return { version: 2, unavailable: "noModel" };
+  let reason: unknown;
   try {
     const r = winProbabilitySeries(record, kit.model, { neutralSite: wp.neutralSite, describe: kit.describer({ setup: wp.setup, teams: wp.teams, userSide: wp.userSide }) });
-    if (!r.ok) return { version: 2, unavailable: "noSeries" };
-    const f = gameFrame(record);
-    return packSeries(r.series, f.regulationPeriods, f.periodSeconds) ?? { version: 2, unavailable: "noSeries" };
-  } catch {
-    return { version: 2, unavailable: "noSeries" };
+    if (r.ok) {
+      const f = gameFrame(record);
+      const packed = packSeries(r.series, f.regulationPeriods, f.periodSeconds);
+      const problem = packed === null ? "the series does not pack" : (kit.problem?.(packed) ?? null);
+      if (packed !== null && problem === null) return packed;
+      reason = problem;
+    } else reason = r.error;
+  } catch (e) {
+    reason = e;
   }
+  kit.onNoSeries?.(gameId, reason);
+  return { version: 2, unavailable: "noSeries" };
 }
 
 /**
@@ -182,7 +190,7 @@ function storedSeries(record: GameRecord, wp: ResultWp): StoredWinProbability {
  */
 export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "away">, record: GameRecord, rules: RuleSet, playedBy: PlayedBy, wp: ResultWp | null = null): SeasonResult {
   const box = boxScore(record, rules);
-  const series = wp === null ? undefined : storedSeries(record, wp);
+  const series = wp === null ? undefined : storedSeries(game.id, record, wp);
   return {
     gameId: game.id,
     week: game.week,
@@ -276,7 +284,9 @@ export function runGames<G extends { readonly id: string }>(
 /**
  * M3, the worker's `gameWinProbability(gameId)` read: a final game's stored series with its seed,
  * teams and result put back from the stored result, or why there is none. It reads only the stored
- * result: it never re-sims and never reads current rosters (WP24), and it changes no state.
+ * result: it never re-sims and never reads current rosters (WP24), and it changes no state. A save
+ * loads with its series unchecked (seasonResult in franchise-schema.ts), so one that can't be read is
+ * "noSeries" here, and the worker checks the values of the rest before it replies.
  */
 export function gameWinProbability(state: FranchiseState, gameId: string): WinProbabilityReply {
   const { season } = state;
@@ -287,7 +297,8 @@ export function gameWinProbability(state: FranchiseState, gameId: string): WinPr
   }
   const stored = result.wp;
   if (stored === undefined) return { unavailable: "notStored" };
-  if ("unavailable" in stored) return { unavailable: stored.unavailable };
+  if (typeof stored !== "object" || stored === null) return { unavailable: "noSeries" };
+  if ("unavailable" in stored) return { unavailable: stored.unavailable === "noModel" ? "noModel" : "noSeries" };
   const points = storedPoints(stored);
   if (points === null) return { unavailable: "noSeries" };
   const { home, away } = result.score;

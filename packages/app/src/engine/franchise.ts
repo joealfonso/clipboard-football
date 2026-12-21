@@ -10,7 +10,7 @@
 // The user's game in progress and its answer log are kept in the state after every answer, so a
 // save taken at any point resumes there. A game the session finishes is handed in at once.
 
-import { decisionRequestSchema, parseFranchiseSave } from "@clipboard-football/shared";
+import { decisionRequestSchema, parseFranchiseSave, storedWinProbabilitySchema } from "@clipboard-football/shared";
 import type { DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState, SeasonResult, WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
@@ -58,6 +58,7 @@ import {
   type FranchiseDataWithWp,
   type Session as EngineSession,
   type SimRun,
+  type WinProbabilityKit,
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
@@ -70,11 +71,21 @@ export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseDat
 /**
  * `wp`: data/game/wp.json (M3). The win probability kit is hung on the franchise data, so every game
  * that becomes final keeps its series (sim games.ts resultOf); without a model the kit is null and
- * each game keeps a "noModel" marker instead. Runtime only: it changes no hash and no save's build.
+ * each game keeps a "noModel" marker instead. A series the shared schema rejects isn't kept, and a
+ * game left without one is logged once. Runtime only: it changes no hash and no save's build.
  */
 export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string, wp: WpModel | null = null): PreparedFranchise {
   if (!loaded.ok) return loaded;
-  const data: FranchiseDataWithWp = { ...loaded.data, winProbability: wpKit(loaded.data.game, wp) };
+  const kit = wpKit(loaded.data.game, wp);
+  const winProbability: WinProbabilityKit | null = kit && {
+    ...kit,
+    problem: (stored) => {
+      const r = storedWinProbabilitySchema.safeParse(stored);
+      return r.success ? null : `the series fails its schema: ${r.error.issues[0]?.message ?? "unknown"}`;
+    },
+    onNoSeries: (gameId, reason) => console.warn(`wp series not kept for game ${gameId}`, reason),
+  };
+  const data: FranchiseDataWithWp = { ...loaded.data, winProbability };
   return { ok: true, data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash } };
 }
 

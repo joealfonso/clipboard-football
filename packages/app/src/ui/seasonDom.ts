@@ -7,13 +7,15 @@
 import type { FranchiseTeam, SeasonResult, Standings, TeamId, TeamStanding, TeamSummary } from "@clipboard-football/shared";
 import { h, swatch } from "./dom";
 import { fillOf, teamPlate } from "./draftDom";
+import { teamSlot } from "./franchiseMenu";
 import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
+import { matchupInk } from "./tokens";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
-/** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. */
-export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td"): HTMLElement {
-  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fillOf(id)), ` ${nick}`, mine ? you() : null);
+/** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. `fill`: the team's own color unless given. */
+export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", fill = fillOf(id)): HTMLElement {
+  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fill), ` ${nick}`, mine ? you() : null);
 }
 
 /** A selectable table line: the select fill and gold bar when `sel` (DESIGN.md Rows), a click takes it. */
@@ -278,7 +280,9 @@ export function progressBar(done: number, total: number, words: string): HTMLEle
 /** A franchise game's box score: the line score (byPeriod) and the Team tab's lines (FC1: no player lines, no drives). */
 export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: TeamId) => string): HTMLElement[] {
   const pad = (a: readonly number[]): number[] => heads.map((_, i) => a[i] ?? 0);
-  const lineRow = (side: "away" | "home"): HTMLElement => h("tr", {}, teamCell(r[side], nick(r[side]), false, "th"), ...pad(r.box[side].byPeriod).map((n) => num(String(n))), h("td", { class: "num total" }, String(r.score[side])));
+  // The matchup's colors, as the chart under it and the week results hero: one sheet never shows a team in two (chart spec decision 3).
+  const inks = matchupInk(teamSlot(r.away), teamSlot(r.home));
+  const lineRow = (side: "away" | "home"): HTMLElement => h("tr", {}, teamCell(r[side], nick(r[side]), false, "th", inks[side].fill), ...pad(r.box[side].byPeriod).map((n) => num(String(n))), h("td", { class: "num total" }, String(r.score[side])));
   const ls = h("table", { class: "line-score franchise-line", "aria-label": "Score by quarter" }, head([["", "team"], ...heads.map((x) => [x, "num"] as const), ["T", "num"]]), h("tbody", {}, lineRow("away"), lineRow("home")));
   const stats = h("table", { class: "box-team dense", "aria-label": "Team stats" }, head([["", ""], [nick(r.away), "num"], [nick(r.home), "num"]]), h("tbody", {}, ...boxLines(r.box).map(([label, a, b]) => h("tr", {}, h("th", { scope: "row" }, label), num(a), num(b)))));
   return [ls, stats];

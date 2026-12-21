@@ -1,7 +1,7 @@
 // Types of the post-game win probability series (M3). The series contract itself is shared
 // (packages/shared/src/wp.ts) because the app's chart reads it.
 
-import type { WpModel } from "../../../shared/src/franchise";
+import type { StoredWinProbability, WpModel } from "../../../shared/src/franchise";
 import type { GameEvent, GameSetup } from "../loop/play";
 import type { Team } from "../game/types";
 
@@ -34,4 +34,8 @@ export interface WpGame {
 export interface WinProbabilityKit {
   readonly model: WpModel;
   readonly describer: (game: WpGame) => Describe;
+  /** What is wrong with a series about to be kept, or null: the worker's schema check, which the sim can't import. */
+  readonly problem?: (stored: StoredWinProbability) => string | null;
+  /** Told why a game kept no series, for the worker to log. The game is kept either way. */
+  readonly onNoSeries?: (gameId: string, reason: unknown) => void;
 }

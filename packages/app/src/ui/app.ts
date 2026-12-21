@@ -8984,6 +8984,9 @@ export class App {
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
+    // Final opens at its top, whatever row is highlighted: the result and the win probability chart
+    // sit above its rows and run taller than the window. A key that moves the highlight still reveals it.
+    if (fresh && shown?.id === "end") return;
     // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
     // scroll to, and the content (Controls' touch table, say) comes first.
     if (this.phone() && this.inputMode === "touch" && uiMode(this.game) === "menu") return;

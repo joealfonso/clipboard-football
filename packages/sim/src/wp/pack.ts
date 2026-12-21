@@ -3,18 +3,53 @@
 // point's index, kind and elapsed). pack keeps a series only if unpack gives it back exactly.
 // Pure: no DOM, no Rng.
 
-import type { PackedWinProbability, StoredWinProbability, WinProbabilitySeries, WpPoint } from "../../../shared/src/franchise";
+import type { PackedWinProbability, StoredWinProbability, StoredWpUnavailable, WinProbabilitySeries, WpPoint } from "../../../shared/src/franchise";
 
 const START_TEXT = "Kickoff";
 
-/** The game frame a packed series carries: [period seconds, regulation periods, overtime lengths...]. */
+/**
+ * Seconds played at a clock reading. The frame is [period seconds, regulation periods, overtime
+ * lengths...] and holds `period` (columnsAgree), so the loop is over the overtimes it lists.
+ */
 function elapsedOf(frame: readonly number[], period: number, clock: number): number {
-  const periodSeconds = frame[0] as number;
   const regulation = frame[1] as number;
-  const length = (p: number): number => (p <= regulation ? periodSeconds : (frame[2 + p - regulation - 1] ?? 0));
-  let t = 0;
-  for (let p = 1; p < period; p++) t += length(p);
-  return t + length(period) - clock;
+  let t = Math.min(period, regulation) * (frame[0] as number);
+  for (let i = 0; i < period - regulation; i++) t += frame[2 + i] as number;
+  return t - clock;
+}
+
+/** Whether a flat list of `size`-long entries has its places (each entry's first number) in order and inside the plays. */
+function placesInOrder(list: readonly number[], size: number, plays: number): boolean {
+  if (list.length % size !== 0) return false;
+  let last = -1;
+  for (let i = 0; i < list.length; i += size) {
+    const at = list[i] as number;
+    if (!(Number.isInteger(at) && at > last && at < plays)) return false;
+    last = at;
+  }
+  return true;
+}
+
+/**
+ * Whether the columns describe one game: a stored series comes from a save file, which loads with it
+ * unchecked. The values themselves (a wp over 1000) are the worker's schema's to check.
+ */
+function columnsAgree(s: PackedWinProbability): boolean {
+  if (![s.frame, s.wp, s.clock, s.period, s.distance, s.spot, s.goalToGo, s.score, s.text].every((c) => Array.isArray(c))) return false;
+  if (typeof s.possession !== "string" || typeof s.down !== "string") return false;
+  const plays = s.clock.length;
+  if (plays === 0 || s.wp.length !== plays + 1) return false;
+  if ([s.possession, s.down, s.distance, s.spot, s.text].some((c) => c.length !== plays)) return false;
+  if (!placesInOrder(s.period, 2, plays) || s.period[0] !== 0 || !placesInOrder(s.score, 3, plays) || !placesInOrder(s.goalToGo, 1, plays)) return false;
+  if (s.frame.length < 2 || !Number.isInteger(s.frame[1])) return false;
+  const lastPeriod = (s.frame[1] as number) + s.frame.length - 2;
+  let period = 0;
+  for (let i = 1; i < s.period.length; i += 2) {
+    const p = s.period[i] as number;
+    if (!(Number.isInteger(p) && p > period && p <= lastPeriod)) return false;
+    period = p;
+  }
+  return true;
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -67,8 +102,9 @@ export function packSeries(series: WinProbabilitySeries, regulationPeriods: numb
   return sameJson(unpackPoints(packed), series.points) ? packed : null;
 }
 
-/** The points of a packed series, exactly as the series builder made them. */
-export function unpackPoints(s: PackedWinProbability): WpPoint[] {
+/** The points of a packed series, exactly as the series builder made them, or null when its columns don't agree. */
+export function unpackPoints(s: PackedWinProbability): WpPoint[] | null {
+  if (!columnsAgree(s)) return null;
   const periodSeconds = s.frame[0] as number;
   const points: WpPoint[] = [
     {
@@ -121,8 +157,14 @@ export function unpackPoints(s: PackedWinProbability): WpPoint[] {
   return points;
 }
 
-/** The points of a stored series of either version, or null when it holds none. */
-export function storedPoints(s: StoredWinProbability): readonly WpPoint[] | null {
-  if ("unavailable" in s) return null;
-  return s.version === 1 ? s.points : unpackPoints(s);
+/** The points of a stored series of either version, or null when it holds none or is of a version this build doesn't know. */
+export function storedPoints(s: Exclude<StoredWinProbability, StoredWpUnavailable>): readonly WpPoint[] | null {
+  switch (s.version) {
+    case 1:
+      return Array.isArray(s.points) ? s.points : null;
+    case 2:
+      return unpackPoints(s);
+    default:
+      return null;
+  }
 }

@@ -62,7 +62,7 @@ const isWpPoint = (v: unknown, i: number): boolean =>
 /**
  * A win probability reply (shared WinProbabilityReply): `{ unavailable }` with a known reason, or a
  * series with at least two points, each point whole. The worker has already checked it against the
- * shared zod schema (wpText.ts checkedReply); this is the boundary's own structural check.
+ * shared zod schema (session.ts checkedReply); this is the boundary's own structural check.
  */
 const isWpReply = (v: unknown): boolean =>
   isObj(v) &&

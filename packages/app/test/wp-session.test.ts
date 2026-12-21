@@ -4,11 +4,12 @@
 // push says `noSeries` and the final step still arrives.
 
 import { describe, expect, it } from "vitest";
-import { loadWpModel } from "../../../scripts/game/wp-data";
+import { loadWpModel, scriptDescriber } from "../../../scripts/game/wp-data";
 import { loadGameData } from "../../../scripts/game/data";
 import type { WpModel } from "@clipboard-football/shared";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare, type Prepared } from "../src/engine/session";
+import { game } from "../../sim/test/wp/wp-support";
 import { scriptedAnswer } from "./support";
 
 const data = loadGameData();
@@ -73,5 +74,28 @@ describe("a failure building the series never fails the game (WP18)", () => {
   it("without a model: the push says `noModel`", () => {
     const sent = play(prepare(data, "d", "c", {}, null), 41);
     expect(sent.at(-1)).toEqual({ t: "winProbability", seed: 41, reply: { unavailable: "noModel" } });
+  });
+});
+
+describe("the yard lines in the stored play text", () => {
+  it("a game with no human team names the team whose half it is; a coached game keeps OWN and OPP, the same lines otherwise", () => {
+    const make = scriptDescriber(data);
+    let named = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const record = game(seed);
+      const [ai, home, away] = [make(record), make(record, "home"), make(record, "away")];
+      const nick = (name: string): string => data.teamNames.teams.find((t) => `${t.place} ${t.nickname}` === name)?.nickname ?? name;
+      const [h, a] = [nick(record.teams.home), nick(record.teams.away)];
+      const byTeam = (text: string, own: string, opp: string): string => text.replace(/\bOWN (\d+)/g, `the ${own} $1`).replace(/\bOPP (\d+)/g, `the ${opp} $1`);
+      for (const e of record.events) {
+        if (e.t !== "play") continue;
+        const text = ai(e);
+        expect(text).not.toMatch(/\b(OWN|OPP)\b/);
+        expect(text).toBe(byTeam(home(e), h, a));
+        expect(text).toBe(byTeam(away(e), a, h));
+        if (/\b(OWN|OPP) \d/.test(home(e))) named++;
+      }
+    }
+    expect(named).toBeGreaterThan(20);
   });
 });

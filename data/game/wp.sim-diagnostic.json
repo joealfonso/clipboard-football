@@ -112,8 +112,8 @@
     "pointsMean": 148.77,
     "pointsP5": 135,
     "pointsP95": 166,
-    "bytesMean": 12620.7,
-    "bytesP95": 14246,
-    "msMedian": 1.908
+    "bytesMean": 12692.9,
+    "bytesP95": 14365,
+    "msMedian": 1.553
   }
 }

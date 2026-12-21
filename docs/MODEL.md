@@ -289,6 +289,7 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Designed use of a fitted model:** overtime. The fit saw 2016-2023 overtime (10 minutes from 2017, first-possession rules of the time); the sim plays the 2026 rules (docs/RULES.md, Overtime). In overtime, seconds left are the period's, and the `overtime` flag shifts the logit. Overtime calibration is reported, not gated.
 - **Neutral site:** the home feature is 0 for both teams (the franchise title game), so the start point is 0.5.
 - **Gate and results:** data/game/wp-tolerances.json, pre-registered; docs/WP_REPORT.md has the holdout (2024-2025) calibration bins, Brier, log loss, baselines, phases, overtime and the sim diagnostic.
+- **The holdout was not a one-shot test:** five distinct fits were scored on 2024-2025. Features were revised after earlier runs, each list chosen on 2016-2023 only; the gate was pre-registered, the model was not. The 0.8 to 0.9 bin misses the 0.04 gap limit and passes only because its interval contains 0 (figures in docs/WP_REPORT.md). Treat 2024-2025 as used for any further feature choice; the next untouched test is the 2026 season.
 
 ## Holdout
 
