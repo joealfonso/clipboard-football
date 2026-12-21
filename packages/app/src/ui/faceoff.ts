@@ -72,13 +72,15 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
     }
     const vs = band.querySelector<HTMLElement>(".fo-vs");
     if (vs === null || typeof vs.getBoundingClientRect !== "function") continue;
+    const disc = vs.getBoundingClientRect();
+    // Not laid out yet (no width to measure): measure again on the next render, store nothing.
+    if (!(disc.width > 0)) continue;
     const tokens = getComputedStyle(band);
     const gap = parseFloat(tokens.getPropertyValue("--fo-name-gap")) || 0;
     // Custom properties come back unresolved: the floor is a plain px token, scaled here by the text size.
     const min = (parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0) * (parseFloat(tokens.getPropertyValue("--text-scale")) || 1);
-    const disc = vs.getBoundingClientRect();
-    // Not laid out yet (no width to measure): measure again on the next render, store nothing.
-    let laidOut = disc.width > 0;
+    // A name with no width yet stores nothing either.
+    let laidOut = true;
     const sizes = names.map((name, i): string => {
       if (name === null) return "";
       name.style.fontSize = "";
