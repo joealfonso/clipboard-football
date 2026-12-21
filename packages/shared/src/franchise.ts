@@ -793,6 +793,11 @@ export interface SeasonResult extends GameResult {
   readonly box: { readonly home: StoredTeamBox; readonly away: StoredTeamBox };
   /** 16 hex digits: a 64-bit hash of the record's JSON (designed, not cryptographic). */
   readonly digest: string;
+  /**
+   * M3: the game's win probability series, built from its record when it became final (games.ts
+   * resultOf). Absent in a save from before this feature, or when the model was not loaded.
+   */
+  readonly wp?: StoredWinProbability;
 }
 
 /** The season in the state. Game seeds, the open week and standings are derived, never stored. */
@@ -1070,4 +1075,192 @@ export interface TradeRecord {
   readonly give: readonly string[];
   readonly get: readonly string[];
   readonly answer: { readonly code: "accepted" } & TradeValueNumbers;
+}
+
+// ---------------------------------------------------------------- M3 post-game win probability
+// The series is the data contract shared by the sim (which builds it), the worker (which hands it
+// over) and the chart (which draws it and never changes a number in it); docs/specs/m3-win-probability.md
+// "Data contract". The types live here, in a type-only file the sim's franchise layer already imports (packages/sim/test/imports.test.ts
+// and a9-pinned.test.ts allow it, and it is outside the calibration graph); wp.ts re-exports them.
+
+/** One point of the series. Situation fields are from before the snap; `wp` and `score` from the settled state after the play. */
+export interface WpPoint {
+  /** 0 for the start point, then 1, 2, ...; the chart's x axis. */
+  readonly index: number;
+  readonly kind: "start" | "play";
+  /** Game seconds elapsed at the snap, counting on into overtime. */
+  readonly elapsed: number;
+  /** 1 to 4, then 5 and up for overtime. */
+  readonly period: number;
+  /** Seconds left in the period at the snap. */
+  readonly clock: number;
+  /** The HOME team's win probability, an integer 0 to 1000 (tenths of a percent). Only the last point may be 0, 1000 or a tie's 500 by result; every other point is 1 to 999. */
+  readonly wp: number;
+  /** Team snapping the ball; null for the start point. */
+  readonly possession: "home" | "away" | null;
+  /** 1 to 4; 0 for the start point. */
+  readonly down: number;
+  /** Yards to go; 0 for the start point. */
+  readonly distance: number;
+  /** Yards from the possessing team's own goal line (the sim's frame); 0 for the start point. */
+  readonly spot: number;
+  readonly goalToGo: boolean;
+  /** After the play, at the settled state (a touchdown's point includes its try). */
+  readonly score: { readonly home: number; readonly away: number };
+  /** The play's line, as the game log writes it. */
+  readonly text: string;
+}
+
+/** One series per game. */
+export interface WinProbabilitySeries {
+  readonly version: 1;
+  /** The game record's seed. */
+  readonly seed: number;
+  readonly teams: { readonly home: string; readonly away: string };
+  readonly neutralSite: boolean;
+  readonly result: "home" | "away" | "tie";
+  /** In play order. */
+  readonly points: readonly WpPoint[];
+}
+
+/**
+ * What a franchise game keeps (SeasonResult.wp), one of:
+ * - PackedWinProbability (version 2, written by this build): the series, packed;
+ * - StoredWinProbabilityPoints (version 1, written by the first M3 build): the points as they are;
+ * - StoredWpUnavailable: the game was played in a build with the feature, but no series was kept.
+ * The series' seed, teams and result are the result's own, so none of them is stored. The worker
+ * rebuilds the same WinProbabilitySeries from any of the first two (packages/sim/src/wp/pack.ts).
+ */
+export type StoredWinProbability = PackedWinProbability | StoredWinProbabilityPoints | StoredWpUnavailable;
+
+/** Version 1: the series' points as they are. */
+export interface StoredWinProbabilityPoints {
+  readonly version: 1;
+  readonly neutralSite: boolean;
+  readonly points: readonly WpPoint[];
+}
+
+/**
+ * Version 2: the same series in columns, nothing lost. The start point is rebuilt (index 0, "start",
+ * elapsed 0, period 1, the clock at a full period, no possession, down 0, 0 to 0, "Kickoff") but for
+ * its `wp`. Each play point's `index` and `kind` follow from its place, and its `elapsed` from its
+ * period and clock with `frame`. Columns hold one entry per play point unless said otherwise.
+ */
+export interface PackedWinProbability {
+  readonly version: 2;
+  readonly neutralSite: boolean;
+  /** Seconds in a regulation period, regulation periods, then each overtime period's length in order. */
+  readonly frame: readonly number[];
+  /** Every point's wp, the start point's first (one more entry than the other columns). */
+  readonly wp: readonly number[];
+  readonly clock: readonly number[];
+  /** Pairs: a play point's place (0 for the first play) and the period from that place on. */
+  readonly period: readonly number[];
+  /** One character a play point: "h" home, "a" away. */
+  readonly possession: string;
+  /** One digit a play point. */
+  readonly down: string;
+  readonly distance: readonly number[];
+  readonly spot: readonly number[];
+  /** The places of the play points that are goal to go. */
+  readonly goalToGo: readonly number[];
+  /** Triples: a play point's place and the home and away score from that place on (0 to 0 before the first). */
+  readonly score: readonly number[];
+  readonly text: readonly string[];
+}
+
+/** A game played with the feature on that has no series: the model was missing ("noModel") or the build failed ("noSeries"). */
+export interface StoredWpUnavailable {
+  readonly version: 2;
+  readonly unavailable: "noModel" | "noSeries";
+}
+
+/**
+ * Why there is no series:
+ * - "notStored": a final franchise game with no stored series (a save from before this feature);
+ * - "unknownGame": no game with that id in the franchise;
+ * - "notPlayed": the game exists but is not final;
+ * - "noModel": wp.json is missing or invalid, so no series could be built;
+ * - "noSeries": the record gave no series (no scrimmage snap; the engine does not produce such a game);
+ * - "noFranchise": no franchise is loaded in the worker.
+ */
+export type WpUnavailableReason = "notStored" | "unknownGame" | "notPlayed" | "noModel" | "noSeries" | "noFranchise";
+
+/** The worker's reply to a win probability read: the series, or why there is none. */
+export type WinProbabilityReply = WinProbabilitySeries | { readonly unavailable: WpUnavailableReason };
+
+// ---------------------------------------------------------------- the model file (data/game/wp.json)
+
+/** The features the evaluator knows, from the possessing team's view (pipeline/game/wp.py, packages/sim/src/wp/model.ts; the list is WP_FEATURES in wp-schema.ts). */
+export type WpFeature =
+  | "possession"
+  | "margin"
+  | "marginLate"
+  | "marginSharp"
+  | "possessionLate"
+  | "yardsFree"
+  | "yardsLateLead"
+  | "yardsLateNoLead"
+  | "down3Free"
+  | "down4Free"
+  | "distanceFree"
+  | "runOut"
+  | "home"
+  | "overtime";
+
+export interface WpConstants {
+  /** Regulation length in seconds: tau, the share of regulation left, is seconds left over this. */
+  readonly seconds: number;
+  /** late = 1 / sqrt(tau + timeK). */
+  readonly timeK: number;
+  readonly marginScale: number;
+  readonly yardScale: number;
+  readonly distanceCap: number;
+  readonly distanceScale: number;
+  /** The play clock: seconds the leader can run off between snaps, for `runOut`. */
+  readonly playClock: number;
+  /** Seconds a kneel itself takes, for `runOut`. */
+  readonly kneelSeconds: number;
+  /** Seconds past the run-out over which `runOut` falls from 1 to 0. */
+  readonly kneelRamp: number;
+  /** marginSharp = margin / sqrt(tau + timeKSharp): the margin over a sharper time scale than `late`. */
+  readonly timeKSharp: number;
+}
+
+/** A state from the possessing team's view, as the fit reads a snap. */
+export interface WpState {
+  /** Possessing team's score minus the other's. */
+  readonly margin: number;
+  /** Regulation seconds left in the game; in overtime, seconds left in the overtime period. */
+  readonly secs: number;
+  /** 1 in overtime, else 0. */
+  readonly ot: number;
+  /** Yards to the opponent's goal line. */
+  readonly ydl: number;
+  readonly down: number;
+  readonly dist: number;
+  /** Timeouts left this half: possessing team, then the other. */
+  readonly pto: number;
+  readonly dto: number;
+  /** 1 when the possessing team is at home, -1 when it is away, 0 at a neutral site. */
+  readonly home: number;
+}
+
+/** data/game/wp.json, written by `python -m pipeline.game` (pipeline/game/wp.py). */
+export interface WpModel {
+  readonly generated: true;
+  readonly form: "logistic";
+  readonly seasons: readonly number[];
+  readonly features: readonly WpFeature[];
+  readonly coefficients: readonly number[];
+  readonly constants: WpConstants;
+  /** Permille bounds for every point but the last. */
+  readonly clamp: readonly [number, number];
+  /** Fitted mean line of scrimmage of a game's first snap, yards from the offense's own goal. */
+  readonly openingSpot: number;
+  readonly rows: number;
+  readonly configHash: string;
+  readonly wpConfigHash: string;
+  /** States and the fit's logit at each, for the evaluator's tests. */
+  readonly golden: readonly { readonly state: WpState; readonly logit: number }[];
 }

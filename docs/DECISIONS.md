@@ -2586,3 +2586,86 @@ For Joseph to see.
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
 - Joseph dropped both option (e), the "Starter average" relabel and its "the QB too" note, and option (b), a value-weighted measure. The recap, tracker, Compare and Teams copy stay as the settled screens spec has them. Milestone 3 of docs/specs/m4-ai-draft-qb.md is closed unbuilt. Revisit only if a playtest with a human shows players misreading the rank.
+
+## Post-game win probability (M3, 2026-12-19)
+
+Spec: docs/specs/m3-win-probability.md (model, data, series) and docs/specs/m3-win-probability-chart.md (chart).
+
+### Post-game win probability is the one allowed use; pregame WP stays out (Joseph and lead, 2026-12-19)
+
+- Joseph asked for a broadcast-style win probability chart after every game, his and the AI's, fitted from real NFL play-by-play.
+- Post-game win probability is the one allowed use. Pregame WP stays out: M2 decision 14, m4-franchise-screens decision 8 and m2-team-select stay in force on every screen that predicts or advises. The series is computed from states the engine already produced and never feeds back into an outcome, call or random draw.
+
+### Win probability fit: feature list chosen in-sample (engineer, 2026-12-19; designed list, fitted coefficients)
+
+- Form: logistic regression from the possessing team's view, Newton (IRLS) steps with an L2 weight of 1.0 (data/game/wp-config.json), fitted to 2016-2023 regular-season scrimmage snaps with config.json's season weights; target the possessing team's final result (win 1, tie 0.5, loss 0).
+- The feature list was picked by leave-one-season-out validation inside 2016-2023 only, before any 2024-2025 row was read: margin and time alone (Brier 0.1671), plus possession and home (0.1643), plus field position terms (0.1618), plus down and distance (0.1614). Timeouts and lead or trail indicators scaled by time added under 0.0001 and were dropped. A designed `kneelOut` indicator (the leader has the ball in regulation and enough snaps to run out the clock past the defense's timeouts, one 40-second play clock per snap) lowered the final-5:00 Brier from 0.0790 to 0.0787 and is kept, because the series must climb toward the end during a kneel-out. The overtime flag is kept as the spec's settled default 6. The time constant (0.01) was picked from 0.005, 0.01, 0.02, 0.05 and 0.1 the same way.
+- The ep.json feature was not used: field position, down and distance enter directly, so the evaluator needs no expected-points lookup and wp.json does not depend on ep.json.
+
+### Win probability gate pre-registered (lead's values, engineer wrote the file, 2026-12-19)
+
+- data/game/wp-tolerances.json, sha256 `93d4f93b4f345249aad9351f1ef9603435dccce4af5515984a5eff22b370a53f`, written at 2026-12-20T01:38Z (UTC) before the first 2024-2025 run. Values are the lead's (spec OQ1): every bin with at least 100 holdout games has its 95% bootstrap interval (by game) containing the diagonal or a gap of at most 0.04; holdout Brier at least 0.002 below the margin-and-time-only baseline; holdout Brier within 0.010 of the training-season Brier. Overtime, phases, log loss, nflfastR's `wp` and the sim diagnostic are reported, not gated.
+- data/game/wp-config.json at that time: sha256 `9cd8b7806e86f06367bd3976ad4e0e08171ce8da381fe1f03b925bcb3994795e`.
+
+### Win probability features changed after the first holdout run, for kneel-downs (engineer, 2026-12-19; post hoc, disclosed)
+
+- What changed: field position, down and distance now count only when the team with the ball cannot kneel out the clock (`yards`, `yardsLate`, `down3`, `down4` and `distance` became `yardsLive`, `yardsLateLive`, `down3Live`, `down4Live` and `distanceLive`, each times 1 minus `kneelOut`). The tolerances file did not change (sha256 still `93d4f93b...a53f`).
+- Why: spec WP16 says a leader's kneel in the last two minutes never lowers his WP. With the first feature list, 81 of 1,238 such kneel points in 1,000 sim games dropped it (each kneel loses a yard and a down, and the down and field terms outweighed the clock). The reason came from the sim check, not from a holdout number.
+- How it was chosen: in-sample leave-one-season-out on 2016-2023 only, like the original list. Brier 0.16133 for the original list, 0.16133 with down and distance gated, 0.16133 with field position gated too (final-5:00 Brier 0.07870, 0.07870, 0.07869).
+- Holdout runs: three distinct fits were scored on 2024-2025 (the original list, down and distance gated, all three gated), each passing 14 of 14. Holdout Brier 0.1642 for all three. Each build was run twice and gave byte-identical wp.json, wp.validation.json and WP_REPORT.md. The committed model is the third.
+- Kneel points with a leader's WP drop after the change (1,000 sim games, run seed 20261112, the leader kneeling in the last 2:00 of regulation): 9 of 1,238. 8 are kneels that can't run out the clock (the defense keeps timeouts, or a 4th-down kneel hands the ball back). 1 is in a kneel-out state: a 4th-and-13 kneel at the leader's own 11 with 0:11 left, which turned the ball over on downs.
+
+### Win probability series: the settled state is the next snap's state (engineer, 2026-12-19; reading of the spec's "Settling")
+
+- A point's `wp` and `score` are read at the next scrimmage snap's state: after any try, kickoff, overtime toss, timeout, run-off or end of period between the play and that snap. With no snap after the play, they are the final state's. This is the spec's "next scrimmage state", read as the state the next snap is taken from, which is also the state the fit reads (real snaps come after the play clock has run).
+- Why: reading the play's own after-state put the clock before the run-off. A kneel-out kneel then looked like it had one down less and the same time left, and the leader's WP dropped on 18 of 997 kneel-out kneels in 1,000 sim games. With the next snap's state it is 1 of 997 (above).
+- wp-config.json now: sha256 `3039b230020b6a0b78eaaf0bb08036c5bb8b7a41300830286172014b18d1699a`.
+
+## WP5 time rule narrowed (lead, 2026-12-19)
+
+The win probability spec's WP5 said less time with a lead never lowers the leader's win probability. The fit breaks it in about 2.1 million grid pairs, all where the trailing team has the ball within reach of a go-ahead field goal (down 1 to 2 inside the 40, down 1 up to midfield, down 3 inside the 40, down 4 inside the 20), plus a 1-point leader with the ball slipping by at most 0.0115. Real football agrees: with the ball in field goal range, less time helps the trailing team. Forcing the rule would miscalibrate the model. Ruling: WP5's time part holds only where the leader has the ball or the trailing team needs more than one score. The larger-lead and field-position parts are unchanged (0 failures). This narrows a spec criterion before its test was written; no existing test changed.
+
+## Win probability fix round (engineer, 2026-12-20)
+
+### Features changed again after holdout runs: graded run-out, field position by who leads (post hoc, disclosed)
+
+- What changed: the binary `kneelOut` became `runOut`, graded: 1 when the leader with the ball in regulation can run out the time left (40 seconds between snaps left in the series, less one snap per defense timeout, plus 2 seconds a kneel), falling to 0 over 40 more seconds. Field position, down and distance are multiplied by 1 minus `runOut` (`yardsFree`, `down3Free`, `down4Free`, `distanceFree`). Field position scaled by time is split by who leads (`yardsLateLead`, `yardsLateNoLead`). `marginSharp` (margin over the square root of tau plus 0.001) was added. The new constants (kneelSeconds 2, kneelRamp 40, timeKSharp 0.001) are designed, in data/game/wp-config.json (sha256 `4ddb8490b7f6169b67acc85e6676d0dcd28248625daf677f98a935942e3511ff`).
+- Why: with the binary flag one kneel across its threshold moved the leader's WP by up to 37 points (sim seed 148, league seed 2026: 98.3% to 61.0%), and more time on the clock raised a 1-point leader's WP with the ball by up to 0.0069 on the selection grid (up to 0.019 on the spec test's grid), against spec WP5. Both came from the sim and grid checks, not from a holdout number.
+- How it was chosen: leave-one-season-out on 2016-2023 only, with the selection code now in the repo: `uv run --project pipeline python -m pipeline.game.wp_select` (variants A to U; D and F reproduce the 0.1614 and 0.16133 recorded above). In-sample figures:
+
+| Variant | Brier | Final 5:00 Brier | Final 2:00 log loss | Leader-with-ball rise from more time (grid) | Leader's kneel drop in a run-out state (grid) |
+|---|---|---|---|---|---|
+| F, committed 2026-12-19 | 0.16133 | 0.07869 | 0.23968 | 0.0069 | 0.0629 |
+| Q, adds first-half terms | 0.16061 | 0.07855 | 0.23905 | 0.0379 | 0.0000 |
+| T, shipped | 0.16129 | 0.07862 | 0.23928 | 0.0000 | 0.0000 |
+
+- Q (T plus who receives the second-half kickoff, and an end-of-first-half ramp with its field position) fits best but is not shipped: its first-half terms break the spec's WP4 test (the mirrored state keeps the same second-half receiver) and WP5 (a leader with the ball gains up to 3.5 points from more time across halftime). Shipping it needs a spec ruling. Two terms for a tied game's final minute (variants R and S) were tried and did not improve the fit.
+- Holdout runs: five distinct fits have now been scored on 2024-2025: the three above, then Q (Brier 0.1634, 14 of 14), then T, the committed model (Brier 0.1642, the same as the 2026-12-19 model; final-5:00 Brier 0.0788 against 0.0789; log loss 0.4848 against 0.4847; 14 of 14). Q was dropped for the spec reason, not its score. Each build ran twice and gave byte-identical wp.json, wp.validation.json and WP_REPORT.md. The tolerances file did not change (sha256 `93d4f93b...a53f`).
+- Sim check, seeds 1 to 1,000 (league seed 2026): 12 of 1,287 leaders' kneels on 1st to 3rd down in the last 2:00 still lower the leader's WP. Each was followed at once by a timeout that stopped the clock, 6 by the kneeling leader himself and 6 by the defense, so the next snap came 1 to 3 seconds later, a down and about a yard worse. The largest is seed 148 again (99.0% to 77.1%): the leader, up 2 at his own 7 with 0:42 left, kneeled and then called his own timeout. That is a coach issue, not a model one.
+
+### Stored series: packed form and unavailable markers
+
+- `SeasonResult.wp` is now version 2: columns instead of one object per point (win probability, clock, down, distance, spot, score changes, play text), with fields that follow from others (index, elapsed time, the start point) dropped and rebuilt on read. The play text is kept in full. A series is stored only if it unpacks to exactly the built series. Version 1 series, from saves made before this change, still read.
+- A game whose series could not be stored carries a marker instead: `noModel` when the worker had no valid data/game/wp.json as the game was played, `noSeries` when building or packing failed. A game with neither predates the feature and reads as `notStored`. A failure in the win probability step never fails a game (spec WP18), and the worker logs one warning with the game and the cause.
+- A damaged stored series costs only its own chart (re-review, 2026-12-20). The save schema leaves `wp` unchecked, so the franchise still loads, byte for byte as written; the game reads as `noSeries` when its columns don't agree or its values fail the shared schema. A series is checked against that schema before it is stored.
+- Size, seeds 1 to 3 (285 games each): a stored series averages about 12,600 bytes (largest 15,852), against about 36,800 (44,894) in the version 1 form; a season's series are 3.57 to 3.61 MB against 10.4 to 10.5 MB, and the finished franchise save is 4.37 to 4.41 MB against 0.80 MB without series. That was over the 2 MB cap of docs/specs/m4-franchise-core.md H5, since raised to 5 MB (below); the H5 test now attaches the model (seed 7601: 4,377,757 bytes). Estimates, not built: play text deduplicated within a game 3.0 MB; AI games' text rebuilt from a compact code 2.3 MB; no play text 1.5 MB.
+- Play text in a game with no human team names the team whose half a yard line is in ("returned to the Otters 33") instead of OWN or OPP, which had read from the home team's side (lead, 2026-12-20, from the browser check). A coached game keeps OWN and OPP, as its game log does. The sizes above include it; it added about 20 KB (0.45%) to a finished save.
+
+### What the chart shows that is real football, checked against 2016-2023 games
+
+These compare the model's out-of-season (leave-one-season-out) or training-season values with real results; none of them is a holdout number.
+
+- A made field goal lowers the kicker's WP often: in 25.1% of 6,371 real made field goals (nflfastR's `wp`: 35.5%), by more than 5 points in 149. The next snap's state already includes the kickoff return, so a long return after the kick shows up on the field goal's point.
+- The last snap of the first half to the first snap of the second moves WP by 3.4 points on average (nflfastR 3.2), by more than 8 points in 9.2% of games. Part of that is the missing receiver of the second-half kickoff (see Q above).
+- A tied team with the ball and 0:20 to 0:40 left wins 0.679 of the time; the model says 0.678 (274 snaps). It is weakest in the last 20 seconds outside field goal range: at the team's own 30 to 50 it says 0.654 and real teams won 0.532 (77 snaps, 47 games).
+- The team with the first snap of overtime wins 0.561 (115 games, 2016-2023 rules); the model says 0.549. The sim plays the 2026 overtime rules, a designed use.
+
+## Win probability rulings after the fix round (lead, 2026-12-20)
+
+- WP16 exempts kneels on 4th down and kneels followed by a timeout. All 12 remaining drops of 1,287 had a timeout right after the kneel; a stopped clock really does lower the leader's chance. Six were the leader's own timeout, which is a coach bug (open follow-up), not a model one. Seed 148's one-second cliff was a model defect and is fixed by the graded kneel-out.
+- The second-half kickoff receiver is not added now. It improved the fit (holdout Brier 0.1634 against 0.1642) and explains part of the halftime jump, but it needs WP4 and WP5 amended and a sixth holdout score. Holdout runs so far: five distinct fits. Recorded as a follow-up; the halftime jump is a known limit.
+- WPC2, WPC9 and WPC12 tests follow the lead's rulings of 2026-12-20 (last point counts as a swing only on a score; "wasn't recorded" for noModel and noSeries).
+
+## Franchise save cap raised to 5 MB (Joseph, 2026-12-20)
+
+H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.

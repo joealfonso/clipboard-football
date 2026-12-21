@@ -294,6 +294,8 @@ import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode,
 import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
+import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
+import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
 import { Flights, resume } from "./flights";
@@ -547,7 +549,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "wpRead";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1336,6 +1338,13 @@ export class App {
   }
 
   private onWorker(m: FromWorker): void {
+    // The post-game chart's series for a quick game, pushed by the worker at Final (wpWire.ts).
+    const wp = asWpQuickPush(m);
+    if (wp !== null) {
+      this.wp.quick = { seed: wp.seed, reply: wp.reply };
+      this.render();
+      return;
+    }
     switch (m.t) {
       case "progress":
         this.loading = { file: m.file, done: m.done, total: m.total };
@@ -1448,6 +1457,19 @@ export class App {
     this.fr.intents.set(id, intent);
     this.client.send({ t: "franchise", id, req });
     return id;
+  }
+
+  /** The post-game win probability chart's replies and selection (wpchart.ts), made on first use like `fr`. */
+  private get wp(): WpHold {
+    const self = this as unknown as { wpState?: WpHold };
+    self.wpState ??= newWpHold();
+    return self.wpState;
+  }
+
+  /** Asks the worker for a final franchise game's stored series (the chart's Loading state until it answers). */
+  private askWp(gameId: string): void {
+    const id = this.frSend(wpReadRequest(gameId), "wpRead");
+    this.wp.read = { gameId, id, reply: null };
   }
 
   /** Reads the stored franchise and asks the worker for its full status (F1); the short form shows meanwhile. */
@@ -1634,6 +1656,12 @@ export class App {
       case "tradePropose":
       case "tradeSave":
         if (this.onTradeReply(intent, res, id)) return;
+        break;
+      case "wpRead":
+        {
+          const read = this.wp.read;
+          if (read !== null && read.id === id) read.reply = wpFranchiseAnswer(res);
+        }
         break;
       case undefined:
         break;
@@ -4035,6 +4063,8 @@ export class App {
       this.applyMode();
       // The pixel players' atlases are baked again for this game's two teams (docs/specs/m2-8bit-players.md D11).
       FIGURES.clear();
+      // A new game has no series yet; a resumed one keeps a push that came for its seed.
+      if (!m.resumed || this.wp.quick?.seed !== m.matchup.seed) this.wp.quick = null;
       if (!m.resumed)
         bumpLog((l) => {
           l.gamesStarted++;
@@ -4164,6 +4194,8 @@ export class App {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
       this.requestBox();
+      // A franchise game's series is stored when it is final; quick play's is pushed (wpWire.ts).
+      if (g.franchise !== undefined) this.askWp(g.franchise);
     }
     this.render();
     // moment.matchupIntro: once per game, as it starts (Quick play goes straight in); never on a resume.
@@ -4789,6 +4821,7 @@ export class App {
         return;
       }
     }
+    if (this.wpKey(e)) return;
     const list = this.currentRows();
     let key: string | null = null;
     if (/^[1-7]$/.test(k)) key = k;
@@ -4966,6 +4999,7 @@ export class App {
     if (o.id === "box" && o.tab === "Game log") this.focusLog = true;
     if (o.id === "details") bumpLog((l) => l.detailsOpens++);
     if (o.id === "box" || o.id === "card") this.requestBox();
+    if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
     this.highlight = 0;
@@ -7150,7 +7184,9 @@ export class App {
     const logScroll = oldLog?.scrollTop ?? 0;
     // The scrub bar keeps focus through a rebuild (PS12): it leaves the page with the old panel for a moment.
     const scrubFocus = this.scrubFocus();
+    const wpFocused = this.wpFocused();
     p.replaceChildren(...this.panelContent());
+    fitWpChart(p);
     const newLog = p.querySelector<HTMLElement>(".game-log");
     if (newLog !== null && newLog === oldLog) newLog.scrollTop = logScroll;
     this.sheetMotion(p);
@@ -7180,7 +7216,9 @@ export class App {
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
     // player card keeps focus while it is open.
     const btn = p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
-    if (btn !== null && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
+    if (btn !== null && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
+    // The chart's slider keeps focus through a rebuild (a reply arriving), as the scrub bar does.
+    if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
     // Q2: on opening the game log, focus goes to the list (it scrolls with the arrows, Page Up and Down, Home and End).
     const log = p.querySelector<HTMLElement>(".game-log");
     if (log !== null && (this.focusLog || logFocused)) log.focus({ preventScroll: true });
@@ -7305,8 +7343,10 @@ export class App {
     const same = this.menuShown !== null && this.menuShown.top === top;
     const held = legendButtonOf(was);
     const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? null) : null);
+    const wpFocused = this.wpFocused();
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
+    fitWpChart(frame);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
@@ -7323,6 +7363,7 @@ export class App {
     drawBracketLinks(menu, this.pageK());
     this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
+    if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }
 
   /**
@@ -7784,7 +7825,7 @@ export class App {
       { class: "menu-frame dashboard box-frame" },
       h("h1", { class: "menu-title" }, "Box score"),
       h("p", { class: "note" }, `${nick(r.away)} at ${nick(r.home)}, ${where}. ${r.overtime ? "Final, OT." : "Final."}`),
-      h("section", { class: "sheet box-sheet" }, ...boxView(r, periodHeads(periods, reg), nick)),
+      h("section", { class: "sheet box-sheet" }, ...this.withWp(boxView(r, periodHeads(periods, reg), nick), r)),
       h("p", { class: "status", role: "status" }),
       this.keyLegend(model, "Box score keys"),
     );
@@ -8956,6 +8997,9 @@ export class App {
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
+    // Final opens at its top, whatever row is highlighted: the result and the win probability chart
+    // sit above its rows and run taller than the window. A key that moves the highlight still reveals it.
+    if (fresh && shown?.id === "end") return;
     // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
     // scroll to, and the content (Controls' touch table, say) comes first.
     if (this.phone() && this.inputMode === "touch" && uiMode(this.game) === "menu") return;
@@ -10064,6 +10108,52 @@ export class App {
     return f === null ? id : `#${f.p.number} ${f.p.name}`;
   }
 
+  // ------------------------------------------------------------ the post-game win probability chart (wpchart.ts)
+
+  /** The chart on the Final screen: quick play's pushed series, or a franchise game's stored one. */
+  private wpEnd(g: GameView): HTMLElement {
+    const inks = this.inks(g.matchup);
+    const side = (t: Team) => ({ nickname: g.matchup[t].nickname, fill: inks[t].fill, ring: inks[t].ring, you: t === g.human });
+    const game: WpGame = { away: side("away"), home: side("home"), regulation: this.ui?.rules.game.regulationPeriods ?? 4, score: g.state?.score ?? { home: 0, away: 0 }, seed: g.matchup.seed };
+    const fr = g.franchise;
+    const wp = this.wp;
+    if (fr !== undefined) return wpSectionFor(wp, `fr:${fr}`, wp.read?.gameId === fr ? wp.read.reply : null, game);
+    return wpSectionFor(wp, `q:${g.matchup.seed}`, wp.quick?.seed === g.matchup.seed ? wp.quick.reply : null, game);
+  }
+
+  /** The franchise box score's sheet: the line score, the chart, then the team stats (chart spec decision 3). */
+  private withWp(parts: readonly HTMLElement[], r: SeasonResult): HTMLElement[] {
+    const inks = matchupInk(teamSlot(r.away), teamSlot(r.home));
+    const me = this.userTeamId();
+    const side = (t: Team) => ({ nickname: this.seasonNick(r[t]), fill: inks[t].fill, ring: inks[t].ring, you: r[t] === me });
+    const game: WpGame = { away: side("away"), home: side("home"), regulation: this.ui?.rules.game.regulationPeriods ?? 4, score: r.score, seed: r.seed };
+    const wp = this.wp;
+    const chart = wpSectionFor(wp, `fr:${r.gameId}`, wp.read?.gameId === r.gameId ? wp.read.reply : null, game);
+    return [...parts.slice(0, 1), chart, ...parts.slice(1)];
+  }
+
+  /** Whether the chart's slider has keyboard focus. */
+  private wpFocused(): boolean {
+    const live = this.wp.live;
+    return live !== null && document.activeElement === live.plot;
+  }
+
+  /**
+   * The chart's keys, screen-wide on the Final screen and the franchise box score (chart spec,
+   * Accessibility): Left, Right, Home, End, Page Up and Page Down; Up and Down only with its focus.
+   * Neither screen binds these keys to anything else. True when the chart took the key.
+   */
+  private wpKey(e: KeyboardEvent): boolean {
+    const id = this.top()?.id;
+    const live = this.wp.live;
+    if ((id !== "end" && id !== "fBox") || live === null || !live.plot.isConnected) return false;
+    const to = wpKeyTarget(e.key, live.sel, live.points, this.wpFocused());
+    if (to === null) return false;
+    e.preventDefault();
+    live.select(to);
+    return true;
+  }
+
   private endBody(): HTMLElement[] {
     const g = this.game;
     if (g === null || g.state === null) return [];
@@ -10075,6 +10165,7 @@ export class App {
     return [
       ...this.scoreHero(g, "end"),
       h("p", {}, verdict),
+      this.wpEnd(g),
       this.topPlayers(3),
       h("h3", {}, "Standout plays"),
       standouts.length === 0 ? h("p", { class: "soft" }, "None this game.") : h("div", {}, ...standouts.map((e) => h("p", {}, resultLine(e, this.textCtx(g))))),

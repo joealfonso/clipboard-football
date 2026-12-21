@@ -22,3 +22,4 @@ export { aiAnswer, baseValue, projectedStarters, roundValue, rosterValues, sideV
 export type { KitSettings } from "./kit";
 export { abandonUserGame, beginUserGame, completeCurrentUserGame, currentUserGame, recordUserGameLog, sameBuild, simFranchiseGame, simFranchiseTo, simFranchiseWeek, stateKit, type BegunUserGame, type CurrentUserGame } from "./play";
 export { createFranchiseSave, restoreFranchise, stampBuild } from "./save";
+export { gameWinProbability, resultWp, type FranchiseDataWithWp, type ResultWp } from "./games";

@@ -437,6 +437,11 @@ const seasonResult = z.strictObject({
   playedBy: z.enum(["user", "sim"]),
   box: z.strictObject({ home: storedBox, away: storedBox }),
   digest: z.string().regex(/^[0-9a-f]{16}$/),
+  // M3 (docs/specs/m3-win-probability.md, approved by Joseph 2026-12-19): the game's win probability
+  // series, kept when it became final. Optional: a save from before this feature has none. Not checked
+  // here: a damaged series costs that game's chart, never the franchise. The worker checks it against
+  // storedWinProbabilitySchema before keeping it, and checks the points again when they are read.
+  wp: z.unknown().optional(),
 });
 
 const poolPlayer = z
