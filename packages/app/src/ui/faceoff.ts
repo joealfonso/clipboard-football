@@ -56,7 +56,7 @@ export type FaceoffFit = Map<string, readonly [away: string, home: string]>;
  * score when one is shown, less `--fo-name-gap`) gets a smaller font size, in proportion, never
  * under `--fo-name-min` (styles.css .faceoff, 22 px times `--text-scale`; a name that needs
  * less is warned about, not shrunk). Every band on `root`: Pregame (quick play and a
- * franchise), the hub's and week results' bands. Measures only a band whose key is not in `fit`
+ * franchise), Halftime and Final, the hub's and week results' bands. Measures only a band whose key is not in `fit`
  * (its content, the window size or the text size changed); otherwise reapplies the stored sizes.
  */
 export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: string): void {
