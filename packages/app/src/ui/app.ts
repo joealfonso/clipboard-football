@@ -7256,7 +7256,8 @@ export class App {
    * scrollbar that appears then narrows the band.
    */
   private fitDesktopFaceoffs(root: HTMLElement): void {
-    if (this.phone()) return;
+    // Most screens have no band: nothing to key or measure.
+    if (this.phone() || root.querySelector(".faceoff") === null) return;
     fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
   }
 
