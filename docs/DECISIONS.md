@@ -2597,7 +2597,7 @@ Still open, waiting on Joseph watching the 20 plays: the F5 pace thresholds, and
 A trial on `ace/live-sim-m4-retune` (draft PR 59) showed the stacked linemen, the constant broken blocks and the line strength can be fixed with the in-sample gates still passing. Joseph approved all three changes it needs.
 
 - Linebacker depth: a new data field, `defense.lbDepthSpreadYards`, gives each linebacker his own depth at the snap. It removed most of the pile-up of 2 to 3 yard gains.
-- The why line: an offensive event is credited with the yards to the next offensive event. A defensive event is credited with the yards the play fell short of par (4 in the trial). `blockBeaten` counts only for the man who made the stop. Before, a defender beating a block could open the line on a 12-yard run. About 42% of lines change, and the plain "gained N before X brought him down" line gets new wording because it becomes common.
+- The why line: an offensive event is credited with the yards to the next offensive event. A defensive event is credited with the yards the play fell short of par (4 in the trial). Par is a new field in `data/live/why.json`, which Joseph approved the same day. `blockBeaten` counts only for the man who made the stop. Before, a defender beating a block could open the line on a 12-yard run. About 42% of lines change, and the plain "gained N before X brought him down" line gets new wording because it becomes common.
 - Dime Cover 0 Blitz stays weak against the run, as the designed matchup table and K8 have it. Its live front moves a man out of the box; the rule does not change. Trial: 20.2% stuffed against Base Cover 3's 17.2%.
 
 The official re-tune still waits for Joseph's 20 plays (F5 pace and F4's overlap rule).
