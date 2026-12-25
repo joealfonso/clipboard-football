@@ -254,8 +254,8 @@ Measured by the sim, over 2,000 plays per case.
 | F1 | Variety, same call: 200 seeds on one fixed situation, call and pair of teams. | Yards SD at least 3.0. At least 4 of the decisive event types each appear in 5% or more of plays. Lane choice (A left, A right, B left, B right, bounce) has no lane over 60%. |
 | F2 | Readable moments: plays with at least one of `holeOpened`, `cut`, `brokenTackle`, `missedTackle`, `bigHit`, `blockBeaten`. | At least 70% of plays have one. At most 4 in 95% of plays. Mean gap between moments at least 0.3 s. |
 | F3 | No dead motion: a live player below 0.5 yd/s for over 1.0 s while not engaged, not down and the ball alive. | Zero in 99% of plays; none for the carrier or the nearest 3 defenders. |
-| F4 | No confusing motion: bodies overlapping while not engaged, carrier direction flips of over 90 degrees more than twice, a tackle that happens with the nearest defender over 1.5 yd away. | Zero overlaps, flips at most 2, zero distant tackles. |
-| F5 | Pace: whistle time after the snap. | Median 3.5 to 6.0 s, 95th percentile under 8 s, none under 2.0 s. |
+| F4 | No confusing motion: bodies overlapping while not engaged, carrier direction flips of over 90 degrees more than twice, a tackle that happens with the nearest defender over 1.5 yd away. | Zero overlaps (bodies under 0.4 yd apart), flips at most 2, zero distant tackles. |
+| F5 | Pace: whistle time after the snap. | Median 2.0 to 3.0 s, 95th percentile under 6 s, none under 1.0 s. |
 
 Needs a human (cannot be measured here): does the hole opening read at a glance, does a stuff feel earned, does a broken tackle feel good, is it fun to watch the 40th play, does it look better than the current animation, does motion look like football. Joseph is the judge on these.
 
@@ -280,6 +280,8 @@ Needs a human (cannot be measured here): does the hole opening read at a glance,
 - F1 is measured on 2,000 seeds, not 200, and its event types are the decisive event (the one the why line opens with), not events present in the play.
 - The built-in AI may read the world directly when its decisions are the same to the bit. Every other controller keeps the copied view.
 - K1 and K4 keep their 0.5x to 2x band; a larger effect is a defect to tune down.
+- F4 and F5 are locked after Joseph watched the 20 plays. F5 was 3.5 to 6.0 s, under 8 s and none under 2.0 s; he said the length felt right at a 2.25 s median. F4 counts bodies under 0.4 yd apart, not a touch. Neither changes after the re-tune.
+- The handoff must read as a handoff: the back and the quarterback meet, and the ball does not jump over a yard in one tick.
 
 ## Edge cases that are reachable
 

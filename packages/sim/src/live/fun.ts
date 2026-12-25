@@ -411,7 +411,7 @@ export function varietyGates(s: FunSummary, why: LiveData["why"]): FunGate[] {
   return rows.map((g) => checked(g, s.n > 0 && (g.unit !== "share" || s.laneKnown > 0)));
 }
 
-/** F2 to F5's rows. */
+/** F2 to F5's rows. F5's limits and F4's overlap reading were locked after Joseph watched the 20 plays (2026-12-25): a body under overlapYards from another is an overlap, a mere touch is report only. */
 export function motionGates(s: FunSummary, tickMs: number): FunGate[] {
   const sec = (ticks: number): number => (ticks * tickMs) / 1000;
   const none = (id: FunGate["id"], what: string, value: number, unit: FunGate["unit"] = "share"): Row => ({ id, what, value, unit, limit: "none", pass: value === 0 });
@@ -425,15 +425,15 @@ export function motionGates(s: FunSummary, tickMs: number): FunGate[] {
     none("F3", "plays with an idle carrier", s.idleCarrierPlays),
     none("F3", "plays with an idle nearest-3 defender", s.idleNearPlays),
     none("F4", "plays with an overlap, playtester (under 0.4 yd, neither player in any block, no carrier pair)", s.overlapPlays),
-    none("F4", "plays with an overlap, spec's words (any two bodies, under two radii, not in the same block or pile)", s.touchPlays),
+    { ...none("F4", "plays with an overlap, spec's words (any two bodies, under two radii, not in the same block or pile)", s.touchPlays), reportOnly: true },
     none("F4", "plays with an overlap, the spec's pairs under 0.4 yd", s.closePlays),
     none("F4", "plays with over 2 flips, ours (velocity turns over 90 degrees in one tick, 1 yd/s or more on both; not comparable with docs/PLAYTEST_LIVE_M3.md)", s.flipsOver2),
     none("F4", "plays with over 2 flips, spec's words (one tick, any speed)", s.flipsAnySpeedOver2),
     none("F4", "plays with over 2 turns of 90+ degrees inside 0.25 s", s.turnsOver2),
     none("F4", "distant tackles", s.distantTackles, "count"),
-    { id: "F5", what: "median whistle", value: median, unit: "s", limit: "3.5 to 6.0 s", pass: median >= 3.5 && median <= 6 },
-    { id: "F5", what: "95th percentile whistle", value: sec(s.ticksP95), unit: "s", limit: "under 8 s", pass: sec(s.ticksP95) < 8 },
-    { id: "F5", what: "shortest whistle", value: sec(s.ticksMin), unit: "s", limit: "at least 2.0 s", pass: sec(s.ticksMin) >= 2 },
+    { id: "F5", what: "median whistle", value: median, unit: "s", limit: "2.0 to 3.0 s", pass: median >= 2 && median <= 3 },
+    { id: "F5", what: "95th percentile whistle", value: sec(s.ticksP95), unit: "s", limit: "under 6 s", pass: sec(s.ticksP95) < 6 },
+    { id: "F5", what: "shortest whistle", value: sec(s.ticksMin), unit: "s", limit: "at least 1.0 s", pass: sec(s.ticksMin) >= 1 },
   ];
   return rows.map((g) => checked(g, s.n > 0 && g.value === g.value));
 }
