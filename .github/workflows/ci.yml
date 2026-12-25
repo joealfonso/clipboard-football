@@ -1,11 +1,26 @@
 name: CI
 
+# A feature branch runs through its PR only. With push on every branch, each push to an open PR
+# started two identical runs. pull_request has no branch filter, so a PR into another feature
+# branch runs too. See docs/DECISIONS.md, "One CI run per push".
 on:
   push:
+    branches: [main, m1/full-game, m2/playable]
   pull_request:
 
 permissions:
   contents: read
+
+# A new push to a PR cancels that PR's older run. Runs on the long-lived branches, and on PRs
+# from one of them, are never cancelled: each gets a group of its own (the run id). A shared
+# group with cancel-in-progress off would not do, since GitHub still cancels its waiting runs.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'pull_request'
+    && !contains(fromJSON('["main", "m1/full-game", "m2/playable"]'), github.head_ref)
+    && format('pr-{0}', github.event.pull_request.number)
+    || format('run-{0}', github.run_id) }}
+  cancel-in-progress: true
 
 jobs:
   lint:
@@ -130,3 +145,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Commenting needs pull-requests: write; the failed job is the signal.
           GITLEAKS_ENABLE_COMMENTS: "false"
+      # On a PR the action reads one page of the commit list, so it stops at commit 30, and it
+      # skips commits that came in through a merge. This scans every commit the PR adds, with
+      # the gitleaks the action just put on the PATH.
+      - name: gitleaks, every commit in the PR
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gitleaks detect --redact -v --exit-code=2 --log-opts="$BASE_SHA..$HEAD_SHA"
