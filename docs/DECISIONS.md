@@ -2709,3 +2709,25 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
 - The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
 - Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
+
+## Draft and scouting, staff and history, dream matchups
+
+### M7 approved (Joseph, 2026-12-25)
+
+- "Keep ratings public", "Color only" and "Approve all five". Specs: docs/specs/m7-draft-scouting-systems.md and docs/specs/m7-draft-scouting-design.md.
+- Rookie ratings stay public. Combine and college lines repeat what the ratings say and never hint at growth.
+- AI teams pay 80 to 90% of what a pick is worth on draft day. One optional save switch. No slot trades in the fantasy draft. Compare teams moves into the draft menu. Skip ahead stops five picks early for a marked player.
+
+### M8 and M9 approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve all 15?" (the two tables in PR 60's description). Joseph: "Approve all 15". Specs: docs/specs/m8-staff-and-history-systems.md, docs/specs/m8-staff-and-history-design.md and docs/specs/m9-dream-matchups.md.
+- 1 and 11. The second season saves career totals and two full rosters a season from its first day. This changes its approved spec. Estimated save at season 30: about 5.8 MB of 6 with M8 and M9.
+- 2 and 3. You can be fired, after a full season's warning, and carry on with a weak team. Condition: a paper test shows he'd play on.
+- 4. Hall of Fame by public points, mostly for being among the best at a position.
+- 5. Ticket price stays: Low, Normal or High, once a year, if it passes test D6.
+- 6. Scouts and extra seats are cut. Public ratings left scouts nothing to do.
+- 7 and 8. Every coach's deal is three years. Coaches can be hired away for picks, never sold.
+- 9. If test C0 finds coordinator ratings don't change scores, tickets and stadium are dropped too.
+- 10. The save fields in the M8 spec. All optional, `schemaVersion` stays 1.
+- M9 uses teams from his own league's past ("My league's past"). 12. Teams are kept for 30 seasons. 13. This season's team can play old ones. 14. A half-played matchup is held. 15. Everyone is healthy, with the same average coach on both sides.
+- What would change it: C0, D6, the two paper tests, or save sizes measured over 6 MB.

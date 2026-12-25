@@ -137,7 +137,7 @@ A ships with the second season's S2, once ages exist, and must be in before S6 t
 1. **`archive[].teams`,** above. Optional, `schemaVersion` stays 1. Older builds refuse a save that has it.
 2. **A `matchup` record** in browser storage, beside the franchise save and not in it: both teams, seed, side coached, build and calls so far. One at a time.
 ## Dependencies
-- **Second season:** S2 gains A, and its archive entry grows from 9 to about 15 KB. With the 30-season limit M9 adds nothing to growth after that, so S6.3's growth rule doesn't change for M9. Two lines of approved copy become wrong: Season review's cleared list says "old rosters" and Past says "old rosters aren't kept". Both become "other old rosters".
+- **Second season:** S2 gains A, and its archive entry grows from 9 to about 15 KB. With the 30-season limit M9 adds nothing to growth after that, so S6.3's growth rule doesn't change for M9. The second season spec now holds the field, its size and its tests.
 - **M5:** rotation, stamina and depth order. **M8:** its drafts only. Its size table uses the 6.1 KB a season measured here.
 - Order: A with the second season, then B, the paper test, C, D, E. **Locked:** no franchise change, no engine edit, same seed same game. **Likely to change:** the 30 seasons, copy, columns.
 ## What I'd cut, in this order

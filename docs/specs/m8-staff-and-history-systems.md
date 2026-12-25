@@ -22,7 +22,7 @@ For Joseph, several seasons into one franchise: losing has a consequence, the le
 | Needed | From | For |
 | --- | --- | --- |
 | Rollover, archive, retirements, `history` | Second season (approved, not built) | A, B |
-| Career totals from season 1 on | Second season, **not in its spec today** | B |
+| Career totals from season 1 on | Second season, in its spec since 2026-12-25 | B |
 | Coordinators A, recommendations D and G, AI styles H | docs/specs/m3-recommendations.md (not built) | C |
 | Injuries | M5 C | C, trainer |
 | Trade opinions and `coachLevel`, traded picks | M6 B, M6 E | C |
@@ -83,7 +83,7 @@ Stand-in, 8,000 careers a row, 20 seasons each:
 
 ## B: records, careers, Hall of Fame
 ### What the second season must save (time-sensitive)
-Its spec keeps lines only for players the user named. Everything else is dropped at rollover and can't be rebuilt. The smallest fix is three optional fields, written whether or not B exists:
+Without them everything but the lines of players he named is dropped at rollover and can't be rebuilt. Its spec now has three optional fields, written whether or not B exists:
 1. **`lines`**: this season's running totals and starts for every player with either, added when each regular-season game becomes final. Dropped at rollover.
 2. **`careers`**: at rollover, `lines` added into a running career: first season, seasons with a line or a start, seasons with 10 or more starts, starts, titles, totals. For every living player. Someone who leaves is kept only if he is in any `best` list or leads the league in a career total.
 3. **`best`** in each `archive` entry: that season's top starters by overall at each position (as many as start there, 10 or more starts) and its leader in each stat, with name, position, team and value.
