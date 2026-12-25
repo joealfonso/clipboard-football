@@ -1,6 +1,6 @@
 # M2: AI coach clock sense
 
-Status: draft, 2026-12-25, waiting on Joseph.
+Status: approved by Joseph, 2026-12-25, with the recommended answers to the open questions.
 
 ## Goal
 
@@ -19,7 +19,7 @@ A "clock sense" layer wraps the average coach and overrides a few decisions. It 
 - Every end-of-regulation no-kick. R2 covers only tied teams with a timeout (26 in 10,000 games) of a broader count (179 in 4,000).
 - Holdout runs, new tolerances or known deviations, 2024 or 2025 data.
 
-## Schema change (needs Joseph's OK)
+## Schema change (approved by Joseph, 2026-12-25)
 
 Conditions and thresholds go in a new file, `data/game/clock-sense.json`, with its own zod schema, so no file pinned by the calibration summaries changes and no holdout pin goes stale. No save field: the layer is a constant, like `PLAY_STANDOUTS`. If the build needs an edit to the import graph of `scripts/game/calibrate.ts` or to a pinned data file, the engineer stops and asks.
 
@@ -130,7 +130,7 @@ Locked: the layer design; off in the baseline; humans untouched; 2016-2023 only;
 
 Likely to change: R1 and R2 range and seconds, overtime coverage, whether R6 exists, after milestone 0.
 
-## Open questions for Joseph
+## Questions settled (Joseph, 2026-12-25: each recommendation approved)
 
 1. Layer, or change the average coach? Recommend the layer. Changing the coach costs a new in-sample run, new holdout runs, re-pins, new digests and maybe the Python mirror and golden files. Weak side: calibrated and played coaches differ, and the check is in-sample only.
 2. Stop leaders calling timeouts after a Q4 kneel (row 7)? Recommend no: real teams did it 20 times. Weak side: the sim does it nearly twice as often (175 per 10,000 games vs 20 in 2,095), and 2026/148 stays.

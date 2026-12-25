@@ -2688,3 +2688,12 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+## AI coach clock sense approved (Joseph, 2026-12-25)
+- Decision (Joseph, "Approve the clock spec"): docs/specs/m2-ai-coach-clock.md is approved with its recommended answers:
+  - the fix is a layer over the average coach, on in quick play and franchise, off in the calibrated baseline;
+  - leaders may still call a timeout after a 4th-quarter kneel (real teams did it 20 times in 2,095 games);
+  - R1 and R2 cover overtime only if milestone 0 finds at least 10 real cases and none contrary;
+  - R1 extends from the 40 to the 42 only if milestone 0 finds no contrary case there;
+  - the new data file data/game/clock-sense.json and its schema are OK.
+- Weak side, accepted: calibration no longer measures exactly the coach you play against, so the in-sample checks also run with the layer on.
