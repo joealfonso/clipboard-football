@@ -2669,3 +2669,17 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 ## Franchise save cap raised to 5 MB (Joseph, 2026-12-20)
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
+
+## M5: rosters
+
+### M5 plan approved (Joseph, 2026-12-25)
+
+- Approved with the recommended answers: docs/specs/m5-rosters-systems.md and docs/specs/m5-rosters-design.md. Answered as one "Approved" to the eight questions put to him that day.
+- Save change: yes. Optional `settings.roster`, `depth`, `stamina` and `injuries`; `schemaVersion` stays 1. Franchises already started finish without M5.
+- Aging: moves to a small second season with its own spec, after M6's roster moves and varied trade answers and before contracts.
+- The trained player (PR 53) can get hurt, and doesn't train while out.
+- Star plays: up to 20% fewer accepted before training adds some back.
+- One-player training replaces the "drill one unit" weekly focus, if PR 53 is approved. This entry does not approve PR 53 or its save field.
+- Substitutions are automatic. An injury is one line, for both teams, with no stop and no off switch. The Roster shows expected snaps.
+- Not covered: the 2024-2025 injury comparison, which still needs his go-ahead.
+- Build order (lead): the sim side and the pipeline first. The app's worker messages and screens wait for PR 53 to merge or close, because it is changing the same eight app files.

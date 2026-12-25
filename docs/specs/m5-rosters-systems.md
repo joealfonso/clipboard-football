@@ -1,6 +1,6 @@
 # M5 rosters: systems (Franchise)
 
-Draft, 2026-12-25. For Joseph's approval; nothing is built. Screens: m5-rosters-design.md. PR 53: m5-your-guy-systems.md and m5-your-guy-design.md.
+Draft, 2026-12-25. Approved by Joseph on 2026-12-25 with the recommended answers (docs/DECISIONS.md, M5). Screens: m5-rosters-design.md. PR 53: m5-your-guy-systems.md and m5-your-guy-design.md.
 
 ## Goal
 

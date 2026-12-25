@@ -1,6 +1,6 @@
 # M5: Depth chart, injuries, stamina (design)
 
-For Joseph's approval, 2026-12-25. Nothing is built. Systems half: m5-rosters-systems.md. Fits around PR 53 (Your guy), also not approved.
+Approved by Joseph on 2026-12-25 with the recommended answers (docs/DECISIONS.md, M5). Systems half: m5-rosters-systems.md. Fits around PR 53 (Your guy), also not approved.
 
 ## Result
 
