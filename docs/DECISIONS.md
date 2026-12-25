@@ -1451,6 +1451,16 @@ Spec: docs/specs/m1-step5d-clock-fixes.md. Sources: docs/PLAYTEST_M1_5C.md (run 
 - Decision: start M2 now. Fix the AI's missed field goals in a short round after M2: PLAYTEST_M1_5D new findings 1-3 (close games ending in range with no kick, first halves ending in range with no kick, early 50+ yard tries by tied teams), plus 4-5 (OT kneels far from the goal, OT spikes almost gone). Joseph chose "Start M2" on 2026-11-14.
 - Why: in M2 the player calls their own team's plays, so these affect only the AI opponent, and each fix round has cost hours.
 
+## M1 gate passed (2026-12-25)
+
+- Decision (Joseph, 2026-12-25): the M1 gate, "10,000 games pass the calibration test", is passed. Misses he already accepted count as passing.
+- Evidence: docs/GAME_REPORT.md. 0 unaccepted gated failures and 0 invariant violations over 10,000 games, in-sample (2016-2023) and holdout (2024-2025).
+- In-sample misses accepted (3): `absMargin.share.1-3`, `absMargin.share.8-14`, `driveStart.mean`.
+- Holdout misses accepted (14): `points.share.38+`, `total.mean`, `absMargin.share.1-3`, `absMargin.share.8-14`, `absMargin.share.22+`, `drives.perTeamGame`, `driveResult.share.touchdown`, `driveResult.share.fieldGoal`, `driveResult.share.punt`, `scrimmagePlays.perGame`, `driveDuration.mean`, `punts.perGame`, `fieldGoalAttempts.perGame`, `twoPointTries.perGame`.
+- What they mean: against 2024-2025 the sim runs more and shorter drives, punts more and scores a little less, and too many games end 8 to 14 points apart (28.0% against 18.0%).
+- What doesn't change: the tolerances, the known deviations and the CI slice. A new miss, or an accepted one that gets wider, still stops for Joseph.
+- What would reopen it: a new game calibration with an unaccepted gated failure. A new calibration is already due when the engine takes nflverse's revised play-by-play files (engine run 17, recorded in PR 55 on `m1/full-game`).
+
 ## M2: engine and game loop
 
 Spec: docs/specs/m2-engine-and-game-loop.md (revision 2, the lead's resolutions of 2026-11-12). UI side: docs/specs/m2-playable-game-design.md.
@@ -2689,12 +2699,23 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
 
-## M1 gate passed (2026-12-25)
+## Second season
 
-- Decision (Joseph, 2026-12-25): the M1 gate, "10,000 games pass the calibration test", is passed. Misses he already accepted count as passing.
-- Evidence: docs/GAME_REPORT.md. 0 unaccepted gated failures and 0 invariant violations over 10,000 games, in-sample (2016-2023) and holdout (2024-2025).
-- In-sample misses accepted (3): `absMargin.share.1-3`, `absMargin.share.8-14`, `driveStart.mean`.
-- Holdout misses accepted (14): `points.share.38+`, `total.mean`, `absMargin.share.1-3`, `absMargin.share.8-14`, `absMargin.share.22+`, `drives.perTeamGame`, `driveResult.share.touchdown`, `driveResult.share.fieldGoal`, `driveResult.share.punt`, `scrimmagePlays.perGame`, `driveDuration.mean`, `punts.perGame`, `fieldGoalAttempts.perGame`, `twoPointTries.perGame`.
-- What they mean: against 2024-2025 the sim runs more and shorter drives, punts more and scores a little less, and too many games end 8 to 14 points apart (28.0% against 18.0%).
-- What doesn't change: the tolerances, the known deviations and the CI slice. A new miss, or an accepted one that gets wider, still stops for Joseph.
-- What would reopen it: a new game calibration with an unaccepted gated failure. A new calibration is already due when the engine takes nflverse's revised play-by-play files (engine run 17, recorded in PR 55 on `m1/full-game`).
+### Second season plan approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve the plan with my recommended answers to all 11?" (the table in PR 62's description). Joseph: "Approve all 11".
+- Specs: docs/specs/m5b-second-season-systems.md and docs/specs/m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md. Built after M5 and M6 A and B, before M6 C.
+- Settled earlier the same day, in the "Open sessions" session: "Make it as many seasons as you like" and "Add the list of past champions and yearly records".
+- 1. Save fields: yes, as listed in the systems spec. All optional, `schemaVersion` stays 1.
+- 2. Franchise save budget: 6 MB, from 5. It changes in the test when this is built.
+- 3. Each finished season's charts, box scores, old rosters and trades are cleared at the next off-season. Scores, standings and bracket stay for 30 seasons, champions and Joseph's record forever.
+- 4. Franchises already started catch up at their next off-season, here and for every later milestone. This amends the M5 rule that they finish without M5 (still true for the season in progress) and the M6 draft's rule that they never get a switch later. Every later milestone owes an upgrade step and its tests.
+- 5. League averages are held by one league-wide adjustment per position and rating each off-season. It never touches spread. MODEL.md marks it designed.
+- 6. Ages show in the first draft. The other teams ignore age there.
+- 7. Retirements are announced a season ahead.
+- 8. One choice can skip the whole off-season. It never cuts the trained player.
+- 9. How the season ended shows beside the yearly record.
+- 10. A retired trained player gets one line of goodbye.
+- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
+- The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
+- Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
