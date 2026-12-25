@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 from collections import Counter
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import polars as pl
@@ -16,7 +18,7 @@ from pipeline.caller.fit import HoldoutLeak
 from pipeline.caller.shares import Caller
 from pipeline.engine import center, combine, duration, names, penalties
 from pipeline.engine.classes import FUM_LOST, INT, TD, add_outcomes, split_unknown_depth
-from pipeline.engine.config import GENERATED_FILES, SIZE_BUDGET_BYTES, weights_for
+from pipeline.engine.config import DESIGNED_FILES, GENERATED_FILES, SIZE_BUDGET_BYTES, file_hashes, weights_for
 from pipeline.engine.fit import fit_cells, fit_pools
 
 
@@ -36,6 +38,18 @@ ROW: dict[str, Any] = {
 
 def frame(*rows: dict[str, Any]) -> pl.DataFrame:
     return pl.DataFrame([{**ROW, **r} for r in rows], infer_schema_length=None)
+
+
+def test_file_hash_keys_use_forward_slashes_for_windows_paths(tmp_path: Path) -> None:
+    (tmp_path / "data/engine").mkdir(parents=True)
+    (tmp_path / "data/engine/a.json").write_bytes(b"{}")
+    got = file_hashes(tmp_path, [PureWindowsPath("data/engine/a.json")])
+    assert got == {"data/engine/a.json": hashlib.sha256(b"{}").hexdigest()}
+
+
+def test_file_hash_keys_match_the_committed_summary() -> None:
+    summary = json.loads((REPO / "data/engine/validation.json").read_text(encoding="utf-8"))
+    assert file_hashes(REPO, GENERATED_FILES + DESIGNED_FILES) == summary["fileHashes"]
 
 
 # ---------------------------------------------------------------- B3: classes

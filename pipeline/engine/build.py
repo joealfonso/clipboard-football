@@ -40,7 +40,7 @@ from pipeline.engine.config import (
     VALIDATION_PATH,
     Inputs,
     code_hash,
-    file_sha,
+    file_hashes,
     load_inputs,
     read_json,
     weights_for,
@@ -322,7 +322,7 @@ def build(
     assert set(texts) == set(BASELINE_FILES)
     write_atomic(root / MATCHUP_CENTERED_PATH, dumps(centered_out))
     write_atomic(root / DISTRIBUTIONS_PATH, dumps(dist))
-    sizes = {str(p): (root / p).stat().st_size for p in GENERATED_FILES}
+    sizes = {p.as_posix(): (root / p).stat().st_size for p in GENERATED_FILES}
     for name, n in sizes.items():
         log(f"{name}: {n:,} bytes")
 
@@ -397,7 +397,7 @@ def build(
             "matchupHash": inputs.matchup_hash,
             "tolerancesHash": inputs.tolerances_hash,
             "codeHash": code_hash(root),
-            "fileHashes": {str(p): file_sha((root / p).read_bytes()) for p in sorted(GENERATED_FILES + DESIGNED_FILES)},
+            "fileHashes": file_hashes(root, GENERATED_FILES + DESIGNED_FILES),
             "seed": seed,
             "simulationsPerPlay": k,
         }
