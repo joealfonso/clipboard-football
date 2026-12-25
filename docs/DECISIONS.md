@@ -2670,6 +2670,13 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## Sim ahead and speed steps (Joseph, 2026-12-25)
+
+- Approved: docs/specs/m3-sim-through-and-speed.md, with its recommended answers.
+- A stretch doesn't stop early for a big call. It ends at the drive, quarter, half or game he picked, and Take over is always there.
+- In a franchise, "Quit this game" becomes "Finish it for me" and plays on from where he stopped, not from kickoff. This changes the 2026-12-12 rule and reverses the 2026-12-06 default that a half-played game can't be simmed.
+- The Defense row moves from Pause into Sim ahead, because Pause is full.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

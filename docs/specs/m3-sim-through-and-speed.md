@@ -1,6 +1,6 @@
 # M3: sim ahead, and more speed steps
 
-Status: draft, waiting on Joseph. Written 2026-12-25 against commit 997bee8. Approved in docs/ROADMAP.md (Joseph, 2026-12-13): "Sim through part of a game" and "More speed steps".
+Status: approved by Joseph, 2026-12-25, with the recommended answers to both questions and the Defense row moving into Sim ahead. Written 2026-12-25 against commit 997bee8. Approved in docs/ROADMAP.md (Joseph, 2026-12-13): "Sim through part of a game" and "More speed steps".
 
 ## Goal
 
@@ -181,7 +181,7 @@ Each ships alone. A doesn't depend on B to D, which go in order.
 - **Likely to change:** the 50 ms wait, the speed steps, the 2x cap on holds, wording and row order (designer).
 - **Docs to update when built:** DESIGN.md (rail, play bar, speeds, Pause), Decision 14 in m4-franchise-screens.md, DECISIONS.md, and tests that pin Pause row 4, the hub's row 2 and the motion.json version.
 
-## Questions for Joseph
+## Questions settled (Joseph, 2026-12-25: each recommendation approved)
 
 1. **Should a stretch stop early for a big call, such as 4th down in their half or the two-minute warning?**
    Recommended: no. It ends where you said, and Take over is always there. Weak side: the coach can make a game-deciding call before you react. If that stings, stop only in the last two minutes of a one-score game.
