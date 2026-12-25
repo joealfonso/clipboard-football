@@ -281,6 +281,7 @@ Needs a human (cannot be measured here): does the hole opening read at a glance,
 - The built-in AI may read the world directly when its decisions are the same to the bit. Every other controller keeps the copied view.
 - K1 and K4 keep their 0.5x to 2x band; a larger effect is a defect to tune down.
 - The why line's decisive event is credited to the side that won it, in place of the largest swing: an offensive event is worth the yards to the next offensive event (or the whistle), a defensive one the yards the play fell short of par (why.json `par`), and `blockBeaten` counts only for the man who made the stop (docs/DECISIONS.md, "Milestone 4: three trial changes approved for the re-tune").
+- Dime Cover 0 Blitz's front has 6 in the box, not 7, so it stays a light box against the run (K8).
 
 ## Edge cases that are reachable
 

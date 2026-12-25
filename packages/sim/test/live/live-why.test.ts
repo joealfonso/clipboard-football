@@ -1,7 +1,7 @@
 // Live play spike, milestone 4 trial: the why line's rule (docs/DECISIONS.md, "Milestone 4: three
 // trial changes approved for the re-tune"): an offensive event is worth the yards to the next
 // offensive event or the whistle, a defensive one the yards short of par, a beaten block only for the
-// man who made the stop; endings are always told.
+// man who made the stop; endings are always told. And Dime Cover 0 Blitz's front as a light box.
 
 import { describe, expect, it } from "vitest";
 import { decisiveEvent, renderWhy, runLiveInsideRun, type LiveEvent, type LiveEventType } from "../../src/live/index";
@@ -123,4 +123,30 @@ describe("endings are always told", () => {
     }
     expect(endings).toBeGreaterThan(100);
   }, 120000);
+});
+
+describe("Dime Cover 0 Blitz is a light box that still shows blitz", () => {
+  const front = data.fronts.presets["dimeCover0Blitz"] as (typeof data.fronts.presets)[string];
+
+  it("6 in the box, one fewer than Base Cover 3, and nobody deep", () => {
+    expect(front.box).toBe(6);
+    expect(front.box).toBeLessThan(data.fronts.presets["baseCover3"]?.box as number);
+    const boxDepth = data.insideRun.box.depthYards;
+    for (const [slot, p] of Object.entries(front.spots)) expect(p.y, slot).toBeLessThanOrEqual(boxDepth);
+    expect(front.spots["LB1"]?.y).toBeLessThan(data.fronts.presets["dimeCover4"]?.spots["LB1"]?.y as number);
+  });
+
+  // K8 itself (stuffs too) needs scripts/live/ratings.ts's 50,482 situations.
+  it("over the same 3,000 plays it gives up more runs of 4 to 19 than Base Cover 3", () => {
+    const share = (preset: string): number => {
+      let n = 0;
+      for (let k = 0; k < 3000; k++) {
+        const input = { ...fixedInput(k, 130000), yardLine100: 60, preset };
+        const y = runLiveInsideRun(input, Rng.fromSeed(input.seed), data, undefined, { record: false }).yards;
+        if (y >= 4 && y <= 19) n++;
+      }
+      return n / 3000;
+    };
+    expect(share("dimeCover0Blitz") - share("baseCover3")).toBeGreaterThan(0.03);
+  }, 60000);
 });

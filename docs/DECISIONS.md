@@ -2606,6 +2606,7 @@ The official re-tune still waits for Joseph's 20 plays (F5 pace and F4's overlap
 
 - Why line edge cases: an event wins only if it is worth more than 0. A touchdown is never short of par, and the goal line does not lower par, so a stop at the 1 is the defense's. Out of bounds is credited to nobody and is told as an ending. When nothing is worth anything (a run of 4 or more with no hole, cut or miss in it), the line tells the ending, else the stop. In why.json's `order`, `blockBeaten` moved ahead of `stuffed`, so a man who beat his block and made the stop gets that line.
 - Which side an event belongs to is in why.ts. `par` is a new why.json field and waits for Joseph's OK.
+- Dime Cover 0 Blitz: moving a safety out of the box alone did not lower the stuffs (21.1% against 20.2% before, Base Cover 3 at 16.5%); the linebacker at 3.95 yards makes them. So S2 goes to 9 yards wide and LB1 back to 5.2 yards. Moving the linebacker out instead gave 9.8% stuffed and 6.8 yards a run, too weak.
 
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
