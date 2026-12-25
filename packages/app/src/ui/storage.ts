@@ -237,15 +237,15 @@ export async function writeFranchiseSave(save: unknown, now: Date = new Date()):
   await tx("readwrite", (s) => s.put(record, FRANCHISE_KEY));
 }
 
-/** Set to "1" once the browser or the player has said no, so neither is asked again. */
-const KEEP_REFUSED_KEY = "clipboard-football.keepSavesRefused";
 let keepAsked = false;
 
 /**
  * Asks the browser not to clear this site's data when it runs short of space (navigator.storage.persist).
  * The app calls it after a franchise save outside a game, not on page load: Firefox shows the player a
- * popup, and by then there is something to keep. At most once a page, never again after a no. It is not
- * known to lift Safari's rule that deletes a site's data after seven days of use without a visit. Never throws.
+ * popup, and by then there is something to keep. At most once a page. A no is not stored (Joseph, 2026-12-25):
+ * Chromium says no by itself, with no popup, on a site it hardly knows, and may say yes later. The cost: a
+ * "not now" in Firefox may bring the popup back on a later page. It is not known to lift Safari's rule that
+ * deletes a site's data after seven days of use without a visit. Never throws.
  */
 export async function askToKeepSaves(): Promise<void> {
   if (keepAsked) return;
@@ -254,11 +254,9 @@ export async function askToKeepSaves(): Promise<void> {
     // The DOM types say this is always there; older browsers and pages not on https don't have it.
     const storage = navigator.storage as StorageManager | undefined;
     if (typeof storage?.persist !== "function" || typeof storage.persisted !== "function") return;
-    if (localStorage.getItem(KEEP_REFUSED_KEY) !== null) return;
-    if (await storage.persisted()) return;
-    if (!(await storage.persist())) localStorage.setItem(KEEP_REFUSED_KEY, "1");
+    if (!(await storage.persisted())) await storage.persist();
   } catch {
-    // Not asked, or the answer couldn't be kept: the save stands, as it did before this.
+    // The browser couldn't be asked: the save stands, as it did before this.
   }
 }
 

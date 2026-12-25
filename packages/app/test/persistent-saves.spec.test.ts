@@ -1,10 +1,9 @@
 // Asking the browser to keep saves (Joseph, 2026-12-25, second season plan decision 11): once a
-// franchise has been saved, never again after a no, and never in the way
-// of the save. When the app asks is in persistent-saves-app.spec.test.ts.
+// franchise has been saved, at most once a page, and never in the
+// way of the save. When the app asks is in persistent-saves-app.spec.test.ts.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const REFUSED = "clipboard-football.keepSavesRefused";
 const SAVE = { schemaVersion: 1, seed: 7601 };
 
 /** Records under their keys. */
@@ -69,7 +68,7 @@ async function saveOnNewPage(): Promise<void> {
 }
 
 describe("asking the browser to keep saves", () => {
-  it("granted: asked once, after the save is stored, and no refusal is kept", async () => {
+  it("granted: asked once, after the save is stored", async () => {
     let storedWhenAsked = false;
     const b = browser(
       () => Promise.resolve(false),
@@ -84,15 +83,19 @@ describe("asking the browser to keep saves", () => {
     await settle();
     expect(b.persist).toHaveBeenCalledTimes(1);
     expect(storedWhenAsked).toBe(true);
-    expect(local.has(REFUSED)).toBe(false);
   });
 
-  it("refused: not asked again, on this page or a later one", async () => {
+  it("refused: asked once on this page, and again on a later one", async () => {
     const b = browser(() => Promise.resolve(false), () => Promise.resolve(false));
-    await saveOnNewPage();
-    await saveOnNewPage();
+    const page = await newPage();
+    await page.save();
+    await settle();
+    await page.save();
+    await settle();
     expect(b.persist).toHaveBeenCalledTimes(1);
-    expect(local.get(REFUSED)).toBe("1");
+    await saveOnNewPage();
+    expect(b.persist).toHaveBeenCalledTimes(2);
+    expect([...local.keys()]).toEqual([]);
   });
 
   it("already persisted: not asked", async () => {
@@ -109,7 +112,6 @@ describe("asking the browser to keep saves", () => {
   ])("API missing (%s): the save works as before", async (_name, nav) => {
     vi.stubGlobal("navigator", nav);
     await saveOnNewPage();
-    expect(local.has(REFUSED)).toBe(false);
   });
 
   const boom = () => {
@@ -122,21 +124,14 @@ describe("asking the browser to keep saves", () => {
     ["persisted rejects", reject, no],
     ["persist throws", no, boom],
     ["persist rejects", no, reject],
-  ])("API throwing (%s): the save works, and an error is not kept as a no", async (_name, persisted, persist) => {
+  ])("API throwing (%s): the save works", async (_name, persisted, persist) => {
     browser(persisted, persist);
     await saveOnNewPage();
-    expect(local.has(REFUSED)).toBe(false);
   });
 
-  it("blocked localStorage: the save works", async () => {
-    browser(no, no);
-    vi.stubGlobal("localStorage", { getItem: boom, setItem: boom });
-    await saveOnNewPage();
-  });
-
-  it("a refusal that can't be stored: the save works", async () => {
+  it("blocked localStorage: still asked, and the save works", async () => {
     const b = browser(no, no);
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: boom });
+    vi.stubGlobal("localStorage", { getItem: boom, setItem: boom });
     await saveOnNewPage();
     expect(b.persist).toHaveBeenCalledTimes(1);
   });
