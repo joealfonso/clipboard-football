@@ -1,6 +1,6 @@
 # Your guy: systems (Franchise)
 
-Draft, 2026-12-25. Needs Joseph's approval. Screens: m5-your-guy-design.md. Numbers are designed unless marked measured.
+Approved by Joseph, 2026-12-25 (docs/DECISIONS.md). Screens: m5-your-guy-design.md. Numbers are designed unless marked measured.
 
 ## Goal
 

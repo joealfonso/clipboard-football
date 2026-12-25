@@ -1,6 +1,6 @@
 # M5: Your guy (design)
 
-For Joseph's approval, 2026-12-25. Nothing is built. Systems half, whose numbers this uses: docs/specs/m5-your-guy-systems.md.
+Approved by Joseph, 2026-12-25 (docs/DECISIONS.md). Systems half, whose numbers this uses: docs/specs/m5-your-guy-systems.md.
 
 ## Problem and user
 
