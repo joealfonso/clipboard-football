@@ -53,7 +53,7 @@ Files: new `pipeline/roster.py`, `franchise/{lineup,loop}.ts`, `data/franchise/s
 | B3 | In one slot, stamina 80+ averages more snaps than 20 or less. Healthy QB1, K and P never sit. |
 | B4 | Each call request's lineups match that snap's on-field list for the package. |
 | B5 | Save mid-game and resume: same record. A week's results don't depend on game order. |
-| B6 | The dip leaves card ratings unchanged; its league mean is 0 within 0.1 points. |
+| B6 | The dip leaves card ratings unchanged; its league mean is 0 within 0.03 points (tightened from 0.1 on 2026-12-25: with no offset at all the mean is only 0.094 off, so 0.1 could not fail). |
 
 ## C: injuries
 
