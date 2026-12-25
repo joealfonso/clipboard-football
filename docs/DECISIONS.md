@@ -2597,10 +2597,17 @@ Still open, waiting on Joseph watching the 20 plays: the F5 pace thresholds, and
 A trial on `ace/live-sim-m4-retune` (draft PR 59) showed the stacked linemen, the constant broken blocks and the line strength can be fixed with the in-sample gates still passing. Joseph approved all three changes it needs.
 
 - Linebacker depth: a new data field, `defense.lbDepthSpreadYards`, gives each linebacker his own depth at the snap. It removed most of the pile-up of 2 to 3 yard gains.
-- The why line: an offensive event is credited with the yards to the next offensive event. A defensive event is credited with the yards the play fell short of par (4 in the trial). `blockBeaten` counts only for the man who made the stop. Before, a defender beating a block could open the line on a 12-yard run. About 42% of lines change, and the plain "gained N before X brought him down" line gets new wording because it becomes common.
+- The why line: an offensive event is credited with the yards to the next offensive event. A defensive event is credited with the yards the play fell short of par (4 in the trial). Par is a new field in `data/live/why.json`, which Joseph approved the same day. `blockBeaten` counts only for the man who made the stop. Before, a defender beating a block could open the line on a 12-yard run. About 42% of lines change, and the plain "gained N before X brought him down" line gets new wording because it becomes common.
 - Dime Cover 0 Blitz stays weak against the run, as the designed matchup table and K8 have it. Its live front moves a man out of the box; the rule does not change. Trial: 20.2% stuffed against Base Cover 3's 17.2%.
 
-The official re-tune still waits for Joseph's 20 plays (F5 pace and F4's overlap rule).
+### Milestone 4: play length and overlap limits locked after the 20 plays (Joseph, 2026-12-25)
+
+Joseph watched the plays on the watch page. "Seems good" overall, and the run length felt right. He gave this in words; no per-play marks were pasted, so there is no count of "could tell why" or "looked wrong".
+
+- F5: median 2.0 to 3.0 s (was 3.5 to 6.0), 95th percentile under 6 s (was 8), none under 1.0 s (was 2.0). Before the re-tune the sim measures 2.25, 3.75 and 1.05 s. The limits were set around plays already measured, so a pass shows the re-tune kept the feel he liked; it is not independent evidence that the pace is right.
+- F4: an overlap is two bodies under 0.4 yards apart, outside a shared block or pile. Any touch is still printed, but does not gate. Before the re-tune: 57.7% of plays; the limit is zero.
+- Both are locked and do not move after the re-tune, whatever it measures.
+- The handoff looked odd to him, like a pitch. Measured on the 20 plays: the ball moves 1.0 to 1.3 yards in one tick, and in shotgun the back takes it 1.25 yards away at about 2 yd/s and never gets closer. The re-tune builds a real mesh first, because it changes the timing.
 
 ### Milestone 4: how the trial builds the why line and the Dime Cover 0 front (engineer, 2026-12-25; designed)
 
