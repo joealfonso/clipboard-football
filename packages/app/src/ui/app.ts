@@ -2798,7 +2798,8 @@ export class App {
       const failed = (): string => {
         const text = "Couldn't save the training.";
         // Only while it is still held: nothing has happened since, so going back undoes the training alone.
-        if (hold !== undefined && s.trainHold === hold) {
+        // A franchise loaded since (this one again, after an error) has its own season object: leave it alone.
+        if (hold !== undefined && s.trainHold === hold && this.fr.season === s) {
           hold.next = null;
           if (hold.before === null || hold.before === undefined) this.settleTraining();
           else {
