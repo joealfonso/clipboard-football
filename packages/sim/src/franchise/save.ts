@@ -200,6 +200,21 @@ function inconsistency(state: FranchiseState): string | null {
   }
   for (const id of Object.keys(state.numbers)) if (!rostered.has(id)) return `${id} has a number and no team`;
 
+  // M5: an order may still list a player traded away, so only his id and position are checked.
+  if (state.depth !== undefined) {
+    const positions = new Map(state.players.map((p) => [p.id, p.position]));
+    for (const [position, ids] of Object.entries(state.depth)) {
+      const listed = new Set<string>();
+      for (const id of ids) {
+        const plays = positions.get(id);
+        if (plays === undefined) return `the ${position} depth order holds unknown player ${id}`;
+        if (plays !== position) return `the ${position} depth order holds ${id}, a ${plays}`;
+        if (listed.has(id)) return `the ${position} depth order lists ${id} twice`;
+        listed.add(id);
+      }
+    }
+  }
+
   const { slots, picks, targets } = state.draft;
   if (slots.some((t) => !teamIds.has(t))) return "a draft slot belongs to no team";
   if (picks.length > slots.length) return "more picks than draft slots";

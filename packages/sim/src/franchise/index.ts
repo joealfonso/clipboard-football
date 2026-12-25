@@ -5,6 +5,7 @@ export { createFranchise, leagueTeams } from "./league";
 export { generatePool, playerIndex, poolCounts } from "./pool";
 export { franchiseKit } from "./kit";
 export { byOverallThenId, overall, overalls } from "./overall";
+export { moveUpDepth, setDepthAutomatic, setDepthOrder, teamDepth } from "./depth";
 export { depthChart, leagueSummaries, teamSummary } from "./summary";
 export { draftSlots, picksForSlot, roundOneOrder, snakeIndex } from "./draft-order";
 export { autoPickProfile, chooseAiPick, chooseUserAutoPick, draftProfile, draftProfiles, evaluationError, needBonus } from "./draft-ai";

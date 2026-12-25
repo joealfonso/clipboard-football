@@ -461,7 +461,7 @@ const poolPlayer = z
 export const franchiseSaveSchema = z.strictObject({
   schemaVersion: z.literal(FRANCHISE_SCHEMA_VERSION),
   seed: whole,
-  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean() }),
+  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean(), roster: z.strictObject({ depth: z.boolean(), rotation: z.boolean(), injuries: z.boolean() }).optional() }),
   phase: z.enum(FRANCHISE_PHASES),
   teams: z.array(z.strictObject({ id: text, place: text, nickname: text, conference: text, division: text })).min(1),
   players: z.array(poolPlayer),
@@ -493,6 +493,8 @@ export const franchiseSaveSchema = z.strictObject({
       answer: z.strictObject({ code: z.literal("accepted"), valueBefore: z.number(), valueAfter: z.number(), gap: z.number(), margin: z.number() }),
     }),
   ),
+  // M5 (docs/specs/m5-rosters-systems.md, approved by Joseph 2026-12-25), and settings.roster above: absent in a franchise without them.
+  depth: z.partialRecord(position, z.array(text)).optional(),
   userGameInProgress: z.strictObject({ gameId: text, log: z.array(decisionAnswerSchema), build: franchiseBuildSchema }).nullable().optional(),
   createdWith: franchiseBuildSchema.optional(),
   lastBuild: franchiseBuildSchema.optional(),

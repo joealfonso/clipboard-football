@@ -1,16 +1,17 @@
 // Team views (M4 milestone A, designed definitions), read by every franchise screen. Projected
-// starters at a position are its top `min` players by overall, ties by id. Averages are
-// unweighted means of overall, one decimal, null when empty. The same order (overall descending,
-// ties by id) is the depth order handed to the engine, so the projected starters are the players
-// who play.
+// starters at a position are the first `min` players in its depth order (depth.ts: overall
+// descending, ties by id, unless the user has put his own order on it). Averages are unweighted
+// means of overall, one decimal, null when empty. The same order is the one handed to the engine,
+// so the projected starters are the players who play.
 
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import { ROSTER_UNITS, TEAM_AVERAGES } from "../../../shared/src/franchise";
-import type { FranchiseData, FranchiseResult, FranchiseState, PlayerView, PositionSummary, TeamAverage, TeamId, TeamSummary } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseResult, FranchiseState, PlayerView, PoolPlayer, PositionSummary, TeamAverage, TeamId, TeamSummary } from "../../../shared/src/franchise";
+import { teamDepth } from "./depth";
 import { err, ok } from "./errors";
 import { rosterLimits } from "./limits";
-import { byOverallThenId, overalls } from "./overall";
+import { overalls } from "./overall";
 import { playerIndex } from "./pool";
 
 /** One decimal. */
@@ -25,18 +26,16 @@ function mean(xs: readonly number[]): number | null {
   return oneDecimal(s / xs.length);
 }
 
-/** A team's players in depth order: position order as in POSITIONS, then overall descending, ties by id. */
+/** A team's players in depth order: position order as in POSITIONS, then the order at each position (depth.ts). */
 export function depthChart(state: FranchiseState, data: FranchiseData, teamId: TeamId): Record<Position, PlayerView[]> {
   const index = playerIndex(state.players);
   const ovr = overalls(state.players, data.overallWeights);
-  const chart = Object.fromEntries(POSITIONS.map((p) => [p, [] as PlayerView[]])) as Record<Position, PlayerView[]>;
-  for (const id of state.rosters[teamId] ?? []) {
-    const p = index.get(id);
-    if (p === undefined) continue;
-    chart[p.position].push({ id, name: p.name, position: p.position, number: state.numbers[id] ?? null, overall: ovr.get(id) ?? 0, ratings: p.ratings, skills: p.skills });
-  }
-  for (const p of POSITIONS) chart[p].sort(byOverallThenId);
-  return chart;
+  const depth = teamDepth(state, data, teamId);
+  const view = (id: string): PlayerView => {
+    const p = index.get(id) as PoolPlayer;
+    return { id, name: p.name, position: p.position, number: state.numbers[id] ?? null, overall: ovr.get(id) ?? 0, ratings: p.ratings, skills: p.skills };
+  };
+  return Object.fromEntries(POSITIONS.map((p) => [p, depth[p].order.map(view)])) as Record<Position, PlayerView[]>;
 }
 
 function unranked(state: FranchiseState, data: FranchiseData, teamId: TeamId): Omit<TeamSummary, "ranks"> {

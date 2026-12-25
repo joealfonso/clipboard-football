@@ -4,8 +4,8 @@
 // box score stored here is read from a record.
 //
 // Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
-// overall descending, ties by id), with its jersey numbers, so the first players at a position
-// are its best by overall and they are the ones who play (open question 3's default). Every team
+// overall descending, ties by id, or the user's own order where he set one, depth.ts), with its
+// jersey numbers. The first players at a position are the ones who play. Every team
 // gets the average coach, passed per team as quick play does, so M3 can replace it.
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";

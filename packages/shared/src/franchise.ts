@@ -277,6 +277,17 @@ export interface DraftState {
 export const FRANCHISE_PHASES = ["draft", "regularSeason", "playoffs", "complete"] as const;
 export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
 
+/**
+ * The M5 roster switches (docs/specs/m5-rosters-systems.md), fixed when the franchise is created.
+ * depth: the user can order his players at each position. rotation (with stamina) and injuries are
+ * stored but nothing reads them yet.
+ */
+export interface RosterSettings {
+  readonly depth: boolean;
+  readonly rotation: boolean;
+  readonly injuries: boolean;
+}
+
 export interface FranchiseSettings {
   readonly userTeam: TeamId;
   /** The round 1 slot the user chose (1-based), or null for a seeded slot. */
@@ -289,6 +300,8 @@ export interface FranchiseSettings {
   readonly playbook: boolean;
   /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
   readonly coachStyles: boolean;
+  /** M5. Absent: every switch is off, as in a franchise from before M5. */
+  readonly roster?: RosterSettings;
 }
 
 /**
@@ -319,6 +332,12 @@ export interface FranchiseState {
   readonly season: SeasonState;
   /** Accepted trades, in the order made (milestone G). */
   readonly trades: readonly TradeRecord[];
+  /**
+   * M5: the user's own order at the positions he has changed, first man first; absent positions, and
+   * an absent `depth`, are automatic (best by overall). Read only with settings.roster.depth on. It
+   * can list a player no longer on his team, and miss one who came later (sim: franchise/depth.ts).
+   */
+  readonly depth?: Readonly<Partial<Record<Position, readonly string[]>>>;
   /**
    * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
    * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
@@ -380,6 +399,8 @@ export interface CreateFranchiseOptions {
   readonly standouts?: boolean;
   /** Close calls for the whole franchise. Default false. */
   readonly closeCalls?: boolean;
+  /** The M5 switches to turn on. Default none; with none on, the settings hold no `roster`. */
+  readonly roster?: Partial<RosterSettings>;
 }
 
 // ---------------------------------------------------------------- typed errors (Locked 8)
@@ -427,7 +448,21 @@ export type FranchiseError =
   /** simPlayoffsTo's round: a whole number from 1 to the rounds plus one (plus one: through the title game). */
   | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number }
   /** Milestone H: a save that parsed but does not hang together (a roster naming an unknown player, a result for no scheduled game, a game in progress that is not the user's open game). */
-  | { readonly code: "badSave"; readonly reason: string };
+  | { readonly code: "badSave"; readonly reason: string }
+  /** M5 milestone A, a change to the user's depth order. depthOff: the franchise's depth switch is off. */
+  | { readonly code: "depthOff" }
+  /** The order can be changed from the end of the draft to the end of the season. */
+  | { readonly code: "depthClosed"; readonly phase: FranchisePhase }
+  /** The order can't change while the user's game is in progress. */
+  | { readonly code: "gameInProgress"; readonly gameId: string }
+  | { readonly code: "unknownPosition"; readonly position: string }
+  | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
+  /** The user's player plays `position`, not the one asked for. */
+  | { readonly code: "wrongPosition"; readonly playerId: string; readonly position: Position; readonly asked: Position }
+  /** An order must list every player the user has at the position, once each. */
+  | { readonly code: "badDepthOrder"; readonly position: Position; readonly playerId: string; readonly reason: "duplicate" | "missing" }
+  | { readonly code: "alreadyFirst"; readonly playerId: string; readonly position: Position }
+  | { readonly code: "alreadyAutomatic"; readonly position: Position };
 
 export type ScheduleError =
   | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }
@@ -455,9 +490,18 @@ export interface PlayerView {
   readonly skills: Readonly<Record<string, number>>;
 }
 
+/** A team's order at one position (M5): the players on its roster, first man first. */
+export interface DepthOrder {
+  readonly position: Position;
+  /** Player ids. */
+  readonly order: readonly string[];
+  /** True when the user has put his own order on the position; false is automatic. */
+  readonly byUser: boolean;
+}
+
 export interface PositionSummary {
   readonly position: Position;
-  /** Depth order: overall descending, ties by id. The first `min` are the projected starters. */
+  /** Depth order: overall descending, ties by id, or the user's own order (M5). The first `min` are the projected starters. */
   readonly players: readonly PlayerView[];
   readonly count: number;
   readonly min: number;
