@@ -2670,6 +2670,11 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## M4: build season stats, news feed moves to M8 (Joseph, 2026-12-25)
+
+- Season player stats and league leaders are built in M4. They need a franchise save change, which goes in their spec.
+- The news feed, with the newspaper articles and AI-written summaries, moves to M8 with the history work. It no longer holds up M4.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

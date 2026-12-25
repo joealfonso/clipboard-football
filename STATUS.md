@@ -91,10 +91,10 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 - Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
   - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.
   - Sim through part of a game and more speed steps, M3. Sim-through reverses the franchise default that a half-played game can't be simmed.
-  - Newspaper articles, real and funny, as the M4 news feed.
+  - Newspaper articles, real and funny, as the news feed (M8 since 2026-12-25).
   - Not scheduled: 3D 8-bit player models for a camera that moves, cheerleaders, funny halftime events.
 - Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, not scheduled or specced: describe a play in words and have AI, or something like it, make it on the fly. Waits on playbook C to E.
-- Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, M4, not specced: AI-generated news and summaries (game, week, season). Shares one open question with describe a play: which AI writes it, and what it costs.
+- Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, M8 since 2026-12-25, not specced: AI-generated news and summaries (game, week, season). Shares one open question with describe a play: which AI writes it, and what it costs.
 
 ## Open questions for Joseph
 
