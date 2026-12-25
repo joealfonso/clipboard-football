@@ -1,6 +1,6 @@
 # M5b: Second season (systems)
 
-Draft, 2026-12-25. A proposal. Joseph has settled two features (relayed 2026-12-25): as many seasons as he likes, and a list of past champions and yearly records, kept forever. Nothing else here is approved or built. Screens: m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md ("research").
+Approved by Joseph, 2026-12-25, with the recommended answers (docs/DECISIONS.md, Second season). Nothing is built. Random stream numbers are not yet agreed with M6. Screens: m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md ("research").
 
 Numbers are **designed** unless marked **fitted**, **measured** or **arithmetic**.
 
@@ -254,7 +254,7 @@ Titles, from season 5 on in both games runs (224 champions, arithmetic), with in
 | S6.4 | The report gives: the 1-seed champion share with interval and NFL comparison (10 of 27), how the draft log's early `bestPlayer` backup QB reads, and the title edge of a user who drafts young against auto. | One is missing. |
 | S6.5 | Joseph plays two off-seasons and signs off. MODEL.md, DATA.md, RULES.md and PERF.md are current. | Otherwise. |
 
-## Save changes (need approval)
+## Save changes (approved 2026-12-25)
 
 All optional, `schemaVersion` stays 1. Old builds refuse a rolled-over save, as M6 A already accepts.
 

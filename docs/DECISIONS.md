@@ -2688,3 +2688,24 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+## Second season
+
+### Second season plan approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve the plan with my recommended answers to all 11?" (the table in PR 62's description). Joseph: "Approve all 11".
+- Specs: docs/specs/m5b-second-season-systems.md and docs/specs/m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md. Built after M5 and M6 A and B, before M6 C.
+- Settled earlier the same day, in the "Open sessions" session: "Make it as many seasons as you like" and "Add the list of past champions and yearly records".
+- 1. Save fields: yes, as listed in the systems spec. All optional, `schemaVersion` stays 1.
+- 2. Franchise save budget: 6 MB, from 5. It changes in the test when this is built.
+- 3. Each finished season's charts, box scores, old rosters and trades are cleared at the next off-season. Scores, standings and bracket stay for 30 seasons, champions and Joseph's record forever.
+- 4. Franchises already started catch up at their next off-season, here and for every later milestone. This amends the M5 rule that they finish without M5 (still true for the season in progress) and the M6 draft's rule that they never get a switch later. Every later milestone owes an upgrade step and its tests.
+- 5. League averages are held by one league-wide adjustment per position and rating each off-season. It never touches spread. MODEL.md marks it designed.
+- 6. Ages show in the first draft. The other teams ignore age there.
+- 7. Retirements are announced a season ahead.
+- 8. One choice can skip the whole off-season. It never cuts the trained player.
+- 9. How the season ended shows beside the yearly record.
+- 10. A retired trained player gets one line of goodbye.
+- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
+- The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
+- Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.

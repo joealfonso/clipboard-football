@@ -1,6 +1,6 @@
 # M5b: Second season (design)
 
-Draft for Joseph's approval, 2026-12-25. Nothing here is built. Systems half, which owns every rule and number: m5b-second-season-systems.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md. Assumes PR 53 (Your guy), M5 rosters, and M6 A and B are built. Names and figures in the samples are made up.
+Approved by Joseph, 2026-12-25, with the recommended answers (docs/DECISIONS.md, Second season). Nothing here is built. Systems half, which owns every rule and number: m5b-second-season-systems.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md. Assumes PR 53 (Your guy), M5 rosters, and M6 A and B are built. Names and figures in the samples are made up.
 
 Settled by Joseph, 2026-12-25 (relayed): as many seasons as he likes, and a list of past champions and yearly records, kept forever.
 
