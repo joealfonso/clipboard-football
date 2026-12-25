@@ -3,11 +3,13 @@
 // and not in packages/app/test: a loaded machine can fail it (the spec's prototype: median 12 to 18
 // ms on a loaded machine). Seeds 71 to 82, each play drawn once to warm up and then three times, the
 // median of the three per play, the median of those over the plays, with and without ratings.
+// Report-only on CI, asserted everywhere else (packages/app/test/timing-budget.ts; Joseph, 2026-12-25).
 //
 //   ./node_modules/.bin/vitest run --config vitest.heavy.config.ts test/game/sideline-run.heavy.test.ts --silent=false
 
 import { describe, expect, it } from "vitest";
 import { buildV, games, isOob, clsOf, VARIANTS } from "../../packages/app/test/sideline-run.checks";
+import { timingBudget } from "../../packages/app/test/timing-budget";
 
 const median = (a: readonly number[]): number => {
   const s = [...a].sort((x, y) => x - y);
@@ -34,7 +36,7 @@ describe("SR12: timeline() median at most 20 ms on out-of-bounds completions", (
       const m = median(times);
       console.info(`[sideline-run] SR12 ${v}: ${times.length} out-of-bounds completions, timeline() median ${m.toFixed(1)} ms, max ${Math.max(...times).toFixed(1)} ms`);
       expect(times.length).toBe(76);
-      expect(m).toBeLessThanOrEqual(20);
+      timingBudget(`sideline-run SR12 ${v}`, { median: m }, 20);
     });
   }
 });
