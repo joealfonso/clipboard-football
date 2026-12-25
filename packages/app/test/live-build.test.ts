@@ -38,7 +38,7 @@ async function buildApp(withDev: boolean): Promise<Map<string, string>> {
 }
 
 /** What gives the live sim or the dev page away in a build. */
-const MARKERS = [LIVE_RECORD_KIND, "Live play spike (dev)", "Same call, new seed", "inside-run", "live-worker"];
+const MARKERS = [LIVE_RECORD_KIND, "Live play spike (dev)", "Same call, new seed", "inside-run", "live-worker", "Live play watch list"];
 const found = (out: Map<string, string>): string[] => MARKERS.filter((m) => [...out].some(([name, text]) => name.includes(m) || text.includes(m)));
 
 afterAll(() => {
@@ -127,7 +127,7 @@ function decides(entry: string): string[] {
 }
 
 describe("2.4 the viewer decides nothing", () => {
-  const pageFiles = ["live-adapter.ts", "live-play.ts", "live-viewer.ts", "live-protocol.ts"].map((n) => join(devDir, n));
+  const pageFiles = ["live-adapter.ts", "live-play.ts", "live-viewer.ts", "live-protocol.ts", "live-watch.ts", "live-labels.ts"].map((n) => join(devDir, n));
 
   it.each(pageFiles.map((f) => [relative(repo, f), f]))("%s reaches no sim code (types only), no worker host, no Rng and no Math.random", (_, f) => {
     expect(decides(f)).toEqual([]);
