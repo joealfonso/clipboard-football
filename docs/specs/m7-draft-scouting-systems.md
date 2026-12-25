@@ -13,7 +13,7 @@ For Joseph, running one team over several seasons: give each rookie a combine an
 - Hidden ratings, scouts' grades, and hints about how good a rookie will become. Scout hiring or budgets (M8).
 - Interviews, pro days, medical flags, mock drafts, extra reports, compensatory picks, supplemental draft, pick clock.
 - AI-to-AI or three-team trades during the draft.
-- Trading slots in the fantasy draft. M4 deferred that to M7 and docs/ROADMAP.md lists it under M7, so leaving it out is a change (question 4).
+- Trading slots in the fantasy draft. M4 deferred that to M7 and docs/ROADMAP.md lists it under M7, so leaving it out is a change (question 3).
 - The class, ages, growth, draft order (second season, m5b-second-season-systems.md). Pick ownership and values, contracts (M6).
 - Any change to quick play, calibration or the engine. No tuning on 2024 or 2025. No real college or draft table ships.
 
@@ -35,7 +35,7 @@ The last row matters. Measured from zero, pick 224 is worth 29% of pick 1, so no
 - **Balance** lives in data/franchise/scouting.json, outside the single-game `dataHash`. MODEL.md marks it designed. Bands are committed before the first run. A failure is fixed in data, on tuning seeds 100001 up. Checks run on other seeds.
 
 ## A: combine and college
-**These show what the ratings already say, in football terms.** They add no hidden information and change no pick by an AI team. Weak side: a player who reads only the ratings loses nothing.
+**Settled by Joseph, 2026-12-25: color only.** These show what the ratings already say, in football terms. College never hints at growth. They add no hidden information and change no pick by an AI team. Weak side: a player who reads only the ratings loses nothing.
 
 - **Combine:** `ratingFromMeasurements` (engine/players.ts:68) turns drills into ratings, so the combine is its inverse. Speed gives the 40. Strength gives bench and weight (0.75 and 0.25). Agility gives cone and shuttle (half each). The splits are random but average back to the rating. Then add noise of 2 rating points and round as reported: 0.01 seconds, 1 rep, 1 pound.
 - players.ts is pinned for calibration, so the inverse goes in a new franchise file. Inverted and rounded without noise, Speed and Agility come back within 3 points, Strength within 4 (measured, every rating 30 to 99). distributions.json has no height, so height is a designed table unrelated to ratings.
@@ -128,10 +128,9 @@ Tests that change because their rule changes: the second season's "trading is cl
 ## Open questions for Joseph
 | # | Question | Default | Weak side |
 | --- | --- | --- | --- |
-| 1 | Combine and college as color only? | Yes | They change no decision. The other way: let college hint at how much a rookie will grow, the one thing the board doesn't show |
-| 2 | AI teams pay 80 to 90% for your pick? | Yes | Every offer looks low |
-| 3 | Approve the one save field? | Yes | Without it there's no switch |
-| 4 | Leave fantasy draft slot trades out, though the roadmap puts them in M7? | Yes. They need their own pick values and bots | A planned feature moves out with no new home |
+| 1 | AI teams pay 80 to 90% for your pick? | Yes | Every offer looks low |
+| 2 | Approve the one save field? | Yes | Without it there's no switch |
+| 3 | Leave fantasy draft slot trades out, though the roadmap puts them in M7? | Yes. They need their own pick values and bots | A planned feature moves out with no new home |
 
 M6 B's `scoutQuality` input, which M6 says does nothing until M7 and M8, still does nothing after M7. Rated scouts are M8.
 
