@@ -14,7 +14,8 @@ import { describe, expect, it } from "vitest";
 import { drawField, drawFrame, viewOf, type FrameOpts } from "../src/ui/field";
 import { cameraAt, layoutFor, MIN_HEIGHT, MIN_WIDTH, playStage, TOP_BAR } from "../src/ui/layout";
 import { OVERLAY_IDS, overlaysShown } from "../src/ui/overlay";
-import { menuFieldView, menuScene } from "../src/ui/splash";
+import { clipInk, diagramFit, type DiagramFit } from "../src/ui/clipboard";
+import { clipDiagramView, paintRules, paintSplash, splashFrame, splashPlay } from "../src/ui/splash";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { timeline } from "../src/ui/timeline";
 import * as tokens from "../src/ui/tokens";
@@ -256,6 +257,8 @@ describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
     hairline: "rgba(255, 255, 255, 0.08)",
     hairlineStrong: "rgba(255, 255, 255, 0.14)",
     track: "rgba(255, 255, 255, 0.12)",
+    // The win probability chart's one neutral area (DESIGN.md Color: stage and surfaces, art-director 2026-12-19).
+    wpArea: "rgba(245, 242, 232, 0.10)",
     chalk: "#F5F2E8",
     chalkSoft: "#A9B3B8",
     gold: "#FFCB3D",
@@ -281,6 +284,18 @@ describe("Tokens: tokens.ts holds DESIGN.md's token table", () => {
     trail: "rgba(245, 247, 242, 0.45)",
     // The banner's sub line strip, color.surface at 0.96 (chunk 4).
     bannerStrip: "rgba(30, 38, 56, 0.96)",
+    // The clipboard (DESIGN.md Color: the clipboard, main menu only; docs/specs/m2-clipboard-menu.md CL2, revision 2 CL31).
+    clipBoard: "#8A5A32",
+    clipSheet: "#F3F1EA",
+    clipRule: "#DEDDD7",
+    clipNote: "#566170",
+    clipKey: "#E2E1DB",
+    clipHighlight: "#F9DE94",
+    clipRing: "rgba(34, 39, 43, 0.45)",
+    clipSteel: "#DDE2E8",
+    clipSteelDark: "#9AA3AE",
+    clipShadow: "rgba(10, 13, 20, 0.45)",
+    clipUnder: "#DAD5C8",
   };
 
   it.each(Object.entries(COLORS))("color.%s is %s", (k, want) => {
@@ -587,8 +602,9 @@ describe("Motion (UI): reduced motion makes every UI transition 0 ms", () => {
         const literals = v.replace(/var\(--[a-z0-9-]+\)/gi, "");
         expect(literals, `${r.selectors.join(", ")} ${k}`).not.toMatch(/\b\d+(\.\d+)?m?s\b|cubic-bezier|\bease(-in|-out|-in-out)?\b|\blinear\b|steps\(/);
         // Prime Time adds dur.tick and dur.wipe (DESIGN.md Motion (UI)), and the timings DESIGN gives
-        // in words for menu.enter (--menu-enter) and the matchup intro (--intro-*), mirrored as variables.
-        expect(v, `${r.selectors.join(", ")} ${k}`).toMatch(/var\(--(dur-(fast|base|slow|screen|tick|wipe)|menu-enter|intro-[a-z-]+)\)/);
+        // in words for menu.enter (--menu-enter, and the clipboard's snap, --menu-enter-clip) and the
+        // matchup intro (--intro-*), mirrored as variables.
+        expect(v, `${r.selectors.join(", ")} ${k}`).toMatch(/var\(--(dur-(fast|base|slow|screen|tick|wipe)|menu-enter|menu-enter-clip|intro-[a-z-]+)\)/);
         // ease.slam (Prime Time) is the curve for text that slams in.
         expect(v, `${r.selectors.join(", ")} ${k}`).toMatch(/var\(--ease-(standard|out|slam)\)/);
       }
@@ -935,7 +951,9 @@ describe("Calling screen: content width, two columns, the one call sheet, the le
   });
 
   it("the last play and the situation line are words on the stage: no surface class, no padding, no fill", () => {
-    expect(appSource).toMatch(/class: compact \? "ov-report compact" : "ov-report"/);
+    // C5 (FUN30, Joseph 2026-12-13): one form, so the section has no compact class any more.
+    expect(appSource).toMatch(/h\("section", \{ class: "ov-report", "aria-label": "Last play" \}, playText\)/);
+    expect(appSource).not.toMatch(/ov-report compact/);
     expect(appSource).toMatch(/h\("section", \{ class: "situation-plate", "aria-label": "Situation" \}\)/);
     expect(declsFor(".ov-report")["padding"]).toBe("0");
     for (const sel of [".ov-report", ".ov-report.compact", ".situation-plate", ".panel > .situation-plate"]) {
@@ -1190,12 +1208,22 @@ describe("Field: flat grass with no light or shade, no field shadow, the cased l
     for (const o of r.ops) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0, `${o.op} blur ${o.shadowBlur}`).toBe(true);
   });
 
-  // Amended by the booth spec ("Tests to add or change"): the splash's field is now the whole field, turned.
+  // Amended by the booth spec ("Tests to add or change"), then by the clipboard spec (CL14): the
+  // splash is the play drawn on the clipboard's paper, its rules and marks; shadowBlur 0 on every draw.
   it("no field shadow on the splash either", () => {
-    const sv = menuFieldView(976, (s) => Math.max(14, 1.4 * s), 90);
+    const fit = diagramFit(512, 445) as DiagramFit;
+    const sv = clipDiagramView(fit, (s) => Math.max(14, 1.4 * s));
+    const personnel = readJson("data/engine/personnel.json") as { offense: Record<string, Record<string, number>>; packages: Record<string, Record<string, number>> };
+    const art = (call: { formation: string; pkg: string; play: string; preset: string }, s: number) => splashFrame(templates, { offense: personnel.offense[call.formation] ?? {}, defense: personnel.packages[call.pkg] ?? {} }, s, call);
+    const p = splashPlay(art, sv, 4);
     const r = recorder();
-    drawField(r.g, sv, menuScene(null), 1);
-    for (const o of r.ops) expect(o.shadowBlur === 0 || parseColor(o.shadowColor).a === 0).toBe(true);
+    paintRules(r.g, sv, fit.yards);
+    for (let step = 0; step < p.steps; step += 5) {
+      paintSplash(r.g, sv, p, step, 1, clipInk(null));
+      paintSplash(r.g, sv, p, step, 1, clipInk({ away: { index: 0, nickname: "Lanterns" }, home: { index: 2, nickname: "Herons" } }));
+    }
+    expect(r.ops.length).toBeGreaterThan(100);
+    for (const o of r.ops) expect(o.shadowBlur, `${o.op} shadowBlur`).toBe(0);
     expect(r.gradCalls).toEqual([]);
   });
 

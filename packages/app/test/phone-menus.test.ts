@@ -10,10 +10,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CONTROL_KEYS, TOUCH_CONTROLS } from "../src/ui/app";
 import { dropOrder, fitDenseTable } from "../src/ui/denseTable";
 import { faceoffBand, fitFaceoffBand, fitNameSize, lineScoreTable, nameCode, PHONE_FACEOFF } from "../src/ui/faceoff";
-import type { FieldScene } from "../src/ui/field";
-import { cameraAt, COLUMN_YARDS, NO_INSETS } from "../src/ui/layout";
+import { boardBox, clipInk, diagramBox, diagramFit } from "../src/ui/clipboard";
+import { NO_INSETS } from "../src/ui/layout";
 import { shortGeometry } from "../src/ui/phone";
-import { menuScene, PHONE_MENU, phoneMenuField, portraitCameras, portraitScene, portraitView, SplashLoop, wordmarkOneLine } from "../src/ui/splash";
+import { clipDiagramView, loopSide, SplashLoop, wordmarkOneLine } from "../src/ui/splash";
 import { appHarness, FakeEl, installFakeDom } from "./fake-dom";
 import { simGames } from "./sim-games";
 
@@ -30,56 +30,42 @@ describe("main menu on an upright phone (Every screen, Main menu)", () => {
     expect(wordmarkOneLine(358.4, 358)).toBe(true);
   });
 
-  it("the field: s from the width less the side insets over 55.3 yards; shown iff at least 30 yards, under 150% text, with Canvas 2D", () => {
-    const s = 390 / COLUMN_YARDS;
-    const at = (room: number, textSize = 100, canvas2d = true): ReturnType<typeof phoneMenuField> => phoneMenuField({ width: 390, room, insetLeft: 0, insetRight: 0, textSize, canvas2d });
-    expect(at(200).s).toBeCloseTo(s, 10);
-    expect(at(30 * s).show).toBe(true);
-    expect(at(30 * s - 1).show).toBe(false);
-    expect(at(30 * s).yards).toBeCloseTo(PHONE_MENU.minYards, 10);
-    expect(at(400, 150).show).toBe(false);
-    expect(at(400, 125).show).toBe(true);
-    expect(at(400, 100, false).show).toBe(false);
-    const inset = phoneMenuField({ width: 844, room: 300, insetLeft: 47, insetRight: 47, textSize: 100, canvas2d: true });
-    expect(inset.s).toBeCloseTo(750 / COLUMN_YARDS, 10);
+  // Replaced by docs/specs/m2-clipboard-menu.md (CL4, CL19), then revision 2 (CL32, CL39): the play on
+  // the sheet takes diagramFit on the sheet's inner width (boardBox) and the measured room under the brand.
+  it("the play: diagramFit on the sheet's inner width (boardBox: the window less the 8 px stage, 12 px board side, 12 px sheet side and the insets) and the room under the brand", () => {
+    const Z = { top: 0, right: 0, bottom: 0, left: 0 };
+    const inner = (w: number, h: number, device: "upright" | "sideways", insets = Z): number => boardBox({ windowWidth: w, windowHeight: h, insets, device, form: "upright" }).inner.w;
+    expect(inner(390, 844, "upright")).toBe(326);
+    // 390 by 844: plenty of room, 40 yards across the full 326 px.
+    expect(diagramFit(inner(390, 844, "upright"), 400)).toMatchObject({ yards: 40, width: 326 });
+    // Short of room: whole yards at 5.25 px, never under 24.
+    expect(diagramFit(inner(390, 844, "upright"), 126)).toMatchObject({ s: 5.25, yards: 24 });
+    expect(diagramFit(inner(390, 844, "upright"), 125)).toBeNull();
+    // 320 wide: the sheet is 256 px inside, under 55.3 * 5.25, so never.
+    expect(diagramFit(inner(320, 568, "upright"), 1000)).toBeNull();
+    // A notch's insets come off the turned board's width: 844x390 with 47 px a side is 654 inside (revision
+    // 2.1: the board reaches into the 21 px bottom inset, 378 tall, so the width is the window's, not 2 to 1).
+    expect(inner(844, 390, "sideways", { top: 0, right: 47, bottom: 21, left: 47 })).toBe(654);
+    expect(boardBox({ windowWidth: 844, windowHeight: 390, insets: { top: 0, right: 47, bottom: 21, left: 47 }, device: "sideways", form: "turned" }).board).toEqual({ w: 738, h: 378 });
   });
 
-  it("the portrait view: full bleed, no turn, the column inside the insets, the line of scrimmage 70% down", () => {
-    const v = portraitView(390, { height: 240, insetLeft: 0, insetRight: 0 }, () => 14);
+
+  it("the diagram has no camera: one view for the whole loop, the box fixed (CL13)", () => {
+    const fit = diagramFit(342, 126) as NonNullable<ReturnType<typeof diagramFit>>;
+    const v = clipDiagramView(fit, () => 14);
     expect(v.turn).toBeUndefined();
-    expect(v.width).toBe(390);
-    expect(v.columnWidth).toBe(390);
-    expect(v.height).toBe(240);
-    expect(v.s).toBeCloseTo(390 / COLUMN_YARDS, 10);
-    const iv = portraitView(844, { height: 240, insetLeft: 47, insetRight: 47 }, () => 14);
-    expect(iv.ox).toBe(47);
-    expect(iv.columnWidth).toBe(750);
+    expect(v.window).toBeUndefined();
+    expect(v.cameraY).toBe(diagramBox(24).top);
   });
 
-  it("the offense attacks up: a home possession swaps the end zones, the end names and the inks; away and neutral are as menuScene draws them", () => {
-    const neutral = menuScene(null);
-    expect(portraitScene(neutral, "home")).toEqual(neutral);
-    const scene: FieldScene = { ...neutral, topName: "TOP", bottomName: "BOTTOM", endZones: { top: { fill: "#111" }, bottom: { fill: "#222" } }, ink: { O: { fill: "#a00" }, X: { fill: "#0a0" } } } as unknown as FieldScene;
-    expect(portraitScene(scene, "away")).toBe(scene);
-    const flipped = portraitScene(scene, "home") as unknown as Any;
-    expect(flipped["topName"]).toBe("BOTTOM");
-    expect(flipped["bottomName"]).toBe("TOP");
-    expect(flipped["endZones"]).toEqual({ top: { fill: "#222" }, bottom: { fill: "#111" } });
-    expect(flipped["ink"]).toEqual({ O: { fill: "#0a0" }, X: { fill: "#a00" } });
-  });
-
-  it("the camera: the line of scrimmage at the game's place at the set, then a pan only when the ball nears an edge, never back", () => {
-    const yards = 32;
-    const steps = 4;
-    // The ball at 35, then 40, 60, 62 (going up the field).
-    const ball = new Float32Array([0, 35, 1, 0, 40, 1, 0, 60, 1, 0, 62, 1]);
-    const cams = portraitCameras({ steps, ball }, yards, 0.7, 5);
-    expect(cams[0]).toBeCloseTo(cameraAt(35, yards, 0.7), 10);
-    expect(cams[1]).toBeCloseTo(cams[0] as number, 10);
-    // At 60 the ball is past the top edge less 5 yards: the camera follows it.
-    expect(cams[2]).toBeGreaterThan(cams[1] as number);
-    expect((cams[2] as number) - 60).toBeGreaterThanOrEqual(5 - 1e-9);
-    expect(cams[3]).toBeGreaterThanOrEqual(cams[2] as number);
+  it("the offense attacks up whoever has the ball: the markers swap with the offense, the O always the team with the ball (CL15)", () => {
+    const peek = { away: { index: 0, nickname: "Lanterns" }, home: { index: 2, nickname: "Herons" } };
+    const ink = clipInk(peek);
+    expect(loopSide(0, "away", ink)).toEqual({ offense: "away", ink });
+    expect(loopSide(0, "home", ink)).toEqual({ offense: "home", ink: { O: ink.X, X: ink.O } });
+    expect(loopSide(1, "home", ink)).toEqual({ offense: "away", ink });
+    // Neutral: one ink both ways.
+    expect(loopSide(1, "away", clipInk(null)).ink).toEqual(clipInk(null));
   });
 
   it("a hidden tab pauses the loop's clock: on return it carries on from the same moment", () => {
@@ -91,22 +77,6 @@ describe("main menu on an upright phone (Every screen, Main menu)", () => {
     expect(loop["born"]).toBe(3000);
     loop.setHidden(false, 5000);
     expect(loop["born"]).toBe(3000);
-  });
-
-  it("a hidden tab holds a running crossfade too: its start moves on by the time away (review note 2)", () => {
-    const real = new SplashLoop();
-    const loop = real as unknown as Any;
-    loop["born"] = 1000;
-    loop["fade"] = { tv: {}, fs: {}, at: 1500 };
-    real.setHidden(true, 2000);
-    real.setHidden(false, 4000);
-    expect(loop["born"]).toBe(3000);
-    expect((loop["fade"] as { at: number }).at).toBe(3500);
-    // No fade running: nothing to move.
-    loop["fade"] = null;
-    real.setHidden(true, 5000);
-    real.setHidden(false, 6000);
-    expect(loop["fade"]).toBeNull();
   });
 
   it("a restart while the tab is hidden keeps the loop held (review note 1; source check: the fake canvas has no 2D context, so run() returns before its clock)", () => {
@@ -300,12 +270,29 @@ describe("chunk 5 CSS: phones only, the house rules", () => {
   it("menu-mode frames: 16 px plus the side insets, at least the window's height, rows at the bottom", () => {
     expect(chunk5).toMatch(/html\.layout-stacked \.menu-frame \{[^}]*min-height: 100%;[^}]*calc\(var\(--safe-right\) \+ 16px\)[^}]*calc\(var\(--safe-left\) \+ 16px\)/);
     expect(chunk5).toMatch(/html\.layout-stacked \.menu-frame > \.sheet > \.rows \{\s*margin-top: auto;/);
-    expect(chunk5).toMatch(/\.menu-band > \.menu-rows-col \{\s*order: 3;\s*margin-top: auto;/);
+  });
+
+  // Amended by the clipboard spec (CL6, CL19): the main menu's frame is the board, full bleed, its padding
+  // the phone chrome plus the insets; the rows sit at the bottom of the sheet.
+  it("the main menu on a phone (revision 2, CL34; 2.1): never full bleed, the stage margin plus the top and side insets around a 16 px-cornered board, the board reaching into the bottom inset; the rows at the bottom of the sheet, 16 px under the play", () => {
+    expect(chunk5).toMatch(/html\.layout-stacked \.menu-frame\.splash \{[^}]*padding: calc\(var\(--clip-stage\) \+ var\(--safe-top\)\) calc\(var\(--clip-stage\) \+ var\(--safe-right\)\) calc\(var\(--clip-stage\) \+ max\(0px, var\(--safe-bottom\) - \(var\(--clip-stage\) \+ var\(--clip-board-bottom\) \+ var\(--clip-sheet-bottom\)\)\)\) calc\(var\(--clip-stage\) \+ var\(--safe-left\)\);/);
+    expect(chunk5).toMatch(/html\.layout-short \.menu-frame\.splash \{[^}]*padding-bottom: calc\(var\(--clip-stage\) \+ max\(0px, var\(--safe-bottom\) - \(var\(--clip-stage\) \+ var\(--clip-board-side\) \+ var\(--clip-sheet-bottom\)\)\)\);/);
+    expect(css).toMatch(/\.menu-frame\.splash \.clip-sheet > \.menu-band > \.menu-rows-col \{\s*margin-top: auto;\s*padding-top: 16px;/);
+    expect(css).toMatch(/\.menu-brand > \.menu-art-col \{[^}]*margin-top: 16px;/);
+    expect(chunk5).toMatch(/html\.layout-stacked \.menu-frame\.splash \{[^}]*--clip-stage: 8px;[^}]*--clip-band: 56px;[^}]*--clip-board-radius: 16px;/);
+    expect(chunk5).toMatch(/html\.layout-short \.menu-frame\.splash \{[^}]*--clip-stage: 6px;[^}]*--clip-band: 48px;[^}]*--clip-board-radius: 16px;/);
+    // No full-bleed board rule is left.
+    expect(css).not.toMatch(/\.menu-frame\.splash > \.clip-board \{[^}]*border-radius: 0;/);
+    expect(css).not.toMatch(/--clip-board-top/);
+    expect(css).toMatch(/\.menu-frame\.splash \.clip-sheet > \.menu-band > \.menu-rows-col \{\s*margin-top: auto;/);
+    // Turned: the rows at the bottom of their column.
+    expect(css).toMatch(/\.menu-frame\.splash\.turned:not\(\.band-one\) \.clip-sheet > \.menu-band > \.menu-rows-col \{[^}]*justify-content: flex-end;/);
   });
 
   it("the wordmark is a fixed 44 px on a phone (PH29, R17); titles cap at 150% (R19); the face-off words and the hero line score cap at 125%", () => {
-    // R17: a fixed size, with no text-scale term.
-    expect(chunk5).toMatch(/\.wordmark\.small \{\s*font-size: var\(--menu-title-size\);/);
+    // R17: a fixed size, with no text-scale term (revision 2, CL40: on every form, so the rule left the phone block).
+    // Revision 2.1 (CL40): through --wordmark-size, the fitted one-line size on a sideways phone and at the upright step 3.
+    expect(css).toMatch(/\.menu-frame\.splash \.wordmark\.small \{\s*font-size: var\(--wordmark-size, var\(--menu-title-size\)\);/);
     // R19: phone screen titles cap at 150%.
     expect(chunk5).toMatch(/html\.layout-stacked \.panel h1,\s*html\.layout-stacked \.menu-title \{\s*font-size: calc\(44px \* min\(var\(--text-scale\), 1\.5\)\);/);
     expect(chunk5).toMatch(/html\.layout-stacked \.fo-name \{\s*font-size: calc\(56px \* min\(var\(--text-scale\), 1\.25\)\);/);
@@ -527,18 +514,190 @@ describe("the App's chunk 5 screens", () => {
     expect(el.style["--intro-top"]).toBeUndefined();
   });
 
-  it("the short main menu: brand left, rows right in the side column's width; one column at 150% text", () => {
+  // Revision 2 (CL33): the columns come from sheetColumns on the turned board, at any text size (the side column doesn't scale).
+  it("the short main menu: brand left, rows right in the side column's width; two columns when the turned sheet holds the side column, 16 px and 200 px of brand, at any text size", () => {
     const r = phoneApp(750, 360);
     const lay = r.hh.call<{ mode: string; band: string; side: number }>("phoneMenuLayout");
     expect(lay.mode).toBe("short");
     expect(lay.band).toBe("two");
     expect(lay).not.toHaveProperty("hero");
     expect(lay.side).toBe(shortGeometry(750, 360, NO_INSETS).side.width);
+    const inner = boardBox({ windowWidth: 750, windowHeight: 360, insets: NO_INSETS, device: "sideways", form: "turned" }).inner.w;
+    expect(lay.band).toBe(inner >= lay.side + 16 + 200 ? "two" : "one");
     (r.app["settings"] as Any)["textSize"] = 150;
-    expect(r.hh.call<{ band: string }>("phoneMenuLayout").band).toBe("one");
+    expect(r.hh.call<{ band: string }>("phoneMenuLayout").band).toBe("two");
     const s = phoneApp(390, 660);
     expect(s.hh.call<{ mode: string }>("phoneMenuLayout").mode).toBe("stacked");
     const d = phoneApp(1280, 720);
     expect(d.hh.call("phoneMenuLayout")).toBeNull();
+  });
+
+  // Revision 2 (CL38): one ladder on every form. Upright, when the play doesn't fit the room under the
+  // brand, step 1 hides the tagline (visually), then step 2 takes the rows to 44 px; each is measured;
+  // when no count shows it, the play is hidden with the fewest steps the board needs (none here). The
+  // room is what the browser would measure for the art column with the steps on; the board fits.
+  const ladderFrame = (r: { app: Any }, room: (f: FakeEl) => number, over: (f: FakeEl) => number = () => 0, width = 326, keyH = 0): { frame: FakeEl; col: FakeEl } => {
+    const k = (r.app["fitNow"] as { k?: number } | undefined)?.k ?? 1;
+    const frame = new FakeEl("div");
+    frame.setAttribute("class", "menu-frame splash");
+    const board = new FakeEl("div");
+    board.setAttribute("class", "clip-board");
+    const col = new FakeEl("div");
+    col.setAttribute("class", "menu-art-col");
+    frame.append(board);
+    board.append(col);
+    if (keyH > 0) {
+      const key = new FakeEl("p");
+      key.setAttribute("class", "diagram-key");
+      col.append(key);
+      Object.defineProperty(key, "getBoundingClientRect", { value: () => ({ left: 0, top: 0, width: 165 * k, height: keyH * k, right: 165 * k, bottom: keyH * k }) });
+    }
+    Object.defineProperty(board, "getBoundingClientRect", {
+      value: () => {
+        const hgt = (Number.parseFloat(frame.style["--board-h"] ?? "0") + over(frame)) * k;
+        return { left: 0, top: 0, width: 0, height: hgt, right: 0, bottom: hgt };
+      },
+    });
+    Object.defineProperty(col, "getBoundingClientRect", {
+      value: () => {
+        const hgt = room(frame) * k;
+        return { left: 0, top: 0, width: width * k, height: hgt, right: width * k, bottom: hgt };
+      },
+    });
+    return { frame, col };
+  };
+  // Revision 2.1's order: the rows at 44 px, the tagline hidden, then (upright) the fitted one-line wordmark.
+  const stepsOn = (f: FakeEl): boolean[] => [f.has("fit-rows44"), f.has("fit-tagline"), f.has("fit-wordmark"), f.has("no-art")];
+
+  it("the upright fit steps, in order, each measured; the play hidden with no step when it still can't fit and the board fits", () => {
+    const r = phoneApp(390, 664);
+    expect(r.app["layoutModeNow"]).toBe("stacked");
+    Object.assign(r.app, { stack: [{ id: "title" }], loading: null, fatal: null });
+    const run = (base: number, keyH = 0): { frame: FakeEl; col: FakeEl; fit: unknown } => {
+      const x = ladderFrame(r, (f) => base + (f.has("fit-rows44") ? 40 : 0) + (f.has("fit-tagline") ? 30 : 0) + (f.has("fit-wordmark") ? 20 : 0), () => 0, 326, keyH);
+      r.hh.call("fitClipboard", x.frame);
+      return { ...x, fit: r.app["menuDiagram"] };
+    };
+    // Room enough: no step.
+    const a = run(126);
+    expect(stepsOn(a.frame)).toEqual([false, false, false, false]);
+    expect(a.fit).toMatchObject({ yards: 24 });
+    expect(a.frame.has("turned")).toBe(false);
+    // The key's line (17 px and its 8 px gap) comes off the room first: 126 less 25 doesn't fit, step 1's 166 less 25 does.
+    const k = run(126, 17);
+    expect(stepsOn(k.frame)).toEqual([true, false, false, false]);
+    // Step 1 is enough.
+    const b = run(100);
+    expect(stepsOn(b.frame)).toEqual([true, false, false, false]);
+    expect(b.fit).toMatchObject({ yards: 26 });
+    // Steps 1 and 2.
+    const c = run(80);
+    expect(stepsOn(c.frame)).toEqual([true, true, false, false]);
+    expect(c.fit).toMatchObject({ yards: 28 });
+    // Step 3 (the fitted wordmark) too.
+    const w = run(50);
+    expect(stepsOn(w.frame)).toEqual([true, true, true, false]);
+    expect(w.fit).toMatchObject({ yards: 26 });
+    // Still not: no step (the board fits without one), the play hidden and its column gone.
+    const d = run(20);
+    expect(stepsOn(d.frame)).toEqual([false, false, false, true]);
+    expect(d.fit).toBeNull();
+    expect(d.col.parentElement).toBeNull();
+  });
+
+  // Coordinator FLAG 1 (CL20, CL25, seen at 844x390 with a save): the play's room ends where the board's
+  // and the sheet's bottom padding leave the window, less the key's line; sideways, a board taller than
+  // the window takes the rows to 44 px first. The rects are what the browser measured at 844x390.
+  // Revision 2 (CL38): the visible-room cap of revision 1 is gone; the board's own size (--board-h, from
+  // boardBox) is what the content must fit, and an overflowing board takes the steps, each measured.
+  it("sideways: always turned; a board taller than its --board-h takes the steps in order until it fits, the play kept where its room holds it", () => {
+    const r = phoneApp(844, 390);
+    expect(r.app["layoutModeNow"]).toBe("short");
+    Object.assign(r.app, { stack: [{ id: "title" }], loading: null, fatal: null });
+    // 16 px over with no step; the 44 px rows take 30 off the rows column (the board's height follows); the play's room 160.
+    const a = ladderFrame(r, () => 160, (f) => (f.has("fit-rows44") ? -14 : 16), 294, 17);
+    r.hh.call("fitClipboard", a.frame);
+    expect(a.frame.has("turned")).toBe(true);
+    expect(stepsOn(a.frame)).toEqual([true, false, false, false]);
+    expect(r.app["menuDiagram"]).toMatchObject({ yards: 25 });
+    // A board that fits: no step.
+    const b = ladderFrame(r, () => 160, () => 0, 294, 17);
+    r.hh.call("fitClipboard", b.frame);
+    expect(stepsOn(b.frame)).toEqual([false, false, false, false]);
+    expect(b.frame.style["--board-h"]).toBe("378px");
+    // A sideways phone stops at two steps: never the footer or the fitted-wordmark step class.
+    const n = ladderFrame(r, () => 0, () => 900, 294, 17);
+    r.hh.call("fitClipboard", n.frame);
+    expect(stepsOn(n.frame)).toEqual([true, true, false, true]);
+    expect(n.frame.has("fit-footer")).toBe(false);
+    // Upright never turns, whatever the board does.
+    const u = phoneApp(390, 844);
+    Object.assign(u.app, { stack: [{ id: "title" }], loading: null, fatal: null });
+    const c = ladderFrame(u, () => 0, () => 900);
+    u.hh.call("fitClipboard", c.frame);
+    expect(c.frame.has("turned")).toBe(false);
+    expect(stepsOn(c.frame)).toEqual([true, true, true, true]);
+  });
+
+  // Coordinator FLAG 2 (seen at 390x844 with a save) and re-review note 1: a height-limited play is
+  // narrower than the sheet; upright it and its key are centered on whole pixels (a half pixel blurs
+  // the 1 px rules); sideways and on desktop they stay left aligned.
+  // Revision 2 (CL39): centered on every upright form, desktop included; turned, left aligned.
+  it("upright, the play and its key are centered on whole-pixel offsets; turned they stay left aligned", () => {
+    expect(css).toMatch(/\.menu-art-col > \.menu-art \{[^}]*left: var\(--diagram-x, 0px\);/);
+    expect(css).toMatch(/\.menu-art-col > \.diagram-key \{[^}]*left: var\(--key-x, 0px\);/);
+    const turned = /\.menu-frame\.splash\.turned \.menu-art-col > \.menu-art,\s*\.menu-frame\.splash\.turned \.menu-art-col > \.diagram-key \{\s*left: 0;\s*\}/;
+    expect(css).toMatch(turned);
+    expect(css.search(turned)).toBeGreaterThan(css.indexOf("left: var(--key-x, 0px);"));
+    // No translate anywhere on the play or its key (the half-pixel source).
+    expect(css).not.toMatch(/\.menu-art[^{]*\{[^}]*translateX/);
+    expect(css).not.toMatch(/\.diagram-key[^{]*\{[^}]*translateX/);
+  });
+
+  it("the offsets: floor((column - width) / 2), so an odd gap lands on a whole pixel", () => {
+    const r = phoneApp(390, 844);
+    const k = (r.app["fitNow"] as { k?: number } | undefined)?.k ?? 1;
+    const frame = new FakeEl("div");
+    frame.setAttribute("class", "menu-frame splash");
+    const col = new FakeEl("div");
+    col.setAttribute("class", "menu-art-col");
+    const key = new FakeEl("p");
+    key.setAttribute("class", "diagram-key");
+    col.append(key);
+    frame.append(col);
+    (r.app["root"] as Any)["menu"] = frame;
+    const rect = (w: number, h: number): unknown => ({ left: 0, top: 0, width: w * k, height: h * k, right: w * k, bottom: h * k });
+    Object.defineProperty(col, "getBoundingClientRect", { value: () => rect(342, 200) });
+    let keyW = 153.3;
+    Object.defineProperty(key, "getBoundingClientRect", { value: () => rect(keyW, 17) });
+    r.hh.call("placeDiagram", col, { s: 290 / 55.3, yards: 33, width: 291, height: 173 });
+    // (342 - 291) / 2 = 25.5: 25 px, a whole pixel. The key: (342 - 153.3) / 2 = 94.35: 94 px.
+    expect(col.style["--diagram-x"]).toBe("25px");
+    expect(key.style["--key-x"]).toBe("94px");
+    // A new loop's key words are re-centered.
+    keyW = 200;
+    r.hh.call("clearDiagramKey");
+    expect(key.style["--key-x"]).toBe("71px");
+  });
+
+  it("the fit-step CSS (revision 2: on every form): the tagline visually hidden (still read), the rows 44 px and 4 px apart, never under 44", () => {
+    expect(css).toMatch(/\n\.menu-frame\.splash\.fit-tagline \.tagline \{[^}]*position: absolute;[^}]*width: 1px;[^}]*height: 1px;[^}]*overflow: hidden;/);
+    expect(css).not.toMatch(/\.fit-tagline \.tagline \{[^}]*display: none/);
+    expect(css).toMatch(/\n\.menu-frame\.splash\.fit-rows44 \.menu-rows-col > \.rows \{\s*gap: 4px;/);
+    expect(css).toMatch(/\n\.menu-frame\.splash\.fit-rows44 \.menu-rows-col > \.rows > \.row \{\s*min-height: 44px;/);
+  });
+
+  // Revision 2 (CL39): the 150% rule is gone; only Canvas 2D decides whether the column is built (the ladder whether it shows).
+  it("the play's column at every text size with Canvas 2D, and not without it (the brand column has no art column)", () => {
+    const r = phoneApp(390, 844);
+    Object.assign(r.app, { menuArt: new FakeEl("canvas"), canvas2d: true, loading: null, stack: [{ id: "title" }], storage: true, saveFailed: false, hasSave: false, checking: false });
+    const has = (): boolean => r.hh.call<FakeEl[]>("splashBrand").some((e) => e.has("menu-art-col"));
+    expect(has()).toBe(true);
+    (r.app["settings"] as Any)["textSize"] = 150;
+    expect(has()).toBe(true);
+    (r.app["settings"] as Any)["textSize"] = 200;
+    expect(has()).toBe(true);
+    r.app["canvas2d"] = false;
+    expect(has()).toBe(false);
   });
 });

@@ -2,6 +2,8 @@
 
 Status: draft, revision 2, 2026-11-29. Owner: Joseph. Author: designer. Branch: ace/gallant-yonath-38f64a.
 
+Superseded for the main menu's look and layout by docs/specs/m2-clipboard-menu.md (2026-12-12). That spec lists which of these decisions and criteria still hold.
+
 2026-11-29, art-director (revision 2): reviewed against DESIGN.md and docs/DESIGN_HISTORY.md, answered Open 4 on paper, and applied the DESIGN.md delta. Changed here: (1) Decision 8, the live play draws the designed paths on by each mark's progress, the game's own draw-on rule, instead of 22 raw tracks (Open 4); (2) Decision 10, the Continue note is `chalk` at rest as well as selected, because it states facts (DESIGN.md Typography and Do not); (3) Contrast, the field's edge pair is the boundary band against the sideline margin (10.10), not against the stage, because the margin sits between them; (4) Amendments, two more DESIGN.md lines (the Field line on attack direction, the `type.wordmark` row); (5) Open 4 answered, with the screenshot checks that remain. MB9, MB12, MB15, the contract and the tests table follow.
 
 Amends docs/specs/m2-main-menu.md ("the main menu spec") and DESIGN.md ("Main menu (menu mode)" and four lines elsewhere). Every rule it overturns is listed in "Amendments", with the replacement. Where this file says nothing, the main menu spec and DESIGN.md stand.

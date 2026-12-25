@@ -30,9 +30,9 @@ function route(m: ToWorker): void {
 async function init(): Promise<void> {
   try {
     const loaded = await loadData((file, done, total) => send({ t: "progress", file, done, total }));
-    const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__, loaded.teamCodes);
+    const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__, loaded.teamCodes, loaded.wp);
     session = new Session(p, send);
-    franchise = new FranchiseSession(prepareFranchise(loaded.franchise, loaded.dataHash, __SIM_CODE_HASH__), send);
+    franchise = new FranchiseSession(prepareFranchise(loaded.franchise, loaded.dataHash, __SIM_CODE_HASH__, loaded.wp), send);
     send({ t: "ready", ui: uiDataOf(p, loaded.uiTemplates, loaded.uiMotion), leagueSeed: DEFAULT_LEAGUE_SEED });
     for (const m of queue.splice(0)) route(m);
   } catch (e) {

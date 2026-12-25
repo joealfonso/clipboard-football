@@ -3,8 +3,8 @@
 // a sha256 per file for the game log and the save check. Fetches file by file so the loading
 // screen can show progress.
 
-import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseRuleSet, withRulePlayClock } from "@clipboard-football/shared";
-import type { CallerData, FranchiseData, GameData } from "@clipboard-football/shared";
+import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseRuleSet, parseWpModel, withRulePlayClock } from "@clipboard-football/shared";
+import type { CallerData, FranchiseData, GameData, WpModel } from "@clipboard-football/shared";
 import { parseTeamCodes, type TeamCodes } from "@clipboard-football/shared/team-codes";
 import { sha256 } from "./sha256";
 import catalogUrl from "../../../../data/calls/catalog.json?url";
@@ -36,6 +36,7 @@ import leagueUrl from "../../../../data/game/league.json?url";
 import tempoModesUrl from "../../../../data/game/tempo-modes.json?url";
 import teamNamesUrl from "../../../../data/teams/names.json?url";
 import teamCodesUrl from "../../../../data/teams/codes.json?url";
+import wpUrl from "../../../../data/game/wp.json?url";
 import uiTemplatesUrl from "../../../../data/ui/templates.json?url";
 import uiMotionUrl from "../../../../data/ui/motion.json?url";
 import franchiseLeagueUrl from "../../../../data/franchise/league.json?url";
@@ -101,6 +102,26 @@ export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" |
  */
 export const TEAM_CODES_FILE: readonly [string, string] = ["data/teams/codes.json", teamCodesUrl];
 
+/**
+ * M3 post-game win probability (docs/specs/m3-win-probability.md): the fitted model. Like the team
+ * codes, in no hash (not `dataHash`, no record's `dataHashes`, not the franchise hash), so adding or
+ * refitting it moves no digest and makes no save read as older. A missing or invalid file means no
+ * series (`wp: null`), never a failed load.
+ */
+export const WP_FILE: readonly [string, string] = ["data/game/wp.json", wpUrl];
+
+/** The model, or null with a console warning naming the cause. Never throws. */
+export async function loadWpModel(url: string = WP_FILE[1]): Promise<WpModel | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return parseWpModel(await res.json());
+  } catch (e) {
+    console.warn(`${WP_FILE[0]} did not load; games will have no win probability (${(e as Error).message}).`);
+    return null;
+  }
+}
+
 /** The overall weights' one home (spec A7), read from the UI templates already loaded. */
 const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";
 
@@ -127,6 +148,8 @@ export interface Loaded {
   readonly uiMotion: unknown;
   /** data/teams/codes.json, checked against the teams in data/teams/names.json. */
   readonly teamCodes: TeamCodes;
+  /** data/game/wp.json (M3), or null when it is missing or invalid: no win probability, nothing else changes. */
+  readonly wp: WpModel | null;
 }
 
 async function fetchBytes(file: string, url: string): Promise<Uint8Array> {
@@ -262,6 +285,7 @@ export async function loadData(progress: (file: string, done: number, total: num
     return parseTeamCodes(v, data.teamNames.teams.map((t) => t.nickname));
   });
   const franchise = await loadFranchise(data, { bytes: bytes[OVERALL_WEIGHTS_FILE] as Uint8Array, hash: hashes[OVERALL_WEIGHTS_FILE] as string }, (file) => progress(file, done++, total));
+  const wp = await loadWpModel();
   progress("", done, total);
-  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes };
+  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, wp };
 }

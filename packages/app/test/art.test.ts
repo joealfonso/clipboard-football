@@ -19,6 +19,7 @@ import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline } from "../src/ui/timeline";
 import { callingFrame, kickoffFrame } from "../src/ui/presnap";
 import { COMPLETE, RUN, snap } from "./fixtures";
+import { ringWithGive } from "./catch-give";
 import { playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
@@ -154,6 +155,8 @@ describe("blocks: linemen stop at contact", () => {
     const bad: string[] = [];
     for (const ev of screens) {
       const tl = timeline({ event: ev, runoffSeconds: 0 }, templates, ctx);
+      // Amended (PF-C11, F6, ruling 2 of 2026-12-11): the catch's give, natural.catchGive, and nothing else.
+      const give = ringWithGive(ev, tl, motion);
       for (const m of tl.marks) {
         if (m.position !== "DL" || m.fact || tl.involved.includes(m.playerId)) continue;
         // On every drawn key (the global key grid), as A3 checks the ring.
@@ -164,7 +167,7 @@ describe("blocks: linemen stop at contact", () => {
           // Amended (natural motion, NM-Open 1, approved by Joseph 2026-11-15): while the pass is in
           // the air the ring is natural.flightRingYards.
           const inAir = tl.paths.some((f) => f.kind === "ball" && t >= f.start && t <= f.end);
-          if (r < (inAir ? Math.min(ring, motion.natural.flightRingYards) : ring) - 1e-6) {
+          if (r < give(t, inAir ? Math.min(ring, motion.natural.flightRingYards) : ring) - 1e-6) {
             bad.push(`${ev.play.kind} ${ev.offense.call}: ${m.slot} ${r.toFixed(2)} yd at ${(t - tl.snapAt).toFixed(0)} ms`);
             break;
           }

@@ -2361,6 +2361,163 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - What it changes: every record digest (the `digest` of each stored game). Saves made before this keep their old digests; nothing re-checks a stored digest on load, and the save schema is unchanged.
 - Re-recorded, each only for this reordering: test/fixtures/franchise-season-digests.json (`regularSeason` and `final` of the three CI franchises; `drafted` holds no game and is unchanged; with every game's `digest` left out, the three franchises' states hash the same before and after), and the CLI snapshot test/game/__snapshots__/cli.test.ts.snap (its `data` line lists the same file hashes, now in path order). Corrected 2026-12-12 (code review): this entry first said nothing else needed regenerating, which was wrong. The calibration summaries' `fileHashes` are compared by key, not order, and did not change, but the summaries' code hash covers game-schema.ts and their CI slice digests hash each whole record, key order included, so test:heavy's G4 and F3 failed. Re-pinned by step 5 game run 22 (both summaries, pins only, every metric, diagnostic and invariant count identical to run 21); see the run table under "Holdout runs for step 5b".
 
+### Settled 2026-12-12: the QB in the AI draft (Joseph, 2026-12-12)
+
+- Asked in session after the PR #9 playtest; spec docs/specs/m4-ai-draft-qb.md. Joseph took every recommended answer.
+- Path: (a) the sharp teams value the QB, in data only, plus (c) re-gate on the QB-aware careful human (needQB1). (e), relabeling the recap's team-average number, goes ahead if the designer finds wording that fits; the wording comes back to Joseph before it ships. (b), a value-weighted measure, only if W3 still shows rank not tracking wins after (a). (d) not now.
+- H1 (QB-blind need-first) is reported only, with no guard band.
+- Bands accepted as proposed: Q4 (sharp teams' QB1 within 1.0 of the non-sharp AI mean), W1 (needQB1 has the league's best record in at most 25% of seasons), W2 (needQB1's win% not below auto's by more than 2 paired SE).
+- Round-1 QB reaches by high-error teams stay as flavor; R1 reports the rate.
+- Seeds for win%: 200 for the gate, 100 for tuning passes.
+- Approved with that: T1 and T2 read needQB1 instead of need; W1, W2 and Q4 become gate rows; the franchise season digests are re-recorded after the data change.
+
+### The QB in the AI draft, milestone 1: the baseline (engineer, 2026-12-12; measured, nothing tuned)
+
+- docs/specs/m4-ai-draft-qb.md, milestone 1. Scripts only; no data, engine or test change.
+- `scripts/franchise/draft-strength.ts` drafts T00 six ways: auto, need (H1), needQB1 (at his first pick, if he holds no QB, the best legal QB; otherwise and after, need's rule), needQB2 (the same at his second pick), allTab (H2), naive. Per strategy it now also prints T00's QB1 overall and the round of his first QB, each AI style's mean QB1 overall, the sharp against the other AI teams' mean QB1 (each averaged within a league, then over the leagues that have such teams), round-1 QBs a draft and round-1 AI reaches (a QB 5 or more overall below the best QB left at that pick; in round 1 every pool QB is legal), per draft and by style. On seeds 1 to 200 it prints T1 and T2 reading needQB1 (Joseph's call) and Q4.
+- New kept script `scripts/franchise/win-rate.ts`: drafts T00 by named strategies (draft-strength's `draftAs`), plays the regular season with his games simmed and no trades, and prints per seed his record and place by record, then per strategy his win% (a tie half a win) with its SE, place by record (1 + teams with a better record + half the teams level), the share of seasons with the best record (ties counted), the AI teams' win% by style and sharp against the rest, the share of win% variance across all team-seasons explained by team average and by team average plus QB1 (least squares), and every pair's paired win% difference with its SE. On seeds 1 to 200 with needQB1 and auto it prints W1 and W2. The new bands (Q4 1.0, W1 25%, W2 2 paired SE, W seeds 1 to 200) are appended to packages/sim/test/franchise/tolerances.ts, written before any run of changed data; no existing constant moved.
+- Milestone 1 checks: on seeds 1 to 100 the scripts reproduce the PR #9 playtest (pt9 main.jsonl): mean rank need 3.95, needQB1 5.29, auto 7.65, allTab 5.11; win% need 0.533, needQB1 0.591, auto 0.589; place by record 14.21, 10.69, 10.91; round-1 reaches 0.92 a draft (92), round-1 QBs 10.04 a draft. Records seed for seed match. Two runs with different worker counts print identical output (draft-strength 3 and 4 workers, win-rate 2 and 3).
+- Baseline on the PR #9 data, seeds 1 to 200 (`draft-strength.ts --from 1 --count 200`; `win-rate.ts --from 1 --count 200`, needQB1, need and auto):
+
+| Strategy | Mean rank | Rank 1 | Top 8 | QB1 overall, first QB round (median) | Win% (SE) | Place by record | Best record |
+|---|---|---|---|---|---|---|---|
+| needQB1 | 5.34 | 0.0% | 97.5% | 72.06, r1 | 0.594 (0.009) | 10.37 | 11.5% |
+| need (H1) | 3.89 | 3.5% | 100% | 60.77, r23 | 0.528 (0.009) | 14.54 | 6.5% |
+| auto | 7.58 | 0.0% | 65.5% | 71.60, r1 | 0.599 (0.009) | 10.13 | 13.5% |
+| needQB2 | 5.11 | 0.0% | 97.0% | 68.42, r2 | | | |
+| allTab (H2) | 4.99 | 2.0% | 97.0% | 61.17, r21 | | | |
+| naive | 6.82 | 0.0% | 80.0% | 61.03, r21 | | | |
+
+  needQB1 by round-1 slot quartile: 4.98, 5.46, 5.36, 5.51; need: 3.65, 3.86, 3.98, 4.05. Paired win%: needQB1 minus auto -0.005 (SE 0.012), need minus needQB1 -0.065 (SE 0.012, t -5.6), auto minus need +0.071 (SE 0.012).
+- Gate rows on this baseline: Q1 (T1 on needQB1) passes, Q2 (T2) passes (7.58, not under 5.34), Q4 fails as the spec expected: sharp teams' QB1 58.24 against the other AI teams' 66.73 (auto runs). W1 passes (11.5%), W2 passes (-0.005, floor -0.024). T4: SD 1.925 (110.4% of 1.744). T5 and B14 on this data are milestone 3's readings above (B14 1.061; B13 11.66%; B17 pass; B18 0 under 2 QBs on 1 to 200 and 500001 to 500800).
+- Q4 by style, auto runs: QB1 overall balanced 68.1, passingGame 68.6, groundGame 67.8, defenseFirst 67.5, trenches 66.8, bestPlayer 60.4, sharp 58.4. R1: 10.28 round-1 QBs a draft, 1.01 reaches a draft (202 in 200 drafts): balanced 56, passingGame 56, groundGame 37, defenseFirst 25, trenches 24, bestPlayer 4, sharp 0.
+- W3, auto runs: sharp teams win 0.523 (SE 0.003) against 0.489 (SE 0.002) for the other AI teams; team average explains 9.9% of win% variance across 6,400 team-seasons, team average plus QB1 16.9% (need runs 10.2% and 16.3%, needQB1 runs 11.4% and 16.9%).
+
+### The QB in the AI draft, milestone 2: sharp teams value the QB (engineer, 2026-12-12 to 2026-12-13; designed; passes its gate)
+
+- docs/specs/m4-ai-draft-qb.md, milestone 2, path (a) + (c) as Joseph settled it on 2026-12-12. Data only: data/franchise/draft-ai.json and the re-tuned data/franchise/pool.json. No code, engine, data/engine, data/game or save format change, and no test change except the one Joseph approved on 2026-12-13 (Test edit, below).
+- Candidates, read on tuning seeds only (`draft-strength.ts --from 100001 --count 200 --only needQB1,auto --file <candidate>`, old pool), the sharp style's QB list with QB2 8 and QB3 2. Q4 reads the sharp teams' mean QB1 against the other AI teams' (auto runs):
+
+| Sharp QB1 bonus | needQB1 mean rank | auto mean rank | Sharp QB1 against the other AI teams | Q4 |
+|---|---|---|---|---|
+| 10 (PR #9) | | | 58.2 against 66.7 (seeds 1 to 200) | fails |
+| 20 | 4.11 | 6.88 | 62.1 against 66.2 | fails |
+| 22 | 3.95 | 6.61 | 65.6 against 65.9 | passes by 0.7 |
+| 23 | 3.76 | 6.61 | 66.9 against 65.6 | passes |
+| 24 | 3.75 | 6.37 | 67.9 against 65.3 | passes |
+| **25 (chosen)** | 3.77 | 6.28 | 68.9 against 65.0 | passes |
+| 30 | 3.55 | 6.14 | 70.6 against 64.5 | passes |
+| 40 | 3.52 | 6.11 | 70.7 against 64.5 | passes |
+
+  25 is the global list's QB1 bonus, so a sharp team values its first QB as every other style does; it passes Q4 with room and leaves needQB1 well above T1's 3.0 floor. No QB value tilt was needed. With 25, 8, 2, `tune-draft-ai.ts` on tuning seeds 100001 to 100800 left one bestPlayer team with a single QB (seed 100777); 25, 8, 1 left none there, so the sharp list became 25, 8, 1. Win% tuning pass, seeds 100001 to 100100 (`win-rate.ts --file`, old pool): needQB1 0.597, need 0.534, auto 0.576; sharp teams 0.58 against 0.47; team average explains 21.8% of win% variance (12.0% on the PR #9 data, same seeds).
+- First gate read (2026-12-12, sharp QB 25, 8, 1, pool re-tuned): every row passed except T5's B18 on the report seeds, where 2 teams ended with one QB (seeds 500044 and 500274, both bestPlayer teams, errorSd 7.5 and 7.8). On the re-tuned pool the tuning seeds also showed 2 (100723 and 100777). QB supply was ample (106 pool QBs, about 81 drafted): a bestPlayer team (need 0.5) took one QB and let its halved QB2 bonus of 10 lose to misread players elsewhere once the sharp teams had taken the better QBs. Stopped and reported. B18 probes on tuning seeds only: sharp QB 25, 6, 1, 1 team short; global QB 25, 22, 5, 1; bestPlayer's own QB list 25, 25, 5, 1; bestPlayer's own QB list 40, 40, 5, 0.
+- Joseph's approval (2026-12-13, through the lead): bestPlayer gets its own QB list 40, 40, 5 (its need halves it to 20, 20, 2.5; the global list is 25, 20, 5); sharp stays 25, 8, 1; no QB value tilt; a second gate read on the same gate seeds plus a fresh range nobody had read, 700001 to 700800, for the report-seed rows; stop on any team under 2 QBs on any range or any other miss, and no further tuning on what the gate showed. Then pool.json re-tuned (`tune-pool.ts --write`, 5 passes, worst weighted mean 0.230; `draftAiSha256` matches). Tuning seeds 100001 to 100800 (`tune-draft-ai.ts`): B18 0 under 2 QBs, B13 early depth 11.75%, B17 pass, B14 1.041; `draft-strength.ts --from 100001 --count 600`: needQB1 3.95, auto 5.97, sharp QB1 67.02 against 64.19.
+- Chosen values: `styles.sharp.slotNeed.QB` 10, 8, 2 to 25, 8, 1; `styles.bestPlayer.slotNeed.QB` (new) 40, 40, 5. Nothing else in draft-ai.json moved. The non-sharp change is the one the spec allows when B18 forces it.
+- Gate readings. Ranks and Q4, seeds 1 to 200 (`draft-strength.ts --from 1 --count 200`); W rows, seeds 1 to 200 (`win-rate.ts`, needQB1, need, auto); B13, B14, B17, B18 on seeds 1 to 200, the report seeds 500001 to 500800 and the fresh range 700001 to 700800 (`tune-draft-ai.ts --first <n> --leagues <n>`). Only the B13, B14, B17 and B18 rows were read on the fresh range.
+
+| Row | Baseline (PR #9) | Final | Band | Result |
+|---|---|---|---|---|
+| Q1 (T1) needQB1 mean rank, rank 1, top 8 | 5.34, 0.0%, 97.5% | 3.83, 6.0%, 100% | 3 to 8, at most 25%, at least 70% | pass |
+| Q2 (T2) auto mean rank | 7.58 | 5.52 (not under 3.83) | 3 to 12, not under needQB1 | pass |
+| Q3 need (H1): rank, rank 1, top 8, QB1, QB round | 3.89, 3.5%, 100%, 60.8, r23 | 2.58, 22.5%, 100%, 57.4, r23 | reported | |
+| Q3 needQB2 | 5.11, 0.0%, 97.0%, 68.4, r2 | 3.92, 3.0%, 100%, 66.4, r2 | reported | |
+| Q3 allTab | 4.99, 2.0%, 97.0%, 61.2, r21 | 3.23, 12.5%, 100%, 57.2, r30 | reported | |
+| Q3 naive | 6.82, 0.0%, 80.0%, 61.0, r21 | 5.53, 0.5%, 92.0%, 57.1, r30 | reported | |
+| Q3 needQB1 QB1, round; need by slot quartile | 72.1, r1; 3.65, 3.86, 3.98, 4.05 | 70.5, r1; 2.28, 2.53, 2.86, 2.69 | reported | |
+| Q4 sharp QB1 against the other AI teams (auto runs) | 58.24 against 66.73 | 67.01 against 64.08 | at least the other minus 1.0 | pass (was fail) |
+| W1 needQB1 best record | 11.5% | 7.0% | at most 25% | pass |
+| W2 needQB1 minus auto win% | -0.005 (paired SE 0.012) | -0.000 (paired SE 0.012) | not below -2 SE | pass |
+| W3 T00 win% (SE), place by record: needQB1 | 0.594 (0.009), 10.37 | 0.585 (0.009), 11.15 | reported | |
+| W3 need | 0.528 (0.009), 14.54 | 0.517 (0.009), 15.35 | reported | |
+| W3 auto | 0.599 (0.009), 10.13 | 0.585 (0.009), 11.38 | reported | |
+| W3 sharp against the other AI teams' win% (auto runs) | 0.523 against 0.489 | 0.571 against 0.474 | reported | |
+| W3 win% variance explained by team average; plus QB1 (auto runs) | 9.9%; 16.9% | 19.2%; 24.2% | reported | |
+| R1 round-1 AI reaches a draft (auto runs); round-1 QBs | 1.01; 10.28 | 0.69; 10.13 | reported | |
+| T4 SD across teams | 1.925 (110.4%) | 1.870 (107.2%) | at least 95% of 1.744 | pass |
+| T4 B14 ratio: 1 to 200; 500001 to 500800; 700001 to 700800 | 1.061; 1.065 | 1.031; 1.035; 1.038 | 0.75 to 1.25 | pass |
+| T5 B13 early depth: 1 to 200; 500001 to 500800; 700001 to 700800 | 11.66%; 11.76% | 11.69%; 11.78%; 11.78% | at least 10% | pass |
+| T5 B13 highest round mean share, single round | | 31.67%, 56.25%; 32.54%, 59.38%; 32.49%, 56.25% | at most 50%, 75% | pass |
+| T5 B17, all three ranges | pass | no K or P in rounds 1 to 2, 100% of leagues with none under 90 before round 12, 0 second K or P, best K by round 8 in 62.8%, 64.5%, 69.2% | B17's bounds | pass |
+| T5 B18 teams under 2 QBs: 1 to 200; 500001 to 500800; 700001 to 700800 | 0; 0 | 0; 0; 0 (at the max of 4: 0.72%, 1.02%, 0.92%) | 0, at most 15% | pass (first read: 2 on 500001 to 500800) |
+| T6 sharp teams a league; minus needQB1; share above needQB1 | 7.33; +0.09; 57.4% | 7.33; -0.16; 36.1% | reported | |
+| G2 `draftAiSha256` | | matches | | pass |
+
+  R1 by style, final (auto runs, 200 drafts): passingGame 39, balanced 33, bestPlayer 23, trenches 17, groundGame 14, defenseFirst 13, sharp 0. bestPlayer's reaches rose from 4: its first QB bonus doubled (10 to 20) and its errorSd runs to 8. Reaches stay flavor per Joseph (R1 reported, no gate). AI QB1 by style, final (auto runs): sharp 67.0, passingGame 65.5, bestPlayer 64.6, balanced 64.5, groundGame 63.9, defenseFirst 63.4, trenches 62.6 (bestPlayer was 60.4).
+- What it shows. Sharp teams now start better QBs than the other AI teams and win more (0.571), and team average explains about twice the win% variance it did (19.2% against 9.9%), so the recap's rank tracks winning better without changing the measure. The QB-blind careful human (need) ranks higher than before (2.58, rank 1 in 22.5%) and wins less (0.517): he is reported only, with no guard band (Joseph). needQB1 sits level with auto-draft on win% (0.585 each) and above it on rank (3.83 against 5.52). Joseph held the recap relabel (option e) until this W3 reading; no app copy changed in this milestone.
+- Test edit (Joseph approved 2026-12-13, through the lead, with the stricter QB1 check): with the sharp QB1 at 25, `pnpm test` failed one existing test, packages/sim/test/franchise/spec-ai-draft-m3.test.ts, "has a sharp style ... starter-first lists", which required every sharp starter-slot bonus to be equal. Its starter-slot assertion now reads: every non-QB starter slot bonus is one value S; the sharp QB1 bonus is strictly above S; every depth bonus (slots past the minimum, QB2 and QB3 included) is below S. The rest of the test (no value tilts, need 1, error range up to 1.5, QB2 right after the starters) is unchanged; the title now ends "with QB1 above the other starter slots". Checked that it bites: with the sharp QB1 set back to 10 in a scratch copy it fails ("expected 10 to be greater than 10"); the copy was restored. No other test was edited.
+- Digests: test/fixtures/franchise-season-digests.json re-recorded with `soak.ts --count 3 --digests` because draft-ai.json and pool.json changed (Joseph's approval, 2026-12-12); they differed. Soak (`soak.ts --report docs/FRANCHISE_REPORT.md`, regenerated, not edited): 100 of 100 franchises reach a champion, 0 invariant violations; trades accepted 419 of 1000 (was 416); win percentage SD 0.144 (was 0.135; 0.77 of the NFL's 0.187); margin SD 13.10 (was 12.85); team spread after the draft 1.88 (was 1.93), mean best 65.90, worst 59.91; the champion was a 1 seed in 46% of seasons (was 24%); T00 on auto-draft won 0.544 (918-769-13; was 0.559).
+
+### Settled 2026-12-13: merge the QB fix as is; sharp title share is a gate for multi-season (Joseph, 2026-12-13)
+
+- The playtest of PR #24 (400 paired seasons through the playoffs, T00 on auto-draft, no trades, pre-change data against this PR's on the same code) passed with notes. The champion was a 1 seed in 38.8% of seasons (34.1% to 43.6%) against 35.0% before; the paired difference, +3.7 points with SE 3.4, can't be told from zero. The soak's 24% to 46% is 100 seasons with trades, about ±10 points either way. NFL champions were 1 seeds in 10 of 27 seasons from 1999 to 2025 (37%, nflverse schedules; 1990 to 1998 not checked).
+- The finding Joseph decided: sharp teams (22.7% of the league) now win 42.8% of titles (was 22.8%) and hold 43% of 1 seeds (was 26%). T00 on auto-draft still wins 0.589 and 8.2% of titles, above the sharp teams' average. Joseph merged as is: a franchise has one season, so a dynasty can't form yet and there is nothing to tune against.
+- Gate for the multi-season (rollover) spec, whoever writes it: a soak across chained seasons reports repeat champions and the sharp styles' share of titles over time, with confidence intervals, and the spec sets bands for both before tuning. The same spec carries the playtest's reporting notes: the franchise report's 1-seed figure gets an interval and the NFL comparison, and the draft log's early bestPlayer backup QB is checked for how it reads.
+
+## Motion playtest fixes (2026-12-11)
+
+### Three rulings (Joseph, 2026-12-11; designed, display only)
+
+- Date: 2026-12-11. Joseph asked for a playtest of player behavior (long straight lines, odd players). The motion audit (scripts/game/motion-audit.ts, b1da0a3) found six faults, F1 to F6. Spec: docs/specs/m2-motion-playtest-fixes.md. The lead asked three questions in a dialog and Joseph answered each with the recommended option.
+- 1. Schema: "Yes, add the keys". data/ui/motion.json goes from 7 to 8 with new keys for pursuit spread, give-up, line release and the carrier weave, plus the catch window. Names and values are in the spec. Balance stays in data.
+- 2. Catch ring: "Yes, let it give way". This is the saved fix named in "Open: the catch's ring push" (2026-12-03), now approved. On non-OOB completions the 2.5 yd ring may give way for 350 ms after the catch, at most 1.1 yd inside it, with the push spread at 1.145 x top. It amends contract 3 (Final) for that window only, and the contract 3 ring tests (spec PF-C11) are amended for it and nothing else. OOB plays keep PR 7's pre-clear.
+- 3. Baselines: "Show me the diff first". pr-baseline.json, pr-peaks.json, kr8-baseline.json, TM-C8, TM-C12, TM-C19, probe-reduced.reference.json, LC-C5 and any other frame digests are not re-recorded in the build. The engineer reports changed entries per fix (F1 to F6) and Joseph approves before any re-record.
+- Supersessions: contract 3's "at all times" (above, window only). NM7 and the 2026-11-16 "no cruise wobble while he holds the ball": the carrier weave applies to a carrier in the open field after his designed path, not to the QB holding the ball before the throw, who stays exempt. The 2026-11-29 N5 hand fight to the whistle: it now ends at the line release (spec F3), still with no winner.
+- Not changed: the engine's facts, anchors, tackler identity, every N1 to N7 bar. Reported, not fixed: punt tackler impossible runs, receivers standing while targeted, OL jitter flags that are the hand fight.
+
+### Two more rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12. Both asked in a dialog during M-D; Joseph picked the recommended option each time.
+- 4. Weave after the catch: "Allow the weave". F2's carrier weave (0.5 to 1.0 yd side to side) also applies to an in-bounds completion's run after the catch. The two oob-carry section 5 tests that require that run to be the straight line from catch to dead spot are amended: the run may stay within the weave's amplitude (1.0 yd) of the straight line, and still may not go upfield-then-cut. Every other part of those tests stands.
+- 5. Pile-up separation: "Allow sidestepping". PR-C3's "every other mark's keys are identical" is narrowed: after the read, a defender in open-field pursuit may shift up to about 1 yd to keep off a teammate in pursuit, so one defender's rating may move a teammate by that much. Before the read, and by more than that, ratings still move no one else. Why: with the separation, pile-up plays went 145 to 1 over 30 games; without it, 145 to 35.
+
+### Lead's calls on the PF counts (2026-12-12)
+
+- Ruling 5 lets only defenders move, so PF-C1, PF-C2 and PF-C15's apart check count defense marks that are not engaged in a block (pursuers, and escorts after a turnover). Engaged OL/DL pairs and offensive template stacks are reported by the audit, not failed; about 16 of the remaining pile-up plays are those.
+- PF-C3 counts only carriers in F2's scope as the spec words it (in bounds, in the open field after his designed path). Out-of-bounds runs, kickoff returns (KR8 forbids changing them) and runs before the hold are reported, not failed.
+- Escorts after a turnover (X marks blocking for the returner) may take ruling 5's sidestep too. PR-C3 as amended already accepts it, and it cuts stacks.
+
+### Three more rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12, after code review of 864efdd..6b9f3c3. Asked in a dialog; Joseph picked the recommended option each time.
+- 6. Turnover chasers: "Yes, same sidestep". After an interception or fumble, the offense's chasers may take ruling 5's sidestep (up to about 1 yd, after the read, to keep off a teammate in pursuit). PR-C3 is narrowed for them the same way as for defenders.
+- 7. Pick wait: "Yes, add the key". The interception's wait for the pick (`PICK_WAIT_S`, 1.6 s, in timeline.ts) moves into data/ui/motion.json as a validated key. Balance lives in data.
+- 8. One lineman by a short pick: "Pin it as a known exception". On seed 2 play 61, a short lateral pick passes 1.15 yd from OOL1 187 ms after the throw. Clearing would need about 6.4 yd/s against his 5.25 top, and R-C9 forbids starting before the throw. PR-C10's per-mark check accepts this one mark on this one play, with the reason; every other mark still has to pass.
+
+### Lead's calls after review (2026-12-12)
+
+- The interceptor's pick is timed rating-free (review flag; PR-C3). His own ratings may change his own return, as before F4.
+- No kick takes the weave or the F1 sidestep: kickoff, onside, punt, field goal, extra point (spec: kick returns take no weave; KR8). So PF-C3 reports onside kicks and every other kick return and does not fail them.
+- The PF counts exclude a lineman only inside his engaged window, not for the whole play (review flag: the whole-play skip hid released DL pursuers).
+- A pursuer that TM6b.4 eases to `sit.pace` (Joseph, 2026-11-28, "Yes, ease them") is exempt from PF-C15's give-up jog floor from his `react.easedAt` on, as M5 already reads it. The earlier ruling wins over `jogShare`.
+- A strip-sack's sacker lying on the QB is a tackle, not a pile-up: PF-C2 reports that pair and does not fail it.
+
+### Three last rulings (Joseph, 2026-12-12; designed, display only)
+
+- Date: 2026-12-12, after the full suite at ad23035. Asked in a dialog; Joseph picked the recommended option each time.
+- 9. References: "Yes, re-record". Every reference and digest these fixes changed is re-recorded in one commit of its own, with nothing else in it. That covers pr-baseline.json, pr-peaks.json, kr8-baseline.json, TM-C7, TM-C8, TM-C12, TM-C19, probe-reduced.reference.json, LC-C5 (d) and SR10, plus the new pins of the 12 tracked tests that now fail differently. Per-fix counts were shown first, as ruling 3 asked: F5 186 of 722 unrated plays and 149 of 177 kneels; F6 68 plays and 26 extended; F3 177 plays, 69 of 131 kicks and 127 punt linemen; F4 43 plays plus pinned interception whistles. With F1 and F2, 607 of 722 unrated plays differ.
+- 10. Catch point clears the line: "Accept, as data". Where F4 has moved the pick and the first 350 ms of flight would pass within 1.95 yd of an OL or DL, the pick moves on toward the interceptor to the nearest x that clears them (seed 2 play 6 OOL2). This goes past the spec's "only as far as that flight needs". Both numbers move into data/ui/motion.json.
+- 11. What the build can't meet: "Track as known limits". Each playtest check (PF) that still fails goes on the tracked-failure lists (test/known-failures.json, test/known-failures.heavy.json) with the rule that blocks it. That covers PF-C13, PF-C15 and PF-C16 on their named plays, plus PF-C2, PF-C3, PF-C5 and PF-C7 in the heavy file. This is an exception to "the list may only shrink", approved for these entries only. The bars stay as the spec sets them.
+
+### Merged into m2/playable (2026-12-12)
+
+- Joseph approved merging origin/m2/playable into this branch for a PR into m2/playable. Ruling 1's keys (pursuit fan, apartYards, separation, giveUp, escort, pickWaitMs, pickLineYards, pickLineMs; natural line.release, weave, catchGive) now sit in m2/playable's motion.json version 9 (there, 8 added the draft block and 9 the trade meter). They take no bump of their own, and the version asserts read 9.
+- The reference files were taken from m2/playable to finish the merge, then re-captured on the merged code under ruling 9, in a data-only commit of their own.
+
+### SR10 differs on CI by platform (lead, Auto-fix on PR 28, 2026-12-12)
+
+- On CI (Linux x64), SR10 with ratings off finds one play of 2035 drawn differently from the reference: seed 73 play 164, an outside run. The reference was recorded on macOS arm64 at 92c016f, and SR10 passes there under Node 24 (CI's version) and Node 26. The digest hashes raw key values, so a last-bit difference changes it. The likely source is `Math.cos` or `Math.sin` in the carrier weave, not confirmed without an x64 machine.
+- Joseph approved tracking it. It is pinned in test/known-failures.json to that one play and digest, so a change to any other play still fails CI. On macOS it shows as "passes and can come off the list", which does not block.
+- Open: make the digest round positions before hashing, or make the weave's trig identical across platforms. Either one would let the pin come off.
+
+### SR10's platform difference traced to one atan2 (lead, 2026-12-13 and 14)
+
+- Joseph asked for the pin to come off. Rounding the digest was not enough: stableHash already rounds to 1e-6, and the paths split by 1.66 yd.
+- Cause, found by debugger on an official x64 Node 24 under Rosetta, which reproduced CI's digest exactly: `Math.atan2` in pursue() (motion.ts) returns a result one ulp apart on arm64 and x64 for one input. At t 2750 Marrow Creek Rattlers-TE2 has overshot a stationary target, so the turn sits on the ±π wrap: arm64 turns him left, x64 right. The earlier guess (cos or sin in the carrier weave) was wrong.
+- Joseph ruled "Tie-break the turn": exactly behind always turns the same way. It made the chips agree but redrew about 280 noRatings plays on arm64 (up to 2.9 yd), so it was not committed.
+- Joseph then ruled "Try a JS atan2 instead": a plain-JS port of fdlibm's atan2 (packages/app/src/ui/atan2.ts), used only at that line in pursue(). Over seeds 71 to 82 it moves one play on arm64 (73|164, to the path CI already draws) and none on x64. It matched Math.atan2 bit for bit on x64 (under Rosetta) and within one ulp on arm64 over 200,000 sampled pairs; CI checks the one-ulp bound and a pinned digest of the outputs.
+- The pin stays until Joseph approves re-recording noRatings 73|164 to cb70b524c1212ad4 (he said "Not yet" on 2026-12-13). Until then SR10 fails as pinned on both platforms.
+- Still open: play 76|89, an out-of-bounds carry that SR10 does not fingerprint, differs between chips from another source, not traced.
+
 ## Live play sim spike (2026-12-11)
 
 - Request (Joseph, 2026-12-11): plays should be procedural and happen live, with the result coming out of what the players do during the play, so a manual mode (a person steering a player mid-play) is possible later. Also: "always prioritize fun".
@@ -2368,3 +2525,147 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Decision: test the direction with a spike before any rebuild. Spec: docs/specs/spike-live-play-sim.md. Inside runs only, in packages/sim/src/live and data/live, beside the current engine; nothing existing changes. It ends in go (spec the full rebuild), rethink or stop, by the criteria in the spec.
 - Joseph accepted every recommended answer in the spec ("Accept all"): new data/live schemas for the spike only; 20 Hz ticks; the pipeline's existing insideRun mapping (`run_location` middle or `run_gap` guard) is close enough to "between the guards" for the spike, revisit at go; no tracking data for now; the spike's line is 300 microseconds per play, and the 25 ms per game gate is decided only after the spike; Empty excluded, its share reported; fumbles as a rate only; Joseph watches 20 spike plays before the fun thresholds are fixed; the dev page is a separate Vite entry outside the production build; the tolerances are committed as written before the first calibration run; fun dials inside the realism tolerances need no approval, any outside them do; a hybrid (live when watched or steered, the current engine for headless games) is acceptable if speed lands at 300 to 600 microseconds and the other go criteria hold.
 - Designed, not fitted: every mechanic in the spike. Fitted: only its targets. The model as a whole is mixed.
+
+### Milestone 3: tolerances pre-registered (2026-12-18)
+
+- Decision: data/live/tolerances.json is frozen (spec criterion 3.2). It was committed alone, in the commit "Live sim M3: tolerances pre-registered", before any milestone 3 calibration run, before the in-sample targets were computed and before any holdout run, with sha256 `6329e02ed5b967a472ba601a2ead7482d1303be60d51facca602c2aeed93ffa5`. Any later change is a post-registration revision and is logged here. Only Joseph adds known_deviations.
+- Content: the spec's "Realism targets and tolerances" table as Joseph confirmed it (resolved question 10), in-sample (2016-2023) and holdout (2024-2025) tolerances per metric, K = 4, the bins of the binned distance, the 40+ tail check and the four situation slices. Schema `liveTolerancesSchema`, appended to packages/shared/src/live-schema.ts so simCodeHash is unchanged.
+- Readings of the table the spec left open (lead 2026-12-18, for Joseph to see):
+  - The blank Min n cells read as the 1,000 above them.
+  - The tail interval is a Wilson 95% interval on the real 40+ share, each side's distance from the share doubled; its Min n (50) counts real 40+ plays.
+  - The longest play is reported, not gated: the table gives it no rule.
+  - One row per metric, `tolerance: {insample, holdout}`; seed 20261218.
+  - Targets are unweighted, one count per real play. The engine's step 4 in-sample numbers are season-weighted (weighted n 20,475 of 50,832 plays); a report that puts them side by side says so.
+  - A lost fumble counts at its real yards (the engine's pool keeps 0 yards and the yards in `ty`).
+  - Formations other than shotgun, underCenter, pistol and heavy are dropped, with Empty and unknown counted separately.
+
+### Milestone 3: in-sample targets and situation set (2026-12-18)
+
+- Built after the tolerances commit: `python -m pipeline.live` writes data/live/targets.insample.json and data/live/situations.insample.json from 2016-2023 only. Its seasons come from tolerances.json; it takes no arguments, and it refuses any other season before loading anything (tests in pipeline/tests/test_live.py). Nothing for 2024 or 2025 was loaded or computed.
+- Selection is the engine's (pipeline.engine's loader and `training_scrimmage`, leaf insideRun): 50,832 plays, the same count as the engine's insideRun pool in docs/ENGINE_REPORT.md. Dropped from the replay: 139 Empty and 211 with no mapped formation, leaving 50,482.
+- Finding for the lead: the 211 unknown-formation plays hold 130 of the 387 fumbles (participation has no `offense_formation` on most fumbled plays in 2016-2018, 2020 and 2021). So the fumble rate is 0.51% over the replayed plays against 0.76% over all inside runs. targets.insample.json keeps both (`targets.fumbleRate`, `allInsideRuns.fumbleRate`); which one the fumble gate compares against is open.
+- Situation set format: one row per distinct (yardLine100, down, distance, formation), then a (shares index, count) pair for each distinct defense-caller share vector its plays have. That is 6,697 rows and 675 share vectors, 325 KB. The flat `[yardLine100, down, distance, formation, shareIndex, count]` form was 581 KB, over the 400 KB line. Shares are rounded to 6 decimals; normalize before drawing.
+- defendersInBox (for K7) uses the step 2 caller's own bins, down x dist3 x zone3, and pools the within-bin 8-against-6 difference, weighting each bin by its smaller arm.
+
+### Milestone 3: the lead's calibration rulings (lead 2026-12-18)
+
+For Joseph to see.
+
+1. Run direction: one snap-time Rng draw per play mirrors the play left for right (`handoff.mirrorShare` 0.5), so every formation runs both ways. A snap-time draw is allowed by the spec; the AI still draws nothing. This answers the milestone 3 part B engineer's decision 9 (shotgun's called lane moved from left to right, so every formation ran right) and the narrow lane spread.
+2. Fumble gate target: `allInsideRuns.fumbleRate` (0.76%), not the replayed plays' 0.51%, which misses the fumbles on plays with no recorded formation. The gate's tolerance is unchanged.
+3. `fumble.lostShare` is the inside-run fitted 0.465 from targets.insample.json (`fumbleLostShare`), labelled fitted with its source.
+
+### Milestone 3: calibration (engineer, 2026-12-19; mixed; binnedTv misses, stopped)
+
+- Harness: `replayInsideRuns` and `replayMetrics` in packages/sim/src/live/calibrate.ts, run by scripts/live/replay.ts (`--report` writes docs/LIVE_REPORT.md and exits 1 on a gated miss). Every real play in situations.insample.json is replayed K = 4 times at its yard line, down, distance and formation. Play j of real play i runs on seed `tolerances.seed + i x K + j`: that Rng draws the defense preset from the situation's normalized shares, then runs the play, so a slice gives the same plays as the whole set. 32 league-average teams are generated from the tolerances seed; offense and defense rotate by play. Nothing for 2024 or 2025 was read, loaded or computed.
+- Readings (engineer, for the lead): the mirror flips the whole play (offense, front, handoff spots and lane), not just the lane. Shotgun's called lane stays at 1.1, the same as the other formations. With the mirror every formation runs both ways, so the part B change no longer decides a direction, and the calibration ran at 1.1. The tail check counts the 40+ share over all 201,928 replay plays, which is at least `tail.simPlays` (100,000). The longest play is over the same plays.
+- Code review fixes, before any tuning run counted (the 4 runs before them were discarded): a play short of a goal line never rounds onto it (`fieldYards`, the why line reads the same yards); the six hard-coded outcome numbers moved to inside-run.json (`ratings.average`, `block.dropYards`, `washCenterYards`, `searchYards`, `searchBehindYards`, `lanes.commitHeadingY`, at their old values); `block.driveAt` is read (a defender driven back past it gets no arm tackle); a wrapped defender who stops asking to tackle lets go (flag 4, release chosen over rolling the hold). That last fix showed a quarterback keep held to the cap by linebackers filling at the line, so the fill now holds only while the carrier comes forward.
+- Four designed mechanisms added for the fit, each with its knob: the carrier presses the hole (`carrier.pressEffort` short of `pressUntilY`), falls forward when down (`tackle.fallByCarry` by his carry power; the ball is placed at the fall spot, so yards stay the ball's furthest point, and a fall over the goal line scores), linebackers fill no deeper than a share of the line to gain (`defense.fillToGainShare`, on the controller's view as `toGainY`), and the carrier runs at `carrier.speedShare` of his top speed with the ball.
+- The fit (criterion 3.4; docs/LIVE_REPORT.md section 3): 18 knobs tuned against 17 gated targets, by coordinate search on the sum of squared gaps over tolerances. 488 replay runs after the review fixes: 469 at K = 1 and 19 at K = 4. Values are only in data/live/inside-run.json; their sections are labelled mixed.
+- Result (docs/LIVE_REPORT.md section 1): every gated metric passes but binnedTv, 0.067 against 0.03. Mean 4.16 against 4.02, stuffed 17.3% against 16.8%, 10+ 7.7% against 8.4%, SD 5.54 against 5.61, 40+ 0.37% against 0.39% (inside the widened interval), longest 98 against 99, all four slices inside. The miss is one shape: too few 4 and 5 yard runs (8.4 and 7.3% against 11.2 and 8.3), too many 6 and 7 (8.1 and 6.3 against 5.6 and 3.8) and too few 11 to 19 (4.5 against 5.5). Most 6 and 7 yard tackles are by safeties, and the second level arrives as one wave. No single knob move closed it without breaking the mean, 10+ or stuffed. Per the brief I stopped and did not touch the tolerance; it needs a ruling (a further mechanism, or accept the miss).
+- No fun dials were used.
+- Seam test change: the quarterback keep test (live-seam) asked that every one of 200 keeps end in a tackle. With the tuned contests one keep runs 18 yards past three missed tackles and a broken one and goes out of bounds. The test now counts an out of bounds after a missed or broken tackle on him, at most 2 of 200, and still requires no capped play and a mean under 10 yards.
+- Speed: headless mean 321 us a play, over the 300 us line (docs/PERF.md, 2026-12-19). The tuned plays are longer (47.7 ticks against 43.4 untuned); per tick it is 6.7 us.
+- Golden digest regenerated once, at the end: 8766db44... to 1ad317c4....
+
+### Milestone 3: the second level's stagger (engineer, 2026-12-19; designed mechanism, values fitted)
+
+- Ruling (Joseph, 2026-12-19, through the lead): try one designed mechanism for the binnedTv miss, re-tune once, and accept the miss if it remains.
+- Mechanism (the one the ruling named): at the snap, after the per-player draws, each defensive back in index order draws two noise terms. His depth moves off the front's spot by `defense.dbDepthSpreadYards` times the first, never in front of the line or past the deep inset. His reaction moves by `defense.dbReactionSpreadMs` times the second. Assignments still read the front's spots, as called. The snap draws are now 1 + 22 x 2 + 2 per defensive back noise terms.
+- Why this cause: on fixed plays, the defender who makes a tackle first reaches the carrier at a median 2.1 yards for a linebacker, 5.6 for a safety and 6.9 for a corner. After that the carrier gains about 0.8 more yards, so tackles bunch at 2 to 3 and at 6 to 7, with a gap at 4 to 5. I kept to the mechanism the ruling named. The probes showed the stagger moves the bins less than the linebackers' step and reaction, which are existing knobs. So I added `defense.lbStepEffort` and the linebackers' reaction to the re-tune's search. The search kept both at their starting values.
+- Re-tune: same method and objective, from the committed knobs plus the stagger knobs. 135 evaluations: 95 at K = 1 and 40 at K = 4, counting the confirmation (docs/LIVE_REPORT.md section 3). Moved: `dbDepthSpreadYards` 0 to 1, `pursuitSpeedShare` 0.95 to 1.025, `fallByCarry` down 0.025, `tacklerBase` CB -1.3 and S -1.15. `dbReactionSpreadMs` was searched and stays 0. A K = 4 search pass aimed at the tolerance-weighted objective left 10+ outside (7.53%). The committed values are a hand step from it that passes every gate but binnedTv.
+
+### Milestone 3: binnedTv miss accepted, Joseph 2026-12-19, after one mechanism attempt
+
+- binnedTv in-sample: 0.0671 after the first fit, 0.0617 after the stagger and the re-tune, against a tolerance of 0.03. tolerances.json is unchanged.
+- Every other gate passes at K = 4 (201,928 sim plays): mean 4.16 against 4.02 (gap 0.145, tolerance 0.15), stuffed 17.5% against 16.8%, 10+ 7.7% against 8.4% (gap 0.68 of 0.75), 20+ 2.0% against 1.7%, fumbles 0.78% against 0.76%, SD 5.80 against 5.61, 40+ 0.46% (widened interval 0.29 to 0.51), all four slices inside. The longest play is 98 against 99.
+- The shape that misses, sim against real: 4 yards 8.9% against 11.2%, 5 yards 7.6% against 8.3%, 6 yards 7.7% against 5.6%, 7 yards 5.7% against 3.8%, 11 to 19 yards 4.4% against 5.5%.
+- No second mechanism. Calibration stops here; the holdout is untouched.
+
+### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
+
+- After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
+- Joseph dropped both option (e), the "Starter average" relabel and its "the QB too" note, and option (b), a value-weighted measure. The recap, tracker, Compare and Teams copy stay as the settled screens spec has them. Milestone 3 of docs/specs/m4-ai-draft-qb.md is closed unbuilt. Revisit only if a playtest with a human shows players misreading the rank.
+
+## Post-game win probability (M3, 2026-12-19)
+
+Spec: docs/specs/m3-win-probability.md (model, data, series) and docs/specs/m3-win-probability-chart.md (chart).
+
+### Post-game win probability is the one allowed use; pregame WP stays out (Joseph and lead, 2026-12-19)
+
+- Joseph asked for a broadcast-style win probability chart after every game, his and the AI's, fitted from real NFL play-by-play.
+- Post-game win probability is the one allowed use. Pregame WP stays out: M2 decision 14, m4-franchise-screens decision 8 and m2-team-select stay in force on every screen that predicts or advises. The series is computed from states the engine already produced and never feeds back into an outcome, call or random draw.
+
+### Win probability fit: feature list chosen in-sample (engineer, 2026-12-19; designed list, fitted coefficients)
+
+- Form: logistic regression from the possessing team's view, Newton (IRLS) steps with an L2 weight of 1.0 (data/game/wp-config.json), fitted to 2016-2023 regular-season scrimmage snaps with config.json's season weights; target the possessing team's final result (win 1, tie 0.5, loss 0).
+- The feature list was picked by leave-one-season-out validation inside 2016-2023 only, before any 2024-2025 row was read: margin and time alone (Brier 0.1671), plus possession and home (0.1643), plus field position terms (0.1618), plus down and distance (0.1614). Timeouts and lead or trail indicators scaled by time added under 0.0001 and were dropped. A designed `kneelOut` indicator (the leader has the ball in regulation and enough snaps to run out the clock past the defense's timeouts, one 40-second play clock per snap) lowered the final-5:00 Brier from 0.0790 to 0.0787 and is kept, because the series must climb toward the end during a kneel-out. The overtime flag is kept as the spec's settled default 6. The time constant (0.01) was picked from 0.005, 0.01, 0.02, 0.05 and 0.1 the same way.
+- The ep.json feature was not used: field position, down and distance enter directly, so the evaluator needs no expected-points lookup and wp.json does not depend on ep.json.
+
+### Win probability gate pre-registered (lead's values, engineer wrote the file, 2026-12-19)
+
+- data/game/wp-tolerances.json, sha256 `93d4f93b4f345249aad9351f1ef9603435dccce4af5515984a5eff22b370a53f`, written at 2026-12-20T01:38Z (UTC) before the first 2024-2025 run. Values are the lead's (spec OQ1): every bin with at least 100 holdout games has its 95% bootstrap interval (by game) containing the diagonal or a gap of at most 0.04; holdout Brier at least 0.002 below the margin-and-time-only baseline; holdout Brier within 0.010 of the training-season Brier. Overtime, phases, log loss, nflfastR's `wp` and the sim diagnostic are reported, not gated.
+- data/game/wp-config.json at that time: sha256 `9cd8b7806e86f06367bd3976ad4e0e08171ce8da381fe1f03b925bcb3994795e`.
+
+### Win probability features changed after the first holdout run, for kneel-downs (engineer, 2026-12-19; post hoc, disclosed)
+
+- What changed: field position, down and distance now count only when the team with the ball cannot kneel out the clock (`yards`, `yardsLate`, `down3`, `down4` and `distance` became `yardsLive`, `yardsLateLive`, `down3Live`, `down4Live` and `distanceLive`, each times 1 minus `kneelOut`). The tolerances file did not change (sha256 still `93d4f93b...a53f`).
+- Why: spec WP16 says a leader's kneel in the last two minutes never lowers his WP. With the first feature list, 81 of 1,238 such kneel points in 1,000 sim games dropped it (each kneel loses a yard and a down, and the down and field terms outweighed the clock). The reason came from the sim check, not from a holdout number.
+- How it was chosen: in-sample leave-one-season-out on 2016-2023 only, like the original list. Brier 0.16133 for the original list, 0.16133 with down and distance gated, 0.16133 with field position gated too (final-5:00 Brier 0.07870, 0.07870, 0.07869).
+- Holdout runs: three distinct fits were scored on 2024-2025 (the original list, down and distance gated, all three gated), each passing 14 of 14. Holdout Brier 0.1642 for all three. Each build was run twice and gave byte-identical wp.json, wp.validation.json and WP_REPORT.md. The committed model is the third.
+- Kneel points with a leader's WP drop after the change (1,000 sim games, run seed 20261112, the leader kneeling in the last 2:00 of regulation): 9 of 1,238. 8 are kneels that can't run out the clock (the defense keeps timeouts, or a 4th-down kneel hands the ball back). 1 is in a kneel-out state: a 4th-and-13 kneel at the leader's own 11 with 0:11 left, which turned the ball over on downs.
+
+### Win probability series: the settled state is the next snap's state (engineer, 2026-12-19; reading of the spec's "Settling")
+
+- A point's `wp` and `score` are read at the next scrimmage snap's state: after any try, kickoff, overtime toss, timeout, run-off or end of period between the play and that snap. With no snap after the play, they are the final state's. This is the spec's "next scrimmage state", read as the state the next snap is taken from, which is also the state the fit reads (real snaps come after the play clock has run).
+- Why: reading the play's own after-state put the clock before the run-off. A kneel-out kneel then looked like it had one down less and the same time left, and the leader's WP dropped on 18 of 997 kneel-out kneels in 1,000 sim games. With the next snap's state it is 1 of 997 (above).
+- wp-config.json now: sha256 `3039b230020b6a0b78eaaf0bb08036c5bb8b7a41300830286172014b18d1699a`.
+
+## WP5 time rule narrowed (lead, 2026-12-19)
+
+The win probability spec's WP5 said less time with a lead never lowers the leader's win probability. The fit breaks it in about 2.1 million grid pairs, all where the trailing team has the ball within reach of a go-ahead field goal (down 1 to 2 inside the 40, down 1 up to midfield, down 3 inside the 40, down 4 inside the 20), plus a 1-point leader with the ball slipping by at most 0.0115. Real football agrees: with the ball in field goal range, less time helps the trailing team. Forcing the rule would miscalibrate the model. Ruling: WP5's time part holds only where the leader has the ball or the trailing team needs more than one score. The larger-lead and field-position parts are unchanged (0 failures). This narrows a spec criterion before its test was written; no existing test changed.
+
+## Win probability fix round (engineer, 2026-12-20)
+
+### Features changed again after holdout runs: graded run-out, field position by who leads (post hoc, disclosed)
+
+- What changed: the binary `kneelOut` became `runOut`, graded: 1 when the leader with the ball in regulation can run out the time left (40 seconds between snaps left in the series, less one snap per defense timeout, plus 2 seconds a kneel), falling to 0 over 40 more seconds. Field position, down and distance are multiplied by 1 minus `runOut` (`yardsFree`, `down3Free`, `down4Free`, `distanceFree`). Field position scaled by time is split by who leads (`yardsLateLead`, `yardsLateNoLead`). `marginSharp` (margin over the square root of tau plus 0.001) was added. The new constants (kneelSeconds 2, kneelRamp 40, timeKSharp 0.001) are designed, in data/game/wp-config.json (sha256 `4ddb8490b7f6169b67acc85e6676d0dcd28248625daf677f98a935942e3511ff`).
+- Why: with the binary flag one kneel across its threshold moved the leader's WP by up to 37 points (sim seed 148, league seed 2026: 98.3% to 61.0%), and more time on the clock raised a 1-point leader's WP with the ball by up to 0.0069 on the selection grid (up to 0.019 on the spec test's grid), against spec WP5. Both came from the sim and grid checks, not from a holdout number.
+- How it was chosen: leave-one-season-out on 2016-2023 only, with the selection code now in the repo: `uv run --project pipeline python -m pipeline.game.wp_select` (variants A to U; D and F reproduce the 0.1614 and 0.16133 recorded above). In-sample figures:
+
+| Variant | Brier | Final 5:00 Brier | Final 2:00 log loss | Leader-with-ball rise from more time (grid) | Leader's kneel drop in a run-out state (grid) |
+|---|---|---|---|---|---|
+| F, committed 2026-12-19 | 0.16133 | 0.07869 | 0.23968 | 0.0069 | 0.0629 |
+| Q, adds first-half terms | 0.16061 | 0.07855 | 0.23905 | 0.0379 | 0.0000 |
+| T, shipped | 0.16129 | 0.07862 | 0.23928 | 0.0000 | 0.0000 |
+
+- Q (T plus who receives the second-half kickoff, and an end-of-first-half ramp with its field position) fits best but is not shipped: its first-half terms break the spec's WP4 test (the mirrored state keeps the same second-half receiver) and WP5 (a leader with the ball gains up to 3.5 points from more time across halftime). Shipping it needs a spec ruling. Two terms for a tied game's final minute (variants R and S) were tried and did not improve the fit.
+- Holdout runs: five distinct fits have now been scored on 2024-2025: the three above, then Q (Brier 0.1634, 14 of 14), then T, the committed model (Brier 0.1642, the same as the 2026-12-19 model; final-5:00 Brier 0.0788 against 0.0789; log loss 0.4848 against 0.4847; 14 of 14). Q was dropped for the spec reason, not its score. Each build ran twice and gave byte-identical wp.json, wp.validation.json and WP_REPORT.md. The tolerances file did not change (sha256 `93d4f93b...a53f`).
+- Sim check, seeds 1 to 1,000 (league seed 2026): 12 of 1,287 leaders' kneels on 1st to 3rd down in the last 2:00 still lower the leader's WP. Each was followed at once by a timeout that stopped the clock, 6 by the kneeling leader himself and 6 by the defense, so the next snap came 1 to 3 seconds later, a down and about a yard worse. The largest is seed 148 again (99.0% to 77.1%): the leader, up 2 at his own 7 with 0:42 left, kneeled and then called his own timeout. That is a coach issue, not a model one.
+
+### Stored series: packed form and unavailable markers
+
+- `SeasonResult.wp` is now version 2: columns instead of one object per point (win probability, clock, down, distance, spot, score changes, play text), with fields that follow from others (index, elapsed time, the start point) dropped and rebuilt on read. The play text is kept in full. A series is stored only if it unpacks to exactly the built series. Version 1 series, from saves made before this change, still read.
+- A game whose series could not be stored carries a marker instead: `noModel` when the worker had no valid data/game/wp.json as the game was played, `noSeries` when building or packing failed. A game with neither predates the feature and reads as `notStored`. A failure in the win probability step never fails a game (spec WP18), and the worker logs one warning with the game and the cause.
+- A damaged stored series costs only its own chart (re-review, 2026-12-20). The save schema leaves `wp` unchecked, so the franchise still loads, byte for byte as written; the game reads as `noSeries` when its columns don't agree or its values fail the shared schema. A series is checked against that schema before it is stored.
+- Size, seeds 1 to 3 (285 games each): a stored series averages about 12,600 bytes (largest 15,852), against about 36,800 (44,894) in the version 1 form; a season's series are 3.57 to 3.61 MB against 10.4 to 10.5 MB, and the finished franchise save is 4.37 to 4.41 MB against 0.80 MB without series. That was over the 2 MB cap of docs/specs/m4-franchise-core.md H5, since raised to 5 MB (below); the H5 test now attaches the model (seed 7601: 4,377,757 bytes). Estimates, not built: play text deduplicated within a game 3.0 MB; AI games' text rebuilt from a compact code 2.3 MB; no play text 1.5 MB.
+- Play text in a game with no human team names the team whose half a yard line is in ("returned to the Otters 33") instead of OWN or OPP, which had read from the home team's side (lead, 2026-12-20, from the browser check). A coached game keeps OWN and OPP, as its game log does. The sizes above include it; it added about 20 KB (0.45%) to a finished save.
+
+### What the chart shows that is real football, checked against 2016-2023 games
+
+These compare the model's out-of-season (leave-one-season-out) or training-season values with real results; none of them is a holdout number.
+
+- A made field goal lowers the kicker's WP often: in 25.1% of 6,371 real made field goals (nflfastR's `wp`: 35.5%), by more than 5 points in 149. The next snap's state already includes the kickoff return, so a long return after the kick shows up on the field goal's point.
+- The last snap of the first half to the first snap of the second moves WP by 3.4 points on average (nflfastR 3.2), by more than 8 points in 9.2% of games. Part of that is the missing receiver of the second-half kickoff (see Q above).
+- A tied team with the ball and 0:20 to 0:40 left wins 0.679 of the time; the model says 0.678 (274 snaps). It is weakest in the last 20 seconds outside field goal range: at the team's own 30 to 50 it says 0.654 and real teams won 0.532 (77 snaps, 47 games).
+- The team with the first snap of overtime wins 0.561 (115 games, 2016-2023 rules); the model says 0.549. The sim plays the 2026 overtime rules, a designed use.
+
+## Win probability rulings after the fix round (lead, 2026-12-20)
+
+- WP16 exempts kneels on 4th down and kneels followed by a timeout. All 12 remaining drops of 1,287 had a timeout right after the kneel; a stopped clock really does lower the leader's chance. Six were the leader's own timeout, which is a coach bug (open follow-up), not a model one. Seed 148's one-second cliff was a model defect and is fixed by the graded kneel-out.
+- The second-half kickoff receiver is not added now. It improved the fit (holdout Brier 0.1634 against 0.1642) and explains part of the halftime jump, but it needs WP4 and WP5 amended and a sixth holdout score. Holdout runs so far: five distinct fits. Recorded as a follow-up; the halftime jump is a known limit.
+- WPC2, WPC9 and WPC12 tests follow the lead's rulings of 2026-12-20 (last point counts as a swing only on a score; "wasn't recorded" for noModel and noSeries).
+
+## Franchise save cap raised to 5 MB (Joseph, 2026-12-20)
+
+H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.

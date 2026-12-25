@@ -7,7 +7,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { whyHeadline } from "../src/engine/headline";
 import { readDetail, type ParticipantRole, type PlayEvent } from "../src/engine/types";
-import { callsLine, playerRef, playResultText, resultHead, type TextCtx } from "../src/ui/text";
+import { callsLine, playerRef, playResultText, type TextCtx } from "../src/ui/text";
 import { appHarness, appLabels, installFakeDom, type FakeEl } from "./fake-dom";
 import { COMPLETE, FALSE_START, FAIR_CATCH, FIELD_GOAL_GOOD, FUMBLE_LOST, HOLDING_ON_RUN, INCOMPLETE, INTERCEPTION, KICKOFF_RETURN, KICKOFF_TOUCHBACK, KNEEL, PUNT_RETURNED, RUN, SACK, STANDOUT_RUN, snap } from "./fixtures";
 import { ctxOf, simGames } from "./sim-games";
@@ -241,7 +241,8 @@ describe("RL4: the Last play card shows the result and the Details hint, with no
       const c = ctxOf(g, labels);
       for (const ev of g.plays) {
         h.call("setPlayText", h.game, ev);
-        const card = h.call<FakeEl>("lastPlayCard", h.game, false);
+        // C5 (FUN33): the full card is in D's sheet and the phone Last play sheet now.
+        const card = h.call<FakeEl>("fullLastPlayCard", h.game);
         expect(card.querySelector(".result")?.textContent).toBe(playResultText(ev, c));
         expect(card.querySelector(".calls")).toBeNull();
         expect(card.querySelector(".why-line")).toBeNull();
@@ -252,10 +253,13 @@ describe("RL4: the Last play card shows the result and the Details hint, with no
           expect(why).not.toMatch(/x\d/);
         }
         expect(card.textContent).toContain("Details");
-        // The compact card: the label, the result's first sentence, the hint.
-        const compact = h.call<FakeEl>("lastPlayCard", h.game, true);
-        expect(compact.querySelector(".result")?.textContent).toBe(resultHead(ev, c));
-        expect(compact.querySelector(".calls")).toBeNull();
+        // C5 (FUN30, was the compact card's first sentence): the calling screen's block is the label, the
+        // D hint and the short result, with no calls or why line.
+        const block = h.call<FakeEl>("lastPlayBlock", h.game);
+        expect(block.querySelector(".result-short")?.textContent).toBe(h.call<string | null>("shortOf", h.game, ev));
+        expect(block.textContent).toContain("Details");
+        expect(block.querySelector(".calls")).toBeNull();
+        expect(block.querySelector(".why-line")).toBeNull();
       }
     }
   });
@@ -263,7 +267,9 @@ describe("RL4: the Last play card shows the result and the Details hint, with no
   it('no plays yet: "No plays yet."', () => {
     const g = simGames(1)[0] as (ReturnType<typeof simGames>)[number];
     const h = appHarness({ matchup: g.matchup, human: g.human });
-    expect(h.call<FakeEl>("lastPlayCard", h.game, false).textContent).toContain("No plays yet.");
+    expect(h.call<FakeEl>("fullLastPlayCard", h.game).textContent).toContain("No plays yet.");
+    // C5 (FUN35): the calling screen's block says it too, in type.note (.result-none).
+    expect(h.call<FakeEl>("lastPlayBlock", h.game).querySelector(".result-none")?.textContent).toBe("No plays yet.");
   });
 
   it("the card's result line drops the next-situation tail the plate already shows", () => {

@@ -36,6 +36,8 @@ export const COLOR = {
   signal: "#FFCB3D",
   /** Text on gold and on signal. */
   ink: "#22272B",
+  /** The win probability chart's area, both sides of the 50 line (DESIGN.md Win probability chart): chalk at 0.10, never a team color. */
+  wpArea: "rgba(245, 242, 232, 0.10)",
   /** Well: the darkest, recessed surface, for the biggest numbers (score boxes, the VS disc, the "You" tag). */
   scoreBox: "#06080D",
   /** Line of scrimmage core, on the field and the board (DESIGN.md Field): white like the paint, always cased in outlineDark. */
@@ -48,6 +50,28 @@ export const COLOR = {
   trail: "rgba(245, 247, 242, 0.45)",
   /** The sub line strip under a moment banner (color.surface at 0.96). */
   bannerStrip: "rgba(30, 38, 56, 0.96)",
+  /** The clipboard (DESIGN.md Color: the clipboard; main menu only). The board: flat hardboard brown, no ring. */
+  clipBoard: "#8A5A32",
+  /** The sheet: flat off-white, square corners. Text on it is ink and clipNote. */
+  clipSheet: "#F3F1EA",
+  /** The printed rules under the play: ink at 0.10 over the sheet, flattened. Decorative. */
+  clipRule: "#DEDDD7",
+  /** Help text on the sheet (chalkSoft's job on paper): tagline, notes, status, key numbers. */
+  clipNote: "#566170",
+  /** A key hint's fill on the sheet, and a resting pointer's row: ink at 0.08 over the sheet, flattened. */
+  clipKey: "#E2E1DB",
+  /** The highlighter: the selected row's fill on the sheet, gold at 0.5 over the sheet, flattened. */
+  clipHighlight: "#F9DE94",
+  /** A team swatch's inset ring on the sheet. */
+  clipRing: "rgba(34, 39, 43, 0.45)",
+  /** The clip's lever, rivets, roll and jaw. */
+  clipSteel: "#DDE2E8",
+  /** The clip's plate and the lever's rolled lip. */
+  clipSteelDark: "#9AA3AE",
+  /** The clip's one hard flat shadow on the sheet. */
+  clipShadow: "rgba(10, 13, 20, 0.45)",
+  /** The sheet under the paper, 3 px right and 4 px down (a zero-blur box-shadow). */
+  clipUnder: "#DAD5C8",
 } as const;
 
 /** Canvas shadows (DESIGN.md Elevation): set, draw the outline pass, then reset with NO_SHADOW. */
@@ -107,16 +131,12 @@ export const BUG_MOTION = { firstDownFlash: 900, rowStagger: 24 } as const;
 
 /**
  * menu.enter (DESIGN.md Main menu, Prime Time), given in words, mirrored in styles.css
- * (--menu-enter, --menu-enter-rule-at, --menu-enter-rows-at): the wordmark fades in and rises
- * 12 px over 400 ms; the accent bar grows over dur.base from 200 ms; the rows enter from 240 ms.
+ * (--menu-enter, --menu-enter-rule-at, --menu-enter-rows-at, --menu-enter-clip-at, --menu-enter-clip):
+ * the wordmark fades in and rises 12 px over 400 ms; the accent bar grows over dur.base from 200 ms;
+ * the rows enter from 240 ms; the clip, open at scaleY(0.6) about its hinge with its shadow 7 box
+ * units lower, snaps shut at 280 ms over 140 ms ease.slam (docs/specs/m2-clipboard-menu.md, CL21).
  */
-export const MENU_ENTER = { wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12 } as const;
-
-/**
- * The main menu diagram's ink (docs/specs/m2-main-menu.md, Open 3): no game, so no team colors.
- * Both sides in color.line over a color.outlineDark ring; shape and line style carry the side.
- */
-export const SPLASH_INK = { O: COLOR.line, X: COLOR.line, outline: COLOR.outlineDark } as const;
+export const MENU_ENTER = { wordmarkMs: 400, ruleAt: 200, rowsAt: 240, risePx: 12, clipAt: 280, clipMs: 140, clipOpenScale: 0.6, clipOpenDrop: 7 } as const;
 
 /** font.ui: Inter when installed (no @font-face yet, asset intake). Mirrors styles.css --font-ui. */
 export const FONT_UI = '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -133,6 +153,18 @@ import { contrast, rgbOf } from "./overlay";
 export const SWATCHES = ["#F29A2E", "#C62F2F", "#3263D2", "#C3CCD3", "#1D1E22", "#7A4EBA", "#B99BE8", "#45A8E6"] as const;
 export const TEAM_OUTLINE: readonly string[] = [COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.line, COLOR.line, COLOR.outlineDark, COLOR.outlineDark];
 export const TEAM_END_ZONE: readonly string[] = ["#B85A1E", "#CC4A3C", "#3263D2", "#5E6B78", "#62666C", "#7A4EBA", "#7656B0", "#1F6FA8"];
+/**
+ * A team's trim (the Home Kit, Joseph 2026-12-13; DESIGN.md Team colors, "Trim"): the helmet of its
+ * pixel players (grid letter 'h') and, unless pantsOf gives the fill, their pants ('p'), on the field
+ * only. Values and their rules: docs/specs/m2-8bit-players-art/kit-and-builds.md section 1, as the
+ * bold pass rewrites them (bold-pass.md, Joseph 2026-12-13). Black's trim is its fill (rule 4).
+ */
+export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#C0C2C7", "#B8C4D6", "#8E9CAE", "#1D1E22", "#C0BACD", "#C6BEB0", "#C9BFAE"];
+/**
+ * A team's marker on the clipboard's paper (DESIGN.md Color: the clipboard): whichever of the slot's
+ * fill and end zone color has the lower relative luminance, so every slot reads on the sheet.
+ */
+export const TEAM_MARKER: readonly string[] = ["#B85A1E", "#C62F2F", "#3263D2", "#5E6B78", "#1D1E22", "#7A4EBA", "#7656B0", "#1F6FA8"];
 export type SwatchFamily = "orange" | "red" | "blue" | "neutral" | "purple";
 /** The hue family of each slot: a matchup never pairs two from one family. No green: it would vanish on grass. */
 export const SWATCH_FAMILY: readonly SwatchFamily[] = ["orange", "red", "blue", "neutral", "neutral", "purple", "purple", "blue"];
@@ -150,6 +182,32 @@ export interface TeamInk {
   readonly fill: string;
   readonly ring: string;
   readonly endZone: string;
+  /** TEAM_TRIM: the pixel players' helmet and pants (field only; fieldInk's clash kit sets it to the fill). */
+  readonly trim: string;
+  /**
+   * The helmet's marks, the facemask bar and back stripe (grid letter 'm'; bold pass, Joseph 2026-12-13):
+   * the fill for a white-ring team whose trim is not its fill (red, cobalt, purple), the ring otherwise.
+   */
+  readonly mark: string;
+  /** The pixel players' pants (grid letter 'p'): pantsOf. */
+  readonly pants: string;
+}
+
+/** TeamInk.mark from the other three (P8B21): no new token, never a fifth color. */
+export function markOf(fill: string, ring: string, trim: string): string {
+  return ring === COLOR.line && trim !== fill ? fill : ring;
+}
+
+/**
+ * Whether the pants follow the marks (lead 2026-12-13; Joseph picked jersey-color pants 2026-12-14): the one switch.
+ * True: a team whose marks are its jersey color (red, cobalt, purple) wears pants in its jersey color.
+ * False: every team's pants are its trim, like its helmet.
+ */
+export const PANTS_FOLLOW_MARK = true;
+
+/** TeamInk.pants: the fill where the marks are the fill (and PANTS_FOLLOW_MARK), else the trim. Never a fifth color. */
+export function pantsOf(fill: string, trim: string, mark: string): string {
+  return PANTS_FOLLOW_MARK && mark === fill ? fill : trim;
 }
 
 /**
@@ -166,7 +224,11 @@ export function darkTier(fill: string): boolean {
 
 export function teamInk(slotIndex: number): TeamInk {
   const k = slot(slotIndex);
-  return { fill: SWATCHES[k] as string, ring: TEAM_OUTLINE[k] as string, endZone: TEAM_END_ZONE[k] as string };
+  const fill = SWATCHES[k] as string;
+  const ring = TEAM_OUTLINE[k] as string;
+  const trim = TEAM_TRIM[k] as string;
+  const mark = markOf(fill, ring, trim);
+  return { fill, ring, endZone: TEAM_END_ZONE[k] as string, trim, mark, pants: pantsOf(fill, trim, mark) };
 }
 
 /**
@@ -195,6 +257,24 @@ export function matchupSwatches(awayIndex: number, homeIndex: number): { readonl
 export function matchupInk(awayIndex: number, homeIndex: number): { readonly away: TeamInk; readonly home: TeamInk } {
   const s = matchupSlots(awayIndex, homeIndex);
   return { away: teamInk(s.away), home: teamInk(s.home) };
+}
+
+/**
+ * matchupInk as the field draws it (docs/specs/m2-8bit-players.md D5): when both slots are light
+ * tier (both ring in color.outlineDark), the one with the lower fill luminance takes color.line as
+ * its field ring, for its players, paths, zone edges and tethers, and plays in its clash kit: its
+ * trim is its fill for that game (kit-and-builds.md, rule 6). Nothing that sets text on a team block
+ * reads this: banners, chips, the plate, the bug and the face-off keep matchupInk.
+ */
+export function fieldInk(awayIndex: number, homeIndex: number): { readonly away: TeamInk; readonly home: TeamInk } {
+  const ink = matchupInk(awayIndex, homeIndex);
+  if (ink.away.ring !== COLOR.outlineDark || ink.home.ring !== COLOR.outlineDark) return ink;
+  const black = rgbOf("#000000");
+  const darker = contrast(rgbOf(ink.away.fill), black) < contrast(rgbOf(ink.home.fill), black) ? "away" : "home";
+  // The clash kit: white ring, trim = fill, so its marks are the (white) ring.
+  const d = ink[darker];
+  const mark = markOf(d.fill, COLOR.line, d.fill);
+  return { ...ink, [darker]: { ...d, ring: COLOR.line, trim: d.fill, mark, pants: pantsOf(d.fill, d.fill, mark) } };
 }
 
 /**

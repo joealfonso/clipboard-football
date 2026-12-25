@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLiveInsideRun, type LiveRun } from "../../src/live/index";
+import { createAiController, runLiveInsideRun, type ControllerSource, type LiveRun } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { digest, fixedInput, loadLiveData, recordBits } from "./support";
 
@@ -39,15 +39,51 @@ describe("1.2 same seed and input, same bits", () => {
     expect(changed).toBeGreaterThanOrEqual(1);
   }, 120000);
 
-  it("the snap-time draws are the only randomness: 2 noise terms per player, however long the play runs", () => {
+  // Milestone 3 (spec, Tick loop: "after the snap the only randomness is contest draws"): the
+  // milestone 1 form of this test (the snap draws are all the draws) no longer holds, since the
+  // contests draw. What stays: the snap draws are exactly the run's direction (one draw, added by
+  // the lead's 2026-12-18 ruling), 2 noise terms per player and 2 more per defensive back (the
+  // second level's stagger, calibration 2026-12-19); controllers
+  // draw nothing; with no contest possible, no draw after the snap however long the play runs.
+  it("the snap-time draws are the run's direction, 2 noise terms per player and 2 per defensive back; controllers never draw; with no contest, nothing is drawn after the snap", () => {
+    const nd = data.insideRun.ratings.noiseDraws;
+    const counting = (seed: number): { rng: Rng; draws: () => number } => {
+      const real = Rng.fromSeed(seed);
+      let draws = 0;
+      return { rng: { nextFloat: () => (draws++, real.nextFloat()), nextUint32: () => (draws++, real.nextUint32()) } as unknown as Rng, draws: () => draws };
+    };
     for (let k = 0; k < 50; k++) {
       const input = fixedInput(k);
-      const real = Rng.fromSeed(input.seed);
-      let draws = 0;
-      const counting = { nextFloat: () => (draws++, real.nextFloat()), nextUint32: () => (draws++, real.nextUint32()) } as unknown as Rng;
-      const r = runLiveInsideRun(input, counting, data);
+      // The run's direction (one draw, lead 2026-12-18), 2 noise terms per player, 2 per defensive back.
+      const dbs = runLiveInsideRun(input, Rng.fromSeed(input.seed), data).players.filter((p) => p.position === "CB" || p.position === "S").length;
+      expect(dbs).toBeGreaterThan(0);
+      const snap = 1 + 22 * 2 * nd + dbs * 2 * nd;
+      // The AI everywhere, each decide watched: the count never moves during a controller's call.
+      const c = counting(input.seed);
+      const ai = createAiController(data);
+      let drewInDecide = 0;
+      let first = -1;
+      const watched: ControllerSource = {
+        controllerFor: () => ({
+          decide: (v) => {
+            if (first < 0) first = c.draws();
+            const before = c.draws();
+            const intent = ai.decide(v);
+            drewInDecide += c.draws() - before;
+            return intent;
+          },
+        }),
+      };
+      const r = runLiveInsideRun(input, c.rng, data, watched);
       expect(r.ticks).toBeGreaterThan(0);
-      expect(draws).toBe(22 * 2 * data.insideRun.ratings.noiseDraws);
+      expect(first).toBe(snap);
+      expect(drewInDecide).toBe(0);
+      expect(c.draws()).toBeGreaterThanOrEqual(snap);
+      // Everyone stands still: no block, cut or tackle is asked for, so the play runs to the cap on the snap draws alone.
+      const s = counting(input.seed);
+      const still = runLiveInsideRun(input, s.rng, data, { controllerFor: () => ({ decide: () => ({ move: { x: 0, y: 0 }, action: null, target: null }) }) });
+      expect(still.ticks).toBe(data.insideRun.clock.maxTicks);
+      expect(s.draws()).toBe(snap);
     }
   });
 });

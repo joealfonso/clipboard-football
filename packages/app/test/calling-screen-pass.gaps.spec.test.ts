@@ -17,7 +17,7 @@ import { layoutFor } from "../src/ui/layout";
 import { EARLIER_CALL, openMenu, rows } from "../src/ui/menu";
 import { earlierCall } from "../src/ui/recent";
 import { SETTINGS_DESCRIPTION, settingsScreen } from "../src/ui/screens";
-import { callsLine, clockText, periodText, playerRef, playResultText, resultLine, situationText, yardLineText, type TextCtx } from "../src/ui/text";
+import { callsLine, clockText, nextText, periodText, playerRef, playResultText, resultLine, situationText, yardLineText, type TextCtx } from "../src/ui/text";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { appHarness, appLabels, FakeEl, installFakeDom, MOTION, TEMPLATES } from "./fake-dom";
 import { ALL_FIXTURES, COMPLETE, RUN } from "./fixtures";
@@ -64,7 +64,8 @@ function walkAuto(seed: number, human: Team): Walked {
   const auto: (DecisionAnswer | null)[] = [];
   const events: GameEvent[] = [];
   for (let guard = 0; guard < 6000; guard++) {
-    const last = sent[sent.length - 1];
+    // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+    const last = [...sent].reverse().find((m) => m.t !== "winProbability");
     if (last === undefined || last.t !== "step") throw new Error(`unexpected ${last?.t}`);
     steps.push(last);
     events.push(...last.events);
@@ -149,7 +150,8 @@ describe("U2 item 6 and Q1 States: after auto-advanced plays the card lists them
         if (last.auto)
           for (let j = plays.length - 2; j >= 0 && (plays[j] as (typeof plays)[number]).auto; j--) want.unshift((plays[j] as (typeof plays)[number]).ev);
         const wantBefore = want.slice(-2);
-        const card = h.call<FakeEl>("lastPlayCard", game, false);
+        // C5 (FUN33): the full card, with "Before that:", is in D's sheet and the phone Last play sheet now.
+        const card = h.call<FakeEl>("fullLastPlayCard", game);
         const ctx = ctxOf({ matchup: step.matchup, human }, labels);
         const text = card.textContent;
         if (wantBefore.length === 0) {
@@ -185,7 +187,8 @@ describe("U2: the full Last play card reads top to bottom: label, result, D Deta
       for (const ev of g.plays.slice(0, 80)) {
         h.call("setPlayText", h.game, ev);
         h.game["eventLines"] = ["Timeout, Cranes (2 left)."];
-        const kids = h.call<FakeEl>("lastPlayCard", h.game, false).elements.map((e) => e.textContent);
+        // C5 (FUN33): the full card, unchanged, in the sheets.
+        const kids = h.call<FakeEl>("fullLastPlayCard", h.game).elements.map((e) => e.textContent);
         expect(kids.slice(0, 4)).toEqual(["Last play", playResultText(ev, c), expect.stringMatching(/^D\s*Details$/), "Timeout, Cranes (2 left)."]);
       }
     }
@@ -201,8 +204,10 @@ describe("U2 Accessibility: the live region keeps the result with where things s
         h.game["eventLines"] = [];
         h.call("setPlayText", h.game, ev);
         const live = (h.app["root"] as unknown as { live: FakeEl }).live.textContent;
-        // The card drops the "Your ball, ..." tail; the live region keeps it (U2 item 2).
-        expect(live).toContain(resultLine(ev, c));
+        // The card drops the "Your ball, ..." tail; the live region keeps it (U2 item 2). C5 (FUN34,
+        // Joseph 2026-12-13): it starts with the short result in place of the sentence.
+        const short = h.call<string | null>("shortOf", h.game, ev);
+        expect(live.startsWith(short === null ? resultLine(ev, c) : `${short} ${nextText(ev.after, c)}`)).toBe(true);
         expect(live).toContain(callsLine(ev, c));
         expect(live).toContain(whyHeadline(ev.play, ev.standout) ?? NO_EXPLANATION);
       }

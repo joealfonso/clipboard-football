@@ -38,7 +38,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayEvent } from "../src/engine/types";
 import { App } from "../src/ui/app";
 import type { Timeline, TLMark } from "../src/ui/timeline";
-import { abMotionFor, bandAt, biteGapYards, biteRises, biteSweepPlays, biteYards, build, cushionInUse, firstDiff, firstSharpApex, FIXTURES, flightOf, KEY, leafOf, LOCK_AWARENESS, longMotion, manPairs, markOf, median, mk, motion, nearestDb, notRecovering, pathGap, personnel, rc6, rc8Stalk, reactIf, reactOf, readingLbs, routeLine, routeOf, S, SCRIMMAGE_FIXTURES, skillNames, specRead, stalkers, stalkLocks, tableRatings, templates, trailGap, withRating, type Ratings, type React, type Sample } from "./player-reactions.checks";
+import { abMotionFor, bandAt, biteGapYards, biteRises, biteSweepPlays, biteYards, build, cushionInUse, firstDiff, firstSharpApex, FIXTURES, flightOf, KEY, leafOf, LOCK_AWARENESS, longMotion, manPairs, markOf, median, mk, motion, movedByOther, nearestDb, notRecovering, pathGap, personnel, rc6, rc8Stalk, reactIf, reactOf, readingLbs, routeLine, routeOf, S, SCRIMMAGE_FIXTURES, separationCap, skillNames, specRead, stalkers, stalkLocks, tableRatings, templates, trailGap, withRating, type Ratings, type React, type Sample } from "./player-reactions.checks";
 import { prDigestOf } from "./pr-digest";
 import { simGame } from "./sim-games";
 
@@ -533,7 +533,8 @@ describe("PR-C12 (b): the stalk (A/B on stalk.lagMs)", () => {
         if (a === undefined || b === undefined || !(a - b >= C12B.lagGapMs)) flat.push(`${s.name} ${W.slot}: stalkLagMs ${show(a)} at 40, ${show(b)} at 90`);
         if (firstDiff(markOf(lo, W.playerId).keys, markOf(hi, W.playerId).keys, lo.snapAt, lo.liveEnd, KEY, 0.1) !== null) drawn++;
         // One receiver's block moves nobody else (PR-C3's rule, for this rating), on a run.
-        if (s.ev.play.kind === "run") for (const x of lo.marks) if (x.playerId !== W.playerId && firstDiff(x.keys, markOf(hi, x.playerId).keys, 0, lo.total, KEY) !== null) moved.push(`${s.name}: ${x.side}${x.slot} moves when only ${W.slot}'s ${rating} changes`);
+        // Ruling 5 (2026-12-12): after the read a defender in open-field pursuit may sidestep by the separation cap (movedByOther); nobody else moves.
+        if (s.ev.play.kind === "run") for (const x of lo.marks) { if (x.playerId === W.playerId) continue; const why = movedByOther(lo, x, markOf(hi, x.playerId), separationCap().yards); if (why !== null) moved.push(`${s.name}: ${x.side}${x.slot} moves when only ${W.slot}'s ${rating} changes (${why})`); }
       }
     const all = n.WR + n.TE;
     expectNone({

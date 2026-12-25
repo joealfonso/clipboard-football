@@ -27,6 +27,8 @@ export interface TextCtx {
   readonly labels: Readonly<Record<string, string>>;
   readonly regulationPeriods: number;
   readonly endZoneYards: number;
+  /** A play line names the team whose half a yard line is in ("the Otters 33") instead of OWN or OPP: for a game with no human team. */
+  readonly yardLinesByTeam?: boolean;
 }
 
 export const other = (t: Team): Team => (t === "home" ? "away" : "home");
@@ -174,6 +176,29 @@ export function gainOf(ev: PlayEvent): number {
   return Math.max(0, Math.min(100, play.end.spot)) - before.spot;
 }
 
+/** Whether the play's carrier fumbled (the result line's "fumble ... recovered by"), whoever recovered. */
+export function fumbledOn(play: PlayEvent["play"]): boolean {
+  const cls = readDetail(play).class;
+  return cls === "fumble" || cls === "fumbleCatch" || ("turnover" in play && play.turnover === "fumble");
+}
+
+/**
+ * A punt's return yards when the result line prints them: only when the spots agree (a field clamp
+ * can move the end spot after the draw). Null otherwise, and on every other play.
+ */
+export function puntReturnShown(ev: PlayEvent): number | null {
+  const { play, before } = ev;
+  if (play.kind !== "punt") return null;
+  const d = readDetail(play);
+  const end = play.end.spot;
+  return d.gross !== undefined && d.returnYards !== undefined && before.spot + d.gross - d.returnYards === end ? d.returnYards : null;
+}
+
+/** A foul's name: its label (why.json labels, else its id), lowercase, with a leading "a " or "an " dropped ("false start"). */
+export function foulName(penalty: string, labels: Readonly<Record<string, string>>): string {
+  return (labels[penalty] ?? penalty).toLowerCase().replace(/^(a|an) /, "");
+}
+
 const PUNT_CLASS_TEXT: Readonly<Record<string, string>> = {
   touchback: "touchback",
   touchbackEndZone: "touchback",
@@ -208,12 +233,12 @@ export function playTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
   const d = readDetail(play);
   const parts = d.participants ?? {};
   const P = (role: keyof typeof parts): string | undefined => (role === "foulers" ? undefined : playerRefOf(parts[role] as string | undefined, ctx));
-  const at = (spot: number): string => yardLineText(spot, off, ctx.human);
+  const at = (spot: number): string => (ctx.yardLinesByTeam === true && spot !== 50 ? `the ${nick(spot < 50 ? off : def, ctx)} ${spot < 50 ? spot : 100 - spot}` : yardLineText(spot, off, ctx.human));
   const tackled = (): string => {
     const t = P("tackler");
     return t === undefined ? "" : `, tackled by ${t}`;
   };
-  const fumbled = d.class === "fumble" || d.class === "fumbleCatch" || ("turnover" in play && play.turnover === "fumble");
+  const fumbled = fumbledOn(play);
   const withFumble = (base: string): string => {
     if (!fumbled) return base;
     const forcer = P("fumbleForcer");
@@ -271,9 +296,8 @@ export function playTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
       if (cls.startsWith("outOfBounds")) return `${head}, out of bounds${spot === null ? "" : ` at ${at(spot)}`}`;
       if (returner !== undefined || cls.startsWith("returned")) {
         // Return yards only when the spots agree (a field clamp can move the end spot after the draw).
-        const end = "end" in play && play.end !== undefined ? play.end.spot : null;
-        const agree = d.gross !== undefined && d.returnYards !== undefined && end !== null && before.spot + d.gross - d.returnYards === end;
-        const yards = agree ? ` ${d.returnYards} yard${d.returnYards === 1 ? "" : "s"}` : "";
+        const r = puntReturnShown(ev);
+        const yards = r !== null ? ` ${r} yard${r === 1 ? "" : "s"}` : "";
         const to = spot === null ? "" : ` to ${at(spot)}`;
         return returner === undefined ? `${head}, returned${yards}${to}${tackled()}` : `${head}. ${returner} returns it${yards}${to}${tackled()}`;
       }

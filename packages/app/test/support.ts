@@ -65,7 +65,8 @@ export function playGame(seed: number, human: Team, salt = 0): Played {
   const events: GameEvent[] = [];
   let state: GameState | null = null;
   for (let guard = 0; guard < 5000; guard++) {
-    const last = sent[sent.length - 1];
+    // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+    const last = [...sent].reverse().find((m) => m.t !== "winProbability");
     if (last === undefined || last.t !== "step") throw new Error(`unexpected ${last?.t ?? "nothing"}: ${JSON.stringify(last).slice(0, 300)}`);
     events.push(...last.events);
     state = last.state;

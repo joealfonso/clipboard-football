@@ -211,7 +211,7 @@ describe("R16 2: a respot that would leave the view pans the camera over dur.sna
 describe("R16 3: on the resting whistle frame the board holds the drawn ball", () => {
   const stacked = (w: number, h: number): number => {
     const geo = stackedGeometry(w, h, NO_INSETS);
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - (h >= 600 ? 288 : 250), s: geo.s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - (h >= 600 ? 288 : 250), s: geo.s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     const b = fit.board as { top: number; bottom: number } | null;
     expect(b, `${w}x${h} has a board`).not.toBeNull();
     return ((b as { top: number; bottom: number }).bottom - (b as { top: number; bottom: number }).top) / geo.s;
@@ -323,7 +323,7 @@ describe("R16 6: the stacked board's deepest-mark move keeps the line and its do
     const hh = appHarness({ matchup: g1.matchup, human: g1.human });
     const geo = stackedGeometry(w, h, NO_INSETS);
     const s = geo.s;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - (h >= 600 ? 288 : 250), s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: h - (h >= 600 ? 288 : 250), s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     const board = fit.board as { top: number; bottom: number } | null;
     if (board === null) return; // no board at this size: nothing to frame
     const canvas = canvasSpan(geo);
@@ -360,7 +360,7 @@ describe("R16 6: the stacked board's deepest-mark move keeps the line and its do
     const hh = appHarness({ matchup: g1.matchup, human: g1.human });
     const geo = stackedGeometry(320, 480, NO_INSETS);
     const s = geo.s;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 480 - 250, s, textScale: 1, state2: false, heights: { full: 90, noWhy: 66, first: 44 }, hasTracker: false });
+    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: 480 - 250, s, textScale: 1, heights: { full: 90 }, hasTracker: false });
     const board = fit.board as { top: number; bottom: number };
     const canvas = canvasSpan(geo);
     const p = plays().find((x) => x.idx === 10) as Play;
