@@ -2688,3 +2688,16 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+## Recommendations milestone A: coordinators and style tilts (engineer, 2026-12-25; designed)
+
+Built: data/coach/staff.json, its schema, `staffFor` and the two tilt functions (packages/sim/src/coach). Starting values are the spec's, approved 2026-11-24. No game reads any of it yet, and `enabled` ships false. The choices the spec left open:
+
+- Files: types in packages/shared/src/coach.ts, schema in coach-schema.ts, loader in scripts/coach/data.ts. Nothing goes through types.ts, scripts/game/data.ts or `GameData`, so the calibration's import graph and data hashes don't change (reconciliation PR4). Both package indexes export it; neither is in that graph.
+- Stream: `Rng.fromSeed` of the franchise's stream hash over the league seed, a fixed salt and a hash of the team name. Staffs are derived and never saved, so changing the salt, the draw order or the step weights changes every league's coordinators.
+- Both coordinators carry all three ratings, though Game management mostly matters on offense. The spec lists the ratings per coordinator, without a side.
+- `passLean` also tilts the runs and passes of a two-point try, keeping the share of going for two. `fourthDown` applies on 4th down only, so it never moves the choice to go for two. `blitzLean` applies on tries too.
+- `centering` is added to every step but 0. That keeps a neutral coordinator exactly the average coach (A5, H1) after milestone H writes it. The schema holds it smaller than one step, so a lean can't change direction.
+- A group with no share stays at 0. Where the fitted cell has only one side of an axis (some late 4th downs are all go), the style changes nothing there. A6's strict rise is checked where both sides have share.
+- The blitz group lives in staff.json `blitzPresets`, and a test holds it equal to the presets the caller maps to five or more rushers. Milestone C's blitz group should read it, not repeat it.
+- The tilt functions don't read `enabled`. Whoever calls them (C and H) checks it.

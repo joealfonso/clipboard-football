@@ -279,6 +279,13 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Trade AI (deadline cited, rest designed).** data/franchise/trade-ai.json: a player's value to a team is positionWeight x a convex curve of overall x a need factor (starter or bench on that roster); the AI accepts when its whole-roster value rises by at least `requiredMargin` and no position falls more than `maxStarterDrop` below its end-of-draft starters. Equal swaps of 1 to 3. The deadline after week 9 is cited; the window rules are designed.
 - **Headless season and soak (designed; M4 milestone I).** `pnpm sim:season` and scripts/franchise/soak.ts play all-AI franchises; the soak checks the A to H invariants and reports the league's spread (docs/FRANCHISE_REPORT.md). Its NFL comparison, the SD of team win percentage in 2016-2023 regular seasons, is computed from nflverse schedules by `pipeline.franchise` and is reported only: nothing is fitted or tuned toward it.
 
+## Coordinators
+
+**Designed, nothing fitted** (M3, docs/specs/m3-recommendations.md, milestone A). data/coach/staff.json, read by packages/sim/src/coach. No game uses it yet: `enabled` is false, and AI teams call as the average coach until milestone H.
+
+- **Staff (designed).** Each team has an offensive and a defensive coordinator, a pure function of the league seed and the team name on a stream of their own. Each has three ratings from 0 to 99 (Play calling, Scouting, Game management) drawn from the players' rating curve (data/players/ratings.json `curve`), a name from data/players/names.json, and style steps from -2 to +2 drawn from symmetric weights, so the league centers on 0.
+- **Style tilt (designed shift on fitted shares).** A style moves the fitted caller's shares by log odds per step: run or pass 0.10, go or kick on 4th down 0.25, blitz or not 0.20. Only the two groups on that axis trade share. Tempo has no share tilt. The step sizes are starting values, not measurements.
+
 ## Win probability
 
 **Mixed** (M3, docs/specs/m3-win-probability.md). Used only for the post-game chart: it reads states the engine already produced and never feeds an outcome, a call or a random draw (docs/DECISIONS.md, "Post-game win probability is the one allowed use").
