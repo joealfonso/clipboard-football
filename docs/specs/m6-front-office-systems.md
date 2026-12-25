@@ -1,6 +1,6 @@
 # M6: front office (systems)
 
-Draft, 2026-12-25. For Joseph's approval. Nothing here is approved or built. Screens are the designer's next spec.
+Draft, 2026-12-25. Nothing is built. Joseph settled the main decisions on 2026-12-25: the build order, the save fields, designed salary and pick numbers, length setting the guarantee, tickets and revenue in M8, and no three-team trades. The questions still open are at the end, each with a default. Screens: m6-front-office-design.md.
 
 Rules and data licensing: docs/research/2026-12-25-m6-rules-and-data.md (called "research" below). Follow it exactly. It says what the NFL does, what the game keeps, simplifies or drops, and why.
 
@@ -13,10 +13,10 @@ For Joseph, running one team: build and keep a roster over several seasons, with
 ## Non-goals
 
 - Coaches with ratings, scouts (M7, M8). Coordinator styles (M3) are not built. M6 leaves two named inputs for them at neutral values.
-- Ticket prices and revenue. Recommended move to M8, beside staff budgets and stadiums. The cap is the same for every team, so revenue would buy nothing in M6. Its one effect, home field, is a 0.69 rating edge plus crowd noise, tuned to about 2.0 points a game (measured in the sim, data/game/league.json). A third less crowd is under a point (arithmetic).
+- Ticket prices and revenue. Moved to M8, beside staff budgets and stadiums (Joseph, 2026-12-25). The cap is the same for every team, so revenue would buy nothing in M6. Its one effect, home field, is a 0.69 rating edge plus crowd noise, tuned to about 2.0 points a game (measured in the sim, data/game/league.json). A third less crowd is under a point (arithmetic).
 - Rollover, aging, retirements and the rookie draft (the second season). Injuries and depth chart (M5). Scouting and trading during a draft (M7).
 - Everything research marks Drop. AI trade offers to the user. AI teams trading with each other.
-- Trades with four or more teams. The roadmap says "three or more" (question 11).
+- Trades with three or more teams. Cut (Joseph, 2026-12-25): the screen would have to hide two of the three rosters.
 - Any on-field effect of money or mood. Any change to quick play, calibration or live sim. No calibration import graph file is edited.
 - No fitted contract numbers, no table computed from contract data, no real name or contract, no tuning on 2024 or 2025.
 
@@ -54,7 +54,7 @@ Rejected: a one-season M6 (length, re-signing and future picks would mean nothin
 
 ## Milestones
 
-Each ships alone. Order: A, B, second season, C, D, E, F, G.
+Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trades, now cut. The letter is not reused.
 
 ### A: roster moves (one season)
 
@@ -169,16 +169,6 @@ Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players,
 | E3 | The exploit bot with picks, over 10 seasons, stays in a band set before the first run. | Outside. |
 | E4 | A used pick, or one the team doesn't own, is refused with a reason. | Accepted. |
 
-### F: three-team trades. Last, and first to cut
-
-One offer from the user, two AI partners, each asset with a destination. Every team sends and receives at least one, at most 3 out. Each AI applies B's test to its own net change. All or nothing.
-
-| # | Passes when | Fails if |
-| --- | --- | --- |
-| F1 | If either AI refuses, nothing changes, and the answer says which and why. | A partial trade. |
-| F2 | An accepted trade leaves both AI values up and all three teams legal. | Either fails. |
-| F3 | The exploit bot, given three-team offers, stays inside E3's band. | Outside. |
-
 ### G: playtest gate and soak [P]
 
 | # | Passes when | Fails if |
@@ -209,9 +199,9 @@ Each must change something Joseph can see. A decision with no answer is cut.
 - **B:** each answer's code, the one factor that weighed most, its player and its direction. With `opinions` on, the preview drops the partner's values, which today's `TradePreview` carries, because a misreading can be worked out from them.
 - **C:** per player salary, years left, guaranteed, dead money if cut or traded, market price. Per team cap, used, dead, room, next three years' commitments.
 - **D:** off-season step, expiring players with mood and its parts, asking price, whether he'll listen. Open offers, room left if all are accepted, round results.
-- **E, F:** each team's picks with original owner and value, your own value, and each team's answer.
+- **E:** each team's picks with original owner and value, your own value, and the partner's answer.
 
-## Save changes (need Joseph's approval)
+## Save changes (approved by Joseph, 2026-12-25)
 
 All optional, `schemaVersion` stays 1. New numbers live in data/franchise/*.json, outside the single-game `dataHash`.
 
@@ -262,18 +252,18 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 | # | Question | Default | Why |
 | --- | --- | --- | --- |
 | 1 | A second season milestone with aging, own spec? | Settled: yes (Joseph, 2026-12-25, relayed from another session) | Money and picks need a next year. |
-| 2 | Move tickets and revenue to M8? | Yes | Nothing to buy, no visible effect. |
-| 3 | Approve the save fields? | Yes | Nothing in M6 works without them. |
+| 2 | Move tickets and revenue to M8? | Settled: yes (Joseph, 2026-12-25) | Nothing to buy, no visible effect. |
+| 3 | Approve the save fields? | Settled: yes (Joseph, 2026-12-25) | Nothing in M6 works without them. |
 | 4 | Build A and B before the second season? | Settled: yes (Joseph, 2026-12-25) | Both work in one season, and the second season needs A's cuts and signings. |
 | 5 | Season 1 opinion: a fresh draw, or the draft day misreading? | Fresh, by season | One rule. The other keeps a team loyal to its own reaches. |
 | 6 | Show what each team thinks before you propose? | No, only in the answer | Finding the bargain is the game. |
 | 7 | Should AI teams upgrade from free agents in season? | No, holes only | Simpler. Weak side: only the user picks over the leftovers. |
 | 8 | Scale only the teams over $285 million? | Yes | Smallest change to a market price. |
-| 9 | Old franchises never get M6, as with M5? | Yes | One rule. Weak side: your current franchise stays as it is. |
-| 10 | Let length set the guarantee, instead of choosing both? | Yes | One input, and no length is always right. Weak side: no cheap long deals. |
-| 11 | Stop at three teams in a trade? | Yes | Four or more adds screens, not decisions. |
+| 9 | Old franchises never get M6, as with M5? | Settled: yes (Joseph, 2026-12-25) | One rule. Weak side: your current franchise stays as it is. |
+| 10 | Let length set the guarantee, instead of choosing both? | Settled: yes (Joseph, 2026-12-25) | One input, and no length is always right. Weak side: no cheap long deals. |
+| 11 | Three-team trades? | Settled: cut (Joseph, 2026-12-25) | Two of the three rosters would be hidden. |
 | 12 | New RULES.md status `simplified from a confirmed rule`? | Yes | More honest than `designed`. |
 
 ## What I'd cut
 
-In this order: F (little new play for a much bigger screen). Next year's picks in E. Three free agency rounds down to one. Then all of E, keeping A to D.
+F is already cut. After that, in this order: next year's picks in E. Three free agency rounds down to one. Then all of E, keeping A to D.

@@ -92,13 +92,13 @@ What it can't ground:
 - **Salary by rating.** The game's ratings are its own. There is no real 0 to 99 rating to line salaries up with, so any salary-by-rating curve is designed, whatever the data says. Rank at a position is the closest honest link.
 - **Morale, asking prices and AI bidding.** Designed.
 
-**Recommendation.** Ship designed salary numbers, labeled designed, checked by eye against the bullets above. Commit no table computed from the contract data. If Joseph wants fitted numbers, the first step is an email to Over The Cap for permission. No player name or contract goes in the repo either way.
+**Decision (Joseph, 2026-12-25): designed numbers, as recommended.** Ship designed salary numbers, labeled designed, checked by eye against the bullets above. Commit no table computed from the contract data. If Joseph wants fitted numbers, the first step is an email to Over The Cap for permission. No player name or contract goes in the repo either way.
 
 ### Draft pick values
 
 Section 8 of docs/DATA.md points to data/draft_values.csv in github.com/nflverse/nfldata. It has five charts (Stuart, Johnson, Hill, Over The Cap, Pro Football Focus) for about 260 picks. The repo has **no license file** (checked 2026-12-25), and the charts belong to five different authors. So docs/ROADMAP.md's plan to value picks "with a draft value chart from nflverse" doesn't pass its own license check.
 
-**Recommendation.** A designed curve in trade units: the value a pick's rookie class would have under the game's own trade model, averaged over simulated drafts. That is better than a borrowed chart anyway, because it prices the game's rookies and not real ones. The shape to expect, common to all five charts, is a steep drop in the first round and a long, shallow tail.
+**Decision (Joseph, 2026-12-25): designed, as recommended.** A designed curve in trade units: the value a pick's rookie class would have under the game's own trade model, averaged over simulated drafts. That is better than a borrowed chart anyway, because it prices the game's rookies and not real ones. The shape to expect, common to all five charts, is a steep drop in the first round and a long, shallow tail.
 
 ### Revenue
 

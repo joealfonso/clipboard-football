@@ -1,6 +1,6 @@
 # M6: Front office (design)
 
-Draft for Joseph's approval, 2026-12-25. Nothing in M6 is approved or built. Systems half, which owns every rule and number: m6-front-office-systems.md. Builds on m4-franchise-screens.md, and on M5 rosters (PR 57) and Your guy (PR 53), both also unapproved. Dollar figures and names below are samples.
+Draft, 2026-12-25. Nothing in M6 is built. Joseph settled decisions 2, 4 and 7 at the end on 2026-12-25. The rest are still open. Systems half, which owns every rule and number: m6-front-office-systems.md. Builds on m4-franchise-screens.md, and on M5 rosters (PR 57) and Your guy (PR 53), both also unapproved. Dollar figures and names below are samples.
 
 ## Result
 
@@ -8,7 +8,7 @@ Draft for Joseph's approval, 2026-12-25. Nothing in M6 is approved or built. Sys
 - Every money choice is one sheet with the same three facts: who plays, cap room now, and what leaving him costs later.
 - About 13 expiring contracts become five rows: the four that matter most, and one row for the rest.
 - A refused trade gives one reason in words, and the same offer can't be asked twice until something changes.
-- Three-team trades fit seven choices only by hiding two of the three rosters. I'd cut them.
+- Three-team trades are cut. They fit seven choices only by hiding two of the three rosters.
 
 ## User and problem
 
@@ -167,9 +167,6 @@ The hub is home. Row 1 opens the step and row 2 finishes it. The rest stays wher
 > **57 PLAYERS. CUT 4.** Marked 2. Room $6.1M to $8.0M.
 - Lowest overall first, rookies tagged. Space marks, F marks what the fill rule would cut, S cuts all marked after one sheet with the names and total dead money. Finish is off until he is at 53 or fewer and has enough at every position.
 
-### 8. Three-team trades
-M4's side-by-side Trade screen can't hold them. Second partner, third list, and a destination for each asset make ten choices. It fits seven only like this: Partners, Team shown, Unit, list, Who goes, Propose, Esc, with one roster on screen and a second sheet to send each asset. He'd build a three-way deal without seeing two rosters at once. If F stays, that is the screen, opened from the partner list, and the answer names who refused: "The Loons say yes. The Comets say no, so nothing changes."
-
 ## States
 
 | State | What shows |
@@ -198,6 +195,7 @@ M4's side-by-side Trade screen can't hold them. Second partner, third list, and 
 
 ## Rejected
 
+- **Three-team trades:** a second partner, a third list and a destination for each asset make ten choices. They fit seven only with one roster on screen at a time.
 - **An eighth hub row, or Free agents inside Roster:** each passes seven.
 - **Cut key on the Roster row:** one slip from M or A, for something he can't undo.
 - **A yes or no card for each expiring player, or staff who decide:** 13 identical questions, or a new system.
@@ -226,7 +224,6 @@ M4's side-by-side Trade screen can't hold them. Second partner, third list, and 
 | C Money | Your cap, Contracts, money lines on every sheet, hub note, cap states |
 | D Off-season | Re-sign, The others, Offer, Free agency, Results, Cut to 53 |
 | E Picks | Picks on Unit |
-| F Three-team | Its own Trade form. First to cut |
 | G Gate | No new screens. Playtest |
 
 ## Acceptance criteria
@@ -251,9 +248,9 @@ M4's side-by-side Trade screen can't hold them. Second partner, third list, and 
 | # | Question | Recommend | Weak side |
 |---|---|---|---|
 | 1 | Front office replaces Trades on the hub? | Yes | Trades are one press deeper |
-| 2 | Drop "They gain" and "They lose" before Propose? This changes what you settled on 2026-12-12 | Yes, once opinions ship | A hopeless offer costs one press to find out |
+| 2 | Drop "They gain" and "They lose" before Propose? This changes what you settled on 2026-12-12 | Settled: yes (Joseph, 2026-12-25), once opinions ship | A hopeless offer costs one press to find out |
 | 3 | Refusals in words, with no number? | Yes | You learn a direction, not how far off you were |
-| 4 | Let length set the guarantee? | Yes | No cheap long deals |
+| 4 | Let length set the guarantee? | Settled: yes (Joseph, 2026-12-25) | No cheap long deals |
 | 5 | No salary input when re-signing? | Yes | No haggling. The price is the price |
 | 6 | The others sign for 2 years by default? | Yes | A guess. One year brings the same list back next spring |
-| 7 | Cut three-team trades? | Yes | You lose the biggest deals |
+| 7 | Cut three-team trades? | Settled: yes (Joseph, 2026-12-25) | You lose the biggest deals |
