@@ -18,9 +18,8 @@ export const STAR = 90;
 export const CAP = 10;
 export const AI_MAX_START = 86;
 
-/** Spec, "Project": the star ratings by position. OL, LB and P have none. */
+/** Spec, "Project": the star ratings by position. OL, LB and P have none; QBs can't be trained for now (Joseph, 2026-12-25). */
 export const STAR_RATINGS: Readonly<Partial<Record<Position, readonly string[]>>> = {
-  QB: ["speed"],
   RB: ["speed", "elusiveness"],
   WR: ["speed", "hands"],
   TE: ["speed", "hands"],
@@ -32,7 +31,6 @@ export const STAR_RATINGS: Readonly<Partial<Record<Position, readonly string[]>>
 
 /** Spec, "Training": the choices table. */
 export const CHOICES: Readonly<Partial<Record<Position, readonly string[]>>> = {
-  QB: ["speed", "accuracy", "throwPower"],
   RB: ["speed", "elusiveness", "ballSecurity"],
   WR: ["speed", "hands", "routeRunning"],
   TE: ["speed", "hands", "runBlock"],
