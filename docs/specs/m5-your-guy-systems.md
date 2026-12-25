@@ -72,12 +72,12 @@ One optional object, schemaVersion stays 1:
 ```
 training?: {
   project: playerId | null,
-  log: [{ week, teamId, playerId, rating, points }],
+  log: [{ week, teamId, playerId, rating, points, source: "training" }],
   lines: [{ gameId, players: { playerId: line + starPlays } }]
 }
 ```
 
-Storing `points` stops a balance change rewriting history. Size estimate: log 50 KB, lines up to 150 KB, so 4.4 MB (measured) becomes about 4.6 MB, under the 5 MB cap.
+`source` lets M5 add other changes (aging) to the same log later; the cap and the countdown read training entries only. Storing `points` stops a balance change rewriting history. Size estimate: log 50 KB, lines up to 150 KB, so 4.4 MB (measured) becomes about 4.6 MB, under the 5 MB cap.
 
 Old saves load unchanged; training starts, for AI teams too, when the user first names a project. New app franchises start with it on. Headless scripts and tests leave it off, so committed digests hold.
 
