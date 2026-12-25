@@ -1,9 +1,11 @@
 // Spec-derived tests for M5 milestone B, rotation and stamina, sim side
 // (docs/specs/m5-rosters-systems.md: "Rules for every milestone", section B criteria B1 to B6, and
-// the stamina parts of "Save change"; docs/DECISIONS.md, M5 milestone B, for the scaled slot shares).
+// B7, B8, "Level of play", and the stamina parts of "Save change"; docs/DECISIONS.md, M5 milestone B,
+// for the scaled slot shares).
 //
 // B2 here is a small version (1 league, 128 games, slots that at least 8 teams have, tolerance
-// 0.03); the full one (8 leagues) is test/franchise/spec-m5-rotation.heavy.test.ts.
+// 0.03); the full one (8 leagues) is test/franchise/spec-m5-rotation.heavy.test.ts. Level of play is
+// checked on the same games here (within 0.75 points a position) and there (within 0.5).
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseData, FranchiseState, TeamId } from "../../../shared/src/franchise";
@@ -13,6 +15,12 @@ import {
   beginUserGame,
   completeCurrentUserGame,
   createFranchise,
+  evaluateTrade,
+  overall,
+  positionPlan,
+  rotationLineup,
+  teamSummary,
+  type OutHook,
   currentUserGame,
   franchiseKit,
   gameLineup,
@@ -37,8 +45,9 @@ import {
 import { gamePlayers, playGame, recordOf, startGame, stepGame, type GameSetup } from "../../src/loop/play";
 import { replaySession, type LineupHook } from "../../src/loop/session";
 import { Rng } from "../../src/rng";
+import type { Players } from "../../src/engine/resolve";
 import { scriptedBot } from "../../../../test/m2/support";
-import { allStamina, count, DEFENSE, drafted, drive, lineupCheck, onFieldOf, recordFor, rosterData, satStarters, tally, twoPointBot, withoutRoster, type SlotTally } from "./spec-m5-rotation-support";
+import { playAndLevel, sized, type Level, allStamina, count, DEFENSE, drafted, drive, lineupCheck, onFieldOf, recordFor, rosterData, satStarters, tally, twoPointBot, withoutRoster, type SlotTally } from "./spec-m5-rotation-support";
 import { finishRound, fixtureSeason, endSeason, openPlayoffGames, F_SEED } from "./spec-playoffs-support";
 import { BUILD_A, load, OTHER_BUILDS } from "./spec-save-support";
 import { deepFreeze, errorCode, POSITIONS, roundTrip, shippedData, SPEC_MIN, value } from "./spec-support";
@@ -53,6 +62,8 @@ const USER: TeamId = "T08";
 const B2_GAMES = 128;
 const B2_TOLERANCE = 0.03;
 const B2_MIN_TEAMS = 8;
+/** Level of play, rating points a position, 1 league and 128 games. Set before the first run. */
+const LEVEL_TOLERANCE = 0.75;
 
 let data: FranchiseData;
 /** Rotation and depth on. */
@@ -297,11 +308,15 @@ describe("playoffs and the title game rotate too", () => {
 // ---------------------------------------------------------------- B2 (small) and B3
 
 describe("B2 (small) and B3: who plays how much", () => {
+  /** Filled by B2's games. */
+  const level: Level = new Map();
+
   it(`B2: over ${B2_GAMES} games each depth slot's mean share is within ${B2_TOLERANCE} of target; QB, K, P never sit`, () => {
     const slots = new Map<string, SlotTally>();
     const checked = { QB: 0, K: 0, P: 0 };
+    const kit = franchiseKit(data, on.settings);
     for (const g of on.season.schedule.slice(0, B2_GAMES)) {
-      const record = simmed(on, g.id);
+      const record = playAndLevel(on, data, g, kit, level);
       tally(slots, on, data, g, record);
       const sat = satStarters(on, data, g, record);
       expect(sat.problems).toEqual([]);
@@ -312,6 +327,13 @@ describe("B2 (small) and B3: who plays how much", () => {
     for (const p of ROTATING_POSITIONS) expect(measured.filter(([k]) => k.replace(/\d+$/, "") === p).length, p).toBeGreaterThanOrEqual(3);
     const off = measured.filter(([, t]) => Math.abs(t.got - t.target) / t.n > B2_TOLERANCE).map(([k, t]) => `${k}: ${(t.got / t.n).toFixed(3)} target ${(t.target / t.n).toFixed(3)}`);
     expect(off).toEqual([]);
+  });
+
+  it(`level of play: over the same games each position's mean on-field engine rating is within ${LEVEL_TOLERANCE} of no rotation`, () => {
+    const changes = [...level].map(([p, l]) => ({ p, change: l.sum / l.n, n: l.n }));
+    expect(changes).toHaveLength(8);
+    expect(Math.min(...changes.map((c) => c.n))).toBeGreaterThan(5000);
+    expect(changes.filter((c) => Math.abs(c.change) > LEVEL_TOLERANCE)).toEqual([]);
   });
 
   it("B3: in one slot, the men with stamina 90 play more than the men with 10, either side of the slot share", () => {
@@ -488,6 +510,251 @@ describe("B6: the tired dip", () => {
     expect(n).toBeGreaterThan(100_000);
     expect(dipped / n).toBeGreaterThan(0.02);
     expect(Math.abs(sum / n)).toBeLessThan(0.03);
+  });
+});
+
+// ---------------------------------------------------------------- level of play
+
+describe("level of play: one offset a position, engine ratings only", () => {
+  it("at kickoff every man at a position, on both teams and in every game, has moved by the same points on each rating", () => {
+    const kit = franchiseKit(data, on.settings);
+    const moves = new Map<string, number>();
+    const problems: string[] = [];
+    let moved = 0;
+    for (const g of on.season.schedule.slice(0, 8)) {
+      const setup = gameSetup(on, data, g);
+      const hook = gameLineup(on, data, setup, kit) as LineupHook;
+      const players = hook(startGame(setup, kit.data, Rng.fromSeed(setup.seed)));
+      const base = gamePlayers(setup, kit.data);
+      for (const side of ["home", "away"] as const) {
+        const was = new Map(base[side].players.map((p) => [p.id, p]));
+        expect(players[side].players).toHaveLength(base[side].players.length);
+        expect(players.cards?.[side]).toEqual(setup[side].pool);
+        for (const p of players[side].players) {
+          const b = was.get(p.id) as typeof p;
+          const before: Readonly<Record<string, number>> = { ...b.ratings, ...b.skills };
+          for (const [r, v] of Object.entries({ ...p.ratings, ...p.skills } as Record<string, number>)) {
+            const key = `${p.position} ${r}`;
+            const d = v - (before[r] as number);
+            if (Math.abs(d) > 0.5) moved++;
+            const first = moves.get(key);
+            if (first === undefined) moves.set(key, d);
+            else if (Math.abs(first - d) > 1e-9) problems.push(`${g.id} ${side} ${p.id} ${key}: ${d}, others ${first}`);
+          }
+        }
+      }
+    }
+    expect(problems.slice(0, 5)).toEqual([]);
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it("cards, overalls, team views, trade answers and who is a 90 are what they are without rotation, after games too", () => {
+    const after = value(simFranchiseWeek(on, data)).state;
+    const overallsOf = (s: FranchiseState) => s.players.map((p) => [p.id, overall(p, data.overallWeights)] as const);
+    const ninety = (s: FranchiseState) => overallsOf(s).filter(([, o]) => o >= 90);
+    expect(ninety(old).length).toBeGreaterThan(0);
+    for (const state of [on, after]) {
+      expect(state.players).toEqual(old.players);
+      expect(overallsOf(state)).toEqual(overallsOf(old));
+      expect(ninety(state)).toEqual(ninety(old));
+      for (const t of old.teams) expect(value(teamSummary(state, data, t.id))).toEqual(value(teamSummary(old, data, t.id)));
+    }
+    const mine = value(teamSummary(old, data, USER)).positions;
+    let offers = 0;
+    for (const t of old.teams) {
+      if (t.id === USER) continue;
+      const theirs = value(teamSummary(old, data, t.id)).positions;
+      for (const p of POSITIONS) {
+        const offer = { partner: t.id, give: [(mine[p].players[0] as { id: string }).id], get: [(theirs[p].players.at(-1) as { id: string }).id] };
+        expect(evaluateTrade(on, data, offer)).toEqual(evaluateTrade(old, data, offer));
+        offers++;
+      }
+    }
+    expect(offers).toBeGreaterThan(300);
+  });
+});
+
+// ---------------------------------------------------------------- B7
+
+describe("B7: every roster size from the engine's minimum to the maximum", () => {
+  const GAMES = 24;
+  const sizes = () => Math.max(...ROTATING_POSITIONS.map((p) => data.roster.positions[p].max - SPEC_MIN[p]));
+
+  it(`each man's share is within 0.05 of his slot's at that size (all stamina 50; ${GAMES} games a size)`, () => {
+    const rotation = value(rotationData(data));
+    const seen = new Set<string>();
+    const off: string[] = [];
+    for (let extra = 0; extra <= sizes(); extra++) {
+      const state = deepFreeze(sized(allStamina(on, 50), data, extra));
+      const slots = new Map<string, SlotTally>();
+      for (const g of on.season.schedule.slice(0, GAMES)) tally(slots, state, data, g, simmed(state, g.id));
+      for (const p of ROTATING_POSITIONS) {
+        const men = Math.min(SPEC_MIN[p] + extra, data.roster.positions[p].max);
+        expect(teamDepth(state, data, "T00")[p].order).toHaveLength(men);
+        seen.add(`${p} ${men}`);
+        slotShares(rotation, p, men).forEach((target, i) => {
+          const t = slots.get(`${p}${i + 1}`) as SlotTally;
+          if (Math.abs(t.got / t.n - target) > 0.05) off.push(`${p} with ${men}, man ${i + 1}: ${(t.got / t.n).toFixed(3)} target ${target.toFixed(3)}`);
+        });
+      }
+    }
+    for (const p of ROTATING_POSITIONS) for (let n = SPEC_MIN[p]; n <= data.roster.positions[p].max; n++) expect(seen.has(`${p} ${n}`), `${p} ${n}`).toBe(true);
+    expect([...new Set(off)]).toEqual([]);
+  });
+
+  it("stamina still moves the plan's shares at every size with more men than the common formations field", () => {
+    // Most of a position on the field on at least a tenth of snaps (the engine's usual formations).
+    const usual: Record<string, number> = { RB: 1, WR: 3, TE: 2, OL: 5, DL: 4, LB: 3, CB: 3, S: 2 };
+    const rotation = value(rotationData(data));
+    const stuck: string[] = [];
+    let checked = 0;
+    for (const p of ROTATING_POSITIONS) {
+      for (let men = Math.max(SPEC_MIN[p], (usual[p] as number) + 1); men <= data.roster.positions[p].max; men++) {
+        slotShares(rotation, p, men).forEach((target, i) => {
+          if (target < 0.05 || target > 0.9) return;
+          const at = (x: number) => positionPlan(rotation, p, Array.from({ length: men }, (_, j) => (j === i ? x : 50))).share[i] as number;
+          checked++;
+          if (!(at(90) > at(50) && at(50) > at(10))) stuck.push(`${p} with ${men}, man ${i + 1}: ${at(10).toFixed(3)} ${at(50).toFixed(3)} ${at(90).toFixed(3)}`);
+        });
+      }
+    }
+    expect(checked).toBeGreaterThan(40);
+    expect(stuck).toEqual([]);
+  });
+
+  it("and in games at the engine's minimum, where the bench is thinnest, stamina 90 plays more than 10", () => {
+    const state0 = sized(allStamina(on, 50), data, 0);
+    const rotation = value(rotationData(data));
+    // RB has one man at the minimum, so no share to move.
+    const slotOf = new Map(
+      ROTATING_POSITIONS.filter((p) => p !== "RB").map((p) => {
+        const shares = slotShares(rotation, p, SPEC_MIN[p]);
+        const i = shares.findIndex((x) => x >= 0.05 && x <= 0.85);
+        return [p, i] as const;
+      }),
+    );
+    expect([...slotOf.values()].every((i) => i >= 0)).toBe(true);
+    const high = new Set(on.teams.filter((_, i) => i % 2 === 0).map((t) => t.id));
+    const stamina: Record<string, number> = { ...state0.stamina };
+    for (const t of on.teams) {
+      const depth = teamDepth(state0, data, t.id);
+      for (const [p, i] of slotOf) stamina[depth[p].order[i] as string] = high.has(t.id) ? 90 : 10;
+    }
+    const state = deepFreeze({ ...state0, stamina });
+    const groups = { high: new Map<string, SlotTally>(), low: new Map<string, SlotTally>() };
+    // The whole season: the sixth lineman's stamina is worth only about 0.014 of the snaps.
+    for (const g of on.season.schedule) {
+      const record = simmed(state, g.id);
+      for (const id of [g.home, g.away]) tally(high.has(id) ? groups.high : groups.low, state, data, g, record, id);
+    }
+    const share = (m: Map<string, SlotTally>, k: string) => (m.get(k) as SlotTally).got / (m.get(k) as SlotTally).n;
+    const flat = [...slotOf].map(([p, i]) => `${p}${i + 1}`).filter((k) => !(share(groups.high, k) > share(groups.low, k))).map((k) => `${k}: 90 ${share(groups.high, k).toFixed(3)}, 10 ${share(groups.low, k).toFixed(3)}`);
+    expect(flat).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- B8
+
+describe("B8: a man out mid-game (OutHook) moves no other position", () => {
+  const rig = () => {
+    const rotation = value(rotationData(data));
+    const kit = franchiseKit(data, on.settings);
+    const setup = gameSetup(on, data, gameOf(on, userGame));
+    const base = gamePlayers(setup, kit.data);
+    const hook = (out?: OutHook) => rotationLineup(setup.seed, base, rotation, on, out);
+    return { kit, setup, base, hook };
+  };
+  const roomOf = (players: Players, side: "home" | "away", p: Position) => players[side].players.filter((x) => x.position === p);
+
+  it("every other room on both teams is unchanged while he is out, and everything once he is back", () => {
+    const { kit, setup, base, hook } = rig();
+    let ball = 0;
+    const gone = () => Math.floor(ball / 8) % 2 === 1;
+    const cases = (["home", "away"] as const).flatMap((side) =>
+      (["QB", ...ROTATING_POSITIONS] as Position[]).flatMap((p) => {
+        const men = roomOf(base, side, p);
+        const who = p === "QB" ? [men[0]] : [men[0], men[1]];
+        return who.map((man) => {
+          const id = (man as (typeof men)[number]).id;
+          return { side, p, id, hook: hook(() => new Set(gone() ? [id] : [])) };
+        });
+      }),
+    );
+    const never = hook();
+    const problems: string[] = [];
+    const rng = Rng.fromSeed(setup.seed);
+    let run = startGame(setup, kit.data, rng);
+    let returns = 0;
+    for (; run.state.phase !== "final"; ball++) {
+      const full = never(run);
+      if (ball > 0 && ball % 16 === 0) returns++;
+      for (const c of cases) {
+        const got = c.hook(run);
+        for (const side of ["home", "away"] as const) {
+          for (const p of POSITIONS) {
+            const want = roomOf(full, side, p);
+            const have = roomOf(got, side, p);
+            if (gone() && side === c.side && p === c.p) {
+              if (have.some((x) => x.id === c.id) || have.length !== want.length - 1) problems.push(`ball ${ball}: ${c.id} not taken out`);
+            } else if (json(have) !== json(want)) problems.push(`ball ${ball}, ${c.id} ${gone() ? "out" : "back"}: ${side} ${p} is ${have.map((x) => x.id).join()}, without him leaving ${want.map((x) => x.id).join()}`);
+          }
+        }
+      }
+      expect(problems.slice(0, 5)).toEqual([]);
+      run = stepGame(run, setup, kit, full, rng);
+    }
+    expect(returns).toBeGreaterThan(5);
+    expect(cases).toHaveLength(34);
+  });
+
+  it("with every room cut to the engine's minimum, starters first, every unit still takes the field in full", () => {
+    const { kit, setup, base, hook } = rig();
+    const out = new Set(
+      (["home", "away"] as const).flatMap((side) =>
+        ROTATING_POSITIONS.flatMap((p) => {
+          const men = roomOf(base, side, p);
+          return men.slice(0, men.length - SPEC_MIN[p]).map((x) => x.id);
+        }),
+      ),
+    );
+    expect(out.size).toBeGreaterThan(20);
+    const personnel = data.game.engine.personnel;
+    // Cut at kickoff, and cut part way through.
+    for (const from of [0, 60]) {
+      const record = playWithLineup(setup, kit, Rng.fromSeed(setup.seed), hook((run) => (run.inputs >= from ? out : new Set())));
+      const problems: string[] = [];
+      let scrimmage = 0;
+      let kicks = 0;
+      let seen = 0;
+      for (const e of record.events) {
+        if (e.t !== "play") continue;
+        const field = onFieldOf(e);
+        const formation = (e.offense as { formation?: string }).formation;
+        if (field === undefined) continue;
+        seen++;
+        // Until the cut has certainly happened (an event is at least an input), skip.
+        if (from > 0 && seen <= from) continue;
+        const onIds = [...Object.values(field.offense), ...Object.values(field.defense)].flat() as string[];
+        if (onIds.some((id) => out.has(id))) problems.push(`${e.play.kind}: a man who is out is on the field`);
+        let want: Partial<Record<Position, number>> | undefined;
+        let got: Partial<Record<Position, number>> = {};
+        const sizes = (s: typeof field.offense) => Object.fromEntries(Object.entries(s).map(([p, ids]) => [p, (ids as readonly string[]).length]));
+        if (formation !== undefined && e.defense !== null) {
+          scrimmage++;
+          want = { ...personnel.offense[formation], ...personnel.packages[personnel.presetPackage[e.defense] as string] };
+          got = { ...sizes(field.offense), ...sizes(field.defense) };
+        } else if (e.play.kind in personnel.kick) {
+          kicks++;
+          want = (personnel.kick as Record<string, Partial<Record<Position, number>>>)[e.play.kind];
+          got = sizes(field.offense);
+        }
+        if (want === undefined) continue;
+        for (const p of POSITIONS) if ((got[p] ?? 0) !== (want[p] ?? 0)) problems.push(`${e.play.kind} ${formation ?? ""} ${p}: ${got[p] ?? 0} on the field, wanted ${want[p] ?? 0}`);
+      }
+      expect(scrimmage).toBeGreaterThan(40);
+      expect(kicks).toBeGreaterThan(5);
+      expect(problems.slice(0, 5), `cut from input ${from}`).toEqual([]);
+    }
   });
 });
 

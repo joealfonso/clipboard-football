@@ -6,13 +6,15 @@ import type { FranchiseData, FranchiseState, TeamId } from "../../../shared/src/
 import { ROTATING_POSITIONS } from "../../../shared/src/franchise";
 import type { OnFieldSide } from "../../../shared/src/play";
 import type { DecisionRequest } from "../../../shared/src/types";
-import { createFranchise, gameSetup, rotationData, runDraft, setAutoDraft, slotShares, teamDepth } from "../../src/franchise";
-import type { GameEvent, GameKit, GameRecord, GameSetup } from "../../src/loop/play";
+import { createFranchise, gameLineup, gameSetup, playWithLineup, rotationData, runDraft, setAutoDraft, slotShares, teamDepth } from "../../src/franchise";
+import { gamePlayers, type GameEvent, type GameKit, type GameRecord, type GameSetup } from "../../src/loop/play";
+import type { Players } from "../../src/engine/resolve";
+import { Rng } from "../../src/rng";
 import type { Team } from "../../src/game/types";
 import { answerSession, sessionRecord, startSession, type LineupHook, type Session } from "../../src/loop/session";
 import { loadFranchise } from "../../../../scripts/franchise/data";
 import { finalPaths, scriptedBot, type Bot } from "../../../../test/m2/support";
-import { POSITIONS, value } from "./spec-support";
+import { POSITIONS, SPEC_MIN, value } from "./spec-support";
 import type { Position } from "./spec-support";
 
 /** The shipped data with the two roster files (spec-support's shippedData() has neither). */
@@ -185,4 +187,89 @@ export function lineupCheck(data: FranchiseData, record: GameRecord, asked: read
   }
   out.problems = out.problems.slice(0, 5);
   return out;
+}
+
+// ---------------------------------------------------------------- roster sizes
+
+/**
+ * Every team with exactly the engine's minimum plus `extra` men (never past roster.json's max) at
+ * each rotating position. Extra men are copies of the team's last man there under new ids.
+ */
+export function sized(state: FranchiseState, data: FranchiseData, extra: number): FranchiseState {
+  const players = [...state.players];
+  const numbers: Record<string, number> = { ...state.numbers };
+  const stamina: Record<string, number> = { ...state.stamina };
+  const byId = new Map(state.players.map((p) => [p.id, p]));
+  const rosters = Object.fromEntries(
+    state.teams.map((t) => {
+      const depth = teamDepth(state, data, t.id);
+      const ids = POSITIONS.flatMap((p) => {
+        const order = [...depth[p].order];
+        if (!(ROTATING_POSITIONS as readonly Position[]).includes(p)) return order;
+        const n = Math.min(SPEC_MIN[p] + extra, data.roster.positions[p].max);
+        const last = order[order.length - 1] as string;
+        for (let i = order.length; i < n; i++) {
+          const id = `${last}-x${i}`;
+          players.push({ ...(byId.get(last) as (typeof players)[number]), id });
+          numbers[id] = numbers[last] as number;
+          stamina[id] = stamina[last] as number;
+          order.push(id);
+        }
+        return order.slice(0, n);
+      });
+      return [t.id, ids];
+    }),
+  );
+  return { ...state, players, numbers, stamina, rosters };
+}
+
+// ---------------------------------------------------------------- level of play
+
+/** Per position: the sum, over men on the field, of rotation's engine rating less the no-rotation man's, weighted as the overall is. */
+export type Level = Map<Position, { sum: number; n: number }>;
+
+/**
+ * Plays a rotation game, and on every run or pass snap sets each position's men on the field against
+ * the same number of men from the top of the depth order as they play without rotation.
+ */
+export function playAndLevel(state: FranchiseState, data: FranchiseData, game: { id: string; home: TeamId; away: TeamId }, kit: GameKit, into: Level): GameRecord {
+  const setup = gameSetup(state, data, game);
+  const inner = gameLineup(state, data, setup, kit) as LineupHook;
+  const balls: { from: number; players: Players }[] = [];
+  const record = playWithLineup(setup, kit, Rng.fromSeed(setup.seed), (run) => {
+    const players = inner(run);
+    balls.push({ from: run.events.length, players });
+    return players;
+  });
+  const base = gamePlayers(setup, kit.data);
+  const index = (players: Players["home"]) => new Map(players.players.map((p) => [p.id, p]));
+  const top = Object.fromEntries(
+    (["home", "away"] as const).map((t) => [t, new Map(POSITIONS.map((p) => [p, base[t].players.filter((x) => x.position === p)]))]),
+  ) as Record<Team, Map<Position, Players["home"]["players"][number][]>>;
+  const level = (p: Players["home"]["players"][number]): number => {
+    const weights = Object.entries(data.overallWeights[p.position] as Readonly<Record<string, number>>);
+    const all: Readonly<Record<string, number>> = { ...p.ratings, ...p.skills };
+    return weights.reduce((a, [r, w]) => a + (all[r] as number) * w, 0) / weights.reduce((a, [, w]) => a + w, 0);
+  };
+  let ball = 0;
+  record.events.forEach((e, i) => {
+    while (ball + 1 < balls.length && (balls[ball + 1] as (typeof balls)[number]).from <= i) ball++;
+    if (e.t !== "play" || !SNAPS.has(e.play.kind)) return;
+    const on = onFieldOf(e);
+    if (on === undefined) return;
+    const players = (balls[ball] as (typeof balls)[number]).players;
+    for (const [t, field] of [[e.before.possession, on.offense], [otherTeam(e.before.possession), on.defense]] as const) {
+      const now = index(players[t]);
+      for (const p of ROTATING_POSITIONS) {
+        const ids = field[p] ?? [];
+        if (ids.length === 0) continue;
+        let row = into.get(p);
+        if (row === undefined) into.set(p, (row = { sum: 0, n: 0 }));
+        const without = (top[t].get(p) as Players["home"]["players"][number][]).slice(0, ids.length);
+        row.sum += ids.reduce((a, id) => a + level(now.get(id) as Players["home"]["players"][number]), 0) - without.reduce((a, x) => a + level(x), 0);
+        row.n += ids.length;
+      }
+    }
+  });
+  return record;
 }
