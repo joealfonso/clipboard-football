@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { onField } from "../../src/engine/players";
-import { runLiveInsideRun, type Controller, type Intent, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
+import { createWorld, runLiveInsideRun, step, type Controller, type Intent, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { loadEngineData } from "../support/engine-data";
 import { FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
@@ -103,6 +103,35 @@ describe("1.6 every play ends", () => {
     expect(r.yards).toBe(3);
     expect(r.progress).toBe(3);
     expect(r.why).toMatch(/touchdown/);
+  });
+
+  it.each([1, -1])("one tick over the goal line and the sideline: the line crossed first decides (side %i)", (side) => {
+    // The back has the ball just short of both lines and runs at the corner at 45 degrees, close to 0.3 yd each way a tick.
+    const corner = (toSideline: number, toGoal: number) => {
+      const w = createWorld(input({ yardLine100: 20 }), Rng.fromSeed(5), data);
+      w.carrier = w.rb;
+      w.handoffTick = 0;
+      w.x[w.rb] = side * (w.sidelineX - toSideline);
+      w.y[w.rb] = w.goalLineY - toGoal;
+      w.vx[w.rb] = side * 6;
+      w.vy[w.rb] = 6;
+      w.speed[w.rb] = Math.hypot(6, 6);
+      w.hx[w.rb] = side * Math.SQRT1_2;
+      w.hy[w.rb] = Math.SQRT1_2;
+      w.startMs[w.rb] = 0;
+      w.progress = w.goalLineY - toGoal;
+      step(w, w.ids.map((_, i) => ({ move: i === w.rb ? { x: side * Math.SQRT1_2, y: Math.SQRT1_2 } : { x: 0, y: 0 }, action: null, target: null })));
+      expect(w.ballX * side).toBeGreaterThan(w.sidelineX);
+      expect(w.ballY).toBeGreaterThan(w.goalLineY);
+      return w;
+    };
+    const out = corner(0.05, 0.2);
+    expect(out.endState).toBe("outOfBounds");
+    expect(out.progress).toBeCloseTo(20 - 0.15, 6);
+    expect(out.events.map((e) => e.type)).not.toContain("touchdown");
+    const score = corner(0.2, 0.05);
+    expect(score.endState).toBe("touchdown");
+    expect(score.progress).toBe(20);
   });
 
   it("a back stopped in his own end zone from the own 1 is a safety", () => {
