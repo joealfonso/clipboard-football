@@ -11,8 +11,8 @@ For Joseph, several seasons into one franchise: losing has a consequence, the le
 - **A: owner.** One goal a season, one trust number, and a firing that always comes with a full season's warning.
 - **B: history.** Career totals, records, Hall of Fame. **The second season must save three things before it ships, or early seasons are lost.**
 - **C: staff [P].** Two coordinators and a trainer. It waits on M3's coordinators, and it starts with a test that can cancel half of it.
-- **D: money [P].** One pot, shared by staff and two stadium upgrades. No ticket price.
-- **Cut:** scouts, ticket price, extra seats, AI head coaches as people, contract length, selling coaches.
+- **D: money [P].** One ticket price a year, and one pot shared by staff and two stadium upgrades.
+- **Cut:** scouts, extra seats, AI head coaches as people, contract length, selling coaches.
 
 ## Non-goals
 - Any new-coach bonus (research: changing coaches didn't improve results). Firings or staff changes during a season. Relocation, interviews, tampering rules, coaches in the Hall.
@@ -47,7 +47,7 @@ For Joseph, several seasons into one franchise: losing has a consequence, the le
 | --- | --- | --- | --- | --- | --- |
 | Goal | 10 | 9 | 8 | 7 | 6 |
 
-- **Weakening the roster doesn't lower it.** The rank uses the better of two rosters: the one he had just after aging and retirements, and the one at week 1. Both are ranked against the other teams' week 1 rosters. A season 1 goal uses week 1 only. Starters are the best by overall, so benching a star changes nothing, and injured men count.
+- **Weakening the roster doesn't lower it.** The goal uses the best rank he reached at any point in the off-season: after aging and retirements, after each of his roster moves, and at week 1. Each is ranked against the other teams as they are at that moment, so giving stars to rivals later doesn't lower it. An empty starting spot on any team counts as the best free player there. A season 1 goal uses week 1 only. Weak side: selling honestly for the future doesn't lower the goal either. Starters are the best by overall, so benching a star changes nothing, and injured men count.
 - Making the playoffs always counts as reaching the goal.
 - **Trust** starts at 60 in each job, stays between 0 and 100, and moves once a year, after the title game.
 - Goal reached: +6, and +2 for each win above it, at most +14. Goal missed: -6 for each win short, at most -24.
@@ -64,8 +64,9 @@ Stand-in, 8,000 careers a row, 20 seasons each:
 | Guts his roster | 100% | 28% | season 3 |
 
 **Fired.** The verdict and the job list come from the save, before rollover.
-- **Jobs:** four teams, worst record first. Left out: his old team, playoff teams, any team he traded with this season, and any team holding a pick that was his. Otherwise he could ship his stars to a bad team and follow them. If fewer than three remain, left-out teams come back, fewest trades with him first.
-- **Taking a job is one command.** Season review's archive is written for the old team first (second season steps 1 and 2). Then `userTeam` changes, and the rest of rollover runs for the new team. Optionally it goes on to week 1.
+- **Jobs:** four teams, worst record first. Left out: his old team, playoff teams, any team he traded with this season, and any team holding a pick that was his. Otherwise he could ship his stars to a bad team and follow them. If fewer than three remain, playoff teams come back first, worst record first. Teams he traded with never come back unless nobody else is left.
+- **He can't sign anyone his old team cut that season,** his trained player included, until the next off-season. Otherwise he could cut his stars, get fired and sign them again. In the reviewer's stand-in ten followed starters took a 31st-ranked roster to between 9th and 16th.
+- **Taking a job is one command.** Second season steps 1 to 3 and M9's saved teams are written for the old team first, and any `history` row without a team gets the old one. Then `userTeam` changes, before step 4, and the rest of rollover runs for the new team. Optionally it goes on to week 1.
 - **What goes with him:** his record, `history`, `guys`, everything in Past. **What stays:** roster, staff, picks, money and **his trained player, trained points included**. The project clears. His season is credited to the old team. If he trades for him later and names him again, the same `guys` entry carries on.
 - The new team's AI project is dropped. The old team becomes an AI team with the draft profile its seed always gave it. Trust starts again at 60.
 - **Considered:** ending the franchise (it deletes the history B keeps), and no firing (then trust means nothing). The design spec's paper test decides: if he'd rather reload, ship the goal and trust without firing.
@@ -76,15 +77,15 @@ Stand-in, 8,000 careers a row, 20 seasons each:
 | A1 | Fixtures for each row above give the stated goal, trust and notice. | A wrong number. |
 | A2 | In 1,000 firings, each season began on notice, missed its goal, and wasn't a title season or one of his first two in that job. | One breaks it. |
 | A3 | An auto-play bot (auto draft, fill, average coach) is fired in at most 15% of 20-season careers. A bot that cuts its ten best players each year is fired by season 5 in at least 80%. 100 careers each. | Outside. |
-| A4 | A bot that trades or cuts its best players before week 1 and rebuilds after never gets a lower goal than the same save without those moves. | It does once. |
-| A5 | A bot that gives its stars to one bad team, gets fired and takes a job never finds that team on the list in that season, unless the fallback applied. | It does. |
+| A4 | Bots that cut, trade or gift their best players before week 1 get a goal at most 1 win below the same save without those moves, in 200 saves each. | Lower. |
+| A5 | A bot that gives its stars to one bad team, gets fired and takes a job never finds that team on the list that season while any other team is left. A bot that cuts its stars and is fired can't sign them. | It does, or can. |
 | A6 | After taking a job: saves, loads, plays a season. `history` names the team for each season, and his old player's totals match the weeks he coached him. A failed save changes nothing: still fired, same jobs. | Any miss. |
 
 ## B: records, careers, Hall of Fame
 ### What the second season must save (time-sensitive)
 Its spec keeps lines only for players the user named. Everything else is dropped at rollover and can't be rebuilt. The smallest fix is three optional fields, written whether or not B exists:
 1. **`lines`**: this season's running totals and starts for every player with either, added when each regular-season game becomes final. Dropped at rollover.
-2. **`careers`**: at rollover, `lines` added into a running career: first season, seasons, starts, titles, totals. For every living player. Someone who leaves is kept only if he is in any `best` list or leads the league in a career total.
+2. **`careers`**: at rollover, `lines` added into a running career: first season, seasons with a line or a start, seasons with 10 or more starts, starts, titles, totals. For every living player. Someone who leaves is kept only if he is in any `best` list or leads the league in a career total.
 3. **`best`** in each `archive` entry: that season's top starters by overall at each position (as many as start there, 10 or more starts) and its leader in each stat, with name, position, team and value.
 - `best` holds facts, not awards, so B's formula can still change. `titles` goes up for everyone on the champion's roster at the title game.
 - **Who gets a line:** anyone `playerBoxScore` gives one, 957 players in one season (**measured**, without M5's rotation, which will add some). Linemen get starts.
@@ -106,7 +107,7 @@ One holder each, for a season and a career: passing, rushing and receiving yards
 | B2 | After 5 seasons with trades, cuts and retirements, `careers` equal totals kept by a separate counter. | One player off. |
 | B3 | Every record equals the highest total in that counter, including players since deleted. | One doesn't. |
 | B4 | Each member's parts add up to his points, he has at least 100, and he waited two seasons. | One fails. |
-| B5 | Over 20 franchises, seasons 12 to 30, classes average 2 to 5, and linemen are 10% to 35% of members (5 of 22 starters is 23%, arithmetic). Tune the points on seeds 100001 up, check on 1 to 20. | Outside. |
+| B5 | Over 20 franchises, seasons 12 to 30, classes average 2 to 5, and linemen are 10% to 30% of members (18% of the engine's 33 starting spots). The reviewer's stand-in averaged 1.7, so 100 points is probably a little high. Tune the points on seeds 100001 up, check on 1 to 20. | Outside. |
 | B6 | An upgraded franchise shows the season counting began. | It claims Season 1. |
 
 ## C: staff [P]
@@ -124,7 +125,7 @@ One holder each, for a season and a career: passing, rushing and receiving yards
 
 **Market.** 96 jobs and at least 3 free men per job after AI teams hire, drawn from the same rating curve. M3's generated coordinators are written into the save when `staff` turns on, with 1 to 3 years left.
 - **Price** a season, by average rating: $1M at 50 or lower, $4M at 65, $7M at 80, $11M at 95, straight lines between. **Budget:** $20M for every team until D. Three average men cost $12M, three of the best $33M (arithmetic), so he has to choose which job matters.
-- **Every deal is three years.** Since nobody can take a coach whose deal ends, a one-year deal would cost nothing to leave and always be right. This leaves one real cost: firing.
+- **Every deal is three years.** Since nobody can take a coach whose deal ends, a one-year deal at the same price would cost nothing to leave and always be right. This leaves one real cost: firing. The other way is 1 to 3 years with shorter deals costing more, say 25% a season for one year. That is a real choice, and one more to make for each of three men (question 7).
 - **Fire:** his pay stays on the budget for each year left. Hiring over a man he has fires him first, at the same cost. **Deal ended:** renew for three years at today's price. If he does nothing, that is what happens, or the best affordable man is hired if the money isn't there. A one-year default would bring back the free exit.
 - **Hire from another team:** costs a pick by rating (under 65 a 6th, 65 to 79 a 4th, 80 or more a 2nd), and his deal comes along. One a team each off-season, and not a man hired that off-season. Research's one example was a head coach, for a first and a second.
 - **No selling coaches.** Hiring a free man and selling him would make a pick from nothing every year.
@@ -138,17 +139,21 @@ One holder each, for a season and a career: passing, rushing and receiving yards
 | --- | --- | --- |
 | C1 | C0's report exists, its limits were committed first, and this section was changed to match. | Built on a failed job. |
 | C2 | Swapping each job's man in a fixture changes the thing in the table and nothing else. | No change, or another one. |
-| C3 | Over 100 franchises x 10 seasons, 5 to 8 teams change a season, and each band with 150 or more cases is within 9 points of its rate (about 2.5 standard errors, arithmetic). | Outside. |
+| C3 | Over 100 franchises x 10 seasons, 5 to 8 teams change a season, and each band with 1,500 or more team seasons is within 3 points of its rate (about 2.4 standard errors, arithmetic). | Outside. |
 | C4 | League games missed are within 2% of trainers off. Average style per axis is within 0.05 steps of 0. M3 H's league limits still hold in season 10. | Outside. |
 | C5 | 1,000 seasons of random hiring and firing: no empty job, no budget exceeded except by pay already owed. Skip to week 1 never fires or hires over a man he has. | One. |
 | C6 | M6 B7's trade bot stays in its band with `coachLevel` on. | Outside. |
 
 ## D: money [P]
-**Ticket price: cut it.** Fans' demand sets one price that just fills the seats or earns the most. In the stand-in, over five demand levels and four price sensitivities, a loop over prices found it every time. The price only competes with home field, and that is small: a third off home field is 0.7 points a home game, about 0.16 wins a season (arithmetic from data/game/league.json's grid: 0.028 wins a point). It is a sum to work out, not a choice. **To keep it**, a bot must show that none of Low, Normal and High is best in more than 70% of 200 team situations.
+**Ticket price: keep it, as Low, Normal or High, set once each off-season.** The first draft cut it as a sum with one answer. Tested, that was wrong: over 200 team situations in each of 16 setups, no price was best more than 70% of the time in 12 of them (stand-in, invented fans). The four that failed were fans who hardly mind the price, where High always wins.
+- **Demand** comes from last season's wins, his stars and playoff games. Price and demand set how full the building is, from 50% to 100%.
+- **Money:** $5M x price (0.8, 1 or 1.25) x how full, into the pot. **Home field:** the crowd part of his edge moves with how full he is against the league average. A third less crowd is 0.7 points a home game, about 0.16 wins a season (arithmetic from data/game/league.json's grid: 0.028 wins a point).
+- He sees the expected crowd at each price, not which is best. AI teams pick the price that earns most.
+- **Weak side:** the stakes are small, about $1M a season and a fraction of a win, and a careful player can often work it out. D6 decides whether it stays.
 
 **Extra seats: cut them.** Money that only makes money is always bought first, then never thought about again.
 
-**The pot.** Each off-season: $20M plus $0.5M for each win last season plus $1M for each playoff win, at most $30M. It pays for staff and stadium. What's left at week 1 goes back to the owner, and the screen says so.
+**The pot.** Each off-season: $20M plus last season's ticket money plus $1M for each playoff win, at most $30M. The first year uses Normal. It pays for staff and stadium. What's left at week 1 goes back to the owner, and the screen says so.
 
 | Upgrade | Levels | Each level | Size |
 | --- | --- | --- | --- |
@@ -160,21 +165,22 @@ One holder each, for a season and a career: passing, rushing and receiving yards
 - **Training needs no centering.** It raises the cap of 10 for one player. AI projects stop at 90 and need about 4, so AI teams never buy it. It is worth almost nothing in wins and is there because he cares about that player.
 - **AI teams** keep a seeded lean toward staff or crowd and spend the same pot by the same rules. After a firing, he gets the new team's pot and building.
 
-**Honest verdict:** without tickets, D is one decision a year: better men, a louder stadium, or his player. That is worth having only if C0 passes. If it doesn't, ship M8 without D.
+**Verdict:** D is two decisions a year: a ticket price, and better men, a louder stadium or his player. That is worth having only if C0 passes. If it doesn't, ship M8 without D.
 
 | # | Passes when | Fails if |
 | --- | --- | --- |
 | D1 | Money in, spent, owed and returned add up in every season of a 10-season run. | A gap. |
-| D2 | Bots that put all they can into staff, crowd, or an even split, 1,000 seasons each: no plan is more than 0.6 wins a season ahead of another. (Noise is about 0.1 wins, arithmetic.) | One plan is always right. |
+| D2 | Bots that put all they can into staff, crowd, or an even split, run from the same 200 team situations: no plan has the most wins in more than 70% of them, and none averages more than 0.6 wins ahead. | One plan is always right. |
 | D3 | The same team at crowd level 2 gains 1.4 to 2.6 points a home game over level 0, over 20,000 games. | Can't be noticed, or too big. |
 | D4 | League home margin and home win rate stay inside docs/GAME_REPORT.md's limits after 10 seasons. | Outside. |
 | D5 | Wins and next season's pot don't run away: the best pot quarter's share of titles is within 5 points of the same seeds with equal pots. | Money makes champions. |
+| D6 | Over 200 team situations with the real fan numbers, no ticket price is best in more than 70%, counting money and home field together. | One is. Then cut it. |
 
 ## E: gate
 | # | Passes when | Fails if |
 | --- | --- | --- |
 | E1 | 100 franchises x 10 seasons and 4 x 30, all on: no crash, no illegal state, second season S6 bands hold. | One. |
-| E2 | Bots in one run: gut the roster for an easy goal, gift stars and follow them, hire and fire every year, buy a coach every year. 1,000 seasons each. None is more than 0.5 wins a season ahead of the plain bot. | One is. |
+| E2 | Bots in one run: gut the roster for an easy goal, gift stars and follow them, hire and fire every year, buy a coach every year. 1,000 seasons each. None is more than 0.5 wins a season ahead of the plain bot, and in the first two seasons of a new job none is more than 0.5 wins ahead of the same firing without the cuts or gifts. | One is. |
 | E3 | Season-end saves are at most 6 MB in the 30-season run. | Over. |
 | E4 | Joseph plays three off-seasons and meets the design spec's SH13. MODEL.md, RULES.md, PERF.md and DECISIONS.md are current. | He doesn't. |
 
@@ -184,18 +190,18 @@ All optional, `schemaVersion` stays 1. Older builds refuse a save that has them.
 ```
 // asked of the second season, now
 lines?:   { [playerId]: { starts, totals: int[][] } }                                // this season only
-careers?: { [playerId]: { since, seasons, starts, titles, totals, name?, position? } }  // names once he has left
+careers?: { [playerId]: { since, seasons, starterSeasons, starts, titles, totals, name?, position? } }  // names once he has left
 archive[].best?: { starters, leaders }
 // M8
 settings.club?:  { owner?, history?, staff?, money?: boolean }
-history[].team?: teamId                                  // absent: the team he drafted
-owner?:   { trust, goal, since, onNotice, last? }
+history[].team?: teamId                                  // absent: he never changed teams
+owner?:   { trust, goal, bestRank, since, onNotice, last?, barred?: playerId[] }
 records?: [{ key, name, position, team, season, value }]
 hall?:    [{ name, position, teams, seasons, parts, class }]
 leaving?: { [playerId]: season }                         // waiting for the Hall
 staff?:   { [coachId]: { name, job, ratings, style, team?, price, through } }
 owed?:    [{ teamId, amount, through }]
-stadium?: { [teamId]: { crowd, training } }
+stadium?: { [teamId]: { crowd, training, price, full } }
 injuries[].base?: int                                    // games out before the trainer
 ```
 
@@ -217,7 +223,7 @@ M9's rosters go in `archive`, so they stop at 30 seasons (its field needs Joseph
 - **Fired:** verdict, jobs with record, average and rank, best player and first pick. Take job, take job and skip.
 - **History:** team per season, his total record. Career line and rank per player. Records, and those broken this season. Hall members, points by part, who is waiting and until when.
 - **Staff:** ratings, style, price, pick cost, years left, owed if fired, why an action is off, what week 1 will do by default. Games missed, and with an average trainer.
-- **Money:** pot and its parts, used, owed, left, what goes back. Each upgrade's build and yearly cost, level, effect in points or trainings.
+- **Money:** the three ticket prices with the crowd each should draw. Pot and its parts, used, owed, left, what goes back. Each upgrade's build and yearly cost, level, effect in points or trainings.
 - Which systems an old franchise gains. The earliest he can be fired is after its third season under the owner.
 
 ## Edge cases
@@ -240,11 +246,11 @@ M9's rosters go in `archive`, so they stop at 30 seasons (its field needs Joseph
 | --- | --- | --- | --- |
 | 1 | Save career totals from the second season on? | Yes, decide now | Its save grows about 0.2 MB, and it isn't built yet |
 | 2 | Can you be fired, and carry on with a weak team? | Yes, if the paper test passes | You lose the team and the player you built |
-| 3 | A full season's warning, so never before your third season? | Yes | You may never see it. A steady manager has about 8% in 20 seasons |
+| 3 | A full season's warning, so never before your third season? | Yes | You may never see it. A steady manager has about 8% in 20 seasons, one stuck with the weakest roster about 66% (reviewer's stand-in) |
 | 4 | Hall of Fame by public points that favor being best at your position? | Yes | Ratings count for more than big games |
-| 5 | Cut ticket price, which you put back on 2026-11-11? | Yes | You asked for it |
+| 5 | Keep ticket price as Low, Normal or High, once a year? | Yes, if it passes D6 | Small stakes, and a careful player can work it out |
 | 6 | Cut scouts and extra seats? | Yes | Two roadmap promises go |
-| 7 | Same three-year deal for every coach? | Yes | One less thing to decide |
+| 7 | Same three-year deal for every coach? | Yes | One less thing to decide. The other way is 1 to 3 years, shorter costing more |
 | 8 | Hire coaches away for picks, but never sell yours? | Yes | The roadmap says trade |
-| 9 | Drop D if coordinators' ratings turn out not to matter? | Yes | No stadium at all |
+| 9 | Drop D if coordinators' ratings turn out not to matter? | Yes | No stadium or tickets at all |
 | 10 | Approve the save fields? | Yes | Older builds can't open the save |

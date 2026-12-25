@@ -39,7 +39,7 @@ House counting (M4).
 | Staff (new) | Job tabs, List, Esc (3) | 0 |
 | Your coach (sheet) | Renew, Fire, Esc (3) | 2 |
 | Another coach (sheet) | Hire, Esc (2) | 1 |
-| Stadium (new) | Crowd, Training, Esc (3) | 2 |
+| Stadium (new) | Tickets, Crowd, Training, Esc (4) | 3 |
 | Hire, Fire, Build confirms | Do it, Esc (2) | 1 |
 | League > Past | As M5b (5). V gains two views | 0 |
 | Player card, What changed | No new choice | No change |
@@ -133,19 +133,20 @@ Enter on his own coach:
 > 2 Fire him. You still owe $6.3M in Season 4 and $6.3M in Season 5.
 > Esc Back
 - **The first line always says where he'll see this man work.** If a job can't fill that line, the job is cut.
-- Trainer: "Last season your players missed 31 games. With an average trainer, about 36." With no season behind him: "Your injured players should be back a little sooner than average."
+- Trainer: "Last season your players missed 31 games. With an average trainer, about 30." With no season behind him: "Your injured players should be back a little sooner than average."
 - Another coach's sheet has the same lines, plus the comparison: "Play calling 84. Varga is 78." Hiring over a man he has says what it costs: "This fires Varga. You still owe $6.3M in Season 4 and $6.3M in Season 5." Nothing says a new coach will win more, because research found no such effect.
 - **Staff changes only in the off-season.** In season the page reads "Staff changes open after the season." *What gets worse:* he's stuck with a bad hire for a year.
 - **Deal ended:** the tab says "deal ended". If he does nothing, he is renewed for three years at today's price. If the money isn't there, the best man he can afford is hired, and the week 1 lines name him.
 ### 6. Stadium (D)
 > **STADIUM** $7.3M left for staff and building. One project each off-season.
-> 1 Crowd, level 0 of 2. $5.0M, then $2.0M a season. Worth about 1 point a home game.
-> 2 Training, level 1 of 2. $5.0M, then $2.0M a season. One more training a season for your guy.
+> 1 Tickets: Low, **Normal**, High. About 90% full. Low: 100%. High: 75%.
+> 2 Crowd, level 0 of 2. $5.0M, then $2.0M a season. Worth about 1 point a home game.
+> 3 Training, level 1 of 2. $5.0M, then $2.0M a season. One more training a season for your guy.
 > Left over at week 1 goes back to the owner.
 > Esc Back
 - Enter asks once: "Build Crowd level 1? $7.3M to $2.3M left, then $2.0M every season to keep it. It's ready by week 1."
 - **Each row says what changes in plain size words that match the sim.** If an effect can't be noticed in a season, that row is cut, not dressed up. If he can't pay to keep a level, he is asked before it closes.
-- **No ticket price.** A crowd a third smaller costs under a point a game (research and league.json), so high prices would nearly always be right. If the systems bot finds no single best price, it becomes row 3, Low, Normal or High, set once a year: four choices, three decisions.
+- **Tickets are one setting a year.** Left and Right change it. The row shows the crowd each price should draw, and never says which is best. A fuller building is louder, so the choice is money against home field.
 ### 7. The off-season
 - **Hub row 5 opens from the start of the off-season.** M5b keeps it off until the rookie draft ends. Now Staff and Stadium are on, and Trades and Free agents stay off with M5b's reason. Its note names one thing: "Front office. Your trainer's deal ended."
 - What changed gains at most two lines: the Hall class, then staff deals that ended. AI coaching changes get no line unless they change how those teams draft or trade.
@@ -224,5 +225,5 @@ Season review's list grows by what it lacks:
 | 6 | Staff changes in the off-season only? | Yes | A bad hire stays all year |
 | 7 | One stated price for a coach, no haggling? | Yes | Coach trades are simpler than player trades |
 | 8 | Drop scouts, which the roadmap promises? | Yes | A planned job goes. Public ratings left it nothing to do |
-| 9 | Drop ticket prices, which you put back in on 2026-11-11? | Yes, unless the bot finds a real choice | You asked for them |
+| 9 | Keep ticket price as one setting a year? | Yes, if it passes its test | Small stakes for one more thing to set |
 | 10 | If D's upgrades can't be noticed, ship M8 without D? | Yes | Staff would run on a fixed budget, with nothing to build |
