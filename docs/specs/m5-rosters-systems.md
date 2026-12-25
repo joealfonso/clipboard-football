@@ -151,7 +151,7 @@ Measured (lead, 2026-12-25; the pipeline re-derives it): 1.57 announced injuries
 
 ## PR 53 interaction
 
-- An injured project can't train while out (he can be switched); "N trainings to go" holds, the week may slip. AI projects the same. Its session agreed on 2026-12-25 to the shared log, the save shape, no training while hurt and one final re-tune. It has not yet agreed to the week 1 AI start.
+- An injured project can't train while out (he can be switched); "N trainings to go" holds, the week may slip. AI projects the same. Its session agreed on 2026-12-25 to the shared log, the save shape, no training while hurt and one final re-tune. It also agreed to the week 1 AI start in new franchises, and to slice B changing its bench copy and adding expected snaps. A project who sits plays makes fewer star plays than PR 53's 17-game figures, so those are not reused in copy or tests.
 - Automatic depth follows trained overall; a user order does not move.
 - Bench projects now get snaps, changing its "no stats" edge case.
 - Its branch is changing eight app files, so M5's screens are built after it merges.
