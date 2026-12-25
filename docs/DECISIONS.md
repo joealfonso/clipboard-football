@@ -2688,3 +2688,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+### Training build choices (engineer, 2026-12-25; designed)
+
+- Built: T1 to T3 of docs/specs/m5-your-guy-systems.md, headless and as worker messages. No screen reads them yet.
+- Balance gate: the tolerances (data/franchise/m5-training-tolerances.json, sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d) were committed before any run, the centering tuned on seeds 100001 to 100096, then seeds 1 to 20 run once. Every figure passed; star plays rose 35.8% (docs/FRANCHISE_REPORT.md).
+- The week is settled by one function, `trainWeek`, called by every path that plays a game, so it can't be skipped, and calling it twice changes nothing.
+- Naming another project before the week's first game takes the first one's session back, so the new one gets the week. A session given to a player then traded away stays spent: that week refuses with `weekTrained`.
+- An AI team whose project reached 90 stops for the season even if he is traded later, so it makes at most one new star. The AI rule is read literally: a starter with one star rating at 90 and another at 86 or lower can be picked, and makes no new star.
+- "Can still reach 90" counts the weeks up to the title game, so it can be true for a team that then misses the playoffs.
+- "First star play shown" is not stored. It is worked out from his star plays in games the user played, plus the game in progress. If the user sees one and then abandons or quits and sims that game, the moment can come up again.
+- What would change it: the screens needing the first star play stored (a save change, Joseph's call), or a second season.
