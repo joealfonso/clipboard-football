@@ -175,7 +175,7 @@ Locked: determinism, pinned files, `resolvePlay` decides, old saves unchanged, K
 The screens' own decisions are in m5-rosters-design.md.
 
 1. **Approve the save change?** Recommend yes. Weak side: old franchises never get M5.
-2. **A small second season with aging next, ahead of M6?** Recommend yes (a roadmap change, own spec; the M6 session recommends the same). M5 stores no age; it can come from seed and id then. Weak side: M6 waits, and without young players added the league only gets older, so that spec needs some.
+2. **A small second season with aging, ahead of contracts and money?** Recommend yes (a roadmap change, own spec; the M6 session recommends the same). Rookies and retirements need cuts and signings, so M6's roster moves come first: M5, roster moves and varied trade answers, second season, then contracts. M5 stores no age; it can come from seed and id then. Weak side: contracts wait, and without young players added the league only gets older, so that spec needs some.
 3. **Can your guy get hurt?** Recommend yes. Weak side: losing the one player you care about may kill the fun. Alternative: your project is never hurt.
 4. **Accept up to 20% fewer star plays before training?** Recommend yes (measured stand-in: 13% fewer). Centering restores how often big plays happen, not who gets the tag, since elite starters sit more. Weak side: stars feel quieter.
 5. **Does one-player training replace the roadmap's "drill one unit"?** Recommend yes. Weak side: no unit-level choice.

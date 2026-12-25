@@ -99,7 +99,7 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## Open questions for Joseph
 
-- M5 rosters: the decisions at the end of docs/specs/m5-rosters-systems.md and m5-rosters-design.md (the save change, a small second season with aging before M6, whether your guy can get hurt, up to 20% fewer star plays). Nothing is built until he answers.
+- M5 rosters: the decisions at the end of docs/specs/m5-rosters-systems.md and m5-rosters-design.md (the save change, a small second season with aging before contracts, whether your guy can get hurt, up to 20% fewer star plays). Nothing is built until he answers.
 - SR10 platform pin (branch `ace/sr10-js-atan2`, 2026-12-14): a pure-JS atan2 at pursue()'s one call (packages/app/src/ui/atan2.ts) makes seed 73 play 164 draw the same on arm64 and x64 and moves no other play. The pin stays until Joseph approves re-recording noRatings 73|164 from 95024a6e8c3a2f5d to cb70b524c1212ad4 (he said "Not yet" on 2026-12-13). Play 76|89, an out-of-bounds carry that SR10 does not fingerprint, still differs between chips; cause not traced.
 - Follow-ups from the fun pass and the 8-bit build, each needing his OK: the sway-blend fix in natural.ts; the desktop figure size (28 px proposal); the tackler hidden on the ball carrier's exact spot; held-ball timings into motion.json (a schema change).
 - Fun pass leftovers, not fixed: pending plays don't show the "Touchdown"/"Safety" field labels (timeline.ts reads after.score); `playMoment(...).bigPlay` reads `after` for pending plays (unused by C5); the rulings marked "lead 2026-12-13" still need carrying into docs/specs/m2-result-label-and-replay.md; record the names decision in docs/DECISIONS.md.
