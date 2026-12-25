@@ -2679,7 +2679,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Aging: moves to a small second season with its own spec, after M6's roster moves and varied trade answers and before contracts.
 - The trained player (PR 53) can't get hurt for now. Joseph answered this twice within a minute: "Approved" in the M5 session at 19:53:09 UTC (there the recommendation was that he can), then "I agree to all" in the "Open sessions" session at 19:53:31 (there it was no for now, to be turned on once the second season exists). The later answer stands.
 - Star plays: up to 20% fewer accepted before training adds some back. Watched in play: if they feel rare, this is the first thing to cut.
-- One-player training replaces the "drill one unit" weekly focus, if PR 53 is approved. This entry does not approve PR 53 or its save field.
+- One-player training replaces the "drill one unit" weekly focus, as PR 53 specs it. Joseph approved PR 53's training spec separately the same day, its save field and the player's name on the field included ("Approve the training spec with his name"). PR 53's session owns that record.
 - Substitutions are automatic. An injury is one line, for both teams, with no stop and no off switch. The Roster shows expected snaps.
 - Not covered: the 2024-2025 injury comparison, which still needs his go-ahead.
 - Build order (lead): the sim side and the pipeline first. The app's worker messages and screens wait for PR 53 to merge or close, because it is changing the same eight app files.
