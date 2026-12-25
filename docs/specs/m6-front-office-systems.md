@@ -16,6 +16,7 @@ For Joseph, running one team: build and keep a roster over several seasons, with
 - Ticket prices and revenue. Recommended move to M8, beside staff budgets and stadiums. The cap is the same for every team, so revenue would buy nothing in M6. Its one effect, home field, is a 0.69 rating edge plus crowd noise, tuned to about 2.0 points a game (measured in the sim, data/game/league.json). A third less crowd is under a point (arithmetic).
 - Rollover, aging, retirements and the rookie draft (the second season). Injuries and depth chart (M5). Scouting and trading during a draft (M7).
 - Everything research marks Drop. AI trade offers to the user. AI teams trading with each other.
+- Trades with four or more teams. The roadmap says "three or more" (question 11).
 - Any on-field effect of money or mood. Any change to quick play, calibration or live sim. No calibration import graph file is edited.
 - No fitted contract numbers, no table computed from contract data, no real name or contract, no tuning on 2024 or 2025.
 
@@ -60,15 +61,16 @@ Each ships alone. Order: A, B, second season, C, D, E, F, G.
 - The user signs free players and cuts players. Trades may be uneven, 1 to 3 per side.
 - A move is allowed until the playoffs, except while a week is partly played or the user's game is in progress (the trade window's rule, without the deadline).
 - Signing is refused at 53 or at the position maximum. A cut is refused if it drops a position below its minimum. A team can't re-sign a player it cut until the next off-season.
+- **Cut and sign in one move.** At 53, a signing names the cut and both apply together or not at all. That is the only way to swap a lone kicker.
 - In season the user is never over 53. An offer that would put the user over names the cuts, and both apply together. Under 53 is allowed.
 - **AI fill rule.** It runs when a week closes, before the user can act, and for the partner as part of any trade. Teams go worst record first, ties in league order. Ties between players go to the lower id.
   1. Below a minimum: sign the highest valued free player there. At 53, first cut the lowest valued player at a position above its minimum.
   2. Over 53: cut the lowest valued player at a position above its minimum.
   3. Under 53: sign the highest valued free player at a position under its target, else under its maximum.
-  AI teams make no other signings in A.
+  Cuts here ignore injury, so a team never drops a star because he is out. Step 1 signs healthy players only. AI teams make no other signings in A.
 - [P] With M5 injuries on, "below minimum" counts healthy players, and a team or the user may sign a replacement. M5 C's "plays hurt" stays as the fallback when no legal signing exists. There is no injured reserve, so a replacement costs a roster spot.
 - **No team kicks off below a minimum**, since the engine throws `badPlayers`. With injuries off, no legal move can put a team there. With them on, M5's "plays hurt" covers a position with nobody to sign. In the off-season a seeded low-rated fill-in is created [P].
-- AI valuing an uneven trade: it first cuts or signs by the fill rule to return to its old roster count, then compares values. Extra bench bodies can't add value.
+- AI valuing an uneven trade: it compares values at its old roster count. Extra men are cut by the fill rule, so bench bodies can't add value. Empty spots count at a fixed replacement level per position, never the live free pool, so the user can't turn a no into a yes by cutting someone into the pool.
 - New jersey numbers are drawn from season, team and player, so repeating a move gives the same number.
 
 | # | Passes when | Fails if |
@@ -88,10 +90,10 @@ Each ships alone. Order: A, B, second season, C, D, E, F, G.
 - The draw's stream is keyed by franchise seed, season index, team and player. Never by the offer, attempt count, week or anything the user can change. Opinions are derived, not stored. Same offer in the same state gets the same answer.
 - **Formula.** [P] It builds on M5 D: position weight x curve of overall x expected snap share for his depth slot, times the fraction of games an injured player can still play. B puts the team's opinion in place of public overall. Without M5, today's starter and bench factors stand.
 - Other factors: the team's style (its own, stronger multipliers in trade-ai.json, because editing draft-ai.json forces a pool re-tune) and its record. A team at .500 or better after four games values its starting slots 10 percent more.
-- Later, from C: contract (salary over market and fewer years left lower value). From the second season: age [P].
+- Later, from C: contract (salary over market and fewer years left lower value). From C, an injured player under contract next season keeps the value of those seasons, so a star who is out for the year isn't nearly free. From the second season: age [P].
 - Inputs `coachLevel` and `scoutQuality` scale the error SD. Both are 1.0 and do nothing until M7 and M8.
 - The AI compares its whole-roster value on its own opinions. It never accepts a trade that lowers that value. `createsNeed` stays on public overalls.
-- An answer names only factors used, for example "they rate your WR 6 below his card".
+- An answer names only factors used. It returns the one that weighed most, its player and its direction, in words on screen: "they rate your WR lower than his card". The size of the misreading never leaves the sim, since that number would hand over the exploit.
 - **Exploit:** the user can buy where a player is underrated and sell where overrated. While the state holds still, each accepted trade raises that AI team's own value by at least the margin, so gains run out. Cuts, injuries, record changes and new seasons move the state, so the bound is measured, not assumed.
 
 | # | Passes when | Fails if |
@@ -108,16 +110,17 @@ Each ships alone. Order: A, B, second season, C, D, E, F, G.
 
 ### C: contracts and the cap [P]
 
-- Each contract: 1 to 4 years, one salary a year, and a guaranteed amount spread evenly over the years (part of salary). Cap $300 million flat. Minimum $1 million.
-- **Cut:** all remaining guaranteed money counts on this season, replacing the salary. **Trade:** the old team takes that same charge. The new team pays salary minus the guaranteed share, with nothing guaranteed.
+- Each contract: 1 to 4 years, one salary a year. Cap $300 million flat. Minimum $1 million.
+- **Length sets the guarantee**, as a share of the deal's total pay, spread evenly over its years: none for 1 year, 25 percent for 2, 40 for 3, 50 for 4 (designed). It is not a separate choice. Why: with a free choice, a 4-year deal with nothing guaranteed can be cut at no cost, so 4 years would always be right. This way a long deal holds the price and costs more to leave.
+- **Cut:** the salary goes and the guaranteed money left becomes dead money. In the off-season all of it counts on the coming season. During a season this year's share counts now and the rest counts next season, like the NFL's June 1 rule (research). So a team out of the race can't clear bad deals for free in the last week. **Trade:** the old team takes that same charge. The new team pays salary minus the guaranteed share, with nothing guaranteed.
 - **No weekly proration.** A season's salary counts in full from the day a team takes it on, and leaves in full when he goes, whatever the week. The NFL counts what is left to pay (research, CBA Art. 13 s. 6(f) and (g)). Weak side: cutting a player with no guarantee in week 9 frees his whole year. C6's bot has to try it.
 - Every signing and trade must fit under the cap, for both teams (research).
 - **Market price** is a designed curve by position and overall in data/franchise/contracts.json, checked by eye against research's "Data check" bullets.
-- **Starting contracts** after the fantasy draft: market price, a seeded length of 1 to 4 so expiries are staggered, a designed guaranteed share. A team over $285 million has its salary above the minimum scaled down by one factor until it fits. **Cost:** strong drafters get a discount, and those players later ask for market price. About a quarter of a roster expires each year (arithmetic).
-- Rookies: four years, salary set by pick, no option. A free player signed in season gets one year at market price.
+- **Starting contracts** after the fantasy draft: market price, a seeded length of 1 to 4 so expiries are staggered, the guarantee that goes with it. A team over $285 million has its salary above the minimum scaled down by one factor until it fits. **Cost:** strong drafters get a discount, and those players later ask for market price. About a quarter of a roster expires each year (arithmetic).
+- Rookies: four years, salary set by pick, no option. A free player signed after the last free agency round, or in season, gets one year at market price, nothing guaranteed.
 - AI teams try to spend near the cap. The user may spend little.
-- **Never stuck.** No action is accepted unless a legal kickoff roster under the cap can still be reached from the result. This covers cuts that would raise the charge, and keeps room for rookies and minimum fills.
-- **Relief.** If a team is below a minimum and can't afford market price, it may sign at $1 million even over the cap. While over, it may only take moves that don't raise its charge. Relief deals last one year.
+- **Never stuck.** No action is accepted unless a legal kickoff roster under the cap can still be reached from the result, this season and next. Next season counts because an in-season cut pushes dead money there. This covers cuts that would raise the charge, and keeps room for rookies and minimum fills.
+- **Relief.** If a team is below a minimum and can't afford market price, it may sign the lowest valued free player there, or a fill-in, at $1 million even over the cap. Never a better one, so running out of money can't buy a star. While over, it may only take moves that don't raise its charge. Relief deals last one year.
 
 | # | Passes when | Fails if |
 | --- | --- | --- |
@@ -126,16 +129,20 @@ Each ships alone. Order: A, B, second season, C, D, E, F, G.
 | C3 | A signing or trade one dollar over is refused and names the shortfall. | Accepted. |
 | C4 | A random-action bot, over 1,000 seasons and off-seasons, always has a legal path to week 1. | One dead end. |
 | C5 | Only relief ever takes a team over the cap. | Any other route. |
-| C6 | The exploit bot also dumps overpriced contracts and cuts mid-season for room. The AI's value counts salary, and B7's band still holds. | A free salary dump, or the band breaks. |
+| C6 | The exploit bot also dumps overpriced contracts, cuts mid-season for room, clears long deals in the last week and tries to buy with relief. The AI's value counts salary, and B7's band still holds. | A free salary dump, or the band breaks. |
 
 ### D: the off-season [P]
 
-Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Over 53 is allowed until week 1 (research).
+Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players, and over a position maximum, is allowed until week 1 (research).
+
+- **Week 1 is blocked** until the user is at 53 or fewer and at every position minimum. The game names what is missing, and he can have A's fill rule finish the roster for him.
+- Shown cap room leaves out the money held for his rookies.
 
 - **Mood**, 0 to 100, is 50 plus three visible parts. Playing time (plus or minus 20): games he started against whether his overall is starter level in the league. Winning (plus or minus 15): his team's record. Pay (plus or minus 15): salary against market price.
-- **Asking price** is market price times (1.25 minus mood / 200), so 75 to 125 percent. Below mood 25 he won't listen and goes to free agency. A guaranteed share lowers the price by up to 10 percent. Mood does nothing else.
-- **Re-signing:** he accepts any offer at or above his asking price. Offering again is allowed and changes nothing about his price.
-- **Free agency:** three rounds of sealed offers. AI bids are a pure function of the state at the round's start, seed, season, round, team and player, never of the user's offers. A player takes the best offer at or above his floor (100, 90, 80 percent of asking), counting salary, guarantee, a starting spot and a contender. Ties are seeded. All the user's open offers together must fit under the cap.
+- **Asking price** is market price times (1.25 minus mood / 200), so 75 to 125 percent. Below mood 25 he won't listen and goes to free agency. Mood does nothing else.
+- **Re-signing:** he accepts any offer at or above his asking price. Offering again is allowed and changes nothing about his price. **Letting him go first never pays:** in free agency his old team's floor stays at 100 percent of asking in every round, and below mood 25 he refuses its bids too. In open signing before week 1 his old team pays the higher of asking and market price, or can't sign him at all if he was below 25.
+- **AI teams re-sign** in order of value over price, on their own opinions, while the price is at or under what he is worth to them and room is left for a full roster. Length comes from a designed table by age.
+- **Free agency:** three rounds of sealed offers. AI bids are a pure function of the state at the round's start, seed, season, round, team and player, never of the user's offers. A player takes the best offer at or above his floor (100, 90, 80 percent of asking), counting salary, years, a starting spot and a contender (a team that made the last playoffs). Ties are seeded. Every team's open offers together, the user's and each AI team's, must fit its cap room even if all are accepted, and the off-season limit of 90 players (research).
 - Then open signing until the playoffs. The trade window reopens.
 - `createsNeed` baseline becomes each team's starter means at the last week 1, stored per season.
 
@@ -145,7 +152,8 @@ Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Over 53 is allowe
 | D2 | Re-offering after a refusal never lowers the price. | It does. |
 | D3 | AI bids are identical whatever the user offers in that round. | A bid moves. |
 | D4 | A replayed off-season with the same choices is byte-identical. | Differs. |
-| D5 | Every team enters week 1 legal and under the cap, over 100 chained seasons. | One is not. |
+| D5 | Every team enters week 1 legal and under the cap, relief deals aside, over 100 chained seasons. | One is not. |
+| D7 | A bot that lets every expiring player go and bids for him later never pays less than re-signing. | It does once. |
 | D6 | A player below mood 25 refuses any re-signing offer and says so. | He signs. |
 
 ### E: trades with picks [P]
@@ -191,18 +199,17 @@ Each must change something Joseph can see. A decision with no answer is cut.
 | Sign a free player | He is in the lineup or backing up. Cap room drops. |
 | Re-sign or let walk | Who is on the team next season. Cap room for later years. |
 | Salary offered | Whether the player comes. Cap room. |
-| Length | The season he expires, and each year's cap. |
-| Guaranteed share | His price drops now. A later cut costs more. |
+| Length | How long the price holds, each year's cap, and what a later cut costs. |
 | Take on salary in a trade | Who plays. Cap room. |
 | Ticket price | Nothing visible in M6. Cut from M6. |
 
 ## Data the screens need
 
 - **A:** free player list with ratings. Allowed or refused with reason for each move. Required cuts for an offer. AI moves since the last week.
-- **B:** each answer's code, values and factors with their numbers.
+- **B:** each answer's code, the one factor that weighed most, its player and its direction. With `opinions` on, the preview drops the partner's values, which today's `TradePreview` carries, because a misreading can be worked out from them.
 - **C:** per player salary, years left, guaranteed, dead money if cut or traded, market price. Per team cap, used, dead, room, next three years' commitments.
 - **D:** off-season step, expiring players with mood and its parts, asking price, whether he'll listen. Open offers, room left if all are accepted, round results.
-- **E, F:** each team's picks with original owner and value, per-team values and answers.
+- **E, F:** each team's picks with original owner and value, your own value, and each team's answer.
 
 ## Save changes (need Joseph's approval)
 
@@ -230,7 +237,7 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 - A trade on deadline day, and signings after it (allowed).
 - An injured player is cut or traded: allowed, and guaranteed money follows the rules above.
 - A free player is wanted by the user and an AI team in the same week: the AI moved at week close.
-- Cutting a new 4-year deal raises this season's charge: refused if it breaks the cap or the never-stuck rule.
+- Cutting a new 4-year deal in the off-season raises the season's charge: refused if it breaks the cap or the never-stuck rule.
 - Every offer in a round wins at once. Two equal offers. No offer for a player after round 3.
 - A retired or signed player is named in a stored offer: typed refusal.
 - A traded pick's original team changes record after the trade: its value moves, the owner doesn't.
@@ -263,8 +270,10 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 | 7 | Should AI teams upgrade from free agents in season? | No, holes only | Simpler. Weak side: only the user picks over the leftovers. |
 | 8 | Scale only the teams over $285 million? | Yes | Smallest change to a market price. |
 | 9 | Old franchises never get M6, as with M5? | Yes | One rule. Weak side: your current franchise stays as it is. |
-| 10 | New RULES.md status `simplified from a confirmed rule`? | Yes | More honest than `designed`. |
+| 10 | Let length set the guarantee, instead of choosing both? | Yes | One input, and no length is always right. Weak side: no cheap long deals. |
+| 11 | Stop at three teams in a trade? | Yes | Four or more adds screens, not decisions. |
+| 12 | New RULES.md status `simplified from a confirmed rule`? | Yes | More honest than `designed`. |
 
 ## What I'd cut
 
-In this order: F (little new play for a much bigger screen). Next year's picks in E. The guaranteed share, if it tests dull. Three free agency rounds down to one. Then all of E, keeping A to D.
+In this order: F (little new play for a much bigger screen). Next year's picks in E. Three free agency rounds down to one. Then all of E, keeping A to D.

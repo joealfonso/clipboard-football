@@ -37,8 +37,8 @@ Keep means the game follows it. Simplify means the idea stays and the detail goe
 | --- | --- | --- | --- |
 | The 2026 cap is $301.2 million per club, up from $279.2 million | S | Simplify: a flat, designed cap of $300 million every season | A cap that grows makes every old contract look cheap and every number hard to compare. Growth adds math, not a decision |
 | Clubs must be under the cap when the league year starts (March 11, 2026) | F | Keep: checked when the off-season starts and at every signing and trade | It is what makes the cap a cap |
-| A signing bonus is spread evenly over the contract, five years at most | C Art. 13 s. 6(b)(i) | Simplify: each contract has a yearly salary, a length of 1 to 4 years and a guaranteed amount spread evenly over it | Keeps the trade-off (cheap now, costly to leave) with one number |
-| Cut or trade a player and the unspread bonus counts now. After June 1 it moves to next year. Two early cuts a year may use the June 1 treatment | C Art. 13 s. 6(b)(ii) | Simplify: whatever guaranteed money is left hits this season's cap at once. No June 1 rule | "Dead money" is the best cap lesson there is. The June 1 split is a second version of the same choice |
+| A signing bonus is spread evenly over the contract, five years at most | C Art. 13 s. 6(b)(i) | Simplify: each contract has a yearly salary and a length of 1 to 4 years. Length sets a guaranteed share, spread evenly over the deal | Keeps the trade-off (a held price against a costly exit) in one choice |
+| Cut or trade a player and the unspread bonus counts now. After June 1 it moves to next year. Two early cuts a year may use the June 1 treatment | C Art. 13 s. 6(b)(ii) | Simplify: an off-season cut puts all the guaranteed money left on the coming season. A cut during the season puts this year's share on this season and the rest on the next. No early June 1 designation | "Dead money" is the best cap lesson there is. Without the split, a losing team could clear every bad deal into unused room in the last week |
 | A traded player's new team doesn't take on his bonus | C Art. 13 s. 6(b)(ii)(3) | Keep: the old team keeps the guaranteed money, the new team pays the salary | Makes trading a bad contract cost something |
 | In the off-season only the 51 highest cap numbers count in full | C Art. 13 s. 6(a)(i) | Drop: every contract counts | Invisible bookkeeping |
 | Unused cap room can carry over, up to 100% | F, C Art. 13 | Drop in M6 | Rewards doing nothing and is hard to show. Easy to add later |
@@ -63,7 +63,7 @@ Keep means the game follows it. Simplify means the idea stays and the detail goe
 | Real rule | Source | Game | Why |
 | --- | --- | --- | --- |
 | 53 players on the active and inactive list in the season | C Art. 25 s. 4, D | Keep | Already in the game |
-| 90 players in the off-season, cut to 53 by August 30, 2026 | D | Simplify: more than 53 is fine in the off-season, 53 by week 1 | The cut-down is a decision, the number 90 isn't |
+| 90 players in the off-season, cut to 53 by August 30, 2026 | D | Keep: up to 90 in the off-season, 53 by week 1 | The cut-down is the decision. Few teams will get near 90 |
 | A cut player with under four credited seasons goes through waivers, and after the trade deadline veterans do too | D, L | Drop: a cut player is a free agent at once | A claim order nobody would see |
 | Practice squad of 16, or 17 with an international player | L, D | Drop | Already out since M4 |
 | 48 active on game day, 47 with fewer than eight linemen | C Art. 25 s. 1 | Drop | M5's call, not M6's |
@@ -112,15 +112,15 @@ For the milestone that builds each one. A new section, "Franchise contracts and 
 | --- | --- | --- | --- | --- |
 | Salary cap | Every team has the same cap, $300 million each season. The NFL's 2026 cap is $301.2 million and changes each year. | S | 2026-12-25 | designed (the NFL figure is confirmed) |
 | Under the cap | No signing or trade may put a team over the cap. The NFL requires compliance from the start of the league year. | F | 2026-12-25 | simplified from a confirmed rule |
-| Guaranteed money | Spread evenly over the contract. The NFL spreads a signing bonus evenly, over five years at most. | C Art. 13 s. 6(b)(i) | 2026-12-25 | simplified from a confirmed rule |
-| Cutting a player | What is left of his guaranteed money counts on this season's cap. The NFL moves part of it to the next year after June 1. | C Art. 13 s. 6(b)(ii)(1) and (2) | 2026-12-25 | simplified from a confirmed rule |
+| Guaranteed money | A share of the deal set by its length, spread evenly over the contract. The NFL spreads a signing bonus evenly, over five years at most. | C Art. 13 s. 6(b)(i) | 2026-12-25 | simplified from a confirmed rule |
+| Cutting a player | What is left of his guaranteed money counts against the cap: all at once in the off-season, split between this season and the next during a season. The NFL's dividing line is June 1. | C Art. 13 s. 6(b)(ii)(1) and (2) | 2026-12-25 | simplified from a confirmed rule |
 | Trading a player under contract | The old team keeps the guaranteed money. The new team takes the salary. | C Art. 13 s. 6(b)(ii)(3), s. 6(f)(i) | 2026-12-25 | confirmed |
 | Minimum salary | $1 million for everyone. The NFL's 2026 minimum runs from $885,000 to $1.3 million by credited seasons. | C Art. 26 s. 1(a), T | 2026-12-25 | designed (the NFL figures are confirmed) |
 | Rookie contracts | Four years at a salary set by the pick. No fifth-year option. | C Art. 7 s. 3(a) | 2026-12-25 | simplified from a confirmed rule |
 | Free agents | Any player whose contract has expired can sign with any team. The NFL asks for four accrued seasons. | F, T | 2026-12-25 | simplified from a confirmed rule |
-| Off-season rosters | Over 53 is allowed until week 1. | D | 2026-12-25 | simplified from a confirmed rule |
+| Off-season rosters | Up to 90 players, down to 53 by week 1. | D | 2026-12-25 | confirmed (the NFL's date is August 30, 2026) |
 | Trade window | Closes after week 9 and reopens in the off-season. | D | 2026-12-25 | confirmed |
 | Trading picks | This year's and next year's. The NFL allows three years ahead. | P | 2026-12-25 | designed limit inside a confirmed rule |
-| Not in the game | Restricted and exclusive-rights free agents, tags, waivers, practice squads, the top-51 rule, carryover, June 1 cuts, compensatory picks, the cash spending floor. | C, F, T, L | 2026-12-25 | confirmed, not used |
+| Not in the game | Restricted and exclusive-rights free agents, tags, waivers, practice squads, the top-51 rule, carryover, early June 1 designations, compensatory picks, the cash spending floor. | C, F, T, L | 2026-12-25 | confirmed, not used |
 
 `simplified from a confirmed rule` is a new status. RULES.md allows `confirmed`, `unconfirmed` and `designed` today, so either the list grows or these rows read `designed` with the real rule beside them.
