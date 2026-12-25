@@ -207,10 +207,10 @@ injuries[].base?: int                                    // games out before the
 | Players kept after leaving, `best`, `records`, `hall` | about 0.08 MB | arithmetic |
 | `staff`, `owed`, `stadium`, `owner`, `history` teams | about 0.02 MB | arithmetic |
 | **M8 total** | **about 5.6 MB of 6** | |
-| **Separate, M9, not chosen:** champion's and user's rosters | 5.0 KB a season, 0.15 MB over 30 | **measured**: 2,491 bytes for 53 men packed as plain numbers, 8,659 as stored today |
-| With M9's rosters | about 5.7 MB of 6 | |
+| **Separate, M9:** champion's and user's rosters | 6.1 KB a season, 0.18 MB over 30 | **measured** in m9-dream-matchups.md, with ids, ages and stamina |
+| With M9's rosters | about 5.8 MB of 6 | |
 
-If Joseph wants M9's rosters, they belong in `archive`, so they stop at 30 seasons. Until saved, they are lost the same way career totals are. The second season's S6.3 allows 0.5 KB of growth a season after season 30. B needs about 2 KB (arithmetic), so that limit has to change with it.
+M9's rosters go in `archive`, so they stop at 30 seasons (its field needs Joseph's yes). Until saved, they are lost the same way career totals are. The second season's S6.3 allows 0.5 KB of growth a season after season 30. B needs about 2 KB (arithmetic), so that limit has to change with it.
 
 ## What the screens need
 - **Owner:** goal, rank behind it, wins so far, trust, on notice, what reaching and missing would give, parts of the last change.
