@@ -216,11 +216,16 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     contact[j] = 1;
     const pjx = (x[j] as number) + (vx[j] as number) * dt;
     const pjy = (y[j] as number) + (vy[j] as number) * dt;
-    for (const b of [a, blockB[j] as number]) {
+    // Two men on one defender stand shoulder to shoulder across the axis, each on the side he is on
+    // already: held on one spot they would be stacked, and still are when the second one climbs.
+    const mate = blockB[j] as number;
+    const across = mate < 0 ? 0 : ((x[a] as number) - (x[mate] as number)) * ay - ((y[a] as number) - (y[mate] as number)) * ax >= 0 ? ir.body.radiusYards : -ir.body.radiusYards;
+    for (const b of [a, mate]) {
       if (b < 0) continue;
       // He holds contact distance behind the defender along the axis.
-      const tx = pjx - ax * bk.contactYards;
-      const ty = pjy - ay * bk.contactYards;
+      const off = b === a ? across : -across;
+      const tx = pjx - ax * bk.contactYards + ay * off;
+      const ty = pjy - ay * bk.contactYards - ax * off;
       setVelocity(w, b, (tx - (x[b] as number)) * (bk.holdShare / dt), (ty - (y[b] as number)) * (bk.holdShare / dt));
       hx[b] = ax;
       hy[b] = ay;
@@ -235,8 +240,9 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     contact[i] = 1;
   }
 
-  // 2. Soft separation, velocity level, sorted pairs: bodies do not stack. A block's bodies and a
-  // tackle's bodies are in contact on purpose and are left together.
+  // 2. Soft separation, velocity level, sorted pairs: bodies do not stack. A block's bodies
+  // are held at arm's length (contactYards), so they are kept apart too; only a tackle's bodies are
+  // in contact on purpose and are left together.
   const minD = 2 * ir.body.radiusYards;
   const minD2 = minD * minD;
   const shareSep = (ir.body.separationShare * 0.5) / dt;
@@ -250,7 +256,6 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
       if (dy >= minD || dy <= -minD) continue;
       const d2 = dx * dx + dy * dy;
       if (d2 >= minD2) continue;
-      if (engagedTo[i] === j || engagedTo[j] === i || ((engagedTo[i] as number) >= 0 && engagedTo[i] === engagedTo[j])) continue;
       if ((attached[i] === 1 || i === k0) && (attached[j] === 1 || j === k0)) continue;
       const d = sqrtN(d2);
       const nx = d > 0 ? dx / d : 1;
