@@ -123,7 +123,7 @@ describe("T1.3: one session a week", () => {
 });
 
 describe("the project", () => {
-  it("every position with a star rating can be picked and offered its choices; OL, LB and P cannot", () => {
+  it("every position with a star rating can be picked and offered its choices; QB, OL, LB and P cannot", () => {
     for (const position of POSITIONS) {
       const id = best(base, data, position);
       const r = setProject(base, data, id);
@@ -214,7 +214,7 @@ describe("T1.3: refusals are typed and change nothing", () => {
   });
 
   it("no star rating", () => {
-    for (const p of ["OL", "LB", "P"] as const) expect(refused(start, (x) => setProject(x, data, best(start, data, p)))).toBe("noStarRating");
+    for (const p of ["QB", "OL", "LB", "P"] as const) expect(refused(start, (x) => setProject(x, data, best(start, data, p)))).toBe("noStarRating");
   });
 
   it("rating not offered: a real rating he has but is not offered, and nonsense", () => {
@@ -312,21 +312,21 @@ describe("edge cases", () => {
   });
 
   it("a bench project has no line until growth makes him the starter", () => {
-    const [qb1, qb2] = atPosition(base, data, USER, "QB") as [string, string];
-    const all = { speed: 70, strength: 70, agility: 70, awareness: 70, accuracy: 70, throwPower: 70, decisions: 70 };
-    const equal = withRatings(withRatings(base, qb1, { ...all, accuracy: 73 }), qb2, all);
-    expect(best(equal, data, "QB")).toBe(qb1);
-    let s = value(trainProject(value(setProject(equal, data, qb2)), data, "accuracy"));
+    const [rb1, rb2] = atPosition(base, data, USER, "RB") as [string, string];
+    const all = { speed: 70, strength: 70, agility: 70, awareness: 70, elusiveness: 70, ballSecurity: 70 };
+    const equal = withRatings(withRatings(base, rb1, { ...all, elusiveness: 73 }), rb2, all);
+    expect(best(equal, data, "RB")).toBe(rb1);
+    let s = value(trainProject(value(setProject(equal, data, rb2)), data, "elusiveness"));
     const game = (g: { home: TeamId; away: TeamId }): boolean => g.home === USER || g.away === USER;
     s = playWeek(s, data, game);
-    expect(best(s, data, "QB")).toBe(qb1);
-    expect(seasonLine(s, qb2).games).toBe(0);
-    expect(seasonLine(s, qb1).games).toBe(1);
+    expect(best(s, data, "RB")).toBe(rb1);
+    expect(seasonLine(s, rb2).games).toBe(0);
+    expect(seasonLine(s, rb1).games).toBe(1);
     for (let w = 2; w <= CAP; w++) s = playWeek(s, data, game);
-    expect(best(s, data, "QB")).toBe(qb2);
-    const line = seasonLine(s, qb2);
+    expect(best(s, data, "RB")).toBe(rb2);
+    const line = seasonLine(s, rb2);
     expect(line.games).toBeGreaterThan(0);
-    expect(line.passing?.attempts).toBeGreaterThan(0);
+    expect(line.rushing?.attempts).toBeGreaterThan(0);
   });
 
   it("the kit is centered by training.json with training on and by pool.json without", () => {

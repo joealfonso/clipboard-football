@@ -1,12 +1,11 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "Designed (M5, docs/specs/m5-your-guy-systems.md, approved by Joseph 2026-12-25). Weekly training of one player per team. A session adds pointsPerSession to one rating, fixed, with no draw. teamSeasonCap is the most points a team may add in a season, whoever gets them. Every AI team trains one starter whose highest star rating under 90 is at most aiMaxStartRating. choices: the ratings each position may train, star ratings (those of a standout kind in data/engine/standouts.json that the position plays) first; a position not listed has none and can't train. standoutCentering replaces pool.json's in a franchise with training on, so big plays happen about as often as without it over a whole regular season; it is tuned on simulated leagues only (tuning), and pool.json's stays for a franchise without training.",
+  "note": "Designed (M5, docs/specs/m5-your-guy-systems.md, approved by Joseph 2026-12-25). Weekly training of one player per team. A session adds pointsPerSession to one rating, fixed, with no draw. teamSeasonCap is the most points a team may add in a season, whoever gets them. Every AI team trains one starter whose highest star rating under 90 is at most aiMaxStartRating. choices: the ratings each position may train, star ratings (those of a standout kind in data/engine/standouts.json that the position plays) first; a position not listed can't train. Quarterbacks are left out for now (Joseph, 2026-12-25): their only star play is a long run, which speed 90 hardly ever brings. standoutCentering replaces pool.json's in a franchise with training on, so big plays happen about as often as without it over a whole regular season; it is tuned on simulated leagues only (tuning), and pool.json's stays for a franchise without training.",
   "pointsPerSession": 1,
   "teamSeasonCap": 10,
   "aiMaxStartRating": 86,
   "choices": {
-    "QB": ["speed", "accuracy", "throwPower"],
     "RB": ["speed", "elusiveness", "ballSecurity"],
     "WR": ["speed", "hands", "routeRunning"],
     "TE": ["speed", "hands", "runBlock"],
@@ -15,6 +14,6 @@
     "S": ["ballSkills", "coverage", "speed"],
     "K": ["kickPower", "kickAccuracy"]
   },
-  "standoutCentering": { "breakawayRun": 0.952748, "bigCatch": 0.914513, "sack": 0.950409, "pick": 0.939385, "longKick": 0.954931 },
+  "standoutCentering": { "breakawayRun": 0.952551, "bigCatch": 0.914021, "sack": 0.950172, "pick": 0.939085, "longKick": 0.954325 },
   "tuning": { "date": "2026-12-25", "command": "node --import ./scripts/engine/register.mjs scripts/franchise/training-report.ts tune (in parts), then center --write", "firstSeed": 100001, "leagues": 96, "passes": 1, "note": "The inverse of each standout kind's mean raw factor over full regular seasons with every team training one player by the AI rule." }
 }
