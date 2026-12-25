@@ -7216,6 +7216,8 @@ export class App {
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
     this.fitPhoneTables(p);
+    // Halftime and Final draw their band here, not in the menu.
+    this.fitDesktopFaceoffs(p);
     this.fitSplitRows();
     this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
@@ -7309,6 +7311,18 @@ export class App {
   }
 
   /**
+   * Every face-off band on `root` with its nicknames fitted to their halves (faceoff.ts
+   * fitFaceoffNames). On a phone fitPhoneTables has already fitted them (fitFaceoffBand), so it is
+   * desktop only. The key says whether the box score has arrived: Halftime grows when it does, and a
+   * scrollbar that appears then narrows the band.
+   */
+  private fitDesktopFaceoffs(root: HTMLElement): void {
+    // Most screens have no band: nothing to key or measure.
+    if (this.phone() || root.querySelector(".faceoff") === null) return;
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
+  }
+
+  /**
    * Short's Last play sheet (Chunk 3 rulings, R9; Open question 9): when its four rows don't fit the
    * pinned rows column, they drop to 44 px with 4 px gaps (short mode's tile step, still the target
    * minimum). If even that runs past the column's top, the column scrolls, held at its bottom, so Back
@@ -7369,9 +7383,8 @@ export class App {
     this.revealTradeLine();
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
-    // On a phone fitPhoneTables has already fitted every band (fitFaceoffBand), so it is desktop only.
     drawBracketLinks(menu, this.pageK());
-    if (!this.phone()) fitFaceoffNames(menu, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${top?.id ?? ""}|${document.fonts?.status ?? ""}`);
+    this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }

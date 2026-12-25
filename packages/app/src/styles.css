@@ -3139,6 +3139,9 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
      Typography: facts are display caps 22 px and up). A name that won't fit at it is reported, not shrunk. */
   --fo-name-gap: 8px;
   --fo-name-min: 22px;
+  /* A half's padding on the seam side. With scores it is more (below), so a score never
+     meets the disc; week results keeps 32 px (.week-frame, smaller type). */
+  --fo-inner: 32px;
   position: relative;
   height: var(--fo-h);
   border-radius: var(--radius-lg);
@@ -3150,6 +3153,10 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
   .faceoff {
     --fo-h: 160px;
   }
+}
+/* A half reaches past the center by the seam's offset: clear that, the VS disc's 32 px radius and the gap. */
+.faceoff.scored {
+  --fo-inner: calc(var(--seam) + 32px + var(--fo-name-gap));
 }
 .fo-half {
   position: absolute;
@@ -3168,10 +3175,12 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .fo-half.away {
   left: 0;
+  padding-right: var(--fo-inner);
   clip-path: polygon(0 0, 100% 0, calc(100% - 2 * var(--seam)) 100%, 0 100%);
 }
 .fo-half.home {
   right: 0;
+  padding-left: var(--fo-inner);
   flex-direction: row-reverse;
   text-align: right;
   clip-path: polygon(calc(2 * var(--seam)) 0, 100% 0, 100% 100%, 0 100%);
@@ -3225,14 +3234,17 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
     font-size: calc(56px * var(--text-scale));
   }
 }
-/* type.faceoffScore: display 700 96 px / 0.9, tabular. */
+/* type.faceoffScore: display 700 96 px / 0.9, tabular. The box holds two tabular digits (1em; 2ch is
+   the narrower proportional zero) and never shrinks, so the count-up moves nothing and the nickname
+   gives way to the score, not the score to the nickname. */
 .fo-score {
+  flex: none;
   font-family: var(--font-display);
   font-size: calc(96px * var(--text-scale));
   font-weight: 700;
   line-height: 0.9;
   font-variant-numeric: tabular-nums;
-  min-width: 2ch;
+  min-width: 1em;
   text-align: center;
 }
 .fo-vs {
