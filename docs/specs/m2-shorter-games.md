@@ -1,6 +1,6 @@
 # Shorter games: where the time goes, and three ways to cut it
 
-Status: options for Joseph, 2026-12-25. Nothing here is built. Owner: Joseph.
+Status: settled 2026-12-25. Joseph: "Defense can be auto or played." So option A, as a choice: each player sets defense to Auto or Played. Quarters stay at 15 minutes. Build spec: docs/specs/m2-auto-defense.md. Owner: Joseph.
 
 Joseph, 2026-12-25: "Make each game shorter." That can mean fewer plays or less waiting. The numbers below say which one pays.
 
