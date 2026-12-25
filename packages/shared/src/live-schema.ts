@@ -188,6 +188,7 @@ export const liveWhySchema = z.strictObject({
   spikeOnly: z.literal(true),
   label,
   note: z.string(),
+  par: z.number().positive(),
   order: z.array(eventType),
   tell: z.array(eventType),
   templates: z.partialRecord(eventType, forms),

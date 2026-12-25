@@ -358,6 +358,8 @@ export interface LiveWhy {
   readonly spikeOnly: true;
   readonly label: LivePartLabel;
   readonly note: string;
+  /** Par for a run, in yards: a defender's event is worth the yards the play fell short of it. */
+  readonly par: number;
   /** Tie order for the decisive event, first wins. Only these types can be decisive. */
   readonly order: readonly LiveEventType[];
   /** Templates by event type and by the gain's sign: gain (more than 0), none (0), loss (less than 0). */

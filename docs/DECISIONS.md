@@ -2602,6 +2602,11 @@ A trial on `ace/live-sim-m4-retune` (draft PR 59) showed the stacked linemen, th
 
 The official re-tune still waits for Joseph's 20 plays (F5 pace and F4's overlap rule).
 
+### Milestone 4: how the trial builds the why line and the Dime Cover 0 front (engineer, 2026-12-25; designed)
+
+- Why line edge cases: an event wins only if it is worth more than 0. A touchdown is never short of par, and the goal line does not lower par, so a stop at the 1 is the defense's. Out of bounds is credited to nobody and is told as an ending. When nothing is worth anything (a run of 4 or more with no hole, cut or miss in it), the line tells the ending, else the stop. In why.json's `order`, `blockBeaten` moved ahead of `stuffed`, so a man who beat his block and made the stop gets that line.
+- Which side an event belongs to is in why.ts. `par` is a new why.json field and waits for Joseph's OK.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
