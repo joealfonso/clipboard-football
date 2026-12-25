@@ -6,7 +6,7 @@ Status: research for the M7 draft specs, 2026-12-25. Nothing here is built. The 
 
 - There is no college production data in nflverse. College stat lines have to be designed.
 - Once you know where a player was picked, his 40 time says almost nothing more about whether he becomes a starter. In the game it will say more, because the engine turns the 40 straight into Speed.
-- Real drafts miss a lot, even at the top. That is the case for hiding exact ratings: today's exact board would never miss.
+- Real drafts miss a lot, even at the top. Joseph settled on 2026-12-25 that ratings stay public in the rookie draft anyway, so the scouting error below isn't used. The misses come from growth.
 - Two NFL pages disagree on the draft order. Only one fits a 14-team playoff.
 
 ## Sources read
@@ -40,7 +40,7 @@ Owner says which spec builds it. "Second season" is the milestone before M6 C, s
 | One combine, by invitation, about 300 players | N | Keep: one set of results for every prospect | M7 A |
 | Medical checks are the combine's top priority, then up to 60 interviews of 15 minutes per team | N | Drop. Joseph ruled out extra layers, and the game has no medical history | None |
 | Pro days and private workouts | D, R | Drop, by Joseph's rule | None |
-| Undrafted players are free to sign with any club once the draft is over | C Art. 6 s. 11 | Keep: they join the free players | M7 A for what is shown, M6 A for signing |
+| Undrafted players are free to sign with any club once the draft is over | C Art. 6 s. 11 | Keep: they join the free players | M6 A |
 
 ## Data check
 
@@ -70,7 +70,7 @@ Starter means at least 8 games in a season with half his unit's snaps. Kickers, 
 - Rank correlation between pick and those games: 0.62 across the draft, 0.26 inside round 1. Inside round 1 the order is a weak guide.
 - **Weak side of this measure:** high picks are given playing time because they were high picks, so it makes teams look better at drafting than they are. It also counts starts, not quality.
 
-### How big the scouting error should be
+### How big the scouting error should be (not used, ratings stay public)
 
 A throwaway simulation, designed and not fitted: 339 prospects of normally spread quality, the top 224 by a noisy grade are picked. Error is in units of how spread out the prospects are.
 
