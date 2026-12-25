@@ -5520,6 +5520,30 @@ html.layout-stacked .phone-last .section-label {
 .phone-last .result-none {
   margin: 0;
 }
+/* The drive summary where the line would hide (docs/specs/m2-auto-defense.md): one line, no label, in
+   type.resultShort's face at 15 px and sentence case, so the longest drive fits a 375 px phone; a 44 px
+   target. In a narrower column the longest wraps, never cut. */
+.phone-last .result-line {
+  display: none;
+  margin: 0;
+  font: 600 calc(15px * min(var(--text-scale), 1.25)) / 1.2 var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--chalk);
+}
+html.layout-stacked .phone-last[data-form="line"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html.layout-stacked .phone-last[data-form="line"] > .section-label,
+html.layout-stacked .phone-last[data-form="line"] > .result-short {
+  display: none;
+}
+html.layout-stacked .phone-last[data-form="line"] > .result-line {
+  display: block;
+}
 html.layout-stacked .phone-last[data-form="hidden"] {
   display: none;
 }

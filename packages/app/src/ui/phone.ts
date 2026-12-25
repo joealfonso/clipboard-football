@@ -176,8 +176,12 @@ export function thisPlayFit(geo: StackedGeometry, textScale: number, height: (ca
 
 // ---------------------------------------------------------------- the calling screen's fit steps
 
-/** How the Last play line is drawn: shown (the label and the short result, one form since C5) or hidden. */
-export type LastPlayForm = "full" | "hidden";
+/**
+ * How the Last play line is drawn: shown (the label and the short result, one form since C5) or hidden.
+ * "line": the drive summary in its place (docs/specs/m2-auto-defense.md), which never hides: where the
+ * line would, the summary drops its label and keeps one line.
+ */
+export type LastPlayForm = "full" | "line" | "hidden";
 
 export interface StackedFit {
   /** The first fit step that leaves the board 19 yards tall (0: none needed; 5: no board). */
@@ -196,32 +200,34 @@ export interface StackedFit {
  * result's first sentence) went with C5 (docs/specs/m2-in-game-fun.md, Joseph 2026-12-13): the line is
  * the label and the short result, in one form, so the line-hides step keeps its number. `heights`:
  * the Last play line measured. At step 5 the board's space goes to the line when it fits between the
- * strip and the sheet, else it stays hidden. Text over 125%: no board, the line shown, nothing else hides.
+ * strip and the sheet, else it stays hidden. With `heights.line` (the drive summary has the line's
+ * place) nothing hides it: its one-line form stands wherever "hidden" would. Text over 125%: no board, the line shown, nothing else hides.
  */
 export function stackedFit(o: {
   readonly stripBottom: number;
   readonly sheetTop: number;
   readonly s: number;
   readonly textScale: number;
-  readonly heights: { readonly full: number };
+  readonly heights: { readonly full: number; readonly line?: number };
   /** Whether there is a tracker to show (a drive on the field); false skips step 0's tracker. */
   readonly hasTracker: boolean;
   /** The tracker line's height: 28 px, or the quarter-end line score's, which takes its place (gap ruling 3). */
   readonly trackerHeight?: number;
 }): StackedFit {
   const minH = PHONE.boardMinYards * o.s;
-  const tall = (form: LastPlayForm): number => (form === "hidden" ? 0 : o.heights.full);
+  const least: LastPlayForm = o.heights.line === undefined ? "hidden" : "line";
+  const tall = (form: LastPlayForm): number => (form === "hidden" ? 0 : form === "line" ? (o.heights.line ?? 0) : o.heights.full);
   if (o.textScale > PHONE.maxBoardText) return { step: 5, tracker: false, lastPlay: "full", board: null };
   const tries: readonly { step: StackedFit["step"]; tracker: boolean; lastPlay: LastPlayForm }[] = [
     { step: 0, tracker: o.hasTracker, lastPlay: "full" },
     { step: 1, tracker: false, lastPlay: "full" },
-    { step: 4, tracker: false, lastPlay: "hidden" },
+    { step: 4, tracker: false, lastPlay: least },
   ];
   for (const t of tries) {
     const top = o.stripBottom + (t.tracker ? (o.trackerHeight ?? PHONE.tracker) : 0) + tall(t.lastPlay);
     if (o.sheetTop - top >= minH) return { ...t, board: { top, bottom: o.sheetTop } };
   }
-  return { step: 5, tracker: false, lastPlay: tall("full") <= o.sheetTop - o.stripBottom ? "full" : "hidden", board: null };
+  return { step: 5, tracker: false, lastPlay: tall("full") <= o.sheetTop - o.stripBottom ? "full" : least, board: null };
 }
 
 // ---------------------------------------------------------------- short (sideways phone), chunk 3
@@ -306,21 +312,25 @@ export interface ShortFit {
  * play" button; 2, the note line hides; 3, tiles drop to 44 px with 4 px gaps; 4, the sheet scrolls
  * inside itself. The matchup strip's step comes first once it is built (R6); it is not built, so it
  * takes no space and has no step here. The field never hides. `room`: the side column's height under
- * the strip; `last`: the Last play line's height; `sheet(note, compact)`: the call sheet's own height so.
+ * the strip; `last`: the Last play line's height; `line`: the drive summary's one-line height when it has
+ * the line's place, which then never hides (steps 1 to 4 keep that form); `sheet(note, compact)`: the call sheet's own height so.
  */
 export function shortFit(o: {
   readonly room: number;
   readonly last: number;
+  readonly line?: number;
   readonly sheet: (note: boolean, compact: boolean) => number;
 }): ShortFit {
   if (o.last + o.sheet(true, false) <= o.room + 0.5) return { step: 0, lastPlay: "full", note: true, compact: false };
+  const lastPlay: LastPlayForm = o.line === undefined ? "hidden" : "line";
+  const room = o.room - (o.line ?? 0);
   const tries: readonly ShortFit[] = [
-    { step: 1, lastPlay: "hidden", note: true, compact: false },
-    { step: 2, lastPlay: "hidden", note: false, compact: false },
-    { step: 3, lastPlay: "hidden", note: false, compact: true },
+    { step: 1, lastPlay, note: true, compact: false },
+    { step: 2, lastPlay, note: false, compact: false },
+    { step: 3, lastPlay, note: false, compact: true },
   ];
-  for (const t of tries) if (o.sheet(t.note, t.compact) <= o.room + 0.5) return t;
-  return { step: 4, lastPlay: "hidden", note: false, compact: true };
+  for (const t of tries) if (o.sheet(t.note, t.compact) <= room + 0.5) return t;
+  return { step: 4, lastPlay, note: false, compact: true };
 }
 
 // ---------------------------------------------------------------- the canvas, its clip and its camera

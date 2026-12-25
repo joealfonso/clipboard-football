@@ -325,7 +325,7 @@ export type FromWorker =
        * null when no drive is open (before a drive's first snap, kicks, tries, the end of a half).
        */
       readonly drive?: OpenDrive | null;
-      /** The other team's box score drive this step closed (the drive summary), else null. */
+      /** The other team's box score drive this step closed (the drive summary), else null. A resumed step's: the latest ended drive, when it is theirs. */
       readonly endedDrive?: Drive | null;
     }
   | { readonly t: "answerError"; readonly code: string; readonly message: string }

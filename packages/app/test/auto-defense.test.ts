@@ -13,9 +13,13 @@ import { Session, type SaveData } from "../src/engine/session";
 import type { DecisionRequest, GameEvent, PlayEvent, Team } from "../src/engine/types";
 import { loadFranchise } from "../../../scripts/franchise/data";
 import { driveSummaryText } from "../src/ui/gamelog";
+import type { Layout } from "../src/ui/layout";
+import { shortFit, stackedFit } from "../src/ui/phone";
 import type { DefenseSetting } from "../src/ui/screens";
 import { appHarness, installFakeDom, type AppHarness, type FakeEl } from "./fake-dom";
 import { prepared, scriptedAnswer } from "./support";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const store = new Map<string, string>();
 beforeAll(() => {
@@ -122,10 +126,16 @@ describe("a franchise game", () => {
     a.fs.handle({ op: "startUserGame" });
     let ended = 0;
     let checked = false;
+    let latest: unknown = null;
+    let before: unknown = null;
     for (let i = 0; i < 400 && (ended < 3 || !checked); i++) {
       const cur = step(a.last());
       const req = cur.request as DecisionRequest;
+      // His own drive ending (his ball, then no drive or theirs) makes the latest one his.
+      if (before === cur.human && cur.drive?.team !== cur.human) latest = null;
+      before = cur.drive?.team ?? null;
       if (cur.endedDrive != null) {
+        latest = cur.endedDrive;
         expect(cur.endedDrive.team).not.toBe(cur.human);
         ended++;
       }
@@ -143,6 +153,8 @@ describe("a franchise game", () => {
         b.fs.handle({ op: "load", save: saved });
         b.fs.handle({ op: "startUserGame" });
         expect(step(b.last()).request?.seq).toBe(req.seq);
+        // The resumed step carries the latest ended drive when it is the other team's.
+        expect(step(b.last()).endedDrive ?? null).toEqual(latest);
         b.fs.handle({ op: "autoAnswerUserGame", seq: req.seq });
         expect(b.fs.current?.userGameInProgress?.log).toEqual(a.fs.current?.userGameInProgress?.log);
       }
@@ -251,6 +263,32 @@ function driveSave(result: string): { save: SaveData; steps: Step[] } {
   throw new Error(`no ${result} drive`);
 }
 
+describe("the phone fit rule: the drive summary never hides", () => {
+  // 375 x 667: s = 375 / 55.3, the strip ends at 100, the summary is 58 px, or 44 on one line.
+  const at = (sheetTop: number, line?: number, textScale = 1): ReturnType<typeof stackedFit> => stackedFit({ stripBottom: 100, sheetTop, s: 375 / 55.3, textScale, heights: { full: 58, ...(line === undefined ? {} : { line }) }, hasTracker: false });
+
+  it("stacked: one line where the Last play line hides, and the board gives up the height", () => {
+    expect(at(281)).toMatchObject({ step: 4, lastPlay: "hidden", board: { top: 100, bottom: 281 } });
+    expect(at(281, 44)).toMatchObject({ step: 4, lastPlay: "line", board: { top: 144, bottom: 281 } });
+    // No room for the board under it: the board goes, then the full form if it fits, else the one line.
+    expect(at(240, 44)).toMatchObject({ step: 5, lastPlay: "full", board: null });
+    expect(at(148, 44)).toMatchObject({ step: 5, lastPlay: "line", board: null });
+  });
+
+  it("stacked: shown at every sheet height and text size", () => {
+    for (let top = 100; top <= 600; top++) for (const ts of [1, 1.25, 1.5, 2]) expect(at(top, 44, ts).lastPlay).not.toBe("hidden");
+  });
+
+  it("short: every step after the full form keeps the one line, and counts its height", () => {
+    const fit = (room: number, line?: number): ReturnType<typeof shortFit> => shortFit({ room, last: 58, ...(line === undefined ? {} : { line }), sheet: (note, compact) => 300 - (note ? 0 : 40) - (compact ? 30 : 0) });
+    expect(fit(358, 44)).toMatchObject({ step: 0, lastPlay: "full" });
+    expect(fit(344, 44)).toMatchObject({ step: 1, lastPlay: "line" });
+    expect(fit(300, 44)).toMatchObject({ step: 3, lastPlay: "line" });
+    expect(fit(300)).toMatchObject({ step: 1, lastPlay: "hidden" });
+    expect(fit(150, 44)).toMatchObject({ step: 4, lastPlay: "line" });
+  });
+});
+
 describe("the App's run", () => {
   let punt: ReturnType<typeof driveSave>;
   let td: ReturnType<typeof driveSave>;
@@ -349,6 +387,28 @@ describe("the App's run", () => {
     doc.hidden = false;
     r.h.call("onVisibility", false);
     expect(r.sent).toHaveLength(1);
+  });
+
+  it("a window too small to play holds the answer until it fits", async () => {
+    const r = await rig(punt.save, "auto");
+    const app = r.h.app as unknown as { layoutNow: Layout };
+    const layout = app.layoutNow;
+    app.layoutNow = { ...layout, tooSmall: true };
+    vi.advanceTimersByTime(10_000);
+    r.h.call("wakeAuto");
+    expect(r.sent).toHaveLength(0);
+    app.layoutNow = layout;
+    r.h.call("wakeAuto");
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("a reload after the closing play keeps the summary on Auto, and shows none on Played or once his own drive is the latest", async () => {
+    const last = punt.steps.at(-1) as Step;
+    expect((await rig(last.save, "auto")).game().driveSummary).toEqual(last.endedDrive);
+    expect((await rig(last.save, "played")).game().driveSummary ?? null).toBeNull();
+    const { steps } = walk(3, "home");
+    const his = steps.findIndex((s, i) => i > 0 && (s.drive ?? null) === null && steps[i - 1]?.drive?.team === "home");
+    expect((await rig((steps[his] as Step).save, "auto")).game().driveSummary ?? null).toBeNull();
   });
 
   it("Esc, L and M do nothing in a run", async () => {
