@@ -22,6 +22,11 @@ export const STREAMS = {
   gameSeed: 11,
   /** A traded player's new jersey number (milestone G), counters the trade's place in the log and the team's place in league order. */
   tradeNumbers: 12,
+  /** A player's stamina at creation (M5 milestone B), counter idKey(player id). */
+  stamina: 13,
+  /** Who sits out a dead ball (M5 milestone B). Seeded by the game's seed, not the franchise's; counters the run's inputs and the side (0 home, 1 away). */
+  rotation: 14,
+  // 15 is reserved for injuries (M5 milestone C). M6 starts at 16.
 } as const;
 
 /** The 32-bit finalizer of MurmurHash3 (Appleby, public domain): every input bit reaches every output bit. */

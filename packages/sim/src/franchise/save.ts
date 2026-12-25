@@ -15,6 +15,7 @@ import type { CreateFranchiseOptions, FranchiseBuild, FranchiseData, FranchiseLo
 import { checkDraft } from "./draft";
 import { err, ok } from "./errors";
 import { createFranchise } from "./league";
+import { rosterDataProblem } from "./loop";
 import { currentUserGame, sameBuild } from "./play";
 import { withPlayoffField } from "./playoffs";
 import { scheduleCovers } from "./schedule";
@@ -215,6 +216,12 @@ function inconsistency(state: FranchiseState): string | null {
     }
   }
 
+  if (state.stamina !== undefined) for (const id of Object.keys(state.stamina)) if (!playerIds.has(id)) return `stamina is stored for unknown player ${id}`;
+  if (state.settings.roster?.rotation === true) {
+    const without = state.players.find((p) => state.stamina?.[p.id] === undefined);
+    if (without !== undefined) return `rotation is on and ${without.id} has no stamina`;
+  }
+
   const { slots, picks, targets } = state.draft;
   if (slots.some((t) => !teamIds.has(t))) return "a draft slot belongs to no team";
   if (picks.length > slots.length) return "more picks than draft slots";
@@ -278,6 +285,8 @@ export function stampBuild(state: FranchiseState, data: FranchiseData, build: Fr
 export function restoreFranchise(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<FranchiseLoad> {
   const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state);
   if (bad !== null) return err({ code: "badSave", reason: bad });
+  const missing = rosterDataProblem(state, data);
+  if (missing !== null) return err(missing);
   const draft = checkDraft(state, data);
   if (!draft.ok) return draft;
   const st = standings(state, data);

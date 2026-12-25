@@ -36,12 +36,11 @@ import type {
   TeamId,
 } from "../../../shared/src/franchise";
 import type { Team } from "../game/types";
-import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
-import { Rng } from "../rng";
 import { err, ok } from "./errors";
 import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
 import type { SimOptions, SimRun } from "./games";
+import { playFranchiseGame, rosterDataProblem } from "./loop";
 import { standings } from "./standings";
 
 interface Entrant extends BracketSlot {
@@ -220,8 +219,8 @@ export function openRound(state: FranchiseState): number | null {
   return round;
 }
 
-function playoffPhase(state: FranchiseState): FranchiseError | null {
-  return state.phase === "playoffs" ? null : { code: "notPlayoffs", phase: state.phase };
+function playoffPhase(state: FranchiseState, data: FranchiseData): FranchiseError | null {
+  return state.phase === "playoffs" ? rosterDataProblem(state, data) : { code: "notPlayoffs", phase: state.phase };
 }
 
 /** The state with one more final playoff game: results stay in game order; the last game of a round opens the next. The user's game in progress, if this is it, is over. */
@@ -237,8 +236,8 @@ function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult
 }
 
 /** The game, if it can be played now: a playoff game, not final, in the open round. */
-function playable(state: FranchiseState, gameId: string): FranchiseResult<PlayoffGame> {
-  const bad = playoffPhase(state);
+function playable(state: FranchiseState, data: FranchiseData, gameId: string): FranchiseResult<PlayoffGame> {
+  const bad = playoffPhase(state, data);
   if (bad !== null) return err(bad);
   const game = state.season.playoffs.games.find((g) => g.id === gameId);
   if (game === undefined) return err({ code: "unknownGame", gameId: String(gameId) });
@@ -253,7 +252,7 @@ const isUsers = (state: FranchiseState, g: Pick<PlayoffGame, "home" | "away">): 
 function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: PlayoffGame): SeasonResult {
   const setup = gameSetup(state, data, game, "postseason");
   // A postseason game cannot end tied (rule set overtime.postseason.canEndTied false), so no tie check here; the franchise layer never throws.
-  const record = playGame(setup, playoffKit(data, kit, game), Rng.fromSeed(setup.seed));
+  const record = playFranchiseGame(state, data, setup, playoffKit(data, kit, game));
   return resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, neutralRound(data, game.round)));
 }
 
@@ -273,7 +272,7 @@ export interface UserPlayoffGame {
  * has already played it and the round is still open.
  */
 export function userPlayoffGame(state: FranchiseState, data: FranchiseData, kit: GameKit): FranchiseResult<UserPlayoffGame | null> {
-  const bad = playoffPhase(state);
+  const bad = playoffPhase(state, data);
   if (bad !== null) return err(bad);
   const round = openRound(state);
   const game = state.season.playoffs.games.find((g) => g.round === round && isUsers(state, g));
@@ -288,7 +287,7 @@ export function userPlayoffGame(state: FranchiseState, data: FranchiseData, kit:
  * events reach, and it is not tied; otherwise a typed error and no change.
  */
 export function completeUserPlayoffGame(state: FranchiseState, data: FranchiseData, record: GameRecord): FranchiseResult<FranchiseState> {
-  const bad = playoffPhase(state);
+  const bad = playoffPhase(state, data);
   if (bad !== null) return err(bad);
   const { games, results } = state.season.playoffs;
   const already = results.find((r) => r.seed === record.seed && isUsers(state, r));
@@ -310,7 +309,7 @@ export function completeUserPlayoffGame(state: FranchiseState, data: FranchiseDa
 
 /** Plays one game of the open round headless, the user's own included. A game that throws is not caught here. */
 export function simPlayoffGame(state: FranchiseState, data: FranchiseData, kit: GameKit, gameId: string): FranchiseResult<{ readonly state: FranchiseState; readonly result: SeasonResult }> {
-  const game = playable(state, gameId);
+  const game = playable(state, data, gameId);
   if (!game.ok) return game;
   const result = play(state, data, kit, game.value);
   return ok({ state: commit(state, data, result), result });
@@ -329,7 +328,7 @@ const openGames = (state: FranchiseState): PlayoffGame[] => {
 
 /** Plays the open round's games not yet final, in bracket order: every other game, and the user's too with `includeUser`. */
 export function simRound(state: FranchiseState, data: FranchiseData, kit: GameKit, options: SimRoundOptions = {}): FranchiseResult<SimRun> {
-  const bad = playoffPhase(state);
+  const bad = playoffPhase(state, data);
   if (bad !== null) return err(bad);
   const games = openGames(state).filter((g) => options.includeUser === true || !isUsers(state, g));
   return ok(runGames(state, games, (s, g) => play(s, data, kit, g), (s, r) => commit(s, data, r), options));
@@ -341,7 +340,7 @@ export function simRound(state: FranchiseState, data: FranchiseData, kit: GameKi
  * Progress counts the run's games across rounds.
  */
 export function simPlayoffsTo(state: FranchiseState, data: FranchiseData, kit: GameKit, round: number, options: SimOptions = {}): FranchiseResult<SimRun> {
-  const bad = playoffPhase(state);
+  const bad = playoffPhase(state, data);
   if (bad !== null) return err(bad);
   const rounds = titleRound(data);
   if (!(Number.isInteger(round) && round >= 1 && round <= rounds + 1)) return err({ code: "badRound", round, rounds });

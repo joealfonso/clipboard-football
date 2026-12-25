@@ -9,6 +9,7 @@ import { pickNames } from "../loop/league";
 import { draftSlots } from "./draft-order";
 import { err, ok } from "./errors";
 import { teamCount } from "./limits";
+import { drawStamina, rotationData } from "./lineup";
 import { generatePool } from "./pool";
 import { firstSeasonRanks, priorRanksStream } from "./schedule";
 import { STREAMS, stream, validSeed } from "./streams";
@@ -56,6 +57,9 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   const roster = { depth: options.roster?.depth === true, rotation: options.roster?.rotation === true, injuries: options.roster?.injuries === true };
   // M5: with every switch off the settings hold no `roster`, so the state is the one made before M5.
   const m5 = roster.depth || roster.rotation || roster.injuries ? { roster } : {};
+  const players = generatePool(data, seed);
+  const rotation = roster.rotation ? rotationData(data) : null;
+  if (rotation !== null && !rotation.ok) return rotation;
   return ok({
     schemaVersion: FRANCHISE_SCHEMA_VERSION,
     seed,
@@ -63,12 +67,13 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
     settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false, ...m5 },
     phase: "draft",
     teams,
-    players: generatePool(data, seed),
+    players,
     rosters: Object.fromEntries(teams.map((t) => [t.id, []])),
     numbers: {},
     draft: { slots: draftSlots(teams.map((t) => t.id), userTeam, draftSlot, data.roster.rosterSize, seed), picks: [], autoDraft: false, targets: [] },
     // Milestone E: the first season. Its places are a seeded shuffle (open question 9); the schedule comes when the draft ends.
     season: { index: 0, priorRanks: firstSeasonRanks(teams, priorRanksStream(seed)), schedule: [], results: [], playoffs: { games: [], results: [] } },
     trades: [],
+    ...(rotation === null ? {} : { stamina: drawStamina(seed, players, rotation.value.play) }),
   });
 }

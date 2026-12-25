@@ -17,10 +17,12 @@
 import type { FranchiseBuild, FranchiseData, FranchiseResult, FranchiseState, SeasonResult, UserGameInProgress } from "../../../shared/src/franchise";
 import type { GameType, Team } from "../game/types";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
+import type { LineupHook } from "../loop/session";
 import { err, ok } from "./errors";
 import { withoutUserGame } from "./games";
 import type { SimOptions, SimRun } from "./games";
 import { franchiseKit } from "./kit";
+import { gameLineup } from "./loop";
 import { completeUserPlayoffGame, openRound, simPlayoffGame, simPlayoffsTo, simRound, userPlayoffGame } from "./playoffs";
 import type { SimRoundOptions } from "./playoffs";
 import { completeUserGame, openWeek, simGame, simTo, simWeek, userGameSetup } from "./season";
@@ -47,6 +49,8 @@ export interface CurrentUserGame {
   readonly side: Team;
   /** The kit to play it with: the franchise's, or its neutral-site copy for the title game. */
   readonly kit: GameKit;
+  /** With rotation on (M5), the session functions' last argument, for every call of the game. Absent when it is off. */
+  readonly lineup?: LineupHook;
 }
 
 /**
@@ -56,14 +60,18 @@ export interface CurrentUserGame {
  */
 export function currentUserGame(state: FranchiseState, data: FranchiseData): FranchiseResult<CurrentUserGame | null> {
   const kit = stateKit(state, data);
+  const withLineup = (game: CurrentUserGame): CurrentUserGame => {
+    const lineup = gameLineup(state, data, game.setup, game.kit);
+    return lineup === undefined ? game : { ...game, lineup };
+  };
   if (state.phase === "playoffs") {
     const g = userPlayoffGame(state, data, kit);
     if (!g.ok) return g;
-    return ok(g.value === null ? null : { gameId: g.value.game.id, gameType: "postseason", setup: g.value.setup, side: g.value.side, kit: g.value.kit });
+    return ok(g.value === null ? null : withLineup({ gameId: g.value.game.id, gameType: "postseason", setup: g.value.setup, side: g.value.side, kit: g.value.kit }));
   }
   const g = userGameSetup(state, data);
   if (!g.ok) return g;
-  return ok(g.value === null ? null : { gameId: g.value.game.id, gameType: "regularSeason", setup: g.value.setup, side: g.value.side, kit });
+  return ok(g.value === null ? null : withLineup({ gameId: g.value.game.id, gameType: "regularSeason", setup: g.value.setup, side: g.value.side, kit }));
 }
 
 /** The open week, or in the playoffs the open round's week, for `noUserGame`. */

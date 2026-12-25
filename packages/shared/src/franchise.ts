@@ -216,6 +216,50 @@ export interface TradeAiConfig {
   readonly tradeDeadline: { readonly afterWeek: number; readonly source: string };
 }
 
+/** The positions that rotate (M5 milestone B). QB, K and P never do. */
+export const ROTATING_POSITIONS = ["RB", "WR", "TE", "OL", "DL", "LB", "CB", "S"] as const satisfies readonly Position[];
+export type RotatingPosition = (typeof ROTATING_POSITIONS)[number];
+
+/** data/franchise/snap-shares.json (fitted, 2016-2023; pipeline.roster), the part the sim reads: per position, the share of his side's run and pass snaps by rank. */
+export interface SnapSharesConfig {
+  readonly schemaVersion: number;
+  readonly fitted: true;
+  readonly positions: Readonly<Record<RotatingPosition, { readonly ranks: readonly { readonly rank: number; readonly share: number }[] }>>;
+}
+
+/** data/franchise/roster-play.json (designed; the measured parts from simulated tuning leagues): how rotation, stamina and the tired dip work. */
+export interface RosterPlayConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  readonly stamina: {
+    /** Stamina is drawn from a normal with this mean and SD, rounded, held to 0 to 99. */
+    readonly mean: number;
+    readonly sd: number;
+    /** A player `center` points of stamina from the center plays this share more or less than his slot (0.15 is 15%). */
+    readonly center: number;
+    readonly shareEffect: number;
+  };
+  readonly tired: {
+    /** The dip starts at snap `firstSnap + stamina / staminaPerSnap` and takes one rating point per `snapsPerPoint` snaps, at most `maxPoints`. */
+    readonly firstSnap: number;
+    readonly staminaPerSnap: number;
+    readonly snapsPerPoint: number;
+    readonly maxPoints: number;
+    /** Rating points added to every player at the position, so the league's mean change is 0. */
+    readonly offset: Readonly<Record<Position, number>>;
+  };
+  readonly rotation: {
+    /** The slot share, before scaling, of a player deeper than the fitted ranks. */
+    readonly beyondRanks: number;
+    /** Enough men are always up for every count fielded on at least this share of snaps. On a rarer one (goal line, prevent) the first men sitting come in. */
+    readonly coverFrom: number;
+    /** Per position, the share of run and pass snaps on which 0, 1, 2, ... of its players are on the field, measured in our games. */
+    readonly onField: Readonly<Record<RotatingPosition, readonly number[]>>;
+  };
+  /** Where `onField` and `tired.offset` came from. Nothing reads it. */
+  readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
+}
+
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
 export interface FranchiseData {
   readonly game: GameData;
@@ -227,6 +271,9 @@ export interface FranchiseData {
   readonly overallWeights: OverallWeights;
   readonly playoffs: PlayoffsConfig;
   readonly tradeAi: TradeAiConfig;
+  /** M5: the two files rotation needs. Optional: a loader without them can't create or play a franchise with rotation on (`rosterDataMissing`). */
+  readonly snapShares?: SnapSharesConfig;
+  readonly rosterPlay?: RosterPlayConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -279,8 +326,9 @@ export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
 
 /**
  * The M5 roster switches (docs/specs/m5-rosters-systems.md), fixed when the franchise is created.
- * depth: the user can order his players at each position. rotation (with stamina) and injuries are
- * stored but nothing reads them yet.
+ * depth: the user can order his players at each position. rotation: backups play and players tire
+ * (sim: franchise/lineup.ts); every player has a stored stamina. injuries is stored but nothing reads
+ * it yet.
  */
 export interface RosterSettings {
   readonly depth: boolean;
@@ -338,6 +386,8 @@ export interface FranchiseState {
    * can list a player no longer on his team, and miss one who came later (sim: franchise/depth.ts).
    */
   readonly depth?: Readonly<Partial<Record<Position, readonly string[]>>>;
+  /** M5: player id -> stamina, a whole number 0 to 99, for every pool player. Written at creation when settings.roster.rotation is on, absent otherwise. */
+  readonly stamina?: Readonly<Record<string, number>>;
   /**
    * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
    * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
@@ -449,6 +499,10 @@ export type FranchiseError =
   | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number }
   /** Milestone H: a save that parsed but does not hang together (a roster naming an unknown player, a result for no scheduled game, a game in progress that is not the user's open game). */
   | { readonly code: "badSave"; readonly reason: string }
+  /** M5 milestone B: the franchise plays (or asks for) rotation and the data bundle lacks these files. */
+  | { readonly code: "rosterDataMissing"; readonly files: readonly string[] }
+  /** Expected snap shares asked of a franchise with rotation off. */
+  | { readonly code: "rotationOff" }
   /** M5 milestone A, a change to the user's depth order. depthOff: the franchise's depth switch is off. */
   | { readonly code: "depthOff" }
   /** The order can be changed from the end of the draft to the end of the season. */

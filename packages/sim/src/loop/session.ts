@@ -21,6 +21,14 @@ import { continueRequest, tossRequest, withLineups, type RequestBody, type Reque
 
 export const SESSION_SCHEMA_VERSION = 1;
 
+/**
+ * Who plays the next dead ball, from the run so far (M5: a franchise with rotation). The engine
+ * plays from these players and a request shows its lineups from the same pools, so the lineup shown
+ * is the lineup that plays. It must depend on the run alone: a dead ball is replayed from its start
+ * for every answer. Without one, both come from the setup.
+ */
+export type LineupHook = (run: GameRun) => Players;
+
 /** The human side's carry-over between dead balls. */
 export interface SeatState {
   /** The drive's tempo; Normal again at each new drive. */
@@ -97,7 +105,7 @@ function makeSeat(team: Team, state: SeatState, answers: readonly (readonly stri
 }
 
 /** Runs dead balls from the checkpoint until a request or the end. */
-function advance(session: Session, setup: GameSetup, kit: GameKit): Session {
+function advance(session: Session, setup: GameSetup, kit: GameKit, lineup?: LineupHook): Session {
   let cur = session;
   const human = cur.human;
   for (;;) {
@@ -119,7 +127,7 @@ function advance(session: Session, setup: GameSetup, kit: GameKit): Session {
         run = startGame(setup, kit.data, rng, choice);
       } else {
         // stepGame appends to the events array it is given, so give it a copy: the checkpoint stays as it was.
-        run = stepGame({ ...cur.run, events: [...cur.run.events] }, setup, kit, playersOf(setup, kit), rng, seat);
+        run = stepGame({ ...cur.run, events: [...cur.run.events] }, setup, kit, lineup === undefined ? playersOf(setup, kit) : lineup(cur.run), rng, seat);
       }
       const s = run.state;
       const drive = human !== null && s.phase === "scrimmage" && s.possession === human;
@@ -129,14 +137,16 @@ function advance(session: Session, setup: GameSetup, kit: GameKit): Session {
       if (!(e instanceof Pause)) throw e;
       const seq = cur.seq + 1;
       // The human's own lineups for the formations or packages on offer (shared type change, Need 1).
-      const request = withLineups({ ...e.request, seq } as DecisionRequest, setup[e.request.team].pool, kit.data.engine.personnel);
+      const { team } = e.request;
+      const pool = lineup === undefined || cur.run === null ? setup[team].pool : lineup(cur.run)[team];
+      const request = withLineups({ ...e.request, seq } as DecisionRequest, pool, kit.data.engine.personnel);
       return { ...cur, seq, request };
     }
   }
 }
 
 /** A new game: runs to the first request (the toss, for a human seat) or to the end with none. */
-export function startSession(setup: GameSetup, kit: GameKit, human: Team | null): Session {
+export function startSession(setup: GameSetup, kit: GameKit, human: Team | null, lineup?: LineupHook): Session {
   const s: Session = {
     schemaVersion: SESSION_SCHEMA_VERSION,
     human,
@@ -148,7 +158,7 @@ export function startSession(setup: GameSetup, kit: GameKit, human: Team | null)
     inputs: [],
     seq: 0,
   };
-  return advance(s, setup, kit);
+  return advance(s, setup, kit, lineup);
 }
 
 /** Checks a path against the request's screens: every step an option there, legal, ending on a final option. */
@@ -168,7 +178,7 @@ export function checkPath(request: DecisionRequest, path: readonly string[]): Se
 }
 
 /** Answers the pending request. A bad answer returns an error and leaves the session as it was. */
-export function answerSession(session: Session, setup: GameSetup, kit: GameKit, answer: DecisionAnswer): AnswerResult {
+export function answerSession(session: Session, setup: GameSetup, kit: GameKit, answer: DecisionAnswer, lineup?: LineupHook): AnswerResult {
   const r = session.request;
   if (r === null) return { ok: false, error: { code: "noRequest", message: "the session is not waiting for an answer" } };
   if (answer.seq !== r.seq) return { ok: false, error: { code: "staleRequest", message: `answer to request ${answer.seq}, waiting on ${r.seq}` } };
@@ -176,7 +186,7 @@ export function answerSession(session: Session, setup: GameSetup, kit: GameKit, 
   if (bad !== null) return { ok: false, error: bad };
   const path = [...answer.path];
   const next: Session = { ...session, request: null, pending: [...session.pending, path], inputs: [...session.inputs, { seq: answer.seq, path }] };
-  return { ok: true, session: advance(next, setup, kit) };
+  return { ok: true, session: advance(next, setup, kit, lineup) };
 }
 
 /** The game record so far (the full record once the game is over). */
@@ -186,10 +196,10 @@ export function sessionRecord(session: Session, setup: GameSetup, kit: GameKit):
 }
 
 /** E2: a session from its setup and input log alone. Throws on an answer the replay rejects. */
-export function replaySession(setup: GameSetup, kit: GameKit, human: Team | null, inputs: readonly DecisionAnswer[]): Session {
-  let s = startSession(setup, kit, human);
+export function replaySession(setup: GameSetup, kit: GameKit, human: Team | null, inputs: readonly DecisionAnswer[], lineup?: LineupHook): Session {
+  let s = startSession(setup, kit, human, lineup);
   for (const a of inputs) {
-    const r = answerSession(s, setup, kit, a);
+    const r = answerSession(s, setup, kit, a, lineup);
     if (!r.ok) throw new RangeError(`input ${a.seq} rejected: ${r.error.code} ${r.error.message}`);
     s = r.session;
   }

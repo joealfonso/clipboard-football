@@ -2683,3 +2683,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Substitutions are automatic. An injury is one line, for both teams, with no stop and no off switch. The Roster shows expected snaps.
 - Not covered: the 2024-2025 injury comparison, which still needs his go-ahead.
 - Build order (lead): the sim side and the pipeline first. The app's worker messages and screens wait for PR 53 to merge or close, because it is changing the same eight app files.
+
+### M5 milestone B: rotation and stamina, designed choices (2026-12-25, engineer; for the lead's review)
+
+- Who sits is a new draw for each man before each dead ball. The men who are up play in depth order, so a starter on the field keeps his slot (the first receiver is still the first read).
+- Slot shares are scaled to our on-field counts by odds, not by a plain factor. Plain scaling would give our first linebacker about 72% of snaps, only because our packages field 2.2 linebackers against 2.9 in the data; by odds he plays 91%.
+- The spec caps a share at 1. A one-sided cap would pull starters below their slot, so the stamina effect shrinks near 1 by the same amount up and down.
+- The dip is whole points, and its offset is set per position, so linemen and corners, who sit least, aren't made worse than the rest of the league.
+- A count our packages field on under 2% of snaps (five linemen, three safeties) does not hold extra men up: the first man sitting comes in.
+- The session, the user's game and the simmed game take the same hook (`LineupHook`, loop/session.ts). `loop/play.ts` is unchanged.
+- The data files are optional in the franchise bundle until the app loads them. Creating, loading or playing a franchise with rotation on without them returns `rosterDataMissing`.
+- Loading refuses a rotation franchise in which a pool player has no stamina, since a stand-in value would change its later games.
