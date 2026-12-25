@@ -104,8 +104,7 @@ Weak side of centering: a league that is truly getting better can't exist, and a
 - **Class n is a pure function of seed, season index and data.** It can be built before season n-1 ends (M7 needs this). Nothing at rollover changes it. Supply extras are separate players.
 - **339 players:** 224 drafted, about 115 undrafted. That is the NFL combine's yearly average, and what M7 assumes (its research). Ratings from the pool's curves with per-rating offsets and scale. Ages mostly 21 to 23. Stamina drawn as M5 does.
 - Position mix: designed. Reference: the M7 session's count of 2012 to 2020 drafts, unverified here (DL 44, OL 42, CB 38, LB 33, WR 32, RB 23, TE 14, S 13, QB 12, K 2, P 2, about 255 a class).
-- Ids `R<n>-<nnn>`, extras `X<n>-<nnn>`. Never reused. Ids and the order of `players` say nothing about how good a player is, since M7 will hide ratings.
-- rookies.json holds each position's mean and SD of overall for a class, as config, not from the class drawn (M7 builds its ranges from them). A test keeps them true.
+- Ids `R<n>-<nnn>`, extras `X<n>-<nnn>`. Never reused.
 - **Names:** the seed shuffles all first and last name pairs, leaves out the season 1 pool's, and class n takes block n. The list repeats after 21 classes (arithmetic: 9,064 pairs, 1,871 in the pool, 339 a class). So two players can share a name only if they entered 21 seasons apart, which is rare and accepted. Everything is keyed by id. Extras draw from the season 1 pool's names, which no class uses, skipping any a living player holds.
 
 ### Draft order and rookie draft
@@ -114,7 +113,7 @@ Weak side of centering: a league that is truly getting better can't exist, and a
 - 7 rounds. `draft.slots` is an explicit list of owners, so M6 and M7 can change owners.
 - The existing draft room and `runDraft`, with `maxPicks`. The board is this season's class only.
 - **No position limits or completion rules.** Every class player is legal. Each row says where he would stand on the user's team today (`depthRank` and the count).
-- AI picks with its style and misreading plus a designed age bonus. What a player will be at his peak is never shown. Trading is closed during the draft.
+- AI picks with its style and misreading plus a designed age bonus. What a player will be at his peak is never shown. Trading is closed during the draft until M7 B.
 - Auto-pick's reason adds "best, counting age", used when the age bonus changed which player was taken.
 - Undrafted players and extras become free players.
 - **Numbers:** a player gets a jersey number when he is drafted or signed (stream 29). While a roster is over 53, no free legal number is allowed: he plays without one until cuts free it, and every player has one by week 1.
@@ -194,8 +193,7 @@ Each ships alone, headless until S5. S2 without S3 only runs headless.
 | S3.7 | Fill, auto and skip never cut the current project, over 1,000 random rosters. | Once. |
 | S3.8 | AI teams keep on average at least 4 of their 7 rookies to week 1. | Fewer. |
 | S3.9 | Closing and reopening after any rookie pick loads. | `badSave`. |
-| S3.10 | Over 200 classes (2,000 for K and P, which have two or three a class), the rank correlation of id order with overall within a position is between -0.05 and 0.05, and each position's mean and SD are within 3% of rookies.json's. | Outside. |
-| S3.11 | Over 100 franchises x 60 rollovers, every team can reach every position minimum, including fixtures where every kicker retires and where ten teams hold two kickers. | One can't. |
+| S3.10 | Over 100 franchises x 60 rollovers, every team can reach every position minimum, including fixtures where every kicker retires and where ten teams hold two kickers. | One can't. |
 
 ### S4: your guy, trade age, old franchises
 
@@ -295,7 +293,7 @@ New files in data/franchise, in the franchise data hash, not the single-game one
 | ages.json | age mix by position | fitted 2016-2023 | nflverse weekly rosters, CC-BY 4.0 |
 | leaving.json | retirement rate, hard age limit, spare counts | mixed | same |
 | growth.json | age shapes, position shifts, luck | designed, shifts checked against leaving rates | none |
-| rookies.json | class size, mix, offsets, scale, ages, each position's mean and SD | designed, tuned on seeds 100001 up | none |
+| rookies.json | class size, mix, offsets, scale, ages | designed, tuned on seeds 100001 up | none |
 | age-value.json | draft and fill age bonus, trade age multiplier | designed | none |
 
 A new `pipeline.age` step builds the fitted files. Aggregates only, no names or player rows. 2024 and 2025 are never opened. Add the DATA.md and license rows and the app's credit. No new dependency or paid source.
@@ -358,7 +356,7 @@ Checked in this branch. M6 A will already have changed the roster checks.
 | --- | --- |
 | PR 53 and M5 | Aging is net columns in `growth`, not log entries with a source. The log folds into `trained` at rollover. "Out of reach this season" no longer ends the chase. `projectProtected` reads `settings.seasons`. Old franchises get M5 from their second season. |
 | M6 | Proposed streams 24 to 31 (needs a yes). Read age with `ageOf`. `needBaseline` and `offseason` are created here. Position maxima can be exceeded in the off-season, not from week 1. Old franchises get switches at rollover, so C to F each need an upgrade step. G4's 5 MB becomes 6. The off-season supply check replaces its fill-in. Re-sign and Free agency go between What changed and the draft. |
-| M7 | Class n is a pure function of seed, index and data. `draft.slots` lists owners; `runDraft` takes `maxPicks`. The class is 339, ids carry no hint of quality, and rookies.json holds each position's mean and SD. The age bonus in AI picks and in auto-pick stays on top of M7's own grades. Its reveal comes after pick 224 and before AI cuts. With scouting on, the order of the Get to 53 list, the fill and its preview must use M7's estimate for players not yet revealed, or their place in the list gives the rating away. Supply extras are made after its league rounds are set, so they show real ratings. Its A8 has the same small-sample problem at K and P as S3.10 had. M7's streams start at 32 (proposed). Its "new franchises only" switch conflicts with decision 4. |
+| M7 | Class n is a pure function of seed, index and data: 339 players, ids never reused. `draft.slots` lists owners; `runDraft` takes `maxPicks`. Ratings stay public in the rookie draft (Joseph, 2026-12-25, PR 60), so nothing here hides or reveals them. Trading during the draft stays closed until M7 B opens it behind its own switch. M7 needs one stream, from 32 (proposed). |
 | M8 | `history`, `archive` and `guys` are all that survive of old seasons. |
 
 ## Locked and likely to change

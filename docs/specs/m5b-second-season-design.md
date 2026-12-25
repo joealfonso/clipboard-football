@@ -204,7 +204,7 @@ It finishes its season exactly as it started. Then Season review adds a block ab
 - **Past seasons on the hub, or its own screen:** the hub is full, and League already draws the tables.
 - **What changed as a numbered step:** nothing to finish, and M6 already counts four steps.
 - **A page for each retirement, or a ceremony:** slower, and M8 has the Hall of Fame.
-- **Hinting at a rookie's future ratings:** scouting is M7.
+- **Hinting at a rookie's future ratings:** nothing in the game does, M7 included.
 - **A rookie draft recap:** Get to 53 shows the same seven men with something to do.
 
 ## Needed from the sim
@@ -253,4 +253,4 @@ It finishes its season exactly as it started. Then Season review adds a block ab
 | 3 | Let one press skip the whole off-season? | Yes. You wanted it short | You can lose a player you liked, though never your guy |
 | 4 | One line of goodbye when your guy retires? | Yes | Four seasons with him may deserve more. M8 can add it |
 | 5 | Show ages in the first draft? | Yes | The other teams ignore age there, so taking the younger of two equals is a free edge |
-| 6 | Show rookies' ratings now, with no hint of later ones? | Yes, until scouting (M7) | The board is easy to read, so picks are less of a gamble |
+| 6 | Show rookies' ratings now, with no hint of later ones? | Yes. Settled again for M7 on 2026-12-25: ratings stay public (PR 60) | The board is easy to read, so picks are less of a gamble |
