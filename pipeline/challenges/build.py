@@ -170,7 +170,7 @@ def build(source: Source, root: Path = REPO, log: Callable[[str], None] = lambda
         "phrases": PHRASES,
         **fit(df, seasons),
     }
-    (root / OUT).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    (root / OUT).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     log(f"wrote {OUT}")
     return out
 

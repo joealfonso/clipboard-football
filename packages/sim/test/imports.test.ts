@@ -2,7 +2,7 @@
 // zod or the shared schema, and the caller files sit under the existing purity rules.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import ts from "typescript";
@@ -12,6 +12,9 @@ const simSrc = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
 const repoRoot = resolve(simSrc, "../../..");
 const sharedSrc = join(repoRoot, "packages/shared/src");
 const ALLOWED_SHARED = new Set(["types.ts", "situation.ts", "catalog.ts", "caller.ts", "rules.ts", "play.ts", "engine.ts", "game.ts", "franchise.ts", "playbook.ts"]);
+
+/** A path relative to `from`, with forward slashes on every OS. */
+const rel = (from: string, to: string): string => relative(from, to).split(sep).join("/");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -33,11 +36,11 @@ describe("sim imports", () => {
   const files = walk(simSrc);
 
   it("includes the caller files", () => {
-    expect(files.map((f) => relative(simSrc, f))).toEqual(expect.arrayContaining(["caller/offense.ts", "caller/defense.ts", "caller/bins.ts"]));
+    expect(files.map((f) => rel(simSrc, f))).toEqual(expect.arrayContaining(["caller/offense.ts", "caller/defense.ts", "caller/bins.ts"]));
   });
 
   it("includes the game state machine files (step 3, E5)", () => {
-    expect(files.map((f) => relative(simSrc, f))).toEqual(
+    expect(files.map((f) => rel(simSrc, f))).toEqual(
       expect.arrayContaining(["game/machine.ts", "game/resolve.ts", "game/enforce.ts", "game/progress.ts", "game/situation.ts"]),
     );
   });
@@ -52,13 +55,13 @@ describe("sim imports", () => {
       seen.add(f);
       for (const spec of importsOf(f)) {
         if (!spec.startsWith(".")) {
-          bad.push(`${relative(repoRoot, f)} imports package ${spec}`);
+          bad.push(`${rel(repoRoot, f)} imports package ${spec}`);
           continue;
         }
         const target = resolveImport(f, spec);
-        const inSim = target.startsWith(simSrc + "/");
+        const inSim = target.startsWith(simSrc + sep);
         const inShared = dirname(target) === sharedSrc && ALLOWED_SHARED.has(target.slice(sharedSrc.length + 1));
-        if (!inSim && !inShared) bad.push(`${relative(repoRoot, f)} imports ${relative(repoRoot, target)}`);
+        if (!inSim && !inShared) bad.push(`${rel(repoRoot, f)} imports ${rel(repoRoot, target)}`);
         else stack.push(target);
       }
     }

@@ -13,7 +13,7 @@
 
 import { cpus, arch, platform } from "node:os";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { prepareGame } from "../../packages/sim/src/loop/play";
 import { REPO, loadGameData, sha256 } from "./data";
 import { digest, runLeagues, type Metrics } from "./metrics";
@@ -130,7 +130,7 @@ export function rows(all: Metrics, byLeague: readonly Metrics[], actual: Readonl
   return out;
 }
 
-/** Every source file in the import graph of the calibration script, sorted, for the code hash. */
+/** Every source file in the import graph of the calibration script, sorted, for the code hash. Forward slashes on every OS, so the hash is the same on Windows. */
 export function codeFiles(entry = join(REPO, "scripts/game/calibrate.ts")): string[] {
   const seen = new Set<string>();
   const stack = [entry];
@@ -145,7 +145,7 @@ export function codeFiles(entry = join(REPO, "scripts/game/calibrate.ts")): stri
       stack.push(t.endsWith(".ts") ? t : `${t}.ts`);
     }
   }
-  return [...seen].map((f) => relative(REPO, f)).sort();
+  return [...seen].map((f) => relative(REPO, f).split(sep).join("/")).sort();
 }
 
 export function codeHash(): string {

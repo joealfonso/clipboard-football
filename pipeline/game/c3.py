@@ -63,7 +63,7 @@ def main() -> int:
         print(str(e), file=sys.stderr)
         return 2
     out = build(NflreadpySource(path))
-    (REPO / GAME_DIR / "c3.real.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    (REPO / GAME_DIR / "c3.real.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote data/game/c3.real.json ({out['teamGames']} team-games)")
     return 0
 

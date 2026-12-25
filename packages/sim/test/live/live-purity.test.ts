@@ -4,7 +4,7 @@
 // bad sample to show it fails.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -17,6 +17,9 @@ const sharedSrc = join(repoRoot, "packages/shared/src");
 const SHARED_TYPES = new Set(["types.ts", "situation.ts", "catalog.ts", "caller.ts", "rules.ts", "play.ts", "engine.ts", "game.ts", "franchise.ts", "playbook.ts"]);
 /** The only Math members the sim step may use (spec, Locked decision 4). */
 const ALLOWED_MATH = new Set(["abs", "min", "max", "floor", "imul"]);
+
+/** A path relative to `from`, with forward slashes on every OS. */
+const rel = (from: string, to: string): string => relative(from, to).split(sep).join("/");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -60,9 +63,9 @@ export function badImports(file: string, text: string): string[] {
       continue;
     }
     const target = resolve(dirname(file), spec).replace(/(\.ts)?$/, ".ts");
-    const inSim = target.startsWith(simSrc + "/");
+    const inSim = target.startsWith(simSrc + sep);
     const inShared = dirname(target) === sharedSrc && SHARED_TYPES.has(target.slice(sharedSrc.length + 1));
-    if (!inSim && !inShared) bad.push(relative(repoRoot, target));
+    if (!inSim && !inShared) bad.push(rel(repoRoot, target));
   }
   return bad;
 }
@@ -71,14 +74,14 @@ describe("1.3 the live folder is pure", () => {
   const files = walk(liveDir);
 
   it("has the sim's files", () => {
-    expect(files.map((f) => relative(liveDir, f)).sort()).toEqual(expect.arrayContaining(["step.ts", "math.ts", "run.ts", "types.ts", "world.ts", "ai.ts", "why.ts"]));
+    expect(files.map((f) => rel(liveDir, f)).sort()).toEqual(expect.arrayContaining(["step.ts", "math.ts", "run.ts", "types.ts", "world.ts", "ai.ts", "why.ts"]));
   });
 
-  it.each(files.map((f) => [relative(repoRoot, f), f]))("%s uses only + - * /, comparisons, abs, min, max, floor, imul: no other Math, no Math.random, no clock, no DOM", (_, f) => {
+  it.each(files.map((f) => [rel(repoRoot, f), f]))("%s uses only + - * /, comparisons, abs, min, max, floor, imul: no other Math, no Math.random, no clock, no DOM", (_, f) => {
     expect(bannedUses(readFileSync(f, "utf8"))).toEqual([]);
   });
 
-  it.each(files.map((f) => [relative(repoRoot, f), f]))("%s imports only sim sources and type-only shared files (no zod, app or DOM)", (_, f) => {
+  it.each(files.map((f) => [rel(repoRoot, f), f]))("%s imports only sim sources and type-only shared files (no zod, app or DOM)", (_, f) => {
     const text = readFileSync(f, "utf8");
     expect(badImports(f, text)).toEqual([]);
     expect(text).not.toMatch(/\bzod\b/);
@@ -99,14 +102,14 @@ describe("1.3 the live folder is pure", () => {
 
 describe("1.9 the spike sits beside the engine", () => {
   it("no sim source outside packages/sim/src/live imports it, and the sim's index does not export it", () => {
-    const outside = walk(simSrc).filter((f) => !f.startsWith(liveDir + "/"));
+    const outside = walk(simSrc).filter((f) => !f.startsWith(liveDir + sep));
     const reach = outside.filter((f) => ts.preProcessFile(readFileSync(f, "utf8"), true, true).importedFiles.some(({ fileName }) => fileName.startsWith(".") && resolve(dirname(f), fileName).startsWith(liveDir)));
-    expect(reach.map((f) => relative(repoRoot, f))).toEqual([]);
+    expect(reach.map((f) => rel(repoRoot, f))).toEqual([]);
   });
 
   it("no app source and no shared index imports the live sim or its schema", () => {
     const app = walk(join(repoRoot, "packages/app/src"));
     const mentions = [...app, join(sharedSrc, "index.ts")].filter((f) => /sim\/src\/live|live-schema|\/dev\//.test(readFileSync(f, "utf8")));
-    expect(mentions.map((f) => relative(repoRoot, f))).toEqual([]);
+    expect(mentions.map((f) => rel(repoRoot, f))).toEqual([]);
   });
 });

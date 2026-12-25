@@ -5,7 +5,7 @@
 // helper; translucent colors are blended in sRGB over the base the spec names (its worst pixel).
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as tokens from "../src/ui/tokens";
 import { COLOR, DUR, EASE, FONT_DISPLAY, FONT_UI, RADIUS, SHADOW, SWATCHES, TEAM_END_ZONE, TEAM_MARKER, TEAM_OUTLINE } from "../src/ui/tokens";
@@ -302,7 +302,7 @@ function filesUnder(dir: string): string[] {
   });
 }
 const srcFiles = filesUnder(srcDir).filter((p) => !/\.(woff2?|png|jpe?g|gif|webp|ico)$/i.test(p));
-const srcText = srcFiles.map((p) => ({ file: relative(appDir, p), text: readFileSync(p, "utf8") }));
+const srcText = srcFiles.map((p) => ({ file: relative(appDir, p).split(sep).join("/"), text: readFileSync(p, "utf8") }));
 const hitsOf = (re: RegExp): string[] =>
   srcText.flatMap(({ file, text }) =>
     text.split("\n").flatMap((line, n) => (new RegExp(re.source, re.flags.replace("g", "")).test(line) ? [`${file}:${n + 1}: ${line.trim()}`] : [])),
