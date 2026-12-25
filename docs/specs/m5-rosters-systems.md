@@ -148,7 +148,7 @@ Loading refuses unknown ids, an injury in a game not final, and out-of-range val
 
 The two fitted files are offered under CC-BY-SA 4.0. Credit: "NFL NextGenStats via nflverse" for 2016 to 2022 and "FTN Data via nflverse" for 2023. No new dependency or paid source; no Pro Football Reference snap counts.
 
-Measured (lead, 2026-12-25; the pipeline re-derives it): 1.57 announced injuries per team-game, about 55% back the same game. Practice and post-game injuries are missing, so real absence is higher. A 2024-2025 comparison is report-only, one counted run, only with Joseph's go-ahead.
+Measured (pipeline.roster, 2016-2023, reviewed 2026-12-25): about 1.0 announced injury per 1,000 player-snaps on run and pass plays, 59% back the same game (the first rough count said 55%). Of those not back, about 30% miss no later game. The out-for-season share is real: 282 of 293 such players (2019 on) were on a reserve list. Practice and post-game injuries are missing, so real absence is higher. A 2024-2025 comparison is report-only, one counted run, only with Joseph's go-ahead.
 
 ## PR 53 interaction
 
