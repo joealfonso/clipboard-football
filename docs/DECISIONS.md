@@ -2688,3 +2688,12 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+## One CI run per push (2026-12-25)
+
+- Decision: `push` runs CI only on `main`, `m1/full-game` and `m2/playable`. Feature branches run through `pull_request`, and a new push to a PR cancels that PR's older run. Runs on the three long-lived branches, and on PRs opened from one, are never cancelled.
+- Why: each push to a branch with an open PR started two identical runs, and old commits were never cancelled. On 2026-12-25 there were 39 queued runs.
+- The long-lived branches get a concurrency group per run, not a shared one with `cancel-in-progress` off, because GitHub still cancels a run that is waiting in a shared group.
+- gitleaks: on a PR, gitleaks-action v3 reads one page of the commit list and stops at commit 30 (PR 6 had 59). Push runs covered the rest, so the job now also scans every commit from the PR's base to its head.
+- Accepted: a branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
+- What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
