@@ -235,6 +235,18 @@ describe("inspectPlay on a play where everyone is told to stand still", () => {
     const r = runLiveInsideRun(input, Rng.fromSeed(input.seed), data);
     expect(() => inspectPlay(r, input, Rng.fromSeed(input.seed + 1), data)).toThrow(/second pass/);
   });
+
+  it("refuses the wrong Rng state on every play, touchdowns included, and takes the right one", () => {
+    let touchdowns = 0;
+    for (let k = 0; k < 150; k++) {
+      const p = fixedInput(k, 4000);
+      const r = runLiveInsideRun(p, Rng.fromSeed(p.seed), data);
+      if (r.endState === "touchdown") touchdowns++;
+      expect(() => inspectPlay(r, p, Rng.fromSeed(p.seed + 1), data), `play ${k}`).toThrow(/second pass/);
+      expect(() => inspectPlay(r, p, Rng.fromSeed(p.seed), data), `play ${k}`).not.toThrow();
+    }
+    expect(touchdowns).toBeGreaterThan(0);
+  });
 });
 
 describe("paired intervals (K1 to K8)", () => {
