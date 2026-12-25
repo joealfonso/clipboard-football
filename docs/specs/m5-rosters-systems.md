@@ -44,6 +44,8 @@ The franchise runs its own loop over `startGame`, `stepGame` and `recordOf`. Bef
 
 **Slot shares** are fitted by usage rank from team-games with no announced injury at that position, so injuries are not counted twice, then scaled to the game's on-field counts. Measured: leaving those games out moves no slot by more than 0.03.
 
+**Level of play** (ruling after review, 2026-12-25): resting starters puts lower-rated units on the field than the fitted baseline assumes, though real NFL rates already include rotation. A league-wide offset per position, the same for every man and team, brings the mean on-field engine rating back to its level without rotation. Engine ratings only; cards never change. It is measured on tuning seeds and re-measured at E with injuries on.
+
 Files: new `pipeline/roster.py`, `franchise/{lineup,loop}.ts`, `data/franchise/snap-shares.json` (fitted), `roster-play.json` (designed); `pipeline/licenses.py` (rosters row), `season.ts`, `playoffs.ts`, `games.ts`, `streams.ts`, `loop/session.ts`, shared types, app engine.
 
 | # | Passes when |
@@ -53,6 +55,8 @@ Files: new `pipeline/roster.py`, `franchise/{lineup,loop}.ts`, `data/franchise/s
 | B3 | In one slot, stamina 80+ averages more snaps than 20 or less. Healthy QB1, K and P never sit. |
 | B4 | Each call request's lineups match that snap's on-field list for the package. |
 | B5 | Save mid-game and resume: same record. A week's results don't depend on game order. |
+| B7 | At any roster size from the engine's minimum to the maximum, each man's share is within 0.05 of his slot's target, except where common formations make that impossible. |
+| B8 | Removing a man mid-game changes no other man's draw. |
 | B6 | The dip leaves card ratings unchanged; its league mean is 0 within 0.03 points (tightened from 0.1 on 2026-12-25: with no offset at all the mean is only 0.094 off, so 0.1 could not fail). |
 
 ## C: injuries
@@ -119,6 +123,7 @@ Check: seeds 1 to 20, full regular seasons, standouts on, all on against all off
 | E2 | The calibrated 10,000-game baseline is byte-identical; pinned tests pass untouched. |
 | E3 | Old saves, and new franchises with switches off, match the committed season digests. |
 | E4 | A full season save is at most 5 MB (in PERF.md); a simmed week stays within the 500 ms p95 worker budget (the throwaway rotation loop cost about 20% more time a game). |
+| E7 | Every session call in the app passes the lineup hook when rotation or injuries are on; a test fails if one is missed. |
 | E5 | playtester: 100-franchise soak, all on, no errors; report play-hurt games and lost QB1s per team. |
 | E6 | MODEL.md, DATA.md and DECISIONS.md are current; the app shows the data credit. |
 
