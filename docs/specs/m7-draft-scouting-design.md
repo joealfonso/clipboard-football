@@ -170,13 +170,12 @@ Every place that prints a rating would give a rookie away. Before the reveal:
 |---|---|
 | Loading the class | "Building the rookie class..." after 300 ms. Keys off |
 | Step finished without opening | Two thinnest positions scouted, picks made for him, then the recap |
-| A save fails | "Couldn't save, so nothing has been shown. Try again." No range, pick or real rating from that step appears |
 | A trade up would break a cap | M6's cap reason, naming which team |
 | Closed mid-draft | Opens paused at the same pick, same offers |
 | No picks left, or all traded | "You have no picks left." Picks in, with Trade up still on. Space goes to the end |
 | Trades switch off, or C not built | No Offers, Trade up or One pick. Skip goes to his pick |
 | Grades switch off, or an old franchise | Exact ratings and today's room. No League, Scouts or recap column |
-| Save fails | "Couldn't save this pick. The last saved point is pick 39." The draft pauses |
+| Save fails | On a pick: "Couldn't save this pick. The last saved point is pick 39." The draft pauses. On position scouting or the move to week 1: "Couldn't save. Try again." Nothing from that step is shown, no pick, range or real rating |
 
 ## Access and phone
 - Keyboard and touch each do everything. Touch targets are 44 px. Letters are also buttons.

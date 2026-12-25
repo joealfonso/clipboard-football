@@ -118,7 +118,7 @@ No game is played between the draft and week 1, so the engine never sees an unre
 ## A: scouted grades
 Everything above except position scouting and trades. **Until B ships,** ranges use e = 0.95 everywhere. A class whose board has already opened never gets position scouting, since that would be a second reading.
 
-**Store first, then show.** Settling position scouting, opening the class board, and every pick are stored before anything they reveal is shown. Today's app saves after the reply. If a save fails, the screen says so and shows no range, pick or real rating from that step. Otherwise he could close the tab, reload and choose again, knowing more. "Auto-draft the rest" is stored once, before the recap.
+**Store first, then show.** Settling position scouting, opening the class board, every pick, and the move to week 1 (which reveals undrafted rookies after his cuts) are stored before anything they reveal is shown. Today's app saves after the reply. If a save fails, the screen says so and shows no range, pick or real rating from that step. Otherwise he could close the tab, reload and choose again, knowing more. "Auto-draft the rest" is stored once, before the recap.
 
 **Reveal.** When the last pick is made, every drafted rookie's real ratings show, with how far he fell outside the range. Undrafted rookies stay graded until week 1, signed or not. If signing one showed his ratings, the user could sign, look and cut for nothing.
 
@@ -135,7 +135,7 @@ Everything above except position scouting and trades. **Until B ships,** ranges 
 | A9 | No AI pick changes when T changes and that team's L and S don't. | A pick moves. |
 | A10 | Same seed and choices give the same draft, also after save and load at any pick. | Digests differ. |
 | A11 | With the switch off, and in the fantasy draft, every reply and pick equals today's. | Any difference. |
-| A12 | With storage made to fail on the last pick, no real rating appears. After a reload the draft is where it was last stored. | A rating shows. |
+| A12 | With storage made to fail on the last pick, and again on the move to week 1, no real rating appears. After a reload the game is where it was last stored. | A rating shows. |
 
 ## B: position scouting
 - Once a season, before pick 1, he names two different positions. His e there is 0.55 instead of 0.95. The press is final.
@@ -163,12 +163,12 @@ Offers exist only when he is on the clock with auto-draft off. Picks only, no pl
 **Units.** Every value here is in M6's trade units: picks from M6 E's curve, rookies from the team's blend through the same position weight and value curve. M6 E discounts next year's picks more for a contender, so one pick can have two prices. On draft day a next-year pick he receives counts at the smallest discount any team uses, and one he gives at the largest. Both work against him, so he can't profit by moving picks between teams that price them differently.
 
 1. A team qualifies if its next pick is within 40 slots after this one.
-2. **How much it wants to move up:** the value of the best rookie left on its own blend, minus the value of the one it could expect at its next pick. That is the player ranked 1 + half the gap on its own list.
+2. **How much it wants to move up:** the value of the best rookie left on its own blend, minus the value of the one it could expect at its next pick. That is the player ranked 1 + half the gap on its own list. A team with no later pick this year expects an undrafted rookie, worth zero on this scale.
 3. **What it pays:** its next pick plus up to two more it owns, this year's or next year's. The total on M6 E's curve is between 100% and 105% of his pick. The picks beyond its next pick can't total more than step 2. It offers the highest total that fits, then the fewest picks, then the earliest.
 4. The three teams with the largest step 2 make an offer, ties in league order. The screen orders them as it likes.
 5. **Cap.** Once M6's money is on, a deal is offered only if both teams still fit the cap with the rookie pay that goes with the new slots.
 
-- **Why they can't be rerolled.** An offer reads only the pick, pick ownership, the players left and that team's own blend. It never reads targets, refusals, how often he looked or the clock. Saying no changes nothing.
+- **Why they can't be rerolled.** An offer reads only the pick, pick ownership, the players left, that team's own blend, the next-year discounts, both teams' cap room and how many sales he has taken. The cap check runs after the three teams are chosen, and no fourth team fills in, so changing his payroll can remove an offer but never bring a new team. It never reads targets, refusals, how often he looked or the clock. Saying no changes nothing.
 - **What stops farming.** At most **three** offers can be taken per draft. Without that limit, a bot that always sold made 20 sales a draft and gained 27% class value. With it, 7% (stand-in). The 105% ceiling alone isn't enough: each resale adds a little, and he can sell again a few picks later. Weak side: it's a plain limit with no football reason.
 
 ### Up: his offer for the pick on the clock
@@ -190,7 +190,7 @@ Offers exist only when he is on the clock with auto-draft off. Picks only, no pl
 | C7 | Skip ahead always moves at least one pick and stops at the pick it named, for each of the three stops. Pressed again at a stop, it moves on. | It stalls or passes one. |
 | C8 | One pick, from request to reply, takes at most 100 ms at p95 in the worker. | Slower. |
 | C9 | Closing the page at any pick and reopening gives the same pick, the same team on the clock and the same offers. | Differs. |
-| C10 | A bot that buys next-year picks from contenders and spends them on draft day, and one that does the reverse, each gain no value on the curve over 200 drafts. | Either gains. |
+| C10 | A bot that buys next-year picks from contenders and spends them on draft day, and one that does the reverse, each end 200 drafts with no more value than the same bot trading only this year's picks. All next-year picks are scored at the league's middle discount. | Either ends higher. |
 
 ## D: soak, exploit bots and playtest [P]
 **Class value** is each drafted rookie's real base value in M6's trade units (position weight x curve), above the best free rookie at his position when the draft ends, never below 0. Next year's picks count at M6 E's curve. It is divided by the league mean on the same seeds. 400 seeds, not used for tuning.
