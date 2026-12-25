@@ -379,6 +379,8 @@ export interface FunGate {
   /** False when nothing was measured (no plays, no lane event, no gap); such a row never passes. */
   readonly data: boolean;
   readonly pass: boolean;
+  /** Printed for reading only: it has no say in the verdict. */
+  readonly reportOnly?: true;
 }
 
 type Row = Omit<FunGate, "data">;
@@ -390,7 +392,7 @@ export function typesOver(shares: Readonly<Partial<Record<LiveEventType, number>
   return why.order.filter((t) => !skip.includes(t) && (shares[t] ?? 0) >= 0.05);
 }
 
-/** F1's rows (spec: SD at least 3.0; 4 types in 5% or more of plays, both readings; no lane over 60%). */
+/** F1's rows (spec: SD at least 3.0; 4 types in 5% or more of plays; no lane over 60%). The types are gated as the decisive event (Joseph, 2026-12-25); types merely present are report only. */
 export function varietyGates(s: FunSummary, why: LiveData["why"]): FunGate[] {
   const present = typesOver(s.present, why, ["tackle"]).length;
   const decisive = typesOver(s.decisive, why).length;
@@ -398,7 +400,7 @@ export function varietyGates(s: FunSummary, why: LiveData["why"]): FunGate[] {
   for (const v of Object.values(s.lanes)) top = Math.max(top, v);
   const rows: Row[] = [
     { id: "F1", what: "yards SD", value: s.yardsSd, unit: "yd", limit: "at least 3.0", pass: s.yardsSd >= 3 },
-    { id: "F1", what: "event types in 5%+ of plays, reading 1: present", value: present, unit: "types", limit: "at least 4", pass: present >= 4 },
+    { id: "F1", what: "event types in 5%+ of plays, reading 1: present", value: present, unit: "types", limit: "at least 4", pass: present >= 4, reportOnly: true },
     { id: "F1", what: "event types in 5%+ of plays, reading 2: decisive", value: decisive, unit: "types", limit: "at least 4", pass: decisive >= 4 },
     { id: "F1", what: "top lane, of plays with a lane event", value: top, unit: "share", limit: "at most 60%", pass: top <= 0.6 },
   ];
@@ -448,20 +450,13 @@ export function showGate(g: FunGate): string {
   }
 }
 
-/**
- * One verdict per measure from its gated rows: a pass when every row passes. F1 is split when each
- * failing row passes on its other reading: presence for the event types, the long sample (`long`)
- * for the 200-seed yards SD. A measure with no rows fails.
- */
-export function funVerdicts(gated: readonly FunGate[], long: { readonly sd: number; readonly plays: number }): Verdict[] {
+/** One verdict per measure from its rows, the report-only ones left out: a pass when every row passes. A measure with no rows fails. */
+export function funVerdicts(gates: readonly FunGate[]): Verdict[] {
   return FUN_IDS.map((id) => {
-    const rows = gated.filter((g) => g.id === id);
+    const rows = gates.filter((g) => g.id === id && g.reportOnly !== true);
     if (rows.length === 0) return { id, status: "fail", text: "no data" };
     const bad = rows.filter((g) => !g.pass);
     if (bad.length === 0) return { id, status: "pass", text: "every row passes" };
-    const otherReading = (g: FunGate): boolean => g.data && (g.unit === "yd" ? long.sd >= 3 : g.unit === "types" && rows.some((o) => o.unit === "types" && o.pass));
-    const split = id === "F1" && bad.every(otherReading);
-    const why = bad.map((g) => `${g.what} ${showGate(g)}`).join("; ");
-    return { id, status: split ? "split" : "fail", text: split ? `${why}. Passes on the other reading (${rows.filter((g) => g.unit === "types" && g.pass).map((g) => `${g.what} ${showGate(g)}`).join("; ")}; yards SD ${long.sd.toFixed(2)} at ${long.plays} seeds). The spec does not say which` : why };
+    return { id, status: "fail", text: bad.map((g) => `${g.what} ${showGate(g)}`).join("; ") };
   });
 }

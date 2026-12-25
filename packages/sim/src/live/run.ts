@@ -1,10 +1,12 @@
 // runLiveInsideRun: one inside run, tick by tick, beside resolvePlay (never instead of it). Each tick
-// it builds every player's PlayerView, asks his controller (the AI unless one is given) for an
-// Intent in index order, and calls step(). The record keeps every tick's positions, ball, events,
+// it asks for every player's Intent in index order, and calls step(). A player with a controller of
+// his own is asked through a PlayerView, a copy; the rest get the built-in AI, which reads the world
+// through a Sight instead (sight.ts), so no view is built for them. The record keeps every tick's positions, ball, events,
 // contacts and validated intents, so a play replays exactly from its seed and intents.
 
 import type { Rng } from "../rng";
-import { createAiController } from "./ai";
+import { createAi } from "./ai";
+import { sightOfWorld, type Sight } from "./sight";
 import { step } from "./step";
 import { LIVE_RECORD_KIND, type Controller, type ControllerSource, type Intent, type LiveData, type LiveInput, type LiveOptions, type LiveRecord, type LiveRecordPlayer, type LiveRecordTick, type LiveRun, type PlayerView, type SeenPlayer } from "./types";
 import { renderWhy, fieldYards } from "./why";
@@ -12,11 +14,11 @@ import { createWorld, type World } from "./world";
 
 const NO_COOLDOWNS: Readonly<Record<string, number>> = Object.freeze({});
 
-const aiCache = new WeakMap<LiveData, Controller>();
-function aiFor(data: LiveData): Controller {
+const aiCache = new WeakMap<LiveData, (s: Sight) => Intent>();
+function aiFor(data: LiveData): (s: Sight) => Intent {
   let ai = aiCache.get(data);
   if (ai === undefined) {
-    ai = createAiController(data);
+    ai = createAi(data);
     aiCache.set(data, ai);
   }
   return ai;
@@ -24,8 +26,8 @@ function aiFor(data: LiveData): Controller {
 
 // The view is a copy (spec amendment 2026-12-12: nothing a controller does to it can change the
 // play, the data or another controller's view). The view and its self are fresh for each player.
-// The players list and the ball are built fresh each tick and frozen, so one list serves all 22
-// views; the handoff spot and the assignments are the world's own frozen copies (createWorld).
+// The players list and the ball are built fresh each tick (when a controller first needs them) and
+// frozen, so one list serves every view; the handoff spot and the assignments are the world's own frozen copies (createWorld).
 // Only what is shared is frozen: freezing every view measurably slowed the tick.
 function seenAll(w: World): readonly SeenPlayer[] {
   const out: SeenPlayer[] = new Array<SeenPlayer>(w.n);
@@ -46,6 +48,10 @@ function cooldownsOf(w: World, i: number): PlayerView["self"]["cooldowns"] {
   const s = (w.stunUntil[i] as number) - next;
   if (s <= 0) return NO_COOLDOWNS;
   return w.side[i] === "X" ? { tackle: s } : { engage: s };
+}
+
+function ballOf(w: World): PlayerView["ball"] {
+  return Object.freeze({ x: w.ballX, y: w.ballY, carrierId: w.ids[w.carrier] ?? null, handoffTick: w.handoffTick });
 }
 
 function viewOf(w: World, i: number, players: readonly SeenPlayer[], ball: PlayerView["ball"]): PlayerView {
@@ -96,16 +102,25 @@ function toSource(controllers: ReadonlyMap<string, Controller> | ControllerSourc
 export function runLiveInsideRun(input: LiveInput, rng: Rng, data: LiveData, controllers?: ReadonlyMap<string, Controller> | ControllerSource, options: LiveOptions = {}): LiveRun {
   const w = createWorld(input, rng, data);
   const ai = aiFor(data);
+  const sight = sightOfWorld(w);
   const source = toSource(controllers);
   const keep = options.record !== false;
   const ticks: LiveRecordTick[] = [];
   if (keep) ticks.push(snapshot(w));
   const intents = new Array<Intent>(w.n);
   while (!w.over) {
-    const players = seenAll(w);
-    const ball = Object.freeze({ x: w.ballX, y: w.ballY, carrierId: w.ids[w.carrier] ?? null, handoffTick: w.handoffTick });
+    let players: readonly SeenPlayer[] | null = null;
+    let ball: PlayerView["ball"] | null = null;
+    sight.look();
     for (let i = 0; i < w.n; i++) {
-      const c = source?.controllerFor(w.ids[i] as string, w.tick) ?? ai;
+      const c = source?.controllerFor(w.ids[i] as string, w.tick);
+      // Nobody else has him (null too, from a source that is not type checked): the AI.
+      if (c === undefined || c === null) {
+        intents[i] = ai(sight.as(i));
+        continue;
+      }
+      players ??= seenAll(w);
+      ball ??= ballOf(w);
       intents[i] = c.decide(viewOf(w, i, players, ball));
     }
     step(w, intents);

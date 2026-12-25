@@ -351,38 +351,53 @@ describe("verdicts and the exit code", () => {
     }));
   };
   const gates = (plays: FunPlay[]): FunGate[] => [...variety(plays), ...motion(plays)];
-  const statuses = (g: FunGate[], sd = 0): Record<string, Status> => Object.fromEntries(funVerdicts(g, { sd, plays: 20000 }).map((x) => [x.id, x.status]));
+  const statuses = (g: FunGate[]): Record<string, Status> => Object.fromEntries(funVerdicts(g).map((x) => [x.id, x.status]));
 
   it("F: a clean set passes all five and exits 0", () => {
     expect(statuses(gates(good()))).toEqual({ F1: "pass", F2: "pass", F3: "pass", F4: "pass", F5: "pass" });
-    expect(exitCode(FUN_IDS, funVerdicts(gates(good()), { sd: 0, plays: 1 }))).toBe(0);
+    expect(exitCode(FUN_IDS, funVerdicts(gates(good())))).toBe(0);
   });
 
   it("F: no plays fails all five; a missing measure fails as no data", () => {
-    expect(statuses(gates([]), 9)).toEqual({ F1: "fail", F2: "fail", F3: "fail", F4: "fail", F5: "fail" });
-    const without = funVerdicts(gates(good()).filter((g) => g.id !== "F3"), { sd: 9, plays: 20000 });
+    expect(statuses(gates([]))).toEqual({ F1: "fail", F2: "fail", F3: "fail", F4: "fail", F5: "fail" });
+    const without = funVerdicts(gates(good()).filter((g) => g.id !== "F3"));
     expect(without.find((x) => x.id === "F3")).toMatchObject({ status: "fail", text: "no data" });
     expect(exitCode(FUN_IDS, without)).toBe(1);
   });
 
-  it("F1 is split only when every failing row passes on its other reading", () => {
-    const flat = good().map((p) => ({ ...p, yards: 3 }));
-    expect(statuses(gates(flat), 3).F1).toBe("split");
-    expect(statuses(gates(flat), 2.99).F1).toBe("fail");
+  // Ruling (DECISIONS, milestone 4): F1 is gated on the decisive types; types present is report only.
+  const f1 = (plays: FunPlay[]) => funVerdicts(gates(plays)).find((x) => x.id === "F1");
+
+  it("F1: four types present but not decisive fails, never split, and exits 1", () => {
     const oneDecisive = good().map((p) => ({ ...p, decisive: "cut" as const }));
-    expect(statuses(gates(oneDecisive)).F1).toBe("split");
-    const neither = oneDecisive.map((p) => ({ ...p, present: ["cut" as const] }));
-    expect(statuses(gates(neither), 9).F1).toBe("fail");
-    const oneLane = flat.map((p) => ({ ...p, lane: "aLeft" as const }));
-    expect(statuses(gates(oneLane), 9).F1).toBe("fail");
-    // A split still exits 1.
-    expect(exitCode(FUN_IDS, funVerdicts(gates(oneDecisive), { sd: 9, plays: 20000 }))).toBe(1);
+    expect(row(variety(oneDecisive), "F1", "reading 1").pass).toBe(true);
+    expect(f1(oneDecisive)).toMatchObject({ status: "fail" });
+    expect(f1(oneDecisive)?.text).toContain("reading 2");
+    expect(exitCode(FUN_IDS, funVerdicts(gates(oneDecisive)))).toBe(1);
+  });
+
+  it("F1: a failing event-present row is report only and has no say", () => {
+    const onePresent = good().map((p) => ({ ...p, present: ["cut" as const] }));
+    expect(row(variety(onePresent), "F1", "reading 1")).toMatchObject({ pass: false, reportOnly: true });
+    expect(variety(onePresent).filter((g) => g.reportOnly !== true)).toHaveLength(3);
+    expect(f1(onePresent)?.status).toBe("pass");
+    expect(exitCode(FUN_IDS, funVerdicts(gates(onePresent)))).toBe(0);
+  });
+
+  it("F1: the SD row and the lane row each fail it alone", () => {
+    expect(f1(good().map((p) => ({ ...p, yards: 3 })))?.status).toBe("fail");
+    expect(f1(good().map((p) => ({ ...p, lane: "aLeft" as const })))?.status).toBe("fail");
+  });
+
+  it("a measure with only report-only rows is no data", () => {
+    const only = gates(good()).map((g) => (g.id === "F1" ? { ...g, reportOnly: true as const } : g));
+    expect(funVerdicts(only).find((x) => x.id === "F1")).toMatchObject({ status: "fail", text: "no data" });
   });
 
   it("F2 to F5 have no split: one failing reading is a fail", () => {
     const sameTick = good().map((p) => ({ ...p, momentTicks: [10, 10, 20] }));
-    expect(statuses(gates(sameTick), 9).F2).toBe("fail");
-    expect(statuses(gates(good().map((p) => ({ ...p, closeTicks: 1 }))), 9).F4).toBe("fail");
+    expect(statuses(gates(sameTick)).F2).toBe("fail");
+    expect(statuses(gates(good().map((p) => ({ ...p, closeTicks: 1 })))).F4).toBe("fail");
   });
 
   const d = (diff: number, half = 0.001): Diff => ({ n: 100, diff, half });
@@ -582,12 +597,12 @@ describe("inspectPlay finds what F4 counts", () => {
 });
 
 // Which rows the command gates, read from a run of it at its smallest sample.
-describe("scripts/live/fun.ts gates F1 on case A and F2 to F5 on case E", () => {
+describe("scripts/live/fun.ts gates F1 on 2,000 seeds of case A and F2 to F5 on case E", () => {
   it("prints report only everywhere else, and its verdicts and exit code follow the gated rows", () => {
     const dir = mkdtempSync(join(tmpdir(), "fun-"));
     const json = join(dir, "out.json");
     const run = spawnSync(process.execPath, ["--import", "./scripts/engine/register.mjs", "scripts/live/fun.ts", "--mixed", "2000", "--json", json], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
-    const out = JSON.parse(readFileSync(json, "utf8")) as Record<string, { small?: FunSummary; all: FunSummary }>;
+    const out = JSON.parse(readFileSync(json, "utf8")) as Record<string, { small?: FunSummary; f1?: FunSummary; all: FunSummary }>;
     rmSync(dir, { recursive: true, force: true });
     let section = "";
     const gated: string[] = [];
@@ -597,13 +612,20 @@ describe("scripts/live/fun.ts gates F1 on case A and F2 to F5 on case E", () => 
       if (m !== null) gated.push(`${section} ${m[2]}`);
     }
     expect(new Set(gated)).toEqual(new Set(["A F1", "E F2", "E F3", "E F4", "E F5"]));
-    expect(gated.filter((g) => g === "A F1")).toHaveLength(4);
-    const rows = [...varietyGates(out.A?.small as FunSummary, why), ...motionGates(out.E?.all as FunSummary, data.insideRun.clock.tickMs)];
+    expect(gated.filter((g) => g === "A F1")).toHaveLength(3);
+    expect([out.A?.small?.n, out.A?.f1?.n]).toEqual([200, 2000]);
+    // The gated lines carry the 2,000-seed values, not the 200-seed ones.
+    const f1Rows = varietyGates(out.A?.f1 as FunSummary, why).filter((g) => g.reportOnly !== true);
+    const lines = run.stdout.split("\n").filter((l) => /^ {2}(pass|FAIL) +F1 /.test(l));
+    for (const [k, g] of f1Rows.entries()) expect(lines[k]).toContain(`F1 ${g.what}: ${showGate(g)} (`);
+    const caseA = run.stdout.split("\ncase B:")[0] as string;
+    const at200 = caseA.split(" F1 at 200 seeds\n")[1]?.split("\n").slice(0, 4) ?? [];
+    expect(at200).toHaveLength(4);
+    for (const l of at200) expect(l).toMatch(/^ {2}report only /);
+    const rows = [...varietyGates(out.A?.f1 as FunSummary, why), ...motionGates(out.E?.all as FunSummary, data.insideRun.clock.tickMs)];
     const printed = run.stdout.split("\nverdicts")[1]?.split("\n").filter((l) => /^ {2}F\d /.test(l)) ?? [];
     expect(printed).toHaveLength(5);
-    // F1's long-sample SD is not in the JSON; take the one the command printed.
-    const sd = Number(/yards SD at 2000 seeds ([\d.]+)/.exec(run.stdout)?.[1]);
-    const want = funVerdicts(rows, { sd, plays: 2000 });
+    const want = funVerdicts(rows);
     for (const [k, x] of want.entries()) expect(printed[k]?.startsWith(`  ${x.id} ${x.status === "pass" ? "pass" : x.status.toUpperCase()}: `), printed[k]).toBe(true);
     for (const [k, x] of want.entries()) expect(printed[k]).toContain(x.text);
     expect(run.status).toBe(exitCode(FUN_IDS, want));

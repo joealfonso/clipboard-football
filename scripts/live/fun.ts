@@ -5,14 +5,15 @@
 //   node --import ./scripts/engine/register.mjs scripts/live/fun.ts [--plays 2000] [--mixed 20000] [--json <file>]
 //
 // Cases A to D are one situation, call and pair of teams each, seeds 1 to --plays; F1 is gated on
-// case A at the spec's 200 seeds and printed at larger samples too, with how far a 200-seed yards SD
-// moves from one block of seeds to the next (runs have a long tail, so it moves a lot). Case E is a mixed set (4
+// case A at 2,000 seeds, the event types counted as the decisive event (Joseph, 2026-12-25). The
+// spec's first sample, 200 seeds, and the types merely present are printed for reading only, with how
+// far a 200-seed yards SD moves from one block of seeds to the next (runs have a long tail, so it
+// moves a lot). Case E is a mixed set (4
 // formations x 13 presets x 4 spots, 24 teams), and F2 to F5 are gated on it. Case E is the
 // milestone 3 playtester's set, rebuilt from the seeds in docs/PLAYTEST_LIVE_M3.md, so the numbers
 // compare directly, but for F4's flips: his 310 of 20,000 does not reproduce, ours is defined in
 // packages/sim/src/live/fun.ts, and the two are not comparable. Every other row is marked "report
-// only" and has no say. Prints everything, then exits 1 if any gated row fails (a measure whose
-// readings disagree counts as failed), 2 on bad input.
+// only" and has no say. Prints everything, then exits 1 if any gated row fails, 2 on bad input.
 
 import { writeFileSync } from "node:fs";
 import { generateTeam } from "../../packages/sim/src/engine/players";
@@ -38,9 +39,11 @@ const count = (name: string, dflt: number, min: number): number => {
   }
   return v;
 };
-/** The spec's F1 sample, and its floor for every case. */
-const F1_SEEDS = 200;
-const PLAYS = count("plays", 2000, 2000);
+/** F1's gated sample on case A, and the least every case plays. */
+const F1_SEEDS = 2000;
+/** The spec's first F1 sample, report only: too few seeds to settle the yards SD. */
+const SMALL_SEEDS = 200;
+const PLAYS = count("plays", 2000, F1_SEEDS);
 const MIXED = count("mixed", 20000, 2000);
 const MIXED_SEED = 5_000_000;
 const DRAW_SEED = 77;
@@ -81,7 +84,7 @@ function play(i: LiveInput): FunPlay {
 const pct = (x: number | undefined, d = 1): string => `${(100 * (x ?? 0)).toFixed(d)}%`;
 const secs = (ticks: number): string => `${((ticks * tickMs) / 1000).toFixed(2)} s`;
 /** A gated row says pass or FAIL; any other is for reading only. */
-const line = (g: FunGate, gated: boolean): string => `  ${gated ? (g.pass ? "pass" : "FAIL") : "report only"}  ${g.id} ${g.what}: ${showGate(g)} (${g.limit})`;
+const line = (g: FunGate, gated: boolean): string => `  ${gated && g.reportOnly !== true ? (g.pass ? "pass" : "FAIL") : "report only"}  ${g.id} ${g.what}: ${showGate(g)} (${g.limit})`;
 const list = (o: Readonly<Partial<Record<string, number>>>, d = 1): string => Object.entries(o).map(([k, v]) => `${k} ${pct(v, d)}`).join(", ");
 
 function events(s: FunSummary): void {
@@ -114,24 +117,26 @@ console.log(`definitions: idle is under ${FUN_CUTS.idleSpeed} yd/s for over ${FU
 
 const out: Record<string, unknown> = {};
 let f1: FunGate[] = [];
-let longSd = 0;
 for (const c of CASES) {
   const plays = Array.from({ length: PLAYS }, (_, k) => play({ ...c.s, seed: 1 + k, offense: team(0), defense: team(1) }));
-  const small = summarize(plays.slice(0, F1_SEEDS));
+  const small = summarize(plays.slice(0, SMALL_SEEDS));
+  const f1Sample = summarize(plays.slice(0, F1_SEEDS));
   const s = summarize(plays);
-  out[c.id] = { small, all: s };
-  if (c.id === "A") f1 = varietyGates(small, data.why);
+  out[c.id] = { small, f1: f1Sample, all: s };
+  if (c.id === "A") f1 = varietyGates(f1Sample, data.why);
   console.log(`\ncase ${c.id}: ${c.what}`);
   console.log(` F1 at ${F1_SEEDS} seeds${c.id === "A" ? " (gated)" : c.id === "C" ? " (the goal line caps the yards, so SD is not a fair test here)" : ""}`);
-  for (const g of varietyGates(small, data.why)) console.log(line(g, c.id === "A"));
-  console.log(` F1 at ${PLAYS} seeds`);
-  for (const g of varietyGates(s, data.why)) console.log(line(g, false));
+  for (const g of varietyGates(f1Sample, data.why)) console.log(line(g, c.id === "A"));
+  for (const [n, sample] of [[SMALL_SEEDS, small], ...(PLAYS > F1_SEEDS ? [[PLAYS, s] as const] : [])] as const) {
+    console.log(` F1 at ${n} seeds`);
+    for (const g of varietyGates(sample, data.why)) console.log(line(g, false));
+  }
   if (c.id === "A") {
     // Yards only, so the bigger sample is cheap: headless, the same seeds carried on.
     const yards = Array.from({ length: MIXED }, (_, k) => runLiveInsideRun({ ...c.s, seed: 1 + k, offense: team(0), defense: team(1) }, Rng.fromSeed(1 + k), data, undefined, { record: false }).yards);
-    longSd = sdOf(yards);
-    const blocks = Array.from({ length: Math.floor(MIXED / F1_SEEDS) }, (_, b) => sdOf(yards.slice(b * F1_SEEDS, (b + 1) * F1_SEEDS)));
-    console.log(`  yards SD at ${MIXED} seeds ${longSd.toFixed(2)}; in its ${blocks.length} blocks of ${F1_SEEDS} seeds the SD runs ${quantile(blocks, 0.05).toFixed(2)} to ${quantile(blocks, 0.95).toFixed(2)} (5th to 95th percentile), and ${pct(blocks.filter((x) => x >= 3).length / blocks.length)} of the blocks reach 3.0`);
+    const longSd = sdOf(yards);
+    const blocks = Array.from({ length: Math.floor(MIXED / SMALL_SEEDS) }, (_, b) => sdOf(yards.slice(b * SMALL_SEEDS, (b + 1) * SMALL_SEEDS)));
+    console.log(`  yards SD at ${MIXED} seeds ${longSd.toFixed(2)}; in its ${blocks.length} blocks of ${SMALL_SEEDS} seeds the SD runs ${quantile(blocks, 0.05).toFixed(2)} to ${quantile(blocks, 0.95).toFixed(2)} (5th to 95th percentile), and ${pct(blocks.filter((x) => x >= 3).length / blocks.length)} of the blocks reach 3.0`);
   }
   events(s);
   console.log(` F2 to F5 at ${PLAYS} seeds`);
@@ -154,8 +159,8 @@ console.log(`  plays with an idle player, by position: ${list(s.idleByPosition, 
 console.log(`  flips: most in a play ${s.flipsMax}; tackles ${s.tackles}`);
 pace(plays);
 
-const verdicts = funVerdicts([...f1, ...f2to5], { sd: longSd, plays: MIXED });
-console.log("\nverdicts (F1 on case A at 200 seeds, F2 to F5 on case E; a split counts as failed)");
+const verdicts = funVerdicts([...f1, ...f2to5]);
+console.log(`\nverdicts (F1 on case A at ${F1_SEEDS} seeds, F2 to F5 on case E)`);
 for (const v of verdicts) console.log(`  ${v.id} ${v.status === "pass" ? "pass" : v.status.toUpperCase()}: ${v.text}`);
 const json = opt("json");
 if (json !== undefined) writeFileSync(json, JSON.stringify(out));
