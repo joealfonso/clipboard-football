@@ -2177,6 +2177,15 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - One check on the whole run: each shard uploads its vitest JSON report, run-end record and shard.json. `test-heavy` downloads all four, joins them (scripts/test/merge-heavy-shards.mjs) and runs scripts/test/check-known-failures.mjs once on the result against test/known-failures.heavy.json, so the stale check still sees every heavy test. The merge refuses, and writes nothing, unless the shards make exactly one whole run: every planned shard once, each with the files the plan gives it and no others, none crashed, all in the same root. A shard fails only when vitest crashes; tracked and untracked test failures are judged in `test-heavy`. `test-heavy` also fails when any shard job did not succeed. test/heavy-shards.test.ts checks the plan covers every heavy file once, the matrix matches it, and the merged check gives the same verdict and output as one unsharded run.
 - `pnpm test:heavy` and `pnpm test:heavy:ci` still run the whole heavy suite in one process locally. R-C15's report-only lines now land in each shard job's step summary.
 
+### One CI run per push (2026-12-25)
+
+- Decision: `push` runs CI only on `main`, `m1/full-game` and `m2/playable`. Feature branches run through `pull_request`, and a new push to a PR cancels that PR's older run. Runs on the three long-lived branches, and on PRs opened from one, are never cancelled.
+- Why: each push to a branch with an open PR started two identical runs, and old commits were never cancelled. On 2026-12-25 there were 39 queued runs.
+- The long-lived branches get a concurrency group per run, not a shared one with `cancel-in-progress` off, because GitHub still cancels a run that is waiting in a shared group.
+- gitleaks: on a PR, gitleaks-action v3 reads one page of the commit list and stops at commit 30 (PR 6 had 59). Push runs covered the rest, so the job now also scans every commit from the PR's base to its head.
+- Accepted: a branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
+- What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
@@ -2689,11 +2698,23 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
 
-## One CI run per push (2026-12-25)
+## Second season
 
-- Decision: `push` runs CI only on `main`, `m1/full-game` and `m2/playable`. Feature branches run through `pull_request`, and a new push to a PR cancels that PR's older run. Runs on the three long-lived branches, and on PRs opened from one, are never cancelled.
-- Why: each push to a branch with an open PR started two identical runs, and old commits were never cancelled. On 2026-12-25 there were 39 queued runs.
-- The long-lived branches get a concurrency group per run, not a shared one with `cancel-in-progress` off, because GitHub still cancels a run that is waiting in a shared group.
-- gitleaks: on a PR, gitleaks-action v3 reads one page of the commit list and stops at commit 30 (PR 6 had 59). Push runs covered the rest, so the job now also scans every commit from the PR's base to its head.
-- Accepted: a branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
-- What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
+### Second season plan approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve the plan with my recommended answers to all 11?" (the table in PR 62's description). Joseph: "Approve all 11".
+- Specs: docs/specs/m5b-second-season-systems.md and docs/specs/m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md. Built after M5 and M6 A and B, before M6 C.
+- Settled earlier the same day, in the "Open sessions" session: "Make it as many seasons as you like" and "Add the list of past champions and yearly records".
+- 1. Save fields: yes, as listed in the systems spec. All optional, `schemaVersion` stays 1.
+- 2. Franchise save budget: 6 MB, from 5. It changes in the test when this is built.
+- 3. Each finished season's charts, box scores, old rosters and trades are cleared at the next off-season. Scores, standings and bracket stay for 30 seasons, champions and Joseph's record forever.
+- 4. Franchises already started catch up at their next off-season, here and for every later milestone. This amends the M5 rule that they finish without M5 (still true for the season in progress) and the M6 draft's rule that they never get a switch later. Every later milestone owes an upgrade step and its tests.
+- 5. League averages are held by one league-wide adjustment per position and rating each off-season. It never touches spread. MODEL.md marks it designed.
+- 6. Ages show in the first draft. The other teams ignore age there.
+- 7. Retirements are announced a season ahead.
+- 8. One choice can skip the whole off-season. It never cuts the trained player.
+- 9. How the season ended shows beside the yearly record.
+- 10. A retired trained player gets one line of goodbye.
+- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
+- The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
+- Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
