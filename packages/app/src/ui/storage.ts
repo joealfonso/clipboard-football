@@ -237,6 +237,31 @@ export async function writeFranchiseSave(save: unknown, now: Date = new Date()):
   await tx("readwrite", (s) => s.put(record, FRANCHISE_KEY));
 }
 
+/** Set to "1" once the browser or the player has said no, so neither is asked again. */
+const KEEP_REFUSED_KEY = "clipboard-football.keepSavesRefused";
+let keepAsked = false;
+
+/**
+ * Asks the browser not to clear this site's data when it runs short of space (navigator.storage.persist).
+ * The app calls it after a franchise save outside a game, not on page load: Firefox shows the player a
+ * popup, and by then there is something to keep. At most once a page, never again after a no. It is not
+ * known to lift Safari's rule that deletes a site's data after seven days of use without a visit. Never throws.
+ */
+export async function askToKeepSaves(): Promise<void> {
+  if (keepAsked) return;
+  keepAsked = true;
+  try {
+    // The DOM types say this is always there; older browsers and pages not on https don't have it.
+    const storage = navigator.storage as StorageManager | undefined;
+    if (typeof storage?.persist !== "function" || typeof storage.persisted !== "function") return;
+    if (localStorage.getItem(KEEP_REFUSED_KEY) !== null) return;
+    if (await storage.persisted()) return;
+    if (!(await storage.persist())) localStorage.setItem(KEEP_REFUSED_KEY, "1");
+  } catch {
+    // Not asked, or the answer couldn't be kept: the save stands, as it did before this.
+  }
+}
+
 export async function deleteFranchiseSave(): Promise<void> {
   await tx("readwrite", (s) => s.delete(FRANCHISE_KEY));
 }

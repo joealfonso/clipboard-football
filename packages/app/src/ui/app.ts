@@ -96,6 +96,7 @@ import {
   QUICK_PLAY_SAVE_NOTE,
 } from "./screens";
 import {
+  askToKeepSaves,
   DEFAULT_SETTINGS,
   bumpLog,
   deleteSave,
@@ -1740,7 +1741,11 @@ export class App {
     fr.loadError = null;
     if (!this.storage) return;
     writeFranchiseSave(save, now)
-      .then(() => written?.())
+      .then(() => {
+        written?.();
+        // Never from Pregame to Final: Firefox answers with a popup. A later save asks.
+        if (this.franchisePlay() === null) void askToKeepSaves();
+      })
       .catch(() => {
         const text = failed?.() ?? "Couldn't save the franchise in this browser window.";
         const room = this.fr.room;
