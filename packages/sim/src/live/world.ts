@@ -344,15 +344,17 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   });
   // The second level's stagger (designed): each linebacker and defensive back, in index order, draws
   // his own depth off the front's spot, and a defensive back his own reaction too, so they do not
-  // arrive as one wave. Never in front of the line, never past the end line's inset. The assignments
-  // read the front's spots, as called.
+  // arrive as one wave. Never in front of the line, never past the end line's inset, and a linebacker
+  // in the box stays in it, so the box is the one the call shows. The assignments read the front's
+  // spots, as called.
   const deepY = endLineY - ir.defense.deepInsetYards;
   placed.forEach((p, i) => {
     const pos = p.player.position;
     const db = pos === "CB" || pos === "S";
     if (!db && pos !== "LB") return;
     const depthNoise = noise(rng, r.noiseDraws);
-    y[i] = Math.min(deepY, Math.max(0, (y[i] as number) + depthNoise * (db ? ir.defense.dbDepthSpreadYards : ir.defense.lbDepthSpreadYards)));
+    const deepest = !db && p.at.y <= ir.box.depthYards ? Math.min(deepY, ir.box.depthYards) : deepY;
+    y[i] = Math.min(deepest, Math.max(0, (y[i] as number) + depthNoise * (db ? ir.defense.dbDepthSpreadYards : ir.defense.lbDepthSpreadYards)));
     if (db) reactionMs[i] = Math.max(0, (reactionMs[i] as number) + noise(rng, r.noiseDraws) * ir.defense.dbReactionSpreadMs);
   });
   const ids = placed.map((p) => p.player.id);
