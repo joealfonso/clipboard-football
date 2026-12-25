@@ -77,6 +77,8 @@ An injured man reads "Out 3 games" in both rosters. In the offer: "A. Cole, RB 8
 
 ## Your guy, hurt
 
+He can't get hurt while he is your guy (Joseph, 2026-12-25). His screen says so once: "He can't get hurt while he's your guy." The states below apply only when you pick a man who is already hurt, and to everyone once protection is turned off.
+
 - **Hub row 6:** "Your guy: Okafor. Out 2 games. No training."
 - **His screen:** "OUT 2 GAMES" replaces the countdown. Under it: "Still 4 trainings to go. He trains again when he's back." Drills are off: "he's hurt". Change your guy stays on.
 - If he has to play hurt, both say "Plays hurt" instead.
@@ -156,7 +158,7 @@ An injured man reads "Out 3 games" in both rosters. In the offer: "A. Cole, RB 8
 
 ## Decisions for Joseph
 
-1. **Can your guy get hurt?** Yes. Weak side: a long injury can end the chase, with no next season. A starting receiver would miss games in roughly one season in four (arithmetic from the measured rates). Alternative: he is protected.
+1. **Can your guy get hurt?** Settled: not for now. The reason: a long injury can end the chase, with no next season. A starting receiver would miss games in roughly one season in four (arithmetic from the measured rates).
 2. **Should an injury stop the game?** No, one line. Weak side: he may miss his quarterback going down.
 3. **Show the other team's injuries?** Yes, they explain who he is throwing at. Weak side: about two thirds more lines.
 4. **Show snaps as a number?** Yes. It is where stamina and depth visibly matter. Weak side: one more column, and no game matches it exactly.

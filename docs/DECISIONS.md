@@ -2677,8 +2677,8 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Approved with the recommended answers: docs/specs/m5-rosters-systems.md and docs/specs/m5-rosters-design.md. Answered as one "Approved" to the eight questions put to him that day.
 - Save change: yes. Optional `settings.roster`, `depth`, `stamina` and `injuries`; `schemaVersion` stays 1. Franchises already started finish without M5.
 - Aging: moves to a small second season with its own spec, after M6's roster moves and varied trade answers and before contracts.
-- The trained player (PR 53) can get hurt, and doesn't train while out.
-- Star plays: up to 20% fewer accepted before training adds some back.
+- The trained player (PR 53) can't get hurt for now. Joseph answered this twice within a minute: "Approved" in the M5 session at 19:53:09 UTC (there the recommendation was that he can), then "I agree to all" in the "Open sessions" session at 19:53:31 (there it was no for now, to be turned on once the second season exists). The later answer stands.
+- Star plays: up to 20% fewer accepted before training adds some back. Watched in play: if they feel rare, this is the first thing to cut.
 - One-player training replaces the "drill one unit" weekly focus, if PR 53 is approved. This entry does not approve PR 53 or its save field.
 - Substitutions are automatic. An injury is one line, for both teams, with no stop and no off switch. The Roster shows expected snaps.
 - Not covered: the 2024-2025 injury comparison, which still needs his go-ahead.

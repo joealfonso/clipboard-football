@@ -74,6 +74,7 @@ Files: new `franchise/injuries.ts`, `data/franchise/injury-rates.json` (fitted);
 | C3 | A played game, its replayed answer log and an identical simmed record store identical injuries. |
 | C4 | An out player is on no field for his next games-out games, byes not counted, playoffs included. |
 | C5 | With all four S hurt (3 needed), no `badPlayers` error, and the right ones play hurt. |
+| C7 | With the project protected, he is never hurt over 20 seasons, and every other player's draws are the same as without protection. |
 | C6 | Save mid-season or mid-game and resume: same injuries and champion. |
 
 ## D: trade values
@@ -151,7 +152,7 @@ Measured (lead, 2026-12-25; the pipeline re-derives it): 1.57 announced injuries
 
 ## PR 53 interaction
 
-- An injured project can't train while out (he can be switched); "N trainings to go" holds, the week may slip. AI projects the same. Its session agreed on 2026-12-25 to the shared log, the save shape, no training while hurt and one final re-tune. It also agreed to the week 1 AI start in new franchises, and to slice B changing its bench copy and adding expected snaps. A project who sits plays makes fewer star plays than PR 53's 17-game figures, so those are not reused in copy or tests.
+- **The user's current project can't get hurt** (Joseph, 2026-12-25), behind `projectProtected` in `roster-play.json`, true until the second season exists. No injury is drawn for him from the first game after he is named, and the draws of others don't change. A player already hurt can be named; he heals as usual and can't train while out. AI projects can get hurt and don't train while out. Changing the project is refused during a game in progress. Its session agreed on 2026-12-25 to the shared log, the save shape, no training while hurt and one final re-tune. It also agreed to the week 1 AI start in new franchises, and to slice B changing its bench copy and adding expected snaps. A project who sits plays makes fewer star plays than PR 53's 17-game figures, so those are not reused in copy or tests.
 - Automatic depth follows trained overall; a user order does not move.
 - Bench projects now get snaps, changing its "no stats" edge case.
 - Its branch is changing eight app files, so M5's screens are built after it merges.
@@ -176,7 +177,7 @@ The screens' own decisions are in m5-rosters-design.md.
 
 1. **Approve the save change?** Recommend yes. Weak side: old franchises never get M5.
 2. **A small second season with aging, ahead of contracts and money?** Recommend yes (a roadmap change, own spec; the M6 session recommends the same). Rookies and retirements need cuts and signings, so M6's roster moves come first: M5, roster moves and varied trade answers, second season, then contracts. M5 stores no age; it can come from seed and id then. Weak side: contracts wait, and without young players added the league only gets older, so that spec needs some.
-3. **Can your guy get hurt?** Recommend yes. Weak side: losing the one player you care about may kill the fun. Alternative: your project is never hurt.
+3. **Can your guy get hurt?** Settled: not for now (docs/DECISIONS.md). Turn it on with the second season.
 4. **Accept up to 20% fewer star plays before training?** Recommend yes (measured stand-in: 13% fewer). Centering restores how often big plays happen, not who gets the tag, since elite starters sit more. Weak side: stars feel quieter.
 5. **Does one-player training replace the roadmap's "drill one unit"?** Recommend yes. Weak side: no unit-level choice.
 6. **No in-game substitutions?** Recommend yes. Weak side: you can't rest anyone mid-game.
