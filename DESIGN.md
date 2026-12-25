@@ -959,7 +959,7 @@ Code draws through these named slots. A skin replaces a slot's drawing or values
 - `font.ui`, `font.display`
 - `menu.frame`, `menu.board`, `menu.sheet`, `menu.clip`, `menu.cursor`, `menu.wordmark`, `menu.rule`, `menu.splashArt` (since 2026-12-12 the diagram on the sheet), `menu.diagramKey`, `menu.enter`, `menu.scoreHero`, `pregame.faceoff`
 - `stage.background`
-- `app.icon`: the installed app's icon set. Flat, tokens only, no gradient, on `color.bg`, its subject inside Android's maskable safe zone (check the zone's figure against the web app manifest docs before drawing), no real league's mark. The subject is designed and reviewed at intake
+- `app.icon`: the installed app's icon set. Flat, tokens only, no gradient, on `color.bg`, its subject inside Android's maskable safe zone (a circle 80% of the icon's width, per MDN's Define your app icons), no real league's mark. Drawn 2026-12-25, pending Joseph's look: the main menu's clipboard, simplified, with one play in `color.ink` (a disc, its route, an X). It is the one place outside the main menu that uses the clipboard colors (docs/ASSETS.md)
 
 ## Do
 
@@ -1203,7 +1203,7 @@ Phones (docs/specs/m2-phone-layout.md), to check on screenshots at 390 upright, 
 - The pip's meaning on phones, which have no legend row: whether the player card's Elite section is enough (phone playtest).
 - Haptics: in the phone playtest, whether a tap that calls a play feels flat without a buzz. If yes, a short buzz on a pick and on a score, with an off switch, as a small follow-up.
 - Hold to preview: if the phone playtest shows Joseph doesn't find it (P2), a "Tap twice to call" setting, never the default.
-- `app.icon`: to be drawn and reviewed at intake; part of the phone gate.
+- `app.icon`: drawn 2026-12-25 (docs/ASSETS.md), pending Joseph's look; part of the phone gate. To see on his phone: the clipboard and its play at launcher size.
 
 Docs to bring in line:
 
