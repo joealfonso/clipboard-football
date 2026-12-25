@@ -10,6 +10,7 @@ For Joseph, running one team over several seasons: make each rookie pick a judgm
 ## Non-goals
 - Scout hiring or budgets (M8), hidden potential, interviews, pro days, medical flags, mock drafts, extra reports, compensatory picks, supplemental draft, pick clock. No AI-to-AI or three-team trades during the draft.
 - The rookie class, draft order, ages, growth, rollover (second season). Pick ownership and values, contracts, signings, cuts (M6).
+- Trading slots in the fantasy draft. M4 deferred that to M7 and docs/ROADMAP.md lists it under M7, so leaving it out is a change (question 8).
 - Any change to the fantasy draft, quick play, calibration or the engine. No tuning on 2024 or 2025. No college or draft table ships.
 
 **This reverses a settled rule** for the rookie draft only: the public board (B7 in m4-franchise-core.md; rating fog was option 4 in m4-ai-draft-tuning.md, not taken). Joseph must approve.
@@ -57,7 +58,7 @@ T is a rookie's true overall. m and s are the class mean and SD at his position 
 - **League round.** Once, before pick 1: put every rookie in order of `positionValue` x (L pulled toward m), with the K and P curves from draft-ai.json. The first 32 are round 1, and so on. After 224: "Undrafted". It never changes during the draft.
 - **AI pick:** today's scoring, with the blend in place of overall and today's misreading term set to 0 so the error isn't counted twice. Need and style are unchanged. No AI team ever reads T.
 - **The user's own board, auto-pick and auto-draft** use M. The error in `autoPick` is not used.
-- **The sizes in force are stored** when the class board first opens (Save changes). If an update changed them mid-draft, he'd get a second reading of the same players, and two readings give away the truth.
+- **The sizes in force are stored** when the class board first opens (Save changes). If an update changed them mid-draft, he'd get a second reading of the same players, and two readings cut his error by a third to a half.
 
 ### Does the range correct for the winner's curse?
 Partly. A board sorted by a raw noisy grade overrates its top. With his scouts' raw reading, the true rating of the top 32 sits 10 points below the grade, and the range holds the truth for 54% of them. Pulling toward the class mean fixes that: 81% (stand-in).
@@ -100,7 +101,7 @@ Until the reveal, no reply to the screens carries T, any rating, M as a number, 
 | `leagueSummaries`, `teamSummary` | Averages, ranks and starters leave unrevealed rookies out. His own rookies are listed with a range |
 | Trade previews and answers (`TradePlayerValue.overall`, `base`, `role`; `after` summaries; `createsNeed` means) | An unrevealed rookie can't be traded by any team, and counts as nothing in every trade value until his reveal |
 | Jersey numbers, dealt in depth order (draft.ts:246) | Rookies are dealt in pick order |
-| M6 market price, AI fill rule, AI opinions [P] | One flat price for an undrafted rookie. AI teams use their own blend |
+| M6 market price, AI fill rule, AI opinions [P] | One flat price for an undrafted rookie. AI teams use their own blend. When the fill rule finishes the user's roster ("Fill it for me"), it ranks unrevealed rookies by M |
 | Player ids and the order of `players` | Unrelated to T within a position. Today's pool is safe, since ids follow position and draws are independent. The second season must keep that [P] |
 | Typed errors, browser console, logs | Ids, positions and counts only. Today's errors already keep to that |
 
@@ -117,25 +118,28 @@ No game is played between the draft and week 1, so the engine never sees an unre
 ## A: scouted grades
 Everything above except position scouting and trades. **Until B ships,** ranges use e = 0.95 everywhere. A class whose board has already opened never gets position scouting, since that would be a second reading.
 
+**Store first, then show.** Settling position scouting, opening the class board, and every pick are stored before anything they reveal is shown. Today's app saves after the reply. If a save fails, the screen says so and shows no range, pick or real rating from that step. Otherwise he could close the tab, reload and choose again, knowing more. "Auto-draft the rest" is stored once, before the recap.
+
 **Reveal.** When the last pick is made, every drafted rookie's real ratings show, with how far he fell outside the range. Undrafted rookies stay graded until week 1, signed or not. If signing one showed his ratings, the user could sign, look and cut for nothing.
 
 | # | Passes when | Fails if |
 | --- | --- | --- |
-| A1 | A scan of every worker reply except `saved`, over 20 drafts, finds no true rating or overall of an unrevealed rookie, in any field. | One is found. |
+| A1 | A scan of every worker reply except `saved`, over 20 drafts and through the fill rule up to week 1, finds no true rating or overall of an unrevealed rookie, in any field. | One is found. |
 | A2 | Changing a rookie's true ratings, with L, S, combine and college held fixed, changes no reply before the reveal except `saved`. | Any difference. Catches order, ranks and errors that A1 can't see. |
 | A3 | Over 200 classes the range holds the truth for 78 to 82% of all rookies, and 77 to 84% of the top 32 by M. | Outside either. |
 | A4 | The share of his own picks inside, and the share of misses that are low, are measured for the range bot in D and written to FRANCHISE_REPORT.md. | Missing, or under 50% inside. |
 | A5 | **The truth can't be worked out.** At each position, fit the best linear predictor of T on range middle, round, every combine rating and whether he did the drill, every college stat and the level. Fit on 200 classes, test on 200 others. Its error is at least 0.42 s, or 0.34 s at a scouted position. | Lower at any position. Stand-in lowest: 0.44 (RB) and 0.37 (RB). |
-| A6 | That predictor beats the range alone by at least 3% and at most 15% at every position, with normal scouting. | Under 3%: the facts are decoration. Over 15%: the range misleads. Stand-in: 5 to 12%. |
+| A6 | That predictor beats the range alone by at least 3% and at most 15% at every position, with normal scouting. | Under 3%: the facts are decoration. Over 15%: the range misleads. Two rough runs gave 12% and 14% at RB, so RB sits close to the cap. Check it on tuning seeds before the band is committed. |
 | A7 | `ratingFromMeasurements` on noise-free drills returns any rating from 30 to 99 within 4 points (Strength only where the position benches, or QB). Skipped-drill rates are within 3 points of research's table over 200 classes. | Either is outside. |
 | A8 | Within a position, the rank correlation of id order with T is between -0.05 and 0.05 over 200 classes. | Outside. |
 | A9 | No AI pick changes when T changes and that team's L and S don't. | A pick moves. |
 | A10 | Same seed and choices give the same draft, also after save and load at any pick. | Digests differ. |
 | A11 | With the switch off, and in the fantasy draft, every reply and pick equals today's. | Any difference. |
+| A12 | With storage made to fail on the last pick, no real rating appears. After a reload the draft is where it was last stored. | A rating shows. |
 
 ## B: position scouting
 - Once a season, before pick 1, he names two different positions. His e there is 0.55 instead of 0.95. The press is final.
-- **No range is sent or shown anywhere until this is settled,** and the class board opens only after it. "Final" isn't enough on its own. The same draw at two error sizes gives two readings, and subtracting them gives the exact rating. So there is never a first reading.
+- **No range is sent or shown anywhere until this is settled,** and the class board opens only after it. "Final" isn't enough on its own. The same draw at two error sizes gives two readings, and comparing them cuts his error from 0.51 s to about 0.33, or about 0.23 with the league round added (rough model). So there is never a first reading.
 - Before settling he may see league rounds, counts per position and his own roster.
 - **If he picks none,** the first pick, or finishing the draft step, settles it with his two thinnest positions: the most players short of the position's target in roster.json, then the lowest starters' mean against the league's, then position order. K and P are never the default.
 
@@ -146,25 +150,30 @@ Everything above except position scouting and trades. **Until B ships,** ranges 
 | B3 | Ranges at scouted positions are 15 to 30% narrower, and A3 holds there on its own. Stand-in: 22%. | Outside. |
 | B4 | The choice changes no AI pick up to his first pick, and no L, combine or college line. | Any difference. |
 | B5 | A draft finished without opening the room uses the two default positions and records them. | Not recorded. |
+| B6 | With storage made to fail while settling, no range appears, and after a reload he may still choose. | A range shows. |
 
 ## C: trading during the rookie draft [P]
 - **One pick at a time.** With `trades` on, the app asks for one pick (`maxPicks: 1`), saves it, then shows it. The team in the bug hasn't picked yet.
-- **Skip ahead.** The sim returns the next stop and its reason, from the state alone. It is the first of: (1) the user's next pick, or the end of the draft if he has none, (2) the first pick of a round the league has for a marked player who is still there, (3) five picks before the user's pick, if a marked player whose round has started is still there. The run then asks for exactly that many picks.
+- **Skip ahead.** Each press asks the sim for the next stop and its reason, from the state alone. The stop is always at least one pick after the current one. It is the first of: (1) the user's next pick, or the end of the draft if he has none, (2) the first pick of a round the league has for a marked player who is still there, (3) five picks before the user's pick, if a marked player whose round has started is still there. The app then asks for one pick at a time until it gets there, and keeps that stop even if the marked player is taken on the way. A trade ends the run. Closing the page does too, and the next press works out a new stop.
 - **Later and slid.** "Later": the league round is after the round of his next pick after this one. "Slid": the league round is before the current round. Both are recomputed after each pick and trade.
 
 ### Down: offers for his pick
 Offers exist only when he is on the clock with auto-draft off. Picks only, no players.
+
+**Units.** Every value here is in M6's trade units: picks from M6 E's curve, rookies from the team's blend through the same position weight and value curve. M6 E discounts next year's picks more for a contender, so one pick can have two prices. On draft day a next-year pick he receives counts at the smallest discount any team uses, and one he gives at the largest. Both work against him, so he can't profit by moving picks between teams that price them differently.
+
 1. A team qualifies if its next pick is within 40 slots after this one.
 2. **How much it wants to move up:** the value of the best rookie left on its own blend, minus the value of the one it could expect at its next pick. That is the player ranked 1 + half the gap on its own list.
-3. **What it pays:** its next pick plus up to two more it owns, this year's or next year's. The total on M6 E's curve is between 100% and 105% of his pick. The extra part can't be more than step 2. It offers the highest total that fits, then the fewest picks, then the earliest.
+3. **What it pays:** its next pick plus up to two more it owns, this year's or next year's. The total on M6 E's curve is between 100% and 105% of his pick. The picks beyond its next pick can't total more than step 2. It offers the highest total that fits, then the fewest picks, then the earliest.
 4. The three teams with the largest step 2 make an offer, ties in league order. The screen orders them as it likes.
+5. **Cap.** Once M6's money is on, a deal is offered only if both teams still fit the cap with the rookie pay that goes with the new slots.
 
 - **Why they can't be rerolled.** An offer reads only the pick, pick ownership, the players left and that team's own blend. It never reads targets, refusals, how often he looked or the clock. Saying no changes nothing.
 - **What stops farming.** At most **three** offers can be taken per draft. Without that limit, a bot that always sold made 20 sales a draft and gained 27% class value. With it, 7% (stand-in). The 105% ceiling alone isn't enough: each resale adds a little, and he can sell again a few picks later. Weak side: it's a plain limit with no football reason.
 
 ### Up: his offer for the pick on the clock
 - He may stop at any AI team's pick and offer for that pick only. M6 E's limits hold: three assets a side, picks and veterans.
-- The team says yes only if it gets at least 110% of its pick on the curve, and the extra covers what it loses on its own board by moving down (step 2, reversed), and M6 B's own rule holds.
+- The team says yes only if it gets at least 110% of its pick on the curve, and M6 B's own rule holds. It must also be paid for moving down: everything he gives, apart from the pick the team would use next, is worth at least step 2 worked out from that pick. If he gives no pick from this draft, that is the team's own next pick, and everything he gives counts. If either team would break the cap, the answer is M6 C's cap reason.
 - So he buys at 110% or more and sells at 105% or less. Selling a pick and buying back one near it loses value whenever the one bought is worth more than half the one sold (arithmetic).
 - A refusal because it wants a player reads as M6's general reason, with no rookie, position or hint. M6 B6 needs that reason to cover it [P].
 - If yes, he is on the clock at once.
@@ -173,14 +182,15 @@ Offers exist only when he is on the clock with auto-draft off. Picks only, no pl
 | # | Passes when | Fails if |
 | --- | --- | --- |
 | C1 | Offers are identical after 100 looks, reload, marking targets, a refused offer of his own, and auto-draft on then off. | Any difference. |
-| C2 | Every offer totals 100 to 105% of his pick, uses only picks that team owns, and raises that team's value by its own grades. | One doesn't. |
+| C2 | Every offer totals 100 to 105% of his pick, uses only picks that team owns, fits both caps, and raises that team's value by its own grades. | One doesn't. |
 | C3 | Before his third sale he has at least one offer on 80% of his turns in rounds 1 to 3, over 200 drafts. | Fewer. The key is often dead. |
 | C4 | A fourth sale in one draft is refused with a typed reason, and no offers are shown after the third. | Accepted. |
 | C5 | After a trade the new owner makes the pick, and all 224 are made once. Trading for a pick already made, or a player drafted in this draft, is a typed error and the state is unchanged. | Any miss, or accepted. |
 | C6 | With T changed and every L and S held fixed, all offers and answers are the same. | One moves. |
-| C7 | Skip ahead stops at the pick it named, for each of the three stops, also after a trade. | It passes one. |
+| C7 | Skip ahead always moves at least one pick and stops at the pick it named, for each of the three stops. Pressed again at a stop, it moves on. | It stalls or passes one. |
 | C8 | One pick, from request to reply, takes at most 100 ms at p95 in the worker. | Slower. |
 | C9 | Closing the page at any pick and reopening gives the same pick, the same team on the clock and the same offers. | Differs. |
+| C10 | A bot that buys next-year picks from contenders and spends them on draft day, and one that does the reverse, each gain no value on the curve over 200 drafts. | Either gains. |
 
 ## D: soak, exploit bots and playtest [P]
 **Class value** is each drafted rookie's real base value in M6's trade units (position weight x curve), above the best free rookie at his position when the draft ends, never below 0. Next year's picks count at M6 E's curve. It is divided by the league mean on the same seeds. 400 seeds, not used for tuning.
@@ -226,12 +236,13 @@ Traded picks use M6 E's fields [P]. Grades, combine, college, rounds and offers 
 ## Edge cases
 - **He trades away every pick:** the draft runs on, he can still trade up with veterans or next year's picks.
 - **Auto-draft on:** no offers, no stops, picks by M.
-- **A target is drafted between stops:** the stop already named still holds. A target the league has as undrafted causes no stop.
+- **A target is drafted between stops:** the stop already named still holds for that run. A target the league has as undrafted causes no stop.
 - **An update mid-draft:** stored sizes keep every range as it was. A changed formula would not, so a formula change needs a new switch value.
 - **The class differs from its config's mean and SD:** A3 catches it. The range must not use the drawn class's own mean, since that is built from true ratings.
 - **He signs many undrafted rookies before week 1 and cuts most:** allowed, and it teaches him nothing, because none is revealed before he must be at 53.
 
 ## Sequencing
+0. **The paper test in the design spec comes first.** If it fails, A isn't built this way.
 1. A and B, right after the second season and before M6 C (money). They need only its draft. A and B can ship together, since A's screens assume the choice comes first.
 2. C after M6 E. D last, but its trade-free bots run at the end of B.
 3. Tests that change because their rule changes (Joseph approves): none in the fantasy draft. The second season's rookie draft tests that read exact ratings run with the switch off. DECISIONS.md records the public-board reversal, RULES.md gets research's rows.
@@ -243,13 +254,16 @@ Traded picks use M6 E's fields [P]. Grades, combine, college, rounds and offers 
 ## Open questions for Joseph
 | # | Question | Default | Weak side |
 | --- | --- | --- | --- |
-| 1 | Hide exact ratings in the rookie draft, reversing the public board there? | Yes | About 4 in 10 of his picks will be worse than their range |
+| 1 | Hide exact ratings in the rookie draft, reversing the public board there? | Yes, if the paper test passes | About 4 in 10 of his picks will be worse than their range |
 | 2 | Approve the save fields? | Yes | None of this works without them |
 | 3 | Position scouting, or is it the extra layer you ruled out? | Keep | He chooses before seeing any range |
 | 4 | Leave the combine out of the range? | Yes | At RB the board order ignores a great 40 |
 | 5 | At most three AI offers taken per draft? | Yes | An artificial limit |
 | 6 | Rookies can't be traded until the draft ends? | Yes | No draft-and-trade deals, which the NFL allows |
 | 7 | A and B before M6's money? | Yes | Money waits longer |
+| 8 | Leave fantasy draft slot trades out, though the roadmap puts them in M7? | Yes. They need their own pick values and their own bots | A promised feature moves out with no new home |
+
+M6 B's `scoutQuality` input, which M6 says does nothing until M7 and M8, still does nothing after M7. Rated scouts are M8.
 
 ## What I'd cut
 In this order: next year's picks in AI offers, the third Skip ahead stop, position scouting (B), AI offers for his pick. I'd keep trading up, which is the half of C he starts himself.

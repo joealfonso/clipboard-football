@@ -7,7 +7,7 @@ Draft for Joseph's approval, 2026-12-25. Nothing in M7 is approved or built. Sys
 - One word on the board, "later", marks players the league expects to last past the round of your next pick.
 - Offers takes the seventh place in the draft room. Compare teams moves to the draft menu.
 - Skip ahead stops while a player you marked can still be traded for. The recap shows each pick's real rating beside the range, one line each.
-- Position scouting comes before any range is shown. That order closes a way to work out exact ratings.
+- Position scouting comes before any range is shown. That order stops him getting two readings of the same player.
 
 ## User and problem
 **User:** Joseph, running one team over several seasons, on his second draft or later.
@@ -16,7 +16,7 @@ Draft for Joseph's approval, 2026-12-25. Nothing in M7 is approved or built. Sys
 **Untested assumption that matters most:** he will use the gap between the two opinions, not just take the highest range.
 **Paper test, before A is built:** ten cards. Each shows his pick, his next pick, and three players with a league round and a range. He says "take" or "wait", and why. Pass: on at least six cards the reason uses both opinions, and he waits at least twice. If he takes the highest range every time, scouting is a blurry sorted list and A shouldn't be built this way. Then show him the real ratings, with about half his picks under their range. If he says the scouts are useless, that is a fail too (see Uncertainty).
 
-**"Later" is not on every pick.** It fits his top row on about 18% of picks (systems, throwaway model), so the sample board below shows a good case, not a usual one. On most picks the choice is between two ranges and two needs. DS11 has to be played on real boards.
+**"Later" is not on every pick.** It fits his top row on somewhere between 5% and 18% of picks (two rough models), so the sample board below shows a good case, not a usual one. On most picks the choice is between two ranges and two needs. DS11 has to be played on real boards.
 
 ## Rules for every screen here
 - **Never one number.** Before the reveal, a rookie shows a range, "73 to 83", and never an overall, a midpoint or a rating bar. "OVR" appears nowhere in the room.
@@ -57,7 +57,7 @@ The first time he opens it, he gets this, before he sees any range:
 > Enter Mark   S Scout OL and CB   Esc Back
 - It opens with your two thinnest positions marked, the ones the draft would use anyway. S accepts them. A third mark is refused: "Two at most. Unmark one first."
 - S names the positions on its button and is final: "Your scouts are on OL and CB. That's set for this season."
-- **Why it must come first.** If he saw ranges, then narrowed them, the two readings together would give the exact rating. So no range shows anywhere until this is settled, and Esc goes to the hub with nothing seen. Weak side: he chooses from need and league rounds, not from a player he likes.
+- **Why it must come first.** If he saw ranges, then narrowed them, the two readings together would cut his error by a third to a half. So no range shows anywhere until this is settled, and Esc goes to the hub with nothing seen. Weak side: he chooses from need and league rounds, not from a player he likes.
 
 ### 2. The class, before pick 1
 The draft room with nobody on the clock. He can look at everyone and mark targets, which later decide where the draft stops. **G** starts the draft, not Enter, because Enter drafts a player one screen later. Enter on a row says "The draft hasn't started. Press T to mark him."
@@ -68,7 +68,7 @@ The draft room with nobody on the clock. He can look at everyone and mark target
 Since your last pick: 31 picks. Targets taken: CB K. Vance (Otters).
 
   [All] Targets 3 QB RB WR TE OL DL LB CB S K P
-  Your scouts' order. Closer look: OL, CB.                        217 left
+  Your scouts' order. Closer look: OL, CB.                        300 left
    #   Name          Pos  League         Scouts     For you
   >1 <>J. Smith      WR   Rd 4, later    73 to 83   2nd to 4th
    2 <>B. Tran       OL   Rd 2           74 to 82   1st to 3rd
@@ -118,7 +118,7 @@ The key shows the count, "Offers (3)", so he knows without opening it.
 - Ordered by how far he'd drop, shortest first. Two things compare down a column: how long he waits, and what he gets. His targets stay above, since they are what he risks.
 - **Worth to you** is M6's own-side number [P]. It counts picks and players, never who is left on the board. Help: "It doesn't know who you want."
 - Enter opens one offer: "You give pick 40. You get pick 52 and pick 84. 12 picks happen before yours. Enter Take the offer. Esc Back." It can't be undone, so it takes two presses.
-- Reopening shows the same offers. With none, the key is off: "No offers for this pick." After taking one, the Otters go on the clock and the picks come in.
+- Reopening shows the same offers. With none, the key is off: "No offers for this pick." The screen shows how many he can still take, "You can take 2 more this draft." After the third the key reads: "You've taken three offers this draft." After taking one, the Otters go on the clock and the picks come in.
 
 ### 6. Picks in, and trading up
 In this room each pick is made as it is shown. The team in the bug has not picked yet, so its pick can still be had.
@@ -170,6 +170,8 @@ Every place that prints a rating would give a rookie away. Before the reveal:
 |---|---|
 | Loading the class | "Building the rookie class..." after 300 ms. Keys off |
 | Step finished without opening | Two thinnest positions scouted, picks made for him, then the recap |
+| A save fails | "Couldn't save, so nothing has been shown. Try again." No range, pick or real rating from that step appears |
+| A trade up would break a cap | M6's cap reason, naming which team |
 | Closed mid-draft | Opens paused at the same pick, same offers |
 | No picks left, or all traded | "You have no picks left." Picks in, with Trade up still on. Space goes to the end |
 | Trades switch off, or C not built | No Offers, Trade up or One pick. Skip goes to his pick |
