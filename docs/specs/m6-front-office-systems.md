@@ -264,7 +264,7 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 | 1 | A second season milestone with aging, own spec? | Settled: yes (Joseph, 2026-12-25, relayed from another session) | Money and picks need a next year. |
 | 2 | Move tickets and revenue to M8? | Yes | Nothing to buy, no visible effect. |
 | 3 | Approve the save fields? | Yes | Nothing in M6 works without them. |
-| 4 | Build A and B before the second season? Joseph's yes put it before M6 as a whole | Yes | Both work in one season, and the second season needs A's cuts and signings. |
+| 4 | Build A and B before the second season? | Settled: yes (Joseph, 2026-12-25) | Both work in one season, and the second season needs A's cuts and signings. |
 | 5 | Season 1 opinion: a fresh draw, or the draft day misreading? | Fresh, by season | One rule. The other keeps a team loyal to its own reaches. |
 | 6 | Show what each team thinks before you propose? | No, only in the answer | Finding the bargain is the game. |
 | 7 | Should AI teams upgrade from free agents in season? | No, holes only | Simpler. Weak side: only the user picks over the leftovers. |
