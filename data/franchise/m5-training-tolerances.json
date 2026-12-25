@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Pre-registered tolerances for the M5 training league check (docs/specs/m5-your-guy-systems.md, Keeping league totals, T3.1). Committed before any run on the check seeds; never moved afterwards. Simulated leagues only. A figure passes when the training-on value differs from the training-off value by no more than its bound: absolute (on minus off), relative (on over off, minus 1) or range (relative, from min to max).",
+  "checkSeeds": { "first": 1, "count": 20 },
+  "tuningFirstSeed": 100001,
+  "setup": "Every team drafted by the AI policy (T00 on auto-draft), the full regular season of 272 games, standouts on, close calls off. With training, T00 names the project the AI rule picks and never chooses a drill, so all 32 teams have one. Without training, the state has no training object and the kit has pool.json's centering.",
+  "figures": {
+    "pointsPerTeamGame": { "kind": "absolute", "max": 0.7, "definition": "Final score, both teams, over team-games." },
+    "yardsPerTeamGame": { "kind": "absolute", "max": 6, "definition": "Team box rushYards + passYards - sackYards." },
+    "turnoversPerTeamGame": { "kind": "absolute", "max": 0.1, "definition": "Team box interceptions + fumblesLost." },
+    "sacks": { "kind": "relative", "max": 0.05, "definition": "Team box sacks." },
+    "interceptions": { "kind": "relative", "max": 0.05, "definition": "Team box interceptions." },
+    "runs20": { "kind": "relative", "max": 0.05, "definition": "Runs and scrambles that stand, 20 yards or more, as the player box counts them." },
+    "catches20": { "kind": "relative", "max": 0.05, "definition": "Completed passes that stand, 20 yards or more, as the player box counts them." },
+    "fieldGoals50Made": { "kind": "relative", "max": 0.15, "definition": "Field goals that stand, made from 50 yards or more." },
+    "starPlays": { "kind": "range", "min": 0, "max": 0.7, "definition": "Play events that carry a standout." }
+  }
+}
