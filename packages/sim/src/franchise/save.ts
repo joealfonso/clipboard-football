@@ -21,7 +21,7 @@ import { scheduleCovers } from "./schedule";
 import { openWeek } from "./season";
 import { standings } from "./standings";
 import { draftedBy, outOfLimits } from "./trade";
-import { trainingProblem } from "./training";
+import { trainingMismatch, trainingProblem } from "./training";
 
 /** A new franchise that records the build it was created under. */
 export function createFranchiseSave(data: FranchiseData, options: CreateFranchiseOptions, build: FranchiseBuild): FranchiseResult<FranchiseState> {
@@ -33,7 +33,7 @@ export function createFranchiseSave(data: FranchiseData, options: CreateFranchis
 // data or rules, and refuse a save that fails one (badSave): ids resolve, rosters, picks, numbers
 // and results agree, and the playoff games form a bracket from the stored games themselves.
 // Rule-dependent checks re-derive what this build's data and rules would give (the bracket's
-// pairings and hosts, position limits, jersey-number ranges, the schedule's shape). A franchise must
+// pairings and hosts, position limits, jersey-number ranges, the schedule's shape, training's points, cap and choices). A franchise must
 // load under a later build (H4), so those refuse only when the save was written under this build;
 // under another build each mismatch comes back as a warning in the load result.
 
@@ -163,6 +163,8 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
   }
   const bracket = bracketMismatch(state, data);
   if (bracket !== null) out.push({ check: "playoffBracket", reason: bracket });
+  const training = trainingMismatch(state, data);
+  if (training !== null) out.push({ check: "training", reason: training });
   if (state.phase !== "draft") {
     const index = new Map(state.players.map((p) => [p.id, p]));
     const rules = data.game.engine.rules;

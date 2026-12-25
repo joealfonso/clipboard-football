@@ -46,7 +46,7 @@ import type { GameRecord } from "../../src/loop/play";
 import { sessionRecord } from "../../src/loop/session";
 import { Rng } from "../../src/rng";
 import { playSession, scriptedBot } from "../../../../test/m2/support";
-import { BUILD_A } from "./spec-save-support";
+import { BUILD_A, OTHER_BUILDS } from "./spec-save-support";
 import { loadFranchiseData, must } from "./support";
 
 const SEED = 9902;
@@ -301,6 +301,22 @@ describe("T1.5: AI teams", () => {
   });
 });
 
+describe("T1.5: a project another team trained past 90", () => {
+  it("is not trained again when he comes back", () => {
+    const team = "T01";
+    const { playerId, rating: r } = aiProjectPick(on, data, team) as { playerId: string; rating: string };
+    let s = passWeek(on);
+    // Another team takes him to 91 and he comes back: the log says so, the roster is as it was.
+    const entries: TrainingEntry[] = Array.from({ length: 91 - rating(s, playerId, r) }, () => ({ week: 1, teamId: USER, playerId, rating: r, points: 1, source: "training" }));
+    s = { ...s, training: { project: null, lines: [], log: [...log(s), ...entries] } };
+    expect(rating(s, playerId, r)).toBe(91);
+    const settled = trainWeek(s, data);
+    expect(log(settled).length).toBeGreaterThan(log(s).length);
+    expect(log(settled).filter((e) => e.teamId === team)).toHaveLength(1);
+    expect(rating(settled, playerId, r)).toBe(91);
+  });
+});
+
 describe("T1.6: without training, nothing changes", () => {
   it(
     "an old save loads, names no project and plays the same games; naming one starts every team",
@@ -347,6 +363,32 @@ describe("save checks", () => {
     expect(reason({}, [mine(good)[0] as TrainingEntry])).toMatch(/trained twice in week 1/);
     const other = restoreFranchise({ ...on, training: { project: first(on, "WR", "T01"), log: [], lines: [] } }, data, BUILD_A);
     expect(other.ok).toBe(false);
+  });
+});
+
+describe("save checks against training.json", () => {
+  it("refuses a broken rule under the build that wrote the save, and only warns under another", () => {
+    const wr = first(on, "WR");
+    let good = must(setProject(on, data, wr));
+    for (let w = 1; w <= 12; w++) good = passWeek(good);
+    const head = mine(good)[0] as TrainingEntry;
+    const base: FranchiseState = { ...good, lastBuild: BUILD_A };
+    const edit = (change: Partial<TrainingEntry>): FranchiseState => ({ ...base, training: { project: wr, lines: [], log: log(good).map((e) => (e === head ? { ...e, ...change } : e)) } });
+    expect(must(restoreFranchise(base, data, BUILD_A)).warnings).toEqual([]);
+    const eleven: TrainingEntry = { ...head, week: 11, playerId: first(on, "RB"), rating: "speed" };
+    const bad: [FranchiseState, RegExp][] = [
+      [edit({ points: 2 }), /adds 2 points, this build gives 1/],
+      [edit({ rating: "strength" }), /may not train/],
+      [{ ...base, training: { project: first(on, "OL"), log: log(good), lines: [] } }, /can't be one/],
+      [{ ...base, training: { project: wr, log: [...log(good), eleven], lines: [] } }, /11 points, the cap is 10/],
+    ];
+    for (const [s, reason] of bad) {
+      const same = restoreFranchise(s, data, BUILD_A);
+      expect(same.ok ? "" : same.error.code === "badSave" ? same.error.reason : same.error.code).toMatch(reason);
+      const other = must(restoreFranchise(s, data, OTHER_BUILDS.franchiseDataHash));
+      expect(other.state).toEqual(s);
+      expect(other.warnings.find((w) => w.check === "training")?.reason).toMatch(reason);
+    }
   });
 });
 

@@ -357,9 +357,10 @@ export type UserGameOnLoad = "none" | "kept" | "restarted";
 /**
  * A load check that depends on tunable data or rules (H4): the bracket's pairings and hosts as this
  * build's standings and playoffs.json give them, the schedule against this build's schedule.json,
- * position limits from roster.json, jersey-number ranges from the rule set.
+ * position limits from roster.json, jersey-number ranges from the rule set, and the points, season
+ * cap and choices of training.json.
  */
-export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers";
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "training";
 
 /** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
 export interface FranchiseLoadWarning {

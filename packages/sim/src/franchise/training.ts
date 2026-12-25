@@ -225,15 +225,22 @@ export function aiProjectPick(state: FranchiseState, data: FranchiseData, teamId
   return best;
 }
 
-/** An AI team's session this week: its project on the one rating until it reaches the threshold, a new pick only when he was traded away before that. */
+/**
+ * An AI team's session this week: its project on the one rating until he is at the threshold, whoever
+ * trained him there. A new pick only when he was traded away before this team got him there.
+ */
 function aiSession(state: FranchiseState, data: FranchiseData, teamId: TeamId): { readonly playerId: string; readonly rating: string } | null {
   const last = sessionsOf(state, teamId).pop();
   if (last === undefined) return aiProjectPick(state, data, teamId);
-  // His rating when this team last trained him: what another team adds later is not this team's star.
+  const { threshold } = data.game.engine.standouts;
+  if (heldBy(state, teamId, last.playerId)) {
+    const now = playerIndex(currentPlayers(state)).get(last.playerId);
+    return now === undefined || valueOf(now, last.rating) >= threshold ? null : last;
+  }
+  // Traded away: his rating when this team last trained him, since what another team adds later is not this team's star.
   const log = state.training?.log ?? [];
   const then = playerIndex(currentPlayers({ players: state.players, training: { project: null, log: log.slice(0, log.lastIndexOf(last) + 1), lines: [] } })).get(last.playerId);
-  if (then !== undefined && valueOf(then, last.rating) >= data.game.engine.standouts.threshold) return null;
-  return heldBy(state, teamId, last.playerId) ? last : aiProjectPick(state, data, teamId);
+  return then !== undefined && valueOf(then, last.rating) >= threshold ? null : aiProjectPick(state, data, teamId);
 }
 
 /**
@@ -487,7 +494,8 @@ export function trainingView(state: FranchiseState, data: FranchiseData, live: L
 
 /**
  * The first way a stored training object fails to hang together, or null. No balance number is
- * checked, so a save made before a change to the cap, the points or the choices still loads.
+ * checked here, so a save made before a change to the cap, the points or the choices still loads
+ * (trainingMismatch checks those, as a refusal only under the build that wrote the save).
  */
 export function trainingProblem(state: FranchiseState): string | null {
   const { training } = state;
@@ -516,6 +524,33 @@ export function trainingProblem(state: FranchiseState): string | null {
     if (kept.has(g.gameId)) return `player lines are kept twice for ${g.gameId}`;
     kept.add(g.gameId);
     for (const [id, line] of Object.entries(g.players)) if (!index.has(id) || line.id !== id) return `player lines of ${g.gameId} name unknown player ${id}`;
+  }
+  return null;
+}
+
+/** The first way a stored training object breaks this build's training.json, or null: a rule-dependent check (save.ts, H4). Needs a state trainingProblem passes. */
+export function trainingMismatch(state: FranchiseState, data: FranchiseData): string | null {
+  const { training } = state;
+  if (training === undefined) return null;
+  const { choices, pointsPerSession, teamSeasonCap } = data.training;
+  const index = playerIndex(state.players);
+  const project = training.project === null ? undefined : index.get(training.project);
+  if (project !== undefined && starRatings(data, project.position).length === 0) return `the training project ${project.id} is a ${project.position}, a position that can't be one`;
+  const team = new Map<TeamId, number>();
+  const added = new Map<string, number>();
+  for (const e of training.log) {
+    if (e.source !== "training") continue;
+    const p = index.get(e.playerId) as PoolPlayer;
+    if (!(choices[p.position] ?? []).includes(e.rating)) return `${p.id} (${p.position}) trained ${e.rating} in week ${e.week}, which the position may not train`;
+    const spentBefore = team.get(e.teamId) ?? 0;
+    if (spentBefore + e.points > teamSeasonCap) return `${e.teamId} has trained ${spentBefore + e.points} points, the cap is ${teamSeasonCap}`;
+    const key = `${e.playerId}/${e.rating}`;
+    const value = valueOf(p, e.rating) + (added.get(key) ?? 0);
+    // As sessionFor gives them: less only where the cap or 99 leaves less.
+    const want = Math.min(pointsPerSession, teamSeasonCap - spentBefore, MAX_RATING - value);
+    if (e.points !== want) return `${e.teamId}'s session in week ${e.week} adds ${e.points} points, this build gives ${want}`;
+    team.set(e.teamId, spentBefore + e.points);
+    added.set(key, (added.get(key) ?? 0) + e.points);
   }
   return null;
 }
