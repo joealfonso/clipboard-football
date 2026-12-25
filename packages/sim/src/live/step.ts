@@ -15,6 +15,9 @@ import { INTENT_ACTIONS, type Intent, type IntentAction, type LiveEvent, type Li
 import { fieldYards } from "./why";
 import type { World } from "./world";
 
+/** Most solver passes of the separation: a later pass settles the bodies an earlier one pushed into a third. Not balance: more passes only get closer to the same answer. */
+const SEPARATION_PASSES = 3;
+
 const NO_INTENT: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
 const OFFENSE_ACTIONS: ReadonlySet<IntentAction> = new Set(["engage", "shed", "cut", "juke", "power", "dive"]);
 const DEFENSE_ACTIONS: ReadonlySet<IntentAction> = new Set(["engage", "shed", "tackle"]);
@@ -246,38 +249,43 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   const minD = 2 * ir.body.radiusYards;
   const minD2 = minD * minD;
   const shareSep = (ir.body.separationShare * 0.5) / dt;
-  for (let i = 0; i < n; i++) {
-    const pix = (x[i] as number) + (vx[i] as number) * dt;
-    const piy = (y[i] as number) + (vy[i] as number) * dt;
-    for (let j = i + 1; j < n; j++) {
-      const dx = pix - ((x[j] as number) + (vx[j] as number) * dt);
-      if (dx >= minD || dx <= -minD) continue;
-      const dy = piy - ((y[j] as number) + (vy[j] as number) * dt);
-      if (dy >= minD || dy <= -minD) continue;
-      const d2 = dx * dx + dy * dy;
-      if (d2 >= minD2) continue;
-      if ((attached[i] === 1 || i === k0) && (attached[j] === 1 || j === k0)) continue;
-      const d = sqrtN(d2);
-      const nx = d > 0 ? dx / d : 1;
-      const ny = d > 0 ? dy / d : 0;
-      const push = (minD - d) * shareSep;
-      vx[i] = (vx[i] as number) + nx * push;
-      vy[i] = (vy[i] as number) + ny * push;
-      vx[j] = (vx[j] as number) - nx * push;
-      vy[j] = (vy[j] as number) - ny * push;
-      contact[i] = 1;
-      contact[j] = 1;
+  for (let pass = 0, touching = true; touching && pass < SEPARATION_PASSES; pass++) {
+    touching = false;
+    for (let i = 0; i < n; i++) {
+      const pix = (x[i] as number) + (vx[i] as number) * dt;
+      const piy = (y[i] as number) + (vy[i] as number) * dt;
+      for (let j = i + 1; j < n; j++) {
+        const dx = pix - ((x[j] as number) + (vx[j] as number) * dt);
+        if (dx >= minD || dx <= -minD) continue;
+        const dy = piy - ((y[j] as number) + (vy[j] as number) * dt);
+        if (dy >= minD || dy <= -minD) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= minD2) continue;
+        if ((attached[i] === 1 || i === k0) && (attached[j] === 1 || j === k0)) continue;
+        const d = sqrtN(d2);
+        const nx = d > 0 ? dx / d : 1;
+        const ny = d > 0 ? dy / d : 0;
+        const push = (minD - d) * shareSep;
+        vx[i] = (vx[i] as number) + nx * push;
+        vy[i] = (vy[i] as number) + ny * push;
+        vx[j] = (vx[j] as number) - nx * push;
+        vy[j] = (vy[j] as number) - ny * push;
+        contact[i] = 1;
+        contact[j] = 1;
+        touching = true;
+      }
     }
-  }
-  for (let i = 0; i < n; i++) {
-    if (contact[i] === 0) continue;
-    const sp = len2(vx[i] as number, vy[i] as number);
-    const t = top[i] as number;
-    if (sp > t) {
-      vx[i] = ((vx[i] as number) * t) / sp;
-      vy[i] = ((vy[i] as number) * t) / sp;
-      speed[i] = t;
-    } else speed[i] = sp;
+    // Each pass ends at no more than top speed, so a man bumped at full speed gives up ground to the next pass.
+    for (let i = 0; i < n; i++) {
+      if (contact[i] === 0) continue;
+      const sp = len2(vx[i] as number, vy[i] as number);
+      const t = top[i] as number;
+      if (sp > t) {
+        vx[i] = ((vx[i] as number) * t) / sp;
+        vy[i] = ((vy[i] as number) * t) / sp;
+        speed[i] = t;
+      } else speed[i] = sp;
+    }
   }
 
   // 3. Integrate. Everyone but the carrier stays on the field.
