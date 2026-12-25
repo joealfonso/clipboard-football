@@ -58,7 +58,7 @@ Dropped from the finished season: win probability series, box scores, game seeds
 | `guys` entry | career line of each player he named: seasons, totals, star plays, points trained | forever, about 300 bytes a player |
 
 - `archive` and `guys` store names and positions, because players are deleted.
-- **Who gets a `guys` entry:** every player the user has ever named as his project, trained or not. It is created when he is named, updated at every rollover while he is on the user's team, and stops when he leaves it. If he comes back it resumes. `retired` is set when he retires, wherever he plays.
+- **Who gets a `guys` entry:** every player the user has ever named as his project, trained or not. It is created when he is named. Every rollover adds that season's lines for the user's team, wherever he is by then, so a player traded in week 8 keeps his seven weeks. Totals start with the season he was first named, because older lines are already gone. An upgraded franchise can only start with its current project and the players in its training log. `retired` is set when he retires, wherever he plays.
 - A finished season shows in Past as soon as its title game ends. The worker builds that row from the live state until rollover stores it.
 
 ### Ages
@@ -94,7 +94,7 @@ Weak side of centering: a league that is truly getting better can't exist, and a
 - Anyone who would pass the hard age limit is always in `lastSeason`.
 - **Upgraded franchises** have no notices for the season just finished, so no rostered player retires at their first rollover. That rollover gives the first notices.
 - **Unsigned.** A free player at rollover whom no move this season (week 1 on) names has been free all season. He is deleted with no notice.
-- Retirement rate: fitted from the research leaving table, pooled, never falling after 30. That table counts unsigned players too, and the unsigned rule removes some again. So the rate is scaled down until total leaving matches the table (tuned on seeds 100001 up).
+- Retirement rate: fitted from the research leaving table, pooled, never falling after 30. That table counts unsigned players too, and the unsigned rule removes some again. So the rate is tuned until the two match like for like: of players on a roster this season, by age and position, the share on no roster next season (seeds 100001 up). Counting free players too would push the rate to zero, because the league sheds about as many as each class brings in.
 - A player who leaves is removed from `players`, `born`, `growth`, `stamina`, `numbers` and depth orders. For the user's team, name, position and age go into `summary.left`.
 
 **Supply (hard invariant): every team can always reach every position minimum.** Counting players isn't enough, because a few teams can hold two kickers each. So the check runs at step 9, after AI cuts and before the fill, and again before the user acts: at each position, free players must be at least the open minimums of all 32 teams, plus a spare count. Any shortfall is made up with extra free players from the class's own curves. The fill serves every team's minimums before anything else and holds back enough for the user's. AI teams don't keep more kickers or punters than their target. In the research model, half the leagues ran out of kickers or punters. This replaces M6 A's off-season fill-in rule. In season, M6 A's own rules hold.
@@ -106,7 +106,7 @@ Weak side of centering: a league that is truly getting better can't exist, and a
 - Position mix: designed. Reference: the M7 session's count of 2012 to 2020 drafts, unverified here (DL 44, OL 42, CB 38, LB 33, WR 32, RB 23, TE 14, S 13, QB 12, K 2, P 2, about 255 a class).
 - Ids `R<n>-<nnn>`, extras `X<n>-<nnn>`. Never reused. Ids and the order of `players` say nothing about how good a player is, since M7 will hide ratings.
 - rookies.json holds each position's mean and SD of overall for a class, as config, not from the class drawn (M7 builds its ranges from them). A test keeps them true.
-- **Names:** the seed shuffles all first and last name pairs, leaves out the season 1 pool's, and class n takes block n. The list repeats after 21 classes (arithmetic: 9,064 pairs, 1,871 in the pool, 339 a class). So two players can share a name only if they entered 21 seasons apart, which is rare and accepted. Everything is keyed by id. Extras, made at rollover, draw a name no living player has.
+- **Names:** the seed shuffles all first and last name pairs, leaves out the season 1 pool's, and class n takes block n. The list repeats after 21 classes (arithmetic: 9,064 pairs, 1,871 in the pool, 339 a class). So two players can share a name only if they entered 21 seasons apart, which is rare and accepted. Everything is keyed by id. Extras draw from the season 1 pool's names, which no class uses, skipping any a living player holds.
 
 ### Draft order and rookie draft
 
@@ -179,8 +179,7 @@ Each ships alone, headless until S5. S2 without S3 only runs headless.
 | S2.4 | Folding the log at rollover changes no current rating by itself. | Any rating moves. |
 | S2.5 | All players at one position get the same centering amount. | Two differ. |
 | S2.6 | A new franchise has `lastSeason` at creation. Every player removed by retirement was in it all season. Every other removal was free all season. | Anyone else vanishes. |
-| S2.7 | Over 100 franchises x 60 rollovers, every team can reach every position minimum, including fixtures where every kicker retires and where ten teams hold two kickers. | One can't. |
-| S2.8 | A rating at 99 that drops 2 shows 97, and `last` says -2, also with trained points on it. | The shown change and the real one differ. |
+| S2.7 | A rating at 99 that drops 2 shows 97, and `last` says -2, also with trained points on it. | The shown change and the real one differ. |
 
 ### S3: rookie draft and to 53
 
@@ -195,14 +194,15 @@ Each ships alone, headless until S5. S2 without S3 only runs headless.
 | S3.7 | Fill, auto and skip never cut the current project, over 1,000 random rosters. | Once. |
 | S3.8 | AI teams keep on average at least 4 of their 7 rookies to week 1. | Fewer. |
 | S3.9 | Closing and reopening after any rookie pick loads. | `badSave`. |
-| S3.10 | Over 200 classes, the rank correlation of id order with overall within a position is between -0.05 and 0.05, and each position's mean and SD are within 3% of rookies.json's. | Outside. |
+| S3.10 | Over 200 classes (2,000 for K and P, which have two or three a class), the rank correlation of id order with overall within a position is between -0.05 and 0.05, and each position's mean and SD are within 3% of rookies.json's. | Outside. |
+| S3.11 | Over 100 franchises x 60 rollovers, every team can reach every position minimum, including fixtures where every kicker retires and where ten teams hold two kickers. | One can't. |
 
 ### S4: your guy, trade age, old franchises
 
 | # | Passes when | Fails if |
 | --- | --- | --- |
 | S4.1 | With seasons on the project can be injured. A mid-season old franchise still can't have him hurt. | Either wrong. |
-| S4.2 | Every player ever named has a `guys` entry matching the sum of his lines with the user's team, over three seasons with a named-but-never-trained player, a switch, a trade and a retirement. A retired project clears. | A missing player or wrong total. |
+| S4.2 | Every player ever named has a `guys` entry matching the sum of his lines for the user's team from the season he was first named, over three seasons with a named-but-never-trained player, a switch, a trade and a retirement. A retired project clears. | A missing player or wrong total. |
 | S4.3 | Trainings to 90 equals `90 - rating` at any season-cap state. | "Out of reach", or a wrong count. |
 | S4.4 | Two bots against a no-trade control, median of 100 seeds, bands set before the first run. Old-for-young, after two rollovers: at most 2.0 points of mean starter overall ahead. Young-for-old, which buys retiring stars every season for five: at most 2.0 ahead at any week 1. | More. |
 | S4.5 | `createsNeed` uses the last week 1. | It uses the fantasy draft after rollover. |
@@ -358,7 +358,7 @@ Checked in this branch. M6 A will already have changed the roster checks.
 | --- | --- |
 | PR 53 and M5 | Aging is net columns in `growth`, not log entries with a source. The log folds into `trained` at rollover. "Out of reach this season" no longer ends the chase. `projectProtected` reads `settings.seasons`. Old franchises get M5 from their second season. |
 | M6 | Proposed streams 24 to 31 (needs a yes). Read age with `ageOf`. `needBaseline` and `offseason` are created here. Position maxima can be exceeded in the off-season, not from week 1. Old franchises get switches at rollover, so C to F each need an upgrade step. G4's 5 MB becomes 6. The off-season supply check replaces its fill-in. Re-sign and Free agency go between What changed and the draft. |
-| M7 | Class n is a pure function of seed, index and data. `draft.slots` lists owners; `runDraft` takes `maxPicks`. The class is 339, ids carry no hint of quality, and rookies.json holds each position's mean and SD. The age bonus in AI picks and in auto-pick stays on top of M7's own grades. Its reveal comes after pick 224 and before AI cuts. M7's streams start at 32 (proposed). Its "new franchises only" switch conflicts with decision 4. |
+| M7 | Class n is a pure function of seed, index and data. `draft.slots` lists owners; `runDraft` takes `maxPicks`. The class is 339, ids carry no hint of quality, and rookies.json holds each position's mean and SD. The age bonus in AI picks and in auto-pick stays on top of M7's own grades. Its reveal comes after pick 224 and before AI cuts. With scouting on, the order of the Get to 53 list, the fill and its preview must use M7's estimate for players not yet revealed, or their place in the list gives the rating away. Supply extras are made after its league rounds are set, so they show real ratings. Its A8 has the same small-sample problem at K and P as S3.10 had. M7's streams start at 32 (proposed). Its "new franchises only" switch conflicts with decision 4. |
 | M8 | `history`, `archive` and `guys` are all that survive of old seasons. |
 
 ## Locked and likely to change

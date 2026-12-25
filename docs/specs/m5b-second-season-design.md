@@ -161,7 +161,7 @@ After a skip there is one more: "7 rookies joined, 4 were cut, R. Pell retired. 
 - Newest first, every season, forever. A season joins when its title game ends, so he can see it before starting the off-season.
 - **Enter** opens that season: the same League screen, titled "LEAGUE, SEASON 1", with Standings, Schedule and Bracket. Above the tabs: "Your guy: Okafor, 71 catches, 980 yds, 6 star plays." Teams is off: "old rosters aren't kept". Enter on a game says "Box scores are cleared after each season." Esc returns to Past.
 - That detail lasts 30 seasons. Older rows stay, and Enter says "Only the champion and your record are kept from Season 2."
-- **V** switches the list from Seasons to **Your players**: name, position, seasons with you, totals, star plays, points you trained. Kept forever.
+- **V** switches the list from Seasons to **Your players**: name, position, seasons, totals, star plays, points you trained. Totals read "since Season 2", the season you first picked him. Kept forever.
 - "How it ended" is decision 1. Without it the table has three columns and nothing else changes.
 
 ### 10. An old franchise catching up
