@@ -146,8 +146,9 @@ jobs:
           # Commenting needs pull-requests: write; the failed job is the signal.
           GITLEAKS_ENABLE_COMMENTS: "false"
       # On a PR the action reads one page of the commit list, so it stops at commit 30, and it
-      # skips commits that came in through a merge. This scans every commit the PR adds, with
-      # the gitleaks the action just put on the PATH.
+      # skips commits that came in through a merge. This scans all the commits the PR adds, with
+      # the gitleaks the action just put on the PATH. Like the action, it doesn't see edits made
+      # inside a merge commit itself (git log prints no diff for those).
       - name: gitleaks, every commit in the PR
         if: github.event_name == 'pull_request'
         env:
