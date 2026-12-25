@@ -18,6 +18,7 @@ export const FRANCHISE_FILES = {
   playoffs: "data/franchise/playoffs.json",
   tradeAi: "data/franchise/trade-ai.json",
   snapShares: "data/franchise/snap-shares.json",
+  injuryRates: "data/franchise/injury-rates.json",
   rosterPlay: "data/franchise/roster-play.json",
 } as const;
 /** The overall weights have one home, read by the app and the sim (A7). */

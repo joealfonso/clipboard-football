@@ -1,6 +1,6 @@
 // Playing the regular season (M4 milestone E). The user plays his game through the step-wise session
 // (userGameSetup, then startSession and answerSession in the app) and hands the final record to
-// completeUserGame, or sims it headless with simGame. With rotation on (M5) every session call also
+// completeUserGame, or sims it headless with simGame. With rotation or injuries on (M5) every session call also
 // takes the game's lineup hook: currentUserGame and beginUserGame (play.ts) hand it back, and
 // userGameSetup does not. simWeek and simTo play the rest headless through playFranchiseGame
 // (loop.ts), which makes the same hook itself. Every game goes through the engine: nothing here makes
@@ -27,7 +27,8 @@ import type { Team } from "../game/types";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { err, ok } from "./errors";
 import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
-import type { SimOptions, SimRun } from "./games";
+import type { FinalGame, SimOptions, SimRun } from "./games";
+import { storedInjuries, withInjuries } from "./injuries";
 import { playFranchiseGame, rosterDataProblem } from "./loop";
 import { withPlayoffField } from "./playoffs";
 
@@ -50,7 +51,7 @@ function seasonPhase(state: FranchiseState, data: FranchiseData): FranchiseError
 }
 
 /** The state with one more final game: results stay in schedule order; the last one moves the phase on and opens the playoffs. The user's game in progress, if this is it, is over. */
-function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult): FranchiseState {
+function commit(state: FranchiseState, data: FranchiseData, { result, injuries }: FinalGame): FranchiseState {
   const { schedule } = state.season;
   const order = new Map(schedule.map((g, i) => [g.id, i]));
   const at = order.get(result.gameId) as number;
@@ -58,7 +59,7 @@ function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const next = { ...finishUserGame(state, result.gameId), season: { ...state.season, results } };
+  const next = withInjuries({ ...finishUserGame(state, result.gameId), season: { ...state.season, results } }, injuries);
   return results.length === schedule.length ? withPlayoffField({ ...next, phase: "playoffs" }, data) : next;
 }
 
@@ -119,21 +120,21 @@ export function completeUserGame(state: FranchiseState, data: FranchiseData, rec
   if (record.gameType !== setup.gameType) return reject("wrongGameType");
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
-  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false))));
+  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record) }));
 }
 
-function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): SeasonResult {
+function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): FinalGame {
   const setup = gameSetup(state, data, game);
   const record = playFranchiseGame(state, data, setup, kit);
-  return resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false));
+  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record) };
 }
 
 /** Plays one game of the open week headless, the user's own included. A game that throws is not caught here. */
 export function simGame(state: FranchiseState, data: FranchiseData, kit: GameKit, gameId: string): FranchiseResult<{ readonly state: FranchiseState; readonly result: SeasonResult }> {
   const game = playable(state, data, gameId);
   if (!game.ok) return game;
-  const result = play(state, data, kit, game.value);
-  return ok({ state: commit(state, data, result), result });
+  const final = play(state, data, kit, game.value);
+  return ok({ state: commit(state, data, final), result: final.result });
 }
 
 export interface SimWeekOptions extends SimOptions {

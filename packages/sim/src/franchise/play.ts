@@ -8,7 +8,7 @@
 // hands back the setup, the human's side and the kit to play the step-wise session with: the
 // franchise's kit, or for the title game its neutral-site copy that userPlayoffGame hands back, so
 // the session can't play the title game with home field on (DECISIONS.md, Franchise playoffs). With
-// rotation on (M5) it also hands back the lineup hook, which every session call of the game takes.
+// rotation or injuries on (M5) it also hands back the lineup hook, which every session call of the game takes.
 // `recordUserGameLog` keeps the session's answer log in the state as the user plays, so a save
 // holds it. The game in progress ends when the game is final, however it got there (the season
 // and playoff commits remove it, games.ts finishUserGame), or when the user abandons it.
@@ -50,7 +50,7 @@ export interface CurrentUserGame {
   readonly side: Team;
   /** The kit to play it with: the franchise's, or its neutral-site copy for the title game. */
   readonly kit: GameKit;
-  /** With rotation on (M5), the session functions' last argument, for every call of the game. Absent when it is off. */
+  /** With rotation or injuries on (M5), the session functions' last argument, for every call of the game. Absent when both are off. */
   readonly lineup?: LineupHook;
 }
 

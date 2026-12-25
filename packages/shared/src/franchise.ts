@@ -227,7 +227,27 @@ export interface SnapSharesConfig {
   readonly positions: Readonly<Record<RotatingPosition, { readonly ranks: readonly { readonly rank: number; readonly share: number }[] }>>;
 }
 
-/** data/franchise/roster-play.json (designed; the measured parts from simulated tuning leagues): how rotation, stamina and the tired dip work. */
+/** The positions that can get hurt (M5 milestone C). K and P never do. */
+export const INJURY_POSITIONS = ["QB", ...ROTATING_POSITIONS] as const satisfies readonly Position[];
+export type InjuryPosition = (typeof INJURY_POSITIONS)[number];
+
+/** One position's fitted injury figures. */
+export interface InjuryRates {
+  readonly injuriesPer1000Snaps: number;
+  /** The share of hurt players who play again in the same game. */
+  readonly sameGameReturnShare: number;
+  /** For the rest, the chance of missing exactly 0, 1, 2, ... later games, and past the last of them (`tail`) the rest of the season. */
+  readonly gamesMissed: { readonly exactly: readonly { readonly games: number; readonly probability: number }[]; readonly tail: { readonly atLeastGames: number; readonly probability: number } };
+}
+
+/** data/franchise/injury-rates.json (fitted, 2016-2023; pipeline.roster), the part the sim reads, on run and pass snaps. */
+export interface InjuryRatesConfig {
+  readonly schemaVersion: number;
+  readonly fitted: true;
+  readonly positions: Readonly<Record<InjuryPosition, InjuryRates>>;
+}
+
+/** data/franchise/roster-play.json (designed; the measured parts from simulated tuning leagues): how rotation, stamina, the tired dip and injuries work. */
 export interface RosterPlayConfig {
   readonly schemaVersion: number;
   readonly designed: true;
@@ -261,6 +281,16 @@ export interface RosterPlayConfig {
     /** Per position, the share of run and pass snaps on which 0, 1, 2, ... of its players are on the field, measured in our games. */
     readonly onField: Readonly<Record<RotatingPosition, readonly number[]>>;
   };
+  readonly injuries: {
+    /** A hurt player who comes back the same game misses this many dead balls first. */
+    readonly returnDeadBalls: number;
+    /** Rating points a player who has to play hurt loses. Engine ratings only. */
+    readonly hurtPoints: number;
+    /** A player's injury rate is the fitted one x (1 + staminaEffect x (center - stamina) / center). */
+    readonly staminaEffect: number;
+    /** The user's training project can't get hurt (Joseph, 2026-12-25; until a second season exists). */
+    readonly projectProtected: boolean;
+  };
   /** Where `onField`, `tired.offset` and `level` came from. Nothing reads it. */
   readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
 }
@@ -276,8 +306,9 @@ export interface FranchiseData {
   readonly overallWeights: OverallWeights;
   readonly playoffs: PlayoffsConfig;
   readonly tradeAi: TradeAiConfig;
-  /** M5: the two files rotation needs. Optional: a loader without them can't create or play a franchise with rotation on (`rosterDataMissing`). */
+  /** M5: rotation needs snapShares and rosterPlay, injuries need injuryRates and rosterPlay. Optional: a loader without them can't create or play a franchise with that switch on (`rosterDataMissing`). */
   readonly snapShares?: SnapSharesConfig;
+  readonly injuryRates?: InjuryRatesConfig;
   readonly rosterPlay?: RosterPlayConfig;
 }
 
@@ -332,8 +363,8 @@ export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
 /**
  * The M5 roster switches (docs/specs/m5-rosters-systems.md), fixed when the franchise is created.
  * depth: the user can order his players at each position. rotation: backups play and players tire
- * (sim: franchise/lineup.ts); every player has a stored stamina. injuries is stored but nothing reads
- * it yet.
+ * (sim: franchise/lineup.ts); every player has a stored stamina. injuries: players get hurt and miss
+ * games (sim: franchise/injuries.ts).
  */
 export interface RosterSettings {
   readonly depth: boolean;
@@ -394,6 +425,12 @@ export interface FranchiseState {
   /** M5: player id -> stamina, a whole number 0 to 99, for every pool player. Written at creation when settings.roster.rotation is on, absent otherwise. */
   readonly stamina?: Readonly<Record<string, number>>;
   /**
+   * M5: every injury that costs its player at least one later game, in schedule order, then in the
+   * order of the game. Absent until the first one; only with settings.roster.injuries on. Games left
+   * are worked out from it and the final games (sim: franchise/injuries.ts gamesLeft), never stored.
+   */
+  readonly injuries?: readonly PlayerInjury[];
+  /**
    * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
    * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
    * abandoned. While it is set, trading answers `gameInProgress`. Absent or null: no game in progress.
@@ -407,6 +444,49 @@ export interface FranchiseState {
    * current one; under any other build their mismatches are warnings (H4).
    */
   readonly lastBuild?: FranchiseBuild;
+}
+
+/** A stored injury (M5 milestone C). */
+export interface PlayerInjury {
+  readonly playerId: string;
+  /** The game he was hurt in, regular season or playoffs. */
+  readonly gameId: string;
+  readonly week: number;
+  /** How many of his team's later games he misses, at least 1: playoffs count, byes don't. Out for the season is a number no season reaches. */
+  readonly gamesOut: number;
+}
+
+/** A player who is hurt now, for the screens. */
+export interface HurtPlayer {
+  readonly playerId: string;
+  readonly position: Position;
+  /** How many more of his team's games he misses, at least 1. */
+  readonly gamesLeft: number;
+  /** Out past the last game his team could still play. */
+  readonly outForSeason: boolean;
+  /** Too few at his position are healthy, so he plays in the next game, below his ratings. */
+  readonly playsHurt: boolean;
+}
+
+export interface InjuryNoticePlayer {
+  readonly playerId: string;
+  readonly number: number;
+}
+
+/** A player getting hurt in a game, or one who was hurt earlier in it coming back. */
+export interface InjuryNotice {
+  readonly kind: "hurt" | "back";
+  /** The play it follows: an index into the run's or record's events. */
+  readonly play: number;
+  readonly side: "home" | "away";
+  readonly position: Position;
+  /** The player hurt; null on a return. */
+  readonly left: InjuryNoticePlayer | null;
+  /**
+   * hurt: who takes his place at the next dead ball, null when nobody does (he plays hurt, or the
+   * game is over). back: the player who can play again.
+   */
+  readonly cameIn: InjuryNoticePlayer | null;
 }
 
 export interface UserGameInProgress {
@@ -504,7 +584,7 @@ export type FranchiseError =
   | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number }
   /** Milestone H: a save that parsed but does not hang together (a roster naming an unknown player, a result for no scheduled game, a game in progress that is not the user's open game). */
   | { readonly code: "badSave"; readonly reason: string }
-  /** M5 milestone B: the franchise plays (or asks for) rotation and the data bundle lacks these files. */
+  /** M5: the franchise plays (or asks for) rotation or injuries and the data bundle lacks these files. */
   | { readonly code: "rosterDataMissing"; readonly files: readonly string[] }
   /** Expected snap shares asked of a franchise with rotation off. */
   | { readonly code: "rotationOff" }
@@ -568,7 +648,7 @@ export interface PositionSummary {
   readonly max: number;
   readonly neededToStart: number;
   readonly neededToTarget: number;
-  /** Mean overall of the projected starters, one decimal. Null when the position is empty. */
+  /** Mean overall of the men who start this week, one decimal: the projected starters, with the next men in for any who are out (M5). Null when the position is empty. */
   readonly startersAverage: number | null;
 }
 

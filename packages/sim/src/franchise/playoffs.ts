@@ -39,7 +39,8 @@ import type { Team } from "../game/types";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { err, ok } from "./errors";
 import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
-import type { SimOptions, SimRun } from "./games";
+import type { FinalGame, SimOptions, SimRun } from "./games";
+import { storedInjuries, withInjuries } from "./injuries";
 import { playFranchiseGame, rosterDataProblem } from "./loop";
 import { standings } from "./standings";
 
@@ -224,7 +225,7 @@ function playoffPhase(state: FranchiseState, data: FranchiseData): FranchiseErro
 }
 
 /** The state with one more final playoff game: results stay in game order; the last game of a round opens the next. The user's game in progress, if this is it, is over. */
-function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult): FranchiseState {
+function commit(state: FranchiseState, data: FranchiseData, { result, injuries }: FinalGame): FranchiseState {
   const { games } = state.season.playoffs;
   const order = new Map(games.map((g, i) => [g.id, i]));
   const at = order.get(result.gameId) as number;
@@ -232,7 +233,7 @@ function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  return withPlayoffField({ ...finishUserGame(state, result.gameId), season: { ...state.season, playoffs: { games, results } } }, data);
+  return withPlayoffField(withInjuries({ ...finishUserGame(state, result.gameId), season: { ...state.season, playoffs: { games, results } } }, injuries), data);
 }
 
 /** The game, if it can be played now: a playoff game, not final, in the open round. */
@@ -249,11 +250,11 @@ function playable(state: FranchiseState, data: FranchiseData, gameId: string): F
 
 const isUsers = (state: FranchiseState, g: Pick<PlayoffGame, "home" | "away">): boolean => g.home === state.settings.userTeam || g.away === state.settings.userTeam;
 
-function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: PlayoffGame): SeasonResult {
+function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: PlayoffGame): FinalGame {
   const setup = gameSetup(state, data, game, "postseason");
   // A postseason game cannot end tied (rule set overtime.postseason.canEndTied false), so no tie check here; the franchise layer never throws.
   const record = playFranchiseGame(state, data, setup, playoffKit(data, kit, game));
-  return resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, neutralRound(data, game.round)));
+  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, neutralRound(data, game.round))), injuries: storedInjuries(state, data, game, setup, record) };
 }
 
 export interface UserPlayoffGame {
@@ -304,15 +305,15 @@ export function completeUserPlayoffGame(state: FranchiseState, data: FranchiseDa
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
   if (record.final.score.home === record.final.score.away) return reject("tied");
-  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, neutralRound(data, game.round)))));
+  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, neutralRound(data, game.round))), injuries: storedInjuries(state, data, game, setup, record) }));
 }
 
 /** Plays one game of the open round headless, the user's own included. A game that throws is not caught here. */
 export function simPlayoffGame(state: FranchiseState, data: FranchiseData, kit: GameKit, gameId: string): FranchiseResult<{ readonly state: FranchiseState; readonly result: SeasonResult }> {
   const game = playable(state, data, gameId);
   if (!game.ok) return game;
-  const result = play(state, data, kit, game.value);
-  return ok({ state: commit(state, data, result), result });
+  const final = play(state, data, kit, game.value);
+  return ok({ state: commit(state, data, final), result: final.result });
 }
 
 export interface SimRoundOptions extends SimOptions {

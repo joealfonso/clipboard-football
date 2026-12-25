@@ -19,65 +19,27 @@
 
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { BASE_RATINGS, POSITION_SKILLS, POSITIONS } from "../../packages/shared/src/engine";
+import { isMainThread, parentPort, workerData } from "node:worker_threads";
+import { POSITIONS } from "../../packages/shared/src/engine";
 import type { Player, Position } from "../../packages/shared/src/engine";
 import { ROTATING_POSITIONS, type RotatingPosition } from "../../packages/shared/src/franchise";
 import type { FranchiseData, OverallWeights, RosterPlayConfig } from "../../packages/shared/src/franchise";
 import type { OnField } from "../../packages/shared/src/play";
 import { createFranchise, franchiseKit, gameSetup, playFranchiseGame, rotationData, runDraft, setAutoDraft, simFranchiseWeek, slotShares, tiredPoints } from "../../packages/sim/src/franchise/index";
 import type { RotationData } from "../../packages/sim/src/franchise/index";
-import { boxScore, kickStands, physicalYards, playStands } from "../../packages/sim/src/loop/box";
-import type { TeamBox } from "../../packages/sim/src/loop/box";
 import type { GameRecord, GameSetup } from "../../packages/sim/src/loop/play";
 import { loadFranchise } from "./data";
+import { add, figures, overWorkers, printFigures, ratingAt, ratingNames, total } from "./figures";
+import type { Mode, Sums } from "./figures";
 import { must, USER_TEAM } from "./season";
 
-type Sums = Record<string, number>;
-const MODES = ["off", "on"] as const;
-type Mode = (typeof MODES)[number];
+const MODES = ["off", "on"] as const satisfies readonly Mode[];
 const SNAPS: ReadonlySet<string> = new Set(["run", "pass", "sack", "scramble"]);
 const ROTATING: ReadonlySet<string> = new Set(ROTATING_POSITIONS);
 const LOW = 20;
 const HIGH = 80;
 /** Above any count of one position on the field. */
 const MOST = 8;
-
-/** Per team-game, but star plays per game. runs20 and catches20: 20 yards or more on a play that stands; fieldGoals50: made from 50 or more. */
-const FIGURES = ["points", "yards", "turnovers", "sacks", "interceptions", "runs20", "catches20", "fieldGoals50", "starsPerGame", "homeWin", "marginSq"] as const;
-
-function add(s: Sums, key: string, x: number): void {
-  s[key] = (s[key] ?? 0) + x;
-}
-
-function figures(s: Sums, record: GameRecord, data: FranchiseData, mode: Mode): void {
-  const box = boxScore(record, data.game.engine.rules);
-  add(s, `${mode}.games`, 1);
-  for (const b of [box.home, box.away] as readonly TeamBox[]) {
-    add(s, `${mode}.points`, b.points / 2);
-    add(s, `${mode}.yards`, (b.rushYards + b.passYards) / 2);
-    add(s, `${mode}.turnovers`, (b.interceptions + b.fumblesLost) / 2);
-    add(s, `${mode}.sacks`, b.sacks / 2);
-    add(s, `${mode}.interceptions`, b.interceptions / 2);
-  }
-  const margin = box.home.points - box.away.points;
-  add(s, `${mode}.homeWin`, margin > 0 ? 1 : margin === 0 ? 0.5 : 0);
-  add(s, `${mode}.marginSq`, margin * margin);
-  const { rules } = data.game.engine;
-  for (const e of record.events) {
-    if (e.t !== "play") continue;
-    const { play } = e;
-    if (e.standout !== undefined) add(s, `${mode}.starsPerGame`, 1);
-    if (play.kind === "fieldGoal" && play.good && kickStands(e, rules) && 100 - play.kickSpot + rules.field.endZoneYards >= 50) add(s, `${mode}.fieldGoals50`, 1 / 2);
-    if (play.kind !== "run" && play.kind !== "scramble" && play.kind !== "pass") continue;
-    if (!playStands(e, rules) || physicalYards(play, e.before.spot) < 20) continue;
-    if (play.kind !== "pass") add(s, `${mode}.runs20`, 1 / 2);
-    else if (play.incomplete !== true && play.turnover !== "interception") add(s, `${mode}.catches20`, 1 / 2);
-  }
-}
-
-const ratingNames = (p: Position): readonly string[] => [...BASE_RATINGS, ...POSITION_SKILLS[p]];
-const ratingAt = (p: Player, r: string): number => (p.ratings as Readonly<Record<string, number>>)[r] ?? (p.skills[r] as number);
 
 /** Who was on the field, snap by snap. */
 function field(s: Sums, record: GameRecord, setup: GameSetup, stamina: Readonly<Record<string, number>>, play: RosterPlayConfig, mode: Mode): void {
@@ -143,12 +105,6 @@ function measure(data: FranchiseData, seed: number): Sums {
     }
   });
   return s;
-}
-
-function total(rows: readonly Sums[]): Sums {
-  const all: Sums = {};
-  for (const r of rows) for (const [k, v] of Object.entries(r)) add(all, k, v);
-  return all;
 }
 
 /** What rotation takes off a rating's mean on the field, in points of card rating. */
@@ -251,16 +207,7 @@ function report(rows: readonly Sums[], rotation: RotationData): void {
   console.log(`  league net ${n4(sum / count)}`);
   console.log("\nLevel of play: points rotation takes off each rating's mean on the field, then what is left after the file's level");
   for (const p of ROTATING_POSITIONS) console.log(`  ${p}: ${ratingNames(p).map((r) => `${r} ${lost(all, p, r).toFixed(2)} ${(lost(all, p, r) - (rotation.play.level[p][r] as number)).toFixed(2)}`).join("  ")}`);
-  console.log("\nLeague, off / on, difference (SE over franchises)");
-  const per = (r: Sums, mode: Mode, f: string): number => (r[`${mode}.${f}`] ?? 0) / (r[`${mode}.games`] ?? 1);
-  for (const f of FIGURES) {
-    const root = f === "marginSq" ? Math.sqrt : (x: number): number => x;
-    const diffs = rows.map((r) => root(per(r, "on", f)) - root(per(r, "off", f)));
-    const m = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    const se = Math.sqrt(diffs.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, diffs.length - 1) / diffs.length);
-    const [off, on] = [root(per(all, "off", f)), root(per(all, "on", f))];
-    console.log(`  ${f === "marginSq" ? "marginRms" : f}: ${off.toFixed(3)} / ${on.toFixed(3)}  ${(on - off).toFixed(3)} (${se.toFixed(3)})  ${((100 * (on - off)) / off).toFixed(1)}%`);
-  }
+  printFigures(rows);
 }
 
 /** The franchise data, with every `level` at 0 when asked. */
@@ -283,17 +230,7 @@ async function main(): Promise<void> {
   if (mode === "time") return time(loadFranchise(), from);
   const seeds = Array.from({ length: count }, (_, i) => from + i);
   const noLevel = process.argv.includes("--no-level");
-  const rows: Sums[] = [];
-  await Promise.all(
-    Array.from({ length: Math.min(jobs, count) }, (_, j) =>
-      new Promise<void>((resolve, reject) => {
-        const w = new Worker(fileURLToPath(import.meta.url), { workerData: { rotation: seeds.filter((_s, i) => i % jobs === j), noLevel } });
-        w.on("message", (m: { seed: number; sums: Sums }) => (rows[m.seed - from] = m.sums));
-        w.on("error", reject);
-        w.on("exit", () => resolve());
-      }),
-    ),
-  );
+  const rows = await overWorkers(fileURLToPath(import.meta.url), seeds, jobs, { noLevel });
   console.log(`Franchise seeds ${from} to ${from + count - 1}, ${rows.length} leagues, 272 games each way${noLevel ? ", level 0" : ""}`);
   if (mode === "measure") console.log(measured(rows, loadFranchise().overallWeights));
   else report(rows, must(rotationData(bundle(noLevel)), "rotationData"));
@@ -301,7 +238,7 @@ async function main(): Promise<void> {
 
 if (isMainThread) await main();
 else {
-  const job = workerData as { rotation: number[]; noLevel: boolean };
+  const job = workerData as { seeds: number[]; noLevel: boolean };
   const data = bundle(job.noLevel);
-  for (const seed of job.rotation) parentPort?.postMessage({ seed, sums: measure(data, seed) });
+  for (const seed of job.seeds) parentPort?.postMessage({ seed, sums: measure(data, seed) });
 }

@@ -1,8 +1,9 @@
 // Team views (M4 milestone A, designed definitions), read by every franchise screen. Projected
 // starters at a position are the first `min` players in its depth order (depth.ts: overall
-// descending, ties by id, unless the user has put his own order on it). Averages are unweighted
-// means of overall, one decimal, null when empty. The same order is the one handed to the engine,
-// so the projected starters are the players who play.
+// descending, ties by id, unless the user has put his own order on it). Position, unit and team
+// averages are over the men who start this week: the projected starters, less any who are out, with
+// the next men in (injuries.ts weekPlayers). Averages are unweighted means of overall, one decimal,
+// null when empty. The same order is the one handed to the engine, so these are the players who play.
 
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
@@ -10,6 +11,7 @@ import { ROSTER_UNITS, TEAM_AVERAGES } from "../../../shared/src/franchise";
 import type { FranchiseData, FranchiseResult, FranchiseState, PlayerView, PoolPlayer, PositionSummary, TeamAverage, TeamId, TeamSummary } from "../../../shared/src/franchise";
 import { teamDepth } from "./depth";
 import { err, ok } from "./errors";
+import { weekPlayers } from "./injuries";
 import { rosterLimits } from "./limits";
 import { overalls } from "./overall";
 import { playerIndex } from "./pool";
@@ -41,13 +43,15 @@ export function depthChart(state: FranchiseState, data: FranchiseData, teamId: T
 function unranked(state: FranchiseState, data: FranchiseData, teamId: TeamId): Omit<TeamSummary, "ranks"> {
   const limits = rosterLimits(data);
   const chart = depthChart(state, data, teamId);
+  const week = weekPlayers(state, data, teamId);
+  const ovr = overalls(state.players, data.overallWeights);
   const starters = {} as Record<Position, number[]>;
   const positions = {} as Record<Position, PositionSummary>;
   const everyone: number[] = [];
   for (const position of POSITIONS) {
     const players = chart[position];
     const { min, target, max } = limits[position];
-    starters[position] = players.slice(0, min).map((p) => p.overall);
+    starters[position] = [...week[position].healthy, ...week[position].hurt].slice(0, min).map((id) => ovr.get(id) ?? 0);
     for (const p of players) everyone.push(p.overall);
     positions[position] = {
       position,

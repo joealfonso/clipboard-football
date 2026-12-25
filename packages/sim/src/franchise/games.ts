@@ -10,7 +10,7 @@
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
-import type { FranchiseData, FranchiseState, GameScore, PlayedBy, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseState, GameScore, PlayedBy, PlayerInjury, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
 import type { GameType } from "../game/types";
 import type { RuleSet } from "../../../shared/src/rules";
 import { boxScore } from "../loop/box";
@@ -207,6 +207,12 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
   };
 }
 
+/** A final game as the franchise takes it: its stored result, and the injuries that cost a later game (M5; none with injuries off). */
+export interface FinalGame {
+  readonly result: SeasonResult;
+  readonly injuries: readonly PlayerInjury[];
+}
+
 /**
  * The state without the user's game in progress once that game is final, however it got there
  * (handed in, or simmed headless by simGame, simWeek, simTo or the playoff runs), so a finished
@@ -259,8 +265,8 @@ export interface SimRun {
 export function runGames<G extends { readonly id: string }>(
   state: FranchiseState,
   games: readonly G[],
-  play: (state: FranchiseState, game: G) => SeasonResult,
-  commit: (state: FranchiseState, result: SeasonResult) => FranchiseState,
+  play: (state: FranchiseState, game: G) => FinalGame,
+  commit: (state: FranchiseState, final: FinalGame) => FranchiseState,
   options: SimOptions,
   count: { readonly done: number; readonly total: number } = { done: 0, total: games.length },
 ): SimRun {
@@ -268,13 +274,14 @@ export function runGames<G extends { readonly id: string }>(
   const played: SeasonResult[] = [];
   for (const game of games) {
     if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
-    let result: SeasonResult;
+    let final: FinalGame;
     try {
-      result = play(cur, game);
+      final = play(cur, game);
     } catch (e) {
       return { state: cur, played, stopped: false, failed: { gameId: game.id, message: e instanceof Error ? e.message : String(e) } };
     }
-    cur = commit(cur, result);
+    const { result } = final;
+    cur = commit(cur, final);
     played.push(result);
     options.onGame?.({ result, state: cur, played: count.done + played.length, total: count.total });
   }

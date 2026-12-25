@@ -2712,3 +2712,27 @@ League figures, rotation on minus off, 16 franchises a block, 272 games each way
 | Star plays per game | -11.5% | -10.7% | -8.9% | -8.4% |
 
 Star plays stay lower because the stars sit some snaps and the level never touches a card; milestone E's centering is for that.
+
+### M5 milestone C: injuries, designed choices (2026-12-25, engineer; for the lead's review)
+
+- One draw per man per run or pass snap says whether he is hurt, whether he comes back and how many games he misses. It is keyed on the play's index in the game's events, so a finished record alone gives the same injuries.
+- A dead ball is counted as a play of any kind: a man who comes back misses the next 8 plays, kicks included. A quarter break or an overtime toss is not one.
+- The fitted return share is men seen on the field again, and some of ours who draw a return never get back in, because the game ends first or rotation sits them. Measured return is 55% against 59.5% fitted, inside C1's 5 points. Not corrected.
+- Out for the season is stored as every game a season can hold (17 scheduled and 4 playoff rounds, read from the data), and shown when a man's games left reach the most his team could still play.
+- "Fewest games left" counts the present game: 0 for a man waiting to come back, then a man done for the day, then the shortest absence. Men who play hurt line up behind the healthy ones, so a hurt starter is used only when a formation or kick needs him.
+- Stamina is stored only with rotation on. With injuries on alone, everyone has the fitted rate.
+- With injuries on, an average on screen is over the men who start this week, at their card ratings, a man who plays hurt included.
+- The man who comes in, for the injury line, is read from the next dead ball's own lineup, so with rotation it is the man who is up then, not always the next in depth. If his side's next snap comes later, after a kick or a change of possession, another man may be up by then.
+- The training project's protection sits behind one function, `trainingProject` (franchise/project.ts), which returns null until PR 53's code is merged.
+- An injury is stored even when it is shorter than one its player already carries. Games left takes the longest, so screens should read that and not the stored number.
+- Loading works out each player's team at the time from the draft and the trades. Roster moves (M6) must add their own moves there.
+
+Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scripts/franchise/injuries.ts):
+
+- C1: every position is within 4% of its fitted rate (largest gap S, -3.8%; 26,605 injuries, 822 to quarterbacks). 1.46 injuries a team-game, 0.41 of them costing a later game.
+- Players out per team: 0.4 in week 2, 1.8 in week 10, 2.9 in week 18. Real teams have more, since practice and late-announced injuries are not in the data.
+- Playing hurt, per team-season: 0.76 player-games named before kickoff, half of them safeties; 1.60 with at least one run or pass snap.
+- The first quarterback misses 1.28 games a team-season and is hurt in 0.69 more.
+- League figures, all on minus all off (SE over franchises): points -0.01 (0.07), yards +0.2 (0.5), turnovers +0.014 (0.012), sacks -0.9%, interceptions +0.8%, 20+ yard runs +0.4%, 20+ yard catches +0.1%, 50+ yard field goals +1.1%, star plays -11.5%.
+- Level of play: injuries take a little more off the league's mean on the field than `level` gives back (linemen's blocking 0.9 against 0.1, corners' Coverage 1.9 against 0.6). Reported only; milestone E measures it again.
+- Lead's ruling, 2026-12-25: a hurt player waits 4 dead balls before he can return, not 8 (`returnDeadBalls`). At 8 the same-game return was 55.2% against the fitted 59.5%, 0.7 inside C1's limit (32 seasons); at 4 it is 56.1% (8 seasons, seeds 100001 to 100008).

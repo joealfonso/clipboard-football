@@ -64,7 +64,7 @@ Files: new `pipeline/roster.py`, `franchise/{lineup,loop}.ts`, `data/franchise/s
 On each run or pass snap, each player on the field except K and P may be hurt. The draw is keyed on game seed, play index and player id and read from play events, so a game's injuries can be rebuilt from its record.
 
 - **The play stands**, since `resolvePlay` already decided it. The hurt player, a QB included, leaves from the next dead ball and the next in depth takes over.
-- He returns after 8 dead balls (designed) or is done for the game.
+- He returns after 4 dead balls (designed) or is done for the game.
 - **Games out** counts his team's later games, playoffs included, byes not. Games left is derived from his current team's final games since.
 - **No empty positions:** if a position would fall under the engine's minimum, the hurt player with the fewest games left (ties by depth) plays hurt, 8 rating points down (designed). If hurt again, the longer absence applies.
 - **Stamina link** (designed): rate `x (1 + 0.2 x (50 - stamina) / 50)`, centered on the fitted rate.

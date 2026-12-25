@@ -26,20 +26,23 @@
 // A man's sit-out draw is keyed on the game's seed, the run's inputs and his own id, and never
 // touches the game's rng: a dead ball played again picks the same men, and a man who leaves or comes
 // back changes no other man's draw. He changes only the plan of his own position, which is worked out
-// for the men there are. Milestone C says who is out (OutHook).
+// for the men there are. injuries.ts says who is out and who plays hurt (OutHook). With injuries on
+// and rotation off, injuryLineup takes the men who are out from the depth order and changes nothing else.
 
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Player, Position, TeamPool } from "../../../shared/src/engine";
 import { ROTATING_POSITIONS } from "../../../shared/src/franchise";
-import type { FranchiseData, FranchiseResult, FranchiseState, PoolPlayer, RosterPlayConfig, RotatingPosition, SnapSharesConfig, TeamId } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseError, FranchiseResult, FranchiseState, PoolPlayer, RosterPlayConfig, RosterSettings, RotatingPosition, SnapSharesConfig, TeamId } from "../../../shared/src/franchise";
 import { byPosition } from "../engine/players";
 import type { Players } from "../engine/resolve";
 import type { Team } from "../game/types";
 import { normal } from "../loop/league";
 import type { GameRun } from "../loop/play";
 import type { LineupHook } from "../loop/session";
-import { teamDepth } from "./depth";
 import { err, ok } from "./errors";
+import { injuryData, weekPlayers } from "./injuries";
+import { snapField } from "./snaps";
+import { playerIndex } from "./pool";
 import { idKey, shortStream, streamSeed, STREAMS } from "./streams";
 
 /** What rotation reads: the two data files. */
@@ -53,6 +56,15 @@ export function rotationData(data: FranchiseData): FranchiseResult<RotationData>
   const { snapShares, rosterPlay } = data;
   if (snapShares !== undefined && rosterPlay !== undefined) return ok({ shares: snapShares, play: rosterPlay });
   return err({ code: "rosterDataMissing", files: [...(snapShares === undefined ? ["data/franchise/snap-shares.json"] : []), ...(rosterPlay === undefined ? ["data/franchise/roster-play.json"] : [])] });
+}
+
+/** What a franchise with these switches lacks in this data to be created or played, or null. */
+export function missingRosterData(roster: RosterSettings | undefined, data: FranchiseData): FranchiseError | null {
+  const files = new Set<string>();
+  for (const r of [roster?.rotation === true ? rotationData(data) : null, roster?.injuries === true ? injuryData(data) : null]) {
+    if (r !== null && !r.ok && r.error.code === "rosterDataMissing") for (const f of r.error.files) files.add(f);
+  }
+  return files.size === 0 ? null : { code: "rosterDataMissing", files: [...files] };
 }
 
 const rotates = (position: Position): position is RotatingPosition => (ROTATING_POSITIONS as readonly Position[]).includes(position);
@@ -197,18 +209,25 @@ export function positionPlan(rotation: RotationData, position: RotatingPosition,
 
 /**
  * Each man's expected share of his side's run and pass snaps, by player id, for the Roster screen
- * (RD4): what the plan gives him at his place in the depth order, with his stamina. The first
- * quarterback plays every snap; null for kickers and punters, who play none of these.
+ * (RD4): what the plan gives him at his place among the men who play this week, with his stamina. The
+ * first quarterback of them plays every snap. 0 for a man who is out; null for kickers and punters,
+ * who play none of these.
  */
 export function expectedSnapShares(state: FranchiseState, data: FranchiseData, teamId: TeamId): FranchiseResult<Record<string, number | null>> {
   if (state.settings.roster?.rotation !== true) return err({ code: "rotationOff" });
   const rotation = rotationData(data);
   if (!rotation.ok) return rotation;
   if (!state.teams.some((t) => t.id === teamId)) return err({ code: "unknownTeam", teamId: String(teamId) });
-  const depth = teamDepth(state, data, teamId);
+  const week = weekPlayers(state, data, teamId);
+  const index = playerIndex(state.players);
   const out: Record<string, number | null> = {};
+  for (const id of state.rosters[teamId] ?? []) {
+    const position = index.get(id)?.position;
+    if (position !== undefined) out[id] = position === "K" || position === "P" ? null : 0;
+  }
   for (const position of POSITIONS) {
-    const { order } = depth[position];
+    const { healthy, hurt } = week[position];
+    const order = [...healthy, ...hurt];
     const share = rotates(position) ? positionPlan(rotation.value, position, order.map((id) => staminaOf(state, id, rotation.value.play))).share : null;
     order.forEach((id, i) => {
       out[id] = share !== null ? (share[i] as number) : position !== "QB" ? null : i === 0 ? 1 : 0;
@@ -221,15 +240,17 @@ export function expectedSnapShares(state: FranchiseState, data: FranchiseData, t
 const staminaOf = (state: Pick<FranchiseState, "stamina">, id: string, play: RosterPlayConfig): number => state.stamina?.[id] ?? play.stamina.center;
 
 /**
- * Plans already worked out, by the roster-play data: a team's rooms are the same all season unless a
+ * Plans already worked out, by the two data files they come from: a team's rooms are the same all season unless a
  * man moves or is out, and a plan costs far more than looking it up. Emptied when it gets big.
  */
-const planCache = new WeakMap<RosterPlayConfig, Map<string, PositionPlan>>();
+const planCache = new WeakMap<SnapSharesConfig, WeakMap<RosterPlayConfig, Map<string, PositionPlan>>>();
 const PLANS_KEPT = 5000;
 
 function planFor(rotation: RotationData, position: RotatingPosition, stamina: readonly number[]): PositionPlan {
-  let kept = planCache.get(rotation.play);
-  if (kept === undefined) planCache.set(rotation.play, (kept = new Map()));
+  let byPlay = planCache.get(rotation.shares);
+  if (byPlay === undefined) planCache.set(rotation.shares, (byPlay = new WeakMap()));
+  let kept = byPlay.get(rotation.play);
+  if (kept === undefined) byPlay.set(rotation.play, (kept = new Map()));
   const key = `${position} ${stamina.join()}`;
   let plan = kept.get(key);
   if (plan === undefined) {
@@ -242,11 +263,7 @@ function planFor(rotation: RotationData, position: RotatingPosition, stamina: re
 
 // ---------------------------------------------------------------- the snap count so far
 
-/** The run and pass snaps the shares and the dip count: no kicks, kneels, spikes, tries or plays a flag wiped out before the snap. */
-const SNAP_KINDS: ReadonlySet<string> = new Set(["run", "pass", "sack", "scramble"]);
-
 type Events = GameRun["events"];
-type FieldIds = Readonly<Record<"offense" | "defense", Readonly<Record<string, readonly string[]>>>>;
 
 /**
  * Run and pass snaps per player in a run's events. Keeps its last count and reads only the new events
@@ -264,9 +281,8 @@ function snapCounter(): (events: Events) => ReadonlyMap<string, number> {
     for (; read < events.length; read++) {
       const e = events[read] as Events[number];
       last = e;
-      if (e.t !== "play" || !SNAP_KINDS.has(e.play.kind)) continue;
-      const field = e.play.detail?.["onField"] as FieldIds | undefined;
-      if (field === undefined) continue;
+      const field = snapField(e);
+      if (field === null) continue;
       for (const side of [field.offense, field.defense]) for (const ids of Object.values(side)) for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     return counts;
@@ -275,15 +291,18 @@ function snapCounter(): (events: Events) => ReadonlyMap<string, number> {
 
 // ---------------------------------------------------------------- the lineup
 
-/** A man as the engine sees him: less his tired points, plus his position's two league-wide offsets (tired.offset, level). */
-function adjusted(p: Player, play: RosterPlayConfig, points: number): Player {
-  const level = rotates(p.position) ? play.level[p.position] : {};
-  const flat = play.tired.offset[p.position] - points;
+/** A man with the same points added to every rating, but for what `level` adds per rating. */
+function shifted(p: Player, flat: number, level: Readonly<Record<string, number>> = {}): Player {
   const add = (rs: Readonly<Record<string, number>>): Record<string, number> => Object.fromEntries(Object.entries(rs).map(([r, v]) => [r, v + flat + (level[r] ?? 0)]));
   return { ...p, ratings: add(p.ratings) as Player["ratings"], skills: add(p.skills) };
 }
 
-/** Whether a man can play the next dead ball: the ids that can't, from the run so far. */
+/** A man as the engine sees him: less his tired points, plus his position's two league-wide offsets (tired.offset, level). */
+function adjusted(p: Player, play: RosterPlayConfig, points: number): Player {
+  return shifted(p, play.tired.offset[p.position] - points, rotates(p.position) ? play.level[p.position] : {});
+}
+
+/** Men named for the next dead ball, by id, from the run so far: those who can't play it, or those who play it hurt. */
 export type OutHook = (run: GameRun) => ReadonlySet<string>;
 
 const NOBODY: ReadonlySet<string> = new Set();
@@ -294,10 +313,11 @@ const drawFor = (seed: number, inputs: number, key: number): number => streamSee
 /**
  * The lineup of one game with rotation. `base` is gamePlayers(setup, kit data): pools in depth order
  * with home field on them (off at a neutral site) and the card ratings beside them, which stay as they
- * are. `out` names the men who can't play the next dead ball (milestone C's injuries; nobody without
- * it): they leave the pools, and the plan at their position is the one for the men who are left.
+ * are. `out` names the men who can't play the next dead ball (injuries.ts; nobody without it): they
+ * leave the pools, and the plan at their position is the one for the men who are left. `hurt` names
+ * the men who play it hurt: they line up behind the healthy ones, less roster-play.json's hurtPoints.
  */
-export function rotationLineup(seed: number, base: Players, rotation: RotationData, state: Pick<FranchiseState, "stamina">, out?: OutHook): LineupHook {
+export function rotationLineup(seed: number, base: Players, rotation: RotationData, state: Pick<FranchiseState, "stamina">, out?: OutHook, hurt?: OutHook): LineupHook {
   const { play } = rotation;
   const snapsIn = snapCounter();
   /** A man as the game needs him: his draw key, stamina, and his engine self at each number of tired points, made when first needed. */
@@ -306,6 +326,8 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
     readonly key: number;
     readonly stamina: number;
     readonly tired: Player[];
+    /** Plays hurt. */
+    readonly hurt: boolean;
   }
   interface Room {
     readonly men: readonly Man[];
@@ -318,30 +340,31 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
       t,
       POSITIONS.map((position) => {
         const men = byPosition(base[t])[position] ?? [];
-        return room(position, men.map((player) => ({ player, key: idKey(player.id), stamina: staminaOf(state, player.id, play), tired: [] })));
+        return room(position, men.map((player) => ({ player, key: idKey(player.id), stamina: staminaOf(state, player.id, play), tired: [], hurt: false })));
       }),
     ]),
   ) as unknown as Record<Team, readonly Room[]>;
-  /** The rooms with men missing, by the ids missing: a man can leave and come back between dead balls. */
+  /** The rooms with men missing or hurt, by who they are: a man can leave and come back between dead balls. */
   const short = new Map<string, Room>();
-  const available = (position: Position, all: Room, gone: ReadonlySet<string>): Room => {
-    if (gone.size === 0) return all;
+  const available = (position: Position, all: Room, gone: ReadonlySet<string>, ailing: ReadonlySet<string>): Room => {
+    if (gone.size === 0 && ailing.size === 0) return all;
     const missing = all.men.filter((m) => gone.has(m.player.id)).map((m) => m.player.id);
-    if (missing.length === 0) return all;
-    const key = missing.join();
+    const behind = all.men.filter((m) => ailing.has(m.player.id));
+    if (missing.length === 0 && behind.length === 0) return all;
+    const key = `${missing.join()}/${behind.map((m) => m.player.id).join()}`;
     let got = short.get(key);
-    if (got === undefined) short.set(key, (got = room(position, all.men.filter((m) => !gone.has(m.player.id)))));
+    if (got === undefined) short.set(key, (got = room(position, [...all.men.filter((m) => !gone.has(m.player.id) && !ailing.has(m.player.id)), ...behind.map((m) => ({ ...m, tired: [], hurt: true }))])));
     return got;
   };
   const engineSelf = (m: Man, snaps: number): Player => {
     const points = tiredPoints(snaps, m.stamina, play);
-    return (m.tired[points] ??= adjusted(m.player, play, points));
+    return (m.tired[points] ??= adjusted(m.player, play, points + (m.hurt ? play.injuries.hurtPoints : 0)));
   };
 
-  const side = (t: Team, run: GameRun, snaps: ReadonlyMap<string, number>, gone: ReadonlySet<string>): TeamPool => {
+  const side = (t: Team, run: GameRun, snaps: ReadonlyMap<string, number>, gone: ReadonlySet<string>, ailing: ReadonlySet<string>): TeamPool => {
     const players: Player[] = [];
     full[t].forEach((all, k) => {
-      const { men, plan } = available(POSITIONS[k] as Position, all, gone);
+      const { men, plan } = available(POSITIONS[k] as Position, all, gone, ailing);
       const sits: Player[] = [];
       let up = 0;
       men.forEach((m, i) => {
@@ -363,7 +386,38 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
     if (run === lastRun) return lineup;
     const snaps = snapsIn(run.events);
     const gone = out?.(run) ?? NOBODY;
-    lineup = { ...base, home: side("home", run, snaps, gone), away: side("away", run, snaps, gone) };
+    const ailing = hurt?.(run) ?? NOBODY;
+    lineup = { ...base, home: side("home", run, snaps, gone, ailing), away: side("away", run, snaps, gone, ailing) };
+    lastRun = run;
+    return lineup;
+  };
+}
+
+/**
+ * The lineup of one game with injuries on and rotation off: the depth order without the men who are
+ * out, those who play hurt behind the healthy men at their position, `points` down.
+ */
+export function injuryLineup(base: Players, points: number, out: OutHook, hurt: OutHook): LineupHook {
+  const weak = new Map<string, Player>();
+  const weakened = (p: Player): Player => {
+    let w = weak.get(p.id);
+    if (w === undefined) weak.set(p.id, (w = shifted(p, -points)));
+    return w;
+  };
+  const side = (pool: TeamPool, gone: ReadonlySet<string>, ailing: ReadonlySet<string>): TeamPool => {
+    if (!pool.players.some((p) => gone.has(p.id) || ailing.has(p.id))) return pool;
+    const at = byPosition(pool);
+    return { ...pool, players: POSITIONS.flatMap((position) => {
+      const men = (at[position] ?? []).filter((p) => !gone.has(p.id));
+      return [...men.filter((p) => !ailing.has(p.id)), ...men.filter((p) => ailing.has(p.id)).map(weakened)];
+    }) };
+  };
+  let lastRun: GameRun | undefined;
+  let lineup: Players = base;
+  return (run) => {
+    if (run === lastRun) return lineup;
+    const [gone, ailing] = [out(run), hurt(run)];
+    lineup = { ...base, home: side(base.home, gone, ailing), away: side(base.away, gone, ailing) };
     lastRun = run;
     return lineup;
   };

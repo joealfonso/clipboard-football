@@ -177,6 +177,34 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
   return out;
 }
 
+/** M5: the first stored injury that can't have happened, or null: an unknown player, a game not final or not his team's at the time, no game missed, or the same injury twice. */
+function injuryProblem(state: FranchiseState, playerIds: ReadonlySet<string>): string | null {
+  const injuries = state.injuries ?? [];
+  if (injuries.length === 0) return null;
+  const final = new Map([...state.season.results, ...state.season.playoffs.results].map((r) => [r.gameId, r]));
+  const drafted = new Map(state.draft.picks.map((p) => [p.playerId, state.draft.slots[p.overallPick - 1]]));
+  const seen = new Set<string>();
+  for (const i of injuries) {
+    if (!playerIds.has(i.playerId)) return `an injury is stored for unknown player ${i.playerId}`;
+    const game = final.get(i.gameId);
+    if (game === undefined) return `${i.playerId} was hurt in ${i.gameId}, which is not final`;
+    if (i.week !== game.week) return `${i.playerId} was hurt in week ${i.week}, ${i.gameId} is in week ${game.week}`;
+    if (!(Number.isInteger(i.gamesOut) && i.gamesOut >= 1)) return `${i.playerId} is out ${i.gamesOut} games`;
+    // A trade's week is the first week the player is with his new team.
+    let team = drafted.get(i.playerId);
+    for (const t of state.trades) {
+      if (t.week === null || t.week > i.week) continue;
+      if (t.give.includes(i.playerId)) team = t.partner;
+      else if (t.get.includes(i.playerId)) team = state.settings.userTeam;
+    }
+    if (team !== game.home && team !== game.away) return `${i.playerId} was hurt in ${i.gameId}, which his team did not play`;
+    const key = `${i.playerId} ${i.gameId}`;
+    if (seen.has(key)) return `${i.playerId}'s injury in ${i.gameId} is stored twice`;
+    seen.add(key);
+  }
+  return null;
+}
+
 /** The first way the parts of a parsed save fail to hang together, or null. */
 function inconsistency(state: FranchiseState): string | null {
   const teamIds = new Set(state.teams.map((t) => t.id));
@@ -221,6 +249,9 @@ function inconsistency(state: FranchiseState): string | null {
     const without = state.players.find((p) => state.stamina?.[p.id] === undefined);
     if (without !== undefined) return `rotation is on and ${without.id} has no stamina`;
   }
+
+  const injured = injuryProblem(state, playerIds);
+  if (injured !== null) return injured;
 
   const { slots, picks, targets } = state.draft;
   if (slots.some((t) => !teamIds.has(t))) return "a draft slot belongs to no team";
