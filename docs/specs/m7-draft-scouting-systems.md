@@ -56,7 +56,8 @@ Stats, and the skill each reads: **QB** completion % (Accuracy), yards per attem
 - **One pick at a time.** The app asks for one pick (`maxPicks: 1`, draft.ts:386), saves it, then shows it. The team in the bug hasn't picked yet. Today the app asks for every pick up to his turn, then animates picks already made.
 - **Skip ahead** goes to his next pick, or the end of the draft if he has none. One stop comes first: five picks before his pick, if a player he marked is still there and that pick is ahead of the current one. The stop is always at least one pick on.
 - **Units.** Every value is in M6's trade units: picks from M6 E's curve, rookies through the same position weight and value curve. M6 E discounts next year's picks more for a contender, so one pick can have two prices. On draft day a next-year pick he receives counts at the smallest discount any team uses, and one he gives at the largest. Both work against him, so he can't profit by moving picks between teams that price them differently.
-- **A rookie's worth to a team** is its rookie-draft reading: overall, its own fixed misreading (draft-ai.ts:116) and the age bonus.
+- **A rookie's worth to a team** is its rookie-draft reading: overall, its own fixed misreading (draft-ai.ts:116) and the age bonus. That one reading holds until the draft ends, for offers, trade-ups and rookies already picked, so he can't draft a player and flip him to a team whose second opinion is higher. M6 B's reading takes over after the draft.
+- **Players in a draft-day trade** are measured above an undrafted rookie too, never below zero, like the picks. Otherwise a throwaway veteran covers a mid-round pick.
 - Drafted rookies trade like any player. Nothing about them is hidden.
 
 ### Down: offers for his pick
@@ -69,7 +70,7 @@ Offers exist only when he is on the clock with auto-draft off. Picks only, no pl
 
 **They can't be rerolled.** An offer reads only the pick, pick ownership, the players left, that team's reading, the discounts and both teams' cap room. It never reads marked players, refusals, how often he looked or the clock.
 
-**Why 80 to 90%.** He sees exact ratings and the AI teams misread them, so more picks means more bargains. At fair value (100 to 105%), three sales a draft raised his class value by 19%, and selling every time by about 58%. At 80 to 90%, one to six sales gain 1 to 2%, about the size of the error in the run, and selling every time costs him 17% (stand-in, 200 to 500 drafts a setting). So the price does the work and there is no limit on sales. Weak side: every offer looks low, so he'll mostly take one when he doesn't want anyone at his pick.
+**Why 80 to 90%.** He sees exact ratings and the AI teams misread them, so more picks means more bargains. At fair value (100 to 105%), three sales a draft raised his class value by 19%, and selling every time by about 58%. At 80 to 90%, one to six sales gain 1 to 2%, about the size of the error in the run, and selling every time costs him 17% (stand-in, 200 to 500 drafts a setting). A smarter bot, which sells only when the picks are worth at least 1.2 times the player he'd take, gained about 9% with 11 sales a draft, 7% with three (independent review, same model). It knows the average result of every slot, so that is close to the most anyone can get. At 70 to 80% it still gains 5%. So there is no limit on sales, and trading down well is worth something. Weak side: every offer looks low, so he'll mostly take one when he doesn't want anyone at his pick.
 
 ### Up: his offer for the pick on the clock
 - He may stop at any AI team's pick and offer for that pick only. M6 E's limits hold: three assets a side, picks and players.
@@ -94,9 +95,11 @@ Offers exist only when he is on the clock with auto-draft off. Picks only, no pl
 
 | Bot | What it does | Band | Stand-in |
 | --- | --- | --- | --- |
-| No trades | Takes the highest value on the public board | 1.05 to 1.30 x the league mean | 1.17 |
+| No trades | Drafts by the draft AI's own ranking, with exact ratings | 1.05 to 1.30 x the league mean | 1.17 |
 | Seller, 1, 3, 6 and every time | Takes the best offer until its limit | At most 1.05 x No trades, each | 1.01, 1.02, 1.01, 0.83 |
-| Down then up | Sells, then buys back the cheapest pick within six slots, or trades up for a bargain | At most 1.05 x No trades | About 0.75, at the old 100 to 105% price |
+| Smart seller | Sells only when the picks beat the player he'd take by 1.2 times | At most 1.10 x No trades | 1.09 |
+| Value drafter | Drafts by trade value, whatever his roster needs, then trades the rookies away after the draft | Roster strength at week 1 at most 1.10 x No trades | Not measured. By trade value it takes 6.8 quarterbacks in 7 picks, because M6 weights them 1.5 |
+| Down then up | Sells, then buys back the cheapest pick within six slots, or trades up for a bargain, with players and next-year picks too | At most 1.10 x No trades | Trading up alone: 1.00 to 1.01, this year's picks only |
 
 | # | Passes when | Fails if |
 | --- | --- | --- |

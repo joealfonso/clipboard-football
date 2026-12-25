@@ -49,11 +49,11 @@ The key shows the count, "Offers (3)", so he knows without opening it.
 > Your targets still here: J. Smith WR 74. B. Tran OL 72.
 > Team, You'd pick at, You also get, You'd move, Worth to you
 > Comets, 47 (Rd 2), nothing else, down 7, -1
-> Otters, 52 (Rd 2), pick 168 (Rd 6), down 12, -2
+> Otters, 52 (Rd 2), pick 180 (Rd 6), down 12, -2
 > Loons, 61 (Rd 2), pick 140 (Rd 5), down 21, -3
 - Shortest drop first. His targets stay above, since they are what he risks.
 - **Worth to you** is M6's own-side number [P]. It is always a little below zero. Help: "Teams pay less than your pick is worth. Move down when nobody here is worth it to you."
-- Enter opens one offer: "You give pick 40. You get pick 52 and pick 168. 12 picks happen before yours. Enter Take the offer. Esc Back." It can't be undone, so it takes two presses.
+- Enter opens one offer: "You give pick 40. You get pick 52 and pick 180. 12 picks happen before yours. Enter Take the offer. Esc Back." It can't be undone, so it takes two presses.
 - With none, the key is off: "No offers for this pick."
 
 ### 3. Picks in, and trading up [P]
@@ -90,7 +90,7 @@ There is no recap. The draft ends in the second season's Get to 53.
 ## Access and phone
 - Keyboard and touch each do everything. Touch targets are 44 px. Letters are also buttons.
 - Where the detail pane is hidden, Enter or a tap opens the prospect card, and Draft is a button on it. So a tap never drafts anyone.
-- An offer at 375 px: "Otters. Down 12 to pick 52" then "Also pick 168. Worth -2".
+- An offer at 375 px: "Otters. Down 12 to pick 52" then "Also pick 180. Worth -2".
 - 200% text: card and offers scroll with the actions pinned. Nothing is cut.
 - Stops and pauses are announced. Single picks aren't, unless a target goes. Focus goes to Trade up at a stop.
 

@@ -32,7 +32,7 @@ Owner says which spec builds it. "Second season" is the milestone before M6 C, s
 | Seven rounds, one pick per club per round | R, C Art. 6 s. 2(a) | Keep | Second season |
 | Order: 1 to 18 worst record first, then wild card losers 19 to 24, divisional losers 25 to 28, conference losers 29 and 30, title game loser 31, winner 32 | B | Keep | Second season |
 | Ties go to the club with the weaker schedule, then listed tiebreakers. Tied clubs then rotate places each round | B | Keep | Second season |
-| Clubs may trade picks and players at any time before and during the draft | R | Keep, within M6 E's limits | M7 C |
+| Clubs may trade picks and players at any time before and during the draft | R | Keep, within M6 E's limits | M7 B |
 | 8 minutes a pick in round 1, 7 in round 2, 5 in rounds 3 to 6, 4 in round 7 | R | Drop. M4 already ruled out a pick clock that pressures nothing | None |
 | Up to 32 compensatory picks, at the end of rounds 3 to 7 | R, C Art. 6 s. 2(a) | Drop, as M6 does | None |
 | Three regular seasons must have passed since high school | C Art. 6 s. 2(b) | Drop. Every prospect in the class is eligible | None |
