@@ -288,10 +288,12 @@ import {
 import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timeline";
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
+/** The season actions that change the franchise or leave it: they wait for a training's save to settle. */
+const WAITS_FOR_TRAINING = /^(hubPlay|hubSim|hubTrades|franchiseExit|fPick|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
-import { candidateText, creditText, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, hubGuy, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
+import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
@@ -487,6 +489,16 @@ interface SeasonFront {
   training: TrainingView | null;
   /** Start the season was just picked: Pick your guy opens over the hub once the training view is in. */
   offerPick: boolean;
+  /** A pick or drill whose save isn't settled yet; undefined with none. */
+  trainHold?: TrainHold | undefined;
+}
+
+/** While a pick or drill is being saved, the season screens' other actions wait, so a failed save undoes only the training. */
+interface TrainHold {
+  /** The stored record it was made on: what a failed save goes back to. */
+  readonly before: FranchiseFront["record"];
+  /** The last action pressed meanwhile: it runs once the save is written, and is dropped if it fails. */
+  next: { readonly top: Overlay; readonly action: string } | null;
 }
 
 /** F13 while Pregame or the user's franchise game is open. */
@@ -504,6 +516,8 @@ interface FranchisePlay {
   quitArmed: boolean;
   /** The handed-in result, once the game is final. */
   result: SeasonResult | null;
+  /** startUserGame's reply, held while both rosters are asked again (starting trains the week); `left` replies are out. */
+  started?: { readonly res: Extract<FranchiseReply, { op: "userGame" }>; left: number } | undefined;
 }
 
 /** The draft room while it is open (F5, F5b): the worker's latest view and what the screen shows of it. */
@@ -593,7 +607,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "trainSave" | "trainRevert" | "wpRead";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "trainSave" | "trainRevert" | "wpRead";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1713,6 +1727,7 @@ export class App {
         if (this.onSeasonReply(intent, res)) return;
         break;
       case "pregameTeam":
+      case "gameTeam":
       case "gameStart":
       case "gameAnswer":
       case "gameSave":
@@ -1757,7 +1772,11 @@ export class App {
     fr.record = { writtenAt: now.toISOString(), save };
     fr.stored = readStoredFranchise(save);
     fr.loadError = null;
-    if (!this.storage) return;
+    // Kept in memory only: there is no write to wait for.
+    if (!this.storage) {
+      written?.();
+      return;
+    }
     writeFranchiseSave(save, now)
       .then(() => written?.())
       .catch(() => {
@@ -2775,20 +2794,33 @@ export class App {
     const s = this.fr.season;
     if (s === null) return;
     if (intent === "trainSave") {
-      if (res.op !== "saved") return;
-      // The state this drill or pick came from: a save that fails puts it back, so the old rating shows.
-      const before = this.fr.record;
-      this.storeFranchise(res.save, () => {
-        if (before !== null && before !== undefined) {
-          this.fr.record = before;
-          this.fr.stored = readStoredFranchise(before.save);
-          this.frSend({ op: "load", save: before.save }, "trainRevert");
+      const hold = s.trainHold;
+      const failed = (): string => {
+        const text = "Couldn't save the training.";
+        // Only while it is still held: nothing has happened since, so going back undoes the training alone.
+        if (hold !== undefined && s.trainHold === hold) {
+          hold.next = null;
+          if (hold.before === null || hold.before === undefined) this.settleTraining();
+          else {
+            this.fr.record = hold.before;
+            this.fr.stored = readStoredFranchise(hold.before.save);
+            this.frSend({ op: "load", save: hold.before.save }, "trainRevert");
+          }
         }
-        return "Couldn't save the training.";
-      });
+        this.say(text);
+        return text;
+      };
+      if (res.op !== "saved") {
+        this.status = failed();
+        return;
+      }
+      this.storeFranchise(res.save, failed, () => this.settleTraining());
       return;
     }
-    if (intent === "trainRevert") return this.refreshSeason();
+    if (intent === "trainRevert") {
+      this.settleTraining();
+      return this.refreshSeason();
+    }
     if (res.op !== "training") {
       const error = res.op === "error" ? res.error : { code: res.op };
       console.warn(`Franchise training refused: ${JSON.stringify(error)}`);
@@ -2796,10 +2828,11 @@ export class App {
       if (intent !== "training") {
         this.status = `${trainingOff(error).replace(/^./, (c) => c.toUpperCase())}.`;
         this.askTraining();
+        this.settleTraining();
       }
       return;
     }
-    s.training = res.view;
+    s.training = keepTradedAway(s.training, res.view);
     const p = res.view.project;
     if (intent === "training") {
       if (s.offerPick && this.top()?.id === "hub") {
@@ -2813,7 +2846,7 @@ export class App {
     if (intent === "trainPick") {
       // Back to the hub, or to the screen Change your guy was picked on.
       while (this.stack.length > 1 && !["hub", "guy"].includes(this.top()?.id ?? "")) this.stack.pop();
-      this.highlight = 0;
+      this.highlight = this.top()?.id === "guy" ? defaultDrill(p) : 0;
       this.status = `${surname(p.name)} is your guy. ${distanceText(p.star, res.view.starThreshold)}`;
       this.say(this.status);
       return;
@@ -2823,19 +2856,44 @@ export class App {
     this.say(words.spoken);
   }
 
+  /** Sends a pick or a drill and holds the other actions until its save is settled. */
+  private sendTraining(req: FranchiseRequest, intent: FrIntent): void {
+    this.ensureSeason().trainHold = { before: this.fr.record, next: null };
+    this.frSend(req, intent);
+  }
+
+  /** The training's save is written, undone or was never needed: the action pressed meanwhile runs, if its screen is still up. */
+  private settleTraining(): void {
+    const s = this.fr.season;
+    const next = s?.trainHold?.next ?? null;
+    if (s === null) return;
+    s.trainHold = undefined;
+    if (next === null || this.top() !== next.top) return;
+    this.status = "";
+    this.seasonAct(next.top, next.action);
+    this.renderStatus();
+  }
+
   /** Your guy's row actions. True when handled. */
   private guyAct(a: string): boolean {
-    if (a === "hubGuy") this.openOverlay({ id: this.training()?.project == null ? "pickGuy" : "guy" });
-    else if (a === "guyChange") this.openOverlay({ id: "pickGuy" });
+    if (a === "hubGuy") {
+      const p = this.training()?.project ?? null;
+      this.openOverlay({ id: p === null ? "pickGuy" : "guy" });
+      // His screen opens on the drill he gets if none is chosen.
+      if (p !== null) {
+        this.highlight = defaultDrill(p);
+        this.render();
+      }
+    } else if (a === "guyChange") this.openOverlay({ id: "pickGuy" });
     else if (a === "guyRoster") {
       const me = this.userTeamId();
       if (me !== null) this.openRoster(me, true);
     } else if (a === "fPick") {
       const top = this.top();
       const c = top?.id === "fRoster" ? this.rosterCandidate(top) : undefined;
-      if (c !== undefined) this.frSend({ op: "setProject", playerId: c.playerId }, "trainPick");
-    } else if (a.startsWith("guyPick:")) this.frSend({ op: "setProject", playerId: a.slice(8) }, "trainPick");
-    else if (a.startsWith("guyDrill:")) this.frSend({ op: "trainProject", rating: a.slice(9) }, "trainDrill");
+      if (c !== undefined) this.sendTraining({ op: "setProject", playerId: c.playerId }, "trainPick");
+    } else if (a.startsWith("guyPick:")) this.sendTraining({ op: "setProject", playerId: a.slice(8) }, "trainPick");
+    else if (a.startsWith("guyDrill:")) this.sendTraining({ op: "trainProject", rating: a.slice(9) }, "trainDrill");
     else return false;
     return true;
   }
@@ -3214,6 +3272,17 @@ export class App {
       } else if (res.op === "error") this.status = "Couldn't load the teams.";
       return false;
     }
+    if (intent === "gameTeam") {
+      const started = play?.started;
+      if (play === null || started === undefined) return true;
+      if (res.op === "teamSummary") play.summaries.set(res.summary.teamId, res.summary);
+      else console.error(`Franchise teamSummary at the start of a game failed: ${JSON.stringify(res)}`);
+      if (--started.left > 0) return true;
+      play.started = undefined;
+      this.buildFranchiseMatchup(play);
+      this.stepFranchiseGame(play, started.res);
+      return true;
+    }
     // gameStart and gameAnswer: the game, step by step.
     if (res.op === "answerError") {
       this.onAnswerError(res.code, res.message);
@@ -3226,7 +3295,23 @@ export class App {
       return true;
     }
     if (res.op !== "userGame" || play === null || play.matchup === null) return false;
+    if (intent === "gameStart" && !play.resume) {
+      // Starting trained the week, so Pregame's rosters are a training behind: ask both again before the
+      // first step. A game resumed was trained when it started, before Pregame asked.
+      play.started = { res, left: 2 };
+      this.frSend({ op: "teamSummary", teamId: play.game.away }, "gameTeam");
+      this.frSend({ op: "teamSummary", teamId: play.game.home }, "gameTeam");
+      return true;
+    }
+    this.stepFranchiseGame(play, res);
+    return true;
+  }
+
+  /** Shows one step of the franchise game and stores the state it left. */
+  private stepFranchiseGame(play: FranchisePlay, res: Extract<FranchiseReply, { op: "userGame" }>): void {
+    if (play.matchup === null) return;
     play.starting = false;
+    // The game's own seed: a matchup just built has none.
     if (res.seed !== undefined && play.matchup.seed !== res.seed) play.matchup = { ...play.matchup, seed: res.seed };
     if (res.result !== null) play.result = res.result;
     if (res.restarted) this.status = "Your game couldn't be resumed in this version. It starts again from kickoff.";
@@ -3234,7 +3319,6 @@ export class App {
     this.queue = this.queue.then(() => this.onStep(step)).catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: play.matchup?.seed ?? null, playCount: this.game?.state?.playCount ?? null }));
     // The state now holds this answer (or the handed-in game): store it.
     this.frSend({ op: "save" }, "gameSave");
-    return true;
   }
 
   /** Pregame's Start (or Resume the game): the worker starts the game, or replays the one in progress. */
@@ -3553,6 +3637,13 @@ export class App {
 
   /** The slice 3 screens' row actions (pickRow, legend buttons). True when handled. */
   private seasonAct(top: Overlay, a: string): boolean {
+    const hold = this.fr.season?.trainHold;
+    if (hold !== undefined && WAITS_FOR_TRAINING.test(a)) {
+      hold.next = { top, action: a };
+      this.status = "Saving the training.";
+      this.renderStatus();
+      return true;
+    }
     switch (a) {
       case "seasonHub":
         this.ensureSeason().offerPick = top.id === "draftRecap";
@@ -7939,7 +8030,7 @@ export class App {
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
-      top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: "menu-title" }, model.title),
+      top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title),
       // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
       h("section", { class: top.id === "pregame" ? "sheet pregame-sheet" : "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), top.id === "franchiseTeam" ? this.keyLegend(model, model.title) : this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
@@ -8074,7 +8165,10 @@ export class App {
       if (his !== null) side.append(h("p", { class: "note hub-line" }, his));
       if (v.phase === "regularSeason") side.append(h("p", { class: "note hub-line" }, seedTodayLine(standings, me)));
     } else side.append(h("p", { class: "soft" }, "Loading the season..."));
-    frame.append(h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, this.rowsGroup(model.title, model.rows)), side), h("p", { class: "status", role: "status" }));
+    const rows = this.rowsGroup(model.title, model.rows);
+    // Large text on a phone: a note beside its label leaves neither enough width, so it goes under.
+    if (this.phone() && this.settings.textSize > 100) rows.classList.add("notes-under");
+    frame.append(h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, rows), side), h("p", { class: "status", role: "status" }));
     return frame;
   }
 

@@ -541,6 +541,27 @@ describe("the playoffs", () => {
 });
 
 describe("the view", () => {
+  it(
+    "trainings left: the cap or the weeks still to come, whichever is smaller, and none once the team is out",
+    () => {
+      const left = (s: FranchiseState): number => trainingView(s, data).trainingsLeft;
+      expect(left(on)).toBe(data.training.teamSeasonCap);
+      const s = must(simFranchiseTo(on, data, data.schedule.weeks + 1)).state;
+      const seat = (user: TeamId): FranchiseState => ({ ...s, settings: { ...s.settings, userTeam: user }, training: { project: null, log: [], lines: [] } });
+      const seeds = new Set(must(standings(s, data)).conferences.flatMap((c) => c.seeds.map((x) => x.teamId)));
+      const rounds = data.playoffs.rounds.length;
+      expect(rounds).toBeLessThan(data.training.teamSeasonCap);
+      // Nothing is spent, so only the weeks to the title game are left to a team still in.
+      const alive = seat([...seeds][0] as TeamId);
+      const last = Math.max(0, left(alive));
+      expect(last).toBeGreaterThan(0);
+      expect(last).toBeLessThan(data.training.teamSeasonCap);
+      expect(left(must(trainProject(must(setProject(alive, data, first(alive, "WR", alive.settings.userTeam))), data, "speed")))).toBe(last - 1);
+      expect(left(seat(s.teams.map((t) => t.id).find((t) => !seeds.has(t)) as TeamId))).toBe(0);
+    },
+    LONG,
+  );
+
   it("counts down, and says when 90 is out of reach", () => {
     const wr = first(on, "WR");
     const s = must(setProject(drafted(on, wr, { speed: 80, hands: 60 }), data, wr));

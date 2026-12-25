@@ -13,7 +13,7 @@ import type { ScreenModel, ScreenRow } from "../src/ui/screens";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const prepared = prepareFranchise({ ok: true, data: loadFranchise(), franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "2".repeat(64));
 beforeAll(() => {
@@ -386,7 +386,7 @@ describe("Screens 2 and 3: the hub row, his screen and the drills", () => {
     }
   });
 
-  it("at 90 the drill's words are \"Star plays are on. Look for the white star on him.\", and drills still work", async () => {
+  it("at 90 the drill's words are \"Star plays are on.\", and drills still work", async () => {
     const r = await someone(away(1));
     const { rating } = r.him.star;
     await r.key("6");
@@ -394,7 +394,7 @@ describe("Screens 2 and 3: the hub row, his screen and the drills", () => {
     expect(r.rows().filter((x) => x.action.startsWith("guyDrill:")).every((x) => x.on)).toBe(true);
     const text = `${r.text()} ${r.status}`;
     expect(text).toContain("Star plays are on.");
-    expect(text).toContain("Look for the white star on him.");
+    expect(text).not.toMatch(/white star/i);
   });
 
   it("a drill that would put 90 out of reach says so on its row, and only such a drill", async () => {

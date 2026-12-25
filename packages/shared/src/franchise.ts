@@ -1241,7 +1241,7 @@ export interface TrainingView {
   /** The star threshold (90) and the most points a team may add in a season. */
   readonly starThreshold: number;
   readonly cap: number;
-  /** Sessions the cap still allows, this week's already counted. */
+  /** Sessions still possible this season, this week's already counted: the smaller of the cap and the weeks he can still train; 0 once eliminated. */
   readonly trainingsLeft: number;
   /** The open week, or null (the draft, the season is complete). */
   readonly week: number | null;

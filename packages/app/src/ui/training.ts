@@ -188,6 +188,23 @@ export function guyFacts(view: TrainingView, p: TrainingProjectView): string[] {
   ];
 }
 
+/** The row his screen opens on: this week's drill, else the one he gets if none is chosen, else the first. */
+export function defaultDrill(p: TrainingProjectView): number {
+  const chosen = p.choices.findIndex((c) => c.chosen);
+  return Math.max(0, chosen >= 0 ? chosen : p.choices.findIndex((c) => c.rating === p.ifNotChosen));
+}
+
+/**
+ * The view, remembering a guy traded away before his first training: the worker names a traded guy
+ * from his trainings and the save keeps nothing else of him, so only the view before the trade
+ * knows. A reload forgets him and the hub says "Pick your guy".
+ */
+export function keepTradedAway(was: TrainingView | null, now: TrainingView): TrainingView {
+  const guy = was?.project ?? was?.tradedAway ?? null;
+  if (now.project !== null || guy === null || now.candidates.some((c) => c.playerId === guy.playerId)) return now;
+  return { ...now, tradedAway: { playerId: guy.playerId, name: guy.name } };
+}
+
 // ---------------------------------------------------------------- trade
 
 /** The trade screen's warning while he is in the offer; null otherwise. */

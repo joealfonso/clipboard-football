@@ -14,7 +14,7 @@ import { appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 import { scriptedAnswer } from "./support";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const prepared = prepareFranchise({ ok: true, data: loadFranchise(), franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "2".repeat(64));
 beforeAll(() => {

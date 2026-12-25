@@ -362,14 +362,14 @@ export function seasonLine(state: Pick<FranchiseState, "training">, playerId: st
 // ---------------------------------------------------------------- what the screens read
 
 /** Sessions a team can still hold: by the cap, and by the weeks to the title game (this week's counts while it is open and unused). */
-function sessionsLeft(state: FranchiseState, data: FranchiseData): { readonly byCap: number; readonly possible: number } {
+function sessionsLeft(state: FranchiseState, data: FranchiseData): number {
   const user = state.settings.userTeam;
   const byCap = Math.ceil(Math.max(0, data.training.teamSeasonCap - spent(state, user)) / data.training.pointsPerSession);
   const open = openWeekOf(state);
-  if (open === null || !alive(state, data).has(user)) return { byCap, possible: 0 };
+  if (open === null || !alive(state, data).has(user)) return 0;
   const lastWeek = data.schedule.weeks + data.playoffs.rounds.length + 1;
   const used = open.started || sessionsOf(state, user).some((e) => e.week === open.week);
-  return { byCap, possible: Math.min(byCap, lastWeek - open.week + (used ? 0 : 1)) };
+  return Math.min(byCap, lastWeek - open.week + (used ? 0 : 1));
 }
 
 /** How far he is from star plays. With any star rating at the threshold they are on. Null when his position has no star rating. */
@@ -379,7 +379,7 @@ function starDistance(state: FranchiseState, data: FranchiseData, p: PoolPlayer)
   const best = values.reduce<{ rating: string; value: number } | null>((b, x) => (b === null || x.value > b.value ? x : b), null);
   if (best === null) return null;
   const trainingsToGo = Math.max(0, Math.ceil((threshold - best.value) / data.training.pointsPerSession));
-  return { ...best, trainingsToGo, reachable: trainingsToGo <= sessionsLeft(state, data).possible };
+  return { ...best, trainingsToGo, reachable: trainingsToGo <= sessionsLeft(state, data) };
 }
 
 function choicesFor(state: FranchiseState, data: FranchiseData, playerId: string, position: Position): TrainingChoice[] {
@@ -481,7 +481,7 @@ export function trainingView(state: FranchiseState, data: FranchiseData, live: L
     on: state.training !== undefined,
     starThreshold: data.game.engine.standouts.threshold,
     cap: data.training.teamSeasonCap,
-    trainingsLeft: sessionsLeft(state, data).byCap,
+    trainingsLeft: sessionsLeft(state, data),
     week: openWeekOf(state)?.week ?? null,
     project,
     tradedAway: last === undefined || heldBy(state, user, last.playerId) ? null : { playerId: last.playerId, name: index.get(last.playerId)?.name ?? last.playerId },

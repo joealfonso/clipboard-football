@@ -110,6 +110,18 @@ describe("training.ts: his screens", () => {
     expect(T.weekLines(view(), 5, by("sim"))).toEqual([]);
   });
 
+  it("traded before his first training, the hub still names him; a failed first pick names nobody", () => {
+    const him = project();
+    const gone = view({ candidates: [cand("P2", star(3))] });
+    const kept = T.keepTradedAway(view({ project: him }), gone);
+    expect(T.hubGuy(kept)?.label).toBe("Okafor was traded. Pick your guy");
+    // The next view keeps him; picking someone else drops him.
+    expect(T.keepTradedAway(kept, gone).tradedAway?.name).toBe("Dan Okafor");
+    expect(T.keepTradedAway(kept, view({ project: project({ playerId: "P2" }) })).tradedAway).toBeNull();
+    expect(T.keepTradedAway(view({ project: him }), view({ candidates: [him] })).tradedAway).toBeNull();
+    expect(T.keepTradedAway(null, gone).tradedAway).toBeNull();
+  });
+
   it("the trade warning shows only while he is in the offer", () => {
     const v = view({ project: project() });
     expect(T.tradeWarning(v, ["P2", "P1"])).toBe("Okafor is your guy. If this goes through, you'll pick another.");
@@ -154,6 +166,44 @@ describe("in his games", () => {
     // Teammates below, right and left leave no room for the name; the number still fits below.
     const crowd = [mk("him", 100, { name }), mk("l", 78, { y: 122, show: false }), mk("r", 122, { y: 122, show: false }), mk("rr", 130, { show: false }), mk("ll", 70, { show: false })];
     expect(placeNumbers(crowd, 14, 12).map((b) => b.number)).toEqual(["22"]);
+  });
+});
+
+describe("his name on a narrow window", () => {
+  const mk = (id: string, x: number, y: number, over: Partial<MarkPx> = {}): MarkPx => ({ id, side: "O", x, y, ringed: false, named: false, number: 22, show: true, ...over });
+  const him = (x: number, y: number, over: Partial<MarkPx> = {}): MarkPx => mk("him", x, y, { name: { text: "DEVERELL", w: 60 }, named: true, ...over });
+  const phone = { left: 0, right: 375, top: 0, bottom: 400 };
+
+  it("near a sideline it slides in and stays whole; with no room it is his usual label", () => {
+    for (const x of [6, 370]) {
+      const b = placeNumbers([him(x, 200)], 14, 12, phone)[0] as { number: string; x: number; w: number };
+      expect(b.number).toBe("DEVERELL");
+      expect(b.x - b.w / 2).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.w / 2).toBeLessThanOrEqual(375);
+    }
+    expect(placeNumbers([him(20, 200)], 14, 12, { ...phone, right: 50 }).map((b) => b.number)).toEqual(["22"]);
+    // Teammates below and above leave only the sides: at the edge the number goes to the side that shows.
+    const edge = [him(366, 200), mk("b", 366, 224, { show: false }), mk("c", 340, 176, { show: false }), mk("d", 366, 176, { show: false }), mk("e", 320, 200, { show: false })];
+    const n = placeNumbers(edge, 14, 12, phone)[0] as { number: string; x: number; w: number };
+    expect(n.number).toBe("22");
+    expect(n.x + n.w / 2).toBeLessThanOrEqual(375);
+  });
+
+  it("at the whistle it keeps clear of the chips drawn over the labels", () => {
+    const covered = [{ x0: 214, y0: 160, x1: 290, y1: 240 }];
+    const b = placeNumbers([him(200, 200, { ringed: true })], 14, 12, { ...phone, covered })[0] as { number: string; x: number; w: number };
+    expect(b.number).toBe("DEVERELL");
+    expect(b.x + b.w / 2).toBeLessThanOrEqual(214);
+  });
+
+  it("the tackler standing on him doesn't take the open spot: the name goes there and the number elsewhere", () => {
+    // Desktop's first star play at the whistle: defenders below, left and right, the tackler on him.
+    const pile = [mk("tackler", 200, 201, { side: "X", named: true, number: 63 }), mk("a", 175, 210, { side: "X" }), mk("b", 208, 226, { side: "X" }), mk("c", 230, 203, { side: "X" }), him(200, 200, { ringed: true })];
+    const boxes = placeNumbers(pile, 14, 12, phone);
+    const his = boxes.find((b) => b.id === "him") as { number: string; x: number; y: number; w: number; h: number };
+    expect(his.number).toBe("DEVERELL");
+    expect(his.y).toBeLessThan(200);
+    for (const b of boxes) if (b.id !== "him") expect(Math.abs(b.x - his.x) * 2 < b.w + his.w && Math.abs(b.y - his.y) * 2 < b.h + his.h, b.id).toBe(false);
   });
 });
 
@@ -231,7 +281,9 @@ function trainingApp() {
     hh.call("sendAnswer", game(), a);
     await settle();
   };
-  return { hh, app: hh.app, fs, sent, pump, settle, key, ids, top, fr, training, model, text, game, answer };
+  /** A worker that hasn't answered yet: keys queue requests, `pump` answers them. */
+  const press = (k: string): void => void hh.call("onKey", { key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+  return { hh, app: hh.app, press, fs, sent, pump, settle, key, ids, top, fr, training, model, text, game, answer };
 }
 type A = ReturnType<typeof trainingApp>;
 
@@ -306,6 +358,136 @@ describe("the App: pick, train, play", () => {
     a.pump();
     expect(a.training().project?.choices.map((c) => c.chosen).slice(0, 2)).toEqual([true, false]);
     await a.settle();
+  });
+
+  /** Storage whose writes settle when the test says, like a slow or full IndexedDB. */
+  function slowStorage(a: A): { ok: () => void; fail: () => void }[] {
+    const writes: { ok: () => void; fail: () => void }[] = [];
+    const app = a.app as unknown as Record<string, unknown>;
+    app["storage"] = true;
+    app["storeFranchise"] = (save: unknown, failed?: () => string, written?: () => void) => {
+      (a.app["fr"] as unknown as Record<string, unknown>)["record"] = { writtenAt: "x", save: structuredClone(save) };
+      writes.push({ ok: () => void written?.(), fail: () => void (app["status"] = failed?.() ?? "") });
+    };
+    return writes;
+  }
+  const finals = (a: A): number => (a.fs.current as FranchiseState).season.results.length;
+
+  it("while a drill is being saved, simming, starting the game and a second drill wait; a failed save undoes only the drill", async () => {
+    for (const next of ["sim", "play", "drill"] as const) {
+      const a = trainingApp();
+      toRecap(a);
+      a.key("1");
+      a.key("1");
+      const writes = slowStorage(a);
+      const log = (): number => (a.fs.current as FranchiseState).training?.log.length ?? -1;
+      a.key("6");
+      const spoken: string[] = [];
+      (a.app as unknown as Record<string, unknown>)["say"] = (t: string) => void spoken.push(t);
+      a.press("1");
+      if (next === "drill") a.press("2");
+      else {
+        a.press("Escape");
+        a.press(next === "sim" ? "2" : "1");
+      }
+      a.pump();
+      expect(a.app["status"], next).not.toBe("");
+      expect(log()).toBe(1);
+      expect(finals(a)).toBe(0);
+      expect(a.top()).toBe(next === "drill" ? "guy" : "hub");
+      expect(writes).toHaveLength(1);
+      writes[0]?.fail();
+      a.pump();
+      await a.settle();
+      expect(a.app["status"]).toBe("Couldn't save the training.");
+      expect(spoken.at(-1)).toBe("Couldn't save the training.");
+      expect(log()).toBe(0);
+      expect(finals(a)).toBe(0);
+      expect(a.fr().record?.save.training?.log).toEqual([]);
+      expect(a.training().project?.choices.some((c) => c.chosen)).toBe(false);
+      // Nothing is held any more.
+      if (next !== "drill") {
+        a.press(next === "sim" ? "2" : "1");
+        expect(a.top()).toBe(next === "sim" ? "weekResults" : "pregame");
+      }
+    }
+  });
+
+  it("the action pressed while the drill was being saved runs once it is written, and a late failure can't undo it", async () => {
+    const a = trainingApp();
+    toRecap(a);
+    a.key("1");
+    a.key("1");
+    const writes = slowStorage(a);
+    a.key("6");
+    a.key("2");
+    a.key("Escape");
+    a.key("2");
+    expect(a.top()).toBe("hub");
+    writes[0]?.ok();
+    a.pump();
+    await a.settle();
+    expect(a.top()).toBe("weekResults");
+    expect(finals(a)).toBeGreaterThan(0);
+    const done = finals(a);
+    writes[0]?.fail();
+    a.pump();
+    expect(finals(a)).toBe(done);
+  });
+
+  it("starting a game shows both teams as trained this week, and keeps the game's own seed", async () => {
+    const a = trainingApp();
+    toRecap(a);
+    a.key("1");
+    a.key("1");
+    const p = a.training().project as TrainingProjectView;
+    const rating = p.ifNotChosen as string;
+    const from = p.choices.find((c) => c.rating === rating)?.from as number;
+    a.key("1");
+    a.key("1");
+    await a.settle();
+    const m = a.game()["matchup"] as unknown as { seed: number };
+    const cards = JSON.stringify(m);
+    const him = JSON.parse(cards, (_k, v: unknown) => v) as unknown;
+    const find = (x: unknown): Record<string, unknown> | undefined => {
+      if (typeof x !== "object" || x === null) return undefined;
+      if ((x as Record<string, unknown>)["id"] === p.playerId) return x as Record<string, unknown>;
+      for (const v of Object.values(x)) {
+        const got = find(v);
+        if (got !== undefined) return got;
+      }
+      return undefined;
+    };
+    const card = find(him) as { ratings: Record<string, number>; skills: Record<string, number> };
+    expect(card.ratings[rating] ?? card.skills[rating]).toBe(from + 1);
+    expect(m.seed).not.toBe(0);
+    expect(a.sent.filter((r) => r.op === "startUserGame")).toHaveLength(1);
+  });
+
+  it("his screen opens on the drill he gets by default, then on the one chosen", async () => {
+    const a = trainingApp();
+    toRecap(a);
+    a.key("1");
+    a.key("1");
+    // A week on the second drill makes it his last one, so it is the default the week after.
+    a.key("6");
+    a.key("2");
+    a.key("Escape");
+    a.key("2");
+    await a.settle();
+    a.key(" ");
+    await a.settle();
+    expect(a.top()).toBe("hub");
+    a.key("6");
+    const p = a.training().project as TrainingProjectView;
+    const want = p.choices.findIndex((c) => c.rating === p.ifNotChosen);
+    expect(want).toBeGreaterThan(0);
+    expect(a.app["highlight"]).toBe(want);
+    a.key("1");
+    a.key("Escape");
+    a.key("6");
+    expect(a.app["highlight"]).toBe(0);
+    expect(T.defaultDrill(project({ ifNotChosen: null }))).toBe(0);
   });
 
   it("Full roster picks a backup with a warning, and a position with no star plays can't be picked", () => {

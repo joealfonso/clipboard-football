@@ -6050,9 +6050,14 @@ html.layout-short .short-split > .split-rows.rows-over > .rows {
   font-size: calc(56px * var(--text-scale));
   line-height: 1;
   text-transform: uppercase;
+  /* A wrapped countdown breaks into even lines, never one word alone. */
+  text-wrap: balance;
 }
 html.layout-stacked .guy-countdown {
   font-size: calc(44px * min(var(--text-scale), 1.5));
+}
+html.layout-stacked .menu-title.guy-title {
+  font-size: calc(28px * min(var(--text-scale), 1.5));
 }
 .guy-tag {
   color: var(--chalk-soft);

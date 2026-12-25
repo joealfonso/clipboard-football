@@ -220,28 +220,64 @@ function boxesHit(a: NumberBox, b: NumberBox): boolean {
   return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
 }
 
+/** The part of the canvas that shows, px. */
+export interface LabelWindow {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  /** What is drawn over the labels there (the whistle's chips). */
+  readonly covered?: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
+}
+
+const EDGE = 2;
+
+const inWindow = (b: NumberBox, o: LabelWindow | undefined): boolean =>
+  o === undefined || (b.x - b.w / 2 >= o.left + EDGE && b.x + b.w / 2 <= o.right - EDGE && b.y - b.h / 2 >= o.top + EDGE && b.y + b.h / 2 <= o.bottom - EDGE && !(o.covered ?? []).some((c) => b.x + b.w / 2 > c.x0 && b.x - b.w / 2 < c.x1 && b.y + b.h / 2 > c.y0 && b.y - b.h / 2 < c.y1));
+
+/** The box moved sideways until it shows whole. */
+const slideIn = (b: NumberBox, o: LabelWindow | undefined): NumberBox => (o === undefined ? b : { ...b, x: Math.max(o.left + EDGE + b.w / 2, Math.min(o.right - EDGE - b.w / 2, b.x)) });
+
 /**
  * Places every shown label (one per mark): under an O, above an X, 2 px off the mark (outside the
  * ring when ringed); to the right, then the left, when that spot is on another mark. Named players
  * go first; a label that would still collide is hidden, except a named player's, which always
- * draws (DESIGN.md Spacing: "the named player's number is drawn and the other is hidden").
+ * draws (DESIGN.md Spacing: "the named player's number is drawn and the other is hidden"). `window` bounds the project's name.
  */
-export function placeNumbers(marks: readonly MarkPx[], markPx: number, numberPx: number): NumberBox[] {
+export function placeNumbers(marks: readonly MarkPx[], markPx: number, numberPx: number, window?: LabelWindow): NumberBox[] {
   const r = markPx / 2;
   const placed: NumberBox[] = [];
+  const h = labelHeight(numberPx);
+  const reachOf = (m: MarkPx): number => (m.ringed ? r + RING_GAP + 1 : r) + 2;
+  const spots = (m: MarkPx, number: string, w: number): NumberBox[] => [
+    { id: m.id, number, x: m.x, y: m.side === "O" ? m.y + reachOf(m) + h / 2 : m.y - reachOf(m) - h / 2, w, h },
+    { id: m.id, number, x: m.x + reachOf(m) + w / 2, y: m.y, w, h },
+    { id: m.id, number, x: m.x - reachOf(m) - w / 2, y: m.y, w, h },
+  ];
+  const free = (b: NumberBox): boolean => marks.every((o) => o.id === b.id || !boxHitsCircle(b, o, r)) && placed.every((p) => !boxesHit(b, p));
+  // The project's name goes first: his number's spots, then, when the play names him, the other side of him, slid in from the
+  // window's edge. One that would still cover anyone or leave the window gives way to his number.
+  for (const m of marks) {
+    if (!m.show || m.name === undefined) continue;
+    const { text, w } = m.name;
+    const own = spots(m, text, w);
+    const [under, ...sides] = own as [NumberBox, NumberBox, NumberBox];
+    // When the play names him, also the other side of him, and both of those shifted along him: a pile
+    // at the whistle often takes the usual three.
+    const over = { ...under, y: 2 * m.y - under.y };
+    const more = m.named ? [over, ...[-1, 1, -2, 2].flatMap((k) => [under, over].map((b) => ({ ...b, x: b.x + (k * w) / 4 })))] : [];
+    const name = [slideIn(under, window), ...sides, ...more.map((b) => slideIn(b, window))].find((b) => inWindow(b, window) && free(b));
+    if (name !== undefined) placed.push(name);
+  }
+  const names = [...placed];
   const order = [...marks.filter((m) => m.show && m.named), ...marks.filter((m) => m.show && !m.named)];
   for (const m of order) {
-    const h = labelHeight(numberPx);
-    const reach = (m.ringed ? r + RING_GAP + 1 : r) + 2;
-    const spots = (number: string, w: number): NumberBox[] => [
-      { id: m.id, number, x: m.x, y: m.side === "O" ? m.y + reach + h / 2 : m.y - reach - h / 2, w, h },
-      { id: m.id, number, x: m.x + reach + w / 2, y: m.y, w, h },
-      { id: m.id, number, x: m.x - reach - w / 2, y: m.y, w, h },
-    ];
-    const free = (b: NumberBox): boolean => marks.every((o) => o.id === m.id || !boxHitsCircle(b, o, r)) && placed.every((p) => !boxesHit(b, p));
-    const candidates = spots(String(m.number), labelWidth(String(m.number), numberPx));
-    // A name that would cover anyone gives way to his number.
-    const pick = (m.name === undefined ? undefined : spots(m.name.text, m.name.w).find(free)) ?? candidates.find(free) ?? (m.named ? candidates[0] : undefined);
+    if (names.some((b) => b.id === m.id)) continue;
+    const all = spots(m, String(m.number), labelWidth(String(m.number), numberPx));
+    // His number, where his name didn't fit, stays whole on the screen too.
+    const whole = m.name === undefined ? all : all.map((b) => slideIn(b, window)).filter((b) => inWindow(b, window) && !boxHitsCircle(b, m, r));
+    const candidates = whole.length > 0 ? whole : all;
+    const pick = candidates.find(free) ?? (m.named ? candidates.find((b) => names.every((n) => !boxesHit(b, n))) : undefined);
     if (pick !== undefined) placed.push(pick);
   }
   return placed;
