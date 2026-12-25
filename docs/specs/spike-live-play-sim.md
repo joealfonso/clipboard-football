@@ -275,6 +275,12 @@ Needs a human (cannot be measured here): does the hole opening read at a glance,
 - The controller's view is a copy: nothing a controller does to it can change the play, the data or another controller's view.
 - Intent validation is idempotent: validating an already-valid intent returns the same bits, and any finite move direction clamps to a unit vector.
 
+### Amendments from Joseph's milestone 4 rulings (2026-12-25)
+
+- F1 is measured on 2,000 seeds, not 200, and its event types are the decisive event (the one the why line opens with), not events present in the play.
+- The built-in AI may read the world directly when its decisions are the same to the bit. Every other controller keeps the copied view.
+- K1 and K4 keep their 0.5x to 2x band; a larger effect is a defect to tune down.
+
 ## Edge cases that are reachable
 
 - Goal-to-go and short field: a carrier crossing the goal line is a touchdown at the goal line, forward progress is capped by the end zone; a back at the own 1 stopped behind the goal line is a safety.

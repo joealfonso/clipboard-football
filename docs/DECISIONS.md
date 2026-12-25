@@ -2582,6 +2582,16 @@ For Joseph to see.
 - The shape that misses, sim against real: 4 yards 8.9% against 11.2%, 5 yards 7.6% against 8.3%, 6 yards 7.7% against 5.6%, 7 yards 5.7% against 3.8%, 11 to 19 yards 4.4% against 5.5%.
 - No second mechanism. Calibration stops here; the holdout is untouched.
 
+### Milestone 4: speed, line strength and variety settled (Joseph, 2026-12-25)
+
+Joseph took the lead's recommendation on all three.
+
+- Speed: the built-in AI may read the world directly instead of a copied, frozen view, as long as every decision is the same to the bit. Any other controller still gets the copy, so the manual-mode seam and its rules do not change.
+- K1 and K4: a line effect above 2x the engine's is a defect, not the design. It comes down to at most 2x in the milestone 4 re-tune; the spec's band does not change. Measured before the change: K1 3.40x, K4 3.91x. Stuffed shares move by a similar amount in both for K1; the excess is in gains of 4 or more yards.
+- F1: "4 decisive event types at 5%" means the event the why line opens with (`decisiveEvent`), not any event present in the play. F1 is measured on 2,000 seeds instead of 200, because the yards SD over 200 seeds ran from 2.17 to 5.00 (5th to 95th percentile of 100 blocks). Measured before any fix: SD 3.24 (passes), 2 decisive types (fails).
+
+Still open, waiting on Joseph watching the 20 plays: the F5 pace thresholds, and whether F4 counts any touch or only bodies under 0.4 yards apart.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
