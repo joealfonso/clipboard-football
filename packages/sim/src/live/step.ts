@@ -60,6 +60,17 @@ function emit(w: World, type: LiveEventType, carrier: number, other: number, pro
   w.tickEvents.push(e);
 }
 
+/** The y where the carrier crossed the sideline this tick, when that was before the goal line; else null. On a tie he scores. */
+function outBeforeGoal(w: World, k: number): number | null {
+  const nx = Math.abs(w.x[k] as number);
+  if (nx <= w.sidelineX) return null;
+  const side = (w.x[k] as number) < 0 ? -1 : 1;
+  const stepX = side * (w.vx[k] as number) * w.dt;
+  const stepY = (w.vy[k] as number) * w.dt;
+  const y = (w.y[k] as number) - (stepY * (nx - w.sidelineX)) / stepX;
+  return y < w.goalLineY ? y : null;
+}
+
 function whistle(w: World, state: NonNullable<World["endState"]>): void {
   w.over = true;
   w.endState = state;
@@ -327,7 +338,9 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   const k = w.carrier;
   w.ballX = x[k] as number;
   w.ballY = y[k] as number;
-  w.progress = Math.max(w.progress, w.ballY);
+  // One tick can carry him over the goal line and the sideline: the line he crossed first decides.
+  const outY = w.ballY >= w.goalLineY ? outBeforeGoal(w, k) : null;
+  w.progress = Math.max(w.progress, outY ?? w.ballY);
   if (!w.crossed && w.ballY >= 0) crossLine(w, k);
   if (w.progress >= w.goalLineY) {
     w.progress = w.goalLineY;

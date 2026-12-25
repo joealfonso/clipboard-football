@@ -40,7 +40,10 @@ function violations(input: LiveInput, run: LiveRun): string[] {
       if (!Number.isFinite(x) || !Number.isFinite(y)) bad.push(`tick ${t} player ${i} not finite`);
       const carrier = tick.ball.carrierId === rec.players[i]?.id;
       const off = x < -half || x > half || y < ownEndLine || y > endLine;
-      if (off && !(carrier && t === last && (run.endState === "outOfBounds" || run.endState === "safety"))) bad.push(`tick ${t} player ${i} off the field at ${x}, ${y}`);
+      // A touchdown's last step may end past the sideline, but only when he was in bounds at the goal line.
+      const [px, py] = t > 0 ? at(t - 1, i) : [x, y];
+      const scoredFirst = run.endState === "touchdown" && y <= endLine && y > py && Math.abs(px + ((x - px) * (goal - py)) / (y - py)) <= half + 1e-9;
+      if (off && !(carrier && t === last && (run.endState === "outOfBounds" || run.endState === "safety" || scoredFirst))) bad.push(`tick ${t} player ${i} off the field at ${x}, ${y}`);
       if (t === 0) continue;
       const [dx, dy] = move(t, i);
       const v = Math.hypot(dx, dy) / dt;

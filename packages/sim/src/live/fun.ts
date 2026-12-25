@@ -219,7 +219,11 @@ export function inspectPlay(run: LiveRun, input: LiveInput, rng: Rng, data: Live
       if (sqrtN(dist2(w, near[0] as number, k)) > FUN_CUTS.tackleYards) distantTackles++;
     }
   }
-  if (!w.over || w.tick !== run.ticks || w.progress !== run.progress) throw new LiveError("badInput", `seed ${run.seed}: the second pass ended at tick ${w.tick}, ${w.progress} yd, the play at tick ${run.ticks}, ${run.progress} yd (was the Rng in its starting state?)`);
+  // Tick and yards alone let a wrong Rng through on a touchdown, which always ends at the goal line;
+  // the 22 final positions tell the passes apart.
+  const end = record.ticks[record.ticks.length - 1]?.positions ?? [];
+  const moved = [...w.x].some((x, i) => x !== end[2 * i] || w.y[i] !== end[2 * i + 1]);
+  if (!w.over || w.tick !== run.ticks || w.progress !== run.progress || moved) throw new LiveError("badInput", `seed ${run.seed}: the second pass ended at tick ${w.tick}, ${w.progress} yd, the play at tick ${run.ticks}, ${run.progress} yd (was the Rng in its starting state?)`);
 
   const bb = blockBeatenCounts(run.events);
   return {
