@@ -2592,6 +2592,16 @@ Joseph took the lead's recommendation on all three.
 
 Still open, waiting on Joseph watching the 20 plays: the F5 pace thresholds, and whether F4 counts any touch or only bodies under 0.4 yards apart.
 
+### Milestone 4: three trial changes approved for the re-tune (Joseph, 2026-12-25)
+
+A trial on `ace/live-sim-m4-retune` (draft PR 59) showed the stacked linemen, the constant broken blocks and the line strength can be fixed with the in-sample gates still passing. Joseph approved all three changes it needs.
+
+- Linebacker depth: a new data field, `defense.lbDepthSpreadYards`, gives each linebacker his own depth at the snap. It removed most of the pile-up of 2 to 3 yard gains.
+- The why line: an offensive event is credited with the yards to the next offensive event. A defensive event is credited with the yards the play fell short of par (4 in the trial). `blockBeaten` counts only for the man who made the stop. Before, a defender beating a block could open the line on a 12-yard run. About 42% of lines change, and the plain "gained N before X brought him down" line gets new wording because it becomes common.
+- Dime Cover 0 Blitz stays weak against the run, as the designed matchup table and K8 have it. Its live front moves a man out of the box; the rule does not change. Trial: 20.2% stuffed against Base Cover 3's 17.2%.
+
+The official re-tune still waits for Joseph's 20 plays (F5 pace and F4's overlap rule).
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
