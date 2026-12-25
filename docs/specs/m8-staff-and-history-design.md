@@ -1,6 +1,6 @@
 # M8: Staff and history (design)
 
-Draft, 2026-12-25. Nothing here is built or approved. Systems half, which owns every rule and number: m8-staff-and-history-systems.md. Evidence: docs/research/2026-12-25-m8-rules-and-data.md. Builds on m5b-second-season-design.md, m6-front-office-design.md and m3-recommendations.md. **[P]** depends on something unbuilt beyond the second season. Every name, figure and price below is a sample, not a proposal. No layout here has been rendered.
+Approved by Joseph, 2026-12-25 ("Approve all 15"). Nothing here is built. Systems half, which owns every rule and number: m8-staff-and-history-systems.md. Evidence: docs/research/2026-12-25-m8-rules-and-data.md. Builds on m5b-second-season-design.md, m6-front-office-design.md and m3-recommendations.md. **[P]** depends on something unbuilt beyond the second season. Every name, figure and price below is a sample, not a proposal. No layout here has been rendered.
 
 ## Result
 - Three new screens: **Choose your next team** (seen only when he's fired), **Staff** and **Stadium**. Everything else is lines and views on screens that exist.
@@ -214,8 +214,10 @@ Season review's list grows by what it lacks:
 - **SH12.** Every state fits 375 and 1280 px, with nothing cut at 200% text, in grayscale. Keyboard alone and touch alone each complete a firing, a hire and a build.
 - **SH13.** Playtest: Joseph can say what the owner wants without looking. After a firing he plays on. After a season with a new coach he can name one thing that man did. If he can't, C failed. M8 adds no more than 2 minutes to an off-season done by hand.
 
-## Decisions for Joseph
-| # | Question | Recommend | Weak side |
+## Settled by Joseph, 2026-12-25
+He approved the PR's combined list of 15, which covers these. The conditions still apply.
+
+| # | Question | Answer | Weak side |
 |---|---|---|---|
 | 1 | Can the owner fire you, and you carry on with a weak team? | Yes, if the paper test passes | You lose the team you built |
 | 2 | Does your trained player stay behind? | Yes | It may feel like a punishment twice over |

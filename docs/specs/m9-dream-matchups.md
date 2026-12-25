@@ -1,6 +1,6 @@
 # M9: Dream matchups from your league's past
 
-Draft, 2026-12-25. Rules and screens. Nothing here is built. Joseph settled one thing: matchups are between teams from his own franchise's past, not real NFL teams. Everything else is a proposal. Evidence: docs/research/2026-12-25-m9-dream-matchups.md ("research"). Builds on the second season (approved, not built: m5b-second-season-systems.md and -design.md) and M5 rosters. Numbers are **designed** unless marked **measured** or **arithmetic**. Measured here means throwaway scripts on 2026-12-25, on fantasy-drafted rosters from franchise seeds 1 to 3.
+Approved by Joseph, 2026-12-25 ("Approve all 15"). Rules and screens. Nothing here is built. Matchups are between teams from his own franchise's past, not real NFL teams. Evidence: docs/research/2026-12-25-m9-dream-matchups.md ("research"). Builds on the second season (approved, not built: m5b-second-season-systems.md and -design.md) and M5 rosters. Numbers are **designed** unless marked **measured** or **arithmetic**. Measured here means throwaway scripts on 2026-12-25, on fantasy-drafted rosters from franchise seeds 1 to 3.
 
 **Goal.** For Joseph, a season or more into one franchise: pick two teams from his league's past, play or sim one game between them, and change nothing in the franchise.
 ## Result
@@ -133,7 +133,7 @@ A ships with the second season's S2, once ages exist, and must be in before S6 t
 | **D** | **Hold a half-played matchup** | |
 | D1 | Closing the tab at any dead ball and reopening gives the same game. The franchise and quick play saves are byte-identical. Starting a new franchise deletes the held matchup. | Any difference, or it stays. |
 | **E** | **Playtest:** Joseph plays one matchup and sims one, then starts another without being asked. | He stops, or wonders whether it counted. |
-## Needs Joseph's yes
+## Save changes (approved 2026-12-25)
 1. **`archive[].teams`,** above. Optional, `schemaVersion` stays 1. Older builds refuse a save that has it.
 2. **A `matchup` record** in browser storage, beside the franchise save and not in it: both teams, seed, side coached, build and calls so far. One at a time.
 ## Dependencies
@@ -142,8 +142,8 @@ A ships with the second season's S2, once ages exist, and must be in before S6 t
 - Order: A with the second season, then B, the paper test, C, D, E. **Locked:** no franchise change, no engine edit, same seed same game. **Likely to change:** the 30 seasons, copy, columns.
 ## What I'd cut, in this order
 1. D: leaving would end the game, with a warning. 2. "Your team now". 3. Playing, leaving only Sim. Never cut A, since it can't be done later.
-## Open questions for Joseph
-| # | Question | Recommend | Weak side |
+## Settled by Joseph, 2026-12-25: yes to all five
+| # | Question | Answer | Weak side |
 | --- | --- | --- | --- |
 | 1 | Save the champion's and your full rosters from the second season's first day? | Yes, decide before it's built | About 0.18 MB, for a stretch feature you may not use |
 | 2 | Keep teams for the last 30 seasons? | Yes | Season 31 loses your first team |

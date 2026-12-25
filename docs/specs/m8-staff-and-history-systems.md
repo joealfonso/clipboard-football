@@ -1,6 +1,6 @@
 # M8: Staff and history (systems)
 
-Draft, 2026-12-25. Nothing here is built or approved. Screens: m8-staff-and-history-design.md. Evidence: docs/research/2026-12-25-m8-rules-and-data.md ("research").
+Approved by Joseph, 2026-12-25 ("Approve all 15"). Nothing here is built. Every number is still tuned by its test. Screens: m8-staff-and-history-design.md. Evidence: docs/research/2026-12-25-m8-rules-and-data.md ("research").
 
 Numbers are **designed** unless marked **measured**, **arithmetic** or **stand-in**. A stand-in comes from a throwaway model run on 2026-12-25 (17 games a season, the sim's team spread). It shows size, not truth. **[P]** depends on work that is unbuilt beyond the second season, or unapproved.
 
@@ -184,7 +184,7 @@ One holder each, for a season and a career: passing, rushing and receiving yards
 | E3 | Season-end saves are at most 6 MB in the 30-season run. | Over. |
 | E4 | Joseph plays three off-seasons and meets the design spec's SH13. MODEL.md, RULES.md, PERF.md and DECISIONS.md are current. | He doesn't. |
 
-## Save changes (need approval)
+## Save changes (approved 2026-12-25)
 All optional, `schemaVersion` stays 1. Older builds refuse a save that has them.
 
 ```
@@ -216,7 +216,7 @@ injuries[].base?: int                                    // games out before the
 | **Separate, M9:** champion's and user's rosters | 6.1 KB a season, 0.18 MB over 30 | **measured** in m9-dream-matchups.md, with ids, ages and stamina |
 | With M9's rosters | about 5.8 MB of 6 | |
 
-M9's rosters go in `archive`, so they stop at 30 seasons (its field needs Joseph's yes). Until saved, they are lost the same way career totals are. The second season's S6.3 allows 0.5 KB of growth a season after season 30. B needs about 2 KB (arithmetic), so that limit has to change with it.
+M9's rosters go in `archive`, so they stop at 30 seasons (approved 2026-12-25). Until saved, they are lost the same way career totals are. The second season's S6.3 allows 0.5 KB of growth a season after season 30. B needs about 2 KB (arithmetic), so that limit has to change with it.
 
 ## What the screens need
 - **Owner:** goal, rank behind it, wins so far, trust, on notice, what reaching and missing would give, parts of the last change.
@@ -241,8 +241,10 @@ M9's rosters go in `archive`, so they stop at 30 seasons (its field needs Joseph
 ## What I'd cut, in order
 1. Hiring coaches from other teams. 2. All of D. 3. Trust as a number, keeping goal and notice. 4. Coordinators' prices. I'd keep A, B, the trainer and AI styles.
 
-## Open questions for Joseph
-| # | Question | Recommend | Weak side |
+## Settled by Joseph, 2026-12-25: yes to all ten
+Three are conditional: 2 on the paper test, 5 on D6, 9 on C0.
+
+| # | Question | Answer | Weak side |
 | --- | --- | --- | --- |
 | 1 | Save career totals from the second season on? | Yes, decide now | Its save grows about 0.2 MB, and it isn't built yet |
 | 2 | Can you be fired, and carry on with a weak team? | Yes, if the paper test passes | You lose the team and the player you built |
