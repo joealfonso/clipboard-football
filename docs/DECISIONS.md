@@ -2700,3 +2700,10 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - "Can still reach 90" counts the weeks up to the title game, so it can be true for a team that then misses the playoffs.
 - "First star play shown" is not stored. It is worked out from his star plays in games the user played, plus the game in progress. If the user sees one and then abandons or quits and sims that game, the moment can come up again.
 - What would change it: the screens needing the first star play stored (a save change, Joseph's call), or a second season.
+
+### Quarterbacks can't be trained for now (Joseph, 2026-12-25)
+
+- Asked: "should QBs be left out of training until they have a real star play?" Joseph: "yes".
+- Why: a QB's only star play is a long run. At 90 he made 0.010 star plays a game over 20 seasons, so the countdown would promise something that almost never shows.
+- AI teams don't train QBs either, so the standout centering in data/franchise/training.json is re-tuned and the league check rerun.
+- Later, as its own change: a real star play for QBs, with its own balance check.
