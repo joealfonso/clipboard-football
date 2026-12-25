@@ -588,7 +588,7 @@ export function franchiseGameSeedLine(seed: number, franchiseSeed: number): stri
  * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
  * (resumed, never re-rolled, O7) and the hub offers Resume the game.
  */
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: SpeedSetting; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean }): ScreenModel {
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean } & PaceSettings): ScreenModel {
   const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
@@ -598,7 +598,7 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly speed: Spee
       row("1", "Resume", "resume"),
       o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
       row("3", "Box score", "box", { note: "L" }),
-      row("4", "Animation speed", "speed", { note: o.speed }),
+      row("4", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),
       o.franchise === true ? row("7", "Quit to the hub", "frQuit", { note: "your game is kept to resume" }) : row("7", "Quit to main menu", "quit", { note: "save kept" }),
@@ -612,6 +612,17 @@ export type MarkLabelSetting = "involved" | "all" | "none";
 /** Q1: Off; skip qualifying dead balls when you can't call a timeout there; skip them even when you could. */
 export type AutoAdvance = "off" | "noDecision" | "all";
 export const AUTO_ADVANCE_TEXT: Readonly<Record<AutoAdvance, string>> = { off: "Off", noDecision: "When there's nothing to decide", all: "Also skip my timeout chances" };
+
+/** Who calls your defense: you, or the average coach with their possession played out fast (docs/specs/m2-auto-defense.md). */
+export type DefenseSetting = "played" | "auto";
+export const DEFENSE_TEXT: Readonly<Record<DefenseSetting, string>> = { played: "Played", auto: "Auto" };
+
+/** The settings that set a game's pace, in the Game pace screen's order. Pause and Settings take them whole and show what they have a row for. */
+export interface PaceSettings {
+  readonly defense?: DefenseSetting;
+  readonly autoAdvance?: AutoAdvance;
+  readonly speed?: SpeedSetting;
+}
 
 /** What a mark's one label shows (usability pass U7; Joseph, 2026-11-14: the overall by default). */
 export type LabelContent = "rating" | "number";
@@ -631,6 +642,8 @@ export const SETTINGS_DESCRIPTION: Readonly<Record<string, string>> = {
   reducedMotion: "On: plays jump to their last frame and the camera cuts instead of panning.",
   markLabels: "Which marks keep their label while a play runs. Every mark gets its label back at the whistle.",
   labelContent: "What the number beside each mark is: the player's overall rating or his jersey number.",
+  gamePace: "Who calls your defense, auto-advance and animation speed.",
+  defense: "Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.",
   speed: "How fast plays run: 1x, 2x, or skip to the result. S changes it during a play.",
   autoAdvance: "Plays with nothing for you to choose (their kickoffs, punts, field goals, extra points, kneels and spikes) run without waiting for Space. Off by default. The middle setting still stops when you could call a timeout.",
 };
@@ -643,11 +656,9 @@ export function settingsScreen(o: {
   readonly reducedMotion: MotionSetting;
   readonly markLabels: MarkLabelSetting;
   readonly labelContent?: LabelContent;
-  readonly speed?: SpeedSetting;
-  readonly autoAdvance?: AutoAdvance;
   /** What prefers-reduced-motion says now, for the "Follow the system" note. */
   readonly systemReduced?: boolean;
-}): ScreenModel {
+} & PaceSettings): ScreenModel {
   const motion = o.reducedMotion === "system" && o.systemReduced !== undefined ? `${MOTION_TEXT.system} (now: ${o.systemReduced ? "on" : "off"})` : MOTION_TEXT[o.reducedMotion];
   return {
     id: "settings",
@@ -657,9 +668,22 @@ export function settingsScreen(o: {
       row("2", "Reduced motion", "reducedMotion", { note: motion }),
       row("3", "Mark labels", "markLabels", { note: MARK_LABEL_TEXT[o.markLabels] }),
       row("4", "Mark label shows", "labelContent", { note: LABEL_CONTENT_TEXT[o.labelContent ?? DEFAULT_LABEL_CONTENT] }),
-      // Every field of Settings has a row (decision 6); the pause menu keeps its own speed row too.
-      row("5", "Animation speed", "speed", { note: o.speed ?? DEFAULT_SETTINGS.speed }),
-      row("6", "Auto-advance", "autoAdvance", { note: AUTO_ADVANCE_TEXT[o.autoAdvance ?? DEFAULT_SETTINGS.autoAdvance] }),
+      // Every field of Settings has a row (decision 6): the pace settings' are on their own screen.
+      row("5", "Game pace", "gamePace"),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/** Settings, Game pace (docs/specs/m2-auto-defense.md, Switching). */
+export function gamePaceScreen(o: PaceSettings): ScreenModel {
+  return {
+    id: "gamePace",
+    title: "Game pace",
+    rows: [
+      row("1", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
+      row("2", "Auto-advance", "autoAdvance", { note: AUTO_ADVANCE_TEXT[o.autoAdvance ?? DEFAULT_SETTINGS.autoAdvance] }),
+      row("3", "Animation speed", "speed", { note: o.speed ?? DEFAULT_SETTINGS.speed }),
       row("Esc", "Back", "back"),
     ],
   };

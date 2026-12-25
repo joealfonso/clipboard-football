@@ -8,7 +8,9 @@ import {
   EngineError,
   GameLoopError,
   GameRuleError,
+  Rng,
   answerSession,
+  applyPlay,
   averageCoachFor,
   boxScore,
   leagueFromSeed,
@@ -19,17 +21,24 @@ import {
   sessionRecord,
   setupGame,
   startSession,
+  stateValue,
+  toSituation,
   winProbabilitySeries,
+  type Drive,
   type GameKit,
   type GameSetup,
   type GameType,
   type LeagueTeam,
+  type PenaltyOption,
+  type RngState,
   type Session as EngineSession,
 } from "@clipboard-football/sim";
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
+import { autoOwns } from "./autoOwner";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
-import type { DecisionAnswer, RatingRanks, Team } from "./types";
+import type { DecisionAnswer, DecisionRequest, GameState, RatingRanks, Team } from "./types";
+import { sha256Pure } from "./sha256";
 import { describerFor } from "./wpText";
 
 export const DEFAULT_LEAGUE_SEED = 2026;
@@ -224,6 +233,83 @@ export function openDrive(session: EngineSession, setup: GameSetup, kit: GameKit
   return { team: last.team, start: last.start, plays: last.plays };
 }
 
+/** The box score's drives that have ended: all of them but the one in progress. */
+export function closedDrives(session: EngineSession, setup: GameSetup, kit: GameKit, rules: GameData["engine"]["rules"]): readonly Drive[] {
+  if (session.run === null) return [];
+  const { drives } = boxScore(sessionRecord(session, setup, kit), rules);
+  return openDrive(session, setup, kit, rules) === null ? drives : drives.slice(0, -1);
+}
+
+/** The other team's drive among those closed since `before` had ended (the drive summary), or null. */
+export function endedDrive(closed: readonly Drive[], before: number, human: Team): Drive | null {
+  return closed.slice(before).filter((d) => d.team !== human).at(-1) ?? null;
+}
+
+// ---------------------------------------------------------------- defense on Auto
+// docs/specs/m2-auto-defense.md: the average coach decides for the player's side while the other team
+// has the ball. It draws from its own stream, seeded by the game and the request, so the session's Rng
+// never moves and a reload gives the same answer.
+
+/** The stream for one request: the first 16 bytes of the SHA-256 as four big-endian words. */
+export function autoStream(gameSeed: number, seq: number): Rng {
+  const hex = sha256Pure(new TextEncoder().encode(`auto-defense:${gameSeed}:${seq}`));
+  return Rng.fromState([0, 8, 16, 24].map((i) => Number.parseInt(hex.slice(i, i + 8), 16)) as unknown as RngState);
+}
+
+/** The path to a defense preset through the request's own screens. */
+function presetPath(req: DecisionRequest, preset: string): string[] {
+  for (const o of req.screens[0]?.options ?? []) {
+    const opened = o.opens === undefined ? undefined : req.screens.find((s) => s.id === o.opens);
+    if (opened?.options.some((x) => x.id === preset) === true) return [o.id, preset];
+  }
+  throw new RangeError(`no screen offers ${preset}`);
+}
+
+/** "accept:1" as the coach takes it (the sim's penaltyOptionId, read back). */
+function penaltyOption(id: string): PenaltyOption {
+  if (id === "decline" || id === "offset") return { kind: id };
+  const foul = Number(/^accept:(\d+)$/.exec(id)?.[1] ?? Number.NaN);
+  if (!Number.isInteger(foul)) throw new RangeError(`unknown penalty option ${id}`);
+  return { kind: "accept", foul };
+}
+
+/** Auto's answer to the session's pending request. Throws when it isn't Auto's or nothing can be chosen. */
+export function autoDefenseAnswer(session: EngineSession, setup: GameSetup, kit: GameKit, seq: number): DecisionAnswer {
+  const req = session.request;
+  if (req === null || session.run === null || req.state === null || req.seq !== seq || !autoOwns(req)) throw new RangeError(`request ${seq} is not Auto's to answer`);
+  const { coach } = setup[req.team];
+  const rules = kit.data.engine.rules;
+  const state: GameState = { ...session.run.state, ...req.state };
+  switch (req.kind) {
+    case "defenseCall":
+      return { seq, path: presetPath(req, coach.defenseCall(toSituation(state, rules), autoStream(setup.seed, seq))) };
+    case "continue":
+      return { seq, path: ["continue"] };
+    case "penalty": {
+      const outcomes = req.outcomes.map((o) => ({ option: penaltyOption(o.option), after: o.after }));
+      const picked = coach.penalty(outcomes, req.team);
+      const at = outcomes.findIndex((o) => o.option === picked);
+      return { seq, path: [(req.outcomes[at] as (typeof req.outcomes)[number]).option] };
+    }
+    case "challenge": {
+      const cc = (req.play.detail as { readonly closeCall?: { readonly alternative?: typeof req.play } } | undefined)?.closeCall;
+      if (cc?.alternative === undefined) throw new RangeError("the challenge shows no alternative ruling");
+      const value = (play: typeof req.play): number => stateValue(applyPlay(state, rules, play), req.team, kit.data.tables, kit.data.config.dimensions);
+      const flag = coach.challenge?.({
+        kind: req.closeCall.kind,
+        question: req.closeCall.question,
+        reversalRate: (kit.data.engine.closeCalls.kinds[req.closeCall.kind]?.reversalPer10000 ?? 0) / 10_000,
+        valueSwing: value(cc.alternative) - value(req.play),
+        timeoutsLeft: req.timeoutsLeft,
+        challengesLeft: req.challengesLeft,
+      });
+      return { seq, path: [flag === true ? "throwFlag" : "letStand"] };
+    }
+    default:
+      throw new RangeError(`Auto has no answer to a ${req.kind} request`);
+  }
+}
+
 interface Game {
   readonly setup: GameSetup;
   readonly matchup: Matchup;
@@ -231,6 +317,8 @@ interface Game {
   session: EngineSession;
   /** Events already sent to the UI. */
   reported: number;
+  /** How many of the box score's drives had ended at the last step (closedDrives). */
+  closed: number;
   /** A resumed save's replay hint, handed back with the resumed step (the UI keeps it from there). */
   replay?: SaveReplay;
 }
@@ -263,8 +351,11 @@ export class Session {
       const r = decisionRequestSchema.safeParse(req);
       if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
     }
+    const closed = closedDrives(g.session, g.setup, this.p.kit, this.p.data.engine.rules);
+    const ended = resumed ? null : endedDrive(closed, g.closed, g.human);
+    g.closed = closed.length;
     const save = resumed && g.replay !== undefined ? { ...this.save(g), replay: g.replay } : this.save(g);
-    this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g) });
+    this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g), endedDrive: ended });
     // M3: once the game is final (and again when a final game is resumed), its win probability series.
     if (run?.state.phase === "final") this.send({ t: "winProbability", seed: g.matchup.seed, reply: checkedReply(() => this.winProbability(g)) });
   }
@@ -284,10 +375,18 @@ export class Session {
     return openDrive(g.session, g.setup, this.p.kit, this.p.data.engine.rules);
   }
 
+  /** Takes one answer: the log, the next request and the save move together, or nothing does. */
+  private answer(g: Game, answer: DecisionAnswer): void {
+    const r = answerSession(g.session, g.setup, this.p.kit, answer);
+    if (!r.ok) return this.send({ t: "answerError", code: r.error.code, message: r.error.message });
+    g.session = r.session;
+    this.step(g, false);
+  }
+
   private begin(leagueSeed: number, seed: number, human: Team, gameType: GameType, log: readonly DecisionAnswer[] | null): Game {
     const setup = matchupOf(this.p, leagueSeed, seed, gameType);
     const session = log === null ? startSession(setup, this.p.kit, human) : replaySession(setup, this.p.kit, human, log);
-    return { setup, matchup: this.matchupFor(leagueSeed, seed, gameType), human, session, reported: 0 };
+    return { setup, matchup: this.matchupFor(leagueSeed, seed, gameType), human, session, reported: 0, closed: 0 };
   }
 
   /**
@@ -380,11 +479,18 @@ export class Session {
         case "answer": {
           const g = this.game;
           if (g === null) return this.send({ t: "answerError", code: "noRequest", message: "no game" });
-          const r = answerSession(g.session, g.setup, this.p.kit, m.answer);
-          if (!r.ok) return this.send({ t: "answerError", code: r.error.code, message: r.error.message });
-          g.session = r.session;
-          this.step(g, false);
-          return;
+          return this.answer(g, m.answer);
+        }
+        case "autoAnswer": {
+          const g = this.game;
+          if (g === null) return this.send({ t: "answerError", code: "noRequest", message: "no game" });
+          let auto: DecisionAnswer;
+          try {
+            auto = autoDefenseAnswer(g.session, g.setup, this.p.kit, m.seq);
+          } catch (e) {
+            return this.send({ t: "answerError", code: "autoFailed", message: (e as Error).message });
+          }
+          return this.answer(g, auto);
         }
         case "box": {
           const g = this.game;

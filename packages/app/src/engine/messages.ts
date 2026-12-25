@@ -122,6 +122,8 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
       return (v["through"] === undefined || v["through"] === "end" || v["through"] === "nextUserPick") && (v["maxPicks"] === undefined || (isInt(v["maxPicks"]) && v["maxPicks"] >= 0));
     case "teamSummary":
       return isStr(v["teamId"]);
+    case "autoAnswerUserGame":
+      return isInt(v["seq"]) && v["seq"] > 0;
     case "answerUserGame":
       return isAnswerShape(v["answer"]);
     case "simGame":
@@ -158,6 +160,8 @@ export function isToWorker(v: unknown): v is ToWorker {
       return "save" in v;
     case "answer":
       return isAnswerShape(v["answer"]);
+    case "autoAnswer":
+      return isInt(v["seq"]) && v["seq"] > 0;
     case "ranks":
       return isStr(v["playerId"]) && isInt(v["leagueSeed"]);
     case "franchise":
@@ -166,6 +170,9 @@ export function isToWorker(v: unknown): v is ToWorker {
       return false;
   }
 }
+
+/** A box score drive (`endedDrive`), as the drive summary reads it. */
+const isDrive = (v: unknown): boolean => isObj(v) && isTeam(v["team"]) && isInt(v["plays"]) && isInt(v["yards"]) && isInt(v["seconds"]) && isStr(v["result"]);
 
 /** A message the UI thread accepts from the worker; anything else becomes a sim error. */
 export function isFromWorker(v: unknown): v is FromWorker {
@@ -188,7 +195,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
         (v["state"] === null || isObj(v["state"])) &&
         isObj(v["save"]) &&
         typeof v["resumed"] === "boolean" &&
-        (v["drive"] === undefined || v["drive"] === null || (isObj(v["drive"]) && isTeam(v["drive"]["team"]) && isInt(v["drive"]["start"]) && isInt(v["drive"]["plays"])))
+        (v["drive"] === undefined || v["drive"] === null || (isObj(v["drive"]) && isTeam(v["drive"]["team"]) && isInt(v["drive"]["start"]) && isInt(v["drive"]["plays"]))) &&
+        (v["endedDrive"] === undefined || v["endedDrive"] === null || isDrive(v["endedDrive"]))
       );
     case "answerError":
       return isStr(v["code"]) && isStr(v["message"]);

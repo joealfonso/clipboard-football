@@ -31,7 +31,7 @@ import type {
   UserGameOnLoad,
   WinProbabilityReply,
 } from "@clipboard-football/shared";
-import type { BoxScore, GameType } from "@clipboard-football/sim";
+import type { BoxScore, Drive, GameType } from "@clipboard-football/sim";
 import type { SaveData } from "./session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, PlayerBoxScore, RatingRank, Team } from "./types";
 
@@ -118,6 +118,8 @@ export type ToWorker =
   /** Read only: what a save holds, for the main menu (answered with savePeek; the worker's game is untouched). */
   | { readonly t: "peekSave"; readonly save: unknown }
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
+  /** Defense on Auto (docs/specs/m2-auto-defense.md): the worker chooses the answer to request `seq`, then takes it as `answer`. */
+  | { readonly t: "autoAnswer"; readonly seq: number }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
   /**
    * `franchise`: the franchise user game's box score (F13), the one in progress or the one just
@@ -162,6 +164,8 @@ export type FranchiseRequest =
   /** Starts the user's game in the open week or round, or resumes the one in progress. */
   | { readonly op: "startUserGame" }
   | { readonly op: "answerUserGame"; readonly answer: DecisionAnswer }
+  /** `autoAnswer` for the user's franchise game. */
+  | { readonly op: "autoAnswerUserGame"; readonly seq: number }
   /** Drops the user's game in progress; it can be started again or simmed. */
   | { readonly op: "abandonUserGame" }
   | { readonly op: "simGame"; readonly gameId: string }
@@ -286,6 +290,8 @@ export type FranchiseReply =
       readonly seed?: number;
       /** F13: the drive in progress, as quick play's `step` carries it (session.ts openDrive). */
       readonly drive?: OpenDrive | null;
+      /** The other team's drive this step closed, as quick play's `step` carries it. */
+      readonly endedDrive?: Drive | null;
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */
@@ -319,6 +325,8 @@ export type FromWorker =
        * null when no drive is open (before a drive's first snap, kicks, tries, the end of a half).
        */
       readonly drive?: OpenDrive | null;
+      /** The other team's box score drive this step closed (the drive summary), else null. */
+      readonly endedDrive?: Drive | null;
     }
   | { readonly t: "answerError"; readonly code: string; readonly message: string }
   | { readonly t: "saveError"; readonly reason: "older" | "damaged" }
