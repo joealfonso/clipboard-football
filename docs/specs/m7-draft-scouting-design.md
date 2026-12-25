@@ -1,6 +1,6 @@
 # M7: Draft and scouting (design)
 
-Draft, 2026-12-25. Nothing here is built. Systems half, which owns every rule and number: m7-draft-scouting-systems.md. Builds on the rookie draft in m5b-second-season-design.md (screen 4) and the draft room in m4-franchise-screens.md (F5). **[P]** depends on M6 E. Names, schools and figures are samples. No layout here has been rendered.
+Approved by Joseph, 2026-12-25, with the recommended answers. Nothing here is built. Systems half, which owns every rule and number: m7-draft-scouting-systems.md. Builds on the rookie draft in m5b-second-season-design.md (screen 4) and the draft room in m4-franchise-screens.md (F5). **[P]** depends on M6 E. Names, schools and figures are samples. No layout here has been rendered.
 
 **Settled by Joseph, 2026-12-25: ratings stay public in the rookie draft.** The board, its order, the Use column and the rating bars stay as the second season built them.
 
@@ -110,8 +110,8 @@ There is no recap. The draft ends in the second season's Get to 53.
 - **DS7.** Keyboard alone and touch alone each complete a draft, a trade down and a trade up. With reduced motion, the same stops are reached.
 - **DS8.** Playtest: after two drafts Joseph can name one trade he made or turned down, and why. If he never opened Offers or Trade up, B failed.
 
-## Decisions for Joseph
-| # | Question | Recommend | Weak side |
+## Settled by Joseph, 2026-12-25
+| # | Question | Answer | Weak side |
 |---|---|---|---|
 | 1 | Move Compare teams to the draft menu? | Yes | Two presses, and C differs between the two drafts |
 | 2 | Stop Skip ahead five picks early for a player you marked? | Yes | One more press on some rounds |

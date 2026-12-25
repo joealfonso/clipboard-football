@@ -1,6 +1,6 @@
 # M7: Draft and scouting (systems)
 
-Draft, 2026-12-25. Nothing here is built. Screens: m7-draft-scouting-design.md. Rules, data and licenses: docs/research/2026-12-25-m7-rules-and-data.md ("research").
+Approved by Joseph, 2026-12-25, with the recommended answers. Nothing here is built. Screens: m7-draft-scouting-design.md. Rules, data and licenses: docs/research/2026-12-25-m7-rules-and-data.md ("research").
 
 **Settled by Joseph, 2026-12-25: ratings stay public in the rookie draft.** An earlier draft of this spec hid them behind scouts' ranges, a league round, position scouting and a reveal. All of that is out. It is in this branch's history at 6cf90c4.
 
@@ -13,7 +13,7 @@ For Joseph, running one team over several seasons: give each rookie a combine an
 - Hidden ratings, scouts' grades, and hints about how good a rookie will become. Scout hiring or budgets (M8).
 - Interviews, pro days, medical flags, mock drafts, extra reports, compensatory picks, supplemental draft, pick clock.
 - AI-to-AI or three-team trades during the draft.
-- Trading slots in the fantasy draft. M4 deferred that to M7 and docs/ROADMAP.md lists it under M7, so leaving it out is a change (question 3).
+- Trading slots in the fantasy draft. M4 deferred that to M7 and docs/ROADMAP.md lists it under M7, so leaving it out is a change, approved (decision 3).
 - The class, ages, growth, draft order (second season, m5b-second-season-systems.md). Pick ownership and values, contracts (M6).
 - Any change to quick play, calibration or the engine. No tuning on 2024 or 2025. No real college or draft table ships.
 
@@ -107,7 +107,7 @@ Offers exist only when he is on the clock with auto-draft off. Picks only, no pl
 
 If the real class and M6's real curve move the stand-in figures a lot, new bands are set from a tuning run and committed before C's first run.
 
-## Save changes (need Joseph's approval)
+## Save changes (approved 2026-12-25)
 ```
 settings.scouting?: { facts, trades: boolean }   // absent is off
 ```
@@ -125,8 +125,8 @@ settings.scouting?: { facts, trades: boolean }   // absent is off
 
 Tests that change because their rule changes: the second season's "trading is closed during the draft" becomes "closed with the switch off".
 
-## Open questions for Joseph
-| # | Question | Default | Weak side |
+## Settled by Joseph, 2026-12-25 ("Approve all five", with the two in the design spec)
+| # | Question | Answer | Weak side |
 | --- | --- | --- | --- |
 | 1 | AI teams pay 80 to 90% for your pick? | Yes | Every offer looks low |
 | 2 | Approve the one save field? | Yes | Without it there's no switch |
