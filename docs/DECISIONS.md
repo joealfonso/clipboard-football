@@ -2707,3 +2707,9 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Why: a QB's only star play is a long run. At 90 he made 0.010 star plays a game over 20 seasons, so the countdown would promise something that almost never shows.
 - AI teams don't train QBs either, so the standout centering in data/franchise/training.json is re-tuned and the league check rerun.
 - Later, as its own change: a real star play for QBs, with its own balance check.
+
+### Your defensive timeouts save clock (Joseph, 2026-12-25)
+
+- Asked: "Should I also fix your defensive timeouts so they save clock?" Joseph: "yes".
+- The player's defense was asked after the run-off, so a timeout saved no time and a run-off could end the half unasked. It is now asked before the run-off (docs/specs/m2-defensive-timeouts.md). Auto defense may call timeouts too.
+- Ships with player training, which already stops games in progress from resuming.
