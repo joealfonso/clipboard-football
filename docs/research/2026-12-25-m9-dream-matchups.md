@@ -1,6 +1,6 @@
 # M9 research: dream matchups, two versions and what each can support
 
-Status: research, 2026-12-25. Nothing here is built. The roadmap gives M9 one line, "Historical dream matchups", marked stretch. The original brief isn't in the repo. **Which version to build is Joseph's call.** No spec is written until he picks.
+Status: research, 2026-12-25. Nothing here is built. The roadmap gives M9 one line, "Historical dream matchups", marked stretch. The original brief isn't in the repo. **Settled by Joseph, 2026-12-25: version 1, your league's past.** Spec: docs/specs/m9-dream-matchups.md.
 
 ## The two versions
 
@@ -12,7 +12,7 @@ Status: research, 2026-12-25. Nothing here is built. The roadmap gives M9 one li
 | Needs | The second season, plus one saved roster per season | A local data build, and ratings for real players, which don't exist |
 | Weak side | Empty until a franchise is a few seasons old. No nostalgia for real teams | Only Joseph can play it |
 
-**Recommendation: version 1.** Version 2 can follow as a private extra. It shares the picker and the game.
+Version 2 isn't planned.
 
 ## Why real players wouldn't be themselves
 
