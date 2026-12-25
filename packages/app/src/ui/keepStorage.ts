@@ -3,7 +3,8 @@
 // browser isn't already keeping them. The answer changes nothing on screen. `navigator.storage` is
 // missing outside secure contexts (a phone on the LAN over http): then nothing happens.
 //
-// It doesn't lift Safari's rule that deletes a site's data after seven days of use without a visit.
+// Safari also deletes a site's data after seven days of use without a visit. Neither MDN nor WebKit
+// says that this lifts that rule, so don't count on it.
 
 let saved = false;
 let asked = false;
