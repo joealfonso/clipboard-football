@@ -2688,3 +2688,13 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+## M1 gate passed (2026-12-25)
+
+- Decision (Joseph, 2026-12-25): the M1 gate, "10,000 games pass the calibration test", is passed. Misses he already accepted count as passing.
+- Evidence: docs/GAME_REPORT.md. 0 unaccepted gated failures and 0 invariant violations over 10,000 games, in-sample (2016-2023) and holdout (2024-2025).
+- In-sample misses accepted (3): `absMargin.share.1-3`, `absMargin.share.8-14`, `driveStart.mean`.
+- Holdout misses accepted (14): `points.share.38+`, `total.mean`, `absMargin.share.1-3`, `absMargin.share.8-14`, `absMargin.share.22+`, `drives.perTeamGame`, `driveResult.share.touchdown`, `driveResult.share.fieldGoal`, `driveResult.share.punt`, `scrimmagePlays.perGame`, `driveDuration.mean`, `punts.perGame`, `fieldGoalAttempts.perGame`, `twoPointTries.perGame`.
+- What they mean: against 2024-2025 the sim runs more and shorter drives, punts more and scores a little less, and too many games end 8 to 14 points apart (28.0% against 18.0%).
+- What doesn't change: the tolerances, the known deviations and the CI slice. A new miss, or an accepted one that gets wider, still stops for Joseph.
+- What would reopen it: a new game calibration with an unaccepted gated failure. A new calibration is already due when the engine takes nflverse's revised play-by-play files (engine run 17, recorded in PR 55 on `m1/full-game`).
