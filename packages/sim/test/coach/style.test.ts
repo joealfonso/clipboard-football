@@ -149,3 +149,57 @@ describe("A6: each axis moves its own shares, the right way", () => {
     }
   });
 });
+
+describe("partial strength (lead, 2026-12-25): strength scales the whole shift, centering included", () => {
+  const STRENGTHS = [0.25, 0.5, 1];
+  const at = situations(1)[4] as Situation;
+  const at4 = fourth[0] as Situation;
+  const baseOff = offenseShares(at, caller);
+  const base4 = offenseShares(at4, caller);
+  const baseDef = defenseShares(at, caller);
+  const axes: [string, (step: number, strength: number, c: typeof config) => number][] = [
+    ["passLean", (step, k, c) => passShare(tiltOffenseShares(baseOff, { passLean: step, fourthDown: 0 }, at, c, k))],
+    ["fourthDown", (step, k, c) => goShare(tiltOffenseShares(base4, { passLean: 0, fourthDown: step }, at4, c, k))],
+    ["blitzLean", (step, k, c) => blitzShare(tiltDefenseShares(baseDef, { blitzLean: step }, c, k))],
+  ];
+
+  it.each(axes)("%s: with centering against or with the lean, it moves the step's way and grows with strength", (axis, share) => {
+    for (const sign of [-1, 1]) {
+      const c = { ...config, centering: { ...config.centering, [axis]: sign * 0.09 } };
+      const neutralShare = share(0, 1, c);
+      for (const step of [-2, -1, 1, 2]) {
+        const moved = [0, ...STRENGTHS].map((k) => Math.sign(step) * (share(step, k, c) - neutralShare));
+        expect(Math.abs(moved[0] as number)).toBe(0);
+        for (let i = 1; i < moved.length; i++) expect(moved[i], `step ${step}, centering ${sign * 0.09}, strength ${STRENGTHS[i - 1]}`).toBeGreaterThan(moved[i - 1] as number);
+      }
+    }
+  });
+
+  it("strength 0 returns the input exactly, and strength 1 is the default", () => {
+    const c = { ...config, centering: { passLean: -0.03, fourthDown: 0.1, blitzLean: 0.05 } };
+    for (const s of all) {
+      const o = offenseShares(s, caller);
+      const d = defenseShares(s, caller);
+      for (const step of STYLE_STEPS) {
+        const style = { passLean: step, fourthDown: step };
+        expect(tiltOffenseShares(o, style, s, c, 0)).toEqual(o);
+        expect(tiltDefenseShares(d, { blitzLean: step }, c, 0)).toEqual(d);
+        expect(tiltOffenseShares(o, style, s, c, 1)).toEqual(tiltOffenseShares(o, style, s, c));
+        expect(tiltDefenseShares(d, { blitzLean: step }, c, 1)).toEqual(tiltDefenseShares(d, { blitzLean: step }, c));
+      }
+    }
+  });
+
+  it.each([-0.1, 1.1, Number.NaN, Number.POSITIVE_INFINITY])("strength %s throws a RangeError, for a neutral style too", (k) => {
+    for (const step of [0, 1]) {
+      expect(() => tiltOffenseShares(baseOff, { passLean: step, fourthDown: 0 }, at, config, k)).toThrow(RangeError);
+      expect(() => tiltDefenseShares(baseDef, { blitzLean: step }, config, k)).toThrow(RangeError);
+    }
+  });
+
+  it.each([-3, 3, 0.5, Number.NaN])("style step %s throws a RangeError on every axis, on any down", (step) => {
+    expect(() => tiltOffenseShares(baseOff, { passLean: step, fourthDown: 0 }, at, config)).toThrow(RangeError);
+    expect(() => tiltOffenseShares(baseOff, { passLean: 0, fourthDown: step }, at, config)).toThrow(RangeError);
+    expect(() => tiltDefenseShares(baseDef, { blitzLean: step }, config)).toThrow(RangeError);
+  });
+});
