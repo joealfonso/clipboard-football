@@ -91,6 +91,8 @@ export interface FrameOpts {
   readonly numbers: Readonly<Record<string, number>>;
   /** Each player's overall (position-weighted card ratings, before home field), for the mark label. */
   readonly ratings: Readonly<Record<string, number>>;
+  /** The franchise project's name by player id, in place of his number (docs/specs/m5-your-guy-design.md). Absent: no name anywhere, as in quick play. */
+  readonly names?: Readonly<Record<string, string>>;
   /** What a mark's one label shows: the overall or the jersey number (usability pass U7). */
   readonly labelContent: LabelContent;
   /** The mark whose player card is open (ringed so the keyboard user sees which). */
@@ -979,6 +981,7 @@ function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numbe
   g.font = `600 ${numberPx}px ${FONT_UI}`;
   const whistle = t >= tl.liveEnd;
   const phase = t < tl.setAt ? "lineup" : t < tl.snapAt ? "set" : whistle ? "whistle" : "live";
+  const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
   const placedMarks: MarkPx[] = tl.marks.flatMap((m) => {
     // Only real players have a label (the huddle and generic slots have no number).
     if (o.numbers[m.playerId] === undefined) return [];
@@ -986,9 +989,9 @@ function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numbe
     if (label === undefined) return [];
     const p = at(m.keys, t);
     const named = tl.involved.includes(m.playerId);
-    return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
+    const name = o.names?.[m.playerId];
+    return [{ ...(name === undefined ? {} : { name: { text: name, w: labelW(name) } }), id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
-  const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
   // Every label goes through placeNumbers, under offense and above defense, so none covers a figure (P8B23).
   return placeNumbers(placedMarks, v.markPx, numberPx).map((b) => ({ text: b.number, x: b.x, y: b.y, w: labelW(b.number) }));
 }

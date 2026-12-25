@@ -508,7 +508,7 @@ export class Animator {
     // its label still shows. Space during the hold ends it; a player card pauses it.
     // Skip keeps a banner's minimum hold; Space at 2x keeps half of it (2x halves every hold);
     // reduced motion adds no hold for a moment.
-    const min = this.moment?.moment.banner != null && !o.reducedMotion ? (this.moment?.moment.minHoldMs ?? 0) : 0;
+    const min = holdsOnSkip(this.moment?.moment) && !o.reducedMotion ? (this.moment?.moment.minHoldMs ?? 0) : 0;
     const banner = o.speed === "skip" ? min : min / this.speedFactor;
     this.holdLeft = Math.max(tl.holdMs, tl.settleMs, this.templates().timing.holdMs, banner);
     this.holding = true;
@@ -552,7 +552,7 @@ export class Animator {
     // standout, docs/specs/m2-in-game-fun.md holds table) to pop and wipe in. The drawing was made
     // before the standout was decided, so its hold is the standout's when it has one.
     const ownHold = Math.max(momentEnd(last.tl, m) - last.tl.liveEnd, m.standout === null ? 0 : this.templates().timing.scoreHoldMs);
-    const holdMs = o.reducedMotion ? 0 : o.speed === "skip" ? (m.banner === null ? 0 : m.minHoldMs) : ownHold / this.speedFactor;
+    const holdMs = o.reducedMotion ? 0 : o.speed === "skip" ? (holdsOnSkip(m) ? m.minHoldMs : 0) : ownHold / this.speedFactor;
     this.moment = { moment: m, ink: mo.ink, bt: 0, holdMs, still };
     let told = false;
     const tell = (): void => {
@@ -809,6 +809,11 @@ export class Animator {
     this.holding = false;
     if (this.finish !== null) this.finish();
   }
+}
+
+/** Skip keeps the minimum hold of a banner, and of the project's first star play (docs/specs/m5-your-guy-design.md). */
+function holdsOnSkip(m: Moment | undefined): boolean {
+  return m !== undefined && (m.banner !== null || m.standout?.first === true);
 }
 
 /** Canvas px down to the layout's view, in yards (0 on desktop). */

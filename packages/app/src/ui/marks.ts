@@ -179,6 +179,8 @@ export interface MarkPx {
   /** The one label: the overall, or the jersey number (the label content setting, U7). */
   readonly number: number;
   readonly show: boolean;
+  /** The franchise project's name and its drawn width, tried before his number (docs/specs/m5-your-guy-design.md); nobody else has one. */
+  readonly name?: { readonly text: string; readonly w: number };
 }
 
 export interface NumberBox {
@@ -231,15 +233,15 @@ export function placeNumbers(marks: readonly MarkPx[], markPx: number, numberPx:
   for (const m of order) {
     const h = labelHeight(numberPx);
     const reach = (m.ringed ? r + RING_GAP + 1 : r) + 2;
-    const number = String(m.number);
-    const w = labelWidth(number, numberPx);
-    const candidates: NumberBox[] = [
+    const spots = (number: string, w: number): NumberBox[] => [
       { id: m.id, number, x: m.x, y: m.side === "O" ? m.y + reach + h / 2 : m.y - reach - h / 2, w, h },
       { id: m.id, number, x: m.x + reach + w / 2, y: m.y, w, h },
       { id: m.id, number, x: m.x - reach - w / 2, y: m.y, w, h },
     ];
     const free = (b: NumberBox): boolean => marks.every((o) => o.id === m.id || !boxHitsCircle(b, o, r)) && placed.every((p) => !boxesHit(b, p));
-    const pick = candidates.find(free) ?? (m.named ? candidates[0] : undefined);
+    const candidates = spots(String(m.number), labelWidth(String(m.number), numberPx));
+    // A name that would cover anyone gives way to his number.
+    const pick = (m.name === undefined ? undefined : spots(m.name.text, m.name.w).find(free)) ?? candidates.find(free) ?? (m.named ? candidates[0] : undefined);
     if (pick !== undefined) placed.push(pick);
   }
   return placed;
