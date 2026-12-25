@@ -1,7 +1,10 @@
-// Playing the regular season (M4 milestone E). The user plays his game through the unchanged
-// step-wise session (userGameSetup, then startSession and answerSession in the app) and hands the
-// final record to completeUserGame, or sims it headless with simGame. simWeek and simTo play the
-// rest headless (loop.ts). Every game goes through the engine: nothing here makes up a score.
+// Playing the regular season (M4 milestone E). The user plays his game through the step-wise session
+// (userGameSetup, then startSession and answerSession in the app) and hands the final record to
+// completeUserGame, or sims it headless with simGame. With rotation on (M5) every session call also
+// takes the game's lineup hook: currentUserGame and beginUserGame (play.ts) hand it back, and
+// userGameSetup does not. simWeek and simTo play the rest headless through playFranchiseGame
+// (loop.ts), which makes the same hook itself. Every game goes through the engine: nothing here makes
+// up a score.
 //
 // Weeks: a week is open until all its games are final; the open week is the lowest week with a
 // game not yet final, derived and never stored, and only its games can be played. Results are kept

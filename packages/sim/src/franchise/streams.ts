@@ -24,7 +24,7 @@ export const STREAMS = {
   tradeNumbers: 12,
   /** A player's stamina at creation (M5 milestone B), counter idKey(player id). */
   stamina: 13,
-  /** Who sits out a dead ball (M5 milestone B). Seeded by the game's seed, not the franchise's; counters the run's inputs and the side (0 home, 1 away). */
+  /** Who sits out a dead ball (M5 milestone B). Seeded by the game's seed, not the franchise's; counters the run's inputs and idKey(player id). */
   rotation: 14,
   // 15 is reserved for injuries (M5 milestone C). M6 starts at 16.
 } as const;

@@ -473,7 +473,9 @@ describe("B6: the tired dip", () => {
             if (!snap.played.has(p.id)) continue;
             const was = ratings[side].get(p.id) as (typeof p);
             const keys = Object.keys(p.ratings) as (keyof typeof p.ratings)[];
-            const change = keys.reduce((a, k) => a + p.ratings[k] - was.ratings[k], 0) / keys.length;
+            // The league-wide level offset (spec B, Level of play; ruling 2026-12-25) is its own thing, so it is taken out: this is the tired dip alone.
+            const level = (data.rosterPlay?.level as Readonly<Record<string, Readonly<Record<string, number>>>> | undefined)?.[p.position] ?? {};
+            const change = keys.reduce((a, k) => a + p.ratings[k] - was.ratings[k] - (level[k] ?? 0), 0) / keys.length;
             sum += change;
             n++;
             if (change <= -0.5) dipped++;

@@ -291,6 +291,13 @@ export const snapSharesSchema = z.object({
   ),
 });
 
+/** Points for every rating the position has, no more and no fewer. */
+const levelOf = (p: RotatingPosition) => {
+  const names: readonly string[] = [...BASE_RATINGS, ...POSITION_SKILLS[p]];
+  return z.record(z.string(), z.number().min(-20).max(20)).refine((v) => Object.keys(v).length === names.length && names.every((r) => Object.hasOwn(v, r)), { message: `a ${p} has the ratings ${names.join(", ")}` });
+};
+const levelSchema = z.strictObject(Object.fromEntries(ROTATING_POSITIONS.map((p) => [p, levelOf(p)])) as Record<RotatingPosition, ReturnType<typeof levelOf>>);
+
 export const rosterPlaySchema = z.strictObject({
   schemaVersion: z.literal(1),
   designed: z.literal(true),
@@ -303,6 +310,7 @@ export const rosterPlaySchema = z.strictObject({
     maxPoints: z.number().int().nonnegative(),
     offset: byPosition(z.number().nonnegative()),
   }),
+  level: levelSchema,
   rotation: z.strictObject({
     beyondRanks: share01,
     coverFrom: share01,

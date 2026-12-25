@@ -248,6 +248,11 @@ export interface RosterPlayConfig {
     /** Rating points added to every player at the position, so the league's mean change is 0. */
     readonly offset: Readonly<Record<Position, number>>;
   };
+  /**
+   * Rating points added to every man at the position, on every team, per rating: what rotation takes
+   * off the league's mean on-field rating. Measured on simulated leagues, apart from tired.offset.
+   */
+  readonly level: Readonly<Record<RotatingPosition, Readonly<Record<string, number>>>>;
   readonly rotation: {
     /** The slot share, before scaling, of a player deeper than the fitted ranks. */
     readonly beyondRanks: number;
@@ -256,7 +261,7 @@ export interface RosterPlayConfig {
     /** Per position, the share of run and pass snaps on which 0, 1, 2, ... of its players are on the field, measured in our games. */
     readonly onField: Readonly<Record<RotatingPosition, readonly number[]>>;
   };
-  /** Where `onField` and `tired.offset` came from. Nothing reads it. */
+  /** Where `onField`, `tired.offset` and `level` came from. Nothing reads it. */
   readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
 }
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "M5 milestone B (designed). How rotation, stamina and the tired dip work in a franchise with settings.roster.rotation on (packages/sim/src/franchise/lineup.ts). stamina: drawn once per player at creation from a normal with this mean and sd, held to 0 to 99; a player's snap share is his slot's x (1 + shareEffect x (stamina - center) / center), never past 1. tired: from run or pass snap firstSnap + stamina / staminaPerSnap of a game he loses 1 rating point per snapsPerPoint snaps, whole points, at most maxPoints; offset is added to every player at the position so the league's mean change is 0. Engine ratings only, never the card. rotation: a depth slot's share is the fitted one in snap-shares.json scaled to onField, the share of our run and pass snaps with 0, 1, 2, ... of the position on the field; a man past the fitted ranks gets beyondRanks; coverFrom is the smallest share of snaps a count needs before enough men are always up for it. onField and offset are measured in simulated leagues, the rest is chosen. QB, K and P never rotate.",
+  "note": "M5 milestone B (designed). How rotation, stamina and the tired dip work in a franchise with settings.roster.rotation on (packages/sim/src/franchise/lineup.ts). stamina: drawn once per player at creation from a normal with this mean and sd, held to 0 to 99; a player's snap share is his slot's x (1 + shareEffect x (stamina - center) / center), never past 1. tired: from run or pass snap firstSnap + stamina / staminaPerSnap of a game he loses 1 rating point per snapsPerPoint snaps, whole points, at most maxPoints; offset is added to every player at the position so the league's mean change is 0. level: rating points added to every player at the position on every team, what rotation takes off the league's mean on-field rating, because the engine's fitted rates already include real teams' rotation; 0 for a rating the position's overall does not weigh, since depth order does not sort it. Engine ratings only, never the card. rotation: a depth slot's share is the fitted one in snap-shares.json scaled to onField, the share of our run and pass snaps with 0, 1, 2, ... of the position on the field; a man past the fitted ranks gets beyondRanks; a count fielded on at least coverFrom of snaps always has enough men up, and on a rarer one the first men sitting come in. onField, tired.offset and level are measured on simulated leagues, the rest is chosen. QB, K and P never rotate.",
   "stamina": {
     "mean": 50,
     "sd": 20,
@@ -14,36 +14,46 @@
     "snapsPerPoint": 10,
     "maxPoints": 3,
     "offset": {
-      "QB": 0.221,
+      "QB": 0.213,
       "RB": 0.001,
-      "WR": 0.041,
-      "TE": 0.027,
-      "OL": 0.189,
-      "DL": 0.022,
-      "LB": 0.046,
-      "CB": 0.119,
-      "S": 0.099,
+      "WR": 0.039,
+      "TE": 0.016,
+      "OL": 0.181,
+      "DL": 0.02,
+      "LB": 0.043,
+      "CB": 0.113,
+      "S": 0.104,
       "K": 0,
       "P": 0
     }
   },
+  "level": {
+    "RB": { "speed": 2.18, "strength": 1.06, "agility": 2.25, "awareness": 0, "ballSecurity": 1.02, "elusiveness": 5.9 },
+    "WR": { "speed": 0.57, "strength": 0, "agility": 0.13, "awareness": 0, "hands": 1.05, "routeRunning": 1.02 },
+    "TE": { "speed": 0.55, "strength": 0.75, "agility": 0, "awareness": 0, "hands": 1.4, "routeRunning": 1.35, "runBlock": 1.47 },
+    "OL": { "speed": 0, "strength": 0.04, "agility": 0, "awareness": 0, "passBlock": 0.1, "runBlock": 0.1 },
+    "DL": { "speed": 0.65, "strength": 1.58, "agility": 0, "awareness": 0, "passRush": 2.88, "runStop": 2.83 },
+    "LB": { "speed": 0.44, "strength": 0.23, "agility": 0, "awareness": 0.82, "tackling": 2.12, "coverage": 0.78 },
+    "CB": { "speed": 0.26, "strength": 0, "agility": 0.15, "awareness": 0, "coverage": 0.57, "ballSkills": 0.26 },
+    "S": { "speed": 0.23, "strength": 0, "agility": 0, "awareness": 0.47, "coverage": 0.78, "ballSkills": 0.4 }
+  },
   "rotation": {
     "beyondRanks": 0,
-    "coverFrom": 0.02,
+    "coverFrom": 0.1,
     "onField": {
-      "RB": [0.0331, 0.9669],
-      "WR": [0.0683, 0.0, 0.2519, 0.6467, 0.0331],
-      "TE": [0.0, 0.6798, 0.2519, 0.0683],
-      "OL": [0.0, 0.0, 0.0, 0.0, 0.0, 0.9317, 0.0683],
-      "DL": [0.0, 0.0, 0.0, 0.009, 0.9801, 0.0109],
-      "LB": [0.0, 0.0756, 0.6803, 0.2441],
-      "CB": [0.0, 0.0, 0.2441, 0.6803, 0.0756],
-      "S": [0.0, 0.0109, 0.9801, 0.009]
+      "RB": [0.0332, 0.9668],
+      "WR": [0.0679, 0, 0.2522, 0.6467, 0.0332],
+      "TE": [0, 0.6799, 0.2522, 0.0679],
+      "OL": [0, 0, 0, 0, 0, 0.9321, 0.0679],
+      "DL": [0, 0, 0, 0.0088, 0.9801, 0.0111],
+      "LB": [0, 0.0753, 0.6806, 0.2441],
+      "CB": [0, 0, 0.2441, 0.6806, 0.0753],
+      "S": [0, 0.0111, 0.9801, 0.0088]
     }
   },
   "tuning": {
     "date": "2026-12-25",
-    "command": "node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts --from 100001 --count 8",
-    "seeds": "franchise seeds 100001 to 100008, regular seasons, the rotation-on run"
+    "command": "node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts --mode measure --from 100001 --count 32",
+    "seeds": "franchise seeds 100001 to 100032, regular seasons, rotation on against off"
   }
 }

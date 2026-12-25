@@ -2690,7 +2690,25 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Slot shares are scaled to our on-field counts by odds, not by a plain factor. Plain scaling would give our first linebacker about 72% of snaps, only because our packages field 2.2 linebackers against 2.9 in the data; by odds he plays 91%.
 - The spec caps a share at 1. A one-sided cap would pull starters below their slot, so the stamina effect shrinks near 1 by the same amount up and down.
 - The dip is whole points, and its offset is set per position, so linemen and corners, who sit least, aren't made worse than the rest of the league.
-- A count our packages field on under 2% of snaps (five linemen, three safeties) does not hold extra men up: the first man sitting comes in.
+- A count our packages field on under 10% of snaps (heavy, empty, dime, goal line, prevent) does not hold extra men up: the first men sitting come in, and the plan counts those snaps. It was 2% until the review: with three tight ends, the heavy set on 7% of snaps kept all three up on every snap (1.00, .32, .07 against a target of .79, .44, .16). Now every position at every size from the engine's minimum to roster.json's maximum is within 0.003 of its slot shares at stamina 50.
+- A man's sit-out draw is keyed on his own id, and plans are made per set of available men (lead's ruling, 2026-12-25), so milestone C can take a man out or put him back between dead balls without moving anyone else's draw.
 - The session, the user's game and the simmed game take the same hook (`LineupHook`, loop/session.ts). `loop/play.ts` is unchanged.
 - The data files are optional in the franchise bundle until the app loads them. Creating, loading or playing a franchise with rotation on without them returns `rosterDataMissing`.
 - Loading refuses a rotation franchise in which a pool player has no stamina, since a stand-in value would change its later games.
+- Level of play (lead's ruling after review, 2026-12-25): resting starters lowered the units on the field below what the engine's fitted rates assume, which counts resting twice. Every man at a position on every team gets the same points, measured on seeds 100001 to 100032. They are set per rating, not one number per position, because the loss differs by rating (a back's Elusiveness 5.9, his Awareness 0). Ratings the overall doesn't weigh get 0.
+
+League figures, rotation on minus off, 16 franchises a block, 272 games each way, standouts on (SE over franchises). "Before" is the same build with the level at 0:
+
+| Figure | Tuning 100001-16, before | after | Fresh 100033-48, before | after |
+| --- | --- | --- | --- | --- |
+| Points per team | -0.04 (0.10) | +0.03 (0.09) | -0.02 (0.11) | +0.17 (0.11) |
+| Yards per team | -0.2 (1.1) | +0.4 (0.8) | -1.8 (0.6) | -0.5 (0.7) |
+| Turnovers per team | +0.001 (0.014) | +0.010 (0.014) | -0.011 (0.012) | -0.008 (0.013) |
+| Sacks | -5.0% | -0.3% | -4.9% | -0.2% |
+| Interceptions | +1.2% | +1.0% | -0.1% | -0.7% |
+| 20+ yard runs | -3.4% | +1.3% | -4.8% | +1.9% |
+| 20+ yard catches | +0.2% | -0.1% | -0.2% | -0.4% |
+| 50+ yard field goals made | +4.9% | +5.3% | +1.4% | +2.4% |
+| Star plays per game | -11.5% | -10.7% | -8.9% | -8.4% |
+
+Star plays stay lower because the stars sit some snaps and the level never touches a card; milestone E's centering is for that.
