@@ -55,9 +55,10 @@ describe("training.ts: who to pick", () => {
     expect(T.suggestions(v).list.map((c) => c.playerId)).toEqual(["b", "c"]);
   });
 
-  it("a position with no star plays can't be picked; a quarterback can", () => {
+  it("a position with no star plays can't be picked, nor can a quarterback yet", () => {
     expect(T.pickBlock(cand("x", null, { position: "OL" }))).toBe("no star plays at this position");
-    expect(T.pickBlock(cand("q", star(5), { position: "QB" }))).toBeNull();
+    expect(T.pickBlock(cand("w", star(5), { position: "WR" }))).toBeNull();
+    expect(T.pickBlock(cand("q", null, { position: "QB" }))).toBe("quarterbacks can't train yet");
   });
 
   it("words: the countdown, the bench, and out of reach", () => {

@@ -31,7 +31,7 @@ Opens once, from Start the season.
 > Esc Not now
 
 - Seven choices, five decisions. Suggestions: starters who can reach 90 this season (80 to 89), those 3 to 8 trainings away first, so the wait lasts weeks.
-- Full roster opens Roster, where Enter picks. Backups read "Backup. May not play." OL, LB and P are off: "no star plays at this position".
+- Full roster opens Roster, where Enter picks. Backups read "Backup. May not play." OL, LB and P are off: "no star plays at this position". QBs are off too: "quarterbacks can't train yet" (Joseph, 2026-12-25).
 - You can change him any week. A team gets 10 points of training a season, whoever gets them, so switching gains nothing extra.
 
 ### 2. Hub

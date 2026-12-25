@@ -62,7 +62,9 @@ const NO_STAR = "no star plays at this position";
 
 /** Why he can't be picked, or null: the one rule both the suggestions and the full roster read. */
 export function pickBlock(c: Pick<TrainingCandidate, "star" | "position">): string | null {
-  return c.star === null ? NO_STAR : null;
+  if (c.star !== null) return null;
+  // QBs wait for a real star play (Joseph, 2026-12-25); which positions train is data (data/franchise/training.json).
+  return c.position === "QB" ? "quarterbacks can't train yet" : NO_STAR;
 }
 
 /** Why nobody can be picked now, or null: a game of his in progress, or the season is complete (the worker refuses both). */

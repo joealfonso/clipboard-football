@@ -261,9 +261,9 @@ describe("Screens 1: Pick your guy", () => {
         top.sel = i;
         const c = r.view.candidates.find((x) => x.playerId === lines[i]?.p.id) as TrainingCandidate;
         const enter = r.row("Enter");
-        const none = ["OL", "LB", "P"].includes(c.position);
+        const none = ["QB", "OL", "LB", "P"].includes(c.position);
         expect(enter.on, `${c.name} ${c.position}`).toBe(!none);
-        if (none) expect(enter.reason).toBe("no star plays at this position");
+        if (none) expect(enter.reason).toBe(c.position === "QB" ? "quarterbacks can't train yet" : "no star plays at this position");
         if (!none) expect(r.text().includes("Backup. May not play."), `${c.name} starter ${c.starter}`).toBe(!c.starter);
         seen.add(c.position);
         if (!none && !c.starter) backup = c.playerId;
@@ -325,7 +325,7 @@ describe("Screens 2 and 3: the hub row, his screen and the drills", () => {
   });
 
   it("YG2: every drill at every position gives the number on its row, on the screen, in the save and on the roster", async () => {
-    const positions = ["QB", "RB", "WR", "TE", "DL", "CB", "S", "K"];
+    const positions = ["RB", "WR", "TE", "DL", "CB", "S", "K"];
     for (const position of positions) {
       const r = await named(2, (c) => c.position === position && c.starter);
       const id = r.him.playerId;
