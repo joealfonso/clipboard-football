@@ -346,6 +346,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     }
   } else {
     blocks(w, valid, k);
+    beaten(w, k);
     cut(w, valid, k);
     tackles(w, valid, k);
   }
@@ -432,6 +433,7 @@ function blocks(w: World, valid: readonly Intent[], k: number): void {
     const dy = (w.y[j] as number) - (w.y[i] as number);
     if (dx * dx + dy * dy > e2) continue;
     w.engagedTo[i] = j;
+    w.shedFrom[j] = -1;
     if ((w.blockA[j] as number) < 0) {
       w.blockA[j] = i;
       // The get-off: who wins the first step starts the block ahead (a contest draw at contact).
@@ -461,12 +463,32 @@ function blocks(w: World, valid: readonly Intent[], k: number): void {
     // He sheds only on a tick he asks to; otherwise he is held at the edge.
     if (lev <= -bk.shedAt && !shedding) lev = -bk.shedAt;
     else if (lev <= -bk.shedAt) {
-      emit(w, "blockBeaten", k, j, w.progress, a);
       w.shed[j] = 1;
+      w.shedFrom[j] = a;
       release(w, j, w.tick + bk.stunTicks);
       lev = 0;
     }
     w.lev[j] = Math.min(lev, bk.driveMax);
+  }
+}
+
+/**
+ * A block is beaten when the man gets off it in time to matter: he is free and in the runner's way
+ * (inside avoidYards and not avoidBehindYards behind him, the free defenders the runner himself
+ * steers by). The event waits for that tick. A defender the runner is already past, or who is blocked
+ * again first, beat nobody: the block did its job, and nothing is said.
+ */
+function beaten(w: World, k: number): void {
+  const c = w.data.insideRun.carrier;
+  for (let j = 0; j < w.n; j++) {
+    const b = w.shedFrom[j] as number;
+    if (b < 0) continue;
+    const dx = (w.x[k] as number) - (w.x[j] as number);
+    const dy = (w.y[k] as number) - (w.y[j] as number);
+    const past = dy > c.avoidBehindYards;
+    if (!past && dx * dx + dy * dy >= c.avoidYards * c.avoidYards) continue;
+    w.shedFrom[j] = -1;
+    if (!past) emit(w, "blockBeaten", k, j, w.progress, b);
   }
 }
 

@@ -75,6 +75,8 @@ export interface World {
   readonly axisY: Float64Array;
   /** The defender has shed a block this play. */
   readonly shed: Uint8Array;
+  /** The blocker a freed defender has just shed, until he is in the runner's way (blockBeaten), blocked again or passed; else -1. */
+  readonly shedFrom: Int32Array;
   /** Before this tick he cannot engage (a shed blocker) or tackle (a beaten tackler). */
   readonly stunUntil: Int32Array;
   /** Before this tick the carrier cannot cut. */
@@ -400,6 +402,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     axisX: f64(),
     axisY: f64(),
     shed: new Uint8Array(n),
+    shedFrom: none(),
     stunUntil: new Int32Array(n),
     cutUntil: new Int32Array(n),
     attached: new Uint8Array(n),

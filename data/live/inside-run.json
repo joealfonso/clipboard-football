@@ -78,7 +78,7 @@
     "fillChaseYards": 0.75,
     "dbDepthSpreadYards": 1,
     "dbReactionSpreadMs": 0,
-    "lbStepEffort": 0.3,
+    "lbStepEffort": 0,
     "dbBackpedalEffort": 0.2379,
     "dlGapYards": -0.5,
     "deepInsetYards": 1
@@ -107,7 +107,7 @@
     "doubleBonus": 0.8,
     "doubleShare": 0.5,
     "passivePenalty": 0.5,
-    "driftPerTick": 0.0702,
+    "driftPerTick": 0.04,
     "biasPerTick": 0.0,
     "noisePerTick": 0.25,
     "startNoise": 1.5,

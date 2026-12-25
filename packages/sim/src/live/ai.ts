@@ -274,8 +274,9 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     // while the carrier is behind it and coming forward (unless the carrier is right there). A
     // carrier who stops or turns back is chased.
     // He fills no deeper than fillToGainShare of the line to gain: on short yardage and at the goal
-    // line he plays downhill.
-    if (s.myPosition !== "DL" && cy < 0 && cvy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * s.toGainY));
+    // line he plays downhill. Already shallower than that (walked down by the call), he holds his ground:
+    // nobody backs up to fill.
+    if (s.myPosition !== "DL" && cy < 0 && cvy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * s.toGainY, s.myY));
     return toward(s.myX, s.myY, cx + cvx * lead, ty, 1, "tackle", idOf(s, s.carrier));
   };
 
