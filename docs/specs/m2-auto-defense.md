@@ -42,6 +42,7 @@ A **run** is a stretch of Auto answers. It ends at a request that is his, Halfti
 - Label `{Nickname} drive`, text `7 plays, 48 yards, 3:12. Punt.` Singular `1 play`, `1 yard`. Result words: the game log's.
 - Desktop: directly above the Last play block, which shows the last committed play.
 - Phone, both orientations: in place of the Last play line. Tapping opens the Last play sheet, summary first.
+- Phone fit steps never hide the summary (lead, 2026-12-25): it's his only account of a drive he didn't watch. Where the Last play line would be hidden, the summary shows as one line without its label, `{Nickname}: 7 plays, 48 yards, 3:12. Punt.`, and the field gives up the height.
 - Replay replays the last committed play, or is off as today if its record can't be rebuilt.
 
 ## Switching
@@ -58,9 +59,9 @@ A **run** is a stretch of Auto answers. It ends at a request that is his, Halfti
 ## States
 
 - **Auto fails** (a throw while choosing, or a refused answer): show him that request, status `Auto defense couldn't make this call. Make it yourself.` No retry. The setting stays Auto.
-- **Resumed mid-possession on Auto:** the run continues after the wait.
+- **Resumed mid-possession on Auto:** the run continues after the wait. The resumed step carries the other team's drive when it's the latest one closed, and it shows if Defense is Auto, so a reload doesn't lose the summary.
 - **Storage blocked:** lasts for the page, with the existing Settings line. **Missing or unknown stored value:** Played.
-- **Hidden tab:** send no Auto answer until it shows.
+- **Hidden tab, or a window too small to play:** send no Auto answer until the game shows.
 - **Reduced motion:** same waits; animated plays jump to the last frame.
 - **Auto-advance:** Auto is checked first; his requests follow Auto-advance as today. Auto adds nothing to `deadBallSeconds` or `autoAdvanced`.
 - **Accessibility:** no live message per play. When a run ends, one message: each animated play's usual text, then `{Nickname} drive: {text}`. A run never moves focus.

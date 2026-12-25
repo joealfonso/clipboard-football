@@ -620,7 +620,7 @@ interface AutoRun {
   readonly said: string[];
   /** The other team's drive the run closed, for the end of that message. */
   drive: Drive | null;
-  /** The request on hold before its answer is sent; `due`: its time came while the tab was hidden. */
+  /** The request on hold before its answer is sent; `due`: its time came while the game did not show. */
   waiting: { timer: ReturnType<typeof setTimeout> | undefined; due: boolean } | null;
   /** The answer is out: the next step is its reply. */
   sent: boolean;
@@ -4136,6 +4136,8 @@ export class App {
     const before = g.state;
     // This step answers Auto: nothing but its big plays is animated, and the run says one thing at its end.
     const run = g.run?.sent === true ? g.run : null;
+    // A reload keeps the summary of the drive it interrupted.
+    if (m.resumed && this.settings.defense === "auto") g.driveSummary = m.endedDrive ?? null;
     if (run !== null) {
       run.sent = false;
       if (m.endedDrive != null) g.driveSummary = run.drive = m.endedDrive;
@@ -4317,11 +4319,11 @@ export class App {
     else run.waiting.timer = setTimeout(() => this.sendAuto(g), wait);
   }
 
-  /** The wait is over: the worker answers the request, once the tab shows. */
+  /** The wait is over: the worker answers the request, once the game shows (the tab, and a window it fits). */
   private sendAuto(g: GameView): void {
     const run = g.run;
     if (this.game !== g || run == null || run.waiting === null || g.request === null) return;
-    if (document.hidden) {
+    if (document.hidden || this.layoutNow.tooSmall) {
       run.waiting.due = true;
       return;
     }
@@ -4331,6 +4333,11 @@ export class App {
     const seq = g.request.seq;
     if (g.franchise !== undefined) this.frSend({ op: "autoAnswerUserGame", seq }, "gameAnswer");
     else this.client.send({ t: "autoAnswer", seq });
+  }
+
+  /** The game shows again: an answer whose time came while it didn't goes now (sendAuto checks again). */
+  private wakeAuto(): void {
+    if (this.game?.run?.waiting?.due === true) this.sendAuto(this.game);
   }
 
   /** Drops the run and its wait without a word. */
@@ -4889,6 +4896,7 @@ export class App {
       // the field (PH20; R12's whistle frame uses the animator's camera).
       this.animator.relayout?.();
     }
+    this.wakeAuto();
     this.animator.redraw();
     this.render();
   }
@@ -4935,8 +4943,7 @@ export class App {
     this.intro?.setHidden(hidden);
     // The main menu's loop pauses too and carries on from the same moment (phone layout spec, Main menu).
     this.splashLoop?.setHidden(hidden);
-    // An Auto answer whose time came while the tab was hidden goes now.
-    if (!hidden && this.game?.run?.waiting?.due === true) this.sendAuto(this.game);
+    if (!hidden) this.wakeAuto();
     const bar = this.root.topBar;
     bar.classList.toggle("intro-frozen", hidden && this.intro != null);
     // The bug's own intro animation (intro-bug on .top-bar.intro-wait), paused through the Web
@@ -6448,7 +6455,7 @@ export class App {
 
   /** The stacked fit steps on the measured Last play line and tracker (Layout, Stacked; PH8). */
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
-    const heights = { full: height("full") };
+    const heights = { full: height("full"), ...(g.driveSummary == null ? {} : { line: height("line") }) };
     height("hidden");
     const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
     const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
@@ -6473,6 +6480,7 @@ export class App {
     if (cell !== null) cell.style.height = "";
     // The line has one form since C5: the label and the short result.
     const lastH = height("full");
+    const line = g.driveSummary == null ? {} : { line: height("line") };
     height("hidden");
     // The sheet's own height (it fills the column's bottom when it is shorter), so measured unstretched.
     const sheetH = (note: boolean, compact: boolean): number => {
@@ -6483,7 +6491,7 @@ export class App {
       panel.classList.remove("short-measuring");
       return hgt;
     };
-    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, sheet: sheetH });
+    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, ...line, sheet: sheetH });
     sheet.classList.toggle("note-off", !fit.note);
     tiles?.classList.toggle("reach", fit.compact);
     if (cell !== null && !fit.note) {
@@ -6603,7 +6611,7 @@ export class App {
   private phoneLastPlay(g: GameView): HTMLElement {
     // After a run, the drive summary takes the line; the sheet it opens starts with it.
     const d = g.driveSummary ?? null;
-    if (d !== null) return this.phoneLastLine(`${this.driveLabel(g, d)}: ${driveSummaryText(d)} Open details.`, this.driveLabel(g, d), h("p", { class: "result-short" }, driveSummaryText(d)));
+    if (d !== null) return this.phoneLastLine(`${this.driveLabel(g, d)}: ${driveSummaryText(d)} Open details.`, this.driveLabel(g, d), h("p", { class: "result-short" }, driveSummaryText(d)), `${g.matchup[d.team].nickname}: ${driveSummaryText(d)}`);
     const ev = g.lastPlay;
     const short = ev === null || g.cardResult === "" ? null : this.shortOf(g, ev);
     const name = ev === null || g.cardResult === "" ? "Last play: none yet. Open details." : short === null ? "Last play. Open details." : `Last play: ${short} Open details.`;
@@ -6611,9 +6619,9 @@ export class App {
     return this.phoneLastLine(name, "Last play", text);
   }
 
-  /** The line's block: a label and one text, the whole of it the button that opens the Last play sheet. */
-  private phoneLastLine(name: string, label: string, text: HTMLElement): HTMLElement {
-    const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, label), text);
+  /** The line's block: a label and one text, the whole of it the button that opens the Last play sheet. `line`: its one-line form, for a block the fit steps may not hide. */
+  private phoneLastLine(name: string, label: string, text: HTMLElement, line?: string): HTMLElement {
+    const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, label), text, line === undefined ? null : h("p", { class: "result-line" }, line));
     opensOnPress(sec, () => this.openLastPlaySheet());
     // A role=button: Enter or Space opens it too (a held key's repeat goes on to onKey's repeat guard).
     sec.addEventListener("keydown", (e: KeyboardEvent) => {
@@ -9244,8 +9252,12 @@ export class App {
    * markHighlight, not render.
    */
   private revealHighlight(): void {
-    const box = this.container();
-    if (box.hidden) return;
+    const page = this.container();
+    if (page.hidden) return;
+    // A phone's call sheet scrolls inside itself: the strip and the drive summary over it stay where they are.
+    const call = this.phone() && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".phone-call") : null;
+    if (call !== null) page.scrollTop = 0;
+    const box = call ?? page;
     // The sticky legend's height, measured each build (it changes with wrapped lines and the text
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.

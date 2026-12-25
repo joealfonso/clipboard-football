@@ -65,7 +65,7 @@ import {
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
-import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive } from "./session";
+import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
@@ -216,7 +216,7 @@ export class FranchiseSession {
     this.boxGame = g;
     const drive = req === null ? null : openDrive(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
     const closed = closedDrives(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
-    const ended = resumed ? null : endedDrive(closed, g.closed, g.cur.side);
+    const ended = resumed ? resumedDrive(closed, g.cur.side) : endedDrive(closed, g.closed, g.cur.side);
     g.closed = closed.length;
     let result = null;
     if (req === null) {

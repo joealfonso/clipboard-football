@@ -310,6 +310,11 @@ export function autoDefenseAnswer(session: EngineSession, setup: GameSetup, kit:
   }
 }
 
+/** What a resumed step carries: the latest ended drive when it is the other team's, so a reload keeps the drive summary. */
+export function resumedDrive(closed: readonly Drive[], human: Team): Drive | null {
+  return endedDrive(closed, Math.max(0, closed.length - 1), human);
+}
+
 interface Game {
   readonly setup: GameSetup;
   readonly matchup: Matchup;
@@ -352,7 +357,7 @@ export class Session {
       if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
     }
     const closed = closedDrives(g.session, g.setup, this.p.kit, this.p.data.engine.rules);
-    const ended = resumed ? null : endedDrive(closed, g.closed, g.human);
+    const ended = resumed ? resumedDrive(closed, g.human) : endedDrive(closed, g.closed, g.human);
     g.closed = closed.length;
     const save = resumed && g.replay !== undefined ? { ...this.save(g), replay: g.replay } : this.save(g);
     this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g), endedDrive: ended });
