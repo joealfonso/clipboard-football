@@ -16,7 +16,7 @@ Aging, decline, injuries, depth chart editing, a second season, news, league lea
 
 ## Rules
 
-**Project.** One of your players at a time, switchable any week. He needs a star rating: QB speed; RB speed or elusiveness; WR and TE speed or hands; DL pass rush; CB and S ball skills; K kick power. OL, LB and P have none and cannot be picked.
+**Project.** One of your players at a time, switchable any week, but not while a game of yours is in progress (`gameInProgress`). He can't be hurt until a second season exists (Joseph, 2026-12-25, relayed by the M5 rosters session; the rule is in its spec). He needs a star rating: QB speed; RB speed or elusiveness; WR and TE speed or hands; DL pass rush; CB and S ball skills; K kick power. OL, LB and P have none and cannot be picked.
 
 **Training.** One choice a week, of these ratings:
 
