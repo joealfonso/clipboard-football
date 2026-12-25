@@ -6,9 +6,8 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path, PurePath
+from pathlib import Path
 from typing import Any
 
 from pipeline.caller.config import REPO, season_weight
@@ -68,11 +67,6 @@ def sha(*parts: bytes) -> str:
 
 def file_sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def file_hashes(root: Path, files: Iterable[PurePath]) -> dict[str, str]:
-    """sha256 per file, keyed by its repo path with forward slashes on every OS."""
-    return {p.as_posix(): file_sha((root / p).read_bytes()) for p in sorted(files, key=lambda p: p.as_posix())}
 
 
 TS_IMPORT = re.compile(r'(?:import|export)\s[^;]*?from\s*"(\.{1,2}/[^"]+)"|import\s*"(\.{1,2}/[^"]+)"')
