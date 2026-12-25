@@ -131,6 +131,7 @@ export interface LiveInsideRun {
     readonly fillChaseYards: number;
     /** The second level's stagger: each defensive back's depth (yards) and reaction (ms) move off the front's by a snap-time noise term times these. */
     readonly dbDepthSpreadYards: number;
+    readonly lbDepthSpreadYards: number;
     readonly dbReactionSpreadMs: number;
     /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
     readonly lbStepEffort: number;
