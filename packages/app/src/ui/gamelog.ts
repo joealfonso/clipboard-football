@@ -3,7 +3,9 @@
 // log the way packages/sim loop/box.ts boxScore counts drives (pinned by game-log.spec GL2), from
 // the events' own fields, so the UI thread loads no sim code. Pure.
 
+import type { Drive } from "@clipboard-football/sim";
 import type { GameEvent, PlayEvent, Team } from "../engine/types";
+import { clockText } from "./text";
 
 export interface DriveRules {
   readonly scoring: { readonly touchdown: number; readonly safety: number };
@@ -86,6 +88,14 @@ export function driveStarts(events: readonly GameEvent[], rules: DriveRules): nu
  */
 export function inSpan(s: DriveSpan, i: number): boolean {
   return s.start <= i && (i <= s.end || s.open);
+}
+
+/** How a drive ended, in words: the game log's headers and the drive summary. */
+export const DRIVE_RESULT: Readonly<Record<string, string>> = { touchdown: "Touchdown", fieldGoal: "Field goal", missedFieldGoal: "Missed field goal", punt: "Punt", turnover: "Turnover", downs: "Turnover on downs", endOfHalf: "End of half", safety: "Safety" };
+
+/** The drive summary's text (docs/specs/m2-auto-defense.md): "7 plays, 48 yards, 3:12. Punt." */
+export function driveSummaryText(d: Pick<Drive, "plays" | "yards" | "seconds" | "result">): string {
+  return `${d.plays} play${d.plays === 1 ? "" : "s"}, ${d.yards} yard${d.yards === 1 ? "" : "s"}, ${clockText(d.seconds)}. ${DRIVE_RESULT[d.result] ?? d.result}.`;
 }
 
 export type LogRow =

@@ -665,6 +665,19 @@ export class Animator {
     this.record = { tl, scene };
   }
 
+  /** Cuts to a play's whistle frame with no motion, hold or moment, as play() leaves it at its end (a run's plays on Auto defense). */
+  cutTo(tl: Timeline, scene: FieldScene): void {
+    this.stop();
+    cancelAnimationFrame(this.stillRaf);
+    this.liveSpeed = null;
+    this.record = { tl, scene };
+    this.current = { tl, scene };
+    this.t = tl.total;
+    this.camera = this.endCamera(tl, this.reduceCamera);
+    this.last = { tl, scene, t: tl.total, camera: this.camera };
+    this.redraw();
+  }
+
   /**
    * Phone replay mode (phone layout spec, Replay mode): the record's frames are drawn on the field
    * itself, so a scrub or a replay repaints the canvas too. Desktop leaves it off: there the play

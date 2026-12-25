@@ -2669,3 +2669,22 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 ## Franchise save cap raised to 5 MB (Joseph, 2026-12-20)
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
+
+## Defense on Auto or Played (Joseph, 2026-12-25)
+
+- Date: 2026-12-25
+- Decision: Joseph, on making games shorter: "Defense can be auto or played". On Auto the average coach answers for your side on the other team's snaps and tries, and their drive plays out fast with a summary at the end. A, the phone's Take over, Pause and Settings > Game pace switch it. The default is Played. Spec: docs/specs/m2-auto-defense.md.
+- Auto calls no timeouts. The defense is asked after the clock has run, so a timeout there saves no time.
+- Found, not fixed: the same is true on Played. A timeout you call on defense saves no clock today. Fixing it needs a sim change (asking the defense before the run-off).
+- Auto draws from its own random stream (the game seed and the request number), so the game's stream, saves and the code hash don't change.
+- Why: their snaps take about 10 of a game's estimated 27 minutes, and full-length quarters keep full-size stats (docs/specs/m2-shorter-games.md).
+- What would change it: the playtest showing 400 ms is too short to take over, or that Joseph wants to call his defense and shorter quarters instead.
+
+### One player you train to 90, with his name on the field (Joseph, 2026-12-25)
+
+- Asked in the "Open sessions" session: "Do you approve the PR 53 training spec, including his name on the field?" Joseph: "Approve the training spec with his name".
+- Approved: docs/specs/m5-your-guy-design.md and docs/specs/m5-your-guy-systems.md. One player, one session a week, +1 to a rating, 10 points per team per season, star plays at 90. AI teams train one player too, with up to 70% more star plays than before.
+- Save change approved: one optional `training` object in the franchise save. `schemaVersion` stays 1.
+- Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
+- The trained player can't get hurt until a second season exists (Joseph, same day).
+- Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
