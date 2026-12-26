@@ -3164,8 +3164,10 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Result: G2 failed. The recommendation bot beat the average bot by 3.15 points a game (standard error 0.42) against a ceiling of 3.00. G3 and G4 passed.
 - Reading: the miss is a third of a standard error, so this run can't tell a true effect just inside the band from one just outside it. The 95% interval is about +2.3 to +4.0.
 - Coordinator rating made little difference: +0.26 points a game from rating 30 to 95 (standard error 0.27), which can't be told from none. G4 only asks that a better rating not hurt.
-- State: open, with Joseph. The weights and the band are unchanged (G8), and the failure is tracked in test/known-failures.heavy.json.
-- What would change it: Joseph's answer.
+- Playtest (G9, 116 games) found advice a football person would call nonsense. Reproduced: no field goal on the last play when it wins or ties (700169/4040/away request 177, all 6 such snaps), a short pass on the last play from far out (700015/4040/home request 160, 16 of 16), and a reason that argues for another call (700107/11/away request 22, 72 headlines). Reported and not reproduced: punts when far behind late, some bold fourth downs, sneaks on 4th and long, few timeouts when protecting a small lead, repetitive picks. Seeds are seed/league/side.
+- Decision (Joseph, 2026-12-26): "Leave the advice as is". He was asked whether to fix the advice and rerun the scored check on new games. No fix and no rerun. The weights and the band are unchanged (G8).
+- State: G2 still fails its registered band, so it stays tracked in test/known-failures.heavy.json. The playtest findings are known and left.
+- What would change it: Joseph asking for the fixes. The field goal rule is R1 of docs/specs/m2-ai-coach-clock.md (PR 63).
 
 ### The recommender's check, before the scored run
 
