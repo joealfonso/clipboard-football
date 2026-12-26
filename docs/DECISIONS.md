@@ -2211,6 +2211,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
 - What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
 
+### Heavy tests skip drafts (Joseph, 2026-12-26)
+
+- Decision: on a draft PR, CI skips `test-heavy-shard` and `test-heavy`. Lint, typecheck, `test`, `pipeline-tests` and gitleaks still run on every push. Marking the PR ready starts a full run (`ready_for_review`), pushes to a ready PR run everything, and so do pushes to the three long-lived branches.
+- Why: on 2026-12-26 all 12 open PRs were drafts, and each push to one ran the full heavy set. In that day's successful runs most shards took 35 minutes or more, and 10 runs were waiting.
+- Merging: green on a draft is not enough, because skipped jobs don't show as failures. Mark the PR ready, wait for `test-heavy` to pass on the current head, then merge. CLAUDE.md has the rule.
+- Accepted: a heavy failure on a draft shows only once it is marked ready, or in a local `pnpm test:heavy:ci`.
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
@@ -2984,7 +2991,7 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 
 ### Approved (Joseph, 2026-12-26)
 
-- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md. Nothing is built yet.
+- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md.
 - 1. A backup holds the franchise only, as plain JSON with a checksum. This is a new file format. The franchise save schema doesn't change.
 - 2. Loading over a franchise compares both, offers a backup first, and has no undo.
 - 3. A file that is intact but can't be read says "probably from a newer version", not "damaged".
@@ -2995,6 +3002,36 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
 - Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
 - What would change it: the real phone checks in milestone C.
+
+### Milestone A built (2026-12-26)
+
+Headless: packages/app/src/engine/backup.ts and the worker's read-only `checkSave`. Settled while building, inside the approved spec:
+
+- "Further along" compares where each copy stands once loaded, so a game that would restart from kickoff counts as no plays.
+- Limits, all designed: 16 MB is 16 x 1024 x 1024 bytes. Nesting past 1,000 levels is damaged, because whether hashing fails there depends on the browser. A file read or a worker check with no answer in 60 seconds is refused.
+- A fifth refusal, `unreadable`, is the design's "Couldn't open the file".
+- An unknown key beside the file's five is ignored. The checksum doesn't cover the header.
+- A stored franchise with no readable team is named clipboard-football-franchise-(date).json.
+- Open for milestone B: after a failed write, a file can match the copy in memory but not the stored one. The spec allows "nothing to load" only against the stored one, so the verdict is same place, and the design's "but they aren't the same" would be untrue there. It needs its own words.
+- Fixtures: test/fixtures/franchise-backup, one save written by the last build before M5 rosters and one with them. Never regenerated. Each milestone that adds save fields adds one with scripts/franchise/backup-fixture.ts.
+
+### Milestone B built (2026-12-26)
+
+Joseph: "Start milestone B", asked as going on to B by merging m1/full-game into m2/playable first. That merge renumbered m1/full-game's calibration run 23 to 25 and needed run 26 (Holdout runs for step 5b).
+
+- Replacing: the stored record is compared and written in one IndexedDB transaction (`swapFranchiseSave`), so another tab can't write in between. The worker then loads the backup. If it won't, the old record goes back.
+- "Here now" is the stored franchise, or the copy in memory when its last write failed.
+- Words the design had no line for are marked "Added in B" in its States table. The rest are small joins: "the end of the draft", "in your First round game", "1 game final".
+- "Older" across phases names each copy's own place, as in "You'd go back from week 5 to pick 1."
+- Load confirm's title on phones stops growing at 1.1 times (DESIGN.md), so the verdict is on screen at 200% text.
+- Still to check on Joseph's Android phone: that a tap opens the file picker, and that the picker shows the file (EX23). The app picks on `pointerup`. Only Chromium imitating a phone was run.
+
+### Milestone C dropped (Joseph, 2026-12-26)
+
+- Joseph: "i don't have an iphone", then "android phone, drop milestone C". C was the share sheet for an iPhone or iPad Home Screen app. Android downloads, so nothing is lost.
+- This replaces the share half of decision 7. No https address is needed for backups.
+- An iPhone or iPad Home Screen app keeps what B built: Load works, Back up is off with a reason.
+- What would bring it back: someone playing on an iPhone or iPad Home Screen app.
 
 ## Save fixes: finished writes and failed reads (2026-12-26)
 

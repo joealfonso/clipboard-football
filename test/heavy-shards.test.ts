@@ -85,6 +85,7 @@ describe("this repo's heavy shard plan", () => {
     const matrix = /\n\s+shard: \[([^\]]*)\]/.exec(block)?.[1];
     expect(matrix?.split(",").map((x) => Number(x.trim()))).toEqual(shards.map((s) => s.shard));
     expect(block).toMatch(/fail-fast: false/);
+    expect(block).toMatch(/\n {4}if: \$\{\{ !github\.event\.pull_request\.draft \}\}\n/);
     expect(block).toContain("node scripts/test/run-heavy-shard.mjs --shard ${{ matrix.shard }}");
   });
 });
@@ -92,9 +93,9 @@ describe("this repo's heavy shard plan", () => {
 describe("the workflow's test-heavy job", () => {
   const block = job("test-heavy");
 
-  it("waits for every shard and runs even when one fails", () => {
+  it("waits for every shard and runs even when one fails, except on a draft PR", () => {
     expect(block).toMatch(/\n {4}needs: test-heavy-shard\n/);
-    expect(block).toMatch(/\n {4}if: \$\{\{ !cancelled\(\) \}\}\n/);
+    expect(block).toMatch(/\n {4}if: \$\{\{ !cancelled\(\) && !github\.event\.pull_request\.draft \}\}\n/);
   });
 
   it("merges the shards and checks the merged run against the heavy list", () => {

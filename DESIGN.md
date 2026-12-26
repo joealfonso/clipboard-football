@@ -378,7 +378,7 @@ Type scale. CSS sizes are times `var(--text-scale)`. Off the field there are ten
 | `type.faceoffName` | display | 700 | 72 / 0.95 | Face-off nickname. 56 under 900 px of content. Shrinks to fit its half, never wraps. On phones it may shrink to display 22, never under, and never wraps or is cut; when either nickname on a band fails at 22, both halves show `team.<id>.code` instead, by the same fit (Pregame, "On a phone") |
 | `type.wordmark` | display | 700 | 56 / 1.0 | Not used on any screen since 2026-12-12 (as `type.hero`). Kept as a token; letter-spacing 0.01em |
 | `type.plateDown` | display | 700 | 56 / 0.95 | Situation line down and distance, "3RD & 4" |
-| `type.screenTitle` | display | 700 | 44 / 1.0 | "SETTINGS", "HALFTIME", "FINAL"; letter-spacing 0.01em. On phones, times `min(text scale, 1.5)`: a one-word title can't wrap |
+| `type.screenTitle` | display | 700 | 44 / 1.0 | "SETTINGS", "HALFTIME", "FINAL"; letter-spacing 0.01em. On phones, times `min(text scale, 1.5)`: a one-word title can't wrap. Load confirm's title stops at 1.1, so the verdict shows when it opens at 200% |
 | `type.plateSpot` | display | 600 | 28 / 1 | Situation line spot, "OPP 38" |
 | `type.chip` | display | 700 | 28 / 1 | "FIRST DOWN" chip, big-play yardage "+34", tabular |
 | `type.resultShort` | display | 600 | 22 / 1.1 | The calling screen's short last-play result ("9 YARD GAIN."), caps by CSS `text-transform: uppercase` (sentence case in the DOM), letter-spacing 0.02em, `chalk`, times the full text scale (docs/specs/m2-in-game-fun.md C5). (lead 2026-12-13, pending art-director) |
