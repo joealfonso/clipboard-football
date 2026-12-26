@@ -108,6 +108,8 @@ describe("refusals", () => {
       ...["", "2026-12-26", "2026-02-30T00:00:00.000Z", 5, null].map((savedAt) => wrap(small, { savedAt })),
       good.replace(/,"save":.*$/, "}"),
       wrap(deep),
+      // Shallow enough to hash everywhere: only the nesting limit calls it damaged.
+      wrap(`${"[".repeat(1_100)}${"]".repeat(1_100)}`),
     ];
     for (const t of texts) expect(await reason(t), t.slice(0, 200)).toBe("damaged");
   });
