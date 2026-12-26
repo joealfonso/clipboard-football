@@ -706,6 +706,15 @@ Spec: docs/specs/m1-step5-full-game-and-calibration.md, with the lead's resolved
 - He also asked for trades that include draft picks and trades with three or more teams (M6, with pick trading during the draft in M7).
 - Constraint kept from the earlier cut: each money decision must have a visible consequence on the field or in the budget, for example crowd size changing home-field advantage. See docs/ROADMAP.md.
 
+### M6 front office settled (Joseph, 2026-12-25)
+
+- Specs: docs/specs/m6-front-office-systems.md and docs/specs/m6-front-office-design.md. Research: docs/research/2026-12-25-m6-rules-and-data.md. Nothing is built.
+- Build order: M5, M6 A (roster moves) and B (trade answers that vary), the second season, then M6 C (contracts and the cap), D (morale, re-signing, free agency), E (pick trades) and the playtest gate.
+- "Approve all seven": ticket prices and revenue move from M6 to M8. Trades with three or more teams are cut. Salary numbers are designed, because the contract data's source bars derivative works without permission. Draft pick values are designed, because the chart has no license. Once trade answers vary, the trade screen drops "They gain" and "They lose" before you propose, which replaces that part of the 2026-12-12 ruling. Contract length sets the guaranteed money. The save fields are approved.
+- This changes the entry above: revenue moves to M8, and trades with three or more teams are out.
+- Franchises already started get M6 at their next off-season (Second season, decision 4), not never, as the M6 spec first said.
+- Random streams: M6 has 16 to 23, the second season 24 to 31.
+
 ### Fantasy football and a sportsbook after the franchise game (Joseph, 2026-11-11)
 
 - Fantasy football comes after the franchise milestones, as M10.
