@@ -219,7 +219,7 @@ These go in the data files and are labeled designed. They are starting points, n
 | `coachStyle` bonus per step, window | 0.15, 0.5 |
 | Style step weights (-2 to +2) | 0.1, 0.2, 0.4, 0.2, 0.1 |
 | AI tilt per step, log odds (pass, fourth down go, blitz) | 0.10, 0.25, 0.20 |
-| Clock thresholds (timeout share, spike share) | 0.5, 0.5 |
+| Clock thresholds (timeout share, spike share, kneel share) | 0.5, 0.5, 0.5 |
 
 ## Milestones
 
@@ -269,12 +269,12 @@ Each is shippable on its own branch and goes through code-reviewer and test-writ
 | D2 | Every option's `path` is accepted by `checkPath` for the pending request, and answering with it produces that engine call. | Illegal or wrong path. |
 | D3 | Determinism: the same inputs give a deep-equal result on 1,000 repeat calls and in a fresh process. A golden file of at least 100 recommendations (test/fixtures/recommend-digests.json) pins them. | Any difference. |
 | D4 | No oracle: at a human defense request, two setups that differ only in what the AI offense will call on this snap give deep-equal recommendations. The same for a human offense request and the AI defense. | Any difference. |
-| D5 | Centered: with league-average lineups (L0) on both sides, neutral styles, nothing observed and play calling 99, the only factors present are `situation` and `matchup`. With `wValue` set to 0 in a fixture config, the list is exactly the fitted caller's top calls in share order (after the `maxPerConcept` rule). | Another factor present, or another order. |
+| D5 | Centered: with league-average lineups (L0) on both sides, neutral styles, nothing observed and play calling 99, the only factors present are `situation` and `matchup`. With `wValue` set to 0 in a fixture config, the list is exactly the fitted caller's top calls in share order (after the `maxPerConcept` rule). Amended 2026-12-26: this holds with standouts off. With standouts on, `personnel` may also be present, made only of entries for a standout kind with nobody on the field to stand out (DECISIONS.md, "A standout kind with nobody to stand out"). | Another factor present, or another order. |
 | D6 | Reasons: every placeholder in a rendered reason is bound from one of that option's factor entries, and the reason's factor has the largest positive perceived contribution among the option's factors (the `situation` template when none is positive). A factor with zero contribution never appears in `factors` or a reason. Tested on every option of D1's games. | Unbound placeholder, wrong factor, or a zero factor named. |
-| D7 | Named players: every player id in a personnel or availability detail is on the field for that call's unit on the named side, and the rating named is one an applied effect or standout kind reads. | Bench player or unused rating named. |
+| D7 | Named players: every player id in a personnel or availability detail is on the field for that call's unit on the named side, and the rating named is one an applied effect or standout kind reads. Amended 2026-12-26: a standout kind whose factor comes from the centering alone has an entry with no player id and its own plain template, so no reason implies a player who isn't there. | Bench player or unused rating named. |
 | D8 | Coordinator error: at play calling 99 with sigma 0 the perceived contributions equal the true ones. At any rating a perceived contribution has the sign of the true one and zero stays zero. Over a fixed set of at least 2,000 requests, the share whose top pick matches the sigma 0 top pick does not fall as play calling rises through 30, 65 and 95. | Sign flip, phantom edge, or wrong order. |
 | D9 | Style: with `passLean` +2 the share of top picks that are passes over D8's requests is at least that with 0, and with 0 at least that with -2. An option whose score before style is outside the window never ranks first because of style. | Wrong direction, or a poor option lifted. |
-| D10 | Availability: marking a named on-field player unavailable adds an `availability` factor to every option whose unit he was in, with details naming him and his replacement, and to no other option. | Missing or spurious factor. |
+| D10 | Availability: marking a named on-field player unavailable adds an `availability` factor to every option whose unit he was in, with details naming him and his replacement, and to no other option. Amended 2026-12-26: an absence worth exactly 0 gives no factor, because D6 leaves out every factor that adds nothing. | Missing or spurious factor. |
 | D11 | Play designs: with a fixture list of designs, each option carries a design that maps to its call. A design tagged `shortYardage` is picked over an untagged one on 3rd and 1 and not on 3rd and 8. With no designs, options carry no design id and D1 to D10 hold. | Wrong design, or a call swapped for another. |
 | D12 | The check script reports, per factor, the distribution of its contribution over D1's games (mean, 5th and 95th percentile), so the weights are confirmed with the numbers in view before milestone G's band run. | Missing table. |
 
@@ -288,12 +288,12 @@ Each is shippable on its own branch and goes through code-reviewer and test-writ
 | E4 | A fixture of at least 20 fourth-down states (each field zone, short and long distance, leading, tied and trailing, early and late) lists each option's expected points, fitted share and score worked by hand from the formula at game management 99. The recommender's values, shares, scores and order match it within 1e-6, and each reason quotes the expected point gap and the fitted share. | Any mismatch, or a number missing from the reason. |
 | E5 | On a try where the late try chart has a cell, the chart's choice ranks first with factor `lateChart`. Elsewhere the order follows the formula. | Chart ignored or used outside its cells. |
 | E6 | `fourthDown` style +2 never lowers the rank of go compared with 0 on a fixture of at least 200 fourth downs, and never lifts go from outside the style window. | Wrong direction. |
-| E7 | Clock advice is null unless one rule fires. Kneel is advised only when the `kneelOut` bin allows it and no kneel mask applies. Spike is never advised with a stopped clock or on 4th down. Timeout is never advised with none left or one already taken in this dead ball. Each advised action's `path` passes `checkPath`. | Advice against a mask, or an illegal path. |
+| E7 | Clock advice is null unless one rule fires. Kneel is advised only when the `kneelOut` bin allows it and no kneel mask applies. Spike is never advised with a stopped clock or on 4th down. Timeout is never advised with none left or one already taken in this dead ball. Each advised action's `path` passes `checkPath`. Amended 2026-12-26: a kneel is also advised in the second half with a lead when the fitted kneel share is at least `clock.kneelShare` (0.5) and no kneel mask applies, and its reason quotes the share. | Advice against a mask, or an illegal path. |
 | E8 | Each clock reason quotes the share or rule it used, and D3, D4 and D6 hold for `decision` and `clock`. | Unbound reason or nondeterminism. |
 
 ### F: worker protocol and neutrality
 
-Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: "recommend", seq }`. `FromWorker` gains `{ t: "recommendation", seq, recommendation }`, where `recommendation` is null when the request has none or `seq` is not the pending request. `TeamSummary` gains `staff` (both coordinators: name, ratings, style). Recommendations are not saved. This is a schema change and needs the lead's go-ahead under CLAUDE.md before it is built.
+Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: "recommend", seq }`. `FromWorker` gains `{ t: "recommendation", seq, recommendation }`, where `recommendation` is null when the request has none or `seq` is not the pending request. `TeamSummary` gains `staff` (both coordinators: name, ratings, style). Recommendations are not saved. This is a schema change. It is approved: docs/ROADMAP.md (M3 and M4 order, step 2, "signed off 2026-11-24, decision 1") and DECISIONS.md, "Defaults approved for decisions 1 to 11". Built 2026-12-26: `TeamSummary.staff` is absent when the coordinators' data did not load, and `recommend` is about the game the worker's last step came from (DECISIONS.md, "Recommendations over the worker").
 
 | # | Criterion | How it fails |
 | --- | --- | --- |
@@ -312,6 +312,8 @@ Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: 
 - Recommendation bot: answers every play call, fourth down, try and clock decision with the top recommendation's path, and everything else like the average bot.
 
 Both face the average coach. Staff for the main arm: every rating at the curve's median, neutral styles.
+
+Built 2026-12-26 up to the scored run, which waits on open question 8 (DECISIONS.md, "The recommender's check"). `check.ts --scored` makes the run, `check.ts --proof` shows the harness works without showing a margin.
 
 | # | Criterion | How it fails |
 | --- | --- | --- |
@@ -343,7 +345,7 @@ Both face the average coach. Staff for the main arm: every rating at the curve's
 - Before milestone H every opponent style is 0, so `opponentStyle` never appears.
 - Two-point try: offense and defense lists come from the try tables. Tries do not feed tendencies.
 - A kick is legal on downs 1 to 3 in the final 2:00 of a half: `decision` is present and the low `timeScale` lets the fitted shares lead.
-- Fourth down out of field goal range: the list is go and punt.
+- Fourth down out of field goal range: the list is go and punt. Amended 2026-12-26: `minShare` can leave only the punt.
 - Kneel-out available: `clock` advises the kneel and `plays` is still returned.
 - The same request asked again in one dead ball (timeout, tempo change): same play count, same coordinator error. Only what changed in the state can change the advice.
 - A replayed down after a pre-snap foul: the wiped-out play is not an observation.

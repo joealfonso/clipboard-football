@@ -3,9 +3,10 @@
 // a sha256 per file for the game log and the save check. Fetches file by file so the loading
 // screen can show progress.
 
-import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseRuleSet, parseWpModel, withRulePlayClock } from "@clipboard-football/shared";
+import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseReasons, parseRecommendConfig, parseRuleSet, parseStaffConfig, parseWpModel, withRulePlayClock } from "@clipboard-football/shared";
 import type { CallerData, FranchiseData, GameData, WpModel } from "@clipboard-football/shared";
 import { parseTeamCodes, type TeamCodes } from "@clipboard-football/shared/team-codes";
+import type { RecommendFiles } from "./advice";
 import { sha256 } from "./sha256";
 import catalogUrl from "../../../../data/calls/catalog.json?url";
 import callerConfigUrl from "../../../../data/caller/config.json?url";
@@ -37,6 +38,9 @@ import tempoModesUrl from "../../../../data/game/tempo-modes.json?url";
 import teamNamesUrl from "../../../../data/teams/names.json?url";
 import teamCodesUrl from "../../../../data/teams/codes.json?url";
 import wpUrl from "../../../../data/game/wp.json?url";
+import staffUrl from "../../../../data/coach/staff.json?url";
+import recommendConfigUrl from "../../../../data/recommend/config.json?url";
+import recommendReasonsUrl from "../../../../data/recommend/reasons.json?url";
 import uiTemplatesUrl from "../../../../data/ui/templates.json?url";
 import uiMotionUrl from "../../../../data/ui/motion.json?url";
 import franchiseLeagueUrl from "../../../../data/franchise/league.json?url";
@@ -124,6 +128,38 @@ export async function loadWpModel(url: string = WP_FILE[1]): Promise<WpModel | n
   }
 }
 
+/**
+ * M3 recommendations (docs/specs/m3-recommendations.md): the coordinators' and the recommender's data.
+ * Like the win probability model, in no hash: advice never changes a game, so editing these files makes
+ * no save read as older. A missing or invalid file means no staffs and no advice, never a failed load.
+ */
+export const RECOMMEND_FILES: Readonly<Record<keyof RecommendFiles, readonly [string, string]>> = {
+  staff: ["data/coach/staff.json", staffUrl],
+  config: ["data/recommend/config.json", recommendConfigUrl],
+  reasons: ["data/recommend/reasons.json", recommendReasonsUrl],
+};
+
+/** The three files checked against the game's data, or null with a console warning naming the file. Never throws. */
+export async function loadRecommendFiles(game: GameData): Promise<RecommendFiles | null> {
+  const read = async <T>(key: keyof RecommendFiles, parse: (v: unknown) => T): Promise<T> => {
+    const [file, url] = RECOMMEND_FILES[key];
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return parse(await res.json());
+    } catch (e) {
+      throw new DataError(file, `${file} did not load (${(e as Error).message})`);
+    }
+  };
+  try {
+    const [staff, config, reasons] = await Promise.all([read("staff", parseStaffConfig), read("config", (v) => parseRecommendConfig(v, game.engine)), read("reasons", (v) => parseReasons(v, game.engine))]);
+    return { staff, config, reasons };
+  } catch (e) {
+    console.warn(`${(e as Error).message}; the coordinators will have no advice.`);
+    return null;
+  }
+}
+
 /** The overall weights' one home (spec A7), read from the UI templates already loaded. */
 const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";
 
@@ -152,6 +188,8 @@ export interface Loaded {
   readonly teamCodes: TeamCodes;
   /** data/game/wp.json (M3), or null when it is missing or invalid: no win probability, nothing else changes. */
   readonly wp: WpModel | null;
+  /** data/coach and data/recommend (M3), or null when one is missing or invalid: no staffs and no advice, nothing else changes. */
+  readonly recommend: RecommendFiles | null;
 }
 
 async function fetchBytes(file: string, url: string): Promise<Uint8Array> {
@@ -287,7 +325,7 @@ export async function loadData(progress: (file: string, done: number, total: num
     return parseTeamCodes(v, data.teamNames.teams.map((t) => t.nickname));
   });
   const franchise = await loadFranchise(data, { bytes: bytes[OVERALL_WEIGHTS_FILE] as Uint8Array, hash: hashes[OVERALL_WEIGHTS_FILE] as string }, (file) => progress(file, done++, total));
-  const wp = await loadWpModel();
+  const [wp, recommend] = await Promise.all([loadWpModel(), loadRecommendFiles(data)]);
   progress("", done, total);
-  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, wp };
+  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, wp, recommend };
 }

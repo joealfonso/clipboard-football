@@ -14,7 +14,13 @@ declare const __SIM_CODE_HASH__: string;
 
 // The app's tsconfig has the DOM lib, not WebWorker; these are the two worker members used.
 const scope = self as unknown as { postMessage(m: FromWorker): void; onmessage: ((e: MessageEvent<unknown>) => void) | null };
-const send = (m: FromWorker): void => scope.postMessage(m);
+/** The mode whose game the UI is on: the one the last step came from. `recommend` asks about that game. */
+let playing: "quick" | "franchise" = "quick";
+const send = (m: FromWorker): void => {
+  if (m.t === "step") playing = "quick";
+  else if (m.t === "franchise" && m.res.op === "userGame") playing = "franchise";
+  scope.postMessage(m);
+};
 
 let session: Session | null = null;
 let franchise: FranchiseSession | null = null;
@@ -24,15 +30,16 @@ function route(m: ToWorker): void {
   if (m.t === "franchise") franchise?.handle(m.req, m.id);
   // F13: a franchise game's box score comes from the franchise session; quick play's from its own.
   else if (m.t === "box" && m.franchise === true) franchise?.box(m.tag);
+  else if (m.t === "recommend" && playing === "franchise") franchise?.recommend(m.seq);
   else session?.handle(m);
 }
 
 async function init(): Promise<void> {
   try {
     const loaded = await loadData((file, done, total) => send({ t: "progress", file, done, total }));
-    const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__, loaded.teamCodes, loaded.wp);
+    const p = prepare(loaded.data, loaded.dataHash, __SIM_CODE_HASH__, loaded.teamCodes, loaded.wp, loaded.recommend);
     session = new Session(p, send);
-    franchise = new FranchiseSession(prepareFranchise(loaded.franchise, loaded.dataHash, __SIM_CODE_HASH__, loaded.wp), send);
+    franchise = new FranchiseSession(prepareFranchise(loaded.franchise, loaded.dataHash, __SIM_CODE_HASH__, loaded.wp, loaded.recommend), send);
     send({ t: "ready", ui: uiDataOf(p, loaded.uiTemplates, loaded.uiMotion), leagueSeed: DEFAULT_LEAGUE_SEED });
     for (const m of queue.splice(0)) route(m);
   } catch (e) {

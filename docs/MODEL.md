@@ -292,6 +292,45 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Gate and results:** data/game/wp-tolerances.json, pre-registered; docs/WP_REPORT.md has the holdout (2024-2025) calibration bins, Brier, log loss, baselines, phases, overtime and the sim diagnostic.
 - **The holdout was not a one-shot test:** five distinct fits were scored on 2024-2025. Features were revised after earlier runs, each list chosen on 2016-2023 only; the gate was pre-registered, the model was not. The 0.8 to 0.9 bin misses the 0.04 gap limit and passes only because its interval contains 0 (figures in docs/WP_REPORT.md). Treat 2024-2025 as used for any further feature choice; the next untouched test is the 2026 season.
 
+## Coordinators
+
+**Designed** (M3, docs/specs/m3-recommendations.md milestone A). The worker sends every quick play team's staff with the matchup (milestone F), but no screen shows a coordinator yet and no team calls through one.
+
+- **Staffs (designed).** data/coach/staff.json and packages/sim/src/coach. Every team has an offensive and a defensive coordinator made from the league seed on streams of their own. Ratings (play calling, scouting, game management) are drawn from the players' rating curve. Styles are steps from -2 to +2, drawn with symmetric weights, so the league is centered on 0.
+- **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
+- `enabled` in staff.json is false: AI teams call as the average coach.
+
+## Recommendations
+
+**Mixed** (M3, docs/specs/m3-recommendations.md milestones B to F). The worker answers with it when asked, but no screen asks yet and no AI team reads it. It ranks calls for the coordinator's advice and gives reasons. It never reads the game's random stream and never touches an outcome.
+
+What each factor of a recommendation rests on:
+
+| Factor | Label |
+| --- | --- |
+| `situation` | fitted |
+| `matchup` | designed |
+| `opponentStyle` | designed |
+| `opponentTendency` | mixed |
+| `personnel` | designed |
+| `availability` | designed |
+| `coachStyle` | designed |
+| `expectedPoints` | mixed |
+| `lateChart` | designed |
+
+- **Class odds (mixed, the engine's own).** packages/sim/src/recommend/odds.ts gives the odds the engine draws a run's or pass's class from: fitted baseline cells times the designed matchup table, formation layer, rating effects and standout factors. The matchup part is designed, like the table it reads.
+- **Value of a class (fitted numbers, designed convention).** The mean over the real plays in the engine's pool of points scored plus the fitted expected points of the next snap. Leaving out the kickoff after a score, fouls and the clock is designed. Values are for the engine call, not for one play design inside it.
+- **Personnel rows (designed).** What the players are worth in one call against one opposing call, split over the rating effects and standout kinds the engine applies. The split is exact arithmetic. The effects behind it are designed. A standout kind with nobody on the field to stand out has a row that names no player.
+- **Lineups (designed).** The engine's own fill in pool order, with unavailable players taken out. The game has no injuries, so nobody is ever out yet.
+- **Opponent belief (mixed).** The fitted caller's shares for the situation, tilted by a known style (designed) and moved by what the team has called this game (facts from the log through a designed estimator: groups, kinds of situation and pseudo-counts in data/recommend/config.json).
+- **Contributions (mixed).** Matchup, opponent style, opponent tendency, personnel and availability, in expected points. They add up to the call's edge over its baseline value. While styles are off (staff.json `enabled` false) the two opponent factors are exactly 0, because every AI team is the same average coach and any tendency is noise.
+- **Play score (mixed).** Fitted shares, designed weights. A call's score starts from how often coaches make it here and moves with the value factors and the coordinator's style. The situation factor is fitted. Matchup, opponent style, personnel, availability and coach style are designed. Opponent tendency is mixed. The matchup table is designed, not data.
+- **Fourth down and try advice (mixed).** Fitted shares and expected points, the engine's own kick odds, designed weights. The late try chart is designed.
+- **Clock advice (mixed).** Fitted kneel, spike and timeout shares with designed thresholds, the designed kneel-out test and designed tempo windows. No value model.
+- **Coordinator error (designed).** A coordinator misjudges the size of a real edge, never its sign, less so with a higher rating.
+- **Confidence, close call and strength (designed).** Cut points on the score.
+- **Reasons (designed).** A reason is a template and typed parts from data/recommend/reasons.json. It comes from the factor that adds most. Fourth down, try and clock lines quote the share or rule they rest on.
+
 ## Holdout
 
 Which seasons are held out for validation and the rule that they are never used for training.
