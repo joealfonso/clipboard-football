@@ -612,7 +612,7 @@ export type FranchiseError =
 /** M5 training refusals, beside `notRegularSeason` (the draft, or the season is complete) and `gameInProgress`. */
 export type TrainingError =
   | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
-  /** His position has no star rating (OL, LB, P), so he can't be a project. */
+  /** His position has no star rating it may train (OL, LB and P have none; QBs are left out of training.json), so he can't be a project. */
   | { readonly code: "noStarRating"; readonly playerId: string; readonly position: Position }
   /** He is hurt and misses this many more of his team's games: no training until he is back. */
   | { readonly code: "playerOut"; readonly playerId: string; readonly gamesLeft: number }
