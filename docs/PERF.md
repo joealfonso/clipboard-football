@@ -26,6 +26,12 @@ Runtime and peak memory of each pipeline command, cold and warm cache.
 
 Dated results, newest first.
 
+- 2026-12-26, live play spike, milestone 4 re-tune (docs/DECISIONS.md, "Milestone 4: the official re-tune"), by engineer. Same cloud VM as the entry below (Intel Xeon @ 2.10GHz, 4 cores, Node v22.24.0), not Joseph's Mac: compare the ratio. Command: `node --import ./scripts/engine/register.mjs scripts/live/speed.ts --plays 20000`, on a copy of 88dc8a3 (before) and on the re-tuned sim (after), 4 runs each in the order before, after, after, before, twice; nothing else running, load average 1.7 at the start, 1.0 at the end.
+  - Headless: before mean 626.0, 642.7, 602.2 and 629.6 us, after 685.4, 805.4, 779.1 and 686.1 us. Average 625 to 739 us, 1.18 times. Median 564 to 662 us (1.17), p99 1,553 to 1,926 us (1.24), averages of the 4 runs.
+  - Recorded: average of the 4 means 644 to 720 us, 1.12 times.
+  - A second look, 3 alternated rounds at 15,000 plays: headless means 637 to 697 us, 1.09 times. So 1.1 to 1.2.
+  - Per play 47.2 to 44.0 ticks, per tick 13.2 to 16.8 us: the extra is the bodies kept apart (more solver passes and the last check) and the runner's look for a way through.
+  - Not measured on the Mac. At this ratio the entry below's estimate of about 205 us becomes about 225 to 245 us, under the 300 us line; a run there has to confirm it. On this VM the headless mean is over the spec's 600 us fail line, before and after.
 - 2026-12-25, live play spike, milestone 4 speed levers (the lever plan in the 2026-12-19 entry below), by engineer. Cloud Linux VM, Intel Xeon @ 2.10GHz, 4 cores (x86_64), Node v22.24.0, not Joseph's Mac: compare the ratio, not the microseconds. The built-in AI reads the world through a sight (packages/sim/src/live/sight.ts) with no view built, finds its targets by index, and skips far players by a squared distance. Command: `node --import ./scripts/engine/register.mjs scripts/live/speed.ts --plays 30000`, on a copy of f33ba87 (before) and on the change (after), 4 runs each in the order before, after, after, before, twice; nothing else running, load average 1.64 at the start.
   - Headless: before mean 746.8, 890.7, 791.9 and 787.8 us, after 515.5, 546.3, 535.2 and 509.0 us. Average 804 to 527 us, 0.65 of the time (0.61 to 0.69 by neighboring pair). Median 717 to 481 us (0.67), p99 1,981 to 1,258 us (0.64), averages of the 4 runs.
   - Recorded: average of the 4 means 818 to 560 us, 0.68 of the time.
