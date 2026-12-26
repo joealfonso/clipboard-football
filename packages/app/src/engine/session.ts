@@ -9,7 +9,6 @@ import {
   GameLoopError,
   GameRuleError,
   Rng,
-  answerSession,
   applyPlay,
   averageCoachFor,
   boxScore,
@@ -19,10 +18,8 @@ import {
   playerBoxScore,
   prepareGame,
   ratingRanks,
-  replaySession,
   sessionRecord,
   setupGame,
-  startSession,
   stateValue,
   toSituation,
   winProbabilitySeries,
@@ -38,6 +35,7 @@ import {
 } from "@clipboard-football/sim";
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import { autoOwns } from "./autoOwner";
+import { answerSession, replaySession, startSession, timeoutAsked } from "./deadBall";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, DecisionRequest, GameState, RatingRanks, Team } from "./types";
@@ -304,7 +302,7 @@ export function autoDefenseAnswer(session: EngineSession, setup: GameSetup, kit:
  * toss in a `stretch`. It depends only on the game, its seed and the seq. Throws when the request isn't
  * the coach's to answer or nothing can be chosen.
  */
-export function coachAnswer(session: Pick<EngineSession, "run" | "request">, setup: GameSetup, kit: GameKit, seq: number, stretch = false): DecisionAnswer {
+export function coachAnswer(session: Pick<EngineSession, "run" | "request" | "pending">, setup: GameSetup, kit: GameKit, seq: number, stretch = false): DecisionAnswer {
   const req = session.request;
   if (req === null || session.run === null || req.state === null || req.seq !== seq || !(stretch || autoOwns(req))) throw new RangeError(`request ${seq} is not the coach's to answer`);
   const { coach } = setup[req.team];
@@ -317,7 +315,7 @@ export function coachAnswer(session: Pick<EngineSession, "run" | "request">, set
       // The coach's own tempo is Normal; a Hurry up or Run the clock left from the player's calls ends first.
       if (req.tempo !== "normal") return { seq, path: pathTo(req, "normal") };
       const rng = autoStream(setup.seed, seq);
-      if (offers(req, "timeout") && coach.timeout(coachView(state, rules, session.run.lastSnap), "offense", rng)) return { seq, path: ["timeout"] };
+      if (offers(req, "timeout") && !timeoutAsked(session) && coach.timeout(coachView(state, rules, session.run.lastSnap), "offense", rng)) return { seq, path: ["timeout"] };
       return { seq, path: callPath(req, coach.offenseCall(toSituation(state, rules), rng, { clockRunning: state.clockRunning })) };
     }
     case "try": {

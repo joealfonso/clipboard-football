@@ -119,7 +119,7 @@ describe("B3, B4: one answer function, and what it reads", () => {
         const detail = req.play.detail as Record<string, unknown>;
         for (const verdict of ["stands", "reversed"]) {
           const play = { ...req.play, detail: { ...detail, closeCall: { ...(detail["closeCall"] as object), verdict } } };
-          expect(coachAnswer({ run: session.run, request: { ...req, play } as DecisionRequest }, g.setup, kit, req.seq, true)).toEqual(answer);
+          expect(coachAnswer({ run: session.run, pending: session.pending, request: { ...req, play } as DecisionRequest }, g.setup, kit, req.seq, true)).toEqual(answer);
         }
       }
     expect([...sides].sort()).toEqual(["challenge his", "challenge theirs"]);

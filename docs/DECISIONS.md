@@ -2688,10 +2688,18 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 ### The worker answers a stretch, as built (milestone B, 2026-12-26)
 
 - `autoAnswer` and `autoAnswerUserGame` take an optional `stretch`. Without it the worker still refuses what Defense on Auto doesn't own. With it, the same function (`coachAnswer`) answers every request after the opening toss. No screen sends it yet: that is milestone C.
-- Measured with `node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts --games 4000 --late-games 8000 --check` (league 2026, standouts and close calls on). Gated, designed bounds: win rate 0.496 headless, 0.501 answered (difference +0.005, standard error 0.011, bound 0.02); points 21.45 and 21.26 (-0.20, standard error 0.20, bound 1.0). Both pass.
-- An answered team calls 1.9 timeouts a game against 3.4, and games run 1.4 fewer plays.
-- The late cost, reported and not gated: trailing by 1 to 8 with under 4:00 left, an answered team wins 17.1% against 18.7% headless (-1.5 points, standard error 0.4, 4,369 states from 8,000 seeds, 4 finishes each way). It is real, and under the 3 points that would go to Joseph. It is largest on defense (-1.9 points).
+- Measured with `node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts --from 1 --games 4000 --check`, and again with `--from 4001` (league 2026, seeds 1 to 8,000, standouts and close calls on, after the timeout fix below). Gated, designed bounds:
+
+| Per game | Headless | Answered | Difference | Standard error | Bound |
+|---|---|---|---|---|---|
+| Win rate | 0.503 | 0.498 | -0.005 | 0.0075 | 0.02 |
+| Points | 21.59 | 21.33 | -0.27 | 0.14 | 1.0 |
+
+- Both pass. The win rate's 95% range is -0.020 to +0.009, so a cost of 2 points is only just ruled out. The two halves read +0.005 and -0.016.
+- An answered team calls 1.9 timeouts a game against 3.4, and games run 1.5 fewer plays.
+- The late cost, reported and not gated: trailing by 1 to 8 with under 4:00 left, an answered team wins 17.1% against 18.7% headless (-1.5 points, standard error 0.4, 4,369 states, 4 finishes each way). It is real, and under the 3 points that would go to Joseph. It is largest on defense (-1.9 points).
 - Likely cause, not isolated: Auto calls no timeouts on defense, and a session asks for his offense call before the run-off where the headless loop asks after it.
+- One timeout a dead ball, dropped ones included (`packages/app/src/engine/deadBall.ts`). A timeout called with the clock running lets the clock run first. When that reaches the two-minute warning or the end of the 1st or 3rd quarter, the sim drops the timeout uncharged and asks again with timeout still on, and a second one threw and left the save stuck. The app now shows it off ("one timeout per dead ball") and refuses it, for the coach and the player. It is fixed in the app because a sim edit changes the code hash and with it every game in progress.
 - What would change it: the late cost passing 3 points, or a sim change that asks before the run-off on both sides.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)

@@ -7,6 +7,7 @@ import type { FromWorker, ToWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
 import { CONTROL_KEYS, TOUCH_CONTROLS } from "../src/ui/app";
 import * as S from "../src/ui/screens";
+import { speedDescription } from "../src/ui/speed";
 import { loadSettings } from "../src/ui/storage";
 import { find, flush, installBrowser, playsOf, rig, scoreMoved, specOwns, store, untilHis, type Found, type Rig, type Step } from "./auto-defense-support";
 
@@ -275,7 +276,7 @@ describe("AD20: the screens", () => {
   it("each setting has a description; Defense's is the spec's", () => {
     const d = S.SETTINGS_DESCRIPTION as Readonly<Record<string, string | undefined>>;
     const settings = S.settingsScreen({ textSize: 100, reducedMotion: "system", systemReduced: false, markLabels: "involved", labelContent: "rating" } as Parameters<typeof S.settingsScreen>[0]);
-    for (const x of [...settings.rows, ...S.gamePaceScreen({}).rows]) if (x.key !== "Esc") expect(d[x.action] ?? "", x.label).not.toBe("");
+    for (const x of [...settings.rows, ...S.gamePaceScreen({}).rows]) if (x.key !== "Esc") expect((x.action === "speed" ? speedDescription([1, 2]) : d[x.action]) ?? "", x.label).not.toBe("");
     expect(d["defense"]).toBe("Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.");
   });
 

@@ -637,7 +637,7 @@ export const LABEL_LEGEND: Readonly<Record<LabelContent, string>> = {
 export const MARK_LABEL_TEXT: Readonly<Record<MarkLabelSetting, string>> = { involved: "Named players during the play", all: "All", none: "None" };
 export const MOTION_TEXT: Readonly<Record<MotionSetting, string>> = { system: "Follow the system", on: "On", off: "Off" };
 
-/** What each Settings row changes, shown under the rows for the highlighted row (decision 7). */
+/** What each Settings row changes, shown under the rows for the highlighted row (decision 7). Animation speed's is speed.ts speedDescription, which names the data's steps. */
 export const SETTINGS_DESCRIPTION: Readonly<Record<string, string>> = {
   textSize: "Changes every screen, including this one.",
   reducedMotion: "On: plays jump to their last frame and the camera cuts instead of panning.",
@@ -645,8 +645,6 @@ export const SETTINGS_DESCRIPTION: Readonly<Record<string, string>> = {
   labelContent: "What the number beside each mark is: the player's overall rating or his jersey number.",
   gamePace: "Who calls your defense, auto-advance and animation speed.",
   defense: "Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.",
-  // The app shows speed.ts speedDescription in its place, which names every step the data has.
-  speed: "How fast plays run: 1x, 2x, or skip to the result. S changes it during a play.",
   autoAdvance: "Plays with nothing for you to choose (their kickoffs, punts, field goals, extra points, kneels and spikes) run without waiting for Space. Off by default. The middle setting still stops when you could call a timeout.",
 };
 

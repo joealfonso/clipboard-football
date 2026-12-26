@@ -8,14 +8,17 @@
 // The answered team sits in the loop's own seat, so no dead ball is replayed as a Session replays it;
 // `--check` plays a few games through Session too and compares the events.
 //
-//   node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts [--games 4000] [--late-games 4000] [--check]
+//   node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts [--games 4000] [--late-games 4000] [--from 1] [--check]
+//
+// The late figure takes as many seeds as the whole games unless --late-games asks for more. --from is the
+// first seed, so a long run can be split between processes.
 
 import { coachAnswer, matchupOf, prepare } from "../../packages/app/src/engine/session";
 import type { DecisionRequest } from "../../packages/shared/src/types";
 import { other } from "../../packages/sim/src/game/frame";
 import type { Team } from "../../packages/sim/src/game/types";
 import { gamePlayers, startGame, stepGame, type GameRun, type GameSetup, type Seat } from "../../packages/sim/src/loop/play";
-import { answerSession, startSession } from "../../packages/sim/src/loop/session";
+import { answerSession, startSession } from "../../packages/app/src/engine/deadBall";
 import { Rng, type RngState } from "../../packages/sim/src/rng";
 import { loadGameData } from "./data";
 
@@ -38,6 +41,7 @@ function finish(from: GameRun, setup: GameSetup, rng: Rng, team: Team | null, se
   let n = seq;
   while (run.state.phase !== "final") {
     const at = run;
+    const pending: (readonly string[])[] = [];
     const seat: Seat | null = team === null ? null : {
       team,
       tempo: "normal",
@@ -45,7 +49,9 @@ function finish(from: GameRun, setup: GameSetup, rng: Rng, team: Team | null, se
       lastDefense: null,
       ask(make) {
         const request = { ...make(), seq: ++n } as DecisionRequest;
-        return coachAnswer({ run: at, request }, setup, kit, n, true).path;
+        const { path } = coachAnswer({ run: at, request, pending }, setup, kit, n, true);
+        pending.push(path);
+        return path;
       },
     };
     run = stepGame(run, setup, kit, players, rng, seat);
@@ -123,7 +129,12 @@ function check(seeds: number): void {
 }
 
 const games = arg("--games", 4000);
-const lateGames = Math.max(arg("--late-games", 4000), games);
+const first = arg("--from", 1);
+const lateGames = Math.max(arg("--late-games", games), games);
+if (![games, first, lateGames].every((n) => Number.isInteger(n) && n > 0)) {
+  process.stderr.write("stretch report: --games, --late-games and --from take whole numbers of 1 or more\n");
+  process.exit(2);
+}
 const t0 = performance.now();
 if (process.argv.includes("--check")) check(20);
 
@@ -136,11 +147,11 @@ const add = (x: ReturnType<typeof m>, a: number, b: number): void => {
 };
 const late = { all: m(), ball: m(), defense: m(), kick: m() };
 let lateStates = 0;
-for (let seed = 1; seed <= lateGames; seed++) {
+for (let seed = first; seed < first + lateGames; seed++) {
   const setup = matchupOf(p, LEAGUE_SEED, seed);
   const team: Team = seed % 2 === 0 ? "home" : "away";
   const h = headless(setup, seed);
-  if (seed <= games) {
+  if (seed < first + games) {
     const rng = Rng.fromSeed(seed);
     const g = finish(startGame(setup, kit.data, rng), setup, rng, team, 1);
     add(wr, win(h.final, team), win(g, team));
@@ -162,13 +173,13 @@ for (let seed = 1; seed <= lateGames; seed++) {
   add(l.run.state.phase !== "scrimmage" ? late.kick : l.run.state.possession === l.team ? late.ball : late.defense, a, b);
 }
 
-line(`stretch report: league ${LEAGUE_SEED}, seeds 1 to ${games}, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+line(`stretch report: league ${LEAGUE_SEED}, seeds ${first} to ${first + games - 1}, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 line("| Per game | Headless | Answered | Difference | Standard error |\n|---|---|---|---|---|");
 row("Win rate of the answered team", wr.a, wr.b, wr.d, 4);
 row("Its points", pts.a, pts.b, pts.d, 2);
 row("Its timeouts", tos.a, tos.b, tos.d, 2);
 row("Plays, both teams", npl.a, npl.b, npl.d, 1);
-line(`\ntrailing by ${LATE.minBehind} to ${LATE.maxBehind} with under 4:00 left: ${lateStates} states from seeds 1 to ${lateGames}, ${LATE.repeats} finishes each way`);
+line(`\ntrailing by ${LATE.minBehind} to ${LATE.maxBehind} with under 4:00 left: ${lateStates} states from seeds ${first} to ${first + lateGames - 1}, ${LATE.repeats} finishes each way`);
 line("| Win rate from there | Headless | Answered | Difference | Standard error |\n|---|---|---|---|---|");
 row("All", late.all.a, late.all.b, late.all.d, 4);
 row(`With the ball (${late.ball.a.n})`, late.ball.a, late.ball.b, late.ball.d, 4);
