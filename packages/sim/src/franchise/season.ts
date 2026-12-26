@@ -26,6 +26,7 @@ import type { FranchiseData, FranchiseError, FranchiseResult, FranchiseState, Sc
 import type { Team } from "../game/types";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { err, ok } from "./errors";
+import { fillLeague, movesOn } from "./fill";
 import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
 import type { FinalGame, SimOptions, SimRun } from "./games";
 import { storedInjuries, withInjuries } from "./injuries";
@@ -60,7 +61,10 @@ function commit(state: FranchiseState, data: FranchiseData, { result, injuries, 
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const next = withInjuries({ ...withLines(finishUserGame(state, result.gameId), lines), season: { ...state.season, results } }, injuries);
+  const played = withInjuries({ ...withLines(finishUserGame(state, result.gameId), lines), season: { ...state.season, results } }, injuries);
+  // M6 A: a week that closes fills the AI teams' rosters, after its injuries and before the playoff field is set.
+  const open = movesOn(state) ? openWeek(played) : result.week;
+  const next = open === result.week ? played : fillLeague(played, data, open);
   return results.length === schedule.length ? withPlayoffField({ ...next, phase: "playoffs" }, data) : next;
 }
 

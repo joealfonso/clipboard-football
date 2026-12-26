@@ -90,7 +90,8 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 - 8-bit figures: Joseph's phone look (name the facing of 8 figures, the team of 6 in grayscale, sort 9 by build; the ball is the first small thing found on a deep pass; the hands at the set on red, cobalt and purple, now fill on fill). The elite pip is designed but not built; gate its pass line when it is.
 - Clipboard menu: art-director screenshot review (CL46) and Joseph's playtest on a real phone (CL47).
 - Phone layout, carried from the older STATUS.md (2026-12-09):
-  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Chunk 6 (franchise screens and F4, Pick your team) is built on `local/m2-phone` (2026-12-25), not reviewed or merged: docs/specs/m2-phone-layout.md, "Chunk 6 as built". Quick play's team select isn't built, so its phone form waits for it.
+  - Chunk 7 (install as an app, PH34) is open: the manifest and its link are in with no icons. It needs Joseph's five icon files and the small edit in docs/ASSETS.md (`app.icon`), then a check on his phone.
   - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
   - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
   - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).

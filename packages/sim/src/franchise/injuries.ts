@@ -58,28 +58,54 @@ export function mostGames(data: FranchiseData): number {
 const NOBODY_HURT: ReadonlyMap<string, number> = new Map();
 const hurtCache = new WeakMap<FranchiseState, ReadonlyMap<string, number>>();
 
-/** Games left for every player who is out, by id: gamesOut less the final games of his present team in later weeks, the most over his injuries. */
+/** The weeks of every team's final games. */
+function finalWeeks(state: FranchiseState): Map<TeamId, number[]> {
+  const weeks = new Map<TeamId, number[]>();
+  for (const r of [...state.season.results, ...state.season.playoffs.results]) for (const t of [r.home, r.away]) weeks.set(t, [...(weeks.get(t) ?? []), r.week]);
+  return weeks;
+}
+
+/** What is left of an injury when these weeks' games have been played. */
+const leftOf = (i: PlayerInjury, weeks: readonly number[]): number => i.gamesOut - weeks.filter((w) => w > i.week).length;
+
+/**
+ * Games left for every player who is out, by id: gamesOut less the final games of his present team in
+ * later weeks, the most over his injuries. A man on no team (M6) has no games to miss, so every later
+ * week with a final game counts as one.
+ */
 function hurtNow(state: FranchiseState): ReadonlyMap<string, number> {
   const injuries = state.settings.roster?.injuries === true ? (state.injuries ?? []) : [];
   if (injuries.length === 0) return NOBODY_HURT;
   let left = hurtCache.get(state) as Map<string, number> | undefined;
   if (left !== undefined) return left;
   const teamOf = new Map(Object.entries(state.rosters).flatMap(([team, ids]) => ids.map((id) => [id, team] as const)));
-  const weeks = new Map<TeamId, number[]>();
-  for (const r of [...state.season.results, ...state.season.playoffs.results]) for (const t of [r.home, r.away]) weeks.set(t, [...(weeks.get(t) ?? []), r.week]);
+  const weeks = finalWeeks(state);
+  const everyWeek = [...new Set([...weeks.values()].flat())];
   left = new Map();
   for (const i of injuries) {
-    const since = (weeks.get(teamOf.get(i.playerId) ?? "") ?? []).filter((w) => w > i.week).length;
-    const games = i.gamesOut - since;
+    const team = teamOf.get(i.playerId);
+    const games = leftOf(i, team === undefined ? everyWeek : (weeks.get(team) ?? []));
     if (games > (left.get(i.playerId) ?? 0)) left.set(i.playerId, games);
   }
   hurtCache.set(state, left);
   return left;
 }
 
-/** How many more of his team's games a player misses: 0 when he is healthy. Byes don't count, playoff games do. */
+/** How many more of his team's games a player misses: 0 when he is healthy. Byes don't count, playoff games do. For a man on no team, how many more weeks. */
 export function gamesLeft(state: FranchiseState, playerId: string): number {
   return hurtNow(state).get(playerId) ?? 0;
+}
+
+/**
+ * How many of `teamId`'s games a player would miss if he joined it now: what gamesLeft says once he
+ * has, whatever byes either team has had. So a man is signed at the number he was listed at.
+ */
+export function gamesLeftWith(state: FranchiseState, playerId: string, teamId: TeamId): number {
+  if (state.settings.roster?.injuries !== true) return 0;
+  const mine = (state.injuries ?? []).filter((i) => i.playerId === playerId);
+  if (mine.length === 0) return 0;
+  const weeks = finalWeeks(state).get(teamId) ?? [];
+  return mine.reduce((most, i) => Math.max(most, leftOf(i, weeks)), 0);
 }
 
 /**
@@ -98,7 +124,7 @@ export function lastWeekOut(state: FranchiseState, data: FranchiseData, teamId: 
 }
 
 /** The most games a team could still play this season: its scheduled games not yet final and every playoff round it can still reach. */
-function gamesToPlay(state: FranchiseState, data: FranchiseData, teamId: TeamId): number {
+export function gamesToPlay(state: FranchiseState, data: FranchiseData, teamId: TeamId): number {
   const { schedule, results, playoffs } = state.season;
   const rounds = data.playoffs.rounds.length + 1;
   const plays = (g: Pick<ScheduledGame, "home" | "away">): boolean => g.home === teamId || g.away === teamId;

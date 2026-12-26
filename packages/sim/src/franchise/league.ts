@@ -55,6 +55,9 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   const slot = options.draftSlot ?? "random";
   if (slot !== "random" && !(Number.isInteger(slot) && slot >= 1 && slot <= teams.length)) return err({ code: "badDraftSlot", slot, teams: teams.length });
   const draftSlot = slot === "random" ? null : slot;
+  if (options.office?.opinions === true && options.office.moves !== true) return err({ code: "badOffice", reason: "opinionsNeedMoves" });
+  // M6: written only when asked for, so a franchise without it is byte for byte what it was.
+  const office = options.office === undefined ? {} : { office: { moves: options.office.moves === true, opinions: options.office.opinions === true, money: options.office.money === true } };
   const roster = { depth: options.roster?.depth === true, rotation: options.roster?.rotation === true, injuries: options.roster?.injuries === true };
   // M5: with every switch off the settings hold no `roster`, so the state is the one made before M5.
   const m5 = roster.depth || roster.rotation || roster.injuries ? { roster } : {};
@@ -68,7 +71,7 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
     schemaVersion: FRANCHISE_SCHEMA_VERSION,
     seed,
     // The M3 switches are off: a franchise created before they exist plays without them (spec H).
-    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false, ...m5 },
+    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false, ...m5, ...office },
     phase: "draft",
     teams,
     players,

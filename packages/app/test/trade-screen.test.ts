@@ -4,7 +4,7 @@
 // (the worker's side, in Node), with FR18's trade log.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { FranchiseState, TeamSummary, TradeAnswer, TradeOffer } from "@clipboard-football/shared";
+import type { FranchiseState, OpinionTradePreview, TeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
 import { loadFranchise } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView, ToWorker } from "../src/engine/protocol";
@@ -403,7 +403,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(text).toContain("Change in roster value");
     expect(text).toContain(T.gapText(preview.values?.user.gap as number));
     // Revision 3: the partner's side is a word (FR27).
-    expect(text).toContain(T.partnerWord(preview.values?.partner.gap as number));
+    expect(text).toContain(T.partnerWord(preview.values?.partner?.gap as number));
     expect(text).not.toMatch(/say no|accept\./);
     expect(text).toMatch(/After the trade, you: /);
     expect(text).toMatch(/After the trade, they: /);
@@ -415,7 +415,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(t.offer.get).toEqual(no.get);
     expect(a.frameText()).not.toMatch(/After the trade, you: /);
     const offers = readLog()?.trades?.filter((e) => e.event === "offer") ?? [];
-    expect(offers.at(-1)).toMatchObject({ answer: "valueTooLow", partner: no.partner, give: 1, get: 1, userGap: preview.values?.user.gap, partnerGap: preview.values?.partner.gap, meterWord: T.partnerWord(preview.values?.partner.gap as number) });
+    expect(offers.at(-1)).toMatchObject({ answer: "valueTooLow", partner: no.partner, give: 1, get: 1, userGap: preview.values?.user.gap, partnerGap: preview.values?.partner?.gap, meterWord: T.partnerWord(preview.values?.partner?.gap as number) });
     // Changing the offer: the answer goes, the change is FR18's next step after the no.
     highlight(a, t, "user", no.give[0] as string);
     a.key("Enter");
@@ -655,5 +655,30 @@ describe("F10: the selected line is revealed on a cursor key and the first reply
     a.pump();
     expect(due.length).toBeGreaterThan(0);
     expect(due.every((d) => !d)).toBe(true);
+  });
+});
+
+describe("a preview with opinions on, whose partner's value is null", () => {
+  it("has no meter, and the logged offer has the user's gap only", () => {
+    store.clear();
+    const a = seasonApp();
+    toHub(a);
+    const w = session();
+    w.ask({ op: "load", save: structuredClone(a.fr().record.save) });
+    a.key("5");
+    const no = findOffer(w.ask, (a.fr()["stored"] as { team: { id: string } }).team.id, "valueTooLow") as TradeOffer;
+    const t = build(a, no);
+    const shown = t.preview as TradePreview & { readonly values: NonNullable<TradePreview["values"]> };
+    const hidden: OpinionTradePreview = { ...shown, values: { user: shown.values.user, partner: null } };
+    expect(T.meterValues(shown)).not.toBeNull();
+    expect(T.meterValues(hidden)).toBeNull();
+    t.preview = hidden;
+    expect(a.frameText()).not.toBe("");
+    a.key(" ");
+    expect(a.reqs("proposeTrade")).toHaveLength(1);
+    const logged = readLog()?.trades?.filter((e) => e.event === "offer").at(-1);
+    expect(logged).toMatchObject({ partner: no.partner, userGap: shown.values.user.gap });
+    expect(logged).not.toHaveProperty("partnerGap");
+    expect(logged).not.toHaveProperty("meterWord");
   });
 });

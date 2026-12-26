@@ -6,7 +6,7 @@ import { z } from "zod";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
 import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, INJURY_POSITIONS, poolCount, ROSTER_UNITS, ROTATING_POSITIONS } from "./franchise";
-import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, InjuryPosition, InjuryRatesConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, RosterPlayConfig, RotatingPosition, SnapSharesConfig, StoredTeamBox, TradeAiConfig, TrainingConfig } from "./franchise";
+import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, InjuryPosition, InjuryRatesConfig, OfficeConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, RosterPlayConfig, RotatingPosition, SnapSharesConfig, StoredTeamBox, TradeAiConfig, TrainingConfig } from "./franchise";
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
 import { decisionAnswerSchema } from "./m2-schema";
@@ -278,6 +278,17 @@ export const tradeAiSchema = z
     if (t.need.bench > t.need.starter) ctx.addIssue({ code: "custom", message: "need: a bench player is worth more than a starter" });
   });
 
+export const officeSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  designed: z.literal(true),
+  note: z.string().optional(),
+  replacement: byPosition(z.number().int().min(0).max(99)),
+  opinion: z.strictObject({ errorScale: z.number().min(0), coachLevel: z.number().min(0), scoutQuality: z.number().min(0) }),
+  styles: z.record(z.string().min(1), z.partialRecord(position, z.number().positive())),
+  contender: z.strictObject({ minGames: posInt, winPct: z.number().min(0).max(1), starterFactor: z.number().min(1) }),
+  reasonMin: z.number().positive(),
+});
+
 const share01 = z.number().min(0).max(1);
 const byRotating = <T extends z.ZodType>(value: T) => z.object(Object.fromEntries(ROTATING_POSITIONS.map((p) => [p, value])) as Record<RotatingPosition, T>);
 
@@ -393,6 +404,7 @@ export interface FranchiseFiles {
   readonly overallWeights: unknown;
   readonly playoffs: unknown;
   readonly tradeAi: unknown;
+  readonly office: unknown;
   readonly training: unknown;
   /** M5. Absent: the franchise data has no rotation, or no injuries. */
   readonly snapShares?: unknown;
@@ -454,6 +466,12 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   const overallWeights: OverallWeights = overallWeightsSchema.parse(files.overallWeights);
   const playoffs: PlayoffsConfig = playoffsSchema.parse(files.playoffs);
   const tradeAi: TradeAiConfig = tradeAiSchema.parse(files.tradeAi);
+  const office: OfficeConfig = officeSchema.parse(files.office);
+  const styleNames = Object.keys(draftAi.styles);
+  const without = styleNames.find((n) => !Object.hasOwn(office.styles, n));
+  if (without !== undefined) throw new FranchiseDataError(`office styles lacks ${without}, a draft-ai style`);
+  const extra = Object.keys(office.styles).find((n) => !styleNames.includes(n));
+  if (extra !== undefined) throw new FranchiseDataError(`office styles has ${extra}, which is no draft-ai style`);
   if (tradeAi.tradeDeadline.afterWeek >= schedule.weeks) throw new FranchiseDataError(`trade-ai tradeDeadline.afterWeek ${tradeAi.tradeDeadline.afterWeek} must fall before the last of the ${schedule.weeks} weeks`);
 
   const training = trainingSchema.parse(files.training) as TrainingConfig;
@@ -490,7 +508,7 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
     const most = (rosterPlay?.rotation.onField[p].length ?? 1) - 1;
     if (most > min[p]) throw new FranchiseDataError(`roster-play onField.${p} counts ${most} players on the field, the engine puts out at most ${min[p]}`);
   }
-  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
+  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, office, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
 }
 
 // ---------------------------------------------------------------- the franchise save (milestone H)
@@ -592,7 +610,18 @@ const trainingState = z.strictObject({
 export const franchiseSaveSchema = z.strictObject({
   schemaVersion: z.literal(FRANCHISE_SCHEMA_VERSION),
   seed: whole,
-  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean(), roster: z.strictObject({ depth: z.boolean(), rotation: z.boolean(), injuries: z.boolean() }).optional() }),
+  settings: z.strictObject({
+    userTeam: text,
+    draftSlot: posInt.nullable(),
+    standouts: z.boolean(),
+    closeCalls: z.boolean(),
+    playbook: z.boolean(),
+    coachStyles: z.boolean(),
+    // M5 (docs/specs/m5-rosters-systems.md, approved by Joseph 2026-12-25): absent in a franchise without it.
+    roster: z.strictObject({ depth: z.boolean(), rotation: z.boolean(), injuries: z.boolean() }).optional(),
+    // M6 (approved by Joseph, 2026-12-25). Optional: a save from before it, or one made without it, has none.
+    office: z.strictObject({ moves: z.boolean(), opinions: z.boolean(), money: z.boolean() }).optional(),
+  }),
   phase: z.enum(FRANCHISE_PHASES),
   teams: z.array(z.strictObject({ id: text, place: text, nickname: text, conference: text, division: text })).min(1),
   players: z.array(poolPlayer),
@@ -624,6 +653,8 @@ export const franchiseSaveSchema = z.strictObject({
       answer: z.strictObject({ code: z.literal("accepted"), valueBefore: z.number(), valueAfter: z.number(), gap: z.number(), margin: z.number() }),
     }),
   ),
+  // M6 A: signings and cuts, only in a franchise with the moves switch on (save.ts checks that).
+  moves: z.array(z.strictObject({ season: whole, week: posInt.nullable(), teamId: text, playerId: text, kind: z.enum(["sign", "cut"]) })).optional(),
   // M5 (docs/specs/m5-rosters-systems.md, approved by Joseph 2026-12-25), and settings.roster above: absent in a franchise without them.
   depth: z.partialRecord(position, z.array(text)).optional(),
   stamina: z.record(z.string(), rating).optional(),

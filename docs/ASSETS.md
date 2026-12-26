@@ -77,7 +77,29 @@ Phone slots (added 2026-12-05, art-director; DESIGN.md Layout, Phones and Art sl
 | `scrub.stepBack` | Replay mode's "Step back" button (100 ms): an open chevron pointing left, stroked 2 px, round caps and joins, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
 | `scrub.stepForward` | Replay mode's "Step forward" button (100 ms): an open chevron pointing right, stroked 2 px, round caps and joins, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
 | `scrub.nextMarker` | Replay mode's "Next marker" button: a filled triangle against a 2 px bar, mirrored from `scrub.prevMarker`, 16 px, `chalk` | to be made (code-drawn flat SVG; no image file) | to log at intake | to log at intake | 2026-12-05 |
-| `app.icon` | The installed app's icon set (web app manifest), part of the M2 phone gate (Joseph, 2026-12-05): flat, tokens only, no gradient, on `color.bg`, its subject inside Android's maskable safe zone, at least one maskable icon; no real league's mark. The subject is designed at intake | to be made (designed in-repo; an image file set, sizes per the manifest docs, to confirm at intake) | to log at intake | to log at intake | 2026-12-05 |
+| `app.icon` | The installed app's icon set (web app manifest), part of the M2 phone gate (Joseph, 2026-12-05): flat, tokens only, no gradient, on `color.bg`, its subject inside Android's maskable safe zone, at least one maskable icon; no real league's mark. The subject is designed at intake | to be made: Joseph is supplying it, made with another service (2026-12-25), so nothing is drawn in-repo. Log his source, its license and any AI use here at intake | to log at intake | to log at intake | 2026-12-05 |
+
+Putting `app.icon` in when Joseph's files arrive (docs/specs/m2-phone-layout.md PH34). The manifest and its link already ship; they name no icon, so the page asks for no missing file. The manifest's fields were checked on MDN 2026-12-25 (https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest).
+
+1. Put five PNGs in `packages/app/public/icons/`: `icon-192.png` (192 by 192), `icon-512.png` (512 by 512), `icon-maskable-192.png` and `icon-maskable-512.png` (the same sizes, the subject inside a centered circle 80% of the width), and `apple-touch-icon.png` (180 by 180, opaque).
+2. In `packages/app/public/manifest.webmanifest`, add this after `background_color` (with a comma before it). The paths are relative, so any base path works:
+
+   ```json
+   "icons": [
+     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+     { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+   ]
+   ```
+
+3. In `packages/app/index.html`, add this under the manifest link (Vite adds the base path):
+
+   ```html
+   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+   ```
+
+4. Run `pnpm vitest run packages/app/test/install-manifest.test.ts`: it fails if a file, a size or either edit is missing.
 
 Franchise slots not built yet (added 2026-12-06, art-director; DESIGN.md Franchise screens, docs/specs/m4-franchise-screens.md A7): none left. `league.bracket` was built in slice 3 and `trade.valueMeter` in slice 4; both moved to the table above.
 

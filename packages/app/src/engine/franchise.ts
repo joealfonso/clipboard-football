@@ -17,7 +17,6 @@ import {
   GameLoopError,
   GameRuleError,
   abandonUserGame,
-  answerSession,
   autoPick,
   autoPickPreview,
   beginUserGame,
@@ -28,12 +27,16 @@ import {
   currentUserGame,
   draftLog,
   draftView,
+  evaluateMove,
   evaluateTrade,
+  freeAgents,
   gameInjuryNotices,
   gameWinProbability,
   leagueSummaries,
   leagueTeams,
+  makeMove,
   makePick,
+  movesOn,
   moveUpDepth,
   openRound,
   openWeek,
@@ -41,7 +44,6 @@ import {
   playerBoxScore,
   proposeTrade,
   recordUserGameLog,
-  replaySession,
   restoreFranchise,
   runDraft,
   sessionRecord,
@@ -54,7 +56,6 @@ import {
   simFranchiseWeek,
   standings,
   stampBuild,
-  startSession,
   teamSummary,
   teamCount,
   tradeWindow,
@@ -69,6 +70,7 @@ import {
 import { adviceFor, type RecommendFiles } from "./advice";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
+import { answerSession, replaySession, startSession } from "./deadBall";
 import { rosterFacts, teamHealth } from "./rosterFacts";
 import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
@@ -322,7 +324,7 @@ export class FranchiseSession {
     switch (req.op) {
       case "teams": {
         const r = leagueTeams(data, req.seed);
-        const league: LeagueFacts = { rounds: data.roster.rosterSize, conferences: data.league.conferences, units: data.roster.units, maxPerSide: data.tradeAi.maxPerSide };
+        const league: LeagueFacts = { rounds: data.roster.rosterSize, conferences: data.league.conferences, units: data.roster.units, maxPerSide: data.tradeAi.maxPerSide, ...(this.state !== null && movesOn(this.state) ? { movesOn: true as const } : {}) };
         return r.ok ? this.reply({ op: "teams", seed: req.seed, teams: r.value, league }) : this.fail(req.op, r.error);
       }
       case "slotPicks": {
@@ -332,7 +334,7 @@ export class FranchiseSession {
         return this.reply({ op: "slotPicks", slot, picks: picksForSlot(slot, teams, data.roster.rosterSize) });
       }
       case "create": {
-        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, training: true, roster: { depth: true, rotation: true, injuries: true } }, build);
+        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, training: true, roster: { depth: true, rotation: true, injuries: true }, ...(req.office === undefined ? {} : { office: req.office }) }, build);
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
         this.game = null;
@@ -511,7 +513,16 @@ export class FranchiseSession {
       case "proposeTrade": {
         const r = proposeTrade(state, data, req.offer);
         this.state = r.state;
-        return this.reply({ op: "tradeProposed", answer: r.answer, trade: r.trade });
+        return this.reply({ op: "tradeProposed", answer: r.answer, trade: r.trade, ...(r.moves === undefined ? {} : { moves: r.moves }) });
+      }
+      case "freeAgents":
+        return this.reply({ op: "freeAgents", players: freeAgents(state, data) });
+      case "evaluateMove":
+        return this.reply({ op: "move", preview: evaluateMove(state, data, req.move) });
+      case "makeMove": {
+        const r = makeMove(state, data, req.move);
+        this.state = r.state;
+        return this.reply({ op: "moveMade", answer: r.answer, moves: r.moves });
       }
     }
   }

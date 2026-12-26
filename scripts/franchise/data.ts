@@ -17,6 +17,7 @@ export const FRANCHISE_FILES = {
   schedule: "data/franchise/schedule.json",
   playoffs: "data/franchise/playoffs.json",
   tradeAi: "data/franchise/trade-ai.json",
+  office: "data/franchise/office.json",
   snapShares: "data/franchise/snap-shares.json",
   injuryRates: "data/franchise/injury-rates.json",
   rosterPlay: "data/franchise/roster-play.json",
