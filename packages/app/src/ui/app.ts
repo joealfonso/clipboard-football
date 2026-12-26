@@ -9042,17 +9042,18 @@ export class App {
     return frame;
   }
 
-  /** The phone's Target button for the highlighted player: pressed, with the diamond, when he is a target. */
+  /**
+   * The phone's Target button for the highlighted player: pressed, with the diamond, when he is a
+   * target. The word and the diamond's room never change, so no button moves under a second tap (M4).
+   */
   private dressTarget(root: HTMLElement): void {
     const b = [...root.querySelectorAll<HTMLElement>("button")].find((x) => x.dataset["key"] === "T");
     const room = this.fr.room;
     if (b === undefined || room === null) return;
     const p = this.roomBoard().rows[room.sel];
     const on = p !== undefined && room.view?.user.targets.includes(p.id) === true;
-    const words = on ? "Remove target" : "Target";
     b.setAttribute("aria-pressed", on ? "true" : "false");
-    b.setAttribute("aria-label", words);
-    b.querySelector(".chip-label")?.replaceChildren(...(on ? [h("span", { class: "diamond", "aria-hidden": "true" })] : []), words);
+    b.querySelector(".chip-label")?.replaceChildren(h("span", { class: on ? "diamond" : "diamond none", "aria-hidden": "true" }), "Target");
   }
 
   /** The phone's Draft button names the highlighted player (the screen table). */

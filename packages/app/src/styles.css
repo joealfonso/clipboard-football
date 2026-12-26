@@ -7088,9 +7088,19 @@ html.layout-stacked .main-menu .detail-shut {
   background: var(--overlay);
   border: 1px solid var(--hairline-strong);
 }
-html.layout-stacked .room-actions > [data-key="Enter"] {
-  flex: 1 1 8em;
+/* The draft bar never changes shape (M4): Target holds its diamond's room, and Draft is as wide as the
+   longest surname and two lines tall, whoever is highlighted. */
+html.layout-stacked .main-menu .room-actions > .legend-key {
+  padding: 6px 8px;
+}
+html.layout-stacked .main-menu .room-actions > [data-key="Enter"] {
+  flex: 1 1 8.8em;
+  min-width: 8.8em;
+  min-height: calc(2lh + 12px);
   font-weight: 600;
+}
+html.layout-stacked .room-actions .diamond.none {
+  visibility: hidden;
 }
 /* Sideways (screen table): the board at the right with the bar under it, the rest at the left; the
    tapped player's sheet covers the left side, so the board stays in view. */
