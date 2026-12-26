@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (systems)
 
-**Nothing here is built until Joseph approves it.** Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
+**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Nothing is built yet. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
 
 ## Result
 - One franchise goes into one readable JSON file and comes back byte for byte.
@@ -144,7 +144,7 @@ Each ships alone. Until D there is no reminder. No popup, badge or seven-day war
 - **Open, https address for C.** The repo has no deploy, and share needs https. How the phone reaches one is a separate ask.
 - **Open, Home Screen app.** index.html has no manifest or `apple-mobile-web-app-capable`. Whether his icon opens a separate app, with its own storage, depends on iOS. Check on his phone first; C may shrink to nothing.
 
-## For Joseph
+## Decisions (approved 2026-12-26)
 | # | Question | Recommendation | Weak side |
 |---|---|---|---|
 | 1 | What goes in a backup, in what format? | The franchise only, plain JSON with a checksum | 4 to 6 MB, slower to email than gzip |

@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (design)
 
-**Nothing here is built until Joseph approves it.** File, checks, platforms, milestones (A to D) and his decision table: m4-save-backup-systems.md. This half owns screens, words, focus and phone layout. Names, dates and sizes in samples are made up.
+**Approved by Joseph, 2026-12-26, with the systems half.** Nothing is built yet. File, checks, platforms, milestones (A to D) and his decision table: m4-save-backup-systems.md. This half owns screens, words, focus and phone layout. Names, dates and sizes in samples are made up.
 
 ## Result
 - Two new rows, **Back up to a file** and **Load a backup**, sit on the franchise screens he already uses. Two new screens. No screen passes seven choices.
