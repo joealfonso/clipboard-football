@@ -6187,7 +6187,7 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
 }
 .load-sides {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(230px * var(--text-scale))), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5em), 1fr));
   gap: 0 24px;
 }
 .main-menu .load-sides h3,
