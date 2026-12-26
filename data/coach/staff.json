@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Designed, not fitted. Coordinators and their styles (docs/specs/m3-recommendations.md, milestone A). stepWeights: the chance of each style step, the same for every axis. tiltPerStep: log odds per step on the caller's shares (passLean: pass against run; fourthDown: go against kick on 4th down; blitzLean: blitzPresets against every other preset). tempo has no share tilt. centering: log odds added to every step but 0, written by milestone H. enabled: whether AI teams call with their styles (milestone H).",
+  "enabled": false,
+  "ratings": {
+    "playCalling": "Play calling",
+    "scouting": "Scouting",
+    "gameManagement": "Game management"
+  },
+  "offense": {
+    "passLean": { "label": "Run or pass", "steps": { "-2": "Run heavy", "-1": "Leans run", "0": "Balanced", "1": "Leans pass", "2": "Pass heavy" } },
+    "fourthDown": { "label": "Fourth down", "steps": { "-2": "Cautious", "-1": "Leans cautious", "0": "By the book", "1": "Leans aggressive", "2": "Aggressive" } },
+    "tempo": { "label": "Tempo", "steps": { "-2": "Slow", "-1": "Leans slow", "0": "Normal", "1": "Leans fast", "2": "Fast" } }
+  },
+  "defense": {
+    "blitzLean": { "label": "Blitz", "steps": { "-2": "Coverage first", "-1": "Leans coverage", "0": "Balanced", "1": "Leans blitz", "2": "Blitz heavy" } }
+  },
+  "stepWeights": { "-2": 0.1, "-1": 0.2, "0": 0.4, "1": 0.2, "2": 0.1 },
+  "tiltPerStep": { "passLean": 0.1, "fourthDown": 0.25, "blitzLean": 0.2 },
+  "centering": { "passLean": 0, "fourthDown": 0, "blitzLean": 0 },
+  "blitzPresets": ["nickelCover1Blitz", "dimeCover0Blitz"]
+}
