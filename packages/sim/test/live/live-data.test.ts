@@ -82,6 +82,18 @@ describe("the AI's cutoffs and the deep spot are knobs in inside-run.json, not n
     ["carrier", "avoidBehindYards", -5],
     ["offense", "leadBlockYards", 6],
     ["defense", "deepInsetYards", 4],
+    // Moved out of the code on 2026-12-26, with no play changed.
+    ["carrier", "trafficLookWidths", 1],
+    ["carrier", "shoulderShare", 0.3],
+    ["carrier", "againstShare", 2],
+    ["carrier", "trafficTurnSteps", 1],
+    ["carrier", "momentumWeight", 0],
+    ["carrier", "leanShare", 1],
+    ["tackle", "lapShare", 0],
+    ["body", "tightShare", 0.5],
+    ["body", "separationPasses", 1],
+    ["body", "tightPasses", 3],
+    ["lanes", "heldHoleShare", 0],
   ] as const;
 
   it.each(KNOBS)("the schema requires %s.%s", (part, key) => {

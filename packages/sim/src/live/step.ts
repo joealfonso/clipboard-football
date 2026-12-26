@@ -15,11 +15,6 @@ import { INTENT_ACTIONS, type Intent, type IntentAction, type LiveEvent, type Li
 import { fieldYards } from "./why";
 import type { World } from "./world";
 
-/** Most solver passes of the separation: a later pass settles the bodies an earlier one pushed into a third. Not balance: more passes only get closer to the same answer. */
-const SEPARATION_PASSES = 3;
-/** The same, while two bodies are still nearly on one spot. */
-const TIGHT_PASSES = 20;
-
 const NO_INTENT: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
 const OFFENSE_ACTIONS: ReadonlySet<IntentAction> = new Set(["engage", "shed", "cut", "juke", "power", "dive"]);
 const DEFENSE_ACTIONS: ReadonlySet<IntentAction> = new Set(["engage", "shed", "tackle"]);
@@ -283,11 +278,11 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   // in contact on purpose and are left together.
   const minD = 2 * ir.body.radiusYards;
   const minD2 = minD * minD;
-  // Two bodies this deep in each other (a radius and a seventh) keep the solver going.
-  const tight2 = 1.3 * ir.body.radiusYards * ir.body.radiusYards;
+  // Two bodies this deep in each other keep the solver going: a later pass settles the ones an earlier pass pushed into a third.
+  const tight2 = ir.body.tightShare * ir.body.radiusYards * ir.body.radiusYards;
   const shareSep = (ir.body.separationShare * 0.5) / dt;
   const meshing = w.handoffTick === null || w.exchanging;
-  for (let pass = 0, touching = true, tight = true; touching && (pass < SEPARATION_PASSES || (tight && pass < TIGHT_PASSES)); pass++) {
+  for (let pass = 0, touching = true, tight = true; touching && (pass < ir.body.separationPasses || (tight && pass < ir.body.tightPasses)); pass++) {
     touching = false;
     tight = false;
     for (let i = 0; i < n; i++) {
@@ -317,7 +312,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         // that the other man takes it, so a crowd stops or turns him and never throws him about.
         let pi = push;
         let pj = push;
-        if (d2 < tight2 && pass >= SEPARATION_PASSES) {
+        if (d2 < tight2 && pass >= ir.body.separationPasses) {
           // Still nearly on one spot: he gives ground too.
         } else if (i === k0) {
           pi = Math.min(push, Math.max(0, -((vx[i] as number) * nx + (vy[i] as number) * ny)));
@@ -568,7 +563,7 @@ function crossLine(w: World, k: number): void {
     }
     if (dy >= -w.data.insideRun.body.radiusYards && d2 <= r2 && w.tick >= (w.stunUntil[i] as number)) return;
   }
-  const near = held >= 0 && heldD2 <= 4 * r2;
+  const near = held >= 0 && heldD2 <= L.heldHoleShare * r2;
   emit(w, "holeOpened", k, near ? held : -1, w.progress, near ? (w.blockA[held] as number) : -1, lane);
 }
 
@@ -693,8 +688,8 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
   const n = w.n;
   const carrierId = w.ids[k];
   const r2 = tk.radiusYards * tk.radiusYards;
-  // Up against him: as close as he squeezes past a body, and a tenth.
-  const lap2 = 1.21 * ir.body.squeezeYards * ir.body.squeezeYards;
+  // Up against him: about as close as he squeezes past a body.
+  const lap2 = tk.lapShare * ir.body.squeezeYards * ir.body.squeezeYards;
   const kx = w.x[k] as number;
   const ky = w.y[k] as number;
   const ksp = w.speed[k] as number;

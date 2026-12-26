@@ -44,6 +44,9 @@ export const liveInsideRunSchema = z.strictObject({
     radiusYards: pos,
     separationShare: share,
     squeezeYards: pos,
+    tightShare: z.number().gt(0).lt(4),
+    separationPasses: z.number().int().min(1).max(20),
+    tightPasses: z.number().int().min(1).max(100),
     turnFreeSpeed: pos,
     turnPerTick: z.strictObject({ cos: z.number().gt(0).lt(1), sin: z.number().gt(0).lt(1) }),
     turnSpeedShare: table(share),
@@ -71,7 +74,7 @@ export const liveInsideRunSchema = z.strictObject({
     qbFakeEffort: share,
     qbFakeStopYards: nonNeg,
   }),
-  carrier: z.strictObject({ aimYards: pos, avoidYards: pos, avoidWeight: nonNeg, sidelineYards: pos, sidelineWeight: nonNeg, minForward: z.number().min(-1).max(1), avoidBehindYards: num, pressEffort: share, pressUntilY: num, speedShare: share }),
+  carrier: z.strictObject({ aimYards: pos, avoidYards: pos, avoidWeight: nonNeg, sidelineYards: pos, sidelineWeight: nonNeg, minForward: z.number().min(-1).max(1), avoidBehindYards: num, pressEffort: share, pressUntilY: num, speedShare: share, trafficLookWidths: z.number().min(1).max(10), shoulderShare: z.number().gt(0).max(1), againstShare: z.number().min(1).max(4), trafficTurnSteps: z.number().int().min(1).max(6), momentumWeight: nonNeg, leanShare: z.number().gt(0).max(1) }),
   offense: z.strictObject({ stalkStopYards: nonNeg, stalkEffort: share, leadBlockYards: num }),
   defense: z.strictObject({ leadSeconds: nonNeg, leadMaxSeconds: nonNeg, pursuitSpeedShare: pos, fillYards: num, fillToGainShare: nonNeg, fillChaseYards: nonNeg, dbDepthSpreadYards: nonNeg, lbDepthSpreadYards: nonNeg, dbReactionSpreadMs: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
   box: z.strictObject({ halfWidthYards: pos, depthYards: pos }),
@@ -127,6 +130,7 @@ export const liveInsideRunSchema = z.strictObject({
     creaseSpanYards: nonNeg,
     creaseSteps: z.number().int().min(1).max(8),
     holeYards: pos,
+    heldHoleShare: nonNeg,
   }),
   cut: z.strictObject({
     rangeYards: pos,
@@ -161,6 +165,7 @@ export const liveInsideRunSchema = z.strictObject({
     missStunTicks: tickCount,
     missSpeedShare: share,
     brokenStunTicks: tickCount,
+    lapShare: nonNeg,
   }),
   bigHit: z.strictObject({ closingSpeed: pos, aloneYards: nonNeg, wrapBonus: nonNeg }),
   fumble: z.strictObject({ perHit: share, byBallSecurity: table(nonNeg), byForce: table(nonNeg), lostShare: share }),
@@ -287,6 +292,7 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
     const sum = tableAt(insideRun.tackle.wrapByScore, sc) + tableAt(insideRun.tackle.breakByScore, sc);
     if (sum > 1) bad.push(`inside-run.json tackle: wrap and break chances sum to ${sum} at score ${sc}, over 1`);
   }
+  if (insideRun.body.tightPasses < insideRun.body.separationPasses) bad.push(`inside-run.json body.tightPasses ${insideRun.body.tightPasses} is under body.separationPasses ${insideRun.body.separationPasses}`);
   const dt = insideRun.clock.tickMs / 1000;
   const fastest = Math.max(...r.topSpeed.bySpeed.map((q) => q[1]));
   const quickest = Math.min(...r.accel.byAgility.map((q) => q[1]));

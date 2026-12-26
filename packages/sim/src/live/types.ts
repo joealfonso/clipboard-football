@@ -50,6 +50,11 @@ export interface LiveInsideRun {
     readonly separationShare: number;
     /** How close the runner comes to a body he squeezes past: a teammate, a defender held in a block, a beaten one. */
     readonly squeezeYards: number;
+    /** Two bodies closer than this share of a squared radius (squared distance) are nearly on one spot: the separation keeps going. */
+    readonly tightShare: number;
+    /** Most passes of the separation a tick, and most while two bodies are nearly on one spot (at least separationPasses). */
+    readonly separationPasses: number;
+    readonly tightPasses: number;
     /** Below this speed (yd/s) a player turns freely, but a turn past the limit plants him (speed 0). */
     readonly turnFreeSpeed: number;
     /** The largest heading change in one tick at or above turnFreeSpeed, as a unit rotation (no trig in the sim). */
@@ -113,6 +118,17 @@ export interface LiveInsideRun {
     readonly pressUntilY: number;
     /** Carrying the ball, he runs at this share of his top speed. */
     readonly speedShare: number;
+    /** Finding a way through bodies: he looks this many squeeze widths ahead. */
+    readonly trafficLookWidths: number;
+    /** A body is in his way inside this share of a squared squeeze width across his path, and against him inside this share of one from him. */
+    readonly shoulderShare: number;
+    readonly againstShare: number;
+    /** Ways he tries to each side, a body's turn limit (body.turnPerTick) apart. */
+    readonly trafficTurnSteps: number;
+    /** How much his momentum counts, against a way's room and its nearness to the way he wants. */
+    readonly momentumWeight: number;
+    /** At speed, how far from his heading to the way he wants he leans each tick (0.5: halfway, 1: all the way). */
+    readonly leanShare: number;
   };
   readonly offense: {
     /** A receiver stalking a defensive back stops closing inside this distance. */
@@ -271,6 +287,8 @@ export interface LiveLaneKnobs {
   readonly creaseSteps: number;
   /** At the tick he crosses the line, no free defender within this distance in front of him means the hole opened. */
   readonly holeYards: number;
+  /** The hole's event names the nearest held defender (and his blocker) inside this share of holeYards squared (squared distance). */
+  readonly heldHoleShare: number;
 }
 
 /** data/live/inside-run.json cut: the carrier's cut and the contest with the defender closing on him. */
@@ -327,6 +345,8 @@ export interface LiveTackleKnobs {
   readonly missSpeedShare: number;
   /** A tackler the carrier broke cannot tackle for this many ticks, and slows and recovers as a missed one does (missSpeedShare). */
   readonly brokenStunTicks: number;
+  /** A defender being driven back can still reach a runner inside this share of a squared squeeze width (squared distance). */
+  readonly lapShare: number;
 }
 
 /** data/live/alignments.json: offense spots by formation, slot to point, in index order. */

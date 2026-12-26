@@ -26,6 +26,9 @@
     "radiusYards": 0.4,
     "separationShare": 1.0,
     "squeezeYards": 0.55,
+    "tightShare": 1.3,
+    "separationPasses": 3,
+    "tightPasses": 20,
     "turnFreeSpeed": 2.0,
     "turnPerTick": { "cos": 0.8660254037844387, "sin": 0.5 },
     "turnSpeedShare": [[-1, 0.2], [0, 0.5], [0.8660254037844387, 0.9], [1, 1]]
@@ -68,7 +71,7 @@
     "qbFakeEffort": 0.5,
     "qbFakeStopYards": 0.25
   },
-  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.32, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.595, "pressUntilY": 1.2, "speedShare": 1 },
+  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.32, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.595, "pressUntilY": 1.2, "speedShare": 1, "trafficLookWidths": 2, "shoulderShare": 0.9, "againstShare": 1.1, "trafficTurnSteps": 4, "momentumWeight": 1, "leanShare": 0.5 },
   "offense": { "stalkStopYards": 1.5, "stalkEffort": 0.3, "leadBlockYards": 1 },
   "defense": {
     "leadSeconds": 0.25,
@@ -137,7 +140,8 @@
     "creaseFromYards": 3,
     "creaseSpanYards": 1.5,
     "creaseSteps": 3,
-    "holeYards": 2.0
+    "holeYards": 2.0,
+    "heldHoleShare": 4
   },
   "cut": {
     "rangeYards": 2.5,
@@ -171,7 +175,8 @@
     "dragPerTackler": 1.45,
     "missStunTicks": 20,
     "missSpeedShare": 0.3,
-    "brokenStunTicks": 24
+    "brokenStunTicks": 24,
+    "lapShare": 1.21
   },
   "bigHit": { "closingSpeed": 5, "aloneYards": 2, "wrapBonus": 0.6 },
   "fumble": { "perHit": 0.0091, "byBallSecurity": [[30, 1.6], [65, 1.0], [99, 0.5]], "byForce": [[0, 0.5], [8, 1.0], [16, 2.0]], "lostShare": 0.465 }

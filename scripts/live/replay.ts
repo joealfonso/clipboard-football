@@ -325,7 +325,7 @@ ${engineRows().join("\n")}
 
 ${FIT}
 
-Every value lives in ${INSIDE_RUN} except a few designed numbers that touch outcomes and are still in code, since a new field needs Joseph's OK (the fit moved none of them): in ai.ts, how the runner picks a way through traffic (he looks two squeeze widths ahead, counts a body as in his way or against him at 0.9 and 1.1 of a squared squeeze width, tries four turns to a side, weighs room, direction and momentum alike, and leans halfway into a turn each tick); in step.ts, when the runner is right up against a driven-back defender (1.21 squared squeeze widths), when two bodies are nearly on one spot (1.3 squared radii), the solver's passes (3, and up to 20 for those), and how far a held defender counts as the hole's (twice lanes.holeYards). docs/DECISIONS.md lists the fields proposed for them. More in docs/DECISIONS.md, "Milestone 3: calibration", "Milestone 3: the second level's stagger" and "Milestone 3: binnedTv miss accepted".
+Every value lives in ${INSIDE_RUN}. What stays in code is the shape of the rules: a beaten man gets his speed back evenly over his stun, a linebacker's step across is the back's sideways speed over a back's top speed, and a runner is stuck when he is slower than one tick of a back's acceleration. More in docs/DECISIONS.md, "Milestone 3: calibration", "Milestone 3: the second level's stagger" and "Milestone 3: binnedTv miss accepted".
 
 ## 4. Speed
 

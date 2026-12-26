@@ -145,6 +145,7 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
 
   /** Two bodies this close are in each other's way: how near the runner squeezes past one. */
   const width = ir.body.squeezeYards;
+  const look = ir.carrier.trafficLookWidths * width;
   /** The most room worth looking for: one body past the first. */
   const clearRoom = width / ir.body.radiusYards;
 
@@ -161,12 +162,12 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       const ax = (s.x[i] as number) - s.myX;
       const ay = (s.y[i] as number) - s.myY;
       const along = ax * dx + ay * dy;
-      if (along <= 0 || along >= 2 * width) continue;
+      if (along <= 0 || along >= look) continue;
       const off = ax * dy - ay * dx;
       // A hair inside a width, so a body he brushes shoulder to shoulder is not in his way.
-      if (off * off >= width * width * 0.9) continue;
+      if (off * off >= width * width * ir.carrier.shoulderShare) continue;
       const d2 = ax * ax + ay * ay;
-      const r = d2 < width * width * 1.1 ? -along / sqrtN(d2) : Math.max(0, along - width) / ir.body.radiusYards;
+      const r = d2 < width * width * ir.carrier.againstShare ? -along / sqrtN(d2) : Math.max(0, along - width) / ir.body.radiusYards;
       if (r < room) room = r;
     }
     return room;
@@ -190,13 +191,15 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       mx = s.myHx;
       my = s.myHy;
     }
+    mx *= ir.carrier.momentumWeight;
+    my *= ir.carrier.momentumWeight;
     const scoreOf = (room: number, x: number, y: number): number => room + x * dx + y * dy + x * mx + y * my;
     let bestScore = scoreOf(open, dx, dy);
     const { cos, sin } = ir.body.turnPerTick;
     for (const side of [handOf(s), -handOf(s)]) {
       let x = dx;
       let y = dy;
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < ir.carrier.trafficTurnSteps; k++) {
         const nx = x * cos - side * sin * y;
         y = y * cos + side * sin * x;
         x = nx;
@@ -293,13 +296,14 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       }
     }
     const way = through(s, ux, uy);
-    // At speed he leans into a turn, halfway from his heading to the way he wants each tick; only a cut is sharper.
+    // At speed he leans into a turn, leanShare of the way from his heading to the way he wants each tick; only a cut is sharper.
     const vx = s.vx[s.me] as number;
     const vy = s.vy[s.me] as number;
     const free = ir.body.turnFreeSpeed;
     if (vx * vx + vy * vy >= free * free) {
-      const bx = way.x + s.myHx;
-      const by = way.y + s.myHy;
+      const keep = (1 - c.leanShare) / c.leanShare;
+      const bx = way.x + s.myHx * keep;
+      const by = way.y + s.myHy * keep;
       const bl = len2(bx, by);
       if (bl > 0) {
         way.x = bx / bl;

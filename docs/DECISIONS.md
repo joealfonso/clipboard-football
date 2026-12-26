@@ -2649,7 +2649,7 @@ Mechanics (designed), measured on fun.ts's 20,000 mixed plays unless it says oth
 - Bodies: the runner squeezes past his own men, a held defender and a beaten one at 0.55 yards; everyone else keeps two radii. Two men the solver cannot keep 0.4 yards apart stop instead, so F4's overlap is 0 by construction.
 - A defender driven back can still get an arm on a runner who is right up against him. Without that a runner could stand pinned between two of them for 4 seconds.
 
-New data field, waiting for Joseph: `body.squeezeYards` (0.55). Without it the runner jams against his own line: 0.23% of plays had a runner standing still over a second when squeezing past a beaten man was off, 0.07% with it on.
+New data field: `body.squeezeYards` (0.55), approved by Joseph on 2026-12-26. Without it the runner jams against his own line: 0.23% of plays had a runner standing still over a second when squeezing past a beaten man was off, 0.07% with it on.
 
 Values (docs/LIVE_REPORT.md section 1 and 3; before is the trial, commit 88dc8a3):
 
@@ -2711,7 +2711,7 @@ Short re-tune (eight knobs, values before and after in docs/LIVE_REPORT.md secti
 - Still thin: K7's 4 to 9 yard reading (1.89x of 2x, 1.63x before the review fixes: a loaded box takes away nearly twice as many 4 to 9 yard runs as it does in real games), stuffed (0.80 of 1 pp) and F5's median (2.15 s; a slower press gives 2.20 s but puts stuffed over its limit). F5's shortest is 1.05 s on the gated plays and exactly 1.00 s over 60,000.
 - The golden digest was re-recorded once more, because the review fixes made it necessary: they change plays, and so does the re-tune after them. Joseph's Mac has to confirm it.
 
-Numbers still in code. A new data field is a schema change, so none was added. These names, with these values, would move them to data/live/inside-run.json with no change in results. They wait for Joseph:
+Numbers still in code. A new data field is a schema change, so none was added. These names, with these values, would move them to data/live/inside-run.json with no change in results. Joseph approved them on 2026-12-26, and they are there now:
 
 | field | value | what it is |
 |---|---|---|
@@ -2739,6 +2739,18 @@ The playtest (docs/PLAYTEST_LIVE_M4.md) found faults no gate sees. These are the
 - Strung out to the sideline. The back who bounces it may run almost flat, and a lineman running beside him kept him flat for 23 yards. He now turns up at the bounce's width (`lanes.bounceAimX`). The 14 s cap is unchanged.
 
 Known cost, for the re-tune: the beaten men gliding along were what held long runs down. Untuned, in-sample at K = 1: mean 4.10 yards, 20+ 3.10% (real 1.69%), 40+ 1.42% (0.39%), SD 8.31 (5.61), binnedTv 0.101. Eight gated rows miss.
+
+### Milestone 4: star back, stopped-progress whistle and the live data fields (Joseph, 2026-12-26)
+
+The lead asked Joseph whether to go with the recommendation on all three points below. He answered "Continue".
+
+1. Star back. A 99 back on a team of 65s is worth about 2 yards a carry over a 65 back. Aim for 1.7 to 2.5, the average of shotgun against Nickel Cover 3 and under center against Base Cover 3, at least 5,000 plays each. This is a design target, not a gate. F1's yards SD must hold on more than the gated seeds.
+2. Whistle. The play is dead when the runner has made no more than 0.25 yards of forward progress in 1.0 s. This is designed and looser than Rule 7-2-1 (b), which needs him held (docs/RULES.md).
+3. Data fields. `body.squeezeYards` stays as it is. The 11 numbers still in code moved to data/live/inside-run.json: `carrier.trafficLookWidths`, `shoulderShare`, `againstShare`, `trafficTurnSteps`, `momentumWeight` and `leanShare`; `tackle.lapShare`; `body.tightShare`, `separationPasses` and `tightPasses`; `lanes.heldHoleShare`. The whistle's two numbers are also new. Dime Cover 0 Blitz's linebacker at 5.8 yards is approved.
+
+The 11 fields changed no play: a digest over 10,000 plays (every position, event and line, bit for bit) is ad40211b before and after the move.
+
+No plain balance number from the playtest fixes is left in code. Three rules have a fixed shape there, which would need a field to change: a beaten man's speed comes back evenly over his stun; the linebacker's step across is the back's sideways speed over a back's top speed; a runner is stuck when he moves slower than one tick of a back's acceleration.
 
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
