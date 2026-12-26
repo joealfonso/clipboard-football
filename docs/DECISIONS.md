@@ -2672,7 +2672,9 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 
 ## M4: build season stats, news feed moves to M8 (Joseph, 2026-12-25)
 
-- Season player stats and league leaders are built in M4. They need a franchise save change, which goes in their spec.
+- Season player stats and league leaders are built in M4. The spec is docs/specs/m4-season-stats.md, approved the same day.
+- The save gains two optional fields, `lines` and `linesFrom`, and `schemaVersion` stays 1. A franchise already started counts from its open week, or the next one if some of that week is final. Nothing is re-simmed.
+- Totals are saved now, because games already played can't be counted later. The leader screens wait until M5's player rotation merges: with starters on every snap, a back beat the real rushing record in 3 of 3 seasons measured.
 - The news feed, with the newspaper articles and AI-written summaries, moves to M8 with the history work. It no longer holds up M4.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)

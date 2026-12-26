@@ -1,6 +1,6 @@
 # M4: Season stats and league leaders
 
-Status: draft, waiting on Joseph. 2026-12-25. Author: spec-writer. Nothing is built.
+Status: approved by Joseph, 2026-12-25. Build S1 and S2 now, hold the S3 screens until M5's rotation merges. `linesFrom` is approved.
 
 Joseph, 2026-12-25: "build the stats, move the news feed to M8" (docs/DECISIONS.md). They were told it needs a franchise save change. This is the last piece of M4.
 
@@ -197,7 +197,7 @@ Reading each player's line took 0.8 to 1.1 ms a game, beside 30 to 49 ms to sim 
 - **Locked:** the shape and column order of `lines`, regular season only, one total per player, no re-sim, digests unchanged.
 - **Likely to change:** which lists, five rows, tab copy, and how the leaders look once M5's rotation lands. If rotation changes who plays, starts still means the first men up at kickoff.
 
-## Questions for Joseph
+## Questions settled (Joseph, 2026-12-25: both recommendations approved)
 
 1. **Show leaders now, or wait for M5's rotation?** Recommended (lead): build S1 and S2 now, and hold the S3 screens until rotation merges. Saving has to start early, because stats from games already played can't be recovered. Weak side: M4 then can't finish before part of M5 does. The other way is to show leaders now, with a back beating the real rushing record (3 of 3 seasons measured), which will look wrong.
 2. **Approve `linesFrom`, the one new save field?** You already approved `lines` with the second season. Recommended: yes. It lets an old franchise say "Since week 6". Weak side: a franchise opened mid-week loses the rest of that week's stats, and older builds can't open the save, though `lines` causes that on its own.
