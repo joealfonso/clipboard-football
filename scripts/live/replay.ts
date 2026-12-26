@@ -54,7 +54,15 @@ const FIT = `- Knobs tuned: 29, against 17 gated targets (milestone 3's rows, wi
 - Evaluations: 438 replays at K = 1 or on half the set (most in six coordinate passes, some of them cut short, the rest by hand), 12 of the red zone alone at K = 4, and the whole set at K = 4: 38 while tuning, plus the state before this work, the untuned state and 8 runs of near-final or final values for checks and this report (some only to print it again). That is 48, over the planned 40. Ratings arms: 15 sets for K1 and K4 and 12 for K8. The fun measures were read about 60 times between passes.
 - Off the plan: three fields not on its list moved too: block.defenderWeights (the defender's rating counted for less, K4), block.shedAt (fewer sheds, F2) and the wrapped tackler's hold (tackle.wrapHold and holdBreakByScore, the length of a tackle). The first set of values failed K8 (Dime Cover 0 Blitz and Prevent did not lower the stuffs), so Dime Cover 0 Blitz's linebacker lines up at 5.8 yards (5.2 before; Dime Cover 4's is at 5.95; still 6 in the box). A second set had lost the bounce outside (0.0% of plays against 8.4% before), so the back may run flat when he bounces it (now 6.5%), and the last pass followed that. That pass left the red zone's stuffed share outside at K = 4 (22.4%), so defense.fillToGainShare went to 1.45.
 - F1's yards SD is the thinnest fun margin and moves about 0.25 yd from one block of 2,000 seeds to another; with the final knobs it is 3.18 on the gated seeds and 3.15 over 20,000. Between close sets of values the one that also passed F1 was kept, so the gated number is a little lucky by design.
-- Result: every gated realism row passes at K = 4 but binnedTv, which is the accepted miss and fell from 0.0617 to about half that (section 1; tolerance 0.03). K1 to K8 pass. missStunTicks went from 39 back to 20. More in docs/DECISIONS.md, "Milestone 4: the official re-tune".`;
+- Result: every gated realism row passes at K = 4 but binnedTv, which is the accepted miss and fell from 0.0617 to about half that (section 1; tolerance 0.03). K1 to K8 pass. missStunTicks went from 39 back to 20. More in docs/DECISIONS.md, "Milestone 4: the official re-tune".
+
+### Milestone 4, after the code review: the plan for the short re-tune, written before the search (2026-12-26)
+
+- Why: the review's fixes moved the numbers (docs/DECISIONS.md, "Milestone 4: the review fixes and the short re-tune"). At K = 1 before any tuning: mean 4.32 yd, stuffed 17.55%, 10+ 9.16%, 20+ 2.09%, 40+ 0.48%, binnedTv 0.060.
+- Data and seeds: the same as above, in-sample 2016 to 2023 only.
+- Knobs that may move, as few as will do, by hand, one or two at a time: carrier.pressEffort, pressUntilY, avoidWeight; cut.winByEdge; tackle.wrapByScore, offBlockWrapByScore, fallByCarry, missStunTicks, brokenStunTicks; block.pushByLeverage at -1; defense.fillChaseYards, fillToGainShare, lbDepthSpreadYards, dbDepthSpreadYards; the handoff ticks of the two formations under center. defense.lbStepEffort and dbBackpedalEffort stay where men who wait move at 1 yd/s.
+- Choosing: every gate first. Between close settings, the one with more room on the stuffed share, a shortest play over 1.00 s and a median whistle nearer 2.25 s. F1's yards SD is judged on 20,000 seeds of case A as well as the gated 2,000, so that neither is picked by luck.
+- Budget: at most 150 evaluations at K = 1 and 12 at K = 4, this report's runs included.`;
 
 /** Section 4, speed (spec, Speed: a lever plan in the 300 to 600 us band). Prose for the report. */
 const SPEED = `scripts/live/speed.ts on Joseph's machine (docs/PERF.md, 2026-12-19): headless mean 311 and 317 us, p99 680 and 698 us a play over two runs, 47.7 ticks a play at 6.5 to 6.6 us a tick, inside the spec's 300 to 600 us band, over the 300 us line. Levers, by the share of the headless profile they would cut (estimates, except where marked done):
@@ -265,7 +273,7 @@ ${engineRows().join("\n")}
 
 ${FIT}
 
-Every value lives in ${INSIDE_RUN}; none is in code. More in docs/DECISIONS.md, "Milestone 3: calibration", "Milestone 3: the second level's stagger" and "Milestone 3: binnedTv miss accepted".
+Every value found by the fit lives in ${INSIDE_RUN}. A few designed numbers that touch outcomes are still in code, since a new field needs Joseph's OK: in ai.ts, how the runner picks a way through traffic (he looks two squeeze widths ahead, counts a body as in his way or against him at 0.9 and 1.1 of a squared squeeze width, tries four turns to a side, weighs room, direction and momentum alike, and leans halfway into a turn each tick); in step.ts, when the runner is right up against a driven-back defender (1.21 squared squeeze widths), when two bodies are nearly on one spot (1.3 squared radii), the solver's passes (3, and up to 20 for those), and how far a held defender counts as the hole's (twice lanes.holeYards). docs/DECISIONS.md lists the fields proposed for them. More in docs/DECISIONS.md, "Milestone 3: calibration", "Milestone 3: the second level's stagger" and "Milestone 3: binnedTv miss accepted".
 
 ## 4. Speed
 
