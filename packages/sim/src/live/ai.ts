@@ -217,8 +217,9 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       const ho = s.handoffTick ?? s.tick;
       const read = s.tick * s.tickMs >= ho * s.tickMs + s.reactionMs;
       const lane = s.myPosition === "RB" ? chooseLane(s, read) : s.myX;
-      // Bouncing it outside he runs flatter than anywhere else.
-      if (Math.abs(lane) === L.bounceAimX) forward = L.commitHeadingY;
+      // Bouncing it outside he runs flatter than anywhere else, until he is as wide as the bounce goes:
+      // there he turns up. A lineman running along with him must not string him out to the sideline.
+      if (Math.abs(lane) === L.bounceAimX && Math.abs(s.myX) < L.bounceAimX) forward = L.commitHeadingY;
       const lx = read && L.readY - s.myY <= L.creaseFromYards ? crease(s, lane) : lane;
       dx = lx - s.myX;
       dy = Math.max(L.readY - s.myY, c.minForward);

@@ -193,3 +193,25 @@ describe("the runner in traffic behind his line", () => {
     expect(jitter.length / plays, jitter.slice(0, 5).join(", ")).toBeLessThan(0.001);
   }, 60000);
 });
+
+describe("the bounce outside", () => {
+  it("turns up at the bounce's width: nobody is strung out along the line toward the sideline", () => {
+    // Playtest seed 820005895: 23 yards sideways behind the line at a lineman's pace, then the 14 s cap.
+    const wide: string[] = [];
+    let bounced = 0;
+    const edge = ir.lanes.bounceAimX;
+    for (let k = 0; k < 5200; k++) {
+      const input: LiveInput = { ...fixedInput(k, 807000), yardLine100: 75 };
+      let far = 0;
+      const w = replay(input, (v) => {
+        if (v.carrier === v.rb && (v.y[v.rb] as number) < 0) far = Math.max(far, Math.abs(v.x[v.rb] as number));
+      });
+      expect(w.tickCapped, `seed ${input.seed}`).toBe(false);
+      if (far >= edge) bounced++;
+      // At 45 degrees from the mesh's depth he is over the line within its depth again.
+      if (far > edge - w.handoff.rb.y) wide.push(`seed ${input.seed}: ${far.toFixed(1)} yd`);
+    }
+    expect(bounced).toBeGreaterThan(20);
+    expect(wide.length, wide.slice(0, 5).join(", ")).toBe(0);
+  }, 60000);
+});
