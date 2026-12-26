@@ -163,6 +163,21 @@ The clock rules are **cited NFL rules**, neither fitted nor designed: when the c
 
 **Seconds a play uses (fitted, step 4).** nflverse pbp has no duration column, but from 2022 on `time_of_day` (the snap) and `end_clock_time` (the end of the play) are both timestamps, so their difference is the play's length (spec resolved question 4: a direct field exists, so the clean-subsample model was not needed). On incompletions, where the clock stops at the end of the play and starts on the snap, it matches the game clock change to the next snap within 1.5 seconds 89-91% of the time (median error 0.1-0.2 s). The engine draws whole seconds from a 2022-2023 histogram per family and class (and per punt and field goal class). Bias: the measured subsample is 94% of 2022-2023 runs and 93% of passes, with a class mix within 0.5 points of all plays; runs from 2016-2021 have no timestamps and take their class's histogram. Pre-snap run-off stays step 5's.
 
+**Clock sense counts (AI coach clock spec, milestone 0; no rule is built yet).** The planned clock rules are **designed**. Each stands on a count of real decisions in its own state, regular season 2016-2023 (2,095 games), from pipeline/game/clock_sense.py; docs/CLOCK_REPORT.md has the sim beside them. A contrary case is a real team doing what the rule would forbid.
+
+| Rule | Real denominator | Real contrary cases |
+|---|---|---|
+| R1: Q4, tied or down 1-3, 4 s or less, range 40 or closer: kick | 118 calls that weren't spikes (139 with the 21 spikes) | 0. All 118 were field goals, and so were the 2 wiped out by a penalty |
+| R1 at range 41-42 | 2 calls | 0 (both field goals) |
+| R1 at range 43-51, reported | 17 calls that weren't spikes | 8 runs or passes |
+| R1 in overtime | 9 calls that weren't spikes (11 with the 2 spikes) | 0 |
+| R2: Q4, tied, own timeout, range 42 or closer, clock running: don't let the quarter run out | 100 dead balls | 0. The offense called time in 77, the defense in 18, and 5 were snapped in time. Counted after a snap taken with 40 s or less left. A quarter that ended on a snap taken with 10 s or less counts as ended by the play, and is left out: two games, 2022_09_TEN_KC play 4162 (the play itself lasted 9.8 s) and 2018_05_BAL_CLE play 4273 (0:05, a 13-yard run; probably the play, but the data can't prove it) |
+| R2 in overtime | 10 dead balls, same definition | 0 (8, 1 and 1) |
+| R3: Q2, own previous snap a kneel: no own timeout | 677 kneels; 12 had another snap by that team in the quarter, the rest ended the half | 0 |
+| R4: Q2, range 42 or closer: no kneel | 29,513 snaps, 5,623 of them in the final 60 s | 0 |
+| R5: Q4 or overtime, leading by 1-8, 4th down, more than 10 s left: no kneel | 1,738 snaps, all in Q4; the state never came up in overtime | 0 |
+| R6: Q4, down 1-3, range 42 or closer, no own timeout: no kneel | 275 snaps | 7 kneels, each followed by a kneel or a field goal, so R6's condition for being built is not met |
+
 ## Game rules defaults
 
 **Designed.** The state machine (packages/sim/src/game) applies rules and decides no outcomes, but a few choices belong to the coaches. Until the UI (M2) and the AI coaches (M3) pass them in, these designed default policies decide, deterministically:

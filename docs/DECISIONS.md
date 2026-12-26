@@ -2750,3 +2750,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 10. The save fields in the M8 spec. All optional, `schemaVersion` stays 1.
 - M9 uses teams from his own league's past ("My league's past"). 12. Teams are kept for 30 seasons. 13. This season's team can play old ones. 14. A half-played matchup is held. 15. Everyone is healthy, with the same average coach on both sides.
 - What would change it: C0, D6, the two paper tests, or save sizes measured over 6 MB.
+
+## AI coach clock sense approved (Joseph, 2026-12-25)
+- Decision (Joseph, "Approve the clock spec"): docs/specs/m2-ai-coach-clock.md is approved with its recommended answers:
+  - the fix is a layer over the average coach, on in quick play and franchise, off in the calibrated baseline;
+  - leaders may still call a timeout after a 4th-quarter kneel (real teams did it 20 times in 2,095 games);
+  - R1 and R2 cover overtime only if milestone 0 finds at least 10 real cases and none contrary;
+  - R1 extends from the 40 to the 42 only if milestone 0 finds no contrary case there;
+  - the new data file data/game/clock-sense.json and its schema are OK.
+- Weak side, accepted: calibration no longer measures exactly the coach you play against, so the in-sample checks also run with the layer on.
+- Milestone 0 settled the conditions (2024 and 2025 not read; docs/CLOCK_REPORT.md): R1 reaches the 42, not overtime (9 real cases); R2 covers overtime (10 cases, none contrary); R6 is dropped (7 real kneels).
+- Found, not fixed: pipeline/game/load.py sorts by `play_id`, which misplaces 4,257 rows in 2016-2023. About 0.1% of its dead balls read differently in `order_sequence` order. Fixing it moves fitted tables, so it needs Joseph's decision.

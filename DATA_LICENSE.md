@@ -36,6 +36,7 @@ Credit: nflverse; "NFL NextGenStats via nflverse"; "FTN Data via nflverse".
 | `data/game/step5c-accepted-caller.json` | Joseph's step 5c acceptance of a caller row (CALLER_REPORT 8f); quotes predicted and actual figures from the caller's in-sample check |
 | `data/game/calibration.json`, `data/game/calibration.insample.json`, `data/game/calibration.insample.pre5a.json`, `data/game/calibration.insample.stages5b.json`, `data/game/calibration.insample.stages5d.json` | Sim calibration runs, which use the tables above and compare against `data/game/actuals.json` |
 | `data/game/investigations.json`, `data/game/late-backoff.json`, `data/game/checks5c.sim.json`, `data/game/checks5d.sim.json` | Sim-side report files from the same runs |
+| `data/game/clock-sense.sim.json` | Sim-side clock counts (`scripts/game/clock-sense.ts`) |
 | `data/game/tolerances.json` | Designed thresholds; its `known_deviations` entries quote sim and actual figures from the calibration runs |
 
 ### Built from play-by-play only: CC-BY 4.0
@@ -48,7 +49,7 @@ Credit: nflverse.
 | `data/game/ep.json` | Expected points table, from play-by-play's `ep` column |
 | `data/game/wp.json`, `data/game/wp.validation.json` | Win probability model (coefficients fitted to 2016-2023 regular-season snaps, `python -m pipeline.game`) and its 2024-2025 holdout validation summary, which also carries nflfastR's `wp` column as a reference line (docs/WP_REPORT.md) |
 | `data/game/golden.json`, `data/game/actuals.json`, `data/game/coach.validation.json` | Coach golden situations, real game aggregates and coach validation summary |
-| `data/game/c3.real.json`, `data/game/investigations.real.json`, `data/game/checks5c.real.json`, `data/game/checks5d.real.json` | Real-side report files (`python -m pipeline.game.c3`, `pipeline.game.investigate`, `pipeline.game.checks5c`, `pipeline.game.checks5d`) |
+| `data/game/c3.real.json`, `data/game/investigations.real.json`, `data/game/checks5c.real.json`, `data/game/checks5d.real.json`, `data/game/clock-sense.real.json` | Real-side report files (`python -m pipeline.game.c3`, `pipeline.game.investigate`, `pipeline.game.checks5c`, `pipeline.game.checks5d`, `pipeline.game.clock_sense`) |
 | `data/engine/kickoff.json` | Designed kickoff weights, tuned by hand until simulated kickoffs match 2025 play-by-play (docs/DECISIONS.md, "Kickoffs are designed, tuned to 2025") |
 
 ### Built from the combine: CC-BY 4.0, with Pro Football Reference's terms
