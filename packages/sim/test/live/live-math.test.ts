@@ -58,7 +58,7 @@ describe("the why line", () => {
   const ev = (type: LiveEvent["type"], progress: number, swing: number, other: string | null = null): LiveEvent => ({ type, tick: 10, carrier: "rb", other, progress, swing });
 
   it("names the decisive event's players and its gain, and nothing else", () => {
-    expect(renderWhy(why, [ev("handoff", -4, 7, "qb"), ev("tackle", 3.4, 0, "lb")], 3, names)).toBe("Rex Back gained 3 yards before Lou Backer brought him down.");
+    expect(renderWhy(why, [ev("handoff", -4, 7, "qb"), ev("tackle", 3.4, 0, "lb")], 3, names)).toBe("Lou Backer brought Rex Back down after 3 yards.");
     expect(renderWhy(why, [ev("tackle", -1, 0, "lb")], -1, names)).toBe("Lou Backer dropped Rex Back for a loss of 1 yard.");
     expect(renderWhy(why, [ev("tackle", 0.2, 0, "lb")], 0, names)).toBe("Lou Backer stopped Rex Back for no gain.");
   });

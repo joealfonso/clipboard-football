@@ -4,7 +4,7 @@
 import type { Player, Position, Slots, TeamPool } from "../../../shared/src/engine";
 import { onField } from "../engine/players";
 import type { Rng } from "../rng";
-import { noise, tableAt } from "./math";
+import { len2, noise, tableAt } from "./math";
 import type { Assignment, Intent, LiveData, LiveEndState, LiveEvent, LiveFormation, LiveHandoffSpot, LiveInput, LivePoint, LiveSide, LiveTable, LiveWeights, PlayerId } from "./types";
 
 /** Error for a play the data cannot set up (a missing front, alignment or slot). */
@@ -75,6 +75,8 @@ export interface World {
   readonly axisY: Float64Array;
   /** The defender has shed a block this play. */
   readonly shed: Uint8Array;
+  /** The blocker a freed defender has just shed, until he is in the runner's way (blockBeaten), blocked again or passed; else -1. */
+  readonly shedFrom: Int32Array;
   /** Before this tick he cannot engage (a shed blocker) or tackle (a beaten tackler). */
   readonly stunUntil: Int32Array;
   /** Before this tick the carrier cannot cut. */
@@ -94,6 +96,8 @@ export interface World {
   readonly dt: number;
   readonly tickMs: number;
   readonly handoff: LiveHandoffSpot;
+  /** The called side, 1 or -1: the side a tie between left and right goes to, so a mirrored play mirrors exactly. */
+  readonly hand: 1 | -1;
   readonly qb: number;
   readonly rb: number;
   readonly goalLineY: number;
@@ -106,6 +110,10 @@ export interface World {
   ballX: number;
   ballY: number;
   handoffTick: number | null;
+  /** The ball is on its way from the quarterback's hands to the back's. */
+  exchanging: boolean;
+  /** How close the quarterback and the back come at the mesh: the distance between their handoff spots. */
+  readonly meshYards: number;
   /** Furthest y the ball reached with its current carrier (resets on a handoff). */
   progress: number;
   over: boolean;
@@ -168,7 +176,8 @@ function place(input: LiveInput, data: LiveData, endLineY: number): Placed[] {
 
 /**
  * Blocking assignments at the snap (designed; spec, Blocking). Line blockers (linemen and tight
- * ends on the line), from the center out, take the front defender man over them or shaded to their
+ * ends on the line), from the center out (two as far out as each other in slot order, so a mirrored
+ * play gives every man the same job), take the front defender man over them or shaded to their
  * inside; an uncovered one doubles the nearest covered front defender and then climbs to the
  * nearest linebacker, or climbs straight away if no double is near; a back or tight end off the line
  * takes the nearest second-level defender left; receivers stalk the nearest defensive back.
@@ -187,7 +196,7 @@ function assign(placed: readonly Placed[], data: LiveData): Assignment[] {
   const second = placed.filter((p) => inBox(p) && p.at.y > b.lineDepthYards);
   const dbs = placed.filter((p) => p.side === "X" && (p.player.position === "CB" || p.player.position === "S"));
   const onLine = (p: Placed): boolean => p.side === "O" && (p.player.position === "OL" || p.player.position === "TE") && p.at.y > -b.lineDepthYards;
-  const line = placed.filter(onLine).sort((p, q) => Math.abs(p.at.x) - Math.abs(q.at.x) || p.at.x - q.at.x);
+  const line = placed.filter(onLine).sort((p, q) => Math.abs(p.at.x) - Math.abs(q.at.x));
   const target = new Map<Placed, Placed>();
   const then = new Map<Placed, Placed>();
   const blockers = new Map<Placed, number>();
@@ -266,8 +275,8 @@ function power(p: Player, w: LiveWeights, skills: Readonly<Record<string, string
 /**
  * Builds the world at the snap (tick 0) and makes the snap-time draws: first the run's direction
  * (one draw: half the plays are the formation, front and handoff mirrored left for right), then 2
- * noise terms per player in index order, then 2 more per defensive back (his depth and reaction
- * stagger) in index order.
+ * noise terms per player in index order, then one more per linebacker (his depth) and 2 per
+ * defensive back (his depth and reaction stagger) in index order.
  */
 export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   const ir = data.insideRun;
@@ -340,17 +349,20 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     wrapStr[i] = tableAt(tk.wrapByStrength, pl.ratings.strength);
     ballSec[i] = tableAt(ir.fumble.byBallSecurity, value(pl, "ballSecurity", r.average));
   });
-  // The second level's stagger (designed): each defensive back, in index order, draws his own
-  // depth off the front's spot and his own reaction, so the safeties and corners do not arrive as
-  // one wave. Never in front of the line, never past the end line's inset. The assignments read
-  // the front's spots, as called.
-  const dbDeepY = endLineY - ir.defense.deepInsetYards;
+  // The second level's stagger (designed): each linebacker and defensive back, in index order, draws
+  // his own depth off the front's spot, and a defensive back his own reaction too, so they do not
+  // arrive as one wave. Never in front of the line, never past the end line's inset, and a linebacker
+  // in the box stays in it, so the box is the one the call shows. The assignments read the front's
+  // spots, as called.
+  const deepY = endLineY - ir.defense.deepInsetYards;
   placed.forEach((p, i) => {
-    if (p.player.position !== "CB" && p.player.position !== "S") return;
+    const pos = p.player.position;
+    const db = pos === "CB" || pos === "S";
+    if (!db && pos !== "LB") return;
     const depthNoise = noise(rng, r.noiseDraws);
-    const reactNoise = noise(rng, r.noiseDraws);
-    y[i] = Math.min(dbDeepY, Math.max(0, (y[i] as number) + depthNoise * ir.defense.dbDepthSpreadYards));
-    reactionMs[i] = Math.max(0, (reactionMs[i] as number) + reactNoise * ir.defense.dbReactionSpreadMs);
+    const deepest = !db && p.at.y <= ir.box.depthYards ? Math.min(deepY, ir.box.depthYards) : deepY;
+    y[i] = Math.min(deepest, Math.max(0, (y[i] as number) + depthNoise * (db ? ir.defense.dbDepthSpreadYards : ir.defense.lbDepthSpreadYards)));
+    if (db) reactionMs[i] = Math.max(0, (reactionMs[i] as number) + noise(rng, r.noiseDraws) * ir.defense.dbReactionSpreadMs);
   });
   const ids = placed.map((p) => p.player.id);
   const qb = placed.findIndex((p) => p.player.position === "QB");
@@ -400,6 +412,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     axisX: f64(),
     axisY: f64(),
     shed: new Uint8Array(n),
+    shedFrom: none(),
     stunUntil: new Int32Array(n),
     cutUntil: new Int32Array(n),
     attached: new Uint8Array(n),
@@ -411,6 +424,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     dt,
     tickMs: ir.clock.tickMs,
     handoff,
+    hand: handoff.laneX < 0 ? -1 : 1,
     qb,
     rb,
     goalLineY,
@@ -423,6 +437,8 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     ballX: x[qb] as number,
     ballY: y[qb] as number,
     handoffTick: null,
+    exchanging: false,
+    meshYards: len2(handoff.qb.x - handoff.rb.x, handoff.qb.y - handoff.rb.y),
     progress: y[qb] as number,
     over: false,
     endState: null,

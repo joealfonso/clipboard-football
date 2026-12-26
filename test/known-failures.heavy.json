@@ -98,11 +98,11 @@
   {
     "file": "test/live/live-m3.heavy.test.ts",
     "name": "the in-sample replay against the pre-registered tolerances 3.5 tail and variance outcomes are not clustered near the mean: the binned distance is within the tolerance",
-    "reason": "Live sim spike milestone 3: binnedTv 0.0617 against the pre-registered 0.03 after one mechanism attempt (the second level stagger) and one re-tune; every other in-sample gate passes",
+    "reason": "Live sim spike: binnedTv 0.0382 against the pre-registered 0.03 after milestone 4's short re-tune (0.0318 before the code review's fixes, 0.0617 when Joseph accepted the miss); every other in-sample gate passes",
     "since": "2026-12-19",
     "decision": "docs/DECISIONS.md, \"Milestone 3: binnedTv miss accepted, Joseph 2026-12-19, after one mechanism attempt\"",
     "expect": {
-      "message": "binnedTv: predicted 0.06165546184778733 actual 0 gap 0.06165546184778733 tolerance 0.03 (miss): expected 'miss' to be 'pass' // Object.is equality",
+      "message": "binnedTv: predicted 0.038156979616496965 actual 0 gap 0.038156979616496965 tolerance 0.03 (miss): expected 'miss' to be 'pass' // Object.is equality",
       "actualLines": [
         "miss"
       ]

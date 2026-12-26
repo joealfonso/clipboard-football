@@ -43,6 +43,7 @@ export const liveInsideRunSchema = z.strictObject({
   body: z.strictObject({
     radiusYards: pos,
     separationShare: share,
+    squeezeYards: pos,
     turnFreeSpeed: pos,
     turnPerTick: z.strictObject({ cos: z.number().gt(0).lt(1), sin: z.number().gt(0).lt(1) }),
     turnSpeedShare: table(share),
@@ -72,7 +73,7 @@ export const liveInsideRunSchema = z.strictObject({
   }),
   carrier: z.strictObject({ aimYards: pos, avoidYards: pos, avoidWeight: nonNeg, sidelineYards: pos, sidelineWeight: nonNeg, minForward: z.number().min(-1).max(1), avoidBehindYards: num, pressEffort: share, pressUntilY: num, speedShare: share }),
   offense: z.strictObject({ stalkStopYards: nonNeg, stalkEffort: share, leadBlockYards: num }),
-  defense: z.strictObject({ leadSeconds: nonNeg, leadMaxSeconds: nonNeg, pursuitSpeedShare: pos, fillYards: num, fillToGainShare: nonNeg, fillChaseYards: nonNeg, dbDepthSpreadYards: nonNeg, dbReactionSpreadMs: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
+  defense: z.strictObject({ leadSeconds: nonNeg, leadMaxSeconds: nonNeg, pursuitSpeedShare: pos, fillYards: num, fillToGainShare: nonNeg, fillChaseYards: nonNeg, dbDepthSpreadYards: nonNeg, lbDepthSpreadYards: nonNeg, dbReactionSpreadMs: nonNeg, lbStepEffort: share, dbBackpedalEffort: share, dlGapYards: num, deepInsetYards: nonNeg }),
   box: z.strictObject({ halfWidthYards: pos, depthYards: pos }),
   block: z.strictObject({
     lineDepthYards: num,
@@ -188,6 +189,7 @@ export const liveWhySchema = z.strictObject({
   spikeOnly: z.literal(true),
   label,
   note: z.string(),
+  par: z.number().positive(),
   order: z.array(eventType),
   tell: z.array(eventType),
   templates: z.partialRecord(eventType, forms),

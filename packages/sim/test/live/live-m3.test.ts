@@ -329,8 +329,8 @@ describe("3.6 a LiveRun is a PlayResult step 3 accepts", () => {
 
   it("a fumble lost in the offense's own end zone is a defensive touchdown (every hit fumbles and is lost; the back stands in his end zone after the handoff)", () => {
     const d = structuredClone(data);
-    (d.insideRun.fumble as { perHit: number; lostShare: number }).perHit = 1;
-    (d.insideRun.fumble as { perHit: number; lostShare: number }).lostShare = 1;
+    // Every hit, soft ones too: the chance is perHit times the back's hands and the hit's force.
+    Object.assign(d.insideRun.fumble, { perHit: 1, lostShare: 1, byBallSecurity: [[0, 1]], byForce: [[0, 1]] });
     const s = scrimmage({ spot: 1 });
     const input: LiveInput = { ...inputFor(s, 3), seed: 8, formation: "underCenter" };
     const rb = run(input, undefined, d).players.find((p) => p.position === "RB")?.id as string;

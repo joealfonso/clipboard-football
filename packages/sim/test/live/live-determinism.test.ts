@@ -1,8 +1,8 @@
 // Live play spike, milestone 1: criteria 1.2 (same seed and input, the same record at the integer
 // bit level over 1,000 plays; a different seed changes at least one) and 1.4 (the golden digest of
-// 1,000 fixed plays). The golden was recorded on Joseph's machine (darwin arm64); CI (linux x64)
-// runs this same test, so a match there is the cross-machine check. Never update the golden to
-// make CI pass: a mismatch means the sim's arithmetic is not portable (spec, Determinism).
+// 1,000 fixed plays). The golden was last recorded on linux x64 (live-golden.json, recordedOn), so
+// this same test on Joseph's machine (darwin arm64) is the cross-machine check. Never update the
+// golden to make one machine pass: a mismatch means the sim's arithmetic is not portable (spec, Determinism).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,9 +43,10 @@ describe("1.2 same seed and input, same bits", () => {
   // milestone 1 form of this test (the snap draws are all the draws) no longer holds, since the
   // contests draw. What stays: the snap draws are exactly the run's direction (one draw, added by
   // the lead's 2026-12-18 ruling), 2 noise terms per player and 2 more per defensive back (the
-  // second level's stagger, calibration 2026-12-19); controllers
+  // second level's stagger, calibration 2026-12-19) and 1 more per linebacker (his own depth, approved
+  // 2026-12-25); controllers
   // draw nothing; with no contest possible, no draw after the snap however long the play runs.
-  it("the snap-time draws are the run's direction, 2 noise terms per player and 2 per defensive back; controllers never draw; with no contest, nothing is drawn after the snap", () => {
+  it("the snap-time draws are the run's direction, 2 noise terms per player, 2 per defensive back and 1 per linebacker; controllers never draw; with no contest, nothing is drawn after the snap", () => {
     const nd = data.insideRun.ratings.noiseDraws;
     const counting = (seed: number): { rng: Rng; draws: () => number } => {
       const real = Rng.fromSeed(seed);
@@ -54,10 +55,12 @@ describe("1.2 same seed and input, same bits", () => {
     };
     for (let k = 0; k < 50; k++) {
       const input = fixedInput(k);
-      // The run's direction (one draw, lead 2026-12-18), 2 noise terms per player, 2 per defensive back.
-      const dbs = runLiveInsideRun(input, Rng.fromSeed(input.seed), data).players.filter((p) => p.position === "CB" || p.position === "S").length;
-      expect(dbs).toBeGreaterThan(0);
-      const snap = 1 + 22 * 2 * nd + dbs * 2 * nd;
+      // The run's direction (one draw, lead 2026-12-18), 2 noise terms per player, 2 per defensive back, 1 per linebacker.
+      const players = runLiveInsideRun(input, Rng.fromSeed(input.seed), data).players;
+      const dbs = players.filter((p) => p.position === "CB" || p.position === "S").length;
+      const lbs = players.filter((p) => p.position === "LB").length;
+      expect(Math.min(dbs, lbs)).toBeGreaterThan(0);
+      const snap = 1 + 22 * 2 * nd + dbs * 2 * nd + lbs * nd;
       // The AI everywhere, each decide watched: the count never moves during a controller's call.
       const c = counting(input.seed);
       const ai = createAiController(data);

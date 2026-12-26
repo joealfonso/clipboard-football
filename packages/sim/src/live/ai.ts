@@ -1,9 +1,11 @@
 // The AI controller (designed). The quarterback and the back meet at the formation's mesh spots;
 // after his read the back scores the designed lanes (A and B gaps on both sides, the bounce on the
 // called side) by open space, heads for the best (the lane he is already heading for gets a commit
-// bonus, so he holds his choice without any memory), runs to daylight past the line and asks to cut
-// when a free defender closes in front of him. Blockers engage their assignment (a double team's
-// second man climbs to his linebacker), receivers stalk a defensive back; defensive linemen attack
+// bonus, so he holds his choice without any memory), finds a way through the bodies in front of him,
+// runs to daylight past the line and asks to cut when a free defender closes in front of him. The
+// quarterback rolls out on a fake and trails the play. Blockers engage their assignment (a double team's
+// second man climbs to his linebacker), then find the nearest free defender ahead, else follow the
+// ball at a jog; receivers stalk a defensive back; defensive linemen attack
 // their gap, linebackers step up and defensive backs backpedal until their reaction to the handoff
 // (or to the quarterback keeping), then everyone pursues the carrier and asks to tackle him; an
 // engaged defender asks to shed. It reads only a Sight (sight.ts: what a PlayerView shows, by player
@@ -57,6 +59,13 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     return toward(s.myX, s.myY, tx, ty, Math.min(1, l / arrive));
   };
 
+  // Every tie between left and right goes to the called side, so a mirrored play mirrors exactly.
+  const handOf = (s: Sight): 1 | -1 => (s.handoff.laneX < 0 ? -1 : 1);
+  /** The lanes he reads, from the middle out, the called side first, then the bounce: by the called side. */
+  const lanesFor = (hand: 1 | -1): readonly number[] => [...L.inside.map((l) => l.x).sort((a, b) => Math.abs(a) - Math.abs(b) || (b - a) * hand), hand * L.bounceAimX];
+  const toRight = lanesFor(1);
+  const toLeft = lanesFor(-1);
+
   /** The called lane's x: the inside lane nearest the formation's laneX. */
   const designX = (laneX: number): number => {
     let best = laneX;
@@ -89,18 +98,18 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (!read) return design;
     // Where his heading meets the lane line: the lane he is already heading for.
     const ahead = s.myHy > L.commitHeadingY ? s.myX + (s.myHx * (L.readY - s.myY)) / s.myHy : s.myX;
-    const bounce = (s.handoff.laneX < 0 ? -1 : 1) * L.bounceAimX;
+    const lanes = handOf(s) > 0 ? toRight : toLeft;
     let bestX = design;
     let bestScore = -Infinity;
     let committed = 0;
     let cd = Infinity;
-    for (const lx of [L.inside[0]?.x ?? design, L.inside[1]?.x ?? design, L.inside[2]?.x ?? design, L.inside[3]?.x ?? design, bounce]) {
+    for (const lx of lanes) {
       if (Math.abs(lx - ahead) < cd) {
         cd = Math.abs(lx - ahead);
         committed = lx;
       }
     }
-    for (const lx of [L.inside[0]?.x ?? design, L.inside[1]?.x ?? design, L.inside[2]?.x ?? design, L.inside[3]?.x ?? design, bounce]) {
+    for (const lx of lanes) {
       const score = openAt(s, lx, L.readY) - L.distanceCost * Math.abs(lx - s.myX) + (lx === design ? L.designBonus : 0) + (lx === committed ? L.commitBonus : 0);
       if (score > bestScore) {
         bestScore = score;
@@ -115,7 +124,7 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     let bestX = lane;
     let bestRoom = -1;
     for (let k = 0; k <= 2 * L.creaseSteps; k++) {
-      const off = ((k + 1) >> 1) * (k % 2 === 1 ? 1 : -1) * (L.creaseSpanYards / L.creaseSteps);
+      const off = ((k + 1) >> 1) * (k % 2 === 1 ? handOf(s) : -handOf(s)) * (L.creaseSpanYards / L.creaseSteps);
       const cx = lane + off;
       // Squared room: the order is the same and no root is needed.
       let room = L.openCapYards * L.openCapYards;
@@ -134,8 +143,68 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     return bestX;
   };
 
+  /** Two bodies this close are in each other's way: how near the runner squeezes past one. */
+  const width = ir.body.squeezeYards;
+  /** The most room worth looking for: one body past the first. */
+  const clearRoom = width / ir.body.radiusYards;
+
+  /**
+   * The room along the unit direction (dx, dy) before a body stands in his way, in body radii, up to
+   * clearRoom. The bodies are his own men and defenders in a block (a free defender is what he steers
+   * away from). Against a body already it is below 0, the squarer it stands in his way the lower, down
+   * to -1: he can slide off a shoulder, not through a chest.
+   */
+  const roomAlong = (s: Sight, dx: number, dy: number): number => {
+    let room = clearRoom;
+    for (let i = 0; i < s.n; i++) {
+      if (i === s.me || (s.side[i] !== "O" && s.engaged[i] !== 1)) continue;
+      const ax = (s.x[i] as number) - s.myX;
+      const ay = (s.y[i] as number) - s.myY;
+      const along = ax * dx + ay * dy;
+      if (along <= 0 || along >= 2 * width) continue;
+      const off = ax * dy - ay * dx;
+      // A hair inside a width, so a body he brushes shoulder to shoulder is not in his way.
+      if (off * off >= width * width * 0.9) continue;
+      const d2 = ax * ax + ay * ay;
+      const r = d2 < width * width * 1.1 ? -along / sqrtN(d2) : Math.max(0, along - width) / ir.body.radiusYards;
+      if (r < room) room = r;
+    }
+    return room;
+  };
+
+  /** The way through traffic nearest (dx, dy): turned in steps of the body's turn limit, never losing ground. */
+  const through = (s: Sight, dx: number, dy: number): { x: number; y: number } => {
+    const best = { x: dx, y: dy };
+    const open = roomAlong(s, dx, dy);
+    if (open >= clearRoom) return best;
+    // Each way scores by its room, by how near it is to the way he wants, and by his momentum: at speed
+    // he holds his line, stopped against a body he goes wherever there is room.
+    const mx = (s.vx[s.me] as number) / ir.body.turnFreeSpeed;
+    const my = (s.vy[s.me] as number) / ir.body.turnFreeSpeed;
+    const scoreOf = (room: number, x: number, y: number): number => room + x * dx + y * dy + x * mx + y * my;
+    let bestScore = scoreOf(open, dx, dy);
+    const { cos, sin } = ir.body.turnPerTick;
+    for (const side of [handOf(s), -handOf(s)]) {
+      let x = dx;
+      let y = dy;
+      for (let k = 0; k < 4; k++) {
+        const nx = x * cos - side * sin * y;
+        y = y * cos + side * sin * x;
+        x = nx;
+        if (y < 0) break;
+        const score = scoreOf(roomAlong(s, x, y), x, y);
+        if (score <= bestScore) continue;
+        bestScore = score;
+        best.x = x;
+        best.y = y;
+      }
+    }
+    return best;
+  };
+
   const carry = (s: Sight): Intent => {
     const c = ir.carrier;
+    let forward = c.minForward;
     let dx: number;
     let dy: number;
     if (s.myY < 0) {
@@ -143,6 +212,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       const ho = s.handoffTick ?? s.tick;
       const read = s.tick * s.tickMs >= ho * s.tickMs + s.reactionMs;
       const lane = s.myPosition === "RB" ? chooseLane(s, read) : s.myX;
+      // Bouncing it outside he runs flatter than anywhere else.
+      if (Math.abs(lane) === L.bounceAimX) forward = L.commitHeadingY;
       const lx = read && L.readY - s.myY <= L.creaseFromYards ? crease(s, lane) : lane;
       dx = lx - s.myX;
       dy = Math.max(L.readY - s.myY, c.minForward);
@@ -174,9 +245,12 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     let uy = dy / l;
     // He presses the hole: short of pressUntilY, at pressEffort.
     const press = s.myY < c.pressUntilY ? c.pressEffort : 1;
-    if (uy < c.minForward) {
-      uy = c.minForward;
-      ux = (ux < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
+    if (uy < forward) {
+      // Turned as far across as he goes: he keeps the side he is running to (only a cut changes it).
+      // Within one tick's turn of straight ahead he is running to neither, and goes the way he wants.
+      const side = Math.abs(s.myHx) > ir.body.turnPerTick.sin && s.myHy > 0 ? s.myHx : ux;
+      uy = forward;
+      ux = ((side !== 0 ? side : handOf(s)) < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
     }
     // The cut: a free defender closing in front of him, inside the cut range.
     const ck = ir.cut;
@@ -195,20 +269,38 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       }
       if (threat >= 0) {
         // Away from his side of the carrier's heading, as far as the cut's turn allows.
-        const side = s.myHx * ((s.y[threat] as number) - s.myY) - s.myHy * ((s.x[threat] as number) - s.myX) >= 0 ? -1 : 1;
+        const on = s.myHx * ((s.y[threat] as number) - s.myY) - s.myHy * ((s.x[threat] as number) - s.myX);
+        const side = (on !== 0 ? on : handOf(s)) > 0 ? -1 : 1;
         const cc = ck.turnPerTick.cos;
         const cs = ck.turnPerTick.sin * side;
         let rx = s.myHx * cc - cs * s.myHy;
         let ry = s.myHy * cc + cs * s.myHx;
         if (ry < c.minForward) {
           ry = c.minForward;
-          rx = (rx < 0 ? -1 : 1) * sqrtN(1 - ry * ry);
+          rx = ((rx !== 0 ? rx : handOf(s)) < 0 ? -1 : 1) * sqrtN(1 - ry * ry);
         }
         return { move: { x: rx * press, y: ry * press }, action: "cut", target: idOf(s, threat) };
       }
     }
-    return { move: { x: ux * press, y: uy * press }, action: null, target: null };
+    const way = through(s, ux, uy);
+    // At speed he leans into a turn, halfway from his heading to the way he wants each tick; only a cut is sharper.
+    const vx = s.vx[s.me] as number;
+    const vy = s.vy[s.me] as number;
+    const free = ir.body.turnFreeSpeed;
+    if (vx * vx + vy * vy >= free * free) {
+      const bx = way.x + s.myHx;
+      const by = way.y + s.myHy;
+      const bl = len2(bx, by);
+      if (bl > 0) {
+        way.x = bx / bl;
+        way.y = by / bl;
+      }
+    }
+    return { move: { x: way.x * press, y: way.y * press }, action: null, target: null };
   };
+
+  /** Nobody to block: he follows the ball at a jog, his feet never still. */
+  const trail = (s: Sight): Intent => (s.carrier < 0 ? STILL : towardPlayer(s, s.carrier, ir.offense.stalkEffort));
 
   const block = (s: Sight): Intent => {
     const b = ir.block;
@@ -220,28 +312,28 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       if (!climbs || s.target !== s.engagedWith || s.engaged[then] === 1) return { move: { x: 0, y: 0 }, action: "engage", target: idOf(s, s.engagedWith) };
       return towardPlayer(s, then, 1, "engage");
     }
-    if (s.engageWait > 0) return STILL;
+    if (s.engageWait > 0) return trail(s);
     const first = s.target;
     let t = first;
     if (climbs || (then >= 0 && first >= 0 && s.engaged[first] === 1)) t = then;
     // A double team's first target may already be held; anyone else's must be free.
     if (t >= 0 && s.engaged[t] === 1 && !(t === first && then >= 0)) t = -1;
     if (t < 0) {
-      // Lost his man: the nearest free defender in front of him within reach of a climb.
-      let best = b.searchYards;
+      // Lost his man: the nearest free defender in front of him, within reach of a climb if there is one
+      // (searchYards back to searchBehindYards), else anyone still ahead of him.
+      let best = Infinity;
       for (let i = 0; i < s.n; i++) {
-        if (s.side[i] === "O" || s.engaged[i] === 1 || (s.y[i] as number) < s.myY - b.searchBehindYards) continue;
+        if (s.side[i] === "O" || s.engaged[i] === 1) continue;
         const dx = (s.x[i] as number) - s.myX;
         const dy = (s.y[i] as number) - s.myY;
-        if (beyond(dx, dy, best)) continue;
+        if (dy < -b.searchBehindYards || beyond(dx, dy, best)) continue;
         const d = len2(dx, dy);
-        if (d < best) {
-          best = d;
-          t = i;
-        }
+        if (d >= best || (d >= b.searchYards && dy < 0)) continue;
+        best = d;
+        t = i;
       }
     }
-    if (t < 0) return STILL;
+    if (t < 0) return trail(s);
     const effort = s.myPosition === "WR" && distanceTo(s, t) <= ir.offense.stalkStopYards ? ir.offense.stalkEffort : 1;
     return towardPlayer(s, t, effort, "engage");
   };
@@ -274,8 +366,9 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     // while the carrier is behind it and coming forward (unless the carrier is right there). A
     // carrier who stops or turns back is chased.
     // He fills no deeper than fillToGainShare of the line to gain: on short yardage and at the goal
-    // line he plays downhill.
-    if (s.myPosition !== "DL" && cy < 0 && cvy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * s.toGainY));
+    // line he plays downhill. Already shallower than that (walked down by the call), he holds his ground:
+    // nobody backs up to fill.
+    if (s.myPosition !== "DL" && cy < 0 && cvy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * s.toGainY, s.myY));
     return toward(s.myX, s.myY, cx + cvx * lead, ty, 1, "tackle", idOf(s, s.carrier));
   };
 
@@ -286,11 +379,13 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       if (s.hasBall && (s.myPosition !== "QB" || qbKeeps)) return carry(s);
       if (s.myPosition === "QB") {
         if (s.hasBall) return goTo(s, s.handoff.qb.x, s.handoff.qb.y);
-        // The fake: away from the back's side of the mesh.
-        const away = s.handoff.rb.x >= s.handoff.qb.x ? 1 : -1;
+        // The fake: he rolls away from the called hole; past its spot he turns up and trails the play.
+        const away = s.handoff.laneX >= 0 ? 1 : -1;
         const f = ir.handoff.qbFake;
-        const fake = toward(s.myX, s.myY, s.handoff.qb.x + f.x * away, s.handoff.qb.y + f.y, ir.handoff.qbFakeEffort);
-        return len2(s.handoff.qb.x + f.x * away - s.myX, s.handoff.qb.y + f.y - s.myY) < ir.handoff.qbFakeStopYards ? STILL : fake;
+        const fx = s.handoff.qb.x + f.x * away;
+        const left = (fx - s.myX) * (f.x * away >= 0 ? 1 : -1);
+        if (left > ir.handoff.qbFakeStopYards) return toward(s.myX, s.myY, fx, s.handoff.qb.y + f.y, ir.handoff.qbFakeEffort);
+        return carrier < 0 ? STILL : toward(s.myX, s.myY, s.myX, Math.max(s.myY, s.y[carrier] as number), ir.handoff.qbFakeEffort);
       }
       if (s.myPosition === "RB") {
         if (s.handoffTick === null && carrier >= 0 && s.position[carrier] === "QB") {
@@ -320,7 +415,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (s.tick * s.tickMs >= read * s.tickMs + s.reactionMs) return pursue(s);
     // Before his read a lineman attacks his gap, straight ahead to just across the line.
     if (s.myPosition === "DL") return toward(s.myX, s.myY, s.myX, ir.defense.dlGapYards, 1);
-    if (s.myPosition === "LB") return { move: { x: 0, y: -ir.defense.lbStepEffort }, action: null, target: null };
+    // A linebacker takes his read step, up and with the flow to the called side; a defensive back backpedals.
+    if (s.myPosition === "LB") return toward(s.myX, s.myY, s.myX + handOf(s), s.myY - 1, ir.defense.lbStepEffort);
     return { move: { x: 0, y: ir.defense.dbBackpedalEffort }, action: null, target: null };
   };
 }

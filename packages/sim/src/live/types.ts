@@ -48,6 +48,8 @@ export interface LiveInsideRun {
     readonly radiusYards: number;
     /** Share of an overlap the separation removes in one tick (0 to 1). */
     readonly separationShare: number;
+    /** How close the runner comes to a body he squeezes past: a teammate, a defender held in a block, a beaten one. */
+    readonly squeezeYards: number;
     /** Below this speed (yd/s) a player turns freely, but a turn past the limit plants him (speed 0). */
     readonly turnFreeSpeed: number;
     /** The largest heading change in one tick at or above turnFreeSpeed, as a unit rotation (no trig in the sim). */
@@ -75,7 +77,7 @@ export interface LiveInsideRun {
   };
   readonly handoff: {
     readonly byFormation: Readonly<Record<LiveFormation, LiveHandoffSpot>>;
-    /** The ball changes hands when the back is this close to the quarterback. */
+    /** The handoff starts when the back is this close to the quarterback: the ball then crosses from hand to hand, no faster than the back could carry it. */
     readonly reachYards: number;
     /** A quarterback still holding the ball this many ticks after the handoff tick runs with it. */
     readonly keepAfterTicks: number;
@@ -87,10 +89,10 @@ export interface LiveInsideRun {
     readonly meshSpeed: number;
     readonly meshStartShare: number;
     readonly meshMinEffort: number;
-    /** After the handoff the quarterback carries out his fake toward this offset from his mesh spot, mirrored away from the back. */
+    /** After the handoff the quarterback rolls out on a fake to this offset from his mesh spot, mirrored away from the called hole, then trails the play. */
     readonly qbFake: LivePoint;
     readonly qbFakeEffort: number;
-    /** He stops the fake within this distance of its spot. */
+    /** He turns up to trail the play within this distance (across) of the fake's spot. */
     readonly qbFakeStopYards: number;
   };
   readonly carrier: {
@@ -102,7 +104,7 @@ export interface LiveInsideRun {
     /** Inside this distance of a sideline he is pushed back toward the middle. */
     readonly sidelineYards: number;
     readonly sidelineWeight: number;
-    /** His wanted direction never points further back than this (the y of a unit vector). */
+    /** His wanted direction never points further back than this (the y of a unit vector), but around a body in his way. */
     readonly minForward: number;
     /** A defender more than this far behind him (his y minus theirs) does not push his path. */
     readonly avoidBehindYards: number;
@@ -131,8 +133,9 @@ export interface LiveInsideRun {
     readonly fillChaseYards: number;
     /** The second level's stagger: each defensive back's depth (yards) and reaction (ms) move off the front's by a snap-time noise term times these. */
     readonly dbDepthSpreadYards: number;
+    readonly lbDepthSpreadYards: number;
     readonly dbReactionSpreadMs: number;
-    /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
+    /** Before his reaction a linebacker takes a read step, up and toward the called side, and a defensive back backpedals, each at this effort (about 1 yd/s or more, so they are seen to move). */
     readonly lbStepEffort: number;
     readonly dbBackpedalEffort: number;
     /** Before his reaction a defensive lineman drives straight ahead to this y (just across the line). */
@@ -221,7 +224,7 @@ export interface LiveBlockKnobs {
   /** Leverage at first contact: noise x startNoise (the get-off), before any drift. */
   readonly startNoise: number;
   readonly noiseDraws: number;
-  /** At or above driveAt the defender is driven back and gets no arm tackle; leverage is held at driveMax at most. */
+  /** At or above driveAt the defender is driven back and gets no arm tackle, unless the runner is right up against him; leverage is held at driveMax at most. */
   readonly driveAt: number;
   readonly driveMax: number;
   /** At or below -shedAt the defender sheds the block (blockBeaten). */
@@ -357,6 +360,8 @@ export interface LiveWhy {
   readonly spikeOnly: true;
   readonly label: LivePartLabel;
   readonly note: string;
+  /** Par for a run, in yards: a defender's event is worth the yards the play fell short of it. */
+  readonly par: number;
   /** Tie order for the decisive event, first wins. Only these types can be decisive. */
   readonly order: readonly LiveEventType[];
   /** Templates by event type and by the gain's sign: gain (more than 0), none (0), loss (less than 0). */

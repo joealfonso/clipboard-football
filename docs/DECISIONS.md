@@ -2630,6 +2630,103 @@ Joseph watched the plays on the watch page. "Seems good" overall, and the run le
 - Both are locked and do not move after the re-tune, whatever it measures.
 - The handoff looked odd to him, like a pitch. Measured on the 20 plays: the ball moves 1.0 to 1.3 yards in one tick, and in shotgun the back takes it 1.25 yards away at about 2 yd/s and never gets closer. The re-tune builds a real mesh first, because it changes the timing.
 
+### Milestone 4: how the trial builds the why line and the Dime Cover 0 front (engineer, 2026-12-25; designed)
+
+- Why line edge cases: an event wins only if it is worth more than 0. A touchdown is never short of par, and the goal line does not lower par, so a stop at the 1 is the defense's. Out of bounds is credited to nobody and is told as an ending. When nothing is worth anything (a run of 4 or more with no hole, cut or miss in it), the line tells the ending, else the stop. In why.json's `order`, `blockBeaten` moved ahead of `stuffed`, so a man who beat his block and made the stop gets that line.
+- Which side an event belongs to is in why.ts. `par` is a new why.json field; Joseph approved it on 2026-12-25 (see "Three trial changes approved for the re-tune").
+- Dime Cover 0 Blitz: moving a safety out of the box alone did not lower the stuffs (21.1% against 20.2% before, Base Cover 3 at 16.5%); the linebacker at 3.95 yards makes them. So S2 goes to 9 yards wide and LB1 back to 5.2 yards. Moving the linebacker out instead gave 9.8% stuffed and 6.8 yards a run, too weak.
+
+### Milestone 4: the official re-tune (engineer, 2026-12-26; mixed)
+
+Two parts, on in-sample 2016 to 2023 data only. The plan was written to docs/LIVE_REPORT.md before the search. No tolerance, gate or F or K limit changed, and nothing for 2024 or 2025 was read. Status: waiting for Joseph.
+
+Mechanics (designed), measured on fun.ts's 20,000 mixed plays unless it says otherwise:
+
+- Handoff mesh. The quarterback's and the back's spots are now about 0.6 yards apart, and the ball starts across at 0.8 yards or less (median 0.7, 1.2 before). It moves from hand to hand over three ticks, no faster than the back could carry it (0.55 yards a tick at most, 1.33 before). The shotgun back crosses the quarterback's face at about 4.6 yd/s, so his called lane moved to the far side (laneX -1.1; half the plays are mirrored, so each side is still run to). A quarterback who is already wrapped up cannot hand off; a back who never reaches the mesh leaves him to keep it, as before. The handoff ticks did not change.
+- Stuck tacklers were real. A wrapped tackler bumped out of reach stayed attached and kept dragging the runner without adding to the tackle: 4.6% of plays, median 7 ticks, up to 113 ticks and 8.7 yards away (20,000 plays). He now loses his grip. After: 4 plays in 20,000, all on the whistle's own tick.
+- Idle players (F3): 49.5% of plays before, 0.20% now. The quarterback rolls out away from the called hole and trails the play. A blocker with nobody to block finds the nearest free defender ahead of him, else follows the ball at a jog. Linebackers and defensive backs waiting on their read always move at over 0.5 yd/s.
+- The runner's sharp turns (F4): 4.8% of plays before. Three causes. When he was turned as far across as he goes he flipped sides from one tick to the next; his two widest directions were over 90 degrees apart; and a crowd threw him about like a ball. Now he keeps his side unless he cuts, minForward is 0.72, he picks a way through the bodies in front of him, he leans halfway into a turn each tick, and a body can stop or turn him but not throw him back. The cut is still a 45 degree step in one tick, in 29% of plays (39% before).
+- Bodies: the runner squeezes past his own men, a held defender and a beaten one at 0.55 yards; everyone else keeps two radii. Two men the solver cannot keep 0.4 yards apart stop instead, so F4's overlap is 0 by construction.
+- A defender driven back can still get an arm on a runner who is right up against him. Without that a runner could stand pinned between two of them for 4 seconds.
+
+New data field, waiting for Joseph: `body.squeezeYards` (0.55). Without it the runner jams against his own line: 0.23% of plays had a runner standing still over a second when squeezing past a beaten man was off, 0.07% with it on.
+
+Values (docs/LIVE_REPORT.md section 1 and 3; before is the trial, commit 88dc8a3):
+
+| check | before | after | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 4.16 | 4.07 | 0.15 yd |
+| stuffed (16.85%) | 17.28% | 17.68% | 1 pp |
+| 10+ (8.43%) | 8.31% | 8.46% | 0.75 pp |
+| 20+ (1.69%) | 2.15% | 1.93% | 0.5 pp |
+| 40+ (0.39%) | 0.44% | 0.43% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.90 | 5.90 | 10% |
+| binnedTv | 0.0563 | 0.0318 | 0.03 (accepted miss) |
+| red zone stuffed (25.74%) | 23.40% | 23.43% | 3 pp |
+| K1, K4 against the engine | 1.46x, 1.86x | 1.20x, 1.17x | 0.5x to 2x |
+| F1 yards SD on case A | 3.20 | 3.18 | at least 3.0 |
+| F2 plays with over 4 moments | 4.6% | 3.6% | 5% |
+| F5 median, 95th percentile, shortest | 2.20, 3.70, 1.05 s | 2.10, 3.35, 1.00 s | 2.0 to 3.0, under 6, at least 1.0 s |
+
+- `tackle.missStunTicks` is back to 20 from the trial's 39.
+- Still failing: F3's runner standing still (limit none) on 1 of the 20,000 gated plays, about 1 in 10,000 over 100,000, and F4's over two sharp turns (limit none) on 4 of the 20,000, about 1.3 in 10,000. Both are a runner wedged in a pile. Reaching zero honestly would take a rule the spike does not have, a whistle for stopped forward progress. The definitions were not touched.
+- Thin: stuffed (0.84 of 1 pp), F1's SD (it moves about 0.25 from one 2,000-seed block to another; 3.15 over 20,000), F5's shortest whistle (exactly 1.00 s) and median (2.10 s; Joseph liked it at 2.25).
+- K8 first failed on Dime Cover 0 Blitz and Prevent. Dime Cover 0 Blitz's linebacker now lines up at 5.8 yards (5.2 before; Dime Cover 4's is at 5.95). It still has 6 in the box.
+- The bounce outside vanished during the work (0.0% of plays) and is back at 6.5% (8.4% before): the back may run flat when he bounces it.
+- The golden digest was re-recorded once, at the end, on a cloud linux x64 machine; Joseph's Mac has to confirm it.
+- A code review then found five faults. The fixes and a short re-tune are in the next section, whose numbers replace the "after" column here.
+
+### Milestone 4: the review fixes and the short re-tune (engineer, 2026-12-26; mixed)
+
+A code review of the official re-tune found five faults. All are fixed, with tests in packages/sim/test/live/live-m4-review.test.ts. The fixes moved the numbers, so a short re-tune followed, on in-sample 2016 to 2023 data only, with its plan in docs/LIVE_REPORT.md first. No tolerance, gate or F or K limit changed. Status: waiting for Joseph.
+
+Mechanics (designed):
+
+- The runner's widest turn. When he ran almost straight at the line, the limit on how far across he may go could pick the side the man in front of him was on. He now goes away from that man.
+- Mirroring. A play run to the left must be the same play as its mirror to the right. Before, 1,417 of 2,000 mirrored pairs differed. The causes were linemen sorted by left and right instead of by slot, and ties (two equal lanes, a runner told to turn straight around, two men on one spot) that always went the same way. Every such tie now goes to the called side, with no extra random draw. After: 0 of 3,000 pairs differ.
+- The edge of the field. A man stopped by the sideline kept the speed he had before. His speed and contact are now what the stop leaves him.
+- Waiting men. Linebackers now take a read step toward the called side and up (`defense.lbStepEffort` 0.06 to 0.12) and defensive backs backpedal at `dbBackpedalEffort` 0.115 (0.072 before). Speed while waiting: median 1.14 yd/s for linebackers (0.57 before), 1.21 for cornerbacks (0.76) and 1.15 for safeties (0.72). All but the slowest 1% are over 1 yd/s; the slower ones are men a body has bumped. The step costs little depth: linebackers gain 0.6 yards on the line (0.4 before) and defensive backs give 0.8 (0.5).
+
+Short re-tune (eight knobs, values before and after in docs/LIVE_REPORT.md section 3). The handoff tick is 14 instead of 12 for the two formations under center, since the exchange came at about 13 anyway. Budget used: 33 of 150 replays at K = 1, 5 of 12 at K = 4.
+
+| check | before the review | after | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 4.07 | 3.99 | 0.15 yd |
+| stuffed (16.85%) | 17.68% | 17.65% | 1 pp |
+| 10+ (8.43%) | 8.46% | 7.92% | 0.75 pp |
+| 20+ (1.69%) | 1.93% | 1.72% | 0.5 pp |
+| 40+ (0.39%) | 0.43% | 0.41% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.90 | 5.77 | 10% |
+| binnedTv | 0.0318 | 0.0382 | 0.03 (accepted miss) |
+| short yardage stuffed (26.04%) | 27.68% | 28.40% | 3 pp |
+| red zone stuffed (25.74%) | 23.43% | 23.26% | 3 pp |
+| K1, K4 against the engine | 1.20x, 1.17x | 1.19x, 1.14x | 0.5x to 2x |
+| K7 against the real gap, 8 in the box less 6: stuffed, 4 to 9 yards | 1.39x, 1.63x | 1.37x, 1.89x | at most 2x |
+| F1 yards SD on case A, gated and over 20,000 seeds | 3.18, 3.15 | 3.48, 3.68 | at least 3.0 |
+| F2 plays with over 4 moments | 3.6% | 3.5% | 5% |
+| F5 median, 95th percentile, shortest | 2.10, 3.35, 1.00 s | 2.15, 3.40, 1.05 s | 2.0 to 3.0, under 6, at least 1.0 s |
+
+- binnedTv, the accepted miss, is worse than before the review (0.0318) and better than when Joseph accepted it (0.0617). Its tracked value in test/known-failures.heavy.json moved with it.
+- Still failing, as before: F3's runner standing still (limit none), 0.01% of the 20,000 gated plays, and F4's over two sharp turns (limit none), 0.02%; about 1.2 in 10,000 each over 60,000 plays. Both are a runner wedged in a pile. The definitions were not touched.
+- Still thin: K7's 4 to 9 yard reading (1.89x of 2x, 1.63x before the review fixes: a loaded box takes away nearly twice as many 4 to 9 yard runs as it does in real games), stuffed (0.80 of 1 pp) and F5's median (2.15 s; a slower press gives 2.20 s but puts stuffed over its limit). F5's shortest is 1.05 s on the gated plays and exactly 1.00 s over 60,000.
+- The golden digest was re-recorded once more, because the review fixes made it necessary: they change plays, and so does the re-tune after them. Joseph's Mac has to confirm it.
+
+Numbers still in code. A new data field is a schema change, so none was added. These names, with these values, would move them to data/live/inside-run.json with no change in results. They wait for Joseph:
+
+| field | value | what it is |
+|---|---|---|
+| `carrier.trafficLookWidths` | 2 | how far ahead he looks for bodies, in squeeze widths |
+| `carrier.shoulderShare` | 0.9 | a body is in his way inside this share of a squared squeeze width |
+| `carrier.againstShare` | 1.1 | a body is against him inside this share of a squared squeeze width |
+| `carrier.trafficTurnSteps` | 4 | turns he tries to each side |
+| `carrier.momentumWeight` | 1 | momentum against room and direction when he picks a way |
+| `carrier.leanShare` | 0.5 | how far into a turn he goes each tick |
+| `tackle.lapShare` | 1.21 | a driven-back defender can reach a runner inside this share of a squared squeeze width |
+| `body.tightShare` | 1.3 | two bodies count as nearly on one spot inside this share of a squared radius |
+| `body.separationPasses` | 3 | the solver's passes a tick |
+| `body.tightPasses` | 20 | its most passes when two bodies are nearly on one spot |
+| `lanes.heldHoleShare` | 4 | how far a held defender counts as the hole's, as a share of holeYards squared |
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".

@@ -406,16 +406,26 @@ describe("The why line comes only from events (Locked 6)", () => {
     }
   });
 
-  it("the largest swing is decisive; a tie goes by why.json's order; a type with no template is never decisive", () => {
+  // Joseph's ruling 2026-12-25 (docs/DECISIONS.md, "Milestone 4: three trial changes approved for the
+  // re-tune") replaced the largest swing: an event is worth what it won for its side, against par.
+  it("the event worth the most to its side is decisive; a tie goes by why.json's order; a type with no template is never decisive", () => {
     const why = data.why;
+    expect(why.par).toBe(4);
     expect(decisiveEvent(why, [ev("tackle", 2, 1), ev("outOfBounds", 4, 5)])?.type).toBe("outOfBounds");
-    expect(decisiveEvent(why, [ev("outOfBounds", 4, 2), ev("tackle", 4, 2)])?.type).toBe(why.order.indexOf("tackle") < why.order.indexOf("outOfBounds") ? "tackle" : "outOfBounds");
+    // Past par with nothing the offense did: nobody won it, so the line tells the ending, not the tackle.
+    expect(decisiveEvent(why, [ev("outOfBounds", 4, 2), ev("tackle", 4, 2)])?.type).toBe("outOfBounds");
+    // The cut is worth 6 yards (3 to 9), the hole 2 (1 to 3); the tackle in between them ends neither.
+    expect(decisiveEvent(why, [ev("holeOpened", 1, 1), ev("cut", 3, 6), ev("tackle", 9, 0)])?.type).toBe("cut");
+    // Three yards short of par is worth 3 to the defense, more than the hole's 1.
+    expect(decisiveEvent(why, [ev("holeOpened", 0, 1), ev("tackle", 1, 0)])?.type).toBe("tackle");
+    // Both worth 2: the order decides.
+    expect(decisiveEvent(why, [ev("holeOpened", 0, 2), ev("tackle", 2, 0)])?.type).toBe(why.order.indexOf("tackle") < why.order.indexOf("holeOpened") ? "tackle" : "holeOpened");
     expect(decisiveEvent(why, [ev("handoff", 0, 50), ev("tackle", 2, 1)])?.type).toBe("tackle");
     expect(decisiveEvent(why, [ev("handoff", 0, 50)])).toBeNull();
     expect(renderWhy(why, [ev("handoff", 0, 50)], 3, names)).toBe("Gain of 3 yards.");
     expect(renderWhy(why, [ev("handoff", 0, 50)], 0, names)).toBe("No gain.");
     expect(renderWhy(why, [ev("handoff", 0, 50)], -2, names)).toBe("Loss of 2 yards.");
-    expect(renderWhy(why, [ev("tackle", 3, 0)], 3, names)).toBe("Ann gained 3 yards before Bo brought him down.");
+    expect(renderWhy(why, [ev("tackle", 3, 0)], 3, names)).toBe("Bo brought Ann down after 3 yards.");
   });
 
   it("a slot with no value throws a typed error and never falls back", () => {

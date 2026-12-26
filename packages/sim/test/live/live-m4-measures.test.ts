@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { blockBeatenCounts, FUN_IDS, funVerdicts, inspectPlay, motionGates, sdOf, shareOf, showGate, summarize, varietyGates, type FunGate, type FunPlay, type FunSummary } from "../../src/live/fun";
-import { fieldYards, renderWhy, runLiveInsideRun, type Controller, type Intent, type LiveEvent, type LiveInput, type LiveRecord } from "../../src/live/index";
+import { decisiveEvent, fieldYards, renderWhy, runLiveInsideRun, type Controller, type Intent, type LiveEvent, type LiveInput, type LiveRecord } from "../../src/live/index";
 import {
   boxGap, boxVerdict, cellMisses, cellVerdict, classChanges, elusiveVerdict, inBand, inClass, LIGHT_PRESETS, lineVerdict, LOADED_PRESETS, meanDiff, meanOf, paired,
   RATING_IDS, signOf, speedVerdict, splitChange, swapRatings, tacklingVerdict, visibleClass, visibleVerdict, YARD_CLASSES, type BoxGap, type CellChanges, type ClassChange, type Diff,
@@ -703,12 +703,17 @@ describe("4.5 the why line", () => {
       for (const [form, progress] of [["gain", 3], ["none", 0], ["loss", -2]] as const) {
         const template = why.templates[type]?.[form];
         if (template === undefined) continue;
-        expect(() => renderWhy(why, [full(type, progress)], progress, names)).not.toThrow();
+        // A beaten block counts only for the man who made the stop (Joseph, 2026-12-25), so his tackle
+        // follows it, at the same spot.
+        const play = (e: LiveEvent): LiveEvent[] => (type === "blockBeaten" ? [{ ...e, swing: 0 }, { ...full("tackle", progress), other: e.other, swing: 0 }] : [e]);
+        // The template under test is the one the line opens with.
+        expect(decisiveEvent(why, play(full(type, progress)))?.type, `${type} ${form}`).toBe(type);
+        expect(() => renderWhy(why, play(full(type, progress)), progress, names)).not.toThrow();
         for (const [slot, field] of Object.entries(fields)) {
           if (!template.includes(`{${slot}}`)) continue;
           for (const value of field === "lane" ? [null, undefined] : [null, "nobody"]) {
             const broken = { ...full(type, progress), [field]: value } as unknown as LiveEvent;
-            expect(() => renderWhy(why, [broken], progress, names), `${type} ${form} {${slot}} ${String(value)}`).toThrow(/badWhy/);
+            expect(() => renderWhy(why, play(broken), progress, names), `${type} ${form} {${slot}} ${String(value)}`).toThrow(/badWhy/);
             checked++;
           }
         }

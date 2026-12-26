@@ -280,6 +280,8 @@ Needs a human (cannot be measured here): does the hole opening read at a glance,
 - F1 is measured on 2,000 seeds, not 200, and its event types are the decisive event (the one the why line opens with), not events present in the play.
 - The built-in AI may read the world directly when its decisions are the same to the bit. Every other controller keeps the copied view.
 - K1 and K4 keep their 0.5x to 2x band; a larger effect is a defect to tune down.
+- The why line's decisive event is credited to the side that won it, in place of the largest swing: an offensive event is worth the yards to the next offensive event (or the whistle), a defensive one the yards the play fell short of par (why.json `par`), and `blockBeaten` counts only for the man who made the stop (docs/DECISIONS.md, "Milestone 4: three trial changes approved for the re-tune").
+- Dime Cover 0 Blitz's front has 6 in the box, not 7, so it stays a light box against the run (K8).
 - F4 and F5 are locked after Joseph watched the 20 plays. F5 was 3.5 to 6.0 s, under 8 s and none under 2.0 s; he said the length felt right at a 2.25 s median. F4 counts bodies under 0.4 yd apart, not a touch. Neither changes after the re-tune.
 - The handoff must read as a handoff: the back and the quarterback meet, and the ball does not jump over a yard in one tick.
 
