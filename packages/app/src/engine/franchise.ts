@@ -236,6 +236,7 @@ export class FranchiseSession {
     const { index, results, playoffs } = state.season;
     const week = state.phase === "regularSeason" ? openWeek(state) : null;
     const round = state.phase === "playoffs" ? openRound(state) : null;
+    const rounds = round === null ? null : bracket(state, data);
     const inRound = new Set(playoffs.games.filter((g) => g.round === round).map((g) => g.id));
     const { picks, slots } = state.draft;
     const kept = userGame === "kept" ? this.peekUserGame(state, data) : null;
@@ -246,6 +247,7 @@ export class FranchiseSession {
       phase: state.phase,
       openWeek: week,
       openRound: round,
+      openRoundName: rounds?.ok === true ? (rounds.value.rounds.find((r) => r.round === round)?.name ?? null) : null,
       picksMade: picks.length,
       nextPick: picks.length < slots.length ? picks.length + 1 : null,
       gamesFinal: results.length + playoffs.results.length,

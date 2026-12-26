@@ -309,6 +309,8 @@ export interface SaveFacts {
   readonly openWeek: number | null;
   /** The open playoff round, or null outside the playoffs. */
   readonly openRound: number | null;
+  /** The open round's name, as the bracket (and so the hub) gives it, or null outside the playoffs. */
+  readonly openRoundName: string | null;
   readonly picksMade: number;
   /** The next overall pick, or null once the draft is over. */
   readonly nextPick: number | null;

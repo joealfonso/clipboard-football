@@ -2,10 +2,11 @@
 // fixtures, the read-only check and the comparison.
 
 import { describe, expect, it, vi } from "vitest";
-import type { FranchiseState } from "@clipboard-football/shared";
+import type { FranchiseState, SeasonResult } from "@clipboard-football/shared";
 import { BACKUP_MAX_BYTES, BACKUP_WAIT_MS, buildBackup, compareBackup, readBackup } from "../src/engine/backup";
 import type { FranchiseReply, SaveFacts } from "../src/engine/protocol";
-import { BackupWorker, FIXTURES, HERE, M5_ROSTERS, OLDER_BUILD, digestOf, fileOf, fixtureSave, fixtureText, read, wrap } from "./backup-support";
+import { roundName } from "../src/ui/season";
+import { BackupWorker, FIXTURES, HERE, M5_ROSTERS, OLDER_BUILD, data, digestOf, fileOf, fixtureSave, fixtureText, read, wrap } from "./backup-support";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -187,6 +188,33 @@ describe("the check", () => {
     const save = new Proxy({}, { get: () => { throw new Error("boom"); } });
     w.fs.handle({ op: "checkSave", save });
     expect(w.sent).toEqual([{ t: "franchise", res: { op: "saveChecked", ok: false, message: "boom" } }]);
+  });
+});
+
+describe("the open round's name", () => {
+  it("is the hub's, in the first round and the title game, and null in the regular season", async () => {
+    // Every game but the season's last is given a copy of a real result, so the playoffs are one game away.
+    const { training, userGameInProgress, ...save } = fixtureSave(OLDER_BUILD);
+    void [training, userGameInProgress];
+    const { schedule, results } = save.season;
+    const like = results.find((r) => r.score.home > r.score.away) as SeasonResult;
+    const last = schedule.reduce((a, g) => (g.week >= a.week ? g : a));
+    const filled = schedule.filter((g) => g !== last).map(({ id, week, home, away }) => results.find((r) => r.gameId === id) ?? { ...like, gameId: id, week, home, away });
+    const w = new BackupWorker();
+    w.want({ op: "load", save: { ...save, season: { ...save.season, results: filled } } }, "opened");
+    expect((await factsOf(w.save())).openRoundName).toBeNull();
+    const named = async (): Promise<string | null> => {
+      const f = await factsOf(w.save());
+      const hub = roundName(w.want({ op: "bracket" }, "bracket").bracket, w.want({ op: "seasonView" }, "season").view.openRound);
+      expect(f.openRoundName).toBe(hub);
+      return f.openRoundName;
+    };
+    w.want({ op: "simGame", gameId: last.id }, "sim");
+    expect(await named()).toBe(data.playoffs.rounds[0]?.name);
+    w.want({ op: "simTo", week: data.schedule.weeks + data.playoffs.rounds.length + 1 }, "sim");
+    expect(await named()).toBe(data.league.titleGame);
+    w.want({ op: "simWeek", includeUser: true }, "sim");
+    expect(await factsOf(w.save())).toMatchObject({ phase: "complete", openRound: null, openRoundName: null });
   });
 });
 
