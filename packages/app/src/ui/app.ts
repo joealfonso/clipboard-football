@@ -376,6 +376,8 @@ const AUTO_WAIT_MS = 400;
 const PICK_REFUSED = "That call isn't allowed now.";
 const COPY_BLOCKED = "Couldn't copy: the browser blocked the clipboard.";
 const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last save that was written.";
+/** Start a new game over a save that can't be resumed, when keeping the old one failed. */
+const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. It's still here.";
 
 /** A menu row as displayed: its reason already in words. */
 /** What scrolls by itself in a desktop frame: its content, or the key table in the Controls dock. */
@@ -1537,6 +1539,8 @@ export class App {
         return;
       case "saveError":
         this.stack = [{ id: "title" }, { id: "saveError", reason: m.reason }];
+        // Not the main menu's highlight: Continue's row there is Delete save here.
+        this.highlight = 0;
         this.render();
         return;
       case "box":
@@ -6071,15 +6075,20 @@ export class App {
         return;
       case "newGameAside":
         // Keep the save that can't be resumed (for a bug report), then start fresh.
-        void setSaveAside()
-          .catch(() => null)
-          .then((key) => {
+        void setSaveAside().then(
+          (key) => {
             this.hasSave = false;
             // Words only on screen (DESIGN.md Pregame); the storage key goes to the log.
             if (key !== null) console.info(`Old save kept aside as ${key}.`);
             this.status = key === null ? "" : "Your old save is kept.";
             this.act({ id: "title" }, { key: "1", label: "Quick play", on: true, action: "newGame" });
-          });
+          },
+          () => {
+            // The copy failed (a full disk): a new game would replace the only one, so none starts.
+            this.status = SAVE_NOT_KEPT;
+            this.renderStatus();
+          },
+        );
         return;
       case "deleteSave":
         void deleteSave().finally(() => {
