@@ -113,6 +113,14 @@ describe("H7: the franchise record and the single-game autosave never overwrite 
     expect(await readFranchiseSave()).toEqual({ writtenAt: AT.toISOString(), save: FRANCHISE });
   });
 
+  it("setting a save aside rejects when the copy's commit aborts, and the save stays in its slot", async () => {
+    await writeSave(GAME);
+    idb.abortNext = true;
+    await expect(setSaveAside(AT)).rejects.toThrow("QuotaExceededError");
+    expect(await readSave()).toEqual(GAME);
+    expect(idb.keys()).toEqual(["current"]);
+  });
+
   it("written in either order, both read back unchanged", async () => {
     await writeSave(GAME);
     await writeFranchiseSave(FRANCHISE, AT);
