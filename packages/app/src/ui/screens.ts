@@ -5,6 +5,7 @@
 import type { SavePeek } from "../engine/protocol";
 import { ordinal } from "./franchiseMenu";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
+import type { StretchKind } from "./stretch";
 import { clockText, periodText } from "./text";
 
 export interface ScreenRow {
@@ -589,7 +590,7 @@ export function franchiseGameSeedLine(seed: number, franchiseSeed: number): stri
  * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
  * (resumed, never re-rolled, O7) and the hub offers Resume the game.
  */
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean } & PaceSettings): ScreenModel {
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean; /** Why Sim ahead is off. */ readonly simOff?: string | null } & PaceSettings): ScreenModel {
   const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
@@ -599,10 +600,27 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: numb
       row("1", "Resume", "resume"),
       o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
       row("3", "Box score", "box", { note: "L" }),
-      row("4", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
+      row("4", "Sim ahead", "simAhead", o.simOff == null ? {} : { on: false, reason: o.simOff }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),
       o.franchise === true ? row("7", "Quit to the hub", "frQuit", { note: "your game is kept to resume" }) : row("7", "Quit to main menu", "quit", { note: "save kept" }),
+    ],
+  };
+}
+
+/** Sim ahead (docs/specs/m3-sim-through-and-speed.md): the stretches the coach can play for you, and Defense, which Pause has no row for. */
+export function simAheadScreen(o: { readonly ends: Readonly<Record<StretchKind, string>>; readonly halfOver: boolean } & PaceSettings): ScreenModel {
+  const to = (key: string, kind: StretchKind, extra: Partial<ScreenRow> = {}): ScreenRow => row(key, `E${o.ends[kind].slice(1)}`, `sim:${kind}`, extra);
+  return {
+    id: "simAhead",
+    title: "Sim ahead",
+    rows: [
+      to("1", "drive"),
+      to("2", "quarter"),
+      to("3", "half", o.halfOver ? { on: false, reason: "use the quarter or the game" } : {}),
+      to("4", "game"),
+      row("5", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
+      row("Esc", "Back", "back"),
     ],
   };
 }

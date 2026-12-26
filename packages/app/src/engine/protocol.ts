@@ -294,7 +294,7 @@ export type FranchiseReply =
       readonly seed?: number;
       /** F13: the drive in progress, as quick play's `step` carries it (session.ts openDrive). */
       readonly drive?: OpenDrive | null;
-      /** The other team's drive this step closed, as quick play's `step` carries it. */
+      /** The drive this step closed, as quick play's `step` carries it. */
       readonly endedDrive?: Drive | null;
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
@@ -329,7 +329,7 @@ export type FromWorker =
        * null when no drive is open (before a drive's first snap, kicks, tries, the end of a half).
        */
       readonly drive?: OpenDrive | null;
-      /** The other team's box score drive this step closed (the drive summary), else null. A resumed step's: the latest ended drive, when it is theirs. */
+      /** The other team's box score drive this step closed (the drive summary), or either team's when it answers a `stretch`; else null. A resumed step's: the latest ended drive, when it is theirs. */
       readonly endedDrive?: Drive | null;
     }
   | { readonly t: "answerError"; readonly code: string; readonly message: string }

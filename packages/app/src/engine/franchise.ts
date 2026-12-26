@@ -198,7 +198,7 @@ export class FranchiseSession {
   }
 
   /** Sends the user's game as it stands; when the session has ended, hands the record in first. */
-  private step(op: FranchiseOp, data: FranchiseData, resumed: boolean, restarted: boolean): void {
+  private step(op: FranchiseOp, data: FranchiseData, resumed: boolean, restarted: boolean, stretch = false): void {
     const g = this.game as UserGame;
     const run = g.session.run;
     const events = run === null ? [] : resumed ? run.events : run.events.slice(g.reported);
@@ -211,7 +211,7 @@ export class FranchiseSession {
     this.boxGame = g;
     const drive = req === null ? null : openDrive(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
     const closed = closedDrives(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
-    const ended = resumed ? resumedDrive(closed, g.cur.side) : endedDrive(closed, g.closed, g.cur.side);
+    const ended = resumed ? resumedDrive(closed, g.cur.side) : endedDrive(closed, g.closed, g.cur.side, stretch);
     g.closed = closed.length;
     let result = null;
     if (req === null) {
@@ -409,7 +409,7 @@ export class FranchiseSession {
         if (!logged.ok) return this.fail(req.op, logged.error);
         g.session = r.session;
         this.state = logged.value;
-        return this.step(req.op, data, false, false);
+        return this.step(req.op, data, false, false, req.op === "autoAnswerUserGame" && req.stretch === true);
       }
       case "peekUserGame":
         return this.reply({ op: "userGamePeek", peek: this.peekUserGame(state, data) });

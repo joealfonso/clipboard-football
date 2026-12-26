@@ -31,8 +31,9 @@ import { ClickPicker, clickPicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
+import { simAheadOff, startStretch, STRETCH_FAILED, STRETCH_WAIT_MS, stretchEnds, stretchOver, stretchPeriod, stretchSummary, type Stretch, type StretchKind, type StretchSummary } from "./stretch";
 import { detailSheet, EDGES_NOTE, NO_EXPLANATION, NO_FACTORS } from "./details";
-import { DRIVE_RESULT, driveSpans, driveSummaryText, inSpan, logRows, type DriveSpan } from "./gamelog";
+import { DRIVE_RESULT, driveSpans, driveSummaryText, inSpan, logRows, type DriveRules, type DriveSpan } from "./gamelog";
 import {
   DEFENSE_TEXT,
   LABEL_LEGEND,
@@ -76,6 +77,7 @@ import {
   halftimeScreen,
   noticeScreen,
   gamePaceScreen,
+  simAheadScreen,
   openingHighlight,
   pauseScreen,
   pickRow,
@@ -319,7 +321,7 @@ export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
   ["Pause", "Tap Menu at the top right"],
   ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
   ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
-  ["Take the defense back", "Tap Take over while their drive plays out"],
+  ["Take the calls back", "Tap Take over while the coach calls their drive or sims ahead"],
   ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
   ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
   ["Game log", "Scroll it with a finger"],
@@ -338,7 +340,7 @@ export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
   ["D", "Last play details"],
   ["Space, Enter", "Continue; during the animation, skip to the end"],
   ["S", "Next animation speed (during the animation)"],
-  ["A", "Defense: Auto or Played"],
+  ["A", "Defense: Auto or Played; Take over while simming ahead"],
   ["Arrows", "Move the highlight; Enter picks it. Left and right page player cards"],
   ["Arrows", "On play cards, move across and down the grid"],
   ["M", "Player card for each mark in turn; Esc or Enter closes it"],
@@ -378,6 +380,7 @@ type Overlay =
   | { readonly id: "pause" }
   | { readonly id: "settings" }
   | { readonly id: "gamePace" }
+  | { readonly id: "simAhead" }
   | { readonly id: "controls" }
   | { readonly id: "details" }
   | { readonly id: "box"; tab: BoxTab }
@@ -619,12 +622,14 @@ interface FranchiseFront {
 interface AutoRun {
   /** What the run's one live message says of each animated play. */
   readonly said: string[];
-  /** The other team's drive the run closed, for the end of that message. */
+  /** The drive the run closed, for the end of that message: the other team's, or in a stretch either's. */
   drive: Drive | null;
   /** The request on hold before its answer is sent; `due`: its time came while the game did not show. */
   waiting: { timer: ReturnType<typeof setTimeout> | undefined; due: boolean } | null;
   /** The answer is out: the next step is its reply. */
   sent: boolean;
+  /** Sim ahead: every request is the coach's until it is over. Absent on Defense on Auto's own run. */
+  readonly stretch?: Stretch;
 }
 
 interface GameView {
@@ -674,6 +679,8 @@ interface GameView {
   autoFailed?: number;
   /** The drive summary: the other team's last drive that an Auto answer closed, until he answers a request himself. */
   driveSummary?: Drive | null;
+  /** What the last stretch did (Sim ahead), in the drive summary's place until he answers a request himself. */
+  simmed?: StretchSummary | null;
   /** What the last logged play was drawn with beyond its event: the save's replay hint (Decision 12, PH22). */
   replayHint?: SaveReplay;
   /** moment.periodEnd: the 1st or 3rd quarter just ended; the bug says "End 1st" and the plate shows the line score until the next snap. */
@@ -1482,9 +1489,10 @@ export class App {
     const g = this.game;
     if (g?.run?.sent === true && g.request !== null) {
       // Auto couldn't make this call: the request is his, and it isn't tried again (docs/specs/m2-auto-defense.md, States).
-      console.warn(`Auto defense failed on request ${g.request.seq} (seed ${g.matchup.seed}): ${code} ${message}`);
+      const stretch = g.run.stretch !== undefined;
+      console.warn(`${stretch ? "Sim ahead" : "Auto defense"} failed on request ${g.request.seq} (seed ${g.matchup.seed}): ${code} ${message}`);
       g.autoFailed = g.request.seq;
-      this.status = AUTO_FAILED;
+      this.status = stretch ? STRETCH_FAILED : AUTO_FAILED;
       this.handOver(g);
       return;
     }
@@ -4142,7 +4150,8 @@ export class App {
     if (m.resumed && this.settings.defense === "auto") g.driveSummary = m.endedDrive ?? null;
     if (run !== null) {
       run.sent = false;
-      if (m.endedDrive != null) g.driveSummary = run.drive = m.endedDrive;
+      if (m.endedDrive != null) run.drive = m.endedDrive;
+      if (run.stretch === undefined && run.drive !== null) g.driveSummary = run.drive;
     }
     // The save carries what this step's last play is drawn with (Decision 12, PH22), worked out
     // before the loop below changes the run-off and pending bookkeeping it reads. A resumed save's
@@ -4223,7 +4232,7 @@ export class App {
           g.periodEnd = ev.period;
           this.flights.start("lineScore", {}, performance.now());
         }
-        if (ev.t === "endPeriod" && this.ui !== null && ev.period === this.ui.rules.game.periodsPerHalf && m.state?.phase !== "final") {
+        if (ev.t === "endPeriod" && this.ui !== null && ev.period === this.ui.rules.game.periodsPerHalf && m.state?.phase !== "final" && (g.run?.stretch === undefined || this.stretchIsOver(g, m.request))) {
           this.autoAdvancing = false;
           this.endRun(g);
           this.render();
@@ -4253,6 +4262,7 @@ export class App {
     g.requestAt = performance.now();
     this.highlight = 0;
     const pending = pendingPlay(m.request);
+    if (g.run?.stretch !== undefined && this.stretchIsOver(g, m.request)) this.endRun(g);
     if (!this.autoTakes(g)) {
       this.autoAdvancing = false;
       this.endRun(g);
@@ -4294,7 +4304,59 @@ export class App {
 
   /** The pending request is Auto's: the setting is on, the other team has the ball, and Auto hasn't failed on it. */
   private autoTakes(g: GameView): boolean {
-    return this.settings.defense === "auto" && g.request !== null && g.request.seq !== g.autoFailed && autoOwns(g.request);
+    return g.request !== null && g.request.seq !== g.autoFailed && (g.run?.stretch !== undefined || (this.settings.defense === "auto" && autoOwns(g.request)));
+  }
+
+  // ------------------------------------------------------------ Sim ahead (docs/specs/m3-sim-through-and-speed.md)
+  // A stretch is a run with every request in scope: startRun, sendAuto and onStep play it out as one.
+
+  private driveRules(): DriveRules | null {
+    const r = this.ui?.rules;
+    return r === undefined ? null : { scoring: r.scoring, regulationPeriods: r.game.regulationPeriods, periodsPerHalf: r.game.periodsPerHalf };
+  }
+
+  private stretchIsOver(g: GameView, next: DecisionRequest | null): boolean {
+    const rules = this.driveRules();
+    return g.run?.stretch === undefined || rules === null || stretchOver(g.run.stretch, next, g.events, rules);
+  }
+
+  /** Why Pause's Sim ahead is off now, or null. */
+  private simOff(): string | null {
+    const g = this.game;
+    return simAheadOff({ started: g != null && g.state !== null, final: g?.state?.phase === "final", halftime: this.stack.some((o) => o.id === "halftime") });
+  }
+
+  private simAheadModel(): ScreenModel {
+    const rules = this.driveRules();
+    const req = this.game?.request ?? null;
+    return simAheadScreen({ ...this.settings, ends: stretchEnds(req, rules?.regulationPeriods ?? 4), halfOver: req !== null && stretchPeriod(req) > (rules?.periodsPerHalf ?? 2) });
+  }
+
+  /** A Sim ahead row: the sheets close and the coach takes the request on screen; a half-made call is dropped. */
+  private simAhead(kind: StretchKind): void {
+    const g = this.game;
+    const rules = this.driveRules();
+    if (g === null || g.request === null || rules === null || this.simOff() !== null) return;
+    while (this.stack.length > 1) this.screenTrail.close(this.stack.pop() as Overlay);
+    this.highlight = 0;
+    this.status = "";
+    g.simmed = null;
+    g.driveSummary = null;
+    g.run = { said: [], drive: null, waiting: null, sent: false, stretch: startStretch(kind, g.request, g.events, rules) };
+    this.startRun(g);
+    this.render();
+  }
+
+  /** Take over in a stretch: a request on hold is his, or Auto's own run's; with an answer out, the next one is. */
+  private takeOver(g: GameView): void {
+    const run = g.run;
+    if (run?.stretch === undefined || run.stretch.taken) return;
+    run.stretch.taken = true;
+    if (run.waiting === null) return this.render();
+    this.endRun(g);
+    if (!this.autoTakes(g)) return this.handOver(g);
+    this.startRun(g);
+    this.render();
   }
 
   /** Auto may take the request now: it is on the calling screen, not answered yet (a sent answer clears the menu), with nothing over it. */
@@ -4315,7 +4377,7 @@ export class App {
       this.previewFrame = null;
       this.animator.restoreLast(this.sceneFor(g.state.possession, g.state.spot, null));
     }
-    const wait = req.kind === "defenseCall" || (req.kind === "continue" && req.about.what === "theyLineUp") ? AUTO_WAIT_MS : 0;
+    const wait = run.stretch !== undefined ? STRETCH_WAIT_MS : req.kind === "defenseCall" || (req.kind === "continue" && req.about.what === "theyLineUp") ? AUTO_WAIT_MS : 0;
     run.waiting = { timer: undefined, due: false };
     if (wait === 0) this.sendAuto(g);
     else run.waiting.timer = setTimeout(() => this.sendAuto(g), wait);
@@ -4333,8 +4395,9 @@ export class App {
     run.sent = true;
     g.lastSame = false;
     const seq = g.request.seq;
-    if (g.franchise !== undefined) this.frSend({ op: "autoAnswerUserGame", seq }, "gameAnswer");
-    else this.client.send({ t: "autoAnswer", seq });
+    const stretch = run.stretch === undefined ? {} : { stretch: true };
+    if (g.franchise !== undefined) this.frSend({ op: "autoAnswerUserGame", seq, ...stretch }, "gameAnswer");
+    else this.client.send({ t: "autoAnswer", seq, ...stretch });
   }
 
   /** The game shows again: an answer whose time came while it didn't goes now (sendAuto checks again). */
@@ -4348,11 +4411,16 @@ export class App {
     g.run = null;
   }
 
-  /** The run is over: one live message, its animated plays and then the drive it closed. */
+  /** The run is over: one live message, its animated plays and then the drive it closed; a stretch's is its summary, which stays on the calling screen. */
   private endRun(g: GameView): void {
     const run = g.run;
     if (run == null) return;
     this.stopRun(g);
+    if (run.stretch !== undefined) {
+      const rules = this.driveRules();
+      g.simmed = rules === null ? null : stretchSummary(run.stretch, g.events, run.drive, { home: g.matchup.home.nickname, away: g.matchup.away.nickname }, rules);
+      return this.say(g.simmed === null ? "" : `${g.simmed.label}: ${g.simmed.text}`);
+    }
     this.say([...run.said, ...(run.drive === null ? [] : [`${this.driveLabel(g, run.drive)}: ${driveSummaryText(run.drive)}`])].join(" "));
   }
 
@@ -4388,6 +4456,7 @@ export class App {
 
   /** A, and the play bar's Take over: a request on hold goes back to him; one on screen that is Auto's now starts a run. */
   private switchDefense(): void {
+    if (this.game?.run?.stretch !== undefined) return this.takeOver(this.game);
     this.flipDefense();
     const auto = this.settings.defense === "auto";
     this.status = auto ? "Defense: Auto." : "Defense: Played. You have it from the next dead ball.";
@@ -4423,12 +4492,30 @@ export class App {
   /** A run's two lines, beside the field or in the phone's "This play" block: who has the defense, and the last play's short result. */
   private runLines(g: GameView): string[] {
     const short = g.lastPlay === null ? null : this.shortOf(g, g.lastPlay);
-    return [`Defense: ${DEFENSE_TEXT[this.settings.defense]}`, ...(short === null ? [] : [short])];
+    return [g.run?.stretch?.line ?? `Defense: ${DEFENSE_TEXT[this.settings.defense]}`, ...(short === null ? [] : [short])];
   }
 
   /** The keys that work in a run. Once taken over, only Speed is left: he has the next request already. */
   private runKeys(): HTMLElement[] {
-    return [...(this.settings.defense === "auto" ? [keyHint("A", "Take over")] : []), keyHint("S", "Speed", this.settings.speed)];
+    const stretch = this.game?.run?.stretch;
+    return [...(this.canTakeOver() ? [keyHint("A", "Take over")] : []), keyHint("S", "Speed", this.settings.speed), ...(stretch === undefined ? [] : [keyHint("Space", "Skip")])];
+  }
+
+  /** Take over still has something to do in the run on the field. */
+  private canTakeOver(): boolean {
+    const stretch = this.game?.run?.stretch;
+    return stretch === undefined ? this.settings.defense === "auto" : !stretch.taken;
+  }
+
+  /** What the run's lines are, for a screen reader. */
+  private runName(): string {
+    return this.game?.run?.stretch === undefined ? "Their drive" : "Sim ahead";
+  }
+
+  /** The summary over the last play: the last stretch's, else the drive Auto played. */
+  private summaryOf(g: GameView): StretchSummary | null {
+    const d = g.driveSummary ?? null;
+    return g.simmed ?? (d === null ? null : { label: this.driveLabel(g, d), text: driveSummaryText(d) });
   }
 
   /**
@@ -5222,6 +5309,7 @@ export class App {
         }
         g.menu = null;
         g.driveSummary = null;
+        g.simmed = null;
         this.sendAnswer(g, effect.answer);
         break;
       }
@@ -5476,6 +5564,15 @@ export class App {
       case "defense":
         this.flipDefense();
         this.render();
+        return;
+      case "simAhead":
+        this.openOverlay({ id: "simAhead" });
+        return;
+      case "sim:drive":
+      case "sim:quarter":
+      case "sim:half":
+      case "sim:game":
+        this.simAhead(a.slice(4) as StretchKind);
         return;
       case "controls":
         this.openOverlay({ id: "controls" });
@@ -6451,7 +6548,7 @@ export class App {
 
   /** The stacked fit steps on the measured Last play line and tracker (Layout, Stacked; PH8). */
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
-    const heights = { full: height("full"), ...(g.driveSummary == null ? {} : { line: height("line") }) };
+    const heights = { full: height("full"), ...(this.summaryOf(g) === null ? {} : { line: height("line") }) };
     height("hidden");
     const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
     const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
@@ -6476,7 +6573,7 @@ export class App {
     if (cell !== null) cell.style.height = "";
     // The line has one form since C5: the label and the short result.
     const lastH = height("full");
-    const line = g.driveSummary == null ? {} : { line: height("line") };
+    const line = this.summaryOf(g) === null ? {} : { line: height("line") };
     height("hidden");
     // The sheet's own height (it fills the column's bottom when it is shorter), so measured unstretched.
     const sheetH = (note: boolean, compact: boolean): number => {
@@ -6606,8 +6703,8 @@ export class App {
    */
   private phoneLastPlay(g: GameView): HTMLElement {
     // After a run, the drive summary takes the line; the sheet it opens starts with it.
-    const d = g.driveSummary ?? null;
-    if (d !== null) return this.phoneLastLine(`${this.driveLabel(g, d)}: ${driveSummaryText(d)} Open details.`, this.driveLabel(g, d), h("p", { class: "result-short" }, driveSummaryText(d)), `${g.matchup[d.team].nickname}: ${driveSummaryText(d)}`);
+    const d = this.summaryOf(g);
+    if (d !== null) return this.phoneLastLine(`${d.label}: ${d.text} Open details.`, d.label, h("p", { class: "result-short" }, d.text), `${d.label.replace(/ drive$/, "")}: ${d.text}`);
     const ev = g.lastPlay;
     const short = ev === null || g.cardResult === "" ? null : this.shortOf(g, ev);
     const name = ev === null || g.cardResult === "" ? "Last play: none yet. Open details." : short === null ? "Last play. Open details." : `Last play: ${short} Open details.`;
@@ -6755,7 +6852,7 @@ export class App {
     // Defense on Auto: the run's two lines take the calls' place.
     const run = g.run == null ? null : this.runLines(g);
     const texts = run ?? calls.map((c) => c.text);
-    const lines = run !== null ? h("section", { class: "phone-this-play", "aria-label": "Their drive" }, ...run.map((l) => h("p", { class: "rail-calls run-line" }, l))) : h("section", { class: "phone-this-play", "aria-label": "This play" }, ...calls.map((c) => h("p", { class: "rail-calls" }, sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text)));
+    const lines = run !== null ? h("section", { class: "phone-this-play", "aria-label": this.runName() }, ...run.map((l) => h("p", { class: "rail-calls run-line" }, l))) : h("section", { class: "phone-this-play", "aria-label": "This play" }, ...calls.map((c) => h("p", { class: "rail-calls" }, sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text)));
     const key = JSON.stringify([r?.calls ?? null, r?.phase ?? null]);
     // R11: the This play lines and the play bar fade in together over dur.screen from the snap's
     // first frame, no rise (a rebuild during it resumes it). The calls, which come at the ball's snap
@@ -6782,7 +6879,7 @@ export class App {
       if (run !== null) {
         const take = h("button", { class: "bar-btn", type: "button" }, "Take over");
         // Pressed once, he has the next request; a second tap must not hand it back.
-        if (this.settings.defense === "auto") take.addEventListener("click", () => this.switchDefense());
+        if (this.canTakeOver()) take.addEventListener("click", () => this.switchDefense());
         else take.setAttribute("aria-disabled", "true");
         playBar.append(take);
       }
@@ -6858,7 +6955,8 @@ export class App {
     const s = this.hudState(g);
     const onField = s !== null && (s.phase === "scrimmage" || s.phase === "kickoff" || s.phase === "try");
     const out: HTMLElement[] = [];
-    if (g.driveSummary != null) out.push(this.driveSummaryBlock(g, g.driveSummary));
+    const sum = this.summaryOf(g);
+    if (sum !== null) out.push(this.driveSummaryBlock(sum));
     // The quarter-end line score heads the sheet when it yielded its line on the calling screen (gap ruling 3).
     if (g.periodEnd != null && onField && this.phoneFit?.tracker !== true) out.push(h("div", { class: "phone-tracker phone-ls-line" }, this.phoneLineScore(g, performance.now(), true)));
     if (g.lastPlay !== null) out.push(h("section", { class: "ov-report", "aria-label": "Last play" }, this.fullLastPlayCard(g)));
@@ -7329,11 +7427,13 @@ export class App {
       case "ratingDetail":
         return ratingDetailScreen();
       case "pause":
-        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, defense: this.settings.defense, ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
+        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, simOff: this.simOff(), defense: this.settings.defense, ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
       case "settings":
         return settingsScreen({ ...this.settings, systemReduced: this.reducedQuery.matches });
       case "gamePace":
         return gamePaceScreen(this.settings);
+      case "simAhead":
+        return this.simAheadModel();
       case "controls":
         return controlsScreen();
       case "details":
@@ -7532,7 +7632,7 @@ export class App {
   private fitSheetRows(p: HTMLElement): void {
     const top = this.top();
     const id = top?.id;
-    const mine = id === "box" || id === "halftime" || id === "end" || id === "settings" || id === "gamePace" || id === "controls" || id === "pause";
+    const mine = id === "box" || id === "halftime" || id === "end" || id === "settings" || id === "gamePace" || id === "controls" || id === "pause" || id === "simAhead";
     const rows = mine && this.phone() && !this.shortSplit() && p.classList.contains("phone-sheet") ? p.querySelector<HTMLElement>(":scope > section > .rows") : null;
     if (rows === null || top === undefined) return;
     const key = this.sizeKey();
@@ -9161,7 +9261,7 @@ export class App {
     const parts: HTMLElement[] = [];
     const inks = this.game === null ? null : this.inks(this.game.matchup);
     // Each team's call on its own line in type.row, led by that team's side glyph at 14 px.
-    if (run !== null) parts.push(h("section", { class: "rail-play", "aria-label": "Their drive" }, ...run.map((l, i) => h("p", { class: i === 0 ? "section-label" : "result-short" }, l))));
+    if (run !== null) parts.push(h("section", { class: "rail-play", "aria-label": this.runName() }, ...run.map((l, i) => h("p", { class: i === 0 ? "section-label" : "result-short" }, l))));
     else if (r !== null && r.phase !== "pre") parts.push(h("section", { class: "rail-play", "aria-label": "This play" }, h("p", { class: "section-label" }, r.auto === true ? "This play (auto)" : "This play"), ...r.calls.map((c) => h("p", { class: "rail-calls" }, inks === null ? null : sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text))));
     el.replaceChildren(...parts, keys);
   }
@@ -9491,14 +9591,15 @@ export class App {
     out.push(h("p", { class: "status", role: "status" }));
     // The left column: the Last play card, then the board when it fits (U1, placed by fitBoard).
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
-    const drive = g.driveSummary == null ? null : this.driveSummaryBlock(g, g.driveSummary);
+    const sum = this.summaryOf(g);
+    const drive = sum === null ? null : this.driveSummaryBlock(sum);
     const left = h("div", { class: "call-left" }, drive, h("section", { class: "ov-report", "aria-label": "Last play" }, playText));
     return [this.situationPlate(g, s), left, h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out), this.footer(true)];
   }
 
   /** The drive summary (docs/specs/m2-auto-defense.md): the label and the text in the Last play block's own type, above it. */
-  private driveSummaryBlock(g: GameView, d: Drive): HTMLElement {
-    return h("section", { class: "drive-summary", "aria-label": this.driveLabel(g, d) }, h("p", { class: "section-label" }, this.driveLabel(g, d)), h("p", { class: "result-short" }, driveSummaryText(d)));
+  private driveSummaryBlock(s: StretchSummary): HTMLElement {
+    return h("section", { class: "drive-summary", "aria-label": s.label }, h("p", { class: "section-label" }, s.label), h("p", { class: "result-short" }, s.text));
   }
 
   /**

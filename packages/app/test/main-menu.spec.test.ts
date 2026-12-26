@@ -30,6 +30,7 @@ import {
   SETTINGS_DESCRIPTION,
   SETTINGS_NOT_STORED,
   settingsScreen,
+  simAheadScreen,
   simErrorScreen,
   titleScreen,
   type ScreenModel,
@@ -542,13 +543,15 @@ describe("MM9, decision 6: Settings reaches every setting", () => {
     for (const speed of ["1x", "2x", "skip"] as const) expect(paceOf({ speed }).rows.find((r) => r.label === "Animation speed")?.note).toBe(speed);
   });
 
-  // docs/specs/m2-auto-defense.md: Defense took the pause menu's row 4 from Animation speed.
-  it("the pause menu's row 4 is Defense, noting Auto or Played as Game pace does, with no speed row", () => {
+  // docs/specs/m3-sim-through-and-speed.md: Sim ahead took the pause menu's row 4 from Defense, now its row 5.
+  it("the pause menu's row 4 is Sim ahead, whose row 5 is Defense, noting Auto or Played as Game pace does, with no speed row", () => {
     for (const [defense, note] of [["auto", "Auto"], ["played", "Played"]] as const) {
       const pause = pauseScreen({ hasPlay: false, defense });
       const paceRow = paceOf({ defense }).rows[0];
       expect(pause.rows).toHaveLength(7);
-      expect(pause.rows[3]).toMatchObject({ key: "4", label: "Defense", note, action: paceRow?.action });
+      expect(pause.rows[3]).toMatchObject({ key: "4", label: "Sim ahead" });
+      const ahead = simAheadScreen({ defense, halfOver: false, ends: { drive: "end of this drive", quarter: "end of the 1st quarter", half: "end of the half", game: "end of the game" } });
+      expect(ahead.rows[4]).toMatchObject({ key: "5", label: "Defense", note, action: paceRow?.action });
       expect(paceRow?.note).toBe(note);
       expect(pause.rows.some((r) => r.label === "Animation speed")).toBe(false);
     }

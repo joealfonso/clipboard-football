@@ -241,9 +241,9 @@ export function closedDrives(session: EngineSession, setup: GameSetup, kit: Game
   return openDrive(session, setup, kit, rules) === null ? drives : drives.slice(0, -1);
 }
 
-/** The other team's drive among those closed since `before` had ended (the drive summary), or null. */
-export function endedDrive(closed: readonly Drive[], before: number, human: Team): Drive | null {
-  return closed.slice(before).filter((d) => d.team !== human).at(-1) ?? null;
+/** The last drive among those closed since `before` had ended (the drive summary), or null: the other team's, or in a `stretch` either's. */
+export function endedDrive(closed: readonly Drive[], before: number, human: Team, stretch = false): Drive | null {
+  return closed.slice(before).filter((d) => stretch || d.team !== human).at(-1) ?? null;
 }
 
 // ---------------------------------------------------------------- the coach answers for the player
@@ -397,7 +397,7 @@ export class Session {
     return { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: this.p.dataHash, codeHash: this.p.codeHash, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, leagueSeed: g.matchup.leagueSeed, seed: g.matchup.seed, human: g.human, gameType: g.matchup.gameType, log: g.session.inputs };
   }
 
-  private step(g: Game, resumed: boolean): void {
+  private step(g: Game, resumed: boolean, stretch = false): void {
     const run = g.session.run;
     const events = run === null ? [] : resumed ? run.events : run.events.slice(g.reported);
     g.reported = run?.events.length ?? 0;
@@ -408,7 +408,7 @@ export class Session {
       if (!r.success) throw new Error(`the engine sent a request its schema rejects: ${r.error.message}`);
     }
     const closed = closedDrives(g.session, g.setup, this.p.kit, this.p.data.engine.rules);
-    const ended = resumed ? resumedDrive(closed, g.human) : endedDrive(closed, g.closed, g.human);
+    const ended = resumed ? resumedDrive(closed, g.human) : endedDrive(closed, g.closed, g.human, stretch);
     g.closed = closed.length;
     const save = resumed && g.replay !== undefined ? { ...this.save(g), replay: g.replay } : this.save(g);
     this.send({ t: "step", matchup: g.matchup, human: g.human, events, request: g.session.request, state: run?.state ?? null, save, resumed, drive: this.openDrive(g), endedDrive: ended });
@@ -432,11 +432,11 @@ export class Session {
   }
 
   /** Takes one answer: the log, the next request and the save move together, or nothing does. */
-  private answer(g: Game, answer: DecisionAnswer): void {
+  private answer(g: Game, answer: DecisionAnswer, stretch = false): void {
     const r = answerSession(g.session, g.setup, this.p.kit, answer);
     if (!r.ok) return this.send({ t: "answerError", code: r.error.code, message: r.error.message });
     g.session = r.session;
-    this.step(g, false);
+    this.step(g, false, stretch);
   }
 
   private begin(leagueSeed: number, seed: number, human: Team, gameType: GameType, log: readonly DecisionAnswer[] | null): Game {
@@ -546,7 +546,7 @@ export class Session {
           } catch (e) {
             return this.send({ t: "answerError", code: "autoFailed", message: (e as Error).message });
           }
-          return this.answer(g, auto);
+          return this.answer(g, auto, m.stretch);
         }
         case "box": {
           const g = this.game;

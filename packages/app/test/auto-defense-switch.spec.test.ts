@@ -252,11 +252,14 @@ describe("the keys in a run", () => {
 describe("AD20: the screens", () => {
   const labels = (m: S.ScreenModel): string[] => m.rows.map((x) => `${x.key} ${x.label}`);
 
-  it("Pause has 7 choices; row 4 is Defense with its value, and Animation speed is gone", () => {
+  // docs/specs/m3-sim-through-and-speed.md: Pause row 4 is Sim ahead, and Defense is its row 5.
+  it("Pause has 7 choices; row 4 is Sim ahead, whose row 5 is Defense with its value, and Animation speed is gone", () => {
     for (const [defense, note] of [["auto", "Auto"], ["played", "Played"]] as const) {
       const p = S.pauseScreen({ hasPlay: true, defense });
       expect(p.rows).toHaveLength(7);
-      expect(p.rows[3]).toMatchObject({ key: "4", label: "Defense", note });
+      expect(p.rows[3]).toMatchObject({ key: "4", label: "Sim ahead", on: true });
+      const ahead = S.simAheadScreen({ defense, halfOver: false, ends: { drive: "end of this drive", quarter: "end of the 1st quarter", half: "end of the half", game: "end of the game" } });
+      expect(ahead.rows[4]).toMatchObject({ key: "5", label: "Defense", note });
       expect(p.rows.some((x) => x.label === "Animation speed")).toBe(false);
     }
   });
