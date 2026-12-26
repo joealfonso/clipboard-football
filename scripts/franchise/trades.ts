@@ -12,6 +12,7 @@
 // Every 1-for-1 offer from the user's team to every AI team that both rosters' limits allow:
 //   accepted        share of the offers
 //   starterForBench accepted offers that take one of the AI's healthy projected starters for a man who goes to its bench
+//   benchCovers     those of starterForBench who start now because a man above them is hurt
 //   hurtForBench    the same for a starter who is out
 //   fair            same position, both projected starters where they are, both healthy, his man 0 to 5 overall better: share accepted for each
 //   quarterbacks    1-for-1 quarterback swaps accepted, of all; the share by which the user gets the better one
@@ -160,6 +161,8 @@ function offers(l: League, s: Sums, key: string): void {
         const men = swap(them.men.get(x.position) as RatedPlayer[], [y], [x], x.position);
         const sits = !projectedStarters(men, l.limits).has(x.id);
         tally((y.out ?? 0) > 0 ? "hurtForBench" : "starterForBench", sits);
+        const covers = sits && (x.out ?? 0) === 0 && (y.out ?? 0) === 0 && projectedStarters(men.filter((m) => (m.out ?? 0) === 0), l.limits).has(x.id);
+        tally("benchCovers", covers);
         const better = x.overall - y.overall;
         if (same && !sits && better >= 0 && better <= FAIR_MOST && x.out === 0 && y.out === 0) tally(`fair${better}`, true);
       }
@@ -323,7 +326,7 @@ function report(rows: readonly Sums[], margins: readonly number[]): void {
     console.log(`\nOpen week ${week}`);
     for (const name of ["before", ...margins.map((m) => `after ${m}`)]) {
       const k = `${week}/${name}`;
-      console.log(`  ${name}: accepted ${pct(`${k}.offers`)}; starterForBench ${at(`${k}.starterForBench.yes`)} (${((100 * at(`${k}.starterForBench.yes`)) / Math.max(1, at(`${k}.offers.yes`))).toFixed(2)}% of accepted; by league ${rows.map((r) => `${r[`${k}.starterForBench.yes`] ?? 0}/${r[`${k}.offers.yes`] ?? 0}`).join(" ")})`);
+      console.log(`  ${name}: accepted ${pct(`${k}.offers`)}; starterForBench ${at(`${k}.starterForBench.yes`)} (${((100 * at(`${k}.starterForBench.yes`)) / Math.max(1, at(`${k}.offers.yes`))).toFixed(2)}% of accepted; by league ${rows.map((r) => `${r[`${k}.starterForBench.yes`] ?? 0}/${r[`${k}.offers.yes`] ?? 0}`).join(" ")}), of them starting now for a hurt man ${at(`${k}.benchCovers.yes`)}`);
       console.log(`    fair, his man 0 to ${FAIR_MOST} better: ${Array.from({ length: FAIR_MOST + 1 }, (_, i) => pct(`${k}.fair${i}`)).join(", ")}; quarterbacks ${pct(`${k}.quarterbacks`)}, he gets the better one ${pct(`${k}.quarterbacksUp`)}; gives a hurt man ${pct(`${k}.giveHurt`)}, gets one ${pct(`${k}.getHurt`)}`);
       console.log(`    chain, ${(["starters", "value"] as const).map((a) => `${a} +${(at(`${k}.${a}.rise`) / rows.length).toFixed(2)} (most ${Math.max(...rows.map((r) => r[`${k}.${a}.rise`] ?? 0)).toFixed(2)}) in ${(at(`${k}.${a}.trades`) / rows.length).toFixed(1)} trades`).join(", ")}; hurtForBench ${at(`${k}.hurtForBench.yes`)}; out for the season, 80 or better: ${at(`${k}.gone.n`)}, ${at(`${k}.gone.sold`)} for sale at a mean overall of ${(at(`${k}.gone.price`) / Math.max(1, at(`${k}.gone.sold`))).toFixed(1)}, ${at(`${k}.gone.playoffs`)} could be back for the playoffs; hurt starter's price ${(at(`${k}.discount.now`) / Math.max(1, at(`${k}.discount.n`))).toFixed(1)}, healthy ${(at(`${k}.discount.later`) / Math.max(1, at(`${k}.discount.n`))).toFixed(1)} (${at(`${k}.discount.n`)}, out for ${((100 * at(`${k}.discount.out`)) / Math.max(1, at(`${k}.discount.n`))).toFixed(0)}% of the games)`);
     }

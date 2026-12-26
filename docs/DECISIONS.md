@@ -2785,7 +2785,18 @@ Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scri
 | Greedy chain: rise in his starters' mean overall | 0.57 | 1.72 | 1.37 |
 | Same chain played out, points a game (SE; 12 other seeds, chain for value) | -0.1 (0.5) | +2.1 (0.4) | +1.3 (0.3) |
 
-- The greedy chain grew. It is fit, not a pump: the partner's own value rises by at least the margin every time, and the chains end after 9 to 17 trades. Each trade moves a man who is buried on one team to a team where he starts. The search tries thousands of offers a step. A chain that only chases overall makes the team no better on the field.
+Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are listed on their own). "Fills in" means he starts now because a man above him is hurt:
+
+| AI starter given for a man who sits by overall, accepted | Before week 1 | Open week 6 | Open week 10 |
+| --- | --- | --- | --- |
+| Seed 7, M4's model to M5's | 231 to 23 | 222 to 50 | 215 to 51 |
+| Seed 11, M4's model to M5's | 231 to 12 | 226 to 61 | 227 to 101 |
+| All eight, M4's model to M5's | 2,345 to 131 | 2,285 to 306 | 2,254 to 477 |
+| of those, he fills in | 0 to 0 | 148 to 177 | 252 to 363 |
+| the rest | 2,345 to 131 | 2,137 to 129 | 2,002 to 114 |
+| Quarterback swaps where the user gets the better one, accepted | 0% to 0% | 0% to 1.8% | 0% to 2.8% |
+
+- The greedy chain grew. It is fit, not a pump: the partner's own value rises by at least the margin every time, and the chains end after about 8 to 18 trades. Each trade moves a man who is buried on one team to a team where he starts. The search tries thousands of offers a step. A chain that only chases overall makes the team no better on the field.
 - Found, not fixed: a man out for the season is worth 0, so an AI star (80 or better) who is out can be had for a man of about 57 to 60. It gains nothing this season unless he is back for the playoffs (none of the 4 seen by week 10), but with a second season it buys next year's star. The second season's spec needs a value for later seasons before it ships.
 - Found, not fixed: a hurt starter costs about 9% less than healthy (out for a quarter of the games), so a deep team can buy hurt men and wait. The discount is about the size of the margin.
 - Found, not fixed: games left follow the new team's schedule, so a trade across a bye can bring a man back a game sooner (already accepted in the spec).
