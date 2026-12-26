@@ -1158,6 +1158,8 @@ Every 2024-2025 computation made under step 5b, labelled the same way in each re
 | Step 5 game | 22 | 2026-12-12, fix/data-hash-order | fix/data-hash-order: dataHashes key order, pins only, metrics must match run 21: `parseGameData` (packages/shared/src/game-schema.ts, which the summaries' code hash covers) now keys the records' data hashes in repo path order; the slice digests change with it (they hash the whole record, key order included); also this run's line in scripts/game/report.ts and the step5b run count in test/game/step5b.spec-check.test.ts (both required by its run-count checks) | Every metric, diagnostic and invariant count identical to run 21 (all 49 metrics, 34 diagnostics); 0 gated failures; each summary changed only its code hash, the 1,000 slice digests and the speed reading (file hashes identical); 15.57 ms per game at 15-minute load about 7.6 (other work on the host), on a cloud Linux Xeon, not comparable with run 21's Apple M4 reading (in-sample just before: identical, 15.90 ms); see PERF.md. Engine and C7 not rerun: the engine validation's import graph does not reach game-schema.ts (its code hash still matches) and coach.validation.json pins no code |
 | Step 5 game | 23 | 2026-12-26, defensive timeouts | Pins only, metrics must match run 22 (approved by Joseph, 2026-12-25: "go ahead with the calibration rerun"): the player's defense is asked before the run-off (packages/sim/src/loop/play.ts, which the summaries' code hash covers); no game here has a human seat; also this run's line in scripts/game/report.ts and the step5b run count in test/game/step5b.spec-check.test.ts | Every metric, diagnostic, invariant count and slice digest identical to run 22; 0 gated failures; each summary changed only its code hash and the speed reading; 18.56 ms per game on a cloud Linux Xeon with other work running, not a clean speed reading (in-sample just before: identical, 17.29 ms). Superseded by run 24 |
 | Step 5 game | 24 | 2026-12-26, defensive timeouts | Pins only, metrics must match run 23 (same change, same rule; the lead's call to repeat it after Joseph's approval of the rerun, reported to him before it ran): `GameKit.lateDefense`, a switch only the drawing tests set so they keep their recorded games, added a line to play.ts; also this run's line in scripts/game/report.ts and the run count in test/game/step5b.spec-check.test.ts | Every metric, diagnostic, invariant count and slice digest identical to runs 22 and 23; 0 gated failures; each summary changed only its code hash and the speed reading; 17.04 ms per game on a cloud Linux Xeon, not a clean speed reading (in-sample just before: identical, 17.03 ms). Engine and C7 not rerun: nothing they pin changed |
+| Step 5 game | 25 | 2026-12-25, Windows paths | Pins only, metrics must match run 22 (run 23 on m1/full-game, renumbered when that branch merged into m2/playable): `codeFiles()` in scripts/game/calibrate.ts (which the summaries' code hash covers) now gives forward slashes on every OS; also this run's line in scripts/game/report.ts and the step5b run count in test/game/step5b.spec-check.test.ts (lead's call) | Every metric, diagnostic, invariant count and slice digest identical to run 22 (all 49 metrics, 34 diagnostics); 0 gated failures; each summary changed only its code hash and the speed reading; 23.34 ms per game on a cloud Linux Xeon (in-sample just before: identical, 21.16 ms); see PERF.md. Engine and C7 not rerun: the engine validation's import graph does not reach the changed files and coach.validation.json pins no code. Superseded by run 26 |
+| Step 5 game | 26 | 2026-12-26, m1/full-game merged into m2/playable | Pins only, metrics must match run 24 (part of the merge Joseph asked for, 2026-12-26: "Start milestone B"): the merged scripts/game/calibrate.ts and packages/sim/src/loop/play.ts together give a code hash neither branch had; also this run's line in scripts/game/report.ts and the run count in test/game/step5b.spec-check.test.ts | Every metric, diagnostic, invariant count and slice digest identical to run 24; 0 gated failures; each summary changed only its code hash and the speed reading; 24.35 ms per game on a cloud Linux Xeon with the in-sample run beside it, not a clean speed reading (in-sample: identical, 24.16 ms). Engine and C7 not rerun: nothing they pin changed |
 
 
 ## M1 step 5c: playtest fixes
@@ -2190,6 +2192,7 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - R-C15 is a wall-clock budget: timeline() at 20 ms or less per play. GitHub's shared runners measure p95 around 25 ms and pass or fail with their load (of the two heavy runs at 24bb671, one failed `routes-pace.heavy` and `tackler-timeline.heavy` 2.8 and the other passed); Joseph's Mac measures about 2 ms.
 - On CI (env `CI` is `true` or `1`, which GitHub Actions sets) the five R-C15 checks print their median (and p95 where they read one) and pass; each writes a line to the job's step summary (the run's page), marked OVER when a value is over 20 ms. Vitest prints a passing test's console only off CI, so the summary is where CI shows them. Off CI they assert the budget exactly as before. The five: `routes-pace.heavy` R-C15, `tackler-timeline.heavy` 2.8, and the fixture medians in natural-motion, player-reactions-standing and tackler-tm6b. One helper holds the rule: packages/app/test/timing-budget.ts.
 - Every other assertion in those tests is unchanged, and the budget in the spec stays 20 ms. docs/PERF.md is still where measured numbers go.
+- SR12 added (Joseph, 2026-12-25: "Make SR12 report-only"): `sideline-run.heavy` reads the same budget on out-of-bounds completions but asserted it directly, so it was missed on 2026-12-05. On 65b8a74 it failed one of two heavy runs, on a runner about 55% slower by the `tackler-timeline.heavy` 2.8 median (14.89 against 9.53 ms). It now uses the same helper: reported on CI, asserted at 20 ms everywhere else. Its play count (76) is still asserted everywhere.
 
 ### Heavy tests in shards on CI (2026-12-05)
 
@@ -2207,6 +2210,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - gitleaks: on a PR, gitleaks-action v3 reads one page of the commit list and stops at commit 30 (PR 6 had 59). Push runs covered the rest, so the job now also scans the commits from the PR's base to its head. Edits made inside a merge commit itself are still not scanned, as before.
 - Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
 - What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
+
+### Heavy tests skip drafts (Joseph, 2026-12-26)
+
+- Decision: on a draft PR, CI skips `test-heavy-shard` and `test-heavy`. Lint, typecheck, `test`, `pipeline-tests` and gitleaks still run on every push. Marking the PR ready starts a full run (`ready_for_review`), pushes to a ready PR run everything, and so do pushes to the three long-lived branches.
+- Why: on 2026-12-26 all 12 open PRs were drafts, and each push to one ran the full heavy set. In that day's successful runs most shards took 35 minutes or more, and 10 runs were waiting.
+- Merging: green on a draft is not enough, because skipped jobs don't show as failures. Mark the PR ready, wait for `test-heavy` to pass on the current head, then merge. CLAUDE.md has the rule.
+- Accepted: a heavy failure on a draft shows only once it is marked ready, or in a local `pnpm test:heavy:ci`.
 
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
@@ -2878,6 +2888,20 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Why: their snaps take about 10 of a game's estimated 27 minutes, and full-length quarters keep full-size stats (docs/specs/m2-shorter-games.md).
 - What would change it: the playtest showing 400 ms is too short to take over, or that Joseph wants to call his defense and shorter quarters instead.
 
+### One timeout per dead ball, dropped ones included (2026-12-26)
+
+- The bug: a timeout called on offense with the clock running is dropped, uncharged, when the run-off before it reaches the two-minute warning or the end of the 1st or 3rd quarter. The sim asks again in the same dead ball with Timeout still legal, then throws on a second one. A player who pressed T twice there broke the game.
+- The fix is in the app (packages/app/src/engine/deadBall.ts), for quick play and franchise: on that request Timeout is off with "one timeout per dead ball", and is refused like any option that is off. A save made at that request loads and carries on.
+- Why not in the sim: no sim file changes, so games in progress keep their code hash. The sim still throws if called without the app.
+- Auto defense can't hit it: it never answers an offense call and never calls a timeout.
+
+### M2 closes without the AI clock fixes and the icon (Joseph, 2026-12-26)
+
+- Asked: "Can M2 close without the AI clock fixes and the icon, with both done right after?" Joseph: "Close M2 without them".
+- M2's last gate is one full game Joseph plays on an Android phone in Chrome, once the phone screens merge.
+- Next, right after M2: the AI coach clock layer (docs/specs/m2-ai-coach-clock.md, PR 63), whose switch-on waits for M5's PR 57, and the icon Joseph is supplying, which installing the app (PH34) needs.
+- Weak side: until the clock layer is on, AI coaches skip most last-second field goals that would tie or win. PR 63's count: 25 kicks in 104 chances, against 118 of 118 in the NFL, 2016 to 2023.
+
 ### One player you train to 90, with his name on the field (Joseph, 2026-12-25)
 
 - Asked in the "Open sessions" session: "Do you approve the PR 53 training spec, including his name on the field?" Joseph: "Approve the training spec with his name".
@@ -3162,6 +3186,19 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a missing scored run is a tracked failure in test/known-failures.heavy.json ("G2 to G4 not run"). The tests that read the summary exist only once there is one, because CI refuses skipped tests. When the summary is committed the entry comes off the list.
 - Known limit, not fixed: the recommender also reads the clock before the run-off. Near the end of a won game it can advise a play one snap before it would advise the kneel.
 - Known gap, accepted before the scored run (2026-12-26, second review): when the defense takes a timeout after the average bot has called a spike, the spike stands with the clock stopped and wastes a down. 74 of its 481 Q4 spikes over 10,000 games (seeds 6010000 to 6019999), against 0 of the average coach's 417: about 0.007 downs a game, slightly in the recommendation bot's favor.
+
+## Windows checkouts (2026-12-25)
+
+- Request (Joseph, 2026-12-25): fix what stops the project from running fully on his Windows PC.
+- Line endings: `.gitattributes` sets LF for every text file on every OS. The game hashes the raw bytes of its data files, so a CRLF checkout changes every hash. An existing CRLF checkout keeps its files until they are checked out again.
+- Paths in hashes: `codeFiles()` (scripts/game/calibrate.ts) and `simCodeHash()` (packages/app/vite.config.ts) hash file paths, and now use forward slashes on every OS. The hashes on macOS and Linux don't change for the same files, so existing saves are unaffected by this.
+- Tests that compared paths with forward slashes now normalize them. `reach()` in packages/app/test/live-build.test.ts followed only paths starting with "/", so on Windows it did not follow imports past the entry file and indirect reaches went unchecked; it now uses `isAbsolute`.
+- Pipeline: `peak_memory_mb()` (pipeline/inventory.py) reads Windows' own counter through ctypes, since the `resource` module exists only on macOS and Linux.
+- Pins: calibrate.ts is in its own code hash, so both game summaries were rerun, pins only (step 5 game run 25, numbered 23 on m1/full-game before the merge into m2/playable).
+- Files the pipeline writes (data/game/challenges.json, which the game hashes, and four `*.real.json` files) are now written with LF on every OS.
+- Engine pipeline on Windows: not fixed (Joseph, 2026-12-25: drop the fix, keep the record). pipeline/engine/build.py keys the engine validation's `fileHashes` and the report's file sizes by `str(path)`, so a run on Windows would write backslash keys into data/engine/validation.json. Run `pipeline.engine` on macOS or Linux only.
+- Engine run 17, 2026-12-25 (post hoc; a holdout run, made with the path fix in place): run in full, output not committed, so data/engine/validation.json and docs/ENGINE_REPORT.md still hold run 16 and the run table above stops at 16. The next engine run is 18. It was meant to be pins only, metrics matching run 16, and it did not match: nflverse re-released its play-by-play files (2016-2020 on 2026-11-28, 2021-2025 on 2026-12-17, by their Last-Modified dates) and the run downloaded them fresh. The code before the fix, run on the same downloads without validation, gives the same five generated files byte for byte, so the data moved the numbers, not the fix. baseline.scrimmage.json, baseline.penalties.json and matchup.centered.json changed; 37 of 118 holdout and 56 of 114 in-sample metrics moved (largest 0.015 yards), no status changed, 0 gated failures.
+- Consequence: no copy of the older files was found on Joseph's PC or Mac, so no engine run can reproduce run 16 exactly. The next change to code the engine validation's hash covers has to adopt the revised data (new engine tables, then a new game calibration). Keep a dated copy of the downloads when that happens.
 
 ## QB star play: the deep ball (2026-12-26)
 

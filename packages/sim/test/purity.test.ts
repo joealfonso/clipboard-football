@@ -1,7 +1,7 @@
 // Guards for the rules that keep the sim pure: no Math.random, no DOM, no runtime deps.
 
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import ts from "typescript";
@@ -68,7 +68,8 @@ describe("no DOM in the sim", () => {
   });
 
   it("rejects a sim source file that references window or document", () => {
-    const fixturePath = join(simDir, "src", "uses-dom.ts");
+    // TypeScript names files with forward slashes on every OS.
+    const fixturePath = join(simDir, "src", "uses-dom.ts").split(sep).join("/");
     const fixtureText = "export const w = window;\nexport const d = document;\n";
     const host = ts.createCompilerHost(parsed.options);
     const readFile = host.readFile.bind(host);
