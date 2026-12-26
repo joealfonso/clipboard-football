@@ -15,6 +15,6 @@
     "S": ["ballSkills", "coverage", "speed"],
     "K": ["kickPower", "kickAccuracy"]
   },
-  "standoutCentering": { "breakawayRun": 0.952551, "bigCatch": 0.914021, "deepBall": 1, "sack": 0.950172, "pick": 0.939085, "longKick": 0.954325 },
-  "tuning": { "date": "2026-12-25", "command": "node --import ./scripts/engine/register.mjs scripts/franchise/training-report.ts tune (in parts), then center --write", "firstSeed": 100001, "leagues": 96, "passes": 1, "note": "The inverse of each standout kind's mean raw factor over full regular seasons with every team training one player by the AI rule." }
+  "standoutCentering": { "breakawayRun": 0.953982, "bigCatch": 0.916009, "deepBall": 0.939309, "sack": 0.950944, "pick": 0.939733, "longKick": 0.955412 },
+  "tuning": { "date": "2026-12-26", "command": "node --import ./scripts/engine/register.mjs scripts/franchise/training-report.ts tune (in parts), then center --write", "firstSeed": 100001, "leagues": 96, "passes": 1, "note": "The inverse of each standout kind's mean raw factor over full regular seasons with every team training one player by the AI rule." }
 }
