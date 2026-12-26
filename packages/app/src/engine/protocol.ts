@@ -15,6 +15,8 @@ import type {
   FranchiseState,
   FranchiseTeam,
   GameData,
+  HurtPlayer,
+  InjuryNotice,
   PlayoffGame,
   Position,
   RosterUnit,
@@ -193,9 +195,49 @@ export type FranchiseRequest =
   /** Names the user's project (null: none). The first one in an old save turns training on for every team. */
   | { readonly op: "setProject"; readonly playerId: string | null }
   /** The project's drill for the open week; a second one before the week's first game replaces it. */
-  | { readonly op: "trainProject"; readonly rating: string };
+  | { readonly op: "trainProject"; readonly rating: string }
+  /** M5 rosters (docs/specs/m5-rosters-design.md): swaps the user's player with the man above him at his position. Both are answered with `depth`. */
+  | { readonly op: "moveUpDepth"; readonly position: Position; readonly playerId: string }
+  /** Puts one of the user's positions back to best overall first. */
+  | { readonly op: "automaticDepth"; readonly position: Position };
 
 export type FranchiseOp = FranchiseRequest["op"];
+
+/**
+ * M5 rosters: what the roster screens read about a team beyond its summary (engine/rosterFacts.ts).
+ * Each part is there only when the franchise has its switch on.
+ */
+export interface RosterFacts {
+  /** The franchise has a depth chart: Depth reads 1st, 2nd, 3rd. */
+  readonly depth: boolean;
+  /** The user's own team once the draft is over: the positions in his order, and why the order can't change now (null: it can). */
+  readonly order?: { readonly byUser: readonly Position[]; readonly closed: "gameInProgress" | "seasonOver" | null };
+  /** Each player's stamina, by id. */
+  readonly stamina?: Readonly<Record<string, number>>;
+  /** Each player's expected share of his side's snaps this week, by id: 0 when he is out, null for kickers and punters. */
+  readonly snaps?: Readonly<Record<string, number | null>>;
+  /** Who is out or has to play hurt in the team's next game, in depth order. */
+  readonly hurt: readonly HurtPlayer[];
+}
+
+export type HurtName = HurtPlayer & { readonly name: string };
+
+/** What the user's latest final game did to his roster, for week results: `hurt` longest absence first, `back` the men who missed it and can play the next one. */
+export interface GameHealth {
+  readonly gameId: string;
+  readonly hurt: readonly HurtName[];
+  readonly back: readonly { readonly playerId: string; readonly name: string; readonly position: Position }[];
+}
+
+/** The user's team as the hub, week results and his guy's screens read it. */
+export interface TeamHealth {
+  readonly roster: RosterFacts;
+  /** How many of the men who are out would start. */
+  readonly startersOut: number;
+  /** He has a guy, and injuries leave him alone. */
+  readonly guySafe: boolean;
+  readonly game: GameHealth | null;
+}
 
 /** The season as the hub reads it: stored facts and the derived open week, round and user game. */
 export interface SeasonView {
@@ -216,6 +258,8 @@ export interface SeasonView {
   readonly tradeClosed: Extract<TradeAnswer, { readonly code: "windowClosed" | "gameInProgress" }> | null;
   /** W1: trade-ai.json tradeDeadline.afterWeek: trading closes for good once a game after this week is final. */
   readonly afterWeek: number;
+  /** M5: the user's team's health and snaps. Absent with every roster switch off. */
+  readonly health?: TeamHealth;
 }
 
 /** W2: the league's static facts, on every `teams` reply, with or without a franchise open. */
@@ -271,7 +315,10 @@ export type FranchiseReply =
   /** The draft after a draft request, and the picks it made (none for targets or the auto-draft switch). */
   | { readonly op: "draft"; readonly view: DraftView; readonly picks: readonly DraftPickEntry[] }
   | { readonly op: "autoPickPreview"; readonly preview: AutoPickPreview | null }
-  | { readonly op: "teamSummary"; readonly summary: FranchiseTeamSummary }
+  /** `roster`: M5's facts about the team, when the franchise has any (RosterFacts). */
+  | { readonly op: "teamSummary"; readonly summary: FranchiseTeamSummary; readonly roster?: RosterFacts }
+  /** M5: the user's team after moveUpDepth or automaticDepth. */
+  | { readonly op: "depth"; readonly summary: FranchiseTeamSummary; readonly roster: RosterFacts }
   | { readonly op: "leagueSummaries"; readonly summaries: readonly FranchiseTeamSummary[] }
   | { readonly op: "season"; readonly view: SeasonView }
   | { readonly op: "standings"; readonly standings: Standings }
@@ -299,6 +346,8 @@ export type FranchiseReply =
       readonly drive?: OpenDrive | null;
       /** The other team's drive this step closed, as quick play's `step` carries it. */
       readonly endedDrive?: Drive | null;
+      /** M5: the injuries and returns of the events this step carries (`play` indexes the whole game's events); a resumed step's are the game's so far. Absent with injuries off. */
+      readonly injuries?: readonly InjuryNotice[];
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */

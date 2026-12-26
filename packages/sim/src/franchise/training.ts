@@ -102,6 +102,11 @@ function alive(state: FranchiseState, data: FranchiseData): ReadonlySet<TeamId> 
   return got;
 }
 
+/** Whether a team still has games to play this season: false once it is out of the playoffs. Read by the roster screens. */
+export function stillPlaying(state: FranchiseState, data: FranchiseData, teamId: TeamId): boolean {
+  return alive(state, data).has(teamId);
+}
+
 const sessionsOf = (state: FranchiseState, teamId: TeamId): TrainingEntry[] => (state.training?.log ?? []).filter((e) => e.source === "training" && e.teamId === teamId);
 
 const spent = (state: FranchiseState, teamId: TeamId): number => sessionsOf(state, teamId).reduce((s, e) => s + e.points, 0);
