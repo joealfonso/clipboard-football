@@ -2689,6 +2689,22 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## Recommendations milestone A: coordinators and style tilts (engineer, 2026-12-25; designed)
+
+Built: data/coach/staff.json, its schema, `staffFor` and the two tilt functions (packages/sim/src/coach). Starting values are the spec's, approved 2026-11-24. No game reads any of it yet, and `enabled` ships false. The choices the spec left open:
+
+- Files: types in packages/shared/src/coach.ts, schema in coach-schema.ts, loader in scripts/coach/data.ts. Nothing goes through types.ts, scripts/game/data.ts or `GameData`, so the calibration's import graph and data hashes don't change (reconciliation PR4). Both package indexes export it; neither is in that graph.
+- Stream: `Rng.fromSeed` of the franchise's stream hash over the league seed, a fixed salt and a hash of the team name. Staffs are derived and never saved, so changing the salt, the draw order or the step weights changes every league's coordinators.
+- Both coordinators carry all three ratings, though Game management mostly matters on offense. The spec lists the ratings per coordinator, without a side.
+- `passLean` also tilts the runs and passes of a two-point try, keeping the share of going for two. `fourthDown` applies on 4th down only, so it never moves the choice to go for two. `blitzLean` applies on tries too.
+- `centering` is added to every step but 0. That keeps a neutral coordinator exactly the average coach (A5, H1) after milestone H writes it. The schema holds it smaller than one step, so a lean can't change direction.
+- Partial strength (lead, 2026-12-25, after review): the tilt functions take a `strength` from 0 to 1, default 1, and the shift is strength x (step x tilt + centering). Milestone C passes the style knowledge as `strength`, never as a fraction of a step: scaling the step alone left `centering` at full size and could turn a weak lean around. Steps stay whole, and a bad step or strength throws a RangeError.
+- A group with no share stays at 0. Where the fitted cell has only one side of an axis (some late 4th downs are all go), the style changes nothing there. A6's strict rise is checked where both sides have share.
+- The blitz group lives in staff.json `blitzPresets`, and a test holds it equal to the presets the caller maps to five or more rushers. Milestone C's blitz group should read it, not repeat it.
+- The tilt functions don't read `enabled`. Whoever calls them (C and H) checks it.
+- For milestone C: take the blitz group from staff.json `blitzPresets`, or test that the two are equal.
+- For milestone H: styled.ts samples from the tilted shares itself, in the average coach's draw order. `chooseOffenseCall` and `chooseDefenseCall` are in the calibration's import graph, so they can't take a style without making the pins stale.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25
@@ -2729,18 +2745,24 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
 - Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
 
-## Recommendations milestone A: coordinators and style tilts (engineer, 2026-12-25; designed)
+## Draft and scouting, staff and history, dream matchups
 
-Built: data/coach/staff.json, its schema, `staffFor` and the two tilt functions (packages/sim/src/coach). Starting values are the spec's, approved 2026-11-24. No game reads any of it yet, and `enabled` ships false. The choices the spec left open:
+### M7 approved (Joseph, 2026-12-25)
 
-- Files: types in packages/shared/src/coach.ts, schema in coach-schema.ts, loader in scripts/coach/data.ts. Nothing goes through types.ts, scripts/game/data.ts or `GameData`, so the calibration's import graph and data hashes don't change (reconciliation PR4). Both package indexes export it; neither is in that graph.
-- Stream: `Rng.fromSeed` of the franchise's stream hash over the league seed, a fixed salt and a hash of the team name. Staffs are derived and never saved, so changing the salt, the draw order or the step weights changes every league's coordinators.
-- Both coordinators carry all three ratings, though Game management mostly matters on offense. The spec lists the ratings per coordinator, without a side.
-- `passLean` also tilts the runs and passes of a two-point try, keeping the share of going for two. `fourthDown` applies on 4th down only, so it never moves the choice to go for two. `blitzLean` applies on tries too.
-- `centering` is added to every step but 0. That keeps a neutral coordinator exactly the average coach (A5, H1) after milestone H writes it. The schema holds it smaller than one step, so a lean can't change direction.
-- Partial strength (lead, 2026-12-25, after review): the tilt functions take a `strength` from 0 to 1, default 1, and the shift is strength x (step x tilt + centering). Milestone C passes the style knowledge as `strength`, never as a fraction of a step: scaling the step alone left `centering` at full size and could turn a weak lean around. Steps stay whole, and a bad step or strength throws a RangeError.
-- A group with no share stays at 0. Where the fitted cell has only one side of an axis (some late 4th downs are all go), the style changes nothing there. A6's strict rise is checked where both sides have share.
-- The blitz group lives in staff.json `blitzPresets`, and a test holds it equal to the presets the caller maps to five or more rushers. Milestone C's blitz group should read it, not repeat it.
-- The tilt functions don't read `enabled`. Whoever calls them (C and H) checks it.
-- For milestone C: take the blitz group from staff.json `blitzPresets`, or test that the two are equal.
-- For milestone H: styled.ts samples from the tilted shares itself, in the average coach's draw order. `chooseOffenseCall` and `chooseDefenseCall` are in the calibration's import graph, so they can't take a style without making the pins stale.
+- "Keep ratings public", "Color only" and "Approve all five". Specs: docs/specs/m7-draft-scouting-systems.md and docs/specs/m7-draft-scouting-design.md.
+- Rookie ratings stay public. Combine and college lines repeat what the ratings say and never hint at growth.
+- AI teams pay 80 to 90% of what a pick is worth on draft day. One optional save switch. No slot trades in the fantasy draft. Compare teams moves into the draft menu. Skip ahead stops five picks early for a marked player.
+
+### M8 and M9 approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve all 15?" (the two tables in PR 60's description). Joseph: "Approve all 15". Specs: docs/specs/m8-staff-and-history-systems.md, docs/specs/m8-staff-and-history-design.md and docs/specs/m9-dream-matchups.md.
+- 1 and 11. The second season saves career totals and two full rosters a season from its first day. This changes its approved spec. Estimated save at season 30: about 5.8 MB of 6 with M8 and M9.
+- 2 and 3. You can be fired, after a full season's warning, and carry on with a weak team. Condition: a paper test shows he'd play on.
+- 4. Hall of Fame by public points, mostly for being among the best at a position.
+- 5. Ticket price stays: Low, Normal or High, once a year, if it passes test D6.
+- 6. Scouts and extra seats are cut. Public ratings left scouts nothing to do.
+- 7 and 8. Every coach's deal is three years. Coaches can be hired away for picks, never sold.
+- 9. If test C0 finds coordinator ratings don't change scores, tickets and stadium are dropped too.
+- 10. The save fields in the M8 spec. All optional, `schemaVersion` stays 1.
+- M9 uses teams from his own league's past ("My league's past"). 12. Teams are kept for 30 seasons. 13. This season's team can play old ones. 14. A half-played matchup is held. 15. Everyone is healthy, with the same average coach on both sides.
+- What would change it: C0, D6, the two paper tests, or save sizes measured over 6 MB.
