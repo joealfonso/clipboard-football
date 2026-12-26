@@ -170,3 +170,26 @@ describe("a big hit's why line", () => {
     expect(line(-2.6, -1.6, -2)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier for a loss of 2 yards.");
   });
 });
+
+describe("the runner in traffic behind his line", () => {
+  it("holds the way he has picked: he seldom turns back on himself twice inside half a second", () => {
+    // Playtest seed 300022278: 2.2 seconds of left, right, left, right between two of his own linemen.
+    let plays = 0;
+    const jitter: string[] = [];
+    for (let k = 0; k < 5200; k++) {
+      const input: LiveInput = { ...fixedInput(k, 806000), yardLine100: 50 };
+      plays++;
+      let last: { x: number; y: number } | null = null;
+      const turns: number[] = [];
+      replay(input, (w, t) => {
+        const it = t.intents[w.rb];
+        if (w.carrier !== w.rb || w.handoffTick === null || it === undefined || it.action === "cut") return;
+        if (last !== null && last.x * it.move.x + last.y * it.move.y < 0) turns.push(w.tick);
+        last = it.move;
+      });
+      if (turns.some((at, i) => i > 0 && at - (turns[i - 1] as number) <= 10)) jitter.push(`seed ${input.seed}`);
+    }
+    // Before the fix: 12 of these 5,200. After: 1.
+    expect(jitter.length / plays, jitter.slice(0, 5).join(", ")).toBeLessThan(0.001);
+  }, 60000);
+});

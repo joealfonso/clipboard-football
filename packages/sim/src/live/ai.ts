@@ -179,8 +179,13 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (open >= clearRoom) return best;
     // Each way scores by its room, by how near it is to the way he wants, and by his momentum: at speed
     // he holds his line, stopped against a body he goes wherever there is room.
-    const mx = (s.vx[s.me] as number) / ir.body.turnFreeSpeed;
-    const my = (s.vy[s.me] as number) / ir.body.turnFreeSpeed;
+    const free = ir.body.turnFreeSpeed;
+    let mx = (s.vx[s.me] as number) / free;
+    let my = (s.vy[s.me] as number) / free;
+    if (mx * mx + my * my < 1) {
+      mx = s.myHx;
+      my = s.myHy;
+    }
     const scoreOf = (room: number, x: number, y: number): number => room + x * dx + y * dy + x * mx + y * my;
     let bestScore = scoreOf(open, dx, dy);
     const { cos, sin } = ir.body.turnPerTick;
