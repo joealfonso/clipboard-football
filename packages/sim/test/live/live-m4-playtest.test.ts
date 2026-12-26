@@ -7,7 +7,7 @@ import { createAiController, createWorld, renderWhy, runLiveInsideRun, type Cont
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
-import { fixedInput, loadLiveData } from "./support";
+import { fixedInput, loadLiveData, PRESETS } from "./support";
 
 const data = loadLiveData();
 const ir = data.insideRun;
@@ -234,6 +234,31 @@ describe("the bounce outside", () => {
 });
 
 describe("the second level's stagger", () => {
+  it("keeps the box the call shows, man for man, in every front", () => {
+    // Before: the extra safety was deeper than the box on 31% of Run Stuff snaps and 40% of Dime Cover 0
+    // Blitz's, and a deep safety came up into it on 23% of Goal Line's.
+    const bad: string[] = [];
+    const { halfWidthYards, depthYards } = ir.box;
+    const inBox = (x: number, y: number): boolean => Math.abs(x) <= halfWidthYards && y <= depthYards;
+    for (const preset of PRESETS) {
+      const front = data.fronts.presets[preset] as (typeof data.fronts.presets)[string];
+      for (let k = 0; k < 400; k++) {
+        const input: LiveInput = { ...fixedInput(k, 809000), preset, yardLine100: [50, 12, 3, 1][k % 4] as number };
+        const w = createWorld(input, Rng.fromSeed(input.seed), data);
+        let count = 0;
+        for (let i = 0; i < w.n; i++) {
+          if (w.side[i] !== "X") continue;
+          const spot = front.spots[w.slot[i] as string] as { x: number; y: number };
+          const now = inBox(w.x[i] as number, w.y[i] as number);
+          if (now) count++;
+          if (now !== inBox(spot.x, spot.y)) bad.push(`seed ${input.seed} ${preset}: ${w.slot[i]} called at ${spot.y}, lined up at ${(w.y[i] as number).toFixed(1)}`);
+        }
+        if (count !== front.box) bad.push(`seed ${input.seed} ${preset}: ${count} in the box, the call shows ${front.box}`);
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
+
   it("never stands a defender on another man at the snap, at any yard line", () => {
     const bad: string[] = [];
     const minGap = 2 * ir.body.radiusYards;
