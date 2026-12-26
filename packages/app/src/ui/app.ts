@@ -6313,7 +6313,7 @@ export class App {
       const hit = this.animator.marks().find((x) => x.id === this.markCard);
       const my = hit === undefined ? geo.height / 2 : l.field.top + hit.y;
       const r = l.markPx / 2;
-      const box = phoneCardBox({ top: my - r, bottom: my + r }, { windowHeight: geo.height, stripBottom: geo.stripBottom, bandBottom: geo.bandBottom });
+      const box = phoneCardBox({ top: my - r, bottom: my + r }, { windowHeight: geo.height, stripBottom: geo.stripBottom, bandBottom: geo.bandBottom, textScale: this.settings.textSize / 100 });
       this.position(card, 0, geo.width, box.top, box.bottom - box.top, "top");
       card.style.height = `${box.bottom - box.top}px`;
     } else if (shown["mark-card"]) {

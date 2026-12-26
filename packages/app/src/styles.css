@@ -7451,9 +7451,19 @@ html.layout-stacked.input-touch .draft-overlay .rows.notes-under > .row {
   column-gap: 0;
 }
 
-/* The in-game player card: its name follows the text size up to 125%, as the franchise card's does. */
+/* Its three buttons share the width, so none is cut at 320 and 200% text. */
+html.layout-stacked .mark-card > .card-foot > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 4px;
+}
+/* The in-game player card: its header follows the text size up to 125%, as the franchise card's name does. */
 html.layout-stacked .mark-card .card-head .name {
   font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+/* The rest of the band too (M5), so the ratings get the room. */
+html.layout-stacked .mark-card .card-head {
+  font-size: calc(15px * min(var(--text-scale), 1.25));
 }
 
 /* Final's disc says so (week results' pill, at the same size). */

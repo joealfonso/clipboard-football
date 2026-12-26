@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fitFranchiseTable, franchiseRule, type DenseRule } from "../src/ui/denseTable";
+import { phoneCardBox } from "../src/ui/phone";
 import { fitPhoneTitles, tabLines, titleSize } from "../src/ui/phoneFit";
 import { bracketTable, weekResultsTable } from "../src/ui/seasonDom";
 import { FakeEl, installFakeDom } from "./fake-dom";
@@ -155,3 +156,26 @@ describe("M3: a table of games never splits a team's name", () => {
   });
 });
 
+describe("M5: the in-game card at large text", () => {
+  const at = (top: number, textScale: number) => phoneCardBox({ top, bottom: top + 14 }, { windowHeight: 640, stripBottom: 100, bandBottom: 56, textScale });
+
+  it("opens below its mark only with 240 px times the text scale, up to 150%", () => {
+    // 250 px below, 260 px above the mark.
+    expect(at(360, 1).from).toBe("bottom");
+    expect(at(360, 1.25)).toMatchObject({ from: "top", top: 56 });
+    // 360 px is the most it asks for.
+    expect(at(249, 2).from).toBe("bottom");
+    expect(at(251, 2)).toEqual(at(251, 1.5));
+  });
+
+  it.each([1, 1.25, 1.5, 2])("never covers its mark at %f", (s) => {
+    for (let y = 100; y < 600; y += 7) {
+      const box = at(y, s);
+      expect(box.bottom <= y || box.top >= y + 14, `mark at ${y}`).toBe(true);
+    }
+  });
+
+  it("the whole header stops at 125%", () => {
+    expect(block("html.layout-stacked .mark-card .card-head")).toContain("min(var(--text-scale), 1.25)");
+  });
+});
