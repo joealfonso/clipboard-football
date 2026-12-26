@@ -293,7 +293,7 @@ Each is shippable on its own branch and goes through code-reviewer and test-writ
 
 ### F: worker protocol and neutrality
 
-Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: "recommend", seq }`. `FromWorker` gains `{ t: "recommendation", seq, recommendation }`, where `recommendation` is null when the request has none or `seq` is not the pending request. `TeamSummary` gains `staff` (both coordinators: name, ratings, style). Recommendations are not saved. This is a schema change. Joseph approved it on 2026-11-24. Built 2026-12-26: `TeamSummary.staff` is absent when the coordinators' data did not load, and `recommend` is about the game the worker's last step came from (DECISIONS.md, "Recommendations over the worker").
+Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: "recommend", seq }`. `FromWorker` gains `{ t: "recommendation", seq, recommendation }`, where `recommendation` is null when the request has none or `seq` is not the pending request. `TeamSummary` gains `staff` (both coordinators: name, ratings, style). Recommendations are not saved. This is a schema change. It is approved: docs/ROADMAP.md (M3 and M4 order, step 2, "signed off 2026-11-24, decision 1") and DECISIONS.md, "Defaults approved for decisions 1 to 11". Built 2026-12-26: `TeamSummary.staff` is absent when the coordinators' data did not load, and `recommend` is about the game the worker's last step came from (DECISIONS.md, "Recommendations over the worker").
 
 | # | Criterion | How it fails |
 | --- | --- | --- |
@@ -312,6 +312,8 @@ Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: 
 - Recommendation bot: answers every play call, fourth down, try and clock decision with the top recommendation's path, and everything else like the average bot.
 
 Both face the average coach. Staff for the main arm: every rating at the curve's median, neutral styles.
+
+Built 2026-12-26 up to the scored run, which waits on open question 8 (DECISIONS.md, "The recommender's check"). `check.ts --scored` makes the run, `check.ts --proof` shows the harness works without showing a margin.
 
 | # | Criterion | How it fails |
 | --- | --- | --- |

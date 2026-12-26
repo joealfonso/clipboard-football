@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { PROOF } from "../../scripts/recommend/check";
 import { loadRecommendCheck } from "../../scripts/recommend/data";
 
 const check = loadRecommendCheck();
@@ -33,6 +34,11 @@ describe("G1: the pre-registered seeds", () => {
     // 1 to 200 are D12, the probes and the review games; 1 to 10,000 are the step 5 checks'.
     const used = [...Array.from({ length: 10_000 }, (_, i) => i + 1), ...slices, check.valueParity.seed, check.kickParity.seed];
     expect(used.filter((s) => inside(s).length > 0)).toEqual([]);
+  });
+
+  it("are not the harness proof's, which has at most six games", () => {
+    expect(PROOF.games).toBeLessThanOrEqual(6);
+    expect(Array.from({ length: PROOF.games }, (_, i) => PROOF.firstSeed + i).filter((s) => inside(s).length > 0)).toEqual([]);
   });
 
   it("are not in the test fixtures", () => {

@@ -2950,7 +2950,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 
 ### Recommendations over the worker
 
-- Date: 2026-12-26 (engineer, designed; the protocol was approved by Joseph on 2026-11-24, decision 1)
+- Date: 2026-12-26 (engineer, designed; the protocol's approval is recorded in docs/ROADMAP.md, "signed off 2026-11-24, decision 1", and in "Defaults approved for decisions 1 to 11" above)
 - Decision: the messages are the spec's: `recommend` with a `seq`, answered by one `recommendation` with that `seq`, and `TeamSummary.staff`. Nothing about advice is saved and no save field changed.
 - Decision: `recommend` names no mode. Quick play and a franchise can each hold a game waiting on the same `seq`, so the worker answers for the game its last step came from. That is the game on the screen.
 - Decision: the league seed behind the staffs is the game setup's. In quick play it is the league seed of the matchup. In Franchise mode it is the franchise's own seed. A franchise game's step has no `TeamSummary`, so its opponent staff isn't sent yet. The user's own coordinator comes with each recommendation.
@@ -2958,3 +2958,16 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a missing or invalid file, advice that throws, or advice its schema refuses gives null and a console warning. It never stops a game. The `staff` field is absent then.
 - Size: the built app grows by 58 kB (19 kB gzipped), nearly all of it in the worker. 11 kB of that is the three data files. No test sets an app size or load budget.
 - What would change it: the calling screen needing the opponent's staff in a franchise game.
+
+### The recommender's check
+
+- Date: 2026-12-26 (engineer, designed; milestone G of docs/specs/m3-recommendations.md)
+- State: the harness is built and the scored games haven't been played. No margin between the bots has been looked at on any seed. The run waits on Joseph's answer about the decision weight (the spec's open question 8).
+- Decision: seeds, game counts, the band (-1.0 to +3.0), the ratings slack (0.5) and the time budget (10 ms) went into data/recommend/check.json in a commit of their own before any bot existed. A test holds the seeds apart from the ones already in use.
+- Decision: 4,000 games a rating, twice the paired games. The spec names no count. A margin's standard deviation is about 14 points, so the change from one rating to the next has a standard error of about 0.3 points if the two games on a seed are unrelated. With a slack of 0.5, a rating that makes no difference still fails a step about 1 time in 20. At 2,000 games it would be about 1 in 8.
+- Decision: the bots play with standout plays and close calls on, as the playable game does. The median rating is read from the players' curve (65).
+- Decision: the average bot's draws come from a stream of the game's seed and the request's number, never the game's generator. It takes a timeout by the average coach's own policy, drawn once in a dead ball as the game loop does. A defense asked before the offense calls decides there. One asked after the offense has lined up decides from the clock the coach would have seen, before the run-off, so that timeout can save less clock than an AI's. It also stops the clock when trailing late, as the AI offense does.
+- Decision: the recommendation bot takes the clock advice, then the decision, then the top play. Clock advice of nothing is advice to take no timeout. Kickoffs, penalties, challenges, run-offs and the coin toss are the average bot's.
+- Decision: the run leaves data/recommend/check-summary.json (counts, hashes and the first 10 pairs' record digests) and docs/RECOMMEND_REPORT.md. The heavy test works the verdicts out again from the counts and plays those 10 pairs again. It fails outside the band, on changed checks or data, and when a change to the game moves those games. It does not play all 16,000 games on CI. Until a summary exists it is skipped.
+- Decision: CI checks G6 with advice computed at one dead ball in 40 of the 1,000 calibration games. The whole of it (RECOMMEND_ADVISE_EVERY=1, 25 minutes) was run once by hand and passed.
+- What would change it: Joseph's answer on the decision weight, before the first run.

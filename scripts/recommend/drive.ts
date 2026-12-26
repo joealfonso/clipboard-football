@@ -11,6 +11,7 @@ import { answerSession, startSession, type Session } from "../../packages/sim/sr
 import { staffFor } from "../../packages/sim/src/coach/staff";
 import { recommend, type RecommendInput, type RecommendKit } from "../../packages/sim/src/recommend/recommend";
 import { recommendInput, type Sidelines } from "../../packages/sim/src/recommend/session";
+import { advised } from "./bots";
 
 export interface Asked {
   readonly seed: number;
@@ -27,6 +28,8 @@ export interface Drive {
   readonly league: readonly LeagueTeam[];
   readonly leagueSeed: number;
   readonly standouts: boolean;
+  /** Close calls, reviews and challenges, as the playable game has them. Off unless asked for. */
+  readonly closeCalls?: boolean;
   /** The answer to give. */
   readonly choose: (asked: Asked) => readonly string[];
   readonly staffOf?: (team: LeagueTeam) => Staff;
@@ -49,8 +52,8 @@ export function plainAnswer(request: DecisionRequest): readonly string[] {
   return path;
 }
 
-/** Does what the coordinator says: the clock first, then the decision, then the play. */
-export const follow = ({ request, advice }: Asked): readonly string[] => advice?.clock?.path ?? advice?.decision?.options[0]?.path ?? advice?.plays[0]?.path ?? plainAnswer(request);
+/** Does what the coordinator says. */
+export const follow = ({ request, advice }: Asked): readonly string[] => advised(advice) ?? plainAnswer(request);
 
 export interface Match {
   readonly setup: GameSetup;
@@ -58,12 +61,12 @@ export interface Match {
   readonly sidelines: Sidelines;
 }
 
-export function matchFor(d: Pick<Drive, "data" | "league" | "leagueSeed" | "standouts" | "staffOf">, seed: number): Match {
+export function matchFor(d: Pick<Drive, "data" | "league" | "leagueSeed" | "standouts" | "closeCalls" | "staffOf">, seed: number): Match {
   const { game } = d.data;
   const setup = setupGame(d.league, d.leagueSeed, seed, () => averageCoachFor(game));
   const staff = d.staffOf ?? ((t: LeagueTeam) => staffFor(d.leagueSeed, t.name, { staff: d.data.staff, ratings: game.engine.ratings, names: game.engine.names }));
   const of = (name: string): Staff => staff(d.league.find((t) => t.name === name) as LeagueTeam);
-  return { setup, game: prepareGame(game, { standouts: d.standouts }), sidelines: { players: gamePlayers(setup, game), staffs: { home: of(setup.home.name), away: of(setup.away.name) } } };
+  return { setup, game: prepareGame(game, { standouts: d.standouts, closeCalls: d.closeCalls === true }), sidelines: { players: gamePlayers(setup, game), staffs: { home: of(setup.home.name), away: of(setup.away.name) } } };
 }
 
 /** One game with `human` answering. `see` gets every request with the advice for it. Throws on a rejected answer. */
