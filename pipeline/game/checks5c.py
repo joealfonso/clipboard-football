@@ -188,7 +188,7 @@ def main() -> int:
         print(str(e), file=sys.stderr)
         return 2
     out = build(NflreadpySource(path))
-    (REPO / OUT).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    (REPO / OUT).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {OUT} ({out['counts']['games']} games)")
     return 0
 

@@ -6176,6 +6176,35 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
   flex-wrap: wrap;
 }
 
+/* Back up and Load confirm (docs/specs/m4-save-backup-design.md; ui/backupFlow.ts). The two franchises
+   sit side by side where both fit, else one over the other (always at 200% text). */
+.backup-sheet p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.backup-sheet .strong {
+  font-weight: 600;
+}
+.load-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5em), 1fr));
+  gap: 0 24px;
+}
+.main-menu .load-sides h3,
+.main-menu .load-sides h3 + p {
+  display: inline;
+  font-size: inherit;
+}
+.load-sides > section {
+  margin-bottom: 12px;
+}
+.backup-sheet .load-unsaved {
+  margin: 4px 0 0;
+}
+.backup-sheet .status {
+  margin: 0;
+}
+
 /* ================================================================ phone menu screens (chunk 5)
    Phone layout spec (docs/specs/m2-phone-layout.md), Every screen: the main menu, pregame, the intro,
    halftime and final, the box score and game log, settings and controls. html.layout-stacked is on in
@@ -6575,6 +6604,30 @@ html.layout-stacked .rows.tab-strip > .row > .note {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* Back up and Load confirm: the rows and the status line stay at the bottom while the text scrolls. */
+/* Load confirm's verdict has to show before he scrolls, so its title grows less than the others. */
+html.layout-stacked .menu-title.load-title {
+  font-size: calc(44px * min(var(--text-scale), 1.1));
+}
+html.layout-stacked .backup-foot {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+html.layout-stacked .backup-foot.follow {
+  position: static;
+}
+
+/* At 200% text on a narrow phone one long word ("franchise", a nickname) is wider than its row. */
+html.layout-stacked .rows.notes-under > .row > .label,
+html.layout-stacked .rows.notes-under > .row > .note,
+html.layout-stacked .rows.notes-under > .row > .reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A phone sheet's rows that would take more than half the sheet follow the content (app.ts fitSheetRows). */
