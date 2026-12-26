@@ -166,6 +166,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "answer":
       return isAnswerShape(v["answer"]);
     case "autoAnswer":
+    case "recommend":
       return isInt(v["seq"]) && v["seq"] > 0;
     case "ranks":
       return isStr(v["playerId"]) && isInt(v["leagueSeed"]);
@@ -178,6 +179,10 @@ export function isToWorker(v: unknown): v is ToWorker {
 
 /** A box score drive (`endedDrive`), as the drive summary reads it. */
 const isDrive = (v: unknown): boolean => isObj(v) && isTeam(v["team"]) && isInt(v["plays"]) && isInt(v["yards"]) && isInt(v["seconds"]) && isStr(v["result"]);
+
+/** The coordinator's advice (shared Recommendation): its outline. The worker has already checked it in full against the shared zod schema (advice.ts). */
+const isRecommendation = (v: unknown): boolean =>
+  isObj(v) && Array.isArray(v["plays"]) && v["plays"].every(isObj) && (v["decision"] === null || (isObj(v["decision"]) && Array.isArray(v["decision"]["options"]))) && (v["clock"] === null || isObj(v["clock"])) && isBool(v["closeCall"]) && isObj(v["coach"]) && isStr(v["coach"]["name"]);
 
 /** A message the UI thread accepts from the worker; anything else becomes a sim error. */
 export function isFromWorker(v: unknown): v is FromWorker {
@@ -219,6 +224,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
       return (v["id"] === undefined || isInt(v["id"])) && isObj(v["res"]) && isStr(v["res"]["op"]);
     case "winProbability":
       return isInt(v["seed"]) && isWpReply(v["reply"]);
+    case "recommendation":
+      return isInt(v["seq"]) && (v["recommendation"] === null || isRecommendation(v["recommendation"]));
     default:
       return false;
   }

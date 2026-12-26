@@ -294,7 +294,7 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 
 ## Coordinators
 
-**Designed** (M3, docs/specs/m3-recommendations.md milestone A). Nothing in the game uses this yet: no screen shows a coordinator and no team calls through one.
+**Designed** (M3, docs/specs/m3-recommendations.md milestone A). The worker sends every quick play team's staff with the matchup (milestone F), but no screen shows a coordinator yet and no team calls through one.
 
 - **Staffs (designed).** data/coach/staff.json and packages/sim/src/coach. Every team has an offensive and a defensive coordinator made from the league seed on streams of their own. Ratings (play calling, scouting, game management) are drawn from the players' rating curve. Styles are steps from -2 to +2, drawn with symmetric weights, so the league is centered on 0.
 - **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
@@ -302,7 +302,21 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 
 ## Recommendations
 
-**Mixed** (M3, docs/specs/m3-recommendations.md milestones B to E). Nothing in the game uses this yet: there is no screen, and no AI team reads it. It ranks calls for the coordinator's advice and gives reasons. It never reads the game's random stream and never touches an outcome.
+**Mixed** (M3, docs/specs/m3-recommendations.md milestones B to F). The worker answers with it when asked, but no screen asks yet and no AI team reads it. It ranks calls for the coordinator's advice and gives reasons. It never reads the game's random stream and never touches an outcome.
+
+What each factor of a recommendation rests on:
+
+| Factor | Label |
+| --- | --- |
+| `situation` | fitted |
+| `matchup` | designed |
+| `opponentStyle` | designed |
+| `opponentTendency` | mixed |
+| `personnel` | designed |
+| `availability` | designed |
+| `coachStyle` | designed |
+| `expectedPoints` | mixed |
+| `lateChart` | designed |
 
 - **Class odds (mixed, the engine's own).** packages/sim/src/recommend/odds.ts gives the odds the engine draws a run's or pass's class from: fitted baseline cells times the designed matchup table, formation layer, rating effects and standout factors. The matchup part is designed, like the table it reads.
 - **Value of a class (fitted numbers, designed convention).** The mean over the real plays in the engine's pool of points scored plus the fitted expected points of the next snap. Leaving out the kickoff after a score, fouls and the clock is designed. Values are for the engine call, not for one play design inside it.

@@ -36,6 +36,7 @@ import {
   type Session as EngineSession,
 } from "@clipboard-football/sim";
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
+import { adviceFor, staffField, type RecommendFiles } from "./advice";
 import { autoOwns } from "./autoOwner";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
@@ -130,11 +131,13 @@ export interface Prepared {
   readonly teamCodes: TeamCodes;
   /** M3: data/game/wp.json, in no hash (engine/data.ts WP_FILE); null when it did not load. */
   readonly wp: WpModel | null;
+  /** M3 recommendations: the coordinators' and the recommender's data, in no hash (engine/data.ts RECOMMEND_FILES); null when it did not load. */
+  readonly recommend: RecommendFiles | null;
   league(leagueSeed: number): readonly LeagueTeam[];
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null): Prepared {
+export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null): Prepared {
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
   const league = (seed: number): readonly LeagueTeam[] => {
@@ -152,6 +155,7 @@ export function prepare(data: GameData, dataHash: string, codeHash: string, team
     codeHash,
     teamCodes,
     wp,
+    recommend,
     league,
     ranks(seed) {
       let r = ranks.get(seed);
@@ -184,11 +188,11 @@ export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = 
   };
 }
 
-function summary(teams: readonly LeagueTeam[], name: string, p: Prepared): TeamSummary {
+function summary(teams: readonly LeagueTeam[], leagueSeed: number, name: string, p: Prepared): TeamSummary {
   const index = teams.findIndex((t) => t.name === name);
   const t = teams[index] as LeagueTeam;
   const nm = p.data.teamNames.teams.find((n) => `${n.place} ${n.nickname}` === t.name);
-  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, ...codeOf(nm, p.teamCodes), pool: t.pool };
+  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, ...codeOf(nm, p.teamCodes), pool: t.pool, ...staffField(p.recommend, p.data, leagueSeed, t.name) };
 }
 
 /** What a stored save is: older (another version, data or code), damaged (unreadable), or usable. */
@@ -346,7 +350,7 @@ export class Session {
   private matchupFor(leagueSeed: number, seed: number, gameType: GameType): Matchup {
     const setup = matchupOf(this.p, leagueSeed, seed, gameType);
     const teams = this.p.league(leagueSeed);
-    return { leagueSeed, seed, gameType, home: summary(teams, setup.home.name, this.p), away: summary(teams, setup.away.name, this.p) };
+    return { leagueSeed, seed, gameType, home: summary(teams, leagueSeed, setup.home.name, this.p), away: summary(teams, leagueSeed, setup.away.name, this.p) };
   }
 
   private save(g: Game): SaveData {
@@ -503,6 +507,11 @@ export class Session {
             return this.send({ t: "answerError", code: "autoFailed", message: (e as Error).message });
           }
           return this.answer(g, auto);
+        }
+        case "recommend": {
+          const g = this.game;
+          this.send({ t: "recommendation", seq: m.seq, recommendation: adviceFor(this.p.recommend, g === null ? null : { session: g.session, setup: g.setup, kit: this.p.kit, standouts: PLAY_STANDOUTS }, m.seq) });
+          return;
         }
         case "box": {
           const g = this.game;

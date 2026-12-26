@@ -56,4 +56,4 @@ export * from "./wp";
 export { parseWpModel, storedWinProbabilitySchema, winProbabilityReplySchema, WP_FEATURES, wpModelSchema, wpPointSchema } from "./wp-schema";
 // M3 recommendations: coordinators and the recommender's own data (not re-exported through ./types, which the calibration pins).
 export * from "./recommend";
-export { parseReasons, parseRecommendCheck, parseRecommendConfig, parseStaffConfig, reasonsSchema, recommendCheckSchema, recommendConfigSchema, staffConfigSchema } from "./recommend-schema";
+export { parseReasons, parseRecommendCheck, parseRecommendConfig, parseStaffConfig, reasonsSchema, recommendationSchema, recommendCheckSchema, recommendConfigSchema, staffConfigSchema, staffSchema } from "./recommend-schema";

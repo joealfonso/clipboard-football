@@ -63,21 +63,23 @@ import {
   type SimRun,
   type WinProbabilityKit,
 } from "@clipboard-football/sim";
+import { adviceFor, type RecommendFiles } from "./advice";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
 import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
-export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild } | { readonly ok: false; readonly file: string; readonly message: string };
+export type PreparedFranchise = { readonly ok: true; readonly data: FranchiseData; readonly build: FranchiseBuild; readonly recommend?: RecommendFiles | null } | { readonly ok: false; readonly file: string; readonly message: string };
 
 /**
  * `wp`: data/game/wp.json (M3). The win probability kit is hung on the franchise data, so every game
  * that becomes final keeps its series (sim games.ts resultOf); without a model the kit is null and
  * each game keeps a "noModel" marker instead. A series the shared schema rejects isn't kept, and a
  * game left without one is logged once. Runtime only: it changes no hash and no save's build.
+ * `recommend` (M3 recommendations) is the coordinators' data, for `recommend` below. In no hash either.
  */
-export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string, wp: WpModel | null = null): PreparedFranchise {
+export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, codeHash: string, wp: WpModel | null = null, recommend: RecommendFiles | null = null): PreparedFranchise {
   if (!loaded.ok) return loaded;
   const kit = wpKit(loaded.data.game, wp);
   const winProbability: WinProbabilityKit | null = kit && {
@@ -89,7 +91,7 @@ export function prepareFranchise(loaded: LoadedFranchise, dataHash: string, code
     onNoSeries: (gameId, reason) => console.warn(`wp series not kept for game ${gameId}`, reason),
   };
   const data: FranchiseDataWithWp = { ...loaded.data, winProbability };
-  return { ok: true, data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash } };
+  return { ok: true, data, build: { dataHash, franchiseDataHash: loaded.franchiseDataHash, codeHash }, recommend };
 }
 
 /**
@@ -257,6 +259,13 @@ export class FranchiseSession {
     const record = sessionRecord(g.session, g.cur.setup, g.cur.kit);
     const rules = this.p.data.game.engine.rules;
     this.send({ t: "box", box: boxScore(record, rules), players: playerBoxScore(record, rules), ...(tag === undefined ? {} : { tag }) });
+  }
+
+  /** The coordinator's advice on the user's game, as quick play's `recommend` (session.ts). The staffs' league seed is the franchise's seed. */
+  recommend(seq: number): void {
+    const g = this.game;
+    const advised = g === null || this.state === null ? null : { session: g.session, setup: g.cur.setup, kit: g.cur.kit, standouts: this.state.settings.standouts };
+    this.send({ t: "recommendation", seq, recommendation: adviceFor((this.p.ok ? this.p.recommend : null) ?? null, advised, seq) });
   }
 
   handle(req: FranchiseRequest, id?: number): void {

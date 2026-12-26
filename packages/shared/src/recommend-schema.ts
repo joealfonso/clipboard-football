@@ -2,7 +2,7 @@
 // load; packages/sim receives validated data and never imports this file.
 
 import { z } from "zod";
-import { COORDINATOR_RATINGS, REASON_TEMPLATES, STYLE_STEPS } from "./recommend";
+import { CLOCK_RULES, COORDINATOR_RATINGS, DEFENSE_AXES, FACTOR_LABELS, OFFENSE_AXES, REASON_TEMPLATES, STYLE_STEPS } from "./recommend";
 import type { ReasonsConfig, ReasonTemplate, RecommendCheck, RecommendConfig, StaffConfig } from "./recommend";
 import { POSITIONS, type EngineData } from "./engine";
 
@@ -161,3 +161,104 @@ export function parseReasons(v: unknown, engine: Pick<EngineData, "ratings">): R
   for (const e of engine.ratings.effects) for (const i of e.inputs) if (c.words.ratings[i.rating] === undefined) throw new RangeError(`words.ratings has no word for ${i.rating}`);
   return c;
 }
+
+// ---------------------------------------------------------------- what crosses to the UI (milestone F)
+// The worker checks a staff and a recommendation in full before it sends one, as it does a request.
+
+const MAX_RATING = 99;
+const rating = z.number().int().min(0).max(MAX_RATING);
+const styleStep = z.literal(STYLE_STEPS);
+const axisId = z.enum([...OFFENSE_AXES, ...DEFENSE_AXES]);
+/** A share can be a sum of shares, so it can end a rounding error over 1. */
+const share = z.number().min(0).max(1 + TOLERANCE);
+const count = z.number().int().nonnegative();
+const step3 = z.literal([1, 2, 3]);
+const whose = z.enum(["mine", "theirs"]);
+const position = z.enum(POSITIONS);
+const path = z.array(text).min(1);
+
+const person = { name: text, ratings: z.strictObject({ playCalling: rating, scouting: rating, gameManagement: rating }) };
+const offenseCoordinator = z.strictObject({ role: z.literal("offense"), ...person, style: z.strictObject({ passLean: styleStep, fourthDown: styleStep, tempo: styleStep }) });
+const defenseCoordinator = z.strictObject({ role: z.literal("defense"), ...person, style: z.strictObject({ blitzLean: styleStep }) });
+
+/** One team's coordinators (Staff). */
+export const staffSchema = z.strictObject({ offense: offenseCoordinator, defense: defenseCoordinator });
+
+const namedPlayer = { side: whose, id: text, name: text, number: count, position };
+const player = z.strictObject(namedPlayer);
+const lead = z.strictObject({ ...namedPlayer, rating: text, value: z.number() });
+
+const part = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("label"), id: text, label: text }),
+  z.strictObject({ type: z.literal("player"), player }),
+  z.strictObject({ type: z.literal("rating"), player, rating: text, label: text, value: z.number() }),
+  z.strictObject({ type: z.literal("positions"), side: whose, positions: z.array(position).min(1) }),
+  z.strictObject({ type: z.literal("count"), value: count }),
+  z.strictObject({ type: z.literal("about"), value: z.number().nonnegative() }),
+  z.strictObject({ type: z.literal("share"), value: share }),
+  z.strictObject({ type: z.literal("gap"), points: z.number(), than: text, label: text }),
+  z.strictObject({ type: z.literal("clock"), seconds: z.number().nonnegative() }),
+  z.strictObject({ type: z.literal("margin"), value: z.number().int() }),
+]);
+
+const reasonText = { template: z.enum(Object.keys(REASON_TEMPLATES) as [ReasonTemplate, ...ReasonTemplate[]]), parts: z.record(text, part) };
+/** A reason carries every part its template may name, and no other. */
+const wholeReason = (r: { readonly template: ReasonTemplate; readonly parts: Readonly<Record<string, unknown>> }): boolean => [...REASON_TEMPLATES[r.template]].sort().join() === Object.keys(r.parts).sort().join();
+const WHOLE = "a reason must carry exactly the parts its template names";
+
+const rowBase = { id: text, classes: z.array(text), multiplier: z.number(), points: z.number() };
+const ratingGroup = z.strictObject({ position, rating: text, average: z.number() });
+const personnelRow = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("effect"), ...rowBase, label: text, groups: z.strictObject({ mine: z.array(ratingGroup), theirs: z.array(ratingGroup) }), leaders: z.strictObject({ mine: lead.nullable(), theirs: lead.nullable() }) }),
+  z.strictObject({ kind: z.literal("standout"), ...rowBase, players: z.array(lead) }),
+  z.strictObject({ kind: z.literal("noStandout"), ...rowBase, side: whose }),
+]);
+
+const details = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("situation"), share, topShare: share }),
+  z.strictObject({ kind: z.literal("matchup"), against: z.array(z.strictObject({ call: text, share, points: z.number() })) }),
+  z.strictObject({ kind: z.literal("opponentStyle"), steps: z.array(z.strictObject({ axis: axisId, step: styleStep })) }),
+  z.strictObject({ kind: z.literal("opponentTendency"), classId: text, snaps: count, groups: z.array(z.strictObject({ group: text, called: count, expected: z.number().nonnegative() })) }),
+  z.strictObject({ kind: z.literal("personnel"), call: z.strictObject({ play: text, formation: text }), preset: text, rows: z.array(personnelRow) }),
+  z.strictObject({ kind: z.literal("availability"), absences: z.array(z.strictObject({ out: player, in: player.nullable(), unit: text })) }),
+  z.strictObject({ kind: z.literal("coachStyle"), axis: axisId, step: styleStep }),
+  z.strictObject({ kind: z.literal("expectedPoints"), points: z.number(), book: z.number() }),
+  z.strictObject({ kind: z.literal("lateChart"), cell: text, choice: text }),
+]);
+
+const FACTOR_IDS = Object.keys(FACTOR_LABELS) as [keyof typeof FACTOR_LABELS, ...(keyof typeof FACTOR_LABELS)[]];
+const factorId = z.enum(FACTOR_IDS);
+const factor = z
+  .strictObject({ id: factorId, label: z.enum(["fitted", "designed", "mixed"]), contribution: z.number(), strength: step3, details, ...reasonText })
+  .refine((f) => f.label === FACTOR_LABELS[f.id], "a factor must carry its own label")
+  .refine((f) => f.details.kind === f.id, "a factor's details must be its own")
+  .refine(wholeReason, WHOLE);
+
+const option = {
+  call: z.discriminatedUnion("side", [
+    z.strictObject({ side: z.literal("offense"), call: text, formation: text.optional(), twoPointPlay: text.optional() }),
+    z.strictObject({ side: z.literal("defense"), call: text }),
+  ]),
+  design: text.optional(),
+  path,
+  share,
+  score: z.number(),
+  confidence: step3,
+  reason: z.strictObject({ factor: factorId, ...reasonText }).refine(wholeReason, WHOLE),
+  factors: z.array(factor),
+};
+
+const judgedBy = z.enum(COORDINATOR_RATINGS);
+
+/** The advice on one request (Recommendation). */
+export const recommendationSchema = z.strictObject({
+  plays: z.array(z.strictObject(option)),
+  decision: z.strictObject({ options: z.array(z.strictObject({ ...option, id: z.enum(["go", "punt", "fieldGoal", "extraPoint", "goForTwo"]), expectedPoints: z.number() })).min(1) }).nullable(),
+  clock: z
+    .strictObject({ action: z.enum(["kneel", "spike", "timeout", "hurryUp", "runClock"]), path, rule: z.enum(Object.keys(CLOCK_RULES) as [keyof typeof CLOCK_RULES, ...(keyof typeof CLOCK_RULES)[]]), label: z.enum(["fitted", "designed"]), share: share.optional(), ...reasonText })
+    .refine((c) => c.label === CLOCK_RULES[c.rule], "clock advice must carry its rule's label")
+    .refine(wholeReason, WHOLE)
+    .nullable(),
+  closeCall: z.boolean(),
+  coach: z.discriminatedUnion("role", [offenseCoordinator.extend({ judgedBy }), defenseCoordinator.extend({ judgedBy })]),
+});

@@ -17,9 +17,11 @@ import type {
   GameData,
   PlayoffGame,
   Position,
+  Recommendation,
   RosterUnit,
   ScheduledGame,
   SeasonResult,
+  Staff,
   Standings,
   TeamId,
   TeamPool,
@@ -48,6 +50,8 @@ export interface TeamSummary {
   readonly code?: string;
   /** Players carry their jersey `number` (player schema version 2). */
   readonly pool: TeamPool;
+  /** Both coordinators: name, ratings and style (M3 recommendations). Absent when data/coach or data/recommend did not load. */
+  readonly staff?: Staff;
 }
 
 /** What the UI needs from the data files: labels and rule values for text, and the UI templates. */
@@ -121,6 +125,12 @@ export type ToWorker =
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
   /** Defense on Auto (docs/specs/m2-auto-defense.md): the worker chooses the answer to request `seq`, then takes it as `answer`. */
   | { readonly t: "autoAnswer"; readonly seq: number }
+  /**
+   * M3 recommendations: the coordinator's advice on pending request `seq`, of the game whose step the
+   * worker sent last (quick play's `step` or a franchise's `userGame`). Read only: the game, its
+   * generator and its save are untouched. Always answered with one `recommendation`.
+   */
+  | { readonly t: "recommend"; readonly seq: number }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
   /**
    * `franchise`: the franchise user game's box score (F13), the one in progress or the one just
@@ -352,4 +362,9 @@ export type FromWorker =
    * again after resuming a final game). `seed` is the game's (Matchup.seed). Computed from the game's
    * record, never stored (spec OQ6). `{ unavailable: "noModel" }` when data/game/wp.json did not load.
    */
-  | { readonly t: "winProbability"; readonly seed: number; readonly reply: WinProbabilityReply };
+  | { readonly t: "winProbability"; readonly seed: number; readonly reply: WinProbabilityReply }
+  /**
+   * The answer to `recommend`, echoing its `seq`. Null when that isn't the pending request, there is
+   * no game, the request has no advice (the opening toss) or the advice could not be made. Never saved.
+   */
+  | { readonly t: "recommendation"; readonly seq: number; readonly recommendation: Recommendation | null };

@@ -293,7 +293,7 @@ Each is shippable on its own branch and goes through code-reviewer and test-writ
 
 ### F: worker protocol and neutrality
 
-Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: "recommend", seq }`. `FromWorker` gains `{ t: "recommendation", seq, recommendation }`, where `recommendation` is null when the request has none or `seq` is not the pending request. `TeamSummary` gains `staff` (both coordinators: name, ratings, style). Recommendations are not saved. This is a schema change and needs the lead's go-ahead under CLAUDE.md before it is built.
+Protocol (locked here because the UI builds against it): `ToWorker` gains `{ t: "recommend", seq }`. `FromWorker` gains `{ t: "recommendation", seq, recommendation }`, where `recommendation` is null when the request has none or `seq` is not the pending request. `TeamSummary` gains `staff` (both coordinators: name, ratings, style). Recommendations are not saved. This is a schema change. Joseph approved it on 2026-11-24. Built 2026-12-26: `TeamSummary.staff` is absent when the coordinators' data did not load, and `recommend` is about the game the worker's last step came from (DECISIONS.md, "Recommendations over the worker").
 
 | # | Criterion | How it fails |
 | --- | --- | --- |

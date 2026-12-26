@@ -2812,7 +2812,7 @@ Joseph: "Fix both save problems". Both were found while writing the save backup 
 
 ## M3 recommendations
 
-Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed. Nothing in the game uses any of it yet.
+Entries for docs/specs/m3-recommendations.md. All designed. The worker can answer with the advice (milestone F). No screen asks for it yet.
 
 ### Coordinators come from a stream of their own
 
@@ -2947,3 +2947,14 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 
 - Date: 2026-12-26 (engineer)
 - Decision: data/recommend/check.json gained kickParity (E3) with valueParity's 200,000 draws and 0.03 points. It was committed before the first run of that test.
+
+### Recommendations over the worker
+
+- Date: 2026-12-26 (engineer, designed; the protocol was approved by Joseph on 2026-11-24, decision 1)
+- Decision: the messages are the spec's: `recommend` with a `seq`, answered by one `recommendation` with that `seq`, and `TeamSummary.staff`. Nothing about advice is saved and no save field changed.
+- Decision: `recommend` names no mode. Quick play and a franchise can each hold a game waiting on the same `seq`, so the worker answers for the game its last step came from. That is the game on the screen.
+- Decision: the league seed behind the staffs is the game setup's. In quick play it is the league seed of the matchup. In Franchise mode it is the franchise's own seed. A franchise game's step has no `TeamSummary`, so its opponent staff isn't sent yet. The user's own coordinator comes with each recommendation.
+- Decision: data/coach/staff.json, data/recommend/config.json and reasons.json load on their own and are in no hash, like the win probability model. Editing them makes no save read as older. The code hash still covers the sim and shared sources, so a build with this code reads earlier saves as older, as any such build does.
+- Decision: a missing or invalid file, advice that throws, or advice its schema refuses gives null and a console warning. It never stops a game. The `staff` field is absent then.
+- Size: the built app grows by 58 kB (19 kB gzipped), nearly all of it in the worker. 11 kB of that is the three data files. No test sets an app size or load budget.
+- What would change it: the calling screen needing the opponent's staff in a franchise game.
