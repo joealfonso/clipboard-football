@@ -136,9 +136,9 @@ describe("F3 and F4", () => {
     }
   });
 
-  it("one overlap under either reading, or one distant tackle, fails", () => {
+  it("one overlap under 0.4 yd, or one distant tackle, fails; a touch is report only", () => {
     expect(row(motion(mix(1, 1000, { overlapTicks: 1 })), "F4", "playtester (under").pass).toBe(false);
-    expect(row(motion(mix(1, 1000, { touchTicks: 1 })), "F4", "any two bodies").pass).toBe(false);
+    expect(row(motion(mix(1, 1000, { touchTicks: 1 })), "F4", "any two bodies")).toMatchObject({ pass: false, reportOnly: true });
     expect(row(motion(mix(1, 1000, { distantTackles: 1 })), "F4", "distant")).toMatchObject({ value: 1, pass: false });
     expect(row(motion(mix(1, 1000, { closeTicks: 1 })), "F4", "pairs under 0.4")).toMatchObject({ value: 0.001, pass: false });
     expect(row(motion(many(1000)), "F4", "pairs under 0.4")).toMatchObject({ value: 0, pass: true });
@@ -149,17 +149,17 @@ describe("F3 and F4", () => {
 describe("F5 pace (50 ms ticks)", () => {
   const pace = (ticks: number, what: string): boolean => row(motion(many(21, { ticks })), "F5", what).pass;
 
-  it("median 3.5 to 6.0 s, both ends in", () => {
-    expect([69, 70, 120, 121].map((t) => pace(t, "median"))).toEqual([false, true, true, false]);
+  it("median 2.0 to 3.0 s, both ends in", () => {
+    expect([39, 40, 60, 61].map((t) => pace(t, "median"))).toEqual([false, true, true, false]);
   });
 
-  it("95th percentile under 8 s: 7.95 passes, 8.0 fails", () => {
-    expect([159, 160].map((t) => pace(t, "95th"))).toEqual([true, false]);
+  it("95th percentile under 6 s: 5.95 passes, 6.0 fails", () => {
+    expect([119, 120].map((t) => pace(t, "95th"))).toEqual([true, false]);
   });
 
-  it("none under 2.0 s: a single 1.95 s play among 100 fails, exactly 2.0 s passes", () => {
-    expect(row(motion(mix(1, 100, { ticks: 40 })), "F5", "shortest")).toMatchObject({ value: 2, pass: true });
-    expect(row(motion(mix(1, 100, { ticks: 39 })), "F5", "shortest").pass).toBe(false);
+  it("none under 1.0 s: a single 0.95 s play among 100 fails, exactly 1.0 s passes", () => {
+    expect(row(motion(mix(1, 100, { ticks: 20 })), "F5", "shortest")).toMatchObject({ value: 1, pass: true });
+    expect(row(motion(mix(1, 100, { ticks: 19 })), "F5", "shortest").pass).toBe(false);
   });
 
   it("no plays: every row of F2 to F5 says no data and fails", () => {
@@ -358,7 +358,7 @@ describe("verdicts and the exit code", () => {
     const types = ["cut", "bounce", "holeOpened", "blockBeaten"] as const;
     const lanes = ["aLeft", "aRight"] as const;
     return Array.from({ length: 20 }, (_, k) => play({
-      yards: k % 2 === 0 ? -4 : 8, ticks: 90, present: [types[k % 4] as LiveEvent["type"]], decisive: types[k % 4] as LiveEvent["type"],
+      yards: k % 2 === 0 ? -4 : 8, ticks: 50, present: [types[k % 4] as LiveEvent["type"]], decisive: types[k % 4] as LiveEvent["type"],
       lane: lanes[k % 2] as "aLeft", momentTicks: [10, 30],
     }));
   };
@@ -410,6 +410,8 @@ describe("verdicts and the exit code", () => {
     const sameTick = good().map((p) => ({ ...p, momentTicks: [10, 10, 20] }));
     expect(statuses(gates(sameTick)).F2).toBe("fail");
     expect(statuses(gates(good().map((p) => ({ ...p, closeTicks: 1 })))).F4).toBe("fail");
+    expect(statuses(gates(good().map((p) => ({ ...p, overlapTicks: 1 })))).F4).toBe("fail");
+    expect(statuses(gates(good().map((p) => ({ ...p, touchTicks: 1 })))).F4).toBe("pass");
   });
 
   const d = (diff: number, half = 0.001): Diff => ({ n: 100, diff, half });
