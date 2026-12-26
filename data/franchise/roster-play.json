@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "M5 milestones B and C (designed). How rotation, stamina and the tired dip work in a franchise with settings.roster.rotation on (packages/sim/src/franchise/lineup.ts), and injuries with settings.roster.injuries on (injuries.ts). stamina: drawn once per player at creation from a normal with this mean and sd, held to 0 to 99; a player's snap share is his slot's x (1 + shareEffect x (stamina - center) / center), never past 1. tired: from run or pass snap firstSnap + stamina / staminaPerSnap of a game he loses 1 rating point per snapsPerPoint snaps, whole points, at most maxPoints; offset is added to every player at the position so the league's mean change is 0. level: rating points added to every player at the position on every team, what rotation takes off the league's mean on-field rating, because the engine's fitted rates already include real teams' rotation; 0 for a rating the position's overall does not weigh, since depth order does not sort it. Engine ratings only, never the card. rotation: a depth slot's share is the fitted one in snap-shares.json scaled to onField, the share of our run and pass snaps with 0, 1, 2, ... of the position on the field; a man past the fitted ranks gets beyondRanks; a count fielded on at least coverFrom of snaps always has enough men up, and on a rarer one the first men sitting come in. onField, tired.offset and level are measured on simulated leagues, the rest is chosen. QB, K and P never rotate. injuries: a hurt player who comes back the same game misses returnDeadBalls dead balls; one who has to play hurt loses hurtPoints points off every engine rating; the fitted rate (injury-rates.json) is multiplied by 1 + staminaEffect x (center - stamina) / center; projectProtected keeps the user's training project from getting hurt until a second season exists. standoutCentering replaces training.json's in a franchise with training and every roster switch on (kit.ts); until milestone E tunes it, it holds training.json's values.",
+  "note": "M5 milestones B and C (designed). How rotation, stamina and the tired dip work in a franchise with settings.roster.rotation on (packages/sim/src/franchise/lineup.ts), and injuries with settings.roster.injuries on (injuries.ts). stamina: drawn once per player at creation from a normal with this mean and sd, held to 0 to 99; a player's snap share is his slot's x (1 + shareEffect x (stamina - center) / center), never past 1. tired: from run or pass snap firstSnap + stamina / staminaPerSnap of a game he loses 1 rating point per snapsPerPoint snaps, whole points, at most maxPoints; offset is added to every player at the position so the league's mean change is 0. level: rating points added to every player at the position on every team, so the league's mean on-field rating is what it is with every M5 switch and training off: it gives back what rotation and injuries take off and takes back what training adds, because the engine's fitted rates already include real teams' rotation and injuries; 0 for a rating the position's overall does not weigh, since depth order does not sort it. Engine ratings only, never the card. rotation: a depth slot's share is the fitted one in snap-shares.json scaled to onField, the share of our run and pass snaps with 0, 1, 2, ... of the position on the field; a man past the fitted ranks gets beyondRanks; a count fielded on at least coverFrom of snaps always has enough men up, and on a rarer one the first men sitting come in. onField, tired.offset and level are measured on simulated leagues, the rest is chosen. QB, K and P never rotate. injuries: a hurt player who comes back the same game misses returnDeadBalls dead balls; one who has to play hurt loses hurtPoints points off every engine rating; the fitted rate (injury-rates.json) is multiplied by 1 + staminaEffect x (center - stamina) / center; projectProtected keeps the user's training project from getting hurt until a second season exists. standoutCentering replaces training.json's in a franchise with training and every roster switch on (kit.ts): the inverse of each standout kind's mean raw factor over such seasons.",
   "stamina": {
     "mean": 50,
     "sd": 20,
@@ -14,28 +14,28 @@
     "snapsPerPoint": 10,
     "maxPoints": 3,
     "offset": {
-      "QB": 0.213,
-      "RB": 0.001,
-      "WR": 0.039,
-      "TE": 0.016,
-      "OL": 0.181,
-      "DL": 0.02,
-      "LB": 0.043,
-      "CB": 0.113,
-      "S": 0.104,
+      "QB": 0.208,
+      "RB": 0.002,
+      "WR": 0.038,
+      "TE": 0.018,
+      "OL": 0.178,
+      "DL": 0.021,
+      "LB": 0.042,
+      "CB": 0.111,
+      "S": 0.103,
       "K": 0,
       "P": 0
     }
   },
   "level": {
-    "RB": { "speed": 2.18, "strength": 1.06, "agility": 2.25, "awareness": 0, "ballSecurity": 1.02, "elusiveness": 5.9 },
-    "WR": { "speed": 0.57, "strength": 0, "agility": 0.13, "awareness": 0, "hands": 1.05, "routeRunning": 1.02 },
-    "TE": { "speed": 0.55, "strength": 0.75, "agility": 0, "awareness": 0, "hands": 1.4, "routeRunning": 1.35, "runBlock": 1.47 },
-    "OL": { "speed": 0, "strength": 0.04, "agility": 0, "awareness": 0, "passBlock": 0.1, "runBlock": 0.1 },
-    "DL": { "speed": 0.65, "strength": 1.58, "agility": 0, "awareness": 0, "passRush": 2.88, "runStop": 2.83 },
-    "LB": { "speed": 0.44, "strength": 0.23, "agility": 0, "awareness": 0.82, "tackling": 2.12, "coverage": 0.78 },
-    "CB": { "speed": 0.26, "strength": 0, "agility": 0.15, "awareness": 0, "coverage": 0.57, "ballSkills": 0.26 },
-    "S": { "speed": 0.23, "strength": 0, "agility": 0, "awareness": 0.47, "coverage": 0.78, "ballSkills": 0.4 }
+    "RB": { "speed": 2.51, "strength": 1.31, "agility": 2.61, "awareness": 0, "ballSecurity": 1.34, "elusiveness": 6.5 },
+    "WR": { "speed": 0.59, "strength": 0, "agility": 0.34, "awareness": 0, "hands": 1.25, "routeRunning": 1.53 },
+    "TE": { "speed": 0.45, "strength": 0.99, "agility": 0, "awareness": 0, "hands": 1.53, "routeRunning": 1.77, "runBlock": 1.8 },
+    "OL": { "speed": 0, "strength": 0.46, "agility": 0, "awareness": 0.26, "passBlock": 0.95, "runBlock": 0.94 },
+    "DL": { "speed": 0.81, "strength": 1.87, "agility": 0, "awareness": 0, "passRush": 3.38, "runStop": 3.41 },
+    "LB": { "speed": 0.67, "strength": 0.39, "agility": 0, "awareness": 1.21, "tackling": 2.77, "coverage": 1.01 },
+    "CB": { "speed": 0.87, "strength": 0, "agility": 0.41, "awareness": 0, "coverage": 1.78, "ballSkills": 0.67 },
+    "S": { "speed": 0.48, "strength": 0, "agility": 0, "awareness": 0.82, "coverage": 1.66, "ballSkills": 0.7 }
   },
   "rotation": {
     "beyondRanks": 0,
@@ -57,10 +57,10 @@
     "staminaEffect": 0.2,
     "projectProtected": true
   },
-  "standoutCentering": { "breakawayRun": 0.952551, "bigCatch": 0.914021, "sack": 0.950172, "pick": 0.939085, "longKick": 0.954325 },
+  "standoutCentering": { "breakawayRun": 0.969649, "bigCatch": 0.923379, "sack": 0.96125, "pick": 0.944606, "longKick": 0.956217 },
   "tuning": {
-    "date": "2026-12-25",
-    "command": "node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts --mode measure --from 100001 --count 32",
-    "seeds": "franchise seeds 100001 to 100032, regular seasons, rotation on against off"
+    "date": "2026-12-26",
+    "command": "node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts --mode measure --all-on --from 100001 --count 64 (tired.offset, level); balance.ts center --first 100001 --count 96 (standoutCentering); rotation.ts --mode measure --from 100001 --count 32, 2026-12-25 (onField)",
+    "seeds": "franchise seeds 100001 to 100096, regular seasons, every M5 switch and training on against all off"
   }
 }

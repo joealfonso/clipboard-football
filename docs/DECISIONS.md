@@ -2801,6 +2801,49 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Found, not fixed: a hurt starter costs about 9% less than healthy (out for a quarter of the games), so a deep team can buy hurt men and wait. The discount is about the size of the margin.
 - Found, not fixed: games left follow the new team's schedule, so a trade across a bye can bring a man back a game sooner (already accepted in the spec).
 
+### M5 milestone E: the balance gate, first half (2026-12-26, engineer; for the lead's review)
+
+- Tolerances (data/franchise/m5-balance-tolerances.json, sha256 cef1e593c0e2) were committed alone (92fb27d) before any check run.
+- `level` and `tired.offset` were measured again, and `standoutCentering` tuned, with every M5 switch and training on against all off: seeds 100001 to 100064 for the first two, 100001 to 100096 for the centering. One pass each. The level also takes back what training adds to the league's mean ratings (lead, 2026-12-26). `onField` was left as measured on 2026-12-25: the new measure differs by 0.001 at most.
+- Written 2026-12-26T08:32Z, before the first run on seeds 1 to 20, from 64 tuning leagues used for none of the above (100101 to 100164; roster-play.json sha256 23785444dab6). Expected is that run's difference; the SE is that run's times 1.79, for 20 leagues in place of 64. Nothing is expected to come near a bound, so a failed row would be about two or more SEs away from a value the tuning leagues put near 0.
+
+| Figure | Tuning leagues (SE) | Expected on 20 seeds (SE) | Allowed |
+| --- | --- | --- | --- |
+| Points per team-game | -0.012 (0.065) | -0.012 (0.116) | ±0.7 |
+| Net yards per team-game | -0.59 (0.49) | -0.59 (0.87) | ±6 |
+| Turnovers per team-game | +0.006 (0.008) | +0.006 (0.014) | ±0.1 |
+| Sacks | +0.1% (0.6%) | +0.1% (1.1%) | ±5% |
+| Interceptions | +1.1% (0.9%) | +1.1% (1.6%) | ±5% |
+| 20+ yard runs | -0.8% (0.7%) | -0.8% (1.3%) | ±5% |
+| 20+ yard catches | -0.2% (0.4%) | -0.2% (0.7%) | ±5% |
+| 50+ yard field goals made | +1.1% (1.4%) | +1.1% (2.5%) | ±15% |
+| Home win rate | +0.003 (0.005) | +0.003 (0.009) | ±0.03 |
+| Margin SD | -0.04 (0.09) | -0.04 (0.16) | ±0.7 |
+| Star plays | +19.2% (1.2%) | +19.2% (2.1%) | -20% to +70% |
+| A6 points against quick play | -0.04 (0.09) | -0.04 (0.16) | ±1.0 |
+| A6 turnovers against quick play | +0.016 (0.010) | +0.016 (0.018) | ±0.15 |
+
+- Check run 1, and the only one, seeds 1 to 20, 5,440 games a side, commit 2eec3b3 with the data hashes above (training.json ddb9aacb3fc8, pool.json 5a80241a9996): every row passes.
+
+| Figure | All off | All on | Difference (SE) | Allowed | SEs from expected |
+| --- | --- | --- | --- | --- | --- |
+| Points per team-game | 22.111 | 22.004 | -0.108 (0.103) | ±0.7 | -0.9 |
+| Net yards per team-game | 337.829 | 336.650 | -1.178 (0.775) | ±6 | -0.8 |
+| Turnovers per team-game | 1.220 | 1.206 | -0.014 (0.017) | ±0.1 | -1.2 |
+| Sacks | 2.480 | 2.503 | +0.9% (0.5%) | ±5% | +1.6 |
+| Interceptions | 0.793 | 0.786 | -0.9% (1.7%) | ±5% | -1.2 |
+| 20+ yard runs | 0.680 | 0.684 | +0.5% (1.9%) | ±5% | +0.7 |
+| 20+ yard catches | 2.990 | 2.964 | -0.9% (0.6%) | ±5% | -1.2 |
+| 50+ yard field goals made | 0.249 | 0.257 | +3.0% (2.1%) | ±15% | +0.9 |
+| Home win rate | 0.565 | 0.560 | -0.005 (0.009) | ±0.03 | -0.9 |
+| Margin SD | 12.959 | 13.089 | +0.130 (0.169) | ±0.7 | +1.0 |
+| Star plays per game | 2.305 | 2.798 | +21.4% (2.4%) | -20% to +70% | +0.9 |
+| A6 points against quick play | 22.122 | 22.004 | -0.118 (0.172) | ±1.0 | -0.4 |
+| A6 turnovers against quick play | 1.230 | 1.206 | -0.023 (0.018) | ±0.15 | -2.2 |
+
+- Every bound is more than two SEs beyond the reading, so no pass is a chance pass. The last row is the farthest from expected, 2.2 SEs, and far inside its bound. "SEs from expected" uses this run's own SE and leaves out the tuning run's.
+- Left for the rest of E: turning the switches on in the app, the week in the worker on Joseph's machine, and the playtester's soak.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

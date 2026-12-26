@@ -4,6 +4,7 @@
 //   R="node --import ./scripts/engine/register.mjs scripts/franchise/balance.ts"
 //   $R check [--first 1] [--count 20] [--jobs 4]       all on against all off, against data/franchise/m5-balance-tolerances.json
 //   $R center --first 100001 --count 96 [--jobs 4]     prints roster-play.json's standoutCentering (tuning seeds only)
+//   $R cost --first 100001 --count 3                   the time of a simmed week, off and on, and the finished save's size (E4)
 //
 // check: each seed's drafted league plays its regular season with every M5 switch and training on, and
 // again with all of them off (records.ts), standouts on, close calls off. M4's A6 bounds are checked in
@@ -15,25 +16,34 @@
 // center: each standout kind's centering is the inverse of its mean raw factor over full all-on
 // seasons, as in training-report.ts. It refuses a seed under the tuning range.
 //
+// cost: one process. Both leagues play to the champion as the worker plays them, win probability
+// series stored and close calls on. Whole 16-game weeks are timed, off and on taking turns at going
+// first, week 1 of the first seed left out. The save is UTF-8 bytes of the state's JSON.
+//
 // Every worker first replays the opening weeks of its first seed, all on, through simFranchiseTo and
 // stops unless the results, injuries and training are the same.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import type { StandoutKindId } from "../../packages/shared/src/engine";
-import type { FranchiseData } from "../../packages/shared/src/franchise";
-import { stateKit } from "../../packages/sim/src/franchise/index";
+import type { FranchiseData, FranchiseState } from "../../packages/shared/src/franchise";
+import { parseFranchiseSave } from "../../packages/shared/src/franchise-schema";
+import { simFranchiseWeek, stateKit, stampBuild } from "../../packages/sim/src/franchise/index";
 import { leagueFromSeed } from "../../packages/sim/src/loop/league";
 import { prepareGame } from "../../packages/sim/src/loop/play";
 import * as tol from "../../packages/sim/test/franchise/tolerances";
 import { REPO, sha256 } from "../game/data";
+import { loadWpModel } from "../game/wp-data";
+import { describerFor } from "../../packages/app/src/engine/wpText";
 import { FRANCHISE_FILES, loadFranchise, readJson } from "./data";
 import { add, figures, overWorkers, total } from "./figures";
 import type { Sums } from "./figures";
 import { newGameSums, observedKit, playLeague } from "./measure";
 import { league, playRecords, prove } from "./records";
+import { must, playPlayoffs } from "./season";
 
 const TOLERANCES = "data/franchise/m5-balance-tolerances.json";
 
@@ -145,6 +155,45 @@ function printCentering(rows: readonly Sums[], data: FranchiseData): void {
   console.log(`\n"standoutCentering": { ${next.join(", ")} }`);
 }
 
+/** E4: a week's time off and on, and the finished save. */
+function cost(first: number, count: number): void {
+  const plain = loadFranchise();
+  const data = { ...plain, winProbability: { model: loadWpModel(), describer: describerFor(plain.game) } };
+  const hash = "0".repeat(64);
+  const build = { dataHash: hash, franchiseDataHash: hash, codeHash: hash };
+  const modes = ["off", "on"] as const;
+  const ms: Record<(typeof modes)[number], number[]> = { off: [], on: [] };
+  const bytes = (x: unknown): number => (x === undefined ? 0 : Buffer.byteLength(JSON.stringify(x)));
+  for (let seed = first; seed < first + count; seed++) {
+    const states = Object.fromEntries(modes.map((mode) => {
+      const s = league(data, seed, mode);
+      return [mode, { ...s, settings: { ...s.settings, closeCalls: true }, createdWith: build }];
+    })) as Record<(typeof modes)[number], FranchiseState>;
+    for (let week = 1; week <= data.schedule.weeks; week++) {
+      for (const mode of week % 2 === 0 ? modes : ([...modes].reverse())) {
+        const t0 = performance.now();
+        const run = must(simFranchiseWeek(states[mode], data, { includeUser: true }), `seed ${seed}: week ${week}`);
+        const spent = performance.now() - t0;
+        if (run.failed !== null) throw new Error(`seed ${seed}: ${run.failed.gameId} threw: ${run.failed.message}`);
+        states[mode] = run.state;
+        if ((seed > first || week > 1) && run.played.length === 16) ms[mode].push(spent);
+      }
+    }
+    for (const mode of modes) {
+      const done = stampBuild(playPlayoffs(states[mode], data), data, build);
+      if (!parseFranchiseSave(JSON.parse(JSON.stringify(done))).ok) throw new Error(`seed ${seed}: the save does not parse`);
+      const games = [...done.season.results, ...done.season.playoffs.results];
+      console.log(`Seed ${seed}, all ${mode}: save ${bytes(done)} bytes; win probability ${games.reduce((sum, g) => sum + bytes(g.wp), 0)} (${games.length} games), training ${bytes(done.training)}, stamina ${bytes(done.stamina)}, injuries ${bytes(done.injuries)} (${done.injuries?.length ?? 0})`);
+    }
+  }
+  for (const mode of modes) {
+    const xs = ms[mode].sort((a, b) => a - b);
+    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const at = (q: number): string => (xs[Math.min(xs.length - 1, Math.ceil(q * xs.length) - 1)] as number).toFixed(0);
+    console.log(`All ${mode}: 16-game week mean ${mean.toFixed(0)} ms, median ${at(0.5)}, p95 ${at(0.95)}, slowest ${at(1)} (${xs.length} weeks); ${(mean / 16).toFixed(1)} ms a game`);
+  }
+}
+
 async function main(): Promise<void> {
   const [mode, ...args] = process.argv.slice(2);
   const tolerances = readJson(TOLERANCES) as Tolerances;
@@ -154,7 +203,8 @@ async function main(): Promise<void> {
     if (x === null || !Number.isInteger(x) || x < 1) throw new Error(`--${name} needs a whole number, 1 or more`);
     return x;
   };
-  if (mode !== "check" && mode !== "center") throw new Error("usage: balance.ts check | center (see the file's head)");
+  if (mode === "cost") return cost(arg("first", tolerances.tuningFirstSeed), arg("count", 3));
+  if (mode !== "check" && mode !== "center") throw new Error("usage: balance.ts check | center | cost (see the file's head)");
   const { checkSeeds, tuningFirstSeed } = tolerances;
   const first = arg("first", mode === "check" ? checkSeeds.first : null);
   const count = arg("count", mode === "check" ? checkSeeds.count : null);
