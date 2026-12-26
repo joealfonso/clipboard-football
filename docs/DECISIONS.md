@@ -2718,20 +2718,30 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 
 ### The worker answers a stretch, as built (milestone B, 2026-12-26)
 
-- `autoAnswer` and `autoAnswerUserGame` take an optional `stretch`. Without it the worker still refuses what Defense on Auto doesn't own. With it, the same function (`coachAnswer`) answers every request after the opening toss. No screen sends it yet: that is milestone C.
-- Measured with `node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts --from 1 --games 4000 --check`, and again with `--from 4001` (league 2026, seeds 1 to 8,000, standouts and close calls on, after the timeout fix below). Gated, designed bounds:
+- `autoAnswer` and `autoAnswerUserGame` take an optional `stretch`. Without it the worker still refuses what Defense on Auto doesn't own. With it, the same function (`coachAnswer`) answers every request after the opening toss. The Sim ahead screen sends it (milestone C, below).
+- Measured with `node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts --from 1 --games 4000 --check`, and again with `--from 4001` (league 2026, seeds 1 to 8,000, standouts and close calls on). Measured again on 2026-12-26 after M2's defensive timeouts were merged, which Auto now calls; these are the new figures. Gated, designed bounds:
 
 | Per game | Headless | Answered | Difference | Standard error | Bound |
 |---|---|---|---|---|---|
-| Win rate | 0.503 | 0.498 | -0.005 | 0.0075 | 0.02 |
-| Points | 21.59 | 21.33 | -0.27 | 0.14 | 1.0 |
+| Win rate | 0.503 | 0.498 | -0.006 | 0.0075 | 0.02 |
+| Points | 21.59 | 21.52 | -0.08 | 0.14 | 1.0 |
 
-- Both pass. The win rate's 95% range is -0.020 to +0.009, so a cost of 2 points is only just ruled out. The two halves read +0.005 and -0.016.
-- An answered team calls 1.9 timeouts a game against 3.4, and games run 1.5 fewer plays.
-- The late cost, reported and not gated: trailing by 1 to 8 with under 4:00 left, an answered team wins 17.1% against 18.7% headless (-1.5 points, standard error 0.4, 4,369 states, 4 finishes each way). It is real, and under the 3 points that would go to Joseph. It is largest on defense (-1.9 points).
-- Likely cause, not isolated: Auto calls no timeouts on defense, and a session asks for his offense call before the run-off where the headless loop asks after it.
+- Both pass. The win rate's 95% range is -0.020 to +0.009, so a cost of 2 points is only just ruled out. The two halves read +0.003 and -0.015.
+- An answered team calls 3.1 timeouts a game against 3.4, and games run as many plays (162.8 each way). Before the merge it called 1.9, games ran 1.5 plays short and points read -0.27.
+- The late cost, reported and not gated: trailing by 1 to 8 with under 4:00 left, an answered team wins 17.9% against 18.7% headless (-0.7 points, standard error 0.4, 4,369 states, 4 finishes each way), against -1.5 before the merge. The two halves read -0.2 and -1.2. It is under the 3 points that would go to Joseph. On defense it is -1.0 points (standard error 0.5), from -1.9.
+- Likely cause of what is left, not isolated: a session asks for his offense call before the run-off where the headless loop asks after it.
 - One timeout a dead ball, dropped ones included (`packages/app/src/engine/deadBall.ts`). A timeout called with the clock running lets the clock run first. When that reaches the two-minute warning or the end of the 1st or 3rd quarter, the sim drops the timeout uncharged and asks again with timeout still on, and a second one threw and left the save stuck. The app now shows it off ("one timeout per dead ball") and refuses it, for the coach and the player. It is fixed in the app because a sim edit changes the code hash and with it every game in progress.
 - What would change it: the late cost passing 3 points, or a sim change that asks before the run-off on both sides.
+
+### Sim ahead, as built (milestone C, 2026-12-26)
+
+- A stretch is a run of Defense on Auto with every request in scope, so the two share one path for waiting, sending, cutting and taking over (`AutoRun` in ui/app.ts; where each kind ends is in ui/stretch.ts).
+- During a stretch a cut play moves the ball to its new spot, with no players drawn. Its whistle frame needs the play's whole drawing, which was most of the page's time an answer. The last play gets its frame and its replay when the stretch ends. Over four games measured in the cloud container, that took a whole game from 14 to 26 seconds beyond the animated plays to 10 to 13 (docs/PERF.md). The 50 ms wait is unchanged. Defense on Auto still cuts to every whistle frame.
+- "Simmed" counts every play in the log, kicks and tries included, and the points scored in the stretch, his team first. The label says so. One drive, either team's, reads as its drive summary.
+- The one live message at the end is the summary, then who got hurt in it, because the screen shows both.
+- A simmed franchise answer goes through the same session call as his own, with the game's lineup hook, so rotation, injuries, his depth order and the player in training are the ones he would play with. Tested by playing a simmed game's answers by hand: same plays, injuries, result and franchise state (sim-ahead-franchise.test.ts).
+- Sim ahead shows in franchise games already, because the two modes share the pause menu. "Finish it for me" and the hub's row are milestone D.
+- What would change it: Joseph missing the players on the field while it sims, or 50 ms being too short to take over.
 
 ## M5: rosters
 

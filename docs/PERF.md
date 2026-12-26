@@ -10,6 +10,7 @@ Targets for sim speed, frame time, load time and pipeline runtime, with why each
 - Play engine (M1 step 4, C9): at most 100 microseconds per `resolvePlay` call on average, so a full game of about 160 plays stays under 25 ms with room for the callers and the state machine (about 1 ms per game). CI runs the same check with a 3x allowance.
 - One recommendation (M3 recommendations, G7): median at most 10 ms in Node over at least 1,000 requests, well inside the 100 ms snap budget.
 - Field timeline (M2 M11, revision 2026-11-14 R-C15): `timeline()` at most 20 ms per play, median and p95 over 1,000 games' plays, inside the 100 ms snap budget (M2 design C1).
+- Sim ahead, a whole game (M3 milestone C, C8): at most 20 seconds beyond the plays it still animates, quick play and franchise, on Joseph's Mac in Chrome. Of that the designed 50 ms wait between answers is about 9 seconds.
 
 ## Sim throughput
 
@@ -27,6 +28,19 @@ Runtime and peak memory of each pipeline command, cold and warm cache.
 
 Dated results, newest first.
 
+- 2026-12-26, Sim ahead to the end of the game (C8; budget 20 s beyond the animated plays, not taken on Joseph's Mac, which still has to be measured). Cloud Linux VM, Intel Xeon @ 2.30GHz, 4 cores, Node v22.24.0, Playwright's headless Chromium at 1440x900 and DPR 2, an unminified production build, with other agents' jobs running (load average 5 to 9). A scratch Playwright script, not in the repo: game speed 6x, "End of the game" chosen after the toss, wall time to Final less the time spent in animated plays. "CPU" is the page's main thread for the whole stretch, animated plays included. Before is the same build drawing every cut play's whistle frame; after draws only the stretch's last play. Runs alternated.
+
+| Game | Answers | Beyond, before | after | Per answer, before | after | CPU, before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Quick play, seed 7 | 180 | 26.4 s | 11.4 s | 146 ms | 63 ms | 13.3 s | 9.3 s |
+| Quick play, seed 8 | 167 | 20.3 s | 11.2 s | 122 ms | 67 ms | 13.2 s | 9.7 s |
+| Quick play, seed 9 | 159 | 13.6 s | 9.6 s | 85 ms | 61 ms | 17.9 s | 15.2 s |
+| Franchise, one week 5 game, run 1 | 178 | 20.7 s | 13.5 s | 116 ms | 76 ms | 15.6 s | 11.2 s |
+| the same game, run 2 | 178 | 16.6 s | 10.4 s | 93 ms | 58 ms | 15.2 s | 11.3 s |
+| the same game, run 3 | 178 | 16.2 s | 11.0 s | 91 ms | 62 ms | 15.8 s | 12.2 s |
+
+  - Under heavier load the same day (load average 11 to 13), one run each: quick play seed 7 30.9 s before and 14.8 s after (CPU 14.9 and 9.5 s), the franchise game 32.7 and 14.9 s (CPU 16.8 and 12.9 s).
+  - Cause: each cut play built its whole drawing (`timeline()`) to show one whistle frame. The 50 ms wait is unchanged. After the change the worker's round trips take 0.6 to 1.8 s of a game.
 - 2026-12-26, one recommendation (docs/specs/m3-recommendations.md, G7; budget 10 ms for the median, data/recommend/check.json). `node --import ./scripts/engine/register.mjs scripts/recommend/perf.ts`: 7 games, 1,090 requests, median 3.76 ms, 95th percentile 6.31 ms, longest 23.05 ms. Offense calls 3.19 ms, defense calls 4.88 ms, tries 2.24 ms (medians). Cloud container, linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.24.0, taken under load (load average 2.8), so not a clean reading. Still to do: the reading on Joseph's Mac, the target machine, with the same command.
 - 2026-12-26, M5 rosters milestone E, every M5 switch and training on against all off (docs/specs/m5-rosters-systems.md, E4; budgets: a finished save at most 5 MB, a simmed week within 500 ms p95 in the app's worker). `node --import ./scripts/engine/register.mjs scripts/franchise/balance.ts cost`, franchise seeds 100001 to 100003 played to the champion, win probability series stored, standouts and close calls on.
   - Save, UTF-8 bytes, all on: 4,585,537, 4,559,534 and 4,517,271 (all off 4,436,690, 4,402,390 and 4,384,536). Within the 5 MB budget, with about 0.4 MB left. Of an all-on save 3.6 MB is win probability; training is 96,443 to 103,590, stamina about 20,540 and injuries 15,633 to 16,208 (248 to 257 injuries). The answer log of a user's game in progress is not in these. Sizes don't depend on the machine.
