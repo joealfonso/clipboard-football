@@ -27,6 +27,10 @@ interface CoordinatorBase {
 export type OffenseCoordinator = CoordinatorBase & { readonly role: "offense"; readonly style: OffenseStyle };
 export type DefenseCoordinator = CoordinatorBase & { readonly role: "defense"; readonly style: DefenseStyle };
 
+/** Either coordinator. */
+export type Coordinator = OffenseCoordinator | DefenseCoordinator;
+export type StyleAxisId = (typeof OFFENSE_AXES)[number] | (typeof DEFENSE_AXES)[number];
+
 /** One team's coordinators. */
 export interface Staff {
   readonly offense: OffenseCoordinator;
@@ -112,6 +116,30 @@ export interface RecommendConfig {
   readonly pseudoCount: RatingLine;
   /** The share of a known style accounted for, by Scouting. */
   readonly styleKnowledge: RatingLine;
+  /** Most options in a list, and most of them of one play. */
+  readonly listSize: number;
+  readonly maxPerConcept: number;
+  /** A call real coaches make less often than this here is not considered. */
+  readonly minShare: number;
+  /** Score per ln share and per expected point. */
+  readonly weights: { readonly play: ScoreWeights; readonly decision: ScoreWeights };
+  /** What an expected point counts for in each of the caller's `time5` bins: less when the clock matters more than points. */
+  readonly timeScale: Readonly<Record<string, number>>;
+  /** sigma of a coordinator's error, by the rating that judges the advice. */
+  readonly error: RatingLine;
+  /** Score per style step, for options within `window` of the best score before style. */
+  readonly coachStyle: { readonly bonusPerStep: number; readonly window: number };
+  /** Lead over the best other option, in score, from which an option is confidence 2 and 3. */
+  readonly confidence: { readonly likes: number; readonly strong: number };
+  /** The top two are a close call when they are nearer than this. */
+  readonly closeCall: number;
+  /** Size of a contribution, in score, from which a factor is strength 2 and 3. */
+  readonly strength: { readonly clear: number; readonly strong: number };
+}
+
+export interface ScoreWeights {
+  readonly situation: number;
+  readonly value: number;
 }
 
 // ---------------------------------------------------------------- designed: reasons (data/recommend/reasons.json)
@@ -158,6 +186,17 @@ export interface ReasonText {
 
 /** Every template and the placeholders its text may use. The schema holds data/recommend/reasons.json to this list. */
 export const REASON_TEMPLATES = {
+  "situation.top": [],
+  "situation.other": ["top"],
+  "matchup.good": ["theirs"],
+  "matchup.bad": ["theirs"],
+  "opponentStyle.lean": ["lean"],
+  "opponentTendency.count": ["situation", "group", "called", "snaps", "expected"],
+  "personnel.better": [],
+  "personnel.worse": [],
+  "availability.replaced": ["out", "in"],
+  "availability.unitLost": ["out", "unit"],
+  "coachStyle.lean": ["coach", "lean"],
   "personnel.edge": ["strong", "weak", "leader"],
   "personnel.edgeAlone": ["strong", "leader"],
   "personnel.weakSpot": ["weak"],
@@ -184,6 +223,8 @@ export interface ReasonsConfig {
     readonly positions: Readonly<Record<Position, string>>;
     /** Every rating a rating effect reads, in words. */
     readonly ratings: Readonly<Record<string, string>>;
+    /** How a coordinator with each step of an axis calls, in the order of STYLE_STEPS. */
+    readonly styles: Readonly<Record<StyleAxisId, readonly string[]>>;
   };
 }
 
@@ -194,4 +235,124 @@ export interface RecommendData {
   readonly staff: StaffConfig;
   readonly config: RecommendConfig;
   readonly reasons: ReasonsConfig;
+}
+
+// ---------------------------------------------------------------- what the recommender returns
+
+/**
+ * What a factor rests on: `fitted` on real plays, `designed` on tables and rules made for the game,
+ * `mixed` on both. The matchup table is designed.
+ */
+export const FACTOR_LABELS = {
+  situation: "fitted",
+  matchup: "designed",
+  opponentStyle: "designed",
+  opponentTendency: "mixed",
+  personnel: "designed",
+  availability: "designed",
+  coachStyle: "designed",
+} as const satisfies Readonly<Record<string, "fitted" | "designed" | "mixed">>;
+export type RecommendFactor = keyof typeof FACTOR_LABELS;
+
+/** The call an option stands for, as the engine takes it. */
+export type RecommendedCall =
+  | { readonly side: "offense"; readonly call: string; readonly formation?: string; readonly twoPointPlay?: string }
+  | { readonly side: "defense"; readonly call: string };
+
+/** A run or pass with its formation. */
+export interface PlayAndFormation {
+  readonly play: string;
+  readonly formation: string;
+}
+
+/** A player and the card rating that counts here. */
+export interface LeadPlayer extends NamedPlayer {
+  readonly rating: string;
+  readonly value: number;
+}
+
+/** One rating an effect reads from one position group, averaged over the group as its cards show it. */
+export interface RatingGroup {
+  readonly position: Position;
+  readonly rating: string;
+  readonly average: number;
+}
+
+interface PersonnelRowBase {
+  readonly id: string;
+  /** The outcome classes it makes more or less likely, and by how much. */
+  readonly classes: readonly string[];
+  readonly multiplier: number;
+  /** Expected points for the side being advised. Positive helps it. */
+  readonly points: number;
+}
+export type PersonnelRow =
+  | (PersonnelRowBase & { readonly kind: "effect"; readonly label: string; readonly groups: Readonly<Record<Whose, readonly RatingGroup[]>>; readonly leaders: Readonly<Record<Whose, LeadPlayer | null>> })
+  | (PersonnelRowBase & { readonly kind: "standout"; readonly players: readonly LeadPlayer[] })
+  /** Nobody on `side` stands out for this kind, so there is no player to name. */
+  | (PersonnelRowBase & { readonly kind: "noStandout"; readonly side: Whose });
+
+/** A player who can't play, whose unit this call or an expected opposing call uses. */
+export interface Absence {
+  readonly out: NamedPlayer;
+  /** Who takes the place. Null when the unit can't be filled without him, so its calls are not expected. */
+  readonly in: NamedPlayer | null;
+  /** The formation or package. */
+  readonly unit: string;
+}
+
+/** The facts behind a factor, for the breakdown. */
+export type FactorDetails =
+  | { readonly kind: "situation"; readonly share: number; readonly topShare: number }
+  /** What the call gains or loses against each opposing call, times how often it is expected. Largest first. */
+  | { readonly kind: "matchup"; readonly against: readonly { readonly call: string; readonly share: number; readonly points: number }[] }
+  | { readonly kind: "opponentStyle"; readonly steps: readonly { readonly axis: StyleAxisId; readonly step: StyleStep }[] }
+  | { readonly kind: "opponentTendency"; readonly classId: string; readonly snaps: number; readonly groups: readonly { readonly group: string; readonly called: number; readonly expected: number }[] }
+  /** The rows for the one opposing call where the players count for most. They add up to the players' worth in that pair. */
+  | { readonly kind: "personnel"; readonly call: PlayAndFormation; readonly preset: string; readonly rows: readonly PersonnelRow[] }
+  | { readonly kind: "availability"; readonly absences: readonly Absence[] }
+  | { readonly kind: "coachStyle"; readonly axis: StyleAxisId; readonly step: StyleStep };
+
+export type Step3 = 1 | 2 | 3;
+
+/** One factor of one option. `contribution` is its part of the score as the coordinator sees it: positive helps, negative costs. */
+export interface FactorEntry extends ReasonText {
+  readonly id: RecommendFactor;
+  readonly label: (typeof FACTOR_LABELS)[RecommendFactor];
+  readonly contribution: number;
+  /** 1 slight, 2 clear, 3 strong. */
+  readonly strength: Step3;
+  readonly details: FactorDetails;
+}
+
+export interface OptionReason extends ReasonText {
+  /** The factor it comes from: its template and parts are that factor's. */
+  readonly factor: RecommendFactor;
+}
+
+interface OptionBase {
+  readonly call: RecommendedCall;
+  /** A play design that makes this call, when there are designs. */
+  readonly design?: string;
+  /** The answer to the pending request that makes this call. */
+  readonly path: readonly string[];
+  /** How often real coaches make this call here: the fitted share among the calls it is ranked with. */
+  readonly share: number;
+  readonly score: number;
+  /** 1 leans, 2 likes it, 3 strong pick. */
+  readonly confidence: Step3;
+  readonly reason: OptionReason;
+  readonly factors: readonly FactorEntry[];
+}
+export type PlayOption = OptionBase;
+
+/** Who is speaking, and the rating that judged this advice. */
+export type RecommendCoach = Coordinator & { readonly judgedBy: CoordinatorRating };
+
+export interface Recommendation {
+  /** Best first. */
+  readonly plays: readonly PlayOption[];
+  /** The top two are near each other. */
+  readonly closeCall: boolean;
+  readonly coach: RecommendCoach;
 }

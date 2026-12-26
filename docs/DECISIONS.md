@@ -2826,3 +2826,40 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 - Date: 2026-12-26 (engineer)
 - Decision: packages/sim/test/recommend/tuples.smoke.test.ts cuts the engine's pools to a single play, has the engine run it, and compares what it leaves with values.ts. It covers every branch of the step and every combination of flags in the real pools.
 - Why: B1 and B2 average over many plays. The reviewer made two breaks in rare branches (the extra point's sign after a defensive touchdown, and the new series when the offense gets its fumble back) passed both. Each fails this test.
+
+### Recommendation score, perceived edges and order
+
+- Date: 2026-12-26 (engineer, designed; the spec's formula and starting values, unchanged)
+- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 0.5 and 8.0 for decisions, listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
+- Decision: a play's share is its share among runs and passes only. Kicks and clock calls are judged as decisions. This doesn't move the order, because the ratio to the top share is the same.
+- Decision: on a try the caller has no time bin, so timeScale reads the bin a scrimmage snap at that moment would have.
+- Decision: a coordinator's error is drawn for every call in the book, candidate or not, so a call keeps its error when the list changes within a dead ball. The stream is keyed by the game seed, the snap count and the kind of request.
+- What would change it: milestone G's band run. The weights are not to be tuned before it.
+
+### Confidence, close calls and strength
+
+- Date: 2026-12-26 (engineer, designed; docs/specs/m3-m4-reconciliation.md CR3 and CR5)
+- Decision: an option's confidence comes from its lead, in score, over the best other option: 2 from 0.25, 3 from 0.75, else 1. The top two are a close call under 0.1. A factor's strength is 2 from 0.2 and 3 from 0.6 of score, else 1. All in data/recommend/config.json.
+- Why these: 0.25 of score is about a 1.3 to 1 lead in how often coaches make the call, and 0.75 about 2 to 1.
+- What would change it: a playtest where the three steps don't match what a player feels.
+
+### An option lists only factors that count
+
+- Date: 2026-12-26 (engineer; D6 of docs/specs/m3-recommendations.md, read literally)
+- Decision: a factor that adds nothing is left out, the situation included. The most common call gains nothing from the situation, so its list has none. The option carries its `share`, so the breakdown can still say how common it is. When no factor helps, the reason is the situation's own line.
+
+### Where coaches never run a play
+
+- Date: 2026-12-26 (engineer, designed)
+- Decision: some states have a fitted share of 0 for every run and pass (a 4th down everyone punts on, an extra point everyone kicks). "If they run a play, which one?" is then answered from the next level of the caller's own backoff that has runs or passes, or on a try from the two-point tables. Elsewhere the shares are the caller's own, unchanged.
+- Why: the player can still open the play menu there, and the defense still has to call something.
+
+### One team's snaps at a time
+
+- Date: 2026-12-26 (engineer)
+- Decision: the recommender is given the whole game's snaps and picks the opponent's own with snapsOf. createEdges refuses a list that holds two teams' snaps, or another team's than the one named.
+
+### Golden recommendations are hashed after rounding
+
+- Date: 2026-12-26 (engineer)
+- Decision: test/fixtures/recommend-digests.json pins one digest per recommendation. Every number is rounded to a millionth before hashing, because Math.log may differ in its last digit between machines. Order, ids, confidence and strength are hashed as they are.

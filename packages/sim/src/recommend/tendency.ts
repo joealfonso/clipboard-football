@@ -65,6 +65,11 @@ export function observedPlays(events: readonly GameEvent[], rules: RuleSet): rea
   return out;
 }
 
+/** One team's own snaps on one side, from the whole game's list. The recommender takes the whole list and picks with this, so nobody hands it the wrong team's. */
+export function snapsOf(observed: readonly ObservedPlay[], team: Team, side: "offense" | "defense"): readonly ObservedPlay[] {
+  return observed.filter((o) => (o.offenseTeam === team) === (side === "offense"));
+}
+
 /** The kind of situation a snap is. Null on a try, which has none. */
 export function situationClass(situation: Situation, config: RecommendConfig): string | null {
   if (situation.phase !== "scrimmage") return null;

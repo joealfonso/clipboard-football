@@ -8,45 +8,10 @@
 // moves its class, by the centering alone. It gets a row of its own with no player in it.
 
 import type { Player, Position, StandoutKind } from "../../../shared/src/engine";
-import type { NamedPlayer, ReasonsConfig, ReasonText, Whose } from "../../../shared/src/recommend";
+import type { LeadPlayer, NamedPlayer, PersonnelRow, RatingGroup, ReasonsConfig, ReasonText, Whose } from "../../../shared/src/recommend";
 import type { Field, Means } from "../engine/effects";
 import type { ScrimmageCall } from "./odds";
 import type { ExpectedValue, OnField, Valuer } from "./values";
-
-/** A player and the card rating that counts here. */
-export interface LeadPlayer extends NamedPlayer {
-  readonly rating: string;
-  readonly value: number;
-}
-
-/** One rating the effect reads from one position group, averaged over the group as its cards show it. */
-export interface RatingGroup {
-  readonly position: Position;
-  readonly rating: string;
-  readonly average: number;
-}
-
-interface RowBase {
-  readonly id: string;
-  /** The classes it makes more or less likely, and by how much. */
-  readonly classes: readonly string[];
-  readonly multiplier: number;
-  /** Expected points for the side being advised. Positive helps it. */
-  readonly points: number;
-}
-export type PersonnelRow =
-  | (RowBase & { readonly kind: "effect"; readonly label: string; readonly groups: Readonly<Record<Whose, readonly RatingGroup[]>>; readonly leaders: Readonly<Record<Whose, LeadPlayer | null>> })
-  | (RowBase & { readonly kind: "standout"; readonly players: readonly LeadPlayer[] })
-  /** Nobody on `side` stands out for this kind. */
-  | (RowBase & { readonly kind: "noStandout"; readonly side: Whose });
-
-/** The players' part in one call against one opposing call. */
-export interface PersonnelDetails {
-  readonly call: ScrimmageCall;
-  readonly preset: string;
-  /** Biggest first. */
-  readonly rows: readonly PersonnelRow[];
-}
 
 const OFFENSE_ROLES: ReadonlySet<StandoutKind["role"]> = new Set(["ballCarrier", "target", "kicker"]);
 const FLAT = 1e-12;

@@ -1,4 +1,9 @@
-export { observedPlays, situationClass, tendencies } from "./tendency";
+export { recommend, recommendKit } from "./recommend";
+export type { RecommendInput, RecommendKit } from "./recommend";
+export { recommendInput } from "./session";
+export type { Sidelines } from "./session";
+export type { DesignChoices } from "./designs";
+export { observedPlays, situationClass, snapsOf, tendencies } from "./tendency";
 export type { ObservedPlay, Tendency } from "./tendency";
 export { believe, defensePrior, offensePrior, styledPrior } from "./belief";
 export type { Belief, BelievedCall, Opponent } from "./belief";
@@ -9,7 +14,6 @@ export type { Lineup, Matchup, TeamInput } from "./lineups";
 export { baseOdds, classOdds, labelsFor, oddsKit } from "./odds";
 export type { BaseOdds, OddsKit, OnFieldUnits, PlayerFactors, ScrimmageCall } from "./odds";
 export { personnelRows, rowText } from "./personnel";
-export type { PersonnelDetails, PersonnelRow, LeadPlayer, RatingGroup } from "./personnel";
 export { renderReason } from "./reasons";
 export { createValuer, valueKit } from "./values";
 export type { ExpectedValue, OnField, ValueData, ValueKit, Valuer } from "./values";

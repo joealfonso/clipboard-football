@@ -8,7 +8,7 @@
 // is the state machine's own resolveRaw and the loop's own stateValue. Test B2 holds the whole to the
 // engine's draws (test/recommend/value-parity.heavy.test.ts).
 
-import type { BallEnd, GameData, PlayResult, RuleSet, Situation } from "../../../shared/src/types";
+import type { BallEnd, GameData, PlayResult, RuleSet, ScrimmagePlay, Situation, TwoPointPlay } from "../../../shared/src/types";
 import type { BinLabels } from "../caller/bins";
 import { fail } from "../engine/errors";
 import { backoff } from "../engine/tables";
@@ -84,8 +84,10 @@ function snapState(s: Situation, rules: RuleSet): GameState {
   };
 }
 
+type SnapPlay = ScrimmagePlay | TwoPointPlay;
+
 /** The play one pooled tuple becomes from `los`, without its seconds and fouls. */
-function tuplePlay(family: string, cls: string, y: number, flags: number, ty: number, ry: number, los: number, sameBand: boolean, onTry: boolean): PlayResult {
+function tuplePlay(family: string, cls: string, y: number, flags: number, ty: number, ry: number, los: number, sameBand: boolean, onTry: boolean): SnapPlay {
   let end: BallEnd;
   let turnover = false;
   if (cls === "inc") end = { spot: los, possession: "offense" };
@@ -123,10 +125,32 @@ function leaves(kit: ValueKit, s: GameState, play: PlayResult): number {
   return v + (d.possession === OFFENSE ? kit.extraPoint : -kit.extraPoint);
 }
 
+const KINDS = ["run", "pass", "twoPoint"];
+const TURNOVERS = [undefined, "interception", "fumble"];
+
+/**
+ * What the plays of one snap leave, each worked out once. A pool holds hundreds of plays and most of
+ * them end the same way, so the key is every field tuplePlay sets.
+ */
+function leavesOnce(kit: ValueKit, state: GameState): (play: SnapPlay) => number {
+  const kept = new Map<number, number>();
+  return (play) => {
+    const lost = play.kind === "twoPoint" ? undefined : play.turnover;
+    const regained = play.kind !== "twoPoint" && play.defensePossessedDuringPlay === true;
+    const flags = (play.end.possession === "offense" ? 1 : 0) + (play.incomplete === true ? 2 : 0) + (regained ? 4 : 0);
+    const key = (((play.end.spot + 1) * TURNOVERS.length + TURNOVERS.indexOf(lost)) * KINDS.length + KINDS.indexOf(play.kind)) * 8 + flags;
+    let v = kept.get(key);
+    if (v === undefined) {
+      v = leaves(kit, state, play);
+      kept.set(key, v);
+    }
+    return v;
+  };
+}
+
 /** V(class | play, situation): the pool's weighted mean. A class that never happens on this try is worth 0. */
-function classValues(kit: ValueKit, play: string, { family, classes }: Pick<BaseOdds, "family" | "classes">, situation: Situation, labels: BinLabels): number[] {
+function classValues(kit: ValueKit, play: string, { family, classes }: Pick<BaseOdds, "family" | "classes">, situation: Situation, labels: BinLabels, state: GameState, left: (play: SnapPlay) => number): number[] {
   const s = kit.data.engine.scrimmage;
-  const state = snapState(situation, kit.data.engine.rules);
   const onTry = situation.phase === "try";
   const stride = s.poolFields.length + 1;
   return classes.map((cls, k) => {
@@ -145,7 +169,7 @@ function classValues(kit: ValueKit, play: string, { family, classes }: Pick<Base
     let weight = 0;
     for (let i = 0; i < pool.length; i += stride) {
       const w = pool[i + stride - 1] as number;
-      sum += w * leaves(kit, state, tuplePlay(family, cls, pool[i] as number, pool[i + 1] as number, pool[i + 2] as number, pool[i + 3] as number, state.spot, sameBand, onTry));
+      sum += w * left(tuplePlay(family, cls, pool[i] as number, pool[i + 1] as number, pool[i + 2] as number, pool[i + 3] as number, state.spot, sameBand, onTry));
       weight += w;
     }
     return sum / weight;
@@ -204,9 +228,11 @@ export function createValuer(kit: ValueKit, situation: Situation): Valuer {
   };
   const base = memo((key) => baseOdds(kit.odds, callOf(key), situation, labels));
   const families = kit.data.engine.scrimmage.families;
+  const state = snapState(situation, kit.data.engine.rules);
+  const left = leavesOnce(kit, state);
   const values = memo((play) => {
     const family = kit.odds.familyOf[play] ?? fail("badCall", `${play} is not a run or pass`);
-    return classValues(kit, play, { family, classes: families[family]?.classes ?? [] }, situation, labels);
+    return classValues(kit, play, { family, classes: families[family]?.classes ?? [] }, situation, labels, state, left);
   });
   const dot = (xs: readonly number[], vs: readonly number[]): number => xs.reduce((a, x, k) => a + x * (vs[k] as number), 0);
   const formationSlots = (f: string) => personnel.offense[f] ?? fail("badCall", `unknown formation ${f}`);

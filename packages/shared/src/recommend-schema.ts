@@ -49,11 +49,15 @@ export function parseRecommendCheck(v: unknown): RecommendCheck {
   return recommendCheckSchema.parse(v) as unknown as RecommendCheck;
 }
 
+/** The caller's time bins that timeScale is keyed by. */
+const TIME_DIMENSION = "time5";
 const DOWNS = [1, 2, 3, 4] as const;
 const MAX_DISTANCE = 99;
 
 const groupSchema = z.strictObject({ id: text, label: text, calls: z.array(text).min(1) });
 const distance = z.number().int().min(1).max(MAX_DISTANCE);
+
+const weights = z.strictObject({ situation: z.number().nonnegative(), value: z.number().nonnegative() });
 
 export const recommendConfigSchema = z
   .strictObject({
@@ -64,11 +68,28 @@ export const recommendConfigSchema = z
     classes: z.array(z.strictObject({ id: text, label: text, downs: z.array(z.number().int().min(1).max(DOWNS.length)).min(1), distance: z.tuple([distance, distance]) })),
     pseudoCount: z.strictObject({ at0: z.number().positive(), at99: z.number().positive() }),
     styleKnowledge: z.strictObject({ at0: z.number().min(0).max(1), at99: z.number().min(0).max(1) }),
+    listSize: z.number().int().positive(),
+    maxPerConcept: z.number().int().positive(),
+    minShare: z.number().min(0).max(1),
+    weights: z.strictObject({ play: weights, decision: weights }),
+    timeScale: z.record(text, z.number().nonnegative()),
+    error: z.strictObject({ at0: z.number().nonnegative(), at99: z.number().nonnegative() }),
+    coachStyle: z.strictObject({ bonusPerStep: z.number().nonnegative(), window: z.number().nonnegative() }),
+    confidence: z.strictObject({ likes: z.number().positive(), strong: z.number().positive() }),
+    closeCall: z.number().nonnegative(),
+    strength: z.strictObject({ clear: z.number().positive(), strong: z.number().positive() }),
   })
   .superRefine((c, ctx) => {
     const issue = (message: string): void => ctx.addIssue({ code: "custom", message });
     if (c.pseudoCount.at99 > c.pseudoCount.at0) issue("pseudoCount must not rise with Scouting");
     if (c.styleKnowledge.at99 < c.styleKnowledge.at0) issue("styleKnowledge must not fall with Scouting");
+    if (c.error.at99 > c.error.at0) issue("error must not rise with the rating");
+    if (c.confidence.strong < c.confidence.likes) issue("confidence.strong must not be below confidence.likes");
+    if (c.closeCall > c.confidence.likes) issue("a close call must be confidence 1, so closeCall must not be above confidence.likes");
+    if (c.strength.strong < c.strength.clear) issue("strength.strong must not be below strength.clear");
+    // Every option in the window can move by the largest bonus. Past this, one outside it could end up first.
+    const most = c.coachStyle.bonusPerStep * Math.max(...STYLE_STEPS);
+    if (most > c.coachStyle.window) issue("a full style must not be worth more than coachStyle.window");
     for (const list of [c.groups.offense, c.groups.defense, c.classes]) {
       if (new Set(list.map((x) => x.id)).size !== list.length) issue("ids must be unique");
     }
@@ -80,8 +101,8 @@ export const recommendConfigSchema = z
     }
   });
 
-/** Validates data/recommend/config.json, and that its groups hold each of the engine's runs, passes and presets exactly once. */
-export function parseRecommendConfig(v: unknown, engine: Pick<EngineData, "scrimmage" | "personnel">): RecommendConfig {
+/** Validates data/recommend/config.json, that its groups hold each of the engine's runs, passes and presets exactly once, and that timeScale has the caller's time bins. */
+export function parseRecommendConfig(v: unknown, engine: Pick<EngineData, "scrimmage" | "personnel" | "caller">): RecommendConfig {
   const c = recommendConfigSchema.parse(v) as unknown as RecommendConfig;
   const calls = {
     offense: Object.values(engine.scrimmage.families).flatMap((f) => f.leaves),
@@ -95,9 +116,13 @@ export function parseRecommendConfig(v: unknown, engine: Pick<EngineData, "scrim
       if (n !== 1) throw new RangeError(`groups.${side} has ${id} ${n} times, not once`);
     }
   }
+  const time = engine.caller.config.dimensions[TIME_DIMENSION];
+  const bins = time?.type === "rules" ? [...new Set(time.buckets.map((b) => b.label))] : [];
+  if (bins.length === 0 || [...bins].sort().join() !== Object.keys(c.timeScale).sort().join()) throw new RangeError(`timeScale must have exactly the caller's ${TIME_DIMENSION} bins: ${bins.join(", ")}`);
   return c;
 }
 
+const steps = z.array(text).length(STYLE_STEPS.length);
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 
 export const reasonsSchema = z
@@ -111,6 +136,7 @@ export const reasonsSchema = z
       side: z.strictObject({ mine: text, theirs: text }),
       positions: z.strictObject(Object.fromEntries(POSITIONS.map((p) => [p, text]))),
       ratings: z.record(text, text),
+      styles: z.strictObject({ passLean: steps, fourthDown: steps, tempo: steps, blitzLean: steps }),
     }),
   })
   .superRefine((c, ctx) => {

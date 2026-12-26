@@ -6,7 +6,7 @@
 // spike, so what a preset is worth is worked out against the plays it can meet.
 
 import type { DefenseStyle, OffenseStyle, RecommendData } from "../../../shared/src/recommend";
-import type { CallerData, Situation } from "../../../shared/src/types";
+import type { CallerData, Rule, Situation } from "../../../shared/src/types";
 import { defenseShares } from "../caller/defense";
 import { FORMATION_PLAYS, formationShares, offenseShares, type OffenseLeaf } from "../caller/offense";
 import { blitzPresets, tiltDefenseShares, tiltOffenseShares } from "../coach/style";
@@ -25,6 +25,31 @@ export type Belief = readonly BelievedCall[];
 /** The other team's side and its coordinator's style. */
 export type Opponent = { readonly side: "offense"; readonly style: OffenseStyle } | { readonly side: "defense"; readonly style: DefenseStyle };
 
+/** The screens of kicks and clock calls, and the first screen that opens them. */
+const MENU_SCREENS: ReadonlySet<string> = new Set(["offense.playType", "offense.kick", "offense.clock"]);
+const PLAY_CHOICES: ReadonlySet<string> = new Set(["run", "pass"]);
+const NEVER: Rule = { any: [] };
+const playsOnlyCache = new WeakMap<CallerData, CallerData>();
+
+/**
+ * The caller with every kick and clock call taken off the menu. Its shares are the runs and passes of
+ * the finest cell that has any. Where the real caller runs or passes at all, they are its own shares
+ * renormalized. Where it never does (a kneel-out, a hopeless 4th down) they come from the next level
+ * of its own backoff, so there is always an answer to "if they run a play, which one?". On a try every
+ * team goes for two, since the two-point plays have tables of their own.
+ */
+function playsOnly(caller: CallerData): CallerData {
+  let c = playsOnlyCache.get(caller);
+  if (c === undefined) {
+    const screens = caller.catalog.screens.map((s) => (MENU_SCREENS.has(s.id) ? { ...s, choices: s.choices.map((x) => (PLAY_CHOICES.has(x.id) ? x : { ...x, availableWhen: NEVER })) } : s));
+    const { oTry } = caller.offense.factors;
+    const always = oTry === undefined ? {} : { oTry: { ...oTry, cells: oTry.cells.map((level) => Object.fromEntries(Object.keys(level).map((k) => [k, oTry.targets.map((x) => (x === "goForTwo" ? 1 : 0))]))) } };
+    c = { ...withoutTryChart(caller), catalog: { ...caller.catalog, screens }, offense: { ...caller.offense, factors: { ...caller.offense.factors, ...always } } };
+    playsOnlyCache.set(caller, c);
+  }
+  return c;
+}
+
 const playOf = (l: OffenseLeaf): string => l.twoPointPlay ?? l.call;
 
 /** The late try chart decides kick or go outright, which can leave the two-point plays no share. Which play they run doesn't depend on it. */
@@ -34,13 +59,16 @@ function withoutTryChart(caller: CallerData): CallerData {
   return { ...caller, config };
 }
 
-/** The offense's runs and passes with their formations: the fitted shares, renormalized over them (on a try, over the two-point plays). */
+/** The offense's runs and passes with their formations: the fitted shares, renormalized over them (on a try, over the two-point plays). Always has some, see playsOnly. */
 export function offensePrior(situation: Situation, data: RecommendData, opponent?: { readonly style: OffenseStyle; readonly strength: number }): Belief {
   const caller = data.game.engine.caller;
-  const fitted = offenseShares(situation, situation.phase === "try" ? withoutTryChart(caller) : caller).leaves;
-  const leaves = (opponent === undefined ? fitted : tiltOffenseShares(fitted, opponent.style, situation, data.staff, opponent.strength)).filter((l) => FORMATION_PLAYS.includes(playOf(l)));
-  const total = leaves.reduce((a, l) => a + l.p, 0);
-  if (total === 0) throw new RangeError("no run or pass share in this situation");
+  const plays = (from: CallerData): { leaves: readonly OffenseLeaf[]; total: number } => {
+    const fitted = offenseShares(situation, from).leaves;
+    const leaves = (opponent === undefined ? fitted : tiltOffenseShares(fitted, opponent.style, situation, data.staff, opponent.strength)).filter((l) => FORMATION_PLAYS.includes(playOf(l)));
+    return { leaves, total: leaves.reduce((a, l) => a + l.p, 0) };
+  };
+  let { leaves, total } = plays(situation.phase === "try" ? withoutTryChart(caller) : caller);
+  if (total === 0) ({ leaves, total } = plays(playsOnly(caller)));
   const formations = caller.offense.factors.oFormation?.targets ?? [];
   return leaves.flatMap((l) => {
     const f = formationShares(situation, playOf(l), caller);

@@ -5,6 +5,7 @@
 
 import type { RecommendData } from "../../../shared/src/recommend";
 import type { Situation } from "../../../shared/src/types";
+import type { Team } from "../game/types";
 import { believe, defensePrior, offensePrior, type Belief, type Opponent } from "./belief";
 import type { Matchup, TeamInput } from "./lineups";
 import type { ScrimmageCall } from "./odds";
@@ -29,8 +30,10 @@ export interface EdgeInput {
   readonly teams: Matchup;
   /** The other team: the side it plays on this snap and its coordinator's style. */
   readonly opponent: Opponent;
-  /** The other team's past snaps on that side. */
+  /** The other team's past snaps on that side (snapsOf). One log with both teams' snaps is an error. */
   readonly observed: readonly ObservedPlay[];
+  /** The team that had the ball in those snaps. Given, any other team's snap is an error. */
+  readonly offenseTeam?: Team;
   /** My coordinator's Scouting, 0 to 99. */
   readonly scouting: number;
   readonly data: RecommendData;
@@ -38,6 +41,10 @@ export interface EdgeInput {
 
 export interface Edges {
   readonly beliefs: Beliefs;
+  /** Calls against calls with league-average players, both teams at full strength, and today's players. */
+  readonly average: ExpectedValue;
+  readonly everyone: ExpectedValue;
+  readonly today: ExpectedValue;
   /** An offense's run or pass. Only when the opponent is on defense. */
   offense(call: ScrimmageCall): CallEdges;
   /** A defense's preset. Only when the opponent is on offense. */
@@ -56,11 +63,18 @@ function beliefsFor(situation: Situation, { opponent, observed, scouting, data }
   return { base, styled: b.prior, observed: b.belief, tendencies: b.tendencies };
 }
 
+/** The wrong team's snaps would read as this opponent's habits, so they are an error and not a warning. */
+function checkObserved(observed: readonly ObservedPlay[], offenseTeam: Team | undefined): void {
+  const team = offenseTeam ?? observed[0]?.offenseTeam;
+  if (observed.some((o) => o.offenseTeam !== team)) throw new RangeError("the observed snaps hold another team's: take the opponent's own with snapsOf");
+}
+
 const nobodyOut = (t: TeamInput): boolean => (t.unavailable ?? []).length === 0;
 const full = (t: TeamInput): TeamInput => ({ ...t, unavailable: [] });
 
 export function createEdges(input: EdgeInput): Edges {
   const { valuer, teams, opponent } = input;
+  checkObserved(input.observed, input.offenseTeam);
   const beliefs = beliefsFor(valuer.situation, input);
   const average = valuer.against(null);
   const everyone = valuer.against({ offense: full(teams.offense), defense: full(teams.defense) });
@@ -95,6 +109,9 @@ export function createEdges(input: EdgeInput): Edges {
 
   return {
     beliefs,
+    average,
+    everyone,
+    today,
     offense(call) {
       only("offense");
       if (!today.canField(call.formation, null)) return { ok: false, code: "cannotFieldUnit" };
