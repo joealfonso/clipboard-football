@@ -6041,6 +6041,157 @@ html.layout-short .short-split > .split-rows.rows-over > .rows {
   margin-top: auto;
 }
 
+/* Your guy (docs/specs/m5-your-guy-design.md). The countdown is his screen's largest type: the display
+   face over the title's size, chalk, no gold (gold stays the cursor). It wraps, never cut. */
+.guy-countdown {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(56px * var(--text-scale));
+  line-height: 1;
+  text-transform: uppercase;
+  /* A wrapped countdown breaks into even lines, never one word alone. */
+  text-wrap: balance;
+}
+html.layout-stacked .guy-countdown {
+  font-size: calc(44px * min(var(--text-scale), 1.5));
+}
+html.layout-stacked .menu-title.guy-title {
+  font-size: calc(28px * min(var(--text-scale), 1.5));
+}
+.guy-tag {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+.week-guy {
+  margin: 0 0 4px;
+}
+.week-guy + .week-sheet {
+  margin-top: 12px;
+}
+
+/* Depth chart, snaps and injuries (docs/specs/m5-rosters-design.md): words only, in type.note chalk.
+   No color, icon or motion of their own. */
+.injury-line {
+  color: var(--chalk);
+  line-height: 1.4;
+}
+.report .injury-line,
+.phone-last .injury-line {
+  margin: 4px 0 0;
+}
+html.layout-stacked .phone-last[data-form="line"] > .injury-line {
+  display: none;
+}
+.note-line > .status > .part[data-part="hurt"] {
+  color: var(--chalk);
+}
+.card-fact {
+  margin: 4px 0;
+}
+.guy-under {
+  margin: 0 0 4px;
+}
+.roster-help {
+  margin: 8px 0 0;
+}
+/* The status line over the keys. It is held, so the keys never move when words come or go. */
+.main-menu .lineups .key-legend > .status {
+  flex: 0 0 100%;
+  margin: 0;
+  min-height: calc(15px * 1.4 * var(--text-scale));
+  color: var(--chalk);
+}
+.data-credit {
+  margin: 12px 0 0;
+}
+/* A man who is out: his whole sentence, never cut. */
+.trade-offer-list li.hurt {
+  white-space: normal;
+}
+/* Roster, its card and Trade on a phone, in a franchise with M5 (.lineups): when Depth, Name and OVR
+   don't fit, each line is two: his name, then the rest as "label value" pairs (denseTable.ts). */
+.lineups table.lines,
+.lineups table.lines tbody {
+  display: block;
+}
+.lineups table .drop,
+.lineups table.lines thead,
+.lineups table.lines td.jersey,
+.lineups table.lines td.base,
+.lineups table.lines td.skills,
+.lineups table.lines td:empty {
+  display: none;
+}
+.lineups table.lines tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 0 6px 14px;
+}
+.lineups table.roster.lines tr.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.main-menu .lineups table.lines.dense tr > td {
+  height: auto;
+  padding: 0;
+  text-align: left;
+  background: none;
+  box-shadow: none;
+}
+.main-menu .lineups table.lines td.team,
+.main-menu .lineups table.lines td.name {
+  order: -1;
+  flex: 0 0 100%;
+  white-space: normal;
+}
+.lineups table.lines td.num::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+}
+/* The unit tabs wrap here, so the third is never off the screen; a finger gets 44 px keys. */
+html.layout-stacked .lineups .tabs {
+  flex-wrap: wrap;
+}
+html.layout-stacked.input-touch .lineups .legend-key {
+  min-height: 44px;
+}
+/* The roster lists take the sheet's height (the phone sheet is a column, not a grid). */
+html.layout-stacked .lineups .trade-side {
+  flex: 1 1 0;
+}
+html.layout-stacked .lineups .trade-offer-list li,
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .trade-partner .trade-partner-name,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .trade-partner .trade-partner-name {
+  white-space: normal;
+}
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .legend-key.trade-partner,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .legend-key.trade-partner {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+/* Large text on a phone: the keys follow the list instead of covering half of it, and a rating's bar
+   goes under its name and number. */
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.lineups .key-legend,
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.lineups .key-legend {
+  position: static;
+}
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .bar,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .bar {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .bar-track,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .bar-track {
+  grid-area: 2 / 1 / auto / -1;
+}
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .row,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
+  flex-wrap: wrap;
+}
+
 /* ================================================================ phone menu screens (chunk 5)
    Phone layout spec (docs/specs/m2-phone-layout.md), Every screen: the main menu, pregame, the intro,
    halftime and final, the box score and game log, settings and controls. html.layout-stacked is on in

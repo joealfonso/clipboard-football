@@ -24,7 +24,7 @@ import { readDetail, type PlayEvent } from "../src/engine/types";
 import { lookup, receiverRoles, routeChain, type SlotRef } from "../src/ui/art";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
 export const templates = parseTemplates(read("data/ui/templates.json"));

@@ -141,7 +141,9 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
     return await new Promise<T>((resolve, reject) => {
       const t = db.transaction(STORE, mode);
       const r = f(t.objectStore(STORE));
-      r.onsuccess = () => resolve(r.result);
+      // Written only once the transaction commits: a full disk can abort it after the request succeeds.
+      t.oncomplete = () => resolve(r.result);
+      t.onabort = () => reject(t.error ?? r.error ?? new Error("IndexedDB transaction aborted"));
       r.onerror = () => reject(r.error ?? new Error("IndexedDB request failed"));
     });
   } finally {

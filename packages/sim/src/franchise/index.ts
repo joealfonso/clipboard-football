@@ -29,4 +29,4 @@ export { abandonUserGame, beginUserGame, completeCurrentUserGame, currentUserGam
 export { createFranchiseSave, restoreFranchise, stampBuild } from "./save";
 export { gameWinProbability, resultWp, type FranchiseDataWithWp, type ResultWp } from "./games";
 export { currentPlayers, currentProject } from "./current";
-export { aiProjectPick, seasonLine, setProject, starRatings, trainingView, trainProject, trainWeek, type LiveGame } from "./training";
+export { aiProjectPick, seasonLine, setProject, starRatings, stillPlaying, trainingView, trainProject, trainWeek, type LiveGame } from "./training";
