@@ -170,7 +170,13 @@ function walk(): Shot[] {
   a.tap("1");
   shot("draft recap");
   a.tap("1");
+  // A new franchise is asked for its guy first (player training, PR 61).
+  shot("pick your guy");
+  a.tap("1");
   shot("hub");
+  a.tap(a.model().rows.find((r) => r.action === "hubGuy")?.key as string);
+  shot("your guy");
+  a.tap("Esc");
   a.tap("3");
   shot("roster");
   a.tap("Enter");
@@ -217,7 +223,7 @@ describe("chunk 6: every franchise screen on an upright phone, by touch", () => 
   });
 
   it("the walk reached each screen", () => {
-    expect(shots.map((s) => s.id)).toEqual(["franchiseNew", "franchiseTeam", "draft", "compare", "draftMenu", "draftLog", "draftAutoConfirm", "draftRecap", "hub", "fRoster", "fCard", "league", "league", "league", "league", "league", "tradePartner", "trade", "franchiseMenu", "weekResults", "fBox", "champion"]);
+    expect(shots.map((s) => s.id)).toEqual(["franchiseNew", "franchiseTeam", "draft", "compare", "draftMenu", "draftLog", "draftAutoConfirm", "draftRecap", "pickGuy", "hub", "guy", "fRoster", "fCard", "league", "league", "league", "league", "league", "tradePartner", "trade", "franchiseMenu", "weekResults", "fBox", "champion"]);
   });
 
   it("Touch for every key: each key a screen offers has a control to tap for it", () => {
@@ -232,7 +238,8 @@ describe("chunk 6: every franchise screen on an upright phone, by touch", () => 
   });
 
   it("PH15: no words on a franchise screen name a key to press", () => {
-    for (const s of shots) expect(read(s.frame), s.name).not.toMatch(/\b(Press|Esc|Enter|Backspace|Spacebar)\b|[:,] [PSUTAVC]\.(\s|$)/);
+    // ", S." after a name is his position, safety (Pick your guy), not the S key.
+    for (const s of shots) expect(read(s.frame).replace(/(\b[A-Z]\. \S+), S\./g, "$1."), s.name).not.toMatch(/\b(Press|Esc|Enter|Backspace|Spacebar)\b|[:,] [PSUTAVC]\.(\s|$)/);
   });
 
   it("PH30: every dense franchise table has a rule, and its name column is the one that names the row", () => {
@@ -371,6 +378,7 @@ describe("PH30 on a real franchise: the draft board and 200% text", () => {
     expect(lines(".board-table")).toBe(true);
     toRecap(a);
     a.tap("1");
+    a.tap("Esc");
     expect(lines(".hub-table")).toBe(true);
     a.tap("4");
     expect(lines(".standings-table")).toBe(true);
@@ -536,6 +544,7 @@ describe("chunk 6 leaves the desktop franchise screens alone", () => {
     expect([room.has("phone-room"), room.querySelector(".room-position"), room.querySelector(".room-actions")]).toEqual([false, null, null]);
     toRecap(a);
     a.tap("1");
+    a.tap("Esc");
     const cols = (a.frame().querySelector(".hub-cols") as FakeEl).elements;
     expect(cols[0]?.querySelector(".hub-table")).toBeNull();
     const f = a.frame();

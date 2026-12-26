@@ -12,7 +12,7 @@ import { at, FIELD_WIDTH, type Key, type Pt, type Timeline, type TLMark } from "
 import { ALL_FIXTURES } from "./fixtures";
 import { build, dist, natOf, tableRatings, topOf, type Ratings } from "./player-reactions.checks";
 import { stableHash } from "./stable-digest";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 export { build, dist, type Ratings };
 

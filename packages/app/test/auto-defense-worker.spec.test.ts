@@ -1,19 +1,19 @@
 // Defense on Auto, the worker's side (docs/specs/m2-auto-defense.md): who owns a request (AD2), legal
-// paths with no timeout over 50 games (AD3), the same answer after a reload and a log that replays
+// paths over 50 games, a timeout only when asked before the run-off (AD3), the same answer after a reload and a log that replays
 // (AD4), the session's Rng untouched (AD5), the verdict never read (AD6), the save's schema (AD7) and
 // the summary's drive against the box score (AD10). The expected answers are worked out here from the
 // spec's "How it answers" (its own SHA-256, Node's), not read back from the build.
 
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { Rng, applyPlay, boxScore, checkPath, stateValue, toSituation, type GameSetup, type RngState, type Session as EngineSession } from "@clipboard-football/sim";
+import { Rng, applyPlay, boxScore, checkPath, coachView, stateValue, toSituation, type GameSetup, type RngState, type Session as EngineSession } from "@clipboard-football/sim";
 import type { PlayResult } from "@clipboard-football/shared";
 import { autoOwns } from "../src/engine/autoOwner";
 import { isToWorker } from "../src/engine/messages";
 import type { FromWorker } from "../src/engine/protocol";
 import { SAVE_SCHEMA_VERSION, Session, autoDefenseAnswer, type SaveData } from "../src/engine/session";
 import type { ContinueAbout, DecisionAnswer, DecisionRequest, GameState, RequestState, Team } from "../src/engine/types";
-import { game, isStep, other, playsOf, specOwns, type Step, type Walked } from "./auto-defense-support";
+import { askedBeforeRunoff, game, isStep, other, playsOf, specOwns, type Step, type Walked } from "./auto-defense-support";
 import { prepared, scriptedAnswer } from "./support";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -59,7 +59,12 @@ function specPick(h: Held, req: DecisionRequest): string {
   const rules = kit.data.engine.rules;
   const coach = h.setup[req.team].coach;
   const state = { ...(h.session.run as { state: GameState }).state, ...(req.state as RequestState) };
-  if (req.kind === "defenseCall") return coach.defenseCall(toSituation(state, rules), specStream(h.setup.seed, req.seq));
+  if (req.kind === "defenseCall") {
+    // docs/specs/m2-defensive-timeouts.md, Auto defense: the timeout first, then the call, from one stream.
+    const rng = specStream(h.setup.seed, req.seq);
+    if (askedBeforeRunoff(req) && coach.timeout(coachView(state, rules, h.session.run?.lastSnap ?? null), "defense", rng)) return "timeout";
+    return coach.defenseCall(toSituation(state, rules), rng);
+  }
   if (req.kind === "continue") return "continue";
   if (req.kind === "penalty") {
     const options = req.outcomes.map((o) => ({ option: o.option.startsWith("accept:") ? { kind: "accept" as const, foul: Number(o.option.slice(7)) } : { kind: o.option as "decline" | "offset" }, after: o.after }));
@@ -124,12 +129,12 @@ describe("AD2: who owns each request", () => {
 });
 
 describe(`AD3: over ${GAMES} seeded games on Auto`, () => {
-  it("every Auto path is legal and none is a timeout; defenses, tries, line-ups, penalties, reviews and challenges all came up", () => {
+  it("every Auto path is legal, and a timeout only answers a defense call asked before the run-off; defenses, tries, line-ups, penalties, reviews and challenges all came up", () => {
     const seen = new Map<string, number>();
     for (const { req, answer, g } of autoRequests(games)) {
       expect(answer.seq).toBe(req.seq);
       expect(checkPath(req, answer.path), `seed ${g.seed} seq ${req.seq} ${answer.path.join(">")}`).toBeNull();
-      expect(answer.path).not.toContain("timeout");
+      if (answer.path.includes("timeout")) expect(askedBeforeRunoff(req), `seed ${g.seed} seq ${req.seq}`).toBe(true);
       const k = req.kind === "continue" ? req.about.what : req.kind === "defenseCall" && req.onTry ? "try defense" : req.kind;
       seen.set(k, (seen.get(k) ?? 0) + 1);
     }

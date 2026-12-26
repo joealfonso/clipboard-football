@@ -17,6 +17,7 @@ import type { Layout } from "../src/ui/layout";
 import { shortFit, stackedFit } from "../src/ui/phone";
 import type { DefenseSetting } from "../src/ui/screens";
 import { appHarness, installFakeDom, type AppHarness, type FakeEl } from "./fake-dom";
+import { askedBeforeRunoff } from "./auto-defense-support";
 import { prepared, scriptedAnswer } from "./support";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -52,7 +53,7 @@ function walk(seed: number, human: Team, each: (s: Step, wasAuto: DecisionReques
 }
 
 describe("the worker's answers", () => {
-  it("over 6 games every Auto path is legal, none is a timeout, and every kind it owns comes up", () => {
+  it("over 6 games every Auto path is legal, a timeout only answers a call asked before the run-off, and every kind it owns comes up", () => {
     const kinds = new Set<string>();
     for (let seed = 1; seed <= 6; seed++)
       walk(seed, seed % 2 === 0 ? "home" : "away", (step, auto) => {
@@ -60,7 +61,7 @@ describe("the worker's answers", () => {
         const a = step.save.log.at(-1);
         expect(a?.seq).toBe(auto.seq);
         expect(checkPath(auto, a?.path ?? [])).toBeNull();
-        expect(a?.path).not.toContain("timeout");
+        if (a?.path.includes("timeout") === true) expect(askedBeforeRunoff(auto)).toBe(true);
         kinds.add(auto.kind === "continue" ? auto.about.what : auto.kind);
       });
     expect([...kinds]).toEqual(expect.arrayContaining(["defenseCall", "theyLineUp", "penalty"]));

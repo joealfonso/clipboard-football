@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { statLine } from "../src/ui/app";
 import { fitFranchiseTable, franchiseRule, type DenseRule } from "../src/ui/denseTable";
 import { firstInputMode } from "../src/ui/input";
+import { orderNote } from "../src/ui/lineup";
 import { NOTHING_GONE, shortFit, stackedFit } from "../src/ui/phone";
 import { pauseScreen } from "../src/ui/screens";
 import { tradeTable } from "../src/ui/tradeDom";
@@ -44,6 +45,13 @@ describe("words", () => {
     const notes = (touch: boolean) => pauseScreen({ hasPlay: true, ...(touch ? { touch: true } : {}) }).rows.slice(1, 3).map((r) => r.note);
     expect(notes(false)).toEqual(["D", "L"]);
     expect(notes(true)).toEqual([undefined, undefined]);
+  });
+
+  it("your order's line names the Automatic button in touch mode, its key otherwise", () => {
+    const men = [{ id: "a", name: "Al A", position: "RB" }] as unknown as Parameters<typeof orderNote>[1];
+    const facts = { depth: true, hurt: [], order: { byUser: ["RB"], closed: null } } as unknown as Parameters<typeof orderNote>[0];
+    expect(orderNote(facts, men, men[0], 1)).toBe("RB: your order. A goes back to automatic.");
+    expect(orderNote(facts, men, men[0], 1, true)).toBe("RB: your order. Automatic goes back to best overall first.");
   });
 
   it("a phone starts in touch mode, before any touch", () => {
@@ -107,6 +115,17 @@ describe("the tables", () => {
     expect(t.querySelectorAll(".offer-in").map((x) => [x.textContent, x.classList.contains("none")])).toEqual([["In", false], ["In", true]]);
     expect(t.querySelectorAll(".sr-only").map((x) => x.textContent)).toEqual(["In the offer"]);
     expect(heads(trade({}))).toContain("Depth");
+  });
+
+  it("trades upright: a man who is out says so under his name, since there is no Depth", () => {
+    const t = el(tradeTable([{ p: p("one"), depth: "Out 3 games", inOffer: false, hurt: true }, { p: p("two"), depth: "1st", inOffer: false }] as unknown as Parameters<typeof tradeTable>[0], { side: "user", sel: 0, label: "x", phone: true, short: true, onRow: () => undefined }));
+    expect(t.querySelectorAll(".trade-hurt").map((x) => x.textContent)).toEqual(["Out 3 games"]);
+  });
+
+  it("with Snaps, columns go in order until Depth, Name, OVR and Snaps are left", () => {
+    const t = new FakeEl("table");
+    t.className = "franchise-roster dense roster roster-snaps";
+    expect(franchiseRule(t as unknown as HTMLElement)).toMatchObject({ name: 3, drop: [10, 9, 8, 7, 6, 2], lines: [1, 4, 5] });
   });
 
   it("the roster's two lines keep the position, depth, name, overall and the sorted column", () => {

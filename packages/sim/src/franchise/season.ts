@@ -1,7 +1,10 @@
-// Playing the regular season (M4 milestone E). The user plays his game through the unchanged
-// step-wise session (userGameSetup, then startSession and answerSession in the app) and hands the
-// final record to completeUserGame, or sims it headless with simGame. simWeek and simTo play the
-// rest with playGame. Every game goes through the engine: nothing here makes up a score.
+// Playing the regular season (M4 milestone E). The user plays his game through the step-wise session
+// (userGameSetup, then startSession and answerSession in the app) and hands the final record to
+// completeUserGame, or sims it headless with simGame. With rotation or injuries on (M5) every session call also
+// takes the game's lineup hook: currentUserGame and beginUserGame (play.ts) hand it back, and
+// userGameSetup does not. simWeek and simTo play the rest headless through playFranchiseGame
+// (loop.ts), which makes the same hook itself. Every game goes through the engine: nothing here makes
+// up a score.
 //
 // Weeks: a week is open until all its games are final; the open week is the lowest week with a
 // game not yet final, derived and never stored, and only its games can be played. Results are kept
@@ -21,13 +24,14 @@
 
 import type { FranchiseData, FranchiseError, FranchiseResult, FranchiseState, ScheduledGame, SeasonResult } from "../../../shared/src/franchise";
 import type { Team } from "../game/types";
-import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
-import { Rng } from "../rng";
 import { err, ok } from "./errors";
 import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
-import type { SimOptions, SimRun } from "./games";
+import type { FinalGame, SimOptions, SimRun } from "./games";
+import { storedInjuries, withInjuries } from "./injuries";
+import { playFranchiseGame, rosterDataProblem } from "./loop";
 import { withPlayoffField } from "./playoffs";
+import { gameLines, trainWeek, withLines } from "./training";
 
 // The per-game helpers, for the index and the tests.
 export { countTouchdowns, gameSeed, gameSetup, recordDigest, teamPool } from "./games";
@@ -41,14 +45,14 @@ export function openWeek(state: FranchiseState): number | null {
   return week;
 }
 
-/** Season play needs the regular season and a schedule: an unscheduled season never reads as a bye or an empty week. */
-function seasonPhase(state: FranchiseState): FranchiseError | null {
+/** Season play needs the regular season, a schedule (an unscheduled season never reads as a bye or an empty week) and the data its roster switches read. */
+function seasonPhase(state: FranchiseState, data: FranchiseData): FranchiseError | null {
   if (state.phase !== "regularSeason") return { code: "notRegularSeason", phase: state.phase };
-  return state.season.schedule.length === 0 ? { code: "noSeasonSchedule", seasonIndex: state.season.index } : null;
+  return state.season.schedule.length === 0 ? { code: "noSeasonSchedule", seasonIndex: state.season.index } : rosterDataProblem(state, data);
 }
 
 /** The state with one more final game: results stay in schedule order; the last one moves the phase on and opens the playoffs. The user's game in progress, if this is it, is over. */
-function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult): FranchiseState {
+function commit(state: FranchiseState, data: FranchiseData, { result, injuries, lines }: FinalGame): FranchiseState {
   const { schedule } = state.season;
   const order = new Map(schedule.map((g, i) => [g.id, i]));
   const at = order.get(result.gameId) as number;
@@ -56,13 +60,13 @@ function commit(state: FranchiseState, data: FranchiseData, result: SeasonResult
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const next = { ...finishUserGame(state, result.gameId), season: { ...state.season, results } };
+  const next = withInjuries({ ...withLines(finishUserGame(state, result.gameId), lines), season: { ...state.season, results } }, injuries);
   return results.length === schedule.length ? withPlayoffField({ ...next, phase: "playoffs" }, data) : next;
 }
 
 /** The game, if it can be played now: in the schedule, not final, in the open week. */
-function playable(state: FranchiseState, gameId: string): FranchiseResult<ScheduledGame> {
-  const bad = seasonPhase(state);
+function playable(state: FranchiseState, data: FranchiseData, gameId: string): FranchiseResult<ScheduledGame> {
+  const bad = seasonPhase(state, data);
   if (bad !== null) return err(bad);
   const game = state.season.schedule.find((g) => g.id === gameId);
   if (game === undefined) return err({ code: "unknownGame", gameId: String(gameId) });
@@ -87,13 +91,13 @@ export interface UserGame {
  * week; `gameFinal` when he has already played it and the week is still open.
  */
 export function userGameSetup(state: FranchiseState, data: FranchiseData): FranchiseResult<UserGame | null> {
-  const bad = seasonPhase(state);
+  const bad = seasonPhase(state, data);
   if (bad !== null) return err(bad);
   const week = openWeek(state);
   const game = state.season.schedule.find((g) => g.week === week && isUsers(state, g));
   if (game === undefined) return ok(null);
   if (state.season.results.some((r) => r.gameId === game.id)) return err({ code: "gameFinal", gameId: game.id });
-  return ok({ game, setup: gameSetup(state, data, game), side: game.home === state.settings.userTeam ? "home" : "away" });
+  return ok({ game, setup: gameSetup(trainWeek(state, data), data, game), side: game.home === state.settings.userTeam ? "home" : "away" });
 }
 
 /**
@@ -101,8 +105,9 @@ export function userGameSetup(state: FranchiseState, data: FranchiseData): Franc
  * final, its seed, teams and game type are the scheduled game's, and its final score is the score
  * its own events reach (scoreConsistent); otherwise a typed error and no change (E4).
  */
-export function completeUserGame(state: FranchiseState, data: FranchiseData, record: GameRecord): FranchiseResult<FranchiseState> {
-  const bad = seasonPhase(state);
+export function completeUserGame(before: FranchiseState, data: FranchiseData, record: GameRecord): FranchiseResult<FranchiseState> {
+  const state = trainWeek(before, data);
+  const bad = seasonPhase(state, data);
   if (bad !== null) return err(bad);
   const already = state.season.results.find((r) => r.seed === record.seed && isUsers(state, r));
   if (already !== undefined) return err({ code: "gameFinal", gameId: already.gameId });
@@ -117,21 +122,22 @@ export function completeUserGame(state: FranchiseState, data: FranchiseData, rec
   if (record.gameType !== setup.gameType) return reject("wrongGameType");
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
-  return ok(commit(state, data, resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false))));
+  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules) }));
 }
 
-function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): SeasonResult {
+function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): FinalGame {
   const setup = gameSetup(state, data, game);
-  const record = playGame(setup, kit, Rng.fromSeed(setup.seed));
-  return resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false));
+  const record = playFranchiseGame(state, data, setup, kit);
+  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules) };
 }
 
 /** Plays one game of the open week headless, the user's own included. A game that throws is not caught here. */
 export function simGame(state: FranchiseState, data: FranchiseData, kit: GameKit, gameId: string): FranchiseResult<{ readonly state: FranchiseState; readonly result: SeasonResult }> {
-  const game = playable(state, gameId);
+  const game = playable(state, data, gameId);
   if (!game.ok) return game;
-  const result = play(state, data, kit, game.value);
-  return ok({ state: commit(state, data, result), result });
+  const settled = trainWeek(state, data);
+  const played = play(settled, data, kit, game.value);
+  return ok({ state: commit(settled, data, played), result: played.result });
 }
 
 export interface SimWeekOptions extends SimOptions {
@@ -140,12 +146,12 @@ export interface SimWeekOptions extends SimOptions {
 }
 
 function run(state: FranchiseState, data: FranchiseData, kit: GameKit, games: readonly ScheduledGame[], options: SimOptions): SimRun {
-  return runGames(state, games, (s, g) => play(s, data, kit, g), (s, r) => commit(s, data, r), options);
+  return runGames(state, data, games, (s, g) => play(s, data, kit, g), (s, r) => commit(s, data, r), options);
 }
 
 /** Plays the open week's games not yet final, in schedule order: every other game, and the user's too with `includeUser`. */
 export function simWeek(state: FranchiseState, data: FranchiseData, kit: GameKit, options: SimWeekOptions = {}): FranchiseResult<SimRun> {
-  const bad = seasonPhase(state);
+  const bad = seasonPhase(state, data);
   if (bad !== null) return err(bad);
   const week = openWeek(state);
   const done = new Set(state.season.results.map((r) => r.gameId));
@@ -158,7 +164,7 @@ export function simWeek(state: FranchiseState, data: FranchiseData, kit: GameKit
  * so `week` becomes the open week. `weeks + 1` plays out the regular season.
  */
 export function simTo(state: FranchiseState, data: FranchiseData, kit: GameKit, week: number, options: SimOptions = {}): FranchiseResult<SimRun> {
-  const bad = seasonPhase(state);
+  const bad = seasonPhase(state, data);
   if (bad !== null) return err(bad);
   const weeks = data.schedule.weeks;
   if (!(Number.isInteger(week) && week >= 1 && week <= weeks + 1)) return err({ code: "badWeek", week, weeks });

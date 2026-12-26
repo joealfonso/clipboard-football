@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { boxScore, playerBoxScore, type GameRecord } from "@clipboard-football/sim";
 import { readDetail, type GameEvent, type GameState, type PlayEvent, type Team } from "../src/engine/types";
-import { playGame, prepared, type Played } from "./support";
+import { playRecordedGame as playGame, prepared, type Played } from "./support";
 
 interface Reported {
   readonly play: number;

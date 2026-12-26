@@ -128,6 +128,20 @@ describe("the moment hold", () => {
     expect((p.resolved() as number) - p.t0).toBeLessThan(tl.liveEnd + 600);
   });
 
+  it("Skip keeps the hold of the project's first star play, and none for any other standout", async () => {
+    const who = { player: "P1", ratingLabel: "speed", value: 90 } as unknown as NonNullable<Moment["standout"]>;
+    const plain: Moment = { ...NO_MOMENT, standout: who, minHoldMs: 1800 };
+    const own = Math.max(tl.holdMs, tl.settleMs, templates.timing.holdMs);
+    const other = start({ speed: "skip", reducedMotion: false }, plain);
+    await vi.advanceTimersByTimeAsync(own + 60);
+    expect(other.resolved()).not.toBeNull();
+    const first = start({ speed: "skip", reducedMotion: false }, { ...plain, standout: { ...who, called: "Okafor", first: true } });
+    await vi.advanceTimersByTimeAsync(1800 - 20);
+    expect(first.resolved()).toBeNull();
+    await vi.advanceTimersByTimeAsync(80);
+    expect(first.resolved()).not.toBeNull();
+  });
+
   it("Skip shows the end state at once (the bug too) and keeps the banner's minimum hold", async () => {
     const p = start({ speed: "skip", reducedMotion: false });
     await vi.advanceTimersByTimeAsync(0);

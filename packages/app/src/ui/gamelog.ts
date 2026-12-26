@@ -21,7 +21,7 @@ function accepted(ev: PlayEvent): boolean {
 }
 
 /** box.ts kickStands: a punt or field goal try counts unless a foul wiped it out. */
-function kickStands(ev: PlayEvent): boolean {
+export function kickStands(ev: PlayEvent): boolean {
   if (ev.play.kind !== "punt" && ev.play.kind !== "fieldGoal") return false;
   const { before, after } = ev;
   if (after.phase !== "scrimmage" || after.possession !== before.possession) return true;
