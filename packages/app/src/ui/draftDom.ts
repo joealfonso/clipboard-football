@@ -331,8 +331,8 @@ export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: 
   return { table: h("table", { class: `franchise-roster dense roster${o.snaps === true ? " roster-snaps" : ""}`, "aria-label": o.label }, h("thead", {}, head), body), rows };
 }
 
-/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it. */
-export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[], lineup: { readonly hurt?: string | null; readonly snaps?: string | null; readonly stamina?: number; readonly staminaHelp?: string } = {}): HTMLElement {
+/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it; `season`: his season stats, after the draft. */
+export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[], lineup: { readonly hurt?: string | null; readonly snaps?: string | null; readonly stamina?: number; readonly staminaHelp?: string; readonly season?: { readonly lead: string; readonly rest: string } | null } = {}): HTMLElement {
   const r = p.ratings as Readonly<Record<string, number>>;
   return h(
     "div",
@@ -345,5 +345,6 @@ export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, sk
     ...skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),
     lineup.stamina === undefined ? null : bar("Stamina", lineup.stamina, lineup.stamina / 100),
     lineup.stamina === undefined || lineup.staminaHelp === undefined ? null : h("p", { class: "note soft" }, lineup.staminaHelp),
+    lineup.season == null ? null : h("p", { class: "note card-season" }, lineup.season.lead === "" ? null : h("strong", {}, lineup.season.lead), `${lineup.season.lead === "" ? "" : " "}${lineup.season.rest}`),
   );
 }

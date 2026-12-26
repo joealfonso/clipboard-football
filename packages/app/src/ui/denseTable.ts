@@ -68,6 +68,12 @@ export interface DenseRule {
   /** The only columns the two-line form shows besides those and the sorted one; every column when left out. */
   readonly lines?: readonly number[];
   readonly form?: "game";
+  /** A number that ends the name's line instead of joining the pairs (Leaders' ranked number). */
+  readonly value?: number;
+  /** Columns that say what they are without their heading. */
+  readonly bare?: readonly number[];
+  /** A column of words on its own line, under the pairs. */
+  readonly own?: number;
 }
 
 /** Each franchise table's rule, by its class; the first class listed that the table has wins. */
@@ -90,6 +96,11 @@ export const FRANCHISE_TABLES: readonly (readonly [cls: string, rule: DenseRule]
   ["feed-table", { name: 3, lead: [0] }],
   // Pos, starters, Avg, Rank, Depth.
   ["recap-table", { name: 0 }],
+  // The season stats: never a dropped column (docs/specs/m4-season-stats-screens.md, Layout).
+  // #, name, position, team, the ranked number, the rest.
+  ["leaders-table", { name: 1, lead: [0], value: 4, bare: [2, 3] }],
+  // Pos, depth, name, starts, his line in words.
+  ["roster-stats", { name: 2, lead: [0], own: 4 }],
   // M5: Pos, depth, #, name, OVR, Snaps, the base ratings, skills. Depth, Name, OVR and Snaps stay (docs/specs/m5-rosters-design.md).
   ["roster-snaps", { name: 3, lead: [0], drop: [10, 9, 8, 7, 6, 2], lines: [1, 4, 5] }],
   // Pos, depth, #, name, OVR, SPD, STR, AGI, AWR, skills.
@@ -147,16 +158,22 @@ export function fitFranchiseTable(table: HTMLElement, rule: DenseRule, lines: bo
     return "lines";
   }
   const heads = rows.filter((r) => r.parentElement?.tagName.toLowerCase() === "thead");
+  // Leaders' lists each have their own heading row: a line takes its words from the nearest one above.
+  const listHeads = new Map([...table.querySelectorAll<HTMLElement>("tr.list-head")].map((r) => [r.parentElement, [...r.children].map(headWord)]));
   const kept = rule.lines === undefined ? null : new Set([...rule.lines, Number(table.dataset["sorted"] ?? -1)]);
   const labels = table.dataset["labels"] !== undefined ? (JSON.parse(table.dataset["labels"]) as string[]) : [...(heads.at(-1)?.children ?? [])].map(headWord);
   for (const r of rows) {
     if (heads.includes(r)) continue;
+    const words = listHeads.get(r.parentElement) ?? labels;
     [...r.children].forEach((c, i) => {
       if (i === rule.name) c.classList.add("line-name");
+      else if (i === rule.value) c.classList.add("line-value");
+      else if (i === rule.own) c.classList.add("line-own");
+      else if (rule.bare?.includes(i) === true) return;
       else if (rule.lead?.includes(i) === true) c.classList.add("line-lead");
       else if (kept !== null && !kept.has(i)) c.classList.add("line-off");
       else if ((c.textContent ?? "").trim() === "") c.classList.add("line-empty");
-      else if ((labels[i] ?? "") !== "") c.setAttribute("data-label", labels[i] as string);
+      else if ((words[i] ?? "") !== "") c.setAttribute("data-label", words[i] as string);
     });
   }
   return "lines";

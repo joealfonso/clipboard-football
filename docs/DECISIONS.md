@@ -2737,6 +2737,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Two functions were called `seasonLine`. The stats one is now `namedSeasonLine`.
 - The 20-season report now plays with rosters on, and shows the old medians beside them. The median rushing leader goes from 2,136.5 to 1,389 yards. Nothing was tuned from it.
 
+### S3, the screens (engineer, 2026-12-26)
+
+- Built from docs/specs/m4-season-stats-screens.md. The hold is off: with rosters on, the median rushing leader has 1,389 yards.
+- A quarterback's card has no passer rating. That question is still with Joseph.
+- A player with no stat gets "5 starts." on his card, with no dash after it. The dash is only for the table's column.
+- The stats tables are the only franchise tables that go to two lines a row on desktop. They do it when a row doesn't fit, and Roster's words count as not fitting when their column is under 16em.
+- Left and Right on the bracket still move between games, so from Bracket the way to Leaders is 5.
+
 ## M5: rosters
 
 ### M5 plan approved (Joseph, 2026-12-25)

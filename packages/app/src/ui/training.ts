@@ -140,11 +140,15 @@ export function statText(l: Line, position: Position): string {
   }
 }
 
-/** "Okafor: 5 games, 31 catches, 402 yds. Star plays: 0."; "Since week 6, Okafor: ..." when his early games weren't kept. Null before his first game. */
+/**
+ * "Okafor for your team, playoffs included: 5 games, 31 catches, 402 yds. Star plays: 0."; "Since week
+ * 6, Okafor ..." when his early games weren't kept. Null before his first game. It says what it counts
+ * because Roster's season stats count neither (docs/specs/m4-season-stats-screens.md, Your guy).
+ */
 export function seasonLineText(p: TrainingProjectView): string | null {
   const l = p.season;
   if (l.games === 0) return null;
-  return `${p.linesSince === null ? "" : `Since week ${p.linesSince}, `}${surname(p.name)}: ${some(l.games, "game")}, ${statText(l, p.position)}. Star plays: ${l.starPlays}.`;
+  return `${p.linesSince === null ? "" : `Since week ${p.linesSince}, `}${surname(p.name)} for your team, playoffs included: ${some(l.games, "game")}, ${statText(l, p.position)}. Star plays: ${l.starPlays}.`;
 }
 
 /** His line in one game: "Okafor: 6 catches, 84 yds. Star plays: 1." */

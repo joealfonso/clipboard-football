@@ -236,7 +236,7 @@ Not part of the rule set file: the deadline lives in data/franchise/trade-ai.jso
 
 ## Passer rating (M4 season stats)
 
-Not part of the rule set file: applied by packages/sim/src/franchise/leaders.ts to the season totals, and by nothing that plays a game. Checked on 2026-12-26 (the lead's check) against the 2024 NFL Record & Fact Book, https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf .
+Not part of the rule set file: applied by packages/sim/src/franchise/leaders.ts to the season totals, and by nothing that plays a game. Leaders shows it; the player card doesn't. Checked on 2026-12-26 (the lead's check) against the 2024 NFL Record & Fact Book, https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf .
 
 | Rule | In the game | Source | Checked | Status |
 | --- | --- | --- | --- | --- |

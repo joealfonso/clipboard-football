@@ -302,14 +302,17 @@ function orderRows(order: OrderKeys | null | undefined): ScreenRow[] {
   return [row("M", "Move up", "fMoveUp", off(order.move)), row("A", "Automatic", "fAutomatic", off(order.auto))];
 }
 
-/** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), the list (Enter opens the card), Move up and Automatic on the user's own, Esc. */
-export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean; readonly order?: OrderKeys | null; readonly pick?: { readonly off: string | null } }): ScreenModel {
+/** Roster's V key names where it goes: this, or "Ratings". */
+export const SEASON_STATS = "Season stats";
+
+/** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), V (season stats or ratings, after the draft), the list (Enter opens the card), Move up and Automatic on the user's own, Esc. */
+export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean; readonly order?: OrderKeys | null; /** The stats view is on; null where a roster has none (the draft). */ readonly stats?: boolean | null; readonly pick?: { readonly off: string | null } }): ScreenModel {
   // The full roster of Pick your guy: Enter picks him instead of opening his card.
   if (o.pick !== undefined) return { id: "franchiseRoster", title: `${o.team}: pick your guy`, rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.pick.off === null ? row("Enter", "Make him your guy", "fPick") : row("Enter", "Make him your guy", "fPick", { on: false, reason: o.pick.off }), row("Esc", "Back", "back")] };
   return {
     id: "franchiseRoster",
     title: `${o.team}: roster`,
-    rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.empty ? row("Enter", "Player card", "fCard", { on: false, reason: "no players" }) : row("Enter", "Player card", "fCard"), ...orderRows(o.order), row("Esc", "Back", "back")],
+    rows: [row("1", "Unit", "fUnit", { note: o.unit }), ...(o.stats == null ? [] : [row("V", o.stats ? "Ratings" : SEASON_STATS, "fStats")]), o.empty ? row("Enter", "Player card", "fCard", { on: false, reason: "no players" }) : row("Enter", "Player card", "fCard"), ...orderRows(o.order), row("Esc", "Back", "back")],
   };
 }
 
@@ -396,7 +399,7 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
       play,
       sim,
       row("3", "Roster", "hubRoster", o.hurt === undefined || o.hurt === null ? {} : { note: o.hurt }),
-      row("4", "League", "hubLeague", { note: "Standings, schedule" }),
+      row("4", "League", "hubLeague", { note: "Standings, schedule, leaders" }),
       ...(o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
       ...(o.guy === undefined || o.guy === null ? [] : [row("6", o.guy.label, "hubGuy", o.guy.note === undefined ? {} : { note: o.guy.note })]),
       row("Esc", "Franchise menu", "franchiseMenu"),
@@ -461,11 +464,11 @@ export function franchiseMenuScreen(o: { readonly seed: number }): ScreenModel {
   };
 }
 
-export const LEAGUE_TABS = ["Standings", "Schedule", "Bracket", "Teams"] as const;
+export const LEAGUE_TABS = ["Standings", "Schedule", "Bracket", "Teams", "Leaders"] as const;
 export type LeagueTab = (typeof LEAGUE_TABS)[number];
 
 /**
- * F8. League: the tab strip (keys 1 to 4, one choice), View (V; "Sort" on Teams; none on Bracket, which has one view), the list (Enter
+ * F8. League: the tab strip (keys 1 to 5, one choice), View (V; "Sort" on Teams; none on Bracket, which has one view, or on Leaders with nothing counted), the list (Enter
  * opens), Week (Left and Right, Schedule's By week only), Esc. At most five choices, no decision.
  * `open`: what Enter opens on the highlighted line, or off with its reason.
  */
