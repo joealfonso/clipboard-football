@@ -2697,3 +2697,5 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
   - R1 extends from the 40 to the 42 only if milestone 0 finds no contrary case there;
   - the new data file data/game/clock-sense.json and its schema are OK.
 - Weak side, accepted: calibration no longer measures exactly the coach you play against, so the in-sample checks also run with the layer on.
+- Milestone 0 settled the conditions (2024 and 2025 not read; docs/CLOCK_REPORT.md): R1 reaches the 42, not overtime (9 real cases); R2 covers overtime (10 cases, none contrary); R6 is dropped (7 real kneels).
+- Found, not fixed: pipeline/game/load.py sorts by `play_id`, which misplaces 4,257 rows in 2016-2023. About 0.1% of its dead balls read differently in `order_sequence` order. Fixing it moves fitted tables, so it needs Joseph's decision.

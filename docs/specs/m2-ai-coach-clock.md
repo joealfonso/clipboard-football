@@ -29,8 +29,8 @@ Conditions and thresholds go in a new file, `data/game/clock-sense.json`, with i
 
 | Id | Condition | What the coach does instead | Real count behind it |
 |---|---|---|---|
-| R1 | Q4, tied or down 1-3, 4 s or less, range 40 or closer, any down | Kicks a field goal, whatever it had chosen | 118 of 118 non-spike calls were field goals |
-| R2 | Q4, tied, own timeout left, range 42 or closer, the pre-snap run-off would end the quarter | Calls a timeout before 0:00, as trailing teams already do | No real tied team seen letting it expire; both real tied cases with a timeout ended on a play (very thin) |
+| R1 | Q4, tied or down 1-3, 4 s or less, range 42 or closer (40 before milestone 0), any down | Kicks a field goal, whatever it had chosen | 118 of 118 non-spike calls were field goals |
+| R2 | Q4 or OT, tied, own timeout left, range 42 or closer, the pre-snap run-off would end the quarter | Calls a timeout before 0:00, as trailing teams already do | No real tied team seen letting it expire; both real tied cases with a timeout ended on a play (very thin) |
 | R3 | Q2, offense's own previous snap was a kneel | Offense calls no timeout | 0 after 677 kneels |
 | R4 | Q2, range 42 or closer | No kneel | 0 kneels in 5,623 snaps there in the final 60 s |
 | R5 | Q4 or OT, leading by 1-8, 4th down, more than 10 s left | No kneel | 0 kneels; denominator from milestone 0 |
@@ -87,7 +87,7 @@ Rows to reproduce:
 | C3 | Same data, league seed, game seed and calls give a byte-identical record on two runs with the layer on. The log carries the seeds. | Any difference. |
 | C4 | R1 fixtures, state captured with the layer off, then given to the layer: 1/24 (tied 17-17, 0:01, 3rd and 5 at opp 8), 1/47 (down 3, 0:03, opp 32), 1/128 (down 3, 0:01, opp 27). Each kicks on 1,000 RNG draws. | Any other call. |
 | C5 | R3: 2026/36 (Q2, kneel at own 32) calls no own timeout. R4: 2026/50 does not kneel. R5: 2026/229 (up 2, 1:17, 4th and 13 at own 40) and 2026/273 (up 2, 1:10, 4th and 9 at own 44) do not kneel. R6, if built: 2026/100 (down 2, 0:05, 3rd and 11 at opp 34, 0 timeouts) does not kneel. R2: a fixture found in milestone 0 calls a timeout with time left. | Old behavior on any draw. |
-| C6 | Each rule has a neighbouring state where it does not fire: R1 at 5 s, at range 41, down 4, in Q2 and in OT; R2 with 0 timeouts, at range 43, leading; R3 in Q4; R4 at range 43; R5 at exactly 10 s, up 9, 3rd down; R6 with a timeout. | The coach's decision changes. |
+| C6 | Each rule has a neighbouring state where it does not fire: R1 at 5 s, at range 43, down 4, in Q2 and in OT; R2 with 0 timeouts, at range 43, leading; R3 in Q4; R4 at range 43; R5 at exactly 10 s, up 9, 3rd down; R6 with a timeout. | The coach's decision changes. |
 | C7 | Human calls: with a human seat, defense on Played or Auto, no change is ever reported for the human's team, and a human kneel, timeout choice or Normal-tempo run-off in an R state is exactly what it was with the layer off. | Any change attributed to or altering the human's choice. |
 | C8 | After rows, same seeds, layer on: in each built rule's condition, sim count of the forbidden decision is 0 (rows 2b, 3, 4, 5, and R6's state) and R1's kick share is 100%. A before (off) / after (on) / real table covers all rows, both samples, including rows 1b, 2, 6 and 7, which are reported without a pass rule. | A nonzero count, or a row missing. |
 | C9 | In-sample 10,000-game calibration with the layer on: every gated metric that passes with it off passes with it on, and every accepted miss is at or better than its value with it off. The committed summaries are not overwritten. | A gate lost or an accepted miss worse. Goes to Joseph with both values and the league-seed spread. |
@@ -129,6 +129,17 @@ Rows to reproduce:
 Locked: the layer design; off in the baseline; humans untouched; 2016-2023 only; a kneel or timeout rule needs 0 real contrary cases.
 
 Likely to change: R1 and R2 range and seconds, overtime coverage, whether R6 exists, after milestone 0.
+
+## Milestone 0 results (docs/CLOCK_REPORT.md)
+
+These set the conditional answers and override older text above where they differ:
+
+- R1, R3, R4 and R5: 0 real contrary cases. Build them.
+- R1 at 41-42: 2 real cases, both field goals, so R1's range is 42. C6's neighbour for R1 is range 43.
+- R1 in overtime: 9 real cases, under the 10 needed. Not covered.
+- R2 in overtime: 10 real cases, none contrary. Covered, on the thinnest margin the rule allows.
+- R6: 7 real kneels in 275 snaps. Dropped, so fixture 2026/100 stays as it is.
+- C5's R2 fixture: 1/346 (tied 25-25, 0:02, 3rd and 5 at opp 5, two timeouts; the run-off ends the quarter).
 
 ## Questions settled (Joseph, 2026-12-25: each recommendation approved)
 
