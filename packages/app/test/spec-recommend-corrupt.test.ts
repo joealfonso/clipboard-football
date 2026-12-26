@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecommendFiles } from "../src/engine/advice";
-import { RECOMMEND_FILES, loadData } from "../src/engine/data";
+import { RECOMMEND_FILES, STAFF_FILES, loadData } from "../src/engine/data";
 import { prepareFranchise, FranchiseSession } from "../src/engine/franchise";
 import { isFromWorker } from "../src/engine/messages";
 import { Session, prepare } from "../src/engine/session";
@@ -78,9 +78,9 @@ describe("a broken advice file in the real worker", () => {
     return healthy;
   };
 
-  const [staff, config, reasons] = [RECOMMEND_FILES.staff[0], RECOMMEND_FILES.config[0], RECOMMEND_FILES.reasons[0]];
+  const [config, reasons] = [RECOMMEND_FILES.config[0], RECOMMEND_FILES.reasons[0]];
   it.each([
-    ["not JSON", staff, "{"],
+    ["not JSON", config, "{"],
     ["null", config, "null"],
     ["an unknown field", reasons, '{"schemaVersion":1,"designed":true,"note":"x","more":1}'],
   ])("%s in %s: the same game, null advice, no error", async (_, file, text) => {
@@ -102,6 +102,17 @@ describe("a broken advice file in the real worker", () => {
     const r = harness.franchise({ op: "startUserGame" });
     if (r.op !== "userGame" || r.request === null) throw new Error(r.op);
     expect(w.send({ t: "recommend", seq: r.request.seq })).toEqual([{ t: "recommendation", seq: r.request.seq, recommendation: null }]);
+  });
+});
+
+// Since milestone H the coordinators decide what AI teams call, so their files are game data
+// (docs/DECISIONS.md, "AI teams that call through their coordinators"): playing on without them would be
+// another game under the same seed. The app stops and names the file, as for any other game data.
+describe("a broken coordinators' file in the real worker", () => {
+  it.each(Object.values(STAFF_FILES).flatMap(([file]) => [["not JSON", file, "{"], ["null", file, "null"]] as const))("%s in %s: a data error that names the file, and no game", async (_, file, text) => {
+    const w = await workerWith({ [file]: text });
+    expect(w.loading.filter((m) => m.t !== "progress")).toEqual([expect.objectContaining({ t: "dataError", file })]);
+    expect(w.send({ t: "newGame", leagueSeed: 2026, seed: 71, human: "home" }).map((m) => m.t)).not.toContain("step");
   });
 });
 
