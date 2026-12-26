@@ -240,7 +240,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     const press = s.myY < c.pressUntilY ? c.pressEffort : 1;
     if (uy < forward) {
       // Turned as far across as he goes: he keeps the side he is running to (only a cut changes it).
-      const side = s.myHx !== 0 && s.myHy > 0 ? s.myHx : ux;
+      // Within one tick's turn of straight ahead he is running to neither, and goes the way he wants.
+      const side = Math.abs(s.myHx) > ir.body.turnPerTick.sin && s.myHy > 0 ? s.myHx : ux;
       uy = forward;
       ux = (side < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
     }
