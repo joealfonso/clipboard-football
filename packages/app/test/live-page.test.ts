@@ -190,20 +190,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The first watch-list play's line, as the re-tuned sim plays it (docs/DECISIONS.md, "Milestone 4: the official re-tune"). */
+const WHY = "Rowan Calderwick cut past Lachlan Sedgewick.";
+
 describe("the why line waits for the answer", () => {
   it("the whistle shows the result and holds the why line; answering shows it; taking the answer back leaves it", async () => {
     const p = await new Tab().open();
     expect(p.text("live-result")).not.toMatch(/Whistle/);
     p.run(WHOLE);
-    expect(p.text("live-result")).toMatch(/^\+2 yd, tackled\. Whistle at \d/);
+    expect(p.text("live-result")).toMatch(/^\+3 yd, tackled\. Whistle at 2\.05 s\.$/);
     expect(p.text("live-why")).toMatch(HELD);
     p.key("1");
     expect(p.text("live-why")).toMatch(HELD);
     p.key("5");
-    expect(p.text("live-why")).toMatch(/block\.$/);
+    expect(p.text("live-why")).toBe(WHY);
     p.key("5");
     expect(p.pressed()).toEqual(["1"]);
-    expect(p.text("live-why")).toMatch(/block\.$/);
+    expect(p.text("live-why")).toBe(WHY);
   });
 
   it("answered before the whistle, it still waits for the whistle", async () => {
@@ -212,7 +215,7 @@ describe("the why line waits for the answer", () => {
     p.key("4");
     expect(p.text("live-why")).toBe("");
     p.run(WHOLE);
-    expect(p.text("live-why")).toMatch(/block\.$/);
+    expect(p.text("live-why")).toBe(WHY);
   });
 });
 
