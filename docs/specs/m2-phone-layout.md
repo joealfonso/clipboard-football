@@ -1155,6 +1155,14 @@ These replace anything above that says otherwise.
 - **Rows:** in touch mode menu and sheet rows give up the hidden key hint's space (the main menu's sheet keeps it, CL41), and Pause doesn't name D and L. The app starts in touch mode when `(pointer: coarse)` matches.
 - **Final:** the disc says FINAL, or FINAL OT.
 
+### After the merge with M5 rosters and player training (2026-12-26, engineer, for art-director to confirm)
+
+- **Roster with Snaps:** columns go in this order as room runs out: skills (from the last), AWR, AGI, STR, SPD, then the number. Position, depth, name, OVR and Snaps always stay. The two-line form keeps depth, OVR, Snaps and the sorted column.
+- **Trade, upright:** there is no Depth, so a man who is out has "Out 1 game" in small type under his name.
+- **Your order:** in touch mode the roster's line says "Automatic goes back to best overall first.", since it can't name the A key.
+- **Games in two lines (week results, bracket):** the "You" tag goes under a name it has no room beside, and a name too long for its column breaks, so neither covers a score.
+- **One fitting rule:** franchise tables take their columns from `FRANCHISE_TABLES` only. M5's own `data-drop` lists on them are gone.
+
 Open, for art-director: at 360x640 with both Same call and Earlier call filled, the sheet is 386 px and the Last play line hides (about 32 px short). Waiting on Joseph: Android Back in franchise screens (PH17).
 
 ## Chunk 7 so far (2026-12-25, engineer)

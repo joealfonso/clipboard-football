@@ -6154,10 +6154,6 @@ html.layout-short .lineups table.franchise-roster:not(.lines) td.name {
 html.layout-short .menu-frame.franchise-roster-frame.lineups .key-legend {
   position: static;
 }
-/* The roster lists take the sheet's height (the phone sheet is a column, not a grid). */
-html.layout-stacked .lineups .trade-side {
-  flex: 1 1 0;
-}
 html.layout-stacked .lineups .trade-offer-list li,
 html.layout-stacked[style*="--text-scale: 1.5"] .lineups .trade-partner .trade-partner-name,
 html.layout-stacked[style*="--text-scale: 2"] .lineups .trade-partner .trade-partner-name {
@@ -7146,6 +7142,13 @@ html.layout-stacked .main-menu table.dense tr > * > .you {
 }
 html.layout-stacked .main-menu table.dense tr > .line-name > .you {
   margin-left: 0;
+}
+/* A game's lines: a tag with no room beside the name goes under it, never over the score. */
+html.layout-stacked .main-menu table.lines.game tr > .team > .you {
+  display: inline-block;
+}
+html.layout-stacked .main-menu table.lines.game tr > .team {
+  overflow-wrap: anywhere;
 }
 
 /* The league: its view line close to its table; sideways the title and the tabs share a line, so the
