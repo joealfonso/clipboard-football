@@ -2727,6 +2727,19 @@ Numbers still in code. A new data field is a schema change, so none was added. T
 | `body.tightPasses` | 20 | its most passes when two bodies are nearly on one spot |
 | `lanes.heldHoleShare` | 4 | how far a held defender counts as the hole's, as a share of holeYards squared |
 
+### Milestone 4: after the playtest (engineer, 2026-12-26; designed)
+
+The playtest (docs/PLAYTEST_LIVE_M4.md) found faults no gate sees. These are the mechanics only: no knob was tuned, and the golden digest and docs/LIVE_REPORT.md are still those of the short re-tune, so both are out of date until the next one. That run waits for Joseph's rulings on a star back's worth, a stopped-progress whistle and the new data fields. Tests: packages/sim/test/live/live-m4-playtest.test.ts.
+
+- Heavy's long runs. Cause: the first re-tune let a blocker with nobody left to block hunt any free defender ahead of him, however far, to keep his feet moving. Lines ran down the safeties, and heavy has the most blockers to spare. He now looks no farther than a climb (`block.searchYards`, 6 yards), else follows the ball at a jog. Heavy at midfield on 1st and 10 went from 6.99 to 4.38 yards, the other formations from 4.8 to 5.2 down to 4.6 to 4.7.
+- Beaten defenders. A man who missed, was broken or was cut on keeps `missSpeedShare` (or `cut.stunSpeedShare`) of his speed and gets it back evenly over his stun. A runner who hits a beaten man brushes him aside instead of pushing him along. A beaten man within 1.25 yards of a moving runner for a second or more: 55.5% of runs of 10 or more yards before (20,800 plays), 3.3% now.
+- The linebacker's read step no longer uses the called side. He steps up, and across only as far as he can see the back moving. This replaces the "called side" step in the section above.
+- A big hit's why line names no yards. The hit lands a tick or two before the runner goes down, so the number was often a yard off the play's. A sentence may use only its own event's fields, so the number went rather than the rule.
+- Jitter. A runner moving slowly between bodies had no memory of the way he had picked. He now weighs the way he is heading, unless he is stuck there.
+- Strung out to the sideline. The back who bounces it may run almost flat, and a lineman running beside him kept him flat for 23 yards. He now turns up at the bounce's width (`lanes.bounceAimX`). The 14 s cap is unchanged.
+
+Known cost, for the re-tune: the beaten men gliding along were what held long runs down. Untuned, in-sample at K = 1: mean 4.10 yards, 20+ 3.10% (real 1.69%), 40+ 1.42% (0.39%), SD 8.31 (5.61), binnedTv 0.101. Eight gated rows miss.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
