@@ -103,6 +103,17 @@ export const FRANCHISE_TABLES: readonly (readonly [cls: string, rule: DenseRule]
   ["compare-side", { name: 0 }],
 ];
 
+/** What a two-line table of games gives up, in order, while a team's name doesn't fit its line (M3): the "You" tag beside the name, the status beside the scores, then the names for team codes. */
+const GAME_STEPS = ["tag-under", "status-under", "codes"] as const;
+
+function fitGames(table: HTMLElement): void {
+  const names = [...table.querySelectorAll<HTMLElement>("tbody .team")];
+  for (const step of GAME_STEPS) {
+    if (!names.some((c) => c.scrollWidth > c.clientWidth + 0.5)) return;
+    table.classList.add(step);
+  }
+}
+
 /** The rule for a franchise table, or null for any other table. */
 export function franchiseRule(table: HTMLElement): DenseRule | null {
   return FRANCHISE_TABLES.find(([cls]) => table.classList.contains(cls))?.[1] ?? null;
@@ -115,7 +126,7 @@ export function franchiseRule(table: HTMLElement): DenseRule | null {
  * row carry no pairs. Returns the form it settled on.
  */
 export function fitFranchiseTable(table: HTMLElement, rule: DenseRule, lines: boolean): "full" | "dropped" | "lines" {
-  table.classList.remove("lines", "game");
+  table.classList.remove("lines", "game", ...GAME_STEPS);
   for (const c of table.querySelectorAll<HTMLElement>(".line-off")) c.classList.remove("line-off");
   for (const c of table.querySelectorAll<HTMLElement>(".drop")) c.classList.remove("drop");
   const rows = [...table.querySelectorAll<HTMLElement>("tr")].filter((r) => !r.classList.contains("group"));
@@ -132,6 +143,7 @@ export function fitFranchiseTable(table: HTMLElement, rule: DenseRule, lines: bo
   table.classList.add("lines");
   if (rule.form === "game") {
     table.classList.add("game");
+    fitGames(table);
     return "lines";
   }
   const heads = rows.filter((r) => r.parentElement?.tagName.toLowerCase() === "thead");

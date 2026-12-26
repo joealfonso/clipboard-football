@@ -7159,12 +7159,26 @@ html.layout-stacked .main-menu table.dense tr > * > .you {
 html.layout-stacked .main-menu table.dense tr > .line-name > .you {
   margin-left: 0;
 }
-/* A game's lines: a tag with no room beside the name goes under it, never over the score. */
-html.layout-stacked .main-menu table.lines.game tr > .team > .you {
-  display: inline-block;
+/* A game's lines: a team's name is never split or broken from its swatch. When one doesn't fit
+   (denseTable.ts fitGames), the "You" tag goes under it, then the status under both teams, then the
+   whole table shows codes; a screen reader still hears the nickname. */
+html.layout-stacked .main-menu table.lines.game tbody tr > .team {
+  white-space: nowrap;
 }
-html.layout-stacked .main-menu table.lines.game tr > .team {
-  overflow-wrap: anywhere;
+html.layout-stacked .main-menu table.lines.game.tag-under tr > .team > .you {
+  display: block;
+  width: fit-content;
+}
+html.layout-stacked .main-menu table.lines.game.status-under tr > .game-status {
+  grid-area: 3 / 1 / 4 / -1;
+}
+html.layout-stacked .main-menu table.lines.game.codes .nick {
+  display: inline-block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* The league: its view line close to its table; sideways the title and the tabs share a line, so the

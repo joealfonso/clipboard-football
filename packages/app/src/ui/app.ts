@@ -8189,7 +8189,8 @@ export class App {
     const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
     for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("week-hero") ? PHONE_FACEOFF.week : band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
     for (const table of root.querySelectorAll<HTMLElement>("table")) {
-      if (table.querySelector(".nick") !== null) {
+      // A table of games has its own steps before the codes (fitFranchiseTable).
+      if (table.querySelector(".nick") !== null && franchiseRule(table)?.form !== "game") {
         table.classList.remove("codes");
         if (tableOver(table)) table.classList.add("codes");
       }
@@ -8585,6 +8586,9 @@ export class App {
     }
   }
 
+  /** On a phone, the team code that stands in for a nickname that doesn't fit. */
+  private readonly phoneCode = (nickname: string): string | undefined => (this.phone() ? this.ui?.teamCodes?.[nickname] : undefined);
+
   /** A franchise team as the face-off draws it: its matchup colors, the city with the record (or the seed and record in the playoffs). */
   private seasonFaceoff(game: WeekGame, playoffs: boolean): Record<Side, FaceoffTeam> {
     const s = this.fr.season;
@@ -8710,7 +8714,7 @@ export class App {
       top.sel = i;
       this.render();
     };
-    const pick = { sel: top.sel, userTeam: me ?? "", nick, onRow };
+    const pick = { sel: top.sel, userTeam: me ?? "", nick, onRow, code: this.phoneCode };
     const head = (left: string, right = ""): HTMLElement => h("div", { class: "board-head" }, h("span", { class: "small" }, left), right === "" ? null : h("span", { class: "small" }, right));
     const body: (HTMLElement | null)[] = [];
     const v = s?.view ?? null;
@@ -8806,6 +8810,7 @@ export class App {
       sel: top.sel,
       userTeam: me,
       nick,
+      code: this.phoneCode,
       results: w.results,
       status: (g) => gameStatus(w.results.get(g.id), { running: w.running === g.id || (!w.done && w.queue.includes(g.id)), failed: w.failed.has(g.id) }),
       onRow: (i) => {

@@ -6,7 +6,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { fitFranchiseTable, franchiseRule, type DenseRule } from "../src/ui/denseTable";
 import { fitPhoneTitles, tabLines, titleSize } from "../src/ui/phoneFit";
+import { bracketTable, weekResultsTable } from "../src/ui/seasonDom";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { phoneDraft } from "./phone-draft-support";
 
@@ -108,6 +110,48 @@ describe("M7: tab strips in even lines", () => {
     expect(tabLines([100, 100, 100, 60, 60], 290, 6)).toEqual([2, 3]);
     expect(tabLines([200, 60, 60, 60], 212, 6)).toEqual([1, 3]);
     expect(tabLines([300, 300], 200, 6)).toEqual([1, 1]);
+  });
+});
+
+describe("M3: a table of games never splits a team's name", () => {
+  const teams: Record<string, string> = { a: "Badgerhounds", b: "Prospectors" };
+  const opts = { sel: 0, userTeam: "b", nick: (id: string) => teams[id] as string, onRow: () => undefined };
+  const code = (n: string): string => (n === "Badgerhounds" ? "BHD" : "PRS");
+  const week = (o: object = {}): FakeEl => weekResultsTable([{ id: "g", week: 1, away: "a", home: "b" }] as never, { ...opts, results: new Map(), status: () => "Final", ...o } as never) as unknown as FakeEl;
+  const fit = (t: FakeEl, over: () => boolean): string[] => {
+    installFakeDom(320, 568);
+    (globalThis as Record<string, unknown>)["getComputedStyle"] = () => ({ paddingLeft: "0px", paddingRight: "0px" });
+    const box = Object.assign(new FakeEl("div"), { clientWidth: 100 });
+    box.append(t);
+    Object.assign(t, { offsetWidth: 300, scrollWidth: 300, clientWidth: 300 });
+    for (const c of t.querySelectorAll(".team")) Object.defineProperties(c, { clientWidth: { get: () => 100 }, scrollWidth: { get: () => (over() ? 200 : 100) } });
+    const el = t as unknown as HTMLElement;
+    expect(fitFranchiseTable(el, franchiseRule(el) as DenseRule, false)).toBe("lines");
+    return ["tag-under", "status-under", "codes"].filter((c) => t.has(c));
+  };
+
+  it("first the tag and Final go under, then the whole table shows codes, and only as far as it needs", () => {
+    installFakeDom(320, 568);
+    expect(fit(week({ code }), () => false)).toEqual([]);
+    const t = week({ code });
+    expect(fit(t, () => !t.has("status-under"))).toEqual(["tag-under", "status-under"]);
+    expect(fit(week({ code }), () => true)).toEqual(["tag-under", "status-under", "codes"]);
+  });
+
+  it("on a phone the nickname is what is read out, and a desktop table carries no code", () => {
+    installFakeDom(320, 568);
+    const cell = week({ code }).querySelectorAll(".team").at(-2) as FakeEl;
+    expect(cell.querySelector(".nick")?.textContent).toBe("Badgerhounds");
+    expect(cell.querySelector(".code")?.getAttribute("aria-hidden")).toBe("true");
+    expect(week().querySelectorAll(".code")).toEqual([]);
+    const cols = [{ name: "First round", conference: null, byes: [], games: [{ top: { teamId: "a", seed: 7, won: false, score: null }, bottom: { teamId: "b", seed: 2, won: false, score: null } }] }];
+    const bracket = bracketTable(cols as never, { ...opts, code, conferenceName: (x: string) => x } as never) as unknown as FakeEl;
+    expect(bracket.querySelectorAll("tbody .team").map((c) => c.querySelector(".code")?.textContent)).toEqual(["BHD", "PRS"]);
+    expect(bracket.querySelector("tbody .team")?.textContent).toContain("7 Badgerhounds");
+  });
+
+  it("no name breaks inside a word", () => {
+    expect(block("html.layout-stacked .main-menu table.lines.game tbody tr > .team")).toContain("white-space: nowrap");
   });
 });
 
