@@ -1483,3 +1483,13 @@ html[data-stage="wide"] .sf-body > .hub-champion .champion-block {
 html[data-stage="wide"] .sf-body > .hub-champion .fo-name {
   font-size: min(calc(56px * var(--text-scale)), 16.5cqw);
 }
+
+/* Your guy: his countdown stays the largest type on his screen (DESIGN.md, Your guy). */
+html[data-stage="wide"] .guy-countdown {
+  font-size: calc(112px * var(--text-scale) * var(--display-k));
+  line-height: 0.9;
+  margin: 16px 0 24px;
+}
+html[data-stage="wide"] .guy-countdown ~ .note {
+  font-size: calc(20px * var(--text-scale) * var(--display-k));
+}

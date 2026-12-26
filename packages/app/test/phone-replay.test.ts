@@ -23,7 +23,7 @@ import { REPLAY_MODE, replayPanelEstimate, settleT, trackShare } from "../src/ui
 import { PHONE_GLYPH, PHONE_SCRUB_LABEL, ScrubBar } from "../src/ui/scrubbar";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { appHarness, FakeEl, installFakeDom, TEMPLATES } from "./fake-dom";
-import { simGame } from "./sim-games";
+import { simCurrentGame as simGame } from "./sim-games";
 import { prepared } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -328,7 +328,7 @@ describe("PH22: the record rebuilt on resume is the one the live session kept (s
     for (const s of await liveGame(1)) {
       const prev = [...s.events.slice(0, s.events.indexOf(s.last))].reverse();
       const stop = prev.findIndex((e) => e.t === "play");
-      const runoff = (stop < 0 ? prev : prev.slice(0, stop)).reduce((a, e) => a + (e.t === "runoff" ? e.seconds : 0), 0);
+      const runoff = (stop < 0 ? prev : prev.slice(0, stop)).reduce((a, e) => a + (e.t === "runoff" && e.after.period === e.before.period ? e.before.clock - e.after.clock : 0), 0);
       const isTry = s.last.play.kind === "extraPoint" || (s.last.play.kind === "noPlay" && s.last.offense.call === "extraPoint");
       if (isTry || s.last.penalty !== null) continue;
       const human = s.last.before.possession === simGame(1).human ? "offense" : "defense";

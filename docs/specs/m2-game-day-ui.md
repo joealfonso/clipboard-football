@@ -229,6 +229,8 @@ Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 24. Pregame's tape and a player card's rating bars are drawn larger on the wide stage (GD38, GD43).
 25. Desk hero, reading, coin toss and pick-your-team screens keep their earlier layout with the new skin.
 
+- After merging `m2/playable` (lead, 2026-12-26): the training screens that landed meanwhile join the frames. `pickGuy` is a split frame (GD40). `guy` is a reading screen (GD43), with `.guy-countdown` at 112 px k so it stays the largest type on it, and his facts at 20 px k.
+
 ## 16. Open questions
 
 1. The hashes sit about 3 yards either side of center, so the clipboard covers most of them. Fine as is, or should the board be a little smaller? This spec leaves the board alone.

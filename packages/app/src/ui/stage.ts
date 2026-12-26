@@ -115,8 +115,8 @@ export function windowedArt(svg: string, win: ArtWindow): string {
 /** The desktop frames of every screen but the calling, play and table screens (GD35 to GD44). */
 export type StageFrameKind = "split" | "read" | "hero" | "pick";
 
-const SPLIT_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "controls", "pause", "franchise", "franchiseNew", "franchiseReplace", "franchiseRoute", "saveError", "franchiseSaveError", "simError", "notice"]);
-const READING_SCREENS: ReadonlySet<string> = new Set(["details", "box", "roster", "card", "ratingDetail", "fCard"]);
+const SPLIT_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "controls", "pause", "franchise", "franchiseNew", "franchiseReplace", "franchiseRoute", "saveError", "franchiseSaveError", "simError", "notice", "pickGuy"]);
+const READING_SCREENS: ReadonlySet<string> = new Set(["details", "box", "roster", "card", "ratingDetail", "fCard", "guy"]);
 const HERO_SCREENS: ReadonlySet<string> = new Set(["pregame", "halftime", "end", "hub"]);
 
 /** The frame a screen takes on a desktop window, or null for its own. Only the split frame is for the desk stage too. */

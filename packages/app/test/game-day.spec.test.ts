@@ -836,7 +836,8 @@ describe("GD45: the franchise hub on the wide stage", () => {
     f.hh.call("frSend", { op: "teams", seed: 2026 }, "setupTeams");
     f.pump();
     nf.slot = 6;
-    for (const k of ["4", "Escape", "2", "1", "1"]) f.key(k);
+    // The last Escape is "Not now" on Pick your guy, which follows the draft recap (docs/specs/m5-your-guy-design.md).
+    for (const k of ["4", "Escape", "2", "1", "1", "Escape"]) f.key(k);
     if (f.top().id !== "hub") throw new Error(`not on the hub: ${f.top().id}`);
   });
   beforeEach(() => {

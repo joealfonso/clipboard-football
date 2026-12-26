@@ -102,7 +102,12 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "startUserGame":
     case "abandonUserGame":
     case "peekUserGame":
+    case "trainingView":
       return true;
+    case "setProject":
+      return v["playerId"] === null || isStr(v["playerId"]);
+    case "trainProject":
+      return isStr(v["rating"]);
     case "slotPicks":
       // Any finite number: one that isn't a slot (0, 33, 1.5) is the sim's to refuse (badDraftSlot).
       return isNum(v["slot"]);

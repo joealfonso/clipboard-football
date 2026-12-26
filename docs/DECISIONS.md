@@ -1146,6 +1146,8 @@ Every 2024-2025 computation made under step 5b, labelled the same way in each re
 | Engine | 16 | 2026-11-28, CI fix | Pins only, metrics must match run 15: the plausible tackler's engine half (86853a0: participants.ts, resolve.ts, shared engine-schema.ts and engine.ts, the tackler credit by alignment, no new draw) changed pinned code, not outcomes; also this run's line in pipeline/engine/report.py (lead's call) | Every metric identical to run 15 (118 holdout, 114 in-sample); the summary changed only its code hash; the four generated tables and data/players/distributions.json byte-identical |
 | Step 5 game | 21 | 2026-11-28, CI fix | Pins only, metrics must match run 20: the plausible tackler's engine half (86853a0) changed pinned code and data/engine/participants.json, not outcomes; the slice digests change with it (they hash the whole record, the named tackler included); also this run's line in scripts/game/report.ts (lead's call) | Every metric, diagnostic and invariant count identical to run 20 (all 49 metrics, 34 diagnostics); 0 gated failures; each summary changed only its code hash, the participants.json file hash, the 1,000 slice digests and the speed reading; 8.93 ms per game at 15-minute load about 4.1, not a clean speed reading (in-sample just before: identical, 9.12 ms) |
 | Step 5 game | 22 | 2026-12-12, fix/data-hash-order | fix/data-hash-order: dataHashes key order, pins only, metrics must match run 21: `parseGameData` (packages/shared/src/game-schema.ts, which the summaries' code hash covers) now keys the records' data hashes in repo path order; the slice digests change with it (they hash the whole record, key order included); also this run's line in scripts/game/report.ts and the step5b run count in test/game/step5b.spec-check.test.ts (both required by its run-count checks) | Every metric, diagnostic and invariant count identical to run 21 (all 49 metrics, 34 diagnostics); 0 gated failures; each summary changed only its code hash, the 1,000 slice digests and the speed reading (file hashes identical); 15.57 ms per game at 15-minute load about 7.6 (other work on the host), on a cloud Linux Xeon, not comparable with run 21's Apple M4 reading (in-sample just before: identical, 15.90 ms); see PERF.md. Engine and C7 not rerun: the engine validation's import graph does not reach game-schema.ts (its code hash still matches) and coach.validation.json pins no code |
+| Step 5 game | 23 | 2026-12-26, defensive timeouts | Pins only, metrics must match run 22 (approved by Joseph, 2026-12-25: "go ahead with the calibration rerun"): the player's defense is asked before the run-off (packages/sim/src/loop/play.ts, which the summaries' code hash covers); no game here has a human seat; also this run's line in scripts/game/report.ts and the step5b run count in test/game/step5b.spec-check.test.ts | Every metric, diagnostic, invariant count and slice digest identical to run 22; 0 gated failures; each summary changed only its code hash and the speed reading; 18.56 ms per game on a cloud Linux Xeon with other work running, not a clean speed reading (in-sample just before: identical, 17.29 ms). Superseded by run 24 |
+| Step 5 game | 24 | 2026-12-26, defensive timeouts | Pins only, metrics must match run 23 (same change, same rule; the lead's call to repeat it after Joseph's approval of the rerun, reported to him before it ran): `GameKit.lateDefense`, a switch only the drawing tests set so they keep their recorded games, added a line to play.ts; also this run's line in scripts/game/report.ts and the run count in test/game/step5b.spec-check.test.ts | Every metric, diagnostic, invariant count and slice digest identical to runs 22 and 23; 0 gated failures; each summary changed only its code hash and the speed reading; 17.04 ms per game on a cloud Linux Xeon, not a clean speed reading (in-sample just before: identical, 17.03 ms). Engine and C7 not rerun: nothing they pin changed |
 
 
 ## M1 step 5c: playtest fixes
@@ -1451,6 +1453,16 @@ Spec: docs/specs/m1-step5d-clock-fixes.md. Sources: docs/PLAYTEST_M1_5C.md (run 
 - Decision: start M2 now. Fix the AI's missed field goals in a short round after M2: PLAYTEST_M1_5D new findings 1-3 (close games ending in range with no kick, first halves ending in range with no kick, early 50+ yard tries by tied teams), plus 4-5 (OT kneels far from the goal, OT spikes almost gone). Joseph chose "Start M2" on 2026-11-14.
 - Why: in M2 the player calls their own team's plays, so these affect only the AI opponent, and each fix round has cost hours.
 
+## M1 gate passed (2026-12-25)
+
+- Decision (Joseph, 2026-12-25): the M1 gate, "10,000 games pass the calibration test", is passed. Misses he already accepted count as passing.
+- Evidence: docs/GAME_REPORT.md. 0 unaccepted gated failures and 0 invariant violations over 10,000 games, in-sample (2016-2023) and holdout (2024-2025).
+- In-sample misses accepted (3): `absMargin.share.1-3`, `absMargin.share.8-14`, `driveStart.mean`.
+- Holdout misses accepted (14): `points.share.38+`, `total.mean`, `absMargin.share.1-3`, `absMargin.share.8-14`, `absMargin.share.22+`, `drives.perTeamGame`, `driveResult.share.touchdown`, `driveResult.share.fieldGoal`, `driveResult.share.punt`, `scrimmagePlays.perGame`, `driveDuration.mean`, `punts.perGame`, `fieldGoalAttempts.perGame`, `twoPointTries.perGame`.
+- What they mean: against 2024-2025 the sim runs more and shorter drives, punts more and scores a little less, and too many games end 8 to 14 points apart (28.0% against 18.0%).
+- What doesn't change: the tolerances, the known deviations and the CI slice. A new miss, or an accepted one that gets wider, still stops for Joseph.
+- What would reopen it: a new game calibration with an unaccepted gated failure. A new calibration is already due when the engine takes nflverse's revised play-by-play files (engine run 17, recorded in PR 55 on `m1/full-game`).
+
 ## M2: engine and game loop
 
 Spec: docs/specs/m2-engine-and-game-loop.md (revision 2, the lead's resolutions of 2026-11-12). UI side: docs/specs/m2-playable-game-design.md.
@@ -1511,7 +1523,7 @@ Spec: docs/specs/m2-engine-and-game-loop.md (revision 2, the lead's resolutions 
 - Request shape: one request per decision, holding every menu screen it needs (`screens`, first screen first; an option's `opens` names the next). An answer is the path of option ids to a final option (`["pass", "shotgun", "deepPass"]`, `["timeout"]`, `["sameCall"]`, `["clock", "hurryUp"]`, `["accept:0"]`). Each screen has at most six options, plus Esc (Back, or the pause menu on a first screen): seven. Timeout and Same call are options on the first screen of a call, as in the design; tempo is set on the Clock screen and the same request comes back.
 - How it pauses: a session is the run and Rng state at the start of the current dead ball plus the answers given in it. Each answer replays that dead ball from there; the human's seat throws a pause at the first decision it has no answer for. Replays repeat the same draws, so nothing a request showed can change. A session is plain JSON (checked with JSON and structuredClone round trips).
 - With no human seat, `stepGame` runs exactly the step 5 code: every human branch is behind `seat !== null`. Checked: 30 sessions with no human gave records byte-identical to `playGame`, and the in-sample outcome digests are unchanged.
-- Order of the human's decisions (designed; the spec says "step 5's order, with the human answering where the AI policy would"). The side that snaps or kicks answers at its step 5 point: the human offense's (or kicker's, or try offense's) timeout is on its call request, asked where the AI's timeout policy is, and a timeout there takes the fitted run-off before a called timeout first (spec resolved 14). The other side's request comes once the snapping side has lined up, because the design shows "They line up to punt" and "They declare an onside kick" before Space: the human defense's (or receiver's) call and timeout come after the offense's call is drawn and after the run-off, and a timeout there takes no second run-off (the clock already ran). So a human defense cannot save the run-off seconds with a timeout; the AI defense still decides before the run-off. The AI offense's call is drawn before the human defense answers, but no request carries it: the defense call request says only that it is a scrimmage play, and a kick, kneel or spike shows as `theyLineUp` with its call (visible before the snap).
+- Order of the human's decisions (designed; the spec says "step 5's order, with the human answering where the AI policy would"). The side that snaps or kicks answers at its step 5 point: the human offense's (or kicker's, or try offense's) timeout is on its call request, asked where the AI's timeout policy is, and a timeout there takes the fitted run-off before a called timeout first (spec resolved 14). The other side's request comes once the snapping side has lined up, because the design shows "They line up to punt" and "They declare an onside kick" before Space: the human defense's (or receiver's) call and timeout come after the offense's call is drawn and after the run-off, and a timeout there takes no second run-off (the clock already ran). So a human defense cannot save the run-off seconds with a timeout; the AI defense still decides before the run-off. (Changed 2026-12-25: a human defense that can stop a running clock is now asked before the run-off; see "Your defensive timeouts save clock".) The AI offense's call is drawn before the human defense answers, but no request carries it: the defense call request says only that it is a scrimmage play, and a kick, kneel or spike shows as `theyLineUp` with its call (visible before the snap).
 - The human answers the penalty choice when it is the offended team (with each option's play and what it leaves) and, on offense, the ten-second run-off after the play when it applies (take it, or a timeout; off with a reason when not allowed). The AI's pre-play run-off rule is unchanged for AI offenses.
 - Tosses: the human winner chooses receive or defer (opening) and receive or kick (overtime; the machine's options, pending the overtime rule lookup in G); the winner is read from a copy of the Rng (`peekToss`), so the draw itself is unchanged. An AI winner keeps the designed default (defer, receive) and the human gets a `continue` with the result.
 - Tempo (designed mapping, spec resolved 13): Normal is the average coach's tempo draw, unchanged. Hurry-up reads the fitted cells of a trailing offense in the final 2:00 (quarter 4, 120 s left, score -1: time5 GF, final c120, score3 and lateS3 T); Run the clock those of a leading offense in the final 5:00 (quarter 4, 300 s left, score +1: time5 G5, final "-", L). Down, clock state, own timeouts, previous snap and timeout-called stay real (`tempoModeView`, `modeTempo` in coach.ts). Resets to Normal whenever the human is not on offense in a scrimmage dead ball, so at each new drive.
@@ -2698,6 +2710,39 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The trained player can't get hurt until a second season exists (Joseph, same day).
 - Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
 
+### Training build choices (engineer, 2026-12-25; designed)
+
+- Built: T1 to T3 of docs/specs/m5-your-guy-systems.md, headless and as worker messages. No screen reads them yet.
+- Balance gate: the tolerances (data/franchise/m5-training-tolerances.json, sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d) were committed before any training code ran. The centering was tuned on seeds 100001 to 100096, then the league check was run once on seeds 1 to 20. Every figure passed; star plays rose 35.8% (docs/FRANCHISE_REPORT.md).
+- Correction, 2026-12-25: commit 54facc5 says the centering was "Set before any run on the check seeds 1 to 20". That is wrong. Before tuning, the save-size test (T2.3) played full training seasons on seeds 1 to 3 and read only the save's size, and app worker tests that open a new franchise played a few games on seeds in that range (11, for one). No league figure was read from any of them, and tuning used seeds 100001 and up only.
+- The week is settled by one function, `trainWeek`, called by every path that plays a game, so it can't be skipped, and calling it twice changes nothing.
+- Naming another project before the week's first game takes the first one's session back, so the new one gets the week. A session given to a player then traded away stays spent: that week refuses with `weekTrained`.
+- An AI team stops training its project once he is at 90, whoever got him there. If it got him there itself, it stops for the season even if he is traded later, so it makes at most one new star. The AI rule is read literally: a starter with one star rating at 90 and another at 86 or lower can be picked, and makes no new star.
+- "Can still reach 90" counts the weeks up to the title game, so it can be true for a team that then misses the playoffs.
+- "First star play shown" is not stored. It is worked out from his star plays in games the user played, plus the game in progress. If the user sees one and then abandons or quits and sims that game, the moment can come up again.
+- What would change it: the screens needing the first star play stored (a save change, Joseph's call), or a second season.
+
+### Quarterbacks can't be trained for now (Joseph, 2026-12-25)
+
+- Asked: "should QBs be left out of training until they have a real star play?" Joseph: "yes".
+- Why: a QB's only star play is a long run. At 90 he made 0.010 star plays a game over 20 seasons, so the countdown would promise something that almost never shows.
+- AI teams don't train QBs either, so the standout centering in data/franchise/training.json is re-tuned and the league check rerun.
+- Built (engineer, 2026-12-25): QB is out of `choices` in data/franchise/training.json and no code changed. A QB pick is refused with `noStarRating`. A save written before this with a QB project or QB sessions comes from another build, so it loads with a warning; the QB keeps his points and gets no more.
+- Re-tune: same method and seeds (100001 to 100096, from pool.json's values), committed before the check. Every kind's centering moved by less than 0.1%.
+- League check: this is the second run on seeds 1 to 20, because the rule changed after the first. Tolerances unchanged. Every figure passed again. First run, then second: star plays +35.8%, +36.6%; points +0.101, +0.073; projects that reached 90 made 0.839, 0.871 star plays a game; 25.6, 25.1 new stars a season; 91.9%, 90.6% of teams have a starter at 80 to 89. Both runs are in docs/FRANCHISE_REPORT.md.
+- Tests changed because the rule did: the spec's position tables in training-spec-support.ts drop QB; training-rules.spec.test.ts and training.test.ts now expect a QB pick to be refused; the bench-project test uses running backs in place of quarterbacks; the traded-project test names an RB next in place of a QB; the view test expects no star distance for QBs.
+- Later, as its own change: a real star play for QBs, with its own balance check.
+
+### Your defensive timeouts save clock (Joseph, 2026-12-25)
+
+- Asked: "Should I also fix your defensive timeouts so they save clock?" Joseph: "yes".
+- The player's defense was asked after the run-off, so a timeout saved no time and a run-off could end the half unasked. It is now asked before the run-off (docs/specs/m2-defensive-timeouts.md). Auto defense may call timeouts too.
+- Ships with player training, which already stops games in progress from resuming.
+- Built: the 5:00 for 4th down is a named constant in packages/sim/src/loop/play.ts, because the loop's settings (data/game/config.json) are in the calibration and save hashes.
+- When the run-off ends the 1st or 3rd quarter, the loop snaps the next quarter's first play in the same pass, so his early call is dropped there and he is asked again before that snap.
+- On screen, the countdown before a snap now uses the seconds the clock really ran. It used the drawn run-off, so one cut short by the two-minute warning jumped up first. A slow first frame could also show the clock above its start (packages/app/src/ui/animator.ts).
+- DT9 compares two defenses, so its player's offense is the average coach's. With the tests' random offense he trails more and Auto calls more timeouts (2.16 a game against 1.60).
+
 ## Second season
 
 ### Second season plan approved (Joseph, 2026-12-25)
@@ -2715,6 +2760,52 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 8. One choice can skip the whole off-season. It never cuts the trained player.
 - 9. How the season ended shows beside the yearly record.
 - 10. A retired trained player gets one line of goodbye.
-- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
+- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Built 2026-12-25 (packages/app/src/ui/keepStorage.ts), as docs/specs/m2-phone-polish.md B2 and PP9 had it: after the first stored save, or at the Final screen in Firefox, which shows a popup. MDN and WebKit don't say whether it lifts Safari's seven-day rule. Joseph, same day, as relayed by the session behind PR 66 (a closed duplicate): ask again on a later page load after a no, and no on-screen warning about the seven days.
 - The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
 - Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
+
+## Draft and scouting, staff and history, dream matchups
+
+### M7 approved (Joseph, 2026-12-25)
+
+- "Keep ratings public", "Color only" and "Approve all five". Specs: docs/specs/m7-draft-scouting-systems.md and docs/specs/m7-draft-scouting-design.md.
+- Rookie ratings stay public. Combine and college lines repeat what the ratings say and never hint at growth.
+- AI teams pay 80 to 90% of what a pick is worth on draft day. One optional save switch. No slot trades in the fantasy draft. Compare teams moves into the draft menu. Skip ahead stops five picks early for a marked player.
+
+### M8 and M9 approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve all 15?" (the two tables in PR 60's description). Joseph: "Approve all 15". Specs: docs/specs/m8-staff-and-history-systems.md, docs/specs/m8-staff-and-history-design.md and docs/specs/m9-dream-matchups.md.
+- 1 and 11. The second season saves career totals and two full rosters a season from its first day. This changes its approved spec. Estimated save at season 30: about 5.8 MB of 6 with M8 and M9.
+- 2 and 3. You can be fired, after a full season's warning, and carry on with a weak team. Condition: a paper test shows he'd play on.
+- 4. Hall of Fame by public points, mostly for being among the best at a position.
+- 5. Ticket price stays: Low, Normal or High, once a year, if it passes test D6.
+- 6. Scouts and extra seats are cut. Public ratings left scouts nothing to do.
+- 7 and 8. Every coach's deal is three years. Coaches can be hired away for picks, never sold.
+- 9. If test C0 finds coordinator ratings don't change scores, tickets and stadium are dropped too.
+- 10. The save fields in the M8 spec. All optional, `schemaVersion` stays 1.
+- M9 uses teams from his own league's past ("My league's past"). 12. Teams are kept for 30 seasons. 13. This season's team can play old ones. 14. A half-played matchup is held. 15. Everyone is healthy, with the same average coach on both sides.
+- What would change it: C0, D6, the two paper tests, or save sizes measured over 6 MB.
+
+## Save backup
+
+### Approved (Joseph, 2026-12-26)
+
+- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md. Nothing is built yet.
+- 1. A backup holds the franchise only, as plain JSON with a checksum. This is a new file format. The franchise save schema doesn't change.
+- 2. Loading over a franchise compares both, offers a backup first, and has no undo.
+- 3. A file that is intact but can't be read says "probably from a newer version", not "damaged".
+- 4. A game in progress restarts from kickoff when the file comes from another build, and the screen says so first. m1/full-game (PR 51's Windows fix) merges into m2/playable before milestone B.
+- 5. No guard against editing the file. Redo this if franchises are ever compared between players.
+- 6. A local real-roster build must have export off.
+- 7. Share sheet in an iPhone or iPad Home Screen app, download everywhere else. Sharing needs an https address, which the game doesn't have. Hosting it is a separate ask.
+- 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
+- Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
+- What would change it: the real phone checks in milestone C.
+
+## Save fixes: finished writes and failed reads (2026-12-26)
+
+Joseph: "Fix both save problems". Both were found while writing the save backup spec (PR 71) and reproduced in Chromium first.
+
+- A save counts as written only when its IndexedDB transaction completes (`tx` in packages/app/src/ui/storage.ts). Before, a write that failed at the end, as on a full disk, stored nothing and showed no warning. The change is the same as the one in PR 61.
+- A read that fails at startup is not "no save". Franchise is off with "reload to check for a save", because a new franchise would replace the stored one. Continue says the same, and Quick play says "replaces any saved game" and stays on.
+- The words are short, with the action first, because the Franchise row is one line. PR 71's Load row can use them too.
