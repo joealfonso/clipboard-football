@@ -40,6 +40,31 @@ describe("S2.1: the passer rating", () => {
     expect(rate(0, 20, 0, 0, 4)).toBe(0);
     expect(rate(0, 0, 0, 0, 0)).toBeNull();
   });
+
+  it("an exact half rounds up: 7 of 15 for 129 yards, 1 TD and 1 INT is 71.25", () => {
+    expect(rate(7, 15, 129, 1, 1)).toBe(71.3);
+  });
+
+  it("every line up to 30 attempts matches the formula in exact fractions", () => {
+    const wrong: string[] = [];
+    let halves = 0;
+    for (let A = 1; A <= 30; A++)
+      for (let C = 0; C <= A; C += 1 + (A % 3))
+        for (let Y = -5; Y <= 14 * A; Y += 7)
+          for (const [T, I] of [[0, 0], [1, 1], [2, 0], [0, 3], [4, 1]] as const) {
+            // Over 1000 x A: C/A - 0.3, times 5, is (5000C - 1500A) / 1000A, and so on.
+            const a = BigInt(A);
+            const held = (n: number): bigint => (n < 0 ? 0n : BigInt(n) > 2375n * a ? 2375n * a : BigInt(n));
+            const sum = held(5000 * C - 1500 * A) + held(250 * Y - 750 * A) + held(20000 * T) + held(2375 * A - 25000 * I);
+            // Tenths of a rating: sum / (1000A) / 6 x 1000 = sum / 6A.
+            const d = 6n * a;
+            if ((2n * sum) % d === 0n && ((2n * sum) / d) % 2n === 1n) halves++;
+            const want = Number((2n * sum + d) / (2n * d)) / 10;
+            if (rate(C, A, Y, T, I) !== want) wrong.push(`${C}/${A} ${Y} ${T} ${I}: ${rate(C, A, Y, T, I)} not ${want}`);
+          }
+    expect(wrong).toEqual([]);
+    expect(halves).toBeGreaterThan(20);
+  });
 });
 
 describe("S2.2: every list equals a separate sort", () => {
@@ -112,6 +137,13 @@ describe("S2.2: every list equals a separate sort", () => {
     const rows = list(s, "passerRating").rows;
     expect(rows.map((r) => r.rank)).toEqual([1, 1]);
     expect(rows.map((r) => r.playerId)).toEqual([ids[0], ids[1]]);
+  });
+
+  it("an exact half ties with the rating it rounds up to, and the row's line shows the same number", () => {
+    // 71.25, and 1,000 of 2,000 for 14,405 yards, 60 TD, 60 INT: 71.26 before rounding.
+    const s = withLines({ [ids[0] as string]: line({ passing: [1000, 2000, 14405, 60, 60, 0, 0] }), [ids[1] as string]: line({ passing: [7, 15, 129, 1, 1, 0, 0] }) });
+    const rows = list(s, "passerRating").rows;
+    expect(rows.map((r) => [r.rank, r.playerId, r.value, r.line.passing?.rating])).toEqual([[1, ids[0], 71.3, 71.3], [1, ids[1], 71.3, 71.3]]);
   });
 
   it("a line names its columns: long only with something to be the longest of, the punting average worked out", () => {

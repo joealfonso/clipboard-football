@@ -123,7 +123,7 @@ describe("S1.5: trades", () => {
     const id = Object.keys(s.lines ?? {})[0] as string;
     const withStarts = (starts: number): FranchiseState => ({ ...s, lines: { ...s.lines, [id]: { ...lineOf(s, id), starts } } });
     expect(load(withStarts(18), data, BUILD_A).state.lines?.[id]?.starts).toBe(18);
-    expect(refusal(withStarts(19))).toMatch(/19 starts in 18 weeks/);
+    expect(refusal(withStarts(19))).toMatch(/19 starts in 18 counted weeks/);
   });
 });
 
@@ -223,7 +223,8 @@ describe("S1.7: damaged stats are refused with a reason", () => {
     ["a negative kick count", /kicking extraPointsMade is -1/, (r) => (line(r).totals = [[], [], [], [], [0, 0, 0, -1, 0]])],
     ["a fraction", /totals/, (r) => (line(r).totals = [[1, 2, 3.5, 0, 0, 0, 0]])],
     ["negative starts", /starts/, (r) => (line(r).starts = -1)],
-    ["more starts than weeks", /19 starts in 18 weeks/, (r) => (line(r).starts = 19)],
+    ["more starts than weeks played", /6 starts in 5 counted weeks/, (r) => (line(r).starts = 6)],
+    ["linesFrom two past the last week", /counted from week 20 of a 18-week season/, (r) => Object.assign(r, { lines: {}, linesFrom: 20 })],
     ["linesFrom with no lines", /counted from week 3/, (r) => {
       Reflect.deleteProperty(r, "lines");
       r.linesFrom = 3;
@@ -232,6 +233,29 @@ describe("S1.7: damaged stats are refused with a reason", () => {
     ["an extra key in a line", /damaged/, (r) => Object.assign(line(r), { games: 3 })],
   ])("%s", (_name, why, change) => {
     expect(refusal(edit(change))).toMatch(why);
+  });
+
+  it("an older franchise's stats: more starts than weeks since counting began", () => {
+    const late = value(simFranchiseTo(beforeStats(at(6)), data, 9)).state;
+    expect(late.linesFrom).toBe(6);
+    expect(refusal(late)).toBeNull();
+    const [id, held] = Object.entries(late.lines ?? {}).find(([, l]) => l.starts === 3) as [string, StoredSeasonLine];
+    expect(refusal({ ...late, lines: { ...late.lines, [id]: { ...held, starts: 4 } } })).toMatch(/4 starts in 3 counted weeks/);
+  });
+
+  it("no real save is refused: every week's start, a week partly played, and the playoffs, whole season and from week 6", () => {
+    let old = beforeStats(at(6));
+    for (let w = 1; w <= WEEKS + 1; w++) {
+      expect(refusal(at(w)), `week ${w}`).toBeNull();
+      if (w < 6) continue;
+      expect(refusal(old), `from week 6, week ${w}`).toBeNull();
+      if (w <= WEEKS) old = value(simFranchiseTo(old, data, w + 1)).state;
+    }
+    let s = at(1);
+    for (const g of s.season.schedule.filter((x) => x.week === 1)) {
+      s = value(simFranchiseGame(s, data, g.id)).state;
+      expect(refusal(s), g.id).toBeNull();
+    }
   });
 });
 

@@ -109,15 +109,22 @@ export function lastSeasonWeek(state: FranchiseState): number {
   return state.season.schedule.reduce((m, g) => Math.max(m, g.week), 0);
 }
 
-/** The first way a parsed save's season stats don't fit the franchise, or null. The schema has checked their shape. */
+/**
+ * The first way a parsed save's season stats don't fit the franchise, or null. The schema has checked
+ * their shape. A player starts at most once a week, because trades close at a week's first final game.
+ * A lost `linesFrom` is not looked for: a wrong refusal would lock the player out of a good franchise.
+ */
 export function seasonStatsProblem(state: FranchiseState): string | null {
   if (state.lines === undefined) return state.linesFrom === undefined ? null : `stats are counted from week ${state.linesFrom} but there are none`;
+  const last = lastSeasonWeek(state);
+  if (state.linesFrom !== undefined && state.linesFrom > last + 1) return `stats are counted from week ${state.linesFrom} of a ${last}-week season`;
   const ids = new Set(state.players.map((p) => p.id));
-  const weeks = lastSeasonWeek(state);
+  const from = state.linesFrom ?? 1;
+  const weeks = new Set(state.season.results.filter((r) => r.week >= from).map((r) => r.week)).size;
   for (const [id, line] of Object.entries(state.lines)) {
     if (!ids.has(id)) return `season stats name unknown player ${id}`;
     // A trade can move a player past his bye, so a start in every week is possible.
-    if (line.starts > weeks) return `${id} has ${line.starts} starts in ${weeks} weeks`;
+    if (line.starts > weeks) return `${id} has ${line.starts} starts in ${weeks} counted weeks`;
   }
   return null;
 }

@@ -83,7 +83,7 @@ linesFrom?: int                                                 // new: first we
 
 The two fields are set when the first game becomes final under the new build, not on load. Opening an old save changes nothing.
 
-**Loading.** A save without the fields loads as today. It is refused as damaged if a player id is unknown, a group has the wrong length, a count is negative (yards and `long` may be), a player has more starts than weeks, or `linesFrom` has no `lines`. A build from before this change refuses a save that has `lines` as damaged (**checked**: "Unrecognized key"). PR 61 has the same effect.
+**Loading.** A save without the fields loads as today. It is refused as damaged if a player id is unknown, a group has the wrong length, a count is negative (yards and `long` may be), a player has more starts than weeks played since counting began, `linesFrom` is more than one past the last week, or `linesFrom` has no `lines`. A build from before this change refuses a save that has `lines` as damaged (**checked**: "Unrecognized key"). PR 61 has the same effect.
 
 **Size.** `lines` at the end of a season: 59,922 to 60,055 bytes (**measured**, seeds 1 to 3, 1,056 players each). The other specs say about 50 KB, so correct them. PR 61's largest save plus this is about 4.55 MB (**arithmetic**) against our own 5 MB budget. The app's storage code sets no limit; what a browser or phone allows varies and wasn't tested.
 

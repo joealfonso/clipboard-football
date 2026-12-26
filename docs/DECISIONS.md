@@ -2691,7 +2691,13 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The passer minimum uses the counted games of the team he is on now, as the lists show that team.
 - `SeasonLine` carries the passer rating and the punting average, so no screen works one out.
 - scripts/franchise/stats-report.ts writes its own section of docs/FRANCHISE_REPORT.md, and the soak's `--report` now keeps sections it didn't write.
-- The report over seeds 1 to 20: the median rushing leader has 2,136.5 yards, past the real record of 2,105 the spec cites. That is what the screens are held for. Nothing is tuned from it.
+- The report over seeds 1 to 20: the median rushing leader has 2,136.5 yards, past the real record of 2,105 the spec cites. The missing rotation causes it: each formation fields one back, always the first on the depth chart. That is what the screens are held for. Nothing is tuned from it.
+
+### After review (engineer, 2026-12-26)
+
+- A save is also refused when `linesFrom` is more than one past the last week, and when a player has more starts than weeks played since counting began. A player can't start twice in a week, because trades close at the week's first final game.
+- `lines` that lost their `linesFrom` still load, labelled as the whole season. Telling them apart means counting starts, and a wrong refusal would lock the player out of a good franchise.
+- The passer rating is worked out in whole numbers, so an exact half rounds up (71.25 is 71.3). The lists show, sort and rank by that one value.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 

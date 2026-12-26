@@ -9,7 +9,6 @@ import { err, ok } from "./errors";
 import { playerIndex } from "./pool";
 import { openWeek } from "./season";
 import { lastSeasonWeek, statsFrom } from "./season-stats";
-import { oneDecimal } from "./summary";
 
 type PassingLine = NonNullable<SeasonLine["passing"]>;
 
@@ -19,16 +18,22 @@ const ROWS = 5;
 const MIN_ATTEMPTS = 224;
 const FULL_SEASON_GAMES = 17;
 
-/** The NFL passer rating to one decimal, or null with no attempts. */
+/**
+ * The NFL passer rating to one decimal, a half rounded up, or null with no attempts. Worked out in
+ * whole numbers, each part times 8 x attempts, because floating point puts an exact half such as
+ * 71.25 a hair below itself. The lists show, sort and rank by this one value.
+ */
 export function passerRating(p: Pick<PassingLine, "completions" | "attempts" | "yards" | "touchdowns" | "interceptions">): number | null {
   const { completions, attempts, yards, touchdowns, interceptions } = p;
   if (attempts === 0) return null;
-  const held = (x: number): number => Math.max(0, Math.min(2.375, x));
-  const a = held((completions / attempts - 0.3) * 5);
-  const b = held((yards / attempts - 3) * 0.25);
-  const c = held((touchdowns / attempts) * 20);
-  const d = held(2.375 - (interceptions / attempts) * 25);
-  return oneDecimal(((a + b + c + d) / 6) * 100);
+  const cap = 19 * attempts; // 2.375
+  const held = (x: number): number => Math.max(0, Math.min(cap, x));
+  const a = held(40 * completions - 12 * attempts);
+  const b = held(2 * yards - 6 * attempts);
+  const c = held(160 * touchdowns);
+  const d = held(cap - 200 * interceptions);
+  // In tenths the rating is 125 x (a + b + c + d) / (6 x attempts); adding half the divisor rounds a half up.
+  return Math.floor((250 * (a + b + c + d) + 6 * attempts) / (12 * attempts)) / 10;
 }
 
 /** Attempts a passer needs to be rated among the leaders after his team's counted games. */
