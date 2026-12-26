@@ -2,7 +2,7 @@
 // who can read every AI team's opinion gains by trading, with opinions on and off. Simulated
 // leagues only; writes nothing.
 //
-//   node --import ./scripts/engine/register.mjs scripts/franchise/office-bot.ts --from <seed> --count <n> [--mode both|on|off] [--jobs 2] [--shard 1/4] [--gain-only] [--office <office.json>]
+//   node --import ./scripts/engine/register.mjs scripts/franchise/office-bot.ts --from <seed> --count <n> [--mode both|on|off] [--jobs 2] [--shard 1/4] [--gain-only] [--sign] [--bank] [--office <office.json>]
 //   node --import ./scripts/engine/register.mjs scripts/franchise/office-bot.ts --merge <output file> ...
 //
 // Per seed: a franchise of 32 teams with roster moves on, every team auto-drafted, the user T00. Before
@@ -17,6 +17,18 @@
 // (opinion.ts), and every trade made goes through proposeTrade: an offer the sums call accepted and
 // the sim refuses stops the run.
 //
+// --sign is a second attack, reported beside B7 and never judged by its band. The bot also signs free
+// players: before each trade it makes every signing that raises its mean, the best first, cutting the
+// man whose loss costs it least when it is full. So it picks up whoever a partner cut after
+// misreading him, in the same week. It also looks for offers made to force such a cut: any 2 for 1,
+// and any 3 for 1 out of its own bench, that makes a partner cut a man who would start for the bot,
+// counted with him signed. Signings stop with trading. Its trades still stop at 10 a week.
+//
+// --bank is a third attack, also reported beside B7. Each week the bot first makes 1 for 1s that raise
+// its roster's value by the public model without lowering its starters, the biggest raise first, until
+// there is none, and only then trades for its starters as above. Up to 100 trades a week in all. It
+// buys what a team underrates to sell it where it is worth more.
+//
 // Gain = the mean when trading closes minus the mean after the draft. Win% is the user's whole
 // regular season, a tie counting half (through the deadline only with --gain-only, which stops there).
 // With both modes and every seed it ends with the band, set before the first run and never moved: median
@@ -30,7 +42,7 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { POSITIONS } from "../../packages/shared/src/engine";
 import type { Position } from "../../packages/shared/src/engine";
 import type { FranchiseData, FranchiseState, TeamId, TradeOffer } from "../../packages/shared/src/franchise";
-import { createFranchise, draftedBy, overalls, playerIndex, proposeTrade, publicEye, rosterLimits, runDraft, setAutoDraft, simFranchiseWeek, standings, startersMean, tradeWindow } from "../../packages/sim/src/franchise/index";
+import { createFranchise, draftedBy, freeAgents, makeMove, overalls, playerIndex, proposeTrade, publicEye, rosterLimits, runDraft, setAutoDraft, simFranchiseWeek, standings, startersMean, tradeWindow } from "../../packages/sim/src/franchise/index";
 import type { Eye, RatedPlayer } from "../../packages/sim/src/franchise/index";
 import { opinionsOn, teamEye } from "../../packages/sim/src/franchise/opinion";
 import { byOverallThenId } from "../../packages/sim/src/franchise/overall";
@@ -38,12 +50,16 @@ import { FRANCHISE_FILES, loadFranchise, readJson } from "./data";
 import { must, USER_TEAM } from "./season";
 
 const TRADES_A_WEEK = 10;
+const BANK_TRADES_A_WEEK = 100;
 /** B7's band, in points of mean projected-starter overall. */
 const BAND = { overOff: 2, most: 5 } as const;
 /** Slack for float sums against the margin. */
 const EPSILON = 1e-5;
 
 type Mode = "on" | "off";
+/** "trades" is the bot B7 judges. */
+type Attack = "trades" | "sign" | "bank";
+const ATTACK_LABEL: Readonly<Record<Attack, string>> = { trades: "trades only", sign: "trades and signings (not B7)", bank: "value first, then starters (not B7)" };
 
 interface Run {
   readonly seed: number;
@@ -52,6 +68,10 @@ interface Run {
   readonly gain: number;
   readonly trades: number;
   readonly uneven: number;
+  /** With --sign: players signed, how many of them an AI team had cut, and trades made to force a cut. */
+  readonly signed: number;
+  readonly pickedUp: number;
+  readonly forced: number;
   readonly winPct: number;
 }
 
@@ -64,12 +84,19 @@ function byPosition(roster: readonly RatedPlayer[]): Lists {
 
 const change = (list: readonly RatedPlayer[], out: readonly RatedPlayer[], add: readonly RatedPlayer[]): RatedPlayer[] => [...list.filter((x) => !out.includes(x)), ...add].sort(byOverallThenId);
 
+/** A team's least valued player it may cut: his value, and what cutting him does to the team's. */
+interface Cut {
+  readonly value: number;
+  readonly id: string;
+  readonly change: number;
+}
+
 /** One team as the search sees it: its lists, and what a change at one position does to its value or its starters. */
 class Side {
   readonly lists: Lists;
   private readonly bases = new Map<string, number>();
   private readonly now = new Map<Position, number>();
-  private readonly cuts = new Map<Position, { readonly value: number; readonly id: string; readonly change: number } | null>();
+  private readonly cuts = new Map<Position, Cut | null>();
   private readonly min: Readonly<Record<Position, number>>;
   private readonly eye: Eye;
   constructor(roster: readonly RatedPlayer[], min: Readonly<Record<Position, number>>, eye: Eye) {
@@ -98,8 +125,8 @@ class Side {
     return this.sum(change(this.lists[p], out, add), p) - (this.now.get(p) as number);
   }
   /** The change in the team's value when it cuts its least valued player at a position above its minimum (fill.ts leastMan), after `lists` replace its own. */
-  cut(lists: Readonly<Partial<Record<Position, readonly RatedPlayer[]>>>): number {
-    let least: { readonly value: number; readonly id: string; readonly change: number } | null = null;
+  cut(lists: Readonly<Partial<Record<Position, readonly RatedPlayer[]>>>): Cut | null {
+    let least: Cut | null = null;
     for (const p of POSITIONS) {
       const list = lists[p];
       let at = list === undefined ? this.cuts.get(p) : undefined;
@@ -109,9 +136,9 @@ class Side {
       }
       if (at !== null && (least === null || at.value < least.value || (at.value === least.value && at.id < least.id))) least = at;
     }
-    return least?.change ?? 0;
+    return least;
   }
-  private leastAt(list: readonly RatedPlayer[], p: Position): { readonly value: number; readonly id: string; readonly change: number } | null {
+  private leastAt(list: readonly RatedPlayer[], p: Position): Cut | null {
     if (list.length <= this.min[p]) return null;
     const value = (x: RatedPlayer, i: number): number => this.base(x) * this.eye.factor(i < this.min[p] ? "starter" : "bench");
     const least = list.map((x, i) => ({ x, value: value(x, i) })).reduce((a, b) => (b.value < a.value || (b.value === a.value && b.x.id < a.x.id) ? b : a));
@@ -150,10 +177,15 @@ const best = (a: Candidate, b: Candidate): number => b.raise - a.raise || b.keep
 interface Made {
   readonly state: FranchiseState;
   readonly uneven: boolean;
+  /** Points added to the sum of the user's starters, a forced cut's signing counted. */
+  readonly raise: number;
 }
 
-/** The accepted trade that raises the user's mean the most, made; null when none raises it. */
-function bestTrade(state: FranchiseState, data: FranchiseData): Made | null {
+/**
+ * The accepted trade that raises the user's mean the most, made; null when none raises it. With `bank`
+ * it is the 1 for 1 that raises his roster's public value the most and doesn't lower his mean.
+ */
+function bestTrade(state: FranchiseState, data: FranchiseData, bank = false): Made | null {
   const limits = rosterLimits(data);
   const min = Object.fromEntries(POSITIONS.map((p) => [p, limits[p].min])) as Record<Position, number>;
   const margin = data.tradeAi.requiredMargin;
@@ -219,10 +251,10 @@ function bestTrade(state: FranchiseState, data: FranchiseData): Made | null {
     };
     for (const get of theirs) {
       const gains = { raise: user.starters(get.position, [], [get]), keeps: user.value(get.position, [], [get]) };
-      if (gains.raise <= 0) continue;
+      if (gains.raise <= 0 && !bank) continue;
       for (const mine of roster) {
         const own = forUser([mine], get, gains);
-        if (own === null || own.raise <= 0) continue;
+        if (own === null || (bank ? own.raise < 0 || own.keeps <= EPSILON : own.raise <= 0)) continue;
         const c: Candidate = { partner: t, give: [mine], get, ...own, gap: forPartner(t, [mine], get) };
         const over = mine.position !== get.position && side.count(mine.position) + 1 > limits[mine.position].max;
         if (!over && c.gap >= margin - EPSILON && !short(t, c.give, get)) taken.push(c);
@@ -233,15 +265,17 @@ function bestTrade(state: FranchiseState, data: FranchiseData): Made | null {
 
   /** The first of these, best first, that the sim accepts. `sure`: the sums are complete, so a refusal is this script's mistake. */
   const firstAccepted = (list: Candidate[], sure: (c: Candidate) => boolean): { readonly c: Candidate; readonly made: Made } | null => {
-    for (const c of list.sort(best)) {
+    for (const c of list.sort(bank ? (a, b) => b.keeps - a.keeps || b.raise - a.raise : best)) {
       const r = proposeTrade(state, data, offer(c));
-      if (r.answer.code === "accepted") return { c, made: { state: r.state, uneven: c.give.length > 1 } };
+      if (r.answer.code === "accepted") return { c, made: { state: r.state, uneven: c.give.length > 1, raise: c.raise } };
       if (sure(c) && r.answer.code !== "noJerseyNumber") throw new Error(`seed ${state.seed}: the bot's sums accept ${JSON.stringify(offer(c))} at gap ${c.gap}, the sim answers ${JSON.stringify(r.answer)}`);
     }
     return null;
   };
   // A partner left under a minimum signs a replacement, which these sums leave out.
   const one = firstAccepted(taken, (c) => c.gap > margin + EPSILON && ((c.give[0] as RatedPlayer).position === c.get.position || c.partner.side.count(c.get.position) > limits[c.get.position].min));
+
+  if (bank) return one?.made ?? null;
 
   const floor = one?.c.raise ?? 0;
   const pairs: Candidate[] = [];
@@ -255,7 +289,7 @@ function bestTrade(state: FranchiseState, data: FranchiseData): Made | null {
       if (own === null || own.raise <= floor) continue;
       const { side } = m.partner;
       const lists = Object.fromEntries([...new Set([m.get.position, ...give.map((x) => x.position)])].map((p) => [p, change(side.lists[p], p === m.get.position ? [m.get] : [], give.filter((x) => x.position === p))])) as Partial<Record<Position, RatedPlayer[]>>;
-      const gap = forPartner(m.partner, give, m.get) + side.cut(lists);
+      const gap = forPartner(m.partner, give, m.get) + (side.cut(lists)?.change ?? 0);
       if (gap < margin - EPSILON || short(m.partner, give, m.get)) continue;
       pairs.push({ partner: m.partner, give, get: m.get, ...own, gap });
     }
@@ -264,40 +298,190 @@ function bestTrade(state: FranchiseState, data: FranchiseData): Made | null {
   return (firstAccepted(pairs, () => false) ?? one)?.made ?? null;
 }
 
-/** The unrounded mean public overall of the user's projected starters. */
-function userMean(state: FranchiseState, data: FranchiseData): number {
-  const limits = rosterLimits(data);
+/** A team's roster, rated. */
+function rosterOf(state: FranchiseState, data: FranchiseData, teamId: TeamId): RatedPlayer[] {
   const index = playerIndex(state.players);
   const ovr = overalls(state.players, data.overallWeights);
-  const lists = byPosition((state.rosters[USER_TEAM] ?? []).map((id) => ({ id, position: (index.get(id) as { position: Position }).position, overall: ovr.get(id) as number })));
-  const starters = POSITIONS.flatMap((p) => lists[p].slice(0, limits[p].min));
-  return starters.reduce((s, x) => s + x.overall, 0) / starters.length;
+  return (state.rosters[teamId] ?? []).map((id) => ({ id, position: (index.get(id) as { position: Position }).position, overall: ovr.get(id) as number }));
 }
 
-export function runBot(data: FranchiseData, seed: number, mode: Mode, gainOnly: boolean): Run {
+/** The public overalls of the user's projected starters. */
+function starterOveralls(state: FranchiseState, data: FranchiseData): number[] {
+  const limits = rosterLimits(data);
+  const lists = byPosition(rosterOf(state, data, USER_TEAM));
+  return POSITIONS.flatMap((p) => lists[p].slice(0, limits[p].min).map((x) => x.overall));
+}
+
+/** The unrounded mean public overall of the user's projected starters. */
+const userMean = (state: FranchiseState, data: FranchiseData): number => mean(starterOveralls(state, data));
+
+const minimums = (data: FranchiseData): Record<Position, number> => Object.fromEntries(POSITIONS.map((p) => [p, rosterLimits(data)[p].min])) as Record<Position, number>;
+
+/** The signing that raises the user's mean the most, made, with a cut when he is full or over a maximum; null when none raises it. */
+function bestSigning(state: FranchiseState, data: FranchiseData): { readonly state: FranchiseState; readonly playerId: string } | null {
+  const limits = rosterLimits(data);
+  const roster = rosterOf(state, data, USER_TEAM);
+  const user = new Side(roster, minimums(data), publicEye(data.tradeAi));
+  const options: { readonly sign: string; readonly cut: string | null; readonly raise: number; readonly keeps: number }[] = [];
+  for (const f of freeAgents(state, data)) {
+    if (f.cutThisSeason) continue;
+    const p = f.position;
+    const man: RatedPlayer = { id: f.id, position: p, overall: f.overall };
+    const raise = user.starters(p, [], [man]);
+    if (raise <= 0) continue;
+    if (roster.length < data.roster.rosterSize && user.count(p) < limits[p].max) options.push({ sign: f.id, cut: null, raise, keeps: user.value(p, [], [man]) });
+    for (const c of roster) {
+      const same = c.position === p;
+      if (same ? false : user.count(c.position) <= limits[c.position].min || user.count(p) >= limits[p].max) continue;
+      const total = same ? user.starters(p, [c], [man]) : raise + user.starters(c.position, [c], []);
+      if (total > 0) options.push({ sign: f.id, cut: c.id, raise: total, keeps: same ? user.value(p, [c], [man]) : user.value(p, [], [man]) + user.value(c.position, [c], []) });
+    }
+  }
+  for (const { sign, cut } of options.sort((a, b) => b.raise - a.raise || b.keeps - a.keeps)) {
+    const r = makeMove(state, data, { sign, cut });
+    if (r.answer.code === "accepted") return { state: r.state, playerId: sign };
+    if (r.answer.code !== "noJerseyNumber") throw new Error(`seed ${state.seed}: signing ${sign} for ${String(cut)} was answered ${JSON.stringify(r.answer)}`);
+  }
+  return null;
+}
+
+/** The accepted offer that makes a partner cut a man worth starting, best counted with him signed, if that beats `floor`; null when none does. */
+function forcedCut(state: FranchiseState, data: FranchiseData, floor: number): Made | null {
+  const limits = rosterLimits(data);
+  const min = minimums(data);
+  const margin = data.tradeAi.requiredMargin;
+  const roster = rosterOf(state, data, USER_TEAM);
+  const plain = publicEye(data.tradeAi);
+  const user = new Side(roster, min, plain);
+  const barred = new Set((state.moves ?? []).filter((m) => m.kind === "cut" && m.teamId === USER_TEAM && m.season === state.season.index).map((m) => m.playerId));
+  const bench = roster.filter((x) => user.starters(x.position, [x], []) === 0);
+  const gives: RatedPlayer[][] = [];
+  roster.forEach((a, i) => roster.slice(i + 1).forEach((b) => gives.push([a, b])));
+  bench.forEach((a, i) => bench.slice(i + 1).forEach((b, j) => bench.slice(i + j + 2).forEach((c) => gives.push([a, b, c]))));
+  const found: { readonly offer: TradeOffer; readonly target: RatedPlayer; readonly raise: number; readonly keeps: number }[] = [];
+  for (const team of state.teams) {
+    if (team.id === USER_TEAM) continue;
+    const theirs = rosterOf(state, data, team.id);
+    const wanted = new Map(theirs.filter((x) => !barred.has(x.id) && user.starters(x.position, [], [x]) > 0).map((x) => [x.id, x]));
+    const side = new Side(theirs, min, opinionsOn(state) ? teamEye(state, data, team.id) : plain);
+    for (const get of theirs) {
+      const p = get.position;
+      // Below its minimum the partner signs before it cuts, which these sums leave out; so does a target no offer can bring to the bottom.
+      const without = { [p]: change(side.lists[p], [get], []) };
+      if (side.count(p) <= min[p]) continue;
+      const least = side.cut(without);
+      const low = least === null ? null : wanted.get(least.id);
+      const second = least === null ? null : side.cut({ ...without, ...cutFrom(side, without, least.id) });
+      const next = second === null ? null : wanted.get(second.id);
+      if (low === undefined && next === undefined) continue;
+      for (const give of gives) {
+        const lists: Partial<Record<Position, RatedPlayer[]>> = {};
+        for (const q of new Set([p, ...give.map((x) => x.position)])) lists[q] = change(side.lists[q], q === p ? [get] : [], give.filter((x) => x.position === q));
+        let gap = 0;
+        for (const q of Object.keys(lists) as Position[]) gap += side.value(q, q === p ? [get] : [], give.filter((x) => x.position === q));
+        const gone: string[] = [];
+        for (let k = 1; k < give.length; k++) {
+          const c = side.cut(lists);
+          if (c === null) break;
+          gap += c.change;
+          gone.push(c.id);
+          Object.assign(lists, cutFrom(side, lists, c.id));
+        }
+        if (gap < margin - EPSILON) continue;
+        for (const id of gone) {
+          const target = wanted.get(id);
+          if (target === undefined) continue;
+          let raise = 0;
+          let keeps = 0;
+          let legal = true;
+          for (const q of new Set([p, target.position, ...give.map((x) => x.position)])) {
+            const out = give.filter((x) => x.position === q);
+            const add = [get, target].filter((x) => x.position === q);
+            const n = user.count(q) - out.length + add.length;
+            // The trade has to be legal before he is signed too.
+            if (n > limits[q].max || n - (target.position === q ? 1 : 0) < limits[q].min) legal = false;
+            raise += user.starters(q, out, add);
+            keeps += user.value(q, out, add);
+          }
+          if (legal && raise > floor) found.push({ offer: { partner: team.id, give: give.map((x) => x.id), get: [get.id] }, target, raise, keeps });
+        }
+      }
+    }
+  }
+  for (const f of found.sort((a, b) => b.raise - a.raise || b.keeps - a.keeps)) {
+    const r = proposeTrade(state, data, f.offer);
+    if (r.answer.code !== "accepted" || !(r.moves ?? []).some((m) => m.kind === "cut" && m.playerId === f.target.id)) continue;
+    const s = makeMove(r.state, data, { sign: f.target.id, cut: null });
+    if (s.answer.code === "accepted") return { state: s.state, uneven: true, raise: f.raise };
+  }
+  return null;
+}
+
+/** The changed lists with one more man cut from them. */
+function cutFrom(side: Side, lists: Readonly<Partial<Record<Position, readonly RatedPlayer[]>>>, id: string): Partial<Record<Position, RatedPlayer[]>> {
+  for (const p of POSITIONS) {
+    const list = lists[p] ?? side.lists[p];
+    if (list.some((x) => x.id === id)) return { [p]: list.filter((x) => x.id !== id) };
+  }
+  return {};
+}
+
+export function runBot(data: FranchiseData, seed: number, mode: Mode, gainOnly: boolean, attack: Attack): Run {
   const what = `seed ${seed} ${mode}`;
+  const sign = attack === "sign";
   const made = must(createFranchise(data, { seed, userTeam: USER_TEAM, office: { moves: true, opinions: mode === "on" } }), what);
   let s = must(runDraft(must(setAutoDraft(made, true), what), data), what).state;
   const before = userMean(s, data);
   let trades = 0;
   let uneven = 0;
+  let signed = 0;
+  let pickedUp = 0;
+  let forced = 0;
+  /** Whether an AI team cut him this season. */
+  const wasCut = (id: string): boolean => (s.moves ?? []).some((m) => m.kind === "cut" && m.teamId !== USER_TEAM && m.playerId === id);
+  const signAll = (): void => {
+    for (let next = sign ? bestSigning(s, data) : null; next !== null; next = bestSigning(s, data)) {
+      signed++;
+      if (wasCut(next.playerId)) pickedUp++;
+      s = next.state;
+    }
+  };
   for (let week = 1; week <= data.schedule.weeks; week++) {
     const open = tradeWindow(s, data) === null;
     if (!open && gainOnly) break;
-    for (let n = 0; open && n < TRADES_A_WEEK; n++) {
-      const next = bestTrade(s, data);
+    let banking = attack === "bank";
+    for (let n = 0; open && n < (attack === "bank" ? BANK_TRADES_A_WEEK : TRADES_A_WEEK); n++) {
+      if (banking) {
+        const banked = bestTrade(s, data, true);
+        if (banked !== null) {
+          s = banked.state;
+          trades++;
+          continue;
+        }
+        banking = false;
+      }
+      signAll();
+      const plain = bestTrade(s, data);
+      const made = sign ? forcedCut(s, data, plain?.raise ?? 0) : null;
+      const next = made ?? plain;
       if (next === null) break;
+      if (made !== null) {
+        forced++;
+        signed++;
+        pickedUp++;
+      }
       s = next.state;
       trades++;
       if (next.uneven) uneven++;
     }
+    if (open) signAll();
     const run = must(simFranchiseWeek(s, data, { includeUser: true }), `${what} week ${week}`);
     if (run.failed !== null) throw new Error(`${what} week ${week}, game ${run.failed.gameId}: ${run.failed.message}`);
     s = run.state;
   }
   const row = must(standings(s, data), what).teams.find((t) => t.teamId === USER_TEAM);
   if (row === undefined) throw new Error(`${what}: no standings row`);
-  return { seed, mode, before, gain: userMean(s, data) - before, trades, uneven, winPct: (row.wins + row.ties / 2) / Math.max(1, row.wins + row.losses + row.ties) };
+  return { seed, mode, before, gain: userMean(s, data) - before, trades, uneven, signed, pickedUp, forced, winPct: (row.wins + row.ties / 2) / Math.max(1, row.wins + row.losses + row.ties) };
 }
 
 // ---------------------------------------------------------------- output
@@ -309,17 +493,17 @@ function median(xs: readonly number[]): number {
   return s.length % 2 === 1 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
 }
 
-const LINE = /^seed (\d+) (on|off): start ([\d.]+) gain (-?[\d.]+) trades (\d+) \((\d+) uneven\) win% ([\d.]+)$/;
-const line = (r: Run): string => `seed ${r.seed} ${r.mode}: start ${r.before.toFixed(3)} gain ${r.gain.toFixed(4)} trades ${r.trades} (${r.uneven} uneven) win% ${r.winPct.toFixed(4)}`;
+const LINE = /^seed (\d+) (on|off): start ([\d.]+) gain (-?[\d.]+) trades (\d+) \((\d+) uneven\)(?: signed (\d+) \((\d+) an AI team cut, (\d+) forced\))? win% ([\d.]+)$/;
+const line = (r: Run): string => `seed ${r.seed} ${r.mode}: start ${r.before.toFixed(3)} gain ${r.gain.toFixed(4)} trades ${r.trades} (${r.uneven} uneven)${r.signed === 0 ? "" : ` signed ${r.signed} (${r.pickedUp} an AI team cut, ${r.forced} forced)`} win% ${r.winPct.toFixed(4)}`;
 
-function summary(runs: readonly Run[]): string[] {
+function summary(runs: readonly Run[], attack: Attack): string[] {
   const out: string[] = [];
   const of = (mode: Mode): Run[] => runs.filter((r) => r.mode === mode);
   for (const mode of ["off", "on"] as const) {
     const rs = of(mode);
     if (rs.length === 0) continue;
     const g = rs.map((r) => r.gain);
-    out.push(`opinions ${mode}, ${rs.length} seeds: median gain ${median(g).toFixed(3)}, mean ${mean(g).toFixed(3)}, least ${Math.min(...g).toFixed(3)}, most ${Math.max(...g).toFixed(3)}; trades ${mean(rs.map((r) => r.trades)).toFixed(1)} a season, ${mean(rs.map((r) => r.uneven)).toFixed(1)} uneven; win% ${mean(rs.map((r) => r.winPct)).toFixed(3)}`);
+    out.push(`opinions ${mode}, ${rs.length} seeds: median gain ${median(g).toFixed(3)}, mean ${mean(g).toFixed(3)}, least ${Math.min(...g).toFixed(3)}, most ${Math.max(...g).toFixed(3)}; trades ${mean(rs.map((r) => r.trades)).toFixed(1)} a season, ${mean(rs.map((r) => r.uneven)).toFixed(1)} uneven;${rs.some((r) => r.signed > 0) ? ` signed ${mean(rs.map((r) => r.signed)).toFixed(1)}, ${mean(rs.map((r) => r.pickedUp)).toFixed(1)} an AI team cut, ${mean(rs.map((r) => r.forced)).toFixed(1)} forced;` : ""} win% ${mean(rs.map((r) => r.winPct)).toFixed(3)}`);
   }
   const on = of("on");
   const off = of("off");
@@ -327,6 +511,7 @@ function summary(runs: readonly Run[]): string[] {
   if (on.length === 0 || !same) return out;
   const m = median(on.map((r) => r.gain));
   const o = median(off.map((r) => r.gain));
+  if (attack !== "trades") return [...out, `${ATTACK_LABEL[attack]}: median gain on minus off ${(m - o).toFixed(3)}, on ${m.toFixed(3)} (B7's band for the other bot: ${BAND.overOff.toFixed(1)} and ${BAND.most.toFixed(1)})`];
   const verdict = (ok: boolean): string => (ok ? "pass" : "FAIL");
   out.push(`B7 ${verdict(m - o <= BAND.overOff)}: median gain on minus off ${(m - o).toFixed(3)} (at most ${BAND.overOff.toFixed(1)})`);
   out.push(`B7 ${verdict(m <= BAND.most)}: median gain on ${m.toFixed(3)} (at most ${BAND.most.toFixed(1)})`);
@@ -339,19 +524,23 @@ interface Job {
   readonly modes: readonly Mode[];
   readonly office: unknown;
   readonly gainOnly: boolean;
+  readonly attack: Attack;
 }
 
 async function main(args: readonly string[]): Promise<void> {
   const arg = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   if (args.includes("--merge")) {
-    const runs = args.slice(args.indexOf("--merge") + 1).flatMap((f) =>
-      readFileSync(f, "utf8").split("\n").flatMap((l): Run[] => {
+    const texts = args.slice(args.indexOf("--merge") + 1).map((f) => readFileSync(f, "utf8"));
+    const attacks = new Set(texts.map((t) => (Object.keys(ATTACK_LABEL) as Attack[]).find((a) => t.includes(ATTACK_LABEL[a])) ?? "trades"));
+    if (attacks.size > 1) throw new Error("the files mix different attacks");
+    const runs = texts.flatMap((t) =>
+      t.split("\n").flatMap((l): Run[] => {
         const m = LINE.exec(l);
-        return m === null ? [] : [{ seed: Number(m[1]), mode: m[2] as Mode, before: Number(m[3]), gain: Number(m[4]), trades: Number(m[5]), uneven: Number(m[6]), winPct: Number(m[7]) }];
+        return m === null ? [] : [{ seed: Number(m[1]), mode: m[2] as Mode, before: Number(m[3]), gain: Number(m[4]), trades: Number(m[5]), uneven: Number(m[6]), signed: Number(m[7] ?? 0), pickedUp: Number(m[8] ?? 0), forced: Number(m[9] ?? 0), winPct: Number(m[10]) }];
       }),
     );
     if (new Set(runs.map((r) => `${r.seed} ${r.mode}`)).size !== runs.length) throw new Error("a seed is in the files twice");
-    for (const l of summary(runs)) console.log(l);
+    for (const l of summary(runs, [...attacks][0] ?? "trades")) console.log(l);
     return;
   }
   const from = Number(arg("--from") ?? 1);
@@ -366,10 +555,12 @@ async function main(args: readonly string[]): Promise<void> {
   const seeds = Array.from({ length: count }, (_, i) => from + i).filter((_, i) => i % shards === shard - 1);
   const modes: readonly Mode[] = mode === "both" ? ["off", "on"] : [mode];
   const gainOnly = args.includes("--gain-only");
-  console.log(`franchise seeds ${from} to ${from + count - 1}, shard ${shard} of ${shards}, opinions ${mode}, office ${file ?? FRANCHISE_FILES.office}, win% ${gainOnly ? "through the deadline" : "over the regular season"}`);
+  if (args.includes("--sign") && args.includes("--bank")) throw new Error("--sign and --bank are two attacks: run them apart");
+  const attack: Attack = args.includes("--sign") ? "sign" : args.includes("--bank") ? "bank" : "trades";
+  console.log(`franchise seeds ${from} to ${from + count - 1}, shard ${shard} of ${shards}, opinions ${mode}, ${ATTACK_LABEL[attack]}, office ${file ?? FRANCHISE_FILES.office}, win% ${gainOnly ? "through the deadline" : "over the regular season"}`);
   const parts = await Promise.all(
     Array.from({ length: Math.min(jobs, seeds.length) }, (_, j) => {
-      const job: Job = { seeds: seeds.filter((_, i) => i % jobs === j), modes, office, gainOnly };
+      const job: Job = { seeds: seeds.filter((_, i) => i % jobs === j), modes, office, gainOnly, attack };
       return new Promise<Run[]>((resolve, failed) => {
         const got: Run[] = [];
         const w = new Worker(fileURLToPath(import.meta.url), { workerData: { officeBot: job } });
@@ -384,12 +575,12 @@ async function main(args: readonly string[]): Promise<void> {
   );
   const runs = parts.flat().sort((a, b) => a.seed - b.seed || modes.indexOf(a.mode) - modes.indexOf(b.mode));
   for (const r of runs) console.log(line(r));
-  for (const l of summary(runs)) console.log(l);
+  for (const l of summary(runs, attack)) console.log(l);
 }
 
 const job = isMainThread ? undefined : (workerData as { officeBot?: Job } | null)?.officeBot;
 if (job !== undefined) {
   const data = loadFranchise({ office: job.office });
-  for (const seed of job.seeds) for (const mode of job.modes) parentPort?.postMessage(runBot(data, seed, mode, job.gainOnly));
+  for (const seed of job.seeds) for (const mode of job.modes) parentPort?.postMessage(runBot(data, seed, mode, job.gainOnly, job.attack));
   parentPort?.postMessage(null);
 } else if (isMainThread && process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));

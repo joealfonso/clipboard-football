@@ -67,7 +67,9 @@ function refusalReason(deal: Deal, made: Decision): TradeReason {
     }
   }
   const style = styleMultipliers(state, data, partner);
-  for (const position of POSITIONS) {
+  // Only a position someone in the offer plays: a cut or a signing elsewhere can turn on the style too, but naming it would baffle.
+  const offered = new Set([...give, ...get].map((p) => p.position));
+  for (const position of POSITIONS.filter((p) => offered.has(p))) {
     const multiplier = style[position] ?? 1;
     if (multiplier !== 1) weigh({ code: "style", position, direction: multiplier < 1 ? "less" : "more" }, without({ position }));
   }

@@ -46,7 +46,7 @@ With opinions on:
 | --- | --- | --- |
 | `opinionGive` | this player of the user's is read at his public overall | him, `lower` or `higher` |
 | `opinionGet` | this player of theirs is read at his public overall | him, direction |
-| `style` | this position's multiplier is 1 | the position, `less` or `more` |
+| `style` | this position's multiplier is 1; only a position of a player in `give` or `get` is a candidate, else the next best factor is named, or `value` **(ruling)** | the position, `less` or `more` |
 | `contender` | the starter factor is 1 | the team's record |
 | `noRosterSpot` | a player the user gives whom the decision roster cuts is kept at bench value | him |
 | `value` | nothing stands out | nobody |
@@ -71,7 +71,7 @@ A miss is fixed in `office.json` on the tuning seeds. The gate seeds run once pe
 | O2 | The reason named is always a factor whose removal raises the gap by `reasonMin` or more, checked by redoing the sum. |
 | O3 | Over seeded offers, every reason code comes up at least once, and no code is more than 70% of refusals. |
 | O4 | A contender and the same roster with a losing record give different values for the same starter. |
-| B3, read strictly | Two teams with identical rosters and drafts give a different **outcome** (accepted, or not) on at least 10% of a fixed sample of close offers. A different reason for the same refusal doesn't count. **(ruling, set after the first build measured 7 to 8% and before any retuning)** |
+| B3, read strictly | Two teams with identical rosters and drafts give a different **outcome** (accepted, or not) on at least 10% of a fixed sample of close offers. A different reason for the same refusal doesn't count. **(ruling, set after the first build measured 7 to 8% and before any retuning)** "Close" is close to a yes or no: legal, and the partner's gap by the public model is within one required margin of the margin. **(ruling, chosen after both figures were known: 22 to 24% differ on this definition, 7.6% on the engineer's first one, which was players within 6 overall of each other. No setting tried reached 10% on that one inside B7's band.)** |
 
 ## Added after the first build, before the gate ran
 

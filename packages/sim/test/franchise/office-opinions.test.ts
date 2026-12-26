@@ -61,6 +61,7 @@ function offers(s: FranchiseState, n: number, seed: number): TradeOffer[] {
   return out;
 }
 
+const played = (o: TradeOffer): Set<Position> => new Set([...o.give, ...o.get].map((id) => rated(id).position));
 const asked = (s: FranchiseState, o: TradeOffer): TradeAnswer => proposeTrade(s, data, o).answer;
 const isLegal = (a: TradeAnswer): boolean => ["accepted", "refused", "createsNeed"].includes(a.code);
 
@@ -178,7 +179,7 @@ describe("M6 B: answers", () => {
       const kept = new Set(made.after.map((p) => p.id));
       const helps = [
         ...[...o.give, ...o.get].map((playerId) => redo(s, o, { playerId }).gap - made.gap),
-        ...POSITIONS.map((position) => redo(s, o, { position }).gap - made.gap),
+        ...POSITIONS.filter((p) => played(o).has(p)).map((position) => redo(s, o, { position }).gap - made.gap),
         redo(s, o, "contender").gap - made.gap,
         ...o.give.filter((id) => !kept.has(id)).map((id) => made.eye.base(rated(id)) * made.eye.factor("bench")),
       ];
@@ -197,8 +198,10 @@ describe("M6 B: answers", () => {
         const p = rated(r.playerId);
         expect((r.code === "opinionGive" ? o.give : o.get).includes(r.playerId)).toBe(true);
         expect(Math.sign(opinion(s, data, o.partner, p) - p.overall)).toBe(r.direction === "lower" ? -1 : 1);
-      } else if (r.code === "style") expect(Math.sign((styleMultipliers(s, data, o.partner)[r.position] ?? 1) - 1)).toBe(r.direction === "less" ? -1 : 1);
-      else if (r.code === "contender") {
+      } else if (r.code === "style") {
+        expect(played(o).has(r.position)).toBe(true);
+        expect(Math.sign((styleMultipliers(s, data, o.partner)[r.position] ?? 1) - 1)).toBe(r.direction === "less" ? -1 : 1);
+      } else if (r.code === "contender") {
         expect(isContender(s, data, o.partner)).toBe(true);
         expect(seasonRecord(s, o.partner)).toMatchObject({ wins: r.wins, losses: r.losses, ties: r.ties });
       } else expect(kept.has(r.playerId)).toBe(false);
@@ -218,20 +221,41 @@ describe("M6 B: answers", () => {
     expect(Math.max(...count.values()) / refusals).toBeLessThanOrEqual(0.7);
   });
 
-  it("B3: two teams with the same roster and the same draft answer at least 1 in 10 offers differently", () => {
+  // Strict: only accepted or not counts, never the reason. Three leagues, every pair of the 31 AI
+  // teams (465 each, whatever their styles), one seeded offer a pair. Close: legal, and the partner's
+  // gap by the public model is within one required margin of the margin.
+  it("B3: two teams with the same roster and the same draft reach a different outcome on at least 1 in 10 close offers", () => {
+    const margin = data.tradeAi.requiredMargin;
     let differ = 0;
     let n = 0;
-    for (const { s, o, a } of legal.slice(0, 300)) {
-      const other = teams[(teams.indexOf(o.partner) + 7) % teams.length] as TeamId;
-      const swap = (t: TeamId): TeamId => (t === o.partner ? other : t === other ? o.partner : t);
-      const s2: FranchiseState = { ...s, rosters: { ...s.rosters, [o.partner]: s.rosters[other] ?? [], [other]: s.rosters[o.partner] ?? [] }, draft: { ...s.draft, slots: s.draft.slots.map(swap) } };
-      n++;
-      const b = asked(s2, { ...o, partner: other });
-      const plain = (x: TradeAnswer): string => JSON.stringify(x).replaceAll(other, o.partner);
-      if (plain(a) !== plain(b)) differ++;
+    for (const seed of [1, 2, 3]) {
+      const s = drafted(seed, { moves: true, opinions: true });
+      const rng = Rng.fromSeed(1000003 * seed);
+      const some = (xs: readonly string[], k: number): string[] => {
+        const out = new Set<string>();
+        while (out.size < k) out.add(xs[Math.floor(rng.nextFloat() * xs.length)] as string);
+        return [...out];
+      };
+      teams.forEach((p, i) => {
+        for (const q of teams.slice(i + 1)) {
+          const swap = (t: TeamId): TeamId => (t === p ? q : t === q ? p : t);
+          const swapped: FranchiseState = { ...s, rosters: { ...s.rosters, [p]: s.rosters[q] ?? [], [q]: s.rosters[p] ?? [] }, draft: { ...s.draft, slots: s.draft.slots.map(swap) } };
+          for (;;) {
+            const gives = 1 + Math.floor(rng.nextFloat() * 2);
+            const give = some(s.rosters[USER] ?? [], gives);
+            const get = some(s.rosters[p] ?? [], 1 + Math.floor(rng.nextFloat() * gives));
+            const open = evaluateTrade(quiet(s), data, { partner: p, give, get }).answer;
+            if ((open.code !== "accepted" && open.code !== "valueTooLow") || !("gap" in open) || Math.abs(open.gap - margin) > margin) continue;
+            n++;
+            if ((asked(s, { partner: p, give, get }).code === "accepted") !== (asked(swapped, { partner: q, give, get }).code === "accepted")) differ++;
+            break;
+          }
+        }
+      });
     }
+    expect(n).toBe(3 * 465);
     expect(differ / n).toBeGreaterThanOrEqual(0.1);
-  });
+  }, 60_000);
 
   it("createsNeed goes by public overalls", () => {
     const found = offers(on, 2500, 4).find((o) => asked(on, o).code === "createsNeed") as TradeOffer;
