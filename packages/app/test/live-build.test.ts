@@ -5,7 +5,7 @@
 
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { build } from "vite";
 import { afterAll, describe, expect, it } from "vitest";
@@ -93,7 +93,7 @@ function reach(entry: string): string[] {
     seen.add(f);
     if (!f.endsWith(".ts")) continue;
     for (const t of valueImports(f, readFileSync(f, "utf8"))) {
-      if (!t.startsWith("/")) {
+      if (!isAbsolute(t)) {
         seen.add(t);
         continue;
       }

@@ -8,11 +8,14 @@
 // The engineer compared each pinned file's hash before and after the franchise work instead.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
-import { codeFiles } from "../../../../scripts/game/calibrate";
+import { codeFiles as nativeCodeFiles } from "../../../../scripts/game/calibrate";
 import { REPO } from "../../../../scripts/game/data";
+
+/** codeFiles() with forward slashes: on Windows it returns backslashes, and calibrate.ts is itself pinned by the hash. */
+const codeFiles = (): string[] => nativeCodeFiles().map((f) => f.split(sep).join("/"));
 
 /** codeFiles() as it was before any franchise file existed (2026-11-23, 53 files). */
 const CALIBRATION_GRAPH = [

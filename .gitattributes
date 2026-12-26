@@ -1,0 +1,9 @@
+# Data files are hashed byte for byte (e.g. data/caller/config.json against the caller tables),
+# so every checkout must have LF line endings, whatever core.autocrlf says. Git for Windows
+# sets core.autocrlf=true, which would otherwise check text files out with CRLF.
+* text=auto eol=lf
+
+# Never convert these, whatever git guesses from their content.
+*.png binary
+*.jpg binary
+*.woff2 binary
