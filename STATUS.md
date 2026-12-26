@@ -60,6 +60,8 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## In progress
 
+- Game Day UI (branch `alf/kind-fermi-jil3ff`, 2026-12-26), from Joseph's "make it seem more like a AAA studio made it". Spec docs/specs/m2-game-day-ui.md, rulings in its section 15, shots in docs/screens/2026-12-26-game-day-*.jpg. Desktop only: every rule sits in packages/app/src/game-day.css under `html[data-stage]`, layout math in ui/stage.ts; phones are unchanged. Waits on Joseph's look.
+  - Known and left: halftime asks for the box score only after you leave the screen, so its stats can be old or "Loading" (app.ts, `requestBox()` after the halftime `wait`; older than this work, and it shows on phones too). A team's color can differ between its matchup and the standings (8 color slots for 32 teams), which is easier to see now. At 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
 - Shorter games and player training (branch `ace/shorter-games-fun-pass`):
   - [PR 53](https://github.com/joealfonso/clipboard-football/pull/53), merged into `m2/playable` 2026-12-25: defense can be Auto or Played (A, Take over, Pause). Spec docs/specs/m2-auto-defense.md. Joseph hasn't played it yet: is 0.4 s a snap enough time to take over?
   - [PR 61](https://github.com/joealfonso/clipboard-football/pull/61): train one player to 90 in a franchise, with his name on the field (docs/specs/m5-your-guy-design.md, m5-your-guy-systems.md), and defensive timeouts that save clock (docs/specs/m2-defensive-timeouts.md). It changes the sim: a quick game in progress can't be resumed after it, and a franchise game in progress restarts from kickoff.
