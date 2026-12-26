@@ -96,12 +96,12 @@ export function orderKeys(facts: Facts, players: readonly PlayerView[], at: Play
 /** While the roster is on its way both keys are off. */
 export const ORDER_LOADING: OrderKeys = { move: "loading the roster", auto: "loading the roster" };
 
-/** The status line at rest: whose order the position is in, or that he has to play hurt. */
-export function orderNote(facts: Facts, players: readonly PlayerView[], at: PlayerView | undefined, min: number): string {
+/** The status line at rest: whose order the position is in, or that he has to play hurt. `touch`: it names the button, not its key. */
+export function orderNote(facts: Facts, players: readonly PlayerView[], at: PlayerView | undefined, min: number, touch = false): string {
   if (at === undefined) return "";
   if (hurtOf(facts, at.id)?.playsHurt === true) return playsHurtNote(at.position, canPlay(players, facts).length, min, !hardlyPlays(facts, at.id), facts?.order !== undefined);
   if (facts?.order === undefined) return "";
-  return facts.order.byUser.includes(at.position) ? `${at.position}: your order. A goes back to automatic.` : automaticText(at.position);
+  return facts.order.byUser.includes(at.position) ? `${at.position}: your order. ${touch ? "Automatic goes back to best overall first." : "A goes back to automatic."}` : automaticText(at.position);
 }
 
 /** What Automatic says once it is done, and the status line of a position nobody has touched. */

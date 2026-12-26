@@ -19,12 +19,12 @@ import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
-import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
-import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
+import { NOTHING_GONE, callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type CallHold, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
+import { firstInputMode, hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
 import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
-import { ScrubBar } from "./scrubbar";
+import { PHONE_GLYPH, ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
@@ -82,6 +82,7 @@ import {
   pickRow,
   pregameScreen,
   QUIT_GAME_ASK,
+  QUIT_GAME_ASK_TOUCH,
   ratingDetailScreen,
   rosterScreen,
   saveErrorScreen,
@@ -140,6 +141,7 @@ import {
   type StoredFranchise,
 } from "./franchiseMenu";
 import {
+  RATING_ABBR,
   COMPARE_SORTS,
   COMPARE_SORT_LABEL,
   DRAFT_TABS,
@@ -300,7 +302,7 @@ import { candidateText, creditText, defaultDrill, distanceText, drilledText, dri
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
-import { fitDenseTable, tableOver } from "./denseTable";
+import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./denseTable";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
@@ -361,6 +363,10 @@ export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
 export const DATA_CREDIT = "Injury and snap numbers are based on data from NFL NextGenStats via nflverse (2016 to 2022) and FTN Data via nflverse (2023). License: CC-BY-SA 4.0.";
 
 /** Menu-mode screens with rows only: the frame is at most 640 px wide (main menu spec). */
+/** The draft bug's fit steps on a phone (fitDraftBug; styles.css .bug-1 to .bug-6). */
+const DRAFT_BUG_STEPS = 6;
+/** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
+const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam"]);
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
@@ -411,7 +417,7 @@ type Overlay =
   | { readonly id: "draftMenu" }
   | { readonly id: "draftAutoConfirm" }
   | { readonly id: "draftLog"; mine: boolean; sel: number }
-  | { readonly id: "compare"; sort: number; sel: number; readonly teamId: TeamId | null }
+  | { readonly id: "compare"; sort: number; sel: number; /** A phone's tap has picked a team: the comparison leads. */ picked?: boolean; readonly teamId: TeamId | null }
   | { readonly id: "draftRecap" }
   | { readonly id: "fRoster"; readonly teamId: TeamId; unit: number; sel: number; summary: FranchiseTeamSummary | null; facts?: RosterFacts; readonly pick?: boolean }
   | { readonly id: "fCard"; players: readonly PlayerView[]; index: number; readonly teamId: TeamId }
@@ -579,6 +585,10 @@ interface DraftRoom {
   targetOut: boolean;
   /** advance() was held back while a screen was open over the room: it runs when the room is on top again. */
   deferred: boolean;
+  /** The board's form on a phone (fitPhoneBoard): 0 all of it, 1 no rank, 2 no Use, 3 two lines a row. */
+  phoneBoard?: { readonly key: string; readonly form: number };
+  /** On a phone, whether the highlighted player's sheet is up (a tap on his row opens it, another shuts it). */
+  detailUp?: boolean;
   /** The board's table as last built, reused while its view, tab, sort and columns hold (only the highlight moves). */
   cache: { readonly key: string; readonly view: DraftView; readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } | null;
   /**
@@ -1264,6 +1274,9 @@ export class App {
     private readonly root: { topBar: HTMLElement; panel: HTMLElement; canvas: HTMLCanvasElement; live: HTMLElement; small: HTMLElement; markCard: HTMLElement; main: HTMLElement; menu: HTMLElement; rail: HTMLElement },
   ) {
     this.settings = loadSettings();
+    this.inputMode = firstInputMode(window.matchMedia("(pointer: coarse)").matches);
+    this.tileKeyless = this.inputMode === "touch";
+    document.documentElement.classList.toggle("input-touch", this.inputMode === "touch");
     this.menuArt = document.createElement("canvas");
     this.menuArt.id = "menu-art";
     this.menuArt.className = "menu-art";
@@ -1343,6 +1356,7 @@ export class App {
       el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
       el.addEventListener("pointermove", (e) => this.tileMove(e));
       el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
+      el.addEventListener("click", (e) => this.onRowClick(e), { capture: true });
       el.addEventListener("pointercancel", () => {
         this.clicks.cancel();
         this.releaseTile();
@@ -1989,7 +2003,10 @@ export class App {
     const rows = this.roomBoard().rows;
     const at = before === undefined ? -1 : rows.findIndex((p) => p.id === before);
     room.sel = at >= 0 ? at : Math.max(0, Math.min(room.sel, rows.length - 1));
-    if (!keepPlayer) room.sel = 0;
+    if (!keepPlayer) {
+      room.sel = 0;
+      room.detailUp = false;
+    }
   }
 
   /** Saves after every pick, target and batch (F5): the worker hands the state over to store. */
@@ -2461,13 +2478,13 @@ export class App {
           break;
         }
         if (p === undefined) {
-          room.note = emptyBoardText(tab, v.availableCount > 0);
+          room.note = emptyBoardText(tab, v.availableCount > 0, this.touchPhone());
           break;
         }
         const act = enterAction(p, armed);
         if (act.t === "off") room.note = act.text;
         else if (act.t === "guard") {
-          room.note = extraGuard(v.user.positions[p.position]);
+          room.note = extraGuard(v.user.positions[p.position], this.touchPhone());
           room.armed = p.id;
         } else {
           room.busy = shortName(p.name);
@@ -2484,7 +2501,7 @@ export class App {
           break;
         }
         if (p === undefined) {
-          room.note = emptyBoardText(tab, v.availableCount > 0);
+          room.note = emptyBoardText(tab, v.availableCount > 0, this.touchPhone());
           break;
         }
         room.targetOut = true;
@@ -2504,6 +2521,7 @@ export class App {
         room.tabChanges = (room.tabChanges ?? 0) + 1;
         room.sel = 0;
         room.scroll = 0;
+        room.detailUp = false;
         const next = this.roomBoard();
         if (!sortKeys(next.columns).includes(room.sort)) room.sort = "overall";
         const b = this.roomBoard();
@@ -2513,6 +2531,7 @@ export class App {
       case "draftSort": {
         const keys = sortKeys(columns);
         room.sort = keys[(keys.indexOf(room.sort) + d + keys.length) % keys.length] ?? "overall";
+        room.detailUp = false;
         room.sel = 0;
         room.scroll = 0;
         this.say(boardAnnouncement(tab, room.sort, this.roomBoard().rows.length));
@@ -2571,6 +2590,14 @@ export class App {
     if (detail !== null) detail.replaceWith(this.detailElement(v, null));
     const skills = frame.querySelector<HTMLElement>(".draft-skills");
     if (skills !== null) skills.textContent = this.roomSkills();
+    if (this.phone()) {
+      const label = this.phoneDraftLabel();
+      const draft = frame.querySelector<HTMLElement>('.room-actions button[data-key="Enter"]');
+      draft?.querySelector(".chip-label")?.replaceChildren(label);
+      draft?.setAttribute("aria-label", label);
+      const bar = frame.querySelector<HTMLElement>(".room-actions");
+      if (bar !== null) this.dressTarget(bar);
+    }
     this.renderStatus();
     this.placeRoomScroll();
     return true;
@@ -2655,7 +2682,7 @@ export class App {
     const o = this.orderAt(top);
     if (o === null || o.roster.pick === true || o.roster.summary === null || o.at === undefined) return "";
     const ps = o.roster.summary.positions[o.at.position];
-    return orderNote(o.roster.facts, ps.players, o.at, ps.min);
+    return orderNote(o.roster.facts, ps.players, o.at, ps.min, this.touchPhone());
   }
 
   /** Move up or Automatic, on the man the screen is on. */
@@ -2733,6 +2760,14 @@ export class App {
       if (to !== null) {
         this.roomMove(to);
         return done();
+      }
+      // On a phone, I opens the highlighted player's sheet and closes it, as a tap on his row does; Esc closes it too.
+      if (this.phone()) {
+        const shut = room.detailUp === true;
+        if (k === "i" || k === "I" || (shut && (k === "Escape" || k === "Backspace"))) {
+          this.showPlayerSheet(!shut);
+          return done();
+        }
       }
       const action = k === "Enter" ? "draftPick" : k === "t" || k === "T" ? "draftTarget" : k === "a" || k === "A" ? "draftAuto" : k === "ArrowLeft" || k === "ArrowRight" ? "draftTab" : k === "s" || k === "S" ? "draftSort" : k === "c" || k === "C" ? "draftCompare" : k === "Escape" || k === "Backspace" ? "draftMenu" : null;
       if (action === null) return false;
@@ -3538,7 +3573,7 @@ export class App {
     if (play === null || !play.resume || play.starting) return;
     if (!play.quitArmed) {
       play.quitArmed = true;
-      this.status = QUIT_GAME_ASK;
+      this.status = this.touchPhone() ? QUIT_GAME_ASK_TOUCH : QUIT_GAME_ASK;
       this.render();
       return;
     }
@@ -4259,6 +4294,7 @@ export class App {
       return false;
     }
     t.answer = { answer: a, partner };
+    this.tradeAnswerDue = this.phone();
     if (a.code === "accepted") {
       // The offer empties only if it still names this partner (it can't change while waiting).
       if (t.offer.partner === partner) t.offer = emptyOffer(partner);
@@ -4330,6 +4366,18 @@ export class App {
     if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
 
+  /** A phone's Propose is pinned under the rosters: the answer, above them, scrolls into view once. */
+  private revealTradeAnswer(): void {
+    if (this.tradeAnswerDue !== true || this.top()?.id !== "trade") return;
+    this.tradeAnswerDue = false;
+    const box = this.container();
+    const line = box.querySelector<HTMLElement>(".trade-answer");
+    if (line === null) return;
+    // Its top just under the window's: both lines and the offer's after it show.
+    box.scrollTop = Math.max(0, box.scrollTop + Math.floor(this.rectOf(line).top - this.rectOf(box).top) - (this.phoneGeo?.insets.top ?? this.shortGeo?.insets.top ?? 0) - 16);
+  }
+  private tradeAnswerDue = false;
+
   /** One roster or both at once: under TRADE_LAYOUT.oneRosterUnder px of frame, or at 150% text and up, one (F10 Responsive). */
   private tradeOneRoster(): boolean {
     const frame = Math.min(DASHBOARD.frameMax, this.pageNow().width - DASHBOARD.gutter);
@@ -4393,7 +4441,7 @@ export class App {
       const name = which === "user" ? "Your roster" : partnerId === null ? "Their roster" : `${pnick} roster`;
       const col = h("div", { class: `trade-side${which === t.side ? " focused" : ""}` }, h("p", { class: "section-label" }, `${name}: ${unit}`));
       const lines = this.tradeSideLines(t, which);
-      if (which === "partner" && partnerId === null) col.append(h("p", { class: "soft" }, "Choose a team to trade with: P."));
+      if (which === "partner" && partnerId === null) col.append(h("p", { class: "soft" }, this.touchPhone() ? "Tap With to choose a team to trade with." : "Choose a team to trade with: P."));
       else if (summary === null) col.append(h("p", { class: "soft" }, "Loading the roster..."));
       else if (lines.length === 0) col.append(h("p", { class: "soft" }, "No players in this unit."));
       else
@@ -4405,6 +4453,8 @@ export class App {
               side: which,
               sel: live && which === t.side ? t.sel[which] : -1,
               label: `${name}, ${unit}`,
+              phone: this.phone(),
+              short: this.stacked(),
               onRow: (i) => {
                 if (t.waiting) {
                   this.tradeWaiting();
@@ -4422,8 +4472,10 @@ export class App {
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
     const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
-    legend.append(h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown."));
-    frame.append(sheet, h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
+    const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
+    // On a phone the bar is pinned: the help scrolls with the screen, not in the bar.
+    if (!this.phone()) legend.append(help);
+    frame.append(sheet, ...(this.phone() ? [help] : []), h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
     if (!live) return inertBelow(frame);
     return frame;
   }
@@ -4977,6 +5029,11 @@ export class App {
     const box = lineScore(g.events, periods);
     const teams = this.faceoffTeams(g.matchup);
     const band = faceoffBand(teams, { you: g.human, scores: s.score });
+    const vs = id === "end" && this.phone() ? band.querySelector<HTMLElement>(".fo-vs") : null;
+    if (vs !== null) {
+      vs.textContent = periods > reg ? "FINAL OT" : "FINAL";
+      vs.classList.add("final");
+    }
     const now = performance.now();
     if (this.heroAt?.id !== id) this.heroAt = { id, at: now };
     const elapsed = now - this.heroAt.at;
@@ -5488,6 +5545,8 @@ export class App {
         e.preventDefault();
         const key = f.dataset["key"];
         if (key !== undefined) this.pick(key);
+        // A control with no key of its own (the phone draft room's Previous, Next, Sort and Close) hears its click.
+        else f.click();
         return;
       }
     }
@@ -6339,7 +6398,8 @@ export class App {
   private withPersonnel(m: MenuState, list: readonly MenuRow[]): MenuRow[] {
     return list.map((r) => {
       const c = r.option === undefined ? null : this.countsFor(m, r.option);
-      return c === null || (cardKind(current(m)) !== "formation" && cardKind(current(m)) !== "package") ? r : { ...r, note: personnelLine(c.counts, c.side) };
+      // Timeout, Same call and Earlier call put no one on the field: no personnel line, their own note if any.
+      return c === null || Object.keys(c.counts).length === 0 || (cardKind(current(m)) !== "formation" && cardKind(current(m)) !== "package") ? r : { ...r, note: personnelLine(c.counts, c.side) };
     });
   }
 
@@ -6479,6 +6539,11 @@ export class App {
     return this.stacked() || this.short();
   }
 
+  /** A phone in touch mode: words that name a key name the button instead. */
+  private touchPhone(): boolean {
+    return this.phone() && this.inputMode === "touch";
+  }
+
   /**
    * Where the phone screens' parts sit across: the window in stacked mode, the side column in short
    * mode (Layout, Short). Down: the bug's band, the strip, then everything to the window's bottom.
@@ -6531,6 +6596,7 @@ export class App {
    */
   private rowDown(e: PointerEvent): void {
     this.tabFocus = false;
+    this.rowPicked = false;
     if (this.fr.room !== null) this.draftActivity();
     // A press on a legend key or Esc Menu takes no focus (as PS10 for the scrub bar): Enter and Space
     // afterwards stay the screen's keys, never a repeat of the clicked key.
@@ -6560,8 +6626,22 @@ export class App {
   private rowUp(e: PointerEvent): void {
     const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
     this.releaseTile();
-    if (key !== null && !this.animating) this.pick(key);
+    if (key !== null && !this.animating) {
+      this.rowPicked = true;
+      this.pick(key);
+    }
   }
+
+  /**
+   * The click a browser sends after a press that has picked its row already: by touch it lands on
+   * whatever the pick drew under the finger (a team in F4's list, picked unseen), so it goes no
+   * further. Enter, Space and assistive tech click with no presses (detail 0) and always pass.
+   */
+  private onRowClick(e: MouseEvent): void {
+    if (this.rowPicked && e.detail >= 1) e.stopPropagation();
+  }
+  /** Whether the press since the last pointer down picked a row (onRowClick). */
+  private rowPicked = false;
 
   /** A finger moving over the sheet: the hold follows it from tile to tile; off the tiles it lets go (release there picks nothing). */
   private tileMove(e: PointerEvent): void {
@@ -6964,13 +7044,42 @@ export class App {
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
     const heights = { full: height("full"), ...(g.driveSummary == null ? {} : { line: height("line") }) };
     height("hidden");
-    const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
+    const gone = this.callHold(g, `${geo.width}|${geo.height}|${ts}`);
+    const fitted = (): StackedFit => {
+      const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
+      return stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}), gone });
+    };
+    if (tracker !== null) {
+      tracker.hidden = false;
+      tracker.classList.toggle("no-line", gone.driveLine);
+    }
+    let fit = fitted();
+    // The track and its drive line don't both fit: the drive line goes first, then the track (step 1).
+    const line = tracker?.querySelector(".drive-line") ?? null;
+    if (tracker !== null && !fit.tracker && line !== null && !gone.driveLine) {
+      tracker.classList.add("no-line");
+      fit = fitted();
+    }
     if (last !== null) last.dataset["form"] = fit.lastPlay;
     if (tracker !== null) tracker.hidden = !fit.tracker;
     panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
     this.phoneFit = fit;
+    this.noteGone({ driveLine: line !== null && tracker?.classList.contains("no-line") === true, tracker: tracker !== null && !fit.tracker, last: fit.lastPlay !== "full", board: fit.board === null });
   }
+
+  /** What this call's fits have taken away so far (phone.ts CallHold); nothing for a new call, a new window or a new text size. */
+  private callHold(g: GameView, window: string): CallHold {
+    const held = this.callGone;
+    if (held?.request !== g.request || held.window !== window) this.callGone = { request: g.request, window, gone: NOTHING_GONE };
+    return this.callGone?.gone ?? NOTHING_GONE;
+  }
+
+  private noteGone(now: CallHold): void {
+    if (this.callGone == null) return;
+    const was = this.callGone.gone;
+    this.callGone = { ...this.callGone, gone: { driveLine: was.driveLine || now.driveLine, tracker: was.tracker || now.tracker, last: was.last || now.last, board: was.board || now.board } };
+  }
+  private callGone: { readonly request: unknown; readonly window: string; readonly gone: CallHold } | null = null;
 
   /**
    * The short fit steps (Layout, Short; Chunk 3 rulings, R10), measured in the side column: the Last
@@ -6998,7 +7107,7 @@ export class App {
       panel.classList.remove("short-measuring");
       return hgt;
     };
-    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, ...line, sheet: sheetH });
+    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, ...line, sheet: sheetH, lastGone: this.callHold(g, `${geo.width}|${geo.height}|${this.settings.textSize}`).last });
     sheet.classList.toggle("note-off", !fit.note);
     tiles?.classList.toggle("reach", fit.compact);
     if (cell !== null && !fit.note) {
@@ -7008,6 +7117,7 @@ export class App {
     if (last !== null) last.dataset["form"] = fit.lastPlay;
     panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
     this.phoneFit = { step: fit.step, tracker: false, lastPlay: fit.lastPlay, board: geo.field };
+    this.noteGone({ ...NOTHING_GONE, last: fit.lastPlay !== "full" });
   }
 
   /**
@@ -7143,7 +7253,9 @@ export class App {
 
   /** A tile's note while held: the choice's description (the desktop status line's text on hover). */
   private tileNote(r: Row): string {
-    return r.option === undefined ? "" : (this.ui?.catalog.screens.flatMap((x) => x.choices).find((x) => x.id === r.option)?.description ?? "");
+    const text = r.option === undefined ? "" : (this.ui?.catalog.screens.flatMap((x) => x.choices).find((x) => x.id === r.option)?.description ?? "");
+    // An off Kick tile states its rule itself ("4th down or last 2:00 only"): the note doesn't say it again.
+    return !r.on && r.reason === "kickNotNow" ? text.replace(/ Only on 4th down[^.]*\./, "") : text;
   }
 
   /**
@@ -7774,6 +7886,8 @@ export class App {
     const { p, team } = found;
     const ranks = this.ranks.get(id);
     const plural = POSITION_PLURAL[p.position] ?? `${p.position}s`;
+    // At large text on a phone the words over the ratings leave no room for the ratings.
+    const big = this.phone() && this.settings.textSize >= 150;
     // The header band in the team's fill, its text in the slot's outline color (DESIGN.md card.panel).
     const ink = this.teamInkOf(team);
     // One row per rating: name, value, league rank. "of N TEs" goes once in the header, not on every row.
@@ -7783,7 +7897,7 @@ export class App {
       if (r !== undefined) of = r.of;
       return h("tr", {}, h("th", { scope: "row" }, RATING_NAME[k] ?? k), h("td", { class: "val" }, String(v)), h("td", { class: "rank" }, r === undefined ? "" : ordinalRank(r.rank)));
     });
-    const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, of === undefined ? "" : `Rank of ${of} ${plural}`));
+    const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
     const play = playLines(id, this.game?.lastPlay ?? null);
     const line = this.box?.players.find((l) => l.id === id);
     return [
@@ -7791,7 +7905,7 @@ export class App {
         "section",
         { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
         teamHead(ink, h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
-        h("h3", {}, "Ratings"),
+        h("h3", big ? { class: "sr-only" } : {}, "Ratings"),
         h("table", { class: "ratings" }, h("thead", {}, ratingHead), h("tbody", {}, h("tr", { class: "overall" }, h("th", { scope: "row" }, "Overall"), h("td", { class: "val" }, this.templates === null ? "" : String(overallRating(p, this.templates.overallWeights))), h("td", { class: "rank" }, "")), ...ratings)),
         h("h3", {}, "This play"),
         play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
@@ -7834,7 +7948,7 @@ export class App {
       case "ratingDetail":
         return ratingDetailScreen();
       case "pause":
-        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, defense: this.settings.defense, ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
+        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, defense: this.settings.defense, ...(this.inputMode === "touch" ? { touch: true } : {}), ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
       case "settings":
         return settingsScreen({ ...this.settings, systemReduced: this.reducedQuery.matches });
       case "gamePace":
@@ -7869,7 +7983,7 @@ export class App {
         return franchiseSaveErrorScreen(top.reason);
       case "franchiseNew": {
         const t = top.f.team;
-        return newFranchiseScreen({
+        return newFranchiseScreen({ touch: this.touchPhone(),
           team: t === null ? null : teamLine(t, this.fr.league),
           ...(t === null ? {} : { swatch: teamInk(teamSlot(t.id)).fill }),
           slot: top.f.slot,
@@ -8074,19 +8188,88 @@ export class App {
     if (!this.phone()) return;
     // The band's words cap at 125% text (styles.css --fo-ts).
     const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
-    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("week-hero") ? PHONE_FACEOFF.week : band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
     for (const table of root.querySelectorAll<HTMLElement>("table")) {
       if (table.querySelector(".nick") !== null) {
         table.classList.remove("codes");
         if (tableOver(table)) table.classList.add("codes");
       }
-      if (table.classList.contains("box") || (table.dataset["drop"] !== undefined && table.closest(".lineups") !== null)) fitDenseTable(table, this.settings.textSize >= 200);
+      if (table.classList.contains("box")) fitDenseTable(table, this.settings.textSize >= 200);
       // Controls' two-column tables: when wider than the column, each row becomes two lines, the key or
       // action, then what it does (the dense-table rule's two-line form; no sideways scroll).
       if (table.classList.contains("keys")) {
         table.classList.remove("lines");
         if (tableOver(table)) table.classList.add("lines");
       }
+      // The franchise's tables (chunk 6): the recap is always lines upright (the screen table).
+      const rule = franchiseRule(table);
+      if (rule !== null) fitFranchiseTable(table, rule, this.settings.textSize >= 200 || (this.stacked() && table.classList.contains("recap-table")));
+    }
+    this.fitDraftBug(root);
+    this.fitPhoneBoard(root);
+    this.fitPhoneBars(root);
+  }
+
+  /**
+   * The draft bug on a phone (screen table, Draft room: "A6 fit steps, then abbreviations"), measured:
+   * "of 1,696" goes, "50 picks away" goes, the team at 16 px, then the next pick, which moves to its
+   * own line under the digest, then the team's code, then the bug's words at 100% size (large text only). Where that still doesn't leave room for Compare and Menu beside it, they
+   * take their own line and the steps start again.
+   */
+  private fitDraftBug(root: HTMLElement): void {
+    for (const band of root.querySelectorAll<HTMLElement>(".phone-room > .draft-band")) {
+      const bug = band.querySelector<HTMLElement>(".draft-bug");
+      const room = band.parentElement;
+      if (bug === null || room === null) continue;
+      const steps = Array.from({ length: DRAFT_BUG_STEPS }, (_, i) => `bug-${i + 1}`);
+      const over = (): boolean => bug.scrollWidth > bug.clientWidth + 0.5;
+      for (const own of [false, true]) {
+        room.classList.remove(...steps);
+        band.classList.toggle("own-line", own);
+        for (const step of steps) {
+          if (!over()) break;
+          room.classList.add(step);
+        }
+        if (!over()) break;
+      }
+    }
+  }
+
+  /**
+   * The board on a phone (PH30): at the first of its forms that fits its sheet across, all of it, no
+   * rank, no Use (his sheet has it), else two lines a row; 200% text always takes the last. Classes on
+   * the one cached table, so 1,700 rows are never touched; measured once per width key and sort.
+   */
+  private fitPhoneBoard(root: HTMLElement): void {
+    const room = this.fr.room;
+    const table = root.querySelector<HTMLElement>(".phone-room .board-table");
+    if (room === null || table === null) return;
+    const forms = ["no-rank", "no-use", "lines"];
+    const b = this.roomBoard();
+    const key = `${this.trimKey(b.tab, b.rows)}|${room.sort}`;
+    const wear = (n: number): void => forms.forEach((c, i) => table.classList.toggle(c, c === "lines" ? n === 3 : n > i && n < 3));
+    let n = this.settings.textSize >= 200 ? 3 : room.phoneBoard?.key === key ? room.phoneBoard.form : -1;
+    if (n < 0) {
+      for (n = 0; n < 3; n++) {
+        wear(n);
+        if (!tableOver(table)) break;
+      }
+      room.phoneBoard = { key, form: n };
+    }
+    wear(n);
+  }
+
+  /**
+   * The franchise screens' rows on a phone: notes under their labels, as Settings has them, so no row
+   * runs wide; then the bars pinned at a screen's or sheet's bottom, where one over half of it tall
+   * follows the content instead (R20 e).
+   */
+  private fitPhoneBars(root: HTMLElement): void {
+    for (const rows of root.querySelectorAll<HTMLElement>(".rows-split .rows, .card-split .rows, .dashboard .rows, .draft-overlay-panel .rows")) rows.classList.add("notes-under");
+    for (const bar of root.querySelectorAll<HTMLElement>(".key-legend, .draft-overlay-panel > .rows")) {
+      bar.classList.remove("follow");
+      const box = bar.closest<HTMLElement>(".draft-overlay-panel") ?? this.root.menu;
+      if (box.clientHeight > 0 && bar.offsetHeight > box.clientHeight / 2) bar.classList.add("follow");
     }
   }
 
@@ -8141,11 +8324,14 @@ export class App {
     this.captureHighlight();
     this.captureRoomScroll();
     this.captureTradeScroll();
+    // A phone's sheet is one scroller, rebuilt with its screen: the same screen keeps its place.
+    const byKey = this.revealPending;
+    const sheetWas = this.phone() && this.menuShown?.top === top ? (menu.querySelector<HTMLElement>(".draft-overlay-panel")?.scrollTop ?? 0) : 0;
     // A legend key the keyboard reached keeps focus through the rebuild on the same screen.
     const was = document.activeElement;
     const same = this.menuShown !== null && this.menuShown.top === top;
     const held = legendButtonOf(was);
-    const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? null) : null);
+    const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? held.dataset["act"] ?? null) : null);
     const wpFocused = this.wpFocused();
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
     const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
@@ -8162,9 +8348,11 @@ export class App {
     // After the status: its words make the page tall enough to hold the place.
     if (cardAt !== null) menu.scrollTop = cardAt;
     this.drawMenuArt();
-    this.placeRoomScroll();
+    this.placeRoomScroll(this.phone() ? byKey : this.revealPending);
     this.placeTradeScroll();
     this.revealTradeLine();
+    this.revealTradeAnswer();
+    if (this.phone()) this.placePhoneSheet(sheetWas, byKey);
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     drawBracketLinks(menu, this.pageK());
@@ -8173,16 +8361,35 @@ export class App {
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }
 
+  /** A phone sheet's scroll after a rebuild: back where it was, then a cursor key's line clear of the pinned bar. */
+  private placePhoneSheet(at: number, byKey: boolean): void {
+    const panel = this.root.menu.querySelector<HTMLElement>(".draft-overlay-panel");
+    if (panel === null) return;
+    panel.scrollTop = this.sheetToTop ? 0 : at;
+    this.sheetToTop = false;
+    if (!byKey) return;
+    const line = panel.querySelector<HTMLElement>("tr.sel");
+    if (line === null) return;
+    const bar = panel.querySelector<HTMLElement>(".key-legend:not(.follow)");
+    const box = this.rectOf(panel);
+    const row = this.rectOf(line);
+    const bottom = box.bottom - (bar?.offsetHeight ?? 0);
+    if (row.top < box.top) panel.scrollTop += row.top - box.top;
+    else if (row.bottom > bottom) panel.scrollTop += row.bottom - bottom;
+  }
+  /** placePhoneSheet: the next build shows its top (Compare teams upright: a tap's answer is there). */
+  private sheetToTop = false;
+
   /**
    * Keyboard focus on a menu-mode screen: the highlighted row; on a table screen (F4, F5c3, F5d,
    * F9) the selected line, so screen readers land on it (the unit tab when the table is empty).
-   * `keep`: the data-key of a legend key that had focus before the rebuild. The draft room keeps
+   * `keep`: the data-key (or data-act) of a legend key that had focus before the rebuild. The draft room keeps
    * its board focus (placeRoomScroll).
    */
   private focusMenuScreen(keep: string | null): void {
     const menu = this.root.menu;
     const scope = menu.querySelector<HTMLElement>(".draft-overlay") ?? menu;
-    const kept = keep === null ? undefined : scope.querySelectorAll<HTMLElement>(`button[data-key="${keep}"]`)[0];
+    const kept = keep === null ? undefined : (scope.querySelectorAll<HTMLElement>(`button[data-key="${keep}"]`)[0] ?? scope.querySelectorAll<HTMLElement>(`button[data-act="${keep}"]`)[0]);
     const focus = (el: HTMLElement | null | undefined): void => {
       if (el !== null && el !== undefined && document.activeElement !== el) el.focus({ preventScroll: true });
     };
@@ -8291,7 +8498,7 @@ export class App {
     const model = this.screenModel() as ScreenModel;
     return h(
       "div",
-      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}` },
+      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title),
       // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
@@ -8386,8 +8593,12 @@ export class App {
       const team = this.seasonTeam(id);
       const st = standingOf(s?.standings ?? null, id);
       const seed = playoffs ? seedOf(s?.standings ?? null, id) : null;
-      const place = [seed === null ? "" : `Seed ${seed},`, team?.place ?? "", st === undefined ? "" : wlt(st)].filter((x) => x !== "").join(" ");
-      return { fill: inks[side].fill, ring: inks[side].ring, place, nickname: team?.nickname ?? id };
+      const record = st === undefined ? "" : wlt(st);
+      const place = [seed === null ? "" : `Seed ${seed},`, team?.place ?? "", record].filter((x) => x !== "").join(" ");
+      const nickname = team?.nickname ?? id;
+      // On a phone the record never breaks at its hyphens, and the code stands in for a nickname that doesn't fit (R18).
+      const code = this.ui?.teamCodes?.[nickname];
+      return { fill: inks[side].fill, ring: inks[side].ring, place, nickname, ...(this.phone() ? { ...(record === "" ? {} : { record }), ...(code === undefined ? {} : { code }) } : {}) };
     };
     return { away: t("away"), home: t("home") };
   }
@@ -8431,10 +8642,12 @@ export class App {
       if (his !== null) side.append(h("p", { class: "note hub-line" }, his));
       if (v.phase === "regularSeason") side.append(h("p", { class: "note hub-line" }, seedTodayLine(standings, me)));
     } else side.append(h("p", { class: "soft" }, "Loading the season..."));
-    const rows = this.rowsGroup(model.title, model.rows);
+    const group = this.rowsGroup(model.title, model.rows);
     // Large text on a phone: a note beside its label leaves neither enough width, so it goes under.
-    if (this.phone() && this.settings.textSize > 100) rows.classList.add("notes-under");
-    frame.append(h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, rows), side), h("p", { class: "status", role: "status" }));
+    if (this.phone() && this.settings.textSize > 100) group.classList.add("notes-under");
+    const rows = h("div", { class: "hub-rows" }, group);
+    // The choices come right after the band; a sideways phone has them at the right, beside the table.
+    frame.append(h("div", { class: "hub-cols" }, ...(this.short() ? [side, rows] : [rows, side])), h("p", { class: "status", role: "status" }));
     return frame;
   }
 
@@ -8538,7 +8751,7 @@ export class App {
       else {
         const sort = this.teamsSort(top);
         const order = teamsOrder(s.summaries, st, s.teams, sort);
-        body.push(head(`Sort: ${TEAMS_SORT_LABEL[sort]}`, "Averages are of each team's projected starters."), h("section", { class: "sheet league-sheet" }, teamsTable(order, st, { ...pick, ...(this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}) })));
+        body.push(head(`Sort: ${TEAMS_SORT_LABEL[sort]}`, "Averages are of each team's projected starters."), h("section", { class: "sheet league-sheet" }, this.markSorted(teamsTable(order, st, { ...pick, ...(!this.phone() && this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}) }), sort)));
       }
     }
     // The status line sits under the view line, above the sheet, so it shows without scrolling the page.
@@ -8547,6 +8760,13 @@ export class App {
     parts.splice(at < 0 ? parts.length : at, 0, h("p", { class: "status league-status", role: "status" }));
     frame.append(...parts, this.keyLegend(model, "League keys", { "1": "1 to 4" }));
     return frame;
+  }
+
+  /** On a phone a Teams or Compare table says which column it is sorted by, so the fit never drops it (PH30). */
+  private markSorted(table: HTMLElement, sort: string): HTMLElement {
+    const at = { team: 3, offense: 4, defense: 5, specialTeams: 6 }[sort];
+    if (this.phone() && at !== undefined) table.dataset["sorted"] = String(at);
+    return table;
   }
 
   /** F11: week results. */
@@ -8685,6 +8905,7 @@ export class App {
     const beat = room.beat;
     const at = beat === null ? null : (beat.picks[beat.shown] ?? null);
     const nick = (id: TeamId): string => this.nick(id);
+    if (this.phone()) return this.phoneRoomFrame(frame, model, v, live);
     // Esc Menu at the right of the band is a pointer button too, last in the tab order (spec F5
     // Accessibility, focus order): the band comes last in the frame and CSS draws it first.
     const esc = model.rows.find((r) => r.key === "Esc");
@@ -8749,6 +8970,121 @@ export class App {
     return frame;
   }
 
+  /**
+   * The draft room on a phone (phone layout spec, Every screen, Draft room): the bug with Compare
+   * teams and Menu, the digest and the needs line, Position as one control, the sort line, the board
+   * (its rating columns are in the player's sheet, but for the one it is sorted by), his sheet when
+   * his row is tapped, and the action bar, whose Draft names him. The same choices and handlers as the
+   * desktop room. Sideways, the board and the bar are at the right (styles.css).
+   */
+  private phoneRoomFrame(frame: HTMLElement, model: ScreenModel, v: DraftView, live: boolean): HTMLElement {
+    const room = this.fr.room as DraftRoom;
+    const beat = room.beat;
+    const at = beat === null ? null : (beat.picks[beat.shown] ?? null);
+    const nick = (id: TeamId): string => this.nick(id);
+    frame.classList.add("phone-room");
+    const button = (key: string): HTMLElement | null => {
+      const r = model.rows.find((x) => x.key === key);
+      return r === undefined ? null : h("button", { class: "legend-key", type: "button", "data-key": key, "aria-disabled": r.on ? "false" : "true", "aria-label": key === "Esc" ? "Draft menu" : r.label }, h("span", { class: "chip-label" }, key === "C" ? "Compare" : r.label));
+    };
+    const words = bugText(v, at);
+    const team = words.team === null ? undefined : nick(words.team);
+    const bug = draftBug(words, nick);
+    const code = team === undefined ? undefined : this.ui?.teamCodes?.[team];
+    if (team !== undefined && code !== undefined) bug.querySelector(".dbug-name")?.replaceChildren(...nameCode(team, code));
+    const band = h("div", { class: "draft-band" }, bug, h("div", { class: "room-btns" }, button("C"), button("Esc")));
+    const mine = v.summaries.find((s) => s.teamId === v.userTeam);
+    const info = h("div", { class: "room-info" });
+    const running = room.auto === "running";
+    const board = beat === null && !running ? this.roomBoard() : null;
+    if (board !== null) info.append(this.phoneBoardControls(v, board.tab));
+    // Upright at 150% text and up the lines are tall: the board comes right after its controls, the lines under it.
+    const under = board !== null && this.stacked() && this.settings.textSize >= 150;
+    const lines = under ? h("div", { class: "room-info room-lines" }) : info;
+    lines.append(
+      h("p", { class: "note draft-digest" }, beat === null ? room.digest : `${beat.shown} of ${beat.picks.length} picks revealed.`),
+      // The next pick, when the bug has no room for it.
+      h("p", { class: "note draft-next" }, `${words.next.replace(/^NEXT: PICK/, "Next: pick").replace(/, RD /, ", round ").replace(/^YOUR PICK/, "Your pick")}.`),
+    );
+    if (mine !== undefined) lines.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
+    let detail: HTMLElement | null = null;
+    if (running) sheet.append(h("p", { class: "note draft-auto-running" }, autoDraftingLine(room.autoPicks ?? 0)));
+    else if (beat !== null)
+      sheet.append(
+        h("div", { class: "board-head" }, h("span", { class: "section-label" }, "Picks since yours"), h("span", { class: "note" }, beat.paused ? "Paused" : "", " ", `${beat.shown} of ${beat.picks.length}`)),
+        h("div", { class: "board-scroll feed" }, feedTable(beat.picks.slice(0, beat.shown), { userTeam: v.userTeam, targets: new Set(v.user.targets), nickname: nick })),
+      );
+    else if (board !== null) {
+      const only = onlySpecialistsLine(v, board.tab, board.rows);
+      if (only !== null) sheet.append(h("p", { class: "note board-only" }, only));
+      if (board.rows.length === 0) sheet.append(h("p", { class: "soft board-empty" }, emptyBoardText(board.tab, v.availableCount > 0, this.touchPhone())));
+      else {
+        const table = this.boardElement(
+          board.tab,
+          board.columns.filter((c) => c === room.sort),
+          board.rows,
+        );
+        table.style.setProperty("--sort-label", JSON.stringify(`${RATING_ABBR[room.sort] ?? ""} `));
+        const sel = board.rows[room.sel];
+        if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
+        sheet.append(h("div", { class: "board-scroll", tabindex: live ? "0" : "-1", role: "presentation" }, table));
+        if (room.detailUp === true) {
+          const shut = h("button", { class: "legend-key detail-shut", type: "button", "data-act": "shut", "aria-keyshortcuts": "I" }, h("kbd", {}, "I"), h("span", { class: "chip-label" }, "Close"));
+          shut.addEventListener("click", () => this.showPlayerSheet(false));
+          detail = h("div", { class: "room-detail" }, shut, this.detailElement(v, null));
+        }
+      }
+    }
+    // Position, Sort, Compare and Menu have their own controls above: the bar is what acts on the player.
+    const bar = this.keyLegend({ ...model, rows: model.rows.filter((r) => !["Left", "S", "C", "Esc"].includes(r.key)).map((r) => (r.action === "draftPick" ? { ...r, label: this.phoneDraftLabel() } : r)) }, "Draft room keys");
+    bar.classList.add("room-actions");
+    this.dressTarget(bar);
+    frame.append(info, sheet, ...(under ? [lines] : []), ...(detail === null ? [] : [detail]), h("p", { class: live ? "status draft-status" : "draft-status", role: "status" }), ...(running ? [] : [bar]), band);
+    return frame;
+  }
+
+  /** The phone's Target button for the highlighted player: pressed, with the diamond, when he is a target. */
+  private dressTarget(root: HTMLElement): void {
+    const b = [...root.querySelectorAll<HTMLElement>("button")].find((x) => x.dataset["key"] === "T");
+    const room = this.fr.room;
+    if (b === undefined || room === null) return;
+    const p = this.roomBoard().rows[room.sel];
+    const on = p !== undefined && room.view?.user.targets.includes(p.id) === true;
+    const words = on ? "Remove target" : "Target";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-label", words);
+    b.querySelector(".chip-label")?.replaceChildren(...(on ? [h("span", { class: "diamond", "aria-hidden": "true" })] : []), words);
+  }
+
+  /** The phone's Draft button names the highlighted player (the screen table). */
+  private phoneDraftLabel(): string {
+    const p = this.roomBoard().rows[this.fr.room?.sel ?? 0];
+    return p === undefined ? "Draft" : `Draft ${shortName(p.name)}`;
+  }
+
+  /** "Position: WR" between Previous and Next (Left and Right), and the tappable sort line (S) with the tab's count. */
+  private phoneBoardControls(v: DraftView, tab: string): HTMLElement {
+    const room = this.fr.room as DraftRoom;
+    const act = (el: HTMLElement, go: () => void): HTMLElement => {
+      el.addEventListener("click", go);
+      return el;
+    };
+    const step = (d: 1 | -1, name: string): HTMLElement => {
+      const b = h("button", { class: "legend-key room-step", type: "button", "data-act": d < 0 ? "previous" : "next", "aria-label": `${name} position` });
+      b.innerHTML = d < 0 ? PHONE_GLYPH.stepBack : PHONE_GLYPH.stepForward;
+      return act(b, () => this.roomAction("draftTab", d));
+    };
+    const shown = tab === "Targets" ? `Targets ${v.user.targetsAvailable.length}` : tab;
+    const full = tab === "All" ? ALL_TAB_NAME : tab === "Targets" ? shown : positionTitle(tab as Position);
+    return h(
+      "div",
+      { class: "room-controls" },
+      h("div", { class: "room-position", role: "group", "aria-label": `Position: ${full}` }, step(-1, "Previous"), h("span", { class: "room-position-name" }, `Position: ${shown}`), step(1, "Next")),
+      act(h("button", { class: "legend-key room-sort", type: "button", "data-act": "sort", "aria-label": `Sorted by ${ratingLabel(room.sort)}, ${count(tabCount(v, tab))} available. Change the sort` }, h("span", { class: "chip-label" }, `Sort: ${ratingLabel(room.sort)}`)), () => this.roomAction("draftSort")),
+    );
+  }
+
   /** What the board's width fit depends on: the window, the text size, the tab and whether a target's mark shows. */
   private trimKey(tab: string, rows: readonly AvailablePlayer[]): string {
     const targets = this.fr.room?.view?.user.targets ?? [];
@@ -8763,7 +9099,8 @@ export class App {
    */
   private fitBoardWidth(): boolean {
     const room = this.fr.room;
-    if (room === null || room.view === null || room.beat !== null) return false;
+    // On a phone the board has its own forms (fitPhoneBoard).
+    if (this.phone() || room === null || room.view === null || room.beat !== null) return false;
     const b = this.roomBoard();
     const key = this.trimKey(b.tab, b.rows);
     if (room.trim === null || room.trim.key !== key) room.trim = { key, n: 0, done: false };
@@ -8799,7 +9136,7 @@ export class App {
   private fitRoom(): boolean {
     const room = this.fr.room;
     const frame = this.root.menu.querySelector<HTMLElement>(".draft-room");
-    if (room === null || room.view === null || frame === null) return false;
+    if (this.phone() || room === null || room.view === null || frame === null) return false;
     let fit = this.roomFit();
     if (fit?.done === true) return false;
     if (fit === null) {
@@ -8858,7 +9195,7 @@ export class App {
     const key = JSON.stringify([tab, room.sort, columns, v.user.targets, room.teams.length]);
     let c = room.cache;
     if (c === null || c.key !== key || c.view !== v) {
-      const built = boardTable({ rows, columns, showPos: tab === "All" || tab === "Targets", sortBy: room.sort, targets: new Set(v.user.targets), onRow: (i) => this.roomHover(i), onMove: (i, e) => this.roomPoint(i, e), onDraft: (i) => this.roomDraftAt(i), onSort: (k) => this.roomSortBy(k) });
+      const built = boardTable({ rows, columns, showPos: tab === "All" || tab === "Targets", sortBy: room.sort, targets: new Set(v.user.targets), onRow: (i) => this.roomHover(i), onMove: (i, e) => this.roomPoint(i, e), onDraft: (i) => this.roomDoubleClick(i), onSort: (k) => this.roomSortBy(k) });
       c = { key, view: v, table: built.table, rows: built.rows };
       room.cache = c;
     }
@@ -8873,20 +9210,51 @@ export class App {
   /** Pointer: hover moves the highlight (as Rows), double-click drafts, a heading sorts, a tab or tracker row sets the position. */
   private roomHover(i: number): void {
     const room = this.fr.room;
-    if (room === null || room.sel === i || this.keyedSinceMove) return;
+    // A finger's compatibility mouse events hover nothing.
+    if (room === null || room.sel === i || this.keyedSinceMove || !hoverAllowed(this.inputMode, this.lastPointer)) return;
     room.sel = i;
     if (this.patchRoomMove()) return;
     this.render();
   }
 
-  /** A real pointer move (or a click) over a board row takes the highlight. */
+  /** A mouse's real move (or a click, by any pointer) over a board row takes the highlight; a finger's move is a scroll. */
   private roomPoint(i: number, e: PointerEvent | null): void {
-    if (e !== null && !this.pointerMoved(e)) return;
+    if (e !== null && (!hoverAllowed(this.inputMode, e.pointerType) || !this.pointerMoved(e))) return;
     this.keyedSinceMove = false;
     const room = this.fr.room;
-    if (room === null || room.sel === i) return;
+    if (room === null) return;
+    // On a phone a tap on a row selects him and brings up his sheet; a tap on the same row puts it away.
+    if (e === null && this.phone()) {
+      const id = this.roomBoard().rows[i]?.id ?? null;
+      room.detailUp = room.detailUp !== true || this.detailFor !== id;
+      this.detailFor = id;
+      room.sel = i;
+      this.revealPending = true;
+      this.render();
+      return;
+    }
+    if (room.sel === i) return;
     room.sel = i;
     this.render();
+  }
+
+  /** Opens or closes the highlighted player's sheet over a phone's board. */
+  private showPlayerSheet(open: boolean): void {
+    const room = this.fr.room;
+    const p = this.roomBoard().rows[room?.sel ?? 0];
+    if (room === null || (open && p === undefined)) return;
+    room.detailUp = open;
+    this.detailFor = p?.id ?? null;
+    this.revealPending = true;
+    this.render();
+  }
+
+  /** The player whose row was last tapped on a phone (roomPoint). */
+  private detailFor: string | null = null;
+
+  /** A mouse's double-click drafts; a fast double tap never does (it opens his sheet and puts it away). */
+  private roomDoubleClick(i: number): void {
+    if (hoverAllowed(this.inputMode, this.lastPointer)) this.roomDraftAt(i);
   }
 
   private roomDraftAt(i: number): void {
@@ -8927,8 +9295,8 @@ export class App {
     if (room !== null && el !== null && room.beat === null) room.scroll = el.scrollTop;
   }
 
-  /** After a rebuild: the board's scroll back, the highlighted row in view, focus on the board. */
-  private placeRoomScroll(): void {
+  /** After a rebuild (`reveal`: a key or a tap moved the highlight): the board's scroll back, the highlighted row in view, focus on the board. */
+  private placeRoomScroll(reveal = this.revealPending): void {
     const room = this.fr.room;
     const top = this.top();
     if (room === null) return;
@@ -8937,11 +9305,18 @@ export class App {
       scroller.scrollTop = room.scroll;
       const row = scroller.querySelector<HTMLElement>("tr.sel");
       const head = scroller.querySelector<HTMLElement>("thead");
-      if (row !== null && this.revealPending) {
+      if (row !== null && reveal) {
         const headH = head?.offsetHeight ?? 0;
+        // Upright, the player's sheet lies over the board's lower part: his row stays above it.
+        const sheet = this.stacked() ? this.root.menu.querySelector<HTMLElement>(".room-detail") : null;
+        const covered = sheet === null ? 0 : Math.max(0, this.rectOf(scroller).bottom - this.rectOf(sheet).top);
+        const seen = Math.max(headH + row.offsetHeight, scroller.clientHeight - covered);
         if (row.offsetTop - headH < scroller.scrollTop) scroller.scrollTop = Math.max(0, row.offsetTop - headH);
-        else if (row.offsetTop + row.offsetHeight > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = row.offsetTop + row.offsetHeight - scroller.clientHeight;
+        else if (row.offsetTop + row.offsetHeight > scroller.scrollTop + seen) scroller.scrollTop = row.offsetTop + row.offsetHeight - seen;
         room.scroll = scroller.scrollTop;
+        // Where the sheet covers the whole board (a small phone, large text), the room scrolls up under it.
+        const under = sheet === null ? 0 : this.rectOf(row).bottom - this.rectOf(sheet).top;
+        if (under > 0) this.root.menu.scrollTop += Math.ceil(under);
       }
       if (document.activeElement !== scroller) scroller.focus({ preventScroll: true });
     }
@@ -8982,16 +9357,22 @@ export class App {
       sel: top.sel,
       userTeam: v.userTeam,
       nickname: nick,
-      ...(this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}),
+      ...(!this.phone() && this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}),
       onRow: (i) => {
         top.sel = i;
+        top.picked = true;
+        // Upright, the comparison is above the list from here on: the tap's answer comes into view.
+        this.sheetToTop = this.stacked();
         this.render();
       },
     });
     const other = sel === undefined || sel.teamId === v.userTeam ? null : sel;
+    const list = h("div", { class: "compare-scroll" }, this.markSorted(table, sort));
+    const side = mine === undefined ? null : compareSide(mine, other, { mine: nick(v.userTeam), other: other === null ? "" : nick(other.teamId) }, v.summaries.length);
+    if (side !== null && this.phone()) side.dataset["labels"] = JSON.stringify(["", "You, count", "You, average", ...(other === null ? [] : [`${nick(other.teamId)}, count`, `${nick(other.teamId)}, average`])]);
     return [
       h("div", { class: "board-head" }, h("span", { class: "small" }, `Sorted by ${COMPARE_SORT_LABEL[sort]}`), h("span", { class: "small" }, "Averages are of the players drafted so far.")),
-      h("div", { class: "compare-grid" }, h("div", { class: "compare-scroll" }, table), mine === undefined ? null : compareSide(mine, other, { mine: nick(v.userTeam), other: other === null ? "" : nick(other.teamId) }, v.summaries.length)),
+      h("div", { class: "compare-grid" }, ...(this.stacked() && top.picked === true ? [side === null ? null : h("div", { class: "compare-mine" }, side), list] : [list, side])),
     ];
   }
 
@@ -9120,13 +9501,14 @@ export class App {
     const hurt = hurtOf(facts, p.id);
     // Kickers and punters play no run or pass snap: nothing about them follows from stamina. A quarterback plays every one.
     const stamina = p.position === "K" || p.position === "P" ? undefined : facts?.stamina?.[p.id];
-    return [
-      franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}), {
-        hurt: hurt === undefined ? null : hurtText(hurt),
-        snaps: snapsLine(facts, p.id),
-        ...(stamina === undefined ? {} : { stamina, ...(p.position === "QB" ? {} : { staminaHelp: STAMINA_HELP }) }),
-      }),
-    ];
+    const card = franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}), {
+      hurt: hurt === undefined ? null : hurtText(hurt),
+      snaps: snapsLine(facts, p.id),
+      ...(stamina === undefined ? {} : { stamina, ...(p.position === "QB" ? {} : { staminaHelp: STAMINA_HELP }) }),
+    });
+    // At large text a phone has no room for a rating's words beside its bar: each label takes its own line.
+    if (this.phone() && this.settings.textSize >= 150) card.classList.add("labels-over");
+    return [card];
   }
 
   /**
@@ -10899,7 +11281,7 @@ export class App {
       }
     }
     const t = teams[top.sel];
-    if (t === undefined || this.settings.textSize >= 150) return [h("div", { class: "team-pick" }, table)];
+    if (t === undefined || this.settings.textSize >= 150 || this.phone()) return [h("div", { class: "team-pick" }, table)];
     const ink = teamInk(teamSlot(t.id));
     const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
     block.style.setProperty("--team-fill", ink.fill);
@@ -11049,7 +11431,7 @@ export class App {
     const standouts = g.events.filter((e): e is PlayEvent => e.t === "play" && (e.standout ?? readDetail(e.play).standout) !== undefined);
     return [
       ...this.scoreHero(g, "end"),
-      h("p", {}, verdict),
+      h("p", { class: "verdict" }, verdict),
       this.wpEnd(g),
       this.topPlayers(3),
       h("h3", {}, "Standout plays"),
@@ -11289,7 +11671,7 @@ export function statLine(l: PlayerLine): string {
   if (l.passing !== undefined) parts.push(`${l.passing.completions}/${l.passing.attempts}, ${l.passing.yards} yds, ${l.passing.touchdowns} TD, ${l.passing.interceptions} INT`);
   if (l.rushing !== undefined) parts.push(`${l.rushing.attempts} carries, ${l.rushing.yards} yds`);
   if (l.receiving !== undefined) parts.push(`${l.receiving.catches} catches, ${l.receiving.yards} yds`);
-  if (l.defense !== undefined) parts.push(`${l.defense.tackles} tackles, ${l.defense.sacks} sacks, ${l.defense.interceptions} INT`);
+  if (l.defense !== undefined) parts.push(`${l.defense.tackles} tackle${l.defense.tackles === 1 ? "" : "s"}, ${l.defense.sacks} sacks, ${l.defense.interceptions} INT`);
   if (l.kicking !== undefined) parts.push(`FG ${l.kicking.fieldGoalsMade}/${l.kicking.fieldGoalAttempts}, XP ${l.kicking.extraPointsMade}/${l.kicking.extraPointAttempts}`);
   if (l.punting !== undefined) parts.push(`${l.punting.punts} punts, ${l.punting.average.toFixed(1)} avg`);
   return parts.length === 0 ? "no stats" : parts.join("; ");
