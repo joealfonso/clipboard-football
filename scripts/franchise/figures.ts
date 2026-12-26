@@ -25,12 +25,14 @@ export function figures(s: Sums, record: GameRecord, data: FranchiseData, mode: 
   for (const b of [box.home, box.away] as readonly TeamBox[]) {
     add(s, `${mode}.points`, b.points / 2);
     add(s, `${mode}.yards`, (b.rushYards + b.passYards) / 2);
+    add(s, `${mode}.netYards`, (b.rushYards + b.passYards - b.sackYards) / 2);
     add(s, `${mode}.turnovers`, (b.interceptions + b.fumblesLost) / 2);
     add(s, `${mode}.sacks`, b.sacks / 2);
     add(s, `${mode}.interceptions`, b.interceptions / 2);
   }
   const margin = box.home.points - box.away.points;
   add(s, `${mode}.homeWin`, margin > 0 ? 1 : margin === 0 ? 0.5 : 0);
+  add(s, `${mode}.margin`, margin);
   add(s, `${mode}.marginSq`, margin * margin);
   const { rules } = data.game.engine;
   for (const e of record.events) {

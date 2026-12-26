@@ -2,7 +2,7 @@
 // and the measured parts of data/franchise/roster-play.json: `rotation.onField`, `tired.offset` and
 // `level`. Simulated leagues only; writes nothing.
 //
-//   node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts [--mode report|measure|time] [--from 100001] [--count 8] [--jobs 4] [--no-level]
+//   node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts [--mode report|measure|time] [--from 100001] [--count 8] [--jobs 4] [--no-level] [--all-on]
 //
 // Each franchise is drafted all-AI and plays its 272 regular-season games twice, rotation off and on,
 // standouts on. Tune on seeds 100001 and up only.
@@ -12,8 +12,9 @@
 // overall (B6); the level of play, each rating's mean on the field against rotation off, before and
 // after the file's `level`; and the league's figures on against off, each with its SE over franchises.
 // measure: only the measured blocks, as JSON to put in the file. All three come from who was on the
-// field, off and on, so `level` does not depend on the `level` in the file. Milestone E runs it again
-// with injuries on.
+// field, off and on, so `level` does not depend on the `level` in the file. With --all-on (milestone E,
+// measure only) the two leagues are records.ts's, week by week: every M5 switch and training on, against
+// all of them off. The level then also takes back what training adds to the league's mean.
 // --no-level plays with every `level` at 0, for the figures before it.
 // time: one process, one season, the 16-game weeks of simFranchiseWeek, off and on in turn.
 
@@ -25,12 +26,14 @@ import type { Player, Position } from "../../packages/shared/src/engine";
 import { ROTATING_POSITIONS, type RotatingPosition } from "../../packages/shared/src/franchise";
 import type { FranchiseData, OverallWeights, RosterPlayConfig } from "../../packages/shared/src/franchise";
 import type { OnField } from "../../packages/shared/src/play";
-import { createFranchise, franchiseKit, gameSetup, playFranchiseGame, rotationData, runDraft, setAutoDraft, simFranchiseWeek, slotShares, tiredPoints } from "../../packages/sim/src/franchise/index";
+import { createFranchise, franchiseKit, gameSetup, playFranchiseGame, rotationData, runDraft, setAutoDraft, simFranchiseWeek, slotShares, stateKit, tiredPoints } from "../../packages/sim/src/franchise/index";
 import type { RotationData } from "../../packages/sim/src/franchise/index";
 import type { GameRecord, GameSetup } from "../../packages/sim/src/loop/play";
+import { TUNING_FIRST_SEED } from "../../packages/sim/test/franchise/tolerances";
 import { loadFranchise } from "./data";
 import { add, figures, overWorkers, printFigures, ratingAt, ratingNames, total } from "./figures";
 import type { Mode, Sums } from "./figures";
+import { league, playRecords } from "./records";
 import { must, USER_TEAM } from "./season";
 
 const MODES = ["off", "on"] as const satisfies readonly Mode[];
@@ -104,6 +107,17 @@ function measure(data: FranchiseData, seed: number): Sums {
       field(s, record, setup, on.stamina as Record<string, number>, rotation.play, mode);
     }
   });
+  return s;
+}
+
+/** Milestone E's leagues, week by week. The off arm has no stamina, and nothing here reads its dip. */
+function measureAllOn(data: FranchiseData, seed: number): Sums {
+  const s: Sums = {};
+  const { play } = must(rotationData(data), "rotationData");
+  const on = league(data, seed, "on");
+  for (const [mode, start] of [["off", league(data, seed, "off")], ["on", on]] as const) {
+    playRecords(start, data, stateKit(start, data), (record, setup) => field(s, record, setup, on.stamina as Record<string, number>, play, mode));
+  }
   return s;
 }
 
@@ -228,17 +242,20 @@ async function main(): Promise<void> {
   const mode = at < 0 ? "report" : process.argv[at + 1];
   if (mode !== "report" && mode !== "measure" && mode !== "time") throw new Error(`--mode is report, measure or time, got ${String(mode)}`);
   if (mode === "time") return time(loadFranchise(), from);
+  if (mode === "measure" && from < TUNING_FIRST_SEED) throw new Error(`measuring for the file reads seeds ${TUNING_FIRST_SEED} and up only`);
   const seeds = Array.from({ length: count }, (_, i) => from + i);
   const noLevel = process.argv.includes("--no-level");
-  const rows = await overWorkers(fileURLToPath(import.meta.url), seeds, jobs, { noLevel });
-  console.log(`Franchise seeds ${from} to ${from + count - 1}, ${rows.length} leagues, 272 games each way${noLevel ? ", level 0" : ""}`);
+  const allOn = process.argv.includes("--all-on");
+  if (allOn && mode !== "measure") throw new Error("--all-on goes with --mode measure");
+  const rows = await overWorkers(fileURLToPath(import.meta.url), seeds, jobs, { noLevel, allOn });
+  console.log(`Franchise seeds ${from} to ${from + count - 1}, ${rows.length} leagues, 272 games each way${noLevel ? ", level 0" : ""}${allOn ? ", every M5 switch and training on against all off" : ""}`);
   if (mode === "measure") console.log(measured(rows, loadFranchise().overallWeights));
   else report(rows, must(rotationData(bundle(noLevel)), "rotationData"));
 }
 
 if (isMainThread) await main();
 else {
-  const job = workerData as { seeds: number[]; noLevel: boolean };
+  const job = workerData as { seeds: number[]; noLevel: boolean; allOn: boolean };
   const data = bundle(job.noLevel);
-  for (const seed of job.seeds) parentPort?.postMessage({ seed, sums: measure(data, seed) });
+  for (const seed of job.seeds) parentPort?.postMessage({ seed, sums: job.allOn ? measureAllOn(data, seed) : measure(data, seed) });
 }

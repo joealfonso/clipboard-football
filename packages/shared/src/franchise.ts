@@ -298,7 +298,9 @@ export interface RosterPlayConfig {
     /** The user's training project can't get hurt (Joseph, 2026-12-25; until a second season exists). */
     readonly projectProtected: boolean;
   };
-  /** Where `onField`, `tired.offset` and `level` came from. Nothing reads it. */
+  /** Used by franchiseKit in place of training.json's in a franchise with training and every roster switch on. */
+  readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
+  /** Where `onField`, `tired.offset`, `level` and `standoutCentering` came from. Nothing reads it. */
   readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
 }
 
@@ -1317,7 +1319,7 @@ export interface TrainingConfig {
   readonly aiMaxStartRating: number;
   /** The ratings a session may raise, by position, star ratings first. A position not listed can't train. */
   readonly choices: Readonly<Partial<Record<Position, readonly string[]>>>;
-  /** Used by franchiseKit in place of pool.json's in a franchise with training on. */
+  /** Used by franchiseKit in place of pool.json's in a franchise with training on, unless every roster switch is on too (roster-play.json). */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Where standoutCentering came from (scripts/franchise/training-report.ts). Nothing reads it. */
   readonly tuning: { readonly date: string; readonly command: string; readonly firstSeed: number; readonly leagues: number; readonly passes: number; readonly note?: string | undefined };

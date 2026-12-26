@@ -30,9 +30,10 @@ import { completeUserGame, openWeek, simGame, simTo, simWeek, userGameSetup } fr
 import type { SimWeekOptions } from "./season";
 import { trainWeek } from "./training";
 
-/** The franchise's one kit, from its stored standout and close-call switches and whether it trains players. */
+/** The franchise's one kit, from its stored standout, close-call and roster switches and whether it trains players. */
 export function stateKit(state: FranchiseState, data: FranchiseData): GameKit {
-  return franchiseKit(data, { standouts: state.settings.standouts, closeCalls: state.settings.closeCalls, training: state.training !== undefined });
+  const { standouts, closeCalls, roster } = state.settings;
+  return franchiseKit(data, { standouts, closeCalls, ...(roster === undefined ? {} : { roster }), training: state.training !== undefined });
 }
 
 export function sameBuild(a: FranchiseBuild, b: FranchiseBuild): boolean {

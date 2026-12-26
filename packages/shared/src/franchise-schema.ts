@@ -308,6 +308,8 @@ export const injuryRatesSchema = z.object({
   positions: z.object(Object.fromEntries(INJURY_POSITIONS.map((p) => [p, injuryRates])) as Record<InjuryPosition, typeof injuryRates>),
 });
 
+const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
+
 /** Points for every rating the position has, no more and no fewer. */
 const levelOf = (p: RotatingPosition) => {
   const names: readonly string[] = [...BASE_RATINGS, ...POSITION_SKILLS[p]];
@@ -334,10 +336,9 @@ export const rosterPlaySchema = z.strictObject({
     onField: byRotating(z.array(share01).min(2).refine((xs) => Math.abs(xs.reduce((a, b) => a + b, 0) - 1) < 1e-6, { message: "the shares of snaps must sum to 1" })).strict(),
   }),
   injuries: z.strictObject({ returnDeadBalls: z.number().int().nonnegative(), hurtPoints: z.number().nonnegative().max(99), staminaEffect: share01, projectProtected: z.boolean() }),
+  standoutCentering: standoutKinds,
   tuning: z.strictObject({ date: z.string().min(1), command: z.string().min(1), seeds: z.string().min(1) }),
 });
-
-const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
 
 export const trainingSchema = z
   .strictObject({

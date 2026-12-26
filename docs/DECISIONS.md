@@ -2766,7 +2766,7 @@ Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scri
 - A man who is out can't train: the user gets `playerOut`, and a repeated drill or an AI session is skipped for the week. The unused points stay under the cap. An AI team keeps a project who is out, as it keeps any project until he is traded, and doesn't pick a new one who is out.
 - Whether 90 is still in reach counts the weeks a man is out. A first-round bye is not known in advance and not counted.
 - A franchise made with depth, rotation and injuries all on trains from week 1 unless told otherwise, the AI teams too, with no project named. Some switches on, or none, leaves training as asked for. Saves are never changed on load.
-- Until milestone E tunes its own set, a franchise with everything on uses training.json's centering. The place for the third set is marked in kit.ts.
+- A franchise with everything on has its own centering set, in roster-play.json. Until milestone E tunes it, it holds training.json's values.
 
 ### M5 milestone D: trade values, designed choices (2026-12-26, engineer; for the lead's review)
 
