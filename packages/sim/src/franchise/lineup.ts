@@ -26,7 +26,7 @@
 // A man's sit-out draw is keyed on the game's seed, the run's inputs and his own id, and never
 // touches the game's rng: a dead ball played again picks the same men, and a man who leaves or comes
 // back changes no other man's draw. He changes only the plan of his own position, which is worked out
-// for the men there are. injuries.ts says who is out and who plays hurt (OutHook). With injuries on
+// for the healthy men there are; a man who plays hurt only fills in behind them. injuries.ts says who is out and who plays hurt (OutHook). With injuries on
 // and rotation off, injuryLineup takes the men who are out from the depth order and changes nothing else.
 
 import { POSITIONS } from "../../../shared/src/engine";
@@ -207,6 +207,12 @@ export function positionPlan(rotation: RotationData, position: RotatingPosition,
   return { up, share, need };
 }
 
+/** The shares of snaps for men who play hurt, behind `healthy` men who can play: each comes in only on a play that fields more men than are ahead of him. */
+export function fillShares(rotation: RotationData, position: RotatingPosition, healthy: number, hurt: number): number[] {
+  const counts = rotation.play.rotation.onField[position];
+  return Array.from({ length: hurt }, (_, j) => counts.reduce((sum, share, n) => (n > healthy + j ? sum + share : sum), 0));
+}
+
 /**
  * Each man's expected share of his side's run and pass snaps, by player id, for the Roster screen
  * (RD4): what the plan gives him at his place among the men who play this week, with his stamina. The
@@ -227,9 +233,9 @@ export function expectedSnapShares(state: FranchiseState, data: FranchiseData, t
   }
   for (const position of POSITIONS) {
     const { healthy, hurt } = week[position];
-    const order = [...healthy, ...hurt];
-    const share = rotates(position) ? positionPlan(rotation.value, position, order.map((id) => staminaOf(state, id, rotation.value.play))).share : null;
-    order.forEach((id, i) => {
+    const rotating = rotates(position);
+    const share = rotating ? [...positionPlan(rotation.value, position, healthy.map((id) => staminaOf(state, id, rotation.value.play))).share, ...fillShares(rotation.value, position, healthy.length, hurt.length)] : null;
+    [...healthy, ...hurt].forEach((id, i) => {
       out[id] = share !== null ? (share[i] as number) : position !== "QB" ? null : i === 0 ? 1 : 0;
     });
   }
@@ -315,7 +321,8 @@ const drawFor = (seed: number, inputs: number, key: number): number => streamSee
  * with home field on them (off at a neutral site) and the card ratings beside them, which stay as they
  * are. `out` names the men who can't play the next dead ball (injuries.ts; nobody without it): they
  * leave the pools, and the plan at their position is the one for the men who are left. `hurt` names
- * the men who play it hurt: they line up behind the healthy ones, less roster-play.json's hurtPoints.
+ * the men who play it hurt: they take no turn in the rotation and come in only when a play fields more
+ * men than there are healthy, less roster-play.json's hurtPoints.
  */
 export function rotationLineup(seed: number, base: Players, rotation: RotationData, state: Pick<FranchiseState, "stamina">, out?: OutHook, hurt?: OutHook): LineupHook {
   const { play } = rotation;
@@ -330,11 +337,14 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
     readonly hurt: boolean;
   }
   interface Room {
+    /** The healthy men, who rotate. */
     readonly men: readonly Man[];
-    /** Null at a position that never rotates. */
+    /** The men who play hurt, always last. */
+    readonly hurt: readonly Man[];
+    /** For the healthy men; null at a position that never rotates. */
     readonly plan: PositionPlan | null;
   }
-  const room = (position: Position, men: readonly Man[]): Room => ({ men, plan: rotates(position) ? planFor(rotation, position, men.map((m) => m.stamina)) : null });
+  const room = (position: Position, men: readonly Man[], hurt: readonly Man[] = []): Room => ({ men, hurt, plan: rotates(position) ? planFor(rotation, position, men.map((m) => m.stamina)) : null });
   const full = Object.fromEntries(
     (["home", "away"] as const).map((t) => [
       t,
@@ -353,7 +363,7 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
     if (missing.length === 0 && behind.length === 0) return all;
     const key = `${missing.join()}/${behind.map((m) => m.player.id).join()}`;
     let got = short.get(key);
-    if (got === undefined) short.set(key, (got = room(position, [...all.men.filter((m) => !gone.has(m.player.id) && !ailing.has(m.player.id)), ...behind.map((m) => ({ ...m, tired: [], hurt: true }))])));
+    if (got === undefined) short.set(key, (got = room(position, all.men.filter((m) => !gone.has(m.player.id) && !ailing.has(m.player.id)), behind.map((m) => ({ ...m, tired: [], hurt: true })))));
     return got;
   };
   const engineSelf = (m: Man, snaps: number): Player => {
@@ -364,7 +374,7 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
   const side = (t: Team, run: GameRun, snaps: ReadonlyMap<string, number>, gone: ReadonlySet<string>, ailing: ReadonlySet<string>): TeamPool => {
     const players: Player[] = [];
     full[t].forEach((all, k) => {
-      const { men, plan } = available(POSITIONS[k] as Position, all, gone, ailing);
+      const { men, hurt: last, plan } = available(POSITIONS[k] as Position, all, gone, ailing);
       const sits: Player[] = [];
       let up = 0;
       men.forEach((m, i) => {
@@ -374,7 +384,7 @@ export function rotationLineup(seed: number, base: Players, rotation: RotationDa
           players.push(p);
         } else sits.push(p);
       });
-      players.push(...sits);
+      players.push(...sits, ...last.map((m) => engineSelf(m, snaps.get(m.player.id) ?? 0)));
     });
     return { ...base[t], players };
   };

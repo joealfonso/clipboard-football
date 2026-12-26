@@ -6,7 +6,7 @@ export { generatePool, playerIndex, poolCounts } from "./pool";
 export { franchiseKit } from "./kit";
 export { byOverallThenId, overall, overalls } from "./overall";
 export { moveUpDepth, setDepthAutomatic, setDepthOrder, teamDepth } from "./depth";
-export { drawStamina, expectedSnapShares, injuryLineup, positionPlan, rotationData, rotationLineup, slotShares, tiredPoints, type OutHook, type PositionPlan, type RotationData } from "./lineup";
+export { drawStamina, expectedSnapShares, fillShares, injuryLineup, positionPlan, rotationData, rotationLineup, slotShares, tiredPoints, type OutHook, type PositionPlan, type RotationData } from "./lineup";
 export { gameAvailability, gamesLeft, injuryData, mostGames, storedInjuries, teamHurt, weekPlayers, type Availability, type InjuryData, type WhoPlays } from "./injuries";
 export { gameInjuryNotices, gameLineup, playFranchiseGame, playWithLineup } from "./loop";
 export { depthChart, leagueSummaries, teamSummary } from "./summary";

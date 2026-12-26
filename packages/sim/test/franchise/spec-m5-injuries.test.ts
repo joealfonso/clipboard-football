@@ -13,6 +13,7 @@ import type { FranchiseData, FranchiseState, InjuryNotice, PlayerInjury, TeamId 
 import { INJURY_POSITIONS } from "../../../shared/src/franchise";
 import { parseFranchiseSave } from "../../../shared/src/franchise-schema";
 import {
+  expectedSnapShares,
   beginUserGame,
   completeCurrentUserGame,
   createFranchise,
@@ -478,6 +479,25 @@ describe("C5: enough men hurt, nobody missing", () => {
     }
   });
 
+  it("a man who plays hurt is on the field only when every healthy man at his position is (review, 2026-12-26)", () => {
+    const team = week2.season.schedule.find((g) => g.week === 2)?.home as TeamId;
+    for (const position of ["S", "TE", "CB", "WR"] as const) {
+      const men = best(week2, data, team, position);
+      // One man fewer healthy than the engine needs, so exactly one plays hurt: the best of them, back soonest.
+      const need = { S: 3, TE: 3, CB: 4, WR: 4 }[position];
+      const hurtMen = men.slice(0, men.length - need + 1);
+      const healthy = men.slice(men.length - need + 1);
+      const state = deepFreeze(hurtBy(week2, 1, hurtMen.map((id, i) => [id, i + 1])));
+      const { record } = simmed(state, quiet, nextGame(state, team).id);
+      const ailing = hurtMen[0] as string;
+      const snaps = plays(record).filter(({ e }) => SNAP_KINDS.has(e.play.kind)).map(({ e }) => fieldFor(e, "home")?.[position] ?? []);
+      expect(snaps.filter((ids) => ids.includes(ailing) && healthy.some((id) => !ids.includes(id))), position).toEqual([]);
+      const played = snaps.filter((ids) => ids.includes(ailing)).length;
+      const share = value(expectedSnapShares(state, quiet, team))[ailing] as number;
+      expect(Math.abs(played / snaps.filter((ids) => ids.length > 0).length - share), position).toBeLessThan(0.25);
+    }
+  });
+
   it("every man at every position hurt before kickoff: no error, every unit full", () => {
     const team = nextGame(week2, USER) === undefined ? (week2.season.schedule.find((g) => g.week === 2)?.home as TeamId) : USER;
     const state = deepFreeze(allHurt(week2, team));
@@ -778,6 +798,8 @@ describe("switches, old saves and missing data", () => {
       ["unknown player", (i) => void (i["playerId"] = "nobody")],
       ["unknown game", (i) => void (i["gameId"] = "X@Y")],
       ["game not final", (i) => void ((i["gameId"] = open.id), (i["week"] = 2), (i["playerId"] = (after.rosters[open.home] as string[])[0]))],
+      ["more games out than a season holds", (i) => void (i["gamesOut"] = mostGames(data) + 1)],
+      ["a kicker hurt", (i) => void (i["playerId"] = best(after, data, i["gameId"] === undefined ? USER : (after.season.schedule.find((g) => g.id === i["gameId"])?.home as TeamId), "K")[0])],
       ["no games out", (i) => void (i["gamesOut"] = 0)],
       ["negative games out", (i) => void (i["gamesOut"] = -1)],
       ["half a game", (i) => void (i["gamesOut"] = 1.5)],
