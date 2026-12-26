@@ -3,12 +3,17 @@
 // function, fillRoster, used in three places: every AI team when a week closes (fillLeague), the
 // partner's real roster after a trade, and the roster the partner decides an offer on (trade.ts).
 //
-// Steps: a position below its minimum signs its most valued free man, cutting first when the roster
+// Steps: a position below its minimum signs its most valued healthy free man, cutting first when the roster
 // is full; a roster over its size cuts; one under it signs, at a position under its target first,
 // then under its maximum. A cut is the least valued player at a position above its minimum. Value is
 // the trade model's (trade-ai.ts): position weight x curve x the factor of the role the man holds, or
 // would hold, on that roster, and with opinions on the team's own (opinion.ts). Ties go to the lower id. A position with nobody free is skipped, so
 // the caller checks the result. No position is ever signed past its maximum.
+//
+// With rotation or injuries on the value stays the role factors', not the need model's (need.ts): by
+// snap shares a second kicker and a third quarterback are worth 0 each, so the lower id would settle
+// who goes. So a cut ignores injury too, and a team never drops a star because he is out. The hurt
+// count toward a minimum: a position short of healthy men has them play hurt (injuries.ts).
 //
 // Who is free is the caller's: real free players (freeMen), or replacement-level men who don't exist
 // (replacementMen), so an offer's answer never depends on the free pool.
@@ -16,6 +21,7 @@
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, MoveRecord, OfficeConfig, PoolPlayer, TeamId, TradeAiConfig, TradeSideValue } from "../../../shared/src/franchise";
+import { gamesLeftWith } from "./injuries";
 import { rosterLimits } from "./limits";
 import type { RosterLimits } from "./limits";
 import { assignRosterNumbers } from "./numbers";
@@ -40,17 +46,20 @@ export function cutThisSeason(state: FranchiseState, teamId: TeamId): Set<string
   return new Set((state.moves ?? []).filter((m) => m.kind === "cut" && m.teamId === teamId && m.season === state.season.index).map((m) => m.playerId));
 }
 
-/** Every player on no roster, rated, in the pool's order. */
-export function freePool(state: FranchiseState, data: FranchiseData): RatedPlayer[] {
+/** Every player on no roster, rated, in the pool's order. `out` is how many of `teamId`'s games he would miss if it signed him now; absent when healthy. */
+export function freePool(state: FranchiseState, data: FranchiseData, teamId: TeamId): RatedPlayer[] {
   const held = new Set(Object.values(state.rosters).flat());
   const ovr = overalls(currentPlayers(state), data.overallWeights);
-  return state.players.filter((p) => !held.has(p.id)).map((p) => ({ id: p.id, position: p.position, overall: ovr.get(p.id) ?? 0 }));
+  return state.players.filter((p) => !held.has(p.id)).map((p) => {
+    const out = gamesLeftWith(state, p.id, teamId);
+    return { id: p.id, position: p.position, overall: ovr.get(p.id) ?? 0, ...(out === 0 ? {} : { out }) };
+  });
 }
 
 /** The real free players a team may sign. */
 export function freeMen(state: FranchiseState, data: FranchiseData, teamId: TeamId): FreeMen {
   const barred = cutThisSeason(state, teamId);
-  const free = freePool(state, data).filter((p) => !barred.has(p.id));
+  const free = freePool(state, data, teamId).filter((p) => !barred.has(p.id));
   return (position, signed) => free.filter((p) => p.position === position && !signed.has(p.id));
 }
 
@@ -106,7 +115,7 @@ function leastMan(roster: readonly RatedPlayer[], limits: RosterLimits, config: 
   const over = new Set(POSITIONS.filter((p) => roster.filter((x) => x.position === p).length > limits[p].min));
   let least: { readonly id: string; readonly value: number } | null = null;
   // rosterValues is in id order, so the first of a tie has the lower id.
-  for (const v of rosterValues(roster, limits, config, eye)) if (over.has(v.position) && (least === null || v.value < least.value)) least = { id: v.playerId, value: v.value };
+  for (const v of rosterValues(roster, limits, config, null, eye)) if (over.has(v.position) && (least === null || v.value < least.value)) least = { id: v.playerId, value: v.value };
   return least === null ? null : (roster.find((x) => x.id === least.id) ?? null);
 }
 
@@ -116,7 +125,8 @@ export function fillRoster(roster: readonly RatedPlayer[], size: number, men: Fr
   const moves: FillMove[] = [];
   const signed = new Set<string>();
   const count = (p: Position): number => now.filter((x) => x.position === p).length;
-  const best = (positions: readonly Position[]): RatedPlayer | null => bestMan(now, positions, men, signed, limits, eye);
+  const best = (positions: readonly Position[], from: FreeMen = men): RatedPlayer | null => bestMan(now, positions, from, signed, limits, eye);
+  const healthy: FreeMen = (position, by) => men(position, by).filter((x) => (x.out ?? 0) === 0);
   const sign = (player: RatedPlayer): void => {
     now = [...now, player];
     signed.add(player.id);
@@ -132,7 +142,7 @@ export function fillRoster(roster: readonly RatedPlayer[], size: number, men: Fr
 
   for (const position of POSITIONS) {
     while (count(position) < limits[position].min) {
-      const man = best([position]);
+      const man = best([position], healthy);
       if (man === null || (now.length >= size && !cut())) break;
       sign(man);
     }
@@ -150,8 +160,9 @@ export function fillRoster(roster: readonly RatedPlayer[], size: number, men: Fr
 export function withReplacements(side: TradeSideValue, isReplacement: (id: string) => boolean): TradeSideValue {
   const replacements = side.changes.flatMap(({ playerId, after }) => {
     if (!isReplacement(playerId) || after === null) return [];
-    const { position, overall, role, base, factor, value } = after;
-    return [{ position, overall, role, base, factor, value }];
+    const { playerId: _id, ...man } = after;
+    void _id;
+    return [man];
   });
   return replacements.length === 0 ? side : { ...side, changes: side.changes.filter((c) => !isReplacement(c.playerId)), replacements };
 }

@@ -4,7 +4,7 @@
 // the standout threshold makes star plays; the engine decides them, this file never does.
 //
 // Drafted ratings (`state.players`) are never rewritten. The state's `training` holds a log of the
-// points, and `currentPlayers` adds them up; everything that plays, ranks or values a player reads
+// points, and `currentPlayers` (current.ts) adds them up; everything that plays, ranks or values a player reads
 // that. A state without `training` (an old save, headless scripts and tests) trains nobody.
 //
 // The user names a project and picks a drill, which is logged at once and can change until the
@@ -39,57 +39,17 @@ import type {
 import type { RuleSet } from "../../../shared/src/rules";
 import type { GameEvent, GameRecord } from "../loop/play";
 import { playerBoxScore } from "../loop/player-box";
+import { currentPlayers, currentProject, isBase, MAX_RATING, valueOf } from "./current";
 import { err, ok } from "./errors";
+import { gamesLeft, lastWeekOut } from "./injuries";
 import { rosterLimits } from "./limits";
 import { playerIndex } from "./pool";
 import { standings } from "./standings";
 import { depthChart } from "./summary";
 
-const MAX_RATING = 99;
-
-type Rated = Pick<PoolPlayer, "ratings" | "skills">;
+export { currentPlayers, currentProject };
 
 export const emptyTraining = (): TrainingState => ({ project: null, log: [], lines: [] });
-
-// ---------------------------------------------------------------- current ratings
-
-const currentCache = new WeakMap<readonly TrainingEntry[], { readonly players: readonly PoolPlayer[]; readonly out: readonly PoolPlayer[] }>();
-
-const isBase = (p: Rated, rating: string): boolean => Object.hasOwn(p.ratings, rating);
-
-const valueOf = (p: Rated, rating: string): number => (isBase(p, rating) ? (p.ratings as Readonly<Record<string, number>>)[rating] : p.skills[rating]) ?? 0;
-
-/**
- * Every pool player with the logged points of every source added, at most 99. The same array until
- * the log changes, so the caches keyed on it (overalls, playerIndex) stay right.
- */
-export function currentPlayers(state: Pick<FranchiseState, "players" | "training">): readonly PoolPlayer[] {
-  const log = state.training?.log;
-  if (log === undefined || log.length === 0) return state.players;
-  const hit = currentCache.get(log);
-  if (hit !== undefined && hit.players === state.players) return hit.out;
-  const added = new Map<string, Map<string, number>>();
-  for (const e of log) {
-    const mine = added.get(e.playerId) ?? new Map<string, number>();
-    mine.set(e.rating, (mine.get(e.rating) ?? 0) + e.points);
-    added.set(e.playerId, mine);
-  }
-  const out = state.players.map((p) => {
-    const mine = added.get(p.id);
-    if (mine === undefined) return p;
-    const ratings: Record<string, number> = { ...p.ratings };
-    const skills: Record<string, number> = { ...p.skills };
-    for (const [r, points] of mine) (isBase(p, r) ? ratings : skills)[r] = Math.min(MAX_RATING, valueOf(p, r) + points);
-    return { ...p, ratings: ratings as PoolPlayer["ratings"], skills };
-  });
-  currentCache.set(log, { players: state.players, out });
-  return out;
-}
-
-/** The user's project, or null. */
-export function currentProject(state: Pick<FranchiseState, "training">): string | null {
-  return state.training?.project ?? null;
-}
 
 // ---------------------------------------------------------------- star ratings
 
@@ -142,6 +102,11 @@ function alive(state: FranchiseState, data: FranchiseData): ReadonlySet<TeamId> 
   return got;
 }
 
+/** Whether a team still has games to play this season: false once it is out of the playoffs. Read by the roster screens. */
+export function stillPlaying(state: FranchiseState, data: FranchiseData, teamId: TeamId): boolean {
+  return alive(state, data).has(teamId);
+}
+
 const sessionsOf = (state: FranchiseState, teamId: TeamId): TrainingEntry[] => (state.training?.log ?? []).filter((e) => e.source === "training" && e.teamId === teamId);
 
 const spent = (state: FranchiseState, teamId: TeamId): number => sessionsOf(state, teamId).reduce((s, e) => s + e.points, 0);
@@ -165,7 +130,8 @@ function trainBlock(state: FranchiseState, data: FranchiseData, teamId: TeamId, 
   if (open === null) return state.phase === "regularSeason" ? { code: "noSeasonSchedule", seasonIndex: state.season.index } : { code: "notRegularSeason", phase: state.phase };
   const who = projectBlock(state, data, teamId, playerId);
   if (who !== null) return who;
-  // INJURIES (M5 rosters, a later milestone): refuse here when gamesLeft(state, playerId) > 0.
+  const out = gamesLeft(state, playerId);
+  if (out > 0) return { code: "playerOut", playerId, gamesLeft: out };
   const p = playerIndex(currentPlayers(state)).get(playerId) as PoolPlayer;
   if (!(data.training.choices[p.position] ?? []).includes(rating)) return { code: "ratingNotOffered", rating: String(rating), position: p.position };
   if (!alive(state, data).has(teamId)) return { code: "teamEliminated", teamId };
@@ -213,12 +179,14 @@ function starters(state: FranchiseState, data: FranchiseData, teamId: TeamId): S
 
 /**
  * The pick an AI team makes: the starter whose highest star rating under the threshold is highest,
- * among those at aiMaxStartRating or lower, ties by id. Null when no starter fits.
+ * among those at aiMaxStartRating or lower, ties by id. A starter who is out can't be picked. Null
+ * when no starter fits.
  */
 export function aiProjectPick(state: FranchiseState, data: FranchiseData, teamId: TeamId): { readonly playerId: string; readonly rating: string } | null {
   const index = playerIndex(currentPlayers(state));
   let best: { playerId: string; rating: string; value: number } | null = null;
   for (const playerId of [...starters(state, data, teamId)].sort()) {
+    if (gamesLeft(state, playerId) > 0) continue;
     const star = closestStar(data, index.get(playerId) as PoolPlayer);
     if (star !== null && star.value <= data.training.aiMaxStartRating && (best === null || star.value > best.value)) best = { playerId, ...star };
   }
@@ -227,7 +195,8 @@ export function aiProjectPick(state: FranchiseState, data: FranchiseData, teamId
 
 /**
  * An AI team's session this week: its project on the one rating until he is at the threshold, whoever
- * trained him there. A new pick only when he was traded away before this team got him there.
+ * trained him there. A new pick only when he was traded away before this team got him there: while he
+ * is out he stays the project and the team trains nobody (trainBlock).
  */
 function aiSession(state: FranchiseState, data: FranchiseData, teamId: TeamId): { readonly playerId: string; readonly rating: string } | null {
   const last = sessionsOf(state, teamId).pop();
@@ -361,15 +330,16 @@ export function seasonLine(state: Pick<FranchiseState, "training">, playerId: st
 
 // ---------------------------------------------------------------- what the screens read
 
-/** Sessions a team can still hold: by the cap, and by the weeks to the title game (this week's counts while it is open and unused). */
-function sessionsLeft(state: FranchiseState, data: FranchiseData): number {
+/** Sessions the user's team can still hold: by the cap, and by the weeks to the title game (this week's counts while it is open and unused), less those `playerId` is out for. */
+function sessionsLeft(state: FranchiseState, data: FranchiseData, playerId: string | null): number {
   const user = state.settings.userTeam;
   const byCap = Math.ceil(Math.max(0, data.training.teamSeasonCap - spent(state, user)) / data.training.pointsPerSession);
   const open = openWeekOf(state);
   if (open === null || !alive(state, data).has(user)) return 0;
   const lastWeek = data.schedule.weeks + data.playoffs.rounds.length + 1;
   const used = open.started || sessionsOf(state, user).some((e) => e.week === open.week);
-  return Math.min(byCap, lastWeek - open.week + (used ? 0 : 1));
+  const from = Math.max(open.week + (used ? 1 : 0), playerId === null ? 0 : lastWeekOut(state, data, user, playerId) + 1);
+  return Math.min(byCap, Math.max(0, lastWeek - from + 1));
 }
 
 /** How far he is from star plays. With any star rating at the threshold they are on. Null when his position has no star rating. */
@@ -379,7 +349,7 @@ function starDistance(state: FranchiseState, data: FranchiseData, p: PoolPlayer)
   const best = values.reduce<{ rating: string; value: number } | null>((b, x) => (b === null || x.value > b.value ? x : b), null);
   if (best === null) return null;
   const trainingsToGo = Math.max(0, Math.ceil((threshold - best.value) / data.training.pointsPerSession));
-  return { ...best, trainingsToGo, reachable: trainingsToGo <= sessionsLeft(state, data) };
+  return { ...best, trainingsToGo, reachable: trainingsToGo <= sessionsLeft(state, data, p.id) };
 }
 
 function choicesFor(state: FranchiseState, data: FranchiseData, playerId: string, position: Position): TrainingChoice[] {
@@ -481,7 +451,7 @@ export function trainingView(state: FranchiseState, data: FranchiseData, live: L
     on: state.training !== undefined,
     starThreshold: data.game.engine.standouts.threshold,
     cap: data.training.teamSeasonCap,
-    trainingsLeft: sessionsLeft(state, data),
+    trainingsLeft: sessionsLeft(state, data, currentProject(state)),
     week: openWeekOf(state)?.week ?? null,
     project,
     tradedAway: last === undefined || heldBy(state, user, last.playerId) ? null : { playerId: last.playerId, name: index.get(last.playerId)?.name ?? last.playerId },

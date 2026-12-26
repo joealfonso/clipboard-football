@@ -29,6 +29,30 @@ function worker(office?: { moves: boolean }) {
 }
 
 describe("M6 A: roster moves through the worker", () => {
+  it("the free agent list says how long a hurt man is out, and nothing for a healthy one", () => {
+    const { ask, session } = worker({ moves: true });
+    // T05's linebacker is hurt in week 1 and cut for week 2 for a free one, who takes his number.
+    ask({ op: "simWeek", includeUser: true }, "sim");
+    const s = session.current as NonNullable<typeof session.current>;
+    const summary = ask({ op: "teamSummary", teamId: "T05" }, "teamSummary").summary;
+    const id = summary.positions.LB.players.at(-1)?.id ?? "";
+    const game = s.season.results.find((r) => r.home === "T05" || r.away === "T05");
+    const other = ask({ op: "freeAgents" }, "freeAgents").players.find((p) => p.position === "LB")?.id ?? "";
+    const numbers: Record<string, number> = { ...s.numbers, [other]: s.numbers[id] ?? 0 };
+    Reflect.deleteProperty(numbers, id);
+    const save = {
+      ...s,
+      numbers,
+      rosters: { ...s.rosters, T05: (s.rosters["T05"] ?? []).map((x) => (x === id ? other : x)) },
+      injuries: [...(s.injuries ?? []).filter((i) => i.playerId !== id), { playerId: id, gameId: game?.gameId ?? "", week: 1, gamesOut: 4 }],
+      moves: [{ season: 0, week: 2, teamId: "T05", playerId: id, kind: "cut" as const }, { season: 0, week: 2, teamId: "T05", playerId: other, kind: "sign" as const }],
+    };
+    ask({ op: "load", save }, "opened");
+    const players = ask({ op: "freeAgents" }, "freeAgents").players;
+    expect(players.find((p) => p.id === id)).toMatchObject({ gamesLeft: 4, outForSeason: false });
+    for (const p of players) if (p.id !== id) expect(["gamesLeft" in p, "outForSeason" in p]).toEqual([false, false]);
+  });
+
   it("previews, makes and saves a move, and an uneven offer carries its cuts", () => {
     const { ask, session } = worker({ moves: true });
     expect(ask({ op: "teams", seed: 5 }, "teams").league.movesOn).toBe(true);

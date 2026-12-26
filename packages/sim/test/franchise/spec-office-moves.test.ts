@@ -12,7 +12,6 @@ import {
   createFranchise,
   createFranchiseSave,
   evaluateMove,
-  evaluateTrade,
   fillRoster,
   freeAgents,
   makeMove,
@@ -31,6 +30,7 @@ import type { GameKit, GameRecord, GameSetup } from "../../src/loop/play";
 import type { Rng } from "../../src/rng";
 import { wpKit } from "../../../app/src/engine/wpText";
 import { loadWpModel } from "../../../../scripts/game/wp-data";
+import { evaluateTrade } from "./public-trade";
 import { fabricated } from "./spec-playoffs-support";
 import { BUILD_A, OTHER_BUILDS } from "./spec-save-support";
 import { boardOrder, deepFreeze, flatPlayer, POSITIONS, prng, rawFiles, roundTrip, shippedData, specLimits, specOverall, undrafted, value } from "./spec-support";

@@ -6,7 +6,8 @@
 // and never stored.
 //
 // teamEye turns that into values: position weight x the style's multiplier x the curve at the opinion,
-// times the role's need factor, and starterFactor more for a starter when the team is a contender.
+// times the role's need factor, or with rotation or injuries on what the team can use of him (need.ts),
+// and starterFactor more for a starter when the team is a contender.
 // Who starts goes by public overall (trade-ai.ts), because that is who plays. A replacement-level man
 // (fill.ts) is nobody's to misread. Read only with `settings.office.opinions` on.
 
@@ -105,5 +106,6 @@ export function teamEye(state: FranchiseState, data: FranchiseData, teamId: Team
       return config.positionWeight[player.position] * multiplier * curveValue(config.valueCurve, read);
     },
     factor: (role) => plain.factor(role) * (role === "starter" ? starter : 1),
+    starterFactor: starter,
   };
 }

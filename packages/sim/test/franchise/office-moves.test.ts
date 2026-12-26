@@ -6,10 +6,11 @@ import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { CreateFranchiseOptions, FranchiseBuild, FranchiseState, MoveRequest, TeamId, TradeOffer } from "../../../shared/src/franchise";
 import { officeSchema, parseFranchiseSave } from "../../../shared/src/franchise-schema";
-import { createFranchise, evaluateMove, evaluateTrade, fillLeague, fillRoster, franchiseKit, freeAgents, makeMove, openWeek, overalls, playerIndex, proposeTrade, replacementMen, restoreFranchise, rosterLimits, runDraft, simGame, stampBuild, teamPool, teamSummary, tradeWindow } from "../../src/franchise/index";
+import { createFranchise, evaluateMove, fillLeague, fillRoster, franchiseKit, freeAgents, makeMove, openWeek, overalls, playerIndex, proposeTrade, replacementMen, restoreFranchise, rosterLimits, runDraft, simGame, stampBuild, teamPool, teamSummary, tradeWindow } from "../../src/franchise/index";
 import type { RatedPlayer } from "../../src/franchise/index";
 import { OFFICE_STREAMS, STREAMS } from "../../src/franchise/streams";
 import { Rng } from "../../src/rng";
+import { evaluateTrade } from "./public-trade";
 import { withResults } from "./spec-trades-support";
 import { allAiDraft, franchiseFiles, loadFranchiseData, must } from "./support";
 

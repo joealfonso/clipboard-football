@@ -12,6 +12,7 @@ import type { FranchiseData, FranchiseState, OpinionAnswer, TeamId, TradeReason,
 import { fillRoster } from "./fill";
 import type { FreeMen } from "./fill";
 import { rosterLimits } from "./limits";
+import type { NeedModel } from "./need";
 import { isContender, opinion, seasonRecord, styleMultipliers, teamEye } from "./opinion";
 import type { Neutral } from "./opinion";
 import { aiAnswer, publicEye, roundValue, sideValue } from "./trade-ai";
@@ -22,7 +23,9 @@ export interface Deal {
   readonly state: FranchiseState;
   readonly data: FranchiseData;
   readonly partner: TeamId;
-  /** The partner's roster now, and with the trade made and nobody cut or signed. */
+  /** The partner's need model, or null with rotation and injuries off. */
+  readonly model: NeedModel | null;
+  /** The partner's roster now, and with the trade made and nobody cut or signed. With a model each man has the games he misses. */
   readonly before: readonly RatedPlayer[];
   readonly gets: readonly RatedPlayer[];
   /** The user's players in the offer and the partner's, each sorted by id. */
@@ -39,21 +42,21 @@ export interface Decision {
 }
 
 function decide(deal: Deal, eye: Eye): Decision {
-  const { data, partner, before, gets, men } = deal;
+  const { data, partner, model, before, gets, men } = deal;
   const limits = rosterLimits(data);
   const after = fillRoster(gets, before.length, men, limits, data.tradeAi, eye).roster;
-  return { side: sideValue(partner, before, after, limits, data.tradeAi, eye), after };
+  return { side: sideValue(partner, before, after, limits, data.tradeAi, model, eye), after };
 }
 
 /** The numbers a logged trade carries: the public model's, as if the team had no opinions, style or record. */
 export function publicNumbers(deal: Deal): TradeValueNumbers {
   const { valueBefore, valueAfter, gap } = decide(deal, publicEye(deal.data.tradeAi)).side;
-  return { valueBefore, valueAfter, gap, margin: deal.data.tradeAi.requiredMargin };
+  return { valueBefore, valueAfter, gap, margin: deal.model?.requiredMargin ?? deal.data.tradeAi.requiredMargin };
 }
 
 /** Why an offer under the margin was refused. `made` is the decision the refusal came from. */
 function refusalReason(deal: Deal, made: Decision): TradeReason {
-  const { state, data, partner, give, get } = deal;
+  const { state, data, partner, model, give, get } = deal;
   let best: { readonly reason: TradeReason; readonly help: number } = { reason: { code: "value" }, help: 0 };
   const weigh = (reason: TradeReason, help: number): void => {
     if (help >= data.office.reasonMin && help > best.help) best = { reason, help };
@@ -79,13 +82,16 @@ function refusalReason(deal: Deal, made: Decision): TradeReason {
   }
   const kept = new Set(made.after.map((p) => p.id));
   const eye = teamEye(state, data, partner);
-  for (const p of give) if (!kept.has(p.id)) weigh({ code: "noRosterSpot", playerId: p.id }, roundValue(eye.base(p) * eye.factor("bench")));
+  /** What keeping him past the roster size would add: his bench value, or with a model what the team could use of him behind the rest. */
+  const extra = (p: RatedPlayer): number => (model === null ? roundValue(eye.base(p) * eye.factor("bench")) : sideValue(partner, made.after, [...made.after, p], rosterLimits(data), data.tradeAi, model, eye).gap);
+  // The men in `gets` carry the games they miss counted with this team.
+  for (const p of deal.gets) if (give.some((x) => x.id === p.id) && !kept.has(p.id)) weigh({ code: "noRosterSpot", playerId: p.id }, extra(p));
   return best.reason;
 }
 
 /** The partner's answer to a legal offer it has been asked about. `made` is its decision by its own eye. */
 export function judgeOffer(deal: Deal, made: Decision, baseline: StarterMeans): OpinionAnswer {
-  const answer = aiAnswer(made.side, deal.before, made.after, baseline, rosterLimits(deal.data), deal.data.tradeAi);
+  const answer = aiAnswer(made.side, deal.before, made.after, baseline, rosterLimits(deal.data), deal.data.tradeAi, deal.model);
   if (answer.code === "accepted") return { code: "accepted" };
   if (answer.code === "createsNeed") return { code: "createsNeed", teamId: answer.teamId, position: answer.position };
   return { code: "refused", reason: refusalReason(deal, made) };

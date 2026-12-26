@@ -41,7 +41,7 @@ function redo(s: FranchiseState, o: TradeOffer, without: Neutral | null = null) 
   const before = (s.rosters[o.partner] ?? []).map(rated);
   const gets = [...before.filter((p) => !o.get.includes(p.id)), ...[...o.give].sort().map(rated)];
   const after = fillRoster(gets, before.length, men, limits, data.tradeAi, eye).roster;
-  return { gap: sideValue(o.partner, before, after, limits, data.tradeAi, eye).gap, after, eye };
+  return { gap: sideValue(o.partner, before, after, limits, data.tradeAi, null, eye).gap, after, eye };
 }
 
 /** Seeded offers of 1 or 2 a side, every other one close in value. */

@@ -15,7 +15,6 @@ import {
   currentProject,
   currentUserGame,
   depthChart,
-  evaluateTrade,
   franchiseKit,
   gameSetup,
   openWeek,
@@ -46,6 +45,7 @@ import type { GameRecord } from "../../src/loop/play";
 import { sessionRecord } from "../../src/loop/session";
 import { Rng } from "../../src/rng";
 import { playSession, scriptedBot } from "../../../../test/m2/support";
+import { evaluateTrade } from "./public-trade";
 import { BUILD_A, OTHER_BUILDS } from "./spec-save-support";
 import { loadFranchiseData, must } from "./support";
 

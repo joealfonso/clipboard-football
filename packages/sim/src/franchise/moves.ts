@@ -14,6 +14,7 @@
 import type { FranchiseData, FranchiseState, FreeAgent, MoveAnswer, MovePreview, MoveRecord, MoveRequest, TeamSummary } from "../../../shared/src/franchise";
 import { cutThisSeason, freePool, moveRecords, movesOn, numberSigned, ratedRoster, withMoves } from "./fill";
 import type { FillMove } from "./fill";
+import { gamesToPlay } from "./injuries";
 import { rosterLimits } from "./limits";
 import { byOverallThenId, overalls } from "./overall";
 import { playerIndex } from "./pool";
@@ -28,13 +29,14 @@ export function freeAgents(state: FranchiseState, data: FranchiseData): FreeAgen
   const index = playerIndex(currentPlayers(state));
   const mine = ratedRoster(state, data, state.settings.userTeam);
   const cut = cutThisSeason(state, state.settings.userTeam);
-  return freePool(state, data)
+  const most = gamesToPlay(state, data, state.settings.userTeam);
+  return freePool(state, data, state.settings.userTeam)
     .sort(byOverallThenId)
     .flatMap((r) => {
       const p = index.get(r.id);
       if (p === undefined) return [];
       const depthRank = 1 + mine.filter((x) => x.position === r.position && byOverallThenId(x, r) < 0).length;
-      return [{ ...p, overall: r.overall, depthRank, cutThisSeason: cut.has(r.id) }];
+      return [{ ...p, overall: r.overall, depthRank, cutThisSeason: cut.has(r.id), ...(r.out === undefined ? {} : { gamesLeft: r.out, outForSeason: r.out >= most }) }];
     });
 }
 

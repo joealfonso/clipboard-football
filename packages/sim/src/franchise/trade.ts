@@ -37,9 +37,12 @@
 import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, MoveRecord, OpinionTradePreview, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview, TradeRecord, TradeWindowReason } from "../../../shared/src/franchise";
+import { currentPlayers } from "./current";
 import { fillRoster, freeMen, moveRecords, movesOn, numberSigned, replacementMen, withMoves, withReplacements } from "./fill";
 import type { FilledRoster } from "./fill";
+import { gamesLeft } from "./injuries";
 import { rosterLimits } from "./limits";
+import { needModel } from "./need";
 import { assignRosterNumbers } from "./numbers";
 import { opinionsOn, teamEye } from "./opinion";
 import { judgeOffer, publicNumbers } from "./opinion-answer";
@@ -51,7 +54,7 @@ import { STREAMS, stream } from "./streams";
 import { leagueSummaries } from "./summary";
 import { aiAnswer, publicEye, sideValue, starterMeans } from "./trade-ai";
 import type { RatedPlayer } from "./trade-ai";
-import { currentPlayers, withTradedProject } from "./training";
+import { withTradedProject } from "./training";
 
 /** Why rosters can't change now, or null when they can: the same times trading is closed, but for its deadline (moves.ts reads it too). */
 export function rosterWindow(state: FranchiseState): { readonly code: "windowClosed"; readonly reason: Exclude<TradeWindowReason, "deadlinePassed"> } | { readonly code: "gameInProgress"; readonly gameId: string } | null {
@@ -212,19 +215,25 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   const userBefore = ratedAll(userRoster);
   const partnerBefore = ratedAll(partnerRoster);
   const userAfter = ratedAll(userAfterIds);
-  const partnerGets = ratedAll(partnerGetsIds);
+  // The rosters with the trade made and nobody cut or signed yet by the partner.
+  const moved = { ...state, rosters: { ...state.rosters, [userTeam]: userAfterIds, [partner]: partnerGetsIds } };
+  const models = { user: needModel(state, data, userTeam), partner: needModel(state, data, partner) };
+  // Games left count his present team's games, so a newcomer's are counted with his new team.
+  const withOut = (roster: readonly RatedPlayer[], at: FranchiseState): readonly RatedPlayer[] => (models.partner === null ? roster : roster.map((p) => ({ ...p, out: gamesLeft(at, p.id) })));
+  const partnerNow = withOut(partnerBefore, state);
+  const partnerGets = withOut(ratedAll(partnerGetsIds), moved);
   // The partner's real roster after the trade, and the one it decides on: the same roster with moves off.
   const opinions = opinionsOn(state);
   const eye = opinions ? teamEye(state, data, partner) : publicEye(data.tradeAi);
   const spare = on ? replacementMen(state.players, data.office) : null;
   const filled = on ? fillRoster(partnerGets, data.roster.rosterSize, freeMen(state, data, partner), limits, data.tradeAi, eye) : { roster: partnerGets, moves: [] };
-  const partnerAfter = spare === null ? partnerGets : fillRoster(partnerGets, partnerBefore.length, spare.men, limits, data.tradeAi, eye).roster;
-  const partnerValue = sideValue(partner, partnerBefore, partnerAfter, limits, data.tradeAi, eye);
+  const partnerThen = spare === null ? partnerGets : fillRoster(partnerGets, partnerNow.length, spare.men, limits, data.tradeAi, eye).roster;
+  const partnerValue = sideValue(partner, partnerNow, partnerThen, limits, data.tradeAi, models.partner, eye);
   const values = {
-    user: sideValue(userTeam, userBefore, userAfter, limits, data.tradeAi),
+    user: sideValue(userTeam, withOut(userBefore, state), withOut(userAfter, moved), limits, data.tradeAi, models.user),
     partner: spare === null ? partnerValue : withReplacements(partnerValue, spare.isReplacement),
   };
-  const deal: Deal | null = opinions && spare !== null ? { state, data, partner, before: partnerBefore, gets: partnerGets, give: ratedAll(give), get: ratedAll(get), men: spare.men } : null;
+  const deal: Deal | null = opinions && spare !== null ? { state, data, partner, model: models.partner, before: partnerNow, gets: partnerGets, give: ratedAll(give), get: ratedAll(get), men: spare.men } : null;
   const partnerAfterIds = filled.roster.map((p) => p.id);
   const partnerSigned = filled.moves.filter((m) => m.kind === "sign").map((m) => m.player);
   const partnerCut = filled.moves.filter((m) => m.kind === "cut").map((m) => m.player.id);
@@ -238,7 +247,7 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   const traded = renumber(state, data, userTeam, userStays, ratedAll(get), numbers) ?? renumber(state, data, partner, kept(partnerStays), ratedAll(kept(give)), numbers);
   const without = traded === null ? numberSigned(state, data, partner, partnerAfterIds, partnerSigned, numbers) : null;
   const unnumbered: TradeAnswer | null = without === null ? traded : { code: "noJerseyNumber", teamId: partner, playerId: without.id, position: without.position };
-  const after = { ...state, rosters: { ...state.rosters, [userTeam]: userAfterIds, [partner]: partnerAfterIds }, numbers };
+  const after = { ...moved, rosters: { ...moved.rosters, [partner]: partnerAfterIds }, numbers };
   let summaries: { readonly user: TeamSummary; readonly partner: TeamSummary } | null = null;
   if (unnumbered === null) {
     const all = leagueSummaries(after, data);
@@ -246,12 +255,12 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   }
 
   const userOut = outOfLimits(userAfter, data);
-  const partnerOut = on ? unfilled(filled, data) : outOfLimits(partnerAfter, data);
+  const partnerOut = on ? unfilled(filled, data) : outOfLimits(partnerGets, data);
   const invalid: TradeAnswer | null = userOut !== null ? { code: "invalidRoster", teamId: userTeam, ...userOut } : partnerOut !== null ? { code: "invalidRoster", teamId: partner, ...partnerOut } : null;
   const baseline = starterMeans(asDrafted(draftedBy(state, partner)), limits);
   const judged = (): TradeAnswer => {
-    if (deal === null) return aiAnswer(values.partner, partnerBefore, partnerAfter, baseline, limits, data.tradeAi);
-    return asked ? judgeOffer(deal, { side: partnerValue, after: partnerAfter }, baseline) : { code: "notAsked" };
+    if (deal === null) return aiAnswer(values.partner, partnerNow, partnerThen, baseline, limits, data.tradeAi, models.partner);
+    return asked ? judgeOffer(deal, { side: partnerValue, after: partnerThen }, baseline) : { code: "notAsked" };
   };
   const answer: TradeAnswer = shut ?? invalid ?? unnumbered ?? judged();
   const preview = deal === null ? { answer, values, after: summaries, ...logged(moves) } : { answer, values: { user: values.user, partner: null }, after: summaries, ...logged(moves) };
@@ -263,11 +272,10 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
 /**
  * The answer proposeTrade would give, both sides' values and both teams' summaries after the trade. Changes nothing.
  * With opinions on an offer only the partner could refuse answers `notAsked`, and the preview is an
- * OpinionTradePreview: `values.partner` is null whatever the declared type says. The type stays
- * TradePreview because the trade screen, which has no opinions yet, reads the partner's gap.
+ * OpinionTradePreview: `values.partner` is null.
  */
-export function evaluateTrade(state: FranchiseState, data: FranchiseData, offer: TradeOffer): TradePreview {
-  return build(state, data, offer, false).preview as TradePreview;
+export function evaluateTrade(state: FranchiseState, data: FranchiseData, offer: TradeOffer): TradePreview | OpinionTradePreview {
+  return build(state, data, offer, false).preview;
 }
 
 export interface TradeOutcome {

@@ -77,3 +77,22 @@ A miss is fixed in `office.json` on the tuning seeds. The gate seeds run once pe
 
 - To meet B3, tune `styles` first, since they cost almost nothing against the bot. `errorScale` moves only if styles alone can't do it.
 - The bot also gets a mode that signs, on the tuning seeds, for the case where a partner cuts a man it misreads and the user picks him up. B7's band is judged on the bot the M6 spec describes. The signing mode is reported beside it, and if it breaks the band that is a finding for Joseph.
+
+## With M5's rosters on (added 2026-12-26, when PR 57 merged)
+
+The app now creates every franchise with depth, rotation and injuries on, so A and B have to work with M5's need model (`need.ts`). The M6 spec sets the formula: position weight x curve of the team's opinion x expected snap share x the games he can play. Each line below is a **(ruling)** unless it only restates a spec.
+
+1. **One model.** `rosterValues`, `sideValue` and the rest take the need model in M5's argument position and the eye after it. Base comes from the eye. With a model the factor is share x available, and a contender's `starterFactor` multiplies projected starters on top. Without a model, and without an eye, every value is what it was in M4, M5 and M6 before the merge, to the last digit.
+2. **Margin.** Opinions, reasons and the logged public numbers use the model's `requiredMargin` when there is one.
+3. **The fill rule keeps the starter and bench factors, model or not.** With snap shares a second kicker and a third quarterback are both worth 0, so cuts and signings would be settled by player id. It also keeps the spec's rule that a cut ignores injury.
+4. **Hurt free players.** A man on no team keeps his injury. Step 1 of the fill rule signs healthy men only. The user may sign a hurt man, and the free agent list says how many games he misses.
+5. **"Below a minimum" still counts every man, hurt or not.** The spec proposes counting healthy men [P]. Not built: M5's "plays hurt" already covers it, and counting healthy men would have AI teams cutting somebody each time two safeties are hurt.
+6. **Injury history follows the moves log.** The save check that a player was hurt in his own team's game reads signings and cuts as well as trades.
+7. **Order when a week closes:** stat lines, injuries, the fill, then the playoff field.
+8. **No new reason.** A refusal over an injured player says `value`, which is true but vague. A reason that names the injury is left for the screens.
+
+### The exploit gate, again
+
+The first gate (seeds 1001 to 1100) ran without M5's rosters, so it doesn't cover the game as the app makes it. The bot gets `--app`: training, depth, rotation and injuries on, as `packages/app/src/engine/franchise.ts` creates a franchise. The band doesn't move. Tuning uses seeds 1 to 20. **The gate for `--app` is seeds 2001 to 2100, run once**, because 1001 to 1100 have been seen. Its gain is measured on current public overalls of the projected starters, hurt or not, so luck with injuries isn't counted as trading.
+
+**Added after the tuning runs and before any gate seed.** Teams value a man who is out for the season at 0, so the bot buys hurt stars for almost nothing and the public mean above counts them. On seeds 1 to 20 `--app` gained 0.273 over off and 4.167 in total, and `--app --healthy`, which never trades for a man who is out, gained 0.606 and 1.879. So the gate is **both**, each inside the same band (at most 2.0 over off, at most 5.0 in total), on seeds 2001 to 2100, once each. **(ruling)** That hurt stars are nearly free is a finding for Joseph: it does little in one season, and a lot once there is a second.

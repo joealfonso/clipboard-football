@@ -7,7 +7,7 @@
 // packages/app/test/spec-franchise-opinions.test.ts.
 
 import { beforeAll, describe, expect, it } from "vitest";
-import type { FranchiseData, FranchiseState, MoveRecord, TeamId, TradeAnswer, TradeOffer, TradePreview, TradeReason } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseState, MoveRecord, TeamId, TradeAnswer, TradeOffer, TradeReason } from "../../../shared/src/franchise";
 import { officeSchema, parseFranchiseData, parseFranchiseSave } from "../../../shared/src/franchise-schema";
 import { createFranchise, createFranchiseSave, evaluateTrade, fillLeague, proposeTrade, restoreFranchise, rosterLimits, rosterValues, runDraft } from "../../src/franchise";
 import { draftProfile } from "../../src/franchise/draft-ai";
@@ -310,7 +310,7 @@ interface Asked {
   readonly state: FranchiseState;
   readonly offer: TradeOffer;
   readonly answer: TradeAnswer;
-  readonly preview: TradePreview;
+  readonly preview: ReturnType<typeof evaluateTrade>;
   readonly record: unknown;
   readonly moves: readonly MoveRecord[] | undefined;
 }
@@ -765,7 +765,7 @@ describe("The answer", () => {
     let inverted = 0;
     for (const team of aiTeams(s)) {
       const roster = rosterRated(s, team);
-      const roles = new Map(rosterValues(roster, rosterLimits(data), data.tradeAi, teamEye(s, data, team)).map((v) => [v.playerId, v.role]));
+      const roles = new Map(rosterValues(roster, rosterLimits(data), data.tradeAi, null, teamEye(s, data, team)).map((v) => [v.playerId, v.role]));
       for (const position of POSITIONS) {
         const at = roster.filter((p) => p.position === position).sort(better);
         at.forEach((p, i) => expect(roles.get(p.id), `${team} ${p.id}`).toBe(i < limits[position].min ? "starter" : "bench"));
@@ -811,7 +811,7 @@ describe("B3, read strictly (ruling: a different outcome on at least 10% of clos
           const offer: TradeOffer = { partner: a, give: [give], get: [get] };
           const pub = evaluateTrade(off(s), data, offer);
           // Close: the public gap is within one margin of the margin, and the offer is legal.
-          const gap = pub.values?.partner.gap;
+          const gap = pub.values?.partner?.gap;
           if (gap === undefined || !["accepted", "valueTooLow"].includes(pub.answer.code) || Math.abs(gap - MARGIN) > MARGIN) continue;
           const mine = proposeTrade(s, data, offer).answer.code;
           const theirs = proposeTrade(sb, data, { ...offer, partner: b }).answer.code;
