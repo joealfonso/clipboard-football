@@ -18,7 +18,7 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## Done
 
-- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. The calibration gate is not yet passed (docs/GAME_REPORT.md).
+- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. Joseph marked the M1 gate passed on 2026-12-25, with 14 accepted holdout misses (docs/DECISIONS.md, "M1 gate passed").
 - M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
 - M2 play scrubber: merged into `m2/playable` (PR 4).
 - M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
@@ -92,7 +92,6 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
   - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
   - The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
-- Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
 - Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
   - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.

@@ -37,3 +37,33 @@ describe("CI action refs", () => {
     }
   });
 });
+
+// One run per push, and no run on a long-lived branch is ever cancelled. See docs/DECISIONS.md,
+// "One CI run per push".
+describe("CI triggers and concurrency", () => {
+  const LONG_LIVED = ["main", "m1/full-game", "m2/playable"];
+
+  it("runs push only on the long-lived branches, and pull_request on every PR", () => {
+    const on = /^on:\n((?: {2}.*\n)+)/m.exec(workflow)?.[1] ?? "";
+    expect(on).toBe(`  push:\n    branches: [${LONG_LIVED.join(", ")}]\n  pull_request:\n`);
+  });
+
+  it("groups by PR, except on or from a long-lived branch, where each run is its own group", () => {
+    const block = /^concurrency:\n((?: {2}.*\n)+)/m.exec(workflow)?.[1] ?? "";
+    const folded = block.replace(/\s+/g, " ").trim();
+    expect(folded).toBe(
+      "group: >- ci-${{ github.event_name == 'pull_request' " +
+        `&& !contains(fromJSON('${JSON.stringify(LONG_LIVED).replaceAll(",", ", ")}'), github.head_ref) ` +
+        "&& format('pr-{0}', github.event.pull_request.number) " +
+        "|| format('run-{0}', github.run_id) }} cancel-in-progress: true",
+    );
+  });
+
+  it("scans every commit of a PR with gitleaks, not only the action's first 30", () => {
+    const job = workflow.slice(workflow.indexOf("\n  gitleaks:\n"));
+    expect(job).toMatch(/fetch-depth: 0/);
+    expect(job).toMatch(/BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+    expect(job).toMatch(/HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+    expect(job).toMatch(/run: gitleaks detect .*--exit-code=2 --log-opts="\$BASE_SHA\.\.\$HEAD_SHA"/);
+  });
+});

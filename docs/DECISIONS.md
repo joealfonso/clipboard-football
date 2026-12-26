@@ -1453,6 +1453,16 @@ Spec: docs/specs/m1-step5d-clock-fixes.md. Sources: docs/PLAYTEST_M1_5C.md (run 
 - Decision: start M2 now. Fix the AI's missed field goals in a short round after M2: PLAYTEST_M1_5D new findings 1-3 (close games ending in range with no kick, first halves ending in range with no kick, early 50+ yard tries by tied teams), plus 4-5 (OT kneels far from the goal, OT spikes almost gone). Joseph chose "Start M2" on 2026-11-14.
 - Why: in M2 the player calls their own team's plays, so these affect only the AI opponent, and each fix round has cost hours.
 
+## M1 gate passed (2026-12-25)
+
+- Decision (Joseph, 2026-12-25): the M1 gate, "10,000 games pass the calibration test", is passed. Misses he already accepted count as passing.
+- Evidence: docs/GAME_REPORT.md. 0 unaccepted gated failures and 0 invariant violations over 10,000 games, in-sample (2016-2023) and holdout (2024-2025).
+- In-sample misses accepted (3): `absMargin.share.1-3`, `absMargin.share.8-14`, `driveStart.mean`.
+- Holdout misses accepted (14): `points.share.38+`, `total.mean`, `absMargin.share.1-3`, `absMargin.share.8-14`, `absMargin.share.22+`, `drives.perTeamGame`, `driveResult.share.touchdown`, `driveResult.share.fieldGoal`, `driveResult.share.punt`, `scrimmagePlays.perGame`, `driveDuration.mean`, `punts.perGame`, `fieldGoalAttempts.perGame`, `twoPointTries.perGame`.
+- What they mean: against 2024-2025 the sim runs more and shorter drives, punts more and scores a little less, and too many games end 8 to 14 points apart (28.0% against 18.0%).
+- What doesn't change: the tolerances, the known deviations and the CI slice. A new miss, or an accepted one that gets wider, still stops for Joseph.
+- What would reopen it: a new game calibration with an unaccepted gated failure. A new calibration is already due when the engine takes nflverse's revised play-by-play files (engine run 17, recorded in PR 55 on `m1/full-game`).
+
 ## M2: engine and game loop
 
 Spec: docs/specs/m2-engine-and-game-loop.md (revision 2, the lead's resolutions of 2026-11-12). UI side: docs/specs/m2-playable-game-design.md.
@@ -2179,6 +2189,15 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - One check on the whole run: each shard uploads its vitest JSON report, run-end record and shard.json. `test-heavy` downloads all four, joins them (scripts/test/merge-heavy-shards.mjs) and runs scripts/test/check-known-failures.mjs once on the result against test/known-failures.heavy.json, so the stale check still sees every heavy test. The merge refuses, and writes nothing, unless the shards make exactly one whole run: every planned shard once, each with the files the plan gives it and no others, none crashed, all in the same root. A shard fails only when vitest crashes; tracked and untracked test failures are judged in `test-heavy`. `test-heavy` also fails when any shard job did not succeed. test/heavy-shards.test.ts checks the plan covers every heavy file once, the matrix matches it, and the merged check gives the same verdict and output as one unsharded run.
 - `pnpm test:heavy` and `pnpm test:heavy:ci` still run the whole heavy suite in one process locally. R-C15's report-only lines now land in each shard job's step summary.
 
+### One CI run per push (2026-12-25)
+
+- Decision: `push` runs CI only on `main`, `m1/full-game` and `m2/playable`. Feature branches run through `pull_request`, and a new push to a PR cancels that PR's older run. Runs on the three long-lived branches, and on PRs opened from one, are never cancelled.
+- Why: each push to a branch with an open PR started two identical runs, and old commits were never cancelled. On 2026-12-25 there were 39 queued runs.
+- The long-lived branches get a concurrency group per run, not a shared one with `cancel-in-progress` off, because GitHub still cancels a run that is waiting in a shared group.
+- gitleaks: on a PR, gitleaks-action v3 reads one page of the commit list and stops at commit 30 (PR 6 had 59). Push runs covered the rest, so the job now also scans the commits from the PR's base to its head. Edits made inside a merge commit itself are still not scanned, as before.
+- Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
+- What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
@@ -2723,3 +2742,46 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - When the run-off ends the 1st or 3rd quarter, the loop snaps the next quarter's first play in the same pass, so his early call is dropped there and he is asked again before that snap.
 - On screen, the countdown before a snap now uses the seconds the clock really ran. It used the drawn run-off, so one cut short by the two-minute warning jumped up first. A slow first frame could also show the clock above its start (packages/app/src/ui/animator.ts).
 - DT9 compares two defenses, so its player's offense is the average coach's. With the tests' random offense he trails more and Auto calls more timeouts (2.16 a game against 1.60).
+
+## Second season
+
+### Second season plan approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve the plan with my recommended answers to all 11?" (the table in PR 62's description). Joseph: "Approve all 11".
+- Specs: docs/specs/m5b-second-season-systems.md and docs/specs/m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md. Built after M5 and M6 A and B, before M6 C.
+- Settled earlier the same day, in the "Open sessions" session: "Make it as many seasons as you like" and "Add the list of past champions and yearly records".
+- 1. Save fields: yes, as listed in the systems spec. All optional, `schemaVersion` stays 1.
+- 2. Franchise save budget: 6 MB, from 5. It changes in the test when this is built.
+- 3. Each finished season's charts, box scores, old rosters and trades are cleared at the next off-season. Scores, standings and bracket stay for 30 seasons, champions and Joseph's record forever.
+- 4. Franchises already started catch up at their next off-season, here and for every later milestone. This amends the M5 rule that they finish without M5 (still true for the season in progress) and the M6 draft's rule that they never get a switch later. Every later milestone owes an upgrade step and its tests.
+- 5. League averages are held by one league-wide adjustment per position and rating each off-season. It never touches spread. MODEL.md marks it designed.
+- 6. Ages show in the first draft. The other teams ignore age there.
+- 7. Retirements are announced a season ahead.
+- 8. One choice can skip the whole off-season. It never cuts the trained player.
+- 9. How the season ended shows beside the yearly record.
+- 10. A retired trained player gets one line of goodbye.
+- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Built 2026-12-25 (packages/app/src/ui/keepStorage.ts), as docs/specs/m2-phone-polish.md B2 and PP9 had it: after the first stored save, or at the Final screen in Firefox, which shows a popup. MDN and WebKit don't say whether it lifts Safari's seven-day rule. Joseph, same day, as relayed by the session behind PR 66 (a closed duplicate): ask again on a later page load after a no, and no on-screen warning about the seven days.
+- The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
+- Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
+
+## Draft and scouting, staff and history, dream matchups
+
+### M7 approved (Joseph, 2026-12-25)
+
+- "Keep ratings public", "Color only" and "Approve all five". Specs: docs/specs/m7-draft-scouting-systems.md and docs/specs/m7-draft-scouting-design.md.
+- Rookie ratings stay public. Combine and college lines repeat what the ratings say and never hint at growth.
+- AI teams pay 80 to 90% of what a pick is worth on draft day. One optional save switch. No slot trades in the fantasy draft. Compare teams moves into the draft menu. Skip ahead stops five picks early for a marked player.
+
+### M8 and M9 approved (Joseph, 2026-12-25)
+
+- Asked: "Do you approve all 15?" (the two tables in PR 60's description). Joseph: "Approve all 15". Specs: docs/specs/m8-staff-and-history-systems.md, docs/specs/m8-staff-and-history-design.md and docs/specs/m9-dream-matchups.md.
+- 1 and 11. The second season saves career totals and two full rosters a season from its first day. This changes its approved spec. Estimated save at season 30: about 5.8 MB of 6 with M8 and M9.
+- 2 and 3. You can be fired, after a full season's warning, and carry on with a weak team. Condition: a paper test shows he'd play on.
+- 4. Hall of Fame by public points, mostly for being among the best at a position.
+- 5. Ticket price stays: Low, Normal or High, once a year, if it passes test D6.
+- 6. Scouts and extra seats are cut. Public ratings left scouts nothing to do.
+- 7 and 8. Every coach's deal is three years. Coaches can be hired away for picks, never sold.
+- 9. If test C0 finds coordinator ratings don't change scores, tickets and stadium are dropped too.
+- 10. The save fields in the M8 spec. All optional, `schemaVersion` stays 1.
+- M9 uses teams from his own league's past ("My league's past"). 12. Teams are kept for 30 seasons. 13. This season's team can play old ones. 14. A half-played matchup is held. 15. Everyone is healthy, with the same average coach on both sides.
+- What would change it: C0, D6, the two paper tests, or save sizes measured over 6 MB.
