@@ -396,7 +396,7 @@ export interface DecisionOption extends OptionBase {
 }
 
 export interface Decision {
-  /** Best first. */
+  /** Best first. Empty when no option can line up (players out), so the UI must handle a decision with nothing to choose. The clock advice beside it still stands. */
   readonly options: readonly DecisionOption[];
 }
 

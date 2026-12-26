@@ -266,7 +266,7 @@ const judgedBy = z.enum(COORDINATOR_RATINGS);
 /** The advice on one request (Recommendation). */
 export const recommendationSchema = z.strictObject({
   plays: z.array(z.strictObject(option)),
-  decision: z.strictObject({ options: z.array(z.strictObject({ ...option, id: z.enum(["go", "punt", "fieldGoal", "extraPoint", "goForTwo"]), expectedPoints: z.number() })).min(1) }).nullable(),
+  decision: z.strictObject({ options: z.array(z.strictObject({ ...option, id: z.enum(["go", "punt", "fieldGoal", "extraPoint", "goForTwo"]), expectedPoints: z.number() })) }).nullable(),
   clock: z
     .strictObject({ action: z.enum(["kneel", "spike", "timeout", "hurryUp", "runClock"]), path, rule: z.enum(Object.keys(CLOCK_RULES) as [keyof typeof CLOCK_RULES, ...(keyof typeof CLOCK_RULES)[]]), label: z.enum(["fitted", "designed"]), share: share.optional(), ...reasonText })
     .refine((c) => c.label === CLOCK_RULES[c.rule], "clock advice must carry its rule's label")
