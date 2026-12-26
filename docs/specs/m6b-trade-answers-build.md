@@ -89,7 +89,7 @@ The app now creates every franchise with depth, rotation and injuries on, so A a
 5. **AI teams sign injury replacements.** Joseph, 2026-12-26: "Let AI teams sign". This replaces my first ruling, which left them out, and is the M6 spec's own rule. Details below.
 6. **Injury history follows the moves log.** The save check that a player was hurt in his own team's game reads signings and cuts as well as trades.
 7. **Order when a week closes:** stat lines, injuries, the fill, then the playoff field.
-8. **No new reason.** A refusal over an injured player says `value`, which is true but vague. A reason that names the injury is left for the screens.
+8. **No new reason.** A refusal over an injured player says `value`, which is true but vague. A reason that names the injury is left for the screens. (The playtest found it says `value` only 61% of the time. Open question for Joseph, docs/PLAYTEST_M6_AB.md.)
 
 ### The exploit gate, again
 
