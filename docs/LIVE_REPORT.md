@@ -124,6 +124,17 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 
 - The trade that is left: the red zone wants more stuffs (25.7% real), the field as a whole fewer (16.9%), and one set of teams moves either by up to about 0.7 points. Lifting one gate on one set drops the other on another. Shotgun and pistol are stuffed on 31 and 32% of runs at 2 yards or less, down from 41 and 50% before the search, against 25 and 20% for the shipping engine. A larger defense.fillToGainShare would close most of the rest: at 3.0, late in this search, they came to 27 and 29%, but the red zone's stuffed share fell to 21.1 to 22.5% on the four sets, under its floor of 22.74%, and the gated set's short yardage to 21.3%, under its floor of 23.04%.
 
+### Milestone 4, after the second review: the plan for the fourth re-tune, written before the search (2026-12-26)
+
+- Why: Joseph's two rulings of 2026-12-26 (a running back is not whistled; a back's Strength matters again) and the review's box and floor fixes (docs/DECISIONS.md, "Milestone 4: a running back is not whistled, and Strength matters").
+- Data, seeds, gates and limits: as in the third re-tune. In-sample 2016 to 2023 only. The search uses the same four team seeds (20261218, 20270101, 20270102, 20270103), the same score and the same half set of plays.
+- Aims, in this order: every gate that passes now still passes, binnedTv not above 0.0383; a 99 back worth 1.7 to 2.5 yards over a 65 back, his Strength alone 0.3 to 0.6, elusiveness and agility alone each clearly over noise; shotgun and pistol stuffed at 2 yards or less toward the shipping engine's 25 and 20% (31 and 32% now); F5's median back toward 2.15 s and at least 2.05 s; more room on the red zone's stuffed share.
+- Before the search, in the data: tackle.wrapByScore, breakByScore, holdBreakByScore and offBlockWrapByScore go on in a straight line below a score of -2, to -4, so no tackler is on a flat floor where a worse rating costs nothing.
+- Knobs that may move: the third re-tune's, plus tackle.fallByCarry, breakByScore, holdBreakByScore, wrapHold and dragPerTackler, cut.keepByEdge and the handoff ticks of all four formations.
+- Check: once, at K = 4, on four team seeds never used before (20290101 to 20290104), reported as it comes out and not tuned on.
+- Budget: 100 settings, 40 whole-set reads of one team set at K = 2, 12 at K = 4, the check and this report's run on top.
+- If two aims cannot both hold, the gates win and the trade is reported.
+
 ### Every tuned knob, before and after
 
 Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342.
