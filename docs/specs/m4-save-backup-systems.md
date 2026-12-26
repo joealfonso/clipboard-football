@@ -43,13 +43,15 @@ Each step stops on failure. The designer words the four refusals.
 - If the game's own franchise data didn't load, both are off: the main menu already switches the Franchise row off then, and its reason stays as today.
 
 ## Replacing and failure
-- The confirm shows both franchises: team, where it stands, when saved. For the same franchise (same seed and team) it says which copy is further along: by season, then phase, then place in it. Phase order inside a season is off-season (m5b), draft, regular season, playoffs, complete. Place is the off-season step and picks made, draft picks made, games final, then plays called in a game in progress. When all of that matches, it gives both saved times and calls neither ahead. Save and exit stamps a new time even when nothing changed, so time alone would mislead. A file identical to the **stored** record stops with "nothing to load". After a failed write the franchise in memory is ahead of the stored one, so memory must not be used for that test. It offers to back up the current one first.
+- The confirm shows both franchises: team, where it stands, when saved. For the same franchise (same seed and team) it says which copy is further along: by season, then phase, then place in it. Phase order inside a season is off-season (m5b), draft, regular season, playoffs, complete. Place is the off-season step and picks made, draft picks made, games final, then plays called in a game in progress. When all of that matches, it gives both saved times and calls neither ahead. Save and exit stamps a new time even when nothing changed, so time alone would mislead. A file identical to the **stored** record stops with "nothing to load". It offers to back up the current one first.
 - **"Couldn't read" is not "none".** Today `checkFranchise` in app.ts treats a failed read as no franchise. Import must tell them apart: after a failed read, Load is off until a read works, or it could overwrite a franchise he never saw.
-- **Read again just before writing.** If the stored record isn't the one the confirm showed (another tab saved), nothing is written and the confirm shows the new one.
+- **After a failed write, memory is ahead of storage.** "What's here" is then the copy in memory, the one he is playing: the confirm shows it, compares with it, backs it up, and says it isn't saved in this browser. Only the "nothing to load" test uses the stored record.
+- **Read again just before writing.** Compare the stored record with the stored record as it was when the confirm opened, never with memory. If it changed (another tab saved), nothing is written and the confirm is drawn again.
 - With no stored franchise there is nothing to replace. With a stored one that won't open, it says what is known and still offers the backup.
 - **A write counts only when the IndexedDB transaction completes.** Today `tx()` in storage.ts resolves when the request succeeds, so a later abort (full disk) is missed. Import must not use that.
 - Storage and the running game end up both old or both new. If the tab closes after the write, the new one opens next time.
 - After an import nothing from the old franchise shows: hub, draft room, notes, warnings, box score, win chart (game ids repeat across franchises).
+- **M8 owes one rule.** Once he can be fired and change teams, seed and team no longer match two copies of one franchise. M8 must say what does.
 - No undo. The old franchise comes back only from a file. From M9 D, the held matchup is deleted, as on New franchise.
 - Storage blocked: import is off ("this browser window can't keep saves").
 - A second open tab can still write the old franchise back on its next save, after the import. Same as New franchise today. Not guarded.
@@ -121,7 +123,7 @@ Each ships alone. Until D there is no reminder. No popup, badge or seven-day war
 | EX14 | After a confirmed import, reload gives the file's franchise and `writtenAt` = `savedAt`; nothing of the old one shows | Old data anywhere |
 | EX15 | Behind, ahead, same place, identical and different are each named right, also when the copy that is behind has the later saved time, and between two points in one game. From m5b: an off-season copy is behind week 1 of its season | One is wrong |
 | EX21 | With the storage read made to fail, Load is off and nothing can be written. With the record changed by another tab while the confirm is open, Replace writes nothing and shows the new record | A write in either case |
-| EX22 | After a failed write, a file made from memory still loads once storage works | "Nothing to load" |
+| EX22 | After a failed write, a file made from memory still loads once storage works. With memory at week 9, storage at week 5 and a week 7 file, the confirm says he'd go back from week 9 to week 7 and that week 9 isn't saved | "Nothing to load", "further along", or a confirm that keeps redrawing |
 | EX16 | Storage blocked: export works, import is off with its reason. Unopenable stored franchise: export works | Either fails |
 | EX17 | No download is ever started in an iPhone or iPad Home Screen app; no screen says "Saved" after a download | Either happens |
 

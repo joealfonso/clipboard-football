@@ -98,6 +98,8 @@ New rows go after the existing numbered rows, so no key he knows changes. Main m
 | Too big | "That file is too big to be a franchise backup. Nothing changed." | Same screen |
 | Storage blocked | Load row off: "(this browser window can't keep saves)" | Back up still works |
 | Older than what's here | "This backup is older than what's here. You'd go back from week 9 to week 5." | Load confirm |
+| Older, other places | The second sentence is "You'd go back from [here] to [file]", with the first pair below that differs:<br>Season: "Season 3, week 2" to "Season 1, week 9"<br>Off-season step: "Get to 53" to "the rookie draft"<br>Draft: "pick 412" to "pick 71"<br>Playoffs: the round names<br>Same week or round: "9 games final" to "2 games final"<br>Same game: "4th 2:10" to "kickoff", then "in your week 5 game" | Load confirm |
+| What's here isn't stored | "What's here isn't saved in this browser. Back it up first." | Load confirm, under Here now. After a failed write |
 | Newer, same franchise | "This backup is further along than what's here." | Load confirm |
 | Same place, contents differ | "Both are at the same point, but they aren't the same." Both saved times are in the lines below | Load confirm |
 | Couldn't read what's here | Load row off: "(couldn't check for a saved franchise, reload the page)" | F3 and F2. Never treated as no franchise |
