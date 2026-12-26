@@ -185,6 +185,18 @@ describe("M6 A: the user's moves", () => {
     expect(pool).not.toContain(kicker);
   });
 
+  it("a position already under its minimum, from a build with other limits, can still be swapped at but not cut", () => {
+    const line = at(on, USER, "OL");
+    const gone = line.slice(limits.OL.min - 1);
+    const numbers = { ...on.numbers };
+    for (const id of gone) Reflect.deleteProperty(numbers, id);
+    const thin = { ...on, numbers, rosters: { ...on.rosters, [USER]: roster(on, USER).filter((id) => !gone.includes(id)) } };
+    const cut = line[0] as string;
+    const sign = free(on, "OL")[0] as string;
+    expect(at(move(thin, { sign, cut }), USER, "OL")).toHaveLength(limits.OL.min - 1);
+    expect(makeMove(thin, data, { sign: null, cut }).answer).toEqual({ code: "positionMin", position: "OL", count: limits.OL.min - 2, min: limits.OL.min });
+  });
+
   it("free players come in board order with a depth place and the cut mark; moves go on after the trade deadline", () => {
     const list = freeAgents(roomy, data);
     expect(list).toHaveLength(on.players.length - on.teams.length * SIZE + 1);
