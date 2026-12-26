@@ -2677,6 +2677,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - In a franchise, "Quit this game" becomes "Finish it for me" and plays on from where he stopped, not from kickoff. This changes the 2026-12-12 rule and reverses the 2026-12-06 default that a half-played game can't be simmed.
 - The Defense row moves from Pause into Sim ahead, because Pause is full.
 
+### Speed steps, as built (milestone A, 2026-12-25)
+
+- data/ui/motion.json is version 10 with a required `playSpeeds` block: `steps` 1, 2, 3, 4, 6 and `holdCap` 2, both designed. It is in the save's data hash, so shipping it makes a quick game in progress "older" and restarts a franchise game in progress from kickoff. Any later change to the steps does the same.
+- Replay runs at the step from the set to the end, its hold included: it shows no moment and stops on the whistle frame, so there is nothing to miss. The cap covers live plays and moments.
+- Past the cap the camera takes several ball samples a frame, as many as 1x would, so the last frame is the same as at 1x. 1x and 2x take one, as before.
+- The run-off's last second is now always shown. A frame that stepped past the end of the run-off used to leave up to a second (of a 40 second run-off) on the clock until the whistle, which 6x would have made up to 6.
+- What would change it: the visual pass settling other steps, before release.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

@@ -12,11 +12,12 @@ import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
 import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SeasonView, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
-import { Animator, withScene } from "./animator";
+import { Animator, withScene, type PlayOpts } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
+import { knownSpeed, nextSpeed, speedDescription, speedOrder } from "./speed";
 import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
@@ -336,7 +337,7 @@ export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
   ["T", "Timeout (first screen only)"],
   ["D", "Last play details"],
   ["Space, Enter", "Continue; during the animation, skip to the end"],
-  ["S", "Animation speed 1x, 2x, skip (during the animation)"],
+  ["S", "Next animation speed (during the animation)"],
   ["A", "Defense: Auto or Played"],
   ["Arrows", "Move the highlight; Enter picks it. Left and right page player cards"],
   ["Arrows", "On play cards, move across and down the grid"],
@@ -1404,6 +1405,7 @@ export class App {
         try {
           this.templates = parseTemplates(m.ui.uiTemplates);
           this.motion = parseMotion(m.ui.uiMotion);
+          this.settings.speed = knownSpeed(this.settings.speed, this.motion.playSpeeds.steps);
         } catch (e) {
           const file = e instanceof MotionError ? "data/ui/motion.json" : "data/ui/templates.json";
           this.fatal = { title: `Game data failed its check: ${file}. This build can't run.`, lines: [(e as Error).message] };
@@ -4628,7 +4630,7 @@ export class App {
     if (m.banner === null && !m.firstDown && !m.stop && m.bigPlay === null && m.standout === null) return;
     this.animating = true;
     this.render();
-    await this.animator.replayMoment(mo, { speed: this.settings.speed, reducedMotion: this.reducedMotion(), onMoment: () => this.showCommitted(g, ev) });
+    await this.animator.replayMoment(mo, { ...this.pace(), onMoment: () => this.showCommitted(g, ev) });
     this.animating = false;
   }
 
@@ -4669,8 +4671,7 @@ export class App {
     const sit = situationText(ev.before, g.human);
     const at = sit.indexOf(" at ");
     await this.animator.play(tl, this.sceneFor(ev.before.possession, tl.los, tl.firstDown, at < 0 ? sit : sit.slice(0, at)), {
-      speed: this.settings.speed,
-      reducedMotion: this.reducedMotion(),
+      ...this.pace(),
       onClock: (s) => {
         this.clockOverride = s;
         this.renderTopBar();
@@ -5044,12 +5045,7 @@ export class App {
       // Only skip and speed work during the animation; nothing else is buffered.
       if (k === " " || k === "Enter") this.animator.skip();
       else if (k === "s" || k === "S") {
-        this.settings.speed = this.animator.cycleSpeed(this.settings.speed);
-        this.settingsStored = saveSettings(this.settings);
-        this.status = `Animation speed: ${this.settings.speed}`;
-        this.renderStatus();
-        this.renderTopBar();
-        this.renderRail();
+        this.cycleSpeedSetting();
       }
       e.preventDefault();
       return;
@@ -5470,7 +5466,7 @@ export class App {
         this.openOverlay({ id: "box", tab: "Team" });
         return;
       case "speed":
-        this.settings.speed = this.settings.speed === "1x" ? "2x" : this.settings.speed === "2x" ? "skip" : "1x";
+        this.settings.speed = nextSpeed(this.settings.speed, this.speedSteps());
         this.settingsStored = saveSettings(this.settings);
         this.render();
         return;
@@ -6671,7 +6667,7 @@ export class App {
    */
   private crumbStatusTexts(g: GameView, m: MenuState | null): string[] {
     const reasons = this.inputMode === "touch" || m === null ? [] : menuRows(m, this.menuData(), this.menuExtra(g)).filter((r) => !r.on).map((r) => `${r.label}: ${r.reasonText ?? reasonText(r.reason)}.`);
-    const speeds = (["1x", "2x", "skip"] as const).map((v) => `Animation speed: ${v}`);
+    const speeds = speedOrder(this.speedSteps()).map((v) => `Animation speed: ${v}`);
     const presses = [this.status, PICK_REFUSED, "Copied.", COPY_BLOCKED, ...speeds, ...(this.reducedMotion() ? [REPLAY_OFF] : [])];
     return [...new Set(["Working...", ...presses, ...reasons, this.storageWarning ?? "", STORAGE_BLOCKED].filter((t) => t !== ""))];
   }
@@ -6835,9 +6831,19 @@ export class App {
     this.animator.redraw();
   }
 
-  /** S, and the play bar's Speed button: 1x, 2x, skip. */
+  /** The speed steps from the data; 1x alone before it loads. */
+  private speedSteps(): readonly number[] {
+    return this.motion?.playSpeeds.steps ?? [1];
+  }
+
+  /** What every play and moment hold runs at. */
+  private pace(): Pick<PlayOpts, "speed" | "holdCap" | "reducedMotion"> {
+    return { speed: this.settings.speed, ...(this.motion === null ? {} : { holdCap: this.motion.playSpeeds.holdCap }), reducedMotion: this.reducedMotion() };
+  }
+
+  /** S, and the play bar's Speed button: the next step, then skip. */
   private cycleSpeedSetting(): void {
-    this.settings.speed = this.animator.cycleSpeed(this.settings.speed);
+    this.settings.speed = this.animator.cycleSpeed(this.settings.speed, this.speedSteps());
     this.settingsStored = saveSettings(this.settings);
     this.status = `Animation speed: ${this.settings.speed}`;
     this.renderStatus();
@@ -8865,7 +8871,8 @@ export class App {
     if (this.phone()) this.renderNoteLine(box);
     // Settings: what the highlighted row changes (decision 7).
     const desc = box.querySelector<HTMLElement>(".setting-desc");
-    if (desc !== null) desc.textContent = SETTINGS_DESCRIPTION[this.screenModel()?.rows[this.highlight]?.action ?? ""] ?? "";
+    const action = this.screenModel()?.rows[this.highlight]?.action ?? "";
+    if (desc !== null) desc.textContent = action === "speed" ? speedDescription(this.speedSteps()) : (SETTINGS_DESCRIPTION[action] ?? "");
   }
 
   /** The season screens' standing status words: the load warnings on the hub (F2, F7), "No games played yet." on Standings before week 1 (F8). */

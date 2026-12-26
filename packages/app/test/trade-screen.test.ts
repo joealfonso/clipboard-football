@@ -161,10 +161,10 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
   });
 });
 
-describe("motion.json version 9: the trade meter's scale", () => {
+describe("motion.json (the trade block came at version 9; 10 added the speed steps): the trade meter's scale", () => {
   it("trade.meterMax is 20, required, and refused missing, not a number, 0 or less", () => {
     const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
-    expect(raw["version"]).toBe(9);
+    expect(raw["version"]).toBe(10);
     expect(parseMotion(raw).trade.meterMax).toBe(20);
     const without = { ...raw };
     delete without["trade"];

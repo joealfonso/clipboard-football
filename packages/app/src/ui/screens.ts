@@ -572,7 +572,8 @@ export function boxScreen(tab: BoxTab): ScreenModel {
   };
 }
 
-export type SpeedSetting = "1x" | "2x" | "skip";
+/** An animation speed: a step of data/ui/motion.json playSpeeds ("3x"), or skip (speed.ts). */
+export type SpeedSetting = `${number}x` | "skip";
 
 /** The game's seeds, so any game can be replayed (shown in the Esc menu; Joseph moved them off Pregame). */
 export function seedLine(seed: number, leagueSeed: number): string {
@@ -644,6 +645,7 @@ export const SETTINGS_DESCRIPTION: Readonly<Record<string, string>> = {
   labelContent: "What the number beside each mark is: the player's overall rating or his jersey number.",
   gamePace: "Who calls your defense, auto-advance and animation speed.",
   defense: "Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.",
+  // The app shows speed.ts speedDescription in its place, which names every step the data has.
   speed: "How fast plays run: 1x, 2x, or skip to the result. S changes it during a play.",
   autoAdvance: "Plays with nothing for you to choose (their kickoffs, punts, field goals, extra points, kneels and spikes) run without waiting for Space. Off by default. The middle setting still stops when you could call a timeout.",
 };
