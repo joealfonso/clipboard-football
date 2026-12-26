@@ -58,8 +58,14 @@ export function snapsCell(facts: Facts, playerId: string): string {
   return share === undefined || share === null || (hurt !== undefined && !hurt.playsHurt) ? "" : snapPercent(share);
 }
 
-/** "Plays about 65% of snaps", or null where the Snaps cell is empty. */
+/** A man who has to play hurt but whose share rounds to nothing: only a rare formation or a kick brings him in. */
+function hardlyPlays(facts: Facts, playerId: string): boolean {
+  return hurtOf(facts, playerId)?.playsHurt === true && snapsCell(facts, playerId) === "0%";
+}
+
+/** "Plays about 65% of snaps", or null where the Snaps cell is empty and for a man who plays hurt and hardly plays. */
 export function snapsLine(facts: Facts, playerId: string): string | null {
+  if (hardlyPlays(facts, playerId)) return null;
   const cell = snapsCell(facts, playerId);
   return cell === "" ? null : `Plays about ${cell} of snaps`;
 }
@@ -93,7 +99,7 @@ export const ORDER_LOADING: OrderKeys = { move: "loading the roster", auto: "loa
 /** The status line at rest: whose order the position is in, or that he has to play hurt. */
 export function orderNote(facts: Facts, players: readonly PlayerView[], at: PlayerView | undefined, min: number): string {
   if (at === undefined) return "";
-  if (hurtOf(facts, at.id)?.playsHurt === true) return playsHurtNote(at.position, canPlay(players, facts).length, min);
+  if (hurtOf(facts, at.id)?.playsHurt === true) return playsHurtNote(at.position, canPlay(players, facts).length, min, !hardlyPlays(facts, at.id), facts?.order !== undefined);
   if (facts?.order === undefined) return "";
   return facts.order.byUser.includes(at.position) ? `${at.position}: your order. A goes back to automatic.` : automaticText(at.position);
 }
@@ -101,10 +107,12 @@ export function orderNote(facts: Facts, players: readonly PlayerView[], at: Play
 /** What Automatic says once it is done, and the status line of a position nobody has touched. */
 export const automaticText = (position: Position): string => `${position}: automatic, best overall first.`;
 
-/** "Only 2 healthy safeties, and 3 play. He plays below his ratings." */
-function playsHurtNote(position: Position, healthy: number, needed: number): string {
+/** "Only 2 healthy safeties, and 3 play. He plays below his ratings.", or for a man who is there to fill in, "... and we need 3. He's the backup." `ours`: the user's own team. */
+function playsHurtNote(position: Position, healthy: number, needed: number, plays: boolean, ours: boolean): string {
   const word = healthy === 1 ? positionName(position) : positionPlural(position);
-  return `${healthy === 0 ? "No" : `Only ${healthy}`} healthy ${word}, and ${needed} ${needed === 1 ? "plays" : "play"}. He plays below his ratings.`;
+  const only = `${healthy === 0 ? "No" : `Only ${healthy}`} healthy ${word}, and`;
+  if (!plays) return `${only} ${ours ? "we" : "they"} need ${needed}. He's the backup.`;
+  return `${only} ${needed} ${needed === 1 ? "plays" : "play"}. He plays below his ratings.`;
 }
 
 /** What Move up did: "J. Smith is now 1st at RB. T. Nash is 2nd.", or that nothing changes while one of the two is hurt. */

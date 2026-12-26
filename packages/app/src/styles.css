@@ -4536,7 +4536,7 @@ hr.hairline {
   cursor: pointer;
 }
 /* Legend (DESIGN.md Layout, Legend; A1): where a screen scrolls its legend is sticky on a color.bg
-   backing at 0.85; inside an overlay it is pinned to the overlay's bottom edge on color.overlay. */
+   backing, opaque so no table line shows through the keys; inside an overlay it is pinned to the overlay's bottom edge on color.overlay. */
 .menu-frame:not(.draft-room) .key-legend {
   position: sticky;
   bottom: 0;
@@ -4545,7 +4545,7 @@ hr.hairline {
   z-index: 1;
   margin-top: 12px;
   padding: 10px 0;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  background: var(--bg);
 }
 .draft-overlay-panel.wide {
   padding-bottom: 0;
@@ -5920,6 +5920,10 @@ html.layout-short .phone-call.note-off > .note-line {
 .crumb-cell.status-on > .crumb-status {
   visibility: visible;
 }
+/* The injury line states a fact: chalk here too (docs/specs/m5-rosters-design.md). */
+.crumb-cell > .crumb-status.hurt {
+  color: var(--chalk);
+}
 
 /* The Last play sheet in short mode (Chunk 3 rulings, R9): one sheet over the full usable width under
    the bug's band, in short mode's order. The content scrolls on the left in the field column's width,
@@ -6093,7 +6097,7 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
   margin: 0 0 4px;
 }
 .roster-help {
-  margin: 8px 0 0;
+  margin: 8px 0;
 }
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
 .main-menu .lineups .key-legend > .status {
@@ -6101,6 +6105,22 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
   margin: 0;
   min-height: calc(15px * 1.4 * var(--text-scale));
   color: var(--chalk);
+}
+/* What Move up or Automatic did, on the card: the card is taller than most windows, so the line stays
+   at the bottom of the one it is read in. */
+.main-menu .card-frame > .sheet > .status {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 0;
+  background: var(--surface);
+  color: var(--chalk);
+}
+/* The Franchise menu over the data credit: no room held for a status that isn't there. */
+.draft-overlay-panel > .status.slim:empty {
+  min-height: 0;
+  margin: 0;
 }
 .data-credit {
   margin: 12px 0 0;
@@ -6159,6 +6179,19 @@ html.layout-stacked .lineups .tabs {
 html.layout-stacked.input-touch .lineups .legend-key {
   min-height: 44px;
 }
+/* A name or a depth never wraps inside its cell: the columns drop, then the line takes its two-line form. */
+html.layout-stacked .lineups table.franchise-roster:not(.lines) td.depth,
+html.layout-stacked .lineups table.franchise-roster:not(.lines) td.name {
+  white-space: nowrap;
+}
+html.layout-short .lineups table.franchise-roster:not(.lines) td.depth,
+html.layout-short .lineups table.franchise-roster:not(.lines) td.name {
+  white-space: nowrap;
+}
+/* Sideways the keys would cover a third of the window: they follow the list. */
+html.layout-short .menu-frame.franchise-roster-frame.lineups .key-legend {
+  position: static;
+}
 /* The roster lists take the sheet's height (the phone sheet is a column, not a grid). */
 html.layout-stacked .lineups .trade-side {
   flex: 1 1 0;
@@ -6176,7 +6209,9 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .legend-key.trade-partner
 /* Large text on a phone: the keys follow the list instead of covering half of it, and a rating's bar
    goes under its name and number. */
 html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.lineups .key-legend,
-html.layout-stacked[style*="--text-scale: 2"] .menu-frame.lineups .key-legend {
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.lineups .key-legend,
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.week-health .key-legend,
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.week-health .key-legend {
   position: static;
 }
 html.layout-stacked[style*="--text-scale: 1.5"] .lineups .bar,

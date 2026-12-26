@@ -3,6 +3,8 @@
 // The App runs over a real FranchiseSession in Node; an injury that is rare in a real league is put in
 // the save, and the worker works everything out from it.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, InjuryNotice, PlayerInjury, PlayerView, Position, TeamSummary } from "@clipboard-football/shared";
 import { loadFranchise } from "../../../scripts/franchise/data";
@@ -228,6 +230,35 @@ describe("Roster: the order, snaps and the two keys", () => {
     expect(at(r.state, "RB")).toEqual(at(season, "RB"));
   });
 
+  it("Back from his card asks for his line, and a change made on the card leaves the page where it is", async () => {
+    const r = await new Rig().load(season);
+    await r.key("3");
+    await r.to(at(season, "RB")[1]?.id as string);
+    await r.key("Enter");
+    const app = r.hh.app as unknown as Record<string, unknown>;
+    app["revealPending"] = false;
+    r.hh.call("pick", "M");
+    await r.settle();
+    expect(app["revealPending"]).toBe(false);
+    r.hh.call("pick", "Esc");
+    expect(r.top.id).toBe("fRoster");
+    expect(app["revealPending"]).toBe(true);
+    expect((r.hh.call<{ p: { id: string } }[]>("rosterLines", r.top)[r.top["sel"] as number] as { p: { id: string } }).p.id).toBe(at(season, "RB")[1]?.id);
+  });
+
+  it("the click that follows a tap on Back doesn't open the line that comes up under the finger", async () => {
+    const r = await new Rig().load(season);
+    await r.key("3");
+    const line = (): FakeEl => r.frame().querySelector("tbody tr") as unknown as FakeEl;
+    const app = r.hh.app as unknown as Record<string, unknown>;
+    app["pressedOn"] = { id: "fCard" };
+    line().fire("click", { detail: 1 });
+    expect(r.top.id).toBe("fRoster");
+    app["pressedOn"] = r.top;
+    line().fire("click", { detail: 1 });
+    expect(r.top.id).toBe("fCard");
+  });
+
   it("the reasons M and A are off: one man there, a game in progress, the season over; other teams and Pick your guy don't have them", async () => {
     const r = await new Rig().load(season);
     await r.key("3");
@@ -337,10 +368,24 @@ describe("Injuries between games", () => {
     await r.key("3");
     await r.key("ArrowRight");
     const lines = r.lines().filter((l) => l[0] === "S");
+    const share = lines[0]?.[4];
     const at1 = lines.findIndex((l) => l[1] === "Plays hurt");
     expect(at1).toBe(0);
     await r.to(s[at1]?.id as string);
-    expect(r.status).toBe(`Only ${min - 1} healthy safeties, and ${min} play. He plays below his ratings.`);
+    const only = `Only ${min - 1} healthy safeties, and`;
+    expect(r.status).toBe(share === "0%" ? `${only} we need ${min}. He's the backup.` : `${only} ${min} play. He plays below his ratings.`);
+  });
+
+  it("a man who plays hurt and hardly plays is the backup, with no snaps line; one who does play keeps both", () => {
+    const men = ["a", "b", "c", "d"].map((id) => ({ id, name: `Al ${id}`, position: "S" })) as unknown as PlayerView[];
+    const facts = (share: number, own = true): RosterFacts => ({ depth: true, snaps: { a: share, b: 1, c: 0.9, d: 0 }, hurt: [{ playerId: "a", position: "S", gamesLeft: 1, outForSeason: false, playsHurt: true }, { playerId: "d", position: "S", gamesLeft: 2, outForSeason: false, playsHurt: false }], ...(own ? { order: { byUser: [], closed: null } } : {}) });
+    expect(L.orderNote(facts(0.02), men, men[0], 3)).toBe("Only 2 healthy safeties, and we need 3. He's the backup.");
+    expect(L.orderNote(facts(0.02, false), men, men[0], 3)).toBe("Only 2 healthy safeties, and they need 3. He's the backup.");
+    expect(L.snapsLine(facts(0.02), "a")).toBeNull();
+    expect(L.orderNote(facts(0.3), men, men[0], 3)).toBe("Only 2 healthy safeties, and 3 play. He plays below his ratings.");
+    expect(L.snapsLine(facts(0.3), "a")).toBe("Plays about 30% of snaps");
+    // A healthy man deep in the order still says his 0%.
+    expect(L.snapsLine({ ...facts(0.3), hurt: [] }, "d")).toBe("Plays about 0% of snaps");
   });
 
   it("the hub's note in the design's forms", () => {
@@ -374,6 +419,31 @@ describe("Injuries between games", () => {
     await r.key("2");
     expect(r.top.id).toBe("weekResults");
     expect(r.frame().textContent).toContain(`Back: ${short(q1.name)}, QB.`);
+  });
+});
+
+describe("The stylesheet's part (art check, 2026-12-26)", () => {
+  const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  /** What the rules with this selector declare, later ones over earlier. */
+  const decls = (selector: string): Record<string, string> => Object.fromEntries([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] as string).split(",").some((x) => x.trim() === selector)).flatMap((m) => (m[2] as string).split(";").filter((d) => d.includes(":")).map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()])));
+  it("the card's status sticks to the bottom, the injury line is chalk in the breadcrumb's place, and the keys follow the list where they would cover it", () => {
+    expect(decls(".main-menu .card-frame > .sheet > .status")).toMatchObject({ position: "sticky", bottom: "0", "z-index": "1", background: "var(--surface)", color: "var(--chalk)", padding: "8px 0" });
+    expect(decls(".crumb-cell > .crumb-status.hurt")["color"]).toBe("var(--chalk)");
+    expect(decls("html.layout-short .menu-frame.franchise-roster-frame.lineups .key-legend")["position"]).toBe("static");
+    for (const scale of ["1.5", "2"]) for (const frame of ["lineups", "week-health"]) expect(decls(`html.layout-stacked[style*="--text-scale: ${scale}"] .menu-frame.${frame} .key-legend`)["position"]).toBe("static");
+  });
+  it("the frames carry the classes those rules read, in a franchise with M5 only", async () => {
+    const r = await new Rig().load(season);
+    await r.key("Escape");
+    expect(r.frame().querySelector(".status.slim")).not.toBeNull();
+    await r.key("Escape");
+    await r.key("3");
+    await r.key("Enter");
+    expect(r.frame().classes).toContain("card-frame");
+    await r.key("Escape");
+    await r.key("Escape");
+    await r.key("2");
+    expect(r.frame().classes).toContain("week-health");
   });
 });
 

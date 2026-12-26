@@ -298,11 +298,11 @@ describe("F4, F5c3, F5d and F9 focus their selected line on open", () => {
 });
 
 describe("F4: the legend is sticky and the gold bar clears the swatch", () => {
-  it("the key legend is sticky at the bottom on a color.bg backing at 0.85; 14 px before the swatch", () => {
+  it("the key legend is sticky at the bottom on an opaque color.bg backing; 14 px before the swatch", () => {
     const l = decls(".menu-frame:not(.draft-room) .key-legend");
     expect(l["position"]).toBe("sticky");
     expect(l["bottom"]).toBe("0");
-    expect(l["background"]).toBe("color-mix(in srgb, var(--bg) 85%, transparent)");
+    expect(l["background"]).toBe("var(--bg)");
     expect(decls(".main-menu .team-list tr:not(.group) > td:first-child")["padding-left"]).toBe("14px");
   });
 });
