@@ -1146,7 +1146,7 @@ These replace anything above that says otherwise.
 - **Defensive packages:** the personnel line shows only on a choice that puts players on the field. Timeout says how many are left; Same call and Earlier call have no line.
 - **Kick's note:** while Kick is off, its tile states the 4th down rule, so its note leaves that sentence out. The catalog is unchanged. At 360x640 the Last play line now stays once Same call holds a call. Once Earlier call holds a different one too, the sheet is a row taller and the line still becomes the strip's button (open, see below).
 - **One call:** `CallHold` in `phone.ts` remembers what the fit steps took away since the call began. A block may hide but not return until the next request, a new window size or a new text size.
-- **Draft room:** at 150% text and up, upright, the board comes right after Position and Sort, with the digest, next pick and needs under it. The mark column is always there. Exception to "always with the word Target": on the board the diamond stands alone; the word is there for screen readers and on the bar's "Remove target". Key I opens and closes the player's sheet.
+- **Draft room:** at 150% text and up, upright, the board comes right after Position and Sort, with the digest, next pick and needs under it. The mark column is always there. Exception to "always with the word Target": on the board the diamond stands alone; the word is there for screen readers and on the bar's Target button (M4, below). Key I opens and closes the player's sheet.
 - **The draft bug's added fit steps:** after A6's three, the next pick moves under the digest, the team shows its code, then the words stay at 100% size.
 - **Roster:** names don't wrap, so the columns drop in order, the number last. The two-line form keeps the name, position, depth, overall and the sorted column (`lines` in `FRANCHISE_TABLES`), the exception to "every column back".
 - **Trade:** no Depth upright. The last column always holds "In", and each name its bold width, so a tap moves nothing. Propose scrolls the answer into view.
@@ -1155,7 +1155,7 @@ These replace anything above that says otherwise.
 - **Rows:** in touch mode menu and sheet rows give up the hidden key hint's space (the main menu's sheet keeps it, CL41), and Pause doesn't name D and L. The app starts in touch mode when `(pointer: coarse)` matches.
 - **Final:** the disc says FINAL, or FINAL OT.
 
-### After the merge with M5 rosters and player training (2026-12-26, engineer, for art-director to confirm)
+### After the merge with M5 rosters and player training (2026-12-26, engineer; ruled by art-director the same day, below)
 
 - **Roster with Snaps:** columns go in this order as room runs out: skills (from the last), AWR, AGI, STR, SPD, then the number. Position, depth, name, OVR and Snaps always stay. The two-line form keeps depth, OVR, Snaps and the sorted column.
 - **Trade, upright:** there is no Depth, so a man who is out has "Out 1 game" in small type under his name.
@@ -1163,7 +1163,21 @@ These replace anything above that says otherwise.
 - **Games in two lines (week results, bracket):** the "You" tag goes under a name it has no room beside, and a name too long for its column breaks, so neither covers a score.
 - **One fitting rule:** franchise tables take their columns from `FRANCHISE_TABLES` only. M5's own `data-drop` lists on them are gone.
 
-Open, for art-director: at 360x640 with both Same call and Earlier call filled, the sheet is 386 px and the Last play line hides (about 32 px short). Waiting on Joseph: Android Back in franchise screens (PH17).
+At 360x640 with both Same call and Earlier call filled, the sheet is 386 px and the Last play line hides (about 32 px short): ruled below, M2. Waiting on Joseph: Android Back in franchise screens (PH17).
+
+#### Art-director rulings (2026-12-26)
+
+From the screenshots of the merged build and Chromium at 320x568 to 430x932, 100% to 200% text. "Measured" is from that run, on a build of the phone work before the season stats merge. Not seen by Joseph.
+
+- **M1. Accepted as built:** the Roster column order with Snaps and what its two-line form keeps; "Out 1 game" under the name in an upright Trade; "Automatic goes back to best overall first."; the "You" tag under a name with no room; `FRANCHISE_TABLES` as the one fitting rule.
+- **M2. The Last play line at 360x640: accepted.** It hides and the strip's "Last play" button takes over, as the fit steps say. The board is at its 19-yard floor there, and the sheet's tiles are the choices. A call spelled out stays a full tile, so no row can be saved safely. One call, one field still holds.
+- **M3. A team name never breaks inside the word: revise.** At 320 and 200% text week results read "Prospe / ctors" and "Cyclon / es". In a table of games (week results, bracket), when a name doesn't fit its line: first "Final" moves to its own line under the two teams, then the whole table shows team codes. Screen readers still hear the nickname. `overflow-wrap: anywhere` on `.lines.game .team` goes.
+- **M4. The draft bar never changes shape: revise.** Tapping Target turned one row into two at 360, 375 and 390 wide, because "Remove target" is longer. Measured at 390: Auto-pick then covers the spot where Target was, and a pick can't be undone. So a second tap to take the target off drafts a player. The word stays "Target". On, it gains the diamond and `aria-pressed="true"`. The diamond's room is held when it is off. The Draft button always has room for two label lines. This replaces "Remove target" in the chunk 6 review above. At 320 the bar has two rows either way, and the buttons still don't move.
+- **M5. The in-game player card at large text: accepted with two changes.** Read as the in-game card, whose ratings scroll between a pinned header and footer: with the mark mid-screen at 200%, about one rating shows. The scroll is right, because the name and Back must stay. To give the ratings room: number, position and team stop at 125% like the name, and the card opens below its mark only with 240 px times `min(textScale, 1.5)`, else on the taller side. It still never covers its mark. Passes when, at 360x640 and 200%, at least one whole rating and part of the next show for any mark.
+- **M6. The hub's title at 320 wide: revise.** Measured: at 150% and 200% text "PROSPECTORS" is 341 px in a 288 px column, so it is cut and the screen scrolls sideways (357 px). This is the case R19 asked to have reported. A phone title in `type.screenTitle` whose longest word is wider than its column shrinks until the word fits, never under 44 px. "PROSPECTORS" comes to about 55 px and "BADGERHOUNDS" to about 49, so 44 is never reached at 320. The record wraps under the name, as now. It applies to every phone title. Nothing else on the hub ran past the edge.
+- **M7. Tab strips on a phone (League, Roster units): the wrap is accepted, with even lines.** DESIGN.md, Tab strip. Measured with a fifth League tab: one line from 360 up, 4 and 1 at 320, where it should be 3 and 2.
+
+Tests to add or change: the "Remove target" test follows M4 (the ruling changed, not the test's strictness); the draft bar's button rects are the same before and after Target at 320, 360, 390 and 430; PH29 on the hub with "PROSPECTORS" and "BADGERHOUNDS" at 320 and 150% and 200%; no team name is split across lines in week results and the bracket at 320 and 200%.
 
 ## Chunk 7 so far (2026-12-25, engineer)
 

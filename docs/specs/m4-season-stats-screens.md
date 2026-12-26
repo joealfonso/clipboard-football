@@ -1,6 +1,6 @@
 # M4: Season stats screens (S3)
 
-Status: DRAFT for Joseph, 2026-12-26 (designer). Screen half of docs/specs/m4-season-stats.md, whose S3 Joseph approved on 2026-12-25. That spec owns the numbers, the definitions and the save. This one settles copy, layout, keys and states.
+Status: DRAFT for Joseph, 2026-12-26 (designer). Screen half of docs/specs/m4-season-stats.md, whose S3 Joseph approved on 2026-12-25. That spec owns the numbers, the definitions and the save. This one settles copy, layout, keys and states. Reviewed by art-director, 2026-12-26: ACCEPT with three changes, written in below (Art-director review).
 
 Read against `m2/playable` at `ace082f` (M5 and Your guy in), the engine side at `fab6e0f` (`local/m4-stats`), PR 76 (desktop redesign, not approved) and PR 78 (M6 A screens, spec only). Player names and numbers in the layouts are samples.
 
@@ -214,10 +214,9 @@ Widths below were measured in Chrome with the game's own font on a throwaway pag
 Leaders, upright:
 
 ```
-Standings Schedule Bracket Teams
-[Leaders]
+Standings Schedule Bracket Teams [Leaders]
 View: Passing          Regular season
-PASSING YARDS
+Passing yards
 1  M. Alvarez                   1,502
    QB  [sw] Herons You  C/A 130/198
    TD 11  INT 4  Sk 9  Rating 97.1
@@ -226,9 +225,9 @@ PASSING YARDS
 ```
 
 - **Two-line form:** first line rank, name and the ranked number at the right edge. Then position, team and the other columns as "label value" pairs, wrapping as needed. The heading row shows only the list's name.
-- Roster's two-line form: his name and tags; then position, depth and "Starts 5"; then his words on their own line. Upright phones always use it: even a short receiver's row is 439 px on one line, and a 390 px phone has 358.
+- Roster's two-line form: position, his name and tags; then depth and "Starts 5"; then his words on their own line. Position leads the name as in Ratings, so V never moves a name. Upright phones always use it: even a short receiver's row is 439 px on one line, and a 390 px phone has 358.
 - At 200% text on a phone every row takes the two-line form (existing rule).
-- **Tab strip:** five tabs with no gap are 344 px. That is one line at 390 px and two lines at 375 and under, or from 125% text. Never sideways, never a hidden tab. S3 allows two lines. **[S3]**
+- **Tab strip:** DESIGN.md's phone rule: 44 px tabs, 6 px apart, the fewest lines that fit, as even as they can be. Measured in the app with a fifth tab at 100% text: one line at 360 px and up, two at 320, as 3 and 2 ("Leaders" never alone on a line). At 200% two lines at 390 and three at 320. Never sideways, never a hidden tab. S3 allows two lines at 320. **[S3]**
 - Sideways: the same tables in the existing centered column, one or two lines by the same fit rule. Roster's keys follow the list, as today.
 - From 150% text the legend follows the list instead of covering it, on Leaders as on Roster.
 
@@ -264,17 +263,27 @@ Everything wraps and nothing is cut. If a name and its number don't fit on one l
 
 ## For the engineer
 
-- **League tables don't get the phone fit today.** `fitPhoneTables` (app.ts) only fits tables inside `.lineups`, only on phones, and `.lineups` is only set in a franchise with M5 on. Both new tables need the fit in every franchise and every layout mode, desktop included.
-- `fitDenseTable` takes its "label value" labels from the table's first row. Leaders needs the nearest heading row above each line.
-- Only `.lineups .tabs` may wrap on a phone. League's strip needs the same.
+- **Table fit (updated after PR 80):** both new tables get a rule in `FRANCHISE_TABLES` (denseTable.ts) with no `drop`. `fitPhoneTables` (app.ts) stops when the layout isn't a phone's, and the two-line styles sit under `html.layout-stacked`. Both new tables need the fit and the styles on desktop too.
+- `fitFranchiseTable` takes its "label value" words from the last heading row in a `thead`. Leaders needs the nearest heading row above each line.
+- Phone tab strips already wrap (`html.layout-stacked .main-menu .tabs`). What is missing is the even lines.
 - `PageDown` at 10 lines skips a whole list here. Leave it: it matches every other table.
 - Franchise rosters open from Pregame too, both teams. Stats work there with no extra rule.
 
-**DESIGN.md, for art-director to accept before the build:** Tab strip says "One line, never wraps". The phone rules already let Roster's units wrap. Extend that to League's tabs.
+**DESIGN.md:** the tab strip rule now lets every phone strip wrap, in even lines (accepted 2026-12-26).
 
 **PR 76:** no clash found. It gives League and Roster new colors, corners and heading type only, no layout change (its GD45a), and may wrap the legend. This spec adds no literal style and no new frame. Whichever merges second rechecks both screens at 800x536 and 1280x720.
 
 **PR 78 (M6 A):** Cut goes on the player card, not on Roster, so both stay under seven.
+
+## Art-director review (2026-12-26)
+
+ACCEPT with three changes. No new color, size, radius, icon or motion, and the grayscale cues hold.
+
+1. **Tab strip** (DESIGN.md, Tab strip). The wrap is accepted for every phone strip, not only League's. Lines are even: five tabs are 3 and 2, six are 3 and 3. As the app wraps today, "Leaders" would sit alone across the full width at 320 and read as a heading. Desktop stays one line. The draft's line counts didn't match the merged app; the ones above are measured.
+2. **V must not move things** (DESIGN.md, The bar). The V button keeps the width of "Season stats" when it reads "Ratings", so the bar never changes its rows under a thumb. By estimate the bar is two rows at 390 px. Roster's two-line form keeps position before the name, as Ratings has it.
+3. **Heading rows** (DESIGN.md, Dense table). Each list's name is `type.label`, sentence case, in its heading row. No heading on Leaders is fixed while scrolling: three would stack at the top. A 1 px `hairline` and 16 px of space come before the second and third lists.
+
+Accepted as written: Leaders never drops a column and goes straight to two lines a row, on desktop too; the ranked number, 600, at the right end of the name's line. DESIGN.md has both as named exceptions. Starts to Stats is a number before left-aligned text, so it takes the 24 px gap.
 
 ## Rejected
 
@@ -291,8 +300,8 @@ Everything wraps and nothing is cut. If a name and its number don't fit on one l
 
 | Slice | What | Criteria |
 | --- | --- | --- |
-| A | Leaders tab, hub note | SS1 to SS8, SS13 to SS16 |
-| B | Roster stats view, card line | SS1, SS2, SS5, SS6, SS9 to SS16 |
+| A | Leaders tab, hub note | SS1 to SS8, SS13 to SS16, SS15b |
+| B | Roster stats view, card line | SS1, SS2, SS5, SS6, SS9 to SS16, SS15b |
 | C | Your guy's words, docs, playtest | SS12, SS17, SS18 |
 
 ## Acceptance criteria
@@ -316,6 +325,7 @@ Sizes: 320x480, 390x844, 654x300, 800x536 and 1280x720, each at 100% and 200% te
 | SS13 | Each state in the first table shows its exact words on all the screens it names. `kept: false` with `from: 19` shows "This season started before stats were kept." | A blank, a zero, or "Since week 19". | S3.5 |
 | SS14 | With no counted game, Leaders has no rows and Roster has no Starts or Stats column, and Roster's list, card, M and A still work. | A column of zeros or a dead list. | S3.5 |
 | SS15 | At every size, with "M. Kettleborough", "Badgerhounds", the "You" tag and a 5,000-yard line, with M5 on and in a franchise from before it: no sideways scroll, no ellipsis, all five tabs on screen, every column's value present in either form. | Any of these. | S3.4 |
+| SS15b | On a phone the League strip's lines are 3 and 2 at 320 px and 100% text, and no line holds one tab unless three lines are needed. V changes no button's position in Roster's bar at 320, 390 and 412 px, or in its desktop legend. | Leaders alone on a second line, or a button that moves. | S3.4 |
 | SS16 | Touch targets are at least 44 px on phones, tabs included, and 24 px on desktop. The automated WCAG 2.2 AA check passes. Focus order, spoken names and announcements are as written. In grayscale, a reviewer can point out your rows and the cursor. | Any failure. | |
 | SS17 | Opening Leaders, Roster stats and cards leaves the save byte-identical and sends only `leaders` and `teamStats` beyond today's requests. | A changed byte or another request. | |
 | SS18 | Playtest: Joseph plays a week and, without help, finds the league's rushing leader and their own best receiver. Note the first screen they open for each and whether they find V. MODEL.md, RULES.md, PERF.md, DECISIONS.md, DESIGN.md and m4-franchise-screens.md (F8, F9) are current. | They can't, or need a hint. | S3.7 |
@@ -324,7 +334,7 @@ Sizes: 320x480, 390x844, 654x300, 800x536 and 1280x720, each at 100% and 200% te
 
 These go past S3 or touch another approved spec. None blocks slices A to C.
 
-1. **League would get a sixth tab later.** The approved second season makes "Past" the *fifth* League tab, and M8's draft says a sixth won't fit a phone. S3 took fifth place for Leaders. **Recommended:** Leaders keeps key 5 and Past becomes key 6, on a two-line strip on every phone. Six tabs are 387 px and a 390 px phone has 358. The choice count doesn't change, because the strip counts once. **Weak side:** two lines of tabs on every phone, and six is a lot to scan. The other way is to put Past behind V on another tab, where it is harder to find.
+1. **League would get a sixth tab later.** The approved second season makes "Past" the *fifth* League tab, and M8's draft says a sixth won't fit a phone. S3 took fifth place for Leaders. **Recommended:** Leaders keeps key 5 and Past becomes key 6, on two lines of three at 390 px and under, and one line from 412 (measured in the app at 100% text). The choice count doesn't change, because the strip counts once. **Weak side:** two lines of tabs on most phones, and six is a lot to scan. The other way is to put Past behind V on another tab, where it is harder to find.
 2. **Passer rating on a quarterback's card,** at the end of his line: "Rating 97.1." The reply already has it. **Recommended:** yes. Without it, a quarterback outside the top five has a rating you can't see anywhere. **Weak side:** one more number, and the card would say something his Roster row doesn't.
 3. **A cut player disappears from Leaders once M6 is on.** The worker lists only players who are on a team, so a sack leader who is cut drops out and everyone below moves up. **Recommended:** list him with "Free agent" as his team, when M6's roster moves merge. It needs a small change to the `leaders` reply, no save change, and Enter off on his row. **Weak side:** more work for a rare case. Until then his name just goes.
 
