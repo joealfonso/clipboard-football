@@ -746,7 +746,8 @@ describe("switches, old saves and missing data", () => {
       const made = value(createFranchise(data, { seed: SEED, userTeam: USER, roster }));
       expect(made.injuries, json(roster)).toBeUndefined();
       expect(made.stamina !== undefined, json(roster)).toBe(roster.rotation);
-      const state = draftedWith(data, SEED, roster, USER);
+      // Training is off: a franchise with every switch on trains its AI teams from week 1, which changes ratings and centering (spec E). Here only injuries and rotation are asked about.
+      const state = draftedWith(data, SEED, roster, USER, false);
       expect(state.rosters).toEqual(base.rosters);
       const calm = digests(state, roster.injuries ? quiet : data);
       // With nobody hurt, or no injuries switch, only rotation changes the game.

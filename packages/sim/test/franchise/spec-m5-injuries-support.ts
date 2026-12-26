@@ -20,8 +20,8 @@ export const ALL_ON: RosterSettings = { depth: true, rotation: true, injuries: t
 
 export const injuryBundle = (): FranchiseData => loadFranchise();
 
-export function draftedWith(data: FranchiseData, seed: number, roster: Partial<RosterSettings> | undefined, userTeam: TeamId = "T08"): FranchiseState {
-  const made = value(createFranchise(data, { seed, userTeam, draftSlot: "random", ...(roster === undefined ? {} : { roster }) }));
+export function draftedWith(data: FranchiseData, seed: number, roster: Partial<RosterSettings> | undefined, userTeam: TeamId = "T08", training?: boolean): FranchiseState {
+  const made = value(createFranchise(data, { seed, userTeam, draftSlot: "random", ...(roster === undefined ? {} : { roster }), ...(training === undefined ? {} : { training }) }));
   return value(runDraft(value(setAutoDraft(made, true)), data)).state;
 }
 
