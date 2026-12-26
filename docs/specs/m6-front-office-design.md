@@ -131,7 +131,7 @@ The hub is home. Row 1 opens the step and row 2 finishes it. The rest stays wher
 > 1 Re-sign your players. 13 deals ended. $96.2M room.
 > 2 Skip steps
 - **Leave and come back:** each signing and offer is saved at once. Esc goes to the hub, and Continue on the main menu opens the hub at the same step.
-- **Skip:** row 2 opens m5b's Skip steps sheet. "Skip this step" names the cost: "Skip re-signing? 11 players leave, including E. Pruitt, a starting LB." "Skip to week 1" has the game make his choices, re-signing included (systems, question 13). No step runs by itself.
+- **Skip:** row 2 opens m5b's Skip steps sheet. "Skip this step" names the cost: "Skip re-signing? 11 players leave, including E. Pruitt, a starting LB." "Skip to week 1" has the game make his choices, re-signing included (systems, D). No step runs by itself.
 - **Rookies:** room leaves out what his picks will cost, and says so: "$6.2M held for your rookies."
 - **How many screens:** Re-sign, its list, one offer sheet, Free agency, results, cuts. Six, plus the draft room, which the second season owns. Someone who skips everything uses Skip to week 1 once.
 

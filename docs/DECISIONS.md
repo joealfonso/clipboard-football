@@ -714,6 +714,7 @@ Spec: docs/specs/m1-step5-full-game-and-calibration.md, with the lead's resolved
 - This changes the entry above: revenue moves to M8, and trades with three or more teams are out.
 - Franchises already started get M6 at their next off-season (Second season, decision 4), not never, as the M6 spec first said.
 - Random streams: M6 has 16 to 23, the second season 24 to 31.
+- "Skip to week 1" re-signs his expiring players by the AI teams' rule (Joseph: "Re-sign them for me"). Otherwise one press loses about a quarter of the roster. It tries to keep the trained player first and sends no free agent bids.
 
 ### Fantasy football and a sportsbook after the franchise game (Joseph, 2026-11-11)
 

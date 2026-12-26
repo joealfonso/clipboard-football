@@ -141,7 +141,7 @@ Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trade
 Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players, and over a position maximum, is allowed until week 1 (research).
 
 - **Week 1 is blocked** while the user is over 53, short at a position minimum or over a position maximum. Under 53 is fine. The game names what is missing, and he can have A's fill rule finish the roster for him. It never cuts his trained player. AI teams cut to 53 before he acts, so their cuts are free to him.
-- **Skipping.** m5b's "Skip to week 1" has to cover re-signing and free agency too. Proposed: the AI teams' re-sign rule runs for his team, his trained player is kept if he'll listen and the cap allows, and no bids go out (question 13).
+- **Skipping.** m5b's "Skip to week 1" has to cover re-signing and free agency too. The AI teams' re-sign rule runs for his team, his trained player is kept if he'll listen and the cap allows, and no bids go out (Joseph, 2026-12-25).
 - Shown cap room leaves out the money held for his rookies.
 
 - **Mood**, 0 to 100, is 50 plus three visible parts. Playing time (plus or minus 20): games he started against whether his overall is starter level in the league. Winning (plus or minus 15): his team's record. Pay (plus or minus 15): salary against market price.
@@ -160,6 +160,7 @@ Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players,
 | D4 | A replayed off-season with the same choices is byte-identical. | Differs. |
 | D5 | Every team enters week 1 legal and under the cap, relief deals aside, over 100 chained seasons. | One is not. |
 | D7 | A bot that lets every expiring player go and bids for him later never pays less than re-signing. | It does once. |
+| D8 | "Skip to week 1" re-signs his players by the AI teams' rule, his trained player first if he'll listen and the cap allows, sends no bids, and starts week 1 legal and under the cap, relief deals aside. | Any miss. |
 | D6 | A player below mood 25 refuses any re-signing offer and says so. | He signs. |
 
 ### E: trades with picks [P]
@@ -271,7 +272,7 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 | 10 | Let length set the guarantee, instead of choosing both? | Settled: yes (Joseph, 2026-12-25) | One input, and no length is always right. Weak side: no cheap long deals. |
 | 11 | Three-team trades? | Settled: cut (Joseph, 2026-12-25) | Two of the three rosters would be hidden. |
 | 12 | New RULES.md status `simplified from a confirmed rule`? | Yes | More honest than `designed`. |
-| 13 | "Skip to week 1" re-signs his players by the AI teams' rule? | Yes | Otherwise one press loses about a quarter of his roster. Weak side: the game spends his cap for him. |
+| 13 | "Skip to week 1" re-signs his players by the AI teams' rule? | Settled: yes (Joseph, 2026-12-25) | Otherwise one press loses about a quarter of his roster. Weak side: the game spends his cap for him. |
 
 ## What I'd cut
 
