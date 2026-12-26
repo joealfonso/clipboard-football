@@ -2750,6 +2750,8 @@ The lead asked Joseph whether to go with the recommendation on all three points 
 
 The 11 fields changed no play: a digest over 10,000 plays (every position, event and line, bit for bit) is ad40211b before and after the move.
 
+How the whistle ends a play: no new event or end state. It reuses the end state `whistled` and the event `tickCap`, which already meant "dead with nobody making a tackle" and which the watch page shows as "Whistle"; the event is marked `stopped` so the why line can say "The whistle blew with X stopped after 2 yards" and the 14 s cap still says nothing. `LiveRun.tickCapped` stays for the cap alone. A quarterback who keeps the ball is never whistled. Before any tuning it ended 0.19% of 40,000 plays, and F3's runner standing still went to 0 of 40,000.
+
 No plain balance number from the playtest fixes is left in code. Three rules have a fixed shape there, which would need a field to change: a beaten man's speed comes back evenly over his stun; the linebacker's step across is the back's sideways speed over a back's top speed; a runner is stuck when he moves slower than one tick of a back's acceleration.
 
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)

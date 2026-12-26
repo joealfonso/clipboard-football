@@ -19,7 +19,7 @@
     "bigHit": "designed",
     "fumble": "mixed"
   },
-  "clock": { "tickMs": 50, "maxTicks": 280 },
+  "clock": { "tickMs": 50, "maxTicks": 280, "stoppedTicks": 20, "stoppedYards": 0.25 },
   "field": { "widthYards": 53.3, "endZoneYards": 10 },
   "formations": ["shotgun", "underCenter", "pistol", "heavy"],
   "body": {

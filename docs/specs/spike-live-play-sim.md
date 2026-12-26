@@ -284,6 +284,7 @@ Needs a human (cannot be measured here): does the hole opening read at a glance,
 - Dime Cover 0 Blitz's front has 6 in the box, not 7, so it stays a light box against the run (K8).
 - F4 and F5 are locked after Joseph watched the 20 plays. F5 was 3.5 to 6.0 s, under 8 s and none under 2.0 s; he said the length felt right at a 2.25 s median. F4 counts bodies under 0.4 yd apart, not a touch. Neither changes after the re-tune.
 - The handoff must read as a handoff: the back and the quarterback meet, and the ball does not jump over a yard in one tick.
+- Added 2026-12-26: a play also ends `whistled` when the runner has made no more than 0.25 yards of forward progress in 1.0 s after the handoff, at his forward progress (a safety behind his own goal line). `tickCapped` stays true only for the 14 s cap. The event is `tickCap` for both, marked `stopped` for this one, and only the stopped one is told in the why line.
 
 ## Edge cases that are reachable
 

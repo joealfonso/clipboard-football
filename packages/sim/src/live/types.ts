@@ -41,7 +41,13 @@ export interface LiveInsideRun {
   readonly spikeOnly: true;
   readonly note: string;
   readonly labels: Readonly<Record<string, LivePartLabel>>;
-  readonly clock: { readonly tickMs: number; readonly maxTicks: number };
+  readonly clock: {
+    readonly tickMs: number;
+    readonly maxTicks: number;
+    /** After the handoff, a runner who has made no more than stoppedYards of forward progress in the last stoppedTicks is whistled dead there. */
+    readonly stoppedTicks: number;
+    readonly stoppedYards: number;
+  };
   readonly field: { readonly widthYards: number; readonly endZoneYards: number };
   readonly formations: readonly LiveFormation[];
   readonly body: {
@@ -514,11 +520,17 @@ export interface LiveEvent {
   readonly lane?: LiveLane | null;
   /** The carrier's forward progress at the event, yards from the line of scrimmage. */
   readonly progress: number;
+  /** tickCap only: the whistle came because the runner's progress stopped, not at the cap. */
+  readonly stopped?: true;
   /** Change in forward progress from this event to the next event (or the whistle). Set when the play ends. */
   swing: number;
 }
 
-/** whistled is only the tick-cap safeguard: the ball dead at forward progress (spec, LiveRun, amended 2026-12-12). */
+/**
+ * whistled: the ball dead at forward progress with nobody making a tackle, because the runner's
+ * progress stopped (Joseph's ruling, 2026-12-26) or, as a safeguard, at the tick cap (spec, LiveRun,
+ * amended 2026-12-12; LiveRun.tickCapped tells the two apart). Its event is tickCap for both.
+ */
 export type LiveEndState = "tackled" | "touchdown" | "safety" | "fumbleLost" | "fumbleRetained" | "outOfBounds" | "whistled";
 
 export const LIVE_RECORD_KIND = "clipboard-football/live-record";

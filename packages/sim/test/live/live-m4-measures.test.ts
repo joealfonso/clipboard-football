@@ -694,7 +694,8 @@ describe("4.5 the why line", () => {
   }, 120000);
 
   const names = new Map([["rb", "Rex"], ["d", "Dee"], ["o", "Ox"]]);
-  const full = (type: LiveEvent["type"], progress: number): LiveEvent => ({ type, tick: 1, carrier: "rb", other: "d", blocker: "o", lane: "aLeft", progress, swing: 1 });
+  // tickCap has a line only for a runner whose progress stopped, never for the cap itself.
+  const full = (type: LiveEvent["type"], progress: number): LiveEvent => ({ type, tick: 1, carrier: "rb", other: "d", blocker: "o", lane: "aLeft", progress, swing: 1, ...(type === "tickCap" ? { stopped: true } : {}) });
 
   it("every slot of every template and form throws when its field is missing or names nobody", () => {
     const fields = { carrier: "carrier", other: "other", blocker: "blocker", lane: "lane" } as const;

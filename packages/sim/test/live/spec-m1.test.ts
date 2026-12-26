@@ -62,7 +62,7 @@ describe("1.2 no hidden state between plays", () => {
 
 describe("Locked 3 and Display: the fixed tick and the record", () => {
   it("the tick is 50 ms and the cap 280 ticks (14 s), both from data, and the record says so", () => {
-    expect(ir.clock).toEqual({ tickMs: 50, maxTicks: 280 });
+    expect(ir.clock).toEqual({ tickMs: 50, maxTicks: 280, stoppedTicks: 20, stoppedYards: 0.25 });
     const r = run(input({}));
     expect(rec(r).tickMs).toBe(50);
     expect(rec(r).seed).toBe(5);
@@ -212,11 +212,15 @@ describe("edge cases: goal lines, sideline, cap", () => {
 });
 
 describe("amendment 2026-12-12: a capped play is whistled, or a safety behind his own goal line", () => {
-  it("over 1,000 plays tickCapped holds exactly when the end is whistled or safety, and a play that ends whistled is capped", () => {
+  // Amended 2026-12-26 (Joseph): a runner whose forward progress stopped is whistled too (live-m4-whistle.test.ts).
+  it("over 1,000 plays a capped play ends whistled or a safety at the cap, and a play that ends whistled is capped or its runner's progress stopped, never both", () => {
     for (let k = 0; k < 1000; k++) {
       const r = run(fixedInput(k, 19000), undefined, data, false);
       if (r.tickCapped) expect(["whistled", "safety"], `play ${k}`).toContain(r.endState);
-      if (r.endState === "whistled") expect(r.tickCapped).toBe(true);
+      expect(r.tickCapped && r.ticks !== data.insideRun.clock.maxTicks, `play ${k}`).toBe(false);
+      const whistles = r.events.filter((e) => e.type === "tickCap");
+      expect(whistles, `play ${k}`).toHaveLength(r.endState === "whistled" || r.tickCapped ? 1 : 0);
+      if (r.endState === "whistled") expect(whistles[0]?.stopped === true, `play ${k}`).toBe(!r.tickCapped);
     }
   }, 120000);
 

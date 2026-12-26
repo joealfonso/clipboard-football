@@ -331,6 +331,8 @@ describe("3.6 a LiveRun is a PlayResult step 3 accepts", () => {
     const d = structuredClone(data);
     // Every hit, soft ones too: the chance is perHit times the back's hands and the hit's force.
     Object.assign(d.insideRun.fumble, { perHit: 1, lostShare: 1, byBallSecurity: [[0, 1]], byForce: [[0, 1]] });
+    // He stands until he is hit: no whistle for stopped progress before it.
+    Object.assign(d.insideRun.clock, { stoppedTicks: d.insideRun.clock.maxTicks });
     const s = scrimmage({ spot: 1 });
     const input: LiveInput = { ...inputFor(s, 3), seed: 8, formation: "underCenter" };
     const rb = run(input, undefined, d).players.find((p) => p.position === "RB")?.id as string;

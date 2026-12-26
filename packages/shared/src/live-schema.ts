@@ -37,7 +37,7 @@ export const liveInsideRunSchema = z.strictObject({
   spikeOnly: z.literal(true),
   note: z.string(),
   labels: z.record(z.string(), label),
-  clock: z.strictObject({ tickMs: pos, maxTicks: z.number().int().positive() }),
+  clock: z.strictObject({ tickMs: pos, maxTicks: z.number().int().positive(), stoppedTicks: z.number().int().positive(), stoppedYards: nonNeg }),
   field: z.strictObject({ widthYards: pos, endZoneYards: pos }),
   formations: z.array(formation).min(1),
   body: z.strictObject({
@@ -292,6 +292,7 @@ export function parseLiveData(files: LiveFiles, personnel: Pick<Personnel, "offe
     const sum = tableAt(insideRun.tackle.wrapByScore, sc) + tableAt(insideRun.tackle.breakByScore, sc);
     if (sum > 1) bad.push(`inside-run.json tackle: wrap and break chances sum to ${sum} at score ${sc}, over 1`);
   }
+  if (insideRun.clock.stoppedTicks >= insideRun.clock.maxTicks) bad.push(`inside-run.json clock.stoppedTicks ${insideRun.clock.stoppedTicks} is not under clock.maxTicks ${insideRun.clock.maxTicks}`);
   if (insideRun.body.tightPasses < insideRun.body.separationPasses) bad.push(`inside-run.json body.tightPasses ${insideRun.body.tightPasses} is under body.separationPasses ${insideRun.body.separationPasses}`);
   const dt = insideRun.clock.tickMs / 1000;
   const fastest = Math.max(...r.topSpeed.bySpeed.map((q) => q[1]));

@@ -42,7 +42,7 @@ export function validateIntent(w: World, i: number, intent: Intent | undefined):
   return { move, action, target };
 }
 
-function emit(w: World, type: LiveEventType, carrier: number, other: number, progress: number, blocker = -1, lane: LiveLane | null = null): void {
+function emit(w: World, type: LiveEventType, carrier: number, other: number, progress: number, blocker = -1, lane: LiveLane | null = null, stopped = false): void {
   const e: LiveEvent = {
     type,
     tick: w.tick,
@@ -52,6 +52,7 @@ function emit(w: World, type: LiveEventType, carrier: number, other: number, pro
     lane,
     progress,
     swing: 0,
+    ...(stopped ? { stopped } : {}),
   };
   w.events.push(e);
   w.tickEvents.push(e);
@@ -428,6 +429,18 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     cut(w, valid, k);
     tackles(w, valid, k);
   }
+  w.progressAt[w.tick] = w.progress;
+  if (!w.over && progressStopped(w)) {
+    // Designed (Joseph, 2026-12-26), looser than Rule 7-2-1 (b): nobody has to be holding him. The ball
+    // is dead at forward progress; behind his own goal line that is a safety, as for any other whistle.
+    if (w.progress < w.ownGoalLineY) {
+      emit(w, "safety", k, -1, w.progress);
+      whistle(w, "safety");
+    } else {
+      emit(w, "tickCap", k, -1, w.progress, -1, null, true);
+      whistle(w, "whistled");
+    }
+  }
   if (!w.over && w.tick >= ir.clock.maxTicks) {
     // The cap is a safeguard, never a designed ending: the ball is dead at forward progress and the
     // play reads "whistled" (a safety behind his own goal line), never tackled or out of bounds
@@ -437,6 +450,16 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     whistle(w, w.progress < w.ownGoalLineY ? "safety" : "whistled");
   }
   return w;
+}
+
+/**
+ * The runner has the ball from the handoff, and in the last stoppedTicks his forward progress grew by
+ * no more than stoppedYards. Never before the handoff, nor on a quarterback who kept it.
+ */
+function progressStopped(w: World): boolean {
+  const c = w.data.insideRun.clock;
+  const from = w.tick - c.stoppedTicks;
+  return w.handoffTick !== null && from >= w.handoffTick && w.progress - (w.progressAt[from] as number) <= c.stoppedYards;
 }
 
 /**

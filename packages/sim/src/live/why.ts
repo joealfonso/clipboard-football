@@ -64,6 +64,9 @@ const WON_BY: Readonly<Record<LiveEventType, "offense" | "defense" | null>> = {
 /** The events that stop the carrier, so name who made the stop. */
 const STOPS: readonly LiveEventType[] = ["bigHit", "tackle", "stuffed", "fumble"];
 
+/** The cap's own whistle, a safeguard: no line is told for it, only for a runner whose progress stopped. */
+const capped = (e: LiveEvent): boolean => e.type === "tickCap" && e.stopped !== true;
+
 function lastOf(events: readonly LiveEvent[], types: readonly LiveEventType[]): LiveEvent | null {
   for (let k = events.length - 1; k >= 0; k--) {
     const e = events[k] as LiveEvent;
@@ -85,7 +88,7 @@ function lastOf(events: readonly LiveEvent[], types: readonly LiveEventType[]): 
 export function decisiveEvent(why: LiveWhy, events: readonly LiveEvent[]): LiveEvent | null {
   const last = events[events.length - 1];
   if (last === undefined) return null;
-  const told = events.filter((e) => why.order.includes(e.type) && why.templates[e.type] !== undefined);
+  const told = events.filter((e) => !capped(e) && why.order.includes(e.type) && why.templates[e.type] !== undefined);
   // The last event's swing runs to the whistle.
   const end = last.progress + last.swing;
   const short = events.some((e) => e.type === "touchdown") ? 0 : why.par - wholeYards(end);
@@ -128,6 +131,7 @@ function sentence(why: LiveWhy, e: LiveEvent, names: ReadonlyMap<PlayerId, strin
 export function toldEnding(why: LiveWhy, events: readonly LiveEvent[], decisive: LiveEvent | null): LiveEvent | null {
   for (let k = events.length - 1; k >= 0; k--) {
     const e = events[k] as LiveEvent;
+    if (capped(e)) continue;
     if (why.tell.includes(e.type) && why.templates[e.type] !== undefined) return e === decisive ? null : e;
   }
   return null;
