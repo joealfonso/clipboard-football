@@ -434,9 +434,15 @@ function standApart(w: World): void {
   const { x, y, vx, vy, speed, contact, n, dt } = w;
   const r = w.data.insideRun.body.radiusYards;
   // The field's edge stops a man too, so it counts first.
-  for (let i = 0; i < n; i++) if (i !== w.carrier) {
-    vx[i] = Math.max((-w.sidelineX - (x[i] as number)) / dt, Math.min((w.sidelineX - (x[i] as number)) / dt, vx[i] as number));
-    vy[i] = Math.max((w.ownEndLineY - (y[i] as number)) / dt, Math.min((w.endLineY - (y[i] as number)) / dt, vy[i] as number));
+  for (let i = 0; i < n; i++) {
+    if (i === w.carrier) continue;
+    const ex = Math.max((-w.sidelineX - (x[i] as number)) / dt, Math.min((w.sidelineX - (x[i] as number)) / dt, vx[i] as number));
+    const ey = Math.max((w.ownEndLineY - (y[i] as number)) / dt, Math.min((w.endLineY - (y[i] as number)) / dt, vy[i] as number));
+    if (ex === vx[i] && ey === vy[i]) continue;
+    vx[i] = ex;
+    vy[i] = ey;
+    speed[i] = len2(ex, ey);
+    contact[i] = 1;
   }
   for (let stopped = true; stopped; ) {
     stopped = false;
