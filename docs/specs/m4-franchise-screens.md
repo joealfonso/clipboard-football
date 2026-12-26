@@ -4,6 +4,8 @@ Status: revision 3, 2026-12-12. Owner: Joseph. Author: designer. Branch: m4/fran
 
 Companion to docs/specs/m4-franchise-core.md ("the core"), which owns the systems: the league, the pool, the draft rules, the AI, trades, the schedule, standings and playoffs. The core is built (packages/sim/src/franchise, types in packages/shared/src/franchise.ts, the worker side in packages/app/src/engine/franchise.ts and its messages in packages/app/src/engine/protocol.ts). This file owns flows, screens, states and interaction. Each screen ends with a "Needs from the sim" list naming the exact core function, type or worker message it reads, or "app-side: derived from X". Where the two disagree on a number or a rule, the core wins and this file is corrected.
 
+On phones, docs/specs/m2-phone-layout.md rules: its screen table (Every screen) and "Chunk 6 as built" (2026-12-25).
+
 Final means decided here, change only with a reason. Open means waiting on art-director or a measurement in the build. Nothing here waits on Joseph (Settled 2026-12-06 and Settled 2026-12-12, at the end).
 
 ## Changes in revision 3
