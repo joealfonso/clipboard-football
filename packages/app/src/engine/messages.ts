@@ -124,6 +124,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "create":
       return isInt(v["seed"]) && isStr(v["userTeam"]) && (v["draftSlot"] === "random" || isInt(v["draftSlot"])) && isBool(v["standouts"]) && isBool(v["closeCalls"]) && (v["office"] === undefined || isOffice(v["office"]));
     case "load":
+    case "checkSave":
       return "save" in v;
     case "pick":
       return isStr(v["playerId"]);

@@ -74,11 +74,11 @@ export function fullFranchiseNote(f: StoredFranchise, phase: FranchisePhase, fac
   }
 }
 
-/** F2c's body line: what replacing loses ("Week 5, 3-1. This can't be undone."). */
+/** F2c's body line: what replacing loses ("Week 5, 3-1. Only a backup file can bring it back."). */
 export function replaceBody(note: string, nickname: string): string {
   const prefix = `${nickname}, `;
   const where = note.startsWith(prefix) ? note.slice(prefix.length) : "";
-  return where === "" ? "This can't be undone." : `${where.charAt(0).toUpperCase()}${where.slice(1)}. This can't be undone.`;
+  return where === "" ? "Only a backup file can bring it back." : `${where.charAt(0).toUpperCase()}${where.slice(1)}. Only a backup file can bring it back.`;
 }
 
 /** 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st. */

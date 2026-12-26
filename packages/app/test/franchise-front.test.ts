@@ -52,8 +52,8 @@ describe("F1: the Franchise row's note", () => {
   });
 
   it("F2c's body line says what is lost", () => {
-    expect(replaceBody("Herons, week 5, 3-1", "Herons")).toBe("Week 5, 3-1. This can't be undone.");
-    expect(replaceBody("", "Herons")).toBe("This can't be undone.");
+    expect(replaceBody("Herons, week 5, 3-1", "Herons")).toBe("Week 5, 3-1. Only a backup file can bring it back.");
+    expect(replaceBody("", "Herons")).toBe("Only a backup file can bring it back.");
   });
 
   it("FR2: the later save takes the highlight", () => {
@@ -130,7 +130,7 @@ describe("FR1 (slice 1): the new screens' choice and decision caps", () => {
     S.titleScreen({ hasSave: true, storage: true, franchise: { note: "Herons, draft" } }),
     S.titleScreen({ hasSave: false, storage: true, franchise: { off: "franchise data didn't load" } }),
     S.franchiseEntryScreen({ note: "Herons, draft, round 1", nickname: "Herons", seed: 2026 }),
-    S.franchiseReplaceScreen({ nickname: "Herons", body: "Draft, round 1. This can't be undone." }),
+    S.franchiseReplaceScreen({ nickname: "Herons", body: "Draft, round 1. Only a backup file can bring it back." }),
     S.franchiseSaveErrorScreen("damaged"),
     S.franchiseSaveErrorScreen("unknownVersion"),
     S.newFranchiseScreen({ team: "Cobalt Bay Herons, Founders Conference, South", slot: "random", seed: 1, ready: true }),
@@ -149,10 +149,10 @@ describe("FR1 (slice 1): the new screens' choice and decision caps", () => {
     for (const r of m.rows) if (!r.on) expect(r.reason, `${m.id} ${r.label}`).toBeTruthy();
   });
 
-  it("the screen table's counts: F2 3, F2c 2, F3 5, F4 2", () => {
-    expect(S.franchiseEntryScreen({ nickname: "Herons", seed: 1 }).rows.map((r) => r.label)).toEqual(["Continue", "New franchise", "Back"]);
+  it("the screen table's counts: F2 5, F2c 2, F3 6, F4 2", () => {
+    expect(S.franchiseEntryScreen({ nickname: "Herons", seed: 1 }).rows.map((r) => r.label)).toEqual(["Continue", "New franchise", "Back up to a file", "Load a backup", "Back"]);
     expect(S.franchiseReplaceScreen({ nickname: "Herons", body: "" }).rows.map((r) => r.label)).toEqual(["Replace and start new", "Back"]);
-    expect(S.newFranchiseScreen({ team: null, slot: "random", seed: 1, ready: true }).rows.map((r) => r.label)).toEqual(["Your team", "Draft position", "Seed", "Start the draft", "Back"]);
+    expect(S.newFranchiseScreen({ team: null, slot: "random", seed: 1, ready: true }).rows.map((r) => r.label)).toEqual(["Your team", "Draft position", "Seed", "Start the draft", "Load a backup", "Back"]);
     expect(S.pickTeamScreen({ empty: false }).rows).toHaveLength(2);
   });
 });
@@ -283,7 +283,7 @@ describe("slice 1 flow: Franchise, setup, Start the draft, the draft room", () =
     a.press("1");
     a.reply({ op: "loadError", reason: "damaged", message: "bad" });
     expect(a.top()).toMatchObject({ id: "franchiseSaveError", reason: "damaged" });
-    expect(a.model().rows.map((r) => r.label)).toEqual(["New franchise", "Main menu"]);
+    expect(a.model().rows.map((r) => r.label)).toEqual(["New franchise", "Back up to a file", "Load a backup", "Main menu"]);
   });
 
   it("franchise data that failed to load turns the row off with its reason", () => {
