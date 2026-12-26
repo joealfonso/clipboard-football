@@ -4,7 +4,7 @@
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
 import type { BaseRating, Position, StandoutKindId } from "./engine";
-import type { DecisionAnswer, GameData } from "./game";
+import type { DecisionAnswer, GameData, PlayerLine } from "./game";
 
 export const FRANCHISE_SCHEMA_VERSION = 1;
 
@@ -306,6 +306,7 @@ export interface FranchiseData {
   readonly overallWeights: OverallWeights;
   readonly playoffs: PlayoffsConfig;
   readonly tradeAi: TradeAiConfig;
+  readonly training: TrainingConfig;
   /** M5: rotation needs snapShares and rosterPlay, injuries need injuryRates and rosterPlay. Optional: a loader without them can't create or play a franchise with that switch on (`rosterDataMissing`). */
   readonly snapShares?: SnapSharesConfig;
   readonly injuryRates?: InjuryRatesConfig;
@@ -444,6 +445,8 @@ export interface FranchiseState {
    * current one; under any other build their mismatches are warnings (H4).
    */
   readonly lastBuild?: FranchiseBuild;
+  /** M5 training. Absent (an old save, headless scripts and tests): no team trains, no player lines are kept and the kit keeps pool.json's centering. */
+  readonly training?: TrainingState;
 }
 
 /** A stored injury (M5 milestone C). */
@@ -508,9 +511,10 @@ export type UserGameOnLoad = "none" | "kept" | "restarted";
 /**
  * A load check that depends on tunable data or rules (H4): the bracket's pairings and hosts as this
  * build's standings and playoffs.json give them, the schedule against this build's schedule.json,
- * position limits from roster.json, jersey-number ranges from the rule set.
+ * position limits from roster.json, jersey-number ranges from the rule set, and the points, season
+ * cap and choices of training.json.
  */
-export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers";
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "training";
 
 /** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
 export interface FranchiseLoadWarning {
@@ -536,6 +540,8 @@ export interface CreateFranchiseOptions {
   readonly closeCalls?: boolean;
   /** The M5 switches to turn on. Default none; with none on, the settings hold no `roster`. */
   readonly roster?: Partial<RosterSettings>;
+  /** M5 training on from the start. Default: on when depth, rotation and injuries are all on (`roster`), off otherwise; the app's new franchises pass true. */
+  readonly training?: boolean;
 }
 
 // ---------------------------------------------------------------- typed errors (Locked 8)
@@ -592,16 +598,37 @@ export type FranchiseError =
   | { readonly code: "depthOff" }
   /** The order can be changed from the end of the draft to the end of the season. */
   | { readonly code: "depthClosed"; readonly phase: FranchisePhase }
-  /** The order can't change while the user's game is in progress. */
+  /** The user's game is in progress, so his order, his project and its ratings can't change. */
   | { readonly code: "gameInProgress"; readonly gameId: string }
   | { readonly code: "unknownPosition"; readonly position: string }
-  | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
   /** The user's player plays `position`, not the one asked for. */
   | { readonly code: "wrongPosition"; readonly playerId: string; readonly position: Position; readonly asked: Position }
   /** An order must list every player the user has at the position, once each. */
   | { readonly code: "badDepthOrder"; readonly position: Position; readonly playerId: string; readonly reason: "duplicate" | "missing" }
   | { readonly code: "alreadyFirst"; readonly playerId: string; readonly position: Position }
-  | { readonly code: "alreadyAutomatic"; readonly position: Position };
+  | { readonly code: "alreadyAutomatic"; readonly position: Position }
+  | TrainingError;
+
+/** M5 training refusals, beside `notRegularSeason` (the draft, or the season is complete) and `gameInProgress`. */
+export type TrainingError =
+  | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
+  /** His position has no star rating (OL, LB, P), so he can't be a project. */
+  | { readonly code: "noStarRating"; readonly playerId: string; readonly position: Position }
+  /** He is hurt and misses this many more of his team's games: no training until he is back. */
+  | { readonly code: "playerOut"; readonly playerId: string; readonly gamesLeft: number }
+  /** Training was asked for with no project named. */
+  | { readonly code: "noProject" }
+  /** Not one of his position's choices in training.json. */
+  | { readonly code: "ratingNotOffered"; readonly rating: string; readonly position: Position }
+  /** A game of the week is final: the week's training is settled. */
+  | { readonly code: "weekStarted"; readonly week: number }
+  /** The week's session went to a player since traded away. It stays spent. */
+  | { readonly code: "weekTrained"; readonly week: number; readonly playerId: string }
+  | { readonly code: "trainingCapReached"; readonly cap: number }
+  /** The rating is already 99. */
+  | { readonly code: "ratingAtMax"; readonly playerId: string; readonly rating: string }
+  /** Out of the playoffs. */
+  | { readonly code: "teamEliminated"; readonly teamId: TeamId };
 
 export type ScheduleError =
   | { readonly code: "badSeasonIndex"; readonly seasonIndex: unknown }
@@ -1258,6 +1285,155 @@ export interface TradeRecord {
   readonly give: readonly string[];
   readonly get: readonly string[];
   readonly answer: { readonly code: "accepted" } & TradeValueNumbers;
+}
+
+// ---------------------------------------------------------------- M5 training and stat lines
+
+/** data/franchise/training.json (designed; the centering tuned on simulated leagues). docs/specs/m5-your-guy-systems.md. */
+export interface TrainingConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Points one session adds to one rating. */
+  readonly pointsPerSession: number;
+  /** Points a team may add in a season, whoever gets them. */
+  readonly teamSeasonCap: number;
+  /** An AI team's project starts at most this high in his best star rating under the star threshold. */
+  readonly aiMaxStartRating: number;
+  /** The ratings a session may raise, by position, star ratings first. A position not listed can't train. */
+  readonly choices: Readonly<Partial<Record<Position, readonly string[]>>>;
+  /** Used by franchiseKit in place of pool.json's in a franchise with training on. */
+  readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
+  /** Where standoutCentering came from (scripts/franchise/training-report.ts). Nothing reads it. */
+  readonly tuning: { readonly date: string; readonly command: string; readonly firstSeed: number; readonly leagues: number; readonly passes: number; readonly note?: string | undefined };
+}
+
+/** One change to a player's rating. The cap and the countdown read `source` "training" only. */
+export interface TrainingEntry {
+  readonly week: number;
+  readonly teamId: TeamId;
+  readonly playerId: string;
+  readonly rating: string;
+  /** Stored, so a later balance change rewrites no history. */
+  readonly points: number;
+  readonly source: "training";
+}
+
+/** A player's box score line in one game (playerBoxScore's, unchanged) and his star plays in it. */
+export type StoredPlayerLine = PlayerLine & { readonly starPlays: number };
+
+/** The user's team's player lines in one of its final games. */
+export interface StoredGameLines {
+  readonly gameId: string;
+  readonly players: Readonly<Record<string, StoredPlayerLine>>;
+}
+
+/** The save's optional `training` object (approved by Joseph, 2026-12-25). */
+export interface TrainingState {
+  /** The user's project, or null. AI projects are read from the log. */
+  readonly project: string | null;
+  readonly log: readonly TrainingEntry[];
+  readonly lines: readonly StoredGameLines[];
+}
+
+/** A player's lines summed over the games kept. A group is absent when no game has it. */
+export interface PlayerSeasonLine {
+  readonly playerId: string;
+  /** Games with a line. */
+  readonly games: number;
+  readonly starPlays: number;
+  readonly passing?: PlayerLine["passing"];
+  readonly rushing?: PlayerLine["rushing"];
+  readonly receiving?: PlayerLine["receiving"];
+  readonly defense?: PlayerLine["defense"];
+  readonly kicking?: PlayerLine["kicking"];
+  readonly punting?: PlayerLine["punting"];
+}
+
+/** How far a player is from star plays in his star rating closest to the threshold. */
+export interface StarDistance {
+  readonly rating: string;
+  readonly value: number;
+  /** Sessions until this rating reaches the threshold; 0 when star plays are on. */
+  readonly trainingsToGo: number;
+  /** Whether that many sessions are left, by the cap and the weeks to the title game. True when star plays are on. */
+  readonly reachable: boolean;
+}
+
+/** A player on the user's roster, as someone to pick. */
+export interface TrainingCandidate {
+  readonly playerId: string;
+  readonly name: string;
+  readonly position: Position;
+  readonly number: number | null;
+  readonly starter: boolean;
+  /** Null: no star rating at his position, so he can't be picked. */
+  readonly star: StarDistance | null;
+}
+
+/** One drill for this week. */
+export interface TrainingChoice {
+  readonly rating: string;
+  readonly star: boolean;
+  /** The rating without this week's session, and with this drill as this week's session. */
+  readonly from: number;
+  readonly to: number;
+  /** This is the session this week's training now holds. */
+  readonly chosen: boolean;
+  /** 90 is reachable now and would not be after this drill. */
+  readonly putsStarOutOfReach: boolean;
+  /** Why this drill is refused now, or null. */
+  readonly blocked: FranchiseError | null;
+}
+
+/** One session of the user's team, with the rating before and after it. */
+export interface TrainingSession {
+  readonly week: number;
+  readonly playerId: string;
+  readonly name: string;
+  readonly rating: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+export interface TrainingProjectView extends TrainingCandidate {
+  readonly star: StarDistance;
+  readonly choices: readonly TrainingChoice[];
+  /** The drill the week gets if none is chosen; null when it gets none (or one is chosen). */
+  readonly ifNotChosen: string | null;
+  readonly season: PlayerSeasonLine;
+  /** Set when the team's early games have no lines (an old save): the week of its first line. */
+  readonly linesSince: number | null;
+  /** His lines, in the order played. */
+  readonly games: readonly { readonly gameId: string; readonly week: number; readonly line: StoredPlayerLine }[];
+  readonly firstStarPlay: {
+    /** The first game kept in which he made a star play, sim or played. */
+    readonly made: { readonly gameId: string; readonly week: number } | null;
+    /**
+     * The first star play the user saw: in a final game he played, or in the game in progress
+     * (`event`: its place in the game's event log; null for a final game). Derived, never stored.
+     */
+    readonly shown: { readonly gameId: string; readonly event: number | null } | null;
+  };
+}
+
+/** Everything the training screens read. */
+export interface TrainingView {
+  /** False for an old save until the user names a project. */
+  readonly on: boolean;
+  /** The star threshold (90) and the most points a team may add in a season. */
+  readonly starThreshold: number;
+  readonly cap: number;
+  /** Sessions the cap still allows, this week's already counted. */
+  readonly trainingsLeft: number;
+  /** The open week, or null (the draft, the season is complete). */
+  readonly week: number | null;
+  readonly project: TrainingProjectView | null;
+  /** The last project trained, when he has been traded away and nobody has been named since. */
+  readonly tradedAway: { readonly playerId: string; readonly name: string } | null;
+  /** The user's roster: fewest trainings to go first, stars and players with no star rating last. */
+  readonly candidates: readonly TrainingCandidate[];
+  /** The user's team's sessions, oldest first. */
+  readonly sessions: readonly TrainingSession[];
 }
 
 // ---------------------------------------------------------------- M3 post-game win probability

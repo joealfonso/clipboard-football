@@ -31,7 +31,7 @@ import { must, USER_TEAM } from "./season";
 const ON: RosterSettings = { depth: true, rotation: true, injuries: true };
 
 function drafted(data: FranchiseData, seed: number): FranchiseState {
-  const made = must(createFranchise(data, { seed, userTeam: USER_TEAM, standouts: true, roster: ON }), `seed ${seed}`);
+  const made = must(createFranchise(data, { seed, userTeam: USER_TEAM, standouts: true, roster: ON, training: false }), `seed ${seed}`);
   return must(runDraft(must(setAutoDraft(made, true), "auto"), data), "draft").state;
 }
 

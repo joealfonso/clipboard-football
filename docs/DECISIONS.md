@@ -2736,3 +2736,43 @@ Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scri
 - League figures, all on minus all off (SE over franchises): points -0.01 (0.07), yards +0.2 (0.5), turnovers +0.014 (0.012), sacks -0.9%, interceptions +0.8%, 20+ yard runs +0.4%, 20+ yard catches +0.1%, 50+ yard field goals +1.1%, star plays -11.5%.
 - Level of play: injuries take a little more off the league's mean on the field than `level` gives back (linemen's blocking 0.9 against 0.1, corners' Coverage 1.9 against 0.6). Reported only; milestone E measures it again.
 - Lead's ruling, 2026-12-25: a hurt player waits 4 dead balls before he can return, not 8 (`returnDeadBalls`). At 8 the same-game return was 55.2% against the fitted 59.5%, 0.7 inside C1's limit (32 seasons); at 4 it is 56.1% (8 seasons, seeds 100001 to 100008).
+
+### M5: rosters and training joined, designed choices (2026-12-25, engineer; for the lead's review)
+
+- A player is as good as he is now wherever he is ranked, averaged or played: drafted ratings plus training points (`currentPlayers`, franchise/current.ts). Level of play, tired points and playing hurt go on top, on engine ratings only, so a man trained to 90 has a 90 card and makes star plays.
+- The user's project can't get hurt. He can't be changed while a game is in progress, so the same man is protected from kickoff to the last play.
+- A man who is out can't train: the user gets `playerOut`, and a repeated drill or an AI session is skipped for the week. The unused points stay under the cap. An AI team keeps a project who is out, as it keeps any project until he is traded, and doesn't pick a new one who is out.
+- Whether 90 is still in reach counts the weeks a man is out. A first-round bye is not known in advance and not counted.
+- A franchise made with depth, rotation and injuries all on trains from week 1 unless told otherwise, the AI teams too, with no project named. Some switches on, or none, leaves training as asked for. Saves are never changed on load.
+- Until milestone E tunes its own set, a franchise with everything on uses training.json's centering. The place for the third set is marked in kit.ts.
+
+## Defense on Auto or Played (Joseph, 2026-12-25)
+
+- Date: 2026-12-25
+- Decision: Joseph, on making games shorter: "Defense can be auto or played". On Auto the average coach answers for your side on the other team's snaps and tries, and their drive plays out fast with a summary at the end. A, the phone's Take over, Pause and Settings > Game pace switch it. The default is Played. Spec: docs/specs/m2-auto-defense.md.
+- Auto calls no timeouts. The defense is asked after the clock has run, so a timeout there saves no time.
+- Found, not fixed: the same is true on Played. A timeout you call on defense saves no clock today. Fixing it needs a sim change (asking the defense before the run-off).
+- Auto draws from its own random stream (the game seed and the request number), so the game's stream, saves and the code hash don't change.
+- Why: their snaps take about 10 of a game's estimated 27 minutes, and full-length quarters keep full-size stats (docs/specs/m2-shorter-games.md).
+- What would change it: the playtest showing 400 ms is too short to take over, or that Joseph wants to call his defense and shorter quarters instead.
+
+### One player you train to 90, with his name on the field (Joseph, 2026-12-25)
+
+- Asked in the "Open sessions" session: "Do you approve the PR 53 training spec, including his name on the field?" Joseph: "Approve the training spec with his name".
+- Approved: docs/specs/m5-your-guy-design.md and docs/specs/m5-your-guy-systems.md. One player, one session a week, +1 to a rating, 10 points per team per season, star plays at 90. AI teams train one player too, with up to 70% more star plays than before.
+- Save change approved: one optional `training` object in the franchise save. `schemaVersion` stays 1.
+- Names: this reverses the 2026-12-13 ruling ("everything is fake so names don't matter") for that one player, in franchise only.
+- The trained player can't get hurt until a second season exists (Joseph, same day).
+- Built on the spec's defaults, not asked one by one: a skipped week repeats the last drill; the hub's last free row; nobody at 80 to 89 is accepted and said on screen; an 89 is allowed; OL, LB and P can't be picked.
+
+### Training build choices (engineer, 2026-12-25; designed)
+
+- Built: T1 to T3 of docs/specs/m5-your-guy-systems.md, headless and as worker messages. No screen reads them yet.
+- Balance gate: the tolerances (data/franchise/m5-training-tolerances.json, sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d) were committed before any training code ran. The centering was tuned on seeds 100001 to 100096, then the league check was run once on seeds 1 to 20. Every figure passed; star plays rose 35.8% (docs/FRANCHISE_REPORT.md).
+- Correction, 2026-12-25: commit 54facc5 says the centering was "Set before any run on the check seeds 1 to 20". That is wrong. Before tuning, the save-size test (T2.3) played full training seasons on seeds 1 to 3 and read only the save's size, and app worker tests that open a new franchise played a few games on seeds in that range (11, for one). No league figure was read from any of them, and tuning used seeds 100001 and up only.
+- The week is settled by one function, `trainWeek`, called by every path that plays a game, so it can't be skipped, and calling it twice changes nothing.
+- Naming another project before the week's first game takes the first one's session back, so the new one gets the week. A session given to a player then traded away stays spent: that week refuses with `weekTrained`.
+- An AI team stops training its project once he is at 90, whoever got him there. If it got him there itself, it stops for the season even if he is traded later, so it makes at most one new star. The AI rule is read literally: a starter with one star rating at 90 and another at 86 or lower can be picked, and makes no new star.
+- "Can still reach 90" counts the weeks up to the title game, so it can be true for a team that then misses the playoffs.
+- "First star play shown" is not stored. It is worked out from his star plays in games the user played, plus the game in progress. If the user sees one and then abandons or quits and sims that game, the moment can come up again.
+- What would change it: the screens needing the first star play stored (a save change, Joseph's call), or a second season.

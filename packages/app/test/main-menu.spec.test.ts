@@ -22,6 +22,7 @@ import { regionsHidden, uiMode } from "../src/ui/mode";
 import {
   controlsScreen,
   endScreen,
+  gamePaceScreen,
   openingHighlight,
   pauseScreen,
   pickRow,
@@ -32,6 +33,7 @@ import {
   simErrorScreen,
   titleScreen,
   type ScreenModel,
+  type ScreenRow,
 } from "../src/ui/screens";
 import { clipDiagramView, paintRules, paintSplash, pointAlong, splashBounds, splashClock, SPLASH_LOOP, splashFrame, splashPlay } from "../src/ui/splash";
 import { DEFENSE_CALLS, DT, randomCall, rng, type SplashCall, type SplashScript } from "../src/ui/splashSim";
@@ -507,43 +509,52 @@ describe("MM18 (pure part): Esc on the main menu does nothing; Esc on Pregame is
 const settingsOf = (s: Partial<Settings> & { systemReduced?: boolean } = {}): ScreenModel =>
   settingsScreen({ textSize: s.textSize ?? 100, reducedMotion: s.reducedMotion ?? "system", markLabels: s.markLabels ?? "involved", labelContent: s.labelContent ?? "rating", speed: s.speed ?? "1x", autoAdvance: s.autoAdvance ?? "off", ...(s.systemReduced === undefined ? {} : { systemReduced: s.systemReduced }) });
 
+/** Game pace, one step from Settings row 5 (docs/specs/m2-auto-defense.md): the settings Settings has no room for. */
+const paceOf = (s: Partial<Settings> = {}): ScreenModel => gamePaceScreen({ defense: s.defense ?? "played", autoAdvance: s.autoAdvance ?? "off", speed: s.speed ?? "1x" });
+
 describe("MM9, decision 6: Settings reaches every setting", () => {
-  // Calling screen pass Q1 adds row 6, Auto-advance (the rule is unchanged: every setting has a row).
-  it("rows are 1 Text size, 2 Reduced motion, 3 Mark labels, 4 Mark label shows, 5 Animation speed, 6 Auto-advance, Esc Back", () => {
+  // docs/specs/m2-auto-defense.md: Animation speed and Auto-advance moved to Game pace, with Defense (the rule is unchanged: every setting has a row).
+  it("rows are 1 Text size, 2 Reduced motion, 3 Mark labels, 4 Mark label shows, 5 Game pace, Esc Back; Game pace's are 1 Defense, 2 Auto-advance, 3 Animation speed, Esc Back", () => {
     expect(settingsOf().rows.map((r) => [r.key, r.label])).toEqual([
       ["1", "Text size"],
       ["2", "Reduced motion"],
       ["3", "Mark labels"],
       ["4", "Mark label shows"],
-      ["5", "Animation speed"],
-      ["6", "Auto-advance"],
+      ["5", "Game pace"],
+      ["Esc", "Back"],
+    ]);
+    expect(paceOf().rows.map((r) => [r.key, r.label])).toEqual([
+      ["1", "Defense"],
+      ["2", "Auto-advance"],
+      ["3", "Animation speed"],
       ["Esc", "Back"],
     ]);
   });
 
-  it("every Settings row is on, keys unique, and every action is one the app's act handles", () => {
-    const m = settingsOf();
+  it.each([settingsOf(), paceOf()])("every $title row is on, keys unique, and every action is one the app's act handles", (m) => {
     expect(m.rows.every((r) => r.on)).toBe(true);
     expect(new Set(m.rows.map((r) => r.key)).size).toBe(m.rows.length);
     expect(actionsActHandles(m)).toEqual([]);
   });
 
-  it("the speed row's note shows 1x, 2x or skip and matches the pause menu's speed row", () => {
-    for (const speed of ["1x", "2x", "skip"] as const) {
-      const settingsRow = settingsOf({ speed }).rows.find((r) => r.label === "Animation speed");
-      const pauseRow = pauseScreen({ hasPlay: true, speed }).rows.find((r) => r.label === "Animation speed");
-      expect(settingsRow?.note).toBe(speed);
-      expect(pauseRow?.note).toBe(speed);
-      expect(settingsRow?.action).toBe(pauseRow?.action);
-    }
+  it("the speed row's note shows 1x, 2x or skip", () => {
+    for (const speed of ["1x", "2x", "skip"] as const) expect(paceOf({ speed }).rows.find((r) => r.label === "Animation speed")?.note).toBe(speed);
   });
 
-  it("the pause menu keeps its own speed row", () => {
-    expect(pauseScreen({ hasPlay: false, speed: "1x" }).rows.some((r) => r.label === "Animation speed")).toBe(true);
+  // docs/specs/m2-auto-defense.md: Defense took the pause menu's row 4 from Animation speed.
+  it("the pause menu's row 4 is Defense, noting Auto or Played as Game pace does, with no speed row", () => {
+    for (const [defense, note] of [["auto", "Auto"], ["played", "Played"]] as const) {
+      const pause = pauseScreen({ hasPlay: false, defense });
+      const paceRow = paceOf({ defense }).rows[0];
+      expect(pause.rows).toHaveLength(7);
+      expect(pause.rows[3]).toMatchObject({ key: "4", label: "Defense", note, action: paceRow?.action });
+      expect(paceRow?.note).toBe(note);
+      expect(pause.rows.some((r) => r.label === "Animation speed")).toBe(false);
+    }
   });
 });
 
-describe("MM10: every DEFAULT_SETTINGS key has a Settings row that shows it", () => {
+describe("MM10: every DEFAULT_SETTINGS key has a Settings or Game pace row that shows it", () => {
   // The values each setting takes, typed in from the Settings type. A new setting with no entry
   // here fails this test on purpose: give it a Settings row, then add its values here.
   const VALUES: Readonly<Record<string, readonly unknown[]>> = {
@@ -554,6 +565,8 @@ describe("MM10: every DEFAULT_SETTINGS key has a Settings row that shows it", ()
     speed: ["1x", "2x", "skip"],
     // Calling screen pass Q1.
     autoAdvance: ["off", "noDecision", "all"],
+    // docs/specs/m2-auto-defense.md.
+    defense: ["played", "auto"],
   };
 
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
@@ -561,10 +574,11 @@ describe("MM10: every DEFAULT_SETTINGS key has a Settings row that shows it", ()
       const values = VALUES[key];
       expect(values, `no values listed for the new setting "${key}"`).toBeDefined();
       for (const v of values ?? []) {
-        const base = settingsOf(DEFAULT_SETTINGS);
-        const changed = settingsOf({ ...DEFAULT_SETTINGS, [key]: v });
+        const rows = (s: Settings): ScreenRow[] => [...settingsOf(s).rows, ...paceOf(s).rows];
+        const base = rows(DEFAULT_SETTINGS);
+        const changed = rows({ ...DEFAULT_SETTINGS, [key]: v });
         if (v === DEFAULT_SETTINGS[key as keyof Settings]) continue;
-        const diff = base.rows.filter((r, i) => r.note !== changed.rows[i]?.note);
+        const diff = base.filter((r, i) => r.note !== changed[i]?.note);
         expect(diff.map((r) => r.label), `${key} = ${String(v)}`).toHaveLength(1);
         expect(diff[0]?.key).not.toBe("Esc");
         expect(actionsActHandles({ id: "x", title: "x", rows: diff })).toEqual([]);
@@ -580,12 +594,15 @@ describe("decision 7: Settings preview in words", () => {
     "Mark labels": "Which marks keep their label while a play runs. Every mark gets its label back at the whistle.",
     "Mark label shows": "What the number beside each mark is: the player's overall rating or his jersey number.",
     "Animation speed": "How fast plays run: 1x, 2x, or skip to the result. S changes it during a play.",
+    // docs/specs/m2-auto-defense.md, Switching (Game pace's own line is not in the spec).
+    Defense: "Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.",
+    "Game pace": "Who calls your defense, auto-advance and animation speed.",
     // docs/specs/m2-calling-screen-pass.md, Q1 Copy.
     "Auto-advance": "Plays with nothing for you to choose (their kickoffs, punts, field goals, extra points, kneels and spikes) run without waiting for Space. Off by default. The middle setting still stops when you could call a timeout.",
   };
 
   it("each row's description line is the spec's", () => {
-    for (const r of settingsOf().rows) {
+    for (const r of [...settingsOf().rows, ...paceOf().rows]) {
       if (r.key === "Esc") continue;
       expect(SETTINGS_DESCRIPTION[r.action], r.label).toBe(SPEC_DESCRIPTION[r.label]);
     }
@@ -631,12 +648,13 @@ describe("MM19, decision 9: the way back says Main menu, never title", () => {
   });
 });
 
-// Calling screen pass Q1: Settings gains row 6, Auto-advance, so 7 with Back (still at the cap).
+// docs/specs/m2-auto-defense.md: Settings has 6 with Back; Game pace, one step on, 4.
 // The main menu has 5 rows since docs/specs/m4-franchise-screens.md F1 added Franchise.
-describe("MM23: the screen cap includes the main menu (5) and Settings (7)", () => {
-  it("main menu 5, Settings 7, Controls 1, all at most 7", () => {
+describe("MM23: the screen cap includes the main menu (5), Settings (6) and Game pace (4)", () => {
+  it("main menu 5, Settings 6, Game pace 4, Controls 1, all at most 7", () => {
     expect(titleScreen({ hasSave: true, storage: true, checking: false }).rows).toHaveLength(5);
-    expect(settingsOf().rows).toHaveLength(7);
+    expect(settingsOf().rows).toHaveLength(6);
+    expect(paceOf().rows).toHaveLength(4);
     expect(controlsScreen().rows.map((r) => [r.key, r.label])).toEqual([["Esc", "Back"]]);
     for (const m of [titleScreen({ hasSave: false, storage: false, checking: true }), settingsOf(), controlsScreen()]) expect(m.rows.length).toBeLessThanOrEqual(7);
   });

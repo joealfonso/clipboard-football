@@ -1,6 +1,6 @@
 // The user's depth chart (M5 milestone A, docs/specs/m5-rosters-systems.md): who is first, second
 // and so on at each position. Without an order of the user's, and always for the AI teams, it is
-// best by overall, ties by id. With settings.roster.depth on, the user can put his own order on any
+// best by overall as trained so far (current.ts), ties by id. With settings.roster.depth on, the user can put his own order on any
 // position; only those are stored (state.depth), and everything here is worked out from them and
 // the roster as it stands:
 //
@@ -17,6 +17,7 @@
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { DepthOrder, FranchiseData, FranchiseError, FranchiseResult, FranchiseState, TeamId } from "../../../shared/src/franchise";
+import { currentPlayers } from "./current";
 import { err, ok } from "./errors";
 import { byOverallThenId, overalls } from "./overall";
 import { playerIndex } from "./pool";
@@ -43,8 +44,9 @@ function withNewcomers(stored: readonly string[], roster: readonly Ranked[]): st
 
 /** A team's players at each position, best by overall first, ties by id: the automatic order. */
 function rosterByOverall(state: FranchiseState, data: FranchiseData, teamId: TeamId): Record<Position, Ranked[]> {
-  const index = playerIndex(state.players);
-  const ovr = overalls(state.players, data.overallWeights);
+  const players = currentPlayers(state);
+  const index = playerIndex(players);
+  const ovr = overalls(players, data.overallWeights);
   const at = Object.fromEntries(POSITIONS.map((p) => [p, [] as Ranked[]])) as Record<Position, Ranked[]>;
   for (const id of state.rosters[teamId] ?? []) {
     const p = index.get(id);

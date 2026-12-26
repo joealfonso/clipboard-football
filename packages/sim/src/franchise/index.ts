@@ -27,3 +27,5 @@ export type { KitSettings } from "./kit";
 export { abandonUserGame, beginUserGame, completeCurrentUserGame, currentUserGame, recordUserGameLog, sameBuild, simFranchiseGame, simFranchiseTo, simFranchiseWeek, stateKit, type BegunUserGame, type CurrentUserGame } from "./play";
 export { createFranchiseSave, restoreFranchise, stampBuild } from "./save";
 export { gameWinProbability, resultWp, type FranchiseDataWithWp, type ResultWp } from "./games";
+export { currentPlayers, currentProject } from "./current";
+export { aiProjectPick, seasonLine, setProject, starRatings, trainingView, trainProject, trainWeek, type LiveGame } from "./training";

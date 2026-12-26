@@ -82,6 +82,21 @@ export function gamesLeft(state: FranchiseState, playerId: string): number {
   return hurtNow(state).get(playerId) ?? 0;
 }
 
+/**
+ * The last week a player misses a game of his team's, or 0 when he is healthy. Past the games already
+ * paired it counts one playoff round a week, so a first-round bye it can't know of yet is not in it.
+ */
+export function lastWeekOut(state: FranchiseState, data: FranchiseData, teamId: TeamId, playerId: string): number {
+  const left = gamesLeft(state, playerId);
+  if (left === 0) return 0;
+  const { schedule, results, playoffs } = state.season;
+  const final = new Set([...results, ...playoffs.results].map((r) => r.gameId));
+  const open = [...schedule, ...playoffs.games].filter((g) => !final.has(g.id));
+  const ahead = open.filter((g) => g.home === teamId || g.away === teamId).map((g) => g.week).sort((a, b) => a - b);
+  const known = Math.max(ahead[ahead.length - 1] ?? 0, state.phase === "playoffs" ? Math.min(...open.map((g) => g.week)) : data.schedule.weeks);
+  return ahead[left - 1] ?? known + left - ahead.length;
+}
+
 /** The most games a team could still play this season: its scheduled games not yet final and every playoff round it can still reach. */
 function gamesToPlay(state: FranchiseState, data: FranchiseData, teamId: TeamId): number {
   const { schedule, results, playoffs } = state.season;

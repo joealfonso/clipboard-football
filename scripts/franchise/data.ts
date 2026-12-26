@@ -20,6 +20,7 @@ export const FRANCHISE_FILES = {
   snapShares: "data/franchise/snap-shares.json",
   injuryRates: "data/franchise/injury-rates.json",
   rosterPlay: "data/franchise/roster-play.json",
+  training: "data/franchise/training.json",
 } as const;
 /** The overall weights have one home, read by the app and the sim (A7). */
 export const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";

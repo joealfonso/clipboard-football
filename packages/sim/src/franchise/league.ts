@@ -13,6 +13,7 @@ import { drawStamina, missingRosterData } from "./lineup";
 import { generatePool } from "./pool";
 import { firstSeasonRanks, priorRanksStream } from "./schedule";
 import { STREAMS, stream, validSeed } from "./streams";
+import { emptyTraining } from "./training";
 
 export function teamId(index: number, teams: number): TeamId {
   return `T${String(index).padStart(Math.max(2, String(teams - 1).length), "0")}`;
@@ -57,6 +58,8 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   const roster = { depth: options.roster?.depth === true, rotation: options.roster?.rotation === true, injuries: options.roster?.injuries === true };
   // M5: with every switch off the settings hold no `roster`, so the state is the one made before M5.
   const m5 = roster.depth || roster.rotation || roster.injuries ? { roster } : {};
+  // An M5 franchise trains from week 1, the AI teams too, whether or not the user has named a project.
+  const trains = options.training ?? (roster.depth && roster.rotation && roster.injuries);
   const missing = missingRosterData(roster, data);
   if (missing !== null) return err(missing);
   const players = generatePool(data, seed);
@@ -76,5 +79,6 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
     season: { index: 0, priorRanks: firstSeasonRanks(teams, priorRanksStream(seed)), schedule: [], results: [], playoffs: { games: [], results: [] } },
     trades: [],
     ...(!roster.rotation || rosterPlay === undefined ? {} : { stamina: drawStamina(seed, players, rosterPlay) }),
+    ...(trains ? { training: emptyTraining() } : {}),
   });
 }

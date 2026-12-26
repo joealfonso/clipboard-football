@@ -9,6 +9,7 @@ import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import { ROSTER_UNITS, TEAM_AVERAGES } from "../../../shared/src/franchise";
 import type { FranchiseData, FranchiseResult, FranchiseState, PlayerView, PoolPlayer, PositionSummary, TeamAverage, TeamId, TeamSummary } from "../../../shared/src/franchise";
+import { currentPlayers } from "./current";
 import { teamDepth } from "./depth";
 import { err, ok } from "./errors";
 import { weekPlayers } from "./injuries";
@@ -30,8 +31,9 @@ function mean(xs: readonly number[]): number | null {
 
 /** A team's players in depth order: position order as in POSITIONS, then the order at each position (depth.ts). */
 export function depthChart(state: FranchiseState, data: FranchiseData, teamId: TeamId): Record<Position, PlayerView[]> {
-  const index = playerIndex(state.players);
-  const ovr = overalls(state.players, data.overallWeights);
+  const players = currentPlayers(state);
+  const index = playerIndex(players);
+  const ovr = overalls(players, data.overallWeights);
   const depth = teamDepth(state, data, teamId);
   const view = (id: string): PlayerView => {
     const p = index.get(id) as PoolPlayer;
@@ -44,7 +46,7 @@ function unranked(state: FranchiseState, data: FranchiseData, teamId: TeamId): O
   const limits = rosterLimits(data);
   const chart = depthChart(state, data, teamId);
   const week = weekPlayers(state, data, teamId);
-  const ovr = overalls(state.players, data.overallWeights);
+  const ovr = overalls(currentPlayers(state), data.overallWeights);
   const starters = {} as Record<Position, number[]>;
   const positions = {} as Record<Position, PositionSummary>;
   const everyone: number[] = [];
