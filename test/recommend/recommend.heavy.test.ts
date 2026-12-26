@@ -2,11 +2,11 @@
 // answer is refused and nothing throws. One side follows the advice, going for it included.
 
 import { expect, it } from "vitest";
-import { driveGame, driveKit, follow, seatOf, type Asked } from "../../../../scripts/recommend/drive";
-import { loadRecommendData } from "../../../../scripts/recommend/data";
-import { recommendKit } from "../../src/recommend/recommend";
-import { Rng } from "../../src/rng";
-import { checkAdvice } from "./advice";
+import { driveGame, driveKit, follow, seatOf, type Asked } from "../../scripts/recommend/drive";
+import { loadRecommendData } from "../../scripts/recommend/data";
+import { recommendKit } from "../../packages/sim/src/recommend/recommend";
+import { Rng } from "../../packages/sim/src/rng";
+import { checkAdvice } from "../../packages/sim/test/recommend/advice";
 
 const GAMES = 200;
 /** How often a wandering seat takes the headline; else any option on offer. */

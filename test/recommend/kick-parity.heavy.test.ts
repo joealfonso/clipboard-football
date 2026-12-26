@@ -2,14 +2,14 @@
 // average, fouls aside. Draws, tolerance and seed are pre-registered in data/recommend/check.json.
 
 import { describe, expect, it } from "vitest";
-import { loadRecommendCheck } from "../../../../scripts/recommend/data";
-import { createEngine } from "../../src/engine/resolve";
-import { toSituation } from "../../src/game/situation";
-import { kickValue, type Kick } from "../../src/recommend/kicks";
-import { valueKit } from "../../src/recommend/values";
-import { Rng } from "../../src/rng";
-import { scrimmageState } from "../support/engine-fixtures";
-import { game, teams, valueOfPlay } from "./support";
+import { loadRecommendCheck } from "../../scripts/recommend/data";
+import { createEngine } from "../../packages/sim/src/engine/resolve";
+import { toSituation } from "../../packages/sim/src/game/situation";
+import { kickValue, type Kick } from "../../packages/sim/src/recommend/kicks";
+import { valueKit } from "../../packages/sim/src/recommend/values";
+import { Rng } from "../../packages/sim/src/rng";
+import { scrimmageState } from "../../packages/sim/test/support/engine-fixtures";
+import { game, teams, valueOfPlay } from "../../packages/sim/test/recommend/support";
 
 const { draws, tolerance, seed } = loadRecommendCheck().kickParity;
 const CASES: readonly (readonly [Kick, number, number, boolean])[] = [
