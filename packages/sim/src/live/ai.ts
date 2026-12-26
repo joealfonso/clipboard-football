@@ -134,36 +134,45 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     return bestX;
   };
 
-  /**
-   * How far he can run along the unit direction (dx, dy) before a body stands in his way, up to two
-   * body widths: his own men and defenders in a block (a free defender is what he steers away from).
-   */
+  /** Two bodies this close are in each other's way: how near the runner squeezes past one. */
   const width = ir.body.squeezeYards;
+  /** The most room worth looking for: one body past the first. */
+  const clearRoom = width / ir.body.radiusYards;
+
+  /**
+   * The room along the unit direction (dx, dy) before a body stands in his way, in body radii, up to
+   * clearRoom. The bodies are his own men and defenders in a block (a free defender is what he steers
+   * away from). Against a body already it is below 0, the squarer it stands in his way the lower, down
+   * to -1: he can slide off a shoulder, not through a chest.
+   */
   const roomAlong = (s: Sight, dx: number, dy: number): number => {
-    let clear = 2 * width;
+    let room = clearRoom;
     for (let i = 0; i < s.n; i++) {
       if (i === s.me || (s.side[i] !== "O" && s.engaged[i] !== 1)) continue;
       const ax = (s.x[i] as number) - s.myX;
       const ay = (s.y[i] as number) - s.myY;
       const along = ax * dx + ay * dy;
-      if (along <= 0 || along >= clear) continue;
+      if (along <= 0 || along >= 2 * width) continue;
       const off = ax * dy - ay * dx;
       // A hair inside a width, so a body he brushes shoulder to shoulder is not in his way.
-      if (off * off < width * width * 0.9) clear = along;
+      if (off * off >= width * width * 0.9) continue;
+      const d2 = ax * ax + ay * ay;
+      const r = d2 < width * width * 1.1 ? -along / sqrtN(d2) : Math.max(0, along - width) / ir.body.radiusYards;
+      if (r < room) room = r;
     }
-    return clear;
+    return room;
   };
 
-  /** The way through traffic nearest (dx, dy) and his heading: turned in steps of the body's turn limit, up to square across; the longest way when none is open. */
+  /** The way through traffic nearest (dx, dy): turned in steps of the body's turn limit, never losing ground. */
   const through = (s: Sight, dx: number, dy: number): { x: number; y: number } => {
     const best = { x: dx, y: dy };
     const open = roomAlong(s, dx, dy);
-    if (open >= 2 * width) return best;
-    // Each way scores by the room to the first body (in body radii), by how near it is to the way he wants, and by his
-    // momentum: at speed he holds his line, stopped against a body he goes wherever there is room.
+    if (open >= clearRoom) return best;
+    // Each way scores by its room, by how near it is to the way he wants, and by his momentum: at speed
+    // he holds his line, stopped against a body he goes wherever there is room.
     const mx = (s.vx[s.me] as number) / ir.body.turnFreeSpeed;
     const my = (s.vy[s.me] as number) / ir.body.turnFreeSpeed;
-    const scoreOf = (room: number, x: number, y: number): number => Math.max(0, room - width) / ir.body.radiusYards + x * dx + y * dy + x * mx + y * my;
+    const scoreOf = (room: number, x: number, y: number): number => room + x * dx + y * dy + x * mx + y * my;
     let bestScore = scoreOf(open, dx, dy);
     const { cos, sin } = ir.body.turnPerTick;
     for (const side of [1, -1]) {
@@ -260,6 +269,19 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       }
     }
     const way = through(s, ux, uy);
+    // At speed he leans into a turn, halfway from his heading to the way he wants each tick; only a cut is sharper.
+    const vx = s.vx[s.me] as number;
+    const vy = s.vy[s.me] as number;
+    const free = ir.body.turnFreeSpeed;
+    if (vx * vx + vy * vy >= free * free) {
+      const bx = way.x + s.myHx;
+      const by = way.y + s.myHy;
+      const bl = len2(bx, by);
+      if (bl > 0) {
+        way.x = bx / bl;
+        way.y = by / bl;
+      }
+    }
     return { move: { x: way.x * press, y: way.y * press }, action: null, target: null };
   };
 
