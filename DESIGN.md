@@ -832,7 +832,7 @@ The loop pauses while the tab is hidden.
 
 ### Other menu-mode screens
 
-- Desktop, split frame (Settings, Game pace, Controls, pause, the franchise entry screens, notices): a title in `type.stageTitle` on the left, commands docked right at full height, `clamp(440px, 38%, 640px)` wide (55% at desk). In a game the left is a slab in your team's color; outside one it is the menu field, with the title and help on one `bg` block. The status line is at the foot of the dock.
+- Desktop, split frame (Settings, Game pace, Controls, pause, the franchise entry screens, notices): a title in `type.stageTitle` on the left, commands docked right at full height, `clamp(440px, 38%, 640px)` wide (55% at desk, and for Controls, whose keys read down two columns on the wide stage). In a game the left is a slab in your team's color; outside one it is the menu field, with the title and help on one `bg` block. The status line is at the foot of the dock.
 - Desktop, wide, reading screens (Details, Box score, Log, roster, player card): content on the left at up to 1040 px times `--display-k`, scrolling inside its own region, commands docked right.
 - Desktop, wide, pick your team: the left is one slab in the highlighted team's color, nickname up to 200 px. The color cuts with the highlight, never fades.
 - Phones, and desk for what is not named above (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar, no clipboard. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
@@ -890,7 +890,10 @@ Layout, words, states and behavior: docs/specs/m3-win-probability-chart.md. This
 
 ## Franchise screens (menu mode)
 
-Desktop: the skin only (small radii, square header strips, command rows on non-table screens). No column, width or row height changes.
+Desktop:
+
+- The hub, wide stage: a hero screen like Pregame. The week's face-off fills the window's width with the week or round in the `bg` block on the seam; record and standing, the division table and the playoff line on the left; commands docked right. With no game to show, one slab in your team's color carries the nickname and record (Build: docs/specs/m2-game-day-ui.md, GD45).
+- Tables and the draft room: the skin only. No column width changes. On the wide stage the draft bug is a 64 px strip across the window, like the score bug, and the key legend runs edge to edge.
 
 The screens are specified in docs/specs/m4-franchise-screens.md. This section holds the look rules they share.
 

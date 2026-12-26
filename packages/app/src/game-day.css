@@ -1234,3 +1234,213 @@ html[data-stage="wide"] .read > .sf-body .bar-value {
   font-weight: 700;
   line-height: 1;
 }
+
+/* GD45: the franchise hub: a hero screen, its week on the seam, your season under the band. */
+html[data-stage="wide"] .hub-slab {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--fo-h);
+  padding: 0 40px;
+  background: var(--team-fill, var(--surface));
+}
+html[data-stage="wide"] .hub-slab > .fo-city {
+  margin: 0;
+}
+html[data-stage="wide"] .hub-slab > .hub-title {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: inherit;
+  font-size: min(calc(200px * var(--display-k)), 11cqw);
+  line-height: 0.9;
+  white-space: nowrap;
+}
+html[data-stage="wide"] .hub-standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+html[data-stage="wide"] .hub-standing > .hub-title {
+  margin: 0;
+  font-size: calc(56px * var(--text-scale));
+  line-height: 1;
+}
+html[data-stage="wide"] .hero > .sf-body .hub-place {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(28px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--chalk-soft);
+  text-transform: uppercase;
+}
+html[data-stage="wide"] .hero > .sf-body .hub-sheet {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-stage="wide"] .hero > .sf-body .hub-line {
+  margin: 12px 0 0;
+  font-size: calc(17px * var(--text-scale));
+}
+
+/* The draft room on the wide stage: its bug and its keys are the score bug's strip and the legend's, edge to edge. Its columns keep their place. */
+html[data-stage="wide"] .menu-frame.draft-room {
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+html[data-stage="wide"] .menu-frame.draft-room > * {
+  box-sizing: border-box;
+  width: min(var(--dashboard-frame-max), var(--layout-w) - var(--dashboard-gutter));
+}
+html[data-stage="wide"] .menu-frame.draft-room > .draft-band {
+  flex: none;
+  width: 100%;
+  height: 64px;
+  border-bottom: var(--seam) solid var(--bg);
+  background: var(--surface);
+}
+html[data-stage="wide"] .menu-frame.draft-room > .key-legend {
+  flex: none;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 12px;
+}
+html[data-stage="wide"] .draft-bug {
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-stage="wide"] .draft-bug > .cell {
+  padding-inline: 20px;
+}
+html[data-stage="wide"] .draft-bug > .cell + .cell {
+  border-left: var(--seam) solid var(--bg);
+}
+html[data-stage="wide"] .draft-bug .dbug-label {
+  font-size: calc(18px * var(--bar-scale));
+}
+html[data-stage="wide"] .draft-bug .dbug-num {
+  font-size: calc(36px * var(--bar-scale));
+}
+html[data-stage="wide"] .draft-bug .dbug-name {
+  font-size: calc(28px * var(--bar-scale));
+}
+html[data-stage="wide"] .draft-band > .esc-menu {
+  margin-right: 12px;
+}
+
+/* GD42: Controls: room for every key at once, in two columns read down. */
+html[data-stage="wide"] .stage-frame[data-screen="controls"] {
+  --dock: 55%;
+}
+html[data-stage="wide"] .sf-keys > table.keys {
+  display: block;
+  columns: 2;
+  column-gap: 32px;
+}
+html[data-stage="wide"] .sf-keys > table.keys tr {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  align-items: baseline;
+  break-inside: avoid;
+}
+html[data-stage="wide"] .sf-keys > table.keys th {
+  white-space: normal;
+}
+@media (max-height: 799px) {
+  html[data-stage="wide"] .sf-keys > table.keys {
+    column-gap: 24px;
+    font-size: calc(15px * var(--text-scale));
+    line-height: 1.35;
+  }
+}
+html[data-stage] .sf-dock > .sf-keys + .rows {
+  border-top: var(--seam) solid var(--bg);
+}
+
+/* Pick your team on the desk: a heading and its teams keep the same inset from the highlight's edge. */
+html[data-stage="desk"] .team-list tr.group > th {
+  padding-left: 20px;
+}
+html[data-stage="desk"] .team-list tr:not(.group) > td:first-child {
+  padding-left: 20px;
+}
+html[data-stage="desk"] .team-side > .team-block {
+  container-type: inline-size;
+}
+html[data-stage="desk"] .team-side > .team-block > .fo-name {
+  /* The longest nickname stays on one line. */
+  font-size: min(calc(56px * var(--text-scale)), 16.5cqw);
+}
+
+/* The hub under its franchise menu: nothing of it stands above the menu. */
+html[data-stage] .draft-stack > .stage-frame {
+  isolation: isolate;
+}
+html[data-stage="wide"] .hero > .sf-body .hub-table {
+  width: min(100%, calc(640px * var(--display-k)));
+  font-size: calc(17px * var(--text-scale));
+}
+html[data-stage="wide"] .hero > .sf-body .hub-table th {
+  background: transparent;
+}
+@media (max-height: 799px) {
+  html[data-stage="wide"] .hub-standing > .hub-title {
+    font-size: calc(44px * var(--text-scale));
+  }
+  html[data-stage="wide"] .hero > .sf-body .hub-place {
+    font-size: calc(20px * var(--text-scale));
+  }
+  html[data-stage="wide"] .hero > .sf-body .hub-table {
+    font-size: calc(15px * var(--text-scale));
+  }
+  html[data-stage="wide"] .stage-frame[data-screen="hub"] > .sf-body {
+    padding: 12px 40px 8px;
+  }
+}
+/* No seam to sit on: the week takes the middle. */
+html[data-stage="wide"] .sf-hero > .sf-title:has(+ .hub-slab) {
+  left: 50%;
+}
+html[data-stage="wide"] .hero > .sf-body > .hub-result {
+  margin-bottom: 16px;
+}
+html[data-stage="wide"] .hero > .sf-body > .hub-standing:empty {
+  display: none;
+}
+/* Season complete: the champion beside the last table. */
+html[data-stage="wide"] .stage-frame[data-screen="hub"] > .sf-body:has(> .hub-champion) {
+  display: grid;
+  grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+  column-gap: 32px;
+}
+html[data-stage="wide"] .sf-body:has(> .hub-champion) .hub-table {
+  width: auto;
+}
+html[data-stage="wide"] .sf-body:has(> .hub-champion) .hub-line {
+  /* The table sets the column's width; its lines wrap to it. */
+  width: 0;
+  min-width: 100%;
+}
+html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-standing {
+  grid-column: 1 / -1;
+}
+html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-side {
+  grid-area: 2 / 2 / 4 / 3;
+}
+html[data-stage="wide"] .sf-body > .hub-champion .champion-block {
+  container-type: inline-size;
+  padding: 20px;
+}
+html[data-stage="wide"] .sf-body > .hub-champion .fo-name {
+  font-size: min(calc(56px * var(--text-scale)), 16.5cqw);
+}

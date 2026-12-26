@@ -117,7 +117,7 @@ export type StageFrameKind = "split" | "read" | "hero" | "pick";
 
 const SPLIT_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "controls", "pause", "franchise", "franchiseNew", "franchiseReplace", "franchiseRoute", "saveError", "franchiseSaveError", "simError", "notice"]);
 const READING_SCREENS: ReadonlySet<string> = new Set(["details", "box", "roster", "card", "ratingDetail", "fCard"]);
-const HERO_SCREENS: ReadonlySet<string> = new Set(["pregame", "halftime", "end"]);
+const HERO_SCREENS: ReadonlySet<string> = new Set(["pregame", "halftime", "end", "hub"]);
 
 /** The frame a screen takes on a desktop window, or null for its own. Only the split frame is for the desk stage too. */
 export function stageFrameKind(id: string, wide: boolean): StageFrameKind | null {

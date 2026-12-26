@@ -7993,20 +7993,12 @@ export class App {
     const me = this.userTeamId();
     const model = this.hubModel();
     const st = this.hubNow();
-    const frame = h("div", { class: "menu-frame dashboard hub-frame" });
     const nick = me === null ? "" : this.seasonNick(me);
     const mine = me === null ? undefined : standingOf(s?.standings ?? null, me);
     const place = me === null || s?.standings === null || s?.standings === undefined ? "" : divisionPlaceText(s.standings, me, this.fr.league);
-    frame.append(
-      h(
-        "div",
-        { class: "hub-head" },
-        h("h1", { class: "menu-title hub-title" }, nick, mine === undefined ? null : h("span", { class: "hub-record" }, ` ${wlt(mine)}`)),
-        place === "" ? null : h("span", { class: "note" }, place),
-        v === null ? null : h("span", { class: "hub-week" }, weekText(v, s?.bracket ?? null)),
-      ),
-    );
-    if (st !== null && v !== null && me !== null) frame.append(...this.hubBand(st, me));
+    const title = h("h1", { class: "menu-title hub-title" }, nick, mine === undefined ? null : h("span", { class: "hub-record" }, ` ${wlt(mine)}`));
+    const week = v === null ? null : weekText(v, s?.bracket ?? null);
+    const state = st !== null && v !== null && me !== null ? this.hubBand(st, me) : [];
     const side = h("div", { class: "hub-side" });
     const standings = s?.standings ?? null;
     if (standings !== null && me !== null && v !== null) {
@@ -8022,8 +8014,36 @@ export class App {
       if (last !== null) side.append(h("p", { class: "note hub-line" }, last));
       if (v.phase === "regularSeason") side.append(h("p", { class: "note hub-line" }, seedTodayLine(standings, me)));
     } else side.append(h("p", { class: "soft" }, "Loading the season..."));
-    frame.append(h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, this.rowsGroup(model.title, model.rows)), side), h("p", { class: "status", role: "status" }));
-    return frame;
+    const rows = this.rowsGroup(model.title, model.rows);
+    const status = h("p", { class: "status", role: "status" });
+    if (this.desk === true && stageFrameKind("hub", this.wide === true) === "hero") return this.hubStage({ me, title, week, place, state, side, rows, status });
+    return h(
+      "div",
+      { class: "menu-frame dashboard hub-frame" },
+      h("div", { class: "hub-head" }, title, place === "" ? null : h("span", { class: "note" }, place), week === null ? null : h("span", { class: "hub-week" }, week)),
+      ...state,
+      h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, rows), side),
+      status,
+    );
+  }
+
+  /**
+   * GD45: the hub on the wide stage, a hero screen like Pregame: this week's face-off across the
+   * window, or with no game to show one slab in your team's color; your season on the left under it,
+   * the commands docked right.
+   */
+  private hubStage(o: { readonly me: TeamId | null; readonly title: HTMLElement; readonly week: string | null; readonly place: string; readonly state: readonly HTMLElement[]; readonly side: HTMLElement; readonly rows: HTMLElement; readonly status: HTMLElement }): HTMLElement {
+    const matchup = o.state.map((el) => el.querySelector<HTMLElement>(".faceoff")).find((el) => el != null) ?? null;
+    const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, (o.me === null ? undefined : this.seasonTeam(o.me))?.place ?? ""), o.title) : null;
+    if (slab !== null && o.me !== null) this.slabInk(slab, teamInk(teamSlot(o.me)));
+    const band = matchup ?? slab;
+    const hero = h("div", { class: "sf-hero" }, o.week === null || o.week === "" ? null : h("p", { class: "sf-title" }, o.week), band);
+    for (const el of [hero, band]) el?.style.setProperty("--fo-h", `${heroBandHeight(this.pageNow().height, "hub")}px`);
+    // "Your season is over. 11-6, 1st in the ..." already says the place.
+    const said = matchup === null && o.state.some((el) => (el.textContent ?? "").includes(o.place));
+    const place = said ? null : h("p", { class: "hub-place" }, o.place);
+    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), ...(matchup === null ? o.state : []), o.side);
+    return h("div", { class: "menu-frame stage-frame hero", "data-screen": "hub" }, hero, this.growText(body), h("section", { class: "sf-dock", "aria-label": "Franchise" }, o.rows, o.status), this.footer(false));
   }
 
   /** F7's band or its stage line, by state (F7 States). */
@@ -9684,11 +9704,7 @@ export class App {
     const dock = (...parts: HTMLElement[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
     // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
     const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": `${title}, details` }, ...parts);
-    // Read from as far off as the tallest windows are, every size in the content grows as the display type does.
-    const grow = (el: HTMLElement): HTMLElement => {
-      if (this.wide === true) el.style.setProperty("--text-scale", String((this.settings.textSize / 100) * displayK(this.pageNow().height)));
-      return el;
-    };
+    const grow = (el: HTMLElement): HTMLElement => this.growText(el);
     const parts = ((): HTMLElement[] => {
       if (kind === "pick" && top.id === "franchiseTeam") return this.pickTeamFrame(top, model, heading, status, grow);
       const body = this.screenBody(top);
@@ -9706,6 +9722,12 @@ export class App {
       return [hero ?? heading, rest, dock(rows(), status), this.footer(false)];
     })();
     return h("div", { class: `${g === null ? "menu-frame " : ""}stage-frame ${kind}`, "data-screen": top.id }, ...parts);
+  }
+
+  /** Read from as far off as the tallest windows are, every size in a frame's content grows as the display type does. */
+  private growText(el: HTMLElement): HTMLElement {
+    if (this.wide === true) el.style.setProperty("--text-scale", String((this.settings.textSize / 100) * displayK(this.pageNow().height)));
+    return el;
   }
 
   /** GD44: the highlighted team as one slab of its color, the list docked beside it. */
@@ -10616,8 +10638,8 @@ export class App {
     const chip = (key: string, label: string): HTMLElement => keyHint(key, label);
     const keys = game
       ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), chip("A", "Defense"), ...this.scrubKeys()]
-      : this.top()?.id === "title" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
-        ? // The main menu, and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
+      : this.top()?.id === "title" || this.top()?.id === "hub" || this.top()?.id === "franchiseMenu" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
+        ? // The main menu, the franchise hub (Esc is a row there, not Back; also under its menu), and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
           [chip("Arrows", "Move"), chip("Enter", "Pick")]
         : [chip("Esc", "Back"), chip("Enter", "Pick")];
     const legend = game || this.top()?.id === "settings" ? h("p", { class: "legend" }, LABEL_LEGEND[this.settings.labelContent]) : null;

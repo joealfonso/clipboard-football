@@ -127,7 +127,9 @@ States: every request kind today (offense, defense, kick, try, continue, challen
 - **GD42.** Rows start at the top of the commands column. Controls: its key table takes the commands column and scrolls; Back stays pinned under it. Longest title word, "FRANCHISE", fits at `20cqw`.
 - **GD43. Reading screens** (`details`, `box`, `log`, `roster`, `card`, `ratingDetail`), wide: title 56 px at the top left, content in the left column at up to 1040 px and scrolling, commands docked right at 440. Desk: skin only.
 - **GD44. Pick your team** (`pickTeamBody`, app.ts:10287), wide: the left column is one slab in the highlighted team's color, set on `.team-side`. City 28 px, nickname `min(200px k, 17cqw)`, then the team's lines and rivals in the outline color, 20 px. Team list docked right, scrolling if needed. Color changes with the highlight at once, no tween (a crossfade between team colors passes through colors nobody owns).
-- **GD45. Draft room and franchise tables:** radii, seams, square header strip, section 3 label type on non-table rows. No column, width or row height changes. `draftFrame` and the dashboards are not re-laid.
+- **GD45. Franchise hub, wide:** a hero screen (GD35, GD38). This week's face-off across the window, the week or round in the block on the seam. Under it on the left your record and standing, the division table (the conference seeds in the playoffs) and the playoff line; the commands docked right. With no game to show (bye, your game final, season over, season complete) the band is one slab in your team's color with the nickname and record, and the state's line leads the content. Choices, order, names and keys do not change. Desk keeps the older layout with the skin.
+- **GD45a. Draft room and franchise tables:** skin only: radii, seams, section 3 label type on non-table rows. No column width changes. On the wide stage the draft bug is the score bug's strip, 64 px, flush and full width, and the key legend runs edge to edge; the board takes the height that frees.
+- **GD45b. Controls, wide:** the commands column is 55% and the keys read down two columns.
 
 ## 9. Main menu
 
@@ -165,7 +167,7 @@ Replace or add exactly this. Rules not named here stand. Move replaced text to `
 - **Layout modes**, add the section 1 table. **Calling screen**: "Content width at most 1160 px, centered" applies to desk under the wide stage only; the wide stage is GD16 to GD24. **Play screen**: the wide stage is GD29 to GD34.
 - **Score bug**, add: "Desktop: a strip the full width of the window, 64 px, flush to the top and left edges, square, no ring."
 - **Rows**, add GD9 to GD13. Replace "notes in parentheses" for desktop with "notes right aligned, no visible brackets; the brackets stay in the text for screen readers."
-- **Main menu**, add GD46 to GD51. **Other menu-mode screens**, desktop: the split frame, GD40 to GD45. **Pregame, Halftime and end of game**, wide: GD35 to GD39. **Franchise screens**: "Desktop skin only (GD45)."
+- **Main menu**, add GD46 to GD51. **Other menu-mode screens**, desktop: the split frame, GD40 to GD45. **Pregame, Halftime and end of game**, wide: GD35 to GD39. **Franchise screens**: the hub is re-laid on the wide stage (GD45); tables and the draft room are skin only (GD45a).
 - **Do not**, replace "background art behind menus" with "background art behind menus, except the flat field behind the desktop main menu and split frame, which carries paint only".
 - **Banned looks**, add: "Floating rounded boxes on an empty dark window at desktop sizes."
 
@@ -211,7 +213,7 @@ Chunk 1 (sections 1 to 6 and 10):
 11. The slab's inset ring is drawn on the black fill only (GD7).
 12. "0 DL, 0 LB, 0 DB" is dropped from Same call and Timeout on desktop. Phones still show it.
 
-Chunk 2 (sections 7 to 9), built and awaiting the lead's review:
+Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 
 13. A framed screen's status line sits at the foot of its command dock, like the calling panel's (GD40, GD41).
 14. Final's band is 38% of the height, to give the win probability chart room (GD35).
