@@ -8,7 +8,7 @@
 import type { FranchiseData, FranchiseState, InjuryNotice, InjuryRates, PlayerInjury, RosterSettings, TeamId } from "../../../shared/src/franchise";
 import { INJURY_POSITIONS } from "../../../shared/src/franchise";
 import type { OnFieldSide } from "../../../shared/src/play";
-import { createFranchise, gameInjuryNotices, gameSetup, openRound, openWeek, playoffKit, runDraft, setAutoDraft, simFranchiseWeek, stateKit } from "../../src/franchise";
+import { createFranchise, gameInjuryNotices, gameSetup, openRound, openWeek, playoffKit, runDraft, setAutoDraft, simFranchiseWeek, stateKit, trainWeek } from "../../src/franchise";
 import type { GameRecord, GameSetup } from "../../src/loop/play";
 import { loadFranchise } from "../../../../scripts/franchise/data";
 import { onFieldOf, otherTeam, type PlayEvent } from "./spec-m5-rotation-support";
@@ -127,8 +127,9 @@ export interface Played {
   readonly notices: readonly InjuryNotice[];
 }
 
-/** Sims the open week or round, pairing every record the spy caught with its game and its notices. */
-export function playWeek(state: FranchiseState, data: FranchiseData, records: GameRecord[]): { state: FranchiseState; games: Played[] } {
+/** Sims the open week or round, pairing every record the spy caught with its game and its notices. The week's training comes before its games, so they are rebuilt from the state after it. */
+export function playWeek(start: FranchiseState, data: FranchiseData, records: GameRecord[]): { state: FranchiseState; games: Played[] } {
+  const state = trainWeek(start, data);
   const regular = state.phase === "regularSeason";
   const [week, round] = [openWeek(state), openRound(state)];
   const open = regular ? state.season.schedule.filter((g) => g.week === week) : state.season.playoffs.games.filter((g) => g.round === round);
