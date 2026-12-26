@@ -1,12 +1,14 @@
 // M4 season stats through the worker's FranchiseSession (docs/specs/m4-season-stats.md): S1.1, a full
 // season with one played game, one on Auto and the rest simmed, against a separate counter over every
-// final record; S1.2, the playoffs. The rest of S1 is packages/sim/test/franchise/season-stats.test.ts.
+// final record; S1.2, the playoffs; S2.4, the two stats messages at each stage. The rest of S1 is packages/sim/test/franchise/season-stats.test.ts.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "@clipboard-football/shared";
 import type { FranchiseData, FranchiseState } from "@clipboard-football/shared";
 import type { GameKit, GameRecord, GameSetup, Rng } from "@clipboard-football/sim";
 import { loadFranchise } from "../../../scripts/franchise/data";
-import { expectedLines, type SeenGame } from "../../sim/test/franchise/season-stats-support";
+import { leagueLeaders, teamSeasonStats } from "@clipboard-football/sim";
+import { beforeStats, expectedLines, type SeenGame } from "../../sim/test/franchise/season-stats-support";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import { isFromWorker, isToWorker } from "../src/engine/messages";
 import type { FranchiseReply, FranchiseRequest, FromWorker } from "../src/engine/protocol";
@@ -82,17 +84,22 @@ const ui = new Ui();
 let userWeeks: number[];
 let autoAnswers: number;
 let regular: FranchiseState;
+let drafted: FranchiseState;
+let midSeason: FranchiseState;
 
 beforeAll(() => {
   ui.ask({ op: "create", seed: 9203, userTeam: "T04", draftSlot: 9, standouts: true, closeCalls: true }, "opened");
   ui.ask({ op: "setAutoDraft", on: true }, "draft");
   ui.ask({ op: "runDraft", through: "end" }, "draft");
+  drafted = ui.state;
   userWeeks = ui.state.season.schedule.filter((g) => g.home === "T04" || g.away === "T04").map((g) => g.week);
   // Week 1: played, his game last. Week 2: on Auto, his game first.
   ui.restOfWeek();
   ui.play(false);
   autoAnswers = ui.play(true);
   ui.restOfWeek();
+  ui.ask({ op: "simTo", week: 5 }, "sim");
+  midSeason = ui.state;
   ui.ask({ op: "simTo", week: WEEKS + 1 }, "sim");
   regular = ui.state;
 });
@@ -126,5 +133,87 @@ describe("S1.2: the playoffs", () => {
     ui.ask({ op: "simTo", week: WEEKS + data.playoffs.rounds.length + 2 }, "sim");
     expect(ui.state.phase).toBe("complete");
     expect(JSON.stringify(ui.state.lines)).toBe(JSON.stringify(regular.lines));
+  });
+});
+
+describe("S2.4: the leaders and teamStats messages", () => {
+  /** Opens a save and asks both messages, checking that the save is the same before and after. */
+  function read(save: FranchiseState): { ui: Ui; leaders: Extract<FranchiseReply, { op: "leaders" }> } {
+    const one = new Ui();
+    one.ask({ op: "load", save }, "opened");
+    const before = JSON.stringify(one.ask({ op: "save" }, "saved").save);
+    const held = one.state;
+    const leaders = one.ask({ op: "leaders" }, "leaders");
+    expect(leaders).toEqual({ op: "leaders", ...leagueLeaders(held) });
+    for (const { id } of held.teams) {
+      const got = one.ask({ op: "teamStats", teamId: id }, "teamStats");
+      const want = teamSeasonStats(held, id);
+      expect(want.ok && { op: "teamStats", ...want.value }).toEqual(got);
+      expect([got.from, got.kept]).toEqual([leaders.from, leaders.kept]);
+      // Every stored number, under its name, for exactly the team's players who have a line.
+      expect(Object.keys(got.players)).toEqual((held.rosters[id] ?? []).filter((p) => held.lines?.[p] !== undefined));
+      for (const [p, line] of Object.entries(got.players)) {
+        const stored = held.lines?.[p];
+        expect(line.starts).toBe(stored?.starts);
+        SEASON_LINE_GROUPS.forEach((g, i) => {
+          const xs = stored?.totals[i] ?? [];
+          const named = line[g] as Record<string, number> | undefined;
+          expect(named === undefined).toBe(xs.length === 0);
+          SEASON_LINE_COLUMNS[g].forEach((c, k) => named !== undefined && expect(named[c] ?? 0, `${p} ${g}.${c}`).toBe(xs[k]));
+        });
+      }
+    }
+    expect(one.state).toBe(held);
+    expect(JSON.stringify(one.ask({ op: "save" }, "saved").save)).toBe(before);
+    return { ui: one, leaders };
+  }
+  const full = (l: { lists: readonly { rows: readonly unknown[] }[] }): boolean => l.lists.every((x) => x.rows.length === 5);
+
+  it("before week 1: kept, the whole season, nobody listed", () => {
+    const { leaders } = read(drafted);
+    expect(leaders).toMatchObject({ from: null, kept: true });
+    expect(leaders.lists.every((l) => l.rows.length === 0 && l.moreTied === 0)).toBe(true);
+  });
+
+  it("mid-season, in the playoffs and when complete", () => {
+    for (const s of [midSeason, regular, ui.state]) {
+      const { leaders } = read(s);
+      expect(leaders).toMatchObject({ from: null, kept: true });
+      expect(full(leaders)).toBe(true);
+    }
+    expect(ui.state.phase).toBe("complete");
+    expect(leagueLeaders(ui.state)).toEqual(leagueLeaders(regular));
+  });
+
+  it("an older franchise: from its open week, the same before and after its next game", () => {
+    const { ui: one, leaders } = read(beforeStats(midSeason));
+    expect(leaders).toMatchObject({ from: 5, kept: true });
+    expect(leaders.lists.every((l) => l.rows.length === 0)).toBe(true);
+    one.ask({ op: "simWeek", includeUser: true }, "sim");
+    const after = read(one.state).leaders;
+    expect(after).toMatchObject({ from: 5, kept: true });
+    expect(full(after)).toBe(true);
+  });
+
+  it("an older franchise in its playoffs or complete: no stats this season", () => {
+    for (const s of [regular, ui.state]) {
+      const { leaders } = read(beforeStats(s));
+      expect(leaders).toMatchObject({ from: null, kept: false });
+      expect(leaders.lists.every((l) => l.rows.length === 0)).toBe(true);
+    }
+  });
+
+  it("an older franchise partway through its last week: no stats this season", () => {
+    const results = regular.season.results.slice(0, -3);
+    const s = { ...beforeStats(regular), phase: "regularSeason" as const, season: { ...regular.season, results, playoffs: { games: [], results: [] } } };
+    expect(read(s).leaders).toMatchObject({ from: WEEKS + 1, kept: false });
+  });
+
+  it("an unknown team, no franchise, and malformed requests", () => {
+    const { ui: one } = read(drafted);
+    expect(one.ask({ op: "teamStats", teamId: "T99" }, "error").error).toEqual({ code: "unknownTeam", teamId: "T99" });
+    expect(new Ui().ask({ op: "leaders" }, "error").error).toEqual({ code: "noFranchise" });
+    expect(isToWorker({ t: "franchise", req: { op: "teamStats" } })).toBe(false);
+    expect(isToWorker({ t: "franchise", req: { op: "teamStats", teamId: 4 } })).toBe(false);
   });
 });

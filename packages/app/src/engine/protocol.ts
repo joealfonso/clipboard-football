@@ -14,6 +14,7 @@ import type {
   FranchisePhase,
   FranchiseState,
   FranchiseTeam,
+  LeagueLeaders,
   GameData,
   PlayoffGame,
   Position,
@@ -23,6 +24,7 @@ import type {
   Standings,
   TeamId,
   TeamPool,
+  TeamSeasonStats,
   TeamSummary as FranchiseTeamSummary,
   TradeAnswer,
   TradeOffer,
@@ -186,7 +188,10 @@ export type FranchiseRequest =
    * M3 (docs/specs/m3-win-probability.md): a final game's stored win probability series, read only.
    * Answered with `winProbability`. Never re-sims and never computes a series from a seed; changes nothing.
    */
-  | { readonly op: "gameWinProbability"; readonly gameId: string };
+  | { readonly op: "gameWinProbability"; readonly gameId: string }
+  /** Season stats (docs/specs/m4-season-stats.md, S2): the twelve leader lists, and a team's season lines. Both read only. */
+  | { readonly op: "leaders" }
+  | { readonly op: "teamStats"; readonly teamId: TeamId };
 
 export type FranchiseOp = FranchiseRequest["op"];
 
@@ -297,6 +302,8 @@ export type FranchiseReply =
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */
   | { readonly op: "sim"; readonly played: readonly SeasonResult[]; readonly stopped: boolean; readonly failed: { readonly gameId: string; readonly message: string } | null; readonly view: SeasonView }
   | { readonly op: "trade"; readonly preview: TradePreview }
+  | ({ readonly op: "leaders" } & LeagueLeaders)
+  | ({ readonly op: "teamStats" } & TeamSeasonStats)
   | { readonly op: "tradeProposed"; readonly answer: TradeAnswer; readonly trade: TradeRecord | null }
   /** A request that was not allowed: the sim's typed error, the state unchanged. `noFranchise` before create or load; `noFranchiseData` when its files failed to load. */
   | { readonly op: "error"; readonly request: FranchiseOp; readonly error: FranchiseError | { readonly code: "noFranchise" } | { readonly code: "noFranchiseData"; readonly file: string; readonly message: string } };

@@ -4,7 +4,7 @@
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
 import type { BaseRating, Position, StandoutKindId } from "./engine";
-import type { DecisionAnswer, GameData, PlayerLine } from "./game";
+import type { DecisionAnswer, DefenseLine, GameData, KickingLine, PassingLine, PlayerLine, PuntingLine, ReceivingLine, RushingLine } from "./game";
 
 export const FRANCHISE_SCHEMA_VERSION = 1;
 
@@ -366,6 +366,60 @@ export interface StoredSeasonLine {
   readonly starts: number;
   /** SEASON_LINE_COLUMNS' groups in order: [] for a group he has no stat in, empty groups at the end left off. */
   readonly totals: readonly (readonly number[])[];
+}
+
+/** A player's season so far with its columns named, as the screens read it (docs/specs/m4-season-stats.md, S2). A group he has no stat in is absent; worked out, never stored. */
+export interface SeasonLine {
+  readonly starts: number;
+  /** `rating`: the NFL passer rating to one decimal; null with no attempts. */
+  readonly passing?: PassingLine & { readonly rating: number | null };
+  readonly rushing?: RushingLine;
+  readonly receiving?: ReceivingLine;
+  readonly defense?: DefenseLine;
+  readonly kicking?: KickingLine;
+  readonly punting?: PuntingLine;
+}
+
+/** The leader lists, in the order they are returned (designed): passing 3, rushing 2, receiving 3, defense 3, kicking 1. */
+export const LEADER_STATS = ["passingYards", "passingTouchdowns", "passerRating", "rushingYards", "rushingTouchdowns", "catches", "receivingYards", "receivingTouchdowns", "tackles", "sacks", "interceptions", "fieldGoalsMade"] as const;
+export type LeaderStat = (typeof LEADER_STATS)[number];
+
+export interface LeaderRow {
+  /** Players level on the value share a rank, and the next rank skips. */
+  readonly rank: number;
+  readonly playerId: string;
+  readonly name: string;
+  readonly position: Position;
+  /** The team he is on now; his line covers every team he played for. */
+  readonly teamId: TeamId;
+  readonly value: number;
+  readonly line: SeasonLine;
+}
+
+export interface LeaderList {
+  readonly stat: LeaderStat;
+  /** At most five. */
+  readonly rows: readonly LeaderRow[];
+  /** Players level with the fifth row who are not in it. */
+  readonly moreTied: number;
+}
+
+/** Which weeks the season's stats cover. */
+export interface StatsCoverage {
+  /** The first week counted, or null for the whole season. */
+  readonly from: number | null;
+  /** False when this season has no stats: it was in its last week or past it before they were kept. */
+  readonly kept: boolean;
+}
+
+export interface LeagueLeaders extends StatsCoverage {
+  readonly lists: readonly LeaderList[];
+}
+
+export interface TeamSeasonStats extends StatsCoverage {
+  readonly teamId: TeamId;
+  /** The team's players now, by id. One not listed has no start and no stat in the weeks counted. */
+  readonly players: Readonly<Record<string, SeasonLine>>;
 }
 
 export interface UserGameInProgress {

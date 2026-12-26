@@ -2684,6 +2684,15 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - `sackYards` may be negative in a save, like the other yards columns: the box score doesn't clamp it at 0, and a franchise shouldn't be refused over one odd play.
 - When the fields are first set they go before `lastBuild`, so saving mid-week or not gives the same bytes (S1.4).
 
+### S2, leaders, worker messages and the report (engineer, 2026-12-26)
+
+- An older franchise's `from` is right before its next game is final too: the reply says the week its stats will start from, so the label doesn't change under the player.
+- `teamStats` leaves out a player with no start and no stat. He has nothing stored, and a zero would mislead in a season with no stats. The screen shows 0 starts for him when `kept` is true.
+- The passer minimum uses the counted games of the team he is on now, as the lists show that team.
+- `SeasonLine` carries the passer rating and the punting average, so no screen works one out.
+- scripts/franchise/stats-report.ts writes its own section of docs/FRANCHISE_REPORT.md, and the soak's `--report` now keeps sections it didn't write.
+- The report over seeds 1 to 20: the median rushing leader has 2,136.5 yards, past the real record of 2,105 the spec cites. That is what the screens are held for. Nothing is tuned from it.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

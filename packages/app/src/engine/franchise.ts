@@ -30,6 +30,7 @@ import {
   draftView,
   evaluateTrade,
   gameWinProbability,
+  leagueLeaders,
   leagueSummaries,
   leagueTeams,
   makePick,
@@ -51,6 +52,7 @@ import {
   standings,
   stampBuild,
   startSession,
+  teamSeasonStats,
   teamSummary,
   teamCount,
   tradeWindow,
@@ -358,6 +360,12 @@ export class FranchiseSession {
       }
       case "leagueSummaries":
         return this.reply({ op: "leagueSummaries", summaries: leagueSummaries(state, data) });
+      case "leaders":
+        return this.reply({ op: "leaders", ...leagueLeaders(state) });
+      case "teamStats": {
+        const r = teamSeasonStats(state, req.teamId);
+        return r.ok ? this.reply({ op: "teamStats", ...r.value }) : this.fail(req.op, r.error);
+      }
       case "seasonView":
         return this.reply({ op: "season", view: this.seasonView(state, data) });
       case "standings": {
