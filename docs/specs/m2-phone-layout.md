@@ -1124,3 +1124,21 @@ Both come from Decision 15. Neither blocks the build: it lands at 0.8 and with t
 
 10. **How small may the game be drawn?** `FIT_SCALE_MIN` is 0.8: every phone size I can name plays (the tightest, 568 wide sideways, needs 0.87), and at 0.8 labels draw at 9.6 px and targets at 35.2 px. At 0.75 a phone that reports 240 px wide, or a 360 px phone at 150% browser zoom, would play too, with 9 px labels and 33 px targets. Recommendation: keep 0.8, and go to 0.75 only if PH41 at 0.8 shows no wrong picks and labels that read.
 11. **Does Decision 15 replace Open question 8's lower floor?** On 2026-12-05 you chose to lower the field floor toward 5.25 px per yard if PH4 passed there, so phones set to large text would play. Decision 15 already plays them (a 360 phone at 115% is 313 px wide and plays at k 0.98) with the floor kept at 5.75 and no new spacing proof in `field.ts`. The difference: with the lower floor, marks and text keep their full CSS size on those phones; with the scale, they draw about 2% to 20% smaller. Recommendation: let Decision 15 replace it, and drop the 5.25 work.
+
+## Chunk 6 as built (2026-12-25, engineer)
+
+The franchise screens and F4, Pick your team, follow the screen table on phones. Desktop is unchanged. Quick play's team select (docs/specs/m2-team-select.md) isn't built, so it has no phone form yet. Checked in Chromium at 390x660, 320x568, 667x300 and 750x360, text at 100% and 200%; not on a real phone.
+
+- **Tables (PH30):** `FRANCHISE_TABLES` in `denseTable.ts` holds each table's drop order. A table shows all its columns, then drops them in that order (never the name or the sorted column), then takes two lines a row with every column back. At 200% it always takes two lines. A game's two lines are its two teams. The recap is always two lines. The hub's table shows W, L and T only.
+- **Drop orders (first to go first):** standings Strk, Conf, Div, PA, PF, Pct; teams and Compare teams ST, Def, Off, then the record or picks; the playoff picture Pct; My team's schedule the opponent's record; rosters the skills, AWR, AGI, STR, SPD, then the number; trade the depth.
+- **Draft room:** `phoneRoomFrame` in `app.ts`. The bug's steps are A6's three, then the next pick moves to a line under the digest, then the team's code, then the bug's words at 100% size (large text only); where it still can't share a line with Compare and Menu, they take their own. The board shows the rating it is sorted by, beside OVR; the others are in the player's sheet. A tap on a row selects him and opens his sheet, a second tap or Close shuts it. The first tap never drafts.
+- **The board's height:** it takes what is left and scrolls inside itself. Where that is under 200 px upright (132 sideways) the screen scrolls too.
+- **The bar:** the screen's choices as 44 px buttons, pinned, no key hints in touch mode. It follows the content when it is over half the screen (R20 e). A choice with its own control isn't in the bar too: the tab strips' key, and Enter in touch mode where a tap on the row does it.
+- **Overlays** (draft menu, log, Compare teams, Franchise menu, Trade with) are sheets from the bottom with one scroller. Compare teams upright puts the comparison over the list, and a tap on a team brings it into view.
+- **Bands:** hub 140 px, week results 120 px. The week's band grows when the words need more: with a two-line city it is about 162 px at 390.
+- **Words in touch mode** name the button, not a key: the draft guard, the empty Targets tab, the seed row, Quit this game and the trade partner prompt.
+- **A tap that picks a row does nothing else.** The browser's click for the same tap used to land on whatever the pick had drawn under the finger: on an upright phone, tapping Your team picked a team from the list unseen. `onRowClick` stops it on every menu and panel.
+
+## Chunk 7 so far (2026-12-25, engineer)
+
+PH34 stays open: it needs the icons, which Joseph is supplying. `packages/app/public/manifest.webmanifest` and its link in `index.html` ship now with the name, `standalone`, the two colors and a start URL and scope relative to the manifest, so any Vite base path works. They name no icon until the five files exist. docs/ASSETS.md (`app.icon`) has the edit to make then, and `install-manifest.test.ts` checks it. The fields were checked on MDN. No service worker.

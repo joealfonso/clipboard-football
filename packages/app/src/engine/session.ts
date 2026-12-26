@@ -179,6 +179,7 @@ export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = 
     uiMotion,
     personnel: { offense: p.data.engine.personnel.offense, packages: p.data.engine.personnel.packages },
     dataHash: p.dataHash,
+    teamCodes: p.teamCodes,
   };
 }
 

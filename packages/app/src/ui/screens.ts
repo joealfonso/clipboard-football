@@ -155,7 +155,7 @@ export type DraftSlotChoice = number | "random";
  * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Esc. Only Start changes
  * a save. Start is off until the league for the seed has arrived (or while it is being built).
  */
-export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean }): ScreenModel {
+export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean; readonly touch?: boolean }): ScreenModel {
   const teamNote = o.team === null ? {} : { note: o.team, ...(o.swatch === undefined ? {} : { swatch: o.swatch }) };
   return {
     id: "franchiseNew",
@@ -163,7 +163,7 @@ export function newFranchiseScreen(o: { readonly team: string | null; readonly s
     rows: [
       o.ready ? row("1", "Your team", "franchiseTeam", teamNote) : row("1", "Your team", "franchiseTeam", { on: false, reason: "loading the league" }),
       row("2", "Draft position", "draftSlot", { note: o.slot === "random" ? "Random" : ordinal(o.slot) }),
-      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, Enter draws a new one` }),
+      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, ${o.touch === true ? "tap for" : "Enter draws"} a new one` }),
       o.building === true
         ? row("4", "Start the draft", "startDraft", { on: false, reason: "building the league" })
         : o.ready
@@ -485,6 +485,8 @@ export interface FranchisePregame {
  */
 export const QUIT_GAME_NOTE = "it is simmed from kickoff";
 export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
+/** The same on a phone in touch mode, where the row has no key. */
+export const QUIT_GAME_ASK_TOUCH = QUIT_GAME_ASK.replace("Press 4 again to quit.", "Tap it again to quit.");
 
 /**
  * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
