@@ -4,7 +4,7 @@
 import type { Player, Position, Slots, TeamPool } from "../../../shared/src/engine";
 import { onField } from "../engine/players";
 import type { Rng } from "../rng";
-import { noise, tableAt } from "./math";
+import { len2, noise, tableAt } from "./math";
 import type { Assignment, Intent, LiveData, LiveEndState, LiveEvent, LiveFormation, LiveHandoffSpot, LiveInput, LivePoint, LiveSide, LiveTable, LiveWeights, PlayerId } from "./types";
 
 /** Error for a play the data cannot set up (a missing front, alignment or slot). */
@@ -108,6 +108,10 @@ export interface World {
   ballX: number;
   ballY: number;
   handoffTick: number | null;
+  /** The ball is on its way from the quarterback's hands to the back's. */
+  exchanging: boolean;
+  /** How close the quarterback and the back come at the mesh: the distance between their handoff spots. */
+  readonly meshYards: number;
   /** Furthest y the ball reached with its current carrier (resets on a handoff). */
   progress: number;
   over: boolean;
@@ -429,6 +433,8 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     ballX: x[qb] as number,
     ballY: y[qb] as number,
     handoffTick: null,
+    exchanging: false,
+    meshYards: len2(handoff.qb.x - handoff.rb.x, handoff.qb.y - handoff.rb.y),
     progress: y[qb] as number,
     over: false,
     endState: null,

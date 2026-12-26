@@ -5,7 +5,7 @@
 //
 // Order (spec, Tick loop): validate the intents; move (free players by acceleration, top speed and
 // turn limit, a carrier's cut by its own turn and speed share; engaged pairs by their leverage;
-// tacklers wrapped on the carrier with him), then soft separation; the ball (handoff, the lane he
+// tacklers wrapped on the carrier with him), then soft separation; the ball (the handoff from hand to hand, the lane he
 // crosses the line in, the goal lines and sidelines); then the contests in a fixed order, each
 // drawing from the one Rng: blocks (engage, release, leverage, shed), the carrier's cut, tackles
 // (wrap, miss, break, big hit, fumble); then the whistle.
@@ -17,6 +17,8 @@ import type { World } from "./world";
 
 /** Most solver passes of the separation: a later pass settles the bodies an earlier one pushed into a third. Not balance: more passes only get closer to the same answer. */
 const SEPARATION_PASSES = 3;
+/** The same, while two bodies are still nearly on one spot. */
+const TIGHT_PASSES = 20;
 
 const NO_INTENT: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
 const OFFENSE_ACTIONS: ReadonlySet<IntentAction> = new Set(["engage", "shed", "cut", "juke", "power", "dive"]);
@@ -148,6 +150,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   for (let i = 0; i < n; i++) valid[i] = validateIntent(w, i, intents[i]);
   w.intents = valid;
   const k0 = w.carrier;
+  const wasVx = vx[k0] as number;
+  const wasVy = vy[k0] as number;
   let tacklers = 0;
   let slowest = Infinity;
   for (let i = 0; i < n; i++) if (attached[i] === 1) {
@@ -259,9 +263,13 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   // in contact on purpose and are left together.
   const minD = 2 * ir.body.radiusYards;
   const minD2 = minD * minD;
+  // Two bodies this deep in each other (a radius and a seventh) keep the solver going.
+  const tight2 = 1.3 * ir.body.radiusYards * ir.body.radiusYards;
   const shareSep = (ir.body.separationShare * 0.5) / dt;
-  for (let pass = 0, touching = true; touching && pass < SEPARATION_PASSES; pass++) {
+  const meshing = w.handoffTick === null || w.exchanging;
+  for (let pass = 0, touching = true, tight = true; touching && (pass < SEPARATION_PASSES || (tight && pass < TIGHT_PASSES)); pass++) {
     touching = false;
+    tight = false;
     for (let i = 0; i < n; i++) {
       const pix = (x[i] as number) + (vx[i] as number) * dt;
       const piy = (y[i] as number) + (vy[i] as number) * dt;
@@ -272,23 +280,49 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         if (dy >= minD || dy <= -minD) continue;
         const d2 = dx * dx + dy * dy;
         if (d2 >= minD2) continue;
-        if ((attached[i] === 1 || i === k0) && (attached[j] === 1 || j === k0)) continue;
+        // The quarterback and the back come as close as the mesh spots are. The runner squeezes past his
+        // own men, a defender held in a block and a beaten one: they are in his way, not in his hole.
+        // In the pile on him they are in contact on purpose, no closer than that.
+        let apart = minD;
+        if (meshing && (i === w.qb || i === w.rb) && (j === w.qb || j === w.rb)) apart = w.meshYards;
+        else if ((attached[i] === 1 || i === k0) && (attached[j] === 1 || j === k0)) apart = ir.body.squeezeYards;
+        else if (i === k0 ? squeezed(w, j) : j === k0 && squeezed(w, i)) apart = ir.body.squeezeYards;
+        if (d2 >= apart * apart) continue;
+        if (d2 < tight2) tight = true;
         const d = sqrtN(d2);
         const nx = d > 0 ? dx / d : 1;
         const ny = d > 0 ? dy / d : 0;
-        const push = (minD - d) * shareSep;
-        vx[i] = (vx[i] as number) + nx * push;
-        vy[i] = (vy[i] as number) + ny * push;
-        vx[j] = (vx[j] as number) - nx * push;
-        vy[j] = (vy[j] as number) - ny * push;
+        const push = (apart - d) * shareSep;
+        // Two bodies share the push. The runner gives up his speed into a body, not his ground: past
+        // that the other man takes it, so a crowd stops or turns him and never throws him about.
+        let pi = push;
+        let pj = push;
+        if (d2 < tight2 && pass >= SEPARATION_PASSES) {
+          // Still nearly on one spot: he gives ground too.
+        } else if (i === k0) {
+          pi = Math.min(push, Math.max(0, -((vx[i] as number) * nx + (vy[i] as number) * ny)));
+          pj = 2 * push - pi;
+        } else if (j === k0) {
+          pj = Math.min(push, Math.max(0, (vx[j] as number) * nx + (vy[j] as number) * ny));
+          pi = 2 * push - pj;
+        }
+        vx[i] = (vx[i] as number) + nx * pi;
+        vy[i] = (vy[i] as number) + ny * pi;
+        vx[j] = (vx[j] as number) - nx * pj;
+        vy[j] = (vy[j] as number) - ny * pj;
         contact[i] = 1;
         contact[j] = 1;
         touching = true;
       }
     }
     // Each pass ends at no more than top speed, so a man bumped at full speed gives up ground to the next pass.
+    // Nor is anyone but the runner pushed off the field: against its edge he stands, and the other man gives.
     for (let i = 0; i < n; i++) {
       if (contact[i] === 0) continue;
+      if (i !== k0) {
+        vx[i] = Math.max((-w.sidelineX - (x[i] as number)) / dt, Math.min((w.sidelineX - (x[i] as number)) / dt, vx[i] as number));
+        vy[i] = Math.max((w.ownEndLineY - (y[i] as number)) / dt, Math.min((w.endLineY - (y[i] as number)) / dt, vy[i] as number));
+      }
       const sp = len2(vx[i] as number, vy[i] as number);
       const t = top[i] as number;
       if (sp > t) {
@@ -296,6 +330,12 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         vy[i] = ((vy[i] as number) * t) / sp;
         speed[i] = t;
       } else speed[i] = sp;
+    }
+    // Nobody reverses in one tick: a runner turned right back plants his feet first.
+    if ((vx[k0] as number) * wasVx + (vy[k0] as number) * wasVy < 0) {
+      vx[k0] = 0;
+      vy[k0] = 0;
+      speed[k0] = 0;
     }
   }
 
@@ -323,33 +363,39 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
   }
 
   // 4. The ball: handoff, then progress, the line, the goal lines and sidelines.
-  if (w.handoffTick === null && w.carrier === w.qb && w.tick >= w.handoff.tick) {
+  // A quarterback already wrapped up cannot hand off.
+  if (w.handoffTick === null && w.carrier === w.qb && w.tick >= w.handoff.tick && w.firstTackler < 0) {
     const dx = (x[w.qb] as number) - (x[w.rb] as number);
     const dy = (y[w.qb] as number) - (y[w.rb] as number);
     if (dx * dx + dy * dy <= ir.handoff.reachYards * ir.handoff.reachYards) {
       w.carrier = w.rb;
       w.handoffTick = w.tick;
-      w.progress = y[w.rb] as number;
-      // Anyone wrapped on the quarterback lets go: the tackle is on the back now.
-      for (let i = 0; i < n; i++) if (attached[i] === 1) detach(w, i);
+      w.exchanging = true;
+      w.progress = Math.min(w.ballY, y[w.rb] as number);
       emit(w, "handoff", w.rb, w.qb, w.progress);
     }
   }
   const k = w.carrier;
-  w.ballX = x[k] as number;
-  w.ballY = y[k] as number;
+  const kx = x[k] as number;
+  const ky = y[k] as number;
+  if (w.exchanging) exchange(w, k);
+  else {
+    w.ballX = kx;
+    w.ballY = ky;
+  }
   // One tick can carry him over the goal line and the sideline: the line he crossed first decides.
-  const outY = w.ballY >= w.goalLineY ? outBeforeGoal(w, k) : null;
-  w.progress = Math.max(w.progress, outY ?? w.ballY);
-  if (!w.crossed && w.ballY >= 0) crossLine(w, k);
+  const outY = ky >= w.goalLineY ? outBeforeGoal(w, k) : null;
+  // Between the two men the ball counts only as far as the back has come.
+  w.progress = Math.max(w.progress, outY ?? Math.min(w.ballY, ky));
+  if (!w.crossed && ky >= 0) crossLine(w, k);
   if (w.progress >= w.goalLineY) {
     w.progress = w.goalLineY;
     emit(w, "touchdown", k, -1, w.progress);
     whistle(w, "touchdown");
-  } else if (w.ballY < w.ownEndLineY) {
+  } else if (ky < w.ownEndLineY) {
     emit(w, "safety", k, -1, w.progress);
     whistle(w, "safety");
-  } else if (w.ballX > half || w.ballX < -half) {
+  } else if (kx > half || kx < -half) {
     if (w.progress < w.ownGoalLineY) {
       emit(w, "safety", k, -1, w.progress);
       whistle(w, "safety");
@@ -372,6 +418,27 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     whistle(w, w.progress < w.ownGoalLineY ? "safety" : "whistled");
   }
   return w;
+}
+
+/** The runner can squeeze past player i: a teammate, a defender held in a block, or a beaten one. */
+function squeezed(w: World, i: number): boolean {
+  return w.side[i] === "O" || (w.blockA[i] as number) >= 0 || (w.stunUntil[i] as number) > w.tick;
+}
+
+/** The handoff from hand to hand: the ball goes to the back no faster than he could carry it, until he has it. */
+function exchange(w: World, k: number): void {
+  const dx = (w.x[k] as number) - w.ballX;
+  const dy = (w.y[k] as number) - w.ballY;
+  const d = len2(dx, dy);
+  const reach = (w.top[k] as number) * w.data.insideRun.carrier.speedShare * w.dt;
+  if (d <= reach) {
+    w.ballX = w.x[k] as number;
+    w.ballY = w.y[k] as number;
+    w.exchanging = false;
+    return;
+  }
+  w.ballX += (dx / d) * reach;
+  w.ballY += (dy / d) * reach;
 }
 
 /** The carrier crosses the line: the lane he crossed in; a hole if no free defender is near in front, a bounce outside the box. */
@@ -555,7 +622,11 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
     const dx = kx - (w.x[i] as number);
     const dy = ky - (w.y[i] as number);
     const d2 = dx * dx + dy * dy;
-    if (d2 > r2) continue;
+    if (d2 > r2) {
+      // Pushed out of reach, a wrapped tackler loses his grip: he cannot drag a man he does not touch.
+      if (w.attached[i] === 1) detach(w, i);
+      continue;
+    }
     const d = sqrtN(d2);
     const ux = d > 0 ? dx / d : -khx;
     const uy = d > 0 ? dy / d : -khy;
@@ -614,7 +685,7 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
     // The ball is there in the record, so forward progress stays the furthest point the ball
     // reached; a fall across the goal line breaks the plane.
     const fall = (w.y[k] as number) + tableAt(tk.fallByCarry, w.carryPow[k] as number);
-    if (fall > w.progress) {
+    if (!w.exchanging && fall > w.progress) {
       w.progress = fall;
       w.ballY = fall;
     }

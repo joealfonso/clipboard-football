@@ -25,6 +25,7 @@
   "body": {
     "radiusYards": 0.4,
     "separationShare": 1.0,
+    "squeezeYards": 0.55,
     "turnFreeSpeed": 2.0,
     "turnPerTick": { "cos": 0.8660254037844387, "sin": 0.5 },
     "turnSpeedShare": [[-1, 0.2], [0, 0.5], [0.8660254037844387, 0.9], [1, 1]]
@@ -51,23 +52,23 @@
   },
   "handoff": {
     "byFormation": {
-      "shotgun": { "tick": 14, "qb": { "x": 0.1, "y": -5 }, "rb": { "x": 0.9, "y": -4.3 }, "laneX": 1.1 },
-      "underCenter": { "tick": 12, "qb": { "x": 0.3, "y": -3.2 }, "rb": { "x": 1.2, "y": -3.2 }, "laneX": 1.1 },
-      "pistol": { "tick": 14, "qb": { "x": 0.2, "y": -4.3 }, "rb": { "x": 1.0, "y": -4.8 }, "laneX": 1.1 },
-      "heavy": { "tick": 12, "qb": { "x": 0.3, "y": -3.2 }, "rb": { "x": 1.2, "y": -3.2 }, "laneX": 1.1 }
+      "shotgun": { "tick": 14, "qb": { "x": 0.1, "y": -4.95 }, "rb": { "x": 0.05, "y": -4.35 }, "laneX": -1.1 },
+      "underCenter": { "tick": 12, "qb": { "x": -0.25, "y": -3.7 }, "rb": { "x": 0.35, "y": -3.7 }, "laneX": 1.1 },
+      "pistol": { "tick": 14, "qb": { "x": -0.25, "y": -4.4 }, "rb": { "x": 0.35, "y": -4.5 }, "laneX": 1.1 },
+      "heavy": { "tick": 12, "qb": { "x": -0.25, "y": -3.7 }, "rb": { "x": 0.35, "y": -3.7 }, "laneX": 1.1 }
     },
-    "reachYards": 1.3,
+    "reachYards": 0.8,
     "keepAfterTicks": 10,
     "arriveYards": 1.5,
     "mirrorShare": 0.5,
     "meshSpeed": 10,
     "meshStartShare": 0.5,
     "meshMinEffort": 0,
-    "qbFake": { "x": -3, "y": -1 },
+    "qbFake": { "x": -7, "y": -1 },
     "qbFakeEffort": 0.5,
     "qbFakeStopYards": 0.25
   },
-  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.4, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.6, "avoidBehindYards": 1, "pressEffort": 0.67, "pressUntilY": 0.2578, "speedShare": 0.975 },
+  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.4, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.67, "pressUntilY": 0.2578, "speedShare": 0.975 },
   "offense": { "stalkStopYards": 1.5, "stalkEffort": 0.3, "leadBlockYards": 1 },
   "defense": {
     "leadSeconds": 0.25,
@@ -79,7 +80,7 @@
     "dbDepthSpreadYards": 3.2,
     "lbDepthSpreadYards": 4.5,
     "dbReactionSpreadMs": 0,
-    "lbStepEffort": 0.05,
+    "lbStepEffort": 0.06,
     "dbBackpedalEffort": 0.1379,
     "dlGapYards": -0.5,
     "deepInsetYards": 1
@@ -132,7 +133,7 @@
     "engagedExtraYards": 1.5,
     "distanceCost": 0.35,
     "designBonus": 0.3,
-    "commitBonus": 0.1,
+    "commitBonus": 0.6,
     "creaseFromYards": 3,
     "creaseSpanYards": 1.5,
     "creaseSteps": 3,

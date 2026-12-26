@@ -48,6 +48,8 @@ export interface LiveInsideRun {
     readonly radiusYards: number;
     /** Share of an overlap the separation removes in one tick (0 to 1). */
     readonly separationShare: number;
+    /** How close the runner comes to a body he squeezes past: a teammate, a defender held in a block, a beaten one. */
+    readonly squeezeYards: number;
     /** Below this speed (yd/s) a player turns freely, but a turn past the limit plants him (speed 0). */
     readonly turnFreeSpeed: number;
     /** The largest heading change in one tick at or above turnFreeSpeed, as a unit rotation (no trig in the sim). */

@@ -43,6 +43,7 @@ export const liveInsideRunSchema = z.strictObject({
   body: z.strictObject({
     radiusYards: pos,
     separationShare: share,
+    squeezeYards: pos,
     turnFreeSpeed: pos,
     turnPerTick: z.strictObject({ cos: z.number().gt(0).lt(1), sin: z.number().gt(0).lt(1) }),
     turnSpeedShare: table(share),
