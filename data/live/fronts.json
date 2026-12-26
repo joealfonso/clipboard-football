@@ -2,7 +2,7 @@
   "version": 0,
   "spikeOnly": true,
   "label": "designed",
-  "note": "Live play spike: every defense preset's front, in the line-of-scrimmage frame (x yards from the middle, positive to the offense's right; y yards downfield). Slots are the preset's package positions from personnel.json, numbered in pool order; the key order is the players' index order. box is the number of spots with |x| at most inside-run.json box.halfWidthYards and y at most box.depthYards (a test checks it). Starting point, not a rule (spec, Alignment and front): a preset's box is its package's DL plus LB, Run Stuff and Goal Line at 8 with a safety or the fifth lineman in the box, the blitzes with defenders walked up. Dime Cover 0 Blitz has 6: one safety down in the box, the other just outside it, no one deep, its linebacker as deep as Dime Cover 4's (deep enough that it stays a light box against the run). A spot deeper than a yard short of the end line is moved up to it at the snap. Designed starting values.",
+  "note": "Live play spike: every defense preset's front, in the line-of-scrimmage frame (x yards from the middle, positive to the offense's right; y yards downfield). Slots are the preset's package positions from personnel.json, numbered in pool order; the key order is the players' index order. box is the number of spots with |x| at most inside-run.json box.halfWidthYards and y at most box.depthYards (a test checks it). Starting point, not a rule (spec, Alignment and front): a preset's box is its package's DL plus LB, Run Stuff and Goal Line at 8 with a safety or the fifth lineman in the box, the blitzes with defenders walked up. Dime Cover 0 Blitz has 6: one safety down in the box, the other just outside it, no one deep, its linebacker a hair nearer than Dime Cover 4's (deep enough that it stays a light box against the run). A spot deeper than a yard short of the end line is moved up to it at the snap. Designed starting values.",
   "presets": {
     "baseCover3": { "box": 7, "spots": {
       "DL1": { "x": -5.4, "y": 1 }, "DL2": { "x": -1.2, "y": 1 }, "DL3": { "x": 1.2, "y": 1 }, "DL4": { "x": 5.4, "y": 1 },
@@ -56,7 +56,7 @@
       "S1": { "x": -8, "y": 12 }, "S2": { "x": 8, "y": 12 } } },
     "dimeCover0Blitz": { "box": 6, "spots": {
       "DL1": { "x": -5.4, "y": 1 }, "DL2": { "x": -1.2, "y": 1 }, "DL3": { "x": 1.2, "y": 1 }, "DL4": { "x": 5.4, "y": 1 },
-      "LB1": { "x": 0, "y": 5.95 },
+      "LB1": { "x": 0, "y": 5.8 },
       "CB1": { "x": -20, "y": 5 }, "CB2": { "x": 20, "y": 5 }, "CB3": { "x": -13, "y": 5 }, "CB4": { "x": 13, "y": 5 },
       "S1": { "x": -6, "y": 6.5 }, "S2": { "x": 9, "y": 6.5 } } },
     "goalLine": { "box": 8, "spots": {
