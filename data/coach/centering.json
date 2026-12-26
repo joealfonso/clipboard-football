@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Centering of the coordinators' styles (designed; docs/specs/m3-recommendations.md H2). The log odds added to every style but the neutral one, so that a league whose teams call through their styles passes, goes for it on 4th down and blitzes as often as one of average coaches. Written by scripts/recommend/center-styles.ts from in-sample games. It is not in staff.json because that file's hash is part of milestone G's result. All 0: not fitted yet.",
+  "centering": { "passLean": 0, "fourthDown": 0, "blitzLean": 0 }
+}
