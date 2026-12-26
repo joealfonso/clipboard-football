@@ -16,7 +16,7 @@ import type { Build } from "./playerGrids";
 import { blitFigure, BUILDS, buildOf, cellOf, gridWidth, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
 import type { PlayersCfg } from "./templates";
 import { abbrev } from "./text";
-import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
+import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, slotOf, type CanvasShadow } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -81,7 +81,7 @@ export function teamScene(teams: { readonly away: SceneTeam; readonly home: Scen
   const named: FieldScene = { ...base, bottomName: teams === null ? "" : teams[possession].nickname, topName: teams === null ? "" : teams[other].nickname };
   if (teams === null) return named;
   // The matchup's two slots color the marks, paths and end zones (DESIGN.md Team colors).
-  const inks = fieldInk(teams.away.index, teams.home.index);
+  const inks = fieldInk(slotOf(teams.away), slotOf(teams.home));
   const own = inks[possession];
   const opp = inks[other];
   return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring, trim: own.trim, mark: own.mark, pants: own.pants }, X: { fill: opp.fill, ring: opp.ring, trim: opp.trim, mark: opp.mark, pants: opp.pants } } };

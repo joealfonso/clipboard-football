@@ -16,7 +16,7 @@ import { layoutFor } from "../src/ui/layout";
 import { callingPlacement, gameScreen } from "../src/ui/overlay";
 import { parseTemplates } from "../src/ui/templates";
 import { callsLine, callsParts, type TextCtx } from "../src/ui/text";
-import { COLOR, matchupInk, SWATCHES, TEAM_OUTLINE } from "../src/ui/tokens";
+import { COLOR, matchupInk, slotOf, SWATCHES, TEAM_OUTLINE } from "../src/ui/tokens";
 import { appHarness, FakeEl, installFakeDom } from "./fake-dom";
 import { COMPLETE, fixturePlayers } from "./fixtures";
 import { simGames } from "./sim-games";
@@ -411,7 +411,7 @@ describe("Side glyph (DESIGN.md Marks, hud.sideGlyph): a mark off the field, exa
       if (g === undefined) throw new Error("no game");
       const events = g.events.slice(0, 80);
       const h = appHarness({ matchup: g.matchup, human: g.human, events });
-      const inks = matchupInk(g.matchup.away.index, g.matchup.home.index);
+      const inks = matchupInk(slotOf(g.matchup.away), slotOf(g.matchup.home));
       const list = h.call<FakeEl[]>("gameLogBody", h.game)[0] as FakeEl;
       const rows = list.querySelectorAll(".log-play");
       // The log is newest first.

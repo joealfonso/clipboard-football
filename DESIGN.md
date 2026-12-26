@@ -175,7 +175,22 @@ No bounce, overshoot or spring curves. With reduced motion every UI transition i
 
 ## Team colors
 
-Each team slot has a fill, an outline, an end zone color and a trim. Slots are by league index mod 8, in `packages/app/src/ui/tokens.ts` (`SWATCHES`, `TEAM_OUTLINE`, `TEAM_END_ZONE`, `TEAM_TRIM`). No schema change: the trim is a per-slot token like the others (Joseph 2026-12-13). No fill, outline or end zone color has changed.
+Each team slot has a fill, an outline, an end zone color and a trim. The slots are in `packages/app/src/ui/tokens.ts` (`SWATCHES`, `TEAM_OUTLINE`, `TEAM_END_ZONE`, `TEAM_TRIM`). No schema change: the trim is a per-slot token like the others (Joseph 2026-12-13). No fill, outline or end zone color has changed.
+
+Each team has one fixed slot, by nickname, in every league (`TEAM_SLOTS` in the same file; Joseph 2026-12-26, docs/specs/m4-fixed-team-colors.md). Four teams share a slot, so color alone never names a team: its name is always beside it.
+
+| Slot | Color | Teams |
+|---|---|---|
+| 0 | orange | Lanterns, Embers, Foxes, Prospectors |
+| 1 | red | Comets, Lumberjacks, Drovers, Wranglers |
+| 2 | cobalt | Herons, Mariners, Cyclones, Stingrays |
+| 3 | silver | Otters, Quarrymen, Lynx, Masons |
+| 4 | black | Smelters, Badgerhounds, Anchors, Outriders |
+| 5 | purple | Sentinels, Stags, Owls, Rattlers |
+| 6 | lilac | Loons, Cranes, Coyotes, Gales |
+| 7 | azure | Kingfishers, Pelicans, Ospreys, Pilots |
+
+A nickname not in the table (a test matchup, or a removed team in an old franchise) takes its league index mod 8. In a game the away team wears its own slot, and the home team moves to the next allowed slot when the two clash, so a home team can wear another color for one game.
 
 Two tiers. Dark-tier fills take a `color.line` (white) ring, light-tier fills a `color.outlineDark` ring. Text on a team fill uses the slot's outline color.
 
@@ -1127,7 +1142,7 @@ Joseph:
 
 - A look at rendered screenshots once chunk 3 is built: the calling screen with play cards, the play screen, the main menu, a goal-line play in a red end zone with an orange-against-red matchup, and an azure offense at midfield over the home name, in normal, grayscale and the three simulations.
 - I have no record of his answer on the length of Prime Time's moment holds or the 2.4 s matchup intro. Both shipped. Both are data values in `data/ui/motion.json`.
-- Eight color slots for 32 teams: teams 8 to 31 reuse a slot by index mod 8. One color per team needs 32 entries in tokens.ts or a color field in data/teams/names.json (a schema change).
+- Eight color slots for 32 teams: each team has one fixed slot, shared by four teams (Team colors), so two teams in a division, or the two in a game, can have the same own color. A color no other team has would need 32 sets of slot values in tokens.ts.
 - Replay under reduced motion: off for now, stills only (docs/specs/m2-play-scrubber.md, Open question 1).
 - The clipboard main menu, revision 2.1 as built (docs/specs/m2-clipboard-menu.md, Open (revision 2.1), items 4 to 7): Continue's note outgrows its two held lines at 320x568 and at 150% and 200% text, so the layout there follows the save; the shortest play boxes draw what runs past an edge along it; a 0.05 px sideline overlap; the 320x480 floor scrolls sideways with classic scrollbars.
 - The clipboard main menu, revision 2 (2026-12-12, docs/specs/m2-clipboard-menu.md, Revision 2, Open), on the built screen: (1) the hardboard brown, the one hue in the app that is not a team, chosen by art-director in place of graphite; (2) the play on laptops, settled by the lead's call in revision 2.1 (the play must show at 1280x720 and up with a save): the compact chrome is slimmer and covers windows up to 899 px tall, the gaps around the play are 16 px, and a third fit step removes the footer keys, so by my estimate the play shows at 1280x720 (about 290 by 142), 1366x768 (290 by 131) and 1470x823 (290 by 184); it is smaller than the built landscape version's on those windows; (3) the wordmark is a fixed 44 px printed title on desktop too, no 96 px hero; (4) the turned board (clip on the left edge) on sideways phones and on desktop windows under 760 px tall where only the turned board shows the play or holds the content; on sideways phones the wordmark is one line sized to its column (28 to 44 px); (5) at 150% text and up the menu may scroll vertically on smaller windows; (6) carried: Settings, Controls and the other menu-mode screens stay dark; no marker or handwriting font; the white sheet against the dark game, a big step in brightness.

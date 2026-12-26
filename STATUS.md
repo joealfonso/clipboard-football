@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-18 (status tidy: PRs 38, 42, 43 and 44 recorded, PR 24 closed out). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-26 (32 team names and fixed team colors). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -54,6 +54,7 @@ On 2026-12-19 (UTC) [PR 44](https://github.com/joealfonso/clipboard-football/pul
 
 ## In progress
 
+- 32 team names and one fixed color per team (docs/specs/m4-fixed-team-colors.md; docs/DECISIONS.md, "32 team names, one fixed color each"), built 2026-12-26 on branch `alf/compassionate-franklin-3rpfp8`, not yet reviewed or merged.
 - Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike"). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13): the tick-by-tick world in packages/sim/src/live, data in data/live, the controller seam, and a dev-only viewer at /dev/live-play.html (not in the production build or the save hash). Runs are stuffed at 0 to 1 yards for now: there is no blocking until milestone 3. Lead's amendments of 2026-12-12 are in the spec (tick cap 280 ticks, capped plays end as `whistled`). Next: milestone 3 (blocking, cuts, tackle contests, calibration) on a new branch, then 4; Joseph watches 20 spike plays before the fun thresholds are fixed.
 - [PR 40](https://github.com/joealfonso/clipboard-football/pull/40) (draft, into `m2/playable`): the Controls screen lists the replay keys (R, comma and period, the angle brackets, P for Paths). Opened against PR 36's branch; needs updating from `m2/playable`, its checks, and marking ready.
 - The local `m2-phone-polish` worktree still holds uncommitted edits (the phone polish build, P1 tests and re-recorded references). They were never committed, so they are not in PR 15.
@@ -86,6 +87,7 @@ On 2026-12-19 (UTC) [PR 44](https://github.com/joealfonso/clipboard-football/pul
 
 ## Open questions for Joseph
 
+- Motion test sample (2026-12-26): the app's drawing tests still play their games with the old 36 team names, because player ids hold the team name and the drawing hashes them. Move the sample to the 32 names and re-record the drawing references, or keep it? With the new names some sample checks go past their limits (docs/DECISIONS.md, "32 team names, one fixed color each").
 - SR10 platform pin (branch `ace/sr10-js-atan2`, 2026-12-14): a pure-JS atan2 at pursue()'s one call (packages/app/src/ui/atan2.ts) makes seed 73 play 164 draw the same on arm64 and x64 and moves no other play. The pin stays until Joseph approves re-recording noRatings 73|164 from 95024a6e8c3a2f5d to cb70b524c1212ad4 (he said "Not yet" on 2026-12-13). Play 76|89, an out-of-bounds carry that SR10 does not fingerprint, still differs between chips; cause not traced.
 - Follow-ups from the fun pass and the 8-bit build, each needing his OK: the sway-blend fix in natural.ts; the desktop figure size (28 px proposal); the tackler hidden on the ball carrier's exact spot; held-ball timings into motion.json (a schema change).
 - Fun pass leftovers, not fixed: pending plays don't show the "Touchdown"/"Safety" field labels (timeline.ts reads after.score); `playMoment(...).bigPlay` reads `after` for pending plays (unused by C5); the rulings marked "lead 2026-12-13" still need carrying into docs/specs/m2-result-label-and-replay.md; record the names decision in docs/DECISIONS.md.

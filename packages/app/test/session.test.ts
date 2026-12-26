@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { FromWorker } from "../src/engine/protocol";
 import { SAVE_SCHEMA_VERSION, Session, checkSave, type SaveData } from "../src/engine/session";
 import type { PlayEvent } from "../src/engine/types";
-import { playGame, prepared, scriptedAnswer } from "./support";
+import { playGame, prepared, preparedSample, scriptedAnswer } from "./support";
 
 describe("a whole game through the worker session", () => {
   const g = playGame(31, "home");
@@ -91,7 +91,7 @@ describe("answers and saves", () => {
       const at = steps[cut];
       if (at === undefined) continue;
       const sent: FromWorker[] = [];
-      const s = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+      const s = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
       s.handle({ t: "resume", save: JSON.parse(JSON.stringify(at.save)) });
       const resumed = sent[0];
       if (resumed?.t !== "step") throw new Error(`resume gave ${resumed?.t}`);

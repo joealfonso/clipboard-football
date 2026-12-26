@@ -144,7 +144,7 @@ export const FONT_DISPLAY = '"Barlow Condensed", "Inter", system-ui, sans-serif'
 import { contrast, rgbOf } from "./overlay";
 
 /**
- * Team color slots (DESIGN.md Team colors): each team takes slot `league index mod 8`. Fills,
+ * Team color slots (DESIGN.md Team colors): each team has one fixed slot (TEAM_SLOTS). Fills,
  * parallel ring (outline) colors and end zone colors. Dark-tier fills take a color.line ring,
  * light-tier fills a color.outlineDark ring.
  */
@@ -170,6 +170,27 @@ export const SWATCH_FAMILY: readonly SwatchFamily[] = ["orange", "red", "blue", 
 export const SWATCH_MIN_RATIO = 1.4;
 
 const slot = (index: number): number => ((index % SWATCHES.length) + SWATCHES.length) % SWATCHES.length;
+
+/**
+ * Each team's fixed color slot by nickname, four teams a slot, the slot's "Picked for" team first
+ * (docs/specs/m4-fixed-team-colors.md, Joseph 2026-12-26). Display only: the sim never reads it and it
+ * is in no hash. The nicknames are exactly those of data/teams/names.json (team-slots.test.ts).
+ */
+export const TEAM_SLOTS: Readonly<Record<string, number>> = {
+  Lanterns: 0, Embers: 0, Foxes: 0, Prospectors: 0,
+  Comets: 1, Lumberjacks: 1, Drovers: 1, Wranglers: 1,
+  Herons: 2, Mariners: 2, Cyclones: 2, Stingrays: 2,
+  Otters: 3, Quarrymen: 3, Lynx: 3, Masons: 3,
+  Smelters: 4, Badgerhounds: 4, Anchors: 4, Outriders: 4,
+  Sentinels: 5, Stags: 5, Owls: 5, Rattlers: 5,
+  Loons: 6, Cranes: 6, Coyotes: 6, Gales: 6,
+  Kingfishers: 7, Pelicans: 7, Ospreys: 7, Pilots: 7,
+};
+
+/** A team's color slot: its fixed one, or its league index mod 8 for a nickname TEAM_SLOTS doesn't have (a test matchup, a removed team in an old franchise). */
+export function slotOf(team: { readonly nickname: string; readonly index: number }): number {
+  return Object.hasOwn(TEAM_SLOTS, team.nickname) ? (TEAM_SLOTS[team.nickname] as number) : slot(team.index);
+}
 
 export function swatchFor(index: number): string {
   return SWATCHES[slot(index)] as string;

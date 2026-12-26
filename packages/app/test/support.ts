@@ -1,16 +1,25 @@
 // Shared test helpers: the real data and engine, a scripted human that answers the engine's
 // requests by walking their screens, and a whole game played through the worker Session.
 
-import { loadGameData } from "../../../scripts/game/data";
+import { GAME_FILES, loadGameData } from "../../../scripts/game/data";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare, type Prepared } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, Team } from "../src/engine/types";
+import { SAMPLE_TEAM_NAMES } from "./sample-team-names";
 
 let cached: Prepared | null = null;
 
 export function prepared(): Prepared {
   cached ??= prepare(loadGameData(), "test-data-hash", "test-code-hash");
   return cached;
+}
+
+let cachedSample: Prepared | null = null;
+
+/** The data playGame plays on, and what a session resuming one of its saves needs: the real data with the recorded sample's team names (sample-team-names.ts says why). */
+export function preparedSample(): Prepared {
+  cachedSample ??= prepare(loadGameData({ override: { [GAME_FILES.teamNames]: SAMPLE_TEAM_NAMES } }), "test-data-hash", "test-code-hash");
+  return cachedSample;
 }
 
 /** A tiny deterministic hash so the scripted human varies its picks without an Rng. */
@@ -55,10 +64,10 @@ export interface Played {
   readonly session: Session;
 }
 
-/** A whole game through the worker Session, answering every request with the scripted human. */
+/** A whole game through the worker Session, answering every request with the scripted human, on the recorded sample's team names. */
 export function playGame(seed: number, human: Team, salt = 0): Played {
   const sent: FromWorker[] = [];
-  const session = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+  const session = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
   session.handle({ t: "newGame", leagueSeed: 2026, seed, human });
   const requests: DecisionRequest[] = [];
   const answers: DecisionAnswer[] = [];

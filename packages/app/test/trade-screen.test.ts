@@ -250,8 +250,9 @@ function seasonApp() {
 function toHub(a: ReturnType<typeof seasonApp>): void {
   (a.fr() as Record<string, unknown>)["record"] = null;
   a.key("3");
-  const f = a.top()["f"] as { seed: number; slot: number | "random" };
+  const f = a.top()["f"] as { seed: number; team: unknown; slot: number | "random" };
   f.seed = 2026;
+  f.team = null; // F3 opened on a random seed and keeps its team by name: take this league's first, the same every run.
   (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "teams", seed: 2026 }, "setupTeams");
   a.pump();
   f.slot = 6;
@@ -568,8 +569,9 @@ describe("FR18's draft log: picks by hand, by Auto-pick and auto-drafted, tab ch
     const a = seasonApp();
     (a.fr() as Record<string, unknown>)["record"] = null;
     a.key("3");
-    const f = a.top()["f"] as { seed: number; slot: number | "random" };
+    const f = a.top()["f"] as { seed: number; team: unknown; slot: number | "random" };
     f.seed = 2026;
+    f.team = null; // F3 opened on a random seed and keeps its team by name: take this league's first, the same every run.
     (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "teams", seed: 2026 }, "setupTeams");
     a.pump();
     f.slot = 1;

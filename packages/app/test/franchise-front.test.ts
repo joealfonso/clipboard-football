@@ -101,17 +101,23 @@ describe("F3 and F4: setup words", () => {
     expect(stepSlot(7, 32, -1)).toBe(6);
   });
 
-  it("FR23: a new seed keeps the team only when its id and name are in the new league", () => {
+  it("FR23: a new seed keeps the team by name, whatever its id, only when the name is in the new league", () => {
     const teams = [team("T00", "Ash", "Loons"), HERONS];
     expect(keepTeam(HERONS, teams)).toEqual({ team: HERONS, moved: null });
+    // The same team under another id and division: the new league's own entry is chosen.
+    expect(keepTeam(team("T30", "Cobalt Bay", "Herons", "P", "East"), teams)).toEqual({ team: HERONS, moved: null });
     expect(keepTeam(team("T07", "Cobalt Bay", "Comets"), teams)).toEqual({ team: teams[0], moved: "The Comets aren't in this league. Your team is now the Loons." });
     expect(keepTeam(null, teams)).toEqual({ team: teams[0], moved: null });
   });
 
   it("team words, color slot, groups and letter jumps", () => {
     expect(teamLine(HERONS, LEAGUE)).toBe("Cobalt Bay Herons, Founders Conference, South");
-    expect(teamSlot("T07")).toBe(7);
-    expect(teamSlot("T31")).toBe(31);
+    // The nickname's fixed slot whatever the id; an unknown nickname takes the id's number mod 8.
+    expect(teamSlot("T07", "Herons")).toBe(2);
+    expect(teamSlot("T31", "Herons")).toBe(2);
+    expect(teamSlot("T07", "Thunderbirds")).toBe(7);
+    expect(teamSlot("T31", "Thunderbirds")).toBe(7);
+    expect(teamSlot("T12", "Thunderbirds")).toBe(4);
     const teams = [team("T00", "Ash", "A"), team("T01", "Birch", "B"), team("T02", "Bay", "C", "F", "South"), team("T03", "Cedar", "D", "P")];
     expect(divisionGroups(teams, LEAGUE).map((g) => [g.heading, g.teams.length])).toEqual([
       ["Founders Conference, North", 2],

@@ -11,9 +11,9 @@ import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wl
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
-/** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. */
-export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td"): HTMLElement {
-  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fillOf(id)), ` ${nick}`, mine ? you() : null);
+/** A team cell (A2): swatch, nickname (after its seed, if given) and the You tag on one line, never wrapped between them. */
+export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", seed: number | null = null): HTMLElement {
+  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fillOf(id, nick)), seed === null ? ` ${nick}` : ` ${seed} ${nick}`, mine ? you() : null);
 }
 
 /** A selectable table line: the select fill and gold bar when `sel` (DESIGN.md Rows), a click takes it. */
@@ -150,7 +150,7 @@ export function teamsTable(order: readonly TeamSummary[], st: Standings | null, 
 
 function bracketSlot(s: BracketGameText["top"], userTeam: TeamId, nick: (id: TeamId) => string): HTMLElement {
   if (s === null) return h("div", { class: "br-slot tbd" }, h("span", { class: "br-tbd" }, "To be decided"));
-  return h("div", { class: `br-slot${s.won ? " won" : ""}${s.score !== null && !s.won ? " lost" : ""}` }, h("span", { class: "br-seed" }, String(s.seed)), swatch(fillOf(s.teamId)), h("span", { class: "br-name" }, nick(s.teamId), s.teamId === userTeam ? you() : null, s.won ? h("span", { class: "sr-only" }, " won") : null), h("span", { class: "br-score" }, s.score === null ? "" : String(s.score)));
+  return h("div", { class: `br-slot${s.won ? " won" : ""}${s.score !== null && !s.won ? " lost" : ""}` }, h("span", { class: "br-seed" }, String(s.seed)), swatch(fillOf(s.teamId, nick(s.teamId))), h("span", { class: "br-name" }, nick(s.teamId), s.teamId === userTeam ? you() : null, s.won ? h("span", { class: "sr-only" }, " won") : null), h("span", { class: "br-score" }, s.score === null ? "" : String(s.score)));
 }
 
 function slotWords(s: BracketGameText["top"], nick: (id: TeamId) => string): string {
@@ -170,7 +170,7 @@ export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { read
   const wrap = h("div", { class: "bracket-wrap" }, h("div", { class: "br-confs", "aria-hidden": "true" }, h("span", { class: "br-conf" }, left === null ? "" : o.conferenceName(left)), h("span", { class: "br-conf title" }, title), h("span", { class: "br-conf right" }, right === null ? "" : o.conferenceName(right))), grid);
   cols.forEach((c, ci) => {
     const col = h("div", { class: `br-col${c.conference === null ? " title" : ""}${ci > cols.length / 2 ? " right" : ""}`, role: "rowgroup", "aria-label": c.name }, h("p", { class: "section-label br-round" }, c.name));
-    for (const b of c.byes) col.append(h("div", { id: bracketByeId(b.teamId), class: "br-bye" }, h("span", { class: "br-seed" }, String(b.seed)), swatch(fillOf(b.teamId)), h("span", { class: "br-name" }, o.nick(b.teamId), b.teamId === o.userTeam ? you() : null), h("span", { class: "note soft" }, "bye")));
+    for (const b of c.byes) col.append(h("div", { id: bracketByeId(b.teamId), class: "br-bye" }, h("span", { class: "br-seed" }, String(b.seed)), swatch(fillOf(b.teamId, o.nick(b.teamId))), h("span", { class: "br-name" }, o.nick(b.teamId), b.teamId === o.userTeam ? you() : null), h("span", { class: "note soft" }, "bye")));
     for (const g of c.games) {
       const at = i++;
       const el = h("div", { id: `br-${at}`, class: `br-game${g.decided ? " decided" : ""}${at === o.sel ? " sel" : ""}`, role: "row", "aria-selected": at === o.sel ? "true" : "false", "aria-label": `${c.name}: ${slotWords(g.top, o.nick)} at ${slotWords(g.bottom, o.nick)}` }, bracketSlot(g.top, o.userTeam, o.nick), bracketSlot(g.bottom, o.userTeam, o.nick));
@@ -186,7 +186,7 @@ export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { read
 
 /** The bracket's champion: a flat team block (inset ring, the outline color's nickname), the You tag when his. */
 function bracketChampion(id: TeamId, t: FranchiseTeam | undefined, mine: boolean): HTMLElement {
-  return teamPlate(id, "team-block br-champion", h("span", { class: "br-champion-label" }, "Champion", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  return teamPlate(id, t?.nickname ?? id, "team-block br-champion", h("span", { class: "br-champion-label" }, "Champion", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
 }
 
 /**
@@ -232,12 +232,12 @@ export function bracketTable(cols: readonly BracketColumn[], o: PickOpts & { rea
   let i = 0;
   for (const c of cols) {
     body.append(group(c.conference === null ? c.name : `${c.name}, ${o.conferenceName(c.conference)}`, 5));
-    for (const b of c.byes) body.append(h("tr", { class: "bye" }, teamCell(b.teamId, `${b.seed} ${o.nick(b.teamId)}`, b.teamId === o.userTeam), num(""), h("td", { class: "at" }, "bye"), h("td", {}, ""), num("")));
+    for (const b of c.byes) body.append(h("tr", { class: "bye" }, teamCell(b.teamId, o.nick(b.teamId), b.teamId === o.userTeam, "td", b.seed), num(""), h("td", { class: "at" }, "bye"), h("td", {}, ""), num("")));
     for (const g of c.games) {
       const at = i++;
       const cellOf = (s: BracketGameText["top"]): HTMLElement[] => {
         if (s === null) return [h("td", { class: "team tbd" }, "To be decided"), num("")];
-        const team = teamCell(s.teamId, `${s.seed} ${o.nick(s.teamId)}`, s.teamId === o.userTeam);
+        const team = teamCell(s.teamId, o.nick(s.teamId), s.teamId === o.userTeam, "td", s.seed);
         if (s.won) team.classList.add("won");
         return [team, h("td", { class: `num${s.won ? " won" : ""}` }, s.score === null ? "" : String(s.score), s.won ? h("span", { class: "sr-only" }, " won") : null)];
       };
@@ -286,5 +286,5 @@ export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: Te
 
 /** F12's champion block: the flat team block full width, the nickname in type.faceoffName, the You tag when it is the user's. */
 export function championBlock(t: FranchiseTeam | undefined, id: TeamId, mine: boolean): HTMLElement {
-  return teamPlate(id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
 }

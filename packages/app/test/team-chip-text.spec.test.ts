@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { GameEvent, PlayEvent, Team } from "../src/engine/types";
 import { callsLine, eventLine, eventLineRefs, nextText, penaltyText, playerRef, playResultRefs, playResultText, playText, playTextRefs, plainText, requestEventLine, resultHead, resultHeadRefs, resultLine, textSegs, type RefText } from "../src/ui/text";
 import { detailSheet } from "../src/ui/details";
-import { CHIP_RING, COLOR, matchupInk, matchupSlots, SWATCHES, TEAM_OUTLINE } from "../src/ui/tokens";
+import { CHIP_RING, COLOR, matchupInk, matchupSlots, SWATCHES, TEAM_OUTLINE, TEAM_SLOTS } from "../src/ui/tokens";
 import { appHarness, appLabels, FakeEl, installFakeDom } from "./fake-dom";
 import { ctxOf, simGames } from "./sim-games";
 
@@ -151,9 +151,12 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
     expect(withBoth).toBeDefined();
     const ev = withBoth as PlayEvent;
     let moved = 0;
+    // A team of each slot: the color goes by nickname (docs/specs/m4-fixed-team-colors.md).
+    const nicks = Array.from({ length: 8 }, (_, k) => Object.keys(TEAM_SLOTS).find((n) => TEAM_SLOTS[n] === k) ?? "");
+    expect(nicks).not.toContain("");
     for (let a = 0; a < 8; a++)
       for (let hm = 0; hm < 8; hm++) {
-        const m = { ...g.matchup, away: { ...g.matchup.away, index: a }, home: { ...g.matchup.home, index: hm } };
+        const m = { ...g.matchup, away: { ...g.matchup.away, nickname: nicks[a] as string }, home: { ...g.matchup.home, nickname: nicks[hm] as string } };
         const slots = matchupSlots(a, hm);
         if (slots.home !== hm) moved++;
         const h = appHarness({ matchup: m, human: g.human });
