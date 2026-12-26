@@ -43,6 +43,7 @@ The main session plans, delegates and reviews. Subagents can't spawn other subag
 
 ## Boundaries
 
+- Merging a PR ("merge on green" too): CI skips the heavy tests on drafts, so a green draft is not ready to merge. Mark it ready, wait for `test-heavy` to pass on the current head, then merge. Skipped is not passed.
 - Always: run the tests before calling work done. Never weaken or delete a test to make it pass. Each milestone ends with a playtest gate.
 - Ask first: schema changes, new dependencies, anything that deploys, any paid data source (give price, license and the test that would show the gain).
 - Never: commit secrets, commit straight to `main` (branch first), ship vendor data without checking its license, put real nflverse rosters in a public build (local-only and gitignored).
