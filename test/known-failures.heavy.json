@@ -111,7 +111,7 @@
   {
     "file": "test/recommend/scored.heavy.test.ts",
     "name": "G2 to G4 have been run",
-    "reason": "G2 to G4 not run: the recommender's scored games wait on Joseph's answer to open question 8 of docs/specs/m3-recommendations.md. Milestone G is not done until this passes",
+    "reason": "G2 to G4 not run: the recommender's scored games (docs/specs/m3-recommendations.md) have not been played. Milestone G is not done until this passes",
     "since": "2026-12-26",
     "decision": "docs/DECISIONS.md, \"The recommender's check, before the scored run\"",
     "expect": {

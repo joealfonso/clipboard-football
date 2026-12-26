@@ -4,7 +4,7 @@
 // src/recommend, src/engine or src/game: only the data's own readers are borrowed from src/caller
 // (situation bins, menu availability, and the fitted shares, which the Python golden file pins).
 //
-//   decision score = 0.5 ln(share / top share) + 8 x timeScale(time5) x expected points
+//   decision score = 2 ln(share / top share) + 8 x timeScale(time5) x expected points
 //   play score     = 1.0 ln(share / top share) + 8 x timeScale(time5) x (value - E0)
 
 import { readFileSync } from "node:fs";
@@ -336,7 +336,7 @@ function scored(caller: CallerData, s: Situation, raw: readonly Omit<Worked, "sc
   const floored = kept.map((o) => Math.max(o.share, CONFIG.minShare as number));
   const top = Math.max(...floored);
   return kept
-    .map((o, i) => ({ ...o, score: 0.5 * Math.log(floored[i]! / top) + 8 * timeScale(caller, s) * o.points }))
+    .map((o, i) => ({ ...o, score: 2 * Math.log(floored[i]! / top) + 8 * timeScale(caller, s) * o.points }))
     .sort((a, b) => b.score - a.score);
 }
 
