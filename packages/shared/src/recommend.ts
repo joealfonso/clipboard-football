@@ -81,6 +81,12 @@ export interface RecommendCheck {
   readonly valueParity: { readonly seed: number; readonly draws: number; readonly tolerance: number };
   /** E3: the same for punts and field goals. */
   readonly kickParity: { readonly seed: number; readonly draws: number; readonly tolerance: number };
+  /** G2: the paired games of the two bots, and the band for the mean margin difference, in points a game. */
+  readonly pairedGames: { readonly leagueSeed: number; readonly firstSeed: number; readonly games: number; readonly band: readonly [number, number] };
+  /** G4: games per arm, the coordinator rating of each arm (rising), and how far the margin may fall from one to the next. */
+  readonly ratingArms: { readonly leagueSeed: number; readonly firstSeed: number; readonly games: number; readonly ratings: readonly number[]; readonly slack: number };
+  /** G7: the least number of requests timed and the most their median may take. */
+  readonly perf: { readonly leagueSeed: number; readonly firstSeed: number; readonly requests: number; readonly budgetMs: number };
 }
 
 // ---------------------------------------------------------------- designed: the recommender (milestone C)

@@ -1,7 +1,10 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "Pre-registered checks of the recommender (designed; docs/specs/m3-recommendations.md). The tolerance and draws are the spec's, set in it before any code existed. A later change needs a docs/DECISIONS.md entry naming the result it follows. valueParity (B2): the recommender's expected value of a call against a call must equal the mean value of `draws` engine draws that carry no foul, within `tolerance` points. kickParity (E3): the same for a punt and a field goal, added before the first run of that test, with the draws and tolerance of valueParity.",
+  "note": "Pre-registered checks of the recommender (designed; docs/specs/m3-recommendations.md). The tolerance and draws are the spec's, set in it before any code existed. A later change needs a docs/DECISIONS.md entry naming the result it follows. valueParity (B2): the recommender's expected value of a call against a call must equal the mean value of `draws` engine draws that carry no foul, within `tolerance` points. kickParity (E3): the same for a punt and a field goal, added before the first run of that test, with the draws and tolerance of valueParity. pairedGames (G2): the recommendation bot and the average bot each play these seeds with the same teams and side, half at home; the recommendation bot's mean margin minus the average bot's must be inside `band`, in points a game. ratingArms (G4): the recommendation bot alone, every coordinator rating at each of `ratings`; its mean margin must not fall by more than `slack` points as the rating rises. perf (G7): the median time of one recommendation over at least `requests` requests must be at most `budgetMs`. The three seed ranges were used by nothing else when they were set, and nothing had been run on them (2026-12-26).",
   "valueParity": { "seed": 20261225, "draws": 200000, "tolerance": 0.03 },
-  "kickParity": { "seed": 20261226, "draws": 200000, "tolerance": 0.03 }
+  "kickParity": { "seed": 20261226, "draws": 200000, "tolerance": 0.03 },
+  "pairedGames": { "leagueSeed": 2026, "firstSeed": 3000001, "games": 2000, "band": [-1.0, 3.0] },
+  "ratingArms": { "leagueSeed": 2026, "firstSeed": 3010001, "games": 4000, "ratings": [30, 65, 95], "slack": 0.5 },
+  "perf": { "leagueSeed": 2026, "firstSeed": 3020001, "requests": 1000, "budgetMs": 10 }
 }

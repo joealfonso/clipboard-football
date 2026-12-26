@@ -39,12 +39,25 @@ export function parseStaffConfig(v: unknown): StaffConfig {
 
 const parity = z.strictObject({ seed: z.number().int().nonnegative(), draws: z.number().int().positive(), tolerance: z.number().positive() });
 
+const positive = z.number().int().positive();
+const seeded = { leagueSeed: positive, firstSeed: positive };
+/** Half the games are at home, so a count is even. */
+const games = positive.multipleOf(2);
+
 export const recommendCheckSchema = z.strictObject({
   schemaVersion: z.literal(1),
   designed: z.literal(true),
   note: text,
   valueParity: parity,
   kickParity: parity,
+  pairedGames: z.strictObject({ ...seeded, games, band: z.tuple([z.number(), z.number()]).refine(([low, high]) => low < high, "the band runs from low to high") }),
+  ratingArms: z.strictObject({
+    ...seeded,
+    games,
+    ratings: z.array(z.number().int().min(0).max(99)).min(2).refine((r) => r.every((x, i) => i === 0 || x > (r[i - 1] as number)), "the ratings must rise"),
+    slack: z.number().nonnegative(),
+  }),
+  perf: z.strictObject({ ...seeded, requests: positive, budgetMs: z.number().positive() }),
 });
 
 /** Validates data/recommend/check.json. */
