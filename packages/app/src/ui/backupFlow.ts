@@ -12,10 +12,11 @@ import { noteSaveStored } from "./keepStorage";
 import type { ScreenModel } from "./screens";
 import { readFranchiseSave, swapFranchiseSave, type FranchiseRecord } from "./storage";
 
-/** Back up: `file` and `facts` are undefined while the file is being made; `facts` null when the save won't open here. */
+/** Back up: `file` is undefined while it is being made, `facts` until the worker answers; `facts` null when the save won't open here. `unsaved`: the confirm it was opened from said so. */
 export interface BackupScreen {
   readonly id: "backup";
   readonly record: FranchiseRecord;
+  readonly unsaved: boolean;
   file?: BuiltBackup;
   facts?: SaveFacts | null;
 }
@@ -65,8 +66,8 @@ export interface BackupHost {
   loaded(record: FranchiseRecord, opened: Extract<FranchiseReply, { op: "opened" }>, message: string): void;
   /** Takes `text` off the status line if it is still there. */
   unsay(text: string): void;
-  /** What is stored is no longer the franchise in memory: the old record couldn't be put back. */
-  notStored(): void;
+  /** Keeps this record in memory, stored or not: storage now holds something else than what the app last knew. */
+  keep(record: FranchiseRecord, unsaved: boolean): void;
 }
 
 /** A check or a write in progress. */
@@ -180,11 +181,11 @@ export class BackupFlow {
     switch (action) {
       case "backupOpen": {
         const { record } = this.host.memory();
-        if (record !== undefined) this.openBackup(record, action);
+        if (record !== undefined) this.openBackup(record, false, action);
         return true;
       }
       case "backupHere":
-        if (isConfirm(top) && top.at.here !== null) this.openBackup(top.at.here.record, action);
+        if (isConfirm(top) && top.at.here !== null) this.openBackup(top.at.here.record, top.at.here.unsaved, action);
         return true;
       case "backupDownload":
         if (isBackup(top)) this.download(top);
@@ -208,19 +209,25 @@ export class BackupFlow {
 
   // ---------------------------------------------------------------- back up
 
-  private openBackup(record: FranchiseRecord, from: string): void {
-    const o: BackupScreen = { id: "backup", record };
+  private openBackup(record: FranchiseRecord, unsaved: boolean, from: string): void {
+    const o: BackupScreen = { id: "backup", record, unsaved };
     const run = this.begin(o, T.WORKING, true);
     this.host.open(o, from);
     // No file where it can't be handed over.
     const file: Promise<BuiltBackup> = homeScreenApp() ? Promise.resolve({ ok: false }) : buildBackup(record, new Date());
-    void Promise.all([file, this.factsOf(record.save)]).then(([built, facts]) => {
+    const show = (): void => {
+      if (this.host.top() === o) this.host.render();
+    };
+    void file.then((built) => {
       if (this.run === run) this.run = null;
-      if (this.host.top() !== o) return;
       o.file = built;
+      show();
+      if (!built.ok && !homeScreenApp() && this.host.top() === o) this.host.message(T.COULDNT_MAKE);
+    });
+    // The download never waits for the worker: its lines fill in when it answers.
+    void this.factsOf(record.save).then((facts) => {
       o.facts = facts;
-      this.host.render();
-      if (!built.ok && !homeScreenApp()) this.host.message(T.COULDNT_MAKE);
+      show();
     });
   }
 
@@ -279,6 +286,10 @@ export class BackupFlow {
     const run = this.begin(screen, T.CHECKING, true);
     const read = await readBackup(file, (save) => this.host.ask({ op: "checkSave", save }));
     if (this.run !== run) return;
+    if (this.host.top() !== screen) {
+      this.run = null;
+      return;
+    }
     if (!read.ok) {
       this.run = null;
       return this.settle(T.REFUSED[read.reason]);
@@ -291,6 +302,7 @@ export class BackupFlow {
       this.unread = true;
       if (this.run !== run) return;
       this.run = null;
+      if (this.host.top() !== screen) return;
       this.host.render();
       return this.settle("");
     }
@@ -304,12 +316,12 @@ export class BackupFlow {
   }
 
   /** The file against what's here: the copy in memory after a failed write (he is playing it), else the stored one, which another tab may have moved on. */
-  private async compare(file: LoadedFile, stored: FranchiseRecord | undefined): Promise<Comparison> {
+  private async compare(file: LoadedFile, stored: FranchiseRecord | undefined, was?: Comparison): Promise<Comparison> {
     const memory = this.host.memory();
     const unsaved = memory.record !== undefined && (memory.unsaved || stored === undefined);
     const record = unsaved ? memory.record : stored;
     if (record === undefined) return { stored, here: null, verdict: compareBackup(file, null) };
-    const facts = await this.factsOf(record.save);
+    const facts = was?.here?.record === record ? was.here.facts : await this.factsOf(record.save);
     return { stored, here: { record, facts, unsaved }, verdict: compareBackup(file, { facts, stored: stored?.save, ...(unsaved ? { unsaved: record.save } : {}) }) };
   }
 
@@ -330,28 +342,56 @@ export class BackupFlow {
     } catch {
       return failed();
     }
-    if (!swapped.written) {
-      const at = await this.compare(o.file, swapped.now);
-      if (this.run === run) this.run = null;
-      if (this.host.top() !== o) return;
-      if (at.verdict.verdict === "identical") {
-        this.host.back();
-        return this.settle(T.NOTHING_TO_LOAD);
-      }
-      o.at = at;
-      this.host.redrawn();
-      return this.host.message(T.HERE_CHANGED);
-    }
+    if (!swapped.written) return this.redraw(o, run, await this.compare(o.file, swapped.now), T.HERE_CHANGED);
     this.host.dropReplies();
     const reply = await within(() => this.host.ask({ op: "load", save: next.save })).catch(() => null);
     if (reply?.op !== "opened") {
-      await swapFranchiseSave(next, o.at.stored).catch(() => this.host.notStored());
-      return failed();
+      // After an earlier put-back failed, what is stored is this file itself: writing it over itself would put nothing back.
+      const { stored, here } = o.at;
+      const fileStored = stored !== undefined && JSON.stringify(stored.save) === JSON.stringify(next.save);
+      if (fileStored && here === null) return this.notPutBack(o, run, next, null);
+      const old = fileStored && here !== null ? here.record : stored;
+      const back = await swapFranchiseSave(next, old).catch(() => null);
+      if (back?.written !== true) return this.notPutBack(o, run, next, back);
+      if (old === stored || old === undefined) return failed();
+      // His franchise was only in memory, and now it is stored again.
+      this.host.keep(old, false);
+      return this.redraw(o, run, await this.compare(o.file, old, o.at), T.writeFailedText(this.nickname(o.at)));
     }
     noteSaveStored();
     this.run = null;
     this.loadedNote = T.loadedText(o.file.facts, teamsIn(next.save));
     this.host.loaded(next, reply, this.loadedNote);
+  }
+
+  /**
+   * The worker refused the file and the old record isn't back in storage. `back`: another tab wrote
+   * first; null: the write failed, so the file (`next`) is still stored.
+   */
+  private async notPutBack(o: LoadScreen, run: Run, next: FranchiseRecord, back: { readonly now: FranchiseRecord | undefined } | null): Promise<void> {
+    const was = o.at;
+    const now = back === null ? await readFranchiseSave().catch(() => next) : back.now;
+    // The franchise he had is only in memory now. With none, memory follows storage, so the menu doesn't say there is nothing.
+    if (was.here !== null) this.host.keep(was.here.record, true);
+    else if (now !== undefined) this.host.keep(now, false);
+    if (back === null && was.here === null) return this.redraw(o, run, { ...was, stored: now }, T.FILE_KEPT);
+    const at = await this.compare(o.file, now, was);
+    // Storage may hold this very file: what counts here is how it compares with the franchise in memory.
+    const verdict = at.verdict.verdict === "identical" && at.here !== null && at.here.unsaved ? compareBackup(o.file, { facts: at.here.facts, stored: undefined, unsaved: at.here.record.save }) : at.verdict;
+    this.redraw(o, run, { ...at, verdict }, back === null ? T.notPutBackText(this.nickname(at)) : T.HERE_CHANGED);
+  }
+
+  /** The confirm again, from other facts. */
+  private redraw(o: LoadScreen, run: Run, at: Comparison, message: string): void {
+    if (this.run === run) this.run = null;
+    if (this.host.top() !== o) return;
+    if (at.verdict.verdict === "identical") {
+      this.host.back();
+      return this.settle(T.NOTHING_TO_LOAD);
+    }
+    o.at = at;
+    this.host.redrawn();
+    this.host.message(message);
   }
 
   // ---------------------------------------------------------------- shared
@@ -404,7 +444,9 @@ export class BackupFlow {
     const time = T.savedTime(o.record.writtenAt);
     const seed = facts?.seed ?? known?.seed;
     const where = facts === null || facts === undefined ? "" : `, ${T.standing(facts, teamsIn(o.record.save))}`;
-    const rest = `${time === null ? "Saved time unknown." : `Last saved ${time}.`}${seed === undefined ? "" : ` Seed ${seed}.`}`;
+    const memory = this.host.memory();
+    const unsaved = o.unsaved || (memory.unsaved && memory.record === o.record);
+    const rest = `${unsaved ? T.NOT_SAVED : time === null ? "Saved time unknown." : `Last saved ${time}.`}${seed === undefined ? "" : ` Seed ${seed}.`}`;
     const game = facts === null || facts === undefined ? null : T.ownGameText(facts);
     return [
       h("p", {}, team === undefined ? null : h("span", { class: "strong" }, `${team.place} ${team.nickname}`), team === undefined ? rest : `${where}. ${rest}`),

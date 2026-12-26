@@ -1898,8 +1898,14 @@ export class App {
         else room.note = message;
         this.renderStatus();
       },
-      notStored: () => {
-        if (this.fr.record != null) this.fr.unsaved.add(this.fr.record);
+      keep: (record, unsaved) => {
+        const fr = this.fr;
+        // Another tab's save, not the one the menu's note was read from.
+        if (fr.record?.writtenAt !== record.writtenAt) Object.assign(fr, { phase: null, facts: {}, loadError: null });
+        fr.record = record;
+        fr.stored = readStoredFranchise(record.save);
+        if (unsaved) fr.unsaved.add(record);
+        else fr.unsaved.delete(record);
       },
     });
     return self.backupState;

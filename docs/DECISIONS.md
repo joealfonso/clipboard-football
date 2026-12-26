@@ -2994,6 +2994,17 @@ Headless: packages/app/src/engine/backup.ts and the worker's read-only `checkSav
 - Open for milestone B: after a failed write, a file can match the copy in memory but not the stored one. The spec allows "nothing to load" only against the stored one, so the verdict is same place, and the design's "but they aren't the same" would be untrue there. It needs its own words.
 - Fixtures: test/fixtures/franchise-backup, one save written by the last build before M5 rosters and one with them. Never regenerated. Each milestone that adds save fields adds one with scripts/franchise/backup-fixture.ts.
 
+### Milestone B built (2026-12-26)
+
+Joseph: "Start milestone B", asked as going on to B by merging m1/full-game into m2/playable first. That merge renumbered m1/full-game's calibration run 23 to 25 and needed run 26 (Holdout runs for step 5b).
+
+- Replacing: the stored record is compared and written in one IndexedDB transaction (`swapFranchiseSave`), so another tab can't write in between. The worker then loads the backup. If it won't, the old record goes back.
+- "Here now" is the stored franchise, or the copy in memory when its last write failed.
+- Words the design had no line for are marked "Added in B" in its States table. The rest are small joins: "the end of the draft", "in your First round game", "1 game final".
+- "Older" across phases names each copy's own place, as in "You'd go back from week 5 to pick 1."
+- Load confirm's title on phones stops growing at 1.1 times (DESIGN.md), so the verdict is on screen at 200% text.
+- Still to check on a real phone: that a tap opens the file picker in iPhone Safari. The app picks on `pointerup`. WebKit's source suggests that counts as a tap, but nothing here ran Safari.
+
 ## Save fixes: finished writes and failed reads (2026-12-26)
 
 Joseph: "Fix both save problems". Both were found while writing the save backup spec (PR 71) and reproduced in Chromium first.

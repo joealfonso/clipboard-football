@@ -4,7 +4,7 @@
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FranchiseState } from "@clipboard-football/shared";
-import { compareBackup } from "../src/engine/backup";
+import { BACKUP_WAIT_MS, compareBackup } from "../src/engine/backup";
 import type { FranchiseRequest, SaveFacts } from "../src/engine/protocol";
 import { homeScreenApp } from "../src/ui/backupFlow";
 import * as T from "../src/ui/backupText";
@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 // ---------------------------------------------------------------- IndexedDB, one store, transactions in order
 
-const idb = { store: new Map<string, unknown>(), abort: false, failReads: false };
+const idb = { store: new Map<string, unknown>(), abort: false, abortAfter: -1, failReads: false };
 type Req = { result: unknown; error: Error | null; onsuccess: (() => void) | null; onerror: (() => void) | null };
 let turn: Promise<void> = Promise.resolve();
 function transaction(_s: string, mode: string) {
@@ -46,10 +46,12 @@ function transaction(_s: string, mode: string) {
     await Promise.resolve();
     for (let j = jobs.shift(); j !== undefined; j = jobs.shift()) j();
     const writes = draft.size + gone.size > 0;
-    if (writes && idb.abort) {
+    // abortAfter: this many more writes commit, then the rest abort.
+    if (writes && (idb.abort || idb.abortAfter === 0)) {
       t.error = new Error("QuotaExceededError");
       return t.onabort?.();
     }
+    if (writes && idb.abortAfter > 0) idb.abortAfter--;
     for (const k of gone) idb.store.delete(k);
     for (const [k, v] of draft) idb.store.set(k, v);
     t.oncomplete?.();
@@ -77,7 +79,7 @@ let downloads: string[] = [];
 
 beforeEach(() => {
   installFakeDom();
-  Object.assign(idb, { store: new Map(), abort: false, failReads: false });
+  Object.assign(idb, { store: new Map(), abort: false, abortAfter: -1, failReads: false });
   input = null;
   pickerOpens = 0;
   downloads = [];
@@ -519,6 +521,180 @@ describe("Load: replacing", () => {
     expect((a.top()["record"] as FranchiseRecord).save).toEqual(week5);
     a.key("Escape");
     expect([a.top().id, a.row()]).toEqual(["loadConfirm", "2"]);
+  });
+});
+
+describe("a refused file whose old record can't go back", () => {
+  const otherNick = (): string => (other.teams.find((t) => t.id === "T07") as { nickname: string }).nickname;
+
+  it("the put back aborts: it says so, shows the franchise in memory as unsaved, and the next Replace works", async () => {
+    store(week5, AT.late);
+    const a = await app();
+    a.key("3");
+    await a.load(file(week3));
+    a.s.refuseLoad = true;
+    idb.abortAfter = 1;
+    a.key("1");
+    await settle();
+    expect(inStore()?.save).toEqual(week3);
+    expect([a.top().id, a.status(), a.row()]).toEqual(["loadConfirm", T.notPutBackText(NICK()), "Esc"]);
+    expect(a.body()[0]).toContain("from week 5 to week 3");
+    expect(a.body()[1]).toContain(T.UNSAVED_HERE);
+    expect(a.fr().record.save).toEqual(week5);
+    a.key("2");
+    await settle();
+    expect(a.body()[0]).toContain(T.NOT_SAVED);
+    a.key("Escape");
+    idb.abortAfter = -1;
+    a.s.refuseLoad = false;
+    a.key("1");
+    await settle();
+    expect([a.top().id, inStore()?.save]).toEqual(["hub", week3]);
+  });
+
+  it("a franchise only another tab had stored is kept in memory", async () => {
+    const a = await app();
+    a.key("3");
+    await settle();
+    store(other, AT.late);
+    await a.load(file(week3));
+    a.s.refuseLoad = true;
+    idb.abortAfter = 1;
+    a.key("1");
+    await settle();
+    expect(a.status()).toBe(T.notPutBackText(otherNick()));
+    expect(a.fr().record.save).toEqual(other);
+    expect(a.body()[1]).toContain(T.UNSAVED_HERE);
+  });
+
+  it("nothing was here: the backup stays stored, and the menu knows", async () => {
+    const a = await app();
+    a.key("3");
+    await settle();
+    await a.load(file(week3));
+    a.s.refuseLoad = true;
+    idb.abortAfter = 1;
+    a.key("1");
+    await settle();
+    expect([a.top().id, a.status()]).toEqual(["loadConfirm", T.FILE_KEPT]);
+    expect([inStore()?.save, a.fr().record.save]).toEqual([week3, week3]);
+    a.s.refuseLoad = false;
+    idb.abortAfter = -1;
+    a.key("1");
+    await settle();
+    expect(a.top().id).toBe("hub");
+  });
+
+  it("refused again once the disk works: his franchise is stored again, and only then called unchanged", async () => {
+    store(week5, AT.late);
+    const a = await app();
+    a.key("3");
+    await a.load(file(week3));
+    a.s.refuseLoad = true;
+    idb.abortAfter = 1;
+    a.key("1");
+    await settle();
+    expect(inStore()?.save).toEqual(week3);
+    idb.abortAfter = -1;
+    a.key("1");
+    await settle();
+    expect(inStore()?.save).toEqual(week5);
+    expect([a.top().id, a.status(), a.row()]).toEqual(["loadConfirm", T.writeFailedText(NICK()), "Esc"]);
+    expect(a.body()[1]).not.toContain(T.UNSAVED_HERE);
+    a.key("2");
+    await settle();
+    expect(a.body()[0]).not.toContain(T.NOT_SAVED);
+  });
+
+  it("refused again with nothing here before: it still says the backup is stored", async () => {
+    const a = await app();
+    a.key("3");
+    await settle();
+    await a.load(file(week3));
+    a.s.refuseLoad = true;
+    idb.abortAfter = 1;
+    a.key("1");
+    await settle();
+    idb.abortAfter = -1;
+    a.key("1");
+    await settle();
+    expect([a.status(), inStore()?.save]).toEqual([T.FILE_KEPT, week3]);
+  });
+
+  it.each([true, false])("another tab wrote first: theirs stays, and the confirm is drawn again (a franchise here: %s)", async (here) => {
+    if (here) store(week5, AT.early);
+    const a = await app();
+    a.key("3");
+    await settle();
+    await a.load(file(week3));
+    a.s.hold = true;
+    a.key("1");
+    await settle();
+    const load = a.sent.at(-1) as { id: number; req: FranchiseRequest };
+    expect(load.req.op).toBe("load");
+    store(week7, AT.late);
+    a.s.hold = false;
+    a.hh.call("onWorker", { t: "franchise", id: load.id, res: { op: "loadError", reason: "damaged", message: "no" } });
+    await settle();
+    expect(inStore()?.save).toEqual(week7);
+    expect([a.status(), a.row()]).toEqual([T.HERE_CHANGED, "Esc"]);
+    expect(a.body()[0]).toContain(`from week ${here ? 5 : 7} to week 3`);
+    expect((a.body()[1] as string).includes(T.UNSAVED_HERE)).toBe(here);
+  });
+
+  it("a worker that never answers: after its time the old record goes back", async () => {
+    store(week5, AT.late);
+    const a = await app();
+    a.key("3");
+    await a.load(file(week3));
+    a.s.hold = true;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      a.key("1");
+      await vi.advanceTimersByTimeAsync(BACKUP_WAIT_MS - 1);
+      expect([a.status(), inStore()?.save]).toEqual([T.LOADING, week3]);
+      await vi.advanceTimersByTimeAsync(10);
+    } finally {
+      vi.useRealTimers();
+    }
+    await settle();
+    expect(inStore()).toEqual({ writtenAt: AT.late, save: week5 });
+    expect(a.status()).toBe(T.writeFailedText(NICK()));
+  });
+});
+
+describe("the worker is slow, or the screen changed", () => {
+  it("Download is on before the worker answers, and the lines fill in when it does", async () => {
+    store(week5, AT.early);
+    const a = await app();
+    a.key("3");
+    a.s.hold = true;
+    a.key("3");
+    await settle();
+    expect(a.line("1")?.on).toBe(true);
+    expect(a.body()[0]).not.toContain("week 5");
+    a.key("1");
+    expect(downloads).toHaveLength(1);
+    const ask = a.sent.at(-1) as { id: number; req: FranchiseRequest };
+    a.hh.call("onWorker", { t: "franchise", id: ask.id, res: a.w.ask(ask.req) });
+    await settle();
+    expect(a.body()[0]).toContain("week 5");
+  });
+
+  it.each(["refused", "read failed"])("a check that ends on another screen changes nothing there (%s)", async (how) => {
+    store(week5, AT.early);
+    const a = await app();
+    a.key("3");
+    a.s.hold = true;
+    a.key("4");
+    await a.choose(file(week3));
+    const ask = a.sent.at(-1) as { id: number; req: FranchiseRequest };
+    a.hh.app["stack"] = [{ id: "simError", info: { name: "x", message: "x", seed: null, playCount: null } }];
+    Object.assign(a.hh.app, { status: "Kept.", highlight: 2 });
+    if (how === "read failed") idb.failReads = true;
+    a.hh.call("onWorker", { t: "franchise", id: ask.id, res: how === "refused" ? { op: "saveChecked", ok: false, message: "no" } : a.w.ask(ask.req) });
+    await settle();
+    expect([a.hh.app["status"], a.hh.app["highlight"]]).toEqual(["Kept.", 2]);
   });
 });
 

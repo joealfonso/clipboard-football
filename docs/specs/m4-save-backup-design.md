@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (design)
 
-**Approved by Joseph, 2026-12-26, with the systems half.** The screens aren't built yet. File, checks, platforms, milestones (A to D) and his decision table: m4-save-backup-systems.md. This half owns screens, words, focus and phone layout. Names, dates and sizes in samples are made up.
+**Approved by Joseph, 2026-12-26, with the systems half.** Built in milestone B, except the Season review row (D) and sharing (C). File, checks, platforms, milestones (A to D) and his decision table: m4-save-backup-systems.md. This half owns screens, words, focus and phone layout. Names, dates and sizes in samples are made up.
 
 ## Result
 - Two new rows, **Back up to a file** and **Load a backup**, sit on the franchise screens he already uses. Two new screens. No screen passes seven choices.
@@ -102,6 +102,9 @@ New rows go after the existing numbered rows, so no key he knows changes. Main m
 | What's here isn't stored | "What's here isn't saved in this browser. Back it up first." | Load confirm, under Here now. After a failed write |
 | Newer, same franchise | "This backup is further along than what's here." | Load confirm |
 | Same place, contents differ | "Both are at the same point, but they aren't the same." Both saved times are in the lines below | Load confirm |
+| Matches what's here, which isn't stored | "This backup matches what you're playing, which isn't saved in this browser. Loading it saves it." Added in B, lead's words | Load confirm, in place of the unsaved line |
+| Back up, after a failed write | "Not saved in this browser." in place of "Last saved ...". Added in B, lead's words | Back up |
+| Load failed, and the old franchise couldn't be put back | "Couldn't load it. Your Herons franchise is open here but isn't saved in this browser. Back it up first." With nothing here before: "Couldn't open it. The backup is saved in this browser. Reload the page to try again." Added in B, lead's words | Load confirm, redrawn, highlight on Back |
 | Couldn't read what's here | Load row off: "(couldn't check for a saved franchise, reload the page)" | F3 and F2. Never treated as no franchise |
 | What's here changed while he decided | "What's here has changed. Check again before you replace it." | Load confirm, redrawn, highlight on Back |
 | Different franchise | "This is a different franchise." | Load confirm |

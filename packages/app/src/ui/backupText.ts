@@ -26,6 +26,8 @@ export const UNSAVED_HERE = "What's here isn't saved in this browser. Back it up
 export const ONLY_A_BACKUP = "Only a backup file can bring back what's here.";
 export const LOAD_WARNINGS = "Made by another version. Some checks were skipped.";
 export const WONT_OPEN = "a franchise that won't open.";
+export const NOT_SAVED = "Not saved in this browser.";
+export const FILE_KEPT = "Couldn't open it. The backup is saved in this browser. Reload the page to try again.";
 export const COPY_AS_OF_NOW = "This is a copy as of now. Later weeks need a new one.";
 export const SAVE_WONT_OPEN = "This version of the game can't open your saved franchise. A newer version might. You can keep a copy before you replace it.";
 
@@ -43,6 +45,9 @@ export const downloadedText = (name: string): string => `Check your downloads fo
 export function writeFailedText(nickname: string | null | undefined): string {
   return nickname === undefined ? "Couldn't save it in this browser. Nothing was loaded." : `Couldn't save it in this browser. Your ${nickname === null ? "" : `${nickname} `}franchise is unchanged.`;
 }
+
+/** The file couldn't be opened and the old franchise couldn't be put back in storage. `nickname` null: its team can't be read. */
+export const notPutBackText = (nickname: string | null): string => `Couldn't load it. Your ${nickname === null ? "" : `${nickname} `}franchise is open here but isn't saved in this browser. Back it up first.`;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 

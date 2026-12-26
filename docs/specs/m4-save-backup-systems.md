@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (systems)
 
-**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Milestone A is built, headless; B to D are not. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
+**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Milestones A and B are built; C and D are not. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
 
 ## Result
 - One franchise goes into one readable JSON file and comes back byte for byte.
@@ -66,7 +66,7 @@ Each step stops on failure. The designer words the four refusals.
 
 - A game whose answer log won't replay also restarts. The check tries the replay, so the confirm is right either way.
 - **Promise from the first release:** a committed fixture file (may be stored compressed) keeps loading. Every milestone that adds save fields keeps all earlier fixtures loading and adds one.
-- **Merge needed:** on m2/playable, Windows and Mac builds of one commit hash differently, so moving between them restarts the game. PR 51 fixed it on m1/full-game, not yet merged. Not run on Windows here.
+- **Windows and Mac:** builds of one commit now hash the same (PR 51, merged from m1/full-game with milestone B), so moving between them keeps the game in progress. Not run on Windows here.
 
 ## Cheating, real rosters, M9
 - The checksum catches damage; it isn't a lock. No signing or encryption: single player, no leaderboard. *Weak side:* if franchises are ever compared between players, this gets redone.
