@@ -1,0 +1,969 @@
+{
+  "censoring": "Regular-season end counts as 'at least n': a Kaplan-Meier estimate over whole games. A player still out when the season ends after n missed games is at risk only below n. cameBack / atRisk is the chance of playing again after exactly that many games.",
+  "credit": [
+    "NFL NextGenStats via nflverse (participation 2016-2022)",
+    "FTN Data via nflverse (participation 2023)",
+    "nflverse (play-by-play, weekly rosters)"
+  ],
+  "eventCounts": {
+    "K, P or LS": 25,
+    "announced injuries": 6628,
+    "not matched to one rostered player": 2,
+    "not on a run or pass snap": 737,
+    "not on the snap's participation list": 23,
+    "used": 5841
+  },
+  "fitted": true,
+  "generatedBy": "uv run --project pipeline python -m pipeline.roster",
+  "license": "CC-BY-SA-4.0",
+  "limits": "Announced in-game injuries only. Practice, illness and post-game injuries, and ones announced late, are missing, so real absence is higher. A game missed means no participation on any play, so a dressed backup who did not play, or a player who was cut, counts as still out: a reviewer's estimate against regular players, 2016-2023, is that this makes games missed about 4 to 6% too long overall and about 7% for QB, RB and TE. notReturnedNoLaterSnap counts players hurt so late that their side had no later run or pass snap, so the return share is lower than the chance of returning when time is left. Injuries on plays wiped out by a penalty and on kicks are not counted. The announced rate goes from 0.95 per 1,000 snaps in 2016 to 1.14 in 2023; seasons are pooled without weights.",
+  "note": "Per position, on run and pass snaps: announced injuries per 1,000 player-snaps, the share who were on the field again later in the same game, and for the rest how many of the team's later games they missed. K, P and LS are left out. Numerator and denominator are the same snaps: the injured player must be on that snap's participation list. gamesMissed.exactly gives the chance of missing exactly that many games (0 is done for the day but back the next game); gamesMissed.tail is the chance of missing at least atLeastGames. The probabilities and the tail sum to 1.",
+  "overall": {
+    "gamesMissed": {
+      "exactly": [
+        {
+          "atRisk": 2215,
+          "cameBack": 669,
+          "games": 0,
+          "probability": 0.302
+        },
+        {
+          "atRisk": 1431,
+          "cameBack": 329,
+          "games": 1,
+          "probability": 0.1605
+        },
+        {
+          "atRisk": 1027,
+          "cameBack": 183,
+          "games": 2,
+          "probability": 0.0958
+        },
+        {
+          "atRisk": 771,
+          "cameBack": 130,
+          "games": 3,
+          "probability": 0.0745
+        },
+        {
+          "atRisk": 585,
+          "cameBack": 74,
+          "games": 4,
+          "probability": 0.0465
+        },
+        {
+          "atRisk": 469,
+          "cameBack": 44,
+          "games": 5,
+          "probability": 0.0301
+        },
+        {
+          "atRisk": 377,
+          "cameBack": 29,
+          "games": 6,
+          "probability": 0.0224
+        },
+        {
+          "atRisk": 313,
+          "cameBack": 16,
+          "games": 7,
+          "probability": 0.0137
+        },
+        {
+          "atRisk": 267,
+          "cameBack": 10,
+          "games": 8,
+          "probability": 0.0095
+        },
+        {
+          "atRisk": 217,
+          "cameBack": 8,
+          "games": 9,
+          "probability": 0.009
+        },
+        {
+          "atRisk": 182,
+          "cameBack": 6,
+          "games": 10,
+          "probability": 0.0078
+        },
+        {
+          "atRisk": 145,
+          "cameBack": 2,
+          "games": 11,
+          "probability": 0.0031
+        },
+        {
+          "atRisk": 109,
+          "cameBack": 1,
+          "games": 12,
+          "probability": 0.0021
+        },
+        {
+          "atRisk": 76,
+          "cameBack": 1,
+          "games": 13,
+          "probability": 0.0029
+        },
+        {
+          "atRisk": 43,
+          "cameBack": 0,
+          "games": 14,
+          "probability": 0.0
+        }
+      ],
+      "players": 2385,
+      "pooledFrom": [
+        "CB",
+        "DL",
+        "LB",
+        "OL",
+        "QB",
+        "RB",
+        "S",
+        "TE",
+        "WR"
+      ],
+      "seasonEndedFirst": 882,
+      "tail": {
+        "atLeastGames": 15,
+        "probability": 0.2201
+      }
+    },
+    "injuries": 5841,
+    "injuriesPer1000Snaps": 1.0099,
+    "notReturnedNoLaterSnap": 68,
+    "returnedSameGame": 3456,
+    "sameGameReturnShare": 0.5917,
+    "snaps": 5783570
+  },
+  "pooling": {
+    "gamesMissedPooled": [
+      "QB",
+      "RB",
+      "TE"
+    ],
+    "rule": "Rates and same-game return are each position's own. Games missed is a position's own when at least 200 of its injuries had no same-game return; positions with fewer are pooled with each other, or with all nine if they are still under that together (pooledFrom lists them)."
+  },
+  "positions": {
+    "CB": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 372,
+            "cameBack": 149,
+            "games": 0,
+            "probability": 0.4005
+          },
+          {
+            "atRisk": 208,
+            "cameBack": 52,
+            "games": 1,
+            "probability": 0.1499
+          },
+          {
+            "atRisk": 147,
+            "cameBack": 27,
+            "games": 2,
+            "probability": 0.0826
+          },
+          {
+            "atRisk": 110,
+            "cameBack": 13,
+            "games": 3,
+            "probability": 0.0434
+          },
+          {
+            "atRisk": 87,
+            "cameBack": 10,
+            "games": 4,
+            "probability": 0.0372
+          },
+          {
+            "atRisk": 71,
+            "cameBack": 8,
+            "games": 5,
+            "probability": 0.0323
+          },
+          {
+            "atRisk": 58,
+            "cameBack": 5,
+            "games": 6,
+            "probability": 0.0219
+          },
+          {
+            "atRisk": 45,
+            "cameBack": 3,
+            "games": 7,
+            "probability": 0.0155
+          },
+          {
+            "atRisk": 40,
+            "cameBack": 2,
+            "games": 8,
+            "probability": 0.0108
+          },
+          {
+            "atRisk": 36,
+            "cameBack": 2,
+            "games": 9,
+            "probability": 0.0114
+          },
+          {
+            "atRisk": 28,
+            "cameBack": 1,
+            "games": 10,
+            "probability": 0.0069
+          },
+          {
+            "atRisk": 23,
+            "cameBack": 0,
+            "games": 11,
+            "probability": 0.0
+          }
+        ],
+        "players": 399,
+        "pooledFrom": [
+          "CB"
+        ],
+        "seasonEndedFirst": 126,
+        "tail": {
+          "atLeastGames": 12,
+          "probability": 0.1876
+        }
+      },
+      "injuries": 1051,
+      "injuriesPer1000Snaps": 1.4927,
+      "notReturnedNoLaterSnap": 13,
+      "returnedSameGame": 652,
+      "sameGameReturnShare": 0.6204,
+      "snaps": 704091
+    },
+    "DL": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 285,
+            "cameBack": 80,
+            "games": 0,
+            "probability": 0.2807
+          },
+          {
+            "atRisk": 194,
+            "cameBack": 39,
+            "games": 1,
+            "probability": 0.1446
+          },
+          {
+            "atRisk": 142,
+            "cameBack": 14,
+            "games": 2,
+            "probability": 0.0567
+          },
+          {
+            "atRisk": 117,
+            "cameBack": 20,
+            "games": 3,
+            "probability": 0.0886
+          },
+          {
+            "atRisk": 90,
+            "cameBack": 17,
+            "games": 4,
+            "probability": 0.0811
+          },
+          {
+            "atRisk": 68,
+            "cameBack": 3,
+            "games": 5,
+            "probability": 0.0154
+          },
+          {
+            "atRisk": 59,
+            "cameBack": 3,
+            "games": 6,
+            "probability": 0.0169
+          },
+          {
+            "atRisk": 50,
+            "cameBack": 4,
+            "games": 7,
+            "probability": 0.0253
+          },
+          {
+            "atRisk": 40,
+            "cameBack": 1,
+            "games": 8,
+            "probability": 0.0073
+          },
+          {
+            "atRisk": 31,
+            "cameBack": 1,
+            "games": 9,
+            "probability": 0.0091
+          },
+          {
+            "atRisk": 25,
+            "cameBack": 0,
+            "games": 10,
+            "probability": 0.0
+          }
+        ],
+        "players": 309,
+        "pooledFrom": [
+          "DL"
+        ],
+        "seasonEndedFirst": 126,
+        "tail": {
+          "atLeastGames": 11,
+          "probability": 0.2743
+        }
+      },
+      "injuries": 991,
+      "injuriesPer1000Snaps": 1.1613,
+      "notReturnedNoLaterSnap": 10,
+      "returnedSameGame": 682,
+      "sameGameReturnShare": 0.6882,
+      "snaps": 853388
+    },
+    "LB": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 280,
+            "cameBack": 85,
+            "games": 0,
+            "probability": 0.3036
+          },
+          {
+            "atRisk": 176,
+            "cameBack": 39,
+            "games": 1,
+            "probability": 0.1543
+          },
+          {
+            "atRisk": 127,
+            "cameBack": 30,
+            "games": 2,
+            "probability": 0.1281
+          },
+          {
+            "atRisk": 89,
+            "cameBack": 13,
+            "games": 3,
+            "probability": 0.0605
+          },
+          {
+            "atRisk": 73,
+            "cameBack": 7,
+            "games": 4,
+            "probability": 0.0339
+          },
+          {
+            "atRisk": 60,
+            "cameBack": 11,
+            "games": 5,
+            "probability": 0.0586
+          },
+          {
+            "atRisk": 42,
+            "cameBack": 2,
+            "games": 6,
+            "probability": 0.0124
+          },
+          {
+            "atRisk": 37,
+            "cameBack": 1,
+            "games": 7,
+            "probability": 0.0067
+          },
+          {
+            "atRisk": 34,
+            "cameBack": 0,
+            "games": 8,
+            "probability": 0.0
+          },
+          {
+            "atRisk": 29,
+            "cameBack": 1,
+            "games": 9,
+            "probability": 0.0083
+          },
+          {
+            "atRisk": 27,
+            "cameBack": 0,
+            "games": 10,
+            "probability": 0.0
+          },
+          {
+            "atRisk": 22,
+            "cameBack": 0,
+            "games": 11,
+            "probability": 0.0
+          }
+        ],
+        "players": 299,
+        "pooledFrom": [
+          "LB"
+        ],
+        "seasonEndedFirst": 109,
+        "tail": {
+          "atLeastGames": 12,
+          "probability": 0.2336
+        }
+      },
+      "injuries": 842,
+      "injuriesPer1000Snaps": 1.1036,
+      "notReturnedNoLaterSnap": 9,
+      "returnedSameGame": 543,
+      "sameGameReturnShare": 0.6449,
+      "snaps": 762941
+    },
+    "OL": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 504,
+            "cameBack": 139,
+            "games": 0,
+            "probability": 0.2758
+          },
+          {
+            "atRisk": 334,
+            "cameBack": 71,
+            "games": 1,
+            "probability": 0.1539
+          },
+          {
+            "atRisk": 247,
+            "cameBack": 50,
+            "games": 2,
+            "probability": 0.1154
+          },
+          {
+            "atRisk": 185,
+            "cameBack": 34,
+            "games": 3,
+            "probability": 0.0836
+          },
+          {
+            "atRisk": 137,
+            "cameBack": 19,
+            "games": 4,
+            "probability": 0.0515
+          },
+          {
+            "atRisk": 108,
+            "cameBack": 9,
+            "games": 5,
+            "probability": 0.0266
+          },
+          {
+            "atRisk": 90,
+            "cameBack": 8,
+            "games": 6,
+            "probability": 0.0261
+          },
+          {
+            "atRisk": 76,
+            "cameBack": 3,
+            "games": 7,
+            "probability": 0.0105
+          },
+          {
+            "atRisk": 62,
+            "cameBack": 2,
+            "games": 8,
+            "probability": 0.0083
+          },
+          {
+            "atRisk": 50,
+            "cameBack": 1,
+            "games": 9,
+            "probability": 0.005
+          },
+          {
+            "atRisk": 41,
+            "cameBack": 3,
+            "games": 10,
+            "probability": 0.0178
+          },
+          {
+            "atRisk": 31,
+            "cameBack": 1,
+            "games": 11,
+            "probability": 0.0073
+          },
+          {
+            "atRisk": 22,
+            "cameBack": 0,
+            "games": 12,
+            "probability": 0.0
+          }
+        ],
+        "players": 542,
+        "pooledFrom": [
+          "OL"
+        ],
+        "seasonEndedFirst": 202,
+        "tail": {
+          "atLeastGames": 13,
+          "probability": 0.2182
+        }
+      },
+      "injuries": 1011,
+      "injuriesPer1000Snaps": 0.7639,
+      "notReturnedNoLaterSnap": 6,
+      "returnedSameGame": 469,
+      "sameGameReturnShare": 0.4639,
+      "snaps": 1323438
+    },
+    "QB": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 359,
+            "cameBack": 88,
+            "games": 0,
+            "probability": 0.2451
+          },
+          {
+            "atRisk": 254,
+            "cameBack": 50,
+            "games": 1,
+            "probability": 0.1486
+          },
+          {
+            "atRisk": 187,
+            "cameBack": 21,
+            "games": 2,
+            "probability": 0.0681
+          },
+          {
+            "atRisk": 146,
+            "cameBack": 27,
+            "games": 3,
+            "probability": 0.0995
+          },
+          {
+            "atRisk": 107,
+            "cameBack": 12,
+            "games": 4,
+            "probability": 0.0492
+          },
+          {
+            "atRisk": 89,
+            "cameBack": 7,
+            "games": 5,
+            "probability": 0.0306
+          },
+          {
+            "atRisk": 69,
+            "cameBack": 6,
+            "games": 6,
+            "probability": 0.0312
+          },
+          {
+            "atRisk": 55,
+            "cameBack": 1,
+            "games": 7,
+            "probability": 0.006
+          },
+          {
+            "atRisk": 48,
+            "cameBack": 3,
+            "games": 8,
+            "probability": 0.0201
+          },
+          {
+            "atRisk": 40,
+            "cameBack": 1,
+            "games": 9,
+            "probability": 0.0075
+          },
+          {
+            "atRisk": 33,
+            "cameBack": 2,
+            "games": 10,
+            "probability": 0.0178
+          },
+          {
+            "atRisk": 26,
+            "cameBack": 1,
+            "games": 11,
+            "probability": 0.0106
+          }
+        ],
+        "players": 372,
+        "pooledFrom": [
+          "QB",
+          "RB",
+          "TE"
+        ],
+        "seasonEndedFirst": 153,
+        "tail": {
+          "atLeastGames": 12,
+          "probability": 0.2657
+        }
+      },
+      "injuries": 176,
+      "injuriesPer1000Snaps": 0.6656,
+      "notReturnedNoLaterSnap": 8,
+      "returnedSameGame": 85,
+      "sameGameReturnShare": 0.483,
+      "snaps": 264414
+    },
+    "RB": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 359,
+            "cameBack": 88,
+            "games": 0,
+            "probability": 0.2451
+          },
+          {
+            "atRisk": 254,
+            "cameBack": 50,
+            "games": 1,
+            "probability": 0.1486
+          },
+          {
+            "atRisk": 187,
+            "cameBack": 21,
+            "games": 2,
+            "probability": 0.0681
+          },
+          {
+            "atRisk": 146,
+            "cameBack": 27,
+            "games": 3,
+            "probability": 0.0995
+          },
+          {
+            "atRisk": 107,
+            "cameBack": 12,
+            "games": 4,
+            "probability": 0.0492
+          },
+          {
+            "atRisk": 89,
+            "cameBack": 7,
+            "games": 5,
+            "probability": 0.0306
+          },
+          {
+            "atRisk": 69,
+            "cameBack": 6,
+            "games": 6,
+            "probability": 0.0312
+          },
+          {
+            "atRisk": 55,
+            "cameBack": 1,
+            "games": 7,
+            "probability": 0.006
+          },
+          {
+            "atRisk": 48,
+            "cameBack": 3,
+            "games": 8,
+            "probability": 0.0201
+          },
+          {
+            "atRisk": 40,
+            "cameBack": 1,
+            "games": 9,
+            "probability": 0.0075
+          },
+          {
+            "atRisk": 33,
+            "cameBack": 2,
+            "games": 10,
+            "probability": 0.0178
+          },
+          {
+            "atRisk": 26,
+            "cameBack": 1,
+            "games": 11,
+            "probability": 0.0106
+          }
+        ],
+        "players": 372,
+        "pooledFrom": [
+          "QB",
+          "RB",
+          "TE"
+        ],
+        "seasonEndedFirst": 153,
+        "tail": {
+          "atLeastGames": 12,
+          "probability": 0.2657
+        }
+      },
+      "injuries": 323,
+      "injuriesPer1000Snaps": 1.106,
+      "notReturnedNoLaterSnap": 6,
+      "returnedSameGame": 151,
+      "sameGameReturnShare": 0.4675,
+      "snaps": 292040
+    },
+    "S": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 208,
+            "cameBack": 63,
+            "games": 0,
+            "probability": 0.3029
+          },
+          {
+            "atRisk": 134,
+            "cameBack": 35,
+            "games": 1,
+            "probability": 0.1821
+          },
+          {
+            "atRisk": 93,
+            "cameBack": 23,
+            "games": 2,
+            "probability": 0.1274
+          },
+          {
+            "atRisk": 65,
+            "cameBack": 13,
+            "games": 3,
+            "probability": 0.0775
+          },
+          {
+            "atRisk": 46,
+            "cameBack": 4,
+            "games": 4,
+            "probability": 0.027
+          },
+          {
+            "atRisk": 39,
+            "cameBack": 4,
+            "games": 5,
+            "probability": 0.029
+          },
+          {
+            "atRisk": 32,
+            "cameBack": 2,
+            "games": 6,
+            "probability": 0.0159
+          },
+          {
+            "atRisk": 27,
+            "cameBack": 1,
+            "games": 7,
+            "probability": 0.0088
+          },
+          {
+            "atRisk": 24,
+            "cameBack": 1,
+            "games": 8,
+            "probability": 0.0096
+          }
+        ],
+        "players": 235,
+        "pooledFrom": [
+          "S"
+        ],
+        "seasonEndedFirst": 88,
+        "tail": {
+          "atLeastGames": 9,
+          "probability": 0.2198
+        }
+      },
+      "injuries": 621,
+      "injuriesPer1000Snaps": 1.0849,
+      "notReturnedNoLaterSnap": 8,
+      "returnedSameGame": 386,
+      "sameGameReturnShare": 0.6216,
+      "snaps": 572401
+    },
+    "TE": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 359,
+            "cameBack": 88,
+            "games": 0,
+            "probability": 0.2451
+          },
+          {
+            "atRisk": 254,
+            "cameBack": 50,
+            "games": 1,
+            "probability": 0.1486
+          },
+          {
+            "atRisk": 187,
+            "cameBack": 21,
+            "games": 2,
+            "probability": 0.0681
+          },
+          {
+            "atRisk": 146,
+            "cameBack": 27,
+            "games": 3,
+            "probability": 0.0995
+          },
+          {
+            "atRisk": 107,
+            "cameBack": 12,
+            "games": 4,
+            "probability": 0.0492
+          },
+          {
+            "atRisk": 89,
+            "cameBack": 7,
+            "games": 5,
+            "probability": 0.0306
+          },
+          {
+            "atRisk": 69,
+            "cameBack": 6,
+            "games": 6,
+            "probability": 0.0312
+          },
+          {
+            "atRisk": 55,
+            "cameBack": 1,
+            "games": 7,
+            "probability": 0.006
+          },
+          {
+            "atRisk": 48,
+            "cameBack": 3,
+            "games": 8,
+            "probability": 0.0201
+          },
+          {
+            "atRisk": 40,
+            "cameBack": 1,
+            "games": 9,
+            "probability": 0.0075
+          },
+          {
+            "atRisk": 33,
+            "cameBack": 2,
+            "games": 10,
+            "probability": 0.0178
+          },
+          {
+            "atRisk": 26,
+            "cameBack": 1,
+            "games": 11,
+            "probability": 0.0106
+          }
+        ],
+        "players": 372,
+        "pooledFrom": [
+          "QB",
+          "RB",
+          "TE"
+        ],
+        "seasonEndedFirst": 153,
+        "tail": {
+          "atLeastGames": 12,
+          "probability": 0.2657
+        }
+      },
+      "injuries": 230,
+      "injuriesPer1000Snaps": 0.6835,
+      "notReturnedNoLaterSnap": 0,
+      "returnedSameGame": 121,
+      "sameGameReturnShare": 0.5261,
+      "snaps": 336485
+    },
+    "WR": {
+      "gamesMissed": {
+        "exactly": [
+          {
+            "atRisk": 207,
+            "cameBack": 65,
+            "games": 0,
+            "probability": 0.314
+          },
+          {
+            "atRisk": 131,
+            "cameBack": 43,
+            "games": 1,
+            "probability": 0.2252
+          },
+          {
+            "atRisk": 84,
+            "cameBack": 18,
+            "games": 2,
+            "probability": 0.0987
+          },
+          {
+            "atRisk": 59,
+            "cameBack": 10,
+            "games": 3,
+            "probability": 0.0614
+          },
+          {
+            "atRisk": 45,
+            "cameBack": 5,
+            "games": 4,
+            "probability": 0.0334
+          },
+          {
+            "atRisk": 34,
+            "cameBack": 2,
+            "games": 5,
+            "probability": 0.0157
+          },
+          {
+            "atRisk": 27,
+            "cameBack": 3,
+            "games": 6,
+            "probability": 0.028
+          },
+          {
+            "atRisk": 23,
+            "cameBack": 3,
+            "games": 7,
+            "probability": 0.0292
+          }
+        ],
+        "players": 229,
+        "pooledFrom": [
+          "WR"
+        ],
+        "seasonEndedFirst": 78,
+        "tail": {
+          "atLeastGames": 8,
+          "probability": 0.1944
+        }
+      },
+      "injuries": 596,
+      "injuriesPer1000Snaps": 0.8838,
+      "notReturnedNoLaterSnap": 8,
+      "returnedSameGame": 367,
+      "sameGameReturnShare": 0.6158,
+      "snaps": 674372
+    }
+  },
+  "schemaVersion": 1,
+  "seasonType": "regular season",
+  "seasons": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "sources": [
+    "nflverse play-by-play via nflreadpy 0.1.5 (load_pbp)",
+    "nflverse participation via nflreadpy 0.1.5 (load_participation)",
+    "nflverse weekly rosters via nflreadpy 0.1.5 (load_rosters_weekly)"
+  ],
+  "tailRule": "The curve stops at the first game count with fewer than 20 players still followed. The chance left there is the tail: treat it as out for the rest of the season."
+}
