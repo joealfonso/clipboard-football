@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (systems)
 
-**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Nothing is built yet. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
+**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Milestone A is built, headless; B to D are not. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
 
 ## Result
 - One franchise goes into one readable JSON file and comes back byte for byte.
@@ -21,7 +21,7 @@
 - Name: `clipboard-football-herons-2026-12-26-1430.json`: nickname cut to a-z, 0-9 and hyphen, local time of `savedAt`.
 - "Byte for byte" means `JSON.stringify(save)` before export equals it after import.
 - Export takes the franchise as the app last saved it, from memory, so it works when storage is blocked or a write has just failed. A stored franchise that won't open is exported as is. If it can't be turned into JSON, the app says so and makes no file.
-- Size: a finished season is 4.39 MB (**measured**). gzip would make it 0.76 MB (**measured**). Rejected: it adds a bomb guard and an unreadable file to save the size of one photo.
+- Size: a finished season with everything M5 adds is 4.52 to 4.58 MB (**measured** 2026-12-26, docs/PERF.md; 4.39 MB before M5). gzip would make it 0.80 to 0.81 MB (**measured**). Rejected: it adds a bomb guard and an unreadable file to save the size of one photo.
 
 ## Import: checks in order
 Each step stops on failure. The designer words the four refusals.
