@@ -3172,3 +3172,11 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Weak side, accepted: calibration no longer measures exactly the coach you play against, so the in-sample checks also run with the layer on.
 - Milestone 0 settled the conditions (2024 and 2025 not read; docs/CLOCK_REPORT.md): R1 reaches the 42, not overtime (9 real cases); R2 covers overtime (10 cases, none contrary); R6 is dropped (7 real kneels).
 - Found, not fixed: pipeline/game/load.py sorts by `play_id`, which misplaces 4,257 rows in 2016-2023. About 0.1% of its dead balls read differently in `order_sequence` order. Fixing it moves fitted tables, so it needs Joseph's decision.
+
+## Clock sense milestone 1: both misses accepted (Joseph, 2026-12-26)
+- Decision (Joseph, "Accept both misses"), for the layer-on run only; the calibrated baseline and its tolerances don't change:
+  - C9: timeouts per team-game, 3.354 with the layer on against 3.665 real (tolerance 0.3; 3.431 with it off). R3 stays in. The baseline passed by counting timeouts after halftime kneels, 0.079 per team-game, that real teams never call.
+  - C8: one Q2 timeout after a kneel in 10,000 games (league 5, seed 578). A pre-snap foul clears `lastSnap.kneel`.
+- Seven older accepted misses are slightly further from real with the layer on (docs/CLOCK_REPORT.md) and stay accepted.
+- Weak side: AI coaches call slightly too few timeouts, mostly before the last 5:00, where no rule reaches.
+- Later: fix the C8 case the next time packages/sim/src/loop/play.ts has to be re-pinned for another reason, with a separate flag for a kneel before a foul (the baseline reads `kneel` itself). Look at early-game timeouts at the next recalibration.

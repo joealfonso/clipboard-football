@@ -134,7 +134,7 @@ Seven accepted misses are further from real than with the layer off:
 | d.gap.trail0TO | 22.53% | 31.40% | 32.02% | 28.35 to 35.56 | 28.73 to 37.05 | +0.69, se 0.32 |
 | d.kneel.thenPlay.lead1to8 | 0.0029 | 0.0165 | 0.0169 | 0.013 to 0.021 | 0.011 to 0.021 | +0.0004, se 0.0006 |
 
-Six of the seven moved by 1.3 standard errors or less, which is what replaying different games gives. d.gap.trail0TO moved by 2.2. Every other gated metric and check that passed still passes, and the other accepted misses are level or closer. Nothing was tuned. These go to Joseph (spec C9 and C10).
+Six of the seven moved by 1.3 standard errors or less, which is what replaying different games gives. d.gap.trail0TO moved by 2.2. Every other gated metric and check that passed still passes, and the other accepted misses are level or closer. Nothing was tuned. Joseph accepted these, and the row 3 case, on 2026-12-26 (docs/DECISIONS.md, "Clock sense milestone 1").
 
 Postseason, 1,000 games with the layer on: no ties and no invariant violations. The 10,000-game overtime soak of the step 5 checks also has none. Alone in one process on the 4-core cloud machine, those 1,000 games took 23.9 ms each with the layer on and 24.1 off (limit 25). With four processes at once it goes over 25 either way, so the layer isn't what costs the time.
 
