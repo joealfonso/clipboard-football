@@ -186,6 +186,8 @@ function inconsistency(state: FranchiseState): string | null {
   if (!teamIds.has(state.settings.userTeam)) return `the user's team ${state.settings.userTeam} is not in the league`;
   if (state.settings.draftSlot !== null && state.settings.draftSlot > state.teams.length) return `draft slot ${state.settings.draftSlot} is past the last team`;
 
+  if (state.settings.office?.opinions === true && !movesOn(state)) return "opinions are on and roster moves, which they need, are off";
+
   const playerIds = new Set(state.players.map((p) => p.id));
   if (playerIds.size !== state.players.length) return "two players share an id";
 

@@ -22,13 +22,15 @@ export const STREAMS = {
   gameSeed: 11,
   /** A traded player's new jersey number (milestone G), counters the trade's place in the log and the team's place in league order. */
   tradeNumbers: 12,
-  // 13 to 15 are claimed by M5, 16 is officeNumbers (OFFICE_STREAMS below).
+  // 13 to 15 are claimed by M5, 16 on are the front office's (OFFICE_STREAMS below).
 } as const;
 
 /** The front office's streams (M6), numbered on from STREAMS and never reused there. */
 export const OFFICE_STREAMS = {
   /** A signed player's jersey number, counters (season index x teams + the team's place in league order) and idKey(player id). */
   officeNumbers: 16,
+  /** An AI team's misreading of a player this season (M6 B), the same counters. */
+  opinion: 17,
 } as const;
 
 /** The 32-bit finalizer of MurmurHash3 (Appleby, public domain): every input bit reaches every output bit. */

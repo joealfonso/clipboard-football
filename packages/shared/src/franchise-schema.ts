@@ -282,6 +282,10 @@ export const officeSchema = z.strictObject({
   designed: z.literal(true),
   note: z.string().optional(),
   replacement: byPosition(z.number().int().min(0).max(99)),
+  opinion: z.strictObject({ errorScale: z.number().min(0), coachLevel: z.number().min(0), scoutQuality: z.number().min(0) }),
+  styles: z.record(z.string().min(1), z.partialRecord(position, z.number().positive())),
+  contender: z.strictObject({ minGames: posInt, winPct: z.number().min(0).max(1), starterFactor: z.number().min(1) }),
+  reasonMin: z.number().positive(),
 });
 
 /** data/ui/templates.json `overallWeights`: every position, that position's own ratings, positive weights. */
@@ -361,6 +365,11 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   const playoffs: PlayoffsConfig = playoffsSchema.parse(files.playoffs);
   const tradeAi: TradeAiConfig = tradeAiSchema.parse(files.tradeAi);
   const office: OfficeConfig = officeSchema.parse(files.office);
+  const styleNames = Object.keys(draftAi.styles);
+  const without = styleNames.find((n) => !Object.hasOwn(office.styles, n));
+  if (without !== undefined) throw new FranchiseDataError(`office styles lacks ${without}, a draft-ai style`);
+  const extra = Object.keys(office.styles).find((n) => !styleNames.includes(n));
+  if (extra !== undefined) throw new FranchiseDataError(`office styles has ${extra}, which is no draft-ai style`);
   if (tradeAi.tradeDeadline.afterWeek >= schedule.weeks) throw new FranchiseDataError(`trade-ai tradeDeadline.afterWeek ${tradeAi.tradeDeadline.afterWeek} must fall before the last of the ${schedule.weeks} weeks`);
 
   const teams = league.conferences.length * league.divisions.length * league.teamsPerDivision;

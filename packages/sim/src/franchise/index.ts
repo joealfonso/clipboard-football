@@ -20,7 +20,8 @@ export { bracket, completeUserPlayoffGame, neutralSiteKit, openRound, playoffGam
 export { draftedBy, evaluateTrade, proposeTrade, tradeWindow, type TradeOutcome } from "./trade";
 export { evaluateMove, freeAgents, makeMove, type MoveOutcome } from "./moves";
 export { fillLeague, fillRoster, freeMen, movesOn, replacementMen, type FilledRoster, type FillMove, type FreeMen } from "./fill";
-export { aiAnswer, baseValue, projectedStarters, roundValue, rosterValues, sideValue, starterMeans, startersMean, type RatedPlayer, type StarterMeans, VALUE_DECIMALS } from "./trade-ai";
+export { opinionsOn } from "./opinion";
+export { aiAnswer, baseValue, projectedStarters, publicEye, roundValue, rosterValues, sideValue, starterMeans, startersMean, type Eye, type RatedPlayer, type StarterMeans, VALUE_DECIMALS } from "./trade-ai";
 export type { KitSettings } from "./kit";
 export { abandonUserGame, beginUserGame, completeCurrentUserGame, currentUserGame, recordUserGameLog, sameBuild, simFranchiseGame, simFranchiseTo, simFranchiseWeek, stateKit, type BegunUserGame, type CurrentUserGame } from "./play";
 export { createFranchiseSave, restoreFranchise, stampBuild } from "./save";

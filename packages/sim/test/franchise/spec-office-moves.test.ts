@@ -854,6 +854,7 @@ describe("Uneven trades", () => {
       const a = answer(start, offer).answer;
       if (a.code !== "createsNeed") continue;
       expect(a.position).toBe("K");
+      if (!("baseline" in a)) throw new Error("the answer has no numbers with opinions off");
       expect(a.startersAfter).toBe(data.office.replacement.K);
       expect(a.baseline).toBe(baseline);
       return;

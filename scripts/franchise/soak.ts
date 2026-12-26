@@ -424,7 +424,8 @@ function offerTrade(s: FranchiseState, data: FranchiseData, offer: TradeOffer, o
     return { state: s, accepted: false };
   }
   const a = r.answer;
-  if (!(a.valueAfter >= a.valueBefore) || !(a.gap >= a.margin)) out.push(`G5: accepted with value ${a.valueBefore} -> ${a.valueAfter}, gap ${a.gap}, margin ${a.margin} (${tag})`);
+  if (!("gap" in a)) out.push(`G5: accepted without its numbers, which only opinions leave out (${tag})`);
+  else if (!(a.valueAfter >= a.valueBefore) || !(a.gap >= a.margin)) out.push(`G5: accepted with value ${a.valueBefore} -> ${a.valueAfter}, gap ${a.gap}, margin ${a.margin} (${tag})`);
   const next = r.state;
   if (!isDeepStrictEqual(next.season.results, s.season.results) || !isDeepStrictEqual(next.season.schedule, s.season.schedule)) out.push(`G7: a trade changed stored results or the schedule (${tag})`);
   if (!isDeepStrictEqual(next.players, s.players)) out.push(`G6: a trade changed the players (${tag})`);

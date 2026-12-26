@@ -1,6 +1,18 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "Designed (M6 A, roster moves, 2026-12-26). replacement: one overall per position, what an empty roster spot is worth to an AI team deciding on an uneven trade. Each is the lowest best-free-player overall at the position over 40 simulated auto-drafted leagues (seeds 1 to 40; scripts/franchise/free-agents.ts prints the table again). The lowest is used so an AI team never overrates an empty spot. Read only while a franchise's moves switch is on.",
-  "replacement": { "QB": 46, "RB": 44, "WR": 44, "TE": 46, "OL": 44, "DL": 44, "LB": 45, "CB": 44, "S": 45, "K": 40, "P": 44 }
+  "note": "Designed (M6 A, roster moves, 2026-12-26). replacement: one overall per position, what an empty roster spot is worth to an AI team deciding on an uneven trade. Each is the lowest best-free-player overall at the position over 40 simulated auto-drafted leagues (seeds 1 to 40; scripts/franchise/free-agents.ts prints the table again). The lowest is used so an AI team never overrates an empty spot. Read only while a franchise's moves switch is on. The rest is M6 B, trade answers that vary (docs/specs/m6b-trade-answers-build.md), designed and read only while the opinions switch is on. opinion: an AI team reads a player at his public overall plus a normal draw times its draft-ai evaluation SD x errorScale x coachLevel x scoutQuality. errorScale is the knob for the exploit bot's band: set to 0.2 on franchise seeds 1 to 20 (scripts/franchise/office-bot.ts; 0.25 gave the bot 0.3 to 0.5 more, 0.5 and 1 broke the band). coachLevel and scoutQuality stay 1 until coaches and scouts exist. styles: per draft-ai style, what a position's value is multiplied by, 1 where not listed. contender: a team with minGames finished and winPct or better (a tie is half) values its projected starters by starterFactor more. reasonMin: a refusal names a factor only when the offer would gain at least this many value points without it; requiredMargin in trade-ai.json is the scale.",
+  "replacement": { "QB": 46, "RB": 44, "WR": 44, "TE": 46, "OL": 44, "DL": 44, "LB": 45, "CB": 44, "S": 45, "K": 40, "P": 44 },
+  "opinion": { "errorScale": 0.2, "coachLevel": 1, "scoutQuality": 1 },
+  "styles": {
+    "balanced": {},
+    "trenches": { "OL": 1.3, "DL": 1.3, "WR": 0.8, "CB": 0.8 },
+    "passingGame": { "QB": 1.2, "WR": 1.3, "CB": 1.15, "RB": 0.7 },
+    "groundGame": { "RB": 1.35, "TE": 1.25, "OL": 1.15, "WR": 0.8 },
+    "defenseFirst": { "DL": 1.2, "LB": 1.3, "CB": 1.2, "S": 1.3, "WR": 0.8, "RB": 0.8 },
+    "bestPlayer": { "K": 1.3, "P": 1.3 },
+    "sharp": {}
+  },
+  "contender": { "minGames": 4, "winPct": 0.5, "starterFactor": 1.1 },
+  "reasonMin": 0.25
 }

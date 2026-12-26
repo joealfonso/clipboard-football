@@ -222,6 +222,17 @@ export interface OfficeConfig {
   readonly designed: true;
   /** What an empty roster spot is worth to an AI team deciding on an uneven trade: the overall of the man it could sign, by position. */
   readonly replacement: Readonly<Record<Position, number>>;
+  /**
+   * M6 B, how far a team misreads a player: its draft profile's evaluation error SD times all three.
+   * errorScale is the knob for the exploit bot's band; coachLevel and scoutQuality are 1 until M7 and M8 set them.
+   */
+  readonly opinion: { readonly errorScale: number; readonly coachLevel: number; readonly scoutQuality: number };
+  /** M6 B: what a team of each draft style (draft-ai.json, every one and no other) multiplies a position's value by, 1 for a position not listed. */
+  readonly styles: Readonly<Record<string, Readonly<Partial<Record<Position, number>>>>>;
+  /** M6 B: a team with at least minGames finished and this win percentage or better (a tie is half) values its projected starters by starterFactor more. */
+  readonly contender: { readonly minGames: number; readonly winPct: number; readonly starterFactor: number };
+  /** M6 B: a refusal names a factor only when the offer would gain at least this many value points without it. */
+  readonly reasonMin: number;
 }
 
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
@@ -286,7 +297,7 @@ export interface DraftState {
 export const FRANCHISE_PHASES = ["draft", "regularSeason", "playoffs", "complete"] as const;
 export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
 
-/** M6's switches, for the whole franchise. Only `moves` (signings, cuts, uneven trades) does anything yet. */
+/** M6's switches, for the whole franchise: `moves` (signings, cuts, uneven trades) and `opinions` (each AI team's own reading of a player; it needs `moves`). `money` does nothing yet. */
 export interface OfficeSettings {
   readonly moves: boolean;
   readonly opinions: boolean;
@@ -415,6 +426,8 @@ export type FranchiseError =
   | { readonly code: "badSeed"; readonly seed: unknown }
   | { readonly code: "unknownTeam"; readonly teamId: string }
   | { readonly code: "badDraftSlot"; readonly slot: unknown; readonly teams: number }
+  /** M6: opinions are asked for without roster moves, which they need. */
+  | { readonly code: "badOffice"; readonly reason: "opinionsNeedMoves" }
   | { readonly code: "notDraftPhase"; readonly phase: FranchisePhase }
   | { readonly code: "draftComplete" }
   | { readonly code: "notOnClock"; readonly onClock: TeamId; readonly userTeam: TeamId }
@@ -1021,10 +1034,39 @@ export interface TradeValueNumbers {
 }
 
 /**
+ * Opinions on (M6 B): the one factor that weighed most in a refusal, the one the offer would gain
+ * most without. Directions are the sign of the team's leaning; its size is never given.
+ */
+export type TradeReason =
+  /** They read a player the user gives below or above his public overall. */
+  | { readonly code: "opinionGive"; readonly playerId: string; readonly direction: "lower" | "higher" }
+  /** They read a player the user asks for below or above his public overall. */
+  | { readonly code: "opinionGet"; readonly playerId: string; readonly direction: "lower" | "higher" }
+  /** Their style values the position less or more than most teams do. */
+  | { readonly code: "style"; readonly position: Position; readonly direction: "less" | "more" }
+  /** They are winning, so their starters are worth more to them. The record is this season's. */
+  | { readonly code: "contender"; readonly wins: number; readonly losses: number; readonly ties: number }
+  /** They would cut this player the user gives to make room. */
+  | { readonly code: "noRosterSpot"; readonly playerId: string }
+  /** Nothing stands out: it is not enough for them. */
+  | { readonly code: "value" };
+
+/** The AI team's part of an answer with opinions on (M6 B). It holds no number, which would give its opinions away. */
+export type OpinionAnswer =
+  /** evaluateTrade only: the offer is legal, and what the team thinks of it is known once it is proposed. */
+  | { readonly code: "notAsked" }
+  | { readonly code: "accepted" }
+  | { readonly code: "refused"; readonly reason: TradeReason }
+  /** The position the trade leaves short, by the rule of createsNeed below, on public overalls. */
+  | { readonly code: "createsNeed"; readonly teamId: TeamId; readonly position: Position };
+
+/**
  * The answer to an offer: one code and only the numbers behind it, all from the factors the model
- * used. The screen writes the sentence.
+ * used. The screen writes the sentence. With opinions on (M6 B) the AI team's part of it is an
+ * OpinionAnswer instead of accepted, valueTooLow and createsNeed with their numbers.
  */
 export type TradeAnswer =
+  | OpinionAnswer
   | ({ readonly code: "accepted" } & TradeValueNumbers)
   | ({ readonly code: "valueTooLow" } & TradeValueNumbers)
   /**
@@ -1100,6 +1142,11 @@ export interface TradePreview {
   readonly moves?: readonly MoveRecord[];
 }
 
+/** evaluateTrade with opinions on (M6 B): the partner's values are never given, since its opinions could be worked out from them. */
+export interface OpinionTradePreview extends Omit<TradePreview, "values"> {
+  readonly values: { readonly user: TradeSideValue; readonly partner: null } | null;
+}
+
 /** An accepted trade, as the state logs it. */
 export interface TradeRecord {
   readonly seasonIndex: number;
@@ -1109,6 +1156,7 @@ export interface TradeRecord {
   /** Sorted by id. */
   readonly give: readonly string[];
   readonly get: readonly string[];
+  /** With opinions on (M6 B) the numbers are the ones the public model gives this trade, not what the team thought, so the gap can be under the margin or negative. */
   readonly answer: { readonly code: "accepted" } & TradeValueNumbers;
 }
 

@@ -71,3 +71,9 @@ A miss is fixed in `office.json` on the tuning seeds. The gate seeds run once pe
 | O2 | The reason named is always a factor whose removal raises the gap by `reasonMin` or more, checked by redoing the sum. |
 | O3 | Over seeded offers, every reason code comes up at least once, and no code is more than 70% of refusals. |
 | O4 | A contender and the same roster with a losing record give different values for the same starter. |
+| B3, read strictly | Two teams with identical rosters and drafts give a different **outcome** (accepted, or not) on at least 10% of a fixed sample of close offers. A different reason for the same refusal doesn't count. **(ruling, set after the first build measured 7 to 8% and before any retuning)** |
+
+## Added after the first build, before the gate ran
+
+- To meet B3, tune `styles` first, since they cost almost nothing against the bot. `errorScale` moves only if styles alone can't do it.
+- The bot also gets a mode that signs, on the tuning seeds, for the case where a partner cuts a man it misreads and the user picks him up. B7's band is judged on the bot the M6 spec describes. The signing mode is reported beside it, and if it breaks the band that is a finding for Joseph.

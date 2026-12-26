@@ -249,6 +249,8 @@ export function answerOff(a: TradeAnswer, userTeam: TeamId, nick: (id: TeamId) =
     case "accepted":
     case "valueTooLow":
     case "createsNeed":
+    case "notAsked":
+    case "refused":
       return null;
     case "badOffer":
       if (a.reason === "noPlayers") return "Add a player from each side.";

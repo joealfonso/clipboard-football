@@ -405,6 +405,7 @@ describe("M6 A: random moves and offers", { timeout: 60_000 }, () => {
         if (r.answer.code === "accepted") {
           trades++;
           if (give.length !== get.length) uneven++;
+          if (!("gap" in r.answer)) throw new Error("the answer has no numbers with opinions off");
           expect(r.answer.valueAfter).toBeGreaterThan(r.answer.valueBefore);
           expect(next.trades).toHaveLength(before.trades.length + 1);
         } else expect(next).toBe(before);

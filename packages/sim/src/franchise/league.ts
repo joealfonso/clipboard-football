@@ -53,6 +53,7 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   const slot = options.draftSlot ?? "random";
   if (slot !== "random" && !(Number.isInteger(slot) && slot >= 1 && slot <= teams.length)) return err({ code: "badDraftSlot", slot, teams: teams.length });
   const draftSlot = slot === "random" ? null : slot;
+  if (options.office?.opinions === true && options.office.moves !== true) return err({ code: "badOffice", reason: "opinionsNeedMoves" });
   // M6: written only when asked for, so a franchise without it is byte for byte what it was.
   const office = options.office === undefined ? {} : { office: { moves: options.office.moves === true, opinions: options.office.opinions === true, money: options.office.money === true } };
   return ok({

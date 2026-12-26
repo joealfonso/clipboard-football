@@ -7,7 +7,7 @@
 // is full; a roster over its size cuts; one under it signs, at a position under its target first,
 // then under its maximum. A cut is the least valued player at a position above its minimum. Value is
 // the trade model's (trade-ai.ts): position weight x curve x the factor of the role the man holds, or
-// would hold, on that roster. Ties go to the lower id. A position with nobody free is skipped, so
+// would hold, on that roster, and with opinions on the team's own (opinion.ts). Ties go to the lower id. A position with nobody free is skipped, so
 // the caller checks the result. No position is ever signed past its maximum.
 //
 // Who is free is the caller's: real free players (freeMen), or replacement-level men who don't exist
@@ -19,11 +19,12 @@ import type { FranchiseData, FranchiseState, MoveRecord, OfficeConfig, PoolPlaye
 import { rosterLimits } from "./limits";
 import type { RosterLimits } from "./limits";
 import { assignRosterNumbers } from "./numbers";
+import { opinionsOn, seasonRecord, teamEye } from "./opinion";
 import { byOverallThenId, overalls } from "./overall";
 import { playerIndex } from "./pool";
 import { idKey, OFFICE_STREAMS, stream } from "./streams";
-import { baseValue, rosterValues } from "./trade-ai";
-import type { RatedPlayer } from "./trade-ai";
+import { publicEye, rosterValues } from "./trade-ai";
+import type { Eye, RatedPlayer } from "./trade-ai";
 
 /** Whether this franchise has signings, cuts and uneven trades. */
 export function movesOn(state: FranchiseState): boolean {
@@ -86,13 +87,13 @@ export interface FilledRoster {
 }
 
 /** The most valued man free at any of `positions`, each at the role he would hold on `roster`; ties to the lower id. */
-function bestMan(roster: readonly RatedPlayer[], positions: readonly Position[], men: FreeMen, signed: ReadonlySet<string>, limits: RosterLimits, config: TradeAiConfig): RatedPlayer | null {
+function bestMan(roster: readonly RatedPlayer[], positions: readonly Position[], men: FreeMen, signed: ReadonlySet<string>, limits: RosterLimits, eye: Eye): RatedPlayer | null {
   let best: { readonly man: RatedPlayer; readonly value: number } | null = null;
   for (const position of positions) {
     const mates = roster.filter((x) => x.position === position);
     for (const man of men(position, signed)) {
       const starts = mates.filter((x) => byOverallThenId(x, man) < 0).length < limits[position].min;
-      const value = baseValue(config, man) * (starts ? config.need.starter : config.need.bench);
+      const value = eye.base(man) * eye.factor(starts ? "starter" : "bench");
       if (best === null || value > best.value || (value === best.value && man.id < best.man.id)) best = { man, value };
     }
   }
@@ -100,28 +101,28 @@ function bestMan(roster: readonly RatedPlayer[], positions: readonly Position[],
 }
 
 /** The least valued player at a position above its minimum, or null when there is none; ties to the lower id. */
-function leastMan(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig): RatedPlayer | null {
+function leastMan(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, eye: Eye): RatedPlayer | null {
   const over = new Set(POSITIONS.filter((p) => roster.filter((x) => x.position === p).length > limits[p].min));
   let least: { readonly id: string; readonly value: number } | null = null;
   // rosterValues is in id order, so the first of a tie has the lower id.
-  for (const v of rosterValues(roster, limits, config)) if (over.has(v.position) && (least === null || v.value < least.value)) least = { id: v.playerId, value: v.value };
+  for (const v of rosterValues(roster, limits, config, eye)) if (over.has(v.position) && (least === null || v.value < least.value)) least = { id: v.playerId, value: v.value };
   return least === null ? null : (roster.find((x) => x.id === least.id) ?? null);
 }
 
-/** The roster brought to `size` with every position at its minimum, as far as the men free allow. */
-export function fillRoster(roster: readonly RatedPlayer[], size: number, men: FreeMen, limits: RosterLimits, config: TradeAiConfig): FilledRoster {
+/** The roster brought to `size` with every position at its minimum, as far as the men free allow. `eye` is how the team values players. */
+export function fillRoster(roster: readonly RatedPlayer[], size: number, men: FreeMen, limits: RosterLimits, config: TradeAiConfig, eye: Eye = publicEye(config)): FilledRoster {
   let now: readonly RatedPlayer[] = roster;
   const moves: FillMove[] = [];
   const signed = new Set<string>();
   const count = (p: Position): number => now.filter((x) => x.position === p).length;
-  const best = (positions: readonly Position[]): RatedPlayer | null => bestMan(now, positions, men, signed, limits, config);
+  const best = (positions: readonly Position[]): RatedPlayer | null => bestMan(now, positions, men, signed, limits, eye);
   const sign = (player: RatedPlayer): void => {
     now = [...now, player];
     signed.add(player.id);
     moves.push({ kind: "sign", player });
   };
   const cut = (): boolean => {
-    const player = leastMan(now, limits, config);
+    const player = leastMan(now, limits, config, eye);
     if (player === null) return false;
     now = now.filter((x) => x.id !== player.id);
     moves.push({ kind: "cut", player });
@@ -190,17 +191,7 @@ export function withMoves(state: FranchiseState, records: readonly MoveRecord[])
 
 /** Each team's win percentage over the season's results, a tie counting half; 0 with no game. */
 function winPct(state: FranchiseState): Map<TeamId, number> {
-  const won = new Map<TeamId, { points: number; games: number }>(state.teams.map((t) => [t.id, { points: 0, games: 0 }]));
-  for (const { home, away, score } of state.season.results) {
-    const h = score.home > score.away ? 1 : score.home < score.away ? 0 : 0.5;
-    for (const [id, points] of [[home, h], [away, 1 - h]] as const) {
-      const w = won.get(id);
-      if (w === undefined) continue;
-      w.points += points;
-      w.games++;
-    }
-  }
-  return new Map([...won].map(([id, w]) => [id, w.games === 0 ? 0 : w.points / w.games]));
+  return new Map(state.teams.map((t) => [t.id, seasonRecord(state, t.id).pct]));
 }
 
 /** One team's roster filled from the free players, numbered and logged; the same state when nothing can be done. */
@@ -208,10 +199,11 @@ function fillTeam(state: FranchiseState, data: FranchiseData, teamId: TeamId, we
   const limits = rosterLimits(data);
   const roster = ratedRoster(state, data, teamId);
   const free = freeMen(state, data, teamId);
+  const eye = opinionsOn(state) ? teamEye(state, data, teamId) : publicEye(data.tradeAi);
   // A position whose legal numbers are all worn signs nobody: the fill is done again without it.
   const noNumber = new Set<Position>();
   for (;;) {
-    const filled = fillRoster(roster, data.roster.rosterSize, (p, signed) => (noNumber.has(p) ? [] : free(p, signed)), limits, data.tradeAi);
+    const filled = fillRoster(roster, data.roster.rosterSize, (p, signed) => (noNumber.has(p) ? [] : free(p, signed)), limits, data.tradeAi, eye);
     if (filled.moves.length === 0) return state;
     const ids = filled.roster.map((p) => p.id);
     const numbers: Record<string, number> = { ...state.numbers };
