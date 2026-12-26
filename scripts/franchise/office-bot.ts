@@ -42,13 +42,14 @@
 //
 // --healthy, with --app, is the same bot, but it never trades for a man who is out. An AI team values a
 // man by the games he can still play, and the bot's mean counts him in full, so without this it buys
-// stars who are out for the season for next to nothing and its gain is mostly them. Reported beside
-// the --app run.
+// stars who are out for the season for next to nothing and its gain is mostly them. The gate
+// for --app is both runs, with it and without.
 //
 // Gain = the mean when trading closes minus the mean after the draft. Win% is the user's whole
 // regular season, a tie counting half (through the deadline only with --gain-only, which stops there).
 // With both modes and every seed it ends with the band, set before the first run and never moved: median
-// gain on at most 2.0 above off, and at most 5.0. Tuning uses seeds 1 to 20; 1001 to 1100 are the gate.
+// gain on at most 2.0 above off, and at most 5.0. Tuning uses seeds 1 to 20. The gates are
+// 1001 to 1100, and 2001 to 2100 with --app; no other run prints a verdict.
 // --shard k/n takes every nth seed from the kth; --merge reads the per-seed lines of saved outputs and
 // prints the summary over all of them.
 
@@ -79,7 +80,10 @@ type Mode = "on" | "off";
 type Attack = "trades" | "sign" | "bank";
 /** How the franchises are made: with roster moves alone, with training too, or as the app makes them. */
 type Setup = "plain" | "training" | "app";
-const HEALTHY_LABEL = ", never trading for a man who is out (not B7)";
+/** The first of the 100 seeds each setup is judged on; any other run prints no verdict. With --app the gate is two runs, with --healthy and without. */
+const GATE_FROM = { plain: 1001, app: 2001 } as const;
+const GATE_COUNT = 100;
+const HEALTHY_LABEL = ", never trading for a man who is out";
 const SETUP_LABEL: Readonly<Record<Setup, string>> = { plain: "", training: ", training on (not B7)", app: ", as the app creates franchises" };
 const ATTACK_LABEL: Readonly<Record<Attack, string>> = { trades: "trades only", sign: "trades and signings (not B7)", bank: "value first, then starters (not B7)" };
 
@@ -622,10 +626,15 @@ function summary(runs: readonly Run[], attack: Attack, setup: Setup = "plain", h
   if (on.length === 0 || !same) return out;
   const m = median(on.map((r) => r.gain));
   const o = median(off.map((r) => r.gain));
-  if (attack !== "trades" || setup === "training" || healthy) return [...out, `${ATTACK_LABEL[attack]}${SETUP_LABEL[setup]}${healthy ? HEALTHY_LABEL : ""}: median gain on minus off ${(m - o).toFixed(3)}, on ${m.toFixed(3)} (B7's band, not judged here: ${BAND.overOff.toFixed(1)} and ${BAND.most.toFixed(1)})`];
+  const what = `${ATTACK_LABEL[attack]}${SETUP_LABEL[setup]}${healthy ? HEALTHY_LABEL : ""}`;
+  const gate = attack === "trades" && setup !== "training" ? GATE_FROM[setup] : null;
+  const inGate = gate !== null && on.length === GATE_COUNT && on.every((r) => r.seed >= gate && r.seed < gate + GATE_COUNT);
+  if (!inGate) return [...out, `${what}: median gain on minus off ${(m - o).toFixed(3)}, on ${m.toFixed(3)} (not a gate run; B7's band is ${BAND.overOff.toFixed(1)} and ${BAND.most.toFixed(1)})`];
   const verdict = (ok: boolean): string => (ok ? "pass" : "FAIL");
-  out.push(`B7 ${verdict(m - o <= BAND.overOff)}: median gain on minus off ${(m - o).toFixed(3)} (at most ${BAND.overOff.toFixed(1)})`);
-  out.push(`B7 ${verdict(m <= BAND.most)}: median gain on ${m.toFixed(3)} (at most ${BAND.most.toFixed(1)})`);
+  const name = `(${what}; seeds ${gate} to ${gate + GATE_COUNT - 1})`;
+  out.push(`B7 ${verdict(m - o <= BAND.overOff)} ${name}: median gain on minus off ${(m - o).toFixed(3)} (at most ${BAND.overOff.toFixed(1)})`);
+  out.push(`B7 ${verdict(m <= BAND.most)} ${name}: median gain on ${m.toFixed(3)} (at most ${BAND.most.toFixed(1)})`);
+  if (setup === "app") out.push(`Half of the gate: ${healthy ? "--app without --healthy" : "--app --healthy"} must pass too`);
   if (o > BAND.most) out.push(`off alone is over ${BAND.most.toFixed(1)}: a finding for Joseph, not a miss of the opinions`);
   return out;
 }
