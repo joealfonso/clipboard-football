@@ -120,22 +120,26 @@ describe("a ball short of a goal line never rounds onto it (code review 2026-12-
 });
 
 describe("outcome numbers live in inside-run.json (code review 2026-12-18, flag 2; Locked decision 7)", () => {
-  /** The 200 fixed plays' digest with one knob changed on a copy of the data. */
-  const digestWith = (change: (d: { insideRun: Record<string, Record<string, unknown>> }) => void): string => {
+  /** The fixed plays' digest (200 of them, or `plays`) with one knob changed on a copy of the data. */
+  const digestWith = (change: (d: { insideRun: Record<string, Record<string, unknown>> }) => void, plays = 200): string => {
     const d = structuredClone(data);
     change(d as unknown as { insideRun: Record<string, Record<string, unknown>> });
-    return digest(Array.from({ length: 200 }, (_, k) => run(fixedInput(k, 66000), undefined, d, true)));
+    return digest(Array.from({ length: plays }, (_, k) => run(fixedInput(k, 66000), undefined, d, true)));
   };
   const base = digestWith(() => {});
 
   it.each([
-    ["block.dropYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["dropYards"] = 1)],
     ["block.washCenterYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["washCenterYards"] = 3)],
     ["block.searchYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["searchYards"] = 0)],
     ["block.searchBehindYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["searchBehindYards"] = 30)],
     ["lanes.commitHeadingY", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["lanes"] as Record<string, unknown>)["commitHeadingY"] = 0.99)],
   ])("%s is read by the sim: changing it changes the 200 fixed plays", (_, change) => {
     expect(digestWith(change)).not.toBe(base);
+  }, 60000);
+
+  it("block.dropYards is read by the sim: at 1.25, just over engageYards, it changes the fixed plays", () => {
+    // A blocker seldom drifts that far and still holds his man: about 1 play in 75, so 2,000 plays, not 200.
+    expect(digestWith((d) => ((d.insideRun["block"] as Record<string, unknown>)["dropYards"] = 1.25), 2000)).not.toBe(digestWith(() => {}, 2000));
   }, 60000);
 
   it("block.driveAt is read (code review flag 3): a defender driven back gets no arm tackle, so every held defender driven changes the plays", () => {
