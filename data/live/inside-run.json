@@ -78,7 +78,7 @@
     "fillToGainShare": 2.152,
     "fillChaseYards": 4.36,
     "dbDepthSpreadYards": 3.98,
-    "lbDepthSpreadYards": 3.78,
+    "lbDepthSpreadYards": 4.3,
     "dbReactionSpreadMs": 0,
     "lbStepEffort": 0.06,
     "dbBackpedalEffort": 0.072,
@@ -119,7 +119,7 @@
     "shedAt": 1.15,
     "washLateral": 1.0,
     "washCenterYards": 0.01,
-    "pushByLeverage": [[-1, -4], [0, 0], [1, 1], [2, 1.5]],
+    "pushByLeverage": [[-1, -3.8], [0, 0], [1, 1], [2, 1.5]],
     "slideShare": 0.25,
     "stunTicks": 12
   },
@@ -167,11 +167,11 @@
     "wrapHold": 0.3,
     "wrapByStrength": [[30, 0.8], [65, 1.0], [99, 1.2]],
     "downAt": 1.0,
-    "fallByCarry": [[-1, 0], [0, 0.208], [1, 0.608]],
+    "fallByCarry": [[-1, 0], [0, 0.22], [1, 0.62]],
     "dragPerTackler": 1.45,
-    "missStunTicks": 20,
+    "missStunTicks": 21,
     "missSpeedShare": 0.3,
-    "brokenStunTicks": 21
+    "brokenStunTicks": 24
   },
   "bigHit": { "closingSpeed": 5, "aloneYards": 2, "wrapBonus": 0.6 },
   "fumble": { "perHit": 0.0091, "byBallSecurity": [[30, 1.6], [65, 1.0], [99, 0.5]], "byForce": [[0, 0.5], [8, 1.0], [16, 2.0]], "lostShare": 0.465 }
