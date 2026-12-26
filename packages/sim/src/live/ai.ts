@@ -172,6 +172,9 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     return room;
   };
 
+  /** Slower than a back's first step from rest, as a share of turnFreeSpeed: with a body in his way, he is stuck there. */
+  const stuck = ((ir.ratings.topSpeed.byPosition.RB as number) * ir.clock.tickMs) / (ir.ratings.accel.msByPosition.RB as number) / ir.body.turnFreeSpeed;
+
   /** The way through traffic nearest (dx, dy): turned in steps of the body's turn limit, never losing ground. */
   const through = (s: Sight, dx: number, dy: number): { x: number; y: number } => {
     const best = { x: dx, y: dy };
@@ -182,7 +185,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     const free = ir.body.turnFreeSpeed;
     let mx = (s.vx[s.me] as number) / free;
     let my = (s.vy[s.me] as number) / free;
-    if (mx * mx + my * my < 1) {
+    const slow = mx * mx + my * my;
+    if (slow < 1 && (slow >= stuck * stuck || roomAlong(s, s.myHx, s.myHy) >= 0)) {
       mx = s.myHx;
       my = s.myHy;
     }

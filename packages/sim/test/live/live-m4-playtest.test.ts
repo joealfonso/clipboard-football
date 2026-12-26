@@ -3,7 +3,7 @@
 // its fix.
 
 import { describe, expect, it } from "vitest";
-import { createAiController, createWorld, renderWhy, runLiveInsideRun, type Controller, type LiveEvent, type LiveInput, type LiveRecord } from "../../src/live/index";
+import { createAiController, createWorld, renderWhy, runLiveInsideRun, type Controller, type LiveEvent, type LiveInput, type LiveRecord, type PlayerView } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
@@ -171,27 +171,41 @@ describe("a big hit's why line", () => {
   });
 });
 
-describe("the runner in traffic behind his line", () => {
-  it("holds the way he has picked: he seldom turns back on himself twice inside half a second", () => {
-    // Playtest seed 300022278: 2.2 seconds of left, right, left, right between two of his own linemen.
-    let plays = 0;
-    const jitter: string[] = [];
-    for (let k = 0; k < 5200; k++) {
-      const input: LiveInput = { ...fixedInput(k, 806000), yardLine100: 50 };
-      plays++;
-      let last: { x: number; y: number } | null = null;
-      const turns: number[] = [];
-      replay(input, (w, t) => {
-        const it = t.intents[w.rb];
-        if (w.carrier !== w.rb || w.handoffTick === null || it === undefined || it.action === "cut") return;
-        if (last !== null && last.x * it.move.x + last.y * it.move.y < 0) turns.push(w.tick);
-        last = it.move;
-      });
-      if (turns.some((at, i) => i > 0 && at - (turns[i - 1] as number) <= 10)) jitter.push(`seed ${input.seed}`);
+describe("the runner in traffic", () => {
+  /** The runner 2 yards behind the line, heading (hx, up) at `speed`, with his own linemen at `men` (yards from him) and nobody else near. */
+  function wants(speed: number, hx: number, men: readonly (readonly [number, number])[]): { x: number; y: number } {
+    const input: LiveInput = { ...fixedInput(0, 806000), yardLine100: 60 };
+    const w = createWorld(input, Rng.fromSeed(input.seed), data);
+    const hy = Math.sqrt(1 - hx * hx);
+    const linemen = w.position.flatMap((p, i) => (p === "OL" ? [i] : []));
+    const players = w.ids.map((id, i) => {
+      const man = men[linemen.indexOf(i)];
+      const [x, y] = i === w.rb ? [0, -2] : man === undefined ? [25, -20 - i] : [man[0], man[1] - 2];
+      return { id, side: w.side[i] as "O" | "X", position: w.position[i] as string, x, y, vx: i === w.rb ? speed * hx : 0, vy: i === w.rb ? speed * hy : 0, hasBall: i === w.rb, engaged: false };
+    });
+    const me = players[w.rb] as (typeof players)[number];
+    const view: PlayerView = {
+      tick: 30, tickMs: 50, players,
+      self: { ...me, index: w.rb, hx, hy, status: "carrier", reactionMs: 0, cooldowns: { cut: 5 }, engagedWith: null },
+      ball: { x: 0, y: -2, carrierId: me.id, handoffTick: 13 },
+      handoff: w.handoff, goalLineY: 60, toGainY: 10, ownGoalLineY: -40, sidelineX: w.sidelineX, assignment: w.assignment[w.rb] as PlayerView["assignment"],
+    };
+    return createAiController(data).decide(view).move;
+  }
+
+  it("moving slowly between his own men, he holds the way he has picked", () => {
+    // Playtest seed 300022278: 2.2 seconds of left, right, left, right between two of his linemen.
+    for (const men of [[[0, 0.6], [0, -0.6]], [[-0.4, 0.7], [0.1, 0.7]]] as const) {
+      expect(wants(1.2, -0.9, men).x).toBeLessThan(0);
+      expect(wants(1.2, 0.9, men.map(([x, y]) => [-x, y] as const)).x).toBeGreaterThan(0);
     }
-    // Before the fix: 12 of these 5,200. After: 1.
-    expect(jitter.length / plays, jitter.slice(0, 5).join(", ")).toBeLessThan(0.001);
-  }, 60000);
+  });
+
+  it("stuck against one, he feels for another way", () => {
+    // Holding it for good, he crept between these three for 3.4 seconds (fun set, seed 5007061).
+    const men = [[0.27, 0.48], [-0.4, -0.37], [0.42, -0.35]] as const;
+    expect(wants(0.2, 0.98, men).x).toBeLessThan(0);
+  });
 });
 
 describe("the bounce outside", () => {
