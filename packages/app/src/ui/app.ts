@@ -1799,8 +1799,9 @@ export class App {
   /**
    * Keeps the franchise the worker handed over, in IndexedDB when storage works and in memory for this
    * page either way. `failed`: the status line when the write fails (the draft room names the last saved pick).
+   * `held`: a change made on a season screen, whose status line says it even while a draft room is open behind it.
    */
-  private storeFranchise(save: unknown, failed?: () => string, written?: () => void): void {
+  private storeFranchise(save: unknown, failed?: () => string, written?: () => void, held = false): void {
     const fr = this.fr;
     const now = new Date();
     fr.record = { writtenAt: now.toISOString(), save };
@@ -1819,7 +1820,7 @@ export class App {
       .catch(() => {
         const text = failed?.() ?? "Couldn't save the franchise in this browser window.";
         const room = this.fr.room;
-        if (room !== null && failed !== undefined) room.note = text;
+        if (room !== null && failed !== undefined && !held) room.note = text;
         else this.status = text;
         this.renderStatus();
       });
@@ -3022,7 +3023,7 @@ export class App {
       this.status = failed();
       return;
     }
-    this.storeFranchise(res.save, failed, () => this.settleHold());
+    this.storeFranchise(res.save, failed, () => this.settleHold(), true);
   }
 
   /** The held save is written, undone or was never needed: the action pressed meanwhile runs, if its screen is still up. */
@@ -4579,7 +4580,10 @@ export class App {
       const last = [...m.events].reverse().find((e): e is PlayEvent => e.t === "play");
       if (m.injuries !== undefined) {
         g.injuries = [...m.injuries];
-        g.hurt = unseenNotices(m.injuries, m.events, { human: g.human, autoAdvance: this.settings.autoAdvance !== "off", autoDefense: this.settings.defense === "auto" });
+        // A decision after the snap: its play is the latest one, though it isn't in the log yet.
+        const asked = pendingPlay(m.request);
+        const snaps = asked === null || m.state === null ? m.events : [...m.events, pendingEvent(m.state, asked)];
+        g.hurt = unseenNotices(m.injuries, snaps, { human: g.human, autoAdvance: this.settings.autoAdvance !== "off", autoDefense: this.settings.defense === "auto" });
         g.hurtWords = this.hurtLines(g, g.hurt, true).join(" ");
       }
       if (last !== undefined) {
@@ -4594,9 +4598,7 @@ export class App {
       // The drive line waits for the step's drive: the plays in between would show the old one.
       if (m.events.some((e) => e.t === "play")) {
         g.drive = null;
-        // The snap: the injuries he has read leave with it. Any from plays whose screen was skipped stay.
-        if (g.hurtShown === true) g.hurt = [];
-        g.hurtShown = false;
+        this.dropReadHurt(g);
       }
       for (const ev of m.events) {
         g.events.push(ev);
@@ -4799,7 +4801,6 @@ export class App {
     this.endRun(g);
     const req = g.request as DecisionRequest;
     g.menu = openMenu(req);
-    g.hurtShown = true;
     g.requestAt = performance.now();
     this.autoAdvancing = false;
     this.previewArmed = false;
@@ -4811,11 +4812,13 @@ export class App {
           await this.showPending(g, pending);
           g.requestAt = performance.now();
           if (this.autoCanStart(g)) this.startRun(g);
+          else g.hurtShown = true;
           this.render();
         })
         .catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: g.matchup.seed, playCount: g.state?.playCount ?? null }));
       return;
     }
+    g.hurtShown = true;
     this.render();
   }
 
@@ -5008,6 +5011,12 @@ export class App {
     return quiet ? this.playWords(g, moment) : this.announce(g, moment);
   }
 
+  /** The snap: the injuries he has read leave with it. Any from plays whose screen was skipped stay. */
+  private dropReadHurt(g: GameView): void {
+    if (g.hurtShown === true) g.hurt = [];
+    g.hurtShown = false;
+  }
+
   /** The injury line's words, one line per team; none in quick play and with injuries off. */
   private hurtLines(g: GameView, notices: readonly InjuryNotice[] = g.hurt ?? [], spoken = false): string[] {
     const p = this.gameGuy(g);
@@ -5163,6 +5172,7 @@ export class App {
     // The drawing's start (animate reads lastSame), kept for the save's hint: answering the request resets lastSame.
     g.shownSame = g.lastSame;
     g.eventLines = [];
+    this.dropReadHurt(g);
     g.hurtWords = "";
     const ctx = this.textCtx(g);
     const flag = penaltyTextRefs(ev, ctx);
