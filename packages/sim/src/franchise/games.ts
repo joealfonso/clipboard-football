@@ -59,11 +59,23 @@ function coachFor(data: FranchiseData["game"]): CoachPolicies {
   return c;
 }
 
+/** The last franchise seed's styled coaches for each data bundle, so the same game's setup made twice holds the same coaches. */
+const styled = new WeakMap<FranchiseData, { readonly seed: number; readonly coaches: Map<string, CoachPolicies> }>();
+
 /** Each team's coach under the franchise's stored setting. Styles without their data never get here: every call that plays a game reports `rosterDataMissing` first (loop.ts rosterDataProblem). */
-function coachesFor({ settings, seed }: FranchiseState, { game, staff }: FranchiseData): (team: { readonly name: string }) => CoachPolicies {
+function coachesFor({ settings, seed }: FranchiseState, data: FranchiseData): (team: { readonly name: string }) => CoachPolicies {
+  const { game, staff } = data;
   const average = coachFor(game);
   if (!settings.coachStyles || staff === undefined) return () => average;
-  return styledCoaches({ game, staff: withStyles(staff, true) }, seed, average);
+  let kept = styled.get(data);
+  if (kept?.seed !== seed) styled.set(data, (kept = { seed, coaches: new Map() }));
+  const { coaches } = kept;
+  const make = styledCoaches({ game, staff: withStyles(staff, true) }, seed, average);
+  return (team) => {
+    let coach = coaches.get(team.name);
+    if (coach === undefined) coaches.set(team.name, (coach = make(team)));
+    return coach;
+  };
 }
 
 /** The setup of a scheduled game, from the rosters as they stand: a regular-season game unless told otherwise (a playoff game is `postseason`). */

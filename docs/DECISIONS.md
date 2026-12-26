@@ -3198,5 +3198,6 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: the advice's two opponent factors follow the setting of the game being played, not the file (CR8).
 - Consequence: with Auto on, your own defense calls through your own coordinator's blitz lean, because Auto asks your team's coach.
 - Saves: `SAVE_SCHEMA_VERSION` 6 to 7. A quick play game in progress from before reads "This save is from an older version and can't be resumed.", as after any update to the sim. A franchise loads and keeps average coaches. Its game in progress starts again from kickoff, also as after any update. A backup is the same data and behaves the same.
+- Tests that disagree, left for their owner: spec tests in packages/app/test that pin save version 6, that a broken staff.json costs only the advice, that a session without staff data takes the app's saves, or a seed whose game styles have changed.
 - Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
 - Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
