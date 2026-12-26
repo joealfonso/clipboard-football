@@ -1,7 +1,7 @@
 # M6 A: roster moves, the screens (build spec)
 2026-12-26. Fits slice A of [m6-front-office-design.md](m6-front-office-design.md) (screens 1, 2, 3, 5) to the merged app. Joseph approved building these screens. No sim, engine, worker or data change, and no new dependency.
 
-**Read from:** the app at `ace082f` (`m2/playable`, M5 in), the engine on PR 69 (`origin/alf/festive-johnson-la9gu7`), the desktop skin on PR 76 (`origin/alf/kind-fermi-jil3ff`). PR 69 is being merged with M5 now. **[MAY SHIFT]** marks what to re-check on the merged code before building. The engine specs named here, `m6a-roster-moves-build.md` and `m6b-trade-answers-build.md`, arrive with PR 69.
+**Read from:** the app at `ace082f` (`m2/playable`, M5 in), the engine on PR 69 (`origin/alf/festive-johnson-la9gu7`), the desktop skin on PR 76 (`origin/alf/kind-fermi-jil3ff`). PR 69 has M5 in it since 98f5508, and this branch is built on that commit. The engine specs named here, `m6a-roster-moves-build.md` and `m6b-trade-answers-build.md`, arrive with PR 69.
 
 **User and problem.** Joseph, running one team. After the draft a trade is his only move. He needs to sign and cut players and see what each does to who plays before he commits. **Read order on every screen:** the player, what changes in his lineup, then the action.
 
@@ -47,7 +47,7 @@ Row `5 Front office`, action `hubOffice`, in place of Trades. Order, keys and th
 - Under 53: "1 open roster spot." or "2 open roster spots."
 - Always: "Trades open until after week 9.", or `tradeClosedReason` as a sentence: "Trading closed after week 9."
 
-Being under 53 never blocks Play or Sim. The hub's hurt note, Play, Sim and your guy keep their rules. Nothing says a hurt man needs replacing: AI teams don't sign replacements either.
+Being under 53 never blocks Play or Sim. The hub's hurt note, Play, Sim and your guy keep their rules. Nothing says a hurt man needs replacing. M5's hurt note already says who is out.
 ### 4.2 Front office
 > **Front office**
 > 1 Trades. Open until after week 9. / 2 Free agents. 52 of 53 on your roster. / Esc Back
@@ -60,7 +60,7 @@ Row 1 is today's Trades row (`hubTrades()`, action `hubTrades`), off with the sa
 - **Keys:** `1` Position (Left and Right step it, as in the draft room): All, then `DRAFT_POSITIONS`. `S` Sort: Overall, Place on your team. Enter opens his card. Up, Down, Page Up, Page Down, Home and End move. Esc is Back. Both controls start at their first value each time the screen opens.
 - **Order:** the engine's board order. By place: place, then board order. Out players and players he cut come last.
 - **On your team** is the read. "2nd of 5" counts him and the men who can play, like the Depth column. With automatic order the place is `depthRank` less the hurt men ahead of him. Where the position is in `order.byUser`, `depthRank` is wrong: he goes ahead of the first man with a lower overall, else last. That is `depth.ts`'s rule for a newcomer. A man who was in his order, left and is free again takes his old place back, so the list can be off for him. The card's preview is exact.
-- **Out** replaces the place: "Out 3 games", "Out for the season" (`outText`). [MAY SHIFT] See section 6.
+- **Out** replaces the place: "Out 3 games", "Out for the season" (`outText`). See section 6.
 - **You cut him** replaces it when `cutThisSeason`. His row still opens.
 - **States:** waiting: "Loading free agents..." after the client's slow mark. Empty: "No free kickers." Error reply: "Couldn't load free agents. Go back and try again." Actions are off in each.
 ### 4.4 Free agent card
@@ -149,7 +149,7 @@ Only the first row can hold up a slice. The rest have a safe answer in the app.
 
 | Field | Message | Until it exists |
 |---|---|---|
-| A free agent's absence. Needs `gamesLeft: number` and `outForSeason: boolean` on `FreeAgent`, absent when healthy. **Coming, name unknown [MAY SHIFT]** | `freeAgents` reply | One adapter, `freeAbsence(p)`, returns null. Free agents then read as healthy, so slice 2 doesn't ship without it |
+| A free agent's absence. `gamesLeft?: number` and `outForSeason?: boolean` on `FreeAgent`, absent when healthy. **In PR 69 since 98f5508** | `freeAgents` reply | Nothing to wait for. One adapter, `freeAbsence(p)`, reads both |
 | `LeagueFacts.opinionsOn?: true` | `teams` reply | Not needed in A. A preview with `values.partner === null` means opinions are on |
 | `TradePreview.values.partner` typed as nullable. PR 69 sends null and declares it non-null | `trade` reply | The app widens the type at one place, `meterValues` |
 | How your guy left: `tradedAway.how: "trade" \| "cut"` | `training` reply | Neutral words (section 8) |
@@ -212,7 +212,7 @@ Cutting him clears the project and keeps his used trainings used. The engine the
 Tests in slices 1 to 3 create the franchise with `office: { moves: true }` straight through the worker.
 ## Changes from the design
 - **Front office has two rows.** Contracts is money.
-- **No "Costs" column, "Signed this week" or price.** Costs is slice C. AI teams sign only as part of a trade in slice A, and no reply lists it.
+- **No "Costs" column, "Signed this week" or price.** Costs is slice C. AI teams now sign replacements for hurt men, but no reply lists it.
 - **A full position opens Who goes** instead of turning Sign off. The engine allows that swap, and it saves him a trip.
 - **The cut sheet opens on "Keep him", and Cut him is key 1.** The design's Enter would cut on a double press.
 - **"Not until the off-season" is now "this season".** There is no off-season yet.
@@ -222,7 +222,7 @@ Tests in slices 1 to 3 create the franchise with `office: { moves: true }` strai
 
 **Rejected:** a second confirm for a signing into an open spot, since the card already shows the result. A Free agents row on the hub, since that makes eight.
 ## Open for Joseph
-1. When the screens are done, turn signings on for every new franchise? **Recommend: yes, after he has played with them. It waits for his answer.** Weak side: AI teams don't replace hurt starters yet, so he can and they can't.
+1. When the screens are done, turn signings on for every new franchise? **Recommend: yes, after he has played with them. It waits for his answer.** AI teams now replace hurt men too, when they are short of healthy players at a position.
 2. Should opinions stay off until slice B's words are built? **Default: yes.** Turning them on now would give every refusal the same sentence.
 
-**Final:** sections 1 to 5, 7 and 8. **Open:** the [MAY SHIFT] field, and the two questions above.
+**Final:** sections 1 to 5, 7 and 8. **Open:** the two questions above.
