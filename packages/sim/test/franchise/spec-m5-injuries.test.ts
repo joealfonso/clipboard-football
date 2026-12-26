@@ -788,6 +788,17 @@ describe("switches, old saves and missing data", () => {
     expect(json(state)).toBe(before);
   });
 
+  it("more games out than a season holds: refused under the same build, a warning under a later one (H4)", () => {
+    const after = value(simFranchiseWeek(on, timesRates(data, 4), { includeUser: true })).state;
+    const [first, ...rest] = injuriesOf(after);
+    const state: FranchiseState = { ...after, lastBuild: BUILD_A, injuries: [{ ...(first as PlayerInjury), gamesOut: mostGames(data) + 1 }, ...rest] };
+    expect(errorCode(restoreFranchise(state, data, BUILD_A))).toBe("badSave");
+    // Judged as a save another build wrote: it loads, and says so.
+    const later = value(restoreFranchise(state, data, OTHER_BUILDS.codeHash));
+    expect(later.state.injuries).toEqual(state.injuries);
+    expect(later.warnings.map((w) => w.check)).toEqual(["injuries"]);
+  });
+
   it("loading refuses bad saved injuries, under any build", () => {
     const after = value(simFranchiseWeek(on, timesRates(data, 4), { includeUser: true })).state;
     expect(injuriesOf(after).length).toBeGreaterThan(3);
@@ -798,7 +809,6 @@ describe("switches, old saves and missing data", () => {
       ["unknown player", (i) => void (i["playerId"] = "nobody")],
       ["unknown game", (i) => void (i["gameId"] = "X@Y")],
       ["game not final", (i) => void ((i["gameId"] = open.id), (i["week"] = 2), (i["playerId"] = (after.rosters[open.home] as string[])[0]))],
-      ["more games out than a season holds", (i) => void (i["gamesOut"] = mostGames(data) + 1)],
       ["a kicker hurt", (i) => void (i["playerId"] = best(after, data, i["gameId"] === undefined ? USER : (after.season.schedule.find((g) => g.id === i["gameId"])?.home as TeamId), "K")[0])],
       ["no games out", (i) => void (i["gamesOut"] = 0)],
       ["negative games out", (i) => void (i["gamesOut"] = -1)],

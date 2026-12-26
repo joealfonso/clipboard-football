@@ -164,6 +164,9 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
   }
   const bracket = bracketMismatch(state, data);
   if (bracket !== null) out.push({ check: "playoffBracket", reason: bracket });
+  // "Out for the season" is stored as every game this build's season can hold, so a shorter season in a later build is a mismatch, not damage.
+  const long = state.injuries?.find((i) => i.gamesOut > mostGames(data));
+  if (long !== undefined) out.push({ check: "injuries", reason: `${long.playerId} is out ${long.gamesOut} games, more than the ${mostGames(data)} a season holds` });
   if (state.phase !== "draft") {
     const index = new Map(state.players.map((p) => [p.id, p]));
     const rules = data.game.engine.rules;
@@ -178,14 +181,13 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
   return out;
 }
 
-/** M5: the first stored injury that can't have happened, or null: an unknown player, a position that is never hurt, a game not final or not his team's at the time, no game missed or more than a season holds, or the same injury twice. */
-function injuryProblem(state: FranchiseState, data: FranchiseData): string | null {
+/** M5: the first stored injury that can't have happened, or null: an unknown player, a position that is never hurt, a game not final or not his team's at the time, no game missed, or the same injury twice. */
+function injuryProblem(state: FranchiseState): string | null {
   const injuries = state.injuries ?? [];
   if (injuries.length === 0) return null;
   const final = new Map([...state.season.results, ...state.season.playoffs.results].map((r) => [r.gameId, r]));
   const drafted = new Map(state.draft.picks.map((p) => [p.playerId, state.draft.slots[p.overallPick - 1]]));
   const positions = new Map(state.players.map((p) => [p.id, p.position]));
-  const most = mostGames(data);
   const seen = new Set<string>();
   for (const i of injuries) {
     const position = positions.get(i.playerId);
@@ -194,7 +196,7 @@ function injuryProblem(state: FranchiseState, data: FranchiseData): string | nul
     const game = final.get(i.gameId);
     if (game === undefined) return `${i.playerId} was hurt in ${i.gameId}, which is not final`;
     if (i.week !== game.week) return `${i.playerId} was hurt in week ${i.week}, ${i.gameId} is in week ${game.week}`;
-    if (!(Number.isInteger(i.gamesOut) && i.gamesOut >= 1 && i.gamesOut <= most)) return `${i.playerId} is out ${i.gamesOut} games`;
+    if (!(Number.isInteger(i.gamesOut) && i.gamesOut >= 1)) return `${i.playerId} is out ${i.gamesOut} games`;
     // A trade's week is the first week the player is with his new team.
     let team = drafted.get(i.playerId);
     for (const t of state.trades) {
@@ -211,7 +213,7 @@ function injuryProblem(state: FranchiseState, data: FranchiseData): string | nul
 }
 
 /** The first way the parts of a parsed save fail to hang together, or null. */
-function inconsistency(state: FranchiseState, data: FranchiseData): string | null {
+function inconsistency(state: FranchiseState): string | null {
   const teamIds = new Set(state.teams.map((t) => t.id));
   if (teamIds.size !== state.teams.length) return "two teams share an id";
   if (!teamIds.has(state.settings.userTeam)) return `the user's team ${state.settings.userTeam} is not in the league`;
@@ -255,7 +257,7 @@ function inconsistency(state: FranchiseState, data: FranchiseData): string | nul
     if (without !== undefined) return `rotation is on and ${without.id} has no stamina`;
   }
 
-  const injured = injuryProblem(state, data);
+  const injured = injuryProblem(state);
   if (injured !== null) return injured;
 
   const { slots, picks, targets } = state.draft;
@@ -319,7 +321,7 @@ export function stampBuild(state: FranchiseState, data: FranchiseData, build: Fr
  * the open week or round; written under another build it restarts from kickoff (H4).
  */
 export function restoreFranchise(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<FranchiseLoad> {
-  const bad = inconsistency(state, data) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state);
+  const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state);
   if (bad !== null) return err({ code: "badSave", reason: bad });
   const missing = rosterDataProblem(state, data);
   if (missing !== null) return err(missing);
