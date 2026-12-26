@@ -51,7 +51,7 @@ describe("a beaten defender", () => {
     const bad: string[] = [];
     let ticks = 0;
     const tk = ir.tackle;
-    for (let k = 0; k < 520; k++) {
+    for (let k = 0; k < 1040; k++) {
       const input: LiveInput = { ...fixedInput(k, 802000), yardLine100: 75 };
       const w = createWorld(input, Rng.fromSeed(input.seed), data);
       const beat = new Map<number, { at: number; ticks: number }>();
@@ -90,13 +90,16 @@ describe("a beaten defender", () => {
       if (run.yards < 10) continue;
       long++;
       const beside = new Int32Array(22);
+      const beaten = new Int32Array(22).fill(-1000);
       let most = 0;
       const w = createWorld(input, Rng.fromSeed(input.seed), data);
       for (const t of (run.record as LiveRecord).ticks.slice(1)) {
         step(w, t.intents);
+        for (const e of w.tickEvents) if (e.type === "missedTackle" || e.type === "brokenTackle" || e.type === "cut") beaten[w.index.get(e.other as string) as number] = w.tick;
         if (w.handoffTick === null) continue;
         for (let i = 0; i < w.n; i++) {
-          const on = w.side[i] === "X" && w.attached[i] === 0 && (w.stunUntil[i] as number) > w.tick && apart(w, i, w.carrier) < 1.25 && (w.speed[w.carrier] as number) >= 4;
+          // Beaten in the last 2.5 s, whether or not he may try again by now: a short stun does not hide him.
+          const on = w.side[i] === "X" && w.attached[i] === 0 && w.tick - (beaten[i] as number) <= 50 && apart(w, i, w.carrier) < 1.25 && (w.speed[w.carrier] as number) >= 4;
           beside[i] = on ? (beside[i] as number) + 1 : 0;
           most = Math.max(most, beside[i] as number);
         }
@@ -228,4 +231,19 @@ describe("the bounce outside", () => {
     expect(bounced).toBeGreaterThan(20);
     expect(wide.length, wide.slice(0, 5).join(", ")).toBe(0);
   }, 60000);
+});
+
+describe("the second level's stagger", () => {
+  it("never stands a defender on another man at the snap, at any yard line", () => {
+    const bad: string[] = [];
+    const minGap = 2 * ir.body.radiusYards;
+    for (const yardLine100 of [1, 2, 3, 5, 10, 50]) {
+      for (let k = 0; k < 520; k++) {
+        const input: LiveInput = { ...fixedInput(k, 808000), yardLine100 };
+        const w = createWorld(input, Rng.fromSeed(input.seed), data);
+        for (let i = 0; i < w.n; i++) for (let j = i + 1; j < w.n; j++) if (apart(w, i, j) < minGap - 1e-9) bad.push(`seed ${input.seed} at the ${yardLine100}, ${input.preset}: ${w.slot[i]} and ${w.slot[j]}`);
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
 });
