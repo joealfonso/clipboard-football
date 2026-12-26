@@ -25,10 +25,11 @@ import { completeUserPlayoffGame, openRound, simPlayoffGame, simPlayoffsTo, simR
 import type { SimRoundOptions } from "./playoffs";
 import { completeUserGame, openWeek, simGame, simTo, simWeek, userGameSetup } from "./season";
 import type { SimWeekOptions } from "./season";
+import { trainWeek } from "./training";
 
-/** The franchise's one kit, from its stored standout and close-call switches. */
+/** The franchise's one kit, from its stored standout and close-call switches and whether it trains players. */
 export function stateKit(state: FranchiseState, data: FranchiseData): GameKit {
-  return franchiseKit(data, state.settings);
+  return franchiseKit(data, { standouts: state.settings.standouts, closeCalls: state.settings.closeCalls, training: state.training !== undefined });
 }
 
 export function sameBuild(a: FranchiseBuild, b: FranchiseBuild): boolean {
@@ -86,7 +87,9 @@ export interface BegunUserGame {
  * this build, its log is kept for the caller to replay (replaySession). Under another build, or for
  * any other game, the game in progress becomes this one from kickoff.
  */
-export function beginUserGame(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<BegunUserGame> {
+export function beginUserGame(before: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<BegunUserGame> {
+  // Kept in the state, so the ratings shown during the game are the ones it is played with.
+  const state = trainWeek(before, data);
   const cur = currentUserGame(state, data);
   if (!cur.ok) return cur;
   if (cur.value === null) return err({ code: "noUserGame", week: openWeekOrRound(state, data) });

@@ -22,7 +22,7 @@ import { timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { FAIR_CATCH, KICKOFF_TOUCHBACK, PUNT_RETURNED } from "./fixtures";
 import { KO_FAIR, KO_OOB, KO_SHORT, ONSIDE_KICKERS, ONSIDE_RECEIVERS } from "./kickoff-return.fixtures";
 import { stableHash } from "./stable-digest";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
 

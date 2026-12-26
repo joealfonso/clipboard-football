@@ -8,7 +8,7 @@ import type { PlayEvent } from "../src/engine/types";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, scaleAt, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { COMPLETE, INCOMPLETE, RUN, snap } from "./fixtures";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
 const templates = parseTemplates(read("data/ui/templates.json"));

@@ -6041,6 +6041,35 @@ html.layout-short .short-split > .split-rows.rows-over > .rows {
   margin-top: auto;
 }
 
+/* Your guy (docs/specs/m5-your-guy-design.md). The countdown is his screen's largest type: the display
+   face over the title's size, chalk, no gold (gold stays the cursor). It wraps, never cut. */
+.guy-countdown {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(56px * var(--text-scale));
+  line-height: 1;
+  text-transform: uppercase;
+  /* A wrapped countdown breaks into even lines, never one word alone. */
+  text-wrap: balance;
+}
+html.layout-stacked .guy-countdown {
+  font-size: calc(44px * min(var(--text-scale), 1.5));
+}
+html.layout-stacked .menu-title.guy-title {
+  font-size: calc(28px * min(var(--text-scale), 1.5));
+}
+.guy-tag {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+.week-guy {
+  margin: 0 0 4px;
+}
+.week-guy + .week-sheet {
+  margin-top: 12px;
+}
+
 /* ================================================================ phone menu screens (chunk 5)
    Phone layout spec (docs/specs/m2-phone-layout.md), Every screen: the main menu, pregame, the intro,
    halftime and final, the box score and game log, settings and controls. html.layout-stacked is on in
