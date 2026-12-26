@@ -5,6 +5,7 @@
 
 import type { BaseRating, Position, StandoutKindId } from "./engine";
 import type { DecisionAnswer, GameData, PlayerLine } from "./game";
+import type { StaffConfig } from "./recommend";
 
 export const FRANCHISE_SCHEMA_VERSION = 1;
 
@@ -320,6 +321,8 @@ export interface FranchiseData {
   readonly snapShares?: SnapSharesConfig;
   readonly injuryRates?: InjuryRatesConfig;
   readonly rosterPlay?: RosterPlayConfig;
+  /** M3: the coordinators, from data/coach. Optional in the same way: a franchise with coach styles on needs it (`rosterDataMissing`). */
+  readonly staff?: StaffConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -392,7 +395,7 @@ export interface FranchiseSettings {
   readonly closeCalls: boolean;
   /** The M3 playbook switch. Off for a franchise created before M3 exists; nothing reads it yet. */
   readonly playbook: boolean;
-  /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
+  /** Whether AI teams call through their coordinators (M3 recommendations, milestone H), for every game alike. games.ts gameSetup reads it. Off for a franchise created before that. The coordinators come from the franchise seed and the team name, so none are stored. */
   readonly coachStyles: boolean;
   /** M5. Absent: every switch is off, as in a franchise from before M5. */
   readonly roster?: RosterSettings;
@@ -547,6 +550,8 @@ export interface CreateFranchiseOptions {
   readonly standouts?: boolean;
   /** Close calls for the whole franchise. Default false. */
   readonly closeCalls?: boolean;
+  /** AI teams call through their coordinators for the whole franchise (M3 recommendations, milestone H). Default false. */
+  readonly coachStyles?: boolean;
   /** The M5 switches to turn on. Default none; with none on, the settings hold no `roster`. */
   readonly roster?: Partial<RosterSettings>;
   /** M5 training on from the start. Default: on when depth, rotation and injuries are all on (`roster`), off otherwise; the app's new franchises pass true. */

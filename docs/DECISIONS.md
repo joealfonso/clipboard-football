@@ -3168,3 +3168,19 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a missing scored run is a tracked failure in test/known-failures.heavy.json ("G2 to G4 not run"). The tests that read the summary exist only once there is one, because CI refuses skipped tests. When the summary is committed the entry comes off the list.
 - Known limit, not fixed: the recommender also reads the clock before the run-off. Near the end of a won game it can advise a play one snap before it would advise the kneel.
 - Known gap, accepted before the scored run (2026-12-26, second review): when the defense takes a timeout after the average bot has called a spike, the spike stands with the clock stopped and wastes a down. 74 of its 481 Q4 spikes over 10,000 games (seeds 6010000 to 6019999), against 0 of the average coach's 417: about 0.007 downs a game, slightly in the recommendation bot's favor.
+
+### AI teams that call through their coordinators (milestone H)
+
+- Date: 2026-12-26 (engineer, designed)
+- State: built, not measured. H2, H3, H4, H6 and H7 have not been run, the centering is all 0, and two tracked failures in test/known-failures.heavy.json say so.
+- Decision: styles are off in the calibrated baseline (staff.json `enabled` stays false). Quick play turns them on with `PLAY_COACH_STYLES`. A franchise reads its stored `coachStyles`: on for franchises the app creates from now on, off for good in the ones that exist. `createFranchise` keeps them off unless asked.
+- Decision: H's seeds and thresholds are in data/recommend/style-check.json and the centering is in data/coach/centering.json. Milestone G's result holds the hashes of check.json, config.json, reasons.json and staff.json, so none of those may move. Milestone G's part of docs/RECOMMEND_REPORT.md stays as it is, and H's part follows it under its own heading.
+- Decision: a team with a neutral style on an axis gets no centering there, and a scout who half accounts for a style half accounts for its centering. Otherwise a belief could move against the style's own direction.
+- Decision: H2 is judged on the mean of the shares the calls were drawn from, on games the centering was not fitted on, with the called rates beside it. The script refuses a third round.
+- Decision: in H7 only the bots' opponent has styles. The bots' own team stays what it was in milestone G, so the two results differ in the opponent alone.
+- Decision: staff.json and centering.json are game data in the app. They are in the save check's hash, and if one is broken the app doesn't start. They are not in a record's `dataHashes`, which the calibrated baseline shares. Before this, a broken staff.json cost only the advice.
+- Decision: the advice's two opponent factors follow the setting of the game being played, not the file (CR8).
+- Consequence: with Auto on, your own defense calls through your own coordinator's blitz lean, because Auto asks your team's coach.
+- Saves: `SAVE_SCHEMA_VERSION` 6 to 7. A quick play game in progress from before reads "This save is from an older version and can't be resumed.", as after any update to the sim. A franchise loads and keeps average coaches. Its game in progress starts again from kickoff, also as after any update. A backup is the same data and behaves the same.
+- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
+- Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.

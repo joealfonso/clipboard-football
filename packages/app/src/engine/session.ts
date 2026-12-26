@@ -3,7 +3,7 @@
 // The game itself is the engine's step-wise loop (packages/sim loop/session.ts): startSession,
 // answerSession, replaySession, sessionRecord. A save is the seed plus the engine's answer log.
 
-import { decisionAnswerSchema, decisionRequestSchema, winProbabilityReplySchema, type GameData, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
+import { decisionAnswerSchema, decisionRequestSchema, winProbabilityReplySchema, type GameData, type StaffConfig, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -24,8 +24,11 @@ import {
   setupGame,
   startSession,
   stateValue,
+  styledCoaches,
   toSituation,
   winProbabilitySeries,
+  withStyles,
+  type CoachPolicies,
   type Drive,
   type GameKit,
   type GameSetup,
@@ -38,7 +41,7 @@ import {
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import { adviceFor, staffField, type RecommendFiles } from "./advice";
 import { autoOwns } from "./autoOwner";
-import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
+import { PLAY_CLOSE_CALLS, PLAY_COACH_STYLES, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, DecisionRequest, GameState, RatingRanks, Team } from "./types";
 import { sha256Pure } from "./sha256";
@@ -48,13 +51,13 @@ export const DEFAULT_LEAGUE_SEED = 2026;
 /**
  * Save versions: 1 held the M1 adapter's answers; 2 the engine's answer paths; 3 adds `codeHash`;
  * 4 adds `standouts`; 5 was taken twice in parallel (m2/ui's formation-first answer paths, m2/playable's
- * `closeCalls`), so the merge of both is 6. Only the current version resumes; an older one reads as "from an older version".
+ * `closeCalls`), so the merge of both is 6; 7 adds `coachStyles`. Only the current version resumes; an older one reads as "from an older version".
  */
-export const SAVE_SCHEMA_VERSION = 6;
+export const SAVE_SCHEMA_VERSION = 7;
 
-// The playable game's standout plays and close calls (M2 F and G) live in playSettings.ts, so the
-// UI thread can pass the same two settings to a new franchise without importing this worker file.
-export { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
+// The playable game's settings live in playSettings.ts, so the
+// UI thread can pass the same ones to a new franchise without importing this worker file.
+export { PLAY_CLOSE_CALLS, PLAY_COACH_STYLES, PLAY_STANDOUTS } from "./playSettings";
 
 /** Everything that rebuilds a game: plain JSON for IndexedDB. */
 export interface SaveData {
@@ -70,6 +73,8 @@ export interface SaveData {
   readonly standouts: boolean;
   /** Whether it was played with close calls (M2 G), the same way. */
   readonly closeCalls: boolean;
+  /** Whether AI teams called through their coordinators (M3 recommendations, milestone H), the same way. */
+  readonly coachStyles: boolean;
   readonly leagueSeed: number;
   readonly seed: number;
   readonly human: Team;
@@ -133,11 +138,17 @@ export interface Prepared {
   readonly wp: WpModel | null;
   /** M3 recommendations: the coordinators' and the recommender's data, in no hash (engine/data.ts RECOMMEND_FILES); null when it did not load. */
   readonly recommend: RecommendFiles | null;
+  /** Whether games here are played with coach styles: the playable game's setting, given the coordinators' data. The app always has it (engine/data.ts STAFF_FILES); a test may leave it out. */
+  readonly coachStyles: boolean;
+  /** Each team's coach in a league. */
+  coaches(leagueSeed: number): (team: { readonly name: string }) => CoachPolicies;
   league(leagueSeed: number): readonly LeagueTeam[];
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null): Prepared {
+export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null, staff: StaffConfig | null = null): Prepared {
+  const average = averageCoachFor(data);
+  const styled = staff === null ? null : { game: data, staff: withStyles(staff, PLAY_COACH_STYLES) };
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
   const league = (seed: number): readonly LeagueTeam[] => {
@@ -156,6 +167,8 @@ export function prepare(data: GameData, dataHash: string, codeHash: string, team
     teamCodes,
     wp,
     recommend,
+    coachStyles: styled?.staff.enabled === true,
+    coaches: (leagueSeed) => (styled === null ? () => average : styledCoaches(styled, leagueSeed, average)),
     league,
     ranks(seed) {
       let r = ranks.get(seed);
@@ -170,8 +183,7 @@ export function prepare(data: GameData, dataHash: string, codeHash: string, team
 
 /** The setup of one game: which league teams meet, from the seed (the M1 pairing rule). */
 export function matchupOf(p: Prepared, leagueSeed: number, seed: number, gameType: GameType = "regularSeason"): GameSetup {
-  const coach = averageCoachFor(p.data);
-  return setupGame(p.league(leagueSeed), leagueSeed, seed, () => coach, gameType);
+  return setupGame(p.league(leagueSeed), leagueSeed, seed, p.coaches(leagueSeed), gameType);
 }
 
 export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = null): UiData {
@@ -196,12 +208,12 @@ function summary(teams: readonly LeagueTeam[], leagueSeed: number, name: string,
 }
 
 /** What a stored save is: older (another version, data or code), damaged (unreadable), or usable. */
-export function checkSave(v: unknown, dataHash: string, codeHash: string): { ok: true; save: SaveData } | { ok: false; reason: "older" | "damaged" } {
+export function checkSave(v: unknown, dataHash: string, codeHash: string, coachStyles: boolean = PLAY_COACH_STYLES): { ok: true; save: SaveData } | { ok: false; reason: "older" | "damaged" } {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return { ok: false, reason: "damaged" };
   const s = v as Record<string, unknown>;
   if (typeof s["schemaVersion"] !== "number") return { ok: false, reason: "damaged" };
   // A save from another version, other data or other engine code is not replayed (it could give a different game).
-  if (s["schemaVersion"] !== SAVE_SCHEMA_VERSION || s["dataHash"] !== dataHash || s["codeHash"] !== codeHash || s["standouts"] !== PLAY_STANDOUTS || s["closeCalls"] !== PLAY_CLOSE_CALLS) {
+  if (s["schemaVersion"] !== SAVE_SCHEMA_VERSION || s["dataHash"] !== dataHash || s["codeHash"] !== codeHash || s["standouts"] !== PLAY_STANDOUTS || s["closeCalls"] !== PLAY_CLOSE_CALLS || s["coachStyles"] !== coachStyles) {
     return typeof s["dataHash"] === "string" ? { ok: false, reason: "older" } : { ok: false, reason: "damaged" };
   }
   const shapeOk =
@@ -354,7 +366,7 @@ export class Session {
   }
 
   private save(g: Game): SaveData {
-    return { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: this.p.dataHash, codeHash: this.p.codeHash, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, leagueSeed: g.matchup.leagueSeed, seed: g.matchup.seed, human: g.human, gameType: g.matchup.gameType, log: g.session.inputs };
+    return { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: this.p.dataHash, codeHash: this.p.codeHash, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, coachStyles: this.p.coachStyles, leagueSeed: g.matchup.leagueSeed, seed: g.matchup.seed, human: g.human, gameType: g.matchup.gameType, log: g.session.inputs };
   }
 
   private step(g: Game, resumed: boolean): void {
@@ -413,7 +425,7 @@ export class Session {
    * save is older or damaged or the log doesn't replay.
    */
   private peek(v: unknown): SavePeek | null {
-    const checked = checkSave(v, this.p.dataHash, this.p.codeHash);
+    const checked = checkSave(v, this.p.dataHash, this.p.codeHash, this.p.coachStyles);
     if (!checked.ok) return null;
     const s = checked.save;
     let g: Game;
@@ -473,7 +485,7 @@ export class Session {
           this.step(this.game, false);
           return;
         case "resume": {
-          const checked = checkSave(m.save, this.p.dataHash, this.p.codeHash);
+          const checked = checkSave(m.save, this.p.dataHash, this.p.codeHash, this.p.coachStyles);
           if (!checked.ok) return this.send({ t: "saveError", reason: checked.reason });
           const s = checked.save;
           let g: Game;
@@ -510,7 +522,7 @@ export class Session {
         }
         case "recommend": {
           const g = this.game;
-          this.send({ t: "recommendation", seq: m.seq, recommendation: adviceFor(this.p.recommend, g === null ? null : { session: g.session, setup: g.setup, kit: this.p.kit, standouts: PLAY_STANDOUTS }, m.seq) });
+          this.send({ t: "recommendation", seq: m.seq, recommendation: adviceFor(this.p.recommend, g === null ? null : { session: g.session, setup: g.setup, kit: this.p.kit, standouts: PLAY_STANDOUTS, coachStyles: this.p.coachStyles }, m.seq) });
           return;
         }
         case "box": {
