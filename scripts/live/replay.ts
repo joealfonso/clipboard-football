@@ -73,6 +73,18 @@ const FIT = `- Knobs tuned: 36, against 17 gated targets (milestone 3's rows, wi
 - F1's yards SD was read on 20,000 seeds of case A as well as the gated 2,000: 3.68 and 3.48 yd.
 - Result: every gated realism row passes at K = 4 but binnedTv, the accepted miss (section 1). K1 to K8, F1, F2 and F5 pass; K7's 4 to 9 yard reading is close to its limit (1.89x of 2x, 1.63x before the review fixes). F3 and F4 still fail on a runner wedged in a pile, about 1 play in 10,000 each. More in docs/DECISIONS.md, "Milestone 4: the review fixes and the short re-tune".
 
+### Milestone 4, after the playtest: the plan for the third re-tune, written before the search (2026-12-26)
+
+- Why: the playtest's fixes, the stopped-progress whistle and Joseph's ruling on a star back (docs/DECISIONS.md, "Milestone 4: after the playtest" and "Milestone 4: star back, stopped-progress whistle and the live data fields"). Before any tuning, at K = 1: mean 4.10 yd, stuffed 18.3%, 10+ 6.4%, 20+ 3.10%, 40+ 1.42%, SD 8.31, binnedTv 0.101. The playtest also found that the gates passed on the 32 teams they were tuned on and on no others.
+- Data: in-sample 2016 to 2023 only. The gates, their limits and their own seeds do not change: they are judged on tolerances.json's seed at K = 4, as always.
+- Search: four sets of 32 teams at once, team seeds 20261218 (the gated one), 20270101, 20270102 and 20270103, all on the gated play seed, half the real plays each at K = 1. The score of a setting is the mean over the four sets of the sum of (gap / tolerance) squared (binnedTv weighted 3, the mean and 20+ weighted 2), plus half the worst set's sum.
+- Added to the score, none of them gates: a 99 back's worth over a 65 back (aim 2.1 yd, the mean of shotgun against Nickel Cover 3 and under center against Base Cover 3); F1's yards SD over 20,000 seeds of case A below 3.3; shotgun and pistol stuffed at 2 yards or less, toward the shipping engine's 21 to 24%; each formation's mean against the shipping engine's on the same real situations.
+- Knobs that may move: tackle.carrierWeights, cut.carrierWeights and ratings.topSpeed.bySpeed (each scaled as a whole); tackle.tacklerBase, wrapByScore, breakByScore, offBlockWrapByScore, holdBreakByScore, wrapHold, fallByCarry, dragPerTackler, missSpeedShare, missStunTicks, brokenStunTicks; cut.winByEdge, stunTicks, stunSpeedShare; defense.fillYards, fillToGainShare, fillChaseYards, pursuitSpeedShare, dbDepthSpreadYards, lbDepthSpreadYards; carrier.pressEffort, pressUntilY, avoidWeight; block.startNoise, pushByLeverage at -1; ratings.reaction.msByPosition; the handoff ticks.
+- Method: coordinate search, then by hand. K1 to K8 and F1 to F5 are read between passes and must hold.
+- Check: once, at K = 4, on four sets of teams the search never saw (team seeds 20280201 to 20280204, not the playtest's), and reported as it comes out. Nothing is tuned on it.
+- Budget: 150 settings, 12 runs at K = 4, the check and this report's runs on top.
+- If a gate cannot be met with the others, the search stops and the trade is reported.
+
 ### Every tuned knob, before and after
 
 Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072).
