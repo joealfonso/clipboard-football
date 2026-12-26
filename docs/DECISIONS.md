@@ -2751,6 +2751,22 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - M9 uses teams from his own league's past ("My league's past"). 12. Teams are kept for 30 seasons. 13. This season's team can play old ones. 14. A half-played matchup is held. 15. Everyone is healthy, with the same average coach on both sides.
 - What would change it: C0, D6, the two paper tests, or save sizes measured over 6 MB.
 
+## Save backup
+
+### Approved (Joseph, 2026-12-26)
+
+- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md. Nothing is built yet.
+- 1. A backup holds the franchise only, as plain JSON with a checksum. This is a new file format. The franchise save schema doesn't change.
+- 2. Loading over a franchise compares both, offers a backup first, and has no undo.
+- 3. A file that is intact but can't be read says "probably from a newer version", not "damaged".
+- 4. A game in progress restarts from kickoff when the file comes from another build, and the screen says so first. m1/full-game (PR 51's Windows fix) merges into m2/playable before milestone B.
+- 5. No guard against editing the file. Redo this if franchises are ever compared between players.
+- 6. A local real-roster build must have export off.
+- 7. Share sheet in an iPhone or iPad Home Screen app, download everywhere else. Sharing needs an https address, which the game doesn't have. Hosting it is a separate ask.
+- 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
+- Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
+- What would change it: the real phone checks in milestone C.
+
 ## Save fixes: finished writes and failed reads (2026-12-26)
 
 Joseph: "Fix both save problems". Both were found while writing the save backup spec (PR 71) and reproduced in Chromium first.
