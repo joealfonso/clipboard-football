@@ -182,11 +182,11 @@ A throwaway run of three regular seasons, seeds 1 to 3 (**measured**; one unchan
 | | Seed 1 | Seed 2 | Seed 3 | Real season record (cited) |
 | --- | --- | --- | --- | --- |
 | Rushing yards leader | 2,184 | 2,155 | 2,162 | 2,105 |
-| Sacks leader | 26 | 20 | 22 | 22.5 |
+| Sacks leader | 26 | 20 | 22 | 23 |
 | Passing yards leader | 4,925 | 4,595 | 4,769 | 5,477 |
 | Receiving yards leader | 1,583 | 1,399 | 1,518 | 1,964 |
 
-Records: same Fact Book, pages 562 (rushing), 579 (sacks), 565 (passing) and 568 (receiving). It runs through the 2023 season.
+Records: same Fact Book, pages 562 (rushing), 579 (sacks), 565 (passing) and 568 (receiving). It runs through the 2023 season, so the sack record comes from NFL.com instead: Myles Garrett's 23 in 2025, past the 22.5 in the book (https://amp.nfl.com/news/browns-de-myles-garrett-reaches-23-sacks-sets-new-nfl-single-season-record).
 
 **The rushing leader beat the real all-time record every time, and 24 to 27 backs passed 1,500 yards.** Team totals look normal. The likely cause is that starters take every snap: there is no rotation, stamina or injury on m2/playable, and only 32 passers threw a pass all season. M5's rotation (`ace/m5-rosters`, in progress) should bring this down. Not proved here.
 
@@ -199,5 +199,5 @@ Reading each player's line took 0.8 to 1.1 ms a game, beside 30 to 49 ms to sim 
 
 ## Questions for Joseph
 
-1. **Show leaders now, or wait for M5's rotation?** Recommended: now. S1 has to start early anyway, because stats from games already played can't be recovered. Weak side: until rotation lands, a back beats the real rushing record (3 of 3 seasons measured), and it will look wrong. The other way is to build S1 and S2 now and hold S3.
+1. **Show leaders now, or wait for M5's rotation?** Recommended (lead): build S1 and S2 now, and hold the S3 screens until rotation merges. Saving has to start early, because stats from games already played can't be recovered. Weak side: M4 then can't finish before part of M5 does. The other way is to show leaders now, with a back beating the real rushing record (3 of 3 seasons measured), which will look wrong.
 2. **Approve `linesFrom`, the one new save field?** You already approved `lines` with the second season. Recommended: yes. It lets an old franchise say "Since week 6". Weak side: a franchise opened mid-week loses the rest of that week's stats, and older builds can't open the save, though `lines` causes that on its own.
