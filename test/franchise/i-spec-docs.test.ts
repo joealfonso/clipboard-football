@@ -6,7 +6,7 @@
 // tunes the game reads the NFL figure. Reads files only; fast.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO } from "../../scripts/game/data";
 
@@ -130,7 +130,7 @@ describe("I5: the report and the NFL figure", () => {
         if (name === "node_modules" || name === "dist" || name.startsWith(".")) continue;
         const p = join(dir, name);
         if (statSync(p).isDirectory()) walk(p);
-        else if (/\.(ts|tsx|js|mjs|json)$/.test(name) && /nfl-win-pct|data\/reference/.test(readFileSync(p, "utf8"))) hits.push(relative(REPO, p));
+        else if (/\.(ts|tsx|js|mjs|json)$/.test(name) && /nfl-win-pct|data\/reference/.test(readFileSync(p, "utf8"))) hits.push(relative(REPO, p).split(sep).join("/"));
       }
     };
     for (const d of ["packages", "data", "scripts"]) walk(join(REPO, d));
