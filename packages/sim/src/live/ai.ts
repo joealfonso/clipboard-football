@@ -4,7 +4,7 @@
 // bonus, so he holds his choice without any memory), finds a way through the bodies in front of him,
 // runs to daylight past the line and asks to cut when a free defender closes in front of him. The
 // quarterback rolls out on a fake and trails the play. Blockers engage their assignment (a double team's
-// second man climbs to his linebacker), then find the nearest free defender ahead, else follow the
+// second man climbs to his linebacker), then find a free defender within reach, else follow the
 // ball at a jog; receivers stalk a defensive back; defensive linemen attack
 // their gap, linebackers step up and defensive backs backpedal until their reaction to the handoff
 // (or to the quarterback keeping), then everyone pursues the carrier and asks to tackle him; an
@@ -319,16 +319,17 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     // A double team's first target may already be held; anyone else's must be free.
     if (t >= 0 && s.engaged[t] === 1 && !(t === first && then >= 0)) t = -1;
     if (t < 0) {
-      // Lost his man: the nearest free defender in front of him, within reach of a climb if there is one
-      // (searchYards back to searchBehindYards), else anyone still ahead of him.
-      let best = Infinity;
+      // Lost his man: the nearest free defender in front of him, within reach of a climb (searchYards).
+      // Nobody farther off: a line that ran the deep men down broke long runs, most from heavy, which
+      // has the blockers to spare (docs/DECISIONS.md, "Milestone 4: after the playtest").
+      let best = b.searchYards;
       for (let i = 0; i < s.n; i++) {
         if (s.side[i] === "O" || s.engaged[i] === 1) continue;
         const dx = (s.x[i] as number) - s.myX;
         const dy = (s.y[i] as number) - s.myY;
         if (dy < -b.searchBehindYards || beyond(dx, dy, best)) continue;
         const d = len2(dx, dy);
-        if (d >= best || (d >= b.searchYards && dy < 0)) continue;
+        if (d >= best) continue;
         best = d;
         t = i;
       }
