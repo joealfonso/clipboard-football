@@ -118,8 +118,12 @@ export type ToWorker =
   /** Read only: what a save holds, for the main menu (answered with savePeek; the worker's game is untouched). */
   | { readonly t: "peekSave"; readonly save: unknown }
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
-  /** Defense on Auto (docs/specs/m2-auto-defense.md): the worker chooses the answer to request `seq`, then takes it as `answer`. */
-  | { readonly t: "autoAnswer"; readonly seq: number }
+  /**
+   * The coach answers for the player: the worker chooses the answer to request `seq`, then takes it as
+   * `answer`. Only the requests Defense on Auto owns (docs/specs/m2-auto-defense.md), unless `stretch`:
+   * then any request, for a stretch he handed over (docs/specs/m3-sim-through-and-speed.md).
+   */
+  | { readonly t: "autoAnswer"; readonly seq: number; readonly stretch?: boolean }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
   /**
    * `franchise`: the franchise user game's box score (F13), the one in progress or the one just
@@ -165,7 +169,7 @@ export type FranchiseRequest =
   | { readonly op: "startUserGame" }
   | { readonly op: "answerUserGame"; readonly answer: DecisionAnswer }
   /** `autoAnswer` for the user's franchise game. */
-  | { readonly op: "autoAnswerUserGame"; readonly seq: number }
+  | { readonly op: "autoAnswerUserGame"; readonly seq: number; readonly stretch?: boolean }
   /** Drops the user's game in progress; it can be started again or simmed. */
   | { readonly op: "abandonUserGame" }
   | { readonly op: "simGame"; readonly gameId: string }

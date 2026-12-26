@@ -2685,6 +2685,15 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The run-off's last second is now always shown. A frame that stepped past the end of the run-off used to leave up to a second (of a 40 second run-off) on the clock until the whistle, which 6x would have made up to 6.
 - What would change it: the visual pass settling other steps, before release.
 
+### The worker answers a stretch, as built (milestone B, 2026-12-26)
+
+- `autoAnswer` and `autoAnswerUserGame` take an optional `stretch`. Without it the worker still refuses what Defense on Auto doesn't own. With it, the same function (`coachAnswer`) answers every request after the opening toss. No screen sends it yet: that is milestone C.
+- Measured with `node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts --games 4000 --late-games 8000 --check` (league 2026, standouts and close calls on). Gated, designed bounds: win rate 0.496 headless, 0.501 answered (difference +0.005, standard error 0.011, bound 0.02); points 21.45 and 21.26 (-0.20, standard error 0.20, bound 1.0). Both pass.
+- An answered team calls 1.9 timeouts a game against 3.4, and games run 1.4 fewer plays.
+- The late cost, reported and not gated: trailing by 1 to 8 with under 4:00 left, an answered team wins 17.1% against 18.7% headless (-1.5 points, standard error 0.4, 4,369 states from 8,000 seeds, 4 finishes each way). It is real, and under the 3 points that would go to Joseph. It is largest on defense (-1.9 points).
+- Likely cause, not isolated: Auto calls no timeouts on defense, and a session asks for his offense call before the run-off where the headless loop asks after it.
+- What would change it: the late cost passing 3 points, or a sim change that asks before the run-off on both sides.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

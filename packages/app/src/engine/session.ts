@@ -13,6 +13,8 @@ import {
   applyPlay,
   averageCoachFor,
   boxScore,
+  coachView,
+  kickView,
   leagueFromSeed,
   playerBoxScore,
   prepareGame,
@@ -29,6 +31,7 @@ import {
   type GameSetup,
   type GameType,
   type LeagueTeam,
+  type OffenseCall,
   type PenaltyOption,
   type RngState,
   type Session as EngineSession,
@@ -245,9 +248,10 @@ export function endedDrive(closed: readonly Drive[], before: number, human: Team
   return closed.slice(before).filter((d) => d.team !== human).at(-1) ?? null;
 }
 
-// ---------------------------------------------------------------- defense on Auto
-// docs/specs/m2-auto-defense.md: the average coach decides for the player's side while the other team
-// has the ball. It draws from its own stream, seeded by the game and the request, so the session's Rng
+// ---------------------------------------------------------------- the coach answers for the player
+// Defense on Auto (docs/specs/m2-auto-defense.md): the average coach decides for the player's side while
+// the other team has the ball. A stretch he hands over (docs/specs/m3-sim-through-and-speed.md) is the
+// same with every request in scope. The coach draws from its own stream, seeded by the game and the request, so the session's Rng
 // never moves and a reload gives the same answer.
 
 /** The stream for one request: the first 16 bytes of the SHA-256 as four big-endian words. */
@@ -256,14 +260,31 @@ export function autoStream(gameSeed: number, seq: number): Rng {
   return Rng.fromState([0, 8, 16, 24].map((i) => Number.parseInt(hex.slice(i, i + 8), 16)) as unknown as RngState);
 }
 
-/** The path to a defense preset through the request's own screens. */
-function presetPath(req: DecisionRequest, preset: string): string[] {
-  for (const o of req.screens[0]?.options ?? []) {
-    const opened = o.opens === undefined ? undefined : req.screens.find((s) => s.id === o.opens);
-    if (opened?.options.some((x) => x.id === preset) === true) return [o.id, preset];
-  }
-  throw new RangeError(`no screen offers ${preset}`);
+/** The path to a final option through the request's own screens, legal options only; `formation` picks the one a call goes through. */
+function pathTo(req: DecisionRequest, final: string, formation?: string): string[] {
+  const walk = (screen: DecisionRequest["screens"][number] | undefined): string[] | null => {
+    for (const o of screen?.options ?? []) {
+      if (!o.legal) continue;
+      if (o.opens === undefined) {
+        if (o.id === final) return [o.id];
+        continue;
+      }
+      if (screen?.id === "offense.formation" && o.id !== formation) continue;
+      const rest = walk(req.screens.find((s) => s.id === o.opens));
+      if (rest !== null) return [o.id, ...rest];
+    }
+    return null;
+  };
+  const path = walk(req.screens[0]);
+  if (path === null) throw new RangeError(`no screen offers ${final}`);
+  return path;
 }
+
+/** Whether the request's first screen offers `id` now. */
+const offers = (req: DecisionRequest, id: string): boolean => req.screens[0]?.options.some((o) => o.id === id && o.legal) === true;
+
+/** A coach's offense call as the path that picks it. */
+const callPath = (req: DecisionRequest, c: OffenseCall): string[] => pathTo(req, c.call === "goForTwo" ? (c.twoPointPlay ?? c.call) : c.call, c.formation);
 
 /** "accept:1" as the coach takes it (the sim's penaltyOptionId, read back). */
 function penaltyOption(id: string): PenaltyOption {
@@ -273,16 +294,48 @@ function penaltyOption(id: string): PenaltyOption {
   return { kind: "accept", foul };
 }
 
-/** Auto's answer to the session's pending request. Throws when it isn't Auto's or nothing can be chosen. */
+/** Auto's answer to the session's pending request (coachAnswer outside a stretch). */
 export function autoDefenseAnswer(session: EngineSession, setup: GameSetup, kit: GameKit, seq: number): DecisionAnswer {
+  return coachAnswer(session, setup, kit, seq);
+}
+
+/**
+ * The average coach's answer to the session's pending request: one Auto owns, or any after the opening
+ * toss in a `stretch`. It depends only on the game, its seed and the seq. Throws when the request isn't
+ * the coach's to answer or nothing can be chosen.
+ */
+export function coachAnswer(session: Pick<EngineSession, "run" | "request">, setup: GameSetup, kit: GameKit, seq: number, stretch = false): DecisionAnswer {
   const req = session.request;
-  if (req === null || session.run === null || req.state === null || req.seq !== seq || !autoOwns(req)) throw new RangeError(`request ${seq} is not Auto's to answer`);
+  if (req === null || session.run === null || req.state === null || req.seq !== seq || !(stretch || autoOwns(req))) throw new RangeError(`request ${seq} is not the coach's to answer`);
   const { coach } = setup[req.team];
   const rules = kit.data.engine.rules;
   const state: GameState = { ...session.run.state, ...req.state };
+  // His kick's and try's timeouts come from the tables for that dead ball.
+  const specialTimeout = (role: "kickKicker" | "tryOffense", rng: Rng): boolean => offers(req, "timeout") && coach.specialTimeout(role, state.timeouts[req.team], state.timeoutsThisDeadBall[req.team], rng, kickView(state, rules));
   switch (req.kind) {
+    case "offenseCall": {
+      // The coach's own tempo is Normal; a Hurry up or Run the clock left from the player's calls ends first.
+      if (req.tempo !== "normal") return { seq, path: pathTo(req, "normal") };
+      const rng = autoStream(setup.seed, seq);
+      if (offers(req, "timeout") && coach.timeout(coachView(state, rules, session.run.lastSnap), "offense", rng)) return { seq, path: ["timeout"] };
+      return { seq, path: callPath(req, coach.offenseCall(toSituation(state, rules), rng, { clockRunning: state.clockRunning })) };
+    }
+    case "try": {
+      const rng = autoStream(setup.seed, seq);
+      if (specialTimeout("tryOffense", rng)) return { seq, path: ["timeout"] };
+      return { seq, path: callPath(req, coach.offenseCall(toSituation(state, rules), rng)) };
+    }
+    case "kickoff": {
+      const rng = autoStream(setup.seed, seq);
+      if (specialTimeout("kickKicker", rng)) return { seq, path: ["timeout"] };
+      return { seq, path: [offers(req, "onsideKick") && coach.onside(kickView(state, rules), rng) ? "onsideKick" : "kickoff"] };
+    }
+    case "runoff":
+      return { seq, path: [offers(req, "timeout") && coach.runoffTimeout(coachView(state, rules, session.run.lastSnap)) ? "timeout" : "runoff"] };
+    case "overtimeToss":
+      return { seq, path: ["receive"] };
     case "defenseCall":
-      return { seq, path: presetPath(req, coach.defenseCall(toSituation(state, rules), autoStream(setup.seed, seq))) };
+      return { seq, path: pathTo(req, coach.defenseCall(toSituation(state, rules), autoStream(setup.seed, seq))) };
     case "continue":
       return { seq, path: ["continue"] };
     case "penalty": {
@@ -306,7 +359,7 @@ export function autoDefenseAnswer(session: EngineSession, setup: GameSetup, kit:
       return { seq, path: [flag === true ? "throwFlag" : "letStand"] };
     }
     default:
-      throw new RangeError(`Auto has no answer to a ${req.kind} request`);
+      throw new RangeError(`the coach has no answer to a ${req.kind} request`);
   }
 }
 
@@ -491,7 +544,7 @@ export class Session {
           if (g === null) return this.send({ t: "answerError", code: "noRequest", message: "no game" });
           let auto: DecisionAnswer;
           try {
-            auto = autoDefenseAnswer(g.session, g.setup, this.p.kit, m.seq);
+            auto = coachAnswer(g.session, g.setup, this.p.kit, m.seq, m.stretch);
           } catch (e) {
             return this.send({ t: "answerError", code: "autoFailed", message: (e as Error).message });
           }

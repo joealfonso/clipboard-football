@@ -62,7 +62,7 @@ import {
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
-import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
+import { checkedReply, closedDrives, coachAnswer, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
@@ -400,7 +400,7 @@ export class FranchiseSession {
         if (req.op === "answerUserGame") answer = req.answer;
         else {
           try {
-            answer = autoDefenseAnswer(g.session, g.cur.setup, g.cur.kit, req.seq);
+            answer = coachAnswer(g.session, g.cur.setup, g.cur.kit, req.seq, req.stretch);
           } catch (e) {
             return this.reply({ op: "answerError", code: "autoFailed", message: (e as Error).message });
           }
