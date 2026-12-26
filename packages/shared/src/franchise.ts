@@ -1253,9 +1253,11 @@ export interface TradeValueNumbers {
 
 /**
  * Opinions on (M6 B): the one factor that weighed most in a refusal, the one the offer would gain
- * most without. Directions are the sign of the team's leaning; its size is never given.
+ * most without. An injury that alone stands in the way of a yes comes before the rest. Directions are the sign of the team's leaning; its size is never given.
  */
 export type TradeReason =
+  /** A player the user gives is hurt, and it costs the offer: healed it would be a yes, or nothing else weighs more. */
+  | { readonly code: "injury"; readonly playerId: string }
   /** They read a player the user gives below or above his public overall. */
   | { readonly code: "opinionGive"; readonly playerId: string; readonly direction: "lower" | "higher" }
   /** They read a player the user asks for below or above his public overall. */
