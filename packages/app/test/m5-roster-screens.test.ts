@@ -450,7 +450,7 @@ describe("The stylesheet's part (art check, 2026-12-26)", () => {
   /** What the rules with this selector declare, later ones over earlier. */
   const decls = (selector: string): Record<string, string> => Object.fromEntries([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] as string).split(",").some((x) => x.trim() === selector)).flatMap((m) => (m[2] as string).split(";").filter((d) => d.includes(":")).map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()])));
   it("the card's status sticks to the bottom, the injury line is chalk in the breadcrumb's place, and the keys follow the list where they would cover it", () => {
-    expect(decls(".main-menu .card-frame > .sheet > .status")).toMatchObject({ position: "sticky", bottom: "0", "z-index": "1", background: "var(--surface)", color: "var(--chalk)", padding: "8px 0" });
+    expect(decls(".menu-frame.card-frame > .sheet > .status")).toMatchObject({ position: "sticky", bottom: "0", "z-index": "1", background: "var(--surface)", color: "var(--chalk)", padding: "8px 0" });
     expect(decls(".crumb-cell > .crumb-status.hurt")["color"]).toBe("var(--chalk)");
     expect(decls("html.layout-short .menu-frame.franchise-roster-frame.lineups .key-legend")["position"]).toBe("static");
     for (const scale of ["1.5", "2"]) for (const frame of ["lineups", "week-health"]) expect(decls(`html.layout-stacked[style*="--text-scale: ${scale}"] .menu-frame.${frame} .key-legend`)["position"]).toBe("static");

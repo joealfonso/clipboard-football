@@ -6108,7 +6108,7 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 }
 /* What Move up or Automatic did, on the card: the card is taller than most windows, so the line stays
    at the bottom of the one it is read in. */
-.main-menu .card-frame > .sheet > .status {
+.menu-frame.card-frame > .sheet > .status {
   position: sticky;
   bottom: 0;
   z-index: 1;
