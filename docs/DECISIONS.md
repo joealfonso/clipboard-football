@@ -1451,6 +1451,16 @@ Spec: docs/specs/m1-step5d-clock-fixes.md. Sources: docs/PLAYTEST_M1_5C.md (run 
 - Decision: start M2 now. Fix the AI's missed field goals in a short round after M2: PLAYTEST_M1_5D new findings 1-3 (close games ending in range with no kick, first halves ending in range with no kick, early 50+ yard tries by tied teams), plus 4-5 (OT kneels far from the goal, OT spikes almost gone). Joseph chose "Start M2" on 2026-11-14.
 - Why: in M2 the player calls their own team's plays, so these affect only the AI opponent, and each fix round has cost hours.
 
+## M1 gate passed (2026-12-25)
+
+- Decision (Joseph, 2026-12-25): the M1 gate, "10,000 games pass the calibration test", is passed. Misses he already accepted count as passing.
+- Evidence: docs/GAME_REPORT.md. 0 unaccepted gated failures and 0 invariant violations over 10,000 games, in-sample (2016-2023) and holdout (2024-2025).
+- In-sample misses accepted (3): `absMargin.share.1-3`, `absMargin.share.8-14`, `driveStart.mean`.
+- Holdout misses accepted (14): `points.share.38+`, `total.mean`, `absMargin.share.1-3`, `absMargin.share.8-14`, `absMargin.share.22+`, `drives.perTeamGame`, `driveResult.share.touchdown`, `driveResult.share.fieldGoal`, `driveResult.share.punt`, `scrimmagePlays.perGame`, `driveDuration.mean`, `punts.perGame`, `fieldGoalAttempts.perGame`, `twoPointTries.perGame`.
+- What they mean: against 2024-2025 the sim runs more and shorter drives, punts more and scores a little less, and too many games end 8 to 14 points apart (28.0% against 18.0%).
+- What doesn't change: the tolerances, the known deviations and the CI slice. A new miss, or an accepted one that gets wider, still stops for Joseph.
+- What would reopen it: a new game calibration with an unaccepted gated failure. A new calibration is already due when the engine takes nflverse's revised play-by-play files (engine run 17, recorded in PR 55 on `m1/full-game`).
+
 ## M2: engine and game loop
 
 Spec: docs/specs/m2-engine-and-game-loop.md (revision 2, the lead's resolutions of 2026-11-12). UI side: docs/specs/m2-playable-game-design.md.
