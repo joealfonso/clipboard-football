@@ -8,12 +8,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { drawFrame, NEUTRAL_INK, viewOf, type FieldInk, type FrameOpts, type View } from "../src/ui/field";
 import { cameraAt, layoutFor, playStage } from "../src/ui/layout";
+import { contrast, rgbOf } from "../src/ui/overlay";
 import { DOWN_GRID, PLAYER_GRIDS, type PlayerGrid } from "../src/ui/playerGrids";
 import { poseAt, poseTrack, velocityAt } from "../src/ui/poses";
 import { ATLAS_COLUMNS, ATLAS_ROWS, BUILDS, buildOf, FigureAtlases, figureScale, gridWidth, resolvePalette, type AtlasCanvas } from "../src/ui/sprites";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline, type TLMark } from "../src/ui/timeline";
-import { COLOR, fieldInk, matchupInk, matchupSlots, SWATCHES, teamInk, TEAM_END_ZONE, TEAM_OUTLINE, TEAM_TRIM } from "../src/ui/tokens";
+import { clashes, COLOR, fieldInk, matchupInk, matchupSlots, ROAD_WHITE, SWATCHES, teamInk, TEAM_END_ZONE, TEAM_OUTLINE, TEAM_ROAD_INK, TEAM_TRIM } from "../src/ui/tokens";
 import { ALL_FIXTURES, COMPLETE, RUN } from "./fixtures";
 
 const root = join(import.meta.dirname, "../../..");
@@ -388,20 +389,22 @@ describe("P8B21 (spec): the field ring exception, and the text colors never chan
       expect(other.trim).toBe(other.fill);
     }
   });
-  it("fill and end zone are never changed by fieldInk, in any pair; and matchupInk (what banners, chips, the plate, the bug and the face-off read) is the slot's own ink", () => {
+  it("fill and end zone are never changed by fieldInk, in any pair; and matchupInk (what banners, chips, the plate, the bug and the face-off read) is the slot's own ink, or the road kit for the away team in a clash", () => {
     for (const [a, h] of PAIRS) {
       const s = matchupSlots(a, h);
       const m = matchupInk(a, h);
       const f = fieldInk(a, h);
-      expect(m.away).toEqual(teamInk(s.away));
+      const ink = TEAM_ROAD_INK[s.away] as string;
+      const road = { fill: ROAD_WHITE, ring: ink, trim: ink, mark: ROAD_WHITE, pants: ROAD_WHITE, endZone: TEAM_END_ZONE[s.away] as string };
+      expect(m.away).toEqual(clashes(a, h) ? road : teamInk(s.away));
       expect(m.home).toEqual(teamInk(s.home));
       for (const side of ["away", "home"] as const) {
         expect(f[side].fill).toBe(m[side].fill);
         expect(f[side].endZone).toBe(m[side].endZone);
       }
       expect(m.away.endZone).toBe(TEAM_END_ZONE[s.away]);
-      // The text ring of a team block stays the slot's outline color.
-      expect(m.away.ring).toBe(TEAM_OUTLINE[s.away]);
+      // The text ring of a team block stays the slot's outline color, or the road ink on white.
+      expect(m.away.ring).toBe(clashes(a, h) ? ink : TEAM_OUTLINE[s.away]);
       expect(m.home.ring).toBe(TEAM_OUTLINE[s.home]);
     }
   });
@@ -417,16 +420,23 @@ describe("P8B21 (spec): the field ring exception, and the text colors never chan
 });
 
 describe("P8B22 (spec): the two teams are always told apart by ring tone or by a 2:1 part gap", () => {
-  it("away and home never resolve to one slot, in all 64 pairs", () => {
+  it("away and home never wear one fill or one ink, in all 64 pairs, and each keeps its own slot", () => {
     for (const [a, h] of PAIRS) {
-      const s = matchupSlots(a, h);
-      expect(s.away, `${a}-${h}`).not.toBe(s.home);
+      expect(matchupSlots(a, h)).toEqual({ away: a, home: h });
+      const f = fieldInk(a, h);
+      expect(f.away.fill, `${a}-${h}`).not.toBe(f.home.fill);
+      expect(f.away, `${a}-${h}`).not.toEqual(f.home);
     }
   });
-  it("when the rings differ, one is color.line and the other color.outlineDark (opposite tones, never two near-equals)", () => {
+  it("when the rings differ, one is color.line and the other color.outlineDark (opposite tones, never two near-equals), or the away one is its road ink at 2.5:1 or more from home's", () => {
     for (const [a, h] of PAIRS) {
       const f = fieldInk(a, h);
       if (f.away.ring === f.home.ring) continue;
+      if (clashes(a, h)) {
+        expect(f.away.ring).toBe(TEAM_ROAD_INK[a]);
+        expect(contrast(rgbOf(f.away.ring), rgbOf(f.home.ring)), `${a}-${h}`).toBeGreaterThanOrEqual(2.5);
+        continue;
+      }
       expect([f.away.ring, f.home.ring].sort(), `${a}-${h}`).toEqual([COLOR.line, COLOR.outlineDark].sort());
     }
   });

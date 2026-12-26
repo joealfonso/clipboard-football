@@ -69,6 +69,8 @@ export interface UiData {
   /** personnel.json slot counts, for the card personnel lines and the card art. */
   readonly personnel: { readonly offense: Readonly<Record<string, Readonly<Partial<Record<string, number>>>>>; readonly packages: Readonly<Record<string, Readonly<Partial<Record<string, number>>>>> };
   readonly dataHash: string;
+  /** data/teams/colors.json by nickname: each team's color slot (tokens.ts slotOf). Absent: every team takes its league index mod 8. */
+  readonly teamColors?: Readonly<Record<string, number>>;
   /** data/teams/codes.json by nickname: the franchise screens' team codes on a phone (phone layout spec, R18). */
   readonly teamCodes?: Readonly<Record<string, string>>;
 }
