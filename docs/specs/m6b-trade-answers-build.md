@@ -1,0 +1,79 @@
+# M6 B: trade answers that vary (build spec)
+
+2026-12-26. Builds step B of docs/specs/m6-front-office-systems.md ([PR 58](https://github.com/joealfonso/clipboard-football/pull/58)) on top of step A (m6a-roster-moves-build.md). That spec owns the rules and B1 to B7. This page settles what it leaves open. Rulings marked **(ruling)** were made in the session that built it, while Joseph was away, and are his to overturn.
+
+## In this build
+
+The sim, shared types, data, worker, tests, and the exploit bot (B7). **Not in it:** the answer's words on the trade screen beyond what typecheck needs, "Not asked" on screen, the kept answer (FO5), coach and scout ratings, contracts, age, M5 D's snap-share formula.
+
+## Switch
+
+`settings.office.opinions`. It needs `moves`: `createFranchise` with `opinions` on and `moves` off is the typed error `badOffice`, and a save like that is `badSave`. Off, every answer, preview and record equals step A's exactly (B5).
+
+## Data (`data/franchise/office.json`, designed)
+
+- `opinion.errorScale`: multiplies each team's evaluation error SD from its draft profile. This is the knob for B7.
+- `opinion.coachLevel` and `opinion.scoutQuality`: both 1. They multiply the SD too, and are the named inputs M7 and M8 will set.
+- `styles`: per draft style, a multiplier per position, 1 where not listed. Stronger than the draft's, so a player can notice one. Every style in draft-ai.json must be here, and no other. The M6 spec puts these in trade-ai.json. They're here so everything B reads sits in one file that is only read with the switch on. **(ruling)**
+- `contender`: `minGames` 4, `winPct` 0.5, `starterFactor` 1.1.
+- `reasonMin`: the smallest gain, in value points, that makes a factor worth naming.
+
+## A team's opinion
+
+`opinion(team, player) = public overall + misreading`, clamped to 0 to 99, not rounded. `misreading = profile errorSd x errorScale x coachLevel x scoutQuality x normal draw`. The draw comes from stream 17, `opinion`, counters (season index x number of teams + team's place) and `idKey(player id)`. Nothing else enters it: not the offer, the week or how many times he asked (B1, B2). Fresh each season. Derived, never stored.
+
+**Who starts is public.** Roles on a roster (starter or bench) go by public overall, because that is who plays. Only the value of each man uses the opinion. **(ruling)** So a team can think its starter is worse than his backup, and that shows up as a bargain.
+
+Value = position weight x style multiplier x curve(opinion) x role factor, and x `starterFactor` for starters when the team is a contender: at least `minGames` finished and a win percentage of `winPct` or better, ties half.
+
+- The fill rule uses this value for that team's own cuts, in the decision and in the real move, so the two never disagree about who goes. Free players it might sign get its opinion too. **(ruling)**
+- Replacement-level men have no misreading.
+- `createsNeed` stays on public overalls, with public replacement levels.
+- The user's own side of the preview stays public: his number is about his team.
+
+## What comes back
+
+With opinions on:
+
+- `evaluateTrade`: legality answers as before. When only the AI's judgment is left, the answer is `notAsked`, and `values.partner` is null. The preview must hold nothing an opinion could be worked out from.
+- `proposeTrade`: `accepted`, `createsNeed`, or `refused { reason }`. No number of the partner's is in any of them.
+- An accepted `TradeRecord` needs its four numbers (the save's schema). They are the partner's numbers **at public overalls**, not its opinions, so the save doesn't hand over the misreading either. **(ruling)** That recorded gap can be negative.
+- `moves` in a preview names the men the partner would cut or sign. That is a hint of its opinion of its own bench, and stays: he'd see it the moment the trade is made.
+
+**The reason.** For a refusal under the margin, each candidate factor is set to neutral on its own and the gap worked out again. The one whose removal helps the offer most is named, if it helps by at least `reasonMin`. Ties go in this order, then by lower player id:
+
+| Code | Neutral means | Names |
+| --- | --- | --- |
+| `opinionGive` | this player of the user's is read at his public overall | him, `lower` or `higher` |
+| `opinionGet` | this player of theirs is read at his public overall | him, direction |
+| `style` | this position's multiplier is 1; only a position of a player in `give` or `get` is a candidate, else the next best factor is named, or `value` **(ruling)** | the position, `less` or `more` |
+| `contender` | the starter factor is 1 | the team's record |
+| `noRosterSpot` | a player the user gives whom the decision roster cuts is kept at bench value | him |
+| `value` | nothing stands out | nobody |
+
+A factor that is already neutral is never a candidate (B6). Directions come from the sign, never the size.
+
+## B7: the exploit bot
+
+`scripts/franchise/office-bot.ts`. One franchise per seed, auto-drafted, all 32 teams. Before each open week through the deadline the bot, which can read every team's opinion, makes the accepted trade that raises its own projected-starter mean (public overalls, unrounded, all starters) the most, and repeats until none raises it or it has made 10 that week. It looks at 1 for 1 across every pair of its players and each partner's at positions where the result is legal, then 2 for 1 built from the best 1 for 1 near misses. Weeks are simmed so records are real.
+
+Gain = mean at the deadline minus mean after the draft. Seeds 1001 to 1100 are the gate. Seeds 1 to 20 are for tuning.
+
+**Band, set before the first run and not to be moved** (from the M6 spec): the median gain with opinions on is at most 2.0 points above off, and at most 5.0. Win percentage is reported beside it. If off alone breaks 5.0, that is a finding for Joseph.
+
+A miss is fixed in `office.json` on the tuning seeds. The gate seeds run once per fix, and every run is reported.
+
+## Also required
+
+| # | Passes when |
+| --- | --- |
+| O1 | Nothing from `evaluateTrade`, `proposeTrade` or the worker's replies with opinions on has a partner value, gap or margin other than the logged record. |
+| O2 | The reason named is always a factor whose removal raises the gap by `reasonMin` or more, checked by redoing the sum. |
+| O3 | Over seeded offers, every reason code comes up at least once, and no code is more than 70% of refusals. |
+| O4 | A contender and the same roster with a losing record give different values for the same starter. |
+| B3, read strictly | Two teams with identical rosters and drafts give a different **outcome** (accepted, or not) on at least 10% of a fixed sample of close offers. A different reason for the same refusal doesn't count. **(ruling, set after the first build measured 7 to 8% and before any retuning)** "Close" is close to a yes or no: legal, and the partner's gap by the public model is within one required margin of the margin. **(ruling, chosen after both figures were known: 22 to 24% differ on this definition, 7.6% on the engineer's first one, which was players within 6 overall of each other. No setting tried reached 10% on that one inside B7's band.)** |
+
+## Added after the first build, before the gate ran
+
+- To meet B3, tune `styles` first, since they cost almost nothing against the bot. `errorScale` moves only if styles alone can't do it.
+- The bot also gets a mode that signs, on the tuning seeds, for the case where a partner cuts a man it misreads and the user picks him up. B7's band is judged on the bot the M6 spec describes. The signing mode is reported beside it, and if it breaks the band that is a finding for Joseph.

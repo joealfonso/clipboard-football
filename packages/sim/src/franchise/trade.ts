@@ -21,37 +21,60 @@
 // `tradeNumbers`, counters the trade's place in the log and the team's place in league order).
 // Trades change rosters only: stored results are never touched, and the next game reads the new
 // rosters (G7).
+//
+// With roster moves on (M6 A, docs/specs/m6a-roster-moves-build.md) the counts may differ. The user
+// names the players he cuts to stay at the roster size (`needsCuts` otherwise, checked after
+// notYourPlayer), and the partner's roster is brought back to size by the fill rule (fill.ts) from
+// the free players. What the partner decides on is another roster: its own after the trade, brought
+// back to its old count the same way with replacement-level men, so its answer never depends on who
+// is free. The cuts and signings are applied and logged with the trade, and the preview and the
+// outcome carry them as `moves`. With the switch off none of this runs and no key is added.
+//
+// With opinions on too (M6 B, docs/specs/m6b-trade-answers-build.md) the partner's cuts and its
+// decision go by its own eye (opinion.ts), evaluateTrade answers `notAsked` where its judgment would
+// come, and no number of the partner's leaves here but the logged trade's, worked out on public overalls.
 
 import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
-import type { FranchiseData, FranchiseState, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview, TradeRecord, TradeWindowReason } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseState, MoveRecord, OpinionTradePreview, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview, TradeRecord, TradeWindowReason } from "../../../shared/src/franchise";
+import { fillRoster, freeMen, moveRecords, movesOn, numberSigned, replacementMen, withMoves, withReplacements } from "./fill";
+import type { FilledRoster } from "./fill";
 import { rosterLimits } from "./limits";
 import { assignRosterNumbers } from "./numbers";
+import { opinionsOn, teamEye } from "./opinion";
+import { judgeOffer, publicNumbers } from "./opinion-answer";
+import type { Deal } from "./opinion-answer";
 import { overalls } from "./overall";
 import { playerIndex } from "./pool";
 import { openWeek } from "./season";
 import { STREAMS, stream } from "./streams";
 import { leagueSummaries } from "./summary";
-import { aiAnswer, sideValue, starterMeans } from "./trade-ai";
+import { aiAnswer, publicEye, sideValue, starterMeans } from "./trade-ai";
 import type { RatedPlayer } from "./trade-ai";
 import { currentPlayers, withTradedProject } from "./training";
 
-/** Why trading is closed now, or null when it is open. `gameInProgress` comes between the permanent reasons and a week in progress. */
-export function tradeWindow(state: FranchiseState, data: FranchiseData): Extract<TradeAnswer, { code: "windowClosed" | "gameInProgress" }> | null {
-  const { afterWeek } = data.tradeAi.tradeDeadline;
-  const closed = (reason: TradeWindowReason): Extract<TradeAnswer, { code: "windowClosed" }> => ({ code: "windowClosed", reason, openWeek: openWeek(state), afterWeek });
-  if (state.phase === "draft") return closed("draft");
-  if (state.phase !== "regularSeason") return closed("postseason");
+/** Why rosters can't change now, or null when they can: the same times trading is closed, but for its deadline (moves.ts reads it too). */
+export function rosterWindow(state: FranchiseState): { readonly code: "windowClosed"; readonly reason: Exclude<TradeWindowReason, "deadlinePassed"> } | { readonly code: "gameInProgress"; readonly gameId: string } | null {
+  if (state.phase === "draft") return { code: "windowClosed", reason: "draft" };
+  if (state.phase !== "regularSeason") return { code: "windowClosed", reason: "postseason" };
   const { schedule, results } = state.season;
-  if (results.some((r) => r.week > afterWeek)) return closed("deadlinePassed");
   const inProgress = state.userGameInProgress;
   if (inProgress !== undefined && inProgress !== null) return { code: "gameInProgress", gameId: inProgress.gameId };
   const final = new Map<number, number>();
   for (const r of results) final.set(r.week, (final.get(r.week) ?? 0) + 1);
   const scheduled = new Map<number, number>();
   for (const g of schedule) scheduled.set(g.week, (scheduled.get(g.week) ?? 0) + 1);
-  for (const [week, n] of final) if (n < (scheduled.get(week) ?? 0)) return closed("weekInProgress");
+  for (const [week, n] of final) if (n < (scheduled.get(week) ?? 0)) return { code: "windowClosed", reason: "weekInProgress" };
   return null;
+}
+
+/** Why trading is closed now, or null when it is open. `gameInProgress` comes between the permanent reasons and a week in progress. */
+export function tradeWindow(state: FranchiseState, data: FranchiseData): Extract<TradeAnswer, { code: "windowClosed" | "gameInProgress" }> | null {
+  const { afterWeek } = data.tradeAi.tradeDeadline;
+  const closed = (reason: TradeWindowReason): Extract<TradeAnswer, { code: "windowClosed" }> => ({ code: "windowClosed", reason, openWeek: openWeek(state), afterWeek });
+  if (state.phase === "regularSeason" && state.season.results.some((r) => r.week > afterWeek)) return closed("deadlinePassed");
+  const shut = rosterWindow(state);
+  return shut === null || shut.code === "gameInProgress" ? shut : closed(shut.reason);
 }
 
 /**
@@ -64,7 +87,7 @@ export function draftedBy(state: FranchiseState, teamId: TeamId): string[] {
 }
 
 interface Built {
-  readonly preview: TradePreview;
+  readonly preview: TradePreview | OpinionTradePreview;
   /** The state after the trade, when the answer is accepted. */
   readonly next: FranchiseState | null;
 }
@@ -79,10 +102,14 @@ function badShape(state: FranchiseState, data: FranchiseData, offer: TradeOffer)
   if (!state.teams.some((t) => t.id === offer?.partner)) return bad("unknownTeam");
   if (offer.partner === state.settings.userTeam) return bad("ownTeam");
   if (give.length === 0 || get.length === 0) return bad("noPlayers");
-  if (give.length !== get.length) return bad("unequalCounts");
-  if (give.length > maxPerSide) return bad("tooManyPlayers");
+  const on = movesOn(state);
+  if (!on && give.length !== get.length) return bad("unequalCounts");
+  if (Math.max(give.length, get.length) > maxPerSide) return bad("tooManyPlayers");
   const all = [...give, ...get];
   if (all.some((id) => typeof id !== "string") || new Set(all).size !== all.length) return bad("duplicatePlayer");
+  const cuts: unknown = offer.cuts ?? [];
+  if (!on) return Array.isArray(cuts) && cuts.length === 0 ? null : bad("cutsNotAllowed");
+  if (!Array.isArray(cuts) || cuts.some((id) => typeof id !== "string") || new Set(cuts).size !== cuts.length) return bad("duplicatePlayer");
   return null;
 }
 
@@ -95,6 +122,18 @@ export function outOfLimits(roster: readonly { readonly position: Position }[], 
     if (count < min || count > max) return { position, count, min, max };
   }
   return null;
+}
+
+/**
+ * A filled roster that still isn't legal at the roster size: its first position outside its limits,
+ * or, when it is only short (nobody free to sign), its first position under its target.
+ */
+function unfilled(filled: FilledRoster, data: FranchiseData): ReturnType<typeof outOfLimits> {
+  const out = outOfLimits(filled.roster, data);
+  if (out !== null || filled.roster.length === data.roster.rosterSize) return out;
+  const limits = rosterLimits(data);
+  const counts = POSITIONS.map((position) => ({ position, count: filled.roster.filter((p) => p.position === position).length, min: limits[position].min, max: limits[position].max }));
+  return counts.find((c) => c.count < limits[c.position].target) ?? counts[0] ?? null;
 }
 
 /** Numbers for a team after the trade: the rest keep theirs, each newcomer keeps his if free and legal, the others draw. */
@@ -121,10 +160,13 @@ function renumber(state: FranchiseState, data: FranchiseData, teamId: TeamId, st
   return null;
 }
 
-function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer): Built {
+/** `asked`: the offer is being made, so with opinions on the partner says what it thinks. */
+function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, asked: boolean): Built {
   const shut = tradeWindow(state, data);
   const permanent = shut !== null && shut.code === "windowClosed" && shut.reason !== "weekInProgress" ? shut : null;
-  const none = (answer: TradeAnswer): Built => ({ preview: { answer, values: null, after: null }, next: null });
+  const on = movesOn(state);
+  const logged = (moves: readonly MoveRecord[]): Pick<TradePreview, "moves"> => (on ? { moves } : {});
+  const none = (answer: TradeAnswer): Built => ({ preview: { answer, values: null, after: null, ...logged([]) }, next: null });
   if (permanent !== null) return none(permanent);
   const shape = badShape(state, data, offer);
   if (shape !== null) return none(shut ?? shape);
@@ -140,21 +182,28 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer): B
   };
   const give = sortedIds(offer.give);
   const get = sortedIds(offer.get);
+  const cuts = sortedIds(offer.cuts ?? []);
   const userRoster = state.rosters[userTeam] ?? [];
   const partnerRoster = state.rosters[partner] ?? [];
   for (const [ids, roster, teamId] of [
     [offer.give, userRoster, userTeam],
     [offer.get, partnerRoster, partner],
+    [cuts, userRoster.filter((id) => !give.includes(id)), userTeam],
   ] as const) {
     for (const id of ids) if (!roster.includes(id) || rated(id) === null) return none(shut ?? { code: "notYourPlayer", playerId: id, teamId });
   }
 
-  const giveSet = new Set(give);
+  if (on) {
+    const count = Math.max(0, userRoster.length - give.length + get.length - data.roster.rosterSize);
+    if (cuts.length !== count) return none(shut ?? { code: "needsCuts", count, named: cuts.length });
+  }
+
+  const giveSet = new Set([...give, ...cuts]);
   const getSet = new Set(get);
   const userStays = userRoster.filter((id) => !giveSet.has(id));
   const partnerStays = partnerRoster.filter((id) => !getSet.has(id));
   const userAfterIds = [...userStays, ...get];
-  const partnerAfterIds = [...partnerStays, ...give];
+  const partnerGetsIds = [...partnerStays, ...give];
   const ratedAll = (ids: readonly string[]): RatedPlayer[] => ids.map((id) => rated(id) as RatedPlayer);
   // The createsNeed baseline is the end of the draft, so it reads drafted ratings.
   const drafted = overalls(state.players, data.overallWeights);
@@ -163,14 +212,32 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer): B
   const userBefore = ratedAll(userRoster);
   const partnerBefore = ratedAll(partnerRoster);
   const userAfter = ratedAll(userAfterIds);
-  const partnerAfter = ratedAll(partnerAfterIds);
+  const partnerGets = ratedAll(partnerGetsIds);
+  // The partner's real roster after the trade, and the one it decides on: the same roster with moves off.
+  const opinions = opinionsOn(state);
+  const eye = opinions ? teamEye(state, data, partner) : publicEye(data.tradeAi);
+  const spare = on ? replacementMen(state.players, data.office) : null;
+  const filled = on ? fillRoster(partnerGets, data.roster.rosterSize, freeMen(state, data, partner), limits, data.tradeAi, eye) : { roster: partnerGets, moves: [] };
+  const partnerAfter = spare === null ? partnerGets : fillRoster(partnerGets, partnerBefore.length, spare.men, limits, data.tradeAi, eye).roster;
+  const partnerValue = sideValue(partner, partnerBefore, partnerAfter, limits, data.tradeAi, eye);
   const values = {
     user: sideValue(userTeam, userBefore, userAfter, limits, data.tradeAi),
-    partner: sideValue(partner, partnerBefore, partnerAfter, limits, data.tradeAi),
+    partner: spare === null ? partnerValue : withReplacements(partnerValue, spare.isReplacement),
   };
+  const deal: Deal | null = opinions && spare !== null ? { state, data, partner, before: partnerBefore, gets: partnerGets, give: ratedAll(give), get: ratedAll(get), men: spare.men } : null;
+  const partnerAfterIds = filled.roster.map((p) => p.id);
+  const partnerSigned = filled.moves.filter((m) => m.kind === "sign").map((m) => m.player);
+  const partnerCut = filled.moves.filter((m) => m.kind === "cut").map((m) => m.player.id);
+  const week = openWeek(state);
+  const moves = [...moveRecords(state, week, userTeam, ratedAll(cuts).map((player) => ({ kind: "cut", player }))), ...moveRecords(state, week, partner, filled.moves)];
 
   const numbers: Record<string, number> = { ...state.numbers };
-  const unnumbered = renumber(state, data, userTeam, userStays, ratedAll(get), numbers) ?? renumber(state, data, partner, partnerStays, ratedAll(give), numbers);
+  const gone = new Set([...cuts, ...partnerCut]);
+  for (const id of gone) Reflect.deleteProperty(numbers, id);
+  const kept = (ids: readonly string[]): string[] => ids.filter((id) => !gone.has(id));
+  const traded = renumber(state, data, userTeam, userStays, ratedAll(get), numbers) ?? renumber(state, data, partner, kept(partnerStays), ratedAll(kept(give)), numbers);
+  const without = traded === null ? numberSigned(state, data, partner, partnerAfterIds, partnerSigned, numbers) : null;
+  const unnumbered: TradeAnswer | null = without === null ? traded : { code: "noJerseyNumber", teamId: partner, playerId: without.id, position: without.position };
   const after = { ...state, rosters: { ...state.rosters, [userTeam]: userAfterIds, [partner]: partnerAfterIds }, numbers };
   let summaries: { readonly user: TeamSummary; readonly partner: TeamSummary } | null = null;
   if (unnumbered === null) {
@@ -179,17 +246,28 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer): B
   }
 
   const userOut = outOfLimits(userAfter, data);
-  const partnerOut = outOfLimits(partnerAfter, data);
+  const partnerOut = on ? unfilled(filled, data) : outOfLimits(partnerAfter, data);
   const invalid: TradeAnswer | null = userOut !== null ? { code: "invalidRoster", teamId: userTeam, ...userOut } : partnerOut !== null ? { code: "invalidRoster", teamId: partner, ...partnerOut } : null;
-  const answer: TradeAnswer = shut ?? invalid ?? unnumbered ?? aiAnswer(values.partner, partnerBefore, partnerAfter, starterMeans(asDrafted(draftedBy(state, partner)), limits), limits, data.tradeAi);
-  if (answer.code !== "accepted") return { preview: { answer, values, after: summaries }, next: null };
-  const record: TradeRecord = { seasonIndex: state.season.index, week: openWeek(state), partner, give, get, answer };
-  return { preview: { answer, values, after: summaries }, next: withTradedProject({ ...after, trades: [...state.trades, record] }) };
+  const baseline = starterMeans(asDrafted(draftedBy(state, partner)), limits);
+  const judged = (): TradeAnswer => {
+    if (deal === null) return aiAnswer(values.partner, partnerBefore, partnerAfter, baseline, limits, data.tradeAi);
+    return asked ? judgeOffer(deal, { side: partnerValue, after: partnerAfter }, baseline) : { code: "notAsked" };
+  };
+  const answer: TradeAnswer = shut ?? invalid ?? unnumbered ?? judged();
+  const preview = deal === null ? { answer, values, after: summaries, ...logged(moves) } : { answer, values: { user: values.user, partner: null }, after: summaries, ...logged(moves) };
+  if (answer.code !== "accepted") return { preview, next: null };
+  const record: TradeRecord = { seasonIndex: state.season.index, week, partner, give, get, answer: "gap" in answer ? answer : { code: "accepted", ...publicNumbers(deal as Deal) } };
+  return { preview, next: withMoves(withTradedProject({ ...after, trades: [...state.trades, record] }), moves) };
 }
 
-/** The answer proposeTrade would give, both sides' values and both teams' summaries after the trade. Changes nothing. */
+/**
+ * The answer proposeTrade would give, both sides' values and both teams' summaries after the trade. Changes nothing.
+ * With opinions on an offer only the partner could refuse answers `notAsked`, and the preview is an
+ * OpinionTradePreview: `values.partner` is null whatever the declared type says. The type stays
+ * TradePreview because the trade screen, which has no opinions yet, reads the partner's gap.
+ */
 export function evaluateTrade(state: FranchiseState, data: FranchiseData, offer: TradeOffer): TradePreview {
-  return build(state, data, offer).preview;
+  return build(state, data, offer, false).preview as TradePreview;
 }
 
 export interface TradeOutcome {
@@ -198,11 +276,13 @@ export interface TradeOutcome {
   readonly answer: TradeAnswer;
   /** The logged trade, when accepted. */
   readonly trade: TradeRecord | null;
+  /** Present only with roster moves on (M6): the moves logged with it, empty when the answer is not accepted. */
+  readonly moves?: readonly MoveRecord[];
 }
 
 /** Offers the trade: an accepted one is applied and logged with the week; any other answer changes nothing. */
 export function proposeTrade(state: FranchiseState, data: FranchiseData, offer: TradeOffer): TradeOutcome {
-  const { preview, next } = build(state, data, offer);
-  if (next === null) return { state, answer: preview.answer, trade: null };
-  return { state: next, answer: preview.answer, trade: next.trades[next.trades.length - 1] as TradeRecord };
+  const { preview, next } = build(state, data, offer, true);
+  if (next === null) return { state, answer: preview.answer, trade: null, ...(preview.moves === undefined ? {} : { moves: [] }) };
+  return { state: next, answer: preview.answer, trade: next.trades[next.trades.length - 1] as TradeRecord, ...(preview.moves === undefined ? {} : { moves: preview.moves }) };
 }

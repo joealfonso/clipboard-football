@@ -14,7 +14,9 @@ import { jerseyNumberAllowed } from "../../../shared/src/engine";
 import type { CreateFranchiseOptions, FranchiseBuild, FranchiseData, FranchiseLoad, FranchiseLoadWarning, FranchiseResult, FranchiseState, PoolPlayer } from "../../../shared/src/franchise";
 import { checkDraft } from "./draft";
 import { err, ok } from "./errors";
+import { movesOn } from "./fill";
 import { createFranchise } from "./league";
+import { movesProblem } from "./moves";
 import { currentUserGame, sameBuild } from "./play";
 import { withPlayoffField } from "./playoffs";
 import { scheduleCovers } from "./schedule";
@@ -33,7 +35,7 @@ export function createFranchiseSave(data: FranchiseData, options: CreateFranchis
 // data or rules, and refuse a save that fails one (badSave): ids resolve, rosters, picks, numbers
 // and results agree, and the playoff games form a bracket from the stored games themselves.
 // Rule-dependent checks re-derive what this build's data and rules would give (the bracket's
-// pairings and hosts, position limits, jersey-number ranges, the schedule's shape, training's points, cap and choices). A franchise must
+// pairings and hosts, position limits, roster size with moves on, jersey-number ranges, the schedule's shape, training's points, cap and choices). A franchise must
 // load under a later build (H4), so those refuse only when the save was written under this build;
 // under another build each mismatch comes back as a warning in the load result.
 
@@ -50,7 +52,7 @@ function rosterShapeProblem(state: FranchiseState): string | null {
       continue;
     }
     const owned = state.draft.slots.filter((s) => s === t.id).length;
-    if (ids.length !== owned) return `${t.id} has ${ids.length} players, it drafted ${owned}`;
+    if (!movesOn(state) && ids.length !== owned) return `${t.id} has ${ids.length} players, it drafted ${owned}`;
     const worn = new Set<number>();
     for (const id of ids) {
       const n = state.numbers[id];
@@ -172,6 +174,7 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
       const ids = state.rosters[t.id] ?? [];
       const outside = outOfLimits(ids.map((id) => index.get(id) as PoolPlayer), data);
       if (outside !== null) out.push({ check: "positionLimits", reason: `${t.id} has ${outside.count} ${outside.position}, the limits are ${outside.min} to ${outside.max}` });
+      if (movesOn(state) && (t.id === state.settings.userTeam ? ids.length > data.roster.rosterSize : ids.length !== data.roster.rosterSize)) out.push({ check: "rosterSize", reason: `${t.id} has ${ids.length} players, a roster holds ${data.roster.rosterSize}` });
       const wrong = ids.find((id) => !jerseyNumberAllowed(rules, (index.get(id) as PoolPlayer).position, state.numbers[id] as number));
       if (wrong !== undefined) out.push({ check: "jerseyNumbers", reason: `${wrong} (${(index.get(wrong) as PoolPlayer).position}) wears ${String(state.numbers[wrong])}` });
     }
@@ -185,6 +188,8 @@ function inconsistency(state: FranchiseState): string | null {
   if (teamIds.size !== state.teams.length) return "two teams share an id";
   if (!teamIds.has(state.settings.userTeam)) return `the user's team ${state.settings.userTeam} is not in the league`;
   if (state.settings.draftSlot !== null && state.settings.draftSlot > state.teams.length) return `draft slot ${state.settings.draftSlot} is past the last team`;
+
+  if (state.settings.office?.opinions === true && !movesOn(state)) return "opinions are on and roster moves, which they need, are off";
 
   const playerIds = new Set(state.players.map((p) => p.id));
   if (playerIds.size !== state.players.length) return "two players share an id";
@@ -215,8 +220,9 @@ function inconsistency(state: FranchiseState): string | null {
     if (picked.has(p.playerId)) return `${p.playerId} was picked twice`;
     picked.add(p.playerId);
   }
-  // Trades move players between rosters, so the rostered players are exactly the picked ones.
-  if (picked.size !== rostered.size || [...picked].some((id) => !rostered.has(id))) return "the rosters do not hold exactly the drafted players";
+  // Trades move players between rosters, so the rostered players are exactly the picked ones. With
+  // roster moves on the ledger below says who is where instead (movesProblem).
+  if (!movesOn(state) && (picked.size !== rostered.size || [...picked].some((id) => !rostered.has(id)))) return "the rosters do not hold exactly the drafted players";
   for (const id of targets) if (!playerIds.has(id)) return `target ${id} is not a pool player`;
   const done = picks.length === slots.length;
   if ((state.phase === "draft") === done) return `phase ${state.phase} with ${picks.length} of ${slots.length} picks made`;
@@ -241,7 +247,7 @@ function inconsistency(state: FranchiseState): string | null {
     if (!teamIds.has(t.partner)) return "a trade names a team not in the league";
     for (const id of [...t.give, ...t.get]) if (!playerIds.has(id)) return `a trade names unknown player ${id}`;
   }
-  return null;
+  return movesProblem(state);
 }
 
 /**

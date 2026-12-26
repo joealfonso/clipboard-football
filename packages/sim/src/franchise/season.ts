@@ -25,6 +25,7 @@ import { playGame } from "../loop/play";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
 import { Rng } from "../rng";
 import { err, ok } from "./errors";
+import { fillLeague, movesOn } from "./fill";
 import { finishUserGame, gameSetup, resultOf, resultWp, runGames, scoreConsistent } from "./games";
 import type { PlayedGame, SimOptions, SimRun } from "./games";
 import { withPlayoffField } from "./playoffs";
@@ -57,7 +58,10 @@ function commit(state: FranchiseState, data: FranchiseData, { result, lines }: P
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const next = { ...withLines(finishUserGame(state, result.gameId), lines), season: { ...state.season, results } };
+  const played = { ...withLines(finishUserGame(state, result.gameId), lines), season: { ...state.season, results } };
+  // M6 A: a week that closes fills the AI teams' rosters, before the playoff field is set.
+  const open = movesOn(state) ? openWeek(played) : result.week;
+  const next = open === result.week ? played : fillLeague(played, data, open);
   return results.length === schedule.length ? withPlayoffField({ ...next, phase: "playoffs" }, data) : next;
 }
 

@@ -46,6 +46,7 @@ import franchiseDraftAiUrl from "../../../../data/franchise/draft-ai.json?url";
 import franchiseScheduleUrl from "../../../../data/franchise/schedule.json?url";
 import franchisePlayoffsUrl from "../../../../data/franchise/playoffs.json?url";
 import franchiseTradeAiUrl from "../../../../data/franchise/trade-ai.json?url";
+import franchiseOfficeUrl from "../../../../data/franchise/office.json?url";
 import franchiseTrainingUrl from "../../../../data/franchise/training.json?url";
 
 /** Repo path -> served URL, in the order scripts/game/data.ts reads them, plus the UI's own data. */
@@ -87,7 +88,7 @@ export const FILES: readonly (readonly [string, string])[] = [
  * parseFranchiseData takes them. They are not in `dataHash`: a change under data/franchise must not
  * make a single-game save read as older (spec H4). They have their own hash, `franchiseDataHash`.
  */
-export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" | "draftAi" | "schedule" | "playoffs" | "tradeAi" | "training", string, string])[] = [
+export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" | "draftAi" | "schedule" | "playoffs" | "tradeAi" | "office" | "training", string, string])[] = [
   ["league", "data/franchise/league.json", franchiseLeagueUrl],
   ["roster", "data/franchise/roster.json", franchiseRosterUrl],
   ["pool", "data/franchise/pool.json", franchisePoolUrl],
@@ -95,6 +96,7 @@ export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" |
   ["schedule", "data/franchise/schedule.json", franchiseScheduleUrl],
   ["playoffs", "data/franchise/playoffs.json", franchisePlayoffsUrl],
   ["tradeAi", "data/franchise/trade-ai.json", franchiseTradeAiUrl],
+  ["office", "data/franchise/office.json", franchiseOfficeUrl],
   ["training", "data/franchise/training.json", franchiseTrainingUrl],
 ];
 /**

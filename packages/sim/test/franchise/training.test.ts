@@ -410,7 +410,7 @@ describe("trades read current ratings, and the createsNeed baseline drafted ones
     const up: FranchiseState = { ...kicks, training: { project: null, lines: [], log: [{ week: 1, teamId: "T05", playerId: kicker, rating: "kickPower", points: 5, source: "training" }] } };
     const need = (x: FranchiseState): { baseline: number; startersBefore: number } => {
       const { answer } = evaluateTrade(x, data, { partner: "T05", give: [star, poor], get: [depthChart(x, data, "T05").QB.at(-1)?.id as string, kicker] });
-      if (answer.code !== "createsNeed") throw new Error(`expected createsNeed, got ${answer.code}`);
+      if (answer.code !== "createsNeed" || !("baseline" in answer)) throw new Error(`expected createsNeed with its numbers, got ${answer.code}`);
       return answer;
     };
     expect(need(up).startersBefore).toBeGreaterThan(need(kicks).startersBefore);

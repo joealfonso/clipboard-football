@@ -301,7 +301,7 @@ export function trainProject(state: FranchiseState, data: FranchiseData, rating:
   return ok(withLog(base, [...(base.training?.log ?? []), sessionFor(base, data, user, playerId, rating)]));
 }
 
-/** The state after a trade: a project no longer on the user's roster is cleared. His points stay with him and stay spent. */
+/** The state after a trade or a cut: a project no longer on the user's roster is cleared. His points stay with him and stay spent. */
 export function withTradedProject(state: FranchiseState): FranchiseState {
   const project = currentProject(state);
   if (state.training === undefined || project === null || heldBy(state, state.settings.userTeam, project)) return state;

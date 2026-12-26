@@ -54,11 +54,14 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   const slot = options.draftSlot ?? "random";
   if (slot !== "random" && !(Number.isInteger(slot) && slot >= 1 && slot <= teams.length)) return err({ code: "badDraftSlot", slot, teams: teams.length });
   const draftSlot = slot === "random" ? null : slot;
+  if (options.office?.opinions === true && options.office.moves !== true) return err({ code: "badOffice", reason: "opinionsNeedMoves" });
+  // M6: written only when asked for, so a franchise without it is byte for byte what it was.
+  const office = options.office === undefined ? {} : { office: { moves: options.office.moves === true, opinions: options.office.opinions === true, money: options.office.money === true } };
   return ok({
     schemaVersion: FRANCHISE_SCHEMA_VERSION,
     seed,
     // The M3 switches are off: a franchise created before they exist plays without them (spec H).
-    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false },
+    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false, ...office },
     phase: "draft",
     teams,
     players: generatePool(data, seed),
