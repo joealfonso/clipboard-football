@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "The recommender's words (designed; docs/specs/m3-recommendations.md). The recommender never writes a sentence. It hands over a template id and named, typed parts, and the app checks each part against the rosters and the game log before it renders the text (docs/specs/m3-m4-reconciliation.md CR4). A {placeholder} is bound to the part of that name. Which placeholders a template may use is fixed in packages/shared/src/recommend.ts. personnel.none lines are for a standout kind with nobody on the field to stand out: they name no player, because there is none.",
+  "templates": {
+    "situation.top": "The call coaches make most here.",
+    "situation.other": "Coaches go to {top} more often here.",
+    "matchup.good": "Does better than usual against {theirs}.",
+    "matchup.bad": "Does worse than usual against {theirs}.",
+    "opponentStyle.lean": "Their coordinator {lean}.",
+    "opponentTendency.count": "{situation}: {group} on {called} of their {snaps} snaps so far, about {expected} expected.",
+    "personnel.better": "The players on the field suit this call.",
+    "personnel.worse": "The players on the field don't suit this call.",
+    "personnel.edge": "Edge to {strong} against {weak}, led by {leader}.",
+    "personnel.edgeAlone": "Edge to {strong}, led by {leader}.",
+    "personnel.weakSpot": "A weak spot: {weak}.",
+    "personnel.standout": "{star} stands out on this call.",
+    "personnel.none.breakawayRun": "Nobody {whose} is a breakaway runner.",
+    "personnel.none.bigCatch": "Nobody {whose} is a big-play threat.",
+    "personnel.none.sack": "Nobody {whose} is a standout pass rusher.",
+    "personnel.none.pick": "Nobody {whose} is a standout ball hawk.",
+    "personnel.none.longKick": "Nobody {whose} is a long-range kicker.",
+    "availability.replaced": "{out} is out. {in} steps in.",
+    "availability.unitLost": "{out} is out, so they can't line up in {unit}.",
+    "coachStyle.lean": "{coach} {lean}.",
+    "decision.common": "Coaches do this {share} of the time here. It is worth {gap}.",
+    "decision.value": "Worth {gap}. Coaches do this {share} of the time here.",
+    "decision.style": "{coach} {lean}. Coaches do this {share} of the time here, and it is worth {gap}.",
+    "decision.chart": "The late-game chart says so, {margin} with {clock} left in the game. Coaches do this {share} of the time here, and it is worth {gap}.",
+    "decision.commonEven": "Coaches do this {share} of the time here. It is worth about the same as {rival}.",
+    "decision.valueEven": "Worth about the same as {rival}. Coaches do this {share} of the time here.",
+    "decision.styleEven": "{coach} {lean}. Coaches do this {share} of the time here, and it is worth about the same as {rival}.",
+    "decision.chartEven": "The late-game chart says so, {margin} with {clock} left in the game. Coaches do this {share} of the time here, and it is worth about the same as {rival}.",
+    "decision.only": "Coaches do this {share} of the time here.",
+    "clock.kneel": "{margin} with {clock} left. Kneeling runs out the clock.",
+    "clock.kneelShare": "Coaches kneel {share} of the time here.",
+    "clock.spike": "The clock is running. Coaches spike it {share} of the time here.",
+    "clock.timeout": "Coaches take a timeout {share} of the time here.",
+    "clock.hurryUp": "{margin} with {clock} left. Pick up the pace.",
+    "clock.runClock": "{margin} with {clock} left. Let the clock run."
+  },
+  "words": {
+    "possessive": {
+      "mine": "your",
+      "theirs": "their"
+    },
+    "side": {
+      "mine": "on your side",
+      "theirs": "on their side"
+    },
+    "positions": {
+      "QB": "quarterback",
+      "RB": "running back",
+      "WR": "receivers",
+      "TE": "tight ends",
+      "OL": "offensive line",
+      "DL": "defensive line",
+      "LB": "linebackers",
+      "CB": "corners",
+      "S": "safeties",
+      "K": "kicker",
+      "P": "punter"
+    },
+    "ratings": {
+      "speed": "speed",
+      "strength": "strength",
+      "agility": "agility",
+      "awareness": "awareness",
+      "throwPower": "arm strength",
+      "accuracy": "accuracy",
+      "elusiveness": "elusiveness",
+      "ballSecurity": "ball security",
+      "hands": "hands",
+      "routeRunning": "route running",
+      "passBlock": "pass blocking",
+      "runBlock": "run blocking",
+      "passRush": "pass rush",
+      "runStop": "run stopping",
+      "tackling": "tackling",
+      "coverage": "coverage",
+      "ballSkills": "ball skills",
+      "kickPower": "leg",
+      "kickAccuracy": "kicking accuracy"
+    },
+    "styles": {
+      "passLean": [
+        "leans hard toward the run",
+        "leans toward the run",
+        "calls a balanced game",
+        "leans toward the pass",
+        "leans hard toward the pass"
+      ],
+      "fourthDown": [
+        "is very cautious on 4th down",
+        "is cautious on 4th down",
+        "is average on 4th down",
+        "is aggressive on 4th down",
+        "is very aggressive on 4th down"
+      ],
+      "tempo": [
+        "likes a very slow pace",
+        "likes a slow pace",
+        "likes an average pace",
+        "likes a fast pace",
+        "likes a very fast pace"
+      ],
+      "blitzLean": [
+        "leans hard toward coverage",
+        "leans toward coverage",
+        "calls a balanced game",
+        "leans toward the blitz",
+        "leans hard toward the blitz"
+      ]
+    },
+    "decisions": {
+      "go": "going for it",
+      "punt": "a punt",
+      "fieldGoal": "a field goal",
+      "extraPoint": "an extra point",
+      "goForTwo": "going for two"
+    }
+  }
+}
