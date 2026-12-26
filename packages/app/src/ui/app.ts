@@ -852,6 +852,11 @@ function viewChanged(a: Layout | undefined, b: Layout): boolean {
  * short side column shows it there), so a click with no press on this element opens nothing; a
  * release off the element (a slide away) opens nothing either.
  */
+/** The seconds a run-off took off the clock before the next snap: the two-minute warning can cut the drawn ones short, and a new period starts full. */
+function ranOff(ev: Extract<GameEvent, { t: "runoff" }>): number {
+  return ev.after.period === ev.before.period ? ev.before.clock - ev.after.clock : 0;
+}
+
 /**
  * What the live path gives timeline() for the last play of a step (onStep's loop and showPending,
  * mirrored): the save's replay hint (Decision 12, PH22). Read before the loop changes `g`. Null: the
@@ -865,7 +870,7 @@ function drawnLastPlay(g: Pick<GameView, "state" | "runoffShown" | "shownPending
   let plays = playsBefore;
   let out: SaveReplay | null = null;
   for (const ev of events) {
-    if (ev.t === "runoff") runoff += ev.seconds;
+    if (ev.t === "runoff") runoff += ranOff(ev);
     if (ev.t !== "play") continue;
     plays++;
     // Shown already while a request was pending: that showing (showPending) is the drawing kept.
@@ -4173,7 +4178,7 @@ export class App {
         g.events.push(ev);
         const ctx = this.textCtx(g);
         if (ev.t === "runoff") {
-          runoff += ev.seconds;
+          runoff += ranOff(ev);
           pre.push(eventLineRefs(ev, ctx) ?? "");
           continue;
         }
@@ -4239,7 +4244,8 @@ export class App {
     // A new call starts in Pre-snap state 1: the last play's frame and the full Last play card (U1).
     this.previewArmed = false;
     // What happened in this dead ball before the decision (request.events): the run-off, timeouts,
-    // the two-minute warning. A human defense is asked after the run-off, so it shows before the snap.
+    // the two-minute warning. A human defense that can't stop the clock is asked after the run-off,
+    // so it shows before the snap; one that can is asked before it, and the clock runs down after the call.
     if (m.request !== null && m.request.events.length > 0) {
       const ctx = this.textCtx(g);
       const lines = m.request.events.map((e) => requestEventLineRefs(e, ctx));
@@ -6899,7 +6905,7 @@ export class App {
         for (let j = events.lastIndexOf(ev) - 1; j >= 0; j--) {
           const e = events[j] as GameEvent;
           if (e.t === "play") break;
-          if (e.t === "runoff") runoff += e.seconds;
+          if (e.t === "runoff") runoff += ranOff(e);
         }
         tl = timeline({ event: ev, runoffSeconds: runoff, human, ownStart: "lined" }, templates, ctx);
         const others: Timeline[] = [];

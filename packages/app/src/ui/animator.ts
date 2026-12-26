@@ -429,6 +429,8 @@ export class Animator {
           woke = this.wakes;
           last = now;
         }
+        // A slow frame's own time can be earlier than the start: never step back (the clock would show over its start).
+        now = Math.max(now, last);
         const wall = this.stopped ? 0 : now - last;
         const dt = wall * this.speedFactor;
         last = now;

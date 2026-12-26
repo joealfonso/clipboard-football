@@ -11,7 +11,9 @@
 //   scrimmage:    offense timeout policy, then defense; tempo run-off when the clock runs (if it
 //                 would end the period, the offense's clock-out policy may call a timeout
 //                 instead, step 5c E); then offense and defense calls, resolvePlay, penalty
-//                 choice, applyPlay.
+//                 choice, applyPlay. A human defense that can stop a running clock is asked
+//                 where the AI's timeout policy is, before the run-off (asksDefenseEarly);
+//                 otherwise its call comes after the offense's.
 
 import type { CloseCall, DecisionRequest, GameData, OffenseCallChoice, PlayResult, RequestEvent, RequestState, RuleSet, Standout, TeamPool, Tempo, WhyTemplates } from "../../../shared/src/types";
 import { render, renderHeadline, templateFor, type TraceEntry } from "../engine/why";
@@ -316,6 +318,19 @@ export interface Seat {
  */
 export function snapCapAt(period: number, perGame: number, regulationPeriods: number): number {
   return Math.ceil((perGame * Math.max(period, regulationPeriods)) / regulationPeriods);
+}
+
+/** The last seconds of a half in which a human defense is asked before the run-off on 4th down too (designed). */
+const EARLY_FOURTH_DOWN_SECONDS = 300;
+
+/**
+ * Whether a human defense is asked for its call before the run-off, so that a timeout saves clock
+ * (docs/specs/m2-defensive-timeouts.md): the clock runs, `team` can call a timeout now, and it is
+ * 1st to 3rd down, or any down late in a half or in overtime.
+ */
+export function asksDefenseEarly(s: GameState, rules: RuleSet, team: Team): boolean {
+  if (s.phase !== "scrimmage" || s.possession === team || !s.clockRunning || !timeoutOption(s, rules, team).legal) return false;
+  return s.down < 4 || isOvertime(s.period, rules) || (s.period % rules.game.periodsPerHalf === 0 && s.clock <= EARLY_FOURTH_DOWN_SECONDS);
 }
 
 /** Loop events the machine's state change implies: two-minute warning, end of a period. */
@@ -651,16 +666,23 @@ export function stepGame(run: GameRun, setup: GameSetup, kit: GameKit, players: 
     };
     let ranOff = false;
     let humanCall: OffenseCallChoice | null = null;
+    /** The human defense's call made before the run-off; dropped when the run-off ends the period or the offense kicks, kneels or spikes. */
+    let earlyDefense: string | null = null;
     for (const side of ["offense", "defense"] as const) {
       const t = side === "offense" ? s.possession : other(s.possession);
       let wants: boolean;
       if (human(t)) {
-        // M2 E: the human offense's timeout is on its call request; a human defense's comes once
-        // the offense has lined up (after its call), as in kickoffs and tries.
+        // M2 E: the human offense's timeout is on its call request. A human defense that can stop a
+        // running clock is asked here, before the run-off; otherwise its request comes once the
+        // offense has lined up (after its call), as in kickoffs and tries.
         if (side === "offense") {
           const a = humanOffense();
           wants = a === "timeout";
           if (a !== "timeout") humanCall = a;
+        } else if (seat !== null && asksDefenseEarly(s, rules, t)) {
+          const a = defenseAnswer(ask(() => defenseRequest(s, rules, catalog, t, seat.lastDefense, true)), seat.lastDefense);
+          wants = "timeout" in a;
+          if ("preset" in a) earlyDefense = a.preset;
         } else wants = false;
       } else wants = team(t).coach.timeout(coachView(s, rules, lastSnap), side, rng);
       if (wants) {
@@ -676,7 +698,9 @@ export function stepGame(run: GameRun, setup: GameSetup, kit: GameKit, players: 
         advance(callTimeout(s, rules, t), (next) => ({ t: "timeout", before, team: t, side, left: next.timeouts[t] }));
       }
     }
+    const askedIn = s.period;
     if (!ranOff && !runoff(false)) return keep({ state: s, events, inputs, snaps, lastSnap: null });
+    if (s.period !== askedIn) earlyDefense = null;
     const sit = toSituation(s, rules);
     const off = team(s.possession);
     const d = other(s.possession);
@@ -688,7 +712,7 @@ export function stepGame(run: GameRun, setup: GameSetup, kit: GameKit, players: 
       }
       offense = humanCall;
     } else offense = off.coach.offenseCall(sit, rng, { clockRunning: s.clockRunning });
-    if (FORMATION_PLAYS.includes(offense.call)) defense = human(d) ? humanDefenseCall(d, true) : team(d).coach.defenseCall(sit, rng);
+    if (FORMATION_PLAYS.includes(offense.call)) defense = human(d) ? (earlyDefense ?? humanDefenseCall(d, true)) : team(d).coach.defenseCall(sit, rng);
     else {
       defense = null;
       const called = offense.call;
