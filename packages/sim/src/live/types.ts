@@ -44,9 +44,10 @@ export interface LiveInsideRun {
   readonly clock: {
     readonly tickMs: number;
     readonly maxTicks: number;
-    /** After the handoff, a runner who has made no more than stoppedYards of forward progress in the last stoppedTicks is whistled dead there. */
+    /** After the handoff, a runner who has made no more than stoppedYards of forward progress in the last stoppedTicks, at no more than stoppedSpeed (yd/s) on every one of them, is whistled dead there. */
     readonly stoppedTicks: number;
     readonly stoppedYards: number;
+    readonly stoppedSpeed: number;
   };
   readonly field: { readonly widthYards: number; readonly endZoneYards: number };
   readonly formations: readonly LiveFormation[];

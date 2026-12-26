@@ -62,7 +62,7 @@ describe("1.2 no hidden state between plays", () => {
 
 describe("Locked 3 and Display: the fixed tick and the record", () => {
   it("the tick is 50 ms and the cap 280 ticks (14 s), both from data, and the record says so", () => {
-    expect(ir.clock).toEqual({ tickMs: 50, maxTicks: 280, stoppedTicks: 20, stoppedYards: 0.25 });
+    expect(ir.clock).toEqual({ tickMs: 50, maxTicks: 280, stoppedTicks: 20, stoppedYards: 0.25, stoppedSpeed: 2 });
     const r = run(input({}));
     expect(rec(r).tickMs).toBe(50);
     expect(rec(r).seed).toBe(5);

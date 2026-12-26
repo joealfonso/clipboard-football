@@ -1,7 +1,8 @@
 // Live play spike, milestone 4: the whistle for stopped forward progress (Joseph's ruling, 2026-12-26;
 // docs/DECISIONS.md, "Milestone 4: star back, stopped-progress whistle and the live data fields"). The
 // play is dead when the runner has made no more than clock.stoppedYards of forward progress in the last
-// clock.stoppedTicks. Never before the handoff, never on a runner still gaining, never after a score.
+// clock.stoppedTicks and moved no faster than clock.stoppedSpeed on any of them (his second ruling of
+// that day, "Milestone 4: a running back is not whistled, and Strength matters"). Never before the handoff, never on a runner still gaining, never after a score.
 
 import { describe, expect, it } from "vitest";
 import { createWorld, fieldYards, liveRunToPlayResult, runLiveInsideRun, type Controller, type LiveInput, type LiveRecord, type LiveRun } from "../../src/live/index";
@@ -10,24 +11,30 @@ import { step } from "../../src/live/step";
 import { fixedInput, loadLiveData } from "./support";
 
 const data = loadLiveData();
-const { stoppedTicks, stoppedYards, maxTicks } = data.insideRun.clock;
+const { stoppedTicks, stoppedYards, stoppedSpeed, maxTicks } = data.insideRun.clock;
 const run = (input: LiveInput, controllers?: ReadonlyMap<string, Controller>): LiveRun => runLiveInsideRun(input, Rng.fromSeed(input.seed), data, controllers);
 
-/** The forward progress after every tick, and the handoff's tick, from the record's intents stepped again. */
-function progressOf(input: LiveInput, r: LiveRun): { readonly at: readonly number[]; readonly handoff: number | null } {
+/** The forward progress and the runner's speed (from where he was a tick before) after every tick, and the handoff's tick, from the record's intents stepped again. */
+function progressOf(input: LiveInput, r: LiveRun): { readonly at: readonly number[]; readonly speed: readonly number[]; readonly handoff: number | null } {
   const w = createWorld(input, Rng.fromSeed(input.seed), data);
   const at = [w.progress];
+  const speed = [0];
   for (const t of (r.record as LiveRecord).ticks.slice(1)) {
+    const [x, y] = [w.x[w.rb] as number, w.y[w.rb] as number];
     step(w, t.intents);
     at.push(w.progress);
+    speed.push(Math.hypot((w.x[w.rb] as number) - x, (w.y[w.rb] as number) - y) / w.dt);
   }
-  return { at, handoff: w.handoffTick };
+  return { at, speed, handoff: w.handoffTick };
 }
 
 /** The first tick the ruling ends the play, or -1. */
-function due({ at, handoff }: ReturnType<typeof progressOf>): number {
+function due({ at, speed, handoff }: ReturnType<typeof progressOf>): number {
   if (handoff === null) return -1;
-  for (let t = handoff + stoppedTicks; t < at.length; t++) if ((at[t] as number) - (at[t - stoppedTicks] as number) <= stoppedYards) return t;
+  for (let t = handoff + stoppedTicks; t < at.length; t++) {
+    const slow = speed.slice(t - stoppedTicks + 1, t + 1).every((v) => v <= stoppedSpeed);
+    if (slow && (at[t] as number) - (at[t - stoppedTicks] as number) <= stoppedYards) return t;
+  }
   return -1;
 }
 
@@ -48,9 +55,10 @@ function alone(input: LiveInput, effort: number): LiveRun {
 }
 
 describe("the numbers", () => {
-  it("are the ruling's: 1.0 s and 0.25 yards, in the data", () => {
+  it("are the rulings': 1.0 s, 0.25 yards and 2 yards a second, in the data", () => {
     expect(stoppedTicks * data.insideRun.clock.tickMs).toBe(1000);
     expect(stoppedYards).toBe(0.25);
+    expect(stoppedSpeed).toBe(2);
   });
 });
 
@@ -90,6 +98,40 @@ describe("a runner who stops", () => {
     expect(due(p)).toBe(-1);
     expect(r.ticks).toBeGreaterThan(100);
     expect(r.events.some((e) => e.stopped === true)).toBe(false);
+  });
+
+  it("running, he is never whistled, however long he makes no progress", () => {
+    // Back and forth across the backfield at 6 yards a second, never upfield, until the cap.
+    const w = createWorld(input, Rng.fromSeed(input.seed), data);
+    const rb = w.ids[w.rb];
+    const still = new Map(w.ids.filter((_, i) => w.side[i] === "X").map((id) => [id, stand]));
+    let way = 1;
+    const wander: Controller = {
+      decide(v) {
+        if (Math.abs(v.self.x) > 8) way = v.self.x > 0 ? -1 : 1;
+        return { move: { x: 0.6 * way, y: 0 }, action: null, target: null };
+      },
+    };
+    const r = runLiveInsideRun(input, Rng.fromSeed(input.seed), data, { controllerFor: (id, tick) => (id === rb ? (tick > w.handoff.tick ? wander : undefined) : still.get(id)) });
+    const p = progressOf(input, r);
+    expect(due(p)).toBe(-1);
+    // A whole second with no progress came more than once: by progress alone he was dead.
+    const dead = p.at.filter((y, t) => t >= (p.handoff as number) + stoppedTicks && y - (p.at[t - stoppedTicks] as number) <= stoppedYards);
+    expect(dead.length).toBeGreaterThan(40);
+    expect([r.ticks, r.tickCapped]).toEqual([maxTicks, true]);
+    expect(r.events.some((e) => e.stopped === true)).toBe(false);
+  });
+
+  it("the review's three plays go on: the back was running when the whistle blew", () => {
+    // Backs at about 6 yards a second behind the line, whistled at ticks 47, 48 and 48 before the ruling.
+    for (const [k, formation, preset, yardLine100, tick] of [[10929, "underCenter", "runStuff", 75, 47], [3286, "pistol", "runStuff", 88, 48], [20665, "underCenter", "nickelCover2", 63, 48]] as const) {
+      const play = fixedInput(k, 940000);
+      expect([play.formation, play.preset, play.yardLine100]).toEqual([formation, preset, yardLine100]);
+      const r = run(play);
+      expect(r.events.some((e) => e.stopped === true && e.tick === tick), `seed ${play.seed}`).toBe(false);
+      const p = progressOf(play, r);
+      if (r.events.some((e) => e.stopped === true)) expect(due(p)).toBe(r.ticks);
+    }
   });
 
   it("nobody whistles a play with no handoff before the cap", () => {

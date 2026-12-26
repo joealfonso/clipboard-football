@@ -119,6 +119,8 @@ export interface World {
   readonly meshYards: number;
   /** The progress at each tick since the handoff, for the stopped-progress whistle. */
   readonly progressAt: Float64Array;
+  /** The last tick the ball carrier moved faster than clock.stoppedSpeed: the same whistle waits for a whole second without one. */
+  lastFast: number;
   /** Furthest y the ball reached with its current carrier (resets on a handoff). */
   progress: number;
   over: boolean;
@@ -450,6 +452,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     exchanging: false,
     meshYards: len2(handoff.qb.x - handoff.rb.x, handoff.qb.y - handoff.rb.y),
     progressAt: new Float64Array(ir.clock.maxTicks + 1),
+    lastFast: 0,
     progress: y[qb] as number,
     over: false,
     endState: null,

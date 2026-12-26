@@ -37,7 +37,7 @@ export const liveInsideRunSchema = z.strictObject({
   spikeOnly: z.literal(true),
   note: z.string(),
   labels: z.record(z.string(), label),
-  clock: z.strictObject({ tickMs: pos, maxTicks: z.number().int().positive(), stoppedTicks: z.number().int().positive(), stoppedYards: nonNeg }),
+  clock: z.strictObject({ tickMs: pos, maxTicks: z.number().int().positive(), stoppedTicks: z.number().int().positive(), stoppedYards: nonNeg, stoppedSpeed: nonNeg }),
   field: z.strictObject({ widthYards: pos, endZoneYards: pos }),
   formations: z.array(formation).min(1),
   body: z.strictObject({

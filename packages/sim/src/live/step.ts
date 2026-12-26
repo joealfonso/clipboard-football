@@ -430,6 +430,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     tackles(w, valid, k);
   }
   w.progressAt[w.tick] = w.progress;
+  if ((speed[k] as number) > ir.clock.stoppedSpeed) w.lastFast = w.tick;
   if (!w.over && progressStopped(w)) {
     // Designed (Joseph, 2026-12-26), looser than Rule 7-2-1 (b): nobody has to be holding him. The ball
     // is dead at forward progress; behind his own goal line that is a safety, as for any other whistle.
@@ -454,12 +455,13 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
 
 /**
  * The runner has the ball from the handoff, and in the last stoppedTicks his forward progress grew by
- * no more than stoppedYards. Never before the handoff, nor on a quarterback who kept it.
+ * no more than stoppedYards while he never moved faster than stoppedSpeed. A back running sideways or
+ * back is still running, and one who plants to cut was running a moment ago. Never before the handoff, nor on a quarterback who kept it.
  */
 function progressStopped(w: World): boolean {
   const c = w.data.insideRun.clock;
   const from = w.tick - c.stoppedTicks;
-  return w.handoffTick !== null && from >= w.handoffTick && w.progress - (w.progressAt[from] as number) <= c.stoppedYards;
+  return w.handoffTick !== null && from >= w.handoffTick && from >= w.lastFast && w.progress - (w.progressAt[from] as number) <= c.stoppedYards;
 }
 
 /**

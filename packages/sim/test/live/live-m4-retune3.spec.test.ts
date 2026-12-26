@@ -1,4 +1,5 @@
-// Live play spike, milestone 4: Joseph's rulings of 2026-12-26, tested from their text and not from the
+// Live play spike, milestone 4: Joseph's rulings of 2026-12-26 (and his second one of that day: a
+// runner moving faster than 2 yards a second is not whistled), tested from their text and not from the
 // code (docs/DECISIONS.md, "Milestone 4: star back, stopped-progress whistle and the live data fields";
 // docs/RULES.md, stopped forward progress; docs/specs/spike-live-play-sim.md). live-m4-whistle.test.ts
 // holds the whistle on whole plays; this file puts the runner on exact spots, tick by tick, so the
@@ -16,9 +17,10 @@ import { loadEngineData } from "../support/engine-data";
 import { fixedInput, LIVE_FILES, loadLiveData, team } from "./support";
 
 const data = loadLiveData();
-/** The ruling: 0.25 yards in 1.0 s, at 50 ms a tick. */
+/** The rulings: 0.25 yards in 1.0 s, at 50 ms a tick, and no faster than 2 yards a second. */
 const SECOND = 20;
 const QUARTER = 0.25;
+const SLOW = 2;
 const CAP = 280;
 
 const base: LiveInput = { ...fixedInput(0, 840000), yardLine100: 50, down: 1, distance: 10, formation: "underCenter", preset: "nickelCover3" };
@@ -39,6 +41,8 @@ function withData(changes: Changes): LiveData {
 type Path = (t: number) => number | readonly [number, number];
 interface Script {
   readonly path: Path;
+  /** His own sideways speed on each tick after the handoff, yards a second (default 0: he is put on his spots at rest). Then `path` gives only his y. */
+  readonly run?: (t: number) => number;
   readonly yardLine100?: number;
   readonly d?: LiveData;
   /** The quarterback and the back meet on this tick (default: the formation's); never, if null. */
@@ -86,6 +90,16 @@ function scripted(s: Script): Scripted {
       const at = s.path(next - w.handoffTick);
       const [x, y] = typeof at === "number" ? [0.7, at] : at;
       put(w.rb, x, y);
+      const v = s.run?.(next - w.handoffTick) ?? 0;
+      if (v > 0) {
+        // Already at that speed, asking for exactly it: he ends the tick 1/20 of it farther on.
+        w.hx[w.rb] = w.hand;
+        w.hy[w.rb] = 0;
+        w.speed[w.rb] = v;
+        w.vx[w.rb] = w.hand * v;
+        const effort = v / ((w.top[w.rb] as number) * (s.d ?? data).insideRun.carrier.speedShare);
+        intents[w.rb] = { ...NOTHING, move: { x: w.hand * effort, y: 0 } };
+      }
       if (next - w.handoffTick === s.hitAt) {
         put(hitter, x, y + 0.9);
         intents[hitter] = { ...NOTHING, action: "tackle", target: w.ids[w.rb] as string };
@@ -130,17 +144,33 @@ describe("the whistle's boundary", () => {
     expect([slow.ended, slow.w.endState]).toEqual([SECOND, "whistled"]);
   });
 
-  it("only forward progress counts: running back or sideways does not keep the play alive, and the ball is dead at his furthest", () => {
-    const back = scripted({ path: (t) => (t < 5 ? -4 : 3 - 0.2 * (t - 5)) });
+  it("only forward progress counts: walking back or sideways does not keep the play alive, and the ball is dead at his furthest", () => {
+    // 0.08 yards a tick is 1.6 yards a second.
+    const back = scripted({ path: (t) => (t < 5 ? -4 : 3 - 0.08 * (t - 5)) });
     expect([back.ended, back.w.progress, back.w.endState]).toEqual([5 + SECOND, 3, "whistled"]);
     // Regaining ground he had already made is no progress either.
-    const again = scripted({ path: (t) => (t < 5 ? -4 : t < 15 ? 3 : t < 20 ? 0 : 3) });
+    const again = scripted({ path: (t) => (t < 5 ? -4 : t < 15 ? 3 - 0.08 * (t - 5) : 2.2 + 0.08 * (t - 15)) });
     expect([again.ended, again.w.progress]).toEqual([5 + SECOND, 3]);
-    const side = scripted({ path: (t) => [0.7 + 0.4 * t, -4] });
+    const side = scripted({ path: () => -4, run: () => 1.6 });
     expect([side.ended, side.w.progress, side.w.endState]).toEqual([SECOND, -4, "whistled"]);
   });
 
-  it("follows clock.stoppedTicks and clock.stoppedYards in the data", () => {
+  it("a runner over 2 yards a second is not whistled, however long he makes no progress; at 2 or under he is", () => {
+    for (const v of [SLOW + 0.01, 3, 6]) {
+      const x = scripted({ path: () => -4, run: () => v });
+      expect([x.w.tick, x.w.tickCapped, x.w.events.at(-1)?.stopped], `${v} yd/s`).toEqual([CAP, true, undefined]);
+    }
+    for (const v of [SLOW - 0.01, 1, 0.1]) expect(scripted({ path: () => -4, run: () => v }).ended, `${v} yd/s`).toBe(SECOND);
+  });
+
+  it("the second is one he was slow for all of: a runner who pulls up gets a whole second from there, and one quick tick starts it again", () => {
+    for (const t of [10, 30, 60]) expect(scripted({ path: () => -4, run: (k) => (k <= t ? 5 : 0) }).ended, `runs until tick ${t}`).toBe(t + SECOND);
+    expect(scripted({ path: () => -4, run: (k) => (k === 12 ? 5 : 0) }).ended).toBe(12 + SECOND);
+  });
+
+  it("follows clock.stoppedTicks, clock.stoppedYards and clock.stoppedSpeed in the data", () => {
+    expect(scripted({ path: () => -4, run: () => 3, d: withData({ clock: { stoppedSpeed: 4 } }) }).ended).toBe(SECOND);
+    expect(scripted({ path: () => -4, run: () => 1, d: withData({ clock: { stoppedSpeed: 0.5 } }) }).w.tickCapped).toBe(true);
     expect(scripted({ path: () => -4, d: withData({ clock: { stoppedTicks: 30 } }) }).ended).toBe(30);
     const yard = withData({ clock: { stoppedYards: 1 } });
     expect(scripted({ path: thenAt(SECOND, -3), d: yard }).ended).toBe(SECOND);
@@ -289,7 +319,7 @@ describe("the event, the why line and the PlayResult", () => {
 
 describe("left and right", () => {
   it("the boundary is the same tick and the same 0.25 yards on a run called either way", () => {
-    const paths: readonly Path[] = [() => -4, thenAt(SECOND, -4 + QUARTER), thenAt(SECOND, -4 + QUARTER + 1e-6), thenAt(5, 3), (t) => [0.7 + 0.4 * t, -4]];
+    const paths: readonly Path[] = [() => -4, thenAt(SECOND, -4 + QUARTER), thenAt(SECOND, -4 + QUARTER + 1e-6), thenAt(5, 3), (t) => [0.7 + 0.08 * t, -4]];
     for (const [k, path] of paths.entries()) {
       const [a, b] = ([0, 1] as const).map((mirrorShare) => scripted({ path, d: withData({ handoff: { mirrorShare } }) })) as [Scripted, Scripted];
       expect(b.w.hand, `path ${k}`).toBe(-a.w.hand);
@@ -298,16 +328,18 @@ describe("left and right", () => {
     }
   });
 
-  it("a back strung out sideways is whistled at the same tick and spot either way", () => {
+  // At a walk he is whistled, at a run he never is and goes out of bounds.
+  it.each([["walking", 0.15, "whistled", 1], ["running", 1, "outOfBounds", 20]] as const)("a back %s sideways ends at the same tick and spot either way", (_, effort, end, wideBy) => {
     const [a, b] = ([0, 1] as const).map((mirrorShare) => {
       // Toward the called side, whichever that is.
-      const wide: Controller = { decide: (v) => ({ move: { x: Math.sign(v.handoff.laneX), y: 0 }, action: null, target: null }) };
+      const wide: Controller = { decide: (v) => ({ move: { x: effort * Math.sign(v.handoff.laneX), y: 0 }, action: null, target: null }) };
       return play(base, wide, withData({ handoff: { mirrorShare } }));
     }) as [LiveRun, LiveRun];
     const xy = (r: LiveRun): readonly number[] => (r.record as LiveRecord).ticks.at(-1)?.positions ?? [];
     const rb = a.players.indexOf(rbOf(a));
-    expect(Math.abs(xy(a)[2 * rb] as number)).toBeGreaterThan(3);
-    expect(a.events.at(-1)).toMatchObject({ type: "tickCap", stopped: true });
+    expect(Math.abs(xy(a)[2 * rb] as number)).toBeGreaterThan(wideBy);
+    expect(a.endState).toBe(end);
+    expect(a.events.some((e) => e.stopped === true)).toBe(end === "whistled");
     expect([b.endState, b.ticks, b.progress, b.yards, b.why]).toEqual([a.endState, a.ticks, a.progress, a.yards, a.why]);
     xy(a).forEach((v, i) => expect(i % 2 === 0 ? -(xy(b)[i] as number) : xy(b)[i]).toBeCloseTo(v, 12));
   });
@@ -331,6 +363,7 @@ describe("a bad value in a new field is rejected at load", () => {
     // Counts are whole and at least 1; the whistle must come before the cap.
     ["clock", "stoppedTicks", [0, 20.5, CAP, CAP + 1]],
     ["clock", "stoppedYards", []],
+    ["clock", "stoppedSpeed", []],
     ["carrier", "trafficLookWidths", [0]],
     ["carrier", "shoulderShare", [0, 1.01]],
     ["carrier", "againstShare", [0]],
