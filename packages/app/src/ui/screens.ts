@@ -283,7 +283,9 @@ export function compareTeamsScreen(o: { readonly sort: string }): ScreenModel {
 }
 
 /** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), the list (Enter opens the card), Esc. */
-export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean }): ScreenModel {
+export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean; readonly pick?: { readonly off: string | null } }): ScreenModel {
+  // The full roster of Pick your guy: Enter picks him instead of opening his card.
+  if (o.pick !== undefined) return { id: "franchiseRoster", title: `${o.team}: pick your guy`, rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.pick.off === null ? row("Enter", "Make him your guy", "fPick") : row("Enter", "Make him your guy", "fPick", { on: false, reason: o.pick.off }), row("Esc", "Back", "back")] };
   return {
     id: "franchiseRoster",
     title: `${o.team}: roster`,
@@ -323,9 +325,10 @@ export type HubTrades = { readonly open: true; readonly note: string } | { reado
  * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
  * Trades, Esc Franchise menu. Decisions: Play and Sim (Trades opens a screen). `resumeNote`: the
  * peek's note for Resume (W4), none while it is pending or null. `trades`: the Trades row (slice 4);
- * without it the row is not drawn (the slice 3 hub).
+ * without it the row is not drawn (the slice 3 hub). `guy`: row 6, your guy (docs/specs/m5-your-guy-design.md),
+ * the hub's last free row; not drawn until the training view is in.
  */
-export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades }): ScreenModel {
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null }): ScreenModel {
   const s = o.state;
   const play = ((): ScreenRow => {
     switch (s) {
@@ -375,6 +378,7 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
       row("3", "Roster", "hubRoster"),
       row("4", "League", "hubLeague", { note: "Standings, schedule" }),
       ...(o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
+      ...(o.guy === undefined || o.guy === null ? [] : [row("6", o.guy.label, "hubGuy", o.guy.note === undefined ? {} : { note: o.guy.note })]),
       row("Esc", "Franchise menu", "franchiseMenu"),
     ],
   };
@@ -405,6 +409,26 @@ export function tradeScreen(o: { readonly partner: string | null; readonly unit:
 /** F10's partner list (an overlay over the trade screen): the list (Enter picks the team), Esc. No decision. */
 export function tradePartnerScreen(o: { readonly empty: boolean }): ScreenModel {
   return { id: "tradePartner", title: "Trade with", rows: [o.empty ? row("Enter", "Choose", "tradePartnerPick", { on: false, reason: "loading the teams" }) : row("Enter", "Choose", "tradePartnerPick"), row("Esc", "Back", "back")] };
+}
+
+/**
+ * Pick your guy (docs/specs/m5-your-guy-design.md, Screens 1): five players at most, the full roster, Esc.
+ * `off`: why nobody can be picked now. `list` null: the training view is out.
+ */
+export function pickGuyScreen(o: { readonly list: readonly { readonly playerId: string; readonly text: string }[] | null; readonly none: boolean; readonly threshold: number; readonly off: string | null; readonly back: boolean }): ScreenModel {
+  const off: Partial<ScreenRow> = o.off === null ? {} : { on: false, reason: o.off };
+  const list = o.list ?? [];
+  return {
+    id: "pickGuy",
+    title: "Pick your guy",
+    body: [`Train him every week. At ${o.threshold} in a star rating, star plays turn on.`, ...(o.list === null ? ["Loading your roster..."] : o.none ? [`Nobody can reach ${o.threshold} this season.`] : [])],
+    rows: [...list.map((c, i) => row(String(i + 1), c.text, `guyPick:${c.playerId}`, off)), row(String(list.length + 1), "Full roster", "guyRoster", off), row("Esc", o.back ? "Back" : "Not now", "back")],
+  };
+}
+
+/** Your guy (Screens 3): the drills and Change your guy (training.ts drillRows), Esc. */
+export function guyScreen(o: { readonly title: string; readonly rows: readonly ScreenRow[] }): ScreenModel {
+  return { id: "guy", title: o.title, rows: [...o.rows, row("Esc", "Back", "back")] };
 }
 
 /** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */

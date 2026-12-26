@@ -211,8 +211,8 @@ describe("T1.3: one session a week, and refusals change nothing", () => {
     expect(log(traded.state)).toEqual(log(s));
     expect(player(traded.state, give)).toEqual(player(s, give));
     expect(trainingView(traded.state, data).tradedAway?.playerId).toBe(give);
-    const qb = first(traded.state, "QB");
-    expect(code(trainProject(must(setProject(traded.state, data, qb)), data, "speed"))).toBe("weekTrained");
+    const next = first(traded.state, "RB");
+    expect(code(trainProject(must(setProject(traded.state, data, next)), data, "speed"))).toBe("weekTrained");
   });
 
   it("refuses with a typed error, the state untouched", () => {
@@ -228,7 +228,7 @@ describe("T1.3: one session a week, and refusals change nothing", () => {
     refuse(fresh, (s) => setProject(s, data, (s.players[0] as PoolPlayer).id), "notRegularSeason");
     refuse(on, speed, "noProject");
     refuse(on, (s) => setProject(s, data, first(on, "WR", "T01")), "notYourPlayer");
-    for (const p of ["OL", "LB", "P"] as const) refuse(on, (s) => setProject(s, data, first(on, p)), "noStarRating");
+    for (const p of ["QB", "OL", "LB", "P"] as const) refuse(on, (s) => setProject(s, data, first(on, p)), "noStarRating");
     refuse(named, (s) => trainProject(s, data, "ballSkills"), "ratingNotOffered");
     refuse(named, (s) => trainProject(s, data, "strength"), "ratingNotOffered");
     refuse(must(trainProject(drafted(named, wr, { speed: 99 }), data, "hands")), speed, "ratingAtMax");
@@ -541,6 +541,27 @@ describe("the playoffs", () => {
 });
 
 describe("the view", () => {
+  it(
+    "trainings left: the cap or the weeks still to come, whichever is smaller, and none once the team is out",
+    () => {
+      const left = (s: FranchiseState): number => trainingView(s, data).trainingsLeft;
+      expect(left(on)).toBe(data.training.teamSeasonCap);
+      const s = must(simFranchiseTo(on, data, data.schedule.weeks + 1)).state;
+      const seat = (user: TeamId): FranchiseState => ({ ...s, settings: { ...s.settings, userTeam: user }, training: { project: null, log: [], lines: [] } });
+      const seeds = new Set(must(standings(s, data)).conferences.flatMap((c) => c.seeds.map((x) => x.teamId)));
+      const rounds = data.playoffs.rounds.length;
+      expect(rounds).toBeLessThan(data.training.teamSeasonCap);
+      // Nothing is spent, so only the weeks to the title game are left to a team still in.
+      const alive = seat([...seeds][0] as TeamId);
+      const last = Math.max(0, left(alive));
+      expect(last).toBeGreaterThan(0);
+      expect(last).toBeLessThan(data.training.teamSeasonCap);
+      expect(left(must(trainProject(must(setProject(alive, data, first(alive, "WR", alive.settings.userTeam))), data, "speed")))).toBe(last - 1);
+      expect(left(seat(s.teams.map((t) => t.id).find((t) => !seeds.has(t)) as TeamId))).toBe(0);
+    },
+    LONG,
+  );
+
   it("counts down, and says when 90 is out of reach", () => {
     const wr = first(on, "WR");
     const s = must(setProject(drafted(on, wr, { speed: 80, hands: 60 }), data, wr));
@@ -558,7 +579,8 @@ describe("the view", () => {
     expect(t.sessions).toEqual([{ week: 1, playerId: wr, name: player(on, wr).name, rating: "hands", from: 60, to: 61 }]);
     const star = trainingView(must(setProject(drafted(on, wr, { speed: 91 }), data, wr)), data).project?.star;
     expect(star).toEqual({ rating: "speed", value: 91, trainingsToGo: 0, reachable: true });
-    expect(v.candidates.filter((c) => c.star === null).every((c) => ["OL", "LB", "P"].includes(c.position))).toBe(true);
+    expect(v.candidates.filter((c) => c.star === null).every((c) => ["QB", "OL", "LB", "P"].includes(c.position))).toBe(true);
+    expect(v.candidates.filter((c) => c.position === "QB").every((c) => c.star === null)).toBe(true);
     expect(trainingView(off, data)).toMatchObject({ on: false, project: null });
   });
 
