@@ -104,3 +104,72 @@ T3.2: pass. 518 projects reached 90 with games before and after: 0.030 star play
 T3.3: 588 of 640 teams (91.9%) have a starter whose best star rating is 80 to 89. 640 teams trained somebody; 518 projects reached 90 in the regular season, 25.6 new stars a season, against 44.5 starters already at 90 after the draft. Mean week reached: 6.1. T00 had no reachable starter in 0 of 20 leagues.
 
 The two arms play different games after the first few plays, so the differences carry sampling noise (about 1 to 2% on the counts).
+
+## M5: rosters soak (E5), 2026-12-26
+
+Branch ace/m5-rosters at e0f0db4, plus `--all-on` and `--reload` in `scripts/franchise/soak.ts` (uncommitted; default output is byte-identical on seeds 100201 to 100203). 100 all-AI franchises, seeds 100201 to 100300, draft to champion, with depth, rotation, injuries, training and standouts on, close calls off. T00 is on auto-draft, names the AI rule's project (who can't be hurt) and makes the soak's random trade offers. Simulated leagues only. 3,200 team-seasons, 54,400 regular-season team-games, 2,600 postseason team-games.
+
+The invariant check is `soak.ts --all-on --first 100201 --count 100 --reload 20`. The injury figures come from a throwaway observer, not in the repo, that runs `soakFranchise` and replays every game from the states it saw, checking each replay's digest and injuries against the stored ones.
+
+### Errors
+
+None. No soak invariant failed, no franchise stopped, every replay matched, and no man who was out took a run or pass snap. 20 franchises (seeds 100201 to 100210 and 100251 to 100260) were saved before week 11, loaded with freshly read data and played out: same champion, injuries and final state in all 20. No kicker, punter or protected project was hurt.
+
+### Playing hurt (regular season)
+
+"Listed" means the man had to be available to play hurt at some dead ball. "Snapped" means he took at least one run or pass snap that way.
+
+| Games per team-season | Listed | Snapped | Listed at kickoff |
+| --- | --- | --- | --- |
+| Mean; median; 90th; 99th; max | 1.84; 1; 6; 15; 17 | 0.93; 0; 3; 10; 16 | 0.82; 0; 3; 13; 16 |
+| Team-seasons with at least one | 1,695 (53%) | 963 (30%) | 660 (21%) |
+| Share of team-games | 10.8% | 5.4% | 4.8% |
+
+186 team-seasons (5.8%) had 8 or more listed games and 18 had 16 or more. In the playoffs 422 of 2,600 team-games had a listed man and 245 had one snap. The most listed in one team-game was 5 (seed 100295, week 15, T07).
+
+| Position | QB | RB | WR | TE | OL | DL | LB | CB | S |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Team-games listed | 144 | 31 | 329 | 1,083 | 463 | 281 | 113 | 1,036 | 2,691 |
+| Team-games snapped | 137 | 30 | 145 | 784 | 314 | 96 | 5 | 663 | 867 |
+
+S leads because a team aims for 4 and the engine needs 3, so the second man out forces one to play hurt. TE is the same (4 and 3).
+
+### First quarterback
+
+| | Team-seasons of 3,200 | Per franchise |
+| --- | --- | --- |
+| Missed at least one regular-season game | 805 (25.2%), 4 to 14 teams a league | 8.1 |
+| Lost from some week to the end of the regular season | 347 (10.8%), at most 9 in a league | 3.5 |
+| Of those, with 8 or more games left | 153 | 1.5 |
+
+Games missed by a team that lost him: mean 4.9, median 3, 90th percentile 11.
+
+| Those 805 teams | W-L-T | Win % | Points for; against |
+| --- | --- | --- | --- |
+| Before the first missed game | 3308-3234-43 | .506 | 22.2; 22.0 |
+| While he was out | 1736-2210-30 | .440 | 21.0; 22.7 |
+| After he returned | 1579-1516-29 | .510 | 22.0; 22.0 |
+
+The backup is 8.6 overall points worse on average (median 8, most 28). With a drop of 20 or more the record while out is 65-99-1 (.397). Six champions played the title game without their first quarterback (seeds 100211, 100237, 100252, 100253, 100285, 100296).
+
+### Men out at once and runs of injuries
+
+- Out at kickoff per team-game: mean 1.76, median 1, 99th percentile 6, worst 11 (seed 100205, week 19, T11: 4 OL, 2 DL, 2 LB, TE, RB, WR). In the playoffs the mean is 3.09.
+- A team-season's worst week: mean 3.8, 99th percentile 8, worst 11.
+- The mean climbs all season: 0.39 in week 2, 1.80 in week 9, 2.98 in week 18.
+- New injuries that cost a later game: mean 7.0 per team-season, max 17.
+- Longest run: 9 straight games with a new missed-time injury, 10 injuries in all (seed 100217, T11, ending week 15).
+- Worst single team-game: 5 new, 4 of them for the season (seed 100227, week 15, T31).
+- One man, four separate missed-time injuries (seed 100281, Jory Glenhollow, LB: weeks 7, 9, 14, 17). 51 men had three or more.
+
+### What a player would complain about
+
+1. **A man out for the season plays again the next weeks.** Of 7,502 listed man-games, 1,698 (23%) were men whose worst injury so far costs 15 games or more; they snapped in 1,143. Seed 100253, T06: CB Percival Duvall is hurt for the season in week 2, then takes snaps in every game from week 4 through the playoffs to week 22.
+2. **A quarterback with a long injury starts, hurt.** 69 regular-season team-games in 21 team-seasons had no healthy QB (76 with the playoffs). 40% of team-games had only two quarterbacks on the roster. Seed 100205, T19: the starter is out 9 games from week 8, the backup is lost for the season in week 11, and the starter plays hurt from week 13 to 18.
+3. **A man playing hurt gets hurt again, for the season.** 9 new missed-time injuries went to men already playing hurt at kickoff, some season-ending: seeds 100222 (week 13, T15), 100239 (week 15, T24), 100247 (week 14, T22), 100295 (week 15, T07).
+4. **The same hurt man week after week.** Seed 100210, T31 has a safety listed in 17 games and seed 100245, T06 a tight end in 17.
+5. **Week 1 ends seasons.** 415 season-ending injuries in week 1, 4.2 per league. Seed 100295, T15 loses its 88-overall CB.
+
+The quarterback records are not a controlled comparison: the games while out are later and against other opponents.
+
+Whether any of this feels unfair needs a human session. Questions for it: does the player notice a man is playing hurt, and where; what do they do on the Roster screen when a starter is listed out for the season but still plays; do they trade for a quarterback after losing one, or stop playing the season?

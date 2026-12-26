@@ -9,13 +9,13 @@ import { fillOf } from "./draftDom";
 import { shortName } from "./draftRoom";
 import { gapText, meterFill, partnerWord, spokenGap, tradeLineName, type TradeLine } from "./trade";
 
-/** One side of the offer: its heading and a line per player, full names (F10 Long names), or a dash. */
-export function offerSide(heading: string, players: readonly PlayerView[], cls: string): HTMLElement {
+/** One side of the offer: its heading and a line per player, full names (F10 Long names), or a dash. `hurt`: the sentence of a man who is out, by id, in his line's place (lineup.ts offerHurtText). */
+export function offerSide(heading: string, players: readonly PlayerView[], cls: string, hurt: ReadonlyMap<string, string> = new Map()): HTMLElement {
   return h(
     "div",
     { class: `trade-offer-side ${cls}` },
     h("p", { class: "section-label" }, heading),
-    players.length === 0 ? h("p", { class: "soft trade-offer-none" }, "No one yet") : h("ul", { class: "trade-offer-list" }, ...players.map((p) => h("li", {}, h("span", { class: "trade-pos" }, p.position), ` ${p.name} `, h("span", { class: "num" }, String(p.overall))))),
+    players.length === 0 ? h("p", { class: "soft trade-offer-none" }, "No one yet") : h("ul", { class: "trade-offer-list" }, ...players.map((p) => hurt.has(p.id) ? h("li", { class: "hurt" }, hurt.get(p.id) as string) : h("li", {}, h("span", { class: "trade-pos" }, p.position), ` ${p.name} `, h("span", { class: "num" }, String(p.overall))))),
   );
 }
 
@@ -84,5 +84,5 @@ export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "use
     tr.addEventListener("click", () => o.onRow(i));
     body.append(tr);
   });
-  return h("table", { class: "trade-table dense roster", "aria-label": o.label }, h("thead", {}, head), body);
+  return h("table", { class: "trade-table dense roster", "aria-label": o.label, "data-drop": "" }, h("thead", {}, head), body);
 }

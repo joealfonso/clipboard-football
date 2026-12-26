@@ -706,6 +706,16 @@ Spec: docs/specs/m1-step5-full-game-and-calibration.md, with the lead's resolved
 - He also asked for trades that include draft picks and trades with three or more teams (M6, with pick trading during the draft in M7).
 - Constraint kept from the earlier cut: each money decision must have a visible consequence on the field or in the budget, for example crowd size changing home-field advantage. See docs/ROADMAP.md.
 
+### M6 front office settled (Joseph, 2026-12-25)
+
+- Specs: docs/specs/m6-front-office-systems.md and docs/specs/m6-front-office-design.md. Research: docs/research/2026-12-25-m6-rules-and-data.md. Nothing is built.
+- Build order: M5, M6 A (roster moves) and B (trade answers that vary), the second season, then M6 C (contracts and the cap), D (morale, re-signing, free agency), E (pick trades) and the playtest gate.
+- "Approve all seven": ticket prices and revenue move from M6 to M8. Trades with three or more teams are cut. Salary numbers are designed, because the contract data's source bars derivative works without permission. Draft pick values are designed, because the chart has no license. Once trade answers vary, the trade screen drops "They gain" and "They lose" before you propose, which replaces that part of the 2026-12-12 ruling. Contract length sets the guaranteed money. The save fields are approved.
+- This changes the entry above: revenue moves to M8, and trades with three or more teams are out.
+- Franchises already started get M6 at their next off-season (Second season, decision 4), not never, as the M6 spec first said.
+- Random streams: M6 has 16 to 23, the second season 24 to 31.
+- "Skip to week 1" re-signs his expiring players by the AI teams' rule (Joseph: "Re-sign them for me"). Otherwise one press loses about a quarter of the roster. It tries to keep the trained player first and sends no free agent bids.
+
 ### Fantasy football and a sportsbook after the franchise game (Joseph, 2026-11-11)
 
 - Fantasy football comes after the franchise milestones, as M10.
@@ -2691,6 +2701,173 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## M5: rosters
+
+### M5 plan approved (Joseph, 2026-12-25)
+
+- Approved with the recommended answers: docs/specs/m5-rosters-systems.md and docs/specs/m5-rosters-design.md. Answered as one "Approved" to the eight questions put to him that day.
+- Save change: yes. Optional `settings.roster`, `depth`, `stamina` and `injuries`; `schemaVersion` stays 1. Franchises already started finish without M5.
+- Aging: moves to a small second season with its own spec, after M6's roster moves and varied trade answers and before contracts.
+- The trained player (PR 53) can't get hurt for now. Joseph answered this twice within a minute: "Approved" in the M5 session at 19:53:09 UTC (there the recommendation was that he can), then "I agree to all" in the "Open sessions" session at 19:53:31 (there it was no for now, to be turned on once the second season exists). The later answer stands.
+- Star plays: up to 20% fewer accepted before training adds some back. Watched in play: if they feel rare, this is the first thing to cut.
+- One-player training replaces the "drill one unit" weekly focus, as PR 53 specs it. Joseph approved PR 53's training spec separately the same day, its save field and the player's name on the field included ("Approve the training spec with his name"). PR 53's session owns that record.
+- Substitutions are automatic. An injury is one line, for both teams, with no stop and no off switch. The Roster shows expected snaps.
+- Not covered: the 2024-2025 injury comparison, which still needs his go-ahead.
+- Build order (lead): the sim side and the pipeline first. The app's worker messages and screens wait for PR 53 to merge or close, because it is changing the same eight app files.
+
+### M5 milestone B: rotation and stamina, designed choices (2026-12-25, engineer; for the lead's review)
+
+- Who sits is a new draw for each man before each dead ball. The men who are up play in depth order, so a starter on the field keeps his slot (the first receiver is still the first read).
+- Slot shares are scaled to our on-field counts by odds, not by a plain factor. Plain scaling would give our first linebacker about 72% of snaps, only because our packages field 2.2 linebackers against 2.9 in the data; by odds he plays 91%.
+- The spec caps a share at 1. A one-sided cap would pull starters below their slot, so the stamina effect shrinks near 1 by the same amount up and down.
+- The dip is whole points, and its offset is set per position, so linemen and corners, who sit least, aren't made worse than the rest of the league.
+- A count our packages field on under 10% of snaps (heavy, empty, dime, goal line, prevent) does not hold extra men up: the first men sitting come in, and the plan counts those snaps. It was 2% until the review: with three tight ends, the heavy set on 7% of snaps kept all three up on every snap (1.00, .32, .07 against a target of .79, .44, .16). Now every position at every size from the engine's minimum to roster.json's maximum is within 0.003 of its slot shares at stamina 50.
+- A man's sit-out draw is keyed on his own id, and plans are made per set of available men (lead's ruling, 2026-12-25), so milestone C can take a man out or put him back between dead balls without moving anyone else's draw.
+- The session, the user's game and the simmed game take the same hook (`LineupHook`, loop/session.ts). `loop/play.ts` is unchanged.
+- The data files are optional in the franchise bundle until the app loads them. Creating, loading or playing a franchise with rotation on without them returns `rosterDataMissing`.
+- Loading refuses a rotation franchise in which a pool player has no stamina, since a stand-in value would change its later games.
+- Level of play (lead's ruling after review, 2026-12-25): resting starters lowered the units on the field below what the engine's fitted rates assume, which counts resting twice. Every man at a position on every team gets the same points, measured on seeds 100001 to 100032. They are set per rating, not one number per position, because the loss differs by rating (a back's Elusiveness 5.9, his Awareness 0). Ratings the overall doesn't weigh get 0.
+
+League figures, rotation on minus off, 16 franchises a block, 272 games each way, standouts on (SE over franchises). "Before" is the same build with the level at 0:
+
+| Figure | Tuning 100001-16, before | after | Fresh 100033-48, before | after |
+| --- | --- | --- | --- | --- |
+| Points per team | -0.04 (0.10) | +0.03 (0.09) | -0.02 (0.11) | +0.17 (0.11) |
+| Yards per team | -0.2 (1.1) | +0.4 (0.8) | -1.8 (0.6) | -0.5 (0.7) |
+| Turnovers per team | +0.001 (0.014) | +0.010 (0.014) | -0.011 (0.012) | -0.008 (0.013) |
+| Sacks | -5.0% | -0.3% | -4.9% | -0.2% |
+| Interceptions | +1.2% | +1.0% | -0.1% | -0.7% |
+| 20+ yard runs | -3.4% | +1.3% | -4.8% | +1.9% |
+| 20+ yard catches | +0.2% | -0.1% | -0.2% | -0.4% |
+| 50+ yard field goals made | +4.9% | +5.3% | +1.4% | +2.4% |
+| Star plays per game | -11.5% | -10.7% | -8.9% | -8.4% |
+
+Star plays stay lower because the stars sit some snaps and the level never touches a card; milestone E's centering is for that.
+
+### M5 milestone C: injuries, designed choices (2026-12-25, engineer; for the lead's review)
+
+- One draw per man per run or pass snap says whether he is hurt, whether he comes back and how many games he misses. It is keyed on the play's index in the game's events, so a finished record alone gives the same injuries.
+- A dead ball is counted as a play of any kind: a man who comes back misses the next 4 plays (`returnDeadBalls`), kicks included. A quarter break or an overtime toss is not one.
+- The fitted return share is men seen on the field again, and some of ours who draw a return never get back in, because the game ends first or rotation sits them. Measured return is 55% against 59.5% fitted, inside C1's 5 points. Not corrected.
+- Out for the season is stored as every game a season can hold (17 scheduled and 4 playoff rounds, read from the data), and shown when a man's games left reach the most his team could still play.
+- "Fewest games left" counts the present game: 0 for a man waiting to come back, then a man done for the day, then the shortest absence. Men who play hurt line up behind the healthy ones, so a hurt starter is used only when a formation or kick needs him.
+- Stamina is stored only with rotation on. With injuries on alone, everyone has the fitted rate.
+- With injuries on, an average on screen is over the men who start this week, at their card ratings, a man who plays hurt included.
+- The man who comes in, for the injury line, is read from the next dead ball's own lineup, so with rotation it is the man who is up then, not always the next in depth. If his side's next snap comes later, after a kick or a change of possession, another man may be up by then.
+- The training project's protection sits behind one function, `trainingProject` (franchise/project.ts), which returns null until PR 53's code is merged.
+- An injury is stored even when it is shorter than one its player already carries. Games left takes the longest, so screens should read that and not the stored number.
+- Loading works out each player's team at the time from the draft and the trades. Roster moves (M6) must add their own moves there.
+
+Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scripts/franchise/injuries.ts):
+
+- C1: every position is within 4% of its fitted rate (largest gap S, -3.8%; 26,605 injuries, 822 to quarterbacks). 1.46 injuries a team-game, 0.41 of them costing a later game.
+- Players out per team: 0.4 in week 2, 1.8 in week 10, 2.9 in week 18. Real teams have more, since practice and late-announced injuries are not in the data.
+- Playing hurt, per team-season: 0.76 player-games named before kickoff, half of them safeties; 1.60 with at least one run or pass snap.
+- The first quarterback misses 1.28 games a team-season and is hurt in 0.69 more.
+- League figures, all on minus all off (SE over franchises): points -0.01 (0.07), yards +0.2 (0.5), turnovers +0.014 (0.012), sacks -0.9%, interceptions +0.8%, 20+ yard runs +0.4%, 20+ yard catches +0.1%, 50+ yard field goals +1.1%, star plays -11.5%.
+- Level of play: injuries take a little more off the league's mean on the field than `level` gives back (linemen's blocking 0.9 against 0.1, corners' Coverage 1.9 against 0.6). Reported only; milestone E measures it again.
+- Lead's ruling, 2026-12-25: a hurt player waits 4 dead balls before he can return, not 8 (`returnDeadBalls`). At 8 the same-game return was 55.2% against the fitted 59.5%, 0.7 inside C1's limit (32 seasons); at 4 it is 56.1% (8 seasons, seeds 100001 to 100008).
+- Injuries review, 2026-12-26 (fixed): with rotation on, a man who played hurt still took a normal turn and was on the field in 57% of his plays while a healthy man sat. Now only healthy men rotate, and hurt men fill in when a play fields more than there are healthy. Loading also refuses an injured kicker or punter. More games out than a season holds refuses a save of the same build and warns under another (H4), so a shorter season later can't cost anyone a franchise.
+- The return figures above count a return only on a run or pass snap. Counted on any later play, as the fitted data does, the reviewer measured 58.4% at 4 dead balls and 56.3% at 8, against 59.3% (5 seasons, seeds 100801 to 100805). scripts/franchise/injuries.ts now counts it that way.
+- Home field: no bias from M5. Home teams won .5560 with M5 off and .5582 with it on (60 seasons, 16,320 games each, SE of the difference .0055), and .4992 with the home edge set to 0.
+
+### M5: rosters and training joined, designed choices (2026-12-25, engineer; for the lead's review)
+
+- A player is as good as he is now wherever he is ranked, averaged or played: drafted ratings plus training points (`currentPlayers`, franchise/current.ts). Level of play, tired points and playing hurt go on top, on engine ratings only, so a man trained to 90 has a 90 card and makes star plays.
+- The user's project can't get hurt. He can't be changed while a game is in progress, so the same man is protected from kickoff to the last play.
+- A man who is out can't train: the user gets `playerOut`, and a repeated drill or an AI session is skipped for the week. The unused points stay under the cap. An AI team keeps a project who is out, as it keeps any project until he is traded, and doesn't pick a new one who is out.
+- Whether 90 is still in reach counts the weeks a man is out. A first-round bye is not known in advance and not counted.
+- A franchise made with depth, rotation and injuries all on trains from week 1 unless told otherwise, the AI teams too, with no project named. Some switches on, or none, leaves training as asked for. Saves are never changed on load.
+- A franchise with everything on has its own centering set, in roster-play.json. Until milestone E tunes it, it holds training.json's values.
+
+### M5 milestone D: trade values, designed choices (2026-12-26, engineer; for the lead's review)
+
+- With rotation on, a man is worth what his place in the depth order plays, averaged over the team's remaining regular-season games and the chance that men above him are out (docs/MODEL.md, Trade values). With injuries off that chance is 0. With every switch off the model, the data values and every answer are M4's.
+- While a man is out, the men behind him move up for exactly the games he misses, so they are worth more and he is worth less.
+- `createsNeed` reads the men who can play. For each remaining game the starters are the best healthy men; places nobody healthy can fill go to the men who play hurt, 8 points down. The mean over those games is compared with the end-of-draft baseline, which stays everyone at drafted ratings. A team short through injury is already near or past the limit, so a trade that makes it shorter is refused, and one that helps it is not.
+- The values carry `share` and `available` for every player whose value changes. Every player on the table is in the partner's changes: his man under `after`, theirs under `before`. The stored answer of an accepted trade is unchanged.
+- `rotation.requiredMargin` stays 2. 1.5 takes more fair swaps but gives a greedy user more. Same rosters, seeds 7, 11 and 100021 to 100026, before week 1, 618,558 one-for-one offers:
+
+| | M4's model | M5, margin 1.5 | M5, margin 2 |
+| --- | --- | --- | --- |
+| Offers accepted | 35.2% | 29.0% | 26.0% |
+| AI starter given for a man who sits, accepted | 2,345 | 267 | 131 |
+| Fair swap at a position, his man 2, 3, 4 overall better | 24%, 74%, 96% | 35%, 64%, 76% | 7%, 48%, 65% |
+| Quarterback swaps accepted; he gets the better one | 45.9%; 0% | 34.8%; 0% | 32.3%; 0% |
+| Greedy chain: rise in his starters' mean overall | 0.57 | 1.72 | 1.37 |
+| Same chain played out, points a game (SE; 12 other seeds, chain for value) | -0.1 (0.5) | +2.1 (0.4) | +1.3 (0.3) |
+
+Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are listed on their own). "Fills in" means he starts now because a man above him is hurt:
+
+| AI starter given for a man who sits by overall, accepted | Before week 1 | Open week 6 | Open week 10 |
+| --- | --- | --- | --- |
+| Seed 7, M4's model to M5's | 231 to 23 | 222 to 50 | 215 to 51 |
+| Seed 11, M4's model to M5's | 231 to 12 | 226 to 61 | 227 to 101 |
+| All eight, M4's model to M5's | 2,345 to 131 | 2,285 to 306 | 2,254 to 477 |
+| of those, he fills in | 0 to 0 | 148 to 177 | 252 to 363 |
+| the rest | 2,345 to 131 | 2,137 to 129 | 2,002 to 114 |
+| Quarterback swaps where the user gets the better one, accepted | 0% to 0% | 0% to 1.8% | 0% to 2.8% |
+
+- The greedy chain grew. It is fit, not a pump: the partner's own value rises by at least the margin every time, and the chains end after about 8 to 18 trades. Each trade moves a man who is buried on one team to a team where he starts. The search tries thousands of offers a step. A chain that only chases overall makes the team no better on the field.
+- Found, not fixed: a man out for the season is worth 0, so an AI star (80 or better) who is out can be had for a man of about 57 to 60. It gains nothing this season unless he is back for the playoffs (none of the 4 seen by week 10), but with a second season it buys next year's star. The second season's spec needs a value for later seasons before it ships.
+- Found, not fixed: a hurt starter costs about 9% less than healthy (out for a quarter of the games), so a deep team can buy hurt men and wait. The discount is about the size of the margin.
+- Found, not fixed: games left follow the new team's schedule, so a trade across a bye can bring a man back a game sooner (already accepted in the spec).
+
+### M5 milestone E: the balance gate, first half (2026-12-26, engineer; for the lead's review)
+
+- Tolerances (data/franchise/m5-balance-tolerances.json, sha256 cef1e593c0e2) were committed alone (92fb27d) before any check run.
+- `level` and `tired.offset` were measured again, and `standoutCentering` tuned, with every M5 switch and training on against all off: seeds 100001 to 100064 for the first two, 100001 to 100096 for the centering. One pass each. The level also takes back what training adds to the league's mean ratings (lead, 2026-12-26). `onField` was left as measured on 2026-12-25: the new measure differs by 0.001 at most.
+- Written 2026-12-26T08:32Z, before the first run on seeds 1 to 20, from 64 tuning leagues used for none of the above (100101 to 100164; roster-play.json sha256 23785444dab6). Expected is that run's difference; the SE is that run's times 1.79, for 20 leagues in place of 64. Nothing is expected to come near a bound, so a failed row would be about two or more SEs away from a value the tuning leagues put near 0.
+
+| Figure | Tuning leagues (SE) | Expected on 20 seeds (SE) | Allowed |
+| --- | --- | --- | --- |
+| Points per team-game | -0.012 (0.065) | -0.012 (0.116) | ±0.7 |
+| Net yards per team-game | -0.59 (0.49) | -0.59 (0.87) | ±6 |
+| Turnovers per team-game | +0.006 (0.008) | +0.006 (0.014) | ±0.1 |
+| Sacks | +0.1% (0.6%) | +0.1% (1.1%) | ±5% |
+| Interceptions | +1.1% (0.9%) | +1.1% (1.6%) | ±5% |
+| 20+ yard runs | -0.8% (0.7%) | -0.8% (1.3%) | ±5% |
+| 20+ yard catches | -0.2% (0.4%) | -0.2% (0.7%) | ±5% |
+| 50+ yard field goals made | +1.1% (1.4%) | +1.1% (2.5%) | ±15% |
+| Home win rate | +0.003 (0.005) | +0.003 (0.009) | ±0.03 |
+| Margin SD | -0.04 (0.09) | -0.04 (0.16) | ±0.7 |
+| Star plays | +19.2% (1.2%) | +19.2% (2.1%) | -20% to +70% |
+| A6 points against quick play | -0.04 (0.09) | -0.04 (0.16) | ±1.0 |
+| A6 turnovers against quick play | +0.016 (0.010) | +0.016 (0.018) | ±0.15 |
+
+- Check run 1, and the only one, seeds 1 to 20, 5,440 games a side, commit 2eec3b3 with the data hashes above (training.json ddb9aacb3fc8, pool.json 5a80241a9996): every row passes.
+
+| Figure | All off | All on | Difference (SE) | Allowed | SEs from expected |
+| --- | --- | --- | --- | --- | --- |
+| Points per team-game | 22.111 | 22.004 | -0.108 (0.103) | ±0.7 | -0.9 |
+| Net yards per team-game | 337.829 | 336.650 | -1.178 (0.775) | ±6 | -0.8 |
+| Turnovers per team-game | 1.220 | 1.206 | -0.014 (0.017) | ±0.1 | -1.2 |
+| Sacks | 2.480 | 2.503 | +0.9% (0.5%) | ±5% | +1.6 |
+| Interceptions | 0.793 | 0.786 | -0.9% (1.7%) | ±5% | -1.2 |
+| 20+ yard runs | 0.680 | 0.684 | +0.5% (1.9%) | ±5% | +0.7 |
+| 20+ yard catches | 2.990 | 2.964 | -0.9% (0.6%) | ±5% | -1.2 |
+| 50+ yard field goals made | 0.249 | 0.257 | +3.0% (2.1%) | ±15% | +0.9 |
+| Home win rate | 0.565 | 0.560 | -0.005 (0.009) | ±0.03 | -0.9 |
+| Margin SD | 12.959 | 13.089 | +0.130 (0.169) | ±0.7 | +1.0 |
+| Star plays per game | 2.305 | 2.798 | +21.4% (2.4%) | -20% to +70% | +0.9 |
+| A6 points against quick play | 22.122 | 22.004 | -0.118 (0.172) | ±1.0 | -0.4 |
+| A6 turnovers against quick play | 1.230 | 1.206 | -0.023 (0.018) | ±0.15 | -2.2 |
+
+- Every bound is more than two SEs beyond the reading, so no pass is a chance pass. The last row is the farthest from expected, 2.2 SEs, and far inside its bound. "SEs from expected" uses this run's own SE and leaves out the tuning run's.
+- The app turns every switch on for new franchises (engine/franchise.ts). Left: the week in the worker, timed on Joseph's machine.
+- Soak (E5), 100 franchises, seeds 100201 to 100300, everything on: no errors (docs/FRANCHISE_REPORT.md). Found, not fixed: a team too short at a position plays men who are out, even out for the season, because M5 has no signings (the "plays hurt" rule as specified). A hurt man takes a snap in 0.93 games a team-season; S, TE and CB most. M6's signings replace the rule. A hurt man who plays can be hurt again.
+
+### M5 roster screens, build choices (2026-12-26, engineer; for the lead's review)
+
+- The worker adds a team's roster facts (order, snaps, stamina, who is hurt) to the `teamSummary` reply, so Roster, the card, Trade and Pregame read one answer. The season view carries the user's own. A franchise with the switches off gets the replies it always did.
+- Every session call of a franchise game goes through one function or `answerSession`, each with the lineup hook. The injury notices are read from the state and setup the game was begun with, after the week's training.
+- A resumed game shows the injuries since the last call he made himself, worked out from the events and his settings now. The save doesn't keep which screens he saw.
+- One hurt man in the design's trade line reads "Worth less until he's back." Out for the season he is worth 0 to the model, so it reads "Worth nothing this season."
+- Stamina is on every card but kickers' and punters', who play no run or pass snap. A quarterback's has no help line, because he never rotates.
+- On Pregame the tape shows the averages Roster shows, over the men who start this week.
+- The nflverse credit is one line on the Franchise menu. The app had no place for data credits.
+- The phone fixes for Roster, its card, Trade and the hub's table apply only in a franchise with M5, so older ones look as they did. There, Trade's roster list is still blank on a phone.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25
@@ -2801,3 +2978,187 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
 - Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
 - What would change it: the real phone checks in milestone C.
+
+## Save fixes: finished writes and failed reads (2026-12-26)
+
+Joseph: "Fix both save problems". Both were found while writing the save backup spec (PR 71) and reproduced in Chromium first.
+
+- A save counts as written only when its IndexedDB transaction completes (`tx` in packages/app/src/ui/storage.ts). Before, a write that failed at the end, as on a full disk, stored nothing and showed no warning. The change is the same as the one in PR 61.
+- A read that fails at startup is not "no save". Franchise is off with "reload to check for a save", because a new franchise would replace the stored one. Continue says the same, and Quick play says "replaces any saved game" and stays on.
+- The words are short, with the action first, because the Franchise row is one line. PR 71's Load row can use them too.
+- Added the same day, from the "Older problems" list in PR 74: "Start a new game" over a save that can't be resumed starts nothing when the old save can't be copied, and says so. Before, the new game replaced it with no message. "Delete save" is still there for anyone who doesn't want it. That screen now opens on "Start a new game"; it opened on "Delete save" after Continue.
+
+## M3 recommendations
+
+Entries for docs/specs/m3-recommendations.md. All designed. The worker can answer with the advice (milestone F). No screen asks for it yet.
+
+### Coordinators come from a stream of their own
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: `staffFor` seeds one stream per coordinator from the league seed, a fixed salt, a hash of the team's name and his side. It reuses the franchise's hash (packages/sim/src/franchise/streams.ts) with an id far above the franchise's own. Draw order is first name, last name, the three ratings, then the style axes.
+- Decision: both coordinators carry all three ratings (play calling, scouting, game management). Each has only his side's style axes.
+- Why: the league generator's stream is never read, so no team changes. Two streams per team mean a new axis on one side leaves the other coordinator as he was.
+- What would change it: hiring and firing (M8), which would store staffs in the save.
+
+### What a style moves
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: a style moves the log odds of one group of calls against another and keeps their joint share. `passLean` is passes against runs. On a two-point try it tilts the two-point plays the same way. `fourthDown` is runs and passes against punts and field goals, on 4th down only. `blitzLean` is the blitz presets against every other preset. `tempo` moves no share. A neutral style returns the input itself.
+- Decision: a blitz preset is one that the caller's preset table says sends five or more (Nickel Cover 1 Blitz and Dime Cover 0 Blitz today). There is no second list in data/coach/staff.json.
+- Decision: data/coach/staff.json has no `centering` key yet. Milestone H writes it and adds it.
+- Values: tilt per step 0.10 (pass), 0.25 (fourth down), 0.20 (blitz), step weights 0.1, 0.2, 0.4, 0.2, 0.1. These are the spec's starting values, not measurements.
+- What would change it: milestone H's checks with styles on.
+
+### The recommender mirrors the engine's class odds
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: packages/sim/src/recommend/odds.ts and values.ts write two steps of engine/resolve.ts again: the class probability product and what a pooled play becomes at this spot. The tables, backoff, rating effects, standout factors, state machine and expected points are the engine's and the loop's own exported functions.
+- Why: resolve.ts does not export those steps and it is pinned by the calibration. Changing it costs a counted holdout run (docs/specs/m3-m4-reconciliation.md, PR4).
+- Guard: test B1 (class odds within 1e-9 over 200 games, standouts on and off) and test B2 (values against 200,000 engine draws a pair, within data/recommend/check.json's tolerance).
+- What would change it: the engine exporting the step at the next planned re-pin.
+
+### What a call is worth to the recommender
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: a class is worth the mean, over the real plays in the pool the engine would draw from, of points scored plus the fitted expected points of the next snap, from the offense's side. A touchdown adds the baseline extra point make share. The kickoff after a score, fouls and the clock are left out. On a two-point try the value is the try's points.
+- Decision: league-average players are "no players": rating effects and standouts are skipped, the standout centering factor included. So with standouts on, that small factor counts as part of the players' edge.
+- Decision: a player who is out is replaced by the next one in pool order. If a unit can't be filled the call is `cannotFieldUnit`.
+- What would change it: a win probability value in place of expected points (spec open question 4), or play designs with their own effects (PR2).
+
+### Tendency groups, kinds of situation and Scouting
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: QB sneaks count with inside runs (docs/specs/m3-m4-reconciliation.md, PR3). Kicks, kneels and spikes are in no group and are never expected or counted.
+- Decision: tendencies are counted in three kinds of situation: first and second down, third or fourth with 3 or less to go, third or fourth with 4 or more. A try has no kind, so the belief there is the prior.
+- Values: pseudo-count 30 at Scouting 0 and 8 at 99, style knowledge 0.25 and 1.0, straight lines between. The spec's starting values, not measurements.
+- What would change it: milestone H6, which measures whether the estimator beats the prior.
+
+### What the other team is believed to call
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: an offense is believed to call only runs and passes, renormalized. On a try, only the two-point plays, with the late try chart left aside because it decides kick or go and not which play.
+- Decision: a formation or package the other team can't fill is dropped from the belief and the rest renormalized.
+- Decision: kneels and spikes stay in the list of observed snaps, with no defense call, but count toward no tendency.
+- Decision: while staff.json `enabled` is false the belief used for contributions is the fitted shares, so opponent style and tendency are exactly 0 (CR8). The belief functions themselves work either way.
+- What would change it: milestone H turning styles on.
+
+### A standout kind with nobody to stand out
+
+- Date: 2026-12-26 (engineer, designed; the lead's ruling on a review flag)
+- Decision: the numbers stay. With standouts on, the engine multiplies a kind's class by its centering factor even when no player on the field is elite, so a team with no standout really is a little below average at big plays. The recommender counts that in `personnel`, as the engine does.
+- Decision: no reason may imply a player who isn't there. A kind whose factor comes from the centering alone gets an entry of its own in the personnel details, with no player id, and a plain template of its own in data/recommend/reasons.json ("Nobody on your side is a big-play threat.").
+- Amends D5 and D7 of docs/specs/m3-recommendations.md. D5's "only situation and matchup" holds with average ratings and standouts off. With standouts on, the only extra factor allowed is `personnel` made of those entries.
+- What would change it: the standout layer dropping its centering.
+
+### Personnel rows add up
+
+- Date: 2026-12-26 (engineer, designed)
+- Decision: the personnel details are one row per rating effect or standout kind the engine applies to a call against one opposing call. Each row carries the expected points it is worth. A class's points are split over its rows by the log of their multipliers, so the rows add up to the whole difference the players make in that pair.
+- Decision: a row shows each position group's average of the rating the effect reads, from the player cards, and the player on each side whose rating is furthest above the league for its weight. It never sets one player against another (docs/specs/m3-m4-reconciliation.md, CR7).
+- Why: the biggest row is then the honest reason, not a guess.
+- What would change it: the engine modeling one-on-one matchups.
+
+### The mirrored play step is tested one play at a time
+
+- Date: 2026-12-26 (engineer)
+- Decision: packages/sim/test/recommend/tuples.smoke.test.ts cuts the engine's pools to a single play, has the engine run it, and compares what it leaves with values.ts. It covers every branch of the step and every combination of flags in the real pools.
+- Why: B1 and B2 average over many plays. The reviewer made two breaks in rare branches (the extra point's sign after a defensive touchdown, and the new series when the offense gets its fumble back) passed both. Each fails this test.
+
+### Recommendation score, perceived edges and order
+
+- Date: 2026-12-26 (engineer, designed; the spec's formula and starting values, unchanged)
+- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 0.5 and 8.0 for decisions, listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
+- Decision: a play's share is its share among runs and passes only. Kicks and clock calls are judged as decisions. This doesn't move the order, because the ratio to the top share is the same.
+- Decision: on a try the caller has no time bin, so timeScale reads the bin a scrimmage snap at that moment would have.
+- Decision: a coordinator's error is drawn for every call in the book, candidate or not, so a call keeps its error when the list changes within a dead ball. The stream is keyed by the game seed, the snap count and the kind of request.
+- What would change it: milestone G's band run. The weights are not to be tuned before it.
+
+### Confidence, close calls and strength
+
+- Date: 2026-12-26 (engineer, designed; docs/specs/m3-m4-reconciliation.md CR3 and CR5)
+- Decision: an option's confidence comes from its lead, in score, over the best other option: 2 from 0.25, 3 from 0.75, else 1. An option with no rival is a 1: it leads nobody, so there is nothing to be sure about (amended 2026-12-26 after review; it was a 3). The top two are a close call under 0.1. A factor's strength is 2 from 0.2 and 3 from 0.6 of score, else 1. All in data/recommend/config.json.
+- Why these: 0.25 of score is about a 1.3 to 1 lead in how often coaches make the call, and 0.75 about 2 to 1.
+- What would change it: a playtest where the three steps don't match what a player feels.
+
+### An option lists only factors that count
+
+- Date: 2026-12-26 (engineer; D6 of docs/specs/m3-recommendations.md, read literally)
+- Decision: a factor that adds nothing is left out, the situation included. The most common call gains nothing from the situation, so its list has none. The option carries its `share`, so the breakdown can still say how common it is. When no factor helps, the reason is the situation's own line.
+
+### Where coaches never run a play
+
+- Date: 2026-12-26 (engineer, designed)
+- Decision: some states have a fitted share of 0 for every run and pass (a 4th down everyone punts on, an extra point everyone kicks). "If they run a play, which one?" is then answered from the next level of the caller's own backoff that has runs or passes, or on a try from the two-point tables. Elsewhere the shares are the caller's own, unchanged.
+- Why: the player can still open the play menu there, and the defense still has to call something.
+
+### One team's snaps at a time
+
+- Date: 2026-12-26 (engineer)
+- Decision: the recommender is given the whole game's snaps and picks the opponent's own with snapsOf. createEdges refuses a list that holds two teams' snaps, or another team's than the one named.
+
+### Golden recommendations are hashed after rounding
+
+- Date: 2026-12-26 (engineer)
+- Decision: test/fixtures/recommend-digests.json pins one digest per recommendation. Every number is rounded to a millionth before hashing, because Math.log may differ in its last digit between machines. Order, ids, confidence and strength are hashed as they are.
+
+### Fourth down and try advice
+
+- Date: 2026-12-26 (engineer, designed; milestone E of docs/specs/m3-recommendations.md)
+- Decision: each option is worth the expected points it leaves. Going is the top recommended play's full value. A punt or field goal is worth what the engine's own odds leave, with the kicker's or punter's ratings and no draw. An extra point is the baseline make share times 1, as the spec's value convention has it, so the kicker's own accuracy isn't in it.
+- Decision: the score is the plays' formula with the decision weights. The value part is split in two so the breakdown reads well: the points of the most common option, which every option shares, and the factor `expectedPoints`, which is what an option leaves beyond that. The coordinator's game management error is on that second part. At game management 99 the score equals the spec's formula exactly.
+- Decision: the list is held to minShare like the plays. An option coaches choose less than 1% of the time is left out, so 4th and 12 deep in your own end lists only the punt. The spec's edge case "the list is go and punt" and its minShare rule disagree there. The rule was followed. The most common option always stays, so the list is never empty.
+- Decision: where the designed late try chart has a cell, its choice ranks first, by a factor `lateChart` worth 1.0 of score more than it takes to lead. The shares quoted there are the caller's without the chart.
+- Decision: the fourthDown style applies on 4th down only, not to a kick on an earlier down.
+- Decision: a gap that would print as 0.00 expected points is said as "about the same", in templates of its own.
+- What would change it: milestone G's band run.
+
+### Clock advice
+
+- Date: 2026-12-26 (engineer, designed)
+- Decision: at most one thing is advised, in this order: kneel, spike, timeout, tempo. Kneel needs the caller's kneel-out test, or in the second half with a lead a fitted kneel share of 0.5 (clock.kneelShare, added 2026-12-26 after review, amends E7), and no kneel mask. The kneel-out test assumes the defense uses every timeout, so real coaches kneel sooner than it allows. A spike or a timeout needs a fitted share of 0.5. Tempo needs the window its mode stands for in data/game/tempo-modes.json, at that lead or deficit and time or less, and isn't advised when it is already on.
+- Decision: one step of a coordinator's tempo style widens or narrows those windows by a quarter (clock.tempoWindowPerStep, designed): a fast one hurries sooner and slows down later.
+- Decision: when the other team lines up for a kick, a kneel or a spike, the defensive coordinator speaks only if a timeout can still be taken.
+- Known limit, not fixed: timeout advice copies the average coach's fitted share. It can tell a tied offense backed up at its own 2 to stop the clock (seed 110, play 174). PR 63's clock sense layer is meant to fix the source.
+- What would change it: a value model of the clock.
+
+### Kick parity check
+
+- Date: 2026-12-26 (engineer)
+- Decision: data/recommend/check.json gained kickParity (E3) with valueParity's 200,000 draws and 0.03 points. It was committed before the first run of that test.
+
+### Recommendations over the worker
+
+- Date: 2026-12-26 (engineer, designed; the protocol's approval is recorded in docs/ROADMAP.md, "signed off 2026-11-24, decision 1", and in "Defaults approved for decisions 1 to 11" above)
+- Decision: the messages are the spec's: `recommend` with a `seq`, answered by one `recommendation` with that `seq`, and `TeamSummary.staff`. Nothing about advice is saved and no save field changed.
+- Decision: `recommend` names no mode. Quick play and a franchise can each hold a game waiting on the same `seq`, so the worker answers for the game its last step came from. That is the game on the screen.
+- Decision: the league seed behind the staffs is the game setup's. In quick play it is the league seed of the matchup. In Franchise mode it is the franchise's own seed. A franchise game's step has no `TeamSummary`, so its opponent staff isn't sent yet. The user's own coordinator comes with each recommendation.
+- Decision: data/coach/staff.json, data/recommend/config.json and reasons.json load on their own and are in no hash, like the win probability model. Editing them makes no save read as older. The code hash still covers the sim and shared sources, so a build with this code reads earlier saves as older, as any such build does.
+- Decision: a missing or invalid file, advice that throws, or advice its schema refuses gives null and a console warning. It never stops a game. The `staff` field is absent then.
+- Size: the built app grows by 58 kB (19 kB gzipped), nearly all of it in the worker. 11 kB of that is the three data files. No test sets an app size or load budget.
+- Decision (2026-12-26, on merging M5 rosters): in a franchise with rotation or injuries, the advice reads the same lineup hook the game plays from, so it judges the men on the field for the next play, on both teams. A man who is hurt or sitting out is never named. The hook depends on the run alone, so asking still changes nothing.
+- Open: the hook leaves an injured man out without saying so, and the `availability` factor stays empty in a real game. His absence counts inside `personnel`, and no reason says who is missing. Naming him needs the injury list passed as `unavailable`.
+- What would change it: the calling screen needing the opponent's staff in a franchise game.
+
+### The recommender's check
+
+- Date: 2026-12-26 (engineer, designed; milestone G of docs/specs/m3-recommendations.md)
+- State: the harness is built and the scored games haven't been played. No margin between the bots has been looked at on any seed. The run waits on Joseph's answer about the decision weight (the spec's open question 8).
+- Decision: seeds, game counts, the band (-1.0 to +3.0), the ratings slack (0.5) and the time budget (10 ms) went into data/recommend/check.json in a commit of their own before any bot existed. A test holds the seeds apart from the ones already in use.
+- Decision: 4,000 games a rating, twice the paired games. The spec names no count. A margin's standard deviation is about 14 points, so the change from one rating to the next has a standard error of about 0.3 points if the two games on a seed are unrelated. With a slack of 0.5, a rating that makes no difference still fails a step about 1 time in 20. At 2,000 games it would be about 1 in 8.
+- Decision: the bots play with standout plays and close calls on, as the playable game does. The median rating is read from the players' curve (65).
+- Decision: the average bot's draws come from a stream of the game's seed and the request's number, never the game's generator. It takes a timeout by the average coach's own policy, drawn once in a dead ball as the game loop does. A defense asked before the offense calls decides there. One asked after the offense has lined up decides from the clock the coach would have seen, before the run-off, so that timeout can save less clock than an AI's. It also stops the clock when trailing late, as the AI offense does. How it calls plays is in the next entry.
+- Decision: the recommendation bot takes the clock advice, then the decision, then the top play. Clock advice of nothing is advice to take no timeout. Kickoffs, penalties, challenges, run-offs and the coin toss are the average bot's.
+- Decision: the run leaves data/recommend/check-summary.json (counts, hashes and the first 10 pairs' record digests) and docs/RECOMMEND_REPORT.md. The heavy test works the verdicts out again from the counts and plays those 10 pairs again. It fails outside the band, on changed checks or data, and when a change to the game moves those games. It does not play all 16,000 games on CI. Until a summary exists one test fails and is tracked (next entry).
+- Decision: CI checks G6 with advice computed at one dead ball in 40 of the 1,000 calibration games. The whole of it (RECOMMEND_ADVISE_EVERY=1, 25 minutes) was run once by hand and passed.
+- What would change it: Joseph's answer on the decision weight, before the first run.
+
+### The recommender's check, before the scored run
+
+- Date: 2026-12-26 (engineer, after review; the G4 reading is the lead's ruling). All of it was settled before any scored game was played, and no bot margin has been looked at.
+- Decision (G4): "does not fall as the rating rises by more than the slack" covers every lower rating against every higher one: 30 against 95 as well as 30 against 65 and 65 against 95. Falls of 0.4 at each step are a fall of 0.8 and fail. data/recommend/check.json is unchanged. With 4,000 games a rating, ratings that make no difference would fail G4 about 1 time in 9.
+- Decision (average bot): it calls the play from the state it will snap in. The AI coach calls after the run-off and a human is asked before it, so the bot used to kneel too rarely and call too many plays late in a won game. In the check's games every coach draws his tempo from a stream of the game's seed and the view, with his own fitted shares. The bot asks for that number, runs the clock forward by the game's own rule (the two-minute warning included) and calls from there. The loop then gets the same number. Two separate draws and a missed two-minute warning made the simpler fix overshoot the pass rate before the half. A one-score trailing team with a timeout no longer lets the game run out (0 times in 10,000 games, as for the AI coach).
+- Measured: 33 rates of the bot against the average coach over 5,000 seeds from 5000000. All are within 3 standard errors except the pass rate on first down (50.6% against 49.8%, z -3.40). On the next 5,000 seeds none is outside, and that one is 50.1% against 50.4% (z +1.27). Over all 10,000 it is z -1.50 and none is outside. It was read as chance and nothing was changed for it.
+- Remaining gap: when the defense stops the clock after the bot has called, the call stands, where the AI coach would call again. It shows, if at all, in runs and passes with a lead in the last 2:00 (0.60 against 0.57 a game, z +2.10 over 10,000).
+- Decision: a missing scored run is a tracked failure in test/known-failures.heavy.json ("G2 to G4 not run"). The tests that read the summary exist only once there is one, because CI refuses skipped tests. When the summary is committed the entry comes off the list.
+- Known limit, not fixed: the recommender also reads the clock before the run-off. Near the end of a won game it can advise a play one snap before it would advise the kneel.
+- Known gap, accepted before the scored run (2026-12-26, second review): when the defense takes a timeout after the average bot has called a spike, the spike stands with the clock stopped and wastes a down. 74 of its 481 Q4 spikes over 10,000 games (seeds 6010000 to 6019999), against 0 of the average coach's 417: about 0.007 downs a game, slightly in the recommendation bot's favor.

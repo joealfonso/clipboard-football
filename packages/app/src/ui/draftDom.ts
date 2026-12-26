@@ -293,9 +293,25 @@ export function recapTable(rows: readonly RecapRow[], teams: number): HTMLElemen
   );
 }
 
-/** F9's table: Pos, Depth, #, Name, OVR, SPD, STR, AGI, AWR, Skills (dropped when narrow or at large text by CSS classes). */
-export function rosterTable(lines: readonly { readonly p: PlayerView; readonly depth: string; readonly skills: string }[], o: { readonly sel: number; readonly label: string; readonly onRow: (i: number) => void; readonly guy?: string }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
-  const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["#", "num"], ["Name", ""], ["OVR", "num"], ["SPD", "num base"], ["STR", "num base"], ["AGI", "num base"], ["AWR", "num base"], ["Skills", "skills"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
+/** With Snaps, what a phone gives up when the table is too wide, right to left: Skills, the base ratings, the number (all on the card). Depth, Name, OVR and Snaps stay (docs/specs/m5-rosters-design.md, Access and phone). */
+const ROSTER_DROP = "10,9,8,7,6,2";
+
+/** One roster line. `snaps`: the Snaps cell (M5), its column drawn only with `RosterTableOptions.snaps`; `yours`: the position is in the user's order, said on this line. */
+export interface RosterLine {
+  readonly p: PlayerView;
+  readonly depth: string;
+  readonly skills: string;
+  readonly snaps?: string;
+  readonly yours?: boolean;
+}
+
+/**
+ * F9's table: Pos, Depth, #, Name, OVR, Snaps (M5), SPD, STR, AGI, AWR, Skills (dropped when narrow or
+ * at large text by CSS classes; on a phone app.ts fitRosterTable drops what doesn't fit, Depth, Name,
+ * OVR and Snaps last).
+ */
+export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: boolean; readonly sel: number; readonly label: string; readonly onRow: (i: number, e?: MouseEvent) => void; readonly guy?: string }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
+  const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["#", "num"], ["Name", ""], ["OVR", "num"], ...(o.snaps === true ? [["Snaps", "num"]] : []), ["SPD", "num base"], ["STR", "num base"], ["AGI", "num base"], ["AWR", "num base"], ["Skills", "skills"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   const body = h("tbody", {});
   const rows = lines.map((l, i) => {
     const r = l.p.ratings as Readonly<Record<string, number>>;
@@ -303,29 +319,34 @@ export function rosterTable(lines: readonly { readonly p: PlayerView; readonly d
       "tr",
       { id: `fr-${l.p.id}`, class: i === o.sel ? "sel" : "", "aria-selected": i === o.sel ? "true" : "false" },
       h("td", {}, l.p.position),
-      h("td", {}, l.depth),
-      h("td", { class: "num" }, l.p.number === null ? "" : String(l.p.number)),
+      h("td", { class: "depth" }, l.depth, l.yours === true ? h("span", { class: "guy-tag" }, " Your order") : null),
+      h("td", { class: "num jersey" }, l.p.number === null ? "" : String(l.p.number)),
       h("td", { class: "name" }, shortName(l.p.name), l.p.id === o.guy ? h("span", { class: "guy-tag" }, " Your guy") : null),
       h("td", { class: "num" }, String(l.p.overall)),
+      o.snaps === true ? h("td", { class: "num" }, l.snaps ?? "") : null,
       ...BASE.map((k) => h("td", { class: "num base" }, String(r[k] ?? ""))),
       h("td", { class: "skills" }, l.skills),
     );
-    tr.addEventListener("click", () => o.onRow(i));
+    tr.addEventListener("click", (e) => o.onRow(i, e));
     body.append(tr);
     return tr;
   });
-  return { table: h("table", { class: "franchise-roster dense roster", "aria-label": o.label }, h("thead", {}, head), body), rows };
+  return { table: h("table", { class: "franchise-roster dense roster", "aria-label": o.label, ...(o.snaps === true ? { "data-drop": ROSTER_DROP } : {}) }, h("thead", {}, head), body), rows };
 }
 
-/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). */
-export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[]): HTMLElement {
+/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it. */
+export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[], lineup: { readonly hurt?: string | null; readonly snaps?: string | null; readonly stamina?: number; readonly staminaHelp?: string } = {}): HTMLElement {
   const r = p.ratings as Readonly<Record<string, number>>;
   return h(
     "div",
     { class: "card franchise-card" },
     team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name)) : teamPlate(team.id, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
     h("p", {}, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, "Overall")),
+    lineup.hurt == null ? null : h("p", { class: "card-fact" }, lineup.hurt),
+    lineup.snaps == null ? null : h("p", { class: "card-fact" }, lineup.snaps),
     ...BASE.map((k) => bar(ratingLabel(k), r[k] ?? 0, (r[k] ?? 0) / 100)),
     ...skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),
+    lineup.stamina === undefined ? null : bar("Stamina", lineup.stamina, lineup.stamina / 100),
+    lineup.stamina === undefined || lineup.staminaHelp === undefined ? null : h("p", { class: "note soft" }, lineup.staminaHelp),
   );
 }
