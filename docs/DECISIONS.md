@@ -2695,6 +2695,9 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Decision: Joseph, on making games shorter: "Defense can be auto or played". On Auto the average coach answers for your side on the other team's snaps and tries, and their drive plays out fast with a summary at the end. A, the phone's Take over, Pause and Settings > Game pace switch it. The default is Played. Spec: docs/specs/m2-auto-defense.md.
 - Auto calls no timeouts. The defense is asked after the clock has run, so a timeout there saves no time.
 - Found, not fixed: the same is true on Played. A timeout you call on defense saves no clock today. Fixing it needs a sim change (asking the defense before the run-off).
+- Auto draws from its own random stream (the game seed and the request number), so the game's stream, saves and the code hash don't change.
+- Why: their snaps take about 10 of a game's estimated 27 minutes, and full-length quarters keep full-size stats (docs/specs/m2-shorter-games.md).
+- What would change it: the playtest showing 400 ms is too short to take over, or that Joseph wants to call his defense and shorter quarters instead.
 
 ### One timeout per dead ball, dropped ones included (2026-12-26)
 
@@ -2702,9 +2705,6 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - The fix is in the app (packages/app/src/engine/deadBall.ts), for quick play and franchise: on that request Timeout is off with "one timeout per dead ball", and is refused like any option that is off. A save made at that request loads and carries on.
 - Why not in the sim: no sim file changes, so games in progress keep their code hash. The sim still throws if called without the app.
 - Auto defense can't hit it: it never answers an offense call and never calls a timeout.
-- Auto draws from its own random stream (the game seed and the request number), so the game's stream, saves and the code hash don't change.
-- Why: their snaps take about 10 of a game's estimated 27 minutes, and full-length quarters keep full-size stats (docs/specs/m2-shorter-games.md).
-- What would change it: the playtest showing 400 ms is too short to take over, or that Joseph wants to call his defense and shorter quarters instead.
 
 ### One player you train to 90, with his name on the field (Joseph, 2026-12-25)
 
