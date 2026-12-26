@@ -24,11 +24,13 @@ export function ownLinedUpYs(tl: Timeline, t: number, own: "O" | "X"): number[] 
  * The board's view of a frame: 56 yards across at sB px per yard (the field's 53.3 plus 1.35 yards
  * each side), the camera from boardCamera, marks and labels at the field's own sizes for that scale.
  * `cameraY`, when given, replaces boardCamera (the last play's frame follows the ball: followCamera).
+ * `yards`: the yards across the board, the field centered in them (the wide stage passes the play
+ * screen's own 55.3, so the sidelines land where the play draws them; docs/specs/m2-game-day-ui.md GD18).
  */
-export function boardViewOf(lay: BoardLayout, frame: { readonly tl: Timeline; readonly t: number }, own: "O" | "X", templates: Pick<Templates, "field">, cameraY?: number): View {
+export function boardViewOf(lay: BoardLayout, frame: { readonly tl: Timeline; readonly t: number }, own: "O" | "X", templates: Pick<Templates, "field">, cameraY?: number, yards: number = BOARD.yards): View {
   const visible = lay.boardH / lay.sB;
   cameraY ??= boardCamera(frame.tl.los, visible, ownLinedUpYs(frame.tl, frame.t, own), own, templates.field.losFromTop);
   // field.ts puts the left sideline 1 yard right of `ox`: the extra 0.35 yard centers the field.
-  const ox = ((BOARD.yards - FIELD_WIDTH_YARDS) / 2 - 1) * lay.sB;
+  const ox = ((yards - FIELD_WIDTH_YARDS) / 2 - 1) * lay.sB;
   return { s: lay.sB, ox, width: lay.boardW, columnWidth: lay.boardW, height: lay.boardH, cameraY, markPx: Math.max(templates.field.markMinPx, templates.field.markYards * lay.sB) };
 }

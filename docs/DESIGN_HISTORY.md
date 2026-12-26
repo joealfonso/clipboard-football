@@ -2,9 +2,25 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13; the win probability chart, 2026-12-19).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13; the win probability chart, 2026-12-19; Game Day, the desktop rebuild, 2026-12-26).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
+
+## 2026-12-25, Joseph: "take another run at the ui and make it seem more liek a AAA studio made it"
+
+## 2026-12-26, designer and lead: Game Day
+
+Spec: docs/specs/m2-game-day-ui.md. Desktop only; phones keep every rule they had. The old desktop build floated small rounded cards on black and left half the window empty. The new one docks everything edge to edge, puts team color in large slabs, sets the one big fact on each screen in very large type, and lays the main menu on the field.
+
+### Replaced in DESIGN.md, word for word
+
+- Principles, 1: "The one exception is the main menu, which shows no field: there the clipboard's paper (`menu.sheet`) is the lit thing, its board is hardboard brown and its clip two flat steels: material, not a team (Main menu)."
+- Radii: "Radii: `radius.sm` 6 px (key hints, chips), `radius.md` 10 px (rows, play cards, the bug, banners), `radius.lg` 14 px (sheets, overlays, the board, the face-off band), `radius.pill` 999 px (tags, the "You" tag)."
+- Typography, the bug table: "| `type.bugScore` | display | 700 | 44 / 1 | tabular, never above 44 px |"
+- Calling screen: "Content width at most 1160 px, centered, side padding `max(24px, (100% - 1160px) / 2)`. 24 px of top padding under the bar."
+- Top bar: "It has no fill, no border and no shadow. The only object in it is the score bug, 16 px from the left edge and vertically centered, with key hints at the right edge."
+- The clipboard: "`menu.frame`: the full window on flat `color.bg`. The clipboard is centered both ways with at least the stage margin on every side, so the dark shows all around it."
+- Do not: "background art behind menus)"
 
 ## 2026-12-19, art-director: the win probability chart
 

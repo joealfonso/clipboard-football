@@ -1,6 +1,7 @@
 // Entry point: checks the browser can run the game, then starts the app.
 
 import "./styles.css";
+import "./game-day.css";
 import { App } from "./ui/app";
 
 function missingFeatures(): string[] {

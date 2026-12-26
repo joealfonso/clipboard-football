@@ -12,20 +12,22 @@ import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
 import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, SavePeek, SeasonView, SimErrorInfo, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
-import { Animator, withScene } from "./animator";
+import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
 import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
-import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
+import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, COLUMN_YARDS, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, wideStage, type BoardLayout, type Layout, type LayoutMode, type PlayStage } from "./layout";
+import { paintMenuField, type BoardBox } from "./menu-field";
+import { artWindow, callingStage, displayK, heroBandHeight, playStageWide, STAGE, STAGE_CAMERA_PAD, stageCamera, stageCameraBase, stageCardWidth, stageFrameKind, windowedArt, type StageFrameKind } from "./stage";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
 import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar } from "./scrubbar";
-import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
+import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
@@ -1080,7 +1082,7 @@ export class App {
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
    * the snap. Text only from the committed play event.
    */
-  private railPlay: { readonly calls: readonly CallPart[]; phase: "pre" | "snap"; readonly auto?: boolean } | null = null;
+  private railPlay: { readonly calls: readonly CallPart[]; phase: "pre" | "snap"; readonly auto?: boolean; readonly possession?: Team; readonly offense?: PlayEvent["offense"]; readonly defense?: PlayEvent["defense"] } | null = null;
   /** The screen shown at the last render, so a switch fades the incoming screen in (DESIGN.md UI transitions). */
   private screenShown: GameScreen | null = null;
   private railKey = "";
@@ -1091,6 +1093,9 @@ export class App {
   private trackerShown: TrackerShown | null = null;
   private hlShown: HighlightShown | null = null;
   private slideTimer: number | undefined;
+  /** The field behind the desktop menus (ui/menu-field.ts), made on first use, and what it was last painted for. */
+  private menuField: HTMLCanvasElement | null | undefined;
+  private menuFieldKey = "";
   private barTimer: number | undefined;
   /** menu.enter: the main menu's entrance, on its first show after load only (start time; null once shown or skipped). */
   private heroEnter: number | null | undefined = undefined;
@@ -1120,6 +1125,11 @@ export class App {
   private pressed: { readonly key: string; readonly screen: unknown; readonly at: number } | null = null;
   /** Phone layout spec Decision 1: the layout mode of the window less its safe-area insets. */
   private layoutModeNow: LayoutMode = "desktop";
+  /** docs/specs/m2-game-day-ui.md GD1: the desktop skin, and the wide stage. Undefined (an App that never ran onResize) reads as false. */
+  private desk?: boolean;
+  private wide?: boolean;
+  /** GD24: when the command panel last entered with the calling screen, so a rebuild during it carries on. */
+  private stageEnterAt: number | null = null;
   /** Decision 6: touch, or keyboard and mouse, by the last input. Undefined reads as keys. */
   private inputMode: InputMode = "keys";
   /**
@@ -4100,7 +4110,12 @@ export class App {
   private fieldLayout(): Layout {
     // Stacked: the column is the width less the side insets, full bleed (Layout, Stacked).
     if (this.phone()) return this.layoutNow;
-    return { ...this.layoutNow, column: playStage(this.layoutNow, this.settings.textSize / 100).column };
+    return { ...this.layoutNow, column: this.stageNow().column };
+  }
+
+  /** The play screen's column and rail: flush left with the matchup rail on the wide stage (GD29), else playStage's. */
+  private stageNow(): PlayStage {
+    return this.wide === true ? playStageWide(this.layoutNow) : playStage(this.layoutNow, this.settings.textSize / 100);
   }
 
   // ------------------------------------------------------------ the game loop on this side
@@ -4462,7 +4477,14 @@ export class App {
       intro.skip();
     });
     document.body.append(intro.el);
+    if (this.wide === true) intro.el.classList.add("on-toss");
     this.placeIntro(intro.el);
+    if (this.wide === true) {
+      // Measured where the halves come to rest: their wipe starts them off the window, where any name seems to fit.
+      intro.el.classList.add("measuring");
+      this.fitDesktopFaceoffs(intro.el);
+      intro.el.classList.remove("measuring");
+    }
     requestAnimationFrame(() => intro.land());
   }
 
@@ -4636,7 +4658,7 @@ export class App {
   private async animate(g: GameView, ev: PlayEvent, runoff: number, prev: GameState | null, withMoment = true): Promise<void> {
     if (this.templates === null || this.ui === null) return;
     // The rail's calls, from this committed event only; they show from the snap.
-    this.railPlay = { calls: callsParts(ev, this.textCtx(g)), phase: "pre", auto: this.autoPlay };
+    this.railPlay = { calls: callsParts(ev, this.textCtx(g)), phase: "pre", auto: this.autoPlay, possession: ev.before.possession, offense: ev.offense, defense: ev.defense };
     const tl = timeline(
       {
         event: ev,
@@ -4869,6 +4891,7 @@ export class App {
     const html = (document as Partial<Document>).documentElement;
     html?.classList.toggle("layout-stacked", this.phoneGeo !== null || this.shortGeo !== null);
     html?.classList.toggle("layout-short", this.shortGeo !== null);
+    this.applyStage();
     this.placeTopBar();
     this.root.small.hidden = !this.layoutNow.tooSmall;
     const words = this.root.small.querySelector("p");
@@ -4899,6 +4922,20 @@ export class App {
     this.wakeAuto();
     this.animator.redraw();
     this.render();
+  }
+
+  /**
+   * docs/specs/m2-game-day-ui.md GD1, GD4: data-stage on html, "desk" (the desktop skin) or "wide" (the skin
+   * and the docked layout), absent on phones, and the display sizes' factor. Run by onResize and by the text size setting.
+   */
+  private applyStage(): void {
+    const win = this.pageNow();
+    this.desk = this.layoutModeNow === "desktop";
+    this.wide = this.desk && wideStage(win.width, win.height, this.settings.textSize / 100);
+    const html = (document as Partial<Document>).documentElement;
+    if (this.desk) html?.setAttribute?.("data-stage", this.wide ? "wide" : "desk");
+    else html?.removeAttribute?.("data-stage");
+    html?.style?.setProperty("--display-k", this.wide ? String(displayK(win.height)) : "1");
   }
 
   /**
@@ -5000,6 +5037,8 @@ export class App {
     if (this.game === null && this.seasonKey(e)) return;
     // Q2: the focused game log scrolls natively (a line, a screen, Home newest, End oldest).
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k) && this.top()?.id === "box" && this.root.panel.querySelector(".game-log") === document.activeElement) return;
+    // A desktop frame's content (GD38, GD43): focused, it scrolls natively; without focus Page Up and Down still move it.
+    if (this.frameKey(e)) return;
     // Defense on Auto: A switches it on the calling screen, during a play and in a run; M does nothing in a run.
     if ((k === "a" || k === "A") && this.game !== null && this.stack.length === 1 && this.top()?.id === "game" && this.replay == null && this.markCard === null) {
       e.preventDefault();
@@ -5506,6 +5545,7 @@ export class App {
       case "textSize":
         this.settings.textSize = this.settings.textSize === 100 ? 125 : this.settings.textSize === 125 ? 150 : this.settings.textSize === 150 ? 200 : 100;
         this.applyTextSize();
+        this.applyStage();
         break;
       case "reducedMotion":
         this.settings.reducedMotion = this.settings.reducedMotion === "system" ? "on" : this.settings.reducedMotion === "on" ? "off" : "system";
@@ -5703,6 +5743,7 @@ export class App {
     // Stacked: the field never fades (it stays from call to whistle); its chrome has its own motion.
     if (geo !== null) this.screenShown = screen;
     else if (screen !== this.screenShown) {
+      this.stageEnterAt = screen === "calling" ? performance.now() : null;
       if (screen === "play") for (const el of [this.root.canvas, this.root.rail]) restartAnimation(el, "screen-in");
       else if (screen === "calling" && this.screenShown === "play") restartAnimation(this.root.panel, "screen-in");
       this.screenShown = screen;
@@ -5755,9 +5796,9 @@ export class App {
     } else if (shown["mark-card"]) {
       // The play screen places the card from the drawn stage (the centered column and rail), never
       // from layoutFor's flush-left side margin, so it never lands on the column.
-      const onCard = screen === "play" ? playCardPlacement(playStage(l, this.settings.textSize / 100)) : null;
+      const onCard = screen === "play" ? playCardPlacement(this.stageNow()) : null;
       if (onCard !== null) {
-        this.position(card, onCard.left, onCard.width, onCard.top, onCard.maxHeight, "top");
+        this.position(card, onCard.left, this.wide === true ? stageCardWidth(onCard.width) : onCard.width, onCard.top, onCard.maxHeight, "top");
       } else if (screen !== "play" && (p.where === "side" || p.where === "screen")) {
         // Over the calling screen's panel (the field isn't shown), or menu mode's side column.
         this.position(card, p.left, Math.min(360, p.width), p.top, p.maxHeight, "top");
@@ -5813,26 +5854,38 @@ export class App {
    * with no lineup (a kick, a kneel) or no call yet: the committed state stays.
    */
   private recentCallCounts(g: GameView, option: string): ReturnType<App["countsFor"]> {
-    const ui = this.ui;
     const req = g.request;
-    if (ui === null || req === null) return null;
+    if (this.ui === null || req === null) return null;
     if (req.kind === "defenseCall") {
       if (option !== "sameCall" || req.sameCall === null) return null;
-      const pkg = ui.presetPackage[req.sameCall] ?? "base";
-      return { counts: ui.personnel.packages[pkg] ?? {}, side: "defense", unit: pkg, call: req.sameCall };
+      return this.defenseCounts(req.sameCall);
     }
     if (req.kind !== "offenseCall" && req.kind !== "try") return null;
     const e = option === EARLIER_CALL && req.kind === "offenseCall" ? earlierCall(g.events, g.human, req) : null;
     const call = option === EARLIER_CALL ? (e?.on === true ? e.call : null) : req.sameCall;
-    if (call === null || call.formation === undefined) return null;
+    return call === null ? null : this.offenseCounts(call);
+  }
+
+  /** What draws an offense call (cardArt); null with no formation (a kneel, a spike, a kick). */
+  private offenseCounts(call: PlayEvent["offense"]): ReturnType<App["countsFor"]> {
+    if (this.ui === null || call.formation === undefined) return null;
     const leaf = call.call === "goForTwo" ? (call.twoPointPlay ?? null) : call.call;
-    return { counts: ui.personnel.offense[call.formation] ?? {}, side: "offense", unit: call.formation, call: leaf };
+    return { counts: this.ui.personnel.offense[call.formation] ?? {}, side: "offense", unit: call.formation, call: leaf };
+  }
+
+  /** What draws a defense call (cardArt): its package and preset. */
+  private defenseCounts(preset: string): ReturnType<App["countsFor"]> {
+    if (this.ui === null) return null;
+    const pkg = this.ui.presetPackage[preset] ?? "base";
+    return { counts: this.ui.personnel.packages[pkg] ?? {}, side: "defense", unit: pkg, call: preset };
   }
 
   /** Text rows with the personnel line as the note (the compact fallback). */
   private withPersonnel(m: MenuState, list: readonly MenuRow[]): MenuRow[] {
     return list.map((r) => {
       const c = r.option === undefined ? null : this.countsFor(m, r.option);
+      // Same call and Timeout are no personnel group: on the desktop they keep their own note (it read "0 DL, 0 LB, 0 DB").
+      if (this.desk === true && c !== null && Object.keys(c.counts).length === 0) return r;
       return c === null || (cardKind(current(m)) !== "formation" && cardKind(current(m)) !== "package") ? r : { ...r, note: personnelLine(c.counts, c.side) };
     });
   }
@@ -5843,6 +5896,8 @@ export class App {
     const kind = cardKind(current(m));
     const grid = h("div", { class: "cards", role: "group", "aria-label": menuTitle(m) });
     const rest: HTMLElement[] = [];
+    // The wide stage shows only the part of the art that holds something, at one scale across the screen's cards (stage.ts artWindow).
+    const drawn: { readonly el: HTMLElement; readonly art: ReturnType<typeof cardArt>; readonly side: "offense" | "defense" }[] = [];
     list.forEach((r, i) => {
       const c = r.option === undefined || r.option === "sameCall" || r.option === "timeout" ? null : this.countsFor(m, r.option);
       if (c === null || t === null || kind === null) {
@@ -5858,7 +5913,9 @@ export class App {
         h("span", { class: "play-card-label" }, h("span", { class: "key" }, r.key), " ", r.label, r.on ? "" : ` (${r.reason ?? "not now"})`),
       );
       const art = h("span", { class: "play-card-art", "aria-hidden": "true" });
-      art.innerHTML = cardSvg(cardArt(kind, c.unit, c.call, c.counts, t), c.side);
+      const plan = cardArt(kind, c.unit, c.call, c.counts, t);
+      art.innerHTML = cardSvg(plan, c.side);
+      drawn.push({ el: art, art: plan, side: c.side });
       b.append(art);
       if (personnel !== null) b.append(h("span", { class: "play-card-personnel" }, personnel));
       b.addEventListener("click", (e) => {
@@ -5889,7 +5946,12 @@ export class App {
       });
       grid.append(b);
     });
-    return h("div", {}, grid, h("div", { class: "rows" }, ...rest));
+    const first = drawn[0];
+    if (this.wide === true && first !== undefined) {
+      const win = artWindow(drawn.map((d) => d.art), first.side);
+      for (const d of drawn) d.el.innerHTML = windowedArt(cardSvg(d.art, d.side), win);
+    }
+    return h("div", { class: "card-block" }, grid, h("div", { class: "rows" }, ...rest));
   }
 
   /**
@@ -7436,6 +7498,7 @@ export class App {
     const mode = uiMode(this.game);
     const hidden = regionsHidden(mode);
     this.root.menu.hidden = hidden.mainMenu;
+    if (hidden.mainMenu) this.hideMenuField();
     this.root.topBar.hidden = hidden.topBar;
     this.root.main.hidden = hidden.layout;
     // Decision 11: no pull to refresh or bounce in a game (styles.css html.in-game).
@@ -7470,6 +7533,7 @@ export class App {
     // The scrub bar keeps focus through a rebuild (PS12): it leaves the page with the old panel for a moment.
     const scrubFocus = this.scrubFocus();
     const wpFocused = this.wpFocused();
+    const scrolled = this.frameScroll(p);
     p.replaceChildren(...this.panelContent());
     fitWpChart(p);
     const newLog = p.querySelector<HTMLElement>(".game-log");
@@ -7477,6 +7541,9 @@ export class App {
     this.sheetMotion(p);
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
+    // The chart's period labels are placed in px: again once the panel has its width (a resize).
+    if (this.desk === true) fitWpChart(p);
+    this.stageEnter(p);
     this.fitPhoneTables(p);
     // Halftime and Final draw their band here, not in the menu.
     this.fitDesktopFaceoffs(p);
@@ -7484,6 +7551,7 @@ export class App {
     this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
     this.fitBoard();
+    this.fitCommands(p);
     if (scrubFocus !== null && scrubFocus.isConnected && document.activeElement !== scrubFocus) scrubFocus.focus({ preventScroll: true });
     if (this.fitCallCard()) return;
     // Stacked: the fit steps, then the one field's window for this screen (the snap and the return).
@@ -7496,6 +7564,7 @@ export class App {
     this.fitTracker();
     this.placeHighlights();
     this.revealHighlight();
+    this.keepFrameScroll(p, scrolled);
     this.renderRail();
     this.renderStatus();
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
@@ -7582,6 +7651,13 @@ export class App {
     // Most screens have no band: nothing to key or measure.
     if (this.phone() || root.querySelector(".faceoff") === null) return;
     fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
+    // The wide stage's face-off sets both names at one size, the longer one's: neither team outranks the other.
+    if (this.wide !== true) return;
+    for (const band of root.querySelectorAll<HTMLElement>(".sf-hero > .faceoff:not(.scored), .toss > .faceoff, .intro-band")) {
+      const names = [...band.querySelectorAll<HTMLElement>(".fo-name")];
+      const least = Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize) || Infinity));
+      if (Number.isFinite(least)) for (const n of names) n.style.fontSize = `${least}px`;
+    }
   }
 
   /**
@@ -7603,6 +7679,43 @@ export class App {
     if (!over()) return;
     col.classList.add("rows-over");
     col.scrollTop = col.scrollHeight;
+  }
+
+  /** GD24: on the wide stage only the command panel enters with the calling screen (the board stays put); a rebuild carries on from where it was. */
+  private stageEnter(p: HTMLElement): void {
+    const at = this.stageEnterAt ?? null;
+    if (this.wide !== true || at === null) return;
+    const elapsed = performance.now() - at;
+    const menu = p.querySelector<HTMLElement>(".ov-menu");
+    if (elapsed >= DUR.screen || this.reducedMotion()) this.stageEnterAt = null;
+    else if (menu !== null) resume(menu, "stage-in", elapsed);
+  }
+
+  /**
+   * GD9: a command is one line and never cut. One whose label and note don't fit side by side steps
+   * its label down (.step), and past that lets its words wrap (.wrap).
+   */
+  private fitCommands(root: HTMLElement): void {
+    if (this.desk !== true) return;
+    // Past the row's side padding counts too: scrollWidth alone would let the note run to the edge.
+    const over = (row: HTMLElement): boolean => row.lastElementChild !== null && this.rectOf(row.lastElementChild).right > this.rectOf(row).right - ROW_PAD + 0.5;
+    for (const list of root.querySelectorAll<HTMLElement>(".ov-menu > .rows, .sf-dock > .rows")) {
+      const rows = [...list.querySelectorAll<HTMLElement>(".row")];
+      list.classList.toggle("few", rows.length <= 4);
+      if (rows.some(over)) list.classList.remove("few");
+    }
+    // A framed screen's commands are one list read down, so they step together: never two sizes in it.
+    for (const list of root.querySelectorAll<HTMLElement>(".sf-dock > .rows")) {
+      const rows = [...list.querySelectorAll<HTMLElement>(".row")];
+      if (rows.some(over)) for (const row of rows) row.classList.add("step");
+    }
+    for (const row of root.querySelectorAll<HTMLElement>(".rows > .row")) {
+      if (row.closest(".clip-sheet") !== null) continue;
+      for (const step of ["step", "wrap"]) {
+        if (!over(row)) break;
+        row.classList.add(step);
+      }
+    }
   }
 
   /** Sheets (pause, details, box score) rise 12 px and fade in over dur.slow when they open; hide in one frame. */
@@ -7629,12 +7742,15 @@ export class App {
     const held = legendButtonOf(was);
     const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? null) : null);
     const wpFocused = this.wpFocused();
+    const scrolled = this.frameScroll(menu);
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     fitWpChart(frame);
     this.fitClipboard(frame);
+    this.drawMenuField(frame);
     this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
+    this.fitCommands(frame);
     this.placeHighlights();
     this.revealHighlight();
     this.root.markCard.replaceChildren();
@@ -7648,6 +7764,7 @@ export class App {
     drawBracketLinks(menu, this.pageK());
     this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
+    this.keepFrameScroll(menu, scrolled);
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }
 
@@ -7767,6 +7884,8 @@ export class App {
     const draft = this.draftFrame(top);
     if (draft !== null) return draft;
     const model = this.screenModel() as ScreenModel;
+    const kind = this.frameKind(top);
+    if (kind !== null) return this.stageFrame(kind, top, model, h("h1", {}, model.title));
     return h(
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}` },
@@ -8963,7 +9082,7 @@ export class App {
     const now = performance.now();
     const still = this.reducedMotion();
     // During the play the rail holds Space, S and M when it fits; otherwise they show here.
-    const railShown = playStage(this.layoutNow, this.settings.textSize / 100).rail !== null;
+    const railShown = this.stageNow().rail !== null;
     // Stacked: no key hints in the band; the strip's Menu button and the play bar do their work.
     const keys = this.phone()
       ? h("span", { class: "bar-keys" })
@@ -8985,6 +9104,7 @@ export class App {
     const plate = (t: Team): HTMLElement => {
       const ink = inks[t];
       const el = h("div", { class: darkTier(ink.fill) ? "cell plate dark" : "cell plate" });
+      if (this.desk === true && needsEdge(ink)) el.classList.add("edge");
       el.style.background = ink.fill;
       el.style.color = ink.ring;
       const left = s === null ? perHalf : s.timeouts[t];
@@ -9130,7 +9250,7 @@ export class App {
     // Off the phone play screen: the next phone play's chrome fades in from its own first frame (R11).
     this.phoneRailAt = null;
     const el = this.root.rail;
-    const stage = playStage(this.layoutNow, this.settings.textSize / 100).rail;
+    const stage = this.stageNow().rail;
     const r = this.railPlay;
     const run = this.game?.run == null ? null : this.runLines(this.game);
     const show = ((this.animating && r !== null) || run !== null) && stage !== null && uiMode(this.game) === "game" && !this.layoutNow.tooSmall;
@@ -9143,6 +9263,7 @@ export class App {
     el.style.top = `${stage.top}px`;
     el.style.width = `${stage.width}px`;
     el.style.height = `${stage.height}px`;
+    if (this.wide === true) return this.renderMatchup(el, r, run, stage);
     const key = JSON.stringify(run ?? [r?.calls, r?.phase]);
     // hud.playRail (DESIGN.md Play screen): words on the stage beside the field, no cards.
     const keys = h("div", { class: "rail-keys" }, ...(run === null ? this.playKeys() : this.runKeys()));
@@ -9157,6 +9278,83 @@ export class App {
     if (run !== null) parts.push(h("section", { class: "rail-play", "aria-label": "Their drive" }, ...run.map((l, i) => h("p", { class: i === 0 ? "section-label" : "result-short" }, l))));
     else if (r !== null && r.phase !== "pre") parts.push(h("section", { class: "rail-play", "aria-label": "This play" }, h("p", { class: "section-label" }, r.auto === true ? "This play (auto)" : "This play"), ...r.calls.map((c) => h("p", { class: "rail-calls" }, inks === null ? null : sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text))));
     el.replaceChildren(...parts, keys);
+  }
+
+  /** GD30: the wide stage's rail, the matchup over the key strip. Rebuilt only when what it says or its size changes. */
+  private renderMatchup(el: HTMLElement, r: App["railPlay"], run: readonly string[] | null, stage: { readonly width: number; readonly height: number }): void {
+    const g = this.game;
+    if (g === null) return;
+    const keys = h("div", { class: "rail-keys" }, ...(run === null ? this.playKeys() : this.runKeys()));
+    const key = JSON.stringify(["wide", run ?? [r?.calls, r?.phase, r?.auto], stage.width, stage.height, this.settings.textSize]);
+    if (key === this.railKey) {
+      el.querySelector(".rail-keys")?.replaceWith(keys);
+      return;
+    }
+    // GD31: the calls wipe in on the build that first shows them, never on one that follows a resize.
+    const wasPre = this.railKey.includes('"pre"');
+    this.railKey = key;
+    el.replaceChildren(this.matchupRail(g, r, run), keys);
+    for (const art of el.querySelectorAll<HTMLElement>(".matchup-art")) if (art.clientHeight < STAGE.matchupArtMin) art.remove();
+    this.fitSlabNames(el);
+    if (wasPre && run === null && r?.phase === "snap" && !this.reducedMotion()) for (const c of el.querySelectorAll<HTMLElement>(".matchup-call:not(.matchup-name), .matchup-art")) c.classList.add("wipe-in");
+  }
+
+  /**
+   * GD30 to GD33: the two calls head to head, each side's slab in its team's color, the defense on top
+   * and the offense under it, as they line up on the grass (CSS order; the DOM has yours first).
+   * Before the snap a slab holds its team's nickname and nothing about the call. A side with no call of
+   * its own (a kick, a try) keeps its nickname. During an auto defense run theirs carries the run's lines.
+   */
+  private matchupRail(g: GameView, r: App["railPlay"], run: readonly string[] | null): HTMLElement {
+    const inks = this.inks(g.matchup);
+    const offense = r?.possession ?? g.framePossession ?? g.state?.possession ?? g.human;
+    const slab = (t: Team): HTMLElement => {
+      const mine = t === g.human;
+      const el = h("section", { class: `slab matchup-side ${t === offense ? "offense" : "defense"}` });
+      this.slabInk(el, inks[t]);
+      const nick = g.matchup[t].nickname;
+      const [head, result] = run ?? [];
+      if (run !== null && !mine && head !== undefined) {
+        el.classList.add("plain");
+        el.append(h("p", { class: "matchup-who" }, head), h("p", { class: "matchup-call" }, result ?? nick));
+        return el;
+      }
+      const part = run !== null || r === null || r.phase === "pre" ? undefined : r.calls.find((c) => c.team === t);
+      if (part === undefined) {
+        el.classList.add("plain");
+        el.append(h("p", { class: "matchup-call matchup-name" }, nick));
+        return el;
+      }
+      const who = mine ? "You" : "They";
+      const words = part.text.replace(/^(You|They): /, "").replace(/\.$/, "");
+      el.append(h("p", { class: "matchup-who" }, sideGlyph(part.mark, inks[t], STAGE.matchupGlyph), mine && r?.auto === true ? `${who} (auto)` : who), h("p", { class: "matchup-call" }, words));
+      const c = part.mark === "O" ? (r?.offense === undefined ? null : this.offenseCounts(r.offense)) : r?.defense == null ? null : this.defenseCounts(r.defense);
+      if (c !== null && this.templates !== null) {
+        const plan = cardArt(c.side === "offense" ? "play" : "coverage", c.unit, c.call, c.counts, this.templates);
+        const art = h("div", { class: "matchup-art", "aria-hidden": "true" });
+        art.innerHTML = windowedArt(cardSvg(plan, c.side), artWindow([plan], c.side));
+        el.append(art);
+      } else el.classList.add("plain");
+      return el;
+    };
+    return h("div", { class: "matchup", role: "group", "aria-label": run !== null ? "Their drive" : "This play" }, slab(g.human), slab(other(g.human)));
+  }
+
+  /** Before the snap a nickname is as large as its slab is wide: the style's size, or what a longer one fits at. */
+  private fitSlabNames(root: HTMLElement): void {
+    for (const name of root.querySelectorAll<HTMLElement>(".matchup-name")) {
+      name.style.fontSize = "";
+      const [wide, room] = [name.scrollWidth, name.clientWidth];
+      if (room > 0 && wide > room) name.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(name).fontSize) * room) / wide)}px`;
+    }
+  }
+
+  /** GD7: a team slab's colors, set inline; a fill that sits near the stage's own dark takes its tier's inset ring for an edge. */
+  private slabInk(el: HTMLElement, ink: TeamInk): void {
+    el.classList.add("slab");
+    el.style.setProperty("--team-fill", ink.fill);
+    el.style.setProperty("--team-ink", ink.ring);
+    if (needsEdge(ink)) el.classList.add("edge");
   }
 
   /**
@@ -9176,7 +9374,7 @@ export class App {
       h("span", { class: "label" }, r.label),
       ...(sub !== null
         ? [sub]
-        : [r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : h("span", { class: "note" }, `(${r.note})`), r.on ? null : h("span", { class: "reason" }, `(${r.reason ?? "not now"})`)]),
+        : [r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : bracketed("note", r.note, this.desk === true), r.on ? null : bracketed("reason", r.reason ?? "not now", this.desk === true)]),
     );
     if (sub !== null) b.classList.add("two-part");
     const pr = this.pressed;
@@ -9257,7 +9455,12 @@ export class App {
     // A phone's call sheet scrolls inside itself: the strip and the drive summary over it stay where they are.
     const call = this.phone() && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".phone-call") : null;
     if (call !== null) page.scrollTop = 0;
-    const box = call ?? page;
+    // GD22: on the wide stage the command panel scrolls, never the page under it.
+    const docked = this.wide === true && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".ov-menu") : null;
+    // A desktop frame (GD38, GD42): the selection is in the dock, or on a list screen in its table; the page itself never scrolls.
+    const sel = page.querySelector<HTMLElement>(".stage-frame .roster .sel");
+    const framed = this.desk === true ? (sel?.closest<HTMLElement>(".sf-body, .sf-dock") ?? page.querySelector<HTMLElement>(".sf-dock")) : null;
+    const box = call ?? docked ?? framed ?? page;
     // The sticky legend's height, measured each build (it changes with wrapped lines and the text
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.
@@ -9292,7 +9495,8 @@ export class App {
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     // Final opens at its top, whatever row is highlighted: the result and the win probability chart
     // sit above its rows and run taller than the window. A key that moves the highlight still reveals it.
-    if (fresh && shown?.id === "end") return;
+    // Halftime is the same on a desktop window.
+    if (fresh && (shown?.id === "end" || (shown?.id === "halftime" && this.desk === true))) return;
     // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
     // scroll to, and the content (Controls' touch table, say) comes first.
     if (this.phone() && this.inputMode === "touch" && uiMode(this.game) === "menu") return;
@@ -9445,6 +9649,8 @@ export class App {
     // placement (.panel.screen, transparent), so the section is the sheet, with its padding. Only a
     // panel placed as an overlay is itself the surface (.panel:not(.screen) > .sheet adds none).
     const title = h("h1", {}, ot ? `${model.title}, OT` : model.title);
+    const kind = this.frameKind(top);
+    if (kind !== null) return [this.stageFrame(kind, top, model, title)];
     const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
     // Short, the Last play sheet (Chunk 3 rulings, R9): the content scrolls on the left, the rows sit
     // on the right in the side column's place, pinned at the bottom; one sheet (placeOverlays).
@@ -9455,6 +9661,124 @@ export class App {
         this.footer(false),
       ];
     return [title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
+  }
+
+  /** The desktop frame this screen takes (ui/stage.ts stageFrameKind), or null for its older one. Phones: always null. */
+  private frameKind(top: Overlay): StageFrameKind | null {
+    return this.desk === true ? stageFrameKind(top.id, this.wide === true) : null;
+  }
+
+  /**
+   * GD35 to GD44: a desktop screen as docked parts: what it is on the left (or across the top), its
+   * commands in a panel on the right, the legend strip under both. One element, the menu frame in menu
+   * mode and the panel's only child in a game. The DOM keeps one order: title, content, commands,
+   * status, legend.
+   */
+  private stageFrame(kind: StageFrameKind, top: Overlay, model: ScreenModel, heading: HTMLElement): HTMLElement {
+    const title = heading.textContent ?? "";
+    const g = uiMode(this.game) === "game" ? this.game : null;
+    heading.classList.add("sf-title");
+    const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
+    const status = h("p", { class: "status", role: "status" });
+    const rows = (): HTMLElement => this.screenRows(top, model);
+    const dock = (...parts: HTMLElement[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
+    // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
+    const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": `${title}, details` }, ...parts);
+    // Read from as far off as the tallest windows are, every size in the content grows as the display type does.
+    const grow = (el: HTMLElement): HTMLElement => {
+      if (this.wide === true) el.style.setProperty("--text-scale", String((this.settings.textSize / 100) * displayK(this.pageNow().height)));
+      return el;
+    };
+    const parts = ((): HTMLElement[] => {
+      if (kind === "pick" && top.id === "franchiseTeam") return this.pickTeamFrame(top, model, heading, status, grow);
+      const body = this.screenBody(top);
+      if (kind === "split") {
+        // GD42: the key table belongs with the commands; Back stays under it.
+        const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys" }, ...body))] : [];
+        const head = h("section", { class: "sf-head" }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
+        if (g !== null) this.slabInk(head, this.inks(g.matchup)[g.human]);
+        return [head, dock(...inDock, rows(), status), this.footer(false)];
+      }
+      const band = kind === "hero" ? body.find((el) => el.classList.contains("faceoff")) : undefined;
+      const hero = band === undefined ? null : h("div", { class: "sf-hero" }, heading, band);
+      for (const el of [hero, band]) el?.style.setProperty("--fo-h", `${heroBandHeight(this.pageNow().height, top.id)}px`);
+      const rest = grow(scroller(...lines, ...body.filter((el) => el !== band), ...this.afterRows(top)));
+      return [hero ?? heading, rest, dock(rows(), status), this.footer(false)];
+    })();
+    return h("div", { class: `${g === null ? "menu-frame " : ""}stage-frame ${kind}`, "data-screen": top.id }, ...parts);
+  }
+
+  /** GD44: the highlighted team as one slab of its color, the list docked beside it. */
+  private pickTeamFrame(top: Extract<Overlay, { id: "franchiseTeam" }>, model: ScreenModel, heading: HTMLElement, status: HTMLElement, grow: (el: HTMLElement) => HTMLElement): HTMLElement[] {
+    const wrap = this.pickTeamBody(top)[0] as HTMLElement;
+    const table = wrap.querySelector<HTMLElement>(".team-list") ?? wrap;
+    const aside = wrap.querySelector<HTMLElement>(".team-side") ?? h("div", { class: "team-side" });
+    const t = (top.f.teams ?? [])[top.sel];
+    aside.prepend(heading);
+    if (t !== undefined) {
+      this.slabInk(aside, teamInk(teamSlot(t.id)));
+      const where = divisionGroups([t], this.fr.league)[0]?.heading ?? "";
+      aside.querySelector(".team-block")?.after(h("p", { class: "team-where" }, where));
+    }
+    return [aside, h("section", { class: "sf-dock", "aria-label": model.title }, grow(table), status), this.keyLegend(model, model.title)];
+  }
+
+  /** Where a frame's scrolling parts are before a rebuild, and whether the content has focus. */
+  private frameScroll(root: HTMLElement): { readonly screen: unknown; readonly body: number; readonly dock: number; readonly focused: boolean } | null {
+    if (this.desk !== true) return null;
+    const body = root.querySelector<HTMLElement>(".sf-body");
+    const dock = root.querySelector<HTMLElement>(".sf-dock");
+    if (body === null && dock === null) return null;
+    return { screen: this.revealedScreen, body: body?.scrollTop ?? 0, dock: dock?.scrollTop ?? 0, focused: body !== null && document.activeElement === body };
+  }
+
+  /** After a rebuild of the same screen its content stays where it was scrolled, and keeps focus. */
+  private keepFrameScroll(root: HTMLElement, was: ReturnType<App["frameScroll"]>): void {
+    if (was === null || was.screen !== this.clickScreen()) return;
+    const body = root.querySelector<HTMLElement>(".sf-body");
+    if (body === null) return;
+    if (body.querySelector(".roster .sel") === null) body.scrollTop = was.body;
+    if (was.focused) body.focus({ preventScroll: true });
+  }
+
+  /** GD47 to GD50: the field under the clipboard and the split frames on a desktop window; hidden on every other screen. */
+  private drawMenuField(frame: HTMLElement): void {
+    const menu = this.root.menu;
+    const board = this.splashScreen() ? frame.querySelector<HTMLElement>(".clip-board") : null;
+    if (this.desk !== true || (board === null && !frame.classList.contains("split"))) return this.hideMenuField();
+    if (this.menuField === undefined) {
+      const c = document.createElement("canvas");
+      c.className = "menu-field";
+      c.ariaHidden = "true";
+      menu.parentElement?.insertBefore(c, menu);
+      this.menuField = c;
+    }
+    const canvas = this.menuField;
+    if (canvas == null) return;
+    canvas.hidden = false;
+    menu.classList.add("on-field");
+    const win = this.pageNow();
+    const dpr = window.devicePixelRatio || 1;
+    const box = board === null ? null : this.layoutBox(board, menu);
+    const key = JSON.stringify([win.width, win.height, dpr, box, document.fonts?.status ?? ""]);
+    if (key === this.menuFieldKey) return;
+    this.menuFieldKey = key;
+    if (this.canvas2d) paintMenuField(canvas, win.width, win.height, dpr, box);
+  }
+
+  private hideMenuField(): void {
+    this.root.menu.classList.remove("on-field");
+    if (this.menuField != null) this.menuField.hidden = true;
+  }
+
+  /** The clipboard's laid-out box in `within`, whatever its entrance is doing to it on screen. */
+  private layoutBox(el: HTMLElement, within: HTMLElement): BoardBox {
+    let [left, top] = [0, 0];
+    for (let e: HTMLElement | null = el; e != null && e !== within; e = e.offsetParent as HTMLElement | null) {
+      left += e.offsetLeft;
+      top += e.offsetTop;
+    }
+    return { left, top: top - within.scrollTop, width: el.offsetWidth, height: el.offsetHeight, radius: CLIPBOARD.chrome.regular.radius };
   }
 
   private gamePanel(): HTMLElement[] {
@@ -9486,7 +9810,11 @@ export class App {
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
     const drive = g.driveSummary == null ? null : this.driveSummaryBlock(g, g.driveSummary);
     const left = h("div", { class: "call-left" }, drive, h("section", { class: "ov-report", "aria-label": "Last play" }, playText));
-    return [this.situationPlate(g, s), left, h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out), this.footer(true)];
+    const call = h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out);
+    // GD39: before there is a game state the wide stage is the matchup itself, the coin toss in a block on it.
+    if (this.wide === true && s === null)
+      return [h("div", { class: "toss" }, faceoffBand(this.faceoffTeams(g.matchup), { you: g.human }), h("div", { class: "toss-block" }, this.situationPlate(g, s), call)), this.footer(true)];
+    return [this.situationPlate(g, s), left, call, this.footer(true)];
   }
 
   /** The drive summary (docs/specs/m2-auto-defense.md): the label and the text in the Last play block's own type, above it. */
@@ -9557,6 +9885,7 @@ export class App {
     this.boardView = null;
     const win = this.pageNow();
     const ts = this.settings.textSize / 100;
+    if (this.wide === true) return this.fitStageBoard(panel, left, g);
     const possible = boardLayout(win, ts, 0, { top: 0, legendTop: Number.MAX_SAFE_INTEGER });
     if (left === null || g === null || g.state === null || this.animating || this.autoAdvancing || panel.hidden || !panel.classList.contains("wide") || !this.canvas2d || possible === null || this.templates === null) {
       this.board.remove();
@@ -9622,6 +9951,54 @@ export class App {
   }
 
   /**
+   * GD16 to GD18, GD23: the wide stage's board, docked to the window's left edge. Its strips are
+   * measured (a wrapped result, a drive summary and the scrub strip take their height from it).
+   */
+  private fitStageBoard(panel: HTMLElement, left: HTMLElement | null, g: GameView | null): void {
+    const foot = panel.querySelector<HTMLElement>(".panel-foot");
+    const report = left?.querySelector<HTMLElement>(".ov-report") ?? null;
+    if (left === null || g === null || report === null || foot === null || panel.hidden || !panel.classList.contains("wide") || this.animating || this.autoAdvancing) {
+      this.board.remove();
+      this.hideScrub();
+      return;
+    }
+    const rec = this.canvas2d && this.templates !== null && g.state !== null ? this.scrubRecord(g) : null;
+    const st = callingStage(this.layoutNow, rec !== null);
+    panel.style.gridTemplateColumns = `${st.boardW}px minmax(0, 1fr)`;
+    if (!this.canvas2d || this.templates === null) {
+      this.board.remove();
+      this.hideScrub();
+      return;
+    }
+    const bar = rec === null ? null : this.scrubDom();
+    if (bar === null) this.hideScrub();
+    else if (rec !== null) {
+      bar.setRecord(rec);
+      bar.el.style.width = "";
+      if (bar.el.parentElement !== left) left.append(bar.el);
+      this.scrubOn = true;
+      this.recapture(bar);
+    }
+    // What the strips take over their one-line heights comes off the board.
+    const summary = left.querySelector<HTMLElement>(".drive-summary");
+    const over = Math.max(0, this.rectOf(report).height - STAGE.report) + (summary === null ? 0 : this.rectOf(summary).height) + Math.max(0, this.rectOf(foot).height - STAGE.legend);
+    const boardH = Math.max(0, Math.floor(st.boardH - over));
+    const dpr = (window.devicePixelRatio || 1) * this.pageK();
+    if (this.board.width !== Math.round(st.boardW * dpr) || this.board.height !== Math.round(boardH * dpr)) {
+      this.board.width = Math.round(st.boardW * dpr);
+      this.board.height = Math.round(boardH * dpr);
+    }
+    this.board.style.width = `${st.boardW}px`;
+    this.board.style.height = `${boardH}px`;
+    if (this.board.parentElement !== left) left.append(this.board);
+    const pr = this.rectOf(panel);
+    this.cardsRow = { top: pr.top, legendTop: pr.bottom - this.rectOf(foot).height };
+    this.boardShown = { boardW: st.boardW, sB: st.sB, boardH, callW: st.panelW, content: this.layoutNow.field.width, top: pr.top };
+    this.drawBoard();
+    this.syncScrub();
+  }
+
+  /**
    * Calling spec K5: no call screen scrolls. When the call card runs past the legend's top, its card
    * art shrinks so it fits (`--card-art-max`); when even the smallest art doesn't, this screen shows
    * the text rows instead and the panel is built again (returns true: that render has done the rest).
@@ -9634,6 +10011,7 @@ export class App {
     const foot = panel.querySelector<HTMLElement>(".panel-foot");
     const g = this.game;
     if (menu === null || foot === null || g === null || g.menu === null || panel.hidden || this.top()?.id !== "game") return false;
+    if (this.wide === true) return this.fitCommandPanel(menu, g.menu);
     const limit = (): number => this.rectOf(panel).bottom - this.rectOf(foot).height - BOARD.rowGap;
     const over = (): number => this.rectOf(menu).bottom - limit();
     const cards = [...menu.querySelectorAll<HTMLElement>(".play-card")];
@@ -9657,23 +10035,39 @@ export class App {
     return true;
   }
 
+  /** GD15, GD22: the wide command panel's fit. Cards whose art falls under its least height, or that run past the panel, give way to the text rows; rows that still run past scroll inside the panel. */
+  private fitCommandPanel(menu: HTMLElement, m: MenuState): boolean {
+    const over = menu.scrollHeight > menu.clientHeight + 1;
+    if (menu.querySelector(".play-card") === null || this.textRowsFor === m) {
+      menu.classList.toggle("over", over);
+      return false;
+    }
+    if (!over && this.artHeight(menu) >= STAGE.cardArtMin) return false;
+    this.textRowsFor = m;
+    this.render();
+    return true;
+  }
+
   /** Draws the frame the field shows now on the board, at the board's scale and camera (U1). */
   private drawBoard(): void {
     const lay = this.boardShown;
-    const f = this.animator.shown();
     const g = this.game;
     const t = this.templates;
-    if (lay === null || f === null || g === null || t === null || !this.board.isConnected) return;
-    const c = this.board.getContext("2d");
-    if (c === null) return;
+    if (lay === null || g === null || t === null || !this.board.isConnected) return;
+    // The wide board always stands: before the toss, with nothing on the field yet, it is the empty field at the 50.
+    const f = this.animator.shown() ?? (this.wide === true ? { tl: emptyTimeline(50), scene: { ...this.sceneFor(g.human, 50, null), lines: false }, t: 0 } : null);
+    const c = f === null ? null : this.board.getContext("2d");
+    if (f === null || c === null) return;
     const dpr = (window.devicePixelRatio || 1) * this.pageK();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lay.boardW, lay.boardH);
     // The last play's frame (at rest on the whistle or scrubbed) follows the ball as the live play did,
     // at the board's own visible length (scrub spec decision 4, PS7); previews and lineups keep boardCamera.
     const rec = this.animator.replayRecord?.() ?? null;
-    const cam = rec !== null && f.tl === rec.tl ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards, { ms: DUR.snap, reduced: this.reducedMotion() }) : undefined;
-    const view = boardViewOf(lay, f, g.framePossession === null || g.framePossession === g.human ? "O" : "X", t, cam);
+    const own = g.framePossession === null || g.framePossession === g.human ? "O" : "X";
+    const onRecord = rec !== null && f.tl === rec.tl;
+    const pan = { ms: DUR.snap, reduced: this.reducedMotion() };
+    const view = this.wide === true ? this.stageView(lay, f, own, t, onRecord, pan) : boardViewOf(lay, f, own, t, onRecord ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards, pan) : undefined);
     this.boardView = view;
     drawField(c, view, f.scene, this.settings.textSize / 100);
     // The carrier trail only while a replay runs, as it did live; never on a still (PS8).
@@ -9684,6 +10078,18 @@ export class App {
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
     const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, pixelRatio: dpr, paths, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
     this.boardPlate = drawn?.plate ?? null;
+  }
+
+  /**
+   * GD16, GD18: the wide board's view: 55.3 yards across and the play screen's own camera, so neither
+   * the snap nor the whistle moves the grass. The board shows less of the field's length than the play
+   * screen does, so the camera moves up or down only when your lineup, or the ball, would leave it.
+   */
+  private stageView(lay: BoardLayout, f: { readonly tl: Timeline; readonly t: number }, own: "O" | "X", t: Templates, onRecord: boolean, pan: { readonly ms: number; readonly reduced: boolean }): View {
+    const yards = this.layoutNow.field.height / lay.sB;
+    const base = onRecord ? followCamera(f.tl, f.t, yards, t.field.losFromTop, t.field.panEdgeYards, pan) : stageCameraBase(this.layoutNow, lay.sB, f.tl.los, t.field.losFromTop);
+    const keep = onRecord ? [atKeys(f.tl.ball, f.t).y] : ownLinedUpYs(f.tl, f.t, own);
+    return boardViewOf(lay, f, own, t, stageCamera(base, lay.boardH / lay.sB, keep, onRecord ? STAGE_CAMERA_PAD.ball : STAGE_CAMERA_PAD.lineup), COLUMN_YARDS);
   }
 
   // ------------------------------------------------------------ the scrub bar (docs/specs/m2-play-scrubber.md)
@@ -10025,7 +10431,7 @@ export class App {
     const legendTop = foot === null ? pr.bottom : pr.bottom - this.rectOf(foot).height;
     const r = this.rectOf(menu);
     const box = callingCardBox({ left: r.left, top: r.top, width: r.width }, legendTop, this.pageNow().height);
-    this.position(this.root.markCard, box.left, box.width, box.top, box.maxHeight, "top");
+    this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : box.width, box.top, box.maxHeight, "top");
   }
 
   /**
@@ -10043,7 +10449,7 @@ export class App {
     // Your mark for this play, in your team's colors: a disc when your unit is drawn as discs on the
     // board (your team has the ball, as the board's frame does), an X when it is drawn as X's.
     const ownMark = (g.framePossession ?? s.possession) === g.human ? "O" : "X";
-    const glyph = sideGlyph(ownMark, this.inks(g.matchup)[g.human], SIDE_GLYPH.situation);
+    const glyph = sideGlyph(ownMark, this.inks(g.matchup)[g.human], this.wide === true ? STAGE.slabGlyph : SIDE_GLYPH.situation);
     // The same string the bug's down segment shows.
     const sit = situationText(s, g.human);
     const at = sit.indexOf(" at ");
@@ -10062,6 +10468,14 @@ export class App {
         h("div", { class: "sit-spot" }, h("span", { class: "sit-yard" }, yardLineText(s.spot, s.possession, g.human)), side === "" ? null : h("span", { class: "sit-side" }, side)),
         g.periodEnd != null ? this.lineScorePlate(g, now, still) : this.driveTracker(g, s, now, still),
       );
+    if (this.wide === true) {
+      this.slabInk(plate, this.inks(g.matchup)[g.human]);
+      // GD19: a long situation ("Safety kick") at a smaller size, and it may wrap.
+      if (dd.length > 10) plate.classList.add("long");
+      // GD20: the tracker gives its strip up on a short window's card screens, and to large text.
+      const tracker = plate.querySelector<HTMLElement>(".tracker-wrap");
+      if (tracker !== null && (this.settings.textSize > 100 || (this.pageNow().height < STAGE.trackerFrom && this.onCardScreen()))) tracker.hidden = true;
+    }
     return plate;
   }
 
@@ -10444,6 +10858,19 @@ export class App {
     return true;
   }
 
+  /** True when the browser is to scroll a frame's focused content itself, or this scrolled it a page. */
+  private frameKey(e: KeyboardEvent): boolean {
+    const k = e.key;
+    const body = this.desk === true ? this.container().querySelector<HTMLElement>(".sf-body") : null;
+    if (body === null) return false;
+    if (document.activeElement === body) return ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k);
+    // The Final's chart owns these two keys (chart spec, Accessibility).
+    if ((k !== "PageUp" && k !== "PageDown") || this.wp.live?.plot.isConnected === true) return false;
+    e.preventDefault();
+    body.scrollTop += (k === "PageDown" ? 0.9 : -0.9) * body.clientHeight;
+    return true;
+  }
+
   private endBody(): HTMLElement[] {
     const g = this.game;
     if (g === null || g.state === null) return [];
@@ -10622,6 +11049,21 @@ const REPLAY_OFF_TOUCH = "Replay is off with reduced motion.";
 
 /** Side glyph sizes (DESIGN.md Marks, hud.sideGlyph): 24 px in the situation line, 14 px in the calls line and the rail. */
 const SIDE_GLYPH = { situation: 24, calls: 14 } as const;
+
+/** GD7: a slab whose fill is under this contrast with the stage takes the tier's inset ring (the black slot; every other fill is its own edge). */
+const SLAB_EDGE_RATIO = 1.6;
+function needsEdge(ink: TeamInk): boolean {
+  return contrast(rgbOf(ink.fill), rgbOf(COLOR.bg)) < SLAB_EDGE_RATIO;
+}
+
+/** GD10: a desktop command's side padding, px (game-day.css). */
+const ROW_PAD = 20;
+
+/** GD12: a row's note or reason, "(3 left)": the brackets in their own spans, so the desktop rows can hide them and keep the text and the accessible name. */
+function bracketed(cls: "note" | "reason", text: string, desk: boolean): HTMLElement {
+  if (!desk) return h("span", { class: cls }, `(${text})`);
+  return h("span", { class: cls }, h("span", { class: "paren" }, "("), text, h("span", { class: "paren" }, ")"));
+}
 
 /** hud.sideGlyph: a mark off the field, exactly as on it, in a team's colors (marks.ts sideGlyphSvg). */
 function sideGlyph(mark: "O" | "X", ink: TeamInk, px: number): HTMLElement {

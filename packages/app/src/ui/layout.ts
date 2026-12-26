@@ -142,6 +142,15 @@ export function layoutMode(width: number, height: number, insets: Insets = NO_IN
   return shortScale(w, h) >= PHONE_MIN_S ? "short" : "tooSmall";
 }
 
+/**
+ * docs/specs/m2-game-day-ui.md, GD1: a desktop window with room for the wide stage (ui/stage.ts):
+ * the field flush left, everything else docked to its right. `textScale`: 1 is 100%.
+ */
+export const WIDE_STAGE = { minW: 1200, minH: 700, maxTextScale: 1.25 } as const;
+export function wideStage(width: number, height: number, textScale: number): boolean {
+  return width >= WIDE_STAGE.minW && height >= WIDE_STAGE.minH && textScale <= WIDE_STAGE.maxTextScale;
+}
+
 // ---------------------------------------------------------------- under the floors (Decision 15)
 
 /**
