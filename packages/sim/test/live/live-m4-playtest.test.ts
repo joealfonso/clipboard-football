@@ -3,7 +3,7 @@
 // its fix.
 
 import { describe, expect, it } from "vitest";
-import { createAiController, createWorld, runLiveInsideRun, type Controller, type LiveInput, type LiveRecord } from "../../src/live/index";
+import { createAiController, createWorld, renderWhy, runLiveInsideRun, type Controller, type LiveEvent, type LiveInput, type LiveRecord } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
@@ -152,5 +152,21 @@ describe("a defender before he reads the handoff", () => {
     }
     expect(still).toBeGreaterThan(500);
     expect(flowing).toBeGreaterThan(500);
+  });
+});
+
+describe("a big hit's why line", () => {
+  const names = new Map([["c", "Ann Carrier"], ["d", "Dee Hitter"]]);
+  /** A hit at `hit` yards, the runner down at `down`. */
+  function line(hit: number, down: number, yards: number): string {
+    const event = (type: LiveEvent["type"], tick: number, progress: number, swing: number): LiveEvent => ({ type, tick, carrier: "c", other: "d", blocker: null, lane: null, progress, swing });
+    return renderWhy(data.why, [event("bigHit", 30, hit, down - hit), event("tackle", 32, down, 0)], yards, names, 50);
+  }
+
+  it("gives the play's yards, not those at first contact", () => {
+    // Playtest seeds 300008222 and 300014859.
+    expect(line(-0.51, -0.1, 0)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier at the line.");
+    expect(line(0.4, 0.9, 1)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier after 1 yard.");
+    expect(line(-2.6, -1.6, -2)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier for a loss of 2 yards.");
   });
 });

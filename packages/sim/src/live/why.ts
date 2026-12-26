@@ -111,9 +111,14 @@ export function decisiveEvent(why: LiveWhy, events: readonly LiveEvent[]): LiveE
   return best ?? lastOf(told, why.tell) ?? lastOf(told, STOPS);
 }
 
-/** The event's sentence: its template by the sign of its whole-yard progress, slots from its fields only. */
-function sentence(why: LiveWhy, e: LiveEvent, names: ReadonlyMap<PlayerId, string>, yardLine100: number | undefined): string {
-  const at = yardLine100 === undefined ? wholeYards(e.progress) : fieldYards(e.progress, yardLine100);
+/**
+ * The event's sentence: its template by the sign of its whole-yard progress, slots from its fields
+ * only. A big hit starts the stop and the runner is still falling forward, so its
+ * yards are the play's, `end`, not those at first contact.
+ */
+function sentence(why: LiveWhy, e: LiveEvent, names: ReadonlyMap<PlayerId, string>, yardLine100: number | undefined, end: number): string {
+  const progress = e.type === "bigHit" ? end : e.progress;
+  const at = yardLine100 === undefined ? wholeYards(progress) : fieldYards(progress, yardLine100);
   const t = why.templates[e.type] as { readonly gain: string; readonly none: string; readonly loss: string };
   return fill(bucket(t, at), {
     carrier: names.get(e.carrier),
@@ -143,6 +148,9 @@ export function toldEnding(why: LiveWhy, events: readonly LiveEvent[], decisive:
 export function renderWhy(why: LiveWhy, events: readonly LiveEvent[], yards: number, names: ReadonlyMap<PlayerId, string>, yardLine100?: number): string {
   const e = decisiveEvent(why, events);
   if (e === null) return fill(bucket(why.plain, yards), { gain: yardsText(why, yards) });
-  const end = toldEnding(why, events, e);
-  return end === null ? sentence(why, e, names, yardLine100) : `${sentence(why, e, names, yardLine100)} ${sentence(why, end, names, yardLine100)}`;
+  const last = events[events.length - 1] as LiveEvent;
+  const over = last.progress + last.swing;
+  const ending = toldEnding(why, events, e);
+  const said = sentence(why, e, names, yardLine100, over);
+  return ending === null ? said : `${said} ${sentence(why, ending, names, yardLine100, over)}`;
 }
