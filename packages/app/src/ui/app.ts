@@ -1518,6 +1518,8 @@ export class App {
         return;
       case "saveError":
         this.stack = [{ id: "title" }, { id: "saveError", reason: m.reason }];
+        // Not the main menu's highlight: Continue's row there is Delete save here.
+        this.highlight = 0;
         this.render();
         return;
       case "box":

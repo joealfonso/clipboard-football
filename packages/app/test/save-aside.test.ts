@@ -38,3 +38,14 @@ describe("Start a new game on the save error screen", () => {
     expect(a.app["status"]).toBe("Your old save is kept.");
   });
 });
+
+describe("the save error screen opens", () => {
+  it("on Start a new game, not on Delete save, whatever row Continue was on", () => {
+    const game = simGame(41);
+    const hh = appHarness({ matchup: game.matchup, human: game.human });
+    Object.assign(hh.app, { game: null, stack: [{ id: "title" }], highlight: 1, render: () => undefined });
+    hh.call("onWorker", { t: "saveError", reason: "damaged" });
+    const rows = hh.call<{ rows: { action: string }[] }>("screenModel").rows;
+    expect(rows[hh.app["highlight"] as number]?.action).toBe("newGameAside");
+  });
+});
