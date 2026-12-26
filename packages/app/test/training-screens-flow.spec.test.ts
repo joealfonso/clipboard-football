@@ -261,9 +261,9 @@ describe("Screens 1: Pick your guy", () => {
         top.sel = i;
         const c = r.view.candidates.find((x) => x.playerId === lines[i]?.p.id) as TrainingCandidate;
         const enter = r.row("Enter");
-        const none = ["QB", "OL", "LB", "P"].includes(c.position);
+        const none = ["OL", "LB", "P"].includes(c.position);
         expect(enter.on, `${c.name} ${c.position}`).toBe(!none);
-        if (none) expect(enter.reason).toBe(c.position === "QB" ? "quarterbacks can't train yet" : "no star plays at this position");
+        if (none) expect(enter.reason).toBe("no star plays at this position");
         // M5 rosters slice B: a man in the rotation says his snaps, starter or not; a kicker plays none, so a backup still says he may not play.
         if (!none && c.position !== "K") expect(r.text(), `${c.name} starter ${c.starter}`).toMatch(/Plays about \d+% of snaps\./);
         if (!none) expect(r.text().includes("Backup. May not play."), `${c.name} starter ${c.starter}`).toBe(c.position === "K" && !c.starter);

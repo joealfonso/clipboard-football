@@ -1325,7 +1325,7 @@ function bannerRect(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Mome
   const pose = mf.still ? BANNER_STILL : bannerPose(mf.bt, mf.holdMs);
   if (pose.right <= pose.left) return null;
   // Never over the ball, the carrier, the tackler or the standout (his plate is beside him): their final spots, from the timeline.
-  const people = tl.marks.filter((mk) => mk.playerId === tl.holder || mk.playerId === tl.tackler || mk.playerId === tl.standout?.player).map((mk) => Y(v, at(mk.keys, tl.total).y));
+  const people = tl.marks.filter((mk) => mk.playerId === tl.holder || mk.playerId === tl.tackler || mk.playerId === (tl.standout?.beside ?? tl.standout?.player)).map((mk) => Y(v, at(mk.keys, tl.total).y));
   // Placed in the play's own window (stacked phone: under the "This play" lines), not the whole canvas.
   const win = v.window ?? { top: 0, height: v.height };
   // C3 Fit: one line when the whole sub fits the strip less its padding, else the score over the stakes in a 58 px strip.
@@ -1406,7 +1406,7 @@ function drawBanner(g: CanvasRenderingContext2D, mf: MomentFrame, banner: Banner
 export const PLATE_CLEAR = { softPx: 2, widePx: 8 } as const;
 
 /**
- * moment.standout (C1): the plate beside the standout's mark where the play ended, from the whistle.
+ * moment.standout (C1): the plate beside the standout's mark (a deep ball's: the receiver's, `beside`) where the play ended, from the whistle.
  * Placed after the banner and the chips (which never move for it) on the frame at the play's end, so
  * it stays put through the settle; wiped in from the left over dur.wipe once everything else the
  * whistle brings has arrived; complete with no moment (the resting board, a scrubbed or replayed
@@ -1416,7 +1416,7 @@ export const PLATE_CLEAR = { softPx: 2, widePx: 8 } as const;
 function drawPlate(g: CanvasRenderingContext2D, v: View, tl: Timeline, o: FrameOpts, chips: readonly Box[], banner: BannerRect | null): FrameDrawn["plate"] {
   const who = tl.standout;
   if (who === undefined || (o.moment !== undefined && o.moment.moment.standout === null)) return null;
-  const mark = tl.marks.find((m) => m.playerId === who.player);
+  const mark = tl.marks.find((m) => m.playerId === (who.beside ?? who.player));
   if (mark === undefined) return null;
   const mf = o.moment;
   const f = mf === undefined || mf.still ? 1 : mf.bt < 0 ? 0 : ease(EASE.out, (mf.bt - plateStart(mf.moment, DUR.base, BANNER_T.subAt)) / DUR.wipe);

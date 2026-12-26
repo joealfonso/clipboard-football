@@ -27,14 +27,20 @@ import { rows, TARGETS, type Tolerances } from "./calibrate";
 import { REPO, loadGameData, sha256 } from "./data";
 import { runLeagues, type LeagueRun } from "./metrics";
 
-const KINDS: readonly StandoutKindId[] = ["breakawayRun", "bigCatch", "sack", "pick", "longKick"];
+const KINDS: readonly StandoutKindId[] = ["breakawayRun", "bigCatch", "deepBall", "sack", "pick", "longKick"];
 const TOL_FILE = "data/game/m2-standout-tolerances.json";
+/** M5, the deep ball: its own pre-registered file, because the first one is frozen. The league bounds (F1) stay the first one's. */
+const DEEP_FILE = "data/game/m5-deep-ball-tolerances.json";
 
 interface StandoutTolerances {
   readonly threshold: { readonly cardRating: number };
   readonly kinds: readonly { readonly id: StandoutKindId }[];
   readonly f1: { readonly scrimmageClassSharePp: number; readonly pointsPerTeamGameMean: number; readonly pointsPerTeamGameSd: number; readonly turnoversPerTeamGame: number; readonly fieldGoalMakeRate50PlusPp: number };
-  readonly f2: { readonly minRelativeEffect: Readonly<Record<StandoutKindId, number>> };
+  readonly f2: { readonly minRelativeEffect: Readonly<Partial<Record<StandoutKindId, number>>> };
+}
+interface DeepTolerances {
+  readonly kind: { readonly id: StandoutKindId };
+  readonly minRelativeEffect: number;
 }
 
 function kitOf(data: GameData, standouts: boolean, observe?: (a: readonly Applied[]) => void): GameKit & { standouts: boolean } {
@@ -86,10 +92,10 @@ function expectCandidate(data: GameData, ev: Plays, players: ReturnType<typeof g
   const classes = family === "fieldGoal" ? ["good", "miss", "blocked"] : (data.engine.scrimmage.families[family]?.classes ?? []);
   const distance = typeof d["distance"] === "number" ? d["distance"] : null;
   const applied = standoutsFor(data.engine.standouts, data.engine.participants, family, leaf, distance, unit(of.offense), unit(of.defense), (p) => cards.get(p.id) ?? p).filter((a) => classes.includes(a.kind.class));
-  const hit = applied.find((a) => a.kind.class === cls && a.elites.length > 0);
-  if (hit === undefined || !(hit.factor > 1)) return null;
-  const credited = ((d["participants"] ?? {}) as Record<string, string>)[hit.kind.role];
-  return hit.elites.some((e) => e.player.id === credited) ? { kind: hit.kind.id, player: credited as string } : null;
+  const parts = (d["participants"] ?? {}) as Record<string, string>;
+  // Two kinds can raise one class: the first listed whose elite is credited has the play.
+  const hit = applied.find((a) => a.kind.class === cls && a.factor > 1 && a.elites.some((e) => e.player.id === parts[a.kind.role]));
+  return hit === undefined ? null : { kind: hit.kind.id, player: parts[hit.kind.role] as string };
 }
 
 function tally(data: GameData, kit: GameKit & { standouts: boolean }, runSeed?: number, leagues?: number): Tally {
@@ -214,12 +220,13 @@ function withPlayer(pool: TeamPool, id: string, ratings: readonly string[], v: n
 
 interface F2Case { readonly kind: StandoutKindId; readonly side: "offense" | "defense"; readonly slot: string; readonly call: { call: string; formation?: string }; readonly defense: string | null; readonly spot: number; readonly cls: string }
 
-function f2(data: GameData, tol: StandoutTolerances): { kind: string; average: number; elite: number; relative: number; standoutOnly: number; min: number; pass: boolean }[] {
+function f2(data: GameData, tol: StandoutTolerances, deep: DeepTolerances): { kind: string; average: number; elite: number; relative: number; standoutOnly: number; min: number; pass: boolean }[] {
   const e = data.engine;
   const rules = e.rules;
   const cases: F2Case[] = [
     { kind: "breakawayRun", side: "offense", slot: "RB1", call: { call: "outsideRun", formation: "shotgun" }, defense: "nickelCover3", spot: 30, cls: "r20" },
     { kind: "bigCatch", side: "offense", slot: "WR1", call: { call: "deepPass", formation: "shotgun" }, defense: "nickelCover3", spot: 30, cls: "c20" },
+    { kind: "deepBall", side: "offense", slot: "QB1", call: { call: "deepPass", formation: "shotgun" }, defense: "nickelCover3", spot: 30, cls: "c20" },
     { kind: "sack", side: "defense", slot: "DL1", call: { call: "intermediatePass", formation: "shotgun" }, defense: "nickelCover3", spot: 30, cls: "sack" },
     { kind: "pick", side: "defense", slot: "CB1", call: { call: "deepPass", formation: "shotgun" }, defense: "nickelCover3", spot: 30, cls: "int" },
     { kind: "longKick", side: "offense", slot: "K1", call: { call: "fieldGoal" }, defense: null, spot: 62, cls: "good" },
@@ -248,7 +255,8 @@ function f2(data: GameData, tol: StandoutTolerances): { kind: string; average: n
     const avg = rate(65, true);
     const elite = rate(tol.threshold.cardRating, true);
     const eliteOff = rate(tol.threshold.cardRating, false);
-    const min = tol.f2.minRelativeEffect[c.kind];
+    const min = c.kind === deep.kind.id ? deep.minRelativeEffect : tol.f2.minRelativeEffect[c.kind];
+    if (min === undefined) throw new Error(`no minimum effect for ${c.kind}`);
     const relative = elite / avg - 1;
     return { kind: c.kind, average: avg, elite, relative, standoutOnly: elite / eliteOff - 1, min, pass: relative >= min };
   });
@@ -272,9 +280,11 @@ function main(): number {
   }
   const tolBytes = readFileSync(join(REPO, TOL_FILE));
   const tol = JSON.parse(tolBytes.toString("utf8")) as StandoutTolerances;
+  const deepBytes = readFileSync(join(REPO, DEEP_FILE));
+  const deep = JSON.parse(deepBytes.toString("utf8")) as DeepTolerances;
   const cfg = data.engine.standouts;
   const pre = { threshold: tol.threshold.cardRating, kinds: tol.kinds.map((k) => k.id) };
-  if (pre.threshold !== cfg.threshold || JSON.stringify(pre.kinds) !== JSON.stringify(cfg.kinds.map((k) => k.id))) throw new Error("standouts.json does not match the pre-registered threshold and kinds");
+  if (pre.threshold !== cfg.threshold || JSON.stringify(pre.kinds) !== JSON.stringify(cfg.kinds.map((k) => k.id).filter((k) => k !== deep.kind.id)) || !cfg.kinds.some((k) => k.id === deep.kind.id)) throw new Error("standouts.json does not match the pre-registered threshold and kinds");
   const t0 = performance.now();
   const off = tally(data, kitOf(data, false));
   const on = tally(data, kitOf(data, true));
@@ -293,13 +303,14 @@ function main(): number {
   const rowsOn = rows(on.run.all, on.run.byLeague, actual, gameTol, "insample");
   const flips = rowsOff.filter((r, i) => r.status === "pass" && rowsOn[i]?.status === "fail").map((r) => r.id);
   const statusChanges = rowsOff.map((r, i) => ({ id: r.id, off: r.status, on: rowsOn[i]?.status ?? "", predictedOff: r.predicted, predictedOn: rowsOn[i]?.predicted ?? 0 })).filter((r) => r.off !== r.on);
-  const f2rows = f2(data, tol);
+  const f2rows = f2(data, tol, deep);
   const hist: Record<string, number> = {};
   for (const n of on.standouts) hist[String(Math.min(n, 6))] = (hist[String(Math.min(n, 6))] ?? 0) + 1;
   const f1Pass = checks.every((c) => c.pass) && flips.length === 0;
   const out = {
     generated: true,
     tolerancesSha256: sha256(tolBytes),
+    deepBallTolerancesSha256: sha256(deepBytes),
     standoutsSha256: data.dataHashes["data/engine/standouts.json"],
     games: on.run.games,
     f1: { pass: f1Pass, checks, flips, statusChanges },
@@ -320,7 +331,7 @@ function main(): number {
 }
 
 function report(o: {
-  games: number; tolerancesSha256: string; standoutsSha256: string | undefined;
+  games: number; tolerancesSha256: string; deepBallTolerancesSha256: string; standoutsSha256: string | undefined;
   f1: { pass: boolean; checks: { id: string; off: number; on: number; diff: number; tolerance: number; pass: boolean }[]; flips: string[]; statusChanges: { id: string; off: string; on: string; predictedOff: number; predictedOn: number }[] };
   f2: { pass: boolean; rows: { kind: string; average: number; elite: number; relative: number; standoutOnly: number; min: number; pass: boolean }[] };
   f3: { bad: number; expected: number; standoutsOffEntries: number };
@@ -331,7 +342,7 @@ function report(o: {
   const L: string[] = [];
   L.push("# STANDOUT_REPORT.md", "");
   L.push("M2 milestone F, standout plays (docs/specs/m2-engine-and-game-loop.md; designed, centered; docs/MODEL.md, Standout plays). Generated by `node --import ./scripts/engine/register.mjs scripts/game/standouts.ts --check`; numbers in data/game/m2-standout-check.json. In-sample run only (10 leagues x 1,000 games, the step 5 seeds), standouts on vs off on the same seeds. No holdout run: the layer is designed and centered.", "");
-  L.push(`Pre-registered tolerances: data/game/m2-standout-tolerances.json, sha256 \`${o.tolerancesSha256}\` (recorded in docs/DECISIONS.md before any run). standouts.json sha256 \`${o.standoutsSha256 ?? "?"}\`. Centering: ${Object.entries(centering).map(([k, v]) => `${k} ${v}`).join(", ")}.`, "");
+  L.push(`Pre-registered tolerances: data/game/m2-standout-tolerances.json, sha256 \`${o.tolerancesSha256}\` (recorded in docs/DECISIONS.md before any run), and for deepBall data/game/m5-deep-ball-tolerances.json, sha256 \`${o.deepBallTolerancesSha256}\`. standouts.json sha256 \`${o.standoutsSha256 ?? "?"}\`. Centering: ${Object.entries(centering).map(([k, v]) => `${k} ${v}`).join(", ")}.`, "");
   L.push(`## F1: calibration, on vs off (${o.f1.pass ? "pass" : "FAIL"})`, "");
   L.push("| Check | Off | On | Difference | Tolerance | Status |", "|---|---|---|---|---|---|");
   for (const c of o.f1.checks) L.push(`| \`${c.id}\` | ${f(c.off)} | ${f(c.on)} | ${f(c.diff)} | ${c.tolerance} | ${c.pass ? "pass" : "outside"} |`);

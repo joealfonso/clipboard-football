@@ -350,17 +350,20 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
     // M2 B: the outcome is final here; credit the players from the credit stream (no outcome draw).
     const cls = typeof detail["class"] === "string" ? detail["class"] : null;
     // M2 F: a kind that raised the drawn class, with elites on the field, leans the credit to them.
-    const hit = ctx.applied.find((a) => a.kind.class === cls && a.elites.length > 0);
+    const hits = ctx.applied.filter((a) => a.kind.class === cls && a.elites.length > 0);
+    const hit = hits[0];
     const boost = hit === undefined ? undefined : { role: hit.kind.role, weights: new Map(hit.elites.map((e) => [e.player.id, hit.kind.multiplier])) };
     const cr = credit({ play, cls, leaf: ctx.leaf, offense: ctx.offense, defense: ctx.receiving?.unit ?? ctx.defense, unit: ctx.receiving?.name ?? null, look: ctx.look, ...(boost === undefined ? {} : { boost }) }, ctx.credit);
     for (const e of cr.trace) ctx.trace.push(e);
     // A standout candidate (F3): the factor applied and above 1, its class drawn, and the elite player
     // credited with the role. Whether it is a standout is the loop's call, once the play stands or
     // not after penalty enforcement (code review); the engine's own why line is the usual one.
-    const credited = hit === undefined ? undefined : cr.participants[hit.kind.role];
-    const star = hit?.elites.find((e) => e.player.id === credited);
-    if (hit !== undefined && star !== undefined && hit.factor > 1) {
-      ctx.trace.push({ factor: "standoutCandidate", player: star.player.id, number: star.player.number, name: star.player.name, rating: star.rating, ratingLabel: label(star.rating), value: star.value, kind: hit.kind.id, applied: round2(hit.factor) });
+    // One play has one: with two kinds on the class (a deep ball to a star receiver), the first listed.
+    for (const h of hits) {
+      const star = h.factor > 1 ? h.elites.find((e) => e.player.id === cr.participants[h.kind.role]) : undefined;
+      if (star === undefined) continue;
+      ctx.trace.push({ factor: "standoutCandidate", player: star.player.id, number: star.player.number, name: star.player.name, rating: star.rating, ratingLabel: label(star.rating), value: star.value, kind: h.kind.id, applied: round2(h.factor) });
+      break;
     }
     const t: WhyTemplate = templateFor(why, when, play.kind, variantFor(why, when, ctx.trace));
     const r = render(t, ctx.trace);
