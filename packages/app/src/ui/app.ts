@@ -19,8 +19,8 @@ import { bar, h, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
-import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
-import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
+import { NOTHING_GONE, callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type CallHold, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
+import { firstInputMode, hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
 import { SystemBack } from "./back";
 import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
@@ -404,7 +404,7 @@ type Overlay =
   | { readonly id: "draftMenu" }
   | { readonly id: "draftAutoConfirm" }
   | { readonly id: "draftLog"; mine: boolean; sel: number }
-  | { readonly id: "compare"; sort: number; sel: number; readonly teamId: TeamId | null }
+  | { readonly id: "compare"; sort: number; sel: number; /** A phone's tap has picked a team: the comparison leads. */ picked?: boolean; readonly teamId: TeamId | null }
   | { readonly id: "draftRecap" }
   | { readonly id: "fRoster"; readonly teamId: TeamId; unit: number; sel: number; summary: FranchiseTeamSummary | null }
   | { readonly id: "fCard"; readonly players: readonly PlayerView[]; index: number; readonly teamId: TeamId }
@@ -1213,6 +1213,9 @@ export class App {
     private readonly root: { topBar: HTMLElement; panel: HTMLElement; canvas: HTMLCanvasElement; live: HTMLElement; small: HTMLElement; markCard: HTMLElement; main: HTMLElement; menu: HTMLElement; rail: HTMLElement },
   ) {
     this.settings = loadSettings();
+    this.inputMode = firstInputMode(window.matchMedia("(pointer: coarse)").matches);
+    this.tileKeyless = this.inputMode === "touch";
+    document.documentElement.classList.toggle("input-touch", this.inputMode === "touch");
     this.menuArt = document.createElement("canvas");
     this.menuArt.id = "menu-art";
     this.menuArt.className = "menu-art";
@@ -2493,6 +2496,8 @@ export class App {
       const draft = frame.querySelector<HTMLElement>('.room-actions button[data-key="Enter"]');
       draft?.querySelector(".chip-label")?.replaceChildren(label);
       draft?.setAttribute("aria-label", label);
+      const bar = frame.querySelector<HTMLElement>(".room-actions");
+      if (bar !== null) this.dressTarget(bar);
     }
     this.renderStatus();
     this.placeRoomScroll();
@@ -3853,6 +3858,7 @@ export class App {
       return false;
     }
     t.answer = { answer: a, partner };
+    this.tradeAnswerDue = this.phone();
     if (a.code === "accepted") {
       // The offer empties only if it still names this partner (it can't change while waiting).
       if (t.offer.partner === partner) t.offer = emptyOffer(partner);
@@ -3924,6 +3930,18 @@ export class App {
     if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
 
+  /** A phone's Propose is pinned under the rosters: the answer, above them, scrolls into view once. */
+  private revealTradeAnswer(): void {
+    if (this.tradeAnswerDue !== true || this.top()?.id !== "trade") return;
+    this.tradeAnswerDue = false;
+    const box = this.container();
+    const line = box.querySelector<HTMLElement>(".trade-answer");
+    if (line === null) return;
+    // Its top just under the window's: both lines and the offer's after it show.
+    box.scrollTop = Math.max(0, box.scrollTop + Math.floor(this.rectOf(line).top - this.rectOf(box).top) - (this.phoneGeo?.insets.top ?? this.shortGeo?.insets.top ?? 0) - 16);
+  }
+  private tradeAnswerDue = false;
+
   /** One roster or both at once: under TRADE_LAYOUT.oneRosterUnder px of frame, or at 150% text and up, one (F10 Responsive). */
   private tradeOneRoster(): boolean {
     const frame = Math.min(DASHBOARD.frameMax, this.pageNow().width - DASHBOARD.gutter);
@@ -3992,6 +4010,8 @@ export class App {
               side: which,
               sel: live && which === t.side ? t.sel[which] : -1,
               label: `${name}, ${unit}`,
+              phone: this.phone(),
+              short: this.stacked(),
               onRow: (i) => {
                 if (t.waiting) {
                   this.tradeWaiting();
@@ -4539,6 +4559,11 @@ export class App {
     const box = lineScore(g.events, periods);
     const teams = this.faceoffTeams(g.matchup);
     const band = faceoffBand(teams, { you: g.human, scores: s.score });
+    const vs = id === "end" && this.phone() ? band.querySelector<HTMLElement>(".fo-vs") : null;
+    if (vs !== null) {
+      vs.textContent = periods > reg ? "FINAL OT" : "FINAL";
+      vs.classList.add("final");
+    }
     const now = performance.now();
     if (this.heroAt?.id !== id) this.heroAt = { id, at: now };
     const elapsed = now - this.heroAt.at;
@@ -5867,7 +5892,8 @@ export class App {
   private withPersonnel(m: MenuState, list: readonly MenuRow[]): MenuRow[] {
     return list.map((r) => {
       const c = r.option === undefined ? null : this.countsFor(m, r.option);
-      return c === null || (cardKind(current(m)) !== "formation" && cardKind(current(m)) !== "package") ? r : { ...r, note: personnelLine(c.counts, c.side) };
+      // Timeout, Same call and Earlier call put no one on the field: no personnel line, their own note if any.
+      return c === null || Object.keys(c.counts).length === 0 || (cardKind(current(m)) !== "formation" && cardKind(current(m)) !== "package") ? r : { ...r, note: personnelLine(c.counts, c.side) };
     });
   }
 
@@ -6511,17 +6537,19 @@ export class App {
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
     const heights = { full: height("full"), ...(g.driveSummary == null ? {} : { line: height("line") }) };
     height("hidden");
+    const gone = this.callHold(g, `${geo.width}|${geo.height}|${ts}`);
     const fitted = (): StackedFit => {
       const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
-      return stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
+      return stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}), gone });
     };
     if (tracker !== null) {
       tracker.hidden = false;
-      tracker.classList.remove("no-line");
+      tracker.classList.toggle("no-line", gone.driveLine);
     }
     let fit = fitted();
     // The track and its drive line don't both fit: the drive line goes first, then the track (step 1).
-    if (tracker !== null && !fit.tracker && tracker.querySelector(".drive-line") !== null) {
+    const line = tracker?.querySelector(".drive-line") ?? null;
+    if (tracker !== null && !fit.tracker && line !== null && !gone.driveLine) {
       tracker.classList.add("no-line");
       fit = fitted();
     }
@@ -6529,7 +6557,22 @@ export class App {
     if (tracker !== null) tracker.hidden = !fit.tracker;
     panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
     this.phoneFit = fit;
+    this.noteGone({ driveLine: line !== null && tracker?.classList.contains("no-line") === true, tracker: tracker !== null && !fit.tracker, last: fit.lastPlay !== "full", board: fit.board === null });
   }
+
+  /** What this call's fits have taken away so far (phone.ts CallHold); nothing for a new call, a new window or a new text size. */
+  private callHold(g: GameView, window: string): CallHold {
+    const held = this.callGone;
+    if (held?.request !== g.request || held.window !== window) this.callGone = { request: g.request, window, gone: NOTHING_GONE };
+    return this.callGone?.gone ?? NOTHING_GONE;
+  }
+
+  private noteGone(now: CallHold): void {
+    if (this.callGone == null) return;
+    const was = this.callGone.gone;
+    this.callGone = { ...this.callGone, gone: { driveLine: was.driveLine || now.driveLine, tracker: was.tracker || now.tracker, last: was.last || now.last, board: was.board || now.board } };
+  }
+  private callGone: { readonly request: unknown; readonly window: string; readonly gone: CallHold } | null = null;
 
   /**
    * The short fit steps (Layout, Short; Chunk 3 rulings, R10), measured in the side column: the Last
@@ -6557,7 +6600,7 @@ export class App {
       panel.classList.remove("short-measuring");
       return hgt;
     };
-    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, ...line, sheet: sheetH });
+    const fit = shortFit({ room: geo.height - geo.stripBottom, last: lastH, ...line, sheet: sheetH, lastGone: this.callHold(g, `${geo.width}|${geo.height}|${this.settings.textSize}`).last });
     sheet.classList.toggle("note-off", !fit.note);
     tiles?.classList.toggle("reach", fit.compact);
     if (cell !== null && !fit.note) {
@@ -6567,6 +6610,7 @@ export class App {
     if (last !== null) last.dataset["form"] = fit.lastPlay;
     panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");
     this.phoneFit = { step: fit.step, tracker: false, lastPlay: fit.lastPlay, board: geo.field };
+    this.noteGone({ ...NOTHING_GONE, last: fit.lastPlay !== "full" });
   }
 
   /**
@@ -6700,7 +6744,9 @@ export class App {
 
   /** A tile's note while held: the choice's description (the desktop status line's text on hover). */
   private tileNote(r: Row): string {
-    return r.option === undefined ? "" : (this.ui?.catalog.screens.flatMap((x) => x.choices).find((x) => x.id === r.option)?.description ?? "");
+    const text = r.option === undefined ? "" : (this.ui?.catalog.screens.flatMap((x) => x.choices).find((x) => x.id === r.option)?.description ?? "");
+    // An off Kick tile states its rule itself ("4th down or last 2:00 only"): the note doesn't say it again.
+    return !r.on && r.reason === "kickNotNow" ? text.replace(/ Only on 4th down[^.]*\./, "") : text;
   }
 
   /**
@@ -7329,6 +7375,8 @@ export class App {
     const { p, team } = found;
     const ranks = this.ranks.get(id);
     const plural = POSITION_PLURAL[p.position] ?? `${p.position}s`;
+    // At large text on a phone the words over the ratings leave no room for the ratings.
+    const big = this.phone() && this.settings.textSize >= 150;
     // The header band in the team's fill, its text in the slot's outline color (DESIGN.md card.panel).
     const ink = this.teamInkOf(team);
     // One row per rating: name, value, league rank. "of N TEs" goes once in the header, not on every row.
@@ -7338,7 +7386,7 @@ export class App {
       if (r !== undefined) of = r.of;
       return h("tr", {}, h("th", { scope: "row" }, RATING_NAME[k] ?? k), h("td", { class: "val" }, String(v)), h("td", { class: "rank" }, r === undefined ? "" : ordinalRank(r.rank)));
     });
-    const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, of === undefined ? "" : `Rank of ${of} ${plural}`));
+    const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
     const play = playLines(id, this.game?.lastPlay ?? null);
     const line = this.box?.players.find((l) => l.id === id);
     return [
@@ -7346,7 +7394,7 @@ export class App {
         "section",
         { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
         teamHead(ink, h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
-        h("h3", {}, "Ratings"),
+        h("h3", big ? { class: "sr-only" } : {}, "Ratings"),
         h("table", { class: "ratings" }, h("thead", {}, ratingHead), h("tbody", {}, h("tr", { class: "overall" }, h("th", { scope: "row" }, "Overall"), h("td", { class: "val" }, this.templates === null ? "" : String(overallRating(p, this.templates.overallWeights))), h("td", { class: "rank" }, "")), ...ratings)),
         h("h3", {}, "This play"),
         play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
@@ -7389,7 +7437,7 @@ export class App {
       case "ratingDetail":
         return ratingDetailScreen();
       case "pause":
-        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, defense: this.settings.defense, ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
+        return pauseScreen({ hasPlay: this.game?.lastPlay !== null && this.game !== null, defense: this.settings.defense, ...(this.inputMode === "touch" ? { touch: true } : {}), ...(this.game === null ? {} : { seed: this.game.matchup.seed, leagueSeed: this.game.matchup.leagueSeed }), ...(this.game?.franchise === undefined ? {} : { franchise: true }) });
       case "settings":
         return settingsScreen({ ...this.settings, systemReduced: this.reducedQuery.matches });
       case "gamePace":
@@ -7781,6 +7829,7 @@ export class App {
     this.placeRoomScroll(this.phone() ? byKey : this.revealPending);
     this.placeTradeScroll();
     this.revealTradeLine();
+    this.revealTradeAnswer();
     if (this.phone()) this.placePhoneSheet(sheetWas, byKey);
     if (this.fitRoom() || this.fitBoardWidth() || this.fitBracket()) return this.renderMenu(keep);
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
@@ -8066,8 +8115,8 @@ export class App {
       if (v.phase === "regularSeason") side.append(h("p", { class: "note hub-line" }, seedTodayLine(standings, me)));
     } else side.append(h("p", { class: "soft" }, "Loading the season..."));
     const rows = h("div", { class: "hub-rows" }, this.rowsGroup(model.title, model.rows));
-    // A phone's rows come last, at the bottom or at the right (the screen table).
-    frame.append(h("div", { class: "hub-cols" }, ...(this.phone() ? [side, rows] : [rows, side])), h("p", { class: "status", role: "status" }));
+    // The choices come right after the band; a sideways phone has them at the right, beside the table.
+    frame.append(h("div", { class: "hub-cols" }, ...(this.short() ? [side, rows] : [rows, side])), h("p", { class: "status", role: "status" }));
     return frame;
   }
 
@@ -8414,12 +8463,15 @@ export class App {
     const running = room.auto === "running";
     const board = beat === null && !running ? this.roomBoard() : null;
     if (board !== null) info.append(this.phoneBoardControls(v, board.tab));
-    info.append(
+    // Upright at 150% text and up the lines are tall: the board comes right after its controls, the lines under it.
+    const under = board !== null && this.stacked() && this.settings.textSize >= 150;
+    const lines = under ? h("div", { class: "room-info room-lines" }) : info;
+    lines.append(
       h("p", { class: "note draft-digest" }, beat === null ? room.digest : `${beat.shown} of ${beat.picks.length} picks revealed.`),
       // The next pick, when the bug has no room for it.
       h("p", { class: "note draft-next" }, `${words.next.replace(/^NEXT: PICK/, "Next: pick").replace(/, RD /, ", round ").replace(/^YOUR PICK/, "Your pick")}.`),
     );
-    if (mine !== undefined) info.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    if (mine !== undefined) lines.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
     let detail: HTMLElement | null = null;
     if (running) sheet.append(h("p", { class: "note draft-auto-running" }, autoDraftingLine(room.autoPicks ?? 0)));
@@ -8452,8 +8504,22 @@ export class App {
     // Position, Sort, Compare and Menu have their own controls above: the bar is what acts on the player.
     const bar = this.keyLegend({ ...model, rows: model.rows.filter((r) => !["Left", "S", "C", "Esc"].includes(r.key)).map((r) => (r.action === "draftPick" ? { ...r, label: this.phoneDraftLabel() } : r)) }, "Draft room keys");
     bar.classList.add("room-actions");
-    frame.append(info, sheet, ...(detail === null ? [] : [detail]), h("p", { class: live ? "status draft-status" : "draft-status", role: "status" }), ...(running ? [] : [bar]), band);
+    this.dressTarget(bar);
+    frame.append(info, sheet, ...(under ? [lines] : []), ...(detail === null ? [] : [detail]), h("p", { class: live ? "status draft-status" : "draft-status", role: "status" }), ...(running ? [] : [bar]), band);
     return frame;
+  }
+
+  /** The phone's Target button for the highlighted player: pressed, with the diamond, when he is a target. */
+  private dressTarget(root: HTMLElement): void {
+    const b = [...root.querySelectorAll<HTMLElement>("button")].find((x) => x.dataset["key"] === "T");
+    const room = this.fr.room;
+    if (b === undefined || room === null) return;
+    const p = this.roomBoard().rows[room.sel];
+    const on = p !== undefined && room.view?.user.targets.includes(p.id) === true;
+    const words = on ? "Remove target" : "Target";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-label", words);
+    b.querySelector(".chip-label")?.replaceChildren(...(on ? [h("span", { class: "diamond", "aria-hidden": "true" })] : []), words);
   }
 
   /** The phone's Draft button names the highlighted player (the screen table). */
@@ -8480,7 +8546,7 @@ export class App {
       "div",
       { class: "room-controls" },
       h("div", { class: "room-position", role: "group", "aria-label": `Position: ${full}` }, step(-1, "Previous"), h("span", { class: "room-position-name" }, `Position: ${shown}`), step(1, "Next")),
-      act(h("button", { class: "legend-key room-sort", type: "button", "data-act": "sort", "aria-label": `Sorted by ${ratingLabel(room.sort)}, ${count(tabCount(v, tab))} available. Change the sort` }, h("span", { class: "chip-label" }, `Sorted by ${ratingLabel(room.sort)}`)), () => this.roomAction("draftSort")),
+      act(h("button", { class: "legend-key room-sort", type: "button", "data-act": "sort", "aria-label": `Sorted by ${ratingLabel(room.sort)}, ${count(tabCount(v, tab))} available. Change the sort` }, h("span", { class: "chip-label" }, `Sort: ${ratingLabel(room.sort)}`)), () => this.roomAction("draftSort")),
     );
   }
 
@@ -8746,7 +8812,8 @@ export class App {
       ...(!this.phone() && this.settings.textSize >= 150 ? { keep: sort === "offense" || sort === "defense" || sort === "specialTeams" ? [sort] : [] } : {}),
       onRow: (i) => {
         top.sel = i;
-        // Upright, the comparison is above the list: the tap's answer comes into view.
+        top.picked = true;
+        // Upright, the comparison is above the list from here on: the tap's answer comes into view.
         this.sheetToTop = this.stacked();
         this.render();
       },
@@ -8757,7 +8824,7 @@ export class App {
     if (side !== null && this.phone()) side.dataset["labels"] = JSON.stringify(["", "You, count", "You, average", ...(other === null ? [] : [`${nick(other.teamId)}, count`, `${nick(other.teamId)}, average`])]);
     return [
       h("div", { class: "board-head" }, h("span", { class: "small" }, `Sorted by ${COMPARE_SORT_LABEL[sort]}`), h("span", { class: "small" }, "Averages are of the players drafted so far.")),
-      h("div", { class: "compare-grid" }, ...(this.stacked() ? [side === null ? null : h("div", { class: "compare-mine" }, side), list] : [list, side])),
+      h("div", { class: "compare-grid" }, ...(this.stacked() && top.picked === true ? [side === null ? null : h("div", { class: "compare-mine" }, side), list] : [list, side])),
     ];
   }
 
@@ -8867,7 +8934,10 @@ export class App {
     const p = top.players[top.index];
     if (p === undefined) return [];
     const team = this.seasonTeam(top.teamId);
-    return [franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}))];
+    const card = franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}));
+    // At large text a phone has no room for a rating's words beside its bar: each label takes its own line.
+    if (this.phone() && this.settings.textSize >= 150) card.classList.add("labels-over");
+    return [card];
   }
 
   /**
@@ -10768,7 +10838,7 @@ export class App {
     const standouts = g.events.filter((e): e is PlayEvent => e.t === "play" && (e.standout ?? readDetail(e.play).standout) !== undefined);
     return [
       ...this.scoreHero(g, "end"),
-      h("p", {}, verdict),
+      h("p", { class: "verdict" }, verdict),
       this.wpEnd(g),
       this.topPlayers(3),
       h("h3", {}, "Standout plays"),
@@ -11006,7 +11076,7 @@ export function statLine(l: PlayerLine): string {
   if (l.passing !== undefined) parts.push(`${l.passing.completions}/${l.passing.attempts}, ${l.passing.yards} yds, ${l.passing.touchdowns} TD, ${l.passing.interceptions} INT`);
   if (l.rushing !== undefined) parts.push(`${l.rushing.attempts} carries, ${l.rushing.yards} yds`);
   if (l.receiving !== undefined) parts.push(`${l.receiving.catches} catches, ${l.receiving.yards} yds`);
-  if (l.defense !== undefined) parts.push(`${l.defense.tackles} tackles, ${l.defense.sacks} sacks, ${l.defense.interceptions} INT`);
+  if (l.defense !== undefined) parts.push(`${l.defense.tackles} tackle${l.defense.tackles === 1 ? "" : "s"}, ${l.defense.sacks} sacks, ${l.defense.interceptions} INT`);
   if (l.kicking !== undefined) parts.push(`FG ${l.kicking.fieldGoalsMade}/${l.kicking.fieldGoalAttempts}, XP ${l.kicking.extraPointsMade}/${l.kicking.extraPointAttempts}`);
   if (l.punting !== undefined) parts.push(`${l.punting.punts} punts, ${l.punting.average.toFixed(1)} avg`);
   return parts.length === 0 ? "no stats" : parts.join("; ");

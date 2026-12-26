@@ -588,9 +588,9 @@ export function franchiseGameSeedLine(seed: number, franchiseSeed: number): stri
 
 /**
  * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
- * (resumed, never re-rolled, O7) and the hub offers Resume the game.
+ * (resumed, never re-rolled, O7) and the hub offers Resume the game. `touch`: no row names its key.
  */
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean } & PaceSettings): ScreenModel {
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean; readonly touch?: boolean } & PaceSettings): ScreenModel {
   const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
@@ -598,8 +598,8 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: numb
     ...(seeds === null ? {} : { lines: [seeds] }),
     rows: [
       row("1", "Resume", "resume"),
-      o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
-      row("3", "Box score", "box", { note: "L" }),
+      o.hasPlay ? row("2", "Last play details", "details", o.touch === true ? {} : { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
+      row("3", "Box score", "box", o.touch === true ? {} : { note: "L" }),
       row("4", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),

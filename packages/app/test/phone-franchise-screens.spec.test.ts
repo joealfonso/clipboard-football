@@ -260,7 +260,8 @@ describe("chunk 6: every franchise screen on an upright phone, by touch", () => 
     ["league teams", "teams-table", ["ST", "Def", "Off", "Record"]],
     ["compare teams", "compare-table", ["ST", "Def", "Off", "Picks"]],
     ["roster", "franchise-roster", ["Skills", "AWR", "AGI", "STR", "SPD", "#"]],
-    ["trade", "trade-table", ["Depth"]],
+    // Upright the trade table has no Depth to drop (ruled 2026-12-26).
+    ["trade", "trade-table", []],
   ];
 
   it("PH30: each screen's table drops its columns in the spec's order, then takes two lines with every column back", () => {
@@ -298,10 +299,10 @@ describe("chunk 6: every franchise screen on an upright phone, by touch", () => 
     expect(t.has("lines")).toBe(true);
   });
 
-  it("the hub's division table is above the rows and shows W, L and T only", () => {
+  it("the hub's rows come right after the band, the division table after them (ruled 2026-12-26), and it shows W, L and T only", () => {
     const f = at("hub").frame;
     const cols = (f.querySelector(".hub-cols") as FakeEl).elements;
-    expect([cols[0]?.querySelector(".hub-table") !== null, cols[1]?.querySelector(".rows") !== null]).toEqual([true, true]);
+    expect([cols[0]?.querySelector(".rows") !== null, cols[1]?.querySelector(".hub-table") !== null]).toEqual([true, true]);
     const heads = (f.querySelector(".hub-table thead tr") as FakeEl).elements.map((c) => c.textContent);
     expect(heads.slice(2, 5)).toEqual(["W", "L", "T"]);
     // Everything from the sixth column on (PF, PA, Strk) is hidden on a phone.
@@ -461,9 +462,9 @@ describe("chunk 6: the draft room's actions by touch", () => {
     expect(a.app["fr"].room.beat).toBeNull();
   });
 
-  it("Compare upright has your comparison over the list; sideways the list is first", () => {
+  it("Compare has the list first, upright (until a team is picked, ruled 2026-12-26) and sideways", () => {
     for (const [w, hgt, first] of [
-      [390, 660, "compare-mine"],
+      [390, 660, "compare-scroll"],
       [750, 360, "compare-scroll"],
     ] as const) {
       const a = phoneApp(w, hgt);

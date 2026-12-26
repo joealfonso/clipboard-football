@@ -65,10 +65,11 @@ export function partnerLine(o: { readonly id: TeamId | null; readonly name: stri
 
 /**
  * One roster (A2 dense table): Pos, Depth, Name, OVR and "In the offer" in words (weight 600 on the
- * line). `sel` is the highlighted line on the focused side only (one gold cursor, A1), -1 otherwise.
+ * line). `short`: an upright phone's, with no Depth. `phone`: the last column says "In" and holds its
+ * width on every line, so a tap that adds a player moves nothing. `sel` is the highlighted line on the focused side only (one gold cursor, A1), -1 otherwise.
  */
-export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "user" | "partner"; readonly sel: number; readonly label: string; readonly onRow: (i: number) => void }): HTMLElement {
-  const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["Name", ""], ["OVR", "num"], ["", "offer"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
+export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "user" | "partner"; readonly sel: number; readonly label: string; readonly phone?: boolean; readonly short?: boolean; readonly onRow: (i: number) => void }): HTMLElement {
+  const head = h("tr", {}, ...[["Pos", ""], ...(o.short === true ? [] : [["Depth", ""]]), ["Name", ""], ["OVR", "num"], ["", "offer"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   const body = h("tbody", {});
   lines.forEach((l, i) => {
     const sel = i === o.sel;
@@ -76,13 +77,13 @@ export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "use
       "tr",
       { id: `tr-${o.side}-${l.p.id}`, class: `${sel ? "sel" : ""}${l.inOffer ? " offered" : ""}`.trim(), "aria-selected": sel ? "true" : "false", "aria-label": tradeLineName(l) },
       h("td", {}, l.p.position),
-      h("td", {}, l.depth),
-      h("td", { class: "name" }, shortName(l.p.name)),
+      o.short === true ? null : h("td", {}, l.depth),
+      h("td", { class: "name", ...(o.phone === true ? { "data-name": shortName(l.p.name) } : {}) }, shortName(l.p.name)),
       h("td", { class: "num" }, String(l.p.overall)),
-      h("td", { class: "offer" }, l.inOffer ? "In the offer" : ""),
+      o.phone !== true ? h("td", { class: "offer" }, l.inOffer ? "In the offer" : "") : h("td", { class: "offer" }, h("span", { class: `offer-in${l.inOffer ? "" : " none"}`, "aria-hidden": "true" }, "In"), l.inOffer ? h("span", { class: "sr-only" }, "In the offer") : null),
     );
     tr.addEventListener("click", () => o.onRow(i));
     body.append(tr);
   });
-  return h("table", { class: "trade-table dense roster", "aria-label": o.label }, h("thead", {}, head), body);
+  return h("table", { class: `trade-table dense roster${o.short === true ? " trade-short" : ""}`, "aria-label": o.label }, h("thead", {}, head), body);
 }

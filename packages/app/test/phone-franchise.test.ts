@@ -174,7 +174,7 @@ describe("the draft room on a phone (Every screen, Draft room)", () => {
     expect(f.classList.contains("phone-room")).toBe(true);
     expect(labels(f, ".draft-band")).toEqual(["Compare", "Menu"]);
     expect(f.querySelector(".room-position")?.textContent).toBe("Position: All");
-    expect(f.querySelector(".room-sort")?.textContent).toBe("Sorted by Overall");
+    expect(f.querySelector(".room-sort")?.textContent).toBe("Sort: Overall");
     const first = f.querySelectorAll(".name")[1] as FakeEl;
     expect(labels(f, ".room-actions")).toEqual([`Draft ${first.textContent}`, "Target", "Auto-pick"]);
     expect(f.querySelector(".draft-tabs")).toBeNull();

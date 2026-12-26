@@ -65,6 +65,8 @@ export interface DenseRule {
   readonly name: number;
   readonly lead?: readonly number[];
   readonly drop?: readonly number[];
+  /** The only columns the two-line form shows besides those and the sorted one; every column when left out. */
+  readonly lines?: readonly number[];
   readonly form?: "game";
 }
 
@@ -89,7 +91,9 @@ export const FRANCHISE_TABLES: readonly (readonly [cls: string, rule: DenseRule]
   // Pos, starters, Avg, Rank, Depth.
   ["recap-table", { name: 0 }],
   // Pos, depth, #, name, OVR, SPD, STR, AGI, AWR, skills.
-  ["franchise-roster", { name: 3, lead: [0], drop: [9, 8, 7, 6, 5, 2] }],
+  ["franchise-roster", { name: 3, lead: [0], drop: [9, 8, 7, 6, 5, 2], lines: [1, 4] }],
+  // Upright: Pos, name, OVR, in the offer (no Depth, tradeDom.ts).
+  ["trade-short", { name: 1, lead: [0] }],
   // Pos, depth, name, OVR, in the offer.
   ["trade-table", { name: 2, lead: [0], drop: [1] }],
   ["box-team", { name: 0 }],
@@ -105,11 +109,12 @@ export function franchiseRule(table: HTMLElement): DenseRule | null {
 /**
  * Fits one franchise table on a phone, as fitDenseTable does for the box score: the full form, then
  * columns dropped in the rule's order (never the sorted one, `data-sorted`), then two lines a row
- * with every column back (`.lines`, or `.lines.game` for two teams). Group headings and the header
+ * with every column back, or the rule's own `lines` (`.lines`, or `.lines.game` for two teams). Group headings and the header
  * row carry no pairs. Returns the form it settled on.
  */
 export function fitFranchiseTable(table: HTMLElement, rule: DenseRule, lines: boolean): "full" | "dropped" | "lines" {
   table.classList.remove("lines", "game");
+  for (const c of table.querySelectorAll<HTMLElement>(".line-off")) c.classList.remove("line-off");
   for (const c of table.querySelectorAll<HTMLElement>(".drop")) c.classList.remove("drop");
   const rows = [...table.querySelectorAll<HTMLElement>("tr")].filter((r) => !r.classList.contains("group"));
   if (!lines) {
@@ -128,12 +133,14 @@ export function fitFranchiseTable(table: HTMLElement, rule: DenseRule, lines: bo
     return "lines";
   }
   const heads = rows.filter((r) => r.parentElement?.tagName.toLowerCase() === "thead");
+  const kept = rule.lines === undefined ? null : new Set([...rule.lines, Number(table.dataset["sorted"] ?? -1)]);
   const labels = table.dataset["labels"] !== undefined ? (JSON.parse(table.dataset["labels"]) as string[]) : [...(heads.at(-1)?.children ?? [])].map(headWord);
   for (const r of rows) {
     if (heads.includes(r)) continue;
     [...r.children].forEach((c, i) => {
       if (i === rule.name) c.classList.add("line-name");
       else if (rule.lead?.includes(i) === true) c.classList.add("line-lead");
+      else if (kept !== null && !kept.has(i)) c.classList.add("line-off");
       else if ((c.textContent ?? "").trim() === "") c.classList.add("line-empty");
       else if ((labels[i] ?? "") !== "") c.setAttribute("data-label", labels[i] as string);
     });

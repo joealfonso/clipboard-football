@@ -5474,6 +5474,10 @@ html.layout-stacked .panel-foot {
   padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
   overflow: hidden;
 }
+/* The track and the drive line start where "Last play" does. */
+.phone-tracker > .tracker-wrap {
+  margin-left: 0;
+}
 .phone-tracker[hidden],
 .phone-tracker.no-line .drive-line {
   display: none;
@@ -6592,6 +6596,7 @@ html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > * {
   white-space: normal;
 }
 html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-empty,
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-off,
 html.layout-stacked .main-menu table.lines:not(.keys):not(.box).hub-table tbody tr > :nth-child(n + 6) {
   display: none;
 }
@@ -6899,13 +6904,17 @@ html.layout-stacked .phone-room .board-table .target-mark {
 html.layout-stacked .phone-room .board-table .target-mark > .diamond {
   flex: none;
 }
+/* The mark column is always there, so a target added moves no name. */
+html.layout-stacked .phone-room .board-table td.mark {
+  min-width: 26px;
+}
 html.layout-stacked .main-menu .phone-room .board-table.lines td.num,
 html.layout-stacked .main-menu .phone-room .board-table.lines td.mark,
 html.layout-stacked .main-menu .phone-room .board-table.lines td.name {
   order: -2;
 }
-html.layout-stacked .main-menu .phone-room .board-table.lines td.mark:empty {
-  display: none;
+html.layout-stacked .main-menu .phone-room .board-table.lines td.mark {
+  min-width: 16px;
 }
 html.layout-stacked .main-menu .phone-room .board-table.lines td.name {
   flex: 0 1 auto;
@@ -7067,15 +7076,9 @@ html.layout-stacked .hub-cols {
   gap: 12px;
   flex: 1 0 auto;
 }
-html.layout-stacked .hub-cols > .hub-rows {
-  margin-top: auto;
-}
 html.layout-short .hub-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-html.layout-short .hub-cols > .hub-rows {
-  margin-top: 0;
 }
 html.layout-stacked .hub-rows > .rows {
   margin: 0;
@@ -7140,6 +7143,12 @@ html.layout-stacked .room-detail .bar {
 html.layout-stacked .card-split .bar-label,
 html.layout-stacked .room-detail .bar-label {
   overflow-wrap: anywhere;
+}
+html.layout-stacked .labels-over > .bar {
+  grid-template-columns: minmax(0, 1fr) 3ch;
+}
+html.layout-stacked .labels-over > .bar > .bar-label {
+  grid-column: 1 / -1;
 }
 html.layout-short .menu-frame.draft-recap {
   display: grid;
@@ -7230,4 +7239,66 @@ html.layout-stacked .room-actions > [data-key="Enter"],
 html.layout-stacked .trade-frame > .key-legend > [data-key="Space"],
 html.layout-stacked .week-frame > .key-legend > [data-key="Space"] {
   background: var(--select);
+}
+/* An upright phone's roster has no Depth. "In" holds its place on every line, and each name the width
+   it has in bold, so adding a player moves nothing. */
+html.layout-stacked .trade-table .offer-in {
+  font-weight: 600;
+}
+html.layout-stacked .trade-table .offer-in.none {
+  visibility: hidden;
+}
+html.layout-stacked .main-menu table.trade-table td.offer {
+  width: 1%;
+  white-space: nowrap;
+}
+html.layout-stacked .trade-table td.name::after {
+  content: attr(data-name);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+/* A roster's names stay on one line, so its columns drop in order (denseTable.ts) before it takes two. */
+html.layout-stacked .main-menu table.franchise-roster:not(.lines) .name {
+  white-space: nowrap;
+}
+
+/* Menu and sheet rows in touch mode give up the hidden key hint's space, as the call tiles do. The main
+   menu keeps its own (CL41: no state changes a size on its sheet). */
+html.layout-stacked.input-touch .panel .rows:not(.tiles) > .row > .key,
+html.layout-stacked.input-touch .menu-frame:not(.splash) .rows > .row > .key,
+html.layout-stacked.input-touch .draft-overlay .rows > .row > .key {
+  display: none;
+}
+
+html.layout-stacked.input-touch .panel .rows.notes-under > .row,
+html.layout-stacked.input-touch .menu-frame:not(.splash) .rows.notes-under > .row,
+html.layout-stacked.input-touch .draft-overlay .rows.notes-under > .row {
+  column-gap: 0;
+}
+
+/* The in-game player card: its name follows the text size up to 125%, as the franchise card's does. */
+html.layout-stacked .mark-card .card-head .name {
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+
+/* Final's disc says so (week results' pill, at the same size). */
+html.layout-stacked .faceoff .fo-vs.final {
+  width: auto;
+  height: auto;
+  max-width: 64px;
+  margin: 0;
+  padding: 6px 8px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+  line-height: 1;
+  text-align: center;
+}
+/* The result line close under the line score, whole above the rows at 390x664. */
+html.layout-stacked .panel .verdict {
+  margin: -12px 0 12px;
 }
