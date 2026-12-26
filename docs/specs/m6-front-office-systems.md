@@ -4,7 +4,7 @@ Draft, 2026-12-25. Nothing is built. Joseph settled the main decisions on 2026-1
 
 Rules and data licensing: docs/research/2026-12-25-m6-rules-and-data.md (called "research" below). Follow it exactly. It says what the NFL does, what the game keeps, simplifies or drops, and why.
 
-Numbers are **designed** unless marked **measured** or **arithmetic**. **[P]** means provisional: it depends on M5 rosters (PR 57, m5-rosters-systems.md), PR 53 (your guy) or the second season. None of the three is built. Joseph agreed to M5's save change and to having a second season on 2026-12-25 (relayed from another session).
+Numbers are **designed** unless marked **measured** or **arithmetic**. **[P]** means provisional: it depends on M5 rosters (PR 57, m5-rosters-systems.md), PR 53 (your guy) or the second season. None of the three is built. The second season is approved: m5b-second-season-systems.md, called "m5b" below. Where the two specs meet, m5b wins.
 
 ## Goal
 
@@ -22,7 +22,7 @@ For Joseph, running one team: build and keep a roster over several seasons, with
 
 ## What must exist first
 
-A small milestone between M5 and M6, **the second season**, with its own spec. Neither M5 nor M6 owns it. C to G need it. **It needs A:** seven rookies a team and retirements can't happen without cuts and signings. So the order is M5, A and B, the second season, then C to G. The M5 spec asks for the second season "ahead of M6". That still holds for everything with money in it. M6 needs exactly this from it [P]:
+A small milestone between M5 and M6, **the second season**, with its own spec. Neither M5 nor M6 owns it. C to G need it. **It needs A:** seven rookies a team and retirements can't happen without cuts and signings. So the order is M5, A and B, the second season, then C to G. The M5 spec asks for the second season "ahead of M6". That still holds for everything with money in it. m5b covers all of this:
 
 1. The season index moves on.
 2. An off-season phase between the title game and the next week 1.
@@ -30,7 +30,7 @@ A small milestone between M5 and M6, **the second season**, with its own spec. N
 4. A plain rookie draft on the existing draft board (7 rounds, no scouting, no trading during it), with a rookie class and a draft order.
 5. A stored pick owner list for next year's draft.
 6. Retirements.
-7. Old season data compacted. A finished save is 4.37 to 4.41 MB of a 5 MB cap, and 3.6 MB of it is win probability series (measured).
+7. Old season data compacted. A finished save is 4.37 to 4.41 MB (measured), and m5b raises the limit from 5 MB to 6 MB.
 8. The multi-season gates in docs/DECISIONS.md, "Settled 2026-12-13: merge the QB fix as is".
 
 M6 reads current ratings only through the one effective-players function (drafted plus logged points) that PR 53's spec owns [P].
@@ -47,10 +47,13 @@ Rejected: a one-season M6 (length, re-signing and future picks would mean nothin
 
 ## Rules for every milestone
 
-- **Switches**, as M5 does: `settings.office` holds `moves`, `opinions` and `money`. Absent is off. The app turns each on for new franchises only, once its milestone ships. Tests turn them on explicitly.
-- **Old saves** play on unchanged, byte for byte. They never get a switch later. A franchise created after A and B but before C has no money, ever.
+- **Switches**, as M5 does: `settings.office` holds `moves`, `opinions` and `money`. Absent is off. Once a milestone ships, the app turns its switch on for new franchises, and for older ones at their next off-season. Tests turn them on explicitly.
+- **Old saves** play on unchanged, byte for byte, until their next off-season. There the missing switches turn on, never mid-season (Joseph, 2026-12-25, m5b decision 4). So every milestone owes an upgrade step and a test for it:
+  - **A and B:** m5b's rollover turns on `moves` and `opinions`. Nothing needs filling in, because opinions are derived.
+  - **C and D:** at the start of that off-season every rostered player gets a contract by C's starting contract rule, on current ratings. None has expired yet, so the first re-sign step is empty and the first deals end a season later. `starts` begins at the next week 1.
+  - **E:** next year's picks belong to their original teams. Nothing to fill in.
 - **Where M5's pattern does not fit:** an optional field is not enough for the load checks, which must change (A5). Contracts are written when the draft ends, not at creation. Older builds refuse a save that has made a roster move.
-- **Determinism:** streams 13, 14 and 15 are M5's. M6 starts at 16 [P].
+- **Determinism:** streams 13, 14 and 15 are M5's. M6 has 16 to 23. The second season has 24 to 31.
 
 ## Milestones
 
@@ -69,7 +72,7 @@ Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trade
   3. Under 53: sign the highest valued free player at a position under its target, else under its maximum.
   Cuts here ignore injury, so a team never drops a star because he is out. Step 1 signs healthy players only. AI teams make no other signings in A.
 - [P] With M5 injuries on, "below minimum" counts healthy players, and a team or the user may sign a replacement. M5 C's "plays hurt" stays as the fallback when no legal signing exists. There is no injured reserve, so a replacement costs a roster spot.
-- **No team kicks off below a minimum**, since the engine throws `badPlayers`. With injuries off, no legal move can put a team there. With them on, M5's "plays hurt" covers a position with nobody to sign. In the off-season a seeded low-rated fill-in is created [P].
+- **No team kicks off below a minimum**, since the engine throws `badPlayers`. With injuries off, no legal move can put a team there. With them on, M5's "plays hurt" covers a position with nobody to sign. In the off-season m5b's supply check adds free players wherever the league is short, so M6 makes no fill-ins of its own.
 - AI valuing an uneven trade: it compares values at its old roster count. Extra men are cut by the fill rule, so bench bodies can't add value. Empty spots count at a fixed replacement level per position, never the live free pool, so the user can't turn a no into a yes by cutting someone into the pool.
 - New jersey numbers are drawn from season, team and player, so repeating a move gives the same number.
 
@@ -83,6 +86,7 @@ Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trade
 | A6 | 1,000 random moves and offers never leave the user over 53, under a minimum or above a maximum (injuries off). | One illegal state. |
 | A7 | In a 2 for 1 offer where the extra body is the AI's next cut, he counts as zero. | The AI's value rises for him. |
 | A8 | With the switch off, old saves and the committed season digests are unchanged. | Any difference. |
+| A9 | A finished save from before A rolls over, gains `moves` and `opinions`, and plays a season. | A refusal, an error, or a switch turning on mid-season. |
 
 ### B: trade answers that vary (one season)
 
@@ -90,7 +94,7 @@ Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trade
 - The draw's stream is keyed by franchise seed, season index, team and player. Never by the offer, attempt count, week or anything the user can change. Opinions are derived, not stored. Same offer in the same state gets the same answer.
 - **Formula.** [P] It builds on M5 D: position weight x curve of overall x expected snap share for his depth slot, times the fraction of games an injured player can still play. B puts the team's opinion in place of public overall. Without M5, today's starter and bench factors stand.
 - Other factors: the team's style (its own, stronger multipliers in trade-ai.json, because editing draft-ai.json forces a pool re-tune) and its record. A team at .500 or better after four games values its starting slots 10 percent more.
-- Later, from C: contract (salary over market and fewer years left lower value). From C, an injured player under contract next season keeps the value of those seasons, so a star who is out for the year isn't nearly free. From the second season: age [P].
+- Later, from C: contract (salary over market and fewer years left lower value). From C, an injured player under contract next season keeps the value of those seasons, so a star who is out for the year isn't nearly free. From the second season: age, through m5b's age multiplier.
 - Inputs `coachLevel` and `scoutQuality` scale the error SD. Both are 1.0 and do nothing until M7 and M8.
 - The AI compares its whole-roster value on its own opinions. It never accepts a trade that lowers that value. `createsNeed` stays on public overalls.
 - An answer names only factors used. It returns the one that weighed most, its player and its direction, in words on screen: "they rate your WR lower than his card". The size of the misreading never leaves the sim, since that number would hand over the exploit.
@@ -120,7 +124,7 @@ Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trade
 - Rookies: four years, salary set by pick, no option. A free player signed after the last free agency round, or in season, gets one year at market price, nothing guaranteed.
 - AI teams try to spend near the cap. The user may spend little.
 - **Never stuck.** No action is accepted unless a legal kickoff roster under the cap can still be reached from the result, this season and next. Next season counts because an in-season cut pushes dead money there. This covers cuts that would raise the charge, and keeps room for rookies and minimum fills.
-- **Relief.** If a team is below a minimum and can't afford market price, it may sign the lowest valued free player there, or a fill-in, at $1 million even over the cap. Never a better one, so running out of money can't buy a star. While over, it may only take moves that don't raise its charge. Relief deals last one year.
+- **Relief.** If a team is below a minimum and can't afford market price, it may sign the lowest valued free player there, at $1 million even over the cap. Never a better one, so running out of money can't buy a star. While over, it may only take moves that don't raise its charge. Relief deals last one year.
 
 | # | Passes when | Fails if |
 | --- | --- | --- |
@@ -130,12 +134,14 @@ Each ships alone. Order: A, B, second season, C, D, E, G. F was three-team trade
 | C4 | A random-action bot, over 1,000 seasons and off-seasons, always has a legal path to week 1. | One dead end. |
 | C5 | Only relief ever takes a team over the cap. | Any other route. |
 | C6 | The exploit bot also dumps overpriced contracts, cuts mid-season for room, clears long deals in the last week and tries to buy with relief. The AI's value counts salary, and B7's band still holds. | A free salary dump, or the band breaks. |
+| C7 | A finished save from before C rolls over. Every rostered player has a contract, every team is at or under $285 million, and nobody expires that off-season. | Any miss. |
 
 ### D: the off-season [P]
 
 Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players, and over a position maximum, is allowed until week 1 (research).
 
-- **Week 1 is blocked** until the user is at 53 or fewer and at every position minimum. The game names what is missing, and he can have A's fill rule finish the roster for him.
+- **Week 1 is blocked** while the user is over 53, short at a position minimum or over a position maximum. Under 53 is fine. The game names what is missing, and he can have A's fill rule finish the roster for him. It never cuts his trained player. AI teams cut to 53 before he acts, so their cuts are free to him.
+- **Skipping.** m5b's "Skip to week 1" has to cover re-signing and free agency too. The AI teams' re-sign rule runs for his team, his trained player is kept if he'll listen and the cap allows, and no bids go out (Joseph, 2026-12-25).
 - Shown cap room leaves out the money held for his rookies.
 
 - **Mood**, 0 to 100, is 50 plus three visible parts. Playing time (plus or minus 20): games he started against whether his overall is starter level in the league. Winning (plus or minus 15): his team's record. Pay (plus or minus 15): salary against market price.
@@ -154,6 +160,7 @@ Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players,
 | D4 | A replayed off-season with the same choices is byte-identical. | Differs. |
 | D5 | Every team enters week 1 legal and under the cap, relief deals aside, over 100 chained seasons. | One is not. |
 | D7 | A bot that lets every expiring player go and bids for him later never pays less than re-signing. | It does once. |
+| D8 | "Skip to week 1" re-signs his players by the AI teams' rule, his trained player first if he'll listen and the cap allows, sends no bids, and starts week 1 legal and under the cap, relief deals aside. | Any miss. |
 | D6 | A player below mood 25 refuses any re-signing offer and says so. | He signs. |
 
 ### E: trades with picks [P]
@@ -176,7 +183,7 @@ Order: re-sign, free agency, rookie draft, cuts to 53, week 1. Up to 90 players,
 | G1 | 100 franchises, 10 seasons each, all switches on: no crash, no illegal roster or cap state. | Any one. |
 | G2 | Repeat champions and the `sharp` styles' title share are reported with intervals, inside the second season's preset bands. | Missing or outside. |
 | G3 | Team spread and salary spread per season are inside bands committed before the run. | Outside. |
-| G4 | A full mid-career save is at most 5 MB, recorded in PERF.md. | Over. |
+| G4 | A full mid-career save is at most 6 MB, recorded in PERF.md. | Over. |
 | G5 | Joseph plays two off-seasons and signs off. | He doesn't. |
 
 ## Money decisions
@@ -216,9 +223,11 @@ offseason?:        { step, round, offers[] }
 picks?:            [{ season, round, original, owner }]  // only traded picks
 ```
 
-Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything else under 50 KB, so about 220 KB. PR 53 puts a save near 4.6 MB [P] and M5 adds more. **Headroom under 5 MB is thin even before a second season.**
+Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything else under 50 KB, so about 220 KB. m5b estimates 5.0 to 5.3 MB at season's end with everything through M6, under the 6 MB limit (arithmetic).
 
-**Streams:** 1 to 12 are taken or retired (streams.ts, 4 retired). M5 claims 13 to 15. M6 needs about four (opinion, contract length, AI bid, player tie) from 16, fixed at build time. The second season may take some first [P].
+`needBaseline` and `offseason` are created by m5b. M6 D adds the re-sign and free agency steps, the round and the offers to `offseason`.
+
+**Streams:** 1 to 12 are taken or retired (streams.ts, 4 retired). M5 claims 13 to 15. M6 has 16 to 23 and needs about four (opinion, contract length, AI bid, player tie), fixed at build time. The second season has 24 to 31.
 
 ## Edge cases
 
@@ -243,7 +252,7 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 
 ## Locked and likely to change
 
-**Locked:** determinism and no reroll, current ratings through one function, no calibration file edit, `resolvePlay` decides, research's licensing position, old saves unchanged.
+**Locked:** determinism and no reroll, current ratings through one function, no calibration file edit, `resolvePlay` decides, research's licensing position, old saves unchanged until their next off-season.
 
 **Likely to change:** every number, the mood formula, round count, the AI fill order, the second season's shape.
 
@@ -259,10 +268,11 @@ Size (arithmetic, not measured): contracts about 120 KB, moves 50 KB, everything
 | 6 | Show what each team thinks before you propose? | No, only in the answer | Finding the bargain is the game. |
 | 7 | Should AI teams upgrade from free agents in season? | No, holes only | Simpler. Weak side: only the user picks over the leftovers. |
 | 8 | Scale only the teams over $285 million? | Yes | Smallest change to a market price. |
-| 9 | Old franchises never get M6, as with M5? | Settled: yes (Joseph, 2026-12-25) | One rule. Weak side: your current franchise stays as it is. |
+| 9 | Do franchises already started get M6? | Settled: yes, at their next off-season (Joseph, 2026-12-25, m5b decision 4). This replaces the earlier "never" | One rule for every milestone. Weak side: each one owes an upgrade step and tests. |
 | 10 | Let length set the guarantee, instead of choosing both? | Settled: yes (Joseph, 2026-12-25) | One input, and no length is always right. Weak side: no cheap long deals. |
 | 11 | Three-team trades? | Settled: cut (Joseph, 2026-12-25) | Two of the three rosters would be hidden. |
 | 12 | New RULES.md status `simplified from a confirmed rule`? | Yes | More honest than `designed`. |
+| 13 | "Skip to week 1" re-signs his players by the AI teams' rule? | Settled: yes (Joseph, 2026-12-25) | Otherwise one press loses about a quarter of his roster. Weak side: the game spends his cap for him. |
 
 ## What I'd cut
 
