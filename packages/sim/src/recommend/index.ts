@@ -7,6 +7,9 @@ export type { Beliefs, CallEdges, Contributions, EdgeInput, Edges, ValueFactor }
 export { availablePool, canField, cardLookup, lineup } from "./lineups";
 export type { Lineup, Matchup, TeamInput } from "./lineups";
 export { baseOdds, classOdds, labelsFor, oddsKit } from "./odds";
-export type { BaseOdds, OddsKit, OnFieldUnits, ScrimmageCall } from "./odds";
+export type { BaseOdds, OddsKit, OnFieldUnits, PlayerFactors, ScrimmageCall } from "./odds";
+export { personnelRows, rowText } from "./personnel";
+export type { PersonnelDetails, PersonnelRow, LeadPlayer, RatingGroup } from "./personnel";
+export { renderReason } from "./reasons";
 export { createValuer, valueKit } from "./values";
-export type { ExpectedValue, ValueData, ValueKit, Valuer } from "./values";
+export type { ExpectedValue, OnField, ValueData, ValueKit, Valuer } from "./values";

@@ -2,9 +2,9 @@
 // load; packages/sim receives validated data and never imports this file.
 
 import { z } from "zod";
-import { COORDINATOR_RATINGS, STYLE_STEPS } from "./recommend";
-import type { RecommendCheck, RecommendConfig, StaffConfig } from "./recommend";
-import type { EngineData } from "./engine";
+import { COORDINATOR_RATINGS, REASON_TEMPLATES, STYLE_STEPS } from "./recommend";
+import type { ReasonsConfig, ReasonTemplate, RecommendCheck, RecommendConfig, StaffConfig } from "./recommend";
+import { POSITIONS, type EngineData } from "./engine";
 
 const text = z.string().min(1);
 const TOLERANCE = 1e-9;
@@ -95,5 +95,36 @@ export function parseRecommendConfig(v: unknown, engine: Pick<EngineData, "scrim
       if (n !== 1) throw new RangeError(`groups.${side} has ${id} ${n} times, not once`);
     }
   }
+  return c;
+}
+
+const PLACEHOLDER = /\{([^{}]*)\}/g;
+
+export const reasonsSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    designed: z.literal(true),
+    note: text,
+    templates: z.strictObject(Object.fromEntries(Object.keys(REASON_TEMPLATES).map((id) => [id, text])) as Record<ReasonTemplate, typeof text>),
+    words: z.strictObject({
+      possessive: z.strictObject({ mine: text, theirs: text }),
+      side: z.strictObject({ mine: text, theirs: text }),
+      positions: z.strictObject(Object.fromEntries(POSITIONS.map((p) => [p, text]))),
+      ratings: z.record(text, text),
+    }),
+  })
+  .superRefine((c, ctx) => {
+    for (const [id, words] of Object.entries(c.templates)) {
+      const allowed: readonly string[] = REASON_TEMPLATES[id as ReasonTemplate];
+      for (const [, name] of (words as string).matchAll(PLACEHOLDER)) {
+        if (!allowed.includes(name as string)) ctx.addIssue({ code: "custom", message: `${id} uses {${name}}, which it is never given` });
+      }
+    }
+  });
+
+/** Validates data/recommend/reasons.json, and that it has a word for every rating the engine's effects read. */
+export function parseReasons(v: unknown, engine: Pick<EngineData, "ratings">): ReasonsConfig {
+  const c = reasonsSchema.parse(v) as unknown as ReasonsConfig;
+  for (const e of engine.ratings.effects) for (const i of e.inputs) if (c.words.ratings[i.rating] === undefined) throw new RangeError(`words.ratings has no word for ${i.rating}`);
   return c;
 }

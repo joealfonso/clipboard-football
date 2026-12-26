@@ -17,7 +17,9 @@ import { resolveRaw } from "../game/resolve";
 import type { GameState, Team } from "../game/types";
 import { stateValue } from "../loop/coach";
 import { availablePool, canField, cardLookup, lineup, type Matchup } from "./lineups";
-import { baseOdds, classOdds, labelsFor, oddsKit, type BaseOdds, type OddsKit, type ScrimmageCall } from "./odds";
+import type { CardLookup } from "../engine/standouts";
+import type { Field } from "../engine/effects";
+import { baseOdds, labelsFor, oddsKit, oddsWith, playerFactors, type BaseOdds, type OddsKit, type PlayerFactors, type ScrimmageCall } from "./odds";
 
 // Outcome tuple flags, as in engine/resolve.ts (pipeline/engine/classes.py).
 const TD = 2;
@@ -167,6 +169,17 @@ export interface ExpectedValue {
   canField(formation: string | null, preset: string | null): boolean;
   /** The offense's expected points when this call meets this preset. Throws when a unit can't be fielded. */
   value(call: ScrimmageCall, preset: string): number;
+  /** The class probabilities behind that value. */
+  odds(call: ScrimmageCall, preset: string): readonly number[];
+  /** The players both calls put on the field and what they do to the class shares. Null for league-average players. */
+  players(call: ScrimmageCall, preset: string): OnField | null;
+}
+
+export interface OnField {
+  readonly offense: Field;
+  readonly defense: Field;
+  readonly card: CardLookup;
+  readonly factors: PlayerFactors;
 }
 
 function memo<T>(make: (key: string) => T): (key: string) => T {
@@ -197,7 +210,8 @@ export function createValuer(kit: ValueKit, situation: Situation): Valuer {
   });
   const dot = (xs: readonly number[], vs: readonly number[]): number => xs.reduce((a, x, k) => a + x * (vs[k] as number), 0);
   const formationSlots = (f: string) => personnel.offense[f] ?? fail("badCall", `unknown formation ${f}`);
-  const presetSlots = (p: string) => personnel.packages[personnel.presetPackage[p] ?? ""] ?? fail("badDefenseCall", `unknown preset ${p}`);
+  const packageSlots = (pkg: string) => personnel.packages[pkg] ?? fail("badDefenseCall", `unknown package ${pkg}`);
+  const pkgOf = (preset: string): string => personnel.presetPackage[preset] ?? fail("badDefenseCall", `unknown preset ${preset}`);
 
   const against = (teams: Matchup | null): ExpectedValue => {
     const offense = teams === null ? null : availablePool(teams.offense);
@@ -208,16 +222,27 @@ export function createValuer(kit: ValueKit, situation: Situation): Valuer {
       return l.ok ? l.field : fail("badPlayers", `${l.code}: ${pool.name} can't field ${what}`);
     };
     const offenseUnit = memo((f) => field(offense as NonNullable<typeof offense>, formationSlots(f), f));
-    const defenseUnit = memo((p) => field(defense as NonNullable<typeof defense>, presetSlots(p), p));
-    const value = memo((key) => {
+    // Every preset of a package puts the same players on the field, so their factors are worked out once.
+    const defenseUnit = memo((pkg) => field(defense as NonNullable<typeof defense>, packageSlots(pkg), pkg));
+    const units = memo((key): OnField => {
+      const [play, formation, pkg] = key.split("|") as [string, string, string];
+      const on = { offense: offenseUnit(formation), defense: defenseUnit(pkg), card: card as CardLookup };
+      return { ...on, factors: playerFactors(kit.odds, play, base(keyOf({ play, formation })), situation, on) };
+    });
+    const players = (call: ScrimmageCall, preset: string): OnField | null => (card === null ? null : units(`${keyOf(call)}|${pkgOf(preset)}`));
+    const odds = memo((key) => {
       const [play, formation, preset] = key.split("|") as [string, string, string];
       const call = { play, formation };
-      const on = card === null ? null : { offense: offenseUnit(formation), defense: defenseUnit(preset), card };
-      return dot(classOdds(kit.odds, call, preset, base(keyOf(call)), situation, on), values(play));
+      return oddsWith(kit.odds, call, preset, base(keyOf(call)), players(call, preset)?.factors ?? null);
     });
+    const value = memo((key) => dot(odds(key), values(key.split("|")[0] as string)));
+    const offenseCan = memo((f) => offense === null || canField(offense, formationSlots(f)));
+    const defenseCan = memo((pkg) => defense === null || canField(defense, packageSlots(pkg)));
     return {
-      canField: (f, p) => (offense === null || f === null || canField(offense, formationSlots(f))) && (defense === null || p === null || canField(defense, presetSlots(p))),
+      canField: (f, p) => (f === null || offenseCan(f)) && (p === null || defenseCan(pkgOf(p))),
       value: (call, preset) => value(`${keyOf(call)}|${preset}`),
+      odds: (call, preset) => odds(`${keyOf(call)}|${preset}`),
+      players,
     };
   };
   return { situation, kit, classValues: (c) => values(c.play), baseline: (c) => dot(base(keyOf(c)).base, values(c.play)), against };

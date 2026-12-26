@@ -2804,3 +2804,25 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 - Decision: kneels and spikes stay in the list of observed snaps, with no defense call, but count toward no tendency.
 - Decision: while staff.json `enabled` is false the belief used for contributions is the fitted shares, so opponent style and tendency are exactly 0 (CR8). The belief functions themselves work either way.
 - What would change it: milestone H turning styles on.
+
+### A standout kind with nobody to stand out
+
+- Date: 2026-12-26 (engineer, designed; the lead's ruling on a review flag)
+- Decision: the numbers stay. With standouts on, the engine multiplies a kind's class by its centering factor even when no player on the field is elite, so a team with no standout really is a little below average at big plays. The recommender counts that in `personnel`, as the engine does.
+- Decision: no reason may imply a player who isn't there. A kind whose factor comes from the centering alone gets an entry of its own in the personnel details, with no player id, and a plain template of its own in data/recommend/reasons.json ("Nobody on your side is a big-play threat.").
+- Amends D5 and D7 of docs/specs/m3-recommendations.md. D5's "only situation and matchup" holds with average ratings and standouts off. With standouts on, the only extra factor allowed is `personnel` made of those entries.
+- What would change it: the standout layer dropping its centering.
+
+### Personnel rows add up
+
+- Date: 2026-12-26 (engineer, designed)
+- Decision: the personnel details are one row per rating effect or standout kind the engine applies to a call against one opposing call. Each row carries the expected points it is worth. A class's points are split over its rows by the log of their multipliers, so the rows add up to the whole difference the players make in that pair.
+- Decision: a row shows each position group's average of the rating the effect reads, from the player cards, and the player on each side whose rating is furthest above the league for its weight. It never sets one player against another (docs/specs/m3-m4-reconciliation.md, CR7).
+- Why: the biggest row is then the honest reason, not a guess.
+- What would change it: the engine modeling one-on-one matchups.
+
+### The mirrored play step is tested one play at a time
+
+- Date: 2026-12-26 (engineer)
+- Decision: packages/sim/test/recommend/tuples.smoke.test.ts cuts the engine's pools to a single play, has the engine run it, and compares what it leaves with values.ts. It covers every branch of the step and every combination of flags in the real pools.
+- Why: B1 and B2 average over many plays. The reviewer made two breaks in rare branches (the extra point's sign after a defensive touchdown, and the new series when the offense gets its fumble back) passed both. Each fails this test.

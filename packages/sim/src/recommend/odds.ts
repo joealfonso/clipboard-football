@@ -3,14 +3,15 @@
 // exported and is pinned by the calibration: baseline cell x matchup x formation x rating effects x
 // standouts, renormalized. The tables, the backoff, the rating effects and the standout factors are
 // the engine's own functions. Only the product is written again here. Test B1 holds the two together
-// (odds.parity.test.ts): change the engine's step and it fails.
+// (packages/sim/test/recommend/values.smoke.test.ts, "B1: parity of odds"): change the engine's step
+// and it fails.
 
 import type { EngineData, RatingEffect } from "../../../shared/src/engine";
 import type { Dimension, Situation } from "../../../shared/src/types";
 import { binSituation, type BinLabels } from "../caller/bins";
 import { applyEffect, leagueMeans, type Field, type Means } from "../engine/effects";
 import { fail } from "../engine/errors";
-import { standoutsFor, type CardLookup } from "../engine/standouts";
+import { standoutsFor, type Applied, type CardLookup } from "../engine/standouts";
 import { backoff } from "../engine/tables";
 
 /** A run or pass as the engine takes it: the play (on a two-point try, the play run) and the formation. */
@@ -79,9 +80,21 @@ function effectApplies(effect: RatingEffect, play: string, situation: Situation)
   return t.maxYardsToGo === undefined || (situation.phase === "scrimmage" && situation.yardsToGo <= t.maxYardsToGo);
 }
 
+/** What the players on the field do to a call's class shares. */
+export interface PlayerFactors {
+  /** The rating effects that move something, each with the multiplier the engine applies to its classes. */
+  readonly effects: readonly { readonly effect: RatingEffect; readonly classes: readonly number[]; readonly multiplier: number }[];
+  /** The standout kinds that apply, a kind with nobody to stand out included: its factor is the centering alone. */
+  readonly standouts: readonly { readonly applied: Applied; readonly classIndex: number }[];
+  /** The products of the two, per class. */
+  readonly byRating: readonly number[];
+  readonly byStandout: readonly number[];
+}
+
 /** The factor per class from the players on the field: rating effects, then standouts. */
-function playerFactors(kit: OddsKit, play: string, odds: BaseOdds, situation: Situation, on: NonNullable<OnFieldUnits>): { ratings: number[]; standouts: number[] } {
-  const ratings = odds.classes.map(() => 1);
+export function playerFactors(kit: OddsKit, play: string, odds: BaseOdds, situation: Situation, on: NonNullable<OnFieldUnits>): PlayerFactors {
+  const effects: { effect: RatingEffect; classes: readonly number[]; multiplier: number }[] = [];
+  const byRating = odds.classes.map(() => 1);
   for (const { effect, classes } of kit.effects[odds.family] ?? []) {
     if (!effectApplies(effect, play, situation)) continue;
     const { multiplier } = applyEffect(effect, on.offense, on.defense, kit.means);
@@ -90,30 +103,38 @@ function playerFactors(kit: OddsKit, play: string, odds: BaseOdds, situation: Si
     for (const k of classes) if (k >= 0) q += odds.base[k] as number;
     const d = multiplier - 1;
     const m = Math.min(effect.max, Math.max(effect.min, multiplier + q * d * d));
-    for (const k of classes) if (k >= 0) ratings[k] = (ratings[k] as number) * m;
+    for (const k of classes) if (k >= 0) byRating[k] = (byRating[k] as number) * m;
+    effects.push({ effect, classes: classes.filter((k) => k >= 0), multiplier: m });
   }
-  const standouts = odds.classes.map(() => 1);
+  const standouts: { applied: Applied; classIndex: number }[] = [];
+  const byStandout = odds.classes.map(() => 1);
   if (kit.standouts) {
-    for (const a of standoutsFor(kit.engine.standouts, kit.engine.participants, odds.family, play, null, on.offense, on.defense, on.card)) {
-      const k = odds.classes.indexOf(a.kind.class);
-      if (k >= 0) standouts[k] = (standouts[k] as number) * a.factor;
+    for (const applied of standoutsFor(kit.engine.standouts, kit.engine.participants, odds.family, play, null, on.offense, on.defense, on.card)) {
+      const classIndex = odds.classes.indexOf(applied.kind.class);
+      if (classIndex < 0) continue;
+      byStandout[classIndex] = (byStandout[classIndex] as number) * applied.factor;
+      standouts.push({ applied, classIndex });
     }
   }
-  return { ratings, standouts };
+  return { effects, standouts, byRating, byStandout };
 }
 
 /** P(class | call, preset, players): what the engine draws the class from. In the order of `odds.classes`. */
 export function classOdds(kit: OddsKit, call: ScrimmageCall, preset: string, odds: BaseOdds, situation: Situation, on: OnFieldUnits): number[] {
+  return oddsWith(kit, call, preset, odds, on === null ? null : playerFactors(kit, call.play, odds, situation, on));
+}
+
+/** The same with the player factors worked out already: they depend on the preset's package, not on the preset. */
+export function oddsWith(kit: OddsKit, call: ScrimmageCall, preset: string, odds: BaseOdds, players: PlayerFactors | null): number[] {
   const { matchup, personnel } = kit.engine;
   const pkg = personnel.presetPackage[preset] ?? fail("badDefenseCall", `unknown preset ${preset}`);
   const mm = matchup.matchup[call.play]?.[preset];
   const fm = matchup.formation[call.play]?.[call.formation]?.[pkg];
   if (mm === undefined || fm === undefined) return fail("noCell", `no centered matchup for ${call.play} ${preset} ${call.formation} ${pkg}`);
-  const players = on === null ? null : playerFactors(kit, call.play, odds, situation, on);
   let total = 0;
   const w = odds.base.map((b, k) => {
     let x = b * (mm[k] as number) * (fm[k] as number);
-    if (players !== null) x = x * (players.ratings[k] as number) * (players.standouts[k] as number);
+    if (players !== null) x = x * (players.byRating[k] as number) * (players.byStandout[k] as number);
     total += x;
     return x;
   });
