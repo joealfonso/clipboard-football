@@ -72,6 +72,13 @@ export interface FranchiseRowState {
 export const QUICK_PLAY_SAVE_NOTE = "replaces your saved game";
 
 /**
+ * The browser failed to read a save: there may be one, so the menu never says there is none. The
+ * action comes first, because the Franchise row's reason is one line, cut where it doesn't fit.
+ */
+export const SAVE_UNREAD = "reload to check for a save";
+export const QUICK_PLAY_UNREAD_NOTE = "replaces any saved game";
+
+/**
  * The main menu (docs/specs/m2-main-menu.md, decision 3, amended by docs/specs/m4-franchise-screens.md
  * F1): Quick play, Continue, Franchise, Settings, Controls. The three play rows sit together.
  * Quick play starts a random matchup at once; the pregame screen is out of the flow for now.
@@ -82,13 +89,15 @@ export const QUICK_PLAY_SAVE_NOTE = "replaces your saved game";
  */
 export function titleScreen(o: {
   readonly hasSave: boolean;
+  /** The save couldn't be read, so whether there is one isn't known. */
+  readonly unread?: boolean;
   readonly storage: boolean;
   readonly checking?: boolean;
   readonly continueNote?: string;
   readonly swatches?: { readonly away: string; readonly home: string };
   readonly franchise?: FranchiseRowState;
 }): ScreenModel {
-  const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : "no saved game";
+  const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : o.unread === true ? SAVE_UNREAD : "no saved game";
   const can = o.hasSave && o.storage && o.checking !== true;
   const note = o.continueNote === undefined || o.continueNote === "" ? {} : { note: o.continueNote, ...(o.swatches === undefined ? {} : { swatches: o.swatches }) };
   const f = o.franchise ?? {};
@@ -98,7 +107,7 @@ export function titleScreen(o: {
     title: "Clipboard Football",
     // A new game replaces the autosave: say so once, as a note, not a confirm step (usability pass U9).
     rows: [
-      row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: QUICK_PLAY_SAVE_NOTE } : {}),
+      row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: QUICK_PLAY_SAVE_NOTE } : o.unread === true && o.storage ? { note: QUICK_PLAY_UNREAD_NOTE } : {}),
       can ? row("2", "Continue", "continue", note) : row("2", "Continue", "continue", { on: false, reason }),
       f.off !== undefined ? row("3", "Franchise", "franchise", { on: false, reason: f.off }) : row("3", "Franchise", "franchise", fNote === undefined || fNote === "" ? {} : { note: fNote }),
       row("4", "Settings", "settings"),

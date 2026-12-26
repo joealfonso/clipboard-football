@@ -96,6 +96,7 @@ import {
   type ScreenRow,
   type Unit,
   QUICK_PLAY_SAVE_NOTE,
+  SAVE_UNREAD,
 } from "./screens";
 import { noteGameFinished, noteSaveStored } from "./keepStorage";
 import {
@@ -625,7 +626,7 @@ type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | 
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
-  /** The stored record: undefined until the save check resolves, null with none. */
+  /** The stored record: undefined until the save check resolves (and after a failed read, `unread`), null with none. */
   record: FranchiseRecord | null | undefined;
   stored: StoredFranchise | null;
   /** The quick game's save time (storage.quickSaveWrittenAt), for the opening highlight. */
@@ -637,6 +638,8 @@ interface FranchiseFront {
   loadError: { readonly reason: "unknownVersion" | "damaged"; readonly message: string } | null;
   /** Franchise data failed to load: the main menu's row is off with this reason. */
   off: string | null;
+  /** The stored record couldn't be read: there may be a franchise, so none can be started over it. */
+  unread: boolean;
   /** The last `opened` carried warnings: the hub (slice 3) says so once. */
   warnings: boolean;
   /** Requests sent and not yet answered, by id. */
@@ -1025,6 +1028,8 @@ export class App {
   private settings: Settings = { ...DEFAULT_SETTINGS };
   private storage = true;
   private hasSave = false;
+  /** The quick game's save couldn't be read at startup: there may be one (hasSave is false). */
+  private saveUnread = false;
   /** The save check (storage, then the save) hasn't resolved yet: Continue says "checking". */
   private checking = true;
   /** The main menu's highlight follows Continue until the player moves or picks (spec decision 4). */
@@ -1361,21 +1366,7 @@ export class App {
     this.reducedQuery.addEventListener("change", () => this.render());
     this.applyTextSize();
     this.onResize();
-    void storageAvailable().then(async (ok) => {
-      this.storage = ok;
-      if (!ok) this.storageWarning = STORAGE_BLOCKED;
-      else {
-        const save = await readSave().catch(() => undefined);
-        this.hasSave = save !== undefined;
-        // The main menu's Continue note and field: ask the worker what the save holds.
-        if (save !== undefined) this.askPeek(save);
-        // The Franchise row's note (franchise screens F1): the stored record, then the worker's view of it.
-        await this.checkFranchise();
-      }
-      if (!ok) this.fr.record = null;
-      this.checking = false;
-      this.render();
-    });
+    void this.checkSaves();
     this.client.send({ t: "init" });
     this.render();
     // The bundled fonts arrive after the first paint: redraw the canvas (field and splash) and
@@ -1385,6 +1376,28 @@ export class App {
       this.animator.redraw();
       this.render();
     });
+  }
+
+  /** Startup: whether this window can store saves, and what is stored. The menu's save rows wait for it. */
+  private async checkSaves(): Promise<void> {
+    const ok = await storageAvailable();
+    this.storage = ok;
+    if (!ok) {
+      this.storageWarning = STORAGE_BLOCKED;
+      this.fr.record = null;
+    } else {
+      const save = await readSave().catch(() => {
+        this.saveUnread = true;
+        return undefined;
+      });
+      this.hasSave = save !== undefined;
+      // The main menu's Continue note and field: ask the worker what the save holds.
+      if (save !== undefined) this.askPeek(save);
+      // The Franchise row's note (franchise screens F1): the stored record, then the worker's view of it.
+      await this.checkFranchise();
+    }
+    this.checking = false;
+    this.render();
   }
 
   // ------------------------------------------------------------ worker
@@ -1560,7 +1573,7 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
+    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
     return self.frState;
   }
 
@@ -1589,8 +1602,13 @@ export class App {
   private async checkFranchise(): Promise<void> {
     const fr = this.fr;
     fr.quickWrittenAt = quickSaveWrittenAt();
-    const rec = await readFranchiseSave().catch(() => undefined);
-    fr.record = rec ?? null;
+    // "Couldn't read" is not "none": a new franchise would replace one he was never shown.
+    fr.unread = false;
+    const rec = await readFranchiseSave().catch(() => {
+      fr.unread = true;
+      return undefined;
+    });
+    fr.record = fr.unread ? undefined : (rec ?? null);
     fr.stored = rec === undefined ? null : readStoredFranchise(rec.save);
     fr.phase = null;
     fr.facts = {};
@@ -1620,6 +1638,7 @@ export class App {
     const fr = this.fr;
     if (fr.off !== null) return { off: fr.off };
     if (this.checking) return { checking: true };
+    if (fr.unread) return { off: SAVE_UNREAD };
     const note = this.franchiseNote();
     return note === undefined ? {} : { note };
   }
@@ -5210,6 +5229,7 @@ export class App {
         noteSaveStored();
         const first = !this.hasSave;
         this.hasSave = true;
+        this.saveUnread = false;
         // FR2 within a session: the main menu's later-save rule reads this write, not the startup time.
         this.fr.quickWrittenAt = at.toISOString();
         this.saveFailed = false;
@@ -7789,7 +7809,7 @@ export class App {
     if (top === undefined) return null;
     switch (top.id) {
       case "title":
-        return titleScreen({ hasSave: this.hasSave, storage: this.storage, checking: this.checking, ...this.continueNote(), franchise: this.franchiseRow() });
+        return titleScreen({ hasSave: this.hasSave, unread: this.saveUnread, storage: this.storage, checking: this.checking, ...this.continueNote(), franchise: this.franchiseRow() });
       case "pregame": {
         const play = this.franchisePlay();
         if (play === null) return pregameScreen();
