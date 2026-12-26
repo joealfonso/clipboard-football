@@ -3066,7 +3066,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### Recommendation score, perceived edges and order
 
 - Date: 2026-12-26 (engineer, designed; the spec's formula and starting values, unchanged)
-- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 0.5 and 8.0 for decisions, listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
+- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 2.0 and 8.0 for decisions (0.5 until 2026-12-26, see "Fourth down weight"), listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
 - Decision: a play's share is its share among runs and passes only. Kicks and clock calls are judged as decisions. This doesn't move the order, because the ratio to the top share is the same.
 - Decision: on a try the caller has no time bin, so timeScale reads the bin a scrimmage snap at that moment would have.
 - Decision: a coordinator's error is drawn for every call in the book, candidate or not, so a call keeps its error when the list changes within a dead ball. The stream is keyed by the game seed, the snap count and the kind of request.
@@ -3149,7 +3149,14 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: the recommendation bot takes the clock advice, then the decision, then the top play. Clock advice of nothing is advice to take no timeout. Kickoffs, penalties, challenges, run-offs and the coin toss are the average bot's.
 - Decision: the run leaves data/recommend/check-summary.json (counts, hashes and the first 10 pairs' record digests) and docs/RECOMMEND_REPORT.md. The heavy test works the verdicts out again from the counts and plays those 10 pairs again. It fails outside the band, on changed checks or data, and when a change to the game moves those games. It does not play all 16,000 games on CI. Until a summary exists one test fails and is tracked (next entry).
 - Decision: CI checks G6 with advice computed at one dead ball in 40 of the 1,000 calibration games. The whole of it (RECOMMEND_ADVISE_EVERY=1, 25 minutes) was run once by hand and passed.
-- What would change it: Joseph's answer on the decision weight, before the first run.
+- Settled: Joseph answered on 2026-12-26, before the first run ("Fourth down weight").
+
+### Fourth down weight (Joseph, 2026-12-26)
+
+- Decision: `weights.decision.situation` goes from 0.5 to 2. This is the one change open question 8 of docs/specs/m3-recommendations.md allows, made before milestone G's first run. Every other starting value is confirmed as it was.
+- Why: the advice went for it on 36.8% of 4th downs against 21.9% for real coaches. On the same 1,576 fourth downs (200 games, seed 1, before M5 merged), 2 gives 30.5%, and calls to go where under 10% of coaches would fall from 96 to 32.
+- Cost: the advice is more conventional, and by the sim's own expected points slightly worse.
+- What would change it: milestone G's result, and only through Joseph (G8).
 
 ### The recommender's check, before the scored run
 

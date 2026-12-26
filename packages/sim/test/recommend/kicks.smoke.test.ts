@@ -145,7 +145,7 @@ describe("go, punt or kick", () => {
       expect(decision!.options.map((o) => o.id)).toEqual(expect.arrayContaining([...ids]));
       expect(coach.judgedBy).toBe("gameManagement");
       const top = Math.max(...decision!.options.map((o) => o.share));
-      for (const o of decision!.options) expect(o.score).toBeCloseTo(0.5 * Math.log(o.share / top) + 8 * o.expectedPoints, 9);
+      for (const o of decision!.options) expect(o.score).toBeCloseTo(2 * Math.log(o.share / top) + 8 * o.expectedPoints, 9);
     }
     expect(ask(scrimmageState(25, 4, 12), "offense")!.decision!.options.some((o) => o.id === "fieldGoal")).toBe(false);
     expect(ask(scrimmageState(25, 1, 10), "offense")!.decision).toBeNull();

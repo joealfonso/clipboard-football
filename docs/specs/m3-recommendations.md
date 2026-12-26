@@ -211,7 +211,7 @@ These go in the data files and are labeled designed. They are starting points, n
 | --- | --- |
 | `listSize`, `maxPerConcept`, `minShare` | 3, 1, 0.01 |
 | Play weights `wSituation`, `wValue` | 1.0 per ln share, 8.0 per expected point |
-| Decision weights `wSituation`, `wValue` | 0.5, 8.0 |
+| Decision weights `wSituation`, `wValue` | 2.0, 8.0 (was 0.5, 8.0; Joseph, 2026-12-26, before milestone G's first run) |
 | `timeScale` by `time5` (H1, H1F, H2, G5, GF) | 1, 0.5, 1, 0.5, 0.25 |
 | sigma at rating 0 and 99 | 1.0, 0 |
 | k at Scouting 0 and 99 | 30, 8 |
