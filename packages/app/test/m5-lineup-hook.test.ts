@@ -4,7 +4,7 @@
 // from kickoff. Quick play, and a franchise from before M5, pass none. The three session functions are
 // watched, so one call without its hook fails here.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, InjuryNotice, PoolPlayer, Position } from "@clipboard-football/shared";
@@ -119,8 +119,15 @@ describe("E7: the lineup hook reaches every session call", () => {
 
   it("the franchise worker calls each session function in one place, and no other app file calls them but quick play's", () => {
     const src = join(import.meta.dirname, "../src");
-    const count = (file: string, fn: string): number => (readFileSync(join(src, file), "utf8").match(new RegExp(`\\b${fn}\\(`, "g")) ?? []).length;
-    for (const fn of FNS) expect(count("engine/franchise.ts", fn), fn).toBe(1);
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).map((f) => f.replaceAll("\\", "/")).filter((f) => /\.tsx?$/.test(f));
+    expect(files).toEqual(expect.arrayContaining(["main.ts", "engine/worker.ts", "ui/app.ts"]));
+    const text = new Map(files.map((f) => [f, readFileSync(join(src, f), "utf8")]));
+    for (const fn of FNS) {
+      // Every file that names it, so a call under another name is caught at its import.
+      const named = files.filter((f) => new RegExp(`\\b${fn}\\b`).test(text.get(f) as string)).sort();
+      expect(named, fn).toEqual(["engine/franchise.ts", "engine/session.ts"]);
+      for (const f of named) expect((text.get(f) as string).match(new RegExp(`\\b${fn}\\(`, "g")), `${fn} in ${f}`).toHaveLength(1);
+    }
   });
 
   it("quick play passes no hook, and neither does a franchise from before M5", () => {

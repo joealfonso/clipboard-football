@@ -8,6 +8,7 @@ import type { RosterFacts, TeamHealth } from "../engine/protocol";
 import { readDetail, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { count, ratingLabel, shortName } from "./draftRoom";
 import { kickStands } from "./gamelog";
+import { isPendingShowing } from "./pending";
 import { hurtOf, hurtText, outText, snapsLine } from "./lineup";
 import type { ScreenRow } from "./screens";
 import { playStood } from "./topbar";
@@ -264,11 +265,14 @@ const CREDIT: readonly (readonly [ParticipantRole, string])[] = [
  * wiped out credits nobody, as in the box score.
  */
 export function creditText(ev: PlayEvent, p: Pick<TrainingProjectView, "playerId" | "name">, penalties: Readonly<Record<string, { readonly enforcement: string }>>): string | null {
-  // A punt or a field goal try with a flag on the return still counts, the tackle on it too.
+  // A punt or a field goal try with a flag on the return still counts, the tackle on it too. One
+  // waiting on a decision has nothing enforced yet, so it counts as it was run.
   const kick = ev.play.kind === "punt" || ev.play.kind === "fieldGoal";
-  if (!(kick ? kickStands(ev) : playStood(ev, penalties))) return null;
-  const parts = readDetail(ev.play).participants;
-  const word = CREDIT.find(([role]) => parts?.[role] === p.playerId);
+  if (!(kick ? isPendingShowing(ev) || kickStands(ev) : playStood(ev, penalties))) return null;
+  const detail = readDetail(ev.play);
+  // The engine names the man who made a fair catch the returner; there was no return.
+  const fairCatch = detail.class?.startsWith("fairCatch") === true;
+  const word = CREDIT.find(([role]) => detail.participants?.[role] === p.playerId && !(fairCatch && role === "returner"));
   if (word === undefined) return null;
   return `${surname(p.name)} ${word[0] === "passer" && ev.play.kind === "sack" ? "sacked" : word[1]}.`;
 }

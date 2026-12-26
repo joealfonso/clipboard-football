@@ -310,7 +310,7 @@ export interface RosterLine {
  * at large text by CSS classes; on a phone app.ts fitRosterTable drops what doesn't fit, Depth, Name,
  * OVR and Snaps last).
  */
-export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: boolean; readonly sel: number; readonly label: string; readonly onRow: (i: number) => void; readonly guy?: string }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
+export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: boolean; readonly sel: number; readonly label: string; readonly onRow: (i: number, e?: MouseEvent) => void; readonly guy?: string }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
   const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["#", "num"], ["Name", ""], ["OVR", "num"], ...(o.snaps === true ? [["Snaps", "num"]] : []), ["SPD", "num base"], ["STR", "num base"], ["AGI", "num base"], ["AWR", "num base"], ["Skills", "skills"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   const body = h("tbody", {});
   const rows = lines.map((l, i) => {
@@ -319,7 +319,7 @@ export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: 
       "tr",
       { id: `fr-${l.p.id}`, class: i === o.sel ? "sel" : "", "aria-selected": i === o.sel ? "true" : "false" },
       h("td", {}, l.p.position),
-      h("td", {}, l.depth, l.yours === true ? h("span", { class: "guy-tag" }, " Your order") : null),
+      h("td", { class: "depth" }, l.depth, l.yours === true ? h("span", { class: "guy-tag" }, " Your order") : null),
       h("td", { class: "num jersey" }, l.p.number === null ? "" : String(l.p.number)),
       h("td", { class: "name" }, shortName(l.p.name), l.p.id === o.guy ? h("span", { class: "guy-tag" }, " Your guy") : null),
       h("td", { class: "num" }, String(l.p.overall)),
@@ -327,7 +327,7 @@ export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: 
       ...BASE.map((k) => h("td", { class: "num base" }, String(r[k] ?? ""))),
       h("td", { class: "skills" }, l.skills),
     );
-    tr.addEventListener("click", () => o.onRow(i));
+    tr.addEventListener("click", (e) => o.onRow(i, e));
     body.append(tr);
     return tr;
   });
@@ -347,6 +347,6 @@ export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, sk
     ...BASE.map((k) => bar(ratingLabel(k), r[k] ?? 0, (r[k] ?? 0) / 100)),
     ...skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),
     lineup.stamina === undefined ? null : bar("Stamina", lineup.stamina, lineup.stamina / 100),
-    lineup.stamina === undefined || lineup.staminaHelp === undefined ? null : h("p", { class: "note" }, lineup.staminaHelp),
+    lineup.stamina === undefined || lineup.staminaHelp === undefined ? null : h("p", { class: "note soft" }, lineup.staminaHelp),
   );
 }

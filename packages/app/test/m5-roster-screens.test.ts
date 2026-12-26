@@ -3,6 +3,8 @@
 // The App runs over a real FranchiseSession in Node; an injury that is rare in a real league is put in
 // the save, and the worker works everything out from it.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, InjuryNotice, PlayerInjury, PlayerView, Position, TeamSummary } from "@clipboard-football/shared";
 import { loadFranchise } from "../../../scripts/franchise/data";
@@ -12,6 +14,7 @@ import type { FranchiseReply, FranchiseRequest, FromWorker, RosterFacts, TeamHea
 import type { DecisionRequest, GameEvent } from "../src/engine/types";
 import * as L from "../src/ui/lineup";
 import type { ScreenModel, ScreenRow } from "../src/ui/screens";
+import { pendingKey, pendingPlay } from "../src/ui/pending";
 import { creditText } from "../src/ui/training";
 import type { PlayEvent } from "../src/engine/types";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
@@ -228,6 +231,35 @@ describe("Roster: the order, snaps and the two keys", () => {
     expect(at(r.state, "RB")).toEqual(at(season, "RB"));
   });
 
+  it("Back from his card asks for his line, and a change made on the card leaves the page where it is", async () => {
+    const r = await new Rig().load(season);
+    await r.key("3");
+    await r.to(at(season, "RB")[1]?.id as string);
+    await r.key("Enter");
+    const app = r.hh.app as unknown as Record<string, unknown>;
+    app["revealPending"] = false;
+    r.hh.call("pick", "M");
+    await r.settle();
+    expect(app["revealPending"]).toBe(false);
+    r.hh.call("pick", "Esc");
+    expect(r.top.id).toBe("fRoster");
+    expect(app["revealPending"]).toBe(true);
+    expect((r.hh.call<{ p: { id: string } }[]>("rosterLines", r.top)[r.top["sel"] as number] as { p: { id: string } }).p.id).toBe(at(season, "RB")[1]?.id);
+  });
+
+  it("the click that follows a tap on Back doesn't open the line that comes up under the finger", async () => {
+    const r = await new Rig().load(season);
+    await r.key("3");
+    const line = (): FakeEl => r.frame().querySelector("tbody tr") as unknown as FakeEl;
+    const app = r.hh.app as unknown as Record<string, unknown>;
+    app["pressedOn"] = { id: "fCard" };
+    line().fire("click", { detail: 1 });
+    expect(r.top.id).toBe("fRoster");
+    app["pressedOn"] = r.top;
+    line().fire("click", { detail: 1 });
+    expect(r.top.id).toBe("fCard");
+  });
+
   it("the reasons M and A are off: one man there, a game in progress, the season over; other teams and Pick your guy don't have them", async () => {
     const r = await new Rig().load(season);
     await r.key("3");
@@ -276,6 +308,28 @@ describe("Roster: the order, snaps and the two keys", () => {
     expect(words).toBe("Couldn't save the order.");
     expect(at(r.state, "RB").map((p) => p.id)).toEqual(before);
     expect(r.lines().filter((l) => l[0] === "RB")[0]?.[1]).toBe("1st Your order");
+  });
+
+  it("a save that fails on the roster opened from the draft recap says so there", async () => {
+    const r = await new Rig().load(season);
+    const rb = at(season, "RB").map((p) => p.id);
+    // As the recap leaves it: the draft room is still open behind the roster.
+    const room = { view: null, note: null as string | null };
+    Object.assign(r.hh.app["fr"] as unknown as object, { room });
+    r.hh.app["stack"] = [{ id: "title" }, { id: "draftRecap" }] as never;
+    r.hh.call("openRoster", ME);
+    await r.settle();
+    await r.to(rb[1] as string);
+    // Storage that refuses the write: there is no IndexedDB here.
+    r.hh.app["storage"] = true as never;
+    await r.key("m");
+    await vi.waitFor(async () => {
+      await r.settle();
+      expect(r.status).toBe("Couldn't save the order.");
+    });
+    expect(r.top.id).toBe("fRoster");
+    expect(room.note).toBeNull();
+    expect(at(r.state, "RB").map((p) => p.id)).toEqual(rb);
   });
 
   it("RD3: the next game fields the order shown", async () => {
@@ -337,10 +391,24 @@ describe("Injuries between games", () => {
     await r.key("3");
     await r.key("ArrowRight");
     const lines = r.lines().filter((l) => l[0] === "S");
+    const share = lines[0]?.[4];
     const at1 = lines.findIndex((l) => l[1] === "Plays hurt");
     expect(at1).toBe(0);
     await r.to(s[at1]?.id as string);
-    expect(r.status).toBe(`Only ${min - 1} healthy safeties, and ${min} play. He plays below his ratings.`);
+    const only = `Only ${min - 1} healthy safeties, and`;
+    expect(r.status).toBe(share === "0%" ? `${only} we need ${min}. He's the backup.` : `${only} ${min} play. He plays below his ratings.`);
+  });
+
+  it("a man who plays hurt and hardly plays is the backup, with no snaps line; one who does play keeps both", () => {
+    const men = ["a", "b", "c", "d"].map((id) => ({ id, name: `Al ${id}`, position: "S" })) as unknown as PlayerView[];
+    const facts = (share: number, own = true): RosterFacts => ({ depth: true, snaps: { a: share, b: 1, c: 0.9, d: 0 }, hurt: [{ playerId: "a", position: "S", gamesLeft: 1, outForSeason: false, playsHurt: true }, { playerId: "d", position: "S", gamesLeft: 2, outForSeason: false, playsHurt: false }], ...(own ? { order: { byUser: [], closed: null } } : {}) });
+    expect(L.orderNote(facts(0.02), men, men[0], 3)).toBe("Only 2 healthy safeties, and we need 3. He's the backup.");
+    expect(L.orderNote(facts(0.02, false), men, men[0], 3)).toBe("Only 2 healthy safeties, and they need 3. He's the backup.");
+    expect(L.snapsLine(facts(0.02), "a")).toBeNull();
+    expect(L.orderNote(facts(0.3), men, men[0], 3)).toBe("Only 2 healthy safeties, and 3 play. He plays below his ratings.");
+    expect(L.snapsLine(facts(0.3), "a")).toBe("Plays about 30% of snaps");
+    // A healthy man deep in the order still says his 0%.
+    expect(L.snapsLine({ ...facts(0.3), hurt: [] }, "d")).toBe("Plays about 0% of snaps");
   });
 
   it("the hub's note in the design's forms", () => {
@@ -374,6 +442,31 @@ describe("Injuries between games", () => {
     await r.key("2");
     expect(r.top.id).toBe("weekResults");
     expect(r.frame().textContent).toContain(`Back: ${short(q1.name)}, QB.`);
+  });
+});
+
+describe("The stylesheet's part (art check, 2026-12-26)", () => {
+  const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  /** What the rules with this selector declare, later ones over earlier. */
+  const decls = (selector: string): Record<string, string> => Object.fromEntries([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] as string).split(",").some((x) => x.trim() === selector)).flatMap((m) => (m[2] as string).split(";").filter((d) => d.includes(":")).map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()])));
+  it("the card's status sticks to the bottom, the injury line is chalk in the breadcrumb's place, and the keys follow the list where they would cover it", () => {
+    expect(decls(".menu-frame.card-frame > .sheet > .status")).toMatchObject({ position: "sticky", bottom: "0", "z-index": "1", background: "var(--surface)", color: "var(--chalk)", padding: "8px 0" });
+    expect(decls(".crumb-cell > .crumb-status.hurt")["color"]).toBe("var(--chalk)");
+    expect(decls("html.layout-short .menu-frame.franchise-roster-frame.lineups .key-legend")["position"]).toBe("static");
+    for (const scale of ["1.5", "2"]) for (const frame of ["lineups", "week-health"]) expect(decls(`html.layout-stacked[style*="--text-scale: ${scale}"] .menu-frame.${frame} .key-legend`)["position"]).toBe("static");
+  });
+  it("the frames carry the classes those rules read, in a franchise with M5 only", async () => {
+    const r = await new Rig().load(season);
+    await r.key("Escape");
+    expect(r.frame().querySelector(".status.slim")).not.toBeNull();
+    await r.key("Escape");
+    await r.key("3");
+    await r.key("Enter");
+    expect(r.frame().classes).toContain("card-frame");
+    await r.key("Escape");
+    await r.key("Escape");
+    await r.key("2");
+    expect(r.frame().classes).toContain("week-health");
   });
 });
 
@@ -427,6 +520,28 @@ describe("His name on a flagged kick", () => {
     expect(creditText(punt({ possession: "away", down: 1, phase: "scrimmage" }), him, rules)).toBe("Okafor tackle.");
     expect(creditText(punt({ possession: "home", down: 4, phase: "scrimmage" }, "offside"), him, rules)).toBeNull();
   });
+
+  it("a punt or field goal waiting on a decision names him, and stops when the penalty brings it back", () => {
+    const him = { playerId: "g", name: "Dre Okafor" };
+    const rules = { offside: { enforcement: "previousSpot" } };
+    const before = { possession: "home", down: 4, phase: "scrimmage" };
+    for (const [kind, role, words] of [["punt", "tackler", "Okafor tackle."], ["fieldGoal", "kicker", "Okafor kick."]] as const) {
+      const ev = (after: object, penalty: object | null): PlayEvent => ({ t: "play", before, after, offense: { call: kind }, play: { kind, fouls: [{ penalty: "offside" }], detail: { participants: { [role]: "g" } } }, penalty }) as unknown as PlayEvent;
+      // Pending: nothing is enforced yet, so its after is its before (pendingEvent).
+      expect(creditText(ev(before, null), him, rules), kind).toBe(words);
+      expect(creditText(ev({ ...before }, { kind: "accept", foul: 0 }), him, rules), kind).toBeNull();
+    }
+  });
+
+  it("a fair catch gives him no return, on a punt or a kickoff; a return still does", () => {
+    const him = { playerId: "g", name: "Vic Larkspur" };
+    const kick = (kind: "punt" | "kickoff", cls: string, role = "returner"): PlayEvent => ({ t: "play", before: { possession: "home", down: 4, phase: "scrimmage" }, after: { possession: "away", down: 1, phase: "scrimmage" }, offense: { call: kind }, play: { kind, detail: { class: cls, participants: { [role]: "g" } } }, penalty: null }) as unknown as PlayEvent;
+    for (const c of ["fairCatchShort", "fairCatchLong"]) expect(creditText(kick("punt", c), him, {}), c).toBeNull();
+    expect(creditText(kick("kickoff", "fairCatch"), him, {})).toBeNull();
+    expect(creditText(kick("punt", "returnedShort"), him, {})).toBe("Larkspur return.");
+    expect(creditText(kick("kickoff", "returned"), him, {})).toBe("Larkspur return.");
+    expect(creditText(kick("punt", "fairCatchLong", "punter"), him, {})).toBe("Larkspur punt.");
+  });
 });
 
 describe("The injury line", () => {
@@ -458,8 +573,9 @@ describe("The injury line", () => {
       const game = (): Game => r.hh.app["game"] as unknown as Game;
       const names = new Set([...game().matchup.home.pool.players, ...game().matchup.away.pool.players].map((p) => p.name.split(" ").slice(1).join(" ")));
       const plays = (events: readonly { t: string }[]): number => events.filter((e) => e.t === "play").length;
-      /** Plays run when the last screen waited for him. */
+      /** Plays run when the last screen waited for him, and the play a decision screen showed before it was in the log. */
       let before = 0;
+      let asked: string | null = null;
       while (game().request !== null) {
         const g = game();
         const lines = L.injuryLines(g.hurt ?? [], g.human, null);
@@ -468,14 +584,63 @@ describe("The injury line", () => {
         shown += lines.length;
         for (const l of lines) for (const w of l.match(/[A-Z][a-z]+/g) ?? []) if (!["Their", "Details"].includes(w)) expect(names.has(w), l).toBe(false);
         const now = plays(g.events);
-        // A screen with a new play shows only what happened since the screen before it.
-        if (now > before) for (const x of g.hurt ?? []) expect(plays(g.events.slice(0, x.play + 1))).toBeGreaterThan(before);
+        const pending = pendingPlay(g.request);
+        const key = pending === null ? null : pendingKey(pending.play);
+        // A screen with a new play, in the log or waiting on this decision, shows only what happened since the screen before it.
+        if (now > before || (key !== null && key !== asked)) for (const x of g.hurt ?? []) expect(plays(g.events.slice(0, x.play + 1))).toBeGreaterThan(before);
         before = now;
+        asked = key;
         r.hh.call("sendAnswer", g, scriptedAnswer(g.request as DecisionRequest));
         await r.settle();
       }
       if (shown > 0) expect(r.spoken.some((x) => /(back|receiver|end|lineman|linebacker|safety) \d+ is (hurt|back in)\./i.test(x))).toBe(true);
     }
+  });
+
+  it("a snap that stops on a decision clears the last play's line, live and after a reload, and keeps one he hasn't seen", async () => {
+    type Game = { request: DecisionRequest | null; hurt?: InjuryNotice[]; hurtShown?: boolean; events: { t: string }[] };
+    const r = await new Rig().load(season);
+    await r.key("1");
+    await r.key("1");
+    const game = (x = r): Game => x.hh.app["game"] as unknown as Game;
+    const last = (): number => game().events.map((e) => e.t).lastIndexOf("play");
+    const put = (): InjuryNotice => n("hurt", "home", "RB", 22, 31, last());
+    /** On each waiting screen, a line of its last play that he reads; then his answer. */
+    let marked: InjuryNotice | null = null;
+    let asked: string | null = null;
+    let seen = 0;
+    while (game().request !== null && seen < 2) {
+      const g = game();
+      const pending = pendingPlay(g.request);
+      const key = pending === null ? null : pendingKey(pending.play);
+      if (key !== null && key !== asked && marked !== null) {
+        seen++;
+        expect(g.hurt).not.toContain(marked);
+        expect(r.hh.call<FakeEl>("lastPlayBlock", g).textContent).not.toContain("22");
+        // The reload brings every notice of the game; the marked one stands in for the last play's own.
+        const again = new Rig();
+        const real = (again.hh.app as unknown as { onStep(m: object): Promise<void> }).onStep.bind(again.hh.app);
+        const mark = marked;
+        Object.assign(again.hh.app, { onStep: (m: { injuries?: InjuryNotice[] }) => real({ ...m, injuries: [...(m.injuries ?? []), mark] }) });
+        await again.load(r.state);
+        await again.key("1");
+        if (again.hh.app["game"] == null) await again.key("1");
+        expect(pendingPlay(game(again).request)).not.toBeNull();
+        expect(game(again).hurt?.some((x) => x.left?.playerId === "home22")).toBe(false);
+        // Taken over from Auto: one from a play whose screen was skipped is still new to him when the ruled play shows.
+        const unseen = put();
+        Object.assign(g, { hurt: [unseen], hurtShown: false, shownPending: null });
+        r.hh.call("handOver", g);
+        await r.settle();
+        expect(g).toMatchObject({ hurt: [unseen], hurtShown: true, shownPending: key });
+      }
+      asked = key;
+      marked = key === null && last() >= 0 ? put() : null;
+      if (marked !== null) (g.hurt ??= []).push(marked);
+      r.hh.call("sendAnswer", g, scriptedAnswer(g.request as DecisionRequest));
+      await r.settle();
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it("a reload shows what the last screen did", () => {
