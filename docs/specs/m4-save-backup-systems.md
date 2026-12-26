@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (systems)
 
-**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Milestones A and B are built; C and D are not. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
+**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Milestones A and B are built. C was dropped on 2026-12-26: Joseph plays on a Mac, a Windows PC and an Android phone, not an iPhone. D is not built. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
 
 ## Result
 - One franchise goes into one readable JSON file and comes back byte for byte.
@@ -94,7 +94,7 @@ Rule: **share only in an iPhone or iPad Home Screen app, download everywhere els
 |---|---|---|---|
 | A | Headless: build and check a file, worker check, fixtures, names guard | nothing | No |
 | B | Screens on desktop, Android and Safari tab; durable write. Home Screen app: load works, back up off | A, design spec | **Yes**, for Mac to Windows PC |
-| C | Home Screen share, then the real phone checks | B, an https address | Already in B |
+| C | **Dropped 2026-12-26.** Was: Home Screen share, then the real phone checks. No iPhone to use it on | | |
 | D | Season review row | B, m5b S5 | No |
 
 Each ships alone. Until D there is no reminder. No popup, badge or seven-day warning ever.
@@ -127,11 +127,12 @@ Each ships alone. Until D there is no reminder. No popup, badge or seven-day war
 | EX16 | Storage blocked: export works, import is off with its reason. Unopenable stored franchise: export works | Either fails |
 | EX17 | No download is ever started in an iPhone or iPad Home Screen app; no screen says "Saved" after a download | Either happens |
 
-### C
+### C (dropped 2026-12-26)
+EX18 (share from a tap) and EX19 (Joseph's iPhone) are dropped. In their place, a check for B on his Android phone:
+
 | id | Passes when | Fails if |
 |---|---|---|
-| EX18 | Share is called from a tap with the file already built; resolve, abort and no-share each show their result | Share after a wait, or a download |
-| EX19 | On Joseph's iPhone: back up in a Safari tab, load in the Home Screen app, and back again. EX1 holds. Results for each phone-only cell are recorded | Any step fails or is unrecorded |
+| EX23 | On Joseph's Android phone, in Chrome and in the game installed as an app: back up on the Mac, load on the phone, and back again. EX1 holds. The picker opens on a tap and shows the file | Any step fails or is unrecorded |
 
 ### D
 | id | Passes when | Fails if |
@@ -141,8 +142,7 @@ Each ships alone. Until D there is no reminder. No popup, badge or seven-day war
 ## Locked, likely to change, open
 - **Locked once shipped:** the format string, the five fields, what the checksum covers, the fixture promise.
 - **Likely to change:** the 16 MB cap, the file name, where rows sit, the platform rule after phone checks.
-- **Open, https address for C.** The repo has no deploy, and share needs https. How the phone reaches one is a separate ask.
-- **Open, Home Screen app.** index.html has no manifest or `apple-mobile-web-app-capable`. Whether his icon opens a separate app, with its own storage, depends on iOS. Check on his phone first; C may shrink to nothing.
+- **Closed with C:** an https address, and how iOS treats a Home Screen icon. If someone ever plays on an iPhone or iPad Home Screen app, Load works, and Back up stays off with its reason until sharing is built.
 
 ## Decisions (approved 2026-12-26)
 | # | Question | Recommendation | Weak side |

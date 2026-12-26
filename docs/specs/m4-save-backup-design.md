@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (design)
 
-**Approved by Joseph, 2026-12-26, with the systems half.** Built in milestone B, except the Season review row (D) and sharing (C). File, checks, platforms, milestones (A to D) and his decision table: m4-save-backup-systems.md. This half owns screens, words, focus and phone layout. Names, dates and sizes in samples are made up.
+**Approved by Joseph, 2026-12-26, with the systems half.** Built in milestone B, except the Season review row (D). Sharing (C) was dropped on 2026-12-26, so the share rows and states below aren't built. File, checks, platforms, milestones (A to D) and his decision table: m4-save-backup-systems.md. This half owns screens, words, focus and phone layout. Names, dates and sizes in samples are made up.
 
 ## Result
 - Two new rows, **Back up to a file** and **Load a backup**, sit on the franchise screens he already uses. Two new screens. No screen passes seven choices.

@@ -3017,7 +3017,14 @@ Joseph: "Start milestone B", asked as going on to B by merging m1/full-game into
 - Words the design had no line for are marked "Added in B" in its States table. The rest are small joins: "the end of the draft", "in your First round game", "1 game final".
 - "Older" across phases names each copy's own place, as in "You'd go back from week 5 to pick 1."
 - Load confirm's title on phones stops growing at 1.1 times (DESIGN.md), so the verdict is on screen at 200% text.
-- Still to check on a real phone: that a tap opens the file picker in iPhone Safari. The app picks on `pointerup`. WebKit's source suggests that counts as a tap, but nothing here ran Safari.
+- Still to check on Joseph's Android phone: that a tap opens the file picker, and that the picker shows the file (EX23). The app picks on `pointerup`. Only Chromium imitating a phone was run.
+
+### Milestone C dropped (Joseph, 2026-12-26)
+
+- Joseph: "i don't have an iphone", then "android phone, drop milestone C". C was the share sheet for an iPhone or iPad Home Screen app. Android downloads, so nothing is lost.
+- This replaces the share half of decision 7. No https address is needed for backups.
+- An iPhone or iPad Home Screen app keeps what B built: Load works, Back up is off with a reason.
+- What would bring it back: someone playing on an iPhone or iPad Home Screen app.
 
 ## Save fixes: finished writes and failed reads (2026-12-26)
 
