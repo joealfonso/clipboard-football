@@ -12,6 +12,8 @@ import type { FranchiseReply, FranchiseRequest, FromWorker, RosterFacts, TeamHea
 import type { DecisionRequest, GameEvent } from "../src/engine/types";
 import * as L from "../src/ui/lineup";
 import type { ScreenModel, ScreenRow } from "../src/ui/screens";
+import { creditText } from "../src/ui/training";
+import type { PlayEvent } from "../src/engine/types";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 import { scriptedAnswer } from "./support";
@@ -414,6 +416,16 @@ describe("Your guy", () => {
     const text = r.frame().textContent;
     expect(text).toMatch(/Plays about \d+% of snaps\./);
     expect(text).not.toContain("May not play");
+  });
+});
+
+describe("His name on a flagged kick", () => {
+  it("a tackle on a punt return counts with a flag on the return, as in the box score, and not when the punt is run again", () => {
+    const punt = (after: object, penalty = "returnTeamIllegalBlock"): PlayEvent => ({ t: "play", before: { possession: "home", down: 4, phase: "scrimmage" }, after, offense: { call: "punt" }, play: { kind: "punt", fouls: [{ penalty }], detail: { participants: { tackler: "g" } } }, penalty: { kind: "accept", foul: 0 } }) as unknown as PlayEvent;
+    const rules = { returnTeamIllegalBlock: { enforcement: "spotOfFoul" }, offside: { enforcement: "previousSpot" } };
+    const him = { playerId: "g", name: "Dre Okafor" };
+    expect(creditText(punt({ possession: "away", down: 1, phase: "scrimmage" }), him, rules)).toBe("Okafor tackle.");
+    expect(creditText(punt({ possession: "home", down: 4, phase: "scrimmage" }, "offside"), him, rules)).toBeNull();
   });
 });
 

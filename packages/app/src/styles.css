@@ -6131,7 +6131,7 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
   min-height: 44px;
   padding: 6px 0 6px 14px;
 }
-.lineups table.lines tr.sel {
+.lineups table.roster.lines tr.sel {
   background: var(--select);
   box-shadow: inset 3px 0 0 var(--gold);
 }

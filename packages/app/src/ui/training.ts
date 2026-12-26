@@ -7,6 +7,7 @@ import type { FranchiseError, PlayerSeasonLine, Position, SeasonResult, StarDist
 import type { RosterFacts, TeamHealth } from "../engine/protocol";
 import { readDetail, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { count, ratingLabel, shortName } from "./draftRoom";
+import { kickStands } from "./gamelog";
 import { hurtOf, hurtText, outText, snapsLine } from "./lineup";
 import type { ScreenRow } from "./screens";
 import { playStood } from "./topbar";
@@ -263,7 +264,9 @@ const CREDIT: readonly (readonly [ParticipantRole, string])[] = [
  * wiped out credits nobody, as in the box score.
  */
 export function creditText(ev: PlayEvent, p: Pick<TrainingProjectView, "playerId" | "name">, penalties: Readonly<Record<string, { readonly enforcement: string }>>): string | null {
-  if (!playStood(ev, penalties)) return null;
+  // A punt or a field goal try with a flag on the return still counts, the tackle on it too.
+  const kick = ev.play.kind === "punt" || ev.play.kind === "fieldGoal";
+  if (!(kick ? kickStands(ev) : playStood(ev, penalties))) return null;
   const parts = readDetail(ev.play).participants;
   const word = CREDIT.find(([role]) => parts?.[role] === p.playerId);
   if (word === undefined) return null;

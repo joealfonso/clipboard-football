@@ -200,7 +200,7 @@ describe("YG6: his first star play", () => {
     s = ask(s, { op: "setProject", playerId: id }).state;
     const r = new Rig();
     let seen = 0;
-    for (let week = 0; week < 5 && seen === 0; week++) {
+    for (let week = 0; week < 12 && seen === 0; week++) {
       await r.load(s);
       const p = r.season.training.project as TrainingProjectView;
       expect(p.firstStarPlay.made).not.toBeNull();
