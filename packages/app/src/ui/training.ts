@@ -4,8 +4,10 @@
 // name here is anyone's but his (YG4).
 
 import type { FranchiseError, PlayerSeasonLine, Position, SeasonResult, StarDistance, StoredPlayerLine, TeamId, TrainingCandidate, TrainingProjectView, TrainingView } from "@clipboard-football/shared";
+import type { RosterFacts, TeamHealth } from "../engine/protocol";
 import { readDetail, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { count, ratingLabel, shortName } from "./draftRoom";
+import { hurtOf, hurtText, outText, snapsLine } from "./lineup";
 import type { ScreenRow } from "./screens";
 import { playStood } from "./topbar";
 
@@ -51,6 +53,8 @@ export function trainingOff(e: { readonly code: string }): string {
       return "this week's training is used";
     case "ratingAtMax":
       return "as high as it goes";
+    case "playerOut":
+      return "he's hurt";
     case "noStarRating":
       return NO_STAR;
     default:
@@ -94,14 +98,18 @@ export function suggestions(view: TrainingView): { readonly list: readonly Train
   return { list: (able.length > 0 ? [...able].sort((a, b) => rank(a) - rank(b)) : open).slice(0, SUGGESTED), none: able.length === 0 };
 }
 
-/** "D. Okafor, WR. Speed 86. 4 trainings to go." */
-export function candidateText(c: TrainingCandidate, threshold: number): string {
-  return `${shortName(c.name)}, ${c.position}.${c.star === null ? "" : ` ${ratingAt(c.star)}. ${distanceText(c.star, threshold)}`}`;
+/** "D. Okafor, WR. Speed 86. 4 trainings to go.", and how long he is out when he is. */
+export function candidateText(c: TrainingCandidate, threshold: number, facts?: RosterFacts): string {
+  const hurt = hurtOf(facts, c.playerId);
+  return `${shortName(c.name)}, ${c.position}.${c.star === null ? "" : ` ${ratingAt(c.star)}. ${distanceText(c.star, threshold)}`}${hurt === undefined ? "" : ` ${outText(hurt)}.`}`;
 }
 
-/** The full roster's line for the player under the cursor. */
-export function rosterPickText(c: TrainingCandidate, threshold: number): string {
-  return `${candidateText(c, threshold)}${c.starter ? "" : " Backup. May not play."}`;
+/** The full roster's line for the player under the cursor: his snaps where the franchise has them, else whether he starts. */
+export function rosterPickText(c: TrainingCandidate, threshold: number, facts?: RosterFacts): string {
+  const text = candidateText(c, threshold, facts);
+  if (hurtOf(facts, c.playerId) !== undefined) return text;
+  const snaps = snapsLine(facts, c.playerId);
+  return snaps !== null ? `${text} ${snaps}.` : `${text}${c.starter ? "" : " Backup. May not play."}`;
 }
 
 // ---------------------------------------------------------------- his stats
@@ -144,11 +152,13 @@ export function gameLineText(p: Pick<TrainingProjectView, "name" | "position">, 
 
 // ---------------------------------------------------------------- the hub and week results
 
-/** The hub's row 6; null while the view is out. */
-export function hubGuy(view: TrainingView | null): { readonly label: string; readonly note?: string } | null {
+/** The hub's row 6; null while the view is out. While he is hurt it says for how long: "Out 2 games. No training." */
+export function hubGuy(view: TrainingView | null, facts?: RosterFacts): { readonly label: string; readonly note?: string } | null {
   if (view === null) return null;
   const p = view.project;
   if (p === null) return { label: view.tradedAway === null ? "Pick your guy" : `${surname(view.tradedAway.name)} was traded. Pick your guy` };
+  const hurt = hurtOf(facts, p.playerId);
+  if (hurt !== undefined) return { label: `Your guy: ${surname(p.name)}`, note: `${hurtText(hurt)}. No training.` };
   const drill = p.choices.some((c) => c.chosen) ? " Trained this week." : p.choices.some((c) => c.blocked === null) ? " Ready to train." : "";
   return { label: `Your guy: ${surname(p.name)}`, note: `${distanceText(p.star, view.starThreshold)}${drill}` };
 }
@@ -188,6 +198,21 @@ export function guyFacts(view: TrainingView, p: TrainingProjectView): string[] {
     `${ratingAt(p.star)}. ${on ? "" : `Star plays start at ${view.starThreshold}. `}Trainings left this season: ${view.trainingsLeft}.`,
     ...(p.ifNotChosen === null ? [] : [`If you don't choose this week, he trains ${ratingLabel(p.ifNotChosen).toLowerCase()}.`]),
   ];
+}
+
+/**
+ * The top of his screen: the countdown, or while he is hurt how long he is out, and the lines right
+ * under it. Healthy, his snaps and that he can't get hurt; hurt, where the countdown stands.
+ */
+export function guyHead(view: TrainingView, p: TrainingProjectView, health?: TeamHealth): { readonly big: string; readonly under: readonly string[] } {
+  const distance = distanceText(p.star, view.starThreshold);
+  const hurt = hurtOf(health?.roster, p.playerId);
+  if (hurt === undefined) {
+    const snaps = snapsLine(health?.roster, p.playerId);
+    return { big: distance.replace(/\.$/, ""), under: [...(snaps === null ? [] : [snaps]), ...(health?.guySafe === true ? ["He can't get hurt while he's your guy."] : [])] };
+  }
+  const still = p.star.trainingsToGo > 0 && p.star.reachable ? `Still ${distance}` : distance;
+  return { big: hurtText(hurt), under: [`${still}${hurt.outForSeason ? "" : " He trains again when he's back."}`] };
 }
 
 /** The row his screen opens on: this week's drill, else the one he gets if none is chosen, else the first. */

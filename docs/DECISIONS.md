@@ -2803,6 +2803,17 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Found, not fixed: a hurt starter costs about 9% less than healthy (out for a quarter of the games), so a deep team can buy hurt men and wait. The discount is about the size of the margin.
 - Found, not fixed: games left follow the new team's schedule, so a trade across a bye can bring a man back a game sooner (already accepted in the spec).
 
+### M5 roster screens, build choices (2026-12-26, engineer; for the lead's review)
+
+- The worker adds a team's roster facts (order, snaps, stamina, who is hurt) to the `teamSummary` reply, so Roster, the card, Trade and Pregame read one answer. The season view carries the user's own. A franchise with the switches off gets the replies it always did.
+- Every session call of a franchise game goes through one function or `answerSession`, each with the lineup hook. The injury notices are read from the state and setup the game was begun with, after the week's training.
+- A resumed game shows the injuries since the last call he made himself, worked out from the events and his settings now. The save doesn't keep which screens he saw.
+- One hurt man in the design's trade line reads "Worth less until he's back." Out for the season he is worth 0 to the model, so it reads "Worth nothing this season."
+- Stamina is on every card but kickers' and punters', who play no run or pass snap. A quarterback's has no help line, because he never rotates.
+- On Pregame the tape shows the averages Roster shows, over the men who start this week.
+- The nflverse credit is one line on the Franchise menu. The app had no place for data credits.
+- The phone fixes for Roster, its card, Trade and the hub's table apply only in a franchise with M5, so older ones look as they did. There, Trade's roster list is still blank on a phone.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

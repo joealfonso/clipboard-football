@@ -491,7 +491,7 @@ describe("the App: pick, train, play", () => {
     expect(T.defaultDrill(project({ ifNotChosen: null }))).toBe(0);
   });
 
-  it("Full roster picks a backup with a warning, and a position with no star plays can't be picked", () => {
+  it("Full roster picks a backup with his snaps, and a position with no star plays can't be picked", () => {
     const a = trainingApp();
     toRecap(a);
     a.key("1");
@@ -507,7 +507,7 @@ describe("the App: pick, train, play", () => {
     const bench = at((c) => c.star !== null && !c.starter);
     to(bench);
     const id = lines()[bench]?.p.id;
-    expect(a.text()).toContain("Backup. May not play.");
+    expect(a.text()).toMatch(/Plays about \d+% of snaps\./);
     a.key("Enter");
     expect(a.training().project?.playerId).toBe(id);
     expect(a.top()).toBe("hub");

@@ -246,7 +246,7 @@ describe("Screens 1: Pick your guy", () => {
     }
   });
 
-  it("Full roster: Enter picks, a backup says he may not play, and OL, LB and P are off with the reason", async () => {
+  it("Full roster: Enter picks, a backup says his snaps, and OL, LB and P are off with the reason", async () => {
     const r = await opened(1);
     await r.key("6");
     await r.key(r.rows().find((x) => x.label === "Full roster")?.key as string);
@@ -264,7 +264,9 @@ describe("Screens 1: Pick your guy", () => {
         const none = ["QB", "OL", "LB", "P"].includes(c.position);
         expect(enter.on, `${c.name} ${c.position}`).toBe(!none);
         if (none) expect(enter.reason).toBe(c.position === "QB" ? "quarterbacks can't train yet" : "no star plays at this position");
-        if (!none) expect(r.text().includes("Backup. May not play."), `${c.name} starter ${c.starter}`).toBe(!c.starter);
+        // M5 rosters slice B: a man in the rotation says his snaps, starter or not; a kicker plays none, so a backup still says he may not play.
+        if (!none && c.position !== "K") expect(r.text(), `${c.name} starter ${c.starter}`).toMatch(/Plays about \d+% of snaps\./);
+        if (!none) expect(r.text().includes("Backup. May not play."), `${c.name} starter ${c.starter}`).toBe(c.position === "K" && !c.starter);
         seen.add(c.position);
         if (!none && !c.starter) backup = c.playerId;
       }
