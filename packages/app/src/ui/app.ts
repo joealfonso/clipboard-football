@@ -95,6 +95,7 @@ import {
   type Unit,
   QUICK_PLAY_SAVE_NOTE,
 } from "./screens";
+import { noteGameFinished, noteSaveStored } from "./keepStorage";
 import {
   DEFAULT_SETTINGS,
   bumpLog,
@@ -1740,7 +1741,10 @@ export class App {
     fr.loadError = null;
     if (!this.storage) return;
     writeFranchiseSave(save, now)
-      .then(() => written?.())
+      .then(() => {
+        noteSaveStored();
+        written?.();
+      })
       .catch(() => {
         const text = failed?.() ?? "Couldn't save the franchise in this browser window.";
         const room = this.fr.room;
@@ -4279,6 +4283,7 @@ export class App {
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
+      noteGameFinished();
       this.requestBox();
       // A franchise game's series is stored when it is final; quick play's is pushed (wpWire.ts).
       if (g.franchise !== undefined) this.askWp(g.franchise);
@@ -4735,6 +4740,7 @@ export class App {
     const at = new Date();
     writeSave(save, at)
       .then(() => {
+        noteSaveStored();
         const first = !this.hasSave;
         this.hasSave = true;
         // FR2 within a session: the main menu's later-save rule reads this write, not the startup time.
