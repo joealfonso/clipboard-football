@@ -114,6 +114,8 @@ Supported ids (15): the 12 of step 3 plus offensive pass interference, illegal c
 - A category a player has no stat in is absent (the UI shows a dash), never 0.
 - Known difference from the team box: a pass the defense intercepted and the offense got back (about 1 in 150 games) is a completion in the step 5 team box, which reads only who held the ball at the end, but no completion or catch here, because the interceptor and the offense's recoverer are credited, not a receiver. DECISIONS.md, M2 C.
 
+**Season totals** (designed; docs/specs/m4-season-stats.md; packages/sim/src/franchise/season-stats.ts). A franchise adds each final regular-season game's player lines into one total per player, exactly as `playerBoxScore` gives them, plus starts: the first men at each position in the pool at kickoff, as many as `rosterLimits` says the engine needs (33 a team). `long` keeps the longest. Playoff games never count, a traded player keeps one total, and nothing reads the totals back into a game.
+
 **Rating ranks** (computed; `ratingRanks(pools)`): for every player of the generated league (card ratings: after the team-strength shift, before home field), each base rating's and position skill's rank within his position, 1 the highest, with the count at the position. Ties go to the lower player id in string order, so ranks are 1..n with no repeats.
 
 ## Standout plays

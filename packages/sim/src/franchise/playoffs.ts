@@ -332,7 +332,7 @@ export function simRound(state: FranchiseState, data: FranchiseData, kit: GameKi
   const bad = playoffPhase(state);
   if (bad !== null) return err(bad);
   const games = openGames(state).filter((g) => options.includeUser === true || !isUsers(state, g));
-  return ok(runGames(state, games, (s, g) => play(s, data, kit, g), (s, r) => commit(s, data, r), options));
+  return ok(runGames(state, games, (s, g) => ({ result: play(s, data, kit, g) }), (s, r) => commit(s, data, r.result), options));
 }
 
 /**
@@ -354,7 +354,7 @@ export function simPlayoffsTo(state: FranchiseState, data: FranchiseData, kit: G
   for (;;) {
     const open = openRound(cur);
     if (cur.phase !== "playoffs" || open === null || open >= round) return ok({ state: cur, played, stopped: false, failed: null });
-    const run = runGames(cur, openGames(cur), (s, g) => play(s, data, kit, g), (s, r) => commit(s, data, r), options, { done: played.length, total });
+    const run = runGames(cur, openGames(cur), (s, g) => ({ result: play(s, data, kit, g) }), (s, r) => commit(s, data, r.result), options, { done: played.length, total });
     cur = run.state;
     played.push(...run.played);
     if (run.stopped || run.failed !== null) return ok({ ...run, played });

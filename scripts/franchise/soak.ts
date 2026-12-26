@@ -49,6 +49,8 @@ export interface FranchiseDigests {
   readonly drafted: string;
   readonly regularSeason: string;
   readonly final: string;
+  /** The same two states with the season stats (`lines`, `linesFrom`) taken out: the digests from before stats were kept, so a change to stats alone shows as one. */
+  readonly withoutStats: { readonly regularSeason: string; readonly final: string };
 }
 
 export interface SoakTeamSeason {
@@ -88,6 +90,13 @@ const roundFloats = (_key: string, value: unknown): unknown => {
   return Object.is(r, -0) ? 0 : r;
 };
 const sha = (state: FranchiseState): string => createHash("sha256").update(JSON.stringify(state, roundFloats)).digest("hex");
+
+const withoutStats = (state: FranchiseState): FranchiseState => {
+  const out = { ...state };
+  Reflect.deleteProperty(out, "lines");
+  Reflect.deleteProperty(out, "linesFrom");
+  return out;
+};
 
 function sampleSd(xs: readonly number[]): number {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -501,7 +510,7 @@ export function soakFranchise(data: FranchiseData, seed: number): SoakFranchise 
   const st = must(standings(regular, data), "standings");
   return {
     seed,
-    digests: { seed, drafted: sha(drafted), regularSeason: sha(regular), final: sha(s) },
+    digests: { seed, drafted: sha(drafted), regularSeason: sha(regular), final: sha(s), withoutStats: { regularSeason: sha(withoutStats(regular)), final: sha(withoutStats(s)) } },
     problems: out.map((p) => `seed ${seed}: ${p}`),
     teams: st.teams.map((t) => ({ teamId: t.teamId, pct: t.pct, wins: t.wins, losses: t.losses, ties: t.ties })),
     margins: regular.season.results.map((r) => r.score.home - r.score.away),
@@ -517,7 +526,7 @@ export function soakFranchise(data: FranchiseData, seed: number): SoakFranchise 
 function failed(seed: number, why: string, out: Problems = []): SoakFranchise {
   return {
     seed,
-    digests: { seed, drafted: "", regularSeason: "", final: "" },
+    digests: { seed, drafted: "", regularSeason: "", final: "", withoutStats: { regularSeason: "", final: "" } },
     problems: [...out, why].map((p) => `seed ${seed}: ${p}`),
     teams: [],
     margins: [],
@@ -691,6 +700,6 @@ if (import.meta.main) {
   const report = strArg(args, "--report");
   if (report !== undefined) writeFileSync(resolve(REPO, report), text);
   const digests = strArg(args, "--digests");
-  if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
+  if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts); withoutStats leaves out the season stats (lines, linesFrom). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
   if (rep.problems > 0 || rep.failed > 0) process.exit(1);
 }

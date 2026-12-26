@@ -24,6 +24,7 @@ import { packSeries, storedPoints } from "../wp/pack";
 import { gameFrame, winProbabilitySeries } from "../wp/series";
 import type { WinProbabilityKit } from "../wp/types";
 import { fmix, idKey, STREAMS, streamSeed } from "./streams";
+import type { SeasonTotals } from "./season-stats";
 import { depthChart } from "./summary";
 
 /** E1: a scheduled game's seed, a pure function of the franchise seed, the season index and the game id. */
@@ -224,6 +225,12 @@ export function withoutUserGame(state: FranchiseState): FranchiseState {
   return out;
 }
 
+/** A game played to the end: the result to keep, and in the regular season what it adds to the season stats. */
+export interface PlayedGame {
+  readonly result: SeasonResult;
+  readonly seasonTotals?: SeasonTotals;
+}
+
 export interface SimProgress {
   readonly result: SeasonResult;
   /** The state with this game committed: safe to save. */
@@ -259,8 +266,8 @@ export interface SimRun {
 export function runGames<G extends { readonly id: string }>(
   state: FranchiseState,
   games: readonly G[],
-  play: (state: FranchiseState, game: G) => SeasonResult,
-  commit: (state: FranchiseState, result: SeasonResult) => FranchiseState,
+  play: (state: FranchiseState, game: G) => PlayedGame,
+  commit: (state: FranchiseState, game: PlayedGame) => FranchiseState,
   options: SimOptions,
   count: { readonly done: number; readonly total: number } = { done: 0, total: games.length },
 ): SimRun {
@@ -268,15 +275,15 @@ export function runGames<G extends { readonly id: string }>(
   const played: SeasonResult[] = [];
   for (const game of games) {
     if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
-    let result: SeasonResult;
+    let done: PlayedGame;
     try {
-      result = play(cur, game);
+      done = play(cur, game);
     } catch (e) {
       return { state: cur, played, stopped: false, failed: { gameId: game.id, message: e instanceof Error ? e.message : String(e) } };
     }
-    cur = commit(cur, result);
-    played.push(result);
-    options.onGame?.({ result, state: cur, played: count.done + played.length, total: count.total });
+    cur = commit(cur, done);
+    played.push(done.result);
+    options.onGame?.({ result: done.result, state: cur, played: count.done + played.length, total: count.total });
   }
   return { state: cur, played, stopped: false, failed: null };
 }

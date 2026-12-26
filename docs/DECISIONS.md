@@ -2677,6 +2677,13 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Totals are saved now, because games already played can't be counted later. The leader screens wait until M5's player rotation merges: with starters on every snap, a back beat the real rushing record in 3 of 3 seasons measured.
 - The news feed, with the newspaper articles and AI-written summaries, moves to M8 with the history work. It no longer holds up M4.
 
+### S1, totals in the save (engineer, 2026-12-26)
+
+- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). playoffs.ts only wraps its results in the shared `PlayedGame` shape.
+- No game changed. The soak digests hash the whole save, so the regular-season and final ones moved when `lines` was added. The fixture now also holds `withoutStats`, the hashes with `lines` and `linesFrom` taken out, and those are the old committed values for all three seeds. CI checks both.
+- `sackYards` may be negative in a save, like the other yards columns: the box score doesn't clamp it at 0, and a franchise shouldn't be refused over one odd play.
+- When the fields are first set they go before `lastBuild`, so saving mid-week or not gives the same bytes (S1.4).
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25

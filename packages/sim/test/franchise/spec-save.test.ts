@@ -238,7 +238,7 @@ describe("H2: damaged saves and unknown versions are refused with a typed reason
 
   it("every stored top-level key is required: dropping any one is damaged, never defaulted", () => {
     const base = json(S("inProgress"));
-    const optional = new Set(["userGameInProgress", "createdWith", "lastBuild"]);
+    const optional = new Set(["userGameInProgress", "createdWith", "lastBuild", "lines", "linesFrom"]);
     for (const k of Object.keys(base)) {
       if (optional.has(k)) continue;
       const rest = omit(base, k);
@@ -500,7 +500,8 @@ describe("H3: nothing derived is stored", () => {
     const top = ["schemaVersion", "seed", "settings", "phase", "teams", "players", "rosters", "numbers", "draft", "season", "trades"];
     for (const s of all()) {
       const keys = Object.keys(json(s)).filter((k) => k !== "userGameInProgress" && k !== "createdWith" && k !== "lastBuild");
-      expect(keys.sort()).toEqual([...top].sort());
+      // Season stats (docs/specs/m4-season-stats.md): kept from the first final game on; linesFrom only in an older franchise.
+      expect(keys.sort()).toEqual([...top, ...(s.season.results.length > 0 ? ["lines"] : [])].sort());
       expect(Object.keys(s.settings).sort()).toEqual(["closeCalls", "coachStyles", "draftSlot", "playbook", "standouts", "userTeam"]);
       expect(Object.keys(s.draft).sort()).toEqual(["autoDraft", "picks", "slots", "targets"]);
       expect(Object.keys(s.season).sort()).toEqual(["index", "playoffs", "priorRanks", "results", "schedule"]);

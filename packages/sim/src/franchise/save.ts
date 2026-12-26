@@ -19,6 +19,7 @@ import { currentUserGame, sameBuild } from "./play";
 import { withPlayoffField } from "./playoffs";
 import { scheduleCovers } from "./schedule";
 import { openWeek } from "./season";
+import { seasonStatsProblem } from "./season-stats";
 import { standings } from "./standings";
 import { draftedBy, outOfLimits } from "./trade";
 
@@ -261,7 +262,7 @@ export function stampBuild(state: FranchiseState, data: FranchiseData, build: Fr
  * the open week or round; written under another build it restarts from kickoff (H4).
  */
 export function restoreFranchise(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<FranchiseLoad> {
-  const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state);
+  const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state) ?? seasonStatsProblem(state);
   if (bad !== null) return err({ code: "badSave", reason: bad });
   const draft = checkDraft(state, data);
   if (!draft.ok) return draft;
