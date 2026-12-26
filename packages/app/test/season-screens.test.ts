@@ -305,7 +305,7 @@ describe("the App: recap, hub, week results, league, champion", () => {
     expect(text).toMatch(/If the season ended today: /);
     a.key("Escape");
     expect(a.top().id).toBe("franchiseMenu");
-    expect(a.model().rows.map((r) => r.label)).toEqual(["Settings", "Controls", "Save and exit to main menu", "Back"]);
+    expect(a.model().rows.map((r) => r.label)).toEqual(["Settings", "Controls", "Save and exit to main menu", "Back up to a file", "Back"]);
     expect(a.model().lines).toEqual(["Seed 2026."]);
     a.key("Escape");
     expect(a.top().id).toBe("hub");

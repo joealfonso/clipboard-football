@@ -27,6 +27,8 @@ import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB
 import { PHONE_GLYPH, ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
+import { SAVE_WONT_OPEN } from "./backupText";
+import { BackupFlow, fitBackupFoot, type BackupOverlay } from "./backupFlow";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
@@ -411,6 +413,8 @@ type Overlay =
   | { readonly id: "franchiseNew"; readonly f: NewFranchise }
   | { readonly id: "franchiseTeam"; readonly f: NewFranchise; sel: number }
   | { readonly id: "franchiseRoute"; readonly phase: "draft" | "season" }
+  // Back up and Load confirm (docs/specs/m4-save-backup-design.md; backupFlow.ts).
+  | BackupOverlay
   // Slice 2 (F5 to F6, F9): the draft room (and its Picks in beat), the draft menu, its confirm and log,
   // Compare teams, the recap, a franchise roster and its player card. The room's state is fr.room.
   | { readonly id: "draft" }
@@ -634,13 +638,15 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
+type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
   /** The stored record: undefined until the save check resolves (and after a failed read, `unread`), null with none. */
   record: FranchiseRecord | null | undefined;
   stored: StoredFranchise | null;
+  /** The records whose write failed: while `record` is one of them, memory is ahead of storage. */
+  readonly unsaved: WeakSet<FranchiseRecord>;
   /** The quick game's save time (storage.quickSaveWrittenAt), for the opening highlight. */
   quickWrittenAt: string | null;
   /** The phase the worker's `opened` gave, and the replies read for the full note (F1). */
@@ -656,6 +662,8 @@ interface FranchiseFront {
   warnings: boolean;
   /** Requests sent and not yet answered, by id. */
   intents: Map<number, FrIntent>;
+  /** Who waits for a "backup" reply, by request id. */
+  readonly asks: Map<number, { readonly resolve: (r: FranchiseReply) => void; readonly reject: (e: Error) => void }>;
   /** The last request id used. */
   lastId: number;
   league: LeagueFacts | null;
@@ -1550,6 +1558,13 @@ export class App {
         if (m.franchiseId !== undefined) {
           const intent = this.fr.intents.get(m.franchiseId);
           this.fr.intents.delete(m.franchiseId);
+          // Nobody waits for it: it was meant for a franchise replaced since.
+          if (intent === undefined) return;
+          if (intent === "backup") {
+            this.fr.asks.get(m.franchiseId)?.reject(new Error(m.error.message));
+            this.fr.asks.delete(m.franchiseId);
+            return;
+          }
           if ((intent === "create" || intent === "createSave") && this.fr.setup !== null) this.fr.setup.building = false;
         }
         this.showSimError(m.error);
@@ -1591,7 +1606,7 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
+    self.frState ??= { record: undefined, stored: null, unsaved: new WeakSet(), asks: new Map(), quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
     return self.frState;
   }
 
@@ -1682,6 +1697,10 @@ export class App {
     if (id !== undefined) fr.intents.delete(id);
     const f = fr.setup;
     switch (intent) {
+      case "backup":
+        fr.asks.get(id as number)?.resolve(res);
+        fr.asks.delete(id as number);
+        return;
       case "probe":
         if (res.op === "teams") {
           fr.league = res.league;
@@ -1726,19 +1745,13 @@ export class App {
         if (f !== null && res.op === "slotPicks" && res.slot === f.slot) f.picks = res.picks;
         break;
       case "continue":
-        if (res.op === "opened") {
-          fr.warnings = res.warnings.length > 0;
-          // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
-          if (res.phase === "draft") fr.phase = "draft";
-          else this.askNoteFacts(res.phase);
-          this.openFranchiseRoute(res.phase);
-          return;
-        }
+        if (res.op === "opened") return this.openedFranchise(res);
         if (res.op === "loadError") {
           fr.loadError = { reason: res.reason, message: res.message };
-          this.stack = [{ id: "title" }, { id: "franchiseSaveError", reason: res.reason, message: res.message }];
-          this.highlight = 0;
-        } else if (res.op === "error" && !this.franchiseDataOff(res.error)) this.status = "The franchise couldn't be opened.";
+          this.stack = [{ id: "title" }];
+          return this.openOverlay({ id: "franchiseSaveError", reason: res.reason, message: res.message });
+        }
+        if (res.op === "error" && !this.franchiseDataOff(res.error)) this.status = "The franchise couldn't be opened.";
         break;
       case "create":
         if (f === null) break;
@@ -1833,6 +1846,89 @@ export class App {
     this.render();
   }
 
+  /** The worker has the franchise open (Continue, a loaded backup): it opens where it stands. */
+  private openedFranchise(res: Extract<FranchiseReply, { op: "opened" }>): void {
+    this.fr.warnings = res.warnings.length > 0;
+    // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
+    if (res.phase === "draft") this.fr.phase = "draft";
+    else this.askNoteFacts(res.phase);
+    this.openFranchiseRoute(res.phase);
+  }
+
+  /** Back up and load (backupFlow.ts), made on first use like `fr`. */
+  private get backup(): BackupFlow {
+    const self = this as unknown as { backupState?: BackupFlow };
+    const rowOf = (action: string): number => Math.max(0, this.screenModel()?.rows.findIndex((r) => r.action === action) ?? 0);
+    self.backupState ??= new BackupFlow({
+      top: () => this.top(),
+      storage: () => this.storage,
+      memory: () => ({ record: this.fr.record ?? undefined, unsaved: this.fr.record != null && this.fr.unsaved.has(this.fr.record) }),
+      ask: (req) => new Promise((resolve, reject) => this.fr.asks.set(this.frSend(req, "backup"), { resolve, reject })),
+      open: (o, from) => {
+        this.highlight = rowOf(from);
+        this.openOverlay(o);
+      },
+      back: () => this.back(),
+      render: () => this.render(),
+      message: (text) => {
+        this.status = text;
+        this.renderStatus();
+        fitBackupFoot(this.root.menu);
+        if (text !== "") this.container().querySelector<HTMLElement>(".status")?.scrollIntoView({ block: "nearest" });
+      },
+      unsay: (text) => {
+        if (this.status === text) this.status = "";
+        this.renderStatus();
+      },
+      toRow: (action) => {
+        const i = rowOf(action);
+        if (i !== this.highlight) {
+          this.highlight = i;
+          this.render();
+        }
+        this.container().querySelector<HTMLElement>(`button[data-i="${i}"]`)?.focus({ preventScroll: true });
+      },
+      redrawn: () => {
+        this.clicks.cancel();
+        this.highlight = (this.screenModel()?.rows.length ?? 1) - 1;
+        this.revealPending = false;
+        this.root.menu.scrollTop = 0;
+        this.render();
+      },
+      dropReplies: () => {
+        this.fr.intents.clear();
+        this.fr.asks.clear();
+      },
+      loaded: (record, res, message) => {
+        const fr = this.fr;
+        this.stopBeat();
+        Object.assign(fr, { record, stored: readStoredFranchise(record.save), phase: null, facts: {}, loadError: null, unread: false, setup: null, room: null, season: null });
+        // Game ids repeat across franchises: no chart, box score, log or draft time of the old one is kept.
+        Object.assign(this.wp, { read: null, sel: null, live: null });
+        this.wp.warned.clear();
+        Object.assign(this.draftClock(), { last: null, pending: 0 });
+        this.box = null;
+        this.logCache = null;
+        this.matchup = null;
+        this.openedFranchise(res);
+        const room = this.fr.room;
+        if (room === null) this.status = message;
+        else room.note = message;
+        this.renderStatus();
+      },
+      keep: (record, unsaved) => {
+        const fr = this.fr;
+        // Another tab's save, not the one the menu's note was read from.
+        if (fr.record?.writtenAt !== record.writtenAt) Object.assign(fr, { phase: null, facts: {}, loadError: null });
+        fr.record = record;
+        fr.stored = readStoredFranchise(record.save);
+        if (unsaved) fr.unsaved.add(record);
+        else fr.unsaved.delete(record);
+      },
+    });
+    return self.backupState;
+  }
+
   /**
    * Keeps the franchise the worker handed over, in IndexedDB when storage works and in memory for this
    * page either way. `failed`: the status line when the write fails (the draft room names the last saved pick).
@@ -1841,7 +1937,8 @@ export class App {
   private storeFranchise(save: unknown, failed?: () => string, written?: () => void, held = false): void {
     const fr = this.fr;
     const now = new Date();
-    fr.record = { writtenAt: now.toISOString(), save };
+    const record = { writtenAt: now.toISOString(), save };
+    fr.record = record;
     fr.stored = readStoredFranchise(save);
     fr.loadError = null;
     // Kept in memory only: there is no write to wait for.
@@ -1849,7 +1946,9 @@ export class App {
       written?.();
       return;
     }
-    writeFranchiseSave(save, now)
+    const write = writeFranchiseSave(save, now);
+    write.catch(() => fr.unsaved.add(record));
+    write
       .then(() => {
         noteSaveStored();
         written?.();
@@ -5530,6 +5629,10 @@ export class App {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.layoutNow.tooSmall || this.fatal !== null || this.loading !== null) return;
     const k = e.key;
+    if (this.game === null && this.backup.key(e, (key) => (key === "Enter" || key === " " ? this.screenModel()?.rows[this.highlight] : this.screenModel()?.rows.find((r) => r.key === key))?.action)) {
+      e.preventDefault();
+      return;
+    }
     // A held Space or Enter (a key repeat) never skips, continues or clicks the focused row: the
     // repeat of the Continue press reached the play and the next menu (debugger, U8).
     if (e.repeat && (k === " " || k === "Enter")) {
@@ -5716,6 +5819,7 @@ export class App {
   }
 
   private pick(key: string): void {
+    if (this.game === null && this.backup.blocks(key)) return;
     this.nextTurn();
     const top = this.top();
     if (top === undefined) return;
@@ -5806,8 +5910,10 @@ export class App {
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
-    this.highlight = 0;
+    // The saved franchise error opens on Back up, Load confirm on Back.
+    this.highlight = o.id === "franchiseSaveError" ? 1 : o.id === "loadConfirm" ? (this.screenModel()?.rows.length ?? 1) - 1 : 0;
     this.render();
+    if (o.id === "franchise" || o.id === "franchiseNew" || o.id === "franchiseSaveError") this.backup.opened(o);
   }
 
   private back(): void {
@@ -5850,6 +5956,7 @@ export class App {
     const a = row.action;
     if (this.draftAct(top, a)) return;
     if (this.seasonAct(top, a)) return;
+    if (this.backup.act(a)) return;
     // A pick on the main menu ends the highlight following Continue; coming back restores his row.
     if (top.id === "title") this.autoHighlight = false;
     switch (a) {
@@ -7970,7 +8077,7 @@ export class App {
         return simErrorScreen();
       case "franchise": {
         const st = this.fr.stored;
-        return franchiseEntryScreen({ ...(this.franchiseNote() === undefined ? {} : { note: this.franchiseNote() as string }), nickname: st?.team.nickname ?? "current", seed: st?.seed ?? 0 });
+        return franchiseEntryScreen({ ...(this.franchiseNote() === undefined ? {} : { note: this.franchiseNote() as string }), nickname: st?.team.nickname ?? "current", seed: st?.seed ?? 0, loadOff: this.backup.loadOff() });
       }
       case "franchiseReplace": {
         const st = this.fr.stored;
@@ -7978,7 +8085,10 @@ export class App {
         return franchiseReplaceScreen({ nickname: nick, body: replaceBody(this.franchiseNote() ?? "", nick) });
       }
       case "franchiseSaveError":
-        return franchiseSaveErrorScreen(top.reason);
+        return franchiseSaveErrorScreen(top.reason, this.backup.loadOff());
+      case "backup":
+      case "loadConfirm":
+        return this.backup.model(top);
       case "franchiseNew": {
         const t = top.f.team;
         return newFranchiseScreen({ touch: this.touchPhone(),
@@ -7988,6 +8098,7 @@ export class App {
           seed: top.f.seed,
           ready: top.f.teams !== null && t !== null,
           building: top.f.building,
+          loadOff: this.backup.loadOff(),
         });
       }
       case "franchiseTeam":
@@ -8336,6 +8447,7 @@ export class App {
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     fitWpChart(frame);
+    fitBackupFoot(menu);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
@@ -8494,6 +8606,11 @@ export class App {
     const draft = this.draftFrame(top);
     if (draft !== null) return draft;
     const model = this.screenModel() as ScreenModel;
+    if (top.id === "backup" || top.id === "loadConfirm") {
+      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
+      if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
+      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, rows, h("p", { class: "status", role: "status" }))), this.footer(false));
+    }
     return h(
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
@@ -8571,7 +8688,7 @@ export class App {
           { class: "draft-overlay-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title },
           h("h2", { class: "menu-title" }, model.title),
           ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
-          this.rowsGroup(model.title, model.rows),
+          this.screenRows(top, model),
           h("p", { class: `status${credit ? " slim" : ""}`, role: "status" }),
           !credit ? null : h("p", { class: "small soft data-credit" }, DATA_CREDIT),
         );
@@ -9783,11 +9900,12 @@ export class App {
     const reason = this.phone() && (this.inputMode === "touch" || held || this.splashScreen()) ? "" : this.offReason();
     const top = this.top();
     const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : "Working...";
-    const working = { kind: "working" as const, text: this.working ? busy : "" };
+    const waiting = this.backup.waiting();
+    const working = { kind: "working" as const, text: waiting ?? (this.working ? busy : "") };
     if (top?.id === "draft") return [working, { kind: "press" as const, text: this.roomStatus() }].filter((p) => p.text !== "");
     const parts = [
       working,
-      { kind: "press" as const, text: this.status === "" ? reason : this.status },
+      { kind: "press" as const, text: this.status !== "" ? this.status : waiting === null ? reason : "" },
       { kind: "warning" as const, text: warning },
       { kind: "hurt" as const, text: this.hurtInNoteLine() },
       { kind: "note" as const, text: this.status === "" ? this.seasonNote() : "" },
@@ -10257,7 +10375,8 @@ export class App {
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     // Final opens at its top, whatever row is highlighted: the result and the win probability chart
     // sit above its rows and run taller than the window. A key that moves the highlight still reveals it.
-    if (fresh && shown?.id === "end") return;
+    // Load confirm too: its verdict comes before its rows.
+    if (fresh && (shown?.id === "end" || shown?.id === "loadConfirm")) return;
     // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
     // scroll to, and the content (Controls' touch table, say) comes first. Not on the way back from a player's card (back):
     // the man he just moved comes into view.
@@ -10377,7 +10496,7 @@ export class App {
   /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
   private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
     const rows = this.rowsGroup(model.title, model.rows);
-    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy")) rows.classList.add("notes-under");
+    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
     if (this.phone() && top.id === "box") {
       rows.classList.add("tab-strip");
@@ -11214,7 +11333,7 @@ export class App {
       case "saveError":
         return [h("p", {}, top.reason === "older" ? "This save is from an older version and can't be resumed." : "This save is damaged and can't be resumed.")];
       case "franchiseSaveError":
-        return [h("p", {}, top.reason === "unknownVersion" ? "This franchise was saved by another version and can't be continued." : "This franchise save is damaged and can't be continued.")];
+        return [h("p", {}, SAVE_WONT_OPEN)];
       case "franchiseNew":
         return this.storage ? [] : [h("p", {}, FRANCHISE_STORAGE_BLOCKED)];
       case "franchiseTeam":
