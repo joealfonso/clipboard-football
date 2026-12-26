@@ -358,11 +358,14 @@ export function createEngine(data: EngineData, options: EngineOptions = {}): Res
     // A standout candidate (F3): the factor applied and above 1, its class drawn, and the elite player
     // credited with the role. Whether it is a standout is the loop's call, once the play stands or
     // not after penalty enforcement (code review); the engine's own why line is the usual one.
-    // One play has one: with two kinds on the class (a deep ball to a star receiver), the first listed.
-    for (const h of hits) {
-      const star = h.factor > 1 ? h.elites.find((e) => e.player.id === cr.participants[h.kind.role]) : undefined;
+    // One play has one: with two kinds on the class (a deep ball to a star receiver), the first listed
+    // whose player is credited. The factor is theirs together: a star back's own is under 1 on a deep
+    // pass (his share is small), and with a star quarterback throwing he still keeps the catch.
+    const raised = hits.reduce((x, h) => x * h.factor, 1);
+    for (const h of raised > 1 ? hits : []) {
+      const star = h.elites.find((e) => e.player.id === cr.participants[h.kind.role]);
       if (star === undefined) continue;
-      ctx.trace.push({ factor: "standoutCandidate", player: star.player.id, number: star.player.number, name: star.player.name, rating: star.rating, ratingLabel: label(star.rating), value: star.value, kind: h.kind.id, applied: round2(h.factor) });
+      ctx.trace.push({ factor: "standoutCandidate", player: star.player.id, number: star.player.number, name: star.player.name, rating: star.rating, ratingLabel: label(star.rating), value: star.value, kind: h.kind.id, applied: round2(raised) });
       break;
     }
     const t: WhyTemplate = templateFor(why, when, play.kind, variantFor(why, when, ctx.trace));

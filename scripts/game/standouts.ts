@@ -93,8 +93,10 @@ function expectCandidate(data: GameData, ev: Plays, players: ReturnType<typeof g
   const distance = typeof d["distance"] === "number" ? d["distance"] : null;
   const applied = standoutsFor(data.engine.standouts, data.engine.participants, family, leaf, distance, unit(of.offense), unit(of.defense), (p) => cards.get(p.id) ?? p).filter((a) => classes.includes(a.kind.class));
   const parts = (d["participants"] ?? {}) as Record<string, string>;
-  // Two kinds can raise one class: the first listed whose elite is credited has the play.
-  const hit = applied.find((a) => a.kind.class === cls && a.factor > 1 && a.elites.some((e) => e.player.id === parts[a.kind.role]));
+  // Two kinds can raise one class: the first listed whose elite is credited has the play, when they raised it together.
+  const hits = applied.filter((a) => a.kind.class === cls && a.elites.length > 0);
+  if (!(hits.reduce((x, a) => x * a.factor, 1) > 1)) return null;
+  const hit = hits.find((a) => a.elites.some((e) => e.player.id === parts[a.kind.role]));
   return hit === undefined ? null : { kind: hit.kind.id, player: parts[hit.kind.role] as string };
 }
 

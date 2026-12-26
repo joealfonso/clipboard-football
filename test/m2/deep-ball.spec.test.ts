@@ -8,8 +8,10 @@ import { deepBallTolerancesSchema } from "../../packages/shared/src/index";
 import type { TeamPool } from "../../packages/shared/src/engine";
 import { standoutOf } from "../../packages/app/src/ui/moments";
 import type { PlayEvent } from "../../packages/app/src/engine/types";
+import type { PlayResult } from "../../packages/shared/src/play";
 import { createEngine } from "../../packages/sim/src/engine/resolve";
 import type { Applied } from "../../packages/sim/src/engine/standouts";
+import { standoutOf as loopStandout } from "../../packages/sim/src/loop/play";
 import { Rng } from "../../packages/sim/src/rng";
 import { flatTeam, scrimmageState, withRating } from "../../packages/sim/test/support/engine-fixtures";
 import { data } from "./support";
@@ -25,7 +27,7 @@ interface Seen {
   readonly plays: { readonly cls: unknown; readonly parts: Record<string, string>; readonly star: Record<string, unknown> | undefined }[];
 }
 
-function run(home: TeamPool, call: string, n = 400): Seen {
+function run(home: TeamPool, call: string, n = 400, engine = data.engine): Seen {
   const applied: Applied[] = [];
   const resolve = createEngine(engine, { standouts: true, observeStandouts: (a) => applied.push(...a) });
   const plays = Array.from({ length: n }, (_, i) => {
@@ -80,6 +82,34 @@ describe("the credit", () => {
     const long = plays.filter((p) => p.cls === "c20");
     expect(long.length).toBeGreaterThan(40);
     for (const p of long) expect(p.star).toMatchObject({ kind: "bigCatch", player: p.parts["receiver"] });
+  });
+
+  // A lone star back or tight end has a small share of the deep passes, so his own factor can be under 1.
+  it.each(["RB", "TE"] as const)("stays with a lone star %s, under the shipped and a lower centering", (pos) => {
+    for (const bigCatch of [engine.standouts.centering.bigCatch, 0.9]) {
+      const low = { ...engine, standouts: { ...engine.standouts, centering: { ...engine.standouts.centering, bigCatch } } };
+      const star = withRating(qb("accuracy", 95), pos, "speed", 95);
+      const id = flat.players.find((p) => p.position === pos)?.id;
+      const his = run(star, "deepPass", 1500, low).plays.filter((p) => p.cls === "c20" && p.parts["receiver"] === id);
+      expect(his.length).toBeGreaterThan(5);
+      for (const p of his) {
+        expect(p.star).toMatchObject({ kind: "bigCatch", player: id });
+        expect(p.star?.["applied"]).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it("is lost when a flag wipes the play out, and kept when the play stands", () => {
+    const resolve = createEngine(engine, { standouts: true });
+    const before = scrimmageState(30, 1, 10);
+    let play: PlayResult | undefined;
+    for (let i = 1; play === undefined; i++) {
+      const p = resolve(before, { call: "deepPass", formation: "shotgun" }, "nickelCover3", { home: qb("accuracy", 95), away }, Rng.fromSeed(i));
+      if (p.kind === "pass" && (p.fouls ?? []).length === 0 && JSON.stringify(p.detail).includes("standoutCandidate")) play = p;
+    }
+    const call = (fouls: readonly object[], penalty: object | null) => loopStandout({ t: "play", before, after: before, offense: { call: "deepPass", formation: "shotgun" }, play: { ...play, fouls }, penalty } as never, data.engine.rules, data.engine.why);
+    expect(call([], null)).toMatchObject({ kind: "deepBall" });
+    expect(call([{ penalty: "offensiveHolding", by: "offense", spot: 30 }], { kind: "accept", foul: 0 })).toBeNull();
   });
 
   it("is the quarterback's when the star receiver was not the one who caught it", () => {
