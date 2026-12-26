@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseClockSense } from "../../packages/shared/src/clock-sense-schema";
 import type { CoachView, GameData, Situation } from "../../packages/shared/src/types";
 import { offenseShares, type OffenseCall } from "../../packages/sim/src/caller/offense";
@@ -18,6 +18,9 @@ import { CLOCK_SENSE_FILE, clockSenseCoaches, loadClockSense } from "../../scrip
 import { LAYER_FILE, pairedChange, renderBeforeAfter, type LayerSummary } from "../../scripts/game/clock-sense-on";
 import { REPO, loadGameData } from "../../scripts/game/data";
 import { finalPaths, playSession, scriptedBot } from "../m2/support";
+
+// Many of these play whole games or draw thousands of calls, over the default 5 s on a CI runner.
+vi.setConfig({ testTimeout: 120_000 });
 
 const data = loadGameData();
 const kit = prepareGame(data);
