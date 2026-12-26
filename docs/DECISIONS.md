@@ -2603,6 +2603,33 @@ For Joseph to see.
 - The shape that misses, sim against real: 4 yards 8.9% against 11.2%, 5 yards 7.6% against 8.3%, 6 yards 7.7% against 5.6%, 7 yards 5.7% against 3.8%, 11 to 19 yards 4.4% against 5.5%.
 - No second mechanism. Calibration stops here; the holdout is untouched.
 
+### Milestone 4: speed, line strength and variety settled (Joseph, 2026-12-25)
+
+Joseph took the lead's recommendation on all three.
+
+- Speed: the built-in AI may read the world directly instead of a copied, frozen view, as long as every decision is the same to the bit. Any other controller still gets the copy, so the manual-mode seam and its rules do not change.
+- K1 and K4: a line effect above 2x the engine's is a defect, not the design. It comes down to at most 2x in the milestone 4 re-tune; the spec's band does not change. Measured before the change: K1 3.40x, K4 3.91x. Stuffed shares move by a similar amount in both for K1; the excess is in gains of 4 or more yards.
+- F1: "4 decisive event types at 5%" means the event the why line opens with (`decisiveEvent`), not any event present in the play. F1 is measured on 2,000 seeds instead of 200, because the yards SD over 200 seeds ran from 2.17 to 5.00 (5th to 95th percentile of 100 blocks). Measured before any fix: SD 3.24 (passes), 2 decisive types (fails).
+
+Still open, waiting on Joseph watching the 20 plays: the F5 pace thresholds, and whether F4 counts any touch or only bodies under 0.4 yards apart.
+
+### Milestone 4: three trial changes approved for the re-tune (Joseph, 2026-12-25)
+
+A trial on `ace/live-sim-m4-retune` (draft PR 59) showed the stacked linemen, the constant broken blocks and the line strength can be fixed with the in-sample gates still passing. Joseph approved all three changes it needs.
+
+- Linebacker depth: a new data field, `defense.lbDepthSpreadYards`, gives each linebacker his own depth at the snap. It removed most of the pile-up of 2 to 3 yard gains.
+- The why line: an offensive event is credited with the yards to the next offensive event. A defensive event is credited with the yards the play fell short of par (4 in the trial). Par is a new field in `data/live/why.json`, which Joseph approved the same day. `blockBeaten` counts only for the man who made the stop. Before, a defender beating a block could open the line on a 12-yard run. About 42% of lines change, and the plain "gained N before X brought him down" line gets new wording because it becomes common.
+- Dime Cover 0 Blitz stays weak against the run, as the designed matchup table and K8 have it. Its live front moves a man out of the box; the rule does not change. Trial: 20.2% stuffed against Base Cover 3's 17.2%.
+
+### Milestone 4: play length and overlap limits locked after the 20 plays (Joseph, 2026-12-25)
+
+Joseph watched the plays on the watch page. "Seems good" overall, and the run length felt right. He gave this in words; no per-play marks were pasted, so there is no count of "could tell why" or "looked wrong".
+
+- F5: median 2.0 to 3.0 s (was 3.5 to 6.0), 95th percentile under 6 s (was 8), none under 1.0 s (was 2.0). Before the re-tune the sim measures 2.25, 3.75 and 1.05 s. The limits were set around plays already measured, so a pass shows the re-tune kept the feel he liked; it is not independent evidence that the pace is right.
+- F4: an overlap is two bodies under 0.4 yards apart, outside a shared block or pile. Any touch is still printed, but does not gate. Before the re-tune: 57.7% of plays; the limit is zero.
+- Both are locked and do not move after the re-tune, whatever it measures.
+- The handoff looked odd to him, like a pitch. Measured on the 20 plays: the ball moves 1.0 to 1.3 yards in one tick, and in shotgun the back takes it 1.25 yards away at about 2 yd/s and never gets closer. The re-tune builds a real mesh first, because it changes the timing.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".

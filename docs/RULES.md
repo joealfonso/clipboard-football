@@ -43,6 +43,8 @@ PlayResult outcomes map to Rule 6-1-5: `touchbackEndZone` is (b) to (d), `touchb
 
 Touchdown 6, field goal 3, safety 2 (Rule 11-1-2). Tries from the 15 (kick) or the 2 (run or pass); 1 for a kick, 2 for a touchdown by either team, 1 to the opponent for what would be a safety (Rule 11-3). The team on defense during the try receives the next kickoff (Rule 11-3-4); after a field goal the team scored upon receives (Rule 11-4-6); after a safety the team scored upon free-kicks from its 20 (Rule 11-5-2).
 
+Goal line against sideline: a runner scores when the ball reaches the plane of the goal line in his possession (Rule 11-2-1 (a), (b)). The ball is dead when he is out of bounds (Rule 7-2-1 (e)), and the spot is where the ball crossed the sideline (Rule 3-20-4, Item 2). When one tick of the live sim carries him over both lines, the one he crossed first decides. Source: 2026 NFL Rulebook (PDF), https://static.www.nfl.com/image/upload/fl_attachment/league/tqivdkzt9mu6wdgsh1ku.pdf (checked 2026-12-25).
+
 Missed field goals (Rule 11-4-2): receivers' ball at the spot of the kick, or at their 20 if the kick was from inside it. PlayResult reports the spot of the kick.
 
 A punt blocked behind the line and recovered by the kicking team, untouched by the receivers beyond the line, keeps the same series of downs: on fourth down short of the line to gain it is a turnover on downs (Rule 9-3-1, Item 1). Kickers recovering a punt the receivers touched beyond the line get a new series (Rule 9-3-2, Item 1, and 7-3-1 (d)); recovering one the receivers never touched beyond the line gives the receivers the ball there (Rule 9-3-2, Item 2).

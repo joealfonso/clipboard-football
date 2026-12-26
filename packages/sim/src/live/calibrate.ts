@@ -78,7 +78,7 @@ function drawPreset(shares: readonly number[], rng: Rng): number {
  * teams[(i * 13 + j * 5 + 1) % T] (another team when they meet), as scripts/engine/validate.ts pairs
  * them.
  */
-function harnessInput(s: ReplaySituation, i: number, j: number, o: ReplayOptions): { readonly input: LiveInput; readonly rng: Rng } {
+export function harnessInput(s: ReplaySituation, i: number, j: number, o: ReplayOptions): { readonly input: LiveInput; readonly rng: Rng } {
   const t = o.teams.length;
   const seed = o.seed + i * o.k + j;
   const rng = Rng.fromSeed(seed);
