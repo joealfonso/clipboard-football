@@ -1,0 +1,2362 @@
+{
+ "generated": true,
+ "counts": {
+  "off": {
+   "games": 10000,
+   "kick.ot.5to8.y40.tied.fieldGoal": 2,
+   "kick.ot.5to8.y40.tied.runPass": 6,
+   "kick.ot.5to8.y43to51.tied.runPass": 5,
+   "kick.ot.le4.y40.tied.fieldGoal": 4,
+   "kick.ot.le4.y40.tied.kneel": 1,
+   "kick.ot.le4.y40.tied.runPass": 8,
+   "kick.ot.le4.y41to42.tied.runPass": 1,
+   "kick.ot.le4.y41to42.trail1to3.runPass": 1,
+   "kick.ot.le4.y43to51.tied.runPass": 5,
+   "kick.q4.5to8.y40.tied.fieldGoal": 14,
+   "kick.q4.5to8.y40.tied.kneel": 1,
+   "kick.q4.5to8.y40.tied.runPass": 15,
+   "kick.q4.5to8.y40.tied.spike": 2,
+   "kick.q4.5to8.y40.trail1to3.fieldGoal": 12,
+   "kick.q4.5to8.y40.trail1to3.kneel": 2,
+   "kick.q4.5to8.y40.trail1to3.runPass": 100,
+   "kick.q4.5to8.y40.trail1to3.spike": 3,
+   "kick.q4.5to8.y41to42.tied.runPass": 3,
+   "kick.q4.5to8.y41to42.trail1to3.runPass": 5,
+   "kick.q4.5to8.y43to51.tied.fieldGoal": 5,
+   "kick.q4.5to8.y43to51.tied.punt": 2,
+   "kick.q4.5to8.y43to51.tied.runPass": 5,
+   "kick.q4.5to8.y43to51.trail1to3.punt": 2,
+   "kick.q4.5to8.y43to51.trail1to3.runPass": 32,
+   "kick.q4.5to8.y43to51.trail1to3.spike": 2,
+   "kick.q4.le4.y40.tied.fieldGoal": 22,
+   "kick.q4.le4.y40.tied.kneel": 3,
+   "kick.q4.le4.y40.tied.punt": 2,
+   "kick.q4.le4.y40.tied.runPass": 29,
+   "kick.q4.le4.y40.tied.spike": 1,
+   "kick.q4.le4.y40.trail1to3.fieldGoal": 27,
+   "kick.q4.le4.y40.trail1to3.kneel": 1,
+   "kick.q4.le4.y40.trail1to3.runPass": 133,
+   "kick.q4.le4.y40.trail1to3.spike": 8,
+   "kick.q4.le4.y41to42.tied.fieldGoal": 2,
+   "kick.q4.le4.y41to42.tied.punt": 1,
+   "kick.q4.le4.y41to42.tied.runPass": 4,
+   "kick.q4.le4.y41to42.trail1to3.punt": 1,
+   "kick.q4.le4.y41to42.trail1to3.runPass": 10,
+   "kick.q4.le4.y43to51.tied.fieldGoal": 8,
+   "kick.q4.le4.y43to51.tied.kneel": 1,
+   "kick.q4.le4.y43to51.tied.punt": 1,
+   "kick.q4.le4.y43to51.tied.runPass": 19,
+   "kick.q4.le4.y43to51.trail1to3.punt": 1,
+   "kick.q4.le4.y43to51.trail1to3.runPass": 44,
+   "kick.q4.le4.y43to51.trail1to3.spike": 1,
+   "lead4th.q4.kneels": 14,
+   "lead4th.q4.snaps": 8975,
+   "leadKneel.kneels": 12432,
+   "leadKneel.ownTimeout.down1.kneel": 48,
+   "leadKneel.ownTimeout.down1.runPass": 21,
+   "leadKneel.ownTimeout.down2.kneel": 50,
+   "leadKneel.ownTimeout.down2.runPass": 18,
+   "leadKneel.ownTimeout.down3.fieldGoal": 10,
+   "leadKneel.ownTimeout.down3.kneel": 1,
+   "leadKneel.ownTimeout.down3.punt": 23,
+   "leadKneel.ownTimeout.down3.runPass": 8,
+   "leadKneel.ownTimeout.down4.noMoreSnap": 1,
+   "noKick.tied.TO0.play.kneel": 1,
+   "noKick.tied.TO0.play.runPass": 18,
+   "noKick.tied.TO0.runoff.kneel": 8,
+   "noKick.tied.TO0.runoff.runPass": 25,
+   "noKick.tied.TO1.other.runPass": 1,
+   "noKick.tied.TO1.play.kneel": 2,
+   "noKick.tied.TO1.play.runPass": 32,
+   "noKick.tied.TO1.runoff.kneel": 4,
+   "noKick.tied.TO1.runoff.runPass": 22,
+   "noKick.trail1to3.TO0.other.runPass": 1,
+   "noKick.trail1to3.TO0.other.spike": 2,
+   "noKick.trail1to3.TO0.play.runPass": 121,
+   "noKick.trail1to3.TO0.play.spike": 3,
+   "noKick.trail1to3.TO0.runoff.kneel": 3,
+   "noKick.trail1to3.TO0.runoff.runPass": 97,
+   "noKick.trail1to3.TO1.other.runPass": 1,
+   "noKick.trail1to3.TO1.play.runPass": 91,
+   "q2Far.kneelsOver20": 1038,
+   "q2Kneel.again": 1844,
+   "q2Kneel.kneels": 3106,
+   "q2Kneel.ownTimeout": 1585,
+   "q2Range.final60.snaps": 18502,
+   "q2Range.kneels": 808,
+   "q2Range.snaps": 141611,
+   "tiedDeadBall.ot.expired": 3,
+   "tiedDeadBall.ot.otherTimeout": 1,
+   "tiedDeadBall.ot.ownTimeout": 29,
+   "tiedDeadBall.ot.snap": 7,
+   "tiedDeadBall.q4.expired": 26,
+   "tiedDeadBall.q4.otherTimeout": 9,
+   "tiedDeadBall.q4.ownTimeout": 98,
+   "tiedDeadBall.q4.snap": 20,
+   "tiedRange.ot.kneel.noMoreSnap": 1,
+   "tiedRange.ot.kneel.thenFieldGoal": 9,
+   "tiedRange.ot.kneel.thenKneel": 1,
+   "tiedRange.ot.kneel.thenOther": 43,
+   "tiedRange.q4.kneel.noMoreSnap": 16,
+   "tiedRange.q4.kneel.thenFieldGoal": 19,
+   "tiedRange.q4.kneel.thenKneel": 4,
+   "tiedRange.q4.kneel.thenOther": 54,
+   "trailRange.ot.d3.TO0.snaps": 12,
+   "trailRange.ot.d3.TO1.snaps": 210,
+   "trailRange.q4.d1.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d1.TO0.kneel.thenFieldGoal": 1,
+   "trailRange.q4.d1.TO0.snaps": 343,
+   "trailRange.q4.d1.TO1.kneel.thenFieldGoal": 6,
+   "trailRange.q4.d1.TO1.kneel.thenKneel": 1,
+   "trailRange.q4.d1.TO1.kneel.thenOther": 8,
+   "trailRange.q4.d1.TO1.snaps": 3912,
+   "trailRange.q4.d2.TO0.kneel.noMoreSnap": 2,
+   "trailRange.q4.d2.TO0.kneel.thenFieldGoal": 1,
+   "trailRange.q4.d2.TO0.kneel.thenOther": 3,
+   "trailRange.q4.d2.TO0.snaps": 234,
+   "trailRange.q4.d2.TO1.kneel.thenFieldGoal": 4,
+   "trailRange.q4.d2.TO1.kneel.thenKneel": 1,
+   "trailRange.q4.d2.TO1.kneel.thenOther": 7,
+   "trailRange.q4.d2.TO1.snaps": 2643,
+   "trailRange.q4.d3.TO0.snaps": 484,
+   "trailRange.q4.d3.TO1.snaps": 6197,
+   "wiped.kick.q4.5to8.y40.tied.runPass": 1,
+   "wiped.kick.q4.5to8.y40.trail1to3.runPass": 4,
+   "wiped.kick.q4.5to8.y41to42.tied.runPass": 1,
+   "wiped.kick.q4.le4.y40.tied.runPass": 3,
+   "wiped.kick.q4.le4.y40.trail1to3.runPass": 6,
+   "wiped.kick.q4.le4.y43to51.tied.runPass": 1,
+   "wiped.kick.q4.le4.y43to51.trail1to3.runPass": 3,
+   "wiped.lead4th.q4.snaps": 48,
+   "wiped.q2Range.final60.snaps": 782,
+   "wiped.q2Range.snaps": 5494,
+   "wiped.trailRange.ot.d3.TO1.snaps": 5,
+   "wiped.trailRange.q4.d1.TO0.snaps": 11,
+   "wiped.trailRange.q4.d1.TO1.snaps": 148,
+   "wiped.trailRange.q4.d2.TO0.snaps": 5,
+   "wiped.trailRange.q4.d2.TO1.snaps": 84,
+   "wiped.trailRange.q4.d3.TO0.snaps": 18,
+   "wiped.trailRange.q4.d3.TO1.snaps": 227
+  },
+  "on": {
+   "games": 10000,
+   "kick.ot.5to8.y40.tied.fieldGoal": 2,
+   "kick.ot.5to8.y40.tied.runPass": 4,
+   "kick.ot.5to8.y43to51.tied.runPass": 4,
+   "kick.ot.le4.y40.tied.fieldGoal": 3,
+   "kick.ot.le4.y40.tied.kneel": 1,
+   "kick.ot.le4.y40.tied.runPass": 8,
+   "kick.ot.le4.y41to42.tied.runPass": 3,
+   "kick.ot.le4.y41to42.trail1to3.runPass": 1,
+   "kick.ot.le4.y43to51.tied.punt": 1,
+   "kick.ot.le4.y43to51.tied.runPass": 7,
+   "kick.q4.5to8.y40.tied.fieldGoal": 16,
+   "kick.q4.5to8.y40.tied.kneel": 2,
+   "kick.q4.5to8.y40.tied.runPass": 15,
+   "kick.q4.5to8.y40.tied.spike": 2,
+   "kick.q4.5to8.y40.trail1to3.fieldGoal": 8,
+   "kick.q4.5to8.y40.trail1to3.kneel": 2,
+   "kick.q4.5to8.y40.trail1to3.runPass": 100,
+   "kick.q4.5to8.y40.trail1to3.spike": 4,
+   "kick.q4.5to8.y41to42.tied.runPass": 2,
+   "kick.q4.5to8.y41to42.trail1to3.runPass": 5,
+   "kick.q4.5to8.y43to51.tied.fieldGoal": 8,
+   "kick.q4.5to8.y43to51.tied.punt": 2,
+   "kick.q4.5to8.y43to51.tied.runPass": 8,
+   "kick.q4.5to8.y43to51.trail1to3.punt": 1,
+   "kick.q4.5to8.y43to51.trail1to3.runPass": 29,
+   "kick.q4.5to8.y43to51.trail1to3.spike": 2,
+   "kick.q4.le4.y40.tied.fieldGoal": 78,
+   "kick.q4.le4.y40.trail1to3.fieldGoal": 160,
+   "kick.q4.le4.y41to42.tied.fieldGoal": 7,
+   "kick.q4.le4.y41to42.trail1to3.fieldGoal": 15,
+   "kick.q4.le4.y43to51.tied.fieldGoal": 7,
+   "kick.q4.le4.y43to51.tied.kneel": 1,
+   "kick.q4.le4.y43to51.tied.punt": 1,
+   "kick.q4.le4.y43to51.tied.runPass": 24,
+   "kick.q4.le4.y43to51.trail1to3.punt": 1,
+   "kick.q4.le4.y43to51.trail1to3.runPass": 45,
+   "kick.q4.le4.y43to51.trail1to3.spike": 1,
+   "lead4th.q4.snaps": 8873,
+   "leadKneel.kneels": 12433,
+   "leadKneel.ownTimeout.down1.kneel": 48,
+   "leadKneel.ownTimeout.down1.runPass": 20,
+   "leadKneel.ownTimeout.down2.kneel": 49,
+   "leadKneel.ownTimeout.down2.runPass": 18,
+   "leadKneel.ownTimeout.down3.fieldGoal": 11,
+   "leadKneel.ownTimeout.down3.kneel": 1,
+   "leadKneel.ownTimeout.down3.punt": 27,
+   "leadKneel.ownTimeout.down3.runPass": 7,
+   "leadKneel.ownTimeout.down4.noMoreSnap": 1,
+   "noKick.tied.TO0.play.runPass": 11,
+   "noKick.tied.TO0.runoff.kneel": 8,
+   "noKick.tied.TO0.runoff.runPass": 26,
+   "noKick.tied.TO1.play.runPass": 13,
+   "noKick.trail1to3.TO0.play.runPass": 45,
+   "noKick.trail1to3.TO0.runoff.kneel": 2,
+   "noKick.trail1to3.TO0.runoff.runPass": 103,
+   "noKick.trail1to3.TO1.play.runPass": 36,
+   "q2Far.kneelsOver20": 1025,
+   "q2Kneel.again": 392,
+   "q2Kneel.kneels": 2237,
+   "q2Kneel.ownTimeout": 1,
+   "q2Range.final60.snaps": 18588,
+   "q2Range.snaps": 141697,
+   "tiedDeadBall.ot.ownTimeout": 29,
+   "tiedDeadBall.ot.snap": 6,
+   "tiedDeadBall.q4.otherTimeout": 9,
+   "tiedDeadBall.q4.ownTimeout": 134,
+   "tiedDeadBall.q4.snap": 23,
+   "tiedRange.ot.kneel.noMoreSnap": 2,
+   "tiedRange.ot.kneel.thenFieldGoal": 5,
+   "tiedRange.ot.kneel.thenKneel": 3,
+   "tiedRange.ot.kneel.thenOther": 44,
+   "tiedRange.q4.kneel.noMoreSnap": 9,
+   "tiedRange.q4.kneel.thenFieldGoal": 32,
+   "tiedRange.q4.kneel.thenKneel": 4,
+   "tiedRange.q4.kneel.thenOther": 52,
+   "trailRange.ot.d3.TO0.snaps": 9,
+   "trailRange.ot.d3.TO1.snaps": 193,
+   "trailRange.q4.d1.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d1.TO0.snaps": 306,
+   "trailRange.q4.d1.TO1.kneel.thenFieldGoal": 6,
+   "trailRange.q4.d1.TO1.kneel.thenKneel": 1,
+   "trailRange.q4.d1.TO1.kneel.thenOther": 7,
+   "trailRange.q4.d1.TO1.snaps": 3826,
+   "trailRange.q4.d2.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d2.TO0.kneel.thenOther": 2,
+   "trailRange.q4.d2.TO0.snaps": 217,
+   "trailRange.q4.d2.TO1.kneel.thenFieldGoal": 3,
+   "trailRange.q4.d2.TO1.kneel.thenOther": 7,
+   "trailRange.q4.d2.TO1.snaps": 2696,
+   "trailRange.q4.d3.TO0.snaps": 475,
+   "trailRange.q4.d3.TO1.snaps": 6274,
+   "wiped.kick.q4.5to8.y40.tied.runPass": 1,
+   "wiped.kick.q4.5to8.y40.trail1to3.runPass": 4,
+   "wiped.kick.q4.5to8.y41to42.tied.runPass": 1,
+   "wiped.kick.q4.le4.y40.tied.fieldGoal": 1,
+   "wiped.kick.q4.le4.y40.trail1to3.fieldGoal": 2,
+   "wiped.kick.q4.le4.y43to51.tied.runPass": 1,
+   "wiped.kick.q4.le4.y43to51.trail1to3.runPass": 4,
+   "wiped.lead4th.q4.snaps": 52,
+   "wiped.q2Range.final60.snaps": 835,
+   "wiped.q2Range.snaps": 5547,
+   "wiped.trailRange.ot.d3.TO1.snaps": 6,
+   "wiped.trailRange.q4.d1.TO0.snaps": 7,
+   "wiped.trailRange.q4.d1.TO1.snaps": 149,
+   "wiped.trailRange.q4.d2.TO0.snaps": 4,
+   "wiped.trailRange.q4.d2.TO1.snaps": 99,
+   "wiped.trailRange.q4.d3.TO0.snaps": 16,
+   "wiped.trailRange.q4.d3.TO1.snaps": 225
+  },
+  "off4k": {
+   "games": 4000,
+   "kick.ot.5to8.y40.tied.fieldGoal": 2,
+   "kick.ot.5to8.y40.tied.runPass": 3,
+   "kick.ot.5to8.y43to51.tied.runPass": 2,
+   "kick.ot.le4.y40.tied.fieldGoal": 1,
+   "kick.ot.le4.y40.tied.kneel": 1,
+   "kick.ot.le4.y40.tied.runPass": 5,
+   "kick.ot.le4.y41to42.tied.runPass": 1,
+   "kick.ot.le4.y43to51.tied.runPass": 1,
+   "kick.q4.5to8.y40.tied.fieldGoal": 4,
+   "kick.q4.5to8.y40.tied.kneel": 1,
+   "kick.q4.5to8.y40.tied.runPass": 7,
+   "kick.q4.5to8.y40.trail1to3.fieldGoal": 5,
+   "kick.q4.5to8.y40.trail1to3.kneel": 1,
+   "kick.q4.5to8.y40.trail1to3.runPass": 44,
+   "kick.q4.5to8.y41to42.tied.runPass": 1,
+   "kick.q4.5to8.y41to42.trail1to3.runPass": 1,
+   "kick.q4.5to8.y43to51.tied.runPass": 1,
+   "kick.q4.5to8.y43to51.trail1to3.punt": 1,
+   "kick.q4.5to8.y43to51.trail1to3.runPass": 14,
+   "kick.q4.le4.y40.tied.fieldGoal": 9,
+   "kick.q4.le4.y40.tied.kneel": 2,
+   "kick.q4.le4.y40.tied.punt": 1,
+   "kick.q4.le4.y40.tied.runPass": 14,
+   "kick.q4.le4.y40.tied.spike": 1,
+   "kick.q4.le4.y40.trail1to3.fieldGoal": 16,
+   "kick.q4.le4.y40.trail1to3.runPass": 60,
+   "kick.q4.le4.y40.trail1to3.spike": 3,
+   "kick.q4.le4.y41to42.tied.fieldGoal": 2,
+   "kick.q4.le4.y41to42.tied.runPass": 2,
+   "kick.q4.le4.y41to42.trail1to3.punt": 1,
+   "kick.q4.le4.y41to42.trail1to3.runPass": 4,
+   "kick.q4.le4.y43to51.tied.fieldGoal": 1,
+   "kick.q4.le4.y43to51.tied.runPass": 8,
+   "kick.q4.le4.y43to51.trail1to3.runPass": 21,
+   "kick.q4.le4.y43to51.trail1to3.spike": 1,
+   "lead4th.q4.kneels": 8,
+   "lead4th.q4.snaps": 3617,
+   "leadKneel.kneels": 4942,
+   "leadKneel.ownTimeout.down1.kneel": 22,
+   "leadKneel.ownTimeout.down1.runPass": 5,
+   "leadKneel.ownTimeout.down2.kneel": 20,
+   "leadKneel.ownTimeout.down2.runPass": 10,
+   "leadKneel.ownTimeout.down3.fieldGoal": 8,
+   "leadKneel.ownTimeout.down3.punt": 8,
+   "leadKneel.ownTimeout.down3.runPass": 6,
+   "noKick.tied.TO0.play.kneel": 1,
+   "noKick.tied.TO0.play.runPass": 10,
+   "noKick.tied.TO0.runoff.kneel": 4,
+   "noKick.tied.TO0.runoff.runPass": 6,
+   "noKick.tied.TO1.play.kneel": 1,
+   "noKick.tied.TO1.play.runPass": 16,
+   "noKick.tied.TO1.runoff.kneel": 1,
+   "noKick.tied.TO1.runoff.runPass": 9,
+   "noKick.trail1to3.TO0.play.runPass": 54,
+   "noKick.trail1to3.TO0.play.spike": 1,
+   "noKick.trail1to3.TO0.runoff.kneel": 2,
+   "noKick.trail1to3.TO0.runoff.runPass": 35,
+   "noKick.trail1to3.TO1.play.runPass": 38,
+   "q2Far.kneelsOver20": 405,
+   "q2Kneel.again": 731,
+   "q2Kneel.kneels": 1220,
+   "q2Kneel.ownTimeout": 632,
+   "q2Range.final60.snaps": 7448,
+   "q2Range.kneels": 324,
+   "q2Range.snaps": 56587,
+   "tiedDeadBall.ot.expired": 1,
+   "tiedDeadBall.ot.ownTimeout": 11,
+   "tiedDeadBall.ot.snap": 2,
+   "tiedDeadBall.q4.expired": 10,
+   "tiedDeadBall.q4.otherTimeout": 5,
+   "tiedDeadBall.q4.ownTimeout": 41,
+   "tiedDeadBall.q4.snap": 12,
+   "tiedRange.ot.kneel.noMoreSnap": 1,
+   "tiedRange.ot.kneel.thenFieldGoal": 4,
+   "tiedRange.ot.kneel.thenOther": 17,
+   "tiedRange.q4.kneel.noMoreSnap": 7,
+   "tiedRange.q4.kneel.thenFieldGoal": 10,
+   "tiedRange.q4.kneel.thenKneel": 1,
+   "tiedRange.q4.kneel.thenOther": 24,
+   "trailRange.ot.d3.TO0.snaps": 12,
+   "trailRange.ot.d3.TO1.snaps": 82,
+   "trailRange.q4.d1.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d1.TO0.snaps": 132,
+   "trailRange.q4.d1.TO1.kneel.thenFieldGoal": 2,
+   "trailRange.q4.d1.TO1.kneel.thenOther": 4,
+   "trailRange.q4.d1.TO1.snaps": 1544,
+   "trailRange.q4.d2.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d2.TO0.kneel.thenFieldGoal": 1,
+   "trailRange.q4.d2.TO0.kneel.thenOther": 1,
+   "trailRange.q4.d2.TO0.snaps": 116,
+   "trailRange.q4.d2.TO1.kneel.thenFieldGoal": 2,
+   "trailRange.q4.d2.TO1.kneel.thenOther": 4,
+   "trailRange.q4.d2.TO1.snaps": 1272,
+   "trailRange.q4.d3.TO0.snaps": 198,
+   "trailRange.q4.d3.TO1.snaps": 2449,
+   "wiped.kick.q4.5to8.y40.tied.runPass": 1,
+   "wiped.kick.q4.le4.y40.tied.runPass": 1,
+   "wiped.kick.q4.le4.y40.trail1to3.runPass": 1,
+   "wiped.kick.q4.le4.y43to51.tied.runPass": 1,
+   "wiped.kick.q4.le4.y43to51.trail1to3.runPass": 2,
+   "wiped.lead4th.q4.snaps": 22,
+   "wiped.q2Range.final60.snaps": 310,
+   "wiped.q2Range.snaps": 2132,
+   "wiped.trailRange.ot.d3.TO1.snaps": 3,
+   "wiped.trailRange.q4.d1.TO0.snaps": 4,
+   "wiped.trailRange.q4.d1.TO1.snaps": 58,
+   "wiped.trailRange.q4.d2.TO0.snaps": 2,
+   "wiped.trailRange.q4.d2.TO1.snaps": 35,
+   "wiped.trailRange.q4.d3.TO0.snaps": 5,
+   "wiped.trailRange.q4.d3.TO1.snaps": 82
+  },
+  "on4k": {
+   "games": 4000,
+   "kick.ot.5to8.y40.tied.fieldGoal": 2,
+   "kick.ot.5to8.y40.tied.runPass": 2,
+   "kick.ot.5to8.y43to51.tied.runPass": 1,
+   "kick.ot.le4.y40.tied.kneel": 1,
+   "kick.ot.le4.y40.tied.runPass": 5,
+   "kick.ot.le4.y41to42.tied.runPass": 2,
+   "kick.ot.le4.y43to51.tied.runPass": 2,
+   "kick.q4.5to8.y40.tied.fieldGoal": 3,
+   "kick.q4.5to8.y40.tied.kneel": 1,
+   "kick.q4.5to8.y40.tied.runPass": 5,
+   "kick.q4.5to8.y40.trail1to3.fieldGoal": 3,
+   "kick.q4.5to8.y40.trail1to3.kneel": 1,
+   "kick.q4.5to8.y40.trail1to3.runPass": 47,
+   "kick.q4.5to8.y40.trail1to3.spike": 1,
+   "kick.q4.5to8.y41to42.trail1to3.runPass": 1,
+   "kick.q4.5to8.y43to51.tied.runPass": 1,
+   "kick.q4.5to8.y43to51.trail1to3.punt": 1,
+   "kick.q4.5to8.y43to51.trail1to3.runPass": 11,
+   "kick.q4.le4.y40.tied.fieldGoal": 34,
+   "kick.q4.le4.y40.trail1to3.fieldGoal": 71,
+   "kick.q4.le4.y41to42.tied.fieldGoal": 2,
+   "kick.q4.le4.y41to42.trail1to3.fieldGoal": 8,
+   "kick.q4.le4.y43to51.tied.fieldGoal": 1,
+   "kick.q4.le4.y43to51.tied.runPass": 7,
+   "kick.q4.le4.y43to51.trail1to3.runPass": 20,
+   "kick.q4.le4.y43to51.trail1to3.spike": 1,
+   "lead4th.q4.snaps": 3622,
+   "leadKneel.kneels": 4937,
+   "leadKneel.ownTimeout.down1.kneel": 21,
+   "leadKneel.ownTimeout.down1.runPass": 5,
+   "leadKneel.ownTimeout.down2.kneel": 19,
+   "leadKneel.ownTimeout.down2.runPass": 10,
+   "leadKneel.ownTimeout.down3.fieldGoal": 8,
+   "leadKneel.ownTimeout.down3.punt": 8,
+   "leadKneel.ownTimeout.down3.runPass": 4,
+   "noKick.tied.TO0.play.runPass": 5,
+   "noKick.tied.TO0.runoff.kneel": 4,
+   "noKick.tied.TO0.runoff.runPass": 6,
+   "noKick.tied.TO1.play.runPass": 5,
+   "noKick.trail1to3.TO0.play.runPass": 19,
+   "noKick.trail1to3.TO0.runoff.kneel": 2,
+   "noKick.trail1to3.TO0.runoff.runPass": 38,
+   "noKick.trail1to3.TO1.play.runPass": 13,
+   "q2Far.kneelsOver20": 404,
+   "q2Kneel.again": 143,
+   "q2Kneel.kneels": 863,
+   "q2Range.final60.snaps": 7467,
+   "q2Range.snaps": 56606,
+   "tiedDeadBall.ot.ownTimeout": 14,
+   "tiedDeadBall.ot.snap": 2,
+   "tiedDeadBall.q4.otherTimeout": 5,
+   "tiedDeadBall.q4.ownTimeout": 53,
+   "tiedDeadBall.q4.snap": 11,
+   "tiedRange.ot.kneel.noMoreSnap": 2,
+   "tiedRange.ot.kneel.thenFieldGoal": 3,
+   "tiedRange.ot.kneel.thenKneel": 1,
+   "tiedRange.ot.kneel.thenOther": 16,
+   "tiedRange.q4.kneel.noMoreSnap": 4,
+   "tiedRange.q4.kneel.thenFieldGoal": 15,
+   "tiedRange.q4.kneel.thenOther": 19,
+   "trailRange.ot.d3.TO0.snaps": 9,
+   "trailRange.ot.d3.TO1.snaps": 69,
+   "trailRange.q4.d1.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d1.TO0.snaps": 128,
+   "trailRange.q4.d1.TO1.kneel.thenFieldGoal": 2,
+   "trailRange.q4.d1.TO1.kneel.thenOther": 4,
+   "trailRange.q4.d1.TO1.snaps": 1535,
+   "trailRange.q4.d2.TO0.kneel.noMoreSnap": 1,
+   "trailRange.q4.d2.TO0.kneel.thenOther": 1,
+   "trailRange.q4.d2.TO0.snaps": 85,
+   "trailRange.q4.d2.TO1.kneel.thenFieldGoal": 1,
+   "trailRange.q4.d2.TO1.kneel.thenOther": 4,
+   "trailRange.q4.d2.TO1.snaps": 1234,
+   "trailRange.q4.d3.TO0.snaps": 204,
+   "trailRange.q4.d3.TO1.snaps": 2472,
+   "wiped.kick.q4.5to8.y40.tied.runPass": 1,
+   "wiped.kick.q4.5to8.y40.trail1to3.runPass": 1,
+   "wiped.kick.q4.le4.y40.trail1to3.fieldGoal": 1,
+   "wiped.kick.q4.le4.y43to51.trail1to3.runPass": 3,
+   "wiped.lead4th.q4.snaps": 24,
+   "wiped.q2Range.final60.snaps": 321,
+   "wiped.q2Range.snaps": 2143,
+   "wiped.trailRange.ot.d3.TO1.snaps": 2,
+   "wiped.trailRange.q4.d1.TO0.snaps": 3,
+   "wiped.trailRange.q4.d1.TO1.snaps": 56,
+   "wiped.trailRange.q4.d2.TO0.snaps": 1,
+   "wiped.trailRange.q4.d2.TO1.snaps": 45,
+   "wiped.trailRange.q4.d3.TO0.snaps": 7,
+   "wiped.trailRange.q4.d3.TO1.snaps": 81
+  }
+ },
+ "calibration": [
+  {
+   "id": "points.mean",
+   "unit": "pt",
+   "actual": 22.493743744084544,
+   "off": 22.05545,
+   "on": 22.1091,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    21.7565,
+    22.651
+   ],
+   "spreadOn": [
+    21.75,
+    22.8415
+   ],
+   "change": {
+    "mean": 0.05364999999999966,
+    "se": 0.02699784456417055
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.sd",
+   "unit": "pt",
+   "actual": 9.95736010041889,
+   "off": 9.233524532782697,
+   "on": 9.252010440439417,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    8.919254327016358,
+    9.586945798845424
+   ],
+   "spreadOn": [
+    9.114107690827453,
+    9.477114210032502
+   ],
+   "change": {
+    "mean": 0.018559648447894084,
+    "se": 0.0363230644277179
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.share.0-9",
+   "unit": "pp",
+   "actual": 8.553745505999396,
+   "off": 7.704999999999999,
+   "on": 7.6499999999999995,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    7.049999999999999,
+    8.799999999999999
+   ],
+   "spreadOn": [
+    6.9,
+    8.6
+   ],
+   "change": {
+    "mean": -0.054999999999999535,
+    "se": 0.11041588050034583
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.share.10-16",
+   "unit": "pp",
+   "actual": 18.363446276768457,
+   "off": 20.175,
+   "on": 19.935,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    18.6,
+    21.6
+   ],
+   "spreadOn": [
+    17.849999999999998,
+    21.3
+   ],
+   "change": {
+    "mean": -0.23999999999999985,
+    "se": 0.16895101196632242
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.share.17-23",
+   "unit": "pp",
+   "actual": 28.025802985183272,
+   "off": 29.585,
+   "on": 29.65,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    27.85,
+    31
+   ],
+   "spreadOn": [
+    27.6,
+    31.1
+   ],
+   "change": {
+    "mean": 0.06499999999999986,
+    "se": 0.309035237113469
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.share.24-30",
+   "unit": "pp",
+   "actual": 24.08771774154535,
+   "off": 24.529999999999998,
+   "on": 24.625,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    23.150000000000002,
+    25.900000000000002
+   ],
+   "spreadOn": [
+    22.85,
+    26.200000000000003
+   ],
+   "change": {
+    "mean": 0.09499999999999993,
+    "se": 0.15624944444345676
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.share.31-37",
+   "unit": "pp",
+   "actual": 13.864485682964641,
+   "off": 12.675,
+   "on": 12.645000000000001,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    11.799999999999999,
+    13.4
+   ],
+   "spreadOn": [
+    11.85,
+    13.750000000000002
+   ],
+   "change": {
+    "mean": -0.029999999999999895,
+    "se": 0.09637888196533995
+   },
+   "regressed": false
+  },
+  {
+   "id": "points.share.38+",
+   "unit": "pp",
+   "actual": 7.104801807538884,
+   "off": 5.33,
+   "on": 5.495,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    4.2,
+    6.25
+   ],
+   "spreadOn": [
+    4.9,
+    6.45
+   ],
+   "change": {
+    "mean": 0.16499999999999995,
+    "se": 0.10056783227697068
+   },
+   "regressed": false
+  },
+  {
+   "id": "total.mean",
+   "unit": "pt",
+   "actual": 44.98748748816909,
+   "off": 44.1109,
+   "on": 44.2182,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    43.513,
+    45.302
+   ],
+   "spreadOn": [
+    43.5,
+    45.683
+   ],
+   "change": {
+    "mean": 0.10729999999999933,
+    "se": 0.0539956891283411
+   },
+   "regressed": false
+  },
+  {
+   "id": "total.sd",
+   "unit": "pt",
+   "actual": 13.905027799469405,
+   "off": 12.726924262758843,
+   "on": 12.651560724274292,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    12.28242805800222,
+    13.089270376915575
+   ],
+   "spreadOn": [
+    12.34115650982518,
+    12.98606079609979
+   ],
+   "change": {
+    "mean": -0.07838021454258826,
+    "se": 0.07784189160658114
+   },
+   "regressed": false
+  },
+  {
+   "id": "homeMargin.mean",
+   "unit": "pt",
+   "actual": 2.0942956266413377,
+   "off": 2.1027,
+   "on": 2.2252,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    1.415,
+    2.635
+   ],
+   "spreadOn": [
+    1.6,
+    2.734
+   ],
+   "change": {
+    "mean": 0.12250000000000003,
+    "se": 0.05458617040972921
+   },
+   "regressed": false
+  },
+  {
+   "id": "margin.sd",
+   "unit": "pt",
+   "actual": 14.13662330752994,
+   "off": 13.214989697688,
+   "on": 13.318606719923823,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    12.52569323430843,
+    13.902911601531528
+   ],
+   "spreadOn": [
+    12.870648779296248,
+    13.643124238971073
+   ],
+   "change": {
+    "mean": 0.10698567729736705,
+    "se": 0.0625042785901458
+   },
+   "regressed": false
+  },
+  {
+   "id": "absMargin.share.0",
+   "unit": "pp",
+   "actual": 0.3569125651165628,
+   "off": 0.6,
+   "on": 0.63,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.3,
+    1
+   ],
+   "spreadOn": [
+    0.3,
+    1
+   ],
+   "change": {
+    "mean": 0.02999999999999998,
+    "se": 0.061553951042064625
+   },
+   "regressed": false
+  },
+  {
+   "id": "absMargin.share.1-3",
+   "unit": "pp",
+   "actual": 24.21672131608963,
+   "off": 20.52,
+   "on": 20.119999999999997,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    18.5,
+    24.3
+   ],
+   "spreadOn": [
+    17.2,
+    22.7
+   ],
+   "change": {
+    "mean": -0.40000000000000036,
+    "se": 0.30331501776206216
+   },
+   "regressed": true
+  },
+  {
+   "id": "absMargin.share.4-7",
+   "unit": "pp",
+   "actual": 23.960489896024324,
+   "off": 24.560000000000002,
+   "on": 24.6,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    21.7,
+    26.6
+   ],
+   "spreadOn": [
+    22,
+    26.5
+   ],
+   "change": {
+    "mean": 0.040000000000000216,
+    "se": 0.33072311346166583
+   },
+   "regressed": false
+  },
+  {
+   "id": "absMargin.share.8-14",
+   "unit": "pp",
+   "actual": 22.70528547258396,
+   "off": 27.98,
+   "on": 27.88,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    26.200000000000003,
+    30
+   ],
+   "spreadOn": [
+    25.900000000000002,
+    30.3
+   ],
+   "change": {
+    "mean": -0.09999999999999858,
+    "se": 0.19888578520235073
+   },
+   "regressed": false
+  },
+  {
+   "id": "absMargin.share.15-21",
+   "unit": "pp",
+   "actual": 14.981009257111861,
+   "off": 15.53,
+   "on": 15.870000000000001,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    13.5,
+    18.5
+   ],
+   "spreadOn": [
+    13.3,
+    17.599999999999998
+   ],
+   "change": {
+    "mean": 0.34000000000000075,
+    "se": 0.29672284112357206
+   },
+   "regressed": false
+  },
+  {
+   "id": "absMargin.share.22+",
+   "unit": "pp",
+   "actual": 13.779581493073664,
+   "off": 10.81,
+   "on": 10.9,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    8.9,
+    12.1
+   ],
+   "spreadOn": [
+    9.4,
+    11.799999999999999
+   ],
+   "change": {
+    "mean": 0.08999999999999968,
+    "se": 0.17156145643277027
+   },
+   "regressed": false
+  },
+  {
+   "id": "homeWin.rate",
+   "unit": "pp",
+   "actual": 55.22929004900884,
+   "off": 56.74,
+   "on": 56.815000000000005,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    54.800000000000004,
+    58.550000000000004
+   ],
+   "spreadOn": [
+    54.65,
+    59.8
+   ],
+   "change": {
+    "mean": 0.07499999999999858,
+    "se": 0.2643913345360956
+   },
+   "regressed": false
+  },
+  {
+   "id": "drives.perTeamGame",
+   "unit": "drives",
+   "actual": 11.011930539076266,
+   "off": 11.2403,
+   "on": 11.2484,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    11.1235,
+    11.3315
+   ],
+   "spreadOn": [
+    11.166,
+    11.3395
+   ],
+   "change": {
+    "mean": 0.00810000000000013,
+    "se": 0.006376083785870899
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveStart.mean",
+   "unit": "yd",
+   "actual": 28.678141738787307,
+   "off": 30.36849105450922,
+   "on": 30.3799251449095,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    30.161224125624553,
+    30.567144255584232
+   ],
+   "spreadOn": [
+    30.207463884430176,
+    30.58935158437403
+   ],
+   "change": {
+    "mean": 0.011464418135891562,
+    "se": 0.01220738042701005
+   },
+   "regressed": true
+  },
+  {
+   "id": "driveResult.share.touchdown",
+   "unit": "pp",
+   "actual": 21.60088025525542,
+   "off": 20.78903587982527,
+   "on": 20.821183457202803,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    20.21017159579657,
+    21.87416570258966
+   ],
+   "spreadOn": [
+    20.190265486725664,
+    22.01235500644416
+   ],
+   "change": {
+    "mean": 0.03228916214570745,
+    "se": 0.03132866643186699
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.fieldGoal",
+   "unit": "pp",
+   "actual": 14.882725916442594,
+   "off": 14.115281620597314,
+   "on": 14.15579104583763,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    13.66467918483581,
+    14.631186227356496
+   ],
+   "spreadOn": [
+    13.741611483934047,
+    14.812824646247538
+   ],
+   "change": {
+    "mean": 0.04062272208062936,
+    "se": 0.03073481854349283
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.missedFieldGoal",
+   "unit": "pp",
+   "actual": 2.611995891044811,
+   "off": 2.485253952296647,
+   "on": 2.5048006827637708,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    2.358887952822241,
+    2.6958268243695604
+   ],
+   "spreadOn": [
+    2.3419308615439727,
+    2.6889177218021567
+   ],
+   "change": {
+    "mean": 0.019555969716356935,
+    "se": 0.014190054361977358
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.punt",
+   "unit": "pp",
+   "actual": 36.87183896933621,
+   "off": 36.44920509239078,
+   "on": 36.44962839159347,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    35.69902999021091,
+    37.108145257837094
+   ],
+   "spreadOn": [
+    35.47397893426959,
+    37.23893805309734
+   ],
+   "change": {
+    "mean": 0.0005300669441247408,
+    "se": 0.04554961091319446
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.turnover",
+   "unit": "pp",
+   "actual": 11.675215505871323,
+   "off": 10.802647616166828,
+   "on": 10.797980157177909,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    10.242683797287652,
+    11.184006383261668
+   ],
+   "spreadOn": [
+    10.214909934011057,
+    11.115061552819874
+   ],
+   "change": {
+    "mean": -0.0050962756906882236,
+    "se": 0.028320252586879188
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.downs",
+   "unit": "pp",
+   "actual": 5.320438010862595,
+   "off": 6.584788662224319,
+   "on": 6.5791579246826215,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    6.24246483590087,
+    6.994990912717762
+   ],
+   "spreadOn": [
+    6.071285185350404,
+    6.9362116252322386
+   ],
+   "change": {
+    "mean": -0.005550822268779942,
+    "se": 0.027693564903383722
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.endOfHalf",
+   "unit": "pp",
+   "actual": 6.780377174953671,
+   "off": 8.267128101563125,
+   "on": 8.194054265495538,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    8.136610334024622,
+    8.374162808468558
+   ],
+   "spreadOn": [
+    8.073548216411657,
+    8.257209385634964
+   ],
+   "change": {
+    "mean": -0.07312434947802889,
+    "se": 0.011992281831775945
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveResult.share.safety",
+   "unit": "pp",
+   "actual": 0.25652827623339314,
+   "off": 0.5066590749357223,
+   "on": 0.49740407524625724,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.4418656549877259,
+    0.5736222035917574
+   ],
+   "spreadOn": [
+    0.4295109838485973,
+    0.5511706865382071
+   ],
+   "change": {
+    "mean": -0.009226473449320937,
+    "se": 0.00539968306809826
+   },
+   "regressed": false
+  },
+  {
+   "id": "scrimmagePlays.perGame",
+   "unit": "plays",
+   "actual": 126.59408723925847,
+   "off": 127.4725,
+   "on": 127.3835,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    127.016,
+    128.003
+   ],
+   "spreadOn": [
+    126.988,
+    127.886
+   ],
+   "change": {
+    "mean": -0.08900000000000148,
+    "se": 0.031431053293060195
+   },
+   "regressed": false
+  },
+  {
+   "id": "penalties.supported.perGame",
+   "unit": "fouls",
+   "actual": 9.63895930563843,
+   "off": 9.4624,
+   "on": 9.452,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    9.162,
+    9.667
+   ],
+   "spreadOn": [
+    9.131,
+    9.685
+   ],
+   "change": {
+    "mean": -0.010400000000000098,
+    "se": 0.00905194883866339
+   },
+   "regressed": false
+  },
+  {
+   "id": "penaltyYards.supported.perGame",
+   "unit": "yd",
+   "actual": 80.44384841700303,
+   "off": 79.9527,
+   "on": 79.884,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    78.202,
+    81.473
+   ],
+   "spreadOn": [
+    77.711,
+    81.33
+   ],
+   "change": {
+    "mean": -0.06869999999999976,
+    "se": 0.08339052037785208
+   },
+   "regressed": false
+  },
+  {
+   "id": "penalties.all.perGame",
+   "unit": "fouls",
+   "actual": 11.820535121293627,
+   "off": 9.4624,
+   "on": 9.452,
+   "statusOff": "not gated",
+   "statusOn": "not gated",
+   "spreadOff": [
+    9.162,
+    9.667
+   ],
+   "spreadOn": [
+    9.131,
+    9.685
+   ],
+   "change": {
+    "mean": -0.010400000000000098,
+    "se": 0.00905194883866339
+   },
+   "regressed": false
+  },
+  {
+   "id": "penaltyYards.all.perGame",
+   "unit": "yd",
+   "actual": 99.5009405457323,
+   "off": 79.9527,
+   "on": 79.884,
+   "statusOff": "not gated",
+   "statusOn": "not gated",
+   "spreadOff": [
+    78.202,
+    81.473
+   ],
+   "spreadOn": [
+    77.711,
+    81.33
+   ],
+   "change": {
+    "mean": -0.06869999999999976,
+    "se": 0.08339052037785208
+   },
+   "regressed": false
+  },
+  {
+   "id": "turnovers.perTeamGame",
+   "unit": "turnovers",
+   "actual": 1.2661003659259948,
+   "off": 1.20685,
+   "on": 1.2062,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    1.1395,
+    1.256
+   ],
+   "spreadOn": [
+    1.134,
+    1.247
+   ],
+   "change": {
+    "mean": -0.0006500000000000172,
+    "se": 0.0038130259200097917
+   },
+   "regressed": false
+  },
+  {
+   "id": "interceptions.perTeamGame",
+   "unit": "ints",
+   "actual": 0.7916841625939898,
+   "off": 0.7951,
+   "on": 0.79585,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.7555,
+    0.837
+   ],
+   "spreadOn": [
+    0.745,
+    0.8295
+   ],
+   "change": {
+    "mean": 0.0007500000000000174,
+    "se": 0.0024723470630152165
+   },
+   "regressed": false
+  },
+  {
+   "id": "fumblesLost.perTeamGame",
+   "unit": "fumbles",
+   "actual": 0.4744162033320051,
+   "off": 0.41175,
+   "on": 0.41035,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.384,
+    0.437
+   ],
+   "spreadOn": [
+    0.3825,
+    0.4315
+   ],
+   "change": {
+    "mean": -0.0014000000000000013,
+    "se": 0.002525206262202485
+   },
+   "regressed": false
+  },
+  {
+   "id": "sacks.perTeamGame",
+   "unit": "sacks",
+   "actual": 2.4262781395127933,
+   "off": 2.52355,
+   "on": 2.52645,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    2.4395,
+    2.654
+   ],
+   "spreadOn": [
+    2.4615,
+    2.6575
+   ],
+   "change": {
+    "mean": 0.0028999999999999916,
+    "se": 0.006166126102433433
+   },
+   "regressed": false
+  },
+  {
+   "id": "top.sd",
+   "unit": "s",
+   "actual": 268.3033069144722,
+   "off": 267.7074045220582,
+   "on": 268.4300976868274,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    254.63714006356201,
+    274.39403953029023
+   ],
+   "spreadOn": [
+    258.8245269753245,
+    279.1969842418615
+   ],
+   "change": {
+    "mean": 0.7280405529055883,
+    "se": 1.2804379650497153
+   },
+   "regressed": false
+  },
+  {
+   "id": "top.winnerMean",
+   "unit": "s",
+   "actual": 1913.7511090491607,
+   "off": 1928.7503018108653,
+   "on": 1929.840394485257,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    1916.9157472417253,
+    1938.0352467270895
+   ],
+   "spreadOn": [
+    1919.394366197183,
+    1940.9538152610442
+   ],
+   "change": {
+    "mean": 1.0818771758034245,
+    "se": 1.249448153341896
+   },
+   "regressed": false
+  },
+  {
+   "id": "driveDuration.mean",
+   "unit": "s",
+   "actual": 164.4679144740742,
+   "off": 158.87908240883252,
+   "on": 158.79885583727463,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    157.59471385076998,
+    160.61684721535488
+   ],
+   "spreadOn": [
+    157.54614400987697,
+    160.01723983521404
+   ],
+   "change": {
+    "mean": -0.08047836378848387,
+    "se": 0.08695089063409449
+   },
+   "regressed": false
+  },
+  {
+   "id": "overtime.rate",
+   "unit": "pp",
+   "actual": 5.735052036092559,
+   "off": 4.46,
+   "on": 4.6,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    3.5000000000000004,
+    5
+   ],
+   "spreadOn": [
+    3.5000000000000004,
+    5.3
+   ],
+   "change": {
+    "mean": 0.13999999999999974,
+    "se": 0.11661903789690603
+   },
+   "regressed": false
+  },
+  {
+   "id": "tie.rate",
+   "unit": "pp",
+   "actual": 0.3569125651165628,
+   "off": 0.6,
+   "on": 0.63,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.3,
+    1
+   ],
+   "spreadOn": [
+    0.3,
+    1
+   ],
+   "change": {
+    "mean": 0.02999999999999998,
+    "se": 0.061553951042064625
+   },
+   "regressed": false
+  },
+  {
+   "id": "timeouts.perTeamGame",
+   "unit": "timeouts",
+   "actual": 3.6647958861762304,
+   "off": 3.43125,
+   "on": 3.35405,
+   "statusOff": "pass",
+   "statusOn": "fail",
+   "spreadOff": [
+    3.3485,
+    3.4835
+   ],
+   "spreadOn": [
+    3.2975,
+    3.427
+   ],
+   "change": {
+    "mean": -0.07719999999999998,
+    "se": 0.006621597658840036
+   },
+   "regressed": true
+  },
+  {
+   "id": "fourthDownGo.perGame",
+   "unit": "plays",
+   "actual": 2.6766568297406645,
+   "off": 2.9762,
+   "on": 2.9841,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    2.912,
+    3.124
+   ],
+   "spreadOn": [
+    2.924,
+    3.112
+   ],
+   "change": {
+    "mean": 0.007899999999999973,
+    "se": 0.007735129101845819
+   },
+   "regressed": false
+  },
+  {
+   "id": "punts.perGame",
+   "unit": "punts",
+   "actual": 8.164653999531708,
+   "off": 8.2321,
+   "on": 8.2377,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    7.998,
+    8.407
+   ],
+   "spreadOn": [
+    7.996,
+    8.457
+   ],
+   "change": {
+    "mean": 0.005600000000000005,
+    "se": 0.011152677805003666
+   },
+   "regressed": false
+  },
+  {
+   "id": "fieldGoalAttempts.perGame",
+   "unit": "kicks",
+   "actual": 3.8575285368108165,
+   "off": 3.735,
+   "on": 3.7514,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    3.642,
+    3.816
+   ],
+   "spreadOn": [
+    3.681,
+    3.835
+   ],
+   "change": {
+    "mean": 0.01640000000000006,
+    "se": 0.008945762497778896
+   },
+   "regressed": false
+  },
+  {
+   "id": "twoPointTries.perGame",
+   "unit": "tries",
+   "actual": 0.4643019109037174,
+   "off": 0.3762,
+   "on": 0.3743,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.35,
+    0.406
+   ],
+   "spreadOn": [
+    0.347,
+    0.394
+   ],
+   "change": {
+    "mean": -0.0019000000000000017,
+    "se": 0.002945618214682052
+   },
+   "regressed": false
+  },
+  {
+   "id": "onside.perGame",
+   "unit": "kicks",
+   "actual": 0.1989425198005662,
+   "off": 0.2043,
+   "on": 0.2045,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.188,
+    0.218
+   ],
+   "spreadOn": [
+    0.181,
+    0.22
+   ],
+   "change": {
+    "mean": 0.00020000000000000296,
+    "se": 0.0022300971578236976
+   },
+   "regressed": false
+  },
+  {
+   "id": "diag.late4thFieldGoal.tied",
+   "unit": "rate",
+   "actual": 0.8913039553434564,
+   "off": 0.7278911564625851,
+   "on": 0.7132867132867133,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.6333333333333333,
+    0.8260869565217391
+   ],
+   "spreadOn": [
+    0.64,
+    0.7894736842105263
+   ],
+   "change": {
+    "mean": -0.01041090393172447,
+    "se": 0.010178631424759135
+   },
+   "regressed": true
+  },
+  {
+   "id": "diag.final2FieldGoalAttempts.tied",
+   "unit": "rate",
+   "actual": 0.06235820304104928,
+   "off": 0.0315,
+   "on": 0.0377,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.024,
+    0.044
+   ],
+   "spreadOn": [
+    0.025,
+    0.048
+   ],
+   "change": {
+    "mean": 0.006200000000000001,
+    "se": 0.0011813363431112899
+   },
+   "regressed": false
+  },
+  {
+   "id": "diag.final2FieldGoalAttempts.trailing1-3",
+   "unit": "rate",
+   "actual": 0.09337633523778152,
+   "off": 0.0446,
+   "on": 0.058,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.032,
+    0.058
+   ],
+   "spreadOn": [
+    0.046,
+    0.077
+   ],
+   "change": {
+    "mean": 0.0134,
+    "se": 0.002343786110832926
+   },
+   "regressed": false
+  },
+  {
+   "id": "diag.timeoutRate.defense.T.G5",
+   "unit": "rate",
+   "actual": 0.2522964511757569,
+   "off": 0.20522892819979188,
+   "on": 0.2053339565804508,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.19409731454400425,
+    0.2137107244871462
+   ],
+   "spreadOn": [
+    0.1981283422459893,
+    0.2171086843473739
+   ],
+   "change": {
+    "mean": 0.00011565341498415427,
+    "se": 0.0011068191986891018
+   },
+   "regressed": false
+  },
+  {
+   "id": "diag.timeoutRate.offense.0.GF",
+   "unit": "rate",
+   "actual": 0.1481200722972482,
+   "off": 0.10718954248366012,
+   "on": 0.11044262999570262,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.09090909090909091,
+    0.1264591439688716
+   ],
+   "spreadOn": [
+    0.08723404255319149,
+    0.1257606490872211
+   ],
+   "change": {
+    "mean": 0.003457698605471653,
+    "se": 0.002957599347164552
+   },
+   "regressed": false
+  },
+  {
+   "id": "diag.timeoutRate.offense.L.GF",
+   "unit": "rate",
+   "actual": 0.07220981555395427,
+   "off": 0.039627640002943554,
+   "on": 0.04038920506700936,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.0363906424062384,
+    0.04265041888804265
+   ],
+   "spreadOn": [
+    0.03550074738415546,
+    0.04428312159709619
+   ],
+   "change": {
+    "mean": 0.0007578197346591889,
+    "se": 0.00043228469745244634
+   },
+   "regressed": false
+  },
+  {
+   "id": "diag.timeoutRate.defense.T.GF",
+   "unit": "rate",
+   "actual": 0.17407361890865308,
+   "off": 0.19740231069247186,
+   "on": 0.1968055810537911,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.18697402122210025,
+    0.21081476068688346
+   ],
+   "spreadOn": [
+    0.18946188340807174,
+    0.20907441016333939
+   ],
+   "change": {
+    "mean": -0.0006014168958717702,
+    "se": 0.0012887613141779185
+   },
+   "regressed": false
+  }
+ ],
+ "checks5c": [
+  {
+   "id": "c.ot.complete",
+   "unit": "count",
+   "actual": null,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": null,
+   "spreadOn": null,
+   "change": null,
+   "regressed": false
+  },
+  {
+   "id": "c.trail.lastSnap",
+   "unit": "pp",
+   "actual": 0.0477326968973747,
+   "off": 0.03,
+   "on": 0.02,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0,
+    0.1
+   ],
+   "spreadOn": [
+    0,
+    0.1
+   ],
+   "change": {
+    "mean": -0.01,
+    "se": 0.009999999999999998
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.trail.longGap",
+   "unit": "pp",
+   "actual": 7.382550335570469,
+   "off": 6.5746850629874025,
+   "on": 6.6577409931840315,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    5.371428571428571,
+    7.480314960629921
+   ],
+   "spreadOn": [
+    5.535055350553505,
+    7.634730538922156
+   ],
+   "change": {
+    "mean": 0.10000634172535064,
+    "se": 0.1168198496096655
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.spike.stopped",
+   "unit": "perGame",
+   "actual": 0.002863961813842482,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0,
+    0
+   ],
+   "spreadOn": [
+    0,
+    0
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.kneel.ballBack",
+   "unit": "pp",
+   "actual": 2.9202841357537492,
+   "off": 7.804212759509016,
+   "on": 7.674806613074473,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    6.676783004552352,
+    9.448818897637794
+   ],
+   "spreadOn": [
+    6.259541984732825,
+    9.389671361502348
+   ],
+   "change": {
+    "mean": -0.13394604632450866,
+    "se": 0.2064669681808145
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.kneel.shortGap0TO",
+   "unit": "pp",
+   "actual": 5.687693898655636,
+   "off": 6.08793686583991,
+   "on": 6.208842897460019,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    5.0682261208577,
+    7.45697896749522
+   ],
+   "spreadOn": [
+    5.018587360594796,
+    7.352941176470588
+   ],
+   "change": {
+    "mean": 0.12959524274740675,
+    "se": 0.15260555084277905
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.kneel.early",
+   "unit": "perGame",
+   "actual": 0,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0,
+    0
+   ],
+   "spreadOn": [
+    0,
+    0
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.fg.60",
+   "unit": "perGame",
+   "actual": 0.029116945107398567,
+   "off": 0.0352,
+   "on": 0.0364,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.025,
+    0.048
+   ],
+   "spreadOn": [
+    0.03,
+    0.047
+   ],
+   "change": {
+    "mean": 0.0012000000000000001,
+    "se": 0.000891939210683977
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.fg.63",
+   "unit": "perGame",
+   "actual": 0.008591885441527447,
+   "off": 0.0227,
+   "on": 0.0224,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.015,
+    0.035
+   ],
+   "spreadOn": [
+    0.017,
+    0.033
+   ],
+   "change": {
+    "mean": -0.0002999999999999992,
+    "se": 0.0004229525846816505
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.fg.70",
+   "unit": "perGame",
+   "actual": 0.00047732696897374703,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0,
+    0
+   ],
+   "spreadOn": [
+    0,
+    0
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.fg.50to59",
+   "unit": "perGame",
+   "actual": 0.641527446300716,
+   "off": 0.7651,
+   "on": 0.7667,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.714,
+    0.821
+   ],
+   "spreadOn": [
+    0.732,
+    0.812
+   ],
+   "change": {
+    "mean": 0.0016000000000000124,
+    "se": 0.004681405297082872
+   },
+   "regressed": true
+  },
+  {
+   "id": "c.try.down2GF",
+   "unit": "pp",
+   "actual": 100,
+   "off": 100,
+   "on": 100,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    100,
+    100
+   ],
+   "spreadOn": [
+    100,
+    100
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.try.tiedG5",
+   "unit": "pp",
+   "actual": 100,
+   "off": 100,
+   "on": 100,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    100,
+    100
+   ],
+   "spreadOn": [
+    100,
+    100
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.to.kickoffQ13",
+   "unit": "perGame",
+   "actual": 0.0076372315035799524,
+   "off": 0.008,
+   "on": 0.0075,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.004,
+    0.012
+   ],
+   "spreadOn": [
+    0.004,
+    0.011
+   ],
+   "change": {
+    "mean": -0.0004999999999999999,
+    "se": 0.0003726779962499648
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.to.tryQ13",
+   "unit": "perGame",
+   "actual": 0.012887828162291169,
+   "off": 0.0155,
+   "on": 0.0149,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.01,
+    0.021
+   ],
+   "spreadOn": [
+    0.011,
+    0.019
+   ],
+   "change": {
+    "mean": -0.0006000000000000004,
+    "se": 0.0004521553322083512
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.to.kickoffAll",
+   "unit": "perGame",
+   "actual": 0.057279236276849645,
+   "off": 0.0605,
+   "on": 0.0594,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.048,
+    0.071
+   ],
+   "spreadOn": [
+    0.047,
+    0.066
+   ],
+   "change": {
+    "mean": -0.001099999999999999,
+    "se": 0.0010482790129010921
+   },
+   "regressed": false
+  },
+  {
+   "id": "c.rough.scramble",
+   "unit": "perGame",
+   "actual": 0.00047732696897374703,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0,
+    0
+   ],
+   "spreadOn": [
+    0,
+    0
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  }
+ ],
+ "checks5d": [
+  {
+   "id": "d.spike.trail0TO",
+   "unit": "perGame",
+   "actual": 0.07494033412887828,
+   "off": 0.0506,
+   "on": 0.0499,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.045,
+    0.062
+   ],
+   "spreadOn": [
+    0.039,
+    0.062
+   ],
+   "change": {
+    "mean": -0.0006999999999999999,
+    "se": 0.0008439325934114771
+   },
+   "regressed": true
+  },
+  {
+   "id": "d.spike.running0TO",
+   "unit": "pp",
+   "actual": 33.54838709677419,
+   "off": 29.88777318369758,
+   "on": 29.561611374407583,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    24.456521739130434,
+    35.15151515151515
+   ],
+   "spreadOn": [
+    24.074074074074073,
+    34.751773049645394
+   ],
+   "change": {
+    "mean": -0.4243922029626589,
+    "se": 0.38388583386020236
+   },
+   "regressed": false
+  },
+  {
+   "id": "d.spike.stopped0TO",
+   "unit": "pp",
+   "actual": 0.06821282401091405,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0,
+    0
+   ],
+   "spreadOn": [
+    0,
+    0
+   ],
+   "change": {
+    "mean": 0,
+    "se": 0
+   },
+   "regressed": false
+  },
+  {
+   "id": "d.gap.trail0TO",
+   "unit": "pp",
+   "actual": 22.53012048192771,
+   "off": 31.39862958484482,
+   "on": 32.02429149797571,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    28.346456692913385,
+    35.55555555555556
+   ],
+   "spreadOn": [
+    28.73134328358209,
+    37.05357142857143
+   ],
+   "change": {
+    "mean": 0.6905824424739635,
+    "se": 0.3186719067374193
+   },
+   "regressed": true
+  },
+  {
+   "id": "d.kneel.notLeading",
+   "unit": "perGame",
+   "actual": 0.015274463007159905,
+   "off": 0.014,
+   "on": 0.0134,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.006,
+    0.02
+   ],
+   "spreadOn": [
+    0.008,
+    0.02
+   ],
+   "change": {
+    "mean": -0.0005999999999999998,
+    "se": 0.0011274356350191844
+   },
+   "regressed": false
+  },
+  {
+   "id": "d.kneel.thenPlay.lead1to8",
+   "unit": "perGame",
+   "actual": 0.002863961813842482,
+   "off": 0.0165,
+   "on": 0.0169,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.013,
+    0.021
+   ],
+   "spreadOn": [
+    0.011,
+    0.021
+   ],
+   "change": {
+    "mean": 0.0004000000000000002,
+    "se": 0.0005811865258054231
+   },
+   "regressed": true
+  },
+  {
+   "id": "d.kneel.thenPlay.lead9",
+   "unit": "perGame",
+   "actual": 0.0019093078758949881,
+   "off": 0.0733,
+   "on": 0.0745,
+   "statusOff": "not gated",
+   "statusOn": "not gated",
+   "spreadOff": [
+    0.059,
+    0.088
+   ],
+   "spreadOn": [
+    0.059,
+    0.088
+   ],
+   "change": {
+    "mean": 0.001200000000000001,
+    "se": 0.0013968217893171322
+   },
+   "regressed": false
+  },
+  {
+   "id": "d.kneel.thenPlay.notLeading",
+   "unit": "perGame",
+   "actual": 0,
+   "off": 0.0195,
+   "on": 0.0188,
+   "statusOff": "accepted",
+   "statusOn": "accepted",
+   "spreadOff": [
+    0.012,
+    0.028
+   ],
+   "spreadOn": [
+    0.011,
+    0.029
+   ],
+   "change": {
+    "mean": -0.000700000000000001,
+    "se": 0.001145522685162639
+   },
+   "regressed": false
+  },
+  {
+   "id": "d.kneel.4thLate",
+   "unit": "perGame",
+   "actual": 0.0076372315035799524,
+   "off": 0.0065,
+   "on": 0.0049,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": [
+    0.003,
+    0.01
+   ],
+   "spreadOn": [
+    0.002,
+    0.009
+   ],
+   "change": {
+    "mean": -0.0016,
+    "se": 0.0008326663997864531
+   },
+   "regressed": false
+  },
+  {
+   "id": "d.try.otDown2",
+   "unit": "count",
+   "actual": 0,
+   "off": 0,
+   "on": 0,
+   "statusOff": "pass",
+   "statusOn": "pass",
+   "spreadOff": null,
+   "spreadOn": null,
+   "change": null,
+   "regressed": false
+  }
+ ],
+ "sets": {
+  "counts": {
+   "games": 10000,
+   "changedGames": 2135,
+   "changes": {
+    "R1": 206,
+    "R2": 27,
+    "R3": 1204,
+    "R4": 846,
+    "R5": 17
+   },
+   "unreported": 0,
+   "repeated": 500,
+   "repeatDiffs": 0,
+   "problems": 0,
+   "off": {
+    "games": 10000,
+    "ties": 83
+   },
+   "on": {
+    "games": 10000,
+    "ties": 81
+   }
+  },
+  "insample": {
+   "games": 10000,
+   "changedGames": 2084,
+   "changes": {
+    "R1": 211,
+    "R2": 32,
+    "R3": 1210,
+    "R4": 773,
+    "R5": 13
+   },
+   "unreported": 0,
+   "repeated": 500,
+   "repeatDiffs": 0,
+   "problems": 0,
+   "off": {
+    "games": 10000,
+    "ties": 60
+   },
+   "on": {
+    "games": 10000,
+    "ties": 63
+   }
+  },
+  "overtime": {
+   "games": 10000,
+   "changedGames": 2057,
+   "changes": {
+    "R1": 198,
+    "R2": 31,
+    "R3": 1186,
+    "R4": 798,
+    "R5": 26
+   },
+   "unreported": 0,
+   "repeated": 500,
+   "repeatDiffs": 0,
+   "problems": 0,
+   "off": {
+    "games": 10000
+   },
+   "on": {
+    "games": 10000
+   }
+  },
+  "soak": {
+   "games": 1000,
+   "changedGames": 231,
+   "changes": {
+    "R1": 24,
+    "R2": 3,
+    "R3": 120,
+    "R4": 101,
+    "R5": 2
+   },
+   "unreported": 0,
+   "repeated": 50,
+   "repeatDiffs": 0,
+   "problems": 0,
+   "off": {
+    "games": 1000
+   },
+   "on": {
+    "games": 1000
+   }
+  }
+ }
+}

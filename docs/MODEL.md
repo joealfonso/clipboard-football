@@ -163,7 +163,7 @@ The clock rules are **cited NFL rules**, neither fitted nor designed: when the c
 
 **Seconds a play uses (fitted, step 4).** nflverse pbp has no duration column, but from 2022 on `time_of_day` (the snap) and `end_clock_time` (the end of the play) are both timestamps, so their difference is the play's length (spec resolved question 4: a direct field exists, so the clean-subsample model was not needed). On incompletions, where the clock stops at the end of the play and starts on the snap, it matches the game clock change to the next snap within 1.5 seconds 89-91% of the time (median error 0.1-0.2 s). The engine draws whole seconds from a 2022-2023 histogram per family and class (and per punt and field goal class). Bias: the measured subsample is 94% of 2022-2023 runs and 93% of passes, with a class mix within 0.5 points of all plays; runs from 2016-2021 have no timestamps and take their class's histogram. Pre-snap run-off stays step 5's.
 
-**Clock sense counts (AI coach clock spec, milestone 0; no rule is built yet).** The planned clock rules are **designed**. Each stands on a count of real decisions in its own state, regular season 2016-2023 (2,095 games), from pipeline/game/clock_sense.py; docs/CLOCK_REPORT.md has the sim beside them. A contrary case is a real team doing what the rule would forbid.
+**Clock sense counts (AI coach clock spec, milestones 0 and 1).** The clock rules are **designed**. R1 to R5 are built as a layer ("Clock sense layer" below); R6 is not. Each stands on a count of real decisions in its own state, regular season 2016-2023 (2,095 games), from pipeline/game/clock_sense.py; docs/CLOCK_REPORT.md has the sim beside them. A contrary case is a real team doing what the rule would forbid.
 
 | Rule | Real denominator | Real contrary cases |
 |---|---|---|
@@ -177,6 +177,32 @@ The clock rules are **cited NFL rules**, neither fitted nor designed: when the c
 | R4: Q2, range 42 or closer: no kneel | 29,513 snaps, 5,623 of them in the final 60 s | 0 |
 | R5: Q4 or overtime, leading by 1-8, 4th down, more than 10 s left: no kneel | 1,738 snaps, all in Q4; the state never came up in overtime | 0 |
 | R6: Q4, down 1-3, range 42 or closer, no own timeout: no kneel | 275 snaps | 7 kneels, each followed by a kneel or a field goal, so R6's condition for being built is not met |
+
+## Clock sense layer
+
+**Designed**, every rule. A layer over the average coach (packages/sim/src/loop/clock-sense.ts) that replaces a few late-clock decisions real teams don't make. Conditions and thresholds are in data/game/clock-sense.json; the code holds only what each rule does. The layer is off unless a caller wraps a team's coach with it. The calibrated baseline, `sim:game`, the app and franchise mode all run without it. Counts are real regular-season decisions, 2016-2023 (table above); docs/CLOCK_REPORT.md has the sim before and after.
+
+| Rule (designed) | State | What changes | Real contrary cases |
+|---|---|---|---|
+| R1 | Q4, tied or down 1-3, 4 s or less, range 42 or closer, any down | Kicks a field goal, also in place of a spike | 0 of 120 calls that weren't spikes (118 at range 40 or closer, 2 at 41-42) |
+| R2 | Q4 or overtime, tied, own timeout, range 42 or closer, and the drawn run-off would end the quarter | Calls a timeout with at least 1 s left | 0 of 100 dead balls in Q4, 0 of 10 in overtime |
+| R3 | Q2, own previous snap a kneel | Calls no timeout | 0 of 677 kneels |
+| R4 | Q2, range 42 or closer | No kneel: chooses again | 0 of 29,513 snaps |
+| R5 | Q4 or overtime, leading by 1-8, 4th down, more than 10 s left | No kneel: chooses again | 0 of 1,738 snaps |
+
+How it keeps the random stream clean:
+
+- The average coach always decides first, with its own draws. If no rule changes the answer, the layer returns it and draws nothing, so a game with no reported change is byte-identical to the same game without the layer.
+- Choosing again (R4, R5) happens only when the coach has already called a kneel. It is then a new draw from the game's own stream, taken from the average coach with its own early-kneel mask (step 5c milestone F) also covering this quarter. That mask gives the kneel a share of 0 and keeps the other calls' relative weights. The draw that landed on the kneel isn't reused, because it only ever lands in the kneel's slice and would favor whichever call sits next to it.
+- On downs 1-3, if the cell holds nothing but a kneel, the mask backs off to a coarser cell, as every mask of the average coach does. On 4th down the coach's own fallback is a punt. The layer turns that fallback into a field goal where the make chance is above 0. It keeps a punt that has a real share.
+- R1 and R2 draw nothing of their own. R3 lets the coach make its timeout draw, then ignores a yes.
+- Every change is reported with its rule. The game does change from that point on, as it should.
+
+Limits:
+
+- R3 reads the loop's "previous snap was a kneel", which a pre-snap foul clears. docs/CLOCK_REPORT.md says how often a timeout still follows.
+- R3 covers timeouts the coach calls. It doesn't cover spending one to avoid a ten-second run-off after a foul on the next snap.
+- A human team is never affected. The loop doesn't ask a human team's coach for calls or timeouts, and the layer passes tempo, which Normal uses, straight through.
 
 ## Game rules defaults
 

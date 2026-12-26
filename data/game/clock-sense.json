@@ -1,0 +1,27 @@
+{
+ "schemaVersion": 1,
+ "designed": true,
+ "note": "Designed clock rules laid over the average coach (docs/specs/m2-ai-coach-clock.md, docs/MODEL.md \"Clock sense\"). Every condition and threshold of a rule is here. Ranges are inclusive, clocks are whole seconds, scoreDiff is the offense's score minus the defense's, yardLine100 is yards to the opponent's goal, and quarter 5 is overtime. A rule fires when every field of its state is in range.",
+ "rules": {
+  "R1": {
+   "note": "Tied or down 1-3 at the end of the 4th quarter: kick the field goal now, on any down.",
+   "state": { "quarter": { "min": 4, "max": 4 }, "scoreDiff": { "min": -3, "max": 0 }, "secondsLeftInGame": { "max": 4 }, "yardLine100": { "max": 42 } }
+  },
+  "R2": {
+   "note": "Tied in the 4th quarter or overtime: call a timeout rather than let the run-off end the quarter. Asked only when it would.",
+   "state": { "quarter": { "min": 4 }, "scoreDiff": { "min": 0, "max": 0 }, "offenseTimeouts": { "min": 1 }, "yardLine100": { "max": 42 } }
+  },
+  "R3": {
+   "note": "2nd quarter, own previous snap a kneel: no timeout by the offense.",
+   "state": { "quarter": { "min": 2, "max": 2 }, "previousSnapKneel": true }
+  },
+  "R4": {
+   "note": "2nd quarter, in field goal range: no kneel.",
+   "state": { "quarter": { "min": 2, "max": 2 }, "yardLine100": { "max": 42 } }
+  },
+  "R5": {
+   "note": "Leading by 1-8 on 4th down in the 4th quarter or overtime with more than 10 seconds left: no kneel.",
+   "state": { "quarter": { "min": 4 }, "scoreDiff": { "min": 1, "max": 8 }, "down": { "min": 4, "max": 4 }, "secondsLeftInGame": { "min": 11 } }
+  }
+ }
+}
