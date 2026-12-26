@@ -288,7 +288,7 @@ export interface LiveCutKnobs {
   readonly defenderWeights: LiveWeights;
   /** Chance the cut beats the defender, by the carrier's cut power minus the defender's. */
   readonly winByEdge: LiveTable;
-  /** A beaten defender cannot tackle for this many ticks and keeps this share of his speed. */
+  /** A beaten defender cannot tackle for this many ticks and keeps this share of his speed, which he gets back evenly over the same ticks. */
   readonly stunTicks: number;
   readonly stunSpeedShare: number;
 }
@@ -322,10 +322,10 @@ export interface LiveTackleKnobs {
   readonly fallByCarry: LiveTable;
   /** Speed (yd/s) the carrier loses each tick for each tackler on him. */
   readonly dragPerTackler: number;
-  /** A missed tackler cannot tackle for this many ticks and keeps this share of his speed. */
+  /** A missed tackler cannot tackle for this many ticks and keeps this share of his speed, which he gets back evenly over the same ticks. */
   readonly missStunTicks: number;
   readonly missSpeedShare: number;
-  /** A tackler the carrier broke cannot tackle for this many ticks. */
+  /** A tackler the carrier broke cannot tackle for this many ticks, and slows and recovers as a missed one does (missSpeedShare). */
   readonly brokenStunTicks: number;
 }
 

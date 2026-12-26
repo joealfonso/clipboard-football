@@ -126,13 +126,27 @@ function detach(w: World, i: number): void {
   }
 }
 
-/** Beats defender i for `ticks`: he cannot tackle and keeps `share` of his speed. */
+/**
+ * Beats defender i for `ticks`: he cannot tackle, keeps `share` of his speed, and gets his feet back
+ * over the same ticks (recovery), so he falls behind the runner instead of gliding along beside him.
+ */
 function stun(w: World, i: number, ticks: number, share: number): void {
   w.stunUntil[i] = w.tick + ticks;
+  w.beatenAt[i] = w.tick;
+  w.beatenShare[i] = share;
   w.vx[i] = (w.vx[i] as number) * share;
   w.vy[i] = (w.vy[i] as number) * share;
   w.speed[i] = (w.speed[i] as number) * share;
   w.contact[i] = 1;
+}
+
+/** The share of his top speed a beaten defender can reach: from the share he kept, evenly back to all of it when he may tackle again. */
+function recovery(w: World, i: number): number {
+  const until = w.stunUntil[i] as number;
+  if (w.side[i] !== "X" || w.tick >= until) return 1;
+  const kept = w.beatenShare[i] as number;
+  const at = w.beatenAt[i] as number;
+  return kept + ((1 - kept) * (w.tick - at)) / (until - at);
 }
 
 /** Advances the world one tick with one intent per player (index order). Does nothing once the whistle has blown. */
@@ -178,6 +192,9 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     const c = cutting ? ir.cut.turnPerTick.cos : ir.body.turnPerTick.cos;
     const s = cutting ? ir.cut.turnPerTick.sin : ir.body.turnPerTick.sin;
     let share = 1;
+    // A beaten man off his feet: what a bump gave him last tick does not carry him along.
+    const feet = recovery(w, i);
+    sp = Math.min(sp, feet * (top[i] as number));
     if (cutting) sp *= w.cutKeep[i] as number;
     if (effort > 0) {
       const dx = m.x / effort;
@@ -207,7 +224,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
       }
     }
     // Carrying the ball he runs at carrier.speedShare of his top speed.
-    const want = effort * (top[i] as number) * share * (i === k0 ? ir.carrier.speedShare : 1);
+    const want = effort * (top[i] as number) * share * (i === k0 ? ir.carrier.speedShare : feet);
     if (want > sp) sp = Math.min(want, sp + (w.accelStep[i] as number));
     else sp = Math.max(want, sp - (w.decelStep[i] as number));
     // Tacklers wrapped on him drag him down, and he goes no faster than the slowest of them.
@@ -309,6 +326,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
           pj = Math.min(push, Math.max(0, (vx[j] as number) * nx + (vy[j] as number) * ny));
           pi = 2 * push - pj;
         }
+        if (i === k0 && brushed(w, i, j, dx, dy, apart)) pj = 0;
+        else if (j === k0 && brushed(w, j, i, -dx, -dy, apart)) pi = 0;
         vx[i] = (vx[i] as number) + nx * pi;
         vy[i] = (vy[i] as number) + ny * pi;
         vx[j] = (vx[j] as number) - nx * pj;
@@ -472,6 +491,29 @@ function standApart(w: World): void {
 /** The runner can squeeze past player i: a teammate, a defender held in a block, or a beaten one. */
 function squeezed(w: World, i: number): boolean {
   return w.side[i] === "O" || (w.blockA[i] as number) >= 0 || (w.stunUntil[i] as number) > w.tick;
+}
+
+/**
+ * A beaten defender in the runner's path is brushed aside, not carried along: he moves across the
+ * runner's way, to the side he is on, until the two are `apart`. (dx, dy) is from him to the runner.
+ * False when he is not beaten, or the runner is too slow to run past him: then the two share the push.
+ */
+function brushed(w: World, k: number, j: number, dx: number, dy: number, apart: number): boolean {
+  if (w.side[j] !== "X" || w.tick >= (w.stunUntil[j] as number) || (w.blockA[j] as number) >= 0) return false;
+  const kvx = w.vx[k] as number;
+  const kvy = w.vy[k] as number;
+  const sp = len2(kvx, kvy);
+  if (sp < w.data.insideRun.body.turnFreeSpeed) return false;
+  // Along and across the runner's way, from him to the beaten man.
+  const along = -(dx * kvx + dy * kvy) / sp;
+  if (along <= 0) return false;
+  const across = (dx * kvy - dy * kvx) / sp;
+  const side = across > 0 ? -1 : across < 0 ? 1 : w.hand;
+  const give = (sqrtN(Math.max(0, apart * apart - along * along)) - Math.abs(across)) / w.dt;
+  if (give <= 0) return false;
+  w.vx[j] = (w.vx[j] as number) + (side * kvy * give) / sp;
+  w.vy[j] = (w.vy[j] as number) - (side * kvx * give) / sp;
+  return true;
 }
 
 /** The handoff from hand to hand: the ball goes to the back no faster than he could carry it, until he has it. */
@@ -702,7 +744,7 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
     if (w.attached[i] === 1) {
       if (u < tableAt(tk.holdBreakByScore, score)) {
         detach(w, i);
-        w.stunUntil[i] = w.tick + tk.brokenStunTicks;
+        stun(w, i, tk.brokenStunTicks, tk.missSpeedShare);
         emit(w, "brokenTackle", k, i, w.progress);
       } else {
         const add = tk.wrapHold * (w.wrapStr[i] as number);
@@ -724,7 +766,7 @@ function tackles(w: World, valid: readonly Intent[], k: number): void {
       if (big) emit(w, "bigHit", k, i, w.progress);
       if (fumbleAt(w, k, i, closing)) return;
     } else if (u < pWrap + tableAt(tk.breakByScore, score)) {
-      w.stunUntil[i] = w.tick + tk.brokenStunTicks;
+      stun(w, i, tk.brokenStunTicks, tk.missSpeedShare);
       emit(w, "brokenTackle", k, i, w.progress);
     } else {
       stun(w, i, tk.missStunTicks, tk.missSpeedShare);

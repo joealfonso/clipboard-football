@@ -79,6 +79,9 @@ export interface World {
   readonly shedFrom: Int32Array;
   /** Before this tick he cannot engage (a shed blocker) or tackle (a beaten tackler). */
   readonly stunUntil: Int32Array;
+  /** The tick a defender was last beaten, and the share of his speed he kept: he recovers from it until stunUntil. */
+  readonly beatenAt: Int32Array;
+  readonly beatenShare: Float64Array;
   /** Before this tick the carrier cannot cut. */
   readonly cutUntil: Int32Array;
   // The tackle.
@@ -414,6 +417,8 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     shed: new Uint8Array(n),
     shedFrom: none(),
     stunUntil: new Int32Array(n),
+    beatenAt: new Int32Array(n),
+    beatenShare: f64(),
     cutUntil: new Int32Array(n),
     attached: new Uint8Array(n),
     wrapBy: f64(),
