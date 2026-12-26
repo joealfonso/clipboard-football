@@ -3158,6 +3158,17 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Cost: the advice is more conventional, and by the sim's own expected points slightly worse.
 - What would change it: milestone G's result, and only through Joseph (G8).
 
+### The recommender's first scored run
+
+- Date: 2026-12-26 (milestone G of docs/specs/m3-recommendations.md; docs/RECOMMEND_REPORT.md)
+- Result: G2 failed. The recommendation bot beat the average bot by 3.15 points a game (standard error 0.42) against a ceiling of 3.00. G3 and G4 passed.
+- Reading: the miss is a third of a standard error, so this run can't tell a true effect just inside the band from one just outside it. The 95% interval is about +2.3 to +4.0.
+- Coordinator rating made little difference: +0.26 points a game from rating 30 to 95 (standard error 0.27), which can't be told from none. G4 only asks that a better rating not hurt.
+- Playtest (G9, 116 games) found advice a football person would call nonsense. Reproduced: no field goal on the last play when it wins or ties (700169/4040/away request 177, all 6 such snaps), a short pass on the last play from far out (700015/4040/home request 160, 16 of 16), and a reason that argues for another call (700107/11/away request 22, 72 headlines). Reported and not reproduced: punts when far behind late, some bold fourth downs, sneaks on 4th and long, few timeouts when protecting a small lead, repetitive picks. Seeds are seed/league/side.
+- Decision (Joseph, 2026-12-26): "Leave the advice as is". He was asked whether to fix the advice and rerun the scored check on new games. No fix and no rerun. The weights and the band are unchanged (G8).
+- State: G2 still fails its registered band, so it stays tracked in test/known-failures.heavy.json. The playtest findings are known and left.
+- What would change it: Joseph asking for the fixes. The field goal rule is R1 of docs/specs/m2-ai-coach-clock.md (PR 63).
+
 ### The recommender's check, before the scored run
 
 - Date: 2026-12-26 (engineer, after review; the G4 reading is the lead's ruling). All of it was settled before any scored game was played, and no bot margin has been looked at.
@@ -3172,7 +3183,12 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### AI teams that call through their coordinators (milestone H)
 
 - Date: 2026-12-26 (engineer, designed)
-- State: built, not measured. H2, H3, H4, H6 and H7 have not been run, the centering is all 0, and two tracked failures in test/known-failures.heavy.json say so.
+- State: built and measured, except H7, which has not been run. H2, H4 and H6 pass. H3 has one new failure, which waits for Joseph (docs/RECOMMEND_REPORT.md).
+- H2: one round. The pass rate moves by -0.12 points, the 4th down go rate by +0.00 and the blitz rate by -0.01. Up to 0.5 is allowed.
+- H3, new failure: `absMargin.share.22+`, the share of games decided by 22 or more, is 10.36% with styles on. Styles off gives 10.81%, real games 13.78%, and the tolerance is 3 points. It passed by 0.03 points before and misses by 0.42 now. Each share has a standard error of about 0.3 points over 10,000 games, so the move itself could be chance. The other gated metrics pass or were already accepted. No tolerance was touched.
+- H4: from -2 to +2, the pass rate rises 6.55 points, the 4th down go rate 9.30 and the blitz rate 7.72. At least 5 was asked.
+- H6 passes at Scouting 65, clearly for blitzes and barely for passes: the gain on a pass-first or run-first opponent is about one standard error, so it can't be told from none.
+- H6, known limit: after one game a coordinator with Scouting 95 is worse than the fitted prior against all four opponents, and worse than one with Scouting 30. He trusts one game's snaps too much (`pseudoCount` in data/recommend/config.json). Not changed: Joseph left the advice as it is on 2026-12-26.
 - Decision: styles are off in the calibrated baseline (staff.json `enabled` stays false). Quick play turns them on with `PLAY_COACH_STYLES`. A franchise reads its stored `coachStyles`: on for franchises the app creates from now on, off for good in the ones that exist. `createFranchise` keeps them off unless asked.
 - Decision: H's seeds and thresholds are in data/recommend/style-check.json and the centering is in data/coach/centering.json. Milestone G's result holds the hashes of check.json, config.json, reasons.json and staff.json, so none of those may move. Milestone G's part of docs/RECOMMEND_REPORT.md stays as it is, and H's part follows it under its own heading.
 - Decision: a team with a neutral style on an axis gets no centering there, and a scout who half accounts for a style half accounts for its centering. Otherwise a belief could move against the style's own direction.

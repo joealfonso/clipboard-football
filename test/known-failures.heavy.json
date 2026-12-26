@@ -110,12 +110,12 @@
   },
   {
     "file": "test/recommend/scored.heavy.test.ts",
-    "name": "G2 to G4 have been run",
-    "reason": "G2 to G4 not run: the recommender's scored games (docs/specs/m3-recommendations.md) have not been played. Milestone G is not done until this passes",
+    "name": "G2 passes",
+    "reason": "G2 failed its first scored run by 0.15 points a game: +3.15 against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md). Nothing was tuned (G8). Joseph, 2026-12-26: leave the advice as is",
     "since": "2026-12-26",
-    "decision": "docs/DECISIONS.md, \"The recommender's check, before the scored run\"",
+    "decision": "docs/DECISIONS.md, \"The recommender's first scored run\"",
     "expect": {
-      "message": "G2 to G4 not run: there is no data/recommend/check-summary.json. Milestone G is not done: expected false to be true // Object.is equality",
+      "message": "The recommendation bot's margin minus the average bot's is +3.15 (standard error 0.42) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
       "actualLines": [
         "false"
       ]
@@ -123,12 +123,12 @@
   },
   {
     "file": "test/recommend/styled.heavy.test.ts",
-    "name": "H2, H3, H4 and H6 have been measured",
-    "reason": "H2, H3, H4 and H6 not measured: the styles are not centered yet (docs/specs/m3-recommendations.md). Milestone H is not done until this passes",
+    "name": "H3 passes",
+    "reason": "H3: with coach styles on, the share of games decided by 22 or more newly misses its tolerance by 0.42 points (docs/RECOMMEND_REPORT.md). Reported, not accepted: Joseph has not ruled on it. Tolerances unchanged",
     "since": "2026-12-26",
     "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
     "expect": {
-      "message": "data/recommend/style-summary.json is missing or not complete. Milestone H is not done: expected false to be true // Object.is equality",
+      "message": "Newly failing: absMargin.share.22+ (10.81 off, 10.36 on, actual 13.78, tolerance 3) over 10000 in-sample games.: expected false to be true // Object.is equality",
       "actualLines": [
         "false"
       ]
