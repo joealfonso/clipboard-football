@@ -1,6 +1,6 @@
 # M4: Back up and load a franchise (systems)
 
-**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Nothing is built yet. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
+**Approved by Joseph, 2026-12-26: all eight decisions, as recommended** (docs/DECISIONS.md, Save backup). Milestone A is built, headless; B to D are not. Screens, wording, choice counts, focus and phone layout: m4-save-backup-design.md. This half owns the file, the checks, replacing, platforms and tests. Numbers are labelled **measured**, **designed** or **arithmetic**.
 
 ## Result
 - One franchise goes into one readable JSON file and comes back byte for byte.
@@ -21,7 +21,7 @@
 - Name: `clipboard-football-herons-2026-12-26-1430.json`: nickname cut to a-z, 0-9 and hyphen, local time of `savedAt`.
 - "Byte for byte" means `JSON.stringify(save)` before export equals it after import.
 - Export takes the franchise as the app last saved it, from memory, so it works when storage is blocked or a write has just failed. A stored franchise that won't open is exported as is. If it can't be turned into JSON, the app says so and makes no file.
-- Size: a finished season is 4.39 MB (**measured**). gzip would make it 0.76 MB (**measured**). Rejected: it adds a bomb guard and an unreadable file to save the size of one photo.
+- Size: a finished season with everything M5 adds is 4.52 to 4.58 MB (**measured** 2026-12-26, docs/PERF.md; 4.39 MB before M5). gzip would make it 0.80 to 0.81 MB (**measured**). Rejected: it adds a bomb guard and an unreadable file to save the size of one photo.
 
 ## Import: checks in order
 Each step stops on failure. The designer words the four refusals.
@@ -44,11 +44,11 @@ Each step stops on failure. The designer words the four refusals.
 
 ## Replacing and failure
 - The confirm shows both franchises: team, where it stands, when saved. For the same franchise (same seed and team) it says which copy is further along: by season, then phase, then place in it. Phase order inside a season is off-season (m5b), draft, regular season, playoffs, complete. Place is the off-season step and picks made, draft picks made, games final, then plays called in a game in progress. When all of that matches, it gives both saved times and calls neither ahead. Save and exit stamps a new time even when nothing changed, so time alone would mislead. A file identical to the **stored** record stops with "nothing to load". It offers to back up the current one first.
-- **"Couldn't read" is not "none".** Today `checkFranchise` in app.ts treats a failed read as no franchise. Import must tell them apart: after a failed read, Load is off until a read works, or it could overwrite a franchise he never saw.
+- **"Couldn't read" is not "none".** Fixed 2026-12-26 (PR 74): a failed read at startup no longer counts as no franchise, and New franchise is off after one. Import follows the same rule: after a failed read, Load is off until a read works, or it could overwrite a franchise he never saw.
 - **After a failed write, memory is ahead of storage.** "What's here" is then the copy in memory, the one he is playing: the confirm shows it, compares with it, backs it up, and says it isn't saved in this browser. Only the "nothing to load" test uses the stored record.
 - **Read again just before writing.** Compare the stored record with the stored record as it was when the confirm opened, never with memory. If it changed (another tab saved), nothing is written and the confirm is drawn again.
 - With no stored franchise there is nothing to replace. With a stored one that won't open, it says what is known and still offers the backup.
-- **A write counts only when the IndexedDB transaction completes.** Today `tx()` in storage.ts resolves when the request succeeds, so a later abort (full disk) is missed. Import must not use that.
+- **A write counts only when the IndexedDB transaction completes.** Fixed 2026-12-26 (PR 74): `tx()` in storage.ts now resolves on completion, so a later abort (full disk) is caught. Import can use it.
 - Storage and the running game end up both old or both new. If the tab closes after the write, the new one opens next time.
 - After an import nothing from the old franchise shows: hub, draft room, notes, warnings, box score, win chart (game ids repeat across franchises).
 - **M8 owes one rule.** Once he can be fired and change teams, seed and team no longer match two copies of one franchise. M8 must say what does.

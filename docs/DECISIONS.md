@@ -2970,7 +2970,7 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 
 ### Approved (Joseph, 2026-12-26)
 
-- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md. Nothing is built yet.
+- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md.
 - 1. A backup holds the franchise only, as plain JSON with a checksum. This is a new file format. The franchise save schema doesn't change.
 - 2. Loading over a franchise compares both, offers a backup first, and has no undo.
 - 3. A file that is intact but can't be read says "probably from a newer version", not "damaged".
@@ -2981,6 +2981,18 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
 - Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
 - What would change it: the real phone checks in milestone C.
+
+### Milestone A built (2026-12-26)
+
+Headless: packages/app/src/engine/backup.ts and the worker's read-only `checkSave`. Settled while building, inside the approved spec:
+
+- "Further along" compares where each copy stands once loaded, so a game that would restart from kickoff counts as no plays.
+- Limits, all designed: 16 MB is 16 x 1024 x 1024 bytes. Nesting past 1,000 levels is damaged, because whether hashing fails there depends on the browser. A file read or a worker check with no answer in 60 seconds is refused.
+- A fifth refusal, `unreadable`, is the design's "Couldn't open the file".
+- An unknown key beside the file's five is ignored. The checksum doesn't cover the header.
+- A stored franchise with no readable team is named clipboard-football-franchise-(date).json.
+- Open for milestone B: after a failed write, a file can match the copy in memory but not the stored one. The spec allows "nothing to load" only against the stored one, so the verdict is same place, and the design's "but they aren't the same" would be untrue there. It needs its own words.
+- Fixtures: test/fixtures/franchise-backup, one save written by the last build before M5 rosters and one with them. Never regenerated. Each milestone that adds save fields adds one with scripts/franchise/backup-fixture.ts.
 
 ## Save fixes: finished writes and failed reads (2026-12-26)
 
