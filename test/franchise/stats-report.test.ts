@@ -5,24 +5,24 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadFranchise } from "../../scripts/franchise/data";
-import { draftFranchise, playRegularSeason } from "../../scripts/franchise/season";
+import { playRegularSeason } from "../../scripts/franchise/season";
 import { keepOtherSections } from "../../scripts/franchise/soak";
-import { renderStats, STATS_HEADING, statsSeason, withStatsSection } from "../../scripts/franchise/stats-report";
+import { renderStats, STATS_HEADING, statsDraft, statsSeason, withStatsSection } from "../../scripts/franchise/stats-report";
 import { REPO } from "../../scripts/game/data";
 
 const read = (f: string): string => readFileSync(join(REPO, f), "utf8");
 const report = read("docs/FRANCHISE_REPORT.md");
-const actuals = JSON.parse(read("data/game/actuals.json")) as { inSample: Parameters<typeof renderStats>[1] };
+const actuals = JSON.parse(read("data/game/actuals.json")) as { inSample: Parameters<typeof renderStats>[2] };
 const section = report.slice(report.indexOf(STATS_HEADING));
 
 describe("S2.5: the season stats report", () => {
   it("one season's totals are the sums of its team boxes, and its row and leaders are the committed ones", () => {
     const data = loadFranchise();
     const season = statsSeason(data, 1);
-    const { results } = playRegularSeason(draftFranchise(data, 1), data).season;
+    const { results } = playRegularSeason(statsDraft(data, 1, true), data).season;
     const sum = (k: "sacks" | "interceptions" | "punts" | "fieldGoalAttempts"): number => results.reduce((n, r) => n + r.box.home[k] + r.box.away[k], 0);
     expect(season.totals).toEqual({ sacks: sum("sacks"), interceptions: sum("interceptions"), punts: sum("punts"), fieldGoalAttempts: sum("fieldGoalAttempts") });
-    const row = renderStats([season], actuals.inSample).split("\n").find((l) => l.startsWith("| 1 |")) as string;
+    const row = renderStats([season], [season], actuals.inSample).split("\n").find((l) => l.startsWith("| 1 |")) as string;
     expect(section).toContain(row);
   }, 600_000);
 

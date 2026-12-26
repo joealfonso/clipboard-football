@@ -11,6 +11,22 @@ import { SPEC_MIN } from "./spec-support";
 export interface SeenGame {
   readonly setup: Pick<GameSetup, "home" | "away">;
   readonly record: GameRecord;
+  /** The franchise the game was played from, for who was out (M5 injuries). Without it nobody was. */
+  readonly state?: FranchiseState;
+}
+
+/** Games a player still misses going into the state's next game: an injury's games less those his team has finished in later weeks. */
+function stillOut(s: FranchiseState | undefined, id: string): number {
+  if (s?.settings.roster?.injuries !== true) return 0;
+  const team = Object.keys(s.rosters).find((t) => s.rosters[t]?.includes(id));
+  const since = (week: number): number => [...s.season.results, ...s.season.playoffs.results].filter((r) => r.week > week && (r.home === team || r.away === team)).length;
+  return Math.max(0, ...(s.injuries ?? []).filter((i) => i.playerId === id).map((i) => i.gamesOut - since(i.week)));
+}
+
+/** The men who start: the first healthy ones in depth order, then, when they are too few, the hurt men who miss the fewest games. */
+export function starters(side: SeenGame["setup"]["home"], position: string, need: number, s: FranchiseState | undefined): readonly string[] {
+  const men = side.pool.players.filter((p) => p.position === position).map((p) => ({ id: p.id, out: stillOut(s, p.id) }));
+  return men.sort((a, b) => a.out - b.out).slice(0, need).map((m) => m.id);
 }
 
 type Counts = Record<string, number>;
@@ -23,7 +39,7 @@ export function countGames(games: readonly SeenGame[], data: FranchiseData): Map
     out.set(id, got);
     return got;
   };
-  for (const { setup, record } of games) {
+  for (const { setup, record, state } of games) {
     for (const [id, line] of Object.entries(playerBoxScore(record, data.game.engine.rules).players)) {
       for (const group of ["passing", "rushing", "receiving", "defense", "kicking", "punting"] as const satisfies readonly (keyof PlayerLine)[]) {
         for (const [stat, value] of Object.entries(line[group] ?? {}) as [string, number][]) {
@@ -35,7 +51,7 @@ export function countGames(games: readonly SeenGame[], data: FranchiseData): Map
       }
     }
     for (const side of [setup.home, setup.away]) {
-      for (const [position, need] of Object.entries(SPEC_MIN)) for (const p of side.pool.players.filter((x) => x.position === position).slice(0, need)) of(p.id)["starts"] = (of(p.id)["starts"] ?? 0) + 1;
+      for (const [position, need] of Object.entries(SPEC_MIN)) for (const id of starters(side, position, need, state)) of(id)["starts"] = (of(id)["starts"] ?? 0) + 1;
     }
   }
   return out;

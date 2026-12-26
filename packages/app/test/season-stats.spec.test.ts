@@ -4,10 +4,10 @@
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "@clipboard-football/shared";
-import type { FranchiseData, FranchiseState } from "@clipboard-football/shared";
-import type { GameKit, GameRecord, GameSetup, Rng } from "@clipboard-football/sim";
+import type { FranchiseData, FranchiseState, TrainingState } from "@clipboard-football/shared";
+import type { GameKit, GameRecord, GameSetup } from "@clipboard-football/sim";
 import { loadFranchise } from "../../../scripts/franchise/data";
-import { leagueLeaders, teamSeasonStats } from "@clipboard-football/sim";
+import { aiProjectPick, leagueLeaders, teamSeasonStats } from "@clipboard-football/sim";
 import { beforeStats, expectedLines, type SeenGame } from "../../sim/test/franchise/season-stats-support";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import { isFromWorker, isToWorker } from "../src/engine/messages";
@@ -15,13 +15,14 @@ import type { FranchiseReply, FranchiseRequest, FromWorker } from "../src/engine
 import { scriptedAnswer } from "./support";
 
 const spy = vi.hoisted(() => ({ simmed: [] as SeenGame[], played: [] as SeenGame[] }));
-vi.mock("../../sim/src/loop/play", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../sim/src/loop/play")>();
+// Every simmed franchise game goes through playFranchiseGame, with M5's rotation and injuries (a new franchise has both) or without.
+vi.mock("../../sim/src/franchise/loop", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../sim/src/franchise/loop")>();
   return {
     ...actual,
-    playGame: (setup: GameSetup, kit: GameKit, rng: Rng): GameRecord => {
-      const record = actual.playGame(setup, kit, rng);
-      spy.simmed.push({ setup, record });
+    playFranchiseGame: (state: FranchiseState, data: FranchiseData, setup: GameSetup, kit: GameKit): GameRecord => {
+      const record = actual.playFranchiseGame(state, data, setup, kit);
+      spy.simmed.push({ setup, record, state });
       return record;
     },
   };
@@ -32,7 +33,7 @@ vi.mock("@clipboard-football/sim", async (importOriginal) => {
     ...actual,
     completeCurrentUserGame: (state: FranchiseState, data: FranchiseData, record: GameRecord) => {
       const cur = actual.currentUserGame(state, data);
-      if (cur.ok && cur.value !== null) spy.played.push({ setup: cur.value.setup, record });
+      if (cur.ok && cur.value !== null) spy.played.push({ setup: cur.value.setup, record, state });
       return actual.completeCurrentUserGame(state, data, record);
     },
   };
@@ -93,6 +94,8 @@ beforeAll(() => {
   ui.ask({ op: "runDraft", through: "end" }, "draft");
   drafted = ui.state;
   userWeeks = ui.state.season.schedule.filter((g) => g.home === "T04" || g.away === "T04").map((g) => g.week);
+  // Named, so all 32 teams train and the training state keeps the user's own player lines too.
+  ui.ask({ op: "setProject", playerId: aiProjectPick(ui.state, data, "T04")?.playerId ?? null }, "training");
   // Week 1: played, his game last. Week 2: on Auto, his game first.
   ui.restOfWeek();
   ui.play(false);
@@ -113,6 +116,25 @@ describe("S1.1: one played game, one on Auto, the rest simmed", () => {
     expect(spy.simmed).toHaveLength(270);
     expect(regular.lines).toEqual(expectedLines([...spy.played, ...spy.simmed], data));
     expect(regular.linesFrom).toBeUndefined();
+  });
+
+  it("a new franchise has rotation, injuries and training on, and its training lines agree: every game counted once", () => {
+    expect(regular.settings.roster).toEqual({ depth: true, rotation: true, injuries: true });
+    expect(regular.injuries?.length ?? 0).toBeGreaterThan(50);
+    const games = regular.training?.lines ?? [];
+    expect(games).toHaveLength(17);
+    const sum = (id: string, group: "passing" | "rushing" | "receiving", stat: string): number =>
+      games.reduce((n, g) => n + ((g.players[id]?.[group] as Record<string, number> | undefined)?.[stat] ?? 0), 0);
+    // No trades were made, so a player's season is all with the user's team.
+    let compared = 0;
+    for (const id of regular.rosters["T04"] ?? []) {
+      const [pass = [], rush = [], catches = []] = regular.lines?.[id]?.totals ?? [];
+      expect([pass[1] ?? 0, pass[2] ?? 0], id).toEqual([sum(id, "passing", "attempts"), sum(id, "passing", "yards")]);
+      expect([rush[0] ?? 0, rush[1] ?? 0], id).toEqual([sum(id, "rushing", "attempts"), sum(id, "rushing", "yards")]);
+      expect([catches[1] ?? 0, catches[2] ?? 0], id).toEqual([sum(id, "receiving", "catches"), sum(id, "receiving", "yards")]);
+      if (pass.length + rush.length + catches.length > 0) compared++;
+    }
+    expect(compared).toBeGreaterThan(8);
   });
 
   it("a game in progress, quit, adds nothing", () => {
@@ -205,7 +227,8 @@ describe("S2.4: the leaders and teamStats messages", () => {
 
   it("an older franchise partway through its last week: no stats this season", () => {
     const results = regular.season.results.slice(0, -3);
-    const s = { ...beforeStats(regular), phase: "regularSeason" as const, season: { ...regular.season, results, playoffs: { games: [], results: [] } } };
+    const final = new Set(results.map((r) => r.gameId));
+    const s = { ...beforeStats(regular), phase: "regularSeason" as const, season: { ...regular.season, results, playoffs: { games: [], results: [] } }, injuries: (regular.injuries ?? []).filter((i) => final.has(i.gameId)), training: { ...(regular.training as TrainingState), lines: (regular.training?.lines ?? []).filter((l) => final.has(l.gameId)) } };
     expect(read(s).leaders).toMatchObject({ from: WEEKS + 1, kept: false });
   });
 

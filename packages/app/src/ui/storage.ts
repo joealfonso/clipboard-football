@@ -141,7 +141,9 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
     return await new Promise<T>((resolve, reject) => {
       const t = db.transaction(STORE, mode);
       const r = f(t.objectStore(STORE));
-      r.onsuccess = () => resolve(r.result);
+      // Written only once the transaction commits: a full disk can abort it after the request succeeds.
+      t.oncomplete = () => resolve(r.result);
+      t.onabort = () => reject(t.error ?? r.error ?? new Error("IndexedDB transaction aborted"));
       r.onerror = () => reject(r.error ?? new Error("IndexedDB request failed"));
     });
   } finally {
@@ -193,14 +195,16 @@ export async function deleteSave(): Promise<void> {
 /**
  * Moves the current save aside under "set-aside-<time>" in the same store, so a save that can't
  * be resumed is kept for a bug report rather than deleted, and the slot is free for a new game.
- * Returns the key it was kept under, or null when there was no save.
+ * Returns the key it was kept under, or null when there was no save. Rejects when the save couldn't
+ * be read or copied: it is then still in its slot, and starting a new game would replace it.
  */
 export async function setSaveAside(now: Date = new Date()): Promise<string | null> {
   const save = await readSave();
   if (save === undefined) return null;
   const key = `set-aside-${now.toISOString()}`;
   await tx("readwrite", (s) => s.put(save, key));
-  await deleteSave();
+  // Kept now, so a slot that can't be cleared doesn't matter: the new game's first save replaces it.
+  await deleteSave().catch(() => undefined);
   return key;
 }
 

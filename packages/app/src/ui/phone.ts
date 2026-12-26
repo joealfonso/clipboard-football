@@ -194,6 +194,20 @@ export interface StackedFit {
 }
 
 /**
+ * What the fit steps have taken away since the call began. Its menu screens differ in height, and a
+ * block that came back between them would move the field, so a block may go but not return until the
+ * next call.
+ */
+export interface CallHold {
+  readonly driveLine: boolean;
+  readonly tracker: boolean;
+  readonly last: boolean;
+  readonly board: boolean;
+}
+
+export const NOTHING_GONE: CallHold = { driveLine: false, tracker: false, last: false, board: false };
+
+/**
  * The stacked calling fit steps (spec, Layout, Stacked), in order, stopping at the first that leaves
  * the board at least 19 yards tall: 1, the drive tracker line hides; 4, the line hides (the strip gains
  * a "Last play" button); 5, the board hides. Steps 2 (the why left the line) and 3 (the line took the
@@ -213,6 +227,8 @@ export function stackedFit(o: {
   readonly hasTracker: boolean;
   /** The tracker line's height: 28 px, or the quarter-end line score's, which takes its place (gap ruling 3). */
   readonly trackerHeight?: number;
+  /** The most that has gone on this call's earlier screens (CallHold): it stays gone. */
+  readonly gone?: CallHold;
 }): StackedFit {
   const minH = PHONE.boardMinYards * o.s;
   const least: LastPlayForm = o.heights.line === undefined ? "hidden" : "line";
@@ -223,11 +239,13 @@ export function stackedFit(o: {
     { step: 1, tracker: false, lastPlay: "full" },
     { step: 4, tracker: false, lastPlay: least },
   ];
+  const gone = o.gone ?? NOTHING_GONE;
   for (const t of tries) {
+    if (gone.board || t.step < (gone.last ? 4 : gone.tracker ? 1 : 0)) continue;
     const top = o.stripBottom + (t.tracker ? (o.trackerHeight ?? PHONE.tracker) : 0) + tall(t.lastPlay);
     if (o.sheetTop - top >= minH) return { ...t, board: { top, bottom: o.sheetTop } };
   }
-  return { step: 5, tracker: false, lastPlay: tall("full") <= o.sheetTop - o.stripBottom ? "full" : least, board: null };
+  return { step: 5, tracker: false, lastPlay: !gone.last && tall("full") <= o.sheetTop - o.stripBottom ? "full" : least, board: null };
 }
 
 // ---------------------------------------------------------------- short (sideways phone), chunk 3
@@ -320,8 +338,10 @@ export function shortFit(o: {
   readonly last: number;
   readonly line?: number;
   readonly sheet: (note: boolean, compact: boolean) => number;
+  /** The Last play line has gone on this call's earlier screens: it stays gone. */
+  readonly lastGone?: boolean;
 }): ShortFit {
-  if (o.last + o.sheet(true, false) <= o.room + 0.5) return { step: 0, lastPlay: "full", note: true, compact: false };
+  if (o.lastGone !== true && o.last + o.sheet(true, false) <= o.room + 0.5) return { step: 0, lastPlay: "full", note: true, compact: false };
   const lastPlay: LastPlayForm = o.line === undefined ? "hidden" : "line";
   const room = o.room - (o.line ?? 0);
   const tries: readonly ShortFit[] = [

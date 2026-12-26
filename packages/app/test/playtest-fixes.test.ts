@@ -125,6 +125,9 @@ describe("announcements belong to their screen; F11's one-game wording", () => {
     a.hh.call("clearStaleLive");
     expect(a.live.textContent).toBe(done);
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     expect(a.top().id).toBe("hub");
     a.hh.call("clearStaleLive");
     expect(a.live.textContent).toBe("");

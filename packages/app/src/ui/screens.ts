@@ -2,6 +2,7 @@
 // view draws the body; these rows are the screen's choices, so one test can count every screen
 // against the seven-choice cap (spec F3). A scrollable table counts as one choice (lead).
 
+import type { OrderKeys } from "./lineup";
 import type { SavePeek } from "../engine/protocol";
 import { ordinal } from "./franchiseMenu";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
@@ -71,6 +72,13 @@ export interface FranchiseRowState {
 export const QUICK_PLAY_SAVE_NOTE = "replaces your saved game";
 
 /**
+ * The browser failed to read a save: there may be one, so the menu never says there is none. The
+ * action comes first, because the Franchise row's reason is one line, cut where it doesn't fit.
+ */
+export const SAVE_UNREAD = "reload to check for a save";
+export const QUICK_PLAY_UNREAD_NOTE = "replaces any saved game";
+
+/**
  * The main menu (docs/specs/m2-main-menu.md, decision 3, amended by docs/specs/m4-franchise-screens.md
  * F1): Quick play, Continue, Franchise, Settings, Controls. The three play rows sit together.
  * Quick play starts a random matchup at once; the pregame screen is out of the flow for now.
@@ -81,13 +89,15 @@ export const QUICK_PLAY_SAVE_NOTE = "replaces your saved game";
  */
 export function titleScreen(o: {
   readonly hasSave: boolean;
+  /** The save couldn't be read, so whether there is one isn't known. */
+  readonly unread?: boolean;
   readonly storage: boolean;
   readonly checking?: boolean;
   readonly continueNote?: string;
   readonly swatches?: { readonly away: string; readonly home: string };
   readonly franchise?: FranchiseRowState;
 }): ScreenModel {
-  const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : "no saved game";
+  const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : o.unread === true ? SAVE_UNREAD : "no saved game";
   const can = o.hasSave && o.storage && o.checking !== true;
   const note = o.continueNote === undefined || o.continueNote === "" ? {} : { note: o.continueNote, ...(o.swatches === undefined ? {} : { swatches: o.swatches }) };
   const f = o.franchise ?? {};
@@ -97,7 +107,7 @@ export function titleScreen(o: {
     title: "Clipboard Football",
     // A new game replaces the autosave: say so once, as a note, not a confirm step (usability pass U9).
     rows: [
-      row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: QUICK_PLAY_SAVE_NOTE } : {}),
+      row("1", "Quick play", "newGame", o.hasSave && o.storage ? { note: QUICK_PLAY_SAVE_NOTE } : o.unread === true && o.storage ? { note: QUICK_PLAY_UNREAD_NOTE } : {}),
       can ? row("2", "Continue", "continue", note) : row("2", "Continue", "continue", { on: false, reason }),
       f.off !== undefined ? row("3", "Franchise", "franchise", { on: false, reason: f.off }) : row("3", "Franchise", "franchise", fNote === undefined || fNote === "" ? {} : { note: fNote }),
       row("4", "Settings", "settings"),
@@ -155,7 +165,7 @@ export type DraftSlotChoice = number | "random";
  * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Esc. Only Start changes
  * a save. Start is off until the league for the seed has arrived (or while it is being built).
  */
-export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean }): ScreenModel {
+export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean; readonly touch?: boolean }): ScreenModel {
   const teamNote = o.team === null ? {} : { note: o.team, ...(o.swatch === undefined ? {} : { swatch: o.swatch }) };
   return {
     id: "franchiseNew",
@@ -163,7 +173,7 @@ export function newFranchiseScreen(o: { readonly team: string | null; readonly s
     rows: [
       o.ready ? row("1", "Your team", "franchiseTeam", teamNote) : row("1", "Your team", "franchiseTeam", { on: false, reason: "loading the league" }),
       row("2", "Draft position", "draftSlot", { note: o.slot === "random" ? "Random" : ordinal(o.slot) }),
-      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, Enter draws a new one` }),
+      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, ${o.touch === true ? "tap for" : "Enter draws"} a new one` }),
       o.building === true
         ? row("4", "Start the draft", "startDraft", { on: false, reason: "building the league" })
         : o.ready
@@ -282,21 +292,33 @@ export function compareTeamsScreen(o: { readonly sort: string }): ScreenModel {
   return { id: "compareTeams", title: "Compare teams", rows: [row("S", "Sort", "compareSort", { note: o.sort }), row("Enter", "Roster", "compareRoster"), row("Esc", "Close", "back")] };
 }
 
-/** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), the list (Enter opens the card), Esc. */
-export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean }): ScreenModel {
+/**
+ * Move up and Automatic (docs/specs/m5-rosters-design.md), on the user's roster and on the card of one
+ * of his players. `order`: why each is off (lineup.ts orderKeys); null, and neither is drawn.
+ */
+function orderRows(order: OrderKeys | null | undefined): ScreenRow[] {
+  if (order === null || order === undefined) return [];
+  const off = (reason: string | null): Partial<ScreenRow> => (reason === null ? {} : { on: false, reason });
+  return [row("M", "Move up", "fMoveUp", off(order.move)), row("A", "Automatic", "fAutomatic", off(order.auto))];
+}
+
+/** F9. A franchise roster: Unit (a tab strip: 1, Left and Right), the list (Enter opens the card), Move up and Automatic on the user's own, Esc. */
+export function franchiseRosterScreen(o: { readonly team: string; readonly unit: string; readonly empty: boolean; readonly order?: OrderKeys | null; readonly pick?: { readonly off: string | null } }): ScreenModel {
+  // The full roster of Pick your guy: Enter picks him instead of opening his card.
+  if (o.pick !== undefined) return { id: "franchiseRoster", title: `${o.team}: pick your guy`, rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.pick.off === null ? row("Enter", "Make him your guy", "fPick") : row("Enter", "Make him your guy", "fPick", { on: false, reason: o.pick.off }), row("Esc", "Back", "back")] };
   return {
     id: "franchiseRoster",
     title: `${o.team}: roster`,
-    rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.empty ? row("Enter", "Player card", "fCard", { on: false, reason: "no players" }) : row("Enter", "Player card", "fCard"), row("Esc", "Back", "back")],
+    rows: [row("1", "Unit", "fUnit", { note: o.unit }), o.empty ? row("Enter", "Player card", "fCard", { on: false, reason: "no players" }) : row("Enter", "Player card", "fCard"), ...orderRows(o.order), row("Esc", "Back", "back")],
   };
 }
 
-/** The franchise player card: previous, next, Esc. No rating-detail row: franchise cards show no rating ranks (Decision 13). */
-export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean }): ScreenModel {
+/** The franchise player card: previous, next, Move up and Automatic on one of the user's own, Esc. No rating-detail row: franchise cards show no rating ranks (Decision 13). */
+export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean; readonly order?: OrderKeys | null }): ScreenModel {
   return {
     id: "franchiseCard",
     title: "Player card",
-    rows: [row("Left", "Previous player", "fPrev", o.hasPrev ? {} : { on: false, reason: "first player" }), row("Right", "Next player", "fNext", o.hasNext ? {} : { on: false, reason: "last player" }), row("Esc", "Back", "back")],
+    rows: [row("Left", "Previous player", "fPrev", o.hasPrev ? {} : { on: false, reason: "first player" }), row("Right", "Next player", "fNext", o.hasNext ? {} : { on: false, reason: "last player" }), ...orderRows(o.order), row("Esc", "Back", "back")],
   };
 }
 
@@ -323,9 +345,10 @@ export type HubTrades = { readonly open: true; readonly note: string } | { reado
  * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
  * Trades, Esc Franchise menu. Decisions: Play and Sim (Trades opens a screen). `resumeNote`: the
  * peek's note for Resume (W4), none while it is pending or null. `trades`: the Trades row (slice 4);
- * without it the row is not drawn (the slice 3 hub).
+ * without it the row is not drawn (the slice 3 hub). `guy`: row 6, your guy (docs/specs/m5-your-guy-design.md),
+ * the hub's last free row; not drawn until the training view is in. `hurt`: the Roster row's note (docs/specs/m5-rosters-design.md), none when everyone is healthy.
  */
-export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades }): ScreenModel {
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
   const s = o.state;
   const play = ((): ScreenRow => {
     switch (s) {
@@ -372,9 +395,10 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
     rows: [
       play,
       sim,
-      row("3", "Roster", "hubRoster"),
+      row("3", "Roster", "hubRoster", o.hurt === undefined || o.hurt === null ? {} : { note: o.hurt }),
       row("4", "League", "hubLeague", { note: "Standings, schedule" }),
       ...(o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
+      ...(o.guy === undefined || o.guy === null ? [] : [row("6", o.guy.label, "hubGuy", o.guy.note === undefined ? {} : { note: o.guy.note })]),
       row("Esc", "Franchise menu", "franchiseMenu"),
     ],
   };
@@ -405,6 +429,26 @@ export function tradeScreen(o: { readonly partner: string | null; readonly unit:
 /** F10's partner list (an overlay over the trade screen): the list (Enter picks the team), Esc. No decision. */
 export function tradePartnerScreen(o: { readonly empty: boolean }): ScreenModel {
   return { id: "tradePartner", title: "Trade with", rows: [o.empty ? row("Enter", "Choose", "tradePartnerPick", { on: false, reason: "loading the teams" }) : row("Enter", "Choose", "tradePartnerPick"), row("Esc", "Back", "back")] };
+}
+
+/**
+ * Pick your guy (docs/specs/m5-your-guy-design.md, Screens 1): five players at most, the full roster, Esc.
+ * `off`: why nobody can be picked now. `list` null: the training view is out.
+ */
+export function pickGuyScreen(o: { readonly list: readonly { readonly playerId: string; readonly text: string }[] | null; readonly none: boolean; readonly threshold: number; readonly off: string | null; readonly back: boolean }): ScreenModel {
+  const off: Partial<ScreenRow> = o.off === null ? {} : { on: false, reason: o.off };
+  const list = o.list ?? [];
+  return {
+    id: "pickGuy",
+    title: "Pick your guy",
+    body: [`Train him every week. At ${o.threshold} in a star rating, star plays turn on.`, ...(o.list === null ? ["Loading your roster..."] : o.none ? [`Nobody can reach ${o.threshold} this season.`] : [])],
+    rows: [...list.map((c, i) => row(String(i + 1), c.text, `guyPick:${c.playerId}`, off)), row(String(list.length + 1), "Full roster", "guyRoster", off), row("Esc", o.back ? "Back" : "Not now", "back")],
+  };
+}
+
+/** Your guy (Screens 3): the drills and Change your guy (training.ts drillRows), Esc. */
+export function guyScreen(o: { readonly title: string; readonly rows: readonly ScreenRow[] }): ScreenModel {
+  return { id: "guy", title: o.title, rows: [...o.rows, row("Esc", "Back", "back")] };
 }
 
 /** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */
@@ -485,6 +529,8 @@ export interface FranchisePregame {
  */
 export const QUIT_GAME_NOTE = "it is simmed from kickoff";
 export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
+/** The same on a phone in touch mode, where the row has no key. */
+export const QUIT_GAME_ASK_TOUCH = QUIT_GAME_ASK.replace("Press 4 again to quit.", "Tap it again to quit.");
 
 /**
  * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
@@ -586,9 +632,9 @@ export function franchiseGameSeedLine(seed: number, franchiseSeed: number): stri
 
 /**
  * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
- * (resumed, never re-rolled, O7) and the hub offers Resume the game.
+ * (resumed, never re-rolled, O7) and the hub offers Resume the game. `touch`: no row names its key.
  */
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean } & PaceSettings): ScreenModel {
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean; readonly touch?: boolean } & PaceSettings): ScreenModel {
   const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
@@ -596,8 +642,8 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: numb
     ...(seeds === null ? {} : { lines: [seeds] }),
     rows: [
       row("1", "Resume", "resume"),
-      o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
-      row("3", "Box score", "box", { note: "L" }),
+      o.hasPlay ? row("2", "Last play details", "details", o.touch === true ? {} : { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
+      row("3", "Box score", "box", o.touch === true ? {} : { note: "L" }),
       row("4", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),
