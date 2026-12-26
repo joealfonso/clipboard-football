@@ -190,15 +190,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The first watch-list play's line, as the re-tuned sim plays it (docs/DECISIONS.md, "Milestone 4: the review fixes and the short re-tune"). */
-const WHY = "Sully Dalrymple brought Rowan Calderwick down after 2 yards.";
+/** The first watch-list play's line, as the re-tuned sim plays it (docs/DECISIONS.md, "Milestone 4: the third re-tune"). */
+const WHY = "Gideon Carraway brought Rowan Calderwick down after 1 yard.";
 
 describe("the why line waits for the answer", () => {
   it("the whistle shows the result and holds the why line; answering shows it; taking the answer back leaves it", async () => {
     const p = await new Tab().open();
     expect(p.text("live-result")).not.toMatch(/Whistle/);
     p.run(WHOLE);
-    expect(p.text("live-result")).toMatch(/^\+2 yd, tackled\. Whistle at 2\.10 s\.$/);
+    expect(p.text("live-result")).toMatch(/^\+1 yd, tackled\. Whistle at 1\.75 s\.$/);
     expect(p.text("live-why")).toMatch(HELD);
     p.key("1");
     expect(p.text("live-why")).toMatch(HELD);

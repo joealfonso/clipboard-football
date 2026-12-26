@@ -2754,6 +2754,37 @@ How the whistle ends a play: no new event or end state. It reuses the end state 
 
 No plain balance number from the playtest fixes is left in code. Three rules have a fixed shape there, which would need a field to change: a beaten man's speed comes back evenly over his stun; the linebacker's step across is the back's sideways speed over a back's top speed; a runner is stuck when he moves slower than one tick of a back's acceleration.
 
+### Milestone 4: the third re-tune (engineer, 2026-12-26; mixed)
+
+After the playtest's fixes and Joseph's three rulings. In-sample 2016 to 2023 data only; no tolerance, gate or F or K limit changed. The plan, every set of teams and all 42 tuned knobs are in docs/LIVE_REPORT.md section 3. Status: waiting for Joseph.
+
+| check | short re-tune | now | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 3.99 | 4.01 | 0.15 yd |
+| stuffed (16.85%) | 17.65% | 17.50% | 1 pp |
+| 10+ (8.43%) | 7.92% | 7.83% | 0.75 pp |
+| 20+ (1.69%) | 1.72% | 2.04% | 0.5 pp |
+| 40+ (0.39%) | 0.41% | 0.35% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.77 | 5.54 | 10% |
+| binnedTv | 0.0382 | 0.0383 | 0.03 (accepted miss) |
+| short yardage stuffed (26.04%) | 28.40% | 24.46% | 3 pp |
+| red zone stuffed (25.74%) | 23.26% | 22.98% | 3 pp |
+| K1, K4 against the engine | 1.19x, 1.14x | 1.01x, 0.98x | 0.5x to 2x |
+| K2, RB Speed on 20+ | +1.75 pp | +0.72 pp | over 0 |
+| K3, stuffed; broken plus missed a play | -4.76 pp; +0.135 | -2.46 pp; +0.030 | under 0; over 0 |
+| F1 yards SD on case A, gated and over 20,000 seeds | 3.48, 3.68 | 5.40, 5.18 | at least 3.0 |
+| F2 plays with over 4 moments | 3.5% | 2.7% | 5% |
+| F5 median, 95th percentile, shortest | 2.15, 3.40, 1.05 s | 2.05, 3.15, 1.00 s | 2.0 to 3.0, under 6, at least 1.0 s |
+
+- Star back: a 99 back on a team of 65s makes 2.35 yards more than a 65 back (2.40 in shotgun against Nickel Cover 3, 2.29 under center against Base Cover 3; 10,000 plays each). It was 11.3 after the playtest's fixes, on 2,500 plays each.
+- Formations, on the real situations, against the shipping engine: mean 4.19, 4.10, 3.90 and 3.24 yards for shotgun, under center, pistol and heavy (engine 4.05, 4.06, 4.15, 3.78); stuffed at 2 yards or less 31, 20, 32 and 21% (25, 21, 20 and 23%). No formation is best against every defense, at midfield, on 3rd and 1 or from the 2.
+- Other teams. On the three other sets it was searched on, one or two gates besides binnedTv miss, by 0.7 of a point at most. On four sets it never saw, one is clean and three miss one to three gates by 0.8 of a point at most (10+, 40+, red zone stuffed). The playtest's 11 other sets missed one to five, with means from 3.80 to 4.37; these four run from 3.90 to 4.02.
+- Still failing: binnedTv, and F4's over two sharp turns, 1.4 in 10,000 over 110,000 plays (2 before). F3 is clean: no runner stood still over a second in 110,000 plays, since the whistle ends it.
+- Gliding defenders: 0% of runs of 10 or more yards (55.5% before the playtest's fixes). A beaten man now may try again after half a second instead of a second, but from behind.
+- Thin: red zone stuffed (0.24 of a point), 10+ (0.15) and F5's median (0.05 s), which moved away from the 2.25 s Joseph liked.
+- Odd but true: linebackers are now worse tacklers than safeties at equal ratings (tackle.tacklerBase -1.75 against -0.02). The fit needs runs to get past the second level and end at the third.
+- The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".

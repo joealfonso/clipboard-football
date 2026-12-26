@@ -26,6 +26,7 @@ Runtime and peak memory of each pipeline command, cold and warm cache.
 
 Dated results, newest first.
 
+- 2026-12-26, live play spike, milestone 4 third re-tune (docs/DECISIONS.md, "Milestone 4: the third re-tune"), by engineer. Same cloud VM as the entry below, not Joseph's Mac: compare the ratio. `scripts/live/speed.ts --plays 15000` on a copy of f31e691 (before) and on this state (after), alternated twice, nothing else running: headless mean 838 and 774 us before, 877 and 842 us after, 1.07 times. Per play 44.8 to 42.3 ticks. Both runs of this VM were slower than on the entry below.
 - 2026-12-26, live play spike, milestone 4 re-tune (docs/DECISIONS.md, "Milestone 4: the official re-tune"), by engineer. Same cloud VM as the entry below (Intel Xeon @ 2.10GHz, 4 cores, Node v22.24.0), not Joseph's Mac: compare the ratio. Command: `node --import ./scripts/engine/register.mjs scripts/live/speed.ts --plays 20000`, on a copy of 88dc8a3 (before) and on the re-tuned sim (after), 4 runs each in the order before, after, after, before, twice; nothing else running, load average 1.7 at the start, 1.0 at the end.
   - Headless: before mean 626.0, 642.7, 602.2 and 629.6 us, after 685.4, 805.4, 779.1 and 686.1 us. Average 625 to 739 us, 1.18 times. Median 564 to 662 us (1.17), p99 1,553 to 1,926 us (1.24), averages of the 4 runs.
   - Recorded: average of the 4 means 644 to 720 us, 1.12 times.
