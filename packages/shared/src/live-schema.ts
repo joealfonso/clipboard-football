@@ -488,3 +488,117 @@ export function liveReplaySituations(s: LiveSituations): LiveReplaySituation[] {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- the deep pass prototype
+
+const byPassFormation = (v: z.ZodType<number>) => z.strictObject({ shotgun: v, underCenter: v });
+const passJob = z
+  .strictObject({ man: z.string().optional(), deep: z.tuple([num, pos]).optional(), zone: z.tuple([num, num, pos]).optional(), rush: z.literal(true).optional() })
+  .refine((j) => Object.values(j).filter((v) => v !== undefined).length === 1, "a defender has one job");
+
+/** The why line's templates. */
+const PASS_LINES = ["hurried", "hurriedFree", "sackBeat", "sack", "awayPressure", "away", "catchClear", "catchTight", "catchShook", "catchAlone", "outlet", "outletHurried", "drop", "breakup", "interception", "long", "short", "wide", "slipped", "gainTackle", "gainOut", "gainTouchdown", "gainFumble", "sackFumble", "returnTouchdown", "plain"] as const;
+
+/** data/live/deep-pass.json: the live deep pass prototype (packages/sim/src/live/pass). Every value is designed. */
+export const livePassSchema = z
+  .strictObject({
+    version: z.literal(0),
+    spikeOnly: z.literal(true),
+    prototype: z.literal(true),
+    label: z.literal("designed"),
+    note: z.string(),
+    formations: z.array(z.enum(["shotgun", "underCenter"])).min(1),
+    snap: z.strictObject({ ticks: byPassFormation(z.number().int().positive()), fromY: num, arcYards: nonNeg, heldHeight: pos }),
+    qb: z.strictObject({
+      dropY: byPassFormation(num),
+      dropEffort: share,
+      hitchYards: nonNeg,
+      hitchEffort: share,
+      readFromMs: pos,
+      readMs: pos,
+      openBySeconds: table(num),
+      minDeepYards: pos,
+      leadYards: num,
+      checkdownFromMs: pos,
+      outletMargin: num,
+      giveUpMs: pos,
+      hurryYards: pos,
+      hurryMargin: num,
+      blindYards: num,
+      escapeEffort: share,
+      assumedReactionMs: nonNeg,
+      windupTicks: z.number().int().positive(),
+      awayYards: pos,
+    }),
+    ball: z.strictObject({ gravity: pos, releaseHeight: pos, catchHeight: pos, secondsByYards: table(pos), maxYardsByThrowPower: table(pos), tipSpeedShare: share, deadTicks: tickCount, settleTicks: z.number().int().positive() }),
+    accuracy: z.strictObject({ baseYards: nonNeg, perYard: nonNeg, acrossShare: share, byAccuracy: table(pos), hurried: pos, noiseDraws: z.number().int().min(1).max(12) }),
+    routes: z.strictObject({ pace: share, turnYards: pos, boundaryYards: pos, settleEffort: share, shapes: z.record(z.string(), z.array(point).min(1)) }),
+    concepts: z.array(z.strictObject({ id: z.string().min(1), formation: z.enum(["shotgun", "underCenter"]), routes: z.record(z.string(), z.string()), reads: z.array(z.string()).min(1), outlet: z.string() })).min(1),
+    coverage: z.strictObject({
+      pedalByGap: table(share),
+      turnGapYards: pos,
+      manLeadSeconds: nonNeg,
+      manInsideYards: num,
+      deepCushionYards: nonNeg,
+      deepStartYards: pos,
+      deepShade: share,
+      threatFromYards: num,
+      zoneEffort: share,
+      zoneMatchYards: pos,
+      zoneDropYards: nonNeg,
+      zoneLean: share,
+      breakSpare: num,
+      ballEffort: share,
+      rallyEffort: share,
+    }),
+    shake: z.strictObject({ withinYards: pos, evenYards: num, fromYards: num, keepByEdge: table(share), spread: nonNeg, leastKept: share, shookAt: share }),
+    jobs: z.record(z.string(), z.record(z.string(), passJob)),
+    topSpeed: byPosition(pos),
+    block: z.strictObject({
+      skill: z.record(z.string(), z.string()),
+      defenderSkill: z.record(z.string(), z.string()),
+      driftPerTick: nonNeg,
+      biasPerTick: num,
+      noisePerTick: nonNeg,
+      startNoise: nonNeg,
+      shedAt: pos,
+      driveAt: pos,
+      washLateral: nonNeg,
+      pushByLeverage: table(num),
+      stunTicks: tickCount,
+    }),
+    tackle: z.strictObject({ tacklerBase: byPosition(num), missStunTicks: tickCount, missSpeedShare: share, fallByCarry: table(nonNeg) }),
+    protect: z.strictObject({ setYards: pos, effort: share, lineY: num }),
+    catch: z.strictObject({
+      reachYards: pos,
+      defenderReachYards: pos,
+      contestYards: pos,
+      sidelineYards: nonNeg,
+      bySeparation: table(share),
+      perReachYard: num,
+      perExtraDefender: num,
+      hands: num,
+      ballSkills: num,
+      intByAdvantage: table(share),
+      intAlone: share,
+      keepSpeed: table(share),
+    }),
+    return: z.strictObject({ touchYards: pos, maxTicks: z.number().int().positive(), avoidYards: pos }),
+    why: z.strictObject({
+      units: z.strictObject({ one: z.string(), many: z.string() }),
+      clearYards: pos,
+      runYards: pos,
+      ...(Object.fromEntries(
+        PASS_LINES.map((k) => [k, z.string().min(1)]),
+      ) as Record<(typeof PASS_LINES)[number], z.ZodString>),
+    }),
+  })
+  .superRefine((p, ctx) => {
+    for (const f of p.formations) if (!p.concepts.some((c) => c.formation === f)) ctx.addIssue({ code: "custom", message: `no concept for ${f}` });
+    for (const c of p.concepts) {
+      for (const [slot, shape] of Object.entries(c.routes)) if (p.routes.shapes[shape] === undefined) ctx.addIssue({ code: "custom", message: `${c.id}: ${slot} runs ${shape}, which has no shape` });
+      for (const slot of [...c.reads, c.outlet]) if (c.routes[slot] === undefined) ctx.addIssue({ code: "custom", message: `${c.id} reads ${slot}, who runs no route` });
+    }
+  });
+
+export type LivePassFile = z.infer<typeof livePassSchema>;

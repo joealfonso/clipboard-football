@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Watch 10 long passes</title>
+    <style>
+      /* The game's stylesheet locks the page to the window; this page scrolls. */
+      html:root, html:root body { height: auto; overflow: auto; }
+      body { color: #e8edf2; font-family: "Inter", system-ui, sans-serif; }
+      [hidden] { display: none !important; }
+      .live { display: grid; grid-template-columns: 280px 1fr; gap: 16px; height: 100vh; box-sizing: border-box; padding: 16px; }
+      .live p { margin: 0; }
+      .live-controls, .live-panel { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+      .live-controls { gap: 14px; }
+      .live-controls label { display: flex; flex-direction: column; gap: 4px; }
+      .live-controls select, .live-controls input, .live-controls textarea { font: inherit; padding: 6px 8px; }
+      .live-controls textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+      .live button:not(.scrub-button) { font: inherit; font-size: 14px; min-height: 36px; padding: 6px; border: 0; border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--chalk); cursor: pointer; }
+      .live button:not(.scrub-button)[aria-pressed="true"] { background: var(--chalk); color: var(--bg); }
+      .live button[aria-disabled="true"] { color: var(--chalk-soft); cursor: default; }
+      @media (hover: hover) { .live button:not(.scrub-button):not([aria-pressed="true"]):not([aria-disabled="true"]):hover { background: var(--select); } }
+      .live-row { display: flex; gap: 6px; }
+      .live-row > button { flex: 1 1 auto; white-space: nowrap; }
+      .live fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+      .live legend { padding: 0; margin-bottom: 6px; }
+      .live button kbd { min-width: 0; height: auto; margin-left: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; opacity: 0.7; }
+      .live-stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+      .live-soft { font-size: 13px; opacity: 0.8; }
+      #live-field { flex: 1; min-height: 0; width: 100%; }
+      #live-why { font-size: 16px; line-height: 1.4; min-height: 1.4em; }
+      #live-result { font-size: 13px; opacity: 0.8; min-height: 1.4em; }
+      #watch-nav { max-width: 520px; }
+      @media (max-width: 760px) {
+        .live { grid-template-columns: minmax(0, 1fr); height: auto; }
+        .live-stage, #watch-panel { order: -1; }
+        #live-field { flex: none; height: 50vh; height: 50svh; }
+        #live-why { min-height: 2.8em; }
+        .live button:not(.scrub-button) { min-height: 44px; }
+        .live-controls select, .live-controls input, .live-controls textarea { font-size: 16px; }
+      }
+      @media (hover: none) { .live kbd { display: none; } }
+    </style>
+  </head>
+  <body>
+    <main class="live">
+      <section class="live-controls" aria-label="Your answers">
+        <h1 style="font-size: 18px; margin: 0">Watch 10 long passes</h1>
+        <p>A rough prototype. Not part of the game.</p>
+        <div id="watch-panel" class="live-panel">
+          <fieldset>
+            <legend>How long was the play?</legend>
+            <div class="live-row">
+              <button type="button" data-q="length" data-v="short" aria-keyshortcuts="1" aria-pressed="false">Too short <kbd>1</kbd></button>
+              <button type="button" data-q="length" data-v="right" aria-keyshortcuts="2" aria-pressed="false">About right <kbd>2</kbd></button>
+              <button type="button" data-q="length" data-v="long" aria-keyshortcuts="3" aria-pressed="false">Too long <kbd>3</kbd></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Could you tell why it ended that way?</legend>
+            <div class="live-row">
+              <button type="button" data-q="toldWhy" data-v="yes" aria-keyshortcuts="4" aria-pressed="false">Yes <kbd>4</kbd></button>
+              <button type="button" data-q="toldWhy" data-v="no" aria-keyshortcuts="5" aria-pressed="false">No <kbd>5</kbd></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Did something look wrong?</legend>
+            <div class="live-row">
+              <button type="button" data-q="lookedWrong" data-v="yes" aria-keyshortcuts="6" aria-pressed="false">Yes <kbd>6</kbd></button>
+              <button type="button" data-q="lookedWrong" data-v="no" aria-keyshortcuts="7" aria-pressed="false">No <kbd>7</kbd></button>
+            </div>
+          </fieldset>
+          <label>Note (optional) <textarea id="watch-note" rows="2"></textarea></label>
+          <p id="watch-changed" hidden></p>
+          <p id="watch-count" class="live-soft"></p>
+          <button id="watch-copy" type="button">Copy results</button>
+          <p id="watch-status" class="live-soft" role="status"></p>
+          <textarea id="watch-text" rows="8" readonly hidden aria-label="Results to copy"></textarea>
+        </div>
+      </section>
+      <section class="live-stage" aria-label="Field">
+        <div id="watch-head">
+          <h2 id="watch-title" style="font-size: 16px; margin: 0"></h2>
+          <p id="watch-call"></p>
+          <p id="watch-seed" class="live-soft"></p>
+        </div>
+        <p id="live-colors"></p>
+        <canvas id="live-field"></canvas>
+        <div id="live-scrub"></div>
+        <div id="watch-nav" class="live-row">
+          <button id="watch-prev" type="button" aria-keyshortcuts="P">Previous <kbd>P</kbd></button>
+          <button id="watch-replay" type="button" aria-keyshortcuts="S">Replay <kbd>S</kbd></button>
+          <button id="watch-next" type="button" aria-keyshortcuts="N">Next <kbd>N</kbd></button>
+        </div>
+        <p id="live-why"></p>
+        <p id="live-result"></p>
+      </section>
+    </main>
+    <script type="module" src="./pass-play.ts"></script>
+  </body>
+</html>
