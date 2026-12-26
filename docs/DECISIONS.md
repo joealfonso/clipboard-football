@@ -2208,6 +2208,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
 - What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
 
+### Heavy tests skip drafts (Joseph, 2026-12-26)
+
+- Decision: on a draft PR, CI skips `test-heavy-shard` and `test-heavy`. Lint, typecheck, `test`, `pipeline-tests` and gitleaks still run on every push. Marking the PR ready starts a full run (`ready_for_review`), pushes to a ready PR run everything, and so do pushes to the three long-lived branches.
+- Why: on 2026-12-26 all 12 open PRs were drafts, and each push to one ran the full heavy set. In that day's successful runs most shards took 35 minutes or more, and 10 runs were waiting.
+- Merging: green on a draft is not enough, because skipped jobs don't show as failures. Mark the PR ready, wait for `test-heavy` to pass on the current head, then merge. CLAUDE.md has the rule.
+- Accepted: a heavy failure on a draft shows only once it is marked ready, or in a local `pnpm test:heavy:ci`.
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
