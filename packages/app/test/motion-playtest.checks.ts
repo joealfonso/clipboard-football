@@ -11,7 +11,7 @@
 import { readDetail, type PlayEvent } from "../src/engine/types";
 import { at, type Key, type Pt, type Timeline, type TLMark } from "../src/ui/timeline";
 import { build, dist, motion, motionRaw, type Ratings } from "./player-reactions.checks";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 export const STEP = 25;
 export const d = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);

@@ -43,6 +43,10 @@ export interface StandoutWho {
   /** The plate's strip ("Speed 94"); absent: the block alone. */
   readonly ratingLabel?: string;
   readonly value: number;
+  /** The project's surname, on his plate in place of "STANDOUT" (docs/specs/m5-your-guy-design.md, In your games); nobody else has one. */
+  readonly called?: string;
+  /** The first of his star plays the player sees: its strip says so and it holds like a touchdown. */
+  readonly first?: boolean;
 }
 
 export interface Moment {

@@ -261,6 +261,9 @@ function toHub(a: ReturnType<typeof seasonApp>): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -338,7 +341,8 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
 
   it("F7: Trades is row 5, open until after the deadline week; 5 opens the screen with the partner list first", () => {
     const rows = a.model().rows;
-    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "5", "Esc"]);
+    // Row 6 is your guy (docs/specs/m5-your-guy-design.md, Screens 2).
+    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "5", "6", "Esc"]);
     expect(rows[4]).toMatchObject({ label: "Trades", on: true, note: `Open until after week ${AFTER}` });
     const before = a.reqs("teamSummary").length;
     a.key("5");

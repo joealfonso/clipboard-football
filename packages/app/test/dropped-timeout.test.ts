@@ -39,36 +39,37 @@ function quick() {
   };
   const answer = (path: string[]): void => s.handle({ t: "answer", answer: { seq: step().request?.seq ?? 0, path } });
   const coach = (): void => s.handle({ t: "autoAnswer", seq: step().request?.seq ?? 0, stretch: true });
-  return { s, last, step, answer, coach };
+  const auto = (): void => s.handle({ t: "autoAnswer", seq: step().request?.seq ?? 0 });
+  return { s, last, step, answer, coach, auto };
 }
 
-/** Seed 4180, league 2026, his team at home: the coach's timeout on request 127 is dropped at the end of the 3rd quarter. */
-function seed4180() {
+/** Seed 90, league 2026, his team at home: the coach's timeout on request 126 is dropped at the end of the 3rd quarter. */
+function seed90() {
   const q = quick();
-  q.s.handle({ t: "newGame", leagueSeed: 2026, seed: 4180, human: "home" });
+  q.s.handle({ t: "newGame", leagueSeed: 2026, seed: 90, human: "home" });
   const toss = q.step().request as DecisionRequest;
   q.answer([toss.kind === "toss" ? "defer" : "continue"]);
-  while ((q.step().request?.seq ?? 0) < 128) q.coach();
+  while ((q.step().request?.seq ?? 0) < 127) q.coach();
   return q;
 }
 
-describe("the coach, seed 4180", () => {
+describe("the coach, seed 90", () => {
   it("the dropped timeout isn't asked for again, and the game plays to Final", () => {
-    const q = seed4180();
-    expect(q.step().save.log.at(-1)).toEqual({ seq: 127, path: ["timeout"] });
+    const q = seed90();
+    expect(q.step().save.log.at(-1)).toEqual({ seq: 126, path: ["timeout"] });
     expect(dropped(q.step().request)).toBe(true);
     while (q.step().request !== null) q.coach();
     expect(q.step().state?.phase).toBe("final");
   });
 
   it("a save already stuck there loads with the option off and carries on", () => {
-    const { save } = seed4180().step();
+    const { save } = seed90().step();
     const q = quick();
     q.s.handle({ t: "resume", save });
-    expect(q.step().request?.seq).toBe(128);
+    expect(q.step().request?.seq).toBe(127);
     expect(timeoutOf(q.step().request)).toEqual(OFF);
     q.coach();
-    expect(q.step().request?.seq).toBeGreaterThan(128);
+    expect(q.step().request?.seq).toBeGreaterThan(127);
   });
 });
 
@@ -149,6 +150,29 @@ describe("the player's own timeout, quick play", () => {
     expect(r.top()).toBe("game");
     await answerByKeys(r);
     expect(r.sent).toHaveLength(1);
+  });
+});
+
+describe("Auto defense", () => {
+  it("never calls a timeout, his own on defense included, so it can't ask for a second", () => {
+    const q = quick();
+    q.s.handle({ t: "newGame", leagueSeed: 2026, seed: 3, human: "home" });
+    let after = 0;
+    while (q.step().request !== null) {
+      const req = q.step().request as DecisionRequest;
+      if (req.kind !== "defenseCall") {
+        q.answer([...scriptedAnswer(req, 3).path]);
+        continue;
+      }
+      if (timeoutOf(req)?.legal === true) {
+        q.answer(["timeout"]);
+        expect(timeoutOf(q.step().request)?.legal).toBe(false);
+        after++;
+      }
+      q.auto();
+      expect(q.step().save.log.at(-1)?.path).not.toContain("timeout");
+    }
+    expect(after).toBeGreaterThan(3);
   });
 });
 

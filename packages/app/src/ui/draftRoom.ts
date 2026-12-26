@@ -220,8 +220,8 @@ export function blockedSentence(rule: DraftRule, position: Position): string {
 }
 
 /** Decision 6: the first Enter on an `extra` player: "You have 4 of 4 tight ends. Enter again to draft a 5th." */
-export function extraGuard(rule: { readonly position: Position; readonly count: number; readonly target: number }): string {
-  return `You have ${rule.count} of ${rule.target} ${positionPlural(rule.position)}. Enter again to draft a ${ordinal(rule.count + 1)}.`;
+export function extraGuard(rule: { readonly position: Position; readonly count: number; readonly target: number }, touch = false): string {
+  return `You have ${rule.count} of ${rule.target} ${positionPlural(rule.position)}. ${touch ? "Tap Draft again" : "Enter again"} to draft a ${ordinal(rule.count + 1)}.`;
 }
 
 /**
@@ -400,8 +400,8 @@ export function boardAnnouncement(tab: string, sortBy: string, n: number): strin
 }
 
 /** What an empty board under a tab says. All with only kickers and punters left (`specialistsLeft`) points to their tabs. */
-export function emptyBoardText(tab: string, specialistsLeft = false): string {
-  if (tab === "Targets") return "No targets yet. Press T on a player to mark him.";
+export function emptyBoardText(tab: string, specialistsLeft = false, touch = false): string {
+  if (tab === "Targets") return touch ? "No targets yet. Tap a player, then Target, to mark him." : "No targets yet. Press T on a player to mark him.";
   if (tab === "All") return specialistsLeft ? "Only kickers and punters are left. They're on the K and P tabs." : "No players left.";
   return `No ${positionPlural(tab as Position)} left.`;
 }

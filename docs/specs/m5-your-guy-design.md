@@ -31,7 +31,7 @@ Opens once, from Start the season.
 > Esc Not now
 
 - Seven choices, five decisions. Suggestions: starters who can reach 90 this season (80 to 89), those 3 to 8 trainings away first, so the wait lasts weeks.
-- Full roster opens Roster, where Enter picks. Backups read "Backup. May not play." OL, LB and P are off: "no star plays at this position".
+- Full roster opens Roster, where Enter picks. Backups read "Backup. May not play." OL, LB and P are off: "no star plays at this position". QBs are off too: "quarterbacks can't train yet" (Joseph, 2026-12-25).
 - You can change him any week. A team gets 10 points of training a season, whoever gets them, so switching gains nothing extra.
 
 ### 2. Hub
@@ -59,7 +59,7 @@ The countdown is the largest type.
 - Five choices, four decisions. The numbers shown are exactly what you get.
 - After a drill: "Speed 86, now 87. 3 to go." Its row reads "This week's training". You can switch drills until the week's first game.
 - A drill that would put 90 out of reach this season says so on its row.
-- At 90: "Speed 90. Star plays are on. Look for the white star on him." (The game already draws it.)
+- At 90: "Speed 90. Star plays are on." (Lead, 2026-12-25: the line about a white star is gone, because the game draws no star.)
 - If you play or sim without choosing, he repeats his last drill (the first time, his star rating closest to 90). Week results say "Okafor trained speed: 86, now 87."
 
 ### 4. In your games
@@ -119,7 +119,7 @@ The countdown is the largest type.
 - **YG3.** Taking the shown number of trainings in his closest star rating reaches 90; one fewer doesn't.
 - **YG4.** No other player's name appears on the field or in the short result. In quick play, none does.
 - **YG5.** His name is in the short result on every play that credits him, and no other.
-- **YG6.** The first star play moment fires once, only on an engine standout, and survives reload.
+- **YG6.** The first star play moment fires once, only on an engine standout, and survives reload. Known exception (lead, 2026-12-25): it can fire again if he quits the game he saw it in, because that game is simmed instead. Storing it would need another save field.
 - **YG7.** His season line equals the sum of his game lines.
 - **YG8.** A week simmed without choosing trains him exactly once, while trainings are left.
 - **YG9.** Every state fits 375 and 1280 px, nothing cut at 200% text.

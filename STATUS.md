@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-25 (PRs 40 and 50 merged into `m2/playable`). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-26 (M5 rosters). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -60,6 +60,16 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## In progress
 
+- M5 rosters (branch `ace/m5-rosters`, [PR 57](https://github.com/joealfonso/clipboard-football/pull/57), merges into `m2/playable`): depth chart, rotation and stamina, injuries, trade values and their screens, on for new franchises only. docs/specs/m5-rosters-systems.md, docs/specs/m5-rosters-design.md; results in docs/DECISIONS.md, "M5". The balance gate passed on seeds 1 to 20, and 100 franchises ran without an error.
+  - Owed: Joseph's playtest (RD11), and a simmed week timed in the worker on his machine (budget 500 ms p95; the cloud VM took about 0.7 s, 0.5 s with M5 off).
+  - Known and left: with no signings, a team short at a position plays men who are out, even for the season (M6 replaces this). An AI star out for the season sells for a man of 57 to 60, which the second season's spec must value first.
+  - Found by the M5 art check, there before M5, not fixed: week results' score table runs off the right at 375 px; the Franchise menu's title breaks at 375 px with 200% text; the calling screen's down overlaps the call sheet at 1280 px with 200% text; "Same call" and "Timeout" show "0 DL, 0 LB, 0 DB"; Roster's unit tabs are 28 px tall on touch; the drive line is cut at 375 px.
+- Shorter games and player training (branch `ace/shorter-games-fun-pass`):
+  - [PR 53](https://github.com/joealfonso/clipboard-football/pull/53), merged into `m2/playable` 2026-12-25: defense can be Auto or Played (A, Take over, Pause). Spec docs/specs/m2-auto-defense.md. Joseph hasn't played it yet: is 0.4 s a snap enough time to take over?
+  - [PR 61](https://github.com/joealfonso/clipboard-football/pull/61), merged into `m2/playable` 2026-12-26: train one player to 90 in a franchise, with his name on the field (docs/specs/m5-your-guy-design.md, m5-your-guy-systems.md), and defensive timeouts that save clock (docs/specs/m2-defensive-timeouts.md). It changes the sim: a quick game in progress can't be resumed after it, and a franchise game in progress restarts from kickoff.
+  - Next: a real star play for quarterbacks (Joseph, 2026-12-25). Spec first. QBs can't be trained until it's in.
+  - Known and left: his first star play can show again if he quits the game he saw it in; after a defense call, a flag or review shows the clock without its countdown.
+
 - Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike" and the "Milestone 3" entries). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13). Milestone 3 is merged into `m2/playable` ([PR 48](https://github.com/joealfonso/clipboard-football/pull/48), 2026-12-19); milestone 4 is next:
   - Blocks, carrier reads, tackle contests and fumbles, with every event emitted (3.1). LiveRun converts to a PlayResult that applyPlay accepts (3.6).
   - In-sample targets from 2016-2023 inside runs (`pipeline.live`, data/live/targets.insample.json, 50,832 plays). Tolerances pre-registered before any run (data/live/tolerances.json, sha256 6329e02e...).
@@ -80,7 +90,8 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 - 8-bit figures: Joseph's phone look (name the facing of 8 figures, the team of 6 in grayscale, sort 9 by build; the ball is the first small thing found on a deep pass; the hands at the set on red, cobalt and purple, now fill on fill). The elite pip is designed but not built; gate its pass line when it is.
 - Clipboard menu: art-director screenshot review (CL46) and Joseph's playtest on a real phone (CL47).
 - Phone layout, carried from the older STATUS.md (2026-12-09):
-  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Chunk 6 (franchise screens and F4, Pick your team) is built on `local/m2-phone` (2026-12-25), not reviewed or merged: docs/specs/m2-phone-layout.md, "Chunk 6 as built". Quick play's team select isn't built, so its phone form waits for it.
+  - Chunk 7 (install as an app, PH34) is open: the manifest and its link are in with no icons. It needs Joseph's five icon files and the small edit in docs/ASSETS.md (`app.icon`), then a check on his phone.
   - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
   - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
   - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).

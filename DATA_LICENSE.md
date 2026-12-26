@@ -4,7 +4,7 @@ The code in this repo is under the MIT license (LICENSE). Many files under `data
 
 Every derived file holds aggregates only: shares, rates, percentile cut points, fitted parameters and validation summaries. None holds a play row, a player name or a player id. Real rosters and the hand-kept list of real NFL names (`pipeline/game/real_names.py`) are local only and are not in this repo.
 
-The license findings were checked by hand on 11 November 2026 against nflverse's own repositories. They are recorded in `pipeline/licenses.py` and rendered in the Licenses section of `docs/DATA.md`, which cites the source for each one. This is not legal advice.
+The license findings were checked by hand on 11 November 2026 against nflverse's own repositories. They are recorded in `pipeline/licenses.py` and rendered in the Licenses section of `docs/DATA.md`, which cites the source for each one. The weekly rosters row was checked on 25 December 2026. This is not legal advice.
 
 ## Sources
 
@@ -12,6 +12,7 @@ The license findings were checked by hand on 11 November 2026 against nflverse's
 | --- | --- | --- |
 | Play-by-play | CC-BY 4.0 | nflverse |
 | Participation | CC-BY-SA 4.0 | "NFL NextGenStats via nflverse" for 2022 and earlier; "FTN Data via nflverse" from 2023 |
+| Weekly rosters | CC-BY 4.0 | nflverse |
 | FTN charting | CC-BY-SA 4.0 | "FTN Data via nflverse" |
 | Combine | CC-BY 4.0 (the nflverse-data release repo's license); upstream source Pro Football Reference | "Combine data courtesy of PFR via nflverse" |
 
@@ -37,6 +38,15 @@ Credit: nflverse; "NFL NextGenStats via nflverse"; "FTN Data via nflverse".
 | `data/game/calibration.json`, `data/game/calibration.insample.json`, `data/game/calibration.insample.pre5a.json`, `data/game/calibration.insample.stages5b.json`, `data/game/calibration.insample.stages5d.json` | Sim calibration runs, which use the tables above and compare against `data/game/actuals.json` |
 | `data/game/investigations.json`, `data/game/late-backoff.json`, `data/game/checks5c.sim.json`, `data/game/checks5d.sim.json` | Sim-side report files from the same runs |
 | `data/game/tolerances.json` | Designed thresholds; its `known_deviations` entries quote sim and actual figures from the calibration runs |
+
+### Built from play-by-play, participation and weekly rosters: CC-BY-SA 4.0
+
+Credit: "NFL NextGenStats via nflverse" (participation 2016-2022); "FTN Data via nflverse" (participation 2023); nflverse (play-by-play, weekly rosters).
+
+| File | What it is |
+| --- | --- |
+| `data/franchise/snap-shares.json` | Mean share of the team's snaps by position and usage rank, 2016-2023 regular seasons (`python -m pipeline.roster`) |
+| `data/franchise/injury-rates.json` | Announced in-game injuries per 1,000 snaps by position, same-game return and later games missed, 2016-2023 regular seasons (same command) |
 
 ### Built from play-by-play only: CC-BY 4.0
 

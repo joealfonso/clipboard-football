@@ -42,7 +42,7 @@ export interface PickOpts {
 
 /** F7's sheet: the user's division (W L T PF PA Strk); the narrow layout drops PF, PA and Strk by CSS. */
 export function hubDivisionTable(g: StandingGroup, userTeam: TeamId, nick: (id: TeamId) => string): HTMLElement {
-  const body = h("tbody", {}, ...g.lines.map((l) => h("tr", { class: l.teamId === userTeam ? "mine" : "" }, num(String(l.place)), teamCell(l.teamId, nick(l.teamId), l.teamId === userTeam), num(String(l.s.wins)), num(String(l.s.losses)), num(String(l.s.ties)), num(String(l.s.pointsFor)), num(String(l.s.pointsAgainst)), h("td", { class: "strk" }, streakText(l.s.streak)))));
+  const body = h("tbody", {}, ...g.lines.map((l) => h("tr", { class: l.teamId === userTeam ? "mine" : "" }, num(String(l.place)), teamCell(l.teamId, nick(l.teamId), l.teamId === userTeam), num(String(l.s.wins)), num(String(l.s.losses)), num(String(l.s.ties)), h("td", { class: "num wide" }, String(l.s.pointsFor)), h("td", { class: "num wide" }, String(l.s.pointsAgainst)), h("td", { class: "strk wide" }, streakText(l.s.streak)))));
   return h("table", { class: "hub-table dense", "aria-label": g.heading }, head([["", "num"], ["Team", "team"], ["W", "num"], ["L", "num"], ["T", "num"], ["PF", "num wide"], ["PA", "num wide"], ["Strk", "strk wide"]]), body);
 }
 

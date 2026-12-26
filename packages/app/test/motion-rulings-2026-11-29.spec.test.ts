@@ -39,7 +39,7 @@ import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx, type 
 import { ALL_FIXTURES, KICKOFF_RETURN, KICKOFF_TOUCHBACK, PUNT_RETURNED, FAIR_CATCH, snap } from "./fixtures";
 import { KO_FAIR, KO_OOB, KO_SHORT, KR_DEEP, KR_FOUL, KR_FUMBLE, KR_LONG, KR_TD, krShort, ONSIDE_KICKERS, ONSIDE_RECEIVERS } from "./kickoff-return.fixtures";
 import { ctxOf, motion, motionRaw, personnel, tableRatings, templates, type Ratings } from "./player-reactions.checks";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const KEY = 25;
 const EPS = 1e-9;
