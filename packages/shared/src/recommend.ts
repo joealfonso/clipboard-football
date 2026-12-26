@@ -65,3 +65,13 @@ export interface StaffData {
   readonly ratings: Pick<RatingsConfig, "curve">;
   readonly names: Pick<Names, "first" | "last">;
 }
+
+// ---------------------------------------------------------------- designed: pre-registered checks
+
+/** data/recommend/check.json (designed, pre-registered). Read by the checks only, never by the sim. */
+export interface RecommendCheck {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** B2: the recommender's expected value against the mean of `draws` engine draws, in points. */
+  readonly valueParity: { readonly seed: number; readonly draws: number; readonly tolerance: number };
+}

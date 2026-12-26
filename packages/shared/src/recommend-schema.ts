@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { COORDINATOR_RATINGS, STYLE_STEPS } from "./recommend";
-import type { StaffConfig } from "./recommend";
+import type { RecommendCheck, StaffConfig } from "./recommend";
 
 const text = z.string().min(1);
 const TOLERANCE = 1e-9;
@@ -34,4 +34,16 @@ export const staffConfigSchema = z
 /** Validates data/coach/staff.json. */
 export function parseStaffConfig(v: unknown): StaffConfig {
   return staffConfigSchema.parse(v) as unknown as StaffConfig;
+}
+
+export const recommendCheckSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  designed: z.literal(true),
+  note: text,
+  valueParity: z.strictObject({ seed: z.number().int().nonnegative(), draws: z.number().int().positive(), tolerance: z.number().positive() }),
+});
+
+/** Validates data/recommend/check.json. */
+export function parseRecommendCheck(v: unknown): RecommendCheck {
+  return recommendCheckSchema.parse(v) as unknown as RecommendCheck;
 }

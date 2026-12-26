@@ -7,3 +7,4 @@ export * from "./loop/index";
 export * from "./franchise/index";
 export * from "./wp/index";
 export * from "./coach/index";
+export * from "./recommend/index";

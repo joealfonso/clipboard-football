@@ -299,6 +299,14 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
 - `enabled` in staff.json is false: AI teams call as the average coach.
 
+## Recommendations
+
+**Mixed** (M3, docs/specs/m3-recommendations.md milestone B). Nothing in the game uses this yet. It is the part that will judge calls for the coordinator's advice: no list, no reasons and no screen exist. It reads no random stream and never touches an outcome.
+
+- **Class odds (mixed, the engine's own).** packages/sim/src/recommend/odds.ts gives the odds the engine draws a run's or pass's class from: fitted baseline cells times the designed matchup table, formation layer, rating effects and standout factors. The matchup part is designed, like the table it reads.
+- **Value of a class (fitted numbers, designed convention).** The mean over the real plays in the engine's pool of points scored plus the fitted expected points of the next snap. Leaving out the kickoff after a score, fouls and the clock is designed. Values are for the engine call, not for one play design inside it.
+- **Lineups (designed).** The engine's own fill in pool order, with unavailable players taken out. The game has no injuries, so nobody is ever out yet.
+
 ## Holdout
 
 Which seasons are held out for validation and the rule that they are never used for training.

@@ -4,13 +4,14 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { StaffData } from "../../packages/shared/src/recommend";
-import { parseStaffConfig } from "../../packages/shared/src/recommend-schema";
+import type { RecommendCheck, StaffData } from "../../packages/shared/src/recommend";
+import { parseRecommendCheck, parseStaffConfig } from "../../packages/shared/src/recommend-schema";
 import type { GameData } from "../../packages/shared/src/game";
 import { loadGameData, REPO } from "../game/data";
 
 export const RECOMMEND_FILES = {
   staff: "data/coach/staff.json",
+  check: "data/recommend/check.json",
 } as const;
 
 export function readRecommendJson(file: keyof typeof RECOMMEND_FILES): unknown {
@@ -19,4 +20,9 @@ export function readRecommendJson(file: keyof typeof RECOMMEND_FILES): unknown {
 
 export function loadStaffData(game: GameData = loadGameData()): StaffData {
   return { staff: parseStaffConfig(readRecommendJson("staff")), ratings: game.engine.ratings, names: game.engine.names };
+}
+
+/** The pre-registered checks. Tests and scripts only. */
+export function loadRecommendCheck(): RecommendCheck {
+  return parseRecommendCheck(readRecommendJson("check"));
 }

@@ -2730,3 +2730,19 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 - Decision: data/coach/staff.json has no `centering` key yet. Milestone H writes it and adds it.
 - Values: tilt per step 0.10 (pass), 0.25 (fourth down), 0.20 (blitz), step weights 0.1, 0.2, 0.4, 0.2, 0.1. These are the spec's starting values, not measurements.
 - What would change it: milestone H's checks with styles on.
+
+### The recommender mirrors the engine's class odds
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: packages/sim/src/recommend/odds.ts and values.ts write two steps of engine/resolve.ts again: the class probability product and what a pooled play becomes at this spot. The tables, backoff, rating effects, standout factors, state machine and expected points are the engine's and the loop's own exported functions.
+- Why: resolve.ts does not export those steps and it is pinned by the calibration. Changing it costs a counted holdout run (docs/specs/m3-m4-reconciliation.md, PR4).
+- Guard: test B1 (class odds within 1e-9 over 200 games, standouts on and off) and test B2 (values against 200,000 engine draws a pair, within data/recommend/check.json's tolerance).
+- What would change it: the engine exporting the step at the next planned re-pin.
+
+### What a call is worth to the recommender
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: a class is worth the mean, over the real plays in the pool the engine would draw from, of points scored plus the fitted expected points of the next snap, from the offense's side. A touchdown adds the baseline extra point make share. The kickoff after a score, fouls and the clock are left out. On a two-point try the value is the try's points.
+- Decision: league-average players are "no players": rating effects and standouts are skipped, the standout centering factor included. So with standouts on, that small factor counts as part of the players' edge.
+- Decision: a player who is out is replaced by the next one in pool order. If a unit can't be filled the call is `cannotFieldUnit`.
+- What would change it: a win probability value in place of expected points (spec open question 4), or play designs with their own effects (PR2).
