@@ -1,6 +1,6 @@
 # M6: Front office (design)
 
-Draft, 2026-12-25. Nothing in M6 is built. Joseph settled decisions 2, 4 and 7 at the end on 2026-12-25. The rest are still open. Systems half, which owns every rule and number: m6-front-office-systems.md. Builds on m4-franchise-screens.md, and on M5 rosters (PR 57) and Your guy (PR 53), both also unapproved. Dollar figures and names below are samples.
+Draft, 2026-12-25. Nothing in M6 is built. Joseph settled decisions 2, 4 and 7 at the end on 2026-12-25. The rest are still open. The off-season hub, Get to 53 and skipping belong to m5b-second-season-design.md (approved). Where the two differ, that one wins. Systems half, which owns every rule and number: m6-front-office-systems.md. Builds on m4-franchise-screens.md, and on M5 rosters (PR 57) and Your guy (PR 53), both also unapproved. Dollar figures and names below are samples.
 
 ## Result
 
@@ -29,12 +29,12 @@ Read first: the player and what changes on the field. Then cap room. Then later 
 
 ## Choice and decision count
 
-House counting (M4): Esc counts, a list counts once, a control that sets one value counts once. "Finish step" and "Cut marked" ask once first: two choices, one decision. Here each contract term also counts as a decision, which is stricter than M4.
+House counting (M4): Esc counts, a list counts once, a control that sets one value counts once. "Skip steps" and "Cut marked" ask once first: two choices, one decision. Here each contract term also counts as a decision, which is stricter than M4.
 
 | Screen | Choices | Decisions |
 |---|---|---|
 | Hub, in season | Play, Sim, Roster, League, Front office, Your guy, Esc (7) | 2 |
-| Hub, off-season | Open step, Finish step, Roster, League, Front office, Your guy, Esc (7) | 1 |
+| Hub, off-season | Open step, Skip steps, Roster, League, Front office, Your guy, Esc (7) | 1 |
 | Front office | Trades, Free agents, Contracts, Esc (4) | 0 |
 | Free agents, and Free agency | Position, Sort, list, Esc (4) | 0 |
 | Free agent's card | Previous, Next, Sign, Back (4) | 1 |
@@ -129,11 +129,11 @@ One reason, the factor that weighed most against the offer, in words:
 The hub is home. Row 1 opens the step and row 2 finishes it. The rest stays where it was.
 > **OFF-SEASON** Step 1 of 4: Re-sign. Then free agency, rookie draft, cut to 53.
 > 1 Re-sign your players. 13 deals ended. $96.2M room.
-> 2 Finish re-signing. 11 not decided.
+> 2 Skip steps
 - **Leave and come back:** each signing and offer is saved at once. Esc goes to the hub, and Continue on the main menu opens the hub at the same step.
-- **Skip:** row 2, and only row 2, finishes a step, even with nothing done. It asks once and names the cost: "Finish re-signing? 11 players leave, including E. Pruitt, a starting LB." No step runs by itself.
+- **Skip:** row 2 opens m5b's Skip steps sheet. "Skip this step" names the cost: "Skip re-signing? 11 players leave, including E. Pruitt, a starting LB." "Skip to week 1" has the game make his choices, re-signing included (systems, D). No step runs by itself.
 - **Rookies:** room leaves out what his picks will cost, and says so: "$6.2M held for your rookies."
-- **How many screens:** Re-sign, its list, one offer sheet, Free agency, results, cuts. Six, plus the draft room, which the second season owns. Someone who skips everything presses Finish five times: re-sign, three rounds, cuts.
+- **How many screens:** Re-sign, its list, one offer sheet, Free agency, results, cuts. Six, plus the draft room, which the second season owns. Someone who skips everything uses Skip to week 1 once.
 
 **Re-sign**
 > **13 DEALS ENDED** Room $96.2M. Keeping all 13 costs $41.8M.
@@ -176,12 +176,12 @@ The hub is home. Row 1 opens the step and row 2 finishes it. The rest stays wher
 | Relief signing | "You're short at K and can't afford the price. Sign him for $1.0M, one year, even over the limit." |
 | No free player at a position | "No free kickers. Look again after this week's games." |
 | Below a minimum, off-season | Cuts step: "You need 2 more OL before week 1." Enter opens Free agents at OL. "Fill it for me" uses the rule the AI teams use |
-| Won't listen | Row stays, off: "Won't talk. Mood 18: playing time -20, winning -8, pay -4." He leaves at Finish |
+| Won't listen | Row stays, off: "Won't talk. Mood 18: playing time -20, winning -8, pay -4." He leaves when the step ends |
 | Outbid | Results: who won, the salary, and the reason the rule used |
 | Trade deadline passed | Trades off: "trading closed after week 9". Free agents stays open until the playoffs, then "closed for the playoffs" |
 | Week or game in progress | Moves off: "finish this week's games first", or "finish or quit your game first". Lists can be read |
 | Offered player gone | "R. Holt signed elsewhere. Your offer is withdrawn." |
-| Old franchise, switches off | Hub row 5 stays "Trades". No other M6 screen, key or word. With moves on and money off, no prices, Contracts or Your cap |
+| Franchise started before M6 | Until its next off-season, hub row 5 stays "Trades" and no other M6 screen, key or word shows. Then What changed names what it gained, and Your cap opens once before Re-sign, which reads "No deals end this off-season." With moves on and money off, no prices, Contracts or Your cap |
 | Loading | "Loading free agents..." after 300 ms. Actions off |
 | Save fails | "Couldn't save. L. Moss wasn't signed." The old state shows. A round stays open, and closing it again gives the same results |
 
@@ -238,7 +238,7 @@ The hub is home. Row 1 opens the step and row 2 finishes it. The rest stays wher
 - **FO8.** Re-signing or releasing 13 players needs no more than 13 opened sheets, and can be done with none.
 - **FO9.** Closing the app at any point in the off-season reopens the same step, offers and room.
 - **FO10.** Finishing every step with nothing done reaches week 1 or names exactly what blocks it.
-- **FO11.** The dead money sentence shows wherever a move creates some, and nowhere else. An old franchise shows nothing from M6.
+- **FO11.** The dead money sentence shows wherever a move creates some, and nowhere else. A franchise started before M6 shows nothing from it until its next off-season.
 - **FO12.** Every state fits 375 and 1280 px, with nothing cut at 200% text, in grayscale.
 - **FO13.** Keyboard alone and touch alone each complete a signing, a cut, an uneven trade and a full off-season.
 - **FO14.** Playtest: after his first cut with dead money, Joseph can say why his room changed as it did. After three refusals he can say one thing about that team.

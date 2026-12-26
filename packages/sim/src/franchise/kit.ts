@@ -15,8 +15,15 @@ import type { FranchiseData, FranchiseSettings } from "../../../shared/src/franc
 import { prepareGame } from "../loop/play";
 import type { GameKit } from "../loop/play";
 
-/** `training`: the franchise trains players (M5), so standouts are centered by training.json in place of pool.json. */
-export type KitSettings = Partial<Pick<FranchiseSettings, "standouts" | "closeCalls">> & { readonly training?: boolean };
+/** `training`: the franchise trains players (M5), so standouts are centered by training.json in place of pool.json, or by roster-play.json when every `roster` switch is on too. */
+export type KitSettings = Partial<Pick<FranchiseSettings, "standouts" | "closeCalls" | "roster">> & { readonly training?: boolean };
+
+/** Which file's standout centering a franchise plays with (milestone E's table). Part of the kit's cache key. */
+function centeringSet(settings: KitSettings, data: FranchiseData): "pool" | "training" | "rosterPlay" {
+  if (settings.training !== true) return "pool";
+  const { roster } = settings;
+  return roster?.depth === true && roster.rotation && roster.injuries && data.rosterPlay !== undefined ? "rosterPlay" : "training";
+}
 
 const kits = new WeakMap<FranchiseData, Map<string, GameKit>>();
 
@@ -29,11 +36,11 @@ export function franchiseKit(data: FranchiseData, settings: KitSettings = {}): G
     byKey = new Map();
     kits.set(data, byKey);
   }
-  const training = settings.training === true;
-  const key = `${String(standouts)}/${String(closeCalls)}/${String(training)}`;
+  const set = centeringSet(settings, data);
+  const key = `${String(standouts)}/${String(closeCalls)}/${set}`;
   let kit = byKey.get(key);
   if (kit === undefined) {
-    kit = prepareGame({ ...data.game, engine: { ...engine, standouts: { ...engine.standouts, centering: (training ? data.training : data.pool).standoutCentering } } }, { standouts, closeCalls });
+    kit = prepareGame({ ...data.game, engine: { ...engine, standouts: { ...engine.standouts, centering: (data[set] ?? data.pool).standoutCentering } } }, { standouts, closeCalls });
     byKey.set(key, kit);
   }
   return kit;
