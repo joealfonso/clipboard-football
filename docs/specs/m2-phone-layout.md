@@ -207,7 +207,7 @@ Example budgets at 390 px wide (s 7.05), Play type with tiles on 4 lines (sheet 
 The play screen column is the visible height less the top band (56), the strip (44), the This play lines (42) and the play bar (64). At the 320x480 floor that leaves about 274 px, 47 yards.
 
 Stacked calling fit steps, in order, stopping at the first that leaves the board at least 19 yards tall (`BOARD.minH` 180 px over 9.44 px per yard, the desktop board minimum in yards):
-1. The drive tracker line hides (default on most phones).
+1. The drive tracker line hides (default on most phones). Its row holds the 28 px track and, once the drive has a play, the drive line under it ("Drive: 3 plays, 22 yds"). When both don't fit, the drive line hides first and the track stays; then the row hides. (As built 2026-12-26: the row was a fixed 28 px and cut both off.)
 1b. The matchup strip hides, gap included (added 2026-12-06, "Chunk 3 rulings" R6).
 2. The why headline leaves the line (it is in the Last play sheet).
 3. The Last play line shows the result's first sentence only.
@@ -344,9 +344,9 @@ Built screens first, then specced ones. "Rows at the bottom" means: when the con
 | Notice, save error, sim error, data error, loading | One sheet, rows at the bottom | The same | Copy details uses the clipboard as built |
 | Too small | The new copy (Decision 1), or "Make it larger." alone when turning wouldn't help (Decision 15) | The same | Only under Decision 15's last floor (k under 0.8); never scaled |
 | Franchise entry, setup, pick your team (specced) | Rows screens at full width; F4's team block hides (its 150% rule) | Rows right | F3 draft-position cycling: tap cycles, as Enter |
-| Draft room (specced) | Draft bug at the top (A6 fit steps, then abbreviations); digest line; the tracker as its one-line needs summary (F5's fit step 3); Position as one control "Position: WR" with Previous and Next buttons (Left and Right); Sort as a tappable "Sorted by Overall" line (S); the board table with rank, target diamond, name, Pos, OVR, Use; tapping a row selects it and shows his detail in a sheet from the bottom; an action bar at the bottom: Draft (names the player), Target, Auto-pick; Compare teams and Menu in the bug row | Board right, tracker hidden behind Compare, the action bar under the board | Draft guard (decision 6) unchanged: a second tap on Draft for an unusual pick. Tap then Draft is the same two actions as arrows then Enter |
+| Draft room (specced) | Draft bug at the top (A6 fit steps, then abbreviations); digest line; the tracker as its one-line needs summary (F5's fit step 3); Position as one control "Position: WR" with Previous and Next buttons (Left and Right); Sort as a button "Sort: Overall" whose accessible name is the full sentence (S); the board table with rank, target diamond, name, Pos, OVR, Use; tapping a row selects it and shows his detail in a sheet from the bottom; an action bar at the bottom: Draft (names the player), Target, Auto-pick; Compare teams and Menu in the bug row | Board right, tracker hidden behind Compare, the action bar under the board | Draft guard (decision 6) unchanged: a second tap on Draft for an unusual pick. Tap then Draft is the same two actions as arrows then Enter |
 | Picks in, draft menu, compare, recap (specced) | Feed list; Skip to my pick and Pause at the bottom; compare as a sheet; recap table as stacked lines | Side by side | As specced |
-| Hub (specced) | Header line, band 140 px, rows at the bottom, the division table above them with W, L, T only | Band top, rows and table side by side | As specced |
+| Hub (specced) | Header line, band 140 px, the rows, then the division table with W, L, T only (ruled 2026-12-26) | Band top, rows and table side by side | As specced |
 | League, roster, trade, week results, champion (specced) | Tab strip of 4 fits at 320; tables by the dense-table rule; trade shows one roster at a time (its under-1100 rule) with Propose in a bottom bar; week results band 120 px | Side by side where the spec's own wide rules allow | As specced |
 
 Dense tables on a phone (box score, game log headers, every franchise table): row height 44 px in touch mode (32 with a mouse, as A2 proposes). Columns drop right to left in each table's own priority order, never the sorted column, never the name; when the remaining columns still overflow at the current text size, each row becomes two lines: the name line, then the values as "label value" pairs. No table scrolls sideways, because a column off screen is a fact you can't see.
@@ -1124,3 +1124,47 @@ Both come from Decision 15. Neither blocks the build: it lands at 0.8 and with t
 
 10. **How small may the game be drawn?** `FIT_SCALE_MIN` is 0.8: every phone size I can name plays (the tightest, 568 wide sideways, needs 0.87), and at 0.8 labels draw at 9.6 px and targets at 35.2 px. At 0.75 a phone that reports 240 px wide, or a 360 px phone at 150% browser zoom, would play too, with 9 px labels and 33 px targets. Recommendation: keep 0.8, and go to 0.75 only if PH41 at 0.8 shows no wrong picks and labels that read.
 11. **Does Decision 15 replace Open question 8's lower floor?** On 2026-12-05 you chose to lower the field floor toward 5.25 px per yard if PH4 passed there, so phones set to large text would play. Decision 15 already plays them (a 360 phone at 115% is 313 px wide and plays at k 0.98) with the floor kept at 5.75 and no new spacing proof in `field.ts`. The difference: with the lower floor, marks and text keep their full CSS size on those phones; with the scale, they draw about 2% to 20% smaller. Recommendation: let Decision 15 replace it, and drop the 5.25 work.
+
+## Chunk 6 as built (2026-12-25, engineer)
+
+The franchise screens and F4, Pick your team, follow the screen table on phones. Desktop is unchanged. Quick play's team select (docs/specs/m2-team-select.md) isn't built, so it has no phone form yet. Checked in Chromium at 390x660, 320x568, 667x300 and 750x360, text at 100% and 200%; not on a real phone.
+
+- **Tables (PH30):** `FRANCHISE_TABLES` in `denseTable.ts` holds each table's drop order. A table shows all its columns, then drops them in that order (never the name or the sorted column), then takes two lines a row with every column back. At 200% it always takes two lines. A game's two lines are its two teams. The recap is always two lines. The hub's table shows W, L and T only.
+- **Drop orders (first to go first):** standings Strk, Conf, Div, PA, PF, Pct; teams and Compare teams ST, Def, Off, then the record or picks; the playoff picture Pct; My team's schedule the opponent's record; rosters the skills, AWR, AGI, STR, SPD, then the number; trade the depth.
+- **Draft room:** `phoneRoomFrame` in `app.ts`. The bug's steps are A6's three, then the next pick moves to a line under the digest, then the team's code, then the bug's words at 100% size (large text only); where it still can't share a line with Compare and Menu, they take their own. The board shows the rating it is sorted by, beside OVR; the others are in the player's sheet. A tap on a row selects him and opens his sheet, a second tap or Close shuts it. The first tap never drafts.
+- **The board's height:** it takes what is left and scrolls inside itself. Where that is under 200 px upright (132 sideways) the screen scrolls too.
+- **The bar:** the screen's choices as 44 px buttons, pinned, no key hints in touch mode. It follows the content when it is over half the screen (R20 e). A choice with its own control isn't in the bar too: the tab strips' key, and Enter in touch mode where a tap on the row does it.
+- **Overlays** (draft menu, log, Compare teams, Franchise menu, Trade with) are sheets from the bottom with one scroller. Compare teams upright puts the comparison over the list, and a tap on a team brings it into view.
+- **Bands:** hub 140 px, week results 120 px. The week's band grows when the words need more: with a two-line city it is about 162 px at 390.
+- **Words in touch mode** name the button, not a key: the draft guard, the empty Targets tab, the seed row, Quit this game and the trade partner prompt.
+- **A tap that picks a row does nothing else.** The browser's click for the same tap used to land on whatever the pick had drawn under the finger: on an upright phone, tapping Your team picked a team from the list unseen. `onRowClick` stops it on every menu and panel.
+
+### Design review of chunk 6 (2026-12-26, rulings as built)
+
+These replace anything above that says otherwise.
+
+- **Defensive packages:** the personnel line shows only on a choice that puts players on the field. Timeout says how many are left; Same call and Earlier call have no line.
+- **Kick's note:** while Kick is off, its tile states the 4th down rule, so its note leaves that sentence out. The catalog is unchanged. At 360x640 the Last play line now stays once Same call holds a call. Once Earlier call holds a different one too, the sheet is a row taller and the line still becomes the strip's button (open, see below).
+- **One call:** `CallHold` in `phone.ts` remembers what the fit steps took away since the call began. A block may hide but not return until the next request, a new window size or a new text size.
+- **Draft room:** at 150% text and up, upright, the board comes right after Position and Sort, with the digest, next pick and needs under it. The mark column is always there. Exception to "always with the word Target": on the board the diamond stands alone; the word is there for screen readers and on the bar's "Remove target". Key I opens and closes the player's sheet.
+- **The draft bug's added fit steps:** after A6's three, the next pick moves under the digest, the team shows its code, then the words stay at 100% size.
+- **Roster:** names don't wrap, so the columns drop in order, the number last. The two-line form keeps the name, position, depth, overall and the sorted column (`lines` in `FRANCHISE_TABLES`), the exception to "every column back".
+- **Trade:** no Depth upright. The last column always holds "In", and each name its bold width, so a tap moves nothing. Propose scrolls the answer into view.
+- **Compare teams, upright:** the list first, until a team is picked.
+- **Player cards at 150% and up:** franchise card labels sit above their bars. The in-game card's name stops at 125%, its rank column reads "Rank", and its "Ratings" heading is for screen readers only.
+- **Rows:** in touch mode menu and sheet rows give up the hidden key hint's space (the main menu's sheet keeps it, CL41), and Pause doesn't name D and L. The app starts in touch mode when `(pointer: coarse)` matches.
+- **Final:** the disc says FINAL, or FINAL OT.
+
+### After the merge with M5 rosters and player training (2026-12-26, engineer, for art-director to confirm)
+
+- **Roster with Snaps:** columns go in this order as room runs out: skills (from the last), AWR, AGI, STR, SPD, then the number. Position, depth, name, OVR and Snaps always stay. The two-line form keeps depth, OVR, Snaps and the sorted column.
+- **Trade, upright:** there is no Depth, so a man who is out has "Out 1 game" in small type under his name.
+- **Your order:** in touch mode the roster's line says "Automatic goes back to best overall first.", since it can't name the A key.
+- **Games in two lines (week results, bracket):** the "You" tag goes under a name it has no room beside, and a name too long for its column breaks, so neither covers a score.
+- **One fitting rule:** franchise tables take their columns from `FRANCHISE_TABLES` only. M5's own `data-drop` lists on them are gone.
+
+Open, for art-director: at 360x640 with both Same call and Earlier call filled, the sheet is 386 px and the Last play line hides (about 32 px short). Waiting on Joseph: Android Back in franchise screens (PH17).
+
+## Chunk 7 so far (2026-12-25, engineer)
+
+PH34 stays open: it needs the icons, which Joseph is supplying. `packages/app/public/manifest.webmanifest` and its link in `index.html` ship now with the name, `standalone`, the two colors and a start URL and scope relative to the manifest, so any Vite base path works. They name no icon until the five files exist. docs/ASSETS.md (`app.icon`) has the edit to make then, and `install-manifest.test.ts` checks it. The fields were checked on MDN. No service worker.

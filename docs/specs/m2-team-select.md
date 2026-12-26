@@ -4,6 +4,8 @@ Status: draft, revision 1, 2026-11-14. Owner: Joseph. Author: designer. Branch: 
 
 Amends docs/specs/m2-playable-game-design.md (called "the M2 design" below) where they conflict. Every conflict is listed in "Amendments". Where this file says nothing, the M2 design and docs/specs/m2-play-calling-and-motion.md stand.
 
+On phones, docs/specs/m2-phone-layout.md rules (Every screen, the team select row).
+
 Final means decided here, change only with a reason. Open means waiting on Joseph, the lead, art-director or a measurement in the build.
 
 ## Problem
