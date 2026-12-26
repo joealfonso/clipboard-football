@@ -2976,3 +2976,8 @@ Joseph: "Fix both save problems". Both were found while writing the save backup 
 - A save counts as written only when its IndexedDB transaction completes (`tx` in packages/app/src/ui/storage.ts). Before, a write that failed at the end, as on a full disk, stored nothing and showed no warning. The change is the same as the one in PR 61.
 - A read that fails at startup is not "no save". Franchise is off with "reload to check for a save", because a new franchise would replace the stored one. Continue says the same, and Quick play says "replaces any saved game" and stays on.
 - The words are short, with the action first, because the Franchise row is one line. PR 71's Load row can use them too.
+
+## QB star play: the deep ball (2026-12-26)
+
+- Go-ahead: asked to approve docs/specs/m5-qb-star-play.md, including a pins-only calibration rerun on the 2024-2025 holdout, Joseph answered "Continue". The lead read that as approval to build.
+- Pre-registered before any code or run: data/game/m5-deep-ball-tolerances.json, sha256 `02a0ffa7b7143ac8e2d4830c2b8cfccbf89d4d2a1c5929e085c689664b8edc76`. data/game/m2-standout-tolerances.json stays frozen and still holds the league bounds.

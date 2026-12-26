@@ -1,6 +1,6 @@
 # QB star play: the deep ball
 
-Status: draft for Joseph's approval, 2026-12-26. Nothing here is built. Joseph asked for it on 2026-12-26; QBs were left out of training until they have it (docs/specs/m5-your-guy-systems.md).
+Status: Joseph said "Continue" on 2026-12-26 to the request to approve this spec, taken as the go-ahead to build. He asked for it on 2026-12-26; QBs were left out of training until they have it (docs/specs/m5-your-guy-systems.md).
 
 ## Problem
 
