@@ -245,7 +245,7 @@ export interface Timeline {
    * moment.standout (C1): the play event's standout, when his mark is drawn; the plate goes beside
    * his mark where the play ended. The same fields as moments.StandoutWho. Absent on every other play.
    */
-  readonly standout?: { readonly player: string; readonly number: number; readonly name?: string; readonly ratingLabel?: string; readonly value: number };
+  readonly standout?: { readonly player: string; readonly number: number; readonly name?: string; readonly ratingLabel?: string; readonly value: number; readonly called?: string; readonly first?: boolean };
 }
 
 /**

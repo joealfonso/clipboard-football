@@ -11,8 +11,10 @@ import {
   Rng,
   answerSession,
   applyPlay,
+  asksDefenseEarly,
   averageCoachFor,
   boxScore,
+  coachView,
   leagueFromSeed,
   playerBoxScore,
   prepareGame,
@@ -281,8 +283,13 @@ export function autoDefenseAnswer(session: EngineSession, setup: GameSetup, kit:
   const rules = kit.data.engine.rules;
   const state: GameState = { ...session.run.state, ...req.state };
   switch (req.kind) {
-    case "defenseCall":
-      return { seq, path: presetPath(req, coach.defenseCall(toSituation(state, rules), autoStream(setup.seed, seq))) };
+    case "defenseCall": {
+      const rng = autoStream(setup.seed, seq);
+      // Asked before the run-off, the coach may call a timeout first (docs/specs/m2-defensive-timeouts.md).
+      const early = asksDefenseEarly(state, rules, req.team) && !req.events.some((e) => e.t === "runoff");
+      if (early && coach.timeout(coachView(state, rules, session.run.lastSnap), "defense", rng)) return { seq, path: ["timeout"] };
+      return { seq, path: presetPath(req, coach.defenseCall(toSituation(state, rules), rng)) };
+    }
     case "continue":
       return { seq, path: ["continue"] };
     case "penalty": {

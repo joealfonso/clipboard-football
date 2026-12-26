@@ -2,7 +2,7 @@
 // go, punt or kick list; the late try chart; the clock. The full criteria tests, E4's hand-worked
 // states among them, are the test-writer's. The averages against 200,000 draws are kick-parity.heavy.test.ts.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { driveKit, matchFor, type Drive } from "../../../../scripts/recommend/drive";
 import { loadRecommendData } from "../../../../scripts/recommend/data";
 import type { Recommendation, Staff } from "../../../shared/src/recommend";
@@ -25,6 +25,9 @@ import { valueKit } from "../../src/recommend/values";
 import { Rng } from "../../src/rng";
 import { flatTeam, neutralData, scrimmageState } from "../support/engine-fixtures";
 import { game, valueOfPlay } from "./support";
+
+// Whole games are played here. These check the advice, not its speed, so a busy machine gets time.
+vi.setConfig({ testTimeout: 60_000 });
 
 const { rules, special, caller } = game.engine;
 const data = loadRecommendData(game);

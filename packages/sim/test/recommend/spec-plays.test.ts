@@ -11,7 +11,7 @@ import { defenseShares } from "../../src/caller/defense";
 import { toSituation } from "../../src/game/situation";
 import type { GameState } from "../../src/game/types";
 import type { CoachPolicies } from "../../src/loop/coach";
-import type { GameSetup } from "../../src/loop/play";
+import { asksDefenseEarly, type GameSetup } from "../../src/loop/play";
 import { answerSession, replaySession, startSession, type Session } from "../../src/loop/session";
 import type { Situation } from "../../../shared/src/types";
 import { recommend, recommendKit, type RecommendInput } from "../../src/recommend/recommend";
@@ -41,6 +41,8 @@ describe("D4: no oracle", () => {
   interface Seen {
     offense?: Situation;
     defense?: Situation;
+    /** Every view their offense called from, in order. */
+    readonly offenses: Situation[];
   }
 
   /** The policies, noting the last view each call was made from, and calling something else from `target`'s. */
@@ -49,6 +51,7 @@ describe("D4: no oracle", () => {
       ...base,
       offenseCall: (view, rng, clock) => {
         seen.offense = view;
+        seen.offenses.push(view);
         const c = base.offenseCall(view, rng, clock);
         if (target === null || !same(view, target)) return c;
         return { call: c.call === "insideRun" ? "deepPass" : "insideRun", formation: c.formation === "heavy" ? "shotgun" : "heavy" };
@@ -76,10 +79,11 @@ describe("D4: no oracle", () => {
 
   it.each(["offenseCall", "defenseCall"] as const)("at a human %s, what the other side is about to call changes nothing", (kind) => {
     const { setup: made, game, sidelines } = matchFor(drive, 911);
-    const seen: Seen = {};
+    const seen: Seen = { offenses: [] };
     const setup = withAway(made, watched(made.away.coach, seen, null));
     let session = startSession(setup, game, "home");
     let checked = 0;
+    let earlyOnes = 0;
     let n = 0;
     while (session.request !== null && checked < 6) {
       const { request } = session;
@@ -87,11 +91,13 @@ describe("D4: no oracle", () => {
       const advice = input === null ? null : recommend(kit, input);
       if (request.kind === kind && input !== null && input.situation!.phase === "scrimmage" && !(request.kind === "defenseCall" && request.onTry) && n++ % 7 === 0) {
         const path = kind === "offenseCall" ? ["formation", "shotgun", "run", "insideRun"] : advice!.plays[0]!.path;
-        // Their offense has been asked by now; their defense is asked once ours is in.
-        const theirView = seen.offense;
+        // Their defense is asked once our offense is in. Their offense has called by now, unless we can
+        // stop a running clock: then we are asked first (asksDefenseEarly), and theirs is the next call made.
+        const early = kind === "defenseCall" && asksDefenseEarly(session.run!.state, rules, "home");
+        const called = seen.offenses.length;
         const a = snapCalls(session, setup, game, path);
-        const target = kind === "offenseCall" ? seen.defense! : theirView!;
-        const other = withAway(made, watched(made.away.coach, {}, target));
+        const target = kind === "offenseCall" ? seen.defense! : seen.offenses[early ? called : called - 1]!;
+        const other = withAway(made, watched(made.away.coach, { offenses: [] }, target));
         const twin = replaySession(other, game, "home", session.inputs);
         expect(twin.request).toStrictEqual(request);
         expect(recommend(kit, recommendInput(twin.request!, twin.run, sidelines, data)!)).toStrictEqual(advice);
@@ -102,15 +108,21 @@ describe("D4: no oracle", () => {
           expect(b.offense).toBe(a.offense);
         } else {
           expect(b.offense).not.toBe(a.offense);
-          expect(b.defense).toBe(a.defense);
+          // Asked first, we may answer a snap they then kick on, where no defense is called.
+          if (a.defense !== null) expect(b.defense).toBe(a.defense);
+          else expect(early).toBe(true);
         }
         checked++;
+        if (early) earlyOnes++;
       }
       const next = answerSession(session, setup, game, { seq: request.seq, path: follow({ seed: 911, session, request, input, advice, ms: 0 }) });
       if (!next.ok) throw new Error(next.error.message);
       session = next.session;
     }
     expect(checked).toBe(6);
+    // Both orders came up at a defense request.
+    if (kind === "defenseCall") expect(earlyOnes).toBeGreaterThan(0);
+    if (kind === "defenseCall") expect(earlyOnes).toBeLessThan(6);
   }, 60_000);
 });
 

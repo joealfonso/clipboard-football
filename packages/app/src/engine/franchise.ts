@@ -44,6 +44,7 @@ import {
   runDraft,
   sessionRecord,
   setAutoDraft,
+  setProject,
   setTarget,
   simFranchiseGame,
   simFranchiseTo,
@@ -54,6 +55,8 @@ import {
   teamSummary,
   teamCount,
   tradeWindow,
+  trainingView,
+  trainProject,
   type CurrentUserGame,
   type FranchiseDataWithWp,
   type Session as EngineSession,
@@ -290,7 +293,7 @@ export class FranchiseSession {
         return this.reply({ op: "slotPicks", slot, picks: picksForSlot(slot, teams, data.roster.rosterSize) });
       }
       case "create": {
-        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls }, build);
+        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, training: true }, build);
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
         this.game = null;
@@ -316,6 +319,12 @@ export class FranchiseSession {
     // M3: the win probability read answers in its own reply shape, with or without a franchise open.
     if (req.op === "gameWinProbability") return this.reply({ op: "winProbability", gameId: req.gameId, reply: state === null ? { unavailable: "noFranchise" } : checkedReply(() => gameWinProbability(state, req.gameId)) });
     if (state === null) return this.fail(req.op, { code: "noFranchise" });
+    const trainingReply = (next: FranchiseState): void => {
+      this.state = next;
+      // The game in progress is held here, not in the state, so the first star play seen in it is read from its events.
+      const run = this.game?.session.run ?? null;
+      this.reply({ op: "training", view: trainingView(next, data, this.game === null || run === null ? null : { gameId: this.game.cur.gameId, events: run.events }) });
+    };
     const draftReply = (next: FranchiseState, picks: readonly DraftPickEntry[]): void => {
       this.state = next;
       this.reply({ op: "draft", view: draftView(next, data), picks });
@@ -431,6 +440,16 @@ export class FranchiseSession {
       case "simTo": {
         const r = simFranchiseTo(state, data, req.week);
         return r.ok ? this.simReply(r.value, data) : this.fail(req.op, r.error);
+      }
+      case "trainingView":
+        return trainingReply(state);
+      case "setProject": {
+        const r = setProject(state, data, req.playerId);
+        return r.ok ? trainingReply(r.value) : this.fail(req.op, r.error);
+      }
+      case "trainProject": {
+        const r = trainProject(state, data, req.rating);
+        return r.ok ? trainingReply(r.value) : this.fail(req.op, r.error);
       }
       case "evaluateTrade":
         return this.reply({ op: "trade", preview: evaluateTrade(state, data, req.offer) });

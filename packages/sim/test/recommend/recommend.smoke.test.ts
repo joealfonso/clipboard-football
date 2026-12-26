@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { REPO } from "../../../../scripts/game/data";
 import { driveGame, driveKit, seatOf, type Asked, type Drive } from "../../../../scripts/recommend/drive";
 import { loadRecommendData } from "../../../../scripts/recommend/data";
@@ -26,6 +26,9 @@ import { Rng } from "../../src/rng";
 import { scrimmageState } from "../support/engine-fixtures";
 import { checkAdvice } from "./advice";
 import { game, watchGame } from "./support";
+
+// Whole games are played here. These check the advice, not its speed, so a busy machine gets time.
+vi.setConfig({ testTimeout: 60_000 });
 
 const data = loadRecommendData(game);
 const kit = recommendKit(data, { standouts: true });

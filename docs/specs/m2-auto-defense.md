@@ -17,7 +17,7 @@ A request is **Auto's** when Defense is Auto, `state` is not null, `state.posses
 
 So his: tosses and their results, his offense, kicks, tries and `runoff`, and their kickoffs.
 
-**Auto never calls a timeout.** The defense is asked after the clock has run, so a timeout there saves no time.
+**Timeouts** (changed 2026-12-25, docs/specs/m2-defensive-timeouts.md): when his defense is asked before the run-off, Auto first asks the coach whether to call a timeout. On every other request it never does.
 
 ## How it answers
 
@@ -75,7 +75,7 @@ A **run** is a stretch of Auto answers. It ends at a request that is his, Halfti
 
 - **AD1** With no stored setting, Defense is Played and a seeded game's requests and events are unchanged.
 - **AD2** Every request kind and `about.what`, for each possession and phase, has the owner given above.
-- **AD3** Over 50 seeded games on Auto, every Auto path is legal and none is `timeout`.
+- **AD3** Over 50 seeded games on Auto, every Auto path is legal, and `timeout` appears only on a `defenseCall` asked before the run-off.
 - **AD4** The same seed and seq give the same answer after a reload, and the saved log replays to identical events.
 - **AD5** Choosing an answer never moves the session's Rng.
 - **AD6** Flipping only the verdict doesn't change the challenge answer.

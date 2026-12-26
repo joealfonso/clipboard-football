@@ -16,13 +16,12 @@ Aging, decline, injuries, depth chart editing, a second season, news, league lea
 
 ## Rules
 
-**Project.** One of your players at a time, switchable any week, but not while a game of yours is in progress (`gameInProgress`). He can't be hurt until a second season exists (Joseph, 2026-12-25, relayed by the M5 rosters session; the rule is in its spec). He needs a star rating: QB speed; RB speed or elusiveness; WR and TE speed or hands; DL pass rush; CB and S ball skills; K kick power. OL, LB and P have none and cannot be picked.
+**Project.** One of your players at a time, switchable any week, but not while a game of yours is in progress (`gameInProgress`). He can't be hurt until a second season exists (Joseph, 2026-12-25, relayed by the M5 rosters session; the rule is in its spec). He needs a star rating: RB speed or elusiveness; WR and TE speed or hands; DL pass rush; CB and S ball skills; K kick power. OL, LB and P have none and cannot be picked. QBs can't be picked either, until they have a real star play (Joseph, 2026-12-25): at 90 a QB made 0.010 star plays a game.
 
 **Training.** One choice a week, of these ratings:
 
 | Position | Choices (star ratings first) |
 | --- | --- |
-| QB | speed, accuracy, throwPower |
 | RB | speed, elusiveness, ballSecurity |
 | WR | speed, hands, routeRunning |
 | TE | speed, hands, runBlock |
@@ -145,4 +144,4 @@ The save change; a per-team cap of 10; star plays up to 70% higher (about 2.4 a 
 
 1. Your team may have nobody at 80 to 89. An auto-drafted team averages about 2.5 such starters, so this should be rare (T3.3 counts it). Default: accept, and say so on screen.
 2. Should an 89 be allowed (a star in week 1)? Default: yes, but never suggested first.
-3. OL, LB and P cannot be projects. Default: accept.
+3. QB, OL, LB and P cannot be projects. Settled for QB (Joseph, 2026-12-25); default for the rest: accept.

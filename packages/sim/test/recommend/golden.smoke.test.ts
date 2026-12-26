@@ -1,7 +1,10 @@
 // D3: the pinned recommendations still come out the same, in this process and on this machine.
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { digest, pinnedNow, readPinned } from "../../../../scripts/recommend/golden";
+
+// Whole games are played here. These check the advice, not its speed, so a busy machine gets time.
+vi.setConfig({ testTimeout: 60_000 });
 
 it("at least 100 recommendations match test/fixtures/recommend-digests.json", () => {
   const pinned = readPinned();
