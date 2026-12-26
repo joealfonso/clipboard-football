@@ -1,6 +1,6 @@
 # M5b: Second season (systems)
 
-Approved by Joseph, 2026-12-25, with the recommended answers (docs/DECISIONS.md, Second season). Nothing is built. Random stream numbers are not yet agreed with M6. Screens: m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md ("research").
+Approved by Joseph, 2026-12-25, with the recommended answers (docs/DECISIONS.md, Second season). Nothing is built. Added the same day with his M8 and M9 approval ("Approve all 15"): career totals and saved teams, both from the first season. Random stream numbers are not yet agreed with M6. Screens: m5b-second-season-design.md. Evidence: docs/research/2026-12-25-second-season-rules-and-data.md ("research").
 
 Numbers are **designed** unless marked **fitted**, **measured** or **arithmetic**.
 
@@ -11,7 +11,8 @@ For Joseph, running one team: play season after season with the same franchise, 
 ## Non-goals
 
 - Contracts, cap, free agency rounds, pick trades (M6 C to F). Scouting, trading during a draft (M7).
-- Coaches, job security, record books, Hall of Fame, tickets, stadium, news (M8).
+- Coaches, job security, record books, Hall of Fame, tickets, stadium, news (M8). This spec only saves what records and the Hall will need.
+- Playing old teams (M9). This spec only saves them.
 - Hidden potential ratings. Any change to quick play, live sim, calibration or holdout. No calibration import graph file is edited.
 
 ## What must exist first
@@ -35,11 +36,11 @@ PR 53 (your guy), M5 rosters A to E, M6 A (cut, sign, fill rule) and B (opinions
 
 1. Work out draft order and last season's places.
 2. Write the archive. Nothing is dropped yet.
-3. Upgrade an old franchise (below).
+3. Upgrade an old franchise (below). Then add the saved teams to the archive entry: they need ages and stamina, which an old franchise only has from here.
 4. The index moves on, so every age rises by 1.
 5. Growth.
 6. Players leave. New retirement notices.
-7. Rookie class joins. Then drop the finished season's data.
+7. Rookie class joins. Add `lines` into `careers`. Then drop the finished season's data.
 8. Rookie draft.
 9. AI teams cut and fill, after the supply check.
 10. The user gets to a legal roster.
@@ -49,17 +50,28 @@ Steps 3 to 6 read the finished season's log, moves and picks, which is why the d
 
 ### Archive
 
-Dropped from the finished season: win probability series, box scores, game seeds and digests, schedule, trades, moves, injuries, training log, stat lines, draft slots, picks and targets. The season being played keeps everything, other teams' play text included (Joseph, 2026-12-20).
+Dropped from the finished season: win probability series, box scores, game seeds and digests, schedule, trades, moves, injuries, training log, stat lines once added into `careers`, draft slots, picks and targets. The season being played keeps everything, other teams' play text included (Joseph, 2026-12-20).
 
 | Layer | Holds | Kept |
 | --- | --- | --- |
 | `history` row | season, champion, user's W-L-T, how it ended (decision 5) | every season, forever, about 100 bytes |
-| `archive` entry | final standings rows (W-L-T, points, place, seed), every score, bracket, champion, your guys' lines and star plays for that season | last 30 seasons, at most about 9 KB (measured with round 1 of the draft, which is now dropped) |
+| `archive` entry | final standings rows (W-L-T, points, place, seed), every score, bracket, champion, your guys' lines and star plays for that season, `best`, `teams` | last 30 seasons, at most about 18 KB: 9 as measured before, about 3 for `best` (arithmetic), 6 for `teams` (measured) |
+| `careers` | totals for every living player, and for those who left only if they are in a `best` list or lead a career total | living players, then forever |
 | `guys` entry | career line of each player he named: seasons, totals, star plays, points trained | forever, about 300 bytes a player |
 
 - `archive` and `guys` store names and positions, because players are deleted.
 - **Who gets a `guys` entry:** every player the user has ever named as his project, trained or not. It is created when he is named. Every rollover adds that season's lines for the user's team, wherever he is by then, so a player traded in week 8 keeps his seven weeks. Totals start with the season he was first named, because older lines are already gone. An upgraded franchise can only start with its current project and the players in its training log. `retired` is set when he retires, wherever he plays.
 - A finished season shows in Past as soon as its title game ends. The worker builds that row from the live state until rollover stores it.
+
+### Saved from the first season for M8 and M9
+
+A season that rolls over without these can't be rebuilt. They are written whether or not M8 and M9 exist. Full rules: m8-staff-and-history-systems.md (B) and m9-dream-matchups.md (7).
+
+- **`lines`:** running totals and starts for every player with either, added when each regular-season game becomes final. A start is being in the first men up at his position at kickoff, as many as the engine needs. Playoff games don't count.
+- **`careers`:** at rollover, first season, seasons with a line or a start, seasons with 10 or more starts, starts, titles, totals.
+- **`archive[].best`:** the season's top starters by overall at each position, as many as start there, with 10 or more starts, and the leader in each stat. Facts, not awards.
+- **`archive[].teams`:** all 53 men of the champion and of the team he coached (one team if he won), with ages, stamina and ratings as they stood after the title game. Checked on its own when loading, so a damaged team never stops the franchise opening.
+- An old franchise starts `lines` when this ships, so totals say "since Season n". Its first rollover does save the teams of the season just finished.
 
 ### Ages
 
@@ -167,6 +179,7 @@ Each ships alone, headless until S5. S2 without S3 only runs headless.
 | S1.5 | A fixture at season 200 rolls over, saves, loads and plays week 1. | Any error, or a repeated id. |
 | S1.6 | The same seed and actions give identical bytes, with a save and load at any point. A rollover that fails leaves the state as it was. | Bytes differ, or a half rollover. |
 | S1.7 | With `seasons` off, committed season digests are unchanged. | Any change. |
+| S1.8 | `lines` equal the sum of `playerBoxScore` over the season for played, Auto and simmed games. After 5 seasons with trades, cuts and retirements, `careers` equal a separate counter. (M8 B1, B2) | One player off. |
 
 ### S2: ages, growth, leaving, supply
 
@@ -179,6 +192,7 @@ Each ships alone, headless until S5. S2 without S3 only runs headless.
 | S2.5 | All players at one position get the same centering amount. | Two differ. |
 | S2.6 | A new franchise has `lastSeason` at creation. Every player removed by retirement was in it all season. Every other removal was free all season. | Anyone else vanishes. |
 | S2.7 | A rating at 99 that drops 2 shows 97, and `last` says -2, also with trained points on it. | The shown change and the real one differ. |
+| S2.8 | Saved teams pass M9's A1 to A7. | Any fails. |
 
 ### S3: rookie draft and to 53
 
@@ -248,7 +262,7 @@ Titles, from season 5 on in both games runs (224 champions, arithmetic), with in
 | --- | --- | --- |
 | S6.1 | Both tables and both title bands hold. | One is outside. |
 | S6.2 | No crash, illegal roster or supply breach in any run. | One. |
-| S6.3 | Season-end saves in the 30-season games run are at most 6 MB. A fixture with full history, archive and a new project every season grows at most 0.5 KB a season from season 31 to 60. | Larger or faster. |
+| S6.3 | Season-end saves in the 30-season games run are at most 6 MB. A fixture with full history, archive and a new project every season grows at most 2.5 KB a season from season 31 to 60 (0.5 before career totals were added). | Larger or faster. |
 | S6.4 | The report gives: the 1-seed champion share with interval and NFL comparison (10 of 27), how the draft log's early `bestPlayer` backup QB reads, and the title edge of a user who drafts young against auto. | One is missing. |
 | S6.5 | Joseph plays two off-seasons and signs off. MODEL.md, DATA.md, RULES.md and PERF.md are current. | Otherwise. |
 
@@ -266,21 +280,23 @@ lastSeason?:     playerId[]                                            // about 
 offseason?:      { step: "draft" | "roster" }                          // shared with M6 D
 summary?:        { left: [{ name, position, age, reason }], rookies: int, cut: int, gained?: string[] }  // under 2 KB, this season only
 history?:        [{ season, champion: teamId, wins, losses, ties, ended? }]  // about 100 B a season, forever
-archive?:        [{ season, standings, scores, bracket, champion, guys }]    // up to 30, at most 9 KB each
+lines?:          { [playerId]: { starts, totals: int[][] } }            // this season only, about 50 KB
+careers?:        { [playerId]: { since, seasons, starterSeasons, starts, titles, totals, name?, position? } }  // about 0.12 MB
+archive?:        [{ season, standings, scores, bracket, champion, guys, best, teams }]  // up to 30, at most 18 KB each
 guys?:           [{ playerId, name, position, seasons, line, starPlays, trained, retired }]
 phase:           adds "offseason"
 draft:           from index 1 on holds that season's rookie draft
 ```
 
-Season-end size with everything through M6 (arithmetic from research):
+Season-end size with everything through M6 (arithmetic from research and the M8 and M9 specs; without the M8 and M9 fields season 30 was 5.3 MB):
 
 | End of season | Size |
 | --- | --- |
-| 1 | about 5.0 MB |
-| 10 | about 5.1 MB |
-| 30 | about 5.3 MB |
+| 1 | about 5.2 MB |
+| 10 | about 5.4 MB |
+| 30 | about 5.7 MB |
 
-After 30 it grows by about 0.1 KB a season, or 0.4 KB with a new project every season. A user who switches project every week could add up to 3 KB a season (arithmetic). The test budget goes from 5 to 6 MB (`H5_MAX_BYTES`, our own number). Claim only what S6 tests.
+After 30 it grows by about 2 KB a season, mostly career totals of players who left. A user who switches project every week could add up to 3 KB a season (arithmetic). The test budget goes from 5 to 6 MB (`H5_MAX_BYTES`, our own number). Claim only what S6 tests.
 
 Rejected: dropping AI games' play text (saves about 2.6 MB, Joseph said no). A storage record per season (cleaner, bigger change; revisit if saves feel slow).
 

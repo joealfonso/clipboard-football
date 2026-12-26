@@ -91,6 +91,8 @@ export interface FrameOpts {
   readonly numbers: Readonly<Record<string, number>>;
   /** Each player's overall (position-weighted card ratings, before home field), for the mark label. */
   readonly ratings: Readonly<Record<string, number>>;
+  /** The franchise project's name by player id, in place of his number (docs/specs/m5-your-guy-design.md). Absent: no name anywhere, as in quick play. */
+  readonly names?: Readonly<Record<string, string>>;
   /** What a mark's one label shows: the overall or the jersey number (usability pass U7). */
   readonly labelContent: LabelContent;
   /** The mark whose player card is open (ringed so the keyboard user sees which). */
@@ -979,6 +981,7 @@ function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numbe
   g.font = `600 ${numberPx}px ${FONT_UI}`;
   const whistle = t >= tl.liveEnd;
   const phase = t < tl.setAt ? "lineup" : t < tl.snapAt ? "set" : whistle ? "whistle" : "live";
+  const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
   const placedMarks: MarkPx[] = tl.marks.flatMap((m) => {
     // Only real players have a label (the huddle and generic slots have no number).
     if (o.numbers[m.playerId] === undefined) return [];
@@ -986,11 +989,19 @@ function markLabels(g: CanvasRenderingContext2D, v: View, tl: Timeline, t: numbe
     if (label === undefined) return [];
     const p = at(m.keys, t);
     const named = tl.involved.includes(m.playerId);
-    return [{ id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
+    const name = o.names?.[m.playerId];
+    return [{ ...(name === undefined ? {} : { name: { text: name, w: labelW(name) } }), id: m.playerId, side: m.side, x: X(v, p.x), y: Y(v, p.y), ringed: (whistle && tl.rings.includes(m.playerId)) || o.focused === m.playerId, named, number: label, show: numberShown(o.markLabels, phase, named, m.huddle) }];
   });
-  const labelW = (text: string): number => g.measureText(text).width + 2 * TAG.labelPadX;
   // Every label goes through placeNumbers, under offense and above defense, so none covers a figure (P8B23).
-  return placeNumbers(placedMarks, v.markPx, numberPx).map((b) => ({ text: b.number, x: b.x, y: b.y, w: labelW(b.number) }));
+  const top = v.window?.top ?? 0;
+  const shown = { left: 0, right: v.width, top, bottom: top + (v.window?.height ?? v.height) };
+  // The chips come up over the labels at the whistle: his name keeps clear of them.
+  let chips: Box[] = [];
+  if (o.names !== undefined && whistle && o.moment !== undefined && o.moment.bt >= 0 && o.moment.moment.banner === null) {
+    chips = chipLayout(g, v, tl, o.moment.moment, o.textScale).map((c) => c.box);
+    g.font = `600 ${numberPx}px ${FONT_UI}`;
+  }
+  return placeNumbers(placedMarks, v.markPx, numberPx, { ...shown, covered: chips }).map((b) => ({ text: b.number, x: b.x, y: b.y, w: labelW(b.number) }));
 }
 
 /**
@@ -1183,30 +1194,34 @@ export const CHIP = { px: 28, extraH: 12, padX: 12, gapPx: 8, stackPx: 4, accent
 /** fx.stop's words (C2). */
 export const STOP_WORDS = "3RD DOWN STOP";
 
+interface Chip {
+  readonly kind: "big" | "first" | "stop";
+  readonly lines: readonly string[];
+  readonly w: number;
+  readonly h: number;
+  /** Its final box (no pop scale), canvas px. */
+  readonly box: Box;
+}
+
 /**
  * The chips at the ball's final spot, stacked: "+N" (fx.bigPlay), then FIRST DOWN (fx.firstDown) or
- * 3RD DOWN STOP (fx.stop). Returns each chip's final box (no pop scale), canvas px.
+ * 3RD DOWN STOP (fx.stop). Leaves g.font at the chips' type.
  */
-function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, textScale: number): Box[] {
-  const m = mf.moment;
+function chipLayout(g: CanvasRenderingContext2D, v: View, tl: Timeline, m: Moment, textScale: number): Chip[] {
   if (!m.firstDown && !m.stop && m.bigPlay === null) return [];
-  const bt = mf.still ? Infinity : mf.bt;
   const ball = at(tl.ball, tl.liveEnd);
   const bx = X(v, ball.x);
   const by = Y(v, ball.y);
   const px = Math.round(CHIP.px * textScale);
   const h1 = px + CHIP.extraH;
   g.font = `700 ${px}px ${FONT_DISPLAY}`;
-  g.textBaseline = "middle";
-  g.textAlign = "center";
   const left = X(v, -1);
   const right = X(v, FIELD_WIDTH_YARDS + 1);
   const gap = v.markPx / 2 + CHIP.gapPx;
-  type Item = { readonly text: string; readonly kind: "big" | "first" | "stop"; readonly lines: readonly string[]; readonly w: number; readonly h: number };
-  const items: Item[] = [];
+  const items: Omit<Chip, "box">[] = [];
   // Width from the final text, so the count never shifts the chip.
-  if (m.bigPlay !== null) items.push({ text: `+${bigPlayCount(m.bigPlay, bt)}`, kind: "big", lines: [], w: g.measureText(`+${m.bigPlay}`).width + 2 * CHIP.padX + CHIP.accentW, h: h1 });
-  if (m.firstDown) items.push({ text: "FIRST DOWN", kind: "first", lines: ["FIRST DOWN"], w: g.measureText("FIRST DOWN").width + 2 * CHIP.padX, h: h1 });
+  if (m.bigPlay !== null) items.push({ kind: "big", lines: [], w: g.measureText(`+${m.bigPlay}`).width + 2 * CHIP.padX + CHIP.accentW, h: h1 });
+  if (m.firstDown) items.push({ kind: "first", lines: ["FIRST DOWN"], w: g.measureText("FIRST DOWN").width + 2 * CHIP.padX, h: h1 });
   if (m.stop) {
     // C2 Fit (art-director 2026-12-13): a chip never leaves the column. With room on neither side of
     // the ball, its words break at the space nearest the middle onto two lines.
@@ -1214,19 +1229,33 @@ function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Momen
     const room = bx + gap + w1 <= right || bx - gap - w1 >= left;
     const lines = room ? [STOP_WORDS] : breakWords(STOP_WORDS);
     const w = room ? w1 : Math.max(...lines.map((l) => g.measureText(l).width)) + 2 * CHIP.padX;
-    items.push({ text: STOP_WORDS, kind: "stop", lines, w, h: lines.length * px * CHIP.lineHeight + CHIP.extraH });
+    items.push({ kind: "stop", lines, w, h: lines.length * px * CHIP.lineHeight + CHIP.extraH });
   }
-  const out: Box[] = [];
   const total = items.reduce((sum, it) => sum + it.h, 0) + (items.length - 1) * CHIP.stackPx;
   let top = by - total / 2;
-  for (const it of items) {
-    const w = it.w;
-    const h = it.h;
-    const y = top + h / 2;
+  return items.map((it) => {
+    const { w, h } = it;
     let x0 = bx + gap + w > right ? bx - gap - w : bx + gap;
     // Only the stop chip is kept inside the column; FIRST DOWN and "+N" keep their built rule.
     if (it.kind === "stop") x0 = Math.min(Math.max(x0, left), right - w);
-    out.push({ x0, y0: y - h / 2, x1: x0 + w, y1: y + h / 2 });
+    const box = { x0, y0: top, x1: x0 + w, y1: top + h };
+    top += h + CHIP.stackPx;
+    return { ...it, box };
+  });
+}
+
+/** Draws the chips (chipLayout) as far as they have popped in. Returns each chip's final box, canvas px. */
+function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: MomentFrame, textScale: number): Box[] {
+  const m = mf.moment;
+  const bt = mf.still ? Infinity : mf.bt;
+  const px = Math.round(CHIP.px * textScale);
+  const chips = chipLayout(g, v, tl, m, textScale);
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  for (const it of chips) {
+    const { w, h } = it;
+    const x0 = it.box.x0;
+    const y = it.box.y0 + h / 2;
     const pop = it.kind === "big" ? 1 : ease(EASE.out, bt / DUR.base);
     const scale = CHIP.popFrom + (1 - CHIP.popFrom) * pop;
     g.save();
@@ -1248,7 +1277,6 @@ function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Momen
       g.fillStyle = mf.ink?.ring ?? COLOR.chalk;
       it.lines.forEach((line, i) => g.fillText(line, 0, (i - (it.lines.length - 1) / 2) * px * CHIP.lineHeight));
       g.restore();
-      top += h + CHIP.stackPx;
       continue;
     }
     g.fillStyle = it.kind === "first" ? COLOR.signal : COLOR.tag;
@@ -1266,11 +1294,11 @@ function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Momen
       g.fill();
       g.fillStyle = COLOR.chalk;
     }
-    g.fillText(it.text, it.kind === "big" ? CHIP.accentW : 0, 0);
+    if (it.kind === "big") g.fillText(`+${bigPlayCount(m.bigPlay ?? 0, bt)}`, CHIP.accentW, 0);
+    else g.fillText("FIRST DOWN", 0, 0);
     g.restore();
-    top += h + CHIP.stackPx;
   }
-  return out;
+  return chips.map((c) => c.box);
 }
 
 /** Words broken at the space nearest the middle onto two lines; one word stays one line. */

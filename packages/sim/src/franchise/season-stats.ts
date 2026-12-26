@@ -5,10 +5,11 @@
 // its open week, or from the next one when some of that week was already final (`linesFrom`).
 
 import { SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "../../../shared/src/franchise";
-import type { FranchiseData, FranchiseState, SeasonLineGroup, StoredSeasonLine } from "../../../shared/src/franchise";
-import type { Position } from "../../../shared/src/engine";
-import type { GameRecord, GameSetup } from "../loop/play";
+import type { FranchiseData, FranchiseState, ScheduledGame, SeasonLineGroup, StoredSeasonLine } from "../../../shared/src/franchise";
+import { POSITIONS } from "../../../shared/src/engine";
+import type { GameRecord } from "../loop/play";
 import { playerBoxScore } from "../loop/player-box";
+import { weekPlayers } from "./injuries";
 import { rosterLimits } from "./limits";
 
 /** Season lines by player id: one game's, or the season's so far. */
@@ -51,19 +52,17 @@ function storedTotals(line: PlayerLine): number[][] {
 
 /**
  * What one final game adds: every player's box score line, and a start for the first men at each
- * position in the pools handed to the engine, as many as it needs there (rosterLimits min).
+ * position at kickoff, as many as the engine needs there (rosterLimits min). `state` is the franchise
+ * the game was played from. With M5's injuries that is the depth order without the men who are out,
+ * and those who play hurt last. Rotation's turns and injuries in the game change who plays, not who started.
  */
-export function gameTotals(setup: Pick<GameSetup, "home" | "away">, record: GameRecord, data: FranchiseData): SeasonTotals {
+export function gameTotals(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "home" | "away">, record: GameRecord): SeasonTotals {
   const out: Record<string, StoredSeasonLine> = {};
   for (const line of Object.values(playerBoxScore(record, data.game.engine.rules).players)) out[line.id] = { starts: 0, totals: storedTotals(line) };
   const limits = rosterLimits(data);
-  for (const side of [setup.home, setup.away]) {
-    const up: Partial<Record<Position, number>> = {};
-    for (const p of side.pool.players) {
-      const n = (up[p.position] ?? 0) + 1;
-      up[p.position] = n;
-      if (n <= limits[p.position].min) out[p.id] = { starts: 1, totals: out[p.id]?.totals ?? [] };
-    }
+  for (const team of [game.home, game.away]) {
+    const up = weekPlayers(state, data, team);
+    for (const p of POSITIONS) for (const id of [...up[p].healthy, ...up[p].hurt].slice(0, limits[p].min)) out[id] = { starts: 1, totals: out[id]?.totals ?? [] };
   }
   return out;
 }

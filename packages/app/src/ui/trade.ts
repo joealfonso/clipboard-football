@@ -5,8 +5,9 @@
 // margin is never read here (N1, FR20).
 
 import type { FranchisePhase, PlayerView, Position, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
-import type { LeagueFacts, SeasonView } from "../engine/protocol";
-import { depthLabel, positionName, positionPlural } from "./draftRoom";
+import type { LeagueFacts, RosterFacts, SeasonView } from "../engine/protocol";
+import { depthText } from "./lineup";
+import { positionName, positionPlural } from "./draftRoom";
 
 /** The two rosters on the screen: the user's ("user") and the partner's ("partner"). */
 export type TradeSide = "user" | "partner";
@@ -113,13 +114,13 @@ export interface TradeLine {
   readonly inOffer: boolean;
 }
 
-/** A roster's lines for one unit: positions from LeagueFacts.units in order, players in depth order (F9's rule). */
-export function tradeLines(s: TeamSummary | null, league: LeagueFacts | null, unit: number, offered: readonly string[]): TradeLine[] {
+/** A roster's lines for one unit: positions from LeagueFacts.units in order, players in depth order (F9's rule). `facts` (M5): the franchise's depth wording and who is out. */
+export function tradeLines(s: TeamSummary | null, league: LeagueFacts | null, unit: number, offered: readonly string[], facts?: RosterFacts): TradeLine[] {
   if (s === null || league === null) return [];
   const key = TRADE_UNITS[unit] ?? "offense";
   return (league.units[key] ?? []).flatMap((pos) => {
     const ps = s.positions[pos];
-    return ps === undefined ? [] : ps.players.map((p, i) => ({ p, depth: depthLabel(i, ps.min), inOffer: offered.includes(p.id) }));
+    return ps === undefined ? [] : ps.players.map((p, i) => ({ p, depth: depthText(ps.players, i, ps.min, facts), inOffer: offered.includes(p.id) }));
   });
 }
 

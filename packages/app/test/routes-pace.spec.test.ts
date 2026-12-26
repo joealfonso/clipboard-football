@@ -24,7 +24,7 @@ import { fillet, RAMP, runRoute, type Pt } from "../src/ui/motion";
 import { MotionError, parseMotion, parseTemplates, TemplateError, type Templates } from "../src/ui/templates";
 import { at, FIELD_WIDTH, MID_X, timeline, type Key, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { snap } from "./fixtures";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));

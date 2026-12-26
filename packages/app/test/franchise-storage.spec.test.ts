@@ -16,16 +16,33 @@ interface FakeRequest<T> {
   onerror: Handler;
 }
 
+/** A transaction commits (oncomplete) after its request succeeds, or aborts instead. */
+interface FakeTx {
+  mode: string;
+  error: Error | null;
+  oncomplete: Handler;
+  onabort: Handler;
+}
+
 class FakeIdb {
   /** db name -> store name -> key -> value */
   readonly dbs = new Map<string, Map<string, Map<IDBValidKey, unknown>>>();
 
-  private answer<T>(f: () => T): FakeRequest<T> {
+  /** The next write's commit fails after its request succeeded, as on a full disk. */
+  abortNext = false;
+
+  private answer<T>(f: () => T, t: FakeTx | null = null): FakeRequest<T> {
     const req: FakeRequest<T> = { result: undefined as T, error: null, onsuccess: null, onerror: null };
     setTimeout(() => {
       try {
-        req.result = f();
+        const abort = t !== null && t.mode === "readwrite" && this.abortNext;
+        if (!abort) req.result = f();
         req.onsuccess?.();
+        if (abort) {
+          this.abortNext = false;
+          t.error = new Error("QuotaExceededError");
+          t.onabort?.();
+        } else t?.oncomplete?.();
       } catch (e) {
         req.error = e as Error;
         req.onerror?.();
@@ -42,17 +59,18 @@ class FakeIdb {
       createObjectStore: (s: string) => {
         stores.set(s, new Map());
       },
-      transaction: (s: string) => {
+      transaction: (s: string, mode = "readonly") => {
         const store = stores.get(s);
         if (store === undefined) throw new Error(`no store ${s}`);
-        return {
+        const t: FakeTx = { mode, error: null, oncomplete: null, onabort: null };
+        return Object.assign(t, {
           objectStore: () => ({
-            get: (k: IDBValidKey) => this.answer(() => structuredClone(store.get(k))),
-            put: (v: unknown, k: IDBValidKey) => this.answer(() => (store.set(k, structuredClone(v)), k)),
-            delete: (k: IDBValidKey) => this.answer(() => void store.delete(k)),
-            count: () => this.answer(() => store.size),
+            get: (k: IDBValidKey) => this.answer(() => structuredClone(store.get(k)), t),
+            put: (v: unknown, k: IDBValidKey) => this.answer(() => (store.set(k, structuredClone(v)), k), t),
+            delete: (k: IDBValidKey) => this.answer(() => void store.delete(k), t),
+            count: () => this.answer(() => store.size, t),
           }),
-        };
+        });
       },
       close: () => {},
     };
@@ -86,6 +104,13 @@ describe("H7: the franchise record and the single-game autosave never overwrite 
     expect(await storageAvailable()).toBe(true);
     await writeSave(GAME);
     expect(await readSave()).toEqual(GAME);
+  });
+
+  it("a write whose commit aborts after its request succeeded is a failure, and the old save stays", async () => {
+    await writeFranchiseSave(FRANCHISE, AT);
+    idb.abortNext = true;
+    await expect(writeFranchiseSave({ ...FRANCHISE, phase: "playoffs" }, AT)).rejects.toThrow("QuotaExceededError");
+    expect(await readFranchiseSave()).toEqual({ writtenAt: AT.toISOString(), save: FRANCHISE });
   });
 
   it("written in either order, both read back unchanged", async () => {

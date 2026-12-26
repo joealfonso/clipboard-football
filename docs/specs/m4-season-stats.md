@@ -90,7 +90,7 @@ The two fields are set when the first game becomes final under the new build, no
 ## Definitions
 
 - **What counts:** exactly what `playerBoxScore` gives. Its rules are in docs/MODEL.md, "Per-player box score", and stay designed. One tackler a play, so no assists. A sack isn't also a tackle.
-- **Start:** he was among the first men at his position in the pool handed to the engine at kickoff, as many as `rosterLimits` says the engine needs. That's 33 a team. It counts even if he never gets a stat.
+- **Start:** he was among the first men at his position in the pool handed to the engine at kickoff, as many as `rosterLimits` says the engine needs. That's 33 a team. It counts even if he never gets a stat. With M5's rosters on: a man out injured is passed over, the next healthy man in the depth order starts, rotation's turns don't matter, and a man who comes in during the game gets no start.
 - **Regular season only.** Playoff games never change `lines`.
 - **Traded players** keep one total across teams. Lists show the team they are on now. A trade can move a player past his bye, so 18 starts in an 18-week season is legal.
 - **When totals change:** in the same step that makes a game final, for games you played, Auto and simmed games. A game in progress, quit or failed adds nothing.

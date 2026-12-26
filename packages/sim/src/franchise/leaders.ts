@@ -42,7 +42,7 @@ export function ratingMinimum(games: number): number {
 }
 
 /** A stored line with its columns named, `long` left out where there is nothing it is the longest of, and the rating and punting average worked out. */
-export function seasonLine(stored: StoredSeasonLine): SeasonLine {
+export function namedSeasonLine(stored: StoredSeasonLine): SeasonLine {
   const groups: Record<string, Record<string, number | null>> = {};
   SEASON_LINE_GROUPS.forEach((group, i) => {
     const xs = stored.totals[i] ?? [];
@@ -93,7 +93,7 @@ export function leagueLeaders(state: FranchiseState): LeagueLeaders {
   const players = Object.entries(state.lines ?? {}).flatMap(([playerId, stored]) => {
     const p = index.get(playerId);
     const teamId = teamOf.get(playerId);
-    return p === undefined || teamId === undefined ? [] : [{ playerId, name: p.name, position: p.position, teamId, line: seasonLine(stored) }];
+    return p === undefined || teamId === undefined ? [] : [{ playerId, name: p.name, position: p.position, teamId, line: namedSeasonLine(stored) }];
   });
   const lists = LEADER_STATS.map((stat): LeaderList => {
     const ranked = players
@@ -114,7 +114,7 @@ export function teamSeasonStats(state: FranchiseState, teamId: TeamId): Franchis
   const players: Record<string, SeasonLine> = {};
   for (const id of state.rosters[teamId] ?? []) {
     const stored = state.lines?.[id];
-    if (stored !== undefined) players[id] = seasonLine(stored);
+    if (stored !== undefined) players[id] = namedSeasonLine(stored);
   }
   return ok({ teamId, ...coverage(state), players });
 }

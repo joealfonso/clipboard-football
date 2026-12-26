@@ -4,13 +4,13 @@
 // box score stored here is read from a record.
 //
 // Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
-// overall descending, ties by id), with its jersey numbers, so the first players at a position
-// are its best by overall and they are the ones who play (open question 3's default). Every team
+// overall descending, ties by id, or the user's own order where he set one, depth.ts), with its
+// jersey numbers. The first players at a position are the ones who play. Every team
 // gets the average coach, passed per team as quick play does, so M3 can replace it.
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
-import type { FranchiseData, FranchiseState, GameScore, PlayedBy, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseState, GameScore, PlayedBy, PlayerInjury, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
 import type { GameType } from "../game/types";
 import type { RuleSet } from "../../../shared/src/rules";
 import { boxScore } from "../loop/box";
@@ -18,7 +18,7 @@ import type { TeamBox } from "../loop/box";
 import type { CoachPolicies } from "../loop/coach";
 import { averageCoachFor, teamLabel } from "../loop/league";
 import type { GameRecord, GameSetup } from "../loop/play";
-import type { StoredWinProbability, WinProbabilityReply } from "../../../shared/src/franchise";
+import type { StoredGameLines, StoredWinProbability, WinProbabilityReply } from "../../../shared/src/franchise";
 import type { Team } from "../game/types";
 import { packSeries, storedPoints } from "../wp/pack";
 import { gameFrame, winProbabilitySeries } from "../wp/series";
@@ -26,6 +26,7 @@ import type { WinProbabilityKit } from "../wp/types";
 import { fmix, idKey, STREAMS, streamSeed } from "./streams";
 import type { SeasonTotals } from "./season-stats";
 import { depthChart } from "./summary";
+import { trainWeek } from "./training";
 
 /** E1: a scheduled game's seed, a pure function of the franchise seed, the season index and the game id. */
 export function gameSeed(seed: number, seasonIndex: number, gameId: string): number {
@@ -208,6 +209,14 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
   };
 }
 
+/** A final game as the franchise takes it: its stored result, the injuries that cost a later game (M5; none with injuries off), the user's team's player lines when training is on, and in the regular season what it adds to the season stats. */
+export interface FinalGame {
+  readonly result: SeasonResult;
+  readonly injuries: readonly PlayerInjury[];
+  readonly lines: StoredGameLines | null;
+  readonly seasonTotals?: SeasonTotals;
+}
+
 /**
  * The state without the user's game in progress once that game is final, however it got there
  * (handed in, or simmed headless by simGame, simWeek, simTo or the playoff runs), so a finished
@@ -223,12 +232,6 @@ export function withoutUserGame(state: FranchiseState): FranchiseState {
   const out = { ...state };
   Reflect.deleteProperty(out, "userGameInProgress");
   return out;
-}
-
-/** A game played to the end: the result to keep, and in the regular season what it adds to the season stats. */
-export interface PlayedGame {
-  readonly result: SeasonResult;
-  readonly seasonTotals?: SeasonTotals;
 }
 
 export interface SimProgress {
@@ -262,12 +265,14 @@ export interface SimRun {
  * state after each one, a stop request is honored between games, and a game that throws stops the
  * run with every game before it final. `done` and `total` count games finished before this run and
  * the run's whole size, for a caller that runs several lists as one (the playoffs, round by round).
+ * Each game's week is settled for training first (trainWeek), so its first game is played with the week's ratings.
  */
 export function runGames<G extends { readonly id: string }>(
   state: FranchiseState,
+  data: FranchiseData,
   games: readonly G[],
-  play: (state: FranchiseState, game: G) => PlayedGame,
-  commit: (state: FranchiseState, game: PlayedGame) => FranchiseState,
+  play: (state: FranchiseState, game: G) => FinalGame,
+  commit: (state: FranchiseState, final: FinalGame) => FranchiseState,
   options: SimOptions,
   count: { readonly done: number; readonly total: number } = { done: 0, total: games.length },
 ): SimRun {
@@ -275,8 +280,9 @@ export function runGames<G extends { readonly id: string }>(
   const played: SeasonResult[] = [];
   for (const game of games) {
     if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
-    let done: PlayedGame;
+    let done: FinalGame;
     try {
+      cur = trainWeek(cur, data);
       done = play(cur, game);
     } catch (e) {
       return { state: cur, played, stopped: false, failed: { gameId: game.id, message: e instanceof Error ? e.message : String(e) } };
