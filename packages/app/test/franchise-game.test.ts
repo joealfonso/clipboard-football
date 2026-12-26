@@ -568,4 +568,31 @@ describe("a game in progress opened under another build: the app says it starts 
     await start(b);
     expect(b.app["status"]).not.toBe(RESTARTED);
   });
+
+  /** The app's side of Load a backup (backupFlow.ts), past its file picker. */
+  type Host = { ask: (r: FranchiseRequest) => Promise<FranchiseReply>; loaded: (record: unknown, res: FranchiseReply, message: string) => void; keep: (record: unknown, unsaved: boolean) => void };
+  const host = (b: A): Host => (b.app as unknown as { backup: { host: Host } }).backup.host;
+
+  it("a loaded backup answers for itself: no line for one that resumes, the line for one from another build", async () => {
+    const held = midGame.userGameInProgress as NonNullable<FranchiseState["userGameInProgress"]>;
+    const kept: FranchiseState = { ...midGame, userGameInProgress: { ...held, build: { ...held.build, codeHash: "9".repeat(64) } } };
+    for (const [save, shows] of [[kept, false], [midGame, true]] as const) {
+      const b = reload(midGame, nextBuild);
+      const asked = host(b).ask({ op: "load", save: structuredClone(save) });
+      b.pump();
+      const res = await asked;
+      expect(res).toMatchObject({ op: "opened", userGame: shows ? "restarted" : "kept" });
+      host(b).loaded({ writtenAt: "2026-12-01T00:00:00.000Z", save }, res, "Loaded.");
+      b.pump();
+      await start(b);
+      expect(b.app["status"] === RESTARTED).toBe(shows);
+    }
+  });
+
+  it("doesn't carry it to another tab's save", () => {
+    const b = reload(midGame, nextBuild);
+    expect(b.fr()["gameRestarted"]).toBe(true);
+    host(b).keep({ writtenAt: "2026-12-01T00:00:00.000Z", save: base }, false);
+    expect(b.fr()["gameRestarted"]).toBe(false);
+  });
 });
