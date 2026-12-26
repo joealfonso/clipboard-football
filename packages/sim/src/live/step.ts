@@ -331,8 +331,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         speed[i] = t;
       } else speed[i] = sp;
     }
-    // Nobody reverses in one tick: a runner turned right back plants his feet first.
-    if ((vx[k0] as number) * wasVx + (vy[k0] as number) * wasVy < 0) {
+    // Nobody reverses in one tick: a runner turned right back by a body plants his feet first.
+    if (contact[k0] === 1 && (vx[k0] as number) * wasVx + (vy[k0] as number) * wasVy < 0) {
       vx[k0] = 0;
       vy[k0] = 0;
       speed[k0] = 0;

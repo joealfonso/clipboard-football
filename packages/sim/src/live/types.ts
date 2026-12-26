@@ -77,7 +77,7 @@ export interface LiveInsideRun {
   };
   readonly handoff: {
     readonly byFormation: Readonly<Record<LiveFormation, LiveHandoffSpot>>;
-    /** The ball changes hands when the back is this close to the quarterback. */
+    /** The handoff starts when the back is this close to the quarterback: the ball then crosses from hand to hand, no faster than the back could carry it. */
     readonly reachYards: number;
     /** A quarterback still holding the ball this many ticks after the handoff tick runs with it. */
     readonly keepAfterTicks: number;
@@ -89,10 +89,10 @@ export interface LiveInsideRun {
     readonly meshSpeed: number;
     readonly meshStartShare: number;
     readonly meshMinEffort: number;
-    /** After the handoff the quarterback carries out his fake toward this offset from his mesh spot, mirrored away from the back. */
+    /** After the handoff the quarterback rolls out on a fake to this offset from his mesh spot, mirrored away from the called hole, then trails the play. */
     readonly qbFake: LivePoint;
     readonly qbFakeEffort: number;
-    /** He stops the fake within this distance of its spot. */
+    /** He turns up to trail the play within this distance (across) of the fake's spot. */
     readonly qbFakeStopYards: number;
   };
   readonly carrier: {
@@ -104,7 +104,7 @@ export interface LiveInsideRun {
     /** Inside this distance of a sideline he is pushed back toward the middle. */
     readonly sidelineYards: number;
     readonly sidelineWeight: number;
-    /** His wanted direction never points further back than this (the y of a unit vector). */
+    /** His wanted direction never points further back than this (the y of a unit vector), but around a body in his way. */
     readonly minForward: number;
     /** A defender more than this far behind him (his y minus theirs) does not push his path. */
     readonly avoidBehindYards: number;
@@ -224,7 +224,7 @@ export interface LiveBlockKnobs {
   /** Leverage at first contact: noise x startNoise (the get-off), before any drift. */
   readonly startNoise: number;
   readonly noiseDraws: number;
-  /** At or above driveAt the defender is driven back and gets no arm tackle; leverage is held at driveMax at most. */
+  /** At or above driveAt the defender is driven back and gets no arm tackle, unless the runner is right up against him; leverage is held at driveMax at most. */
   readonly driveAt: number;
   readonly driveMax: number;
   /** At or below -shedAt the defender sheds the block (blockBeaten). */

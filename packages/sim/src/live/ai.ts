@@ -1,9 +1,11 @@
 // The AI controller (designed). The quarterback and the back meet at the formation's mesh spots;
 // after his read the back scores the designed lanes (A and B gaps on both sides, the bounce on the
 // called side) by open space, heads for the best (the lane he is already heading for gets a commit
-// bonus, so he holds his choice without any memory), runs to daylight past the line and asks to cut
-// when a free defender closes in front of him. Blockers engage their assignment (a double team's
-// second man climbs to his linebacker), receivers stalk a defensive back; defensive linemen attack
+// bonus, so he holds his choice without any memory), finds a way through the bodies in front of him,
+// runs to daylight past the line and asks to cut when a free defender closes in front of him. The
+// quarterback rolls out on a fake and trails the play. Blockers engage their assignment (a double team's
+// second man climbs to his linebacker), then find the nearest free defender ahead, else follow the
+// ball at a jog; receivers stalk a defensive back; defensive linemen attack
 // their gap, linebackers step up and defensive backs backpedal until their reaction to the handoff
 // (or to the quarterback keeping), then everyone pursues the carrier and asks to tackle him; an
 // engaged defender asks to shed. It reads only a Sight (sight.ts: what a PlayerView shows, by player
