@@ -21,6 +21,9 @@ vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 });
 
 const data = loadFranchise();
 const prepared = prepareFranchise({ ok: true, data, franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "2".repeat(64));
+/** The same data under another code hash: the next version of the app. */
+const nextBuild = prepareFranchise({ ok: true, data, franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "9".repeat(64));
+const RESTARTED = "Your game couldn't be resumed in this version. It starts again from kickoff.";
 const SALT = 5;
 
 const store = new Map<string, string>();
@@ -42,12 +45,12 @@ type Season = { view: SeasonView; play: Play | null; week: { results: Map<string
 type Game = { franchise?: string; request: DecisionRequest | null; state: { score: { home: number; away: number }; playCount: number; phase: string } | null; matchup: { seed: number; leagueSeed: number }; events: unknown[] } | null;
 
 /** The App over the fake DOM with a real FranchiseSession behind its client; drawing, animation and timers are no-ops. */
-function gameApp() {
+function gameApp(build = prepared) {
   const g = simGame(1, "away");
   const hh = appHarness({ matchup: g.matchup, human: g.human, settings: {} });
   const queue: { id?: number; req: FranchiseRequest }[] = [];
   const sent: ToWorker[] = [];
-  const fs = new FranchiseSession(prepared, (m: FromWorker) => hh.call("onWorker", structuredClone(m)));
+  const fs = new FranchiseSession(build, (m: FromWorker) => hh.call("onWorker", structuredClone(m)));
   Object.assign(hh.app, {
     game: null,
     stack: [{ id: "title" }],
@@ -457,5 +460,109 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     expect(a.top().id).toBe("weekResults");
     expect(w.done).toBe(true);
     expect(a.reqs("simGame").length).toBeGreaterThan(1);
+  });
+});
+
+// ---------------------------------------------------------------- a build change (H4)
+
+describe("a game in progress opened under another build: the app says it starts again from kickoff", () => {
+  let base: FranchiseState;
+  let midGame: FranchiseState;
+
+  /** A reload: a new App and worker, the stored record checked for the title's note ("note") as at boot, then Continue. */
+  function reload(save: FranchiseState, build = prepared): A {
+    const b = gameApp(build);
+    b.hh.call("storeFranchise", structuredClone(save));
+    (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "load", save: structuredClone(save) }, "note");
+    b.pump();
+    franchiseContinue(b);
+    return b;
+  }
+
+  /** The main menu's Franchise row, then Continue. */
+  function franchiseContinue(b: A): void {
+    b.key("3");
+    expect(b.top().id).toBe("franchise");
+    b.key("1");
+    expect(b.top().id).toBe("hub");
+  }
+
+  /** From the hub: Pregame, then Start (or Resume the game). */
+  async function start(b: A): Promise<void> {
+    b.key("1");
+    expect(b.top().id).toBe("pregame");
+    b.key("1");
+    await b.settle();
+    expect(b.top().id).toBe("game");
+  }
+
+  beforeAll(async () => {
+    const a = gameApp();
+    toHub(a);
+    base = structuredClone(a.fr().record.save);
+    await start(a);
+    await play(a, 15);
+    midGame = structuredClone(a.fr().record.save);
+    expect(midGame.userGameInProgress?.log).toHaveLength(15);
+  });
+
+  it("shows the line when the game starts, once: after a reload of the restarted game it resumes without it", async () => {
+    const b = reload(midGame, nextBuild);
+    await start(b);
+    expect(b.game()?.state?.playCount ?? 0).toBe(0);
+    expect(b.app["status"]).toBe(RESTARTED);
+    b.app["status"] = "";
+    await play(b, 5);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+    const c = reload(b.fr().record.save, nextBuild);
+    await start(c);
+    expect(c.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("still shows it after Save and exit and Continue in the same page, before the game was started again", async () => {
+    const b = reload(midGame, nextBuild);
+    (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "save" }, "seasonExitSave");
+    b.pump();
+    expect(b.top().id).toBe("title");
+    franchiseContinue(b);
+    await start(b);
+    expect(b.app["status"]).toBe(RESTARTED);
+  });
+
+  it("doesn't show it for a game that resumes under the same build", async () => {
+    const b = reload(midGame);
+    await start(b);
+    expect(b.game()?.events.length).toBeGreaterThan(0);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("doesn't show it under another build when no game was started", async () => {
+    const b = reload(base, nextBuild);
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("doesn't carry it to the next game when the restarted one is quit", async () => {
+    const b = reload(midGame, nextBuild);
+    b.key("1");
+    b.key("4");
+    b.key("4");
+    expect(b.reqs("abandonUserGame")).toHaveLength(1);
+    // The rest of the week, and any bye after it, until the next game of his.
+    for (let n = 0; n < 4 && b.fr().season.view.userGame === null; n++) {
+      b.key("2");
+      b.key(" ");
+      expect(b.top().id).toBe("hub");
+    }
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("doesn't carry it to a new franchise made in its place", async () => {
+    const b = reload(midGame, nextBuild);
+    b.hh.call("leaveSeason");
+    toHub(b);
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
   });
 });

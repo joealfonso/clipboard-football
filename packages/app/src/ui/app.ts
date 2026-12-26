@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, UserGameOnLoad } from "@clipboard-football/shared";
 import type { BoxScore, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -565,6 +565,8 @@ interface FranchiseFront {
   off: string | null;
   /** The last `opened` carried warnings: the hub (slice 3) says so once. */
   warnings: boolean;
+  /** Loading dropped the log of the game in progress (another build's, H4) and it hasn't been started since: its start says so. */
+  gameRestarted: boolean;
   /** Requests sent and not yet answered, by id. */
   intents: Map<number, FrIntent>;
   /** The last request id used. */
@@ -1438,7 +1440,7 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
+    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, warnings: false, gameRestarted: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
     return self.frState;
   }
 
@@ -1520,6 +1522,7 @@ export class App {
       case "note":
         if (res.op === "opened") {
           fr.warnings = res.warnings.length > 0;
+          this.noteGameOnLoad(res.userGame);
           this.askNoteFacts(res.phase);
         } else if (res.op === "loadError") fr.loadError = { reason: res.reason, message: res.message };
         else if (res.op === "error") this.franchiseDataOff(res.error);
@@ -1556,6 +1559,7 @@ export class App {
       case "continue":
         if (res.op === "opened") {
           fr.warnings = res.warnings.length > 0;
+          this.noteGameOnLoad(res.userGame);
           // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
           if (res.phase === "draft") fr.phase = "draft";
           else this.askNoteFacts(res.phase);
@@ -1571,6 +1575,7 @@ export class App {
       case "create":
         if (f === null) break;
         if (res.op === "opened") {
+          this.noteGameOnLoad(res.userGame);
           // Saved at once, before the draft room opens (F3): the worker hands the state over to store.
           this.frSend({ op: "save" }, "createSave");
           return;
@@ -1639,6 +1644,14 @@ export class App {
         break;
     }
     this.render();
+  }
+
+  /**
+   * What the load did with the game in progress (H4). `kept` changes nothing: a restarted game saved
+   * again under this build (Save and exit) and reopened before its start still owes the player the line.
+   */
+  private noteGameOnLoad(userGame: UserGameOnLoad): void {
+    if (userGame !== "kept") this.fr.gameRestarted = userGame === "restarted";
   }
 
   /**
@@ -2955,6 +2968,7 @@ export class App {
         this.status = "Couldn't quit the game.";
         return false;
       }
+      this.fr.gameRestarted = false;
       // Decision 14 and O7: a quit game is simmed from kickoff, and only the sim plays it. It is simmed
       // now, so the hub's Play is off for it ("your game is final") and no reload can start it again.
       this.frSend({ op: "simGame", gameId: play.game.id }, "gameQuitSim");
@@ -2997,7 +3011,10 @@ export class App {
     play.starting = false;
     if (res.seed !== undefined && play.matchup.seed !== res.seed) play.matchup = { ...play.matchup, seed: res.seed };
     if (res.result !== null) play.result = res.result;
-    if (res.restarted) this.status = "Your game couldn't be resumed in this version. It starts again from kickoff.";
+    // Dropped by the load (another build's log) or by the start (a log this build couldn't replay).
+    const restarted = res.restarted || this.fr.gameRestarted;
+    this.fr.gameRestarted = false;
+    if (restarted) this.status = "Your game couldn't be resumed in this version. It starts again from kickoff.";
     const step: StepIn = { matchup: play.matchup, human: res.human, events: res.events, request: res.request, state: res.state, save: null, resumed: res.resumed, drive: res.drive ?? null, franchise: res.gameId };
     this.queue = this.queue.then(() => this.onStep(step)).catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: play.matchup?.seed ?? null, playCount: this.game?.state?.playCount ?? null }));
     // The state now holds this answer (or the handed-in game): store it.
