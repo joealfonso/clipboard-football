@@ -25,7 +25,7 @@ beforeAll(() => {
 // ---------------------------------------------------------------- the spec's words
 
 /** training.json's ratings, as the screens' sentences name them. */
-const LABEL: Record<string, string> = { speed: "Speed", hands: "Hands", routeRunning: "Route running", accuracy: "Accuracy", throwPower: "Throw power", elusiveness: "Elusiveness", ballSecurity: "Ball security", runBlock: "Run block", passRush: "Pass rush", runStop: "Run stop", strength: "Strength", ballSkills: "Ball skills", coverage: "Coverage", kickPower: "Kick power", kickAccuracy: "Kick accuracy" };
+const LABEL: Record<string, string> = { awareness: "Awareness", speed: "Speed", hands: "Hands", routeRunning: "Route running", accuracy: "Accuracy", throwPower: "Throw power", elusiveness: "Elusiveness", ballSecurity: "Ball security", runBlock: "Run block", passRush: "Pass rush", runStop: "Run stop", strength: "Strength", ballSkills: "Ball skills", coverage: "Coverage", kickPower: "Kick power", kickAccuracy: "Kick accuracy" };
 const label = (r: string): string => LABEL[r] as string;
 const last = (name: string): string => name.split(" ").slice(1).join(" ");
 const initial = (name: string): string => `${name.charAt(0)}. ${last(name)}`;
