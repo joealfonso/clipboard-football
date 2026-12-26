@@ -2716,7 +2716,7 @@ Star plays stay lower because the stars sit some snaps and the level never touch
 ### M5 milestone C: injuries, designed choices (2026-12-25, engineer; for the lead's review)
 
 - One draw per man per run or pass snap says whether he is hurt, whether he comes back and how many games he misses. It is keyed on the play's index in the game's events, so a finished record alone gives the same injuries.
-- A dead ball is counted as a play of any kind: a man who comes back misses the next 8 plays, kicks included. A quarter break or an overtime toss is not one.
+- A dead ball is counted as a play of any kind: a man who comes back misses the next 4 plays (`returnDeadBalls`), kicks included. A quarter break or an overtime toss is not one.
 - The fitted return share is men seen on the field again, and some of ours who draw a return never get back in, because the game ends first or rotation sits them. Measured return is 55% against 59.5% fitted, inside C1's 5 points. Not corrected.
 - Out for the season is stored as every game a season can hold (17 scheduled and 4 playoff rounds, read from the data), and shown when a man's games left reach the most his team could still play.
 - "Fewest games left" counts the present game: 0 for a man waiting to come back, then a man done for the day, then the shortest absence. Men who play hurt line up behind the healthy ones, so a hurt starter is used only when a formation or kick needs him.
@@ -2736,6 +2736,9 @@ Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scri
 - League figures, all on minus all off (SE over franchises): points -0.01 (0.07), yards +0.2 (0.5), turnovers +0.014 (0.012), sacks -0.9%, interceptions +0.8%, 20+ yard runs +0.4%, 20+ yard catches +0.1%, 50+ yard field goals +1.1%, star plays -11.5%.
 - Level of play: injuries take a little more off the league's mean on the field than `level` gives back (linemen's blocking 0.9 against 0.1, corners' Coverage 1.9 against 0.6). Reported only; milestone E measures it again.
 - Lead's ruling, 2026-12-25: a hurt player waits 4 dead balls before he can return, not 8 (`returnDeadBalls`). At 8 the same-game return was 55.2% against the fitted 59.5%, 0.7 inside C1's limit (32 seasons); at 4 it is 56.1% (8 seasons, seeds 100001 to 100008).
+- Injuries review, 2026-12-26 (fixed): with rotation on, a man who played hurt still took a normal turn and was on the field in 57% of his plays while a healthy man sat. Now only healthy men rotate, and hurt men fill in when a play fields more than there are healthy. Loading also refuses an injured kicker or punter. More games out than a season holds refuses a save of the same build and warns under another (H4), so a shorter season later can't cost anyone a franchise.
+- The return figures above count a return only on a run or pass snap. Counted on any later play, as the fitted data does, the reviewer measured 58.4% at 4 dead balls and 56.3% at 8, against 59.3% (5 seasons, seeds 100801 to 100805). scripts/franchise/injuries.ts now counts it that way.
+- Home field: no bias from M5. Home teams won .5560 with M5 off and .5582 with it on (60 seasons, 16,320 games each, SE of the difference .0055), and .4992 with the home edge set to 0.
 
 ### M5: rosters and training joined, designed choices (2026-12-25, engineer; for the lead's review)
 

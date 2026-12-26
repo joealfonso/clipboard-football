@@ -514,7 +514,7 @@ export type UserGameOnLoad = "none" | "kept" | "restarted";
  * position limits from roster.json, jersey-number ranges from the rule set, and the points, season
  * cap and choices of training.json.
  */
-export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "training";
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "training" | "injuries";
 
 /** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
 export interface FranchiseLoadWarning {

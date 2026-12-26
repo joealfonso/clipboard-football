@@ -89,6 +89,9 @@ function measure(data: FranchiseData, seed: number): Sums {
       const played = new Map<string, number>();
       const hurtMen = new Set<string>();
       record.events.forEach((e, i) => {
+        // Seen again is on any later play, kicks included, as pipeline/roster.py counts it.
+        const seen = e.t === "play" ? (e.play.detail?.["onField"] as ReturnType<typeof snapField> | undefined) : undefined;
+        for (const side of [seen?.offense, seen?.defense]) for (const ids of Object.values(side ?? {})) for (const id of ids ?? []) played.set(id, i);
         const field = snapField(e);
         if (field === null) return;
         const now = who({ events: record.events.slice(0, i) });
@@ -97,7 +100,6 @@ function measure(data: FranchiseData, seed: number): Sums {
             for (const id of ids) {
               if (now.out.has(id)) throw new Error(`seed ${seed} ${g.id} event ${i}: ${id} is out and on the field`);
               add(s, `snaps.${p}`, 1);
-              played.set(id, i);
               if (now.playsHurt.has(id)) {
                 hurtMen.add(id);
                 add(s, `hurtSnaps.${p}`, 1);
