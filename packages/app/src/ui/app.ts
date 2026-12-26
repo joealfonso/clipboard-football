@@ -2570,6 +2570,14 @@ export class App {
         this.roomMove(to);
         return done();
       }
+      // On a phone, I opens the highlighted player's sheet and closes it, as a tap on his row does; Esc closes it too.
+      if (this.phone()) {
+        const shut = room.detailUp === true;
+        if (k === "i" || k === "I" || (shut && (k === "Escape" || k === "Backspace"))) {
+          this.showPlayerSheet(!shut);
+          return done();
+        }
+      }
       const action = k === "Enter" ? "draftPick" : k === "t" || k === "T" ? "draftTarget" : k === "a" || k === "A" ? "draftAuto" : k === "ArrowLeft" || k === "ArrowRight" ? "draftTab" : k === "s" || k === "S" ? "draftSort" : k === "c" || k === "C" ? "draftCompare" : k === "Escape" || k === "Backspace" ? "draftMenu" : null;
       if (action === null) return false;
       this.roomAction(action, k === "ArrowLeft" || (k === "S" && e.shiftKey) ? -1 : 1);
@@ -5013,6 +5021,8 @@ export class App {
         e.preventDefault();
         const key = f.dataset["key"];
         if (key !== undefined) this.pick(key);
+        // A control with no key of its own (the phone draft room's Previous, Next, Sort and Close) hears its click.
+        else f.click();
         return;
       }
     }
@@ -7755,7 +7765,7 @@ export class App {
     const was = document.activeElement;
     const same = this.menuShown !== null && this.menuShown.top === top;
     const held = legendButtonOf(was);
-    const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? null) : null);
+    const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? held.dataset["act"] ?? null) : null);
     const wpFocused = this.wpFocused();
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
@@ -7768,7 +7778,7 @@ export class App {
     this.root.markCard.replaceChildren();
     this.renderStatus();
     this.drawMenuArt();
-    this.placeRoomScroll();
+    this.placeRoomScroll(this.phone() ? byKey : this.revealPending);
     this.placeTradeScroll();
     this.revealTradeLine();
     if (this.phone()) this.placePhoneSheet(sheetWas, byKey);
@@ -7802,13 +7812,13 @@ export class App {
   /**
    * Keyboard focus on a menu-mode screen: the highlighted row; on a table screen (F4, F5c3, F5d,
    * F9) the selected line, so screen readers land on it (the unit tab when the table is empty).
-   * `keep`: the data-key of a legend key that had focus before the rebuild. The draft room keeps
+   * `keep`: the data-key (or data-act) of a legend key that had focus before the rebuild. The draft room keeps
    * its board focus (placeRoomScroll).
    */
   private focusMenuScreen(keep: string | null): void {
     const menu = this.root.menu;
     const scope = menu.querySelector<HTMLElement>(".draft-overlay") ?? menu;
-    const kept = keep === null ? undefined : scope.querySelectorAll<HTMLElement>(`button[data-key="${keep}"]`)[0];
+    const kept = keep === null ? undefined : (scope.querySelectorAll<HTMLElement>(`button[data-key="${keep}"]`)[0] ?? scope.querySelectorAll<HTMLElement>(`button[data-act="${keep}"]`)[0]);
     const focus = (el: HTMLElement | null | undefined): void => {
       if (el !== null && el !== undefined && document.activeElement !== el) el.focus({ preventScroll: true });
     };
@@ -8433,11 +8443,8 @@ export class App {
         if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
         sheet.append(h("div", { class: "board-scroll", tabindex: live ? "0" : "-1", role: "presentation" }, table));
         if (room.detailUp === true) {
-          const shut = h("button", { class: "legend-key detail-shut", type: "button" }, "Close");
-          shut.addEventListener("click", () => {
-            room.detailUp = false;
-            this.render();
-          });
+          const shut = h("button", { class: "legend-key detail-shut", type: "button", "data-act": "shut", "aria-keyshortcuts": "I" }, h("kbd", {}, "I"), h("span", { class: "chip-label" }, "Close"));
+          shut.addEventListener("click", () => this.showPlayerSheet(false));
           detail = h("div", { class: "room-detail" }, shut, this.detailElement(v, null));
         }
       }
@@ -8463,7 +8470,7 @@ export class App {
       return el;
     };
     const step = (d: 1 | -1, name: string): HTMLElement => {
-      const b = h("button", { class: "legend-key room-step", type: "button", "aria-label": `${name} position` });
+      const b = h("button", { class: "legend-key room-step", type: "button", "data-act": d < 0 ? "previous" : "next", "aria-label": `${name} position` });
       b.innerHTML = d < 0 ? PHONE_GLYPH.stepBack : PHONE_GLYPH.stepForward;
       return act(b, () => this.roomAction("draftTab", d));
     };
@@ -8473,7 +8480,7 @@ export class App {
       "div",
       { class: "room-controls" },
       h("div", { class: "room-position", role: "group", "aria-label": `Position: ${full}` }, step(-1, "Previous"), h("span", { class: "room-position-name" }, `Position: ${shown}`), step(1, "Next")),
-      act(h("button", { class: "legend-key room-sort", type: "button", "aria-label": `Sorted by ${ratingLabel(room.sort)}, ${count(tabCount(v, tab))} available. Change the sort` }, h("span", { class: "chip-label" }, `Sorted by ${ratingLabel(room.sort)}`)), () => this.roomAction("draftSort")),
+      act(h("button", { class: "legend-key room-sort", type: "button", "data-act": "sort", "aria-label": `Sorted by ${ratingLabel(room.sort)}, ${count(tabCount(v, tab))} available. Change the sort` }, h("span", { class: "chip-label" }, `Sorted by ${ratingLabel(room.sort)}`)), () => this.roomAction("draftSort")),
     );
   }
 
@@ -8587,7 +8594,7 @@ export class App {
     const key = JSON.stringify([tab, room.sort, columns, v.user.targets, room.teams.length]);
     let c = room.cache;
     if (c === null || c.key !== key || c.view !== v) {
-      const built = boardTable({ rows, columns, showPos: tab === "All" || tab === "Targets", sortBy: room.sort, targets: new Set(v.user.targets), onRow: (i) => this.roomHover(i), onMove: (i, e) => this.roomPoint(i, e), onDraft: (i) => this.roomDraftAt(i), onSort: (k) => this.roomSortBy(k) });
+      const built = boardTable({ rows, columns, showPos: tab === "All" || tab === "Targets", sortBy: room.sort, targets: new Set(v.user.targets), onRow: (i) => this.roomHover(i), onMove: (i, e) => this.roomPoint(i, e), onDraft: (i) => this.roomDoubleClick(i), onSort: (k) => this.roomSortBy(k) });
       c = { key, view: v, table: built.table, rows: built.rows };
       room.cache = c;
     }
@@ -8602,15 +8609,16 @@ export class App {
   /** Pointer: hover moves the highlight (as Rows), double-click drafts, a heading sorts, a tab or tracker row sets the position. */
   private roomHover(i: number): void {
     const room = this.fr.room;
-    if (room === null || room.sel === i || this.keyedSinceMove) return;
+    // A finger's compatibility mouse events hover nothing.
+    if (room === null || room.sel === i || this.keyedSinceMove || !hoverAllowed(this.inputMode, this.lastPointer)) return;
     room.sel = i;
     if (this.patchRoomMove()) return;
     this.render();
   }
 
-  /** A real pointer move (or a click) over a board row takes the highlight. */
+  /** A mouse's real move (or a click, by any pointer) over a board row takes the highlight; a finger's move is a scroll. */
   private roomPoint(i: number, e: PointerEvent | null): void {
-    if (e !== null && !this.pointerMoved(e)) return;
+    if (e !== null && (!hoverAllowed(this.inputMode, e.pointerType) || !this.pointerMoved(e))) return;
     this.keyedSinceMove = false;
     const room = this.fr.room;
     if (room === null) return;
@@ -8629,8 +8637,24 @@ export class App {
     this.render();
   }
 
+  /** Opens or closes the highlighted player's sheet over a phone's board. */
+  private showPlayerSheet(open: boolean): void {
+    const room = this.fr.room;
+    const p = this.roomBoard().rows[room?.sel ?? 0];
+    if (room === null || (open && p === undefined)) return;
+    room.detailUp = open;
+    this.detailFor = p?.id ?? null;
+    this.revealPending = true;
+    this.render();
+  }
+
   /** The player whose row was last tapped on a phone (roomPoint). */
   private detailFor: string | null = null;
+
+  /** A mouse's double-click drafts; a fast double tap never does (it opens his sheet and puts it away). */
+  private roomDoubleClick(i: number): void {
+    if (hoverAllowed(this.inputMode, this.lastPointer)) this.roomDraftAt(i);
+  }
 
   private roomDraftAt(i: number): void {
     const room = this.fr.room;
@@ -8670,8 +8694,8 @@ export class App {
     if (room !== null && el !== null && room.beat === null) room.scroll = el.scrollTop;
   }
 
-  /** After a rebuild: the board's scroll back, the highlighted row in view, focus on the board. */
-  private placeRoomScroll(): void {
+  /** After a rebuild (`reveal`: a key or a tap moved the highlight): the board's scroll back, the highlighted row in view, focus on the board. */
+  private placeRoomScroll(reveal = this.revealPending): void {
     const room = this.fr.room;
     const top = this.top();
     if (room === null) return;
@@ -8680,11 +8704,18 @@ export class App {
       scroller.scrollTop = room.scroll;
       const row = scroller.querySelector<HTMLElement>("tr.sel");
       const head = scroller.querySelector<HTMLElement>("thead");
-      if (row !== null && this.revealPending) {
+      if (row !== null && reveal) {
         const headH = head?.offsetHeight ?? 0;
+        // Upright, the player's sheet lies over the board's lower part: his row stays above it.
+        const sheet = this.stacked() ? this.root.menu.querySelector<HTMLElement>(".room-detail") : null;
+        const covered = sheet === null ? 0 : Math.max(0, this.rectOf(scroller).bottom - this.rectOf(sheet).top);
+        const seen = Math.max(headH + row.offsetHeight, scroller.clientHeight - covered);
         if (row.offsetTop - headH < scroller.scrollTop) scroller.scrollTop = Math.max(0, row.offsetTop - headH);
-        else if (row.offsetTop + row.offsetHeight > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = row.offsetTop + row.offsetHeight - scroller.clientHeight;
+        else if (row.offsetTop + row.offsetHeight > scroller.scrollTop + seen) scroller.scrollTop = row.offsetTop + row.offsetHeight - seen;
         room.scroll = scroller.scrollTop;
+        // Where the sheet covers the whole board (a small phone, large text), the room scrolls up under it.
+        const under = sheet === null ? 0 : this.rectOf(row).bottom - this.rectOf(sheet).top;
+        if (under > 0) this.root.menu.scrollTop += Math.ceil(under);
       }
       if (document.activeElement !== scroller) scroller.focus({ preventScroll: true });
     }
