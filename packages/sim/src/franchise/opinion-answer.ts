@@ -4,7 +4,8 @@
 // be left short on public overalls. The answer holds no number: a refusal names the one factor that
 // weighed most. Each factor that is not neutral already is set to neutral on its own, the roster the
 // team decides on is made again and the gap worked out again; the factor that helps the offer most is
-// the reason, if it helps by office.json `reasonMin`. Ties go to the first in TradeReason's order,
+// the reason, if it helps by office.json `reasonMin`. An injury comes before all of them when the offer
+// would be a yes with the user's hurt players healthy (Joseph, 2026-12-26). Ties go to the first in TradeReason's order,
 // then to the lower player id.
 
 import { POSITIONS } from "../../../shared/src/engine";
@@ -55,13 +56,26 @@ export function publicNumbers(deal: Deal): TradeValueNumbers {
 }
 
 /** Why an offer under the margin was refused. `made` is the decision the refusal came from. */
-function refusalReason(deal: Deal, made: Decision): TradeReason {
+function refusalReason(deal: Deal, made: Decision, baseline: StarterMeans): TradeReason {
   const { state, data, partner, model, give, get } = deal;
   let best: { readonly reason: TradeReason; readonly help: number } = { reason: { code: "value" }, help: 0 };
   const weigh = (reason: TradeReason, help: number): void => {
     if (help >= data.office.reasonMin && help > best.help) best = { reason, help };
   };
   const without = (neutral: Neutral): number => roundValue(decide(deal, teamEye(state, data, partner, neutral)).side.gap - made.side.gap);
+
+  // The men in `gets` carry the games they miss counted with this team; without a model nobody's injury counts.
+  const given = new Set(give.map((p) => p.id));
+  const hurt = model === null ? [] : deal.gets.filter((p) => given.has(p.id) && (p.out ?? 0) > 0).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const healed = (ids: ReadonlySet<string>): Decision => decide({ ...deal, gets: deal.gets.map((p) => (ids.has(p.id) ? { ...p, out: 0 } : p)) }, teamEye(state, data, partner));
+  const injuries = hurt.map((p) => ({ playerId: p.id, help: roundValue(healed(new Set([p.id])).side.gap - made.side.gap) }));
+  const [first] = injuries;
+  if (first !== undefined) {
+    const all = healed(new Set(hurt.map((p) => p.id)));
+    // Named however little it takes: he is all that stands in the way.
+    if (aiAnswer(all.side, deal.before, all.after, baseline, rosterLimits(data), data.tradeAi, model).code === "accepted") return { code: "injury", playerId: injuries.reduce((a, b) => (b.help > a.help ? b : a), first).playerId };
+  }
+  for (const { playerId, help } of injuries) weigh({ code: "injury", playerId }, help);
 
   for (const [code, players] of [["opinionGive", give], ["opinionGet", get]] as const) {
     for (const p of players) {
@@ -84,8 +98,7 @@ function refusalReason(deal: Deal, made: Decision): TradeReason {
   const eye = teamEye(state, data, partner);
   /** What keeping him past the roster size would add: his bench value, or with a model what the team could use of him behind the rest. */
   const extra = (p: RatedPlayer): number => (model === null ? roundValue(eye.base(p) * eye.factor("bench")) : sideValue(partner, made.after, [...made.after, p], rosterLimits(data), data.tradeAi, model, eye).gap);
-  // The men in `gets` carry the games they miss counted with this team.
-  for (const p of deal.gets) if (give.some((x) => x.id === p.id) && !kept.has(p.id)) weigh({ code: "noRosterSpot", playerId: p.id }, extra(p));
+  for (const p of deal.gets) if (given.has(p.id) && !kept.has(p.id)) weigh({ code: "noRosterSpot", playerId: p.id }, extra(p));
   return best.reason;
 }
 
@@ -94,5 +107,5 @@ export function judgeOffer(deal: Deal, made: Decision, baseline: StarterMeans): 
   const answer = aiAnswer(made.side, deal.before, made.after, baseline, rosterLimits(deal.data), deal.data.tradeAi, deal.model);
   if (answer.code === "accepted") return { code: "accepted" };
   if (answer.code === "createsNeed") return { code: "createsNeed", teamId: answer.teamId, position: answer.position };
-  return { code: "refused", reason: refusalReason(deal, made) };
+  return { code: "refused", reason: refusalReason(deal, made, baseline) };
 }

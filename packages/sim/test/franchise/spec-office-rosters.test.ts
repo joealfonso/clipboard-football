@@ -78,7 +78,7 @@ const contends = (s: FranchiseState, team: TeamId, d: FranchiseData): boolean =>
 };
 
 /** The one factor taken out, if any. */
-type Without = { readonly id?: string; readonly style?: Position; readonly contender?: true };
+type Without = { readonly id?: string; readonly style?: Position; readonly contender?: true; readonly healed?: string };
 
 const startersOf = (roster: readonly RatedPlayer[]): Set<string> => new Set(POSITIONS.flatMap((p) => roster.filter((x) => x.position === p).map((x) => x.id).sort(better).slice(0, limits[p].min)));
 
@@ -108,13 +108,18 @@ function gapOf(s: FranchiseState, offer: TradeOffer, d: FranchiseData, without: 
   const before = s.rosters[offer.partner] as readonly string[];
   const after = [...before.filter((id) => !offer.get.includes(id)), ...offer.give];
   const moved = { ...s, rosters: { ...s.rosters, [offer.partner]: after } };
-  return total(s, offer.partner, rated(moved, offer.partner, after), d, without, withModel) - total(s, offer.partner, rated(s, offer.partner), d, without, withModel);
+  return total(s, offer.partner, rated(moved, offer.partner, after).map((x) => (x.id === without.healed ? { ...x, out: 0 } : x)), d, without, withModel) - total(s, offer.partner, rated(s, offer.partner), d, without, withModel);
 }
 
 function refusal(s: FranchiseState, offer: TradeOffer, d: FranchiseData, withModel = true): TradeReason {
   const made = gapOf(s, offer, d, {}, withModel);
   const [give, get] = [offer.give[0] as string, offer.get[0] as string];
   const candidates: [TradeReason, Without][] = [];
+  // Ruling 8: a hurt man he gives, before everything else when the offer would be a yes with him healthy.
+  if (withModel && leftFor(s, USER, give) > 0) {
+    if (gapOf(s, offer, d, { healed: give }) >= (needModel(s, d, offer.partner) as { requiredMargin: number }).requiredMargin) return { code: "injury", playerId: give };
+    candidates.push([{ code: "injury", playerId: give }, { healed: give }]);
+  }
   for (const [code, id] of [["opinionGive", give], ["opinionGet", get]] as const) {
     const read = opinionOf(s, offer.partner, id, d);
     if (read !== ovr(id)) candidates.push([{ code, playerId: id, direction: read < ovr(id) ? "lower" : "higher" }, { id }]);
@@ -297,7 +302,7 @@ describe("ruling 2: the margin and the reasons are the model's", () => {
     expect([yes.trade?.answer.valueBefore, yes.trade?.answer.valueAfter, yes.trade?.answer.gap]).toEqual([quiet?.valueBefore, quiet?.valueAfter, quiet?.gap]);
   });
 
-  it("ruling 8: with nothing else standing out, a refusal over a season-out man says value", () => {
+  it("ruling 8: with nothing else standing out, a refusal over a season-out man says injury, and value for the same man healthy when he is still too little", () => {
     const flat: FranchiseData = {
       ...data,
       office: { ...data.office, opinion: { ...data.office.opinion, errorScale: 0 }, contender: { ...data.office.contender, starterFactor: 1 }, styles: Object.fromEntries(Object.keys(data.office.styles).map((k) => [k, {}])) },
@@ -308,7 +313,9 @@ describe("ruling 2: the margin and the reasons are the model's", () => {
     for (const team of [WIN, LOSE]) {
       for (const get of at(s, team, "WR").slice(0, 3)) {
         const offer = { partner: team, give: [man], get: [get] };
-        expect(proposeTrade(s, flat, offer).answer).toEqual({ code: "refused", reason: { code: "value" } });
+        expect(proposeTrade(s, flat, offer).answer).toEqual({ code: "refused", reason: { code: "injury", playerId: man } });
+        const well = proposeTrade({ ...s, injuries: [] }, flat, offer).answer;
+        if (well.code === "refused") expect(well.reason).toEqual({ code: "value" });
         asked++;
       }
     }
@@ -500,6 +507,79 @@ describe("ruling 6: the injury check follows signings and cuts", () => {
     expect(load(inGame(after, 3)).ok).toBe(true);
     expect(load(inGame(after, 4))).toMatchObject({ ok: false, error: { code: "badSave" } });
     expect(load(inGame(after, 1))).toMatchObject({ ok: false, error: { code: "badSave" } });
+  });
+});
+
+describe("ruling 8: an injury reason", () => {
+  // The user's best four men at five positions hurt, for a few games and for the season.
+  const POSITIONS_HURT: readonly Position[] = ["QB", "WR", "DL", "CB", "LB"];
+  const mine = POSITIONS_HURT.flatMap((p) => at(start, USER, p).slice(0, 4));
+  const s = hurt(start, 5, mine.map((id, i): [string, TeamId, number] => [id, USER, i % 2 === 0 ? 5 : 60]));
+  /** The same state with these men healthy. */
+  const healed = (ids: readonly string[]): FranchiseState => ({ ...s, injuries: (s.injuries ?? []).filter((x) => !ids.includes(x.playerId)) });
+  const partners = [WIN, LOSE, winners[1] as TeamId, losers[1] as TeamId];
+
+  it("a refusal that would be a yes with him healthy names him, whatever else weighs; other reasons stay, and no answer changes", () => {
+    let only = 0;
+    let partly = 0;
+    const others = new Set<string>();
+    for (const partner of partners) {
+      for (const give of mine) {
+        for (const get of at(s, partner, position(give)).slice(0, 6)) {
+          const offer: TradeOffer = { partner, give: [give], get: [get] };
+          const answer = proposeTrade(s, data, offer).answer;
+          if (answer.code !== "refused") continue;
+          const well = proposeTrade(healed([give]), data, offer).answer;
+          if (well.code === "accepted") {
+            expect(answer.reason).toEqual({ code: "injury", playerId: give });
+            only++;
+          } else if (answer.reason.code === "injury") partly++;
+          else others.add(answer.reason.code);
+          if (well.code === "refused") expect(well.reason.code).not.toBe("injury");
+        }
+      }
+    }
+    expect(only).toBeGreaterThan(10);
+    expect(partly).toBeGreaterThan(0);
+    expect(others.size).toBeGreaterThan(0);
+  });
+
+  it("two hurt men who stand in the way only together: the one whose healing helps more is named, and never a man the user asks for", () => {
+    let together = 0;
+    for (const partner of partners) {
+      for (const [i, a] of mine.entries()) {
+        for (const b of mine.slice(i + 1)) {
+          for (const get of at(s, partner, position(a)).slice(0, 2)) {
+            const offer: TradeOffer = { partner, give: [a, b], get: [get] };
+            const answer = proposeTrade(s, data, offer).answer;
+            if (answer.code !== "refused") continue;
+            const yes = (ids: readonly string[]): boolean => proposeTrade(healed(ids), data, offer).answer.code === "accepted";
+            if (!yes([a, b])) continue;
+            expect(answer.reason.code).toBe("injury");
+            const named = (answer.reason as { playerId: string }).playerId;
+            expect([a, b]).toContain(named);
+            const [one, two] = [yes([a]), yes([b])];
+            if (one !== two) expect(named).toBe(one ? a : b);
+            if (!one && !two) together++;
+          }
+        }
+      }
+    }
+    expect(together).toBeGreaterThan(0);
+    // The partners' own men hurt instead: no refusal is about an injury.
+    const theirs = hurt(start, 5, partners.flatMap((t) => at(start, t, "WR").slice(0, 3).map((id): [string, TeamId, number] => [id, t, 5])));
+    for (const offer of offers(theirs, partners, ["WR"])) {
+      const answer = proposeTrade(theirs, data, offer).answer;
+      if (answer.code === "refused") expect(answer.reason.code).not.toBe("injury");
+    }
+  });
+
+  it("with injuries off nobody's injury is named", () => {
+    const calm = switched(s, { depth: true, rotation: true });
+    for (const offer of offers(calm, partners, POSITIONS_HURT)) {
+      const answer = proposeTrade(calm, data, offer).answer;
+      if (answer.code === "refused") expect(answer.reason.code).not.toBe("injury");
+    }
   });
 });
 

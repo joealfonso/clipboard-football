@@ -65,7 +65,7 @@ Commit 98f5508, everything on as the app creates franchises, plus roster moves a
 
 Against the spec, both about the reason given and not the answer:
 
-1. **A refusal over the user's hurt player often names something else.** In 422 refusals that would be a yes if he were healthy, the reason was value 61%, contender 21%, a rating disagreement 12% and style 5%. Ruling 8 in m6b-trade-answers-build.md expected value. Naming the injury needs a new reason code. Waiting on Joseph.
+1. **A refusal over the user's hurt player often names something else.** In 422 refusals that would be a yes if he were healthy, the reason was value 61%, contender 21%, a rating disagreement 12% and style 5%. Ruling 8 in m6b-trade-answers-build.md expected value. Joseph, the same day: add an injury reason. Built after this playtest.
 2. **`noRosterSpot` never comes up with M5 on** (0 of 9,950 refusals, 1.2% with it off). A man the partner would cut plays no snaps, so keeping him adds next to nothing by the need model. The likely cause, from reading the code, not tested.
 
 Against last time:
@@ -92,7 +92,7 @@ Not tested: the screens and the worker, a second season, buy-and-sell loops with
 
 ## Before the screens turn this on
 
-- The trade screen reads the partner's values, which are null with opinions on, so it would crash. It also has no words for `refused`.
+- The trade screen has no words for `refused` or its reasons, the injury one included. (It no longer crashes on the partner's hidden values.)
 - Cutting the player you train shows the training screen's "was traded" message (`tradedAway` in `packages/sim/src/franchise/training.ts`).
 - Offers with `needsCuts` hide the partner's answer until the cuts are chosen, and a cut can't be undone that season, so ask before cutting.
 

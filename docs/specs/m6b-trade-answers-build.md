@@ -44,6 +44,7 @@ With opinions on:
 
 | Code | Neutral means | Names |
 | --- | --- | --- |
+| `injury` | this hurt player of the user's is healthy; injuries on only | him |
 | `opinionGive` | this player of the user's is read at his public overall | him, `lower` or `higher` |
 | `opinionGet` | this player of theirs is read at his public overall | him, direction |
 | `style` | this position's multiplier is 1; only a position of a player in `give` or `get` is a candidate, else the next best factor is named, or `value` **(ruling)** | the position, `less` or `more` |
@@ -69,7 +70,7 @@ A miss is fixed in `office.json` on the tuning seeds. The gate seeds run once pe
 | --- | --- |
 | O1 | Nothing from `evaluateTrade`, `proposeTrade` or the worker's replies with opinions on has a partner value, gap or margin other than the logged record. |
 | O2 | The reason named is always a factor whose removal raises the gap by `reasonMin` or more, checked by redoing the sum. |
-| O3 | Over seeded offers, every reason code comes up at least once, and no code is more than 70% of refusals. |
+| O3 | Over seeded offers, every reason code comes up at least once, and no code is more than 70% of refusals. `injury` needs injuries on. `noRosterSpot` needs depth, rotation and injuries off: with them on a man the partner would cut plays no snaps and is worth next to nothing. **(ruling, after the playtest)** |
 | O4 | A contender and the same roster with a losing record give different values for the same starter. |
 | B3, read strictly | Two teams with identical rosters and drafts give a different **outcome** (accepted, or not) on at least 10% of a fixed sample of close offers. A different reason for the same refusal doesn't count. **(ruling, set after the first build measured 7 to 8% and before any retuning)** "Close" is close to a yes or no: legal, and the partner's gap by the public model is within one required margin of the margin. **(ruling, chosen after both figures were known: 22 to 24% differ on this definition, 7.6% on the engineer's first one, which was players within 6 overall of each other. No setting tried reached 10% on that one inside B7's band.)** |
 
@@ -89,7 +90,7 @@ The app now creates every franchise with depth, rotation and injuries on, so A a
 5. **AI teams sign injury replacements.** Joseph, 2026-12-26: "Let AI teams sign". This replaces my first ruling, which left them out, and is the M6 spec's own rule. Details below.
 6. **Injury history follows the moves log.** The save check that a player was hurt in his own team's game reads signings and cuts as well as trades.
 7. **Order when a week closes:** stat lines, injuries, the fill, then the playoff field.
-8. **No new reason.** A refusal over an injured player says `value`, which is true but vague. A reason that names the injury is left for the screens. (The playtest found it says `value` only 61% of the time. Open question for Joseph, docs/PLAYTEST_M6_AB.md.)
+8. **An injury reason.** Joseph, 2026-12-26: "Add an injury reason". This replaces my first ruling, which left it at `value`. If the offer would be a yes with every hurt player the user gives healthy, the reason is `injury`, before any other factor and however small the difference. It names the one whose healing helps most, ties to the lower id. **(ruling)** Otherwise each hurt player he gives is one more candidate in the table, by the same rule as the rest. A hurt player he asks for is never named: his injury makes him cheaper. No answer changes, and refusals aren't saved.
 
 ### The exploit gate, again
 
