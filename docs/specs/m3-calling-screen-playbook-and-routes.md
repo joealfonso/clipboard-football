@@ -1,6 +1,6 @@
 # M3 calling screen: big playbook, coordinator's picks, custom routes
 
-Status: revision 2, 2026-12-26. The first slice (Home and the Why sheet) is ready to build once Joseph answers its three questions or takes the defaults: see "First slice", which overrides older text. The rest is the draft of 2026-11-23. Owner: Joseph. Author: designer. Not built.
+Status: revision 2, 2026-12-26. The first slice (Home and the Why sheet) is ready to build, and Joseph answered its three questions the same day: see "First slice", which overrides older text. The rest is the draft of 2026-11-23. Owner: Joseph. Author: designer. Not built.
 
 Source: Joseph, 2026-11-23: "better plays and a larger variety"; "recommendations based on the situation. coach stats can influence this. also have recommendations based on the other team, injured players, good and bad matchups"; "custom routes for a player each play. on offense and defense. you can select someone and draw out a route."
 
@@ -45,7 +45,7 @@ Pixel figures here are estimates from the code and docs/PERF.md. Nothing was mea
 - A mouse click calls the card, and hovering previews it, as every card does today. On a phone a tap calls and a hold previews (the approved phone rule). The 300 ms guard after a screen change stays.
 - Never: snapping a pick by itself, a countdown, a "best" or "recommended" badge, color that ranks the picks, an "are you sure" when the player goes another way, or any count of picks ignored.
 
-Cost: a pick is two keys, and today's menus are one key further away. A run from All calls goes from 4 keys to 5. The one-key Same call becomes two, either 5, Enter or 4, 4. Open question FS-Q3.
+Cost: a pick is two keys, and today's menus are one key further away. A run from All calls goes from 4 keys to 5. The one-key Same call becomes two, either 5, Enter or 4, 4. Joseph approved it, 2026-12-26 (FS-Q3).
 
 **FS3. Which requests get Home.**
 
@@ -118,7 +118,7 @@ When it doesn't fit, in this order: shrink the art to its floor; draw the picks 
 
 Home counts as the first Pre-snap state: the board shows the last play until the first highlight change, hover or press. The scrub bar works there as it does on today's first screen.
 
-What differs in draft PR 76. Joseph hasn't decided on it, so build on what is merged when step 3 starts. Only these items change, and none changes a key, a row, a word or the order:
+What differs in draft PR 76. Joseph asked for it to be merged so this screen can build on it (2026-12-26), so step 3 waits for the merge. Only these items change, and none changes a key, a row, a word or the order:
 
 | | Today | PR 76 |
 |---|---|---|
@@ -211,7 +211,7 @@ Replies: the worker sends one `recommendation` for each `recommend`, in order, a
 |---|---|
 | `recommend`, `recommendation`, `TeamSummary.staff` | Built. Approved as decision 1 of docs/specs/m3-m4-reconciliation.md (Joseph, 2026-11-24) |
 | `UiData.reasons?: ReasonsConfig` on `ready`: the parsed reasons.json, so the app can write the sentences. Absent when the files didn't load, and then there are no picks | Follows from CR4, approved with decision 1. The field name is new. Optional, so nothing older breaks |
-| Franchise: the `userGame` reply gains `staffs?: { home: Staff; away: Staff }` | **Needs Joseph (FS-Q2)** |
+| Franchise: the `userGame` reply gains `staffs?: { home: Staff; away: Staff }` | Approved by Joseph, 2026-12-26 (FS-Q2) |
 | Saves, engine requests, game records, data files | No change. Which pick was called isn't stored in the record or the save (CP14 leaves that to M3's one version bump) |
 | Local play log: optional counters for pick 1, 2, 3, Same call, All calls and Why opens | No approval needed: local, optional, like `earlierCalls`. It tests assumption A1 |
 
@@ -267,11 +267,13 @@ Each is one reviewable change with its own tests. Keep Home off behind a constan
 4. The Why sheet on desktop. FS-17.
 5. Fourth down, the try, the clock and Continue. FS-10, 11.
 6. Phones: tiles, note line, Why sheet. FS-19, 20.
-7. Turn it on: the Controls page and legend (W, and the new keys), docs/MENUS.md, DESIGN.md, measured heights in docs/PERF.md, FS-21, then the playtest gate. The franchise field goes in here if Joseph says yes.
+7. Turn it on: the Controls page and legend (W, and the new keys), docs/MENUS.md, DESIGN.md, measured heights in docs/PERF.md, FS-21, then the playtest gate. The franchise field goes in here.
 
 Playtest questions for Joseph: did you call a pick you didn't mean to? Did you see the clock line when it mattered? Did you want the exact number on Home? The play log answers how many snaps came from picks.
 
-### Open questions for Joseph
+### Questions for Joseph, answered 2026-12-26
+
+He took the default on all three: exact numbers on the Why sheet only, the franchise reply carries both teams' coordinators, and on Home a number shows a pick and Enter calls it.
 
 - **FS-Q1. Should the exact numbers be on the Why sheet only, or on Home too?** Default: the Why sheet only. Home says "Coaches rarely do this here", and W shows "4%" and the points. Weak spot: on fourth down the number is the most useful fact there is, and this puts it one key away.
 - **FS-Q2. May the franchise's game reply carry both teams' coordinators?** Default: yes. The Why sheet can then name the other team's coordinator, as quick play can. Weak spot: it is one more field in the protocol for one name, and the slice works without it.

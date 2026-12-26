@@ -3226,10 +3226,10 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Date: 2026-12-26 (designer, designed; not built)
 - State: spec only, docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice". It covers Home (the coordinator's picks) and the Why sheet. Browsing the named plays, the stop at the line and route drawing come later.
 - Decision: Home sits in front of today's first screen, which opens whole under 4 All calls with its own numbers.
-- Default, open for Joseph (FS-Q3): on Home a number shows a call and Enter calls it, and the highlight starts on All calls. Old habits, or Enter pressed to skip a play, then can't call a pick. The advice stays as it is, wrong late-game picks included.
-- Default, open for Joseph (FS-Q1): no percentages on Home. The share of coaches and the expected points gap show on the Why sheet only, in the shipped sentences. reasons.json isn't edited.
+- Decision (Joseph, 2026-12-26, FS-Q3): on Home a number shows a call and Enter calls it, and the highlight starts on All calls. Old habits, or Enter pressed to skip a play, then can't call a pick. The advice stays as it is, wrong late-game picks included.
+- Decision (Joseph, 2026-12-26, FS-Q1): no percentages on Home. The share of coaches and the expected points gap show on the Why sheet only, in the shipped sentences. reasons.json isn't edited.
 - Decision: Q waits for the stop at the line, which it exists to skip.
-- Protocol: `UiData.reasons` follows from CR4, approved. A `staffs` field on the franchise's `userGame` reply needs Joseph (FS-Q2). No save or engine change.
+- Protocol: `UiData.reasons` follows from CR4, approved. A `staffs` field on the franchise's `userGame` reply: approved by Joseph, 2026-12-26 (FS-Q2). No save or engine change.
 
 ## Windows checkouts (2026-12-25)
 
