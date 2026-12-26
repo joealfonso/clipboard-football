@@ -5,6 +5,7 @@
 import type { OrderKeys } from "./lineup";
 import type { SavePeek } from "../engine/protocol";
 import { ordinal } from "./franchiseMenu";
+import { backupRow, loadRow } from "./backupText";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
 import { clockText, periodText } from "./text";
 
@@ -131,14 +132,16 @@ export function openingHighlight(m: ScreenModel, prefer?: "continue" | "franchis
 
 // ---------------------------------------------------------------- Franchise mode, slice 1 (F2 to F4)
 
-/** F2. Franchise entry, shown only when a franchise exists: Continue, New franchise (via F2c), Esc. */
-export function franchiseEntryScreen(o: { readonly note?: string; readonly nickname: string; readonly seed: number }): ScreenModel {
+/** F2. Franchise entry, shown only when a franchise exists: Continue, New franchise (via F2c), Back up, Load, Esc. `loadOff`: why Load is off. */
+export function franchiseEntryScreen(o: { readonly note?: string; readonly nickname: string; readonly seed: number; readonly loadOff?: string | null }): ScreenModel {
   return {
     id: "franchise",
     title: "Franchise",
     rows: [
       row("1", "Continue", "franchiseContinue", o.note === undefined || o.note === "" ? {} : { note: o.note }),
       row("2", "New franchise", "franchiseReplace", { note: `replaces the ${o.nickname} franchise` }),
+      backupRow("3"),
+      loadRow("4", o.loadOff),
       row("Esc", "Back", "back"),
     ],
   };
@@ -154,18 +157,18 @@ export function franchiseReplaceScreen(o: { readonly nickname: string; readonly 
   return { id: "franchiseReplace", title: `Replace the ${o.nickname} franchise?`, body: [o.body], rows: [row("1", "Replace and start new", "franchiseNew"), row("Esc", "Back", "back")] };
 }
 
-/** F2's damaged or older franchise save (the worker's loadError): the save error screen with New franchise and Esc Main menu. */
-export function franchiseSaveErrorScreen(reason: "unknownVersion" | "damaged"): ScreenModel {
-  return { id: `franchiseSave-${reason}`, title: "Saved franchise", rows: [row("1", "New franchise", "franchiseNew"), row("Esc", "Main menu", "title")] };
+/** A stored franchise that won't open (the worker's loadError): New franchise, Back up, Load, Esc Main menu. It opens on Back up. */
+export function franchiseSaveErrorScreen(reason: "unknownVersion" | "damaged", loadOff?: string | null): ScreenModel {
+  return { id: `franchiseSave-${reason}`, title: "Saved franchise", rows: [row("1", "New franchise", "franchiseNew"), backupRow("2"), loadRow("3", loadOff), row("Esc", "Main menu", "title")] };
 }
 
 export type DraftSlotChoice = number | "random";
 
 /**
- * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Esc. Only Start changes
+ * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Load a backup, Esc. Only Start changes
  * a save. Start is off until the league for the seed has arrived (or while it is being built).
  */
-export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean }): ScreenModel {
+export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean; readonly loadOff?: string | null }): ScreenModel {
   const teamNote = o.team === null ? {} : { note: o.team, ...(o.swatch === undefined ? {} : { swatch: o.swatch }) };
   return {
     id: "franchiseNew",
@@ -179,6 +182,7 @@ export function newFranchiseScreen(o: { readonly team: string | null; readonly s
         : o.ready
           ? row("4", "Start the draft", "startDraft")
           : row("4", "Start the draft", "startDraft", { on: false, reason: "loading the league" }),
+      loadRow("5", o.building === true ? "building the league" : o.loadOff, "from another browser or device"),
       row("Esc", "Back", "back"),
     ],
   };
@@ -451,13 +455,13 @@ export function guyScreen(o: { readonly title: string; readonly rows: readonly S
   return { id: "guy", title: o.title, rows: [...o.rows, row("Esc", "Back", "back")] };
 }
 
-/** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */
+/** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Back up, Esc Back. */
 export function franchiseMenuScreen(o: { readonly seed: number }): ScreenModel {
   return {
     id: "franchiseMenu",
     title: "Franchise menu",
     lines: [franchiseSeedLine(o.seed)],
-    rows: [row("1", "Settings", "settings"), row("2", "Controls", "controls"), row("3", "Save and exit to main menu", "franchiseExit", { note: "saved after every change" }), row("Esc", "Back", "back")],
+    rows: [row("1", "Settings", "settings"), row("2", "Controls", "controls"), row("3", "Save and exit to main menu", "franchiseExit", { note: "saved after every change" }), backupRow("4"), row("Esc", "Back", "back")],
   };
 }
 

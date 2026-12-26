@@ -74,7 +74,7 @@ export type BackupRefusal = "tooBig" | "unreadable" | "wrongFile" | "damaged" | 
 export type ReadBackup = { readonly ok: true; readonly savedAt: string; readonly save: unknown; readonly facts: SaveFacts } | { readonly ok: false; readonly reason: BackupRefusal };
 
 /** The promise `start` gives, or a rejection when it throws, rejects or takes longer than BACKUP_WAIT_MS. */
-function within<T>(start: () => Promise<T>): Promise<T> {
+export function within<T>(start: () => Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("no answer in time")), BACKUP_WAIT_MS);
     const settle = <A>(f: (a: A) => void) => (a: A): void => {
@@ -142,10 +142,12 @@ export async function readBackup(file: { readonly size: number; text(): Promise<
 /**
  * What to compare a file with. `facts`: the worker's check of the franchise here, the copy in memory
  * when there is one. Null: it won't open. `stored`: the save in this browser's storage, undefined when there is none.
+ * `unsaved`: the copy in memory when its write failed, so it is ahead of the stored one.
  */
 export interface FranchiseHere {
   readonly facts: SaveFacts | null;
   readonly stored: unknown;
+  readonly unsaved?: unknown;
 }
 
 /**
@@ -158,6 +160,8 @@ export type BackupVerdict =
   | { readonly verdict: "nothingHere" }
   /** The file holds exactly what is stored. */
   | { readonly verdict: "identical" }
+  /** The file holds exactly what he is playing, which isn't what is stored: loading it saves it. */
+  | { readonly verdict: "matchesUnsaved" }
   | { readonly verdict: "hereWontOpen" }
   /** Another seed or another team. */
   | { readonly verdict: "different" }
@@ -191,6 +195,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 export function compareBackup(file: { readonly save: unknown; readonly facts: SaveFacts }, here: FranchiseHere | null): BackupVerdict {
   if (here === null) return { verdict: "nothingHere" };
   if (here.stored !== undefined && sameJson(file.save, here.stored)) return { verdict: "identical" };
+  if (here.unsaved !== undefined && sameJson(file.save, here.unsaved)) return { verdict: "matchesUnsaved" };
   if (here.facts === null) return { verdict: "hereWontOpen" };
   if (file.facts.seed !== here.facts.seed || file.facts.team.id !== here.facts.team.id) return { verdict: "different" };
   const mine = place(here.facts);
