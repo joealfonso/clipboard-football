@@ -301,7 +301,7 @@ describe("chunk 5 CSS: phones only, the house rules", () => {
 });
 
 describe("Controls' touch table", () => {
-  it("R20 c's ten lines, word for word, in the player's words (no strip, mark or tile), no em dash", () => {
+  it("R20 c's ten lines and Take over (docs/specs/m2-auto-defense.md), word for word, in the player's words (no strip, mark or tile), no em dash", () => {
     expect(TOUCH_CONTROLS).toEqual([
       ["Pick a row", "Tap it"],
       ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
@@ -309,6 +309,7 @@ describe("Controls' touch table", () => {
       ["Pause", "Tap Menu at the top right"],
       ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
       ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
+      ["Take the defense back", "Tap Take over while their drive plays out"],
       ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
       ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
       ["Game log", "Scroll it with a finger"],

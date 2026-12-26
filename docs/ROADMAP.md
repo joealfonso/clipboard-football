@@ -16,16 +16,16 @@ Rules that still apply to every new feature:
 
 | Milestone | From the brief | Added on request |
 |---|---|---|
-| M1 (in progress) | Pipeline, play engine, one full game as text, 10,000-game calibration | Done: ratings 0-99 for every player (Speed, Strength, Agility, Awareness plus position skills). In step 5: room left for stamina and coaches |
+| M1 (done, gate passed 2026-12-25) | Pipeline, play engine, one full game as text, 10,000-game calibration | Done: ratings 0-99 for every player (Speed, Strength, Agility, Awareness plus position skills). In step 5: room left for stamina and coaches |
 | M2 | Play calling UI, X's and O's animation, one quick game | Rating bars on player cards. The engine names which player made each play (needed for the animation anyway). Standout plays. Per-player game stats in the box score. 2026-11-23: the visual and feel pass continues this polish |
 | M3 | AI coordinators with personalities, win probability decisions, hints | Coaches change how a team calls plays: each coordinator's style shifts run/pass, aggression on fourth down, blitz rate and tempo. 2026-11-23: recommendations before every call, a bigger playbook of named plays, and custom drawn routes. Started early. 2026-12-13: sim through part of a game, and more speed steps. 2026-12-19: post-game win probability (a chart after every game, fitted from real NFL) is specced in docs/specs/m3-win-probability.md and docs/specs/m3-win-probability-chart.md; pregame win probability stays out |
 | M4 | 32 teams, schedule, standings, playoffs, season sim, box scores | News feed (approved), 2026-12-13: written as newspaper articles, real and funny. 2026-12-14: AI-generated news, and summaries of games, weeks and seasons. Season player stats and leaders. 2026-11-23: the league, schedule, standings and playoffs are pulled forward as franchise mode, with a start-of-franchise fantasy draft. Started early |
 | M5 | Roster, depth chart, injuries, progression and aging | Stamina and in-game fatigue. RPG growth and decline (approved). Weekly training focus (approved) |
 | M6 | Contracts, cap, free agency, trades | Trades of players and draft picks, including trades with three or more teams. Morale and re-signing (approved). Team money: ticket prices and revenue. 2026-11-23: player-for-player trades with AI teams are pulled forward into franchise mode. The rest stays here. 2026-12-13: AI trade answers vary by coach, scouts, ratings, needs and other factors |
-| M7 | Draft and scouting | Each prospect shows college stats and one set of combine results inside scouting, with no extra rounds of workouts or reports (Joseph: depth, not extreme depth). Trading picks during the draft |
-| M8 | Coaching staff, job security, multi-season saves | Hire, fire, manage and trade coaches. Staff budgets. Stadium upgrades in the off-season. Records, retirements and Hall of Fame (approved) |
+| M7 | Draft and scouting | Each prospect shows college stats and one set of combine results inside scouting, with no extra rounds of workouts or reports (Joseph: depth, not extreme depth). Trading picks during the draft. Settled 2026-12-25: ratings stay public, combine and college lines are color, trading slots in the fantasy draft is out. Specs: m7-draft-scouting-*.md |
+| M8 | Coaching staff, job security, multi-season saves | Hire, fire, manage and trade coaches. Staff budgets. Stadium upgrades in the off-season. Records, retirements and Hall of Fame (approved). Settled 2026-12-25: owner and firing, then history, then coordinators and a trainer, then tickets and stadium. Scouts, extra seats and selling coaches are out. Specs: m8-staff-and-history-*.md |
 | M10 (new, after the franchise game) | | Built-in fantasy football. Sportsbook with odds and spreads, play money only |
-| M9 (stretch) | Historical dream matchups | |
+| M9 (stretch) | Historical dream matchups | Settled 2026-12-25: teams from your own league's past, not real NFL teams. Spec: m9-dream-matchups.md |
 
 Reinstated by Joseph on 2026-11-11: ticket prices, revenue and off-season stadium upgrades. Still cut: relocation.
 

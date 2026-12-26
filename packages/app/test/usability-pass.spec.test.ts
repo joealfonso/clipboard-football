@@ -386,7 +386,7 @@ describe("AC 4, 5: menu headings and the So far line (U3)", () => {
     expect(title(at_([id]))).toBe(heading);
   });
 
-  const games = [playGame(21, "home"), playGame(22, "away")];
+  const games = [playGame(21, "home"), playGame(22, "away"), playGame(22, "home")];
   const requests = games.flatMap((g) => g.requests);
   const allIds = [...new Set(requests.flatMap((r) => r.screens.map((s) => s.id)))];
 
@@ -742,11 +742,12 @@ describe("AC 9: the label setting (U7, amended by Joseph: one label per mark)", 
   });
 
   // Amended by docs/specs/m2-main-menu.md (decision 6): Animation speed is row 5, so 6 rows; then by
-  // docs/specs/m2-calling-screen-pass.md (Q1): Auto-advance is row 6, so 7. The rows changed, not the rule.
-  it("settingsScreen has 7 rows; row 4 is 'Mark label shows', noting Jersey number or Overall rating", () => {
+  // docs/specs/m2-calling-screen-pass.md (Q1): Auto-advance is row 6, so 7; then by
+  // docs/specs/m2-auto-defense.md: both moved to row 5, Game pace, so 6. The rows changed, not the rule.
+  it("settingsScreen has 6 rows; row 4 is 'Mark label shows', noting Jersey number or Overall rating", () => {
     for (const [v, note] of [["number", "Jersey number"], ["rating", "Overall rating"]] as const) {
       const s = settingsScreen({ textSize: 100, reducedMotion: "system", markLabels: "involved", labelContent: v });
-      expect(s.rows).toHaveLength(7);
+      expect(s.rows).toHaveLength(6);
       const r4 = s.rows[3];
       expect(r4?.key).toBe("4");
       expect(r4?.label).toBe("Mark label shows");

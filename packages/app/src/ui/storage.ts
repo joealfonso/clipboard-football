@@ -2,7 +2,7 @@
 // browser. Every call tolerates blocked storage (private windows, denied permission): the game
 // plays and the status line says it can't be saved.
 
-import type { AutoAdvance, LabelContent, MarkLabelSetting, MotionSetting, SpeedSetting, TextSize } from "./screens";
+import type { AutoAdvance, DefenseSetting, LabelContent, MarkLabelSetting, MotionSetting, SpeedSetting, TextSize } from "./screens";
 
 export interface Settings {
   textSize: TextSize;
@@ -13,6 +13,8 @@ export interface Settings {
   labelContent: LabelContent;
   /** Plays with nothing to decide run without waiting for Space (calling screen pass Q1); Off by default. */
   autoAdvance: AutoAdvance;
+  /** Who calls your defense (docs/specs/m2-auto-defense.md); Played by default. */
+  defense: DefenseSetting;
 }
 
 /**
@@ -23,7 +25,7 @@ export const DEFAULT_LABEL_CONTENT: LabelContent = "rating";
 
 const SETTINGS_KEY = "clipboard-football.settings";
 const LOG_KEY = "clipboard-football.log";
-export const DEFAULT_SETTINGS: Settings = { textSize: 100, reducedMotion: "system", markLabels: "involved", speed: "1x", labelContent: DEFAULT_LABEL_CONTENT, autoAdvance: "off" };
+export const DEFAULT_SETTINGS: Settings = { textSize: 100, reducedMotion: "system", markLabels: "involved", speed: "1x", labelContent: DEFAULT_LABEL_CONTENT, autoAdvance: "off", defense: "played" };
 
 export function loadSettings(): Settings {
   try {
@@ -47,6 +49,7 @@ export function loadSettings(): Settings {
               : DEFAULT_LABEL_CONTENT,
       // A stored setting from before Q1 has no field: Off (decision 17 holds by default).
       autoAdvance: v.autoAdvance === "noDecision" || v.autoAdvance === "all" ? v.autoAdvance : "off",
+      defense: v.defense === "auto" ? "auto" : "played",
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -138,7 +141,9 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
     return await new Promise<T>((resolve, reject) => {
       const t = db.transaction(STORE, mode);
       const r = f(t.objectStore(STORE));
-      r.onsuccess = () => resolve(r.result);
+      // Written only once the transaction commits: a full disk can abort it after the request succeeds.
+      t.oncomplete = () => resolve(r.result);
+      t.onabort = () => reject(t.error ?? r.error ?? new Error("IndexedDB transaction aborted"));
       r.onerror = () => reject(r.error ?? new Error("IndexedDB request failed"));
     });
   } finally {
@@ -190,14 +195,16 @@ export async function deleteSave(): Promise<void> {
 /**
  * Moves the current save aside under "set-aside-<time>" in the same store, so a save that can't
  * be resumed is kept for a bug report rather than deleted, and the slot is free for a new game.
- * Returns the key it was kept under, or null when there was no save.
+ * Returns the key it was kept under, or null when there was no save. Rejects when the save couldn't
+ * be read or copied: it is then still in its slot, and starting a new game would replace it.
  */
 export async function setSaveAside(now: Date = new Date()): Promise<string | null> {
   const save = await readSave();
   if (save === undefined) return null;
   const key = `set-aside-${now.toISOString()}`;
   await tx("readwrite", (s) => s.put(save, key));
-  await deleteSave();
+  // Kept now, so a slot that can't be cleared doesn't matter: the new game's first save replaces it.
+  await deleteSave().catch(() => undefined);
   return key;
 }
 

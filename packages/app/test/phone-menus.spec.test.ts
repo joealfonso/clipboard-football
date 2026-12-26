@@ -660,7 +660,8 @@ describe("R20 (b): at 150% and 200% the band's sizes and height equal the 125% o
 
 // ================================================================ R20 (c): the Controls touch strings
 
-describe("R20 (c): the Controls touch table is the 10 lines of the ruling, in plain words", () => {
+// docs/specs/m2-auto-defense.md, Switching, adds "Take the defense back" to the ruling's 10.
+describe("R20 (c): the Controls touch table is the 10 lines of the ruling and Take over, in plain words", () => {
   const SPEC: readonly (readonly [string, string])[] = [
     ["Pick a row", "Tap it"],
     ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
@@ -668,13 +669,14 @@ describe("R20 (c): the Controls touch table is the 10 lines of the ruling, in pl
     ["Pause", "Tap Menu at the top right"],
     ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
     ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
+    ["Take the defense back", "Tap Take over while their drive plays out"],
     ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
     ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
     ["Game log", "Scroll it with a finger"],
     ["Matchup intro", "Tap anywhere to skip it"],
   ];
 
-  it("TOUCH_CONTROLS equals the ruling's 10 lines exactly, in order", () => {
+  it("TOUCH_CONTROLS equals those 11 lines exactly, in order", () => {
     expect(TOUCH_CONTROLS.map(([a, b]) => [a, b])).toEqual(SPEC.map(([a, b]) => [a, b]));
   });
 

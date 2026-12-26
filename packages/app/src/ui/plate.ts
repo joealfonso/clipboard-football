@@ -102,16 +102,21 @@ export function placePlate(i: PlaceInput): { readonly box: Box; readonly index: 
  */
 export const PLATE = { blockPx: 22, blockSpacingEm: 0.02, blockLineHeight: 1.1, stripPx: 15, stripLineHeight: 1.3, blockPadY: 6, stripPadY: 4, padX: 10, scaleCap: 1.25 } as const;
 
+/** What the plate reads of its player. */
+export type PlateWho = Pick<StandoutWho, "ratingLabel" | "value" | "called" | "first">;
+
 /** The plate's block word: a moment word, the same every time (C1). */
 export const PLATE_WORD = "STANDOUT";
 
 /**
  * The plate's two parts (C1 Words, Joseph 2026-12-13): "STANDOUT" over the rating, sentence case
- * ("Speed 94"). No name and no jersey number. No rating label: the block alone (`strip` null).
+ * ("Speed 94"). No name and no jersey number, but for the franchise project (docs/specs/m5-your-guy-design.md):
+ * his surname takes the block, and his first star play leads the strip. No rating label: the block alone (`strip` null).
  */
-export function plateWords(s: Pick<StandoutWho, "ratingLabel" | "value">): { readonly block: string; readonly strip: string | null } {
+export function plateWords(s: PlateWho): { readonly block: string; readonly strip: string | null } {
   const label = s.ratingLabel;
-  return { block: PLATE_WORD, strip: label === undefined ? null : `${label.charAt(0).toUpperCase()}${label.slice(1)} ${s.value}` };
+  const first = s.first === true ? "First star play. " : "";
+  return { block: s.called?.toUpperCase() ?? PLATE_WORD, strip: label === undefined ? (first === "" ? null : first.trim()) : `${first}${label.charAt(0).toUpperCase()}${label.slice(1)} ${s.value}` };
 }
 
 /** The plate's scale at a text size: `min(textScale, 1.25)`, the bug's cap. */
@@ -134,7 +139,7 @@ export interface PlateLayout {
  * The plate's size: both parts as wide as the wider (never cut). `measureBlock` and `measureStrip`
  * give a text's width at `blockPx` and `stripPx` (letter-spacing included).
  */
-export function plateLayout(s: Pick<StandoutWho, "ratingLabel" | "value">, textScale: number, measureBlock: (text: string, px: number) => number, measureStrip: (text: string, px: number) => number): PlateLayout {
+export function plateLayout(s: PlateWho, textScale: number, measureBlock: (text: string, px: number) => number, measureStrip: (text: string, px: number) => number): PlateLayout {
   const k = plateScale(textScale);
   const words = plateWords(s);
   const blockPx = Math.round(PLATE.blockPx * k);

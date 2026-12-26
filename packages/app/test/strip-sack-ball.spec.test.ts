@@ -49,7 +49,7 @@ import { readDetail, type PlayEvent } from "../src/engine/types";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { snap } from "./fixtures";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));

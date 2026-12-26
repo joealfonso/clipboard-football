@@ -21,7 +21,8 @@ import { alignment, receiverRoles } from "../../packages/app/src/ui/art";
 import { MID_X, type Key } from "../../packages/app/src/ui/motion";
 import { parseMotion, parseTemplates } from "../../packages/app/src/ui/templates";
 import { at, timeline, type Timeline, type TLMark } from "../../packages/app/src/ui/timeline";
-import { playGame } from "../../packages/app/test/support";
+// The baseline's games were recorded with the old defensive timeout order, so they are replayed in it.
+import { playRecordedGame as playGame } from "../../packages/app/test/support";
 
 export const ROOT = join(import.meta.dirname, "../..");
 export const readJson = (p: string): unknown => JSON.parse(readFileSync(join(ROOT, p), "utf8"));

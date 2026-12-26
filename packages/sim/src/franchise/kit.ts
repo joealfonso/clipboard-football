@@ -7,7 +7,7 @@
 // Milestone H: the kit is built from the franchise's stored settings (standout plays and close
 // calls), so every game of a franchise, the user's included, plays under one kit (E6). play.ts
 // builds it from the state for every season, playoff and session call; pass `state.settings`
-// here to get the same kit. One kit per data bundle and pair of switches is kept, so repeated
+// here to get the same kit. One kit per data bundle and set of switches is kept, so repeated
 // calls return the same object (and the title game's neutral copy, playoffs.ts, is made once).
 // The M3 switches (playbook, coach styles) are stored but not read: M3 is not built.
 
@@ -15,7 +15,15 @@ import type { FranchiseData, FranchiseSettings } from "../../../shared/src/franc
 import { prepareGame } from "../loop/play";
 import type { GameKit } from "../loop/play";
 
-export type KitSettings = Partial<Pick<FranchiseSettings, "standouts" | "closeCalls">>;
+/** `training`: the franchise trains players (M5), so standouts are centered by training.json in place of pool.json, or by roster-play.json when every `roster` switch is on too. */
+export type KitSettings = Partial<Pick<FranchiseSettings, "standouts" | "closeCalls" | "roster">> & { readonly training?: boolean };
+
+/** Which file's standout centering a franchise plays with (milestone E's table). Part of the kit's cache key. */
+function centeringSet(settings: KitSettings, data: FranchiseData): "pool" | "training" | "rosterPlay" {
+  if (settings.training !== true) return "pool";
+  const { roster } = settings;
+  return roster?.depth === true && roster.rotation && roster.injuries && data.rosterPlay !== undefined ? "rosterPlay" : "training";
+}
 
 const kits = new WeakMap<FranchiseData, Map<string, GameKit>>();
 
@@ -28,10 +36,11 @@ export function franchiseKit(data: FranchiseData, settings: KitSettings = {}): G
     byKey = new Map();
     kits.set(data, byKey);
   }
-  const key = `${String(standouts)}/${String(closeCalls)}`;
+  const set = centeringSet(settings, data);
+  const key = `${String(standouts)}/${String(closeCalls)}/${set}`;
   let kit = byKey.get(key);
   if (kit === undefined) {
-    kit = prepareGame({ ...data.game, engine: { ...engine, standouts: { ...engine.standouts, centering: data.pool.standoutCentering } } }, { standouts, closeCalls });
+    kit = prepareGame({ ...data.game, engine: { ...engine, standouts: { ...engine.standouts, centering: (data[set] ?? data.pool).standoutCentering } } }, { standouts, closeCalls });
     byKey.set(key, kit);
   }
   return kit;
