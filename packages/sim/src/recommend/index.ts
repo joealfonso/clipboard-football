@@ -1,3 +1,9 @@
+export { observedPlays, situationClass, tendencies } from "./tendency";
+export type { ObservedPlay, Tendency } from "./tendency";
+export { believe, defensePrior, offensePrior, styledPrior } from "./belief";
+export type { Belief, BelievedCall, Opponent } from "./belief";
+export { createEdges } from "./edges";
+export type { Beliefs, CallEdges, Contributions, EdgeInput, Edges, ValueFactor } from "./edges";
 export { availablePool, canField, cardLookup, lineup } from "./lineups";
 export type { Lineup, Matchup, TeamInput } from "./lineups";
 export { baseOdds, classOdds, labelsFor, oddsKit } from "./odds";

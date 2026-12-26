@@ -4,6 +4,7 @@
 // calibration import graph.
 
 import type { Names, RatingsConfig } from "./engine";
+import type { GameData } from "./game";
 
 // ---------------------------------------------------------------- designed: coordinators (milestone A)
 
@@ -74,4 +75,49 @@ export interface RecommendCheck {
   readonly designed: true;
   /** B2: the recommender's expected value against the mean of `draws` engine draws, in points. */
   readonly valueParity: { readonly seed: number; readonly draws: number; readonly tolerance: number };
+}
+
+// ---------------------------------------------------------------- designed: the recommender (milestone C)
+
+export interface CallGroup {
+  readonly id: string;
+  readonly label: string;
+  /** Offense leaves or defense presets. */
+  readonly calls: readonly string[];
+}
+
+export interface SituationClass {
+  readonly id: string;
+  readonly label: string;
+  readonly downs: readonly number[];
+  /** Yards to go, first and last, both included. */
+  readonly distance: readonly [number, number];
+}
+
+/** A number that runs in a straight line with a coordinator rating from 0 to 99. */
+export interface RatingLine {
+  readonly at0: number;
+  readonly at99: number;
+}
+
+/** data/recommend/config.json (designed). */
+export interface RecommendConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** Every run and pass leaf and every preset, each in exactly one group. */
+  readonly groups: { readonly offense: readonly CallGroup[]; readonly defense: readonly CallGroup[] };
+  /** Every down and distance, in exactly one class. */
+  readonly classes: readonly SituationClass[];
+  /** k by Scouting: how many expected calls a tendency has to outweigh. */
+  readonly pseudoCount: RatingLine;
+  /** The share of a known style accounted for, by Scouting. */
+  readonly styleKnowledge: RatingLine;
+}
+
+/** What the recommender reads. */
+export interface RecommendData {
+  /** The data the game is played with: the prepared kit's, standout centering included. */
+  readonly game: GameData;
+  readonly staff: StaffConfig;
+  readonly config: RecommendConfig;
 }

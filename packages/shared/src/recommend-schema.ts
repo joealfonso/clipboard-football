@@ -3,7 +3,8 @@
 
 import { z } from "zod";
 import { COORDINATOR_RATINGS, STYLE_STEPS } from "./recommend";
-import type { RecommendCheck, StaffConfig } from "./recommend";
+import type { RecommendCheck, RecommendConfig, StaffConfig } from "./recommend";
+import type { EngineData } from "./engine";
 
 const text = z.string().min(1);
 const TOLERANCE = 1e-9;
@@ -46,4 +47,53 @@ export const recommendCheckSchema = z.strictObject({
 /** Validates data/recommend/check.json. */
 export function parseRecommendCheck(v: unknown): RecommendCheck {
   return recommendCheckSchema.parse(v) as unknown as RecommendCheck;
+}
+
+const DOWNS = [1, 2, 3, 4] as const;
+const MAX_DISTANCE = 99;
+
+const groupSchema = z.strictObject({ id: text, label: text, calls: z.array(text).min(1) });
+const distance = z.number().int().min(1).max(MAX_DISTANCE);
+
+export const recommendConfigSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    designed: z.literal(true),
+    note: text,
+    groups: z.strictObject({ offense: z.array(groupSchema), defense: z.array(groupSchema) }),
+    classes: z.array(z.strictObject({ id: text, label: text, downs: z.array(z.number().int().min(1).max(DOWNS.length)).min(1), distance: z.tuple([distance, distance]) })),
+    pseudoCount: z.strictObject({ at0: z.number().positive(), at99: z.number().positive() }),
+    styleKnowledge: z.strictObject({ at0: z.number().min(0).max(1), at99: z.number().min(0).max(1) }),
+  })
+  .superRefine((c, ctx) => {
+    const issue = (message: string): void => ctx.addIssue({ code: "custom", message });
+    if (c.pseudoCount.at99 > c.pseudoCount.at0) issue("pseudoCount must not rise with Scouting");
+    if (c.styleKnowledge.at99 < c.styleKnowledge.at0) issue("styleKnowledge must not fall with Scouting");
+    for (const list of [c.groups.offense, c.groups.defense, c.classes]) {
+      if (new Set(list.map((x) => x.id)).size !== list.length) issue("ids must be unique");
+    }
+    for (const down of DOWNS) {
+      for (let d = 1; d <= MAX_DISTANCE; d++) {
+        const n = c.classes.reduce((a, k) => a + k.downs.filter((x) => x === down && d >= k.distance[0] && d <= k.distance[1]).length, 0);
+        if (n !== 1) return issue(`down ${down} and ${d} is in ${n} situation classes, not 1`);
+      }
+    }
+  });
+
+/** Validates data/recommend/config.json, and that its groups hold each of the engine's runs, passes and presets exactly once. */
+export function parseRecommendConfig(v: unknown, engine: Pick<EngineData, "scrimmage" | "personnel">): RecommendConfig {
+  const c = recommendConfigSchema.parse(v) as unknown as RecommendConfig;
+  const calls = {
+    offense: Object.values(engine.scrimmage.families).flatMap((f) => f.leaves),
+    defense: Object.keys(engine.personnel.presetPackage),
+  };
+  for (const side of ["offense", "defense"] as const) {
+    const grouped = c.groups[side].flatMap((g) => g.calls);
+    for (const id of new Set([...calls[side], ...grouped])) {
+      if (!calls[side].includes(id)) throw new RangeError(`groups.${side} names ${id}, which is not a call`);
+      const n = grouped.filter((x) => x === id).length;
+      if (n !== 1) throw new RangeError(`groups.${side} has ${id} ${n} times, not once`);
+    }
+  }
+  return c;
 }

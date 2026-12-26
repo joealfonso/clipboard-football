@@ -2746,3 +2746,20 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 - Decision: league-average players are "no players": rating effects and standouts are skipped, the standout centering factor included. So with standouts on, that small factor counts as part of the players' edge.
 - Decision: a player who is out is replaced by the next one in pool order. If a unit can't be filled the call is `cannotFieldUnit`.
 - What would change it: a win probability value in place of expected points (spec open question 4), or play designs with their own effects (PR2).
+
+### Tendency groups, kinds of situation and Scouting
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: QB sneaks count with inside runs (docs/specs/m3-m4-reconciliation.md, PR3). Kicks, kneels and spikes are in no group and are never expected or counted.
+- Decision: tendencies are counted in three kinds of situation: first and second down, third or fourth with 3 or less to go, third or fourth with 4 or more. A try has no kind, so the belief there is the prior.
+- Values: pseudo-count 30 at Scouting 0 and 8 at 99, style knowledge 0.25 and 1.0, straight lines between. The spec's starting values, not measurements.
+- What would change it: milestone H6, which measures whether the estimator beats the prior.
+
+### What the other team is believed to call
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: an offense is believed to call only runs and passes, renormalized. On a try, only the two-point plays, with the late try chart left aside because it decides kick or go and not which play.
+- Decision: a formation or package the other team can't fill is dropped from the belief and the rest renormalized.
+- Decision: kneels and spikes stay in the list of observed snaps, with no defense call, but count toward no tendency.
+- Decision: while staff.json `enabled` is false the belief used for contributions is the fitted shares, so opponent style and tendency are exactly 0 (CR8). The belief functions themselves work either way.
+- What would change it: milestone H turning styles on.
