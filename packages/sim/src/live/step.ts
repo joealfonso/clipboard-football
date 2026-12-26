@@ -430,6 +430,11 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
 function standApart(w: World): void {
   const { x, y, vx, vy, speed, contact, n, dt } = w;
   const r = w.data.insideRun.body.radiusYards;
+  // The field's edge stops a man too, so it counts first.
+  for (let i = 0; i < n; i++) if (i !== w.carrier) {
+    vx[i] = Math.max((-w.sidelineX - (x[i] as number)) / dt, Math.min((w.sidelineX - (x[i] as number)) / dt, vx[i] as number));
+    vy[i] = Math.max((w.ownEndLineY - (y[i] as number)) / dt, Math.min((w.endLineY - (y[i] as number)) / dt, vy[i] as number));
+  }
   for (let stopped = true; stopped; ) {
     stopped = false;
     for (let i = 0; i < n; i++) {

@@ -133,7 +133,7 @@
     "engagedExtraYards": 1.5,
     "distanceCost": 0.35,
     "designBonus": 0.3,
-    "commitBonus": 0.6,
+    "commitBonus": 0.8,
     "creaseFromYards": 3,
     "creaseSpanYards": 1.5,
     "creaseSteps": 3,

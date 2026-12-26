@@ -197,6 +197,7 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
 
   const carry = (s: Sight): Intent => {
     const c = ir.carrier;
+    let forward = c.minForward;
     let dx: number;
     let dy: number;
     if (s.myY < 0) {
@@ -204,6 +205,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       const ho = s.handoffTick ?? s.tick;
       const read = s.tick * s.tickMs >= ho * s.tickMs + s.reactionMs;
       const lane = s.myPosition === "RB" ? chooseLane(s, read) : s.myX;
+      // Bouncing it outside he runs flatter than anywhere else.
+      if (Math.abs(lane) === L.bounceAimX) forward = L.commitHeadingY;
       const lx = read && L.readY - s.myY <= L.creaseFromYards ? crease(s, lane) : lane;
       dx = lx - s.myX;
       dy = Math.max(L.readY - s.myY, c.minForward);
@@ -235,10 +238,10 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     let uy = dy / l;
     // He presses the hole: short of pressUntilY, at pressEffort.
     const press = s.myY < c.pressUntilY ? c.pressEffort : 1;
-    if (uy < c.minForward) {
+    if (uy < forward) {
       // Turned as far across as he goes: he keeps the side he is running to (only a cut changes it).
       const side = s.myHx !== 0 && s.myHy > 0 ? s.myHx : ux;
-      uy = c.minForward;
+      uy = forward;
       ux = (side < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
     }
     // The cut: a free defender closing in front of him, inside the cut range.
