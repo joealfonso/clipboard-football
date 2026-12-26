@@ -207,7 +207,7 @@ Example budgets at 390 px wide (s 7.05), Play type with tiles on 4 lines (sheet 
 The play screen column is the visible height less the top band (56), the strip (44), the This play lines (42) and the play bar (64). At the 320x480 floor that leaves about 274 px, 47 yards.
 
 Stacked calling fit steps, in order, stopping at the first that leaves the board at least 19 yards tall (`BOARD.minH` 180 px over 9.44 px per yard, the desktop board minimum in yards):
-1. The drive tracker line hides (default on most phones).
+1. The drive tracker line hides (default on most phones). Its row holds the 28 px track and, once the drive has a play, the drive line under it ("Drive: 3 plays, 22 yds"). When both don't fit, the drive line hides first and the track stays; then the row hides. (As built 2026-12-26: the row was a fixed 28 px and cut both off.)
 1b. The matchup strip hides, gap included (added 2026-12-06, "Chunk 3 rulings" R6).
 2. The why headline leaves the line (it is in the Last play sheet).
 3. The Last play line shows the result's first sentence only.

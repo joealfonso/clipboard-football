@@ -6501,8 +6501,20 @@ export class App {
   private fitStacked(g: GameView, geo: StackedGeometry, panel: HTMLElement, last: HTMLElement | null, tracker: HTMLElement | null, ts: number, sheetTop: () => number, height: (form: string) => number): void {
     const heights = { full: height("full"), ...(g.driveSummary == null ? {} : { line: height("line") }) };
     height("hidden");
-    const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
-    const fit = stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
+    const fitted = (): StackedFit => {
+      const trackerHeight = tracker === null ? undefined : this.rectOf(tracker).height;
+      return stackedFit({ stripBottom: geo.stripBottom, sheetTop: sheetTop(), s: geo.s, textScale: ts, heights, hasTracker: tracker !== null, ...(trackerHeight !== undefined && trackerHeight > 0 ? { trackerHeight } : {}) });
+    };
+    if (tracker !== null) {
+      tracker.hidden = false;
+      tracker.classList.remove("no-line");
+    }
+    let fit = fitted();
+    // The track and its drive line don't both fit: the drive line goes first, then the track (step 1).
+    if (tracker !== null && !fit.tracker && tracker.querySelector(".drive-line") !== null) {
+      tracker.classList.add("no-line");
+      fit = fitted();
+    }
     if (last !== null) last.dataset["form"] = fit.lastPlay;
     if (tracker !== null) tracker.hidden = !fit.tracker;
     panel.classList.toggle("phone-last-hidden", fit.lastPlay === "hidden");

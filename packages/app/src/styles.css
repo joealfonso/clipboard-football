@@ -5464,23 +5464,24 @@ html.layout-stacked .panel-foot {
   font-size: calc(15px * min(var(--text-scale), 1));
 }
 
-/* The drive tracker's own 28 px line (fit step 1 hides it). */
+/* The drive tracker's own line: the 28 px track, and the drive line under it when there is one. When
+   both don't fit the drive line goes first (.no-line), then the track (fit step 1). */
 .phone-tracker {
   display: flex;
   align-items: center;
   flex: none;
-  height: 28px;
+  min-height: 28px;
   padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
   overflow: hidden;
 }
-.phone-tracker[hidden] {
+.phone-tracker[hidden],
+.phone-tracker.no-line .drive-line {
   display: none;
 }
 /* The quarter-end line score on a phone (gap ruling 3): the tracker's line, from the quarter end to
    the next snap. One row per team, no heading row: swatch, the name as the bug shows it, the
    quarters (chalkSoft), the total (chalk); display 700 22 px tabular, as hud.lineScore. */
 .phone-tracker.phone-ls-line {
-  height: auto;
   padding-top: 2px;
   padding-bottom: 2px;
 }
