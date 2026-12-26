@@ -7,7 +7,8 @@
 // The user's game: `beginUserGame` sets the state's game in progress (or keeps it, to resume) and
 // hands back the setup, the human's side and the kit to play the step-wise session with: the
 // franchise's kit, or for the title game its neutral-site copy that userPlayoffGame hands back, so
-// the session can't play the title game with home field on (DECISIONS.md, Franchise playoffs).
+// the session can't play the title game with home field on (DECISIONS.md, Franchise playoffs). With
+// rotation or injuries on (M5) it also hands back the lineup hook, which every session call of the game takes.
 // `recordUserGameLog` keeps the session's answer log in the state as the user plays, so a save
 // holds it. The game in progress ends when the game is final, however it got there (the season
 // and playoff commits remove it, games.ts finishUserGame), or when the user abandons it.
@@ -17,19 +18,22 @@
 import type { FranchiseBuild, FranchiseData, FranchiseResult, FranchiseState, SeasonResult, UserGameInProgress } from "../../../shared/src/franchise";
 import type { GameType, Team } from "../game/types";
 import type { GameKit, GameRecord, GameSetup } from "../loop/play";
+import type { LineupHook } from "../loop/session";
 import { err, ok } from "./errors";
 import { withoutUserGame } from "./games";
 import type { SimOptions, SimRun } from "./games";
 import { franchiseKit } from "./kit";
+import { gameLineup } from "./loop";
 import { completeUserPlayoffGame, openRound, simPlayoffGame, simPlayoffsTo, simRound, userPlayoffGame } from "./playoffs";
 import type { SimRoundOptions } from "./playoffs";
 import { completeUserGame, openWeek, simGame, simTo, simWeek, userGameSetup } from "./season";
 import type { SimWeekOptions } from "./season";
 import { trainWeek } from "./training";
 
-/** The franchise's one kit, from its stored standout and close-call switches and whether it trains players. */
+/** The franchise's one kit, from its stored standout, close-call and roster switches and whether it trains players. */
 export function stateKit(state: FranchiseState, data: FranchiseData): GameKit {
-  return franchiseKit(data, { standouts: state.settings.standouts, closeCalls: state.settings.closeCalls, training: state.training !== undefined });
+  const { standouts, closeCalls, roster } = state.settings;
+  return franchiseKit(data, { standouts, closeCalls, ...(roster === undefined ? {} : { roster }), training: state.training !== undefined });
 }
 
 export function sameBuild(a: FranchiseBuild, b: FranchiseBuild): boolean {
@@ -48,6 +52,8 @@ export interface CurrentUserGame {
   readonly side: Team;
   /** The kit to play it with: the franchise's, or its neutral-site copy for the title game. */
   readonly kit: GameKit;
+  /** With rotation or injuries on (M5), the session functions' last argument, for every call of the game. Absent when both are off. */
+  readonly lineup?: LineupHook;
 }
 
 /**
@@ -57,14 +63,18 @@ export interface CurrentUserGame {
  */
 export function currentUserGame(state: FranchiseState, data: FranchiseData): FranchiseResult<CurrentUserGame | null> {
   const kit = stateKit(state, data);
+  const withLineup = (game: CurrentUserGame): CurrentUserGame => {
+    const lineup = gameLineup(state, data, game.setup, game.kit);
+    return lineup === undefined ? game : { ...game, lineup };
+  };
   if (state.phase === "playoffs") {
     const g = userPlayoffGame(state, data, kit);
     if (!g.ok) return g;
-    return ok(g.value === null ? null : { gameId: g.value.game.id, gameType: "postseason", setup: g.value.setup, side: g.value.side, kit: g.value.kit });
+    return ok(g.value === null ? null : withLineup({ gameId: g.value.game.id, gameType: "postseason", setup: g.value.setup, side: g.value.side, kit: g.value.kit }));
   }
   const g = userGameSetup(state, data);
   if (!g.ok) return g;
-  return ok(g.value === null ? null : { gameId: g.value.game.id, gameType: "regularSeason", setup: g.value.setup, side: g.value.side, kit });
+  return ok(g.value === null ? null : withLineup({ gameId: g.value.game.id, gameType: "regularSeason", setup: g.value.setup, side: g.value.side, kit }));
 }
 
 /** The open week, or in the playoffs the open round's week, for `noUserGame`. */

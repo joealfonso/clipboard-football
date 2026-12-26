@@ -491,7 +491,7 @@ describe("the App: pick, train, play", () => {
     expect(T.defaultDrill(project({ ifNotChosen: null }))).toBe(0);
   });
 
-  it("Full roster picks a backup with a warning, and a position with no star plays can't be picked", () => {
+  it("Full roster picks a backup with his snaps, and a position with no star plays can't be picked", () => {
     const a = trainingApp();
     toRecap(a);
     a.key("1");
@@ -507,7 +507,7 @@ describe("the App: pick, train, play", () => {
     const bench = at((c) => c.star !== null && !c.starter);
     to(bench);
     const id = lines()[bench]?.p.id;
-    expect(a.text()).toContain("Backup. May not play.");
+    expect(a.text()).toMatch(/Plays about \d+% of snaps\./);
     a.key("Enter");
     expect(a.training().project?.playerId).toBe(id);
     expect(a.top()).toBe("hub");
@@ -525,7 +525,8 @@ describe("the App: pick, train, play", () => {
     await a.settle();
     expect(a.hh.call<FrameOpts>("frameOpts").names).toEqual({ [p.playerId]: name.toUpperCase() });
     let his = 0;
-    for (let i = 0; i < 60 && a.game().request !== null; i++) {
+    // 60 answers, and on to his first play: how soon he gets the ball follows the rotation's data.
+    for (let i = 0; (i < 60 || his === 0) && a.game().request !== null; i++) {
       await a.answer(scriptedAnswer(a.game().request as DecisionRequest, 5));
       const ev = a.game().events.filter((e) => e.t === "play").at(-1) as PlayEvent | undefined;
       if (ev === undefined) continue;

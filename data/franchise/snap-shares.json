@@ -1,0 +1,430 @@
+{
+  "credit": [
+    "NFL NextGenStats via nflverse (participation 2016-2022)",
+    "FTN Data via nflverse (participation 2023)",
+    "nflverse (play-by-play, weekly rosters)"
+  ],
+  "fitted": true,
+  "generatedBy": "uv run --project pipeline python -m pipeline.roster",
+  "license": "CC-BY-SA-4.0",
+  "limits": "Players out before kickoff are not flagged, so the shares are of the men who were available that day. Positions follow the weekly roster's depth chart position, not where a player lined up.",
+  "note": "Per position, the mean share of the team's run and pass snaps (offense or defense, his side) by usage rank within each team-game: rank 1 is the player at the position with the most snaps that day, not the listed starter. Only team-games with no announced in-game injury at that position, on any play. A rank nobody filled counts as 0; teamGamesUsed is how many team-games filled it. teamSnaps is the snaps those team-games had. meanOnField is the mean number of the position's players on the field, over every rank, listed or not. Ranks run to the position's max in data/franchise/roster.json.",
+  "positions": {
+    "CB": {
+      "meanOnField": 2.6717,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.9804,
+          "teamGamesUsed": 3196
+        },
+        {
+          "rank": 2,
+          "share": 0.9121,
+          "teamGamesUsed": 3194
+        },
+        {
+          "rank": 3,
+          "share": 0.5986,
+          "teamGamesUsed": 3102
+        },
+        {
+          "rank": 4,
+          "share": 0.151,
+          "teamGamesUsed": 2107
+        },
+        {
+          "rank": 5,
+          "share": 0.0258,
+          "teamGamesUsed": 678
+        },
+        {
+          "rank": 6,
+          "share": 0.0034,
+          "teamGamesUsed": 123
+        },
+        {
+          "rank": 7,
+          "share": 0.0004,
+          "teamGamesUsed": 19
+        },
+        {
+          "rank": 8,
+          "share": 0.0001,
+          "teamGamesUsed": 2
+        }
+      ],
+      "teamGames": 3196,
+      "teamSnaps": 199166
+    },
+    "DL": {
+      "meanOnField": 3.2042,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.7794,
+          "teamGamesUsed": 3280
+        },
+        {
+          "rank": 2,
+          "share": 0.6734,
+          "teamGamesUsed": 3280
+        },
+        {
+          "rank": 3,
+          "share": 0.5594,
+          "teamGamesUsed": 3280
+        },
+        {
+          "rank": 4,
+          "share": 0.4409,
+          "teamGamesUsed": 3273
+        },
+        {
+          "rank": 5,
+          "share": 0.3212,
+          "teamGamesUsed": 3191
+        },
+        {
+          "rank": 6,
+          "share": 0.2128,
+          "teamGamesUsed": 2406
+        },
+        {
+          "rank": 7,
+          "share": 0.1324,
+          "teamGamesUsed": 1760
+        },
+        {
+          "rank": 8,
+          "share": 0.0709,
+          "teamGamesUsed": 1200
+        },
+        {
+          "rank": 9,
+          "share": 0.0127,
+          "teamGamesUsed": 294
+        },
+        {
+          "rank": 10,
+          "share": 0.0011,
+          "teamGamesUsed": 35
+        }
+      ],
+      "teamGames": 3280,
+      "teamSnaps": 204329
+    },
+    "LB": {
+      "meanOnField": 2.87,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.957,
+          "teamGamesUsed": 3359
+        },
+        {
+          "rank": 2,
+          "share": 0.8296,
+          "teamGamesUsed": 3359
+        },
+        {
+          "rank": 3,
+          "share": 0.5241,
+          "teamGamesUsed": 3284
+        },
+        {
+          "rank": 4,
+          "share": 0.3048,
+          "teamGamesUsed": 2697
+        },
+        {
+          "rank": 5,
+          "share": 0.1519,
+          "teamGamesUsed": 2004
+        },
+        {
+          "rank": 6,
+          "share": 0.0701,
+          "teamGamesUsed": 1385
+        },
+        {
+          "rank": 7,
+          "share": 0.0252,
+          "teamGamesUsed": 737
+        },
+        {
+          "rank": 8,
+          "share": 0.0059,
+          "teamGamesUsed": 262
+        },
+        {
+          "rank": 9,
+          "share": 0.0012,
+          "teamGamesUsed": 67
+        }
+      ],
+      "teamGames": 3359,
+      "teamSnaps": 209640
+    },
+    "OL": {
+      "meanOnField": 5.0343,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.9993,
+          "teamGamesUsed": 3262
+        },
+        {
+          "rank": 2,
+          "share": 0.9989,
+          "teamGamesUsed": 3262
+        },
+        {
+          "rank": 3,
+          "share": 0.9955,
+          "teamGamesUsed": 3262
+        },
+        {
+          "rank": 4,
+          "share": 0.9833,
+          "teamGamesUsed": 3262
+        },
+        {
+          "rank": 5,
+          "share": 0.9126,
+          "teamGamesUsed": 3262
+        },
+        {
+          "rank": 6,
+          "share": 0.118,
+          "teamGamesUsed": 2191
+        },
+        {
+          "rank": 7,
+          "share": 0.0224,
+          "teamGamesUsed": 747
+        },
+        {
+          "rank": 8,
+          "share": 0.0042,
+          "teamGamesUsed": 168
+        },
+        {
+          "rank": 9,
+          "share": 0.0001,
+          "teamGamesUsed": 3
+        },
+        {
+          "rank": 10,
+          "share": 0.0,
+          "teamGamesUsed": 0
+        },
+        {
+          "rank": 11,
+          "share": 0.0,
+          "teamGamesUsed": 0
+        }
+      ],
+      "teamGames": 3262,
+      "teamSnaps": 203887
+    },
+    "QB": {
+      "meanOnField": 1.0056,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.9753,
+          "teamGamesUsed": 3992
+        },
+        {
+          "rank": 2,
+          "share": 0.0298,
+          "teamGamesUsed": 692
+        },
+        {
+          "rank": 3,
+          "share": 0.0005,
+          "teamGamesUsed": 26
+        },
+        {
+          "rank": 4,
+          "share": 0.0,
+          "teamGamesUsed": 0
+        }
+      ],
+      "teamGames": 3993,
+      "teamSnaps": 250548
+    },
+    "RB": {
+      "meanOnField": 1.1104,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.6454,
+          "teamGamesUsed": 3816
+        },
+        {
+          "rank": 2,
+          "share": 0.3155,
+          "teamGamesUsed": 3800
+        },
+        {
+          "rank": 3,
+          "share": 0.1191,
+          "teamGamesUsed": 3036
+        },
+        {
+          "rank": 4,
+          "share": 0.029,
+          "teamGamesUsed": 1223
+        },
+        {
+          "rank": 5,
+          "share": 0.0015,
+          "teamGamesUsed": 107
+        },
+        {
+          "rank": 6,
+          "share": 0.0,
+          "teamGamesUsed": 1
+        }
+      ],
+      "teamGames": 3816,
+      "teamSnaps": 239198
+    },
+    "S": {
+      "meanOnField": 2.1661,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.9807,
+          "teamGamesUsed": 3529
+        },
+        {
+          "rank": 2,
+          "share": 0.8761,
+          "teamGamesUsed": 3490
+        },
+        {
+          "rank": 3,
+          "share": 0.2606,
+          "teamGamesUsed": 2847
+        },
+        {
+          "rank": 4,
+          "share": 0.0445,
+          "teamGamesUsed": 1137
+        },
+        {
+          "rank": 5,
+          "share": 0.0039,
+          "teamGamesUsed": 170
+        },
+        {
+          "rank": 6,
+          "share": 0.0003,
+          "teamGamesUsed": 17
+        }
+      ],
+      "teamGames": 3531,
+      "teamSnaps": 220830
+    },
+    "TE": {
+      "meanOnField": 1.2796,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.7488,
+          "teamGamesUsed": 3928
+        },
+        {
+          "rank": 2,
+          "share": 0.383,
+          "teamGamesUsed": 3897
+        },
+        {
+          "rank": 3,
+          "share": 0.1363,
+          "teamGamesUsed": 3001
+        },
+        {
+          "rank": 4,
+          "share": 0.0114,
+          "teamGamesUsed": 450
+        },
+        {
+          "rank": 5,
+          "share": 0.0,
+          "teamGamesUsed": 1
+        }
+      ],
+      "teamGames": 3928,
+      "teamSnaps": 246077
+    },
+    "WR": {
+      "meanOnField": 2.5579,
+      "ranks": [
+        {
+          "rank": 1,
+          "share": 0.8875,
+          "teamGamesUsed": 3534
+        },
+        {
+          "rank": 2,
+          "share": 0.7832,
+          "teamGamesUsed": 3534
+        },
+        {
+          "rank": 3,
+          "share": 0.5764,
+          "teamGamesUsed": 3530
+        },
+        {
+          "rank": 4,
+          "share": 0.23,
+          "teamGamesUsed": 3418
+        },
+        {
+          "rank": 5,
+          "share": 0.0725,
+          "teamGamesUsed": 2308
+        },
+        {
+          "rank": 6,
+          "share": 0.0081,
+          "teamGamesUsed": 403
+        },
+        {
+          "rank": 7,
+          "share": 0.0003,
+          "teamGamesUsed": 19
+        },
+        {
+          "rank": 8,
+          "share": 0.0,
+          "teamGamesUsed": 0
+        }
+      ],
+      "teamGames": 3534,
+      "teamSnaps": 220640
+    }
+  },
+  "schemaVersion": 1,
+  "seasonType": "regular season",
+  "seasons": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "sources": [
+    "nflverse play-by-play via nflreadpy 0.1.5 (load_pbp)",
+    "nflverse participation via nflreadpy 0.1.5 (load_participation)",
+    "nflverse weekly rosters via nflreadpy 0.1.5 (load_rosters_weekly)"
+  ],
+  "totalTeamGames": 4190
+}

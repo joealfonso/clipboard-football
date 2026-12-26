@@ -194,7 +194,8 @@ export type OverallWeights = Readonly<Record<string, Readonly<Record<string, num
 /**
  * data/franchise/trade-ai.json (the deadline cited, the rest designed). A player's value to a team is
  * positionWeight x the curve at his overall x the need factor: `need.starter` when he is one of the
- * team's projected starters at his position on the roster he is valued on, `need.bench` when not.
+ * team's projected starters at his position on the roster he is valued on, `need.bench` when not. With
+ * rotation on (M5) it is his expected share of the snaps x the games he can play (sim: franchise/need.ts).
  */
 export interface TradeAiConfig {
   readonly schemaVersion: number;
@@ -212,8 +213,95 @@ export interface TradeAiConfig {
   };
   /** What the AI team gets must beat what it gives by at least this, in value points. */
   readonly requiredMargin: number;
+  /** Used in place of the above in a franchise with rotation on (M5 milestone D). */
+  readonly rotation: {
+    readonly requiredMargin: number;
+    /** Run and pass snaps a side plays in one of our games, measured: turns a snap share into an injury risk per game. */
+    readonly snapsPerGame: number;
+  };
   /** Trading closes for good when the first game of week afterWeek + 1 is final. */
   readonly tradeDeadline: { readonly afterWeek: number; readonly source: string };
+}
+
+/** The positions that rotate (M5 milestone B). QB, K and P never do. */
+export const ROTATING_POSITIONS = ["RB", "WR", "TE", "OL", "DL", "LB", "CB", "S"] as const satisfies readonly Position[];
+export type RotatingPosition = (typeof ROTATING_POSITIONS)[number];
+
+/** data/franchise/snap-shares.json (fitted, 2016-2023; pipeline.roster), the part the sim reads: per position, the share of his side's run and pass snaps by rank. */
+export interface SnapSharesConfig {
+  readonly schemaVersion: number;
+  readonly fitted: true;
+  readonly positions: Readonly<Record<RotatingPosition, { readonly ranks: readonly { readonly rank: number; readonly share: number }[] }>>;
+}
+
+/** The positions that can get hurt (M5 milestone C). K and P never do. */
+export const INJURY_POSITIONS = ["QB", ...ROTATING_POSITIONS] as const satisfies readonly Position[];
+export type InjuryPosition = (typeof INJURY_POSITIONS)[number];
+
+/** One position's fitted injury figures. */
+export interface InjuryRates {
+  readonly injuriesPer1000Snaps: number;
+  /** The share of hurt players who play again in the same game. */
+  readonly sameGameReturnShare: number;
+  /** For the rest, the chance of missing exactly 0, 1, 2, ... later games, and past the last of them (`tail`) the rest of the season. */
+  readonly gamesMissed: { readonly exactly: readonly { readonly games: number; readonly probability: number }[]; readonly tail: { readonly atLeastGames: number; readonly probability: number } };
+}
+
+/** data/franchise/injury-rates.json (fitted, 2016-2023; pipeline.roster), the part the sim reads, on run and pass snaps. */
+export interface InjuryRatesConfig {
+  readonly schemaVersion: number;
+  readonly fitted: true;
+  readonly positions: Readonly<Record<InjuryPosition, InjuryRates>>;
+}
+
+/** data/franchise/roster-play.json (designed; the measured parts from simulated tuning leagues): how rotation, stamina, the tired dip and injuries work. */
+export interface RosterPlayConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  readonly stamina: {
+    /** Stamina is drawn from a normal with this mean and SD, rounded, held to 0 to 99. */
+    readonly mean: number;
+    readonly sd: number;
+    /** A player `center` points of stamina from the center plays this share more or less than his slot (0.15 is 15%). */
+    readonly center: number;
+    readonly shareEffect: number;
+  };
+  readonly tired: {
+    /** The dip starts at snap `firstSnap + stamina / staminaPerSnap` and takes one rating point per `snapsPerPoint` snaps, at most `maxPoints`. */
+    readonly firstSnap: number;
+    readonly staminaPerSnap: number;
+    readonly snapsPerPoint: number;
+    readonly maxPoints: number;
+    /** Rating points added to every player at the position, so the league's mean change is 0. */
+    readonly offset: Readonly<Record<Position, number>>;
+  };
+  /**
+   * Rating points added to every man at the position, on every team, per rating: what rotation takes
+   * off the league's mean on-field rating. Measured on simulated leagues, apart from tired.offset.
+   */
+  readonly level: Readonly<Record<RotatingPosition, Readonly<Record<string, number>>>>;
+  readonly rotation: {
+    /** The slot share, before scaling, of a player deeper than the fitted ranks. */
+    readonly beyondRanks: number;
+    /** Enough men are always up for every count fielded on at least this share of snaps. On a rarer one (goal line, prevent) the first men sitting come in. */
+    readonly coverFrom: number;
+    /** Per position, the share of run and pass snaps on which 0, 1, 2, ... of its players are on the field, measured in our games. */
+    readonly onField: Readonly<Record<RotatingPosition, readonly number[]>>;
+  };
+  readonly injuries: {
+    /** A hurt player who comes back the same game misses this many dead balls first. */
+    readonly returnDeadBalls: number;
+    /** Rating points a player who has to play hurt loses. Engine ratings only. */
+    readonly hurtPoints: number;
+    /** A player's injury rate is the fitted one x (1 + staminaEffect x (center - stamina) / center). */
+    readonly staminaEffect: number;
+    /** The user's training project can't get hurt (Joseph, 2026-12-25; until a second season exists). */
+    readonly projectProtected: boolean;
+  };
+  /** Used by franchiseKit in place of training.json's in a franchise with training and every roster switch on. */
+  readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
+  /** Where `onField`, `tired.offset`, `level` and `standoutCentering` came from. Nothing reads it. */
+  readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
 }
 
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
@@ -228,6 +316,10 @@ export interface FranchiseData {
   readonly playoffs: PlayoffsConfig;
   readonly tradeAi: TradeAiConfig;
   readonly training: TrainingConfig;
+  /** M5: rotation needs snapShares and rosterPlay, injuries need injuryRates and rosterPlay. Optional: a loader without them can't create or play a franchise with that switch on (`rosterDataMissing`). */
+  readonly snapShares?: SnapSharesConfig;
+  readonly injuryRates?: InjuryRatesConfig;
+  readonly rosterPlay?: RosterPlayConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -278,6 +370,18 @@ export interface DraftState {
 export const FRANCHISE_PHASES = ["draft", "regularSeason", "playoffs", "complete"] as const;
 export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
 
+/**
+ * The M5 roster switches (docs/specs/m5-rosters-systems.md), fixed when the franchise is created.
+ * depth: the user can order his players at each position. rotation: backups play and players tire
+ * (sim: franchise/lineup.ts); every player has a stored stamina. injuries: players get hurt and miss
+ * games (sim: franchise/injuries.ts).
+ */
+export interface RosterSettings {
+  readonly depth: boolean;
+  readonly rotation: boolean;
+  readonly injuries: boolean;
+}
+
 export interface FranchiseSettings {
   readonly userTeam: TeamId;
   /** The round 1 slot the user chose (1-based), or null for a seeded slot. */
@@ -290,6 +394,8 @@ export interface FranchiseSettings {
   readonly playbook: boolean;
   /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
   readonly coachStyles: boolean;
+  /** M5. Absent: every switch is off, as in a franchise from before M5. */
+  readonly roster?: RosterSettings;
 }
 
 /**
@@ -321,6 +427,20 @@ export interface FranchiseState {
   /** Accepted trades, in the order made (milestone G). */
   readonly trades: readonly TradeRecord[];
   /**
+   * M5: the user's own order at the positions he has changed, first man first; absent positions, and
+   * an absent `depth`, are automatic (best by overall). Read only with settings.roster.depth on. It
+   * can list a player no longer on his team, and miss one who came later (sim: franchise/depth.ts).
+   */
+  readonly depth?: Readonly<Partial<Record<Position, readonly string[]>>>;
+  /** M5: player id -> stamina, a whole number 0 to 99, for every pool player. Written at creation when settings.roster.rotation is on, absent otherwise. */
+  readonly stamina?: Readonly<Record<string, number>>;
+  /**
+   * M5: every injury that costs its player at least one later game, in schedule order, then in the
+   * order of the game. Absent until the first one; only with settings.roster.injuries on. Games left
+   * are worked out from it and the final games (sim: franchise/injuries.ts gamesLeft), never stored.
+   */
+  readonly injuries?: readonly PlayerInjury[];
+  /**
    * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
    * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
    * abandoned. While it is set, trading answers `gameInProgress`. Absent or null: no game in progress.
@@ -336,6 +456,49 @@ export interface FranchiseState {
   readonly lastBuild?: FranchiseBuild;
   /** M5 training. Absent (an old save, headless scripts and tests): no team trains, no player lines are kept and the kit keeps pool.json's centering. */
   readonly training?: TrainingState;
+}
+
+/** A stored injury (M5 milestone C). */
+export interface PlayerInjury {
+  readonly playerId: string;
+  /** The game he was hurt in, regular season or playoffs. */
+  readonly gameId: string;
+  readonly week: number;
+  /** How many of his team's later games he misses, at least 1: playoffs count, byes don't. Out for the season is a number no season reaches. */
+  readonly gamesOut: number;
+}
+
+/** A player who is hurt now, for the screens. */
+export interface HurtPlayer {
+  readonly playerId: string;
+  readonly position: Position;
+  /** How many more of his team's games he misses, at least 1. */
+  readonly gamesLeft: number;
+  /** Out past the last game his team could still play. */
+  readonly outForSeason: boolean;
+  /** Too few at his position are healthy, so he plays in the next game, below his ratings. */
+  readonly playsHurt: boolean;
+}
+
+export interface InjuryNoticePlayer {
+  readonly playerId: string;
+  readonly number: number;
+}
+
+/** A player getting hurt in a game, or one who was hurt earlier in it coming back. */
+export interface InjuryNotice {
+  readonly kind: "hurt" | "back";
+  /** The play it follows: an index into the run's or record's events. */
+  readonly play: number;
+  readonly side: "home" | "away";
+  readonly position: Position;
+  /** The player hurt; null on a return. */
+  readonly left: InjuryNoticePlayer | null;
+  /**
+   * hurt: who takes his place at the next dead ball, null when nobody does (he plays hurt, or the
+   * game is over). back: the player who can play again.
+   */
+  readonly cameIn: InjuryNoticePlayer | null;
 }
 
 export interface UserGameInProgress {
@@ -360,7 +523,7 @@ export type UserGameOnLoad = "none" | "kept" | "restarted";
  * position limits from roster.json, jersey-number ranges from the rule set, and the points, season
  * cap and choices of training.json.
  */
-export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "training";
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "training" | "injuries";
 
 /** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
 export interface FranchiseLoadWarning {
@@ -384,7 +547,9 @@ export interface CreateFranchiseOptions {
   readonly standouts?: boolean;
   /** Close calls for the whole franchise. Default false. */
   readonly closeCalls?: boolean;
-  /** M5 training on from the start. Default false; the app's new franchises pass true. */
+  /** The M5 switches to turn on. Default none; with none on, the settings hold no `roster`. */
+  readonly roster?: Partial<RosterSettings>;
+  /** M5 training on from the start. Default: on when depth, rotation and injuries are all on (`roster`), off otherwise; the app's new franchises pass true. */
   readonly training?: boolean;
 }
 
@@ -434,8 +599,23 @@ export type FranchiseError =
   | { readonly code: "badRound"; readonly round: unknown; readonly rounds: number }
   /** Milestone H: a save that parsed but does not hang together (a roster naming an unknown player, a result for no scheduled game, a game in progress that is not the user's open game). */
   | { readonly code: "badSave"; readonly reason: string }
-  /** M5 training: the user's game is in progress, so its project and ratings can't change. */
+  /** M5: the franchise plays (or asks for) rotation or injuries and the data bundle lacks these files. */
+  | { readonly code: "rosterDataMissing"; readonly files: readonly string[] }
+  /** Expected snap shares asked of a franchise with rotation off. */
+  | { readonly code: "rotationOff" }
+  /** M5 milestone A, a change to the user's depth order. depthOff: the franchise's depth switch is off. */
+  | { readonly code: "depthOff" }
+  /** The order can be changed from the end of the draft to the end of the season. */
+  | { readonly code: "depthClosed"; readonly phase: FranchisePhase }
+  /** The user's game is in progress, so his order, his project and its ratings can't change. */
   | { readonly code: "gameInProgress"; readonly gameId: string }
+  | { readonly code: "unknownPosition"; readonly position: string }
+  /** The user's player plays `position`, not the one asked for. */
+  | { readonly code: "wrongPosition"; readonly playerId: string; readonly position: Position; readonly asked: Position }
+  /** An order must list every player the user has at the position, once each. */
+  | { readonly code: "badDepthOrder"; readonly position: Position; readonly playerId: string; readonly reason: "duplicate" | "missing" }
+  | { readonly code: "alreadyFirst"; readonly playerId: string; readonly position: Position }
+  | { readonly code: "alreadyAutomatic"; readonly position: Position }
   | TrainingError;
 
 /** M5 training refusals, beside `notRegularSeason` (the draft, or the season is complete) and `gameInProgress`. */
@@ -443,6 +623,8 @@ export type TrainingError =
   | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
   /** His position has no star rating it may train (OL, LB and P have none; QBs are left out of training.json), so he can't be a project. */
   | { readonly code: "noStarRating"; readonly playerId: string; readonly position: Position }
+  /** He is hurt and misses this many more of his team's games: no training until he is back. */
+  | { readonly code: "playerOut"; readonly playerId: string; readonly gamesLeft: number }
   /** Training was asked for with no project named. */
   | { readonly code: "noProject" }
   /** Not one of his position's choices in training.json. */
@@ -483,9 +665,18 @@ export interface PlayerView {
   readonly skills: Readonly<Record<string, number>>;
 }
 
+/** A team's order at one position (M5): the players on its roster, first man first. */
+export interface DepthOrder {
+  readonly position: Position;
+  /** Player ids. */
+  readonly order: readonly string[];
+  /** True when the user has put his own order on the position; false is automatic. */
+  readonly byUser: boolean;
+}
+
 export interface PositionSummary {
   readonly position: Position;
-  /** Depth order: overall descending, ties by id. The first `min` are the projected starters. */
+  /** Depth order: overall descending, ties by id, or the user's own order (M5). The first `min` are the projected starters. */
   readonly players: readonly PlayerView[];
   readonly count: number;
   readonly min: number;
@@ -493,7 +684,7 @@ export interface PositionSummary {
   readonly max: number;
   readonly neededToStart: number;
   readonly neededToTarget: number;
-  /** Mean overall of the projected starters, one decimal. Null when the position is empty. */
+  /** Mean overall of the men who start this week, one decimal: the projected starters, with the next men in for any who are out (M5). Null when the position is empty. */
   readonly startersAverage: number | null;
 }
 
@@ -1059,11 +1250,20 @@ export interface TradePlayerValue {
   readonly overall: number;
   readonly role: TradeRole;
   readonly base: number;
+  /** With `share` and `available`, their product. */
   readonly factor: number;
   readonly value: number;
+  /** M5, with rotation or injuries on: his expected share of his side's snaps in the games he can play (with rotation off, the starter or bench factor). */
+  readonly share?: number;
+  /** M5, with rotation or injuries on: the fraction of the team's remaining regular-season games he can play. 1 when healthy, 0 when out for the season. */
+  readonly available?: number;
 }
 
-/** A player whose value to the team changes in the trade: he arrives (before null), leaves (after null) or changes role. */
+/**
+ * A player whose value to the team changes in the trade: he arrives (before null), leaves (after
+ * null) or changes role, or with rotation or injuries on plays more or less because of it. Every
+ * player on the table is here, in the partner's changes with the numbers its answer used.
+ */
 export interface TradeValueChange {
   readonly playerId: string;
   readonly before: TradePlayerValue | null;
@@ -1119,7 +1319,7 @@ export interface TrainingConfig {
   readonly aiMaxStartRating: number;
   /** The ratings a session may raise, by position, star ratings first. A position not listed can't train. */
   readonly choices: Readonly<Partial<Record<Position, readonly string[]>>>;
-  /** Used by franchiseKit in place of pool.json's in a franchise with training on. */
+  /** Used by franchiseKit in place of pool.json's in a franchise with training on, unless every roster switch is on too (roster-play.json). */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Where standoutCentering came from (scripts/franchise/training-report.ts). Nothing reads it. */
   readonly tuning: { readonly date: string; readonly command: string; readonly firstSeed: number; readonly leagues: number; readonly passes: number; readonly note?: string | undefined };

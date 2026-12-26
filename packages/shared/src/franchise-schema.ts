@@ -5,8 +5,8 @@
 import { z } from "zod";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
-import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, poolCount, ROSTER_UNITS } from "./franchise";
-import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, StoredTeamBox, TradeAiConfig, TrainingConfig } from "./franchise";
+import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, INJURY_POSITIONS, poolCount, ROSTER_UNITS, ROTATING_POSITIONS } from "./franchise";
+import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, InjuryPosition, InjuryRatesConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, RosterPlayConfig, RotatingPosition, SnapSharesConfig, StoredTeamBox, TradeAiConfig, TrainingConfig } from "./franchise";
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
 import { decisionAnswerSchema } from "./m2-schema";
@@ -254,6 +254,7 @@ export const tradeAiSchema = z
     valueCurve: z.array(z.tuple([z.number().int().min(0).max(99), z.number().min(0)])).min(2),
     need: z.strictObject({ starter: z.number().positive(), bench: z.number().min(0), maxStarterDrop: z.number().min(0) }),
     requiredMargin: z.number().min(0),
+    rotation: z.strictObject({ requiredMargin: z.number().min(0), snapsPerGame: z.number().positive() }),
     tradeDeadline: z.strictObject({ afterWeek: posInt, source: z.string().min(1) }),
   })
   .superRefine((t, ctx) => {
@@ -277,7 +278,67 @@ export const tradeAiSchema = z
     if (t.need.bench > t.need.starter) ctx.addIssue({ code: "custom", message: "need: a bench player is worth more than a starter" });
   });
 
+const share01 = z.number().min(0).max(1);
+const byRotating = <T extends z.ZodType>(value: T) => z.object(Object.fromEntries(ROTATING_POSITIONS.map((p) => [p, value])) as Record<RotatingPosition, T>);
+
+/** The fitted file, checked for the part the sim reads; the pipeline's other keys (sources, counts, QB) are dropped. */
+export const snapSharesSchema = z.object({
+  schemaVersion: z.literal(1),
+  fitted: z.literal(true),
+  positions: byRotating(
+    z
+      .object({ ranks: z.array(z.object({ rank: posInt, share: share01 })).min(1) })
+      .refine((p) => p.ranks.every((r, i) => r.rank === i + 1 && r.share <= (p.ranks[i - 1]?.share ?? 1)), { message: "ranks must run 1, 2, 3, ... with no share above the one before" }),
+  ),
+});
+
+const injuryRates = z.object({
+  injuriesPer1000Snaps: z.number().min(0).max(1000),
+  sameGameReturnShare: share01,
+  gamesMissed: z
+    .object({ exactly: z.array(z.object({ games: z.number().int().nonnegative(), probability: share01 })).min(1), tail: z.object({ atLeastGames: posInt, probability: share01 }) })
+    .refine((g) => g.exactly.every((e, i) => e.games === i) && g.tail.atLeastGames === g.exactly.length, { message: "games missed must run 0, 1, 2, ... with the tail after the last" })
+    .refine((g) => Math.abs(g.exactly.reduce((sum, e) => sum + e.probability, g.tail.probability) - 1) < 0.001, { message: "the chances of games missed must sum to 1" }),
+});
+
+/** The fitted file, checked for the part the sim reads; the pipeline's other keys (sources, counts, limits) are dropped. */
+export const injuryRatesSchema = z.object({
+  schemaVersion: z.literal(1),
+  fitted: z.literal(true),
+  positions: z.object(Object.fromEntries(INJURY_POSITIONS.map((p) => [p, injuryRates])) as Record<InjuryPosition, typeof injuryRates>),
+});
+
 const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
+
+/** Points for every rating the position has, no more and no fewer. */
+const levelOf = (p: RotatingPosition) => {
+  const names: readonly string[] = [...BASE_RATINGS, ...POSITION_SKILLS[p]];
+  return z.record(z.string(), z.number().min(-20).max(20)).refine((v) => Object.keys(v).length === names.length && names.every((r) => Object.hasOwn(v, r)), { message: `a ${p} has the ratings ${names.join(", ")}` });
+};
+const levelSchema = z.strictObject(Object.fromEntries(ROTATING_POSITIONS.map((p) => [p, levelOf(p)])) as Record<RotatingPosition, ReturnType<typeof levelOf>>);
+
+export const rosterPlaySchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  designed: z.literal(true),
+  note: z.string().min(1),
+  stamina: z.strictObject({ mean: z.number().min(0).max(99), sd: z.number().nonnegative(), center: z.number().positive().max(99), shareEffect: share01 }),
+  tired: z.strictObject({
+    firstSnap: z.number().nonnegative(),
+    staminaPerSnap: z.number().positive(),
+    snapsPerPoint: z.number().positive(),
+    maxPoints: z.number().int().nonnegative(),
+    offset: byPosition(z.number().nonnegative()),
+  }),
+  level: levelSchema,
+  rotation: z.strictObject({
+    beyondRanks: share01,
+    coverFrom: share01,
+    onField: byRotating(z.array(share01).min(2).refine((xs) => Math.abs(xs.reduce((a, b) => a + b, 0) - 1) < 1e-6, { message: "the shares of snaps must sum to 1" })).strict(),
+  }),
+  injuries: z.strictObject({ returnDeadBalls: z.number().int().nonnegative(), hurtPoints: z.number().nonnegative().max(99), staminaEffect: share01, projectProtected: z.boolean() }),
+  standoutCentering: standoutKinds,
+  tuning: z.strictObject({ date: z.string().min(1), command: z.string().min(1), seeds: z.string().min(1) }),
+});
 
 export const trainingSchema = z
   .strictObject({
@@ -333,6 +394,10 @@ export interface FranchiseFiles {
   readonly playoffs: unknown;
   readonly tradeAi: unknown;
   readonly training: unknown;
+  /** M5. Absent: the franchise data has no rotation, or no injuries. */
+  readonly snapShares?: unknown;
+  readonly injuryRates?: unknown;
+  readonly rosterPlay?: unknown;
 }
 
 export class FranchiseDataError extends Error {
@@ -418,7 +483,14 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   }
   const pairs = game.engine.names.first.length * game.engine.names.last.length;
   if (pairs < players) throw new FranchiseDataError(`the pool has ${players} players, the name lists give ${pairs} unique full names`);
-  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, training };
+  const snapShares: SnapSharesConfig | undefined = files.snapShares === undefined ? undefined : snapSharesSchema.parse(files.snapShares);
+  const injuryRates: InjuryRatesConfig | undefined = files.injuryRates === undefined ? undefined : injuryRatesSchema.parse(files.injuryRates);
+  const rosterPlay: RosterPlayConfig | undefined = files.rosterPlay === undefined ? undefined : rosterPlaySchema.parse(files.rosterPlay);
+  for (const p of ROTATING_POSITIONS) {
+    const most = (rosterPlay?.rotation.onField[p].length ?? 1) - 1;
+    if (most > min[p]) throw new FranchiseDataError(`roster-play onField.${p} counts ${most} players on the field, the engine puts out at most ${min[p]}`);
+  }
+  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
 }
 
 // ---------------------------------------------------------------- the franchise save (milestone H)
@@ -520,7 +592,7 @@ const trainingState = z.strictObject({
 export const franchiseSaveSchema = z.strictObject({
   schemaVersion: z.literal(FRANCHISE_SCHEMA_VERSION),
   seed: whole,
-  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean() }),
+  settings: z.strictObject({ userTeam: text, draftSlot: posInt.nullable(), standouts: z.boolean(), closeCalls: z.boolean(), playbook: z.boolean(), coachStyles: z.boolean(), roster: z.strictObject({ depth: z.boolean(), rotation: z.boolean(), injuries: z.boolean() }).optional() }),
   phase: z.enum(FRANCHISE_PHASES),
   teams: z.array(z.strictObject({ id: text, place: text, nickname: text, conference: text, division: text })).min(1),
   players: z.array(poolPlayer),
@@ -552,6 +624,10 @@ export const franchiseSaveSchema = z.strictObject({
       answer: z.strictObject({ code: z.literal("accepted"), valueBefore: z.number(), valueAfter: z.number(), gap: z.number(), margin: z.number() }),
     }),
   ),
+  // M5 (docs/specs/m5-rosters-systems.md, approved by Joseph 2026-12-25), and settings.roster above: absent in a franchise without them.
+  depth: z.partialRecord(position, z.array(text)).optional(),
+  stamina: z.record(z.string(), rating).optional(),
+  injuries: z.array(z.strictObject({ playerId: text, gameId: text, week: posInt, gamesOut: posInt })).optional(),
   userGameInProgress: z.strictObject({ gameId: text, log: z.array(decisionAnswerSchema), build: franchiseBuildSchema }).nullable().optional(),
   createdWith: franchiseBuildSchema.optional(),
   lastBuild: franchiseBuildSchema.optional(),

@@ -34,6 +34,16 @@ FINDINGS: tuple[LicenseFinding, ...] = (
         "data before 2023 is from NFL NGS, from 2023 courtesy of FTN, released under CC-BY-SA 4.0.",
     ),
     LicenseFinding(
+        "Weekly rosters",
+        "CC-BY 4.0",
+        "Credit nflverse.",
+        "LICENSE.md in github.com/nflverse/nflverse-data, the release repo the `weekly_rosters` files are downloaded from: "
+        "Creative Commons Attribution 4.0 International (checked 25 December 2026). Roxygen docs of load_rosters_weekly() in "
+        "github.com/nflverse/nflreadr, R/load_rosters_weekly.R, name no other license. What ships: only aggregates that use "
+        "them to give a player a position and to match a jersey number (data/franchise/snap-shares.json, "
+        "data/franchise/injury-rates.json), never a player row, name or id.",
+    ),
+    LicenseFinding(
         "Combine",
         "CC-BY 4.0 (the nflverse-data release repo's license); upstream source Pro Football Reference, whose terms of use "
         "(sports-reference.com/termsofuse.html, updated 19 May 2023) allow reuse with credit, forbid building a competing "
