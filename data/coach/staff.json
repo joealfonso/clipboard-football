@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Coordinators (designed, not fitted; docs/specs/m3-recommendations.md milestone A). Each team has an offensive and a defensive coordinator, generated from the league seed on streams of their own. Ratings are drawn from the players' curve (data/players/ratings.json curve). A style is a step from -2 to +2 per axis, drawn with stepWeights, which are symmetric so the league is centered on 0. tiltPerStep is how far one step moves the log odds of the axis's calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. tempo has no tilt. enabled says whether AI teams call through their styles. It is false, so no opponent has a style to find and the recommender leaves out the two opponent factors.",
+  "enabled": false,
+  "ratings": [
+    { "id": "playCalling", "label": "Play calling" },
+    { "id": "scouting", "label": "Scouting" },
+    { "id": "gameManagement", "label": "Game management" }
+  ],
+  "steps": [-2, -1, 0, 1, 2],
+  "stepWeights": [0.1, 0.2, 0.4, 0.2, 0.1],
+  "axes": {
+    "passLean": { "side": "offense", "label": "Run or pass", "steps": ["Run heavy", "Leans run", "Balanced", "Leans pass", "Pass heavy"], "tiltPerStep": 0.1 },
+    "fourthDown": { "side": "offense", "label": "Fourth down", "steps": ["Very cautious", "Cautious", "Average", "Aggressive", "Very aggressive"], "tiltPerStep": 0.25 },
+    "tempo": { "side": "offense", "label": "Tempo", "steps": ["Very slow", "Slow", "Average", "Fast", "Very fast"] },
+    "blitzLean": { "side": "defense", "label": "Blitz", "steps": ["Coverage first", "Leans coverage", "Balanced", "Leans blitz", "Blitz heavy"], "tiltPerStep": 0.2 }
+  }
+}
