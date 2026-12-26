@@ -2,7 +2,7 @@
 // 4: the review fixes and the short re-tune"). Each test fails on the code before its fix.
 
 import { describe, expect, it } from "vitest";
-import { createAiController, createWorld, type Intent, type LiveInput, type PlayerView } from "../../src/live/index";
+import { createAiController, createWorld, runLiveInsideRun, type Intent, type LiveInput, type LiveRecord, type LiveRun, type PlayerView } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { fixedInput, loadLiveData } from "./support";
 
@@ -42,4 +42,26 @@ describe("the runner turned as far across as he goes", () => {
     expect(wants(0.69, 0.8).move.x).toBeGreaterThan(0);
     expect(wants(-0.69, -0.8).move.x).toBeLessThan(0);
   });
+});
+
+describe("a mirrored play", () => {
+  it("is the same play bit for bit, left for right, for every formation and preset", () => {
+    const facing = (mirrorShare: 0 | 1): typeof data => ({ ...data, insideRun: { ...data.insideRun, handoff: { ...data.insideRun.handoff, mirrorShare } } });
+    const [plain, mirrored] = [facing(0), facing(1)];
+    const flip = (text: string): string => text.replace(/left|right/g, (side) => (side === "left" ? "right" : "left"));
+    const bad: string[] = [];
+    for (let k = 0; k < 1040; k++) {
+      const input = fixedInput(k, 790000);
+      const [a, b] = [plain, mirrored].map((d) => runLiveInsideRun(input, Rng.fromSeed(input.seed), d)) as [LiveRun, LiveRun];
+      const [ta, tb] = [a, b].map((r) => (r.record as LiveRecord).ticks) as [LiveRecord["ticks"], LiveRecord["ticks"]];
+      const at = ta.findIndex((t, n) => {
+        const u = tb[n];
+        // 0 - x: -0 and 0 are the same spot.
+        return u === undefined || t.ball.y !== u.ball.y || t.ball.x !== 0 - u.ball.x || t.positions.some((v, i) => (i % 2 === 1 ? v !== u.positions[i] : v !== 0 - (u.positions[i] as number)));
+      });
+      if (at >= 0 || ta.length !== tb.length) bad.push(`seed ${input.seed} ${input.formation} ${input.preset}: apart from tick ${at}`);
+      if (b.why !== flip(a.why) || a.yards !== b.yards) bad.push(`seed ${input.seed}: "${a.why}" against "${b.why}"`);
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+  }, 60000);
 });

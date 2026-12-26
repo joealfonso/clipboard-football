@@ -59,6 +59,13 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     return toward(s.myX, s.myY, tx, ty, Math.min(1, l / arrive));
   };
 
+  // Every tie between left and right goes to the called side, so a mirrored play mirrors exactly.
+  const handOf = (s: Sight): 1 | -1 => (s.handoff.laneX < 0 ? -1 : 1);
+  /** The lanes he reads, from the middle out, the called side first, then the bounce: by the called side. */
+  const lanesFor = (hand: 1 | -1): readonly number[] => [...L.inside.map((l) => l.x).sort((a, b) => Math.abs(a) - Math.abs(b) || (b - a) * hand), hand * L.bounceAimX];
+  const toRight = lanesFor(1);
+  const toLeft = lanesFor(-1);
+
   /** The called lane's x: the inside lane nearest the formation's laneX. */
   const designX = (laneX: number): number => {
     let best = laneX;
@@ -91,18 +98,18 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (!read) return design;
     // Where his heading meets the lane line: the lane he is already heading for.
     const ahead = s.myHy > L.commitHeadingY ? s.myX + (s.myHx * (L.readY - s.myY)) / s.myHy : s.myX;
-    const bounce = (s.handoff.laneX < 0 ? -1 : 1) * L.bounceAimX;
+    const lanes = handOf(s) > 0 ? toRight : toLeft;
     let bestX = design;
     let bestScore = -Infinity;
     let committed = 0;
     let cd = Infinity;
-    for (const lx of [L.inside[0]?.x ?? design, L.inside[1]?.x ?? design, L.inside[2]?.x ?? design, L.inside[3]?.x ?? design, bounce]) {
+    for (const lx of lanes) {
       if (Math.abs(lx - ahead) < cd) {
         cd = Math.abs(lx - ahead);
         committed = lx;
       }
     }
-    for (const lx of [L.inside[0]?.x ?? design, L.inside[1]?.x ?? design, L.inside[2]?.x ?? design, L.inside[3]?.x ?? design, bounce]) {
+    for (const lx of lanes) {
       const score = openAt(s, lx, L.readY) - L.distanceCost * Math.abs(lx - s.myX) + (lx === design ? L.designBonus : 0) + (lx === committed ? L.commitBonus : 0);
       if (score > bestScore) {
         bestScore = score;
@@ -117,7 +124,7 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     let bestX = lane;
     let bestRoom = -1;
     for (let k = 0; k <= 2 * L.creaseSteps; k++) {
-      const off = ((k + 1) >> 1) * (k % 2 === 1 ? 1 : -1) * (L.creaseSpanYards / L.creaseSteps);
+      const off = ((k + 1) >> 1) * (k % 2 === 1 ? handOf(s) : -handOf(s)) * (L.creaseSpanYards / L.creaseSteps);
       const cx = lane + off;
       // Squared room: the order is the same and no root is needed.
       let room = L.openCapYards * L.openCapYards;
@@ -177,7 +184,7 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     const scoreOf = (room: number, x: number, y: number): number => room + x * dx + y * dy + x * mx + y * my;
     let bestScore = scoreOf(open, dx, dy);
     const { cos, sin } = ir.body.turnPerTick;
-    for (const side of [1, -1]) {
+    for (const side of [handOf(s), -handOf(s)]) {
       let x = dx;
       let y = dy;
       for (let k = 0; k < 4; k++) {
@@ -243,7 +250,7 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       // Within one tick's turn of straight ahead he is running to neither, and goes the way he wants.
       const side = Math.abs(s.myHx) > ir.body.turnPerTick.sin && s.myHy > 0 ? s.myHx : ux;
       uy = forward;
-      ux = (side < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
+      ux = ((side !== 0 ? side : handOf(s)) < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
     }
     // The cut: a free defender closing in front of him, inside the cut range.
     const ck = ir.cut;
@@ -262,14 +269,15 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       }
       if (threat >= 0) {
         // Away from his side of the carrier's heading, as far as the cut's turn allows.
-        const side = s.myHx * ((s.y[threat] as number) - s.myY) - s.myHy * ((s.x[threat] as number) - s.myX) >= 0 ? -1 : 1;
+        const on = s.myHx * ((s.y[threat] as number) - s.myY) - s.myHy * ((s.x[threat] as number) - s.myX);
+        const side = (on !== 0 ? on : handOf(s)) > 0 ? -1 : 1;
         const cc = ck.turnPerTick.cos;
         const cs = ck.turnPerTick.sin * side;
         let rx = s.myHx * cc - cs * s.myHy;
         let ry = s.myHy * cc + cs * s.myHx;
         if (ry < c.minForward) {
           ry = c.minForward;
-          rx = (rx < 0 ? -1 : 1) * sqrtN(1 - ry * ry);
+          rx = ((rx !== 0 ? rx : handOf(s)) < 0 ? -1 : 1) * sqrtN(1 - ry * ry);
         }
         return { move: { x: rx * press, y: ry * press }, action: "cut", target: idOf(s, threat) };
       }

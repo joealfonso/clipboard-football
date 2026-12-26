@@ -190,8 +190,10 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         hx[i] = dx;
         hy[i] = dy;
       } else if (sp >= freeSpeed) {
-        // At speed, turn by the limit toward the wanted side (left on an exact reversal).
-        const sgn = ox * dy - oy * dx >= 0 ? 1 : -1;
+        // At speed, turn by the limit toward the wanted side. An exact reversal has none: he comes around
+        // through downfield, or, straight up or down the field, through the called side.
+        const cross = ox * dy - oy * dx;
+        const sgn = cross !== 0 ? (cross > 0 ? 1 : -1) : ox !== 0 ? (ox > 0 ? 1 : -1) : oy > 0 ? -w.hand : w.hand;
         const rx = ox * c - sgn * s * oy;
         const ry = oy * c + sgn * s * ox;
         const rl = len2(rx, ry);
@@ -237,7 +239,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     // Two men on one defender stand shoulder to shoulder across the axis, each on the side he is on
     // already: held on one spot they would be stacked, and still are when the second one climbs.
     const mate = blockB[j] as number;
-    const across = mate < 0 ? 0 : ((x[a] as number) - (x[mate] as number)) * ay - ((y[a] as number) - (y[mate] as number)) * ax >= 0 ? ir.body.radiusYards : -ir.body.radiusYards;
+    const apartBy = mate < 0 ? 0 : ((x[a] as number) - (x[mate] as number)) * ay - ((y[a] as number) - (y[mate] as number)) * ax;
+    const across = mate < 0 ? 0 : (apartBy !== 0 ? apartBy : w.hand) > 0 ? ir.body.radiusYards : -ir.body.radiusYards;
     for (const b of [a, mate]) {
       if (b < 0) continue;
       // He holds contact distance behind the defender along the axis.
@@ -290,7 +293,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         if (d2 >= apart * apart) continue;
         if (d2 < tight2) tight = true;
         const d = sqrtN(d2);
-        const nx = d > 0 ? dx / d : 1;
+        const nx = d > 0 ? dx / d : w.hand;
         const ny = d > 0 ? dy / d : 0;
         const push = (apart - d) * shareSep;
         // Two bodies share the push. The runner gives up his speed into a body, not his ground: past
@@ -495,7 +498,7 @@ function crossLine(w: World, k: number): void {
   let best = Infinity;
   for (const l of L.inside) {
     const d = Math.abs(l.x - cx);
-    if (d < best) {
+    if (d < best || (d === best && l.x * w.hand > 0)) {
       best = d;
       lane = l.id;
     }

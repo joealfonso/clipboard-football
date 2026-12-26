@@ -96,6 +96,8 @@ export interface World {
   readonly dt: number;
   readonly tickMs: number;
   readonly handoff: LiveHandoffSpot;
+  /** The called side, 1 or -1: the side a tie between left and right goes to, so a mirrored play mirrors exactly. */
+  readonly hand: 1 | -1;
   readonly qb: number;
   readonly rb: number;
   readonly goalLineY: number;
@@ -174,7 +176,8 @@ function place(input: LiveInput, data: LiveData, endLineY: number): Placed[] {
 
 /**
  * Blocking assignments at the snap (designed; spec, Blocking). Line blockers (linemen and tight
- * ends on the line), from the center out, take the front defender man over them or shaded to their
+ * ends on the line), from the center out (two as far out as each other in slot order, so a mirrored
+ * play gives every man the same job), take the front defender man over them or shaded to their
  * inside; an uncovered one doubles the nearest covered front defender and then climbs to the
  * nearest linebacker, or climbs straight away if no double is near; a back or tight end off the line
  * takes the nearest second-level defender left; receivers stalk the nearest defensive back.
@@ -193,7 +196,7 @@ function assign(placed: readonly Placed[], data: LiveData): Assignment[] {
   const second = placed.filter((p) => inBox(p) && p.at.y > b.lineDepthYards);
   const dbs = placed.filter((p) => p.side === "X" && (p.player.position === "CB" || p.player.position === "S"));
   const onLine = (p: Placed): boolean => p.side === "O" && (p.player.position === "OL" || p.player.position === "TE") && p.at.y > -b.lineDepthYards;
-  const line = placed.filter(onLine).sort((p, q) => Math.abs(p.at.x) - Math.abs(q.at.x) || p.at.x - q.at.x);
+  const line = placed.filter(onLine).sort((p, q) => Math.abs(p.at.x) - Math.abs(q.at.x));
   const target = new Map<Placed, Placed>();
   const then = new Map<Placed, Placed>();
   const blockers = new Map<Placed, number>();
@@ -421,6 +424,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     dt,
     tickMs: ir.clock.tickMs,
     handoff,
+    hand: handoff.laneX < 0 ? -1 : 1,
     qb,
     rb,
     goalLineY,
