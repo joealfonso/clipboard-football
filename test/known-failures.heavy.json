@@ -120,5 +120,31 @@
         "false"
       ]
     }
+  },
+  {
+    "file": "test/recommend/styled.heavy.test.ts",
+    "name": "H2, H3, H4 and H6 have been measured",
+    "reason": "H2, H3, H4 and H6 not measured: the styles are not centered yet (docs/specs/m3-recommendations.md). Milestone H is not done until this passes",
+    "since": "2026-12-26",
+    "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
+    "expect": {
+      "message": "data/recommend/style-summary.json is missing or not complete. Milestone H is not done: expected false to be true // Object.is equality",
+      "actualLines": [
+        "false"
+      ]
+    }
+  },
+  {
+    "file": "test/recommend/styled.heavy.test.ts",
+    "name": "H7 has been run",
+    "reason": "H7 not run: milestone G's check has not been played with styles on (docs/specs/m3-recommendations.md). Milestone H is not done until this passes",
+    "since": "2026-12-26",
+    "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
+    "expect": {
+      "message": "H7 not run: there is no data/recommend/style-check-summary.json. Milestone H is not done: expected false to be true // Object.is equality",
+      "actualLines": [
+        "false"
+      ]
+    }
   }
 ]

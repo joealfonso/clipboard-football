@@ -175,10 +175,54 @@ export function behavior(counts: Summary["counts"]): { readonly rows: readonly (
 
 const table = (head: readonly string[], rows: readonly (readonly string[])[]): string[] => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`);
 
-/** docs/RECOMMEND_REPORT.md. */
-export function reportText(s: Summary, check: RecommendCheck): string {
+const seeds = (first: number, n: number): string => `${first} to ${first + n - 1}`;
+
+/** The gates and tables of a scored run, under headings of this level. */
+function resultsText(s: Summary, check: RecommendCheck, level: string): string[] {
   const { rows, reasons } = behavior(s.counts);
-  const seeds = (first: number, n: number): string => `${first} to ${first + n - 1}`;
+  return [
+    `${level} Gates`,
+    "",
+    ...table(["criterion", "result", "numbers"], verdicts(s, check).map((v) => [v.id, v.pass ? "pass" : "FAIL", v.text])),
+    ...(s.faults.examples.length === 0 ? [] : ["", "What went wrong, the first few:", "", ...s.faults.examples.map((e) => `- ${e}`)]),
+    "",
+    `${level} Margin by coordinator rating`,
+    "",
+    ...table(["rating", "games", "mean margin", "standard error"], s.arms.map((a) => [String(a.rating), String(a.margin.n), signed(mean(a.margin)), standardError(a.margin).toFixed(2)])),
+    "",
+    `${level} What the bots' teams did`,
+    "",
+    "Shown, not gated. The paired games.",
+    "",
+    ...table(["", "average bot", "recommendation bot"], rows),
+    "",
+    `${level} Why the headline was the headline`,
+    "",
+    "How often each factor or clock rule was the reason of the advice the recommendation bot followed. Shown, not gated.",
+    "",
+    ...table(["advice", "reason", "label", "times", "share"], reasons),
+    "",
+  ];
+}
+
+/** Milestone H7's part of the report: the same games against teams that call through their coordinators. */
+export function styledRunText(s: Summary, check: RecommendCheck): string[] {
+  const { pairedGames, ratingArms } = check;
+  return [
+    "### Milestone G's check again, against styled teams",
+    "",
+    "The bots and their coordinators are as above, with neutral styles. The other team calls through the styles its own coordinators have in this league, at the bots' coordinator ratings. The band, the ratings and the slack are data/recommend/check.json's.",
+    "",
+    `- Checks: data/recommend/style-check.json, sha256 \`${s.checkSha256}\`. It was committed before the first run.`,
+    `- League ${s.leagueSeed}. Paired games: seeds ${seeds(pairedGames.firstSeed, pairedGames.games)}, half at home, every coordinator rating ${s.medianRating}. Ratings: seeds ${seeds(ratingArms.firstSeed, ratingArms.games)}.`,
+    `- ${s.seconds.toFixed(0)} seconds on ${s.jobs} threads, ${s.machine}.`,
+    "",
+    ...resultsText(s, check, "####"),
+  ];
+}
+
+/** Milestone G's part of docs/RECOMMEND_REPORT.md. */
+export function reportText(s: Summary, check: RecommendCheck): string {
   const { pairedGames, ratingArms } = check;
   return [
     "# Recommender check",
@@ -192,26 +236,6 @@ export function reportText(s: Summary, check: RecommendCheck): string {
     `- Ratings: seeds ${seeds(ratingArms.firstSeed, ratingArms.games)}, neutral styles.`,
     `- ${s.seconds.toFixed(0)} seconds on ${s.jobs} threads, ${s.machine}.`,
     "",
-    "## Gates",
-    "",
-    ...table(["criterion", "result", "numbers"], verdicts(s, check).map((v) => [v.id, v.pass ? "pass" : "FAIL", v.text])),
-    ...(s.faults.examples.length === 0 ? [] : ["", "What went wrong, the first few:", "", ...s.faults.examples.map((e) => `- ${e}`)]),
-    "",
-    "## Margin by coordinator rating",
-    "",
-    ...table(["rating", "games", "mean margin", "standard error"], s.arms.map((a) => [String(a.rating), String(a.margin.n), signed(mean(a.margin)), standardError(a.margin).toFixed(2)])),
-    "",
-    "## What the bots' teams did",
-    "",
-    "Shown, not gated. The paired games.",
-    "",
-    ...table(["", "average bot", "recommendation bot"], rows),
-    "",
-    "## Why the headline was the headline",
-    "",
-    "How often each factor or clock rule was the reason of the advice the recommendation bot followed. Shown, not gated.",
-    "",
-    ...table(["advice", "reason", "label", "times", "share"], reasons),
-    "",
+    ...resultsText(s, check, "##"),
   ].join("\n");
 }
