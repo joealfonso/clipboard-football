@@ -6672,6 +6672,12 @@ html.layout-stacked .main-menu .tab {
   padding: 6px 4px;
   white-space: normal;
 }
+/* phoneFit.ts fitTabs reads each tab's own width in one line, as if selected. */
+html.layout-stacked .main-menu .tabs.measuring > .tab {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+}
 
 /* Dense tables: 44 px rows in touch mode, 32 with a mouse, both growing with the text; dropped columns
    (.drop), then two lines a row (.lines): the name with its place or position, then "label value"
@@ -7259,7 +7265,11 @@ html.layout-stacked .recap-head {
   margin-bottom: 12px;
 }
 html.layout-stacked .recap-block,
+html.layout-stacked .hub-title > .hub-record {
+  white-space: nowrap;
+}
 html.layout-stacked .roster-block {
+  max-width: 100%;
   padding: 12px 16px;
 }
 html.layout-stacked .recap-block .fo-name,

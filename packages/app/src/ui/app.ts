@@ -303,6 +303,7 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./denseTable";
+import { fitPhoneTitles, fitTabs } from "./phoneFit";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
@@ -8203,6 +8204,8 @@ export class App {
       const rule = franchiseRule(table);
       if (rule !== null) fitFranchiseTable(table, rule, this.settings.textSize >= 200 || (this.stacked() && table.classList.contains("recap-table")));
     }
+    fitPhoneTitles(root);
+    for (const strip of root.querySelectorAll<HTMLElement>(".tabs")) fitTabs(strip);
     this.fitDraftBug(root);
     this.fitPhoneBoard(root);
     this.fitPhoneBars(root);
