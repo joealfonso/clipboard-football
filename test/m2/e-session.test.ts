@@ -62,6 +62,8 @@ const GAMES: Played[] = [
   play(30, "home", { prefer: lateGame("home") }),
   play(43, "home", { prefer: lateGame("home") }),
   play(286, "home", { prefer: lateGame("home") }),
+  // Added with defensive timeouts (asked before the run-off), which moved these games: an AI onside kick and a human kneel-out.
+  play(11, "home", { prefer: lateGame("home") }),
 ];
 
 const short = (e: GameEvent): RequestEvent | { t: string } => {

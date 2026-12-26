@@ -153,6 +153,11 @@ export interface GameKit {
   readonly resolve: ResolvePlay;
   /** M2 G: the engine marks close calls and the loop reviews them. */
   readonly closeCalls?: boolean;
+  /**
+   * Test games only: a human defense is asked after the run-off, the order before docs/specs/m2-defensive-timeouts.md,
+   * so the drawing tests keep the recorded plays they are pinned to. The app never sets it.
+   */
+  readonly lateDefense?: boolean;
 }
 
 /** `standouts` overrides data/engine/standouts.json `enabled` (the F1 standouts-off run, the byte-identity proof). */
@@ -679,7 +684,7 @@ export function stepGame(run: GameRun, setup: GameSetup, kit: GameKit, players: 
           const a = humanOffense();
           wants = a === "timeout";
           if (a !== "timeout") humanCall = a;
-        } else if (seat !== null && asksDefenseEarly(s, rules, t)) {
+        } else if (seat !== null && kit.lateDefense !== true && asksDefenseEarly(s, rules, t)) {
           const a = defenseAnswer(ask(() => defenseRequest(s, rules, catalog, t, seat.lastDefense, true)), seat.lastDefense);
           wants = "timeout" in a;
           if ("preset" in a) earlyDefense = a.preset;

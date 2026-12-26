@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { readDetail, type PlayEvent } from "../../packages/app/src/engine/types";
 import { parseMotion, parseTemplates } from "../../packages/app/src/ui/templates";
 import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../../packages/app/src/ui/timeline";
-import { playGame } from "../../packages/app/test/support";
+import { playRecordedGame as playGame } from "../../packages/app/test/support";
 
 const root = join(import.meta.dirname, "../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));

@@ -142,6 +142,7 @@ describe("DT5: every other case keeps the order", () => {
     expect(fourth({ period: 1, clock: 100, twoMinuteWarningDone: false })).toBe(1);
     expect(fourth({ period: 4, clock: 300 })).toBe(0);
     expect(fourth({ period: 2, clock: 299 })).toBe(0);
+    expect(fourth({ period: 5, clock: 500 })).toBe(0);
   });
 
   it("4th down before the last 5:00: a punt still costs one Continue", () => {

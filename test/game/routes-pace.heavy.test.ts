@@ -27,7 +27,7 @@ import { parseMotion, parseTemplates } from "../../packages/app/src/ui/templates
 import { at, timeline, type MissKind } from "../../packages/app/src/ui/timeline";
 import { timingBudget } from "../../packages/app/test/timing-budget";
 import { sackTimeOf } from "../../packages/app/test/qb-throw-pace.checks";
-import { playGame } from "../../packages/app/test/support";
+import { playRecordedGame as playGame } from "../../packages/app/test/support";
 
 const root = join(import.meta.dirname, "../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));

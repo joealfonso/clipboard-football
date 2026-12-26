@@ -4,7 +4,7 @@
 import type { Matchup } from "../src/engine/protocol";
 import type { PlayEvent, Team } from "../src/engine/types";
 import type { TextCtx } from "../src/ui/text";
-import { playGame, type Played } from "./support";
+import { playRecordedGame as playGame, type Played } from "./support";
 
 export interface SimGame extends Played {
   readonly seed: number;
