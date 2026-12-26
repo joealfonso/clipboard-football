@@ -415,7 +415,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (s.tick * s.tickMs >= read * s.tickMs + s.reactionMs) return pursue(s);
     // Before his read a lineman attacks his gap, straight ahead to just across the line.
     if (s.myPosition === "DL") return toward(s.myX, s.myY, s.myX, ir.defense.dlGapYards, 1);
-    if (s.myPosition === "LB") return { move: { x: 0, y: -ir.defense.lbStepEffort }, action: null, target: null };
+    // A linebacker takes his read step, up and with the flow to the called side; a defensive back backpedals.
+    if (s.myPosition === "LB") return toward(s.myX, s.myY, s.myX + handOf(s), s.myY - 1, ir.defense.lbStepEffort);
     return { move: { x: 0, y: ir.defense.dbBackpedalEffort }, action: null, target: null };
   };
 }

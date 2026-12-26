@@ -80,8 +80,8 @@
     "dbDepthSpreadYards": 3.98,
     "lbDepthSpreadYards": 4.06,
     "dbReactionSpreadMs": 0,
-    "lbStepEffort": 0.06,
-    "dbBackpedalEffort": 0.072,
+    "lbStepEffort": 0.12,
+    "dbBackpedalEffort": 0.115,
     "dlGapYards": -0.5,
     "deepInsetYards": 1
   },

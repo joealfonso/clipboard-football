@@ -135,7 +135,7 @@ export interface LiveInsideRun {
     readonly dbDepthSpreadYards: number;
     readonly lbDepthSpreadYards: number;
     readonly dbReactionSpreadMs: number;
-    /** Before his reaction a linebacker steps toward the line, a defensive back backpedals. */
+    /** Before his reaction a linebacker takes a read step, up and toward the called side, and a defensive back backpedals, each at this effort (about 1 yd/s or more, so they are seen to move). */
     readonly lbStepEffort: number;
     readonly dbBackpedalEffort: number;
     /** Before his reaction a defensive lineman drives straight ahead to this y (just across the line). */

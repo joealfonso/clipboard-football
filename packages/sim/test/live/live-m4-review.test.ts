@@ -105,3 +105,31 @@ describe("the edge of the field", () => {
     expect(bad.slice(0, 5)).toEqual([]);
   }, 60000);
 });
+
+describe("men waiting on their read", () => {
+  // F3 only asks for 0.5 yd/s, which still looks like standing.
+  it("linebackers and defensive backs move at 1 yd/s or more from two ticks after their start until they read, unless a body is on them", () => {
+    const bad: string[] = [];
+    let ticks = 0;
+    for (let k = 0; k < 520; k++) {
+      const input: LiveInput = { ...fixedInput(k, 797000), yardLine100: 50 };
+      const rec = runLiveInsideRun(input, Rng.fromSeed(input.seed), data).record as LiveRecord;
+      const w = createWorld(input, Rng.fromSeed(input.seed), data);
+      const bumped = new Set<number>();
+      for (const t of rec.ticks.slice(1)) {
+        step(w, t.intents);
+        if (w.handoffTick !== null) break;
+        for (let i = 0; i < w.n; i++) {
+          if (!["LB", "CB", "S"].includes(w.position[i] as string)) continue;
+          if (w.contact[i] === 1) bumped.add(i);
+          if (bumped.has(i) || w.tick * w.tickMs < (w.startMs[i] as number) + 2 * w.tickMs) continue;
+          ticks++;
+          const v = Math.hypot(w.vx[i] as number, w.vy[i] as number);
+          if (v < 1) bad.push(`seed ${input.seed} tick ${w.tick} ${w.slot[i]}: ${v.toFixed(2)} yd/s`);
+        }
+      }
+    }
+    expect(ticks).toBeGreaterThan(10000);
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
+});
