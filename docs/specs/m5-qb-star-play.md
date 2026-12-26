@@ -43,7 +43,7 @@ QB joins the training list with accuracy, throw power and awareness. The line "q
 
 ## Keeping league totals
 
-The layer is centered, so long passes happen as often as before and only who makes them changes. Three centerings are set again, on simulated leagues only: data/engine/standouts.json, data/franchise/pool.json and data/franchise/training.json.
+The layer is centered, so long passes happen as often as before and only who makes them changes. Four centerings are set, on simulated leagues only: data/engine/standouts.json, and data/franchise's pool.json, training.json and roster-play.json (the one new franchises use).
 
 ## What changes
 
@@ -72,7 +72,7 @@ If Q4 misses, the multiplier changes, on tuning seeds. The bounds don't move.
 
 1. The rule, with the receiver keeping the credit when both are stars.
 2. The plate beside the catch.
-3. One more pins-only calibration run, in-sample and 2024-2025 holdout. Star plays are off in it, so every number must match run 24. Nothing is tuned on it.
+3. One more pins-only calibration run, in-sample and 2024-2025 holdout. Star plays are off in it, so every number must match run 24. Nothing is tuned on it. **Not run (Joseph, 2026-12-26: "Not the holdout").** The spec also missed that the engine's own validation pins resolve.ts and why.json.
 
 ## The weak spot
 
