@@ -499,6 +499,32 @@ describe("the App's chunk 5 screens", () => {
     expect(el.style["--intro-top"]).toBeUndefined();
   });
 
+  it("a resize during the intro fits the words without the logos already on the band: the names keep their size and the logos stay (docs/specs/m4-team-logos.md)", () => {
+    const r = phoneApp(390, 844);
+    (r.app["settings"] as Any)["textSize"] = 125;
+    const team = (nickname: string) => ({ fill: "#123", ring: "#fff", place: "Glass Lake", nickname });
+    const el = new FakeEl("div");
+    const band = faceoffBand({ away: team("Lanterns"), home: team("Pelicans") }, { you: "home" }) as unknown as FakeEl;
+    band.classList.add("intro-band");
+    el.append(band);
+    Object.assign(band, { clientWidth: 390, offsetWidth: 390, offsetHeight: 200 });
+    const px = (n: FakeEl): number => parseFloat(n.style["fontSize"] ?? "56");
+    for (const n of band.querySelectorAll(".fo-name")) {
+      Object.defineProperty(n, "scrollWidth", { get: () => px(n) * 3.48, configurable: true });
+      Object.defineProperty(n, "offsetHeight", { get: () => px(n) * 0.95, configurable: true });
+    }
+    // As measured in Chromium at 125% text, Lanterns at Pelicans: the side label and a two-line city
+    // are 71 px, the nickname fits its width at 40.5 px. A logo on the half adds its 56 px and the 4 px gap to the words' box, as the layout does.
+    for (const w of band.querySelectorAll(".fo-words")) Object.defineProperty(w, "offsetHeight", { get: () => 71 + px(w.querySelectorAll(".fo-name")[0] as FakeEl) * 0.95 + (w.querySelectorAll(".team-logo").length > 0 ? 60 : 0), configurable: true });
+    const state = (): unknown => ({ names: band.querySelectorAll(".fo-name").map(px), logos: band.querySelectorAll(".team-logo").length });
+    r.app["intro"] = { el, skip: () => undefined, setHidden: () => undefined };
+    r.hh.call("placeIntro", el);
+    const first = state();
+    expect(first).toEqual({ names: [40.5, 40.5], logos: 2 });
+    r.hh.call("placeIntro", el);
+    expect(state()).toEqual(first);
+  });
+
   // Revision 2 (CL33): the columns come from sheetColumns on the turned board, at any text size (the side column doesn't scale).
   it("the short main menu: brand left, rows right in the side column's width; two columns when the turned sheet holds the side column, 16 px and 200 px of brand, at any text size", () => {
     const r = phoneApp(750, 360);

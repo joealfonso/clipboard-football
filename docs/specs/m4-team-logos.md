@@ -37,20 +37,20 @@ Sizes in CSS px, the same at 100% and 125% text unless noted.
 | Franchise hub band | `app.ts:7582` | 56 | Lockup |
 | Week results band (120 px) | `app.ts:7700` | 40 at 100% text; none at 125% | Lockup |
 | Matchup intro (240 px) | `intro.ts`, through `faceoffHalf` | 112 | Lockup; moves with the words, no timing change |
-| Pick your team | `app.ts:9962` | 160 | On its own line above the city, left aligned, 16 px gap |
+| Pick your team | `app.ts:9962` | 160; none on a sideways phone | On its own line above the city, left aligned, 16 px gap |
 | Champion, and the hub when the season is over | `championBlock`, `seasonDom.ts:288` | 120 | Left of the words, 24 px gap |
 | Franchise roster and draft recap headers | `app.ts:8173`, `app.ts:8147` | 64 | Left of the words, 16 px gap |
 
-**Face-off lockup.** The logo sits at the half's outer edge with the "Away" or "Home" line and the city beside it, 12 px toward the seam, bottom aligned; the nickname is on its own line under both, 4 px down. The home half is the mirror. A score stays where it is. The logo's row and the score keep 8 px from the VS disc; if they can't, Decision 8 removes both logos.
+**Face-off lockup.** The logo sits at the half's outer edge with the "Away" or "Home" line and the city beside it, 12 px toward the seam, bottom aligned; the nickname is on its own line under both, 4 px down. The home half is the mirror. A logo row wider than the nickname may move the score toward the VS disc. The logo's row and the score always keep 8 px from the disc; when they can't, Decision 8 removes both logos.
 
 **Phones, face-off.** Upright: fit the words exactly as today, with no logo (`fitFaceoffBand`, called at `app.ts:7234` and `app.ts:4221`). Then, if both halves have room, add the logo above the side label at the half's outer edge, 4 px gap:
 - intro (200 px band): 56 px, band height unchanged;
-- pregame: 40 px, and the band may grow from 140 to at most 164 px, only when the window is 700 px tall or more;
+- pregame and the franchise hub: 40 px, and the band may grow from 140 to at most 164 px, only when the window is 700 px tall or more;
 - halftime, final and week results: none, the score has that room.
 
 Sideways phones: no logo on a face-off.
 
-**Blocks on narrow windows.** The logo is shown only if the block's words then keep the lines and size they have without it. On Pick your team it may shrink with the block's inner width down to 96 px, then it goes.
+**Blocks on narrow windows.** The logo is shown only if the block's words then keep the lines and size they have without it. On Pick your team it may shrink with the block's inner width down to 96 px, then it goes. On a sideways phone Pick your team has no logo: it would push the division rivals under the key hints.
 
 ## Milestones and acceptance
 
@@ -94,7 +94,7 @@ Before release: art-director reviews screenshots of every row in the table, in c
 
 1. Team colors, after the "Team swatch" paragraph:
 
-   > Team logo (`team.<id>.logo`; Joseph 2026-12-26, docs/specs/m4-team-logos.md): one single-color mark per nickname, drawn in the slot's outline color on a flat block of the team's fill, and nowhere else. Job: makes a team recognizable at the moments that are about it. Places: the face-offs (pregame, halftime, final, the franchise hub, week results, the matchup intro), Pick your team, the champion block, and the roster and recap headers. Never under 40 px, so never in a table, a bug or a card header. The nickname is always there in text; the logo is decoration to a screen reader. The words win: no logo at 150% text and up, or where it would shrink, wrap or cut a name. A face-off shows both logos or neither. Never on the field, the stage, a sheet or the clipboard. A nickname without a logo shows its block as it is without one.
+   > Team logo (`team.<id>.logo`; Joseph 2026-12-26, docs/specs/m4-team-logos.md): one single-color mark per nickname, drawn in the slot's outline color on a flat block of the team's fill, and nowhere else. Job: makes a team recognizable at the moments that are about it. Places: the face-offs (pregame, halftime, final, the franchise hub, week results, the matchup intro), Pick your team, the champion block, and the roster and recap headers. Never under 40 px, so never in a table, a bug or a card header. The nickname is always there in text; the logo is decoration to a screen reader. The words win: no logo at 150% text and up, or where it would shrink, wrap or cut a name. None on Pick your team on a sideways phone, where the division rivals need the height. A face-off shows both logos or neither. Never on the field, the stage, a sheet or the clipboard. A nickname without a logo shows its block as it is without one.
 
 2. Pregame, at the end of the "Face-off band" item:
 
@@ -102,7 +102,7 @@ Before release: art-director reviews screenshots of every row in the table, in c
 
 3. Pregame, "On a phone", at the end:
 
-   > Logos on an upright phone sit above the side label: 40 px at pregame, where the band may grow to 164 px in windows 700 px tall or more, and 56 px in the intro. None at halftime, final or week results, or on a sideways phone.
+   > Logos on an upright phone sit above the side label: 40 px at pregame and on the franchise hub, where the band may grow to 164 px in windows 700 px tall or more, and 56 px in the intro. None at halftime, final or week results, or on a sideways phone.
 
 4. Slot list: add `team.<id>.logo` after `team.<id>.trim`.
 

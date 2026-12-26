@@ -5990,6 +5990,10 @@ html.layout-stacked .faceoff.week-hero {
 html.layout-short .faceoff.faceoff {
   --logo: 0px;
 }
+/* Pick your team sideways: the division rivals need the height, so no logo (under its 96 px floor). */
+html.layout-short .pick-block {
+  --logo: 0px;
+}
 html.layout-stacked .fo-half {
   padding: 16px;
   flex-direction: column;

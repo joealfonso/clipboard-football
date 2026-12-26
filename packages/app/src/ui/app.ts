@@ -4228,6 +4228,8 @@ export class App {
     }
     el.style.setProperty("--intro-top", `${chrome.bandBottom}px`);
     if (band === null) return;
+    // The logos of the last placement come off first: the fit would count their height as words.
+    placeFaceoffLogos(band, { on: false });
     const fit = fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
     placeFaceoffLogos(band, { on: this.logosOn(), maxHeight: fit.height });
   }
