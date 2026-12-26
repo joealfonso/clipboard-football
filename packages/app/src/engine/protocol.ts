@@ -14,6 +14,12 @@ import type {
   FranchisePhase,
   FranchiseState,
   FranchiseTeam,
+  FreeAgent,
+  MoveAnswer,
+  MovePreview,
+  MoveRecord,
+  MoveRequest,
+  OfficeSettings,
   GameData,
   PlayoffGame,
   Position,
@@ -144,7 +150,7 @@ export type ToWorker =
 export type FranchiseRequest =
   /** The league's teams for a seed, before a franchise exists (leagueTeams). */
   | { readonly op: "teams"; readonly seed: number }
-  | { readonly op: "create"; readonly seed: number; readonly userTeam: TeamId; readonly draftSlot: number | "random"; readonly standouts: boolean; readonly closeCalls: boolean }
+  | { readonly op: "create"; readonly seed: number; readonly userTeam: TeamId; readonly draftSlot: number | "random"; readonly standouts: boolean; readonly closeCalls: boolean; readonly office?: Partial<OfficeSettings> }
   /** A stored save, checked in full by the worker (franchiseSaveSchema, then restoreFranchise). */
   | { readonly op: "load"; readonly save: unknown }
   /** The franchise as it stands, to store. */
@@ -175,6 +181,10 @@ export type FranchiseRequest =
   | { readonly op: "simTo"; readonly week: number }
   | { readonly op: "evaluateTrade"; readonly offer: TradeOffer }
   | { readonly op: "proposeTrade"; readonly offer: TradeOffer }
+  /** M6 A: the players on no roster, and the user's signings and cuts. A franchise without roster moves answers `movesOff`. */
+  | { readonly op: "freeAgents" }
+  | { readonly op: "evaluateMove"; readonly move: MoveRequest }
+  | { readonly op: "makeMove"; readonly move: MoveRequest }
   /**
    * W3 (docs/specs/m4-franchise-screens.md): the overall picks a round 1 slot holds, one per round
    * (the sim's picksForSlot), for the new franchise screen's preview. Works with or without a franchise.
@@ -221,6 +231,8 @@ export interface LeagueFacts {
   readonly units: Readonly<Record<RosterUnit, readonly Position[]>>;
   /** trade-ai.json maxPerSide: the most players on each side of an offer. */
   readonly maxPerSide: number;
+  /** M6 A: present when the open franchise has roster moves on (signings, cuts, uneven trades). */
+  readonly movesOn?: true;
 }
 
 /**
@@ -297,7 +309,10 @@ export type FranchiseReply =
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */
   | { readonly op: "sim"; readonly played: readonly SeasonResult[]; readonly stopped: boolean; readonly failed: { readonly gameId: string; readonly message: string } | null; readonly view: SeasonView }
   | { readonly op: "trade"; readonly preview: TradePreview }
-  | { readonly op: "tradeProposed"; readonly answer: TradeAnswer; readonly trade: TradeRecord | null }
+  | { readonly op: "tradeProposed"; readonly answer: TradeAnswer; readonly trade: TradeRecord | null; readonly moves?: readonly MoveRecord[] }
+  | { readonly op: "freeAgents"; readonly players: readonly FreeAgent[] }
+  | { readonly op: "move"; readonly preview: MovePreview }
+  | { readonly op: "moveMade"; readonly answer: MoveAnswer; readonly moves: readonly MoveRecord[] }
   /** A request that was not allowed: the sim's typed error, the state unchanged. `noFranchise` before create or load; `noFranchiseData` when its files failed to load. */
   | { readonly op: "error"; readonly request: FranchiseOp; readonly error: FranchiseError | { readonly code: "noFranchise" } | { readonly code: "noFranchiseData"; readonly file: string; readonly message: string } };
 

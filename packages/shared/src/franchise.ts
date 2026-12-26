@@ -216,6 +216,14 @@ export interface TradeAiConfig {
   readonly tradeDeadline: { readonly afterWeek: number; readonly source: string };
 }
 
+/** data/franchise/office.json (designed): the front office's numbers (M6). Read only while a franchise's switches are on. */
+export interface OfficeConfig {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** What an empty roster spot is worth to an AI team deciding on an uneven trade: the overall of the man it could sign, by position. */
+  readonly replacement: Readonly<Record<Position, number>>;
+}
+
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
 export interface FranchiseData {
   readonly game: GameData;
@@ -227,6 +235,7 @@ export interface FranchiseData {
   readonly overallWeights: OverallWeights;
   readonly playoffs: PlayoffsConfig;
   readonly tradeAi: TradeAiConfig;
+  readonly office: OfficeConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -277,6 +286,13 @@ export interface DraftState {
 export const FRANCHISE_PHASES = ["draft", "regularSeason", "playoffs", "complete"] as const;
 export type FranchisePhase = (typeof FRANCHISE_PHASES)[number];
 
+/** M6's switches, for the whole franchise. Only `moves` (signings, cuts, uneven trades) does anything yet. */
+export interface OfficeSettings {
+  readonly moves: boolean;
+  readonly opinions: boolean;
+  readonly money: boolean;
+}
+
 export interface FranchiseSettings {
   readonly userTeam: TeamId;
   /** The round 1 slot the user chose (1-based), or null for a seeded slot. */
@@ -289,6 +305,8 @@ export interface FranchiseSettings {
   readonly playbook: boolean;
   /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
   readonly coachStyles: boolean;
+  /** M6: absent is every switch off, and a franchise never gets one after it is created. */
+  readonly office?: OfficeSettings;
 }
 
 /**
@@ -319,6 +337,8 @@ export interface FranchiseState {
   readonly season: SeasonState;
   /** Accepted trades, in the order made (milestone G). */
   readonly trades: readonly TradeRecord[];
+  /** M6: every signing and cut, by any team, in the order made. Written only with `settings.office.moves` on, once there is one. */
+  readonly moves?: readonly MoveRecord[];
   /**
    * The user's game in progress, if any (milestone H): set when he starts or resumes his game,
    * its answer log kept as he plays, removed when the game is final (handed in or simmed) or
@@ -354,9 +374,10 @@ export type UserGameOnLoad = "none" | "kept" | "restarted";
 /**
  * A load check that depends on tunable data or rules (H4): the bracket's pairings and hosts as this
  * build's standings and playoffs.json give them, the schedule against this build's schedule.json,
- * position limits from roster.json, jersey-number ranges from the rule set.
+ * position limits from roster.json, jersey-number ranges from the rule set, and with roster moves on
+ * the roster size from roster.json.
  */
-export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers";
+export type FranchiseLoadCheck = "schedule" | "playoffBracket" | "positionLimits" | "jerseyNumbers" | "rosterSize";
 
 /** A rule-dependent check a save written under another build no longer meets. The franchise still loads; the screens can tell the player. */
 export interface FranchiseLoadWarning {
@@ -380,6 +401,8 @@ export interface CreateFranchiseOptions {
   readonly standouts?: boolean;
   /** Close calls for the whole franchise. Default false. */
   readonly closeCalls?: boolean;
+  /** M6's switches; a missing one is off. With no `office` at all the state has no `settings.office`. */
+  readonly office?: Partial<OfficeSettings>;
 }
 
 // ---------------------------------------------------------------- typed errors (Locked 8)
@@ -964,7 +987,7 @@ export interface Bracket {
 
 // ---------------------------------------------------------------- trades (milestone G)
 
-/** The user's offer to one AI team: equal numbers of players each way. */
+/** The user's offer to one AI team: equal numbers of players each way, unless roster moves are on (M6). */
 export interface TradeOffer {
   /** The AI team. */
   readonly partner: TeamId;
@@ -972,6 +995,8 @@ export interface TradeOffer {
   readonly give: readonly string[];
   /** The partner's players he asks for. */
   readonly get: readonly string[];
+  /** Roster moves on (M6): the user's players he cuts to stay at the roster size, exactly as many as he would be over. */
+  readonly cuts?: readonly string[];
 }
 
 /**
@@ -980,8 +1005,8 @@ export interface TradeOffer {
  */
 export type TradeWindowReason = "draft" | "weekInProgress" | "deadlinePassed" | "postseason";
 
-/** A malformed offer. The counts are the offer's and the cap is trade-ai.json maxPerSide. */
-export type TradeOfferProblem = "unknownTeam" | "ownTeam" | "noPlayers" | "unequalCounts" | "tooManyPlayers" | "duplicatePlayer";
+/** A malformed offer. The counts are the offer's and the cap is trade-ai.json maxPerSide. cutsNotAllowed: it names cuts and roster moves are off. */
+export type TradeOfferProblem = "unknownTeam" | "ownTeam" | "noPlayers" | "unequalCounts" | "tooManyPlayers" | "duplicatePlayer" | "cutsNotAllowed";
 
 /**
  * The AI team's whole-roster model value before and after the trade (every player at the role he
@@ -1016,6 +1041,8 @@ export type TradeAnswer =
   /** A player in the offer who is not on the team stated for him: the user's for `give`, the partner's for `get`. */
   | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
   | { readonly code: "badOffer"; readonly reason: TradeOfferProblem; readonly give: number; readonly get: number; readonly maxPerSide: number }
+  /** Roster moves on (M6): `count` is how many players the user must cut to fit this offer, `named` how many it names. */
+  | { readonly code: "needsCuts"; readonly count: number; readonly named: number }
   /** No legal free number for a player on his new team (unreachable with shipped data: the loader holds each max to the numbers a position may wear). */
   | { readonly code: "noJerseyNumber"; readonly teamId: TeamId; readonly playerId: string; readonly position: Position };
 
@@ -1042,10 +1069,14 @@ export interface TradeValueChange {
   readonly after: TradePlayerValue | null;
 }
 
+/** Roster moves on (M6): a replacement-level man (office.json) an AI team counts in a spot the offer leaves empty. No real player. */
+export type TradeReplacement = Omit<TradePlayerValue, "playerId">;
+
 /**
  * One team's whole-roster model value before and after an offer. For the AI team these are the
  * numbers its answer uses; for the user's team the same model is shown for comparison and decides
- * nothing. The totals and gap are rounded to 6 decimals; the changes' value differences sum to the gap within that rounding.
+ * nothing. The totals and gap are rounded to 6 decimals; the changes' value differences, plus the
+ * replacements' values, sum to the gap within that rounding.
  */
 export interface TradeSideValue {
   readonly teamId: TeamId;
@@ -1054,6 +1085,8 @@ export interface TradeSideValue {
   readonly gap: number;
   /** By player id. */
   readonly changes: readonly TradeValueChange[];
+  /** Present only when the value after counts some. */
+  readonly replacements?: readonly TradeReplacement[];
 }
 
 /** evaluateTrade: the answer proposeTrade would give, without changing anything. */
@@ -1063,6 +1096,8 @@ export interface TradePreview {
   readonly values: { readonly user: TradeSideValue; readonly partner: TradeSideValue } | null;
   /** Both teams' teamSummary after the trade, legal or not. Null when values are, or when a player gets no number. */
   readonly after: { readonly user: TeamSummary; readonly partner: TeamSummary } | null;
+  /** Present only with roster moves on (M6): the cuts and signings that come with the trade, the user's first. Empty when values are null. */
+  readonly moves?: readonly MoveRecord[];
 }
 
 /** An accepted trade, as the state logs it. */
@@ -1075,6 +1110,71 @@ export interface TradeRecord {
   readonly give: readonly string[];
   readonly get: readonly string[];
   readonly answer: { readonly code: "accepted" } & TradeValueNumbers;
+}
+
+// ---------------------------------------------------------------- roster moves (M6 A)
+
+/** A signing or a cut, as the state logs it. */
+export interface MoveRecord {
+  /** The season's index. */
+  readonly season: number;
+  /** The open week when it was made, or null when none was open. */
+  readonly week: number | null;
+  readonly teamId: TeamId;
+  readonly playerId: string;
+  readonly kind: "sign" | "cut";
+}
+
+/** The user's move: a free player to sign, one of his own to cut, or both as one move. */
+export interface MoveRequest {
+  readonly sign: string | null;
+  readonly cut: string | null;
+}
+
+/** noPlayer: neither is named. badId: one is not a string. samePlayer: both are the same man. */
+export type MoveProblem = "noPlayer" | "badId" | "samePlayer";
+
+/** The answer to a move: one code and only the facts that decided it, in the order they are checked. */
+export type MoveAnswer =
+  /** The franchise was created without roster moves. */
+  | { readonly code: "movesOff" }
+  /** The trade window's reasons but for the deadline: moves go on after it. */
+  | { readonly code: "windowClosed"; readonly reason: Exclude<TradeWindowReason, "deadlinePassed">; readonly openWeek: number | null }
+  | { readonly code: "gameInProgress"; readonly gameId: string }
+  | { readonly code: "badMove"; readonly reason: MoveProblem }
+  | { readonly code: "unknownPlayer"; readonly playerId: string }
+  /** The player to sign is on `teamId`'s roster. */
+  | { readonly code: "notFree"; readonly playerId: string; readonly teamId: TeamId }
+  /** The player to cut is not on the user's roster (`teamId`). */
+  | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
+  /** The user cut him this season, so he can't sign him back. */
+  | { readonly code: "cutThisSeason"; readonly playerId: string }
+  /** `count` is the roster after the move, here and below. */
+  | { readonly code: "rosterFull"; readonly count: number; readonly rosterSize: number }
+  | { readonly code: "positionMax"; readonly position: Position; readonly count: number; readonly max: number }
+  | { readonly code: "positionMin"; readonly position: Position; readonly count: number; readonly min: number }
+  | { readonly code: "noJerseyNumber"; readonly teamId: TeamId; readonly playerId: string; readonly position: Position }
+  | { readonly code: "accepted" };
+
+export type MoveAnswerCode = MoveAnswer["code"];
+
+/** evaluateMove: the answer makeMove would give, without changing anything. */
+export interface MovePreview {
+  readonly answer: MoveAnswer;
+  /** The user's teamSummary before and after the move. Null unless accepted. */
+  readonly before: TeamSummary | null;
+  readonly after: TeamSummary | null;
+  /** What the state would log, the cut first. Empty unless accepted. */
+  readonly moves: readonly MoveRecord[];
+}
+
+/** A player on no roster, as the user's team sees him. */
+export interface FreeAgent extends PoolPlayer {
+  readonly overall: number;
+  /** The place he would take in the user's depth order at his position (overall descending, ties by id), 1 for first. */
+  readonly depthRank: number;
+  /** The user cut him this season and can't sign him back. */
+  readonly cutThisSeason: boolean;
 }
 
 // ---------------------------------------------------------------- M3 post-game win probability

@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Designed (M6 A, roster moves, 2026-12-26). replacement: one overall per position, what an empty roster spot is worth to an AI team deciding on an uneven trade. Each is the lowest best-free-player overall at the position over 40 simulated auto-drafted leagues (seeds 1 to 40; scripts/franchise/free-agents.ts prints the table again). The lowest is used so an AI team never overrates an empty spot. Read only while a franchise's moves switch is on.",
+  "replacement": { "QB": 46, "RB": 44, "WR": 44, "TE": 46, "OL": 44, "DL": 44, "LB": 45, "CB": 44, "S": 45, "K": 40, "P": 44 }
+}

@@ -219,7 +219,7 @@ export const PROPOSABLE: ReadonlySet<TradeAnswer["code"]> = new Set(["accepted",
 
 /** Answer codes the screen should never produce: logged as app faults when a preview carries one. */
 export function appFault(a: TradeAnswer): boolean {
-  return a.code === "noJerseyNumber" || a.code === "notYourPlayer" || (a.code === "badOffer" && (a.reason === "duplicatePlayer" || a.reason === "unknownTeam" || a.reason === "ownTeam"));
+  return a.code === "noJerseyNumber" || a.code === "notYourPlayer" || (a.code === "badOffer" && (a.reason === "duplicatePlayer" || a.reason === "unknownTeam" || a.reason === "ownTeam" || a.reason === "cutsNotAllowed"));
 }
 
 /**
@@ -265,6 +265,8 @@ export function answerOff(a: TradeAnswer, userTeam: TeamId, nick: (id: TeamId) =
       return "Finish or quit your game first.";
     case "notYourPlayer":
       return "A player in this offer isn't on that roster.";
+    case "needsCuts":
+      return a.count === 0 ? "This offer needs no cuts." : `Choose ${a.count} ${a.count === 1 ? "player" : "players"} to cut to stay at ${rounds}.`;
     case "noJerseyNumber":
       return "This trade can't be made: a player has no free number.";
   }

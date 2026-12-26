@@ -11,7 +11,10 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const isTag = (v: unknown): boolean => isObj(v) && isInt(v["seed"]) && isInt(v["events"]);
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): boolean => Array.isArray(v) && v.every(isStr);
-const isOffer = (v: unknown): boolean => isObj(v) && isStr(v["partner"]) && isStrList(v["give"]) && isStrList(v["get"]);
+const isOffer = (v: unknown): boolean => isObj(v) && isStr(v["partner"]) && isStrList(v["give"]) && isStrList(v["get"]) && (v["cuts"] === undefined || isStrList(v["cuts"]));
+const isStrOrNull = (v: unknown): boolean => v === null || isStr(v);
+const isMove = (v: unknown): boolean => isObj(v) && isStrOrNull(v["sign"]) && isStrOrNull(v["cut"]);
+const isOffice = (v: unknown): boolean => isObj(v) && ["moves", "opinions", "money"].every((k) => v[k] === undefined || isBool(v[k]));
 
 const isPeekTeam = (v: unknown): boolean => isObj(v) && isInt(v["index"]) && isStr(v["nickname"]);
 const isNum = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
@@ -102,6 +105,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "startUserGame":
     case "abandonUserGame":
     case "peekUserGame":
+    case "freeAgents":
       return true;
     case "slotPicks":
       // Any finite number: one that isn't a slot (0, 33, 1.5) is the sim's to refuse (badDraftSlot).
@@ -109,7 +113,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "teams":
       return isInt(v["seed"]);
     case "create":
-      return isInt(v["seed"]) && isStr(v["userTeam"]) && (v["draftSlot"] === "random" || isInt(v["draftSlot"])) && isBool(v["standouts"]) && isBool(v["closeCalls"]);
+      return isInt(v["seed"]) && isStr(v["userTeam"]) && (v["draftSlot"] === "random" || isInt(v["draftSlot"])) && isBool(v["standouts"]) && isBool(v["closeCalls"]) && (v["office"] === undefined || isOffice(v["office"]));
     case "load":
       return "save" in v;
     case "pick":
@@ -136,6 +140,9 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "evaluateTrade":
     case "proposeTrade":
       return isOffer(v["offer"]);
+    case "evaluateMove":
+    case "makeMove":
+      return isMove(v["move"]);
     default:
       return false;
   }

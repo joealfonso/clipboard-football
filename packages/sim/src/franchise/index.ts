@@ -18,6 +18,8 @@ export { standings } from "./standings";
 export { completeUserGame, countTouchdowns, gameSeed, gameSetup, openWeek, recordDigest, teamPool, simGame, simTo, simWeek, userGameSetup, type SimOptions, type SimProgress, type SimRun, type SimWeekOptions, type UserGame } from "./season";
 export { bracket, completeUserPlayoffGame, neutralSiteKit, openRound, playoffGameId, playoffKit, simPlayoffGame, simPlayoffsTo, simRound, titleRound, userPlayoffGame, type SimRoundOptions, type UserPlayoffGame } from "./playoffs";
 export { draftedBy, evaluateTrade, proposeTrade, tradeWindow, type TradeOutcome } from "./trade";
+export { evaluateMove, freeAgents, makeMove, type MoveOutcome } from "./moves";
+export { fillLeague, fillRoster, freeMen, movesOn, replacementMen, type FilledRoster, type FillMove, type FreeMen } from "./fill";
 export { aiAnswer, baseValue, projectedStarters, roundValue, rosterValues, sideValue, starterMeans, startersMean, type RatedPlayer, type StarterMeans, VALUE_DECIMALS } from "./trade-ai";
 export type { KitSettings } from "./kit";
 export { abandonUserGame, beginUserGame, completeCurrentUserGame, currentUserGame, recordUserGameLog, sameBuild, simFranchiseGame, simFranchiseTo, simFranchiseWeek, stateKit, type BegunUserGame, type CurrentUserGame } from "./play";
