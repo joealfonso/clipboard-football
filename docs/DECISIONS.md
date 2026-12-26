@@ -2710,7 +2710,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 
 ### S1, totals in the save (engineer, 2026-12-26)
 
-- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). playoffs.ts only wraps its results in the shared `PlayedGame` shape.
+- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). season.ts passes them in its `FinalGame` (games.ts), where they are optional, so playoffs.ts has no change.
 - No game changed. The soak digests hash the whole save, so the regular-season and final ones moved when `lines` was added. The fixture now also holds `withoutStats`, the hashes with `lines` and `linesFrom` taken out, and those are the old committed values for all three seeds. CI checks both.
 - `sackYards` may be negative in a save, like the other yards columns: the box score doesn't clamp it at 0, and a franchise shouldn't be refused over one odd play.
 - When the fields are first set they go before `lastBuild`, so saving mid-week or not gives the same bytes (S1.4).

@@ -528,7 +528,7 @@ export const SEASON_LINE_GROUPS = Object.keys(SEASON_LINE_COLUMNS) as readonly S
 
 /** One player's season so far, as the save keeps it. */
 export interface StoredSeasonLine {
-  /** Games he was among the first men at his position in the pool at kickoff, as many as the engine needs there. */
+  /** Games he was among the first healthy men at his position in the depth order at kickoff, as many as the engine needs there. Injured men stay in the pool but do not start. */
   readonly starts: number;
   /** SEASON_LINE_COLUMNS' groups in order: [] for a group he has no stat in, empty groups at the end left off. */
   readonly totals: readonly (readonly number[])[];
