@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, InjuryNotice, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, InjuryNotice, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView } from "@clipboard-football/shared";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -27,7 +27,8 @@ import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB
 import { PHONE_GLYPH, ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
-import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
+import { HomeAdvice, homeKey, pickOption, readingOrder, type HomePick } from "./home";
+import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, onHome, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
 import { detailSheet, EDGES_NOTE, NO_EXPLANATION, NO_FACTORS } from "./details";
@@ -1099,6 +1100,8 @@ export class App {
   private autoAdvancing = false;
   /** Q1: the next play to animate was auto-advanced (the rail says "This play (auto)"). */
   private autoPlay = false;
+  /** Home, the calling screen's first screen, and the coordinator's advice on it (home.ts); off until the slice is done. Absent on an App made without its constructor. */
+  private readonly home?: HomeAdvice = new HomeAdvice();
   /** U1: the calling screen's field board, kept across renders; its layout when shown, else null. */
   private readonly board: HTMLCanvasElement;
   private boardShown: BoardLayout | null = null;
@@ -1317,6 +1320,11 @@ export class App {
       if (e.defaultPrevented) return;
       this.onKey(e);
     });
+    // Space does nothing on Home (FS2): some browsers click a focused button as the key comes up.
+    window.addEventListener("keyup", (e) => {
+      const m = this.game?.menu;
+      if (e.key === " " && m != null && this.top()?.id === "game" && onHome(m)) e.preventDefault();
+    });
     // Input mode (phone layout spec, Decision 6), in the capture phase so a row's own pointer
     // handlers already see the mode this press or move sets.
     window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
@@ -1530,6 +1538,9 @@ export class App {
       case "answerError":
         this.onAnswerError(m.code, m.message);
         return;
+      case "recommendation":
+        this.onAdvice(m.seq, m.recommendation);
+        return;
       case "saveError":
         this.stack = [{ id: "title" }, { id: "saveError", reason: m.reason }];
         // Not the main menu's highlight: Continue's row there is Delete save here.
@@ -1572,7 +1583,7 @@ export class App {
       return;
     }
     // The run is unchanged: put the same request's menu back.
-    if (this.game !== null && this.game.request !== null) this.game.menu = openMenu(this.game.request);
+    if (this.game !== null && this.game.request !== null) this.game.menu = openMenu(this.game.request, this.home?.on);
     // The menu is back on its first screen: Pre-snap state 1, and no auto-advance in flight (N1).
     this.autoAdvancing = false;
     this.autoPlay = false;
@@ -4748,7 +4759,7 @@ export class App {
     g.drive = m.drive ?? null;
     g.request = m.request;
     g.committed = false;
-    g.menu = m.request === null ? null : openMenu(m.request);
+    g.menu = m.request === null ? null : openMenu(m.request, this.home?.on);
     // A new call starts in Pre-snap state 1: the last play's frame and the full Last play card (U1).
     this.previewArmed = false;
     // What happened in this dead ball before the decision (request.events): the run-off, timeouts,
@@ -4792,6 +4803,7 @@ export class App {
     }
     // This screen waits for him.
     g.hurtShown = true;
+    this.askAdvice(g);
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
@@ -4875,7 +4887,7 @@ export class App {
   private handOver(g: GameView): void {
     this.endRun(g);
     const req = g.request as DecisionRequest;
-    g.menu = openMenu(req);
+    g.menu = openMenu(req, this.home?.on);
     g.requestAt = performance.now();
     this.autoAdvancing = false;
     this.previewArmed = false;
@@ -4887,14 +4899,86 @@ export class App {
           await this.showPending(g, pending);
           g.requestAt = performance.now();
           if (this.autoCanStart(g)) this.startRun(g);
-          else g.hurtShown = true;
+          else {
+            g.hurtShown = true;
+            this.askAdvice(g, true);
+          }
           this.render();
         })
         .catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: g.matchup.seed, playCount: g.state?.playCount ?? null }));
       return;
     }
     g.hurtShown = true;
+    this.askAdvice(g, true);
     this.render();
+  }
+
+  // ------------------------------------------------------------ Home (docs/specs/m3-calling-screen-playbook-and-routes.md, first slice)
+
+  /** Asks the coordinator about the request that waits for the player, once; never while Auto has it. `again`: he just took over. */
+  private askAdvice(g: GameView, again = false): void {
+    if (this.home?.on !== true || this.game !== g || g.menu === null || g.request === null || this.animating || this.autoTakes(g)) return;
+    // A pointer resting where a row appears doesn't take the highlight off All calls.
+    this.keyedSinceMove = true;
+    const reasons = this.ui?.reasons;
+    const words = reasons === undefined ? null : { labels: this.labels, presetPackage: (this.ui as UiData).presetPackage, reasons, rosters: { mine: g.matchup[g.human].pool.players, theirs: g.matchup[g.human === "home" ? "away" : "home"].pool.players } };
+    this.home.ask({ game: g, request: g.request, words, send: (seq) => this.client.send({ t: "recommend", seq }), onLate: () => this.adviceChanged() }, again);
+  }
+
+  private onAdvice(seq: number, advice: Recommendation | null): void {
+    const g = this.game;
+    // What the player did on Home counts, a hover and a held tile included: a late reply then changes nothing.
+    if (g?.menu != null && onHome(g.menu) && (this.highlight !== 0 || this.previewArmed)) this.home?.touch();
+    if (this.home?.reply(seq, advice) === true) this.adviceChanged();
+  }
+
+  /** Home's picks or its line changed: drawn when Home is what shows. The highlight stays on its row (menu.ts homeRows). */
+  private adviceChanged(): void {
+    const m = this.game?.menu;
+    if (m == null || !onHome(m)) return;
+    this.keyedSinceMove = true;
+    this.render();
+  }
+
+  /** The keys Home reads before the menu does. True when the key is done with. */
+  private homeKeyDown(e: KeyboardEvent): boolean {
+    const m = this.game?.menu;
+    if (this.home?.on !== true || m == null || this.top()?.id !== "game") return false;
+    const to = homeKey(e.key, e.repeat, onHome(m), this.currentRows(), this.highlight);
+    if (to === null) return false;
+    e.preventDefault();
+    if (to === "swallow") return true;
+    this.home.touch();
+    this.status = "";
+    this.highlight = to;
+    this.previewArmed = true;
+    this.revealPending = true;
+    this.render();
+    return true;
+  }
+
+  /** The line under Home's picks; nothing on any other screen. */
+  private homeLine(g: GameView): HTMLElement[] {
+    return g.menu === null || !onHome(g.menu) ? [] : [h("p", { class: "home-line" }, this.homeText(g))];
+  }
+
+  private homeText(g: GameView): string {
+    const r = this.currentRows()[this.highlight];
+    return this.offReason() || (this.home?.line(g, g.request, r?.key ?? "") ?? "");
+  }
+
+  private homePick(g: GameView, option: string | undefined): HomePick | undefined {
+    return option === undefined || g.menu === null || !onHome(g.menu) ? undefined : this.home?.picks(g, g.request).find((p) => option === pickOption(p.key));
+  }
+
+  /** A pick's own lineup and call, for the board; null for a kick. */
+  private pickCounts({ call }: HomePick): ReturnType<App["countsFor"]> {
+    const ui = this.ui as UiData;
+    if (call.side === "defense") {
+      const unit = ui.presetPackage[call.call] ?? "base";
+      return { counts: ui.personnel.packages[unit] ?? {}, side: "defense", unit, call: call.call };
+    }
+    return call.formation === undefined ? null : { counts: ui.personnel.offense[call.formation] ?? {}, side: "offense", unit: call.formation, call: call.twoPointPlay ?? call.call };
   }
 
   /** Changes who calls the defense, and keeps it. A run on the field is `switchDefense`'s. */
@@ -4912,6 +4996,7 @@ export class App {
     if (g === null) return;
     if (!auto && g.run?.waiting != null) return this.handOver(g);
     if (this.autoCanStart(g)) this.startRun(g);
+    else this.askAdvice(g);
     this.render();
   }
 
@@ -5625,6 +5710,7 @@ export class App {
       }
     }
     if (this.wpKey(e)) return;
+    if (this.homeKeyDown(e)) return;
     const list = this.currentRows();
     let key: string | null = null;
     if (/^[1-7]$/.test(k)) key = k;
@@ -5707,7 +5793,7 @@ export class App {
   private menuExtra(g: GameView): MenuExtra {
     const req = g.request;
     const left = g.state === null ? undefined : g.state.timeouts[g.human];
-    const base: MenuExtra = left === undefined ? {} : { timeoutsLeft: left };
+    const base: MenuExtra = { ...(left === undefined ? {} : { timeoutsLeft: left }), ...(g.menu !== null && onHome(g.menu) ? { homePicks: this.home?.picks(g, req) ?? [] } : {}) };
     // U5: the offense's Earlier call, from your own committed play events.
     if (req?.kind === "offenseCall") return { ...base, earlierCall: earlierCall(g.events, g.human, req) };
     if (req?.kind !== "penalty") return base;
@@ -5752,6 +5838,9 @@ export class App {
     const { menu, effect } = press(g.menu, key as MenuKey, this.menuData(), extra);
     if (key === "Esc" && !wasFirst) bumpLog((l) => l.escBackOuts++);
     g.menu = menu;
+    // Leaving Home, so a late reply finds it as he left it; and coming to it under a resting pointer.
+    if (menu !== was && onHome(was)) this.home?.touch();
+    if (onHome(menu)) this.keyedSinceMove = true;
     // Esc back to a first screen returns to state 1 (calling spec, Pre-snap; U1: the full card again).
     if (key === "Esc" && !wasFirst && isFirstScreen(menu)) this.previewArmed = false;
     // A pick that opens the next menu, or Back: its rows enter (DESIGN.md Rows, Menu change).
@@ -5824,6 +5913,7 @@ export class App {
     if (this.top()?.id === "title") this.autoHighlight = true;
     // Defense switched to Auto under an overlay (Pause, Game pace): the run starts now that the game is back.
     if (this.game != null && this.autoCanStart(this.game)) this.startRun(this.game);
+    else if (this.game != null) this.askAdvice(this.game);
     this.render();
   }
 
@@ -6480,7 +6570,9 @@ export class App {
     const focused = list[this.highlight]?.option;
     // U1: your Kick rows on focus line up your kick unit and their return unit (public before every kick).
     if (current(m) === "offense.kick" && (focused === "punt" || focused === "fieldGoal") && this.previewArmed) return this.showPublic(g, req.seq, focused);
-    let c = focused === undefined ? null : focused === "sameCall" || focused === EARLIER_CALL ? this.recentCallCounts(g, focused) : this.countsFor(m, focused);
+    const pick = this.homePick(g, focused);
+    if (this.previewArmed && (pick?.call.call === "punt" || pick?.call.call === "fieldGoal")) return this.showPublic(g, req.seq, pick.call.call);
+    let c = focused === undefined ? null : pick !== undefined ? this.pickCounts(pick) : focused === "sameCall" || focused === EARLIER_CALL ? this.recentCallCounts(g, focused) : this.countsFor(m, focused);
     // Off a card (the Back row) on a deeper screen: the picked formation, no art.
     if (c === null && m.picks.includes("formation")) {
       const f = m.picks[m.picks.indexOf("formation") + 1];
@@ -7148,7 +7240,7 @@ export class App {
       if (req.kind === "challenge") out.push(h("p", { class: "lineup" }, `Close call: ${req.closeCall.question} ${req.challengesLeft} challenge${req.challengesLeft === 1 ? "" : "s"} left; ${req.failedCostsTimeout ? `a failed challenge costs a timeout (${req.timeoutsLeft} left)` : "a failed challenge costs nothing"}.`));
       let list = menuRows(m, this.menuData(), this.menuExtra(g)).map((r: Row) => (r.on ? r : { ...r, reason: r.reasonText ?? reasonText(r.reason) }));
       // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles.
-      if (isFirstScreen(m) && list[list.length - 1]?.key === "Esc") list = list.slice(0, -1);
+      if (isFirstScreen(m)) list = list.filter((r) => r.key !== "Esc");
       // A tile's bottom line is the personnel line (formation and package tiles) or the off reason (R3);
       // any other row note moves to the note line (DESIGN.md Call tiles).
       const kind = cardKind(current(m));
@@ -7159,7 +7251,7 @@ export class App {
       out.push(tiles);
       if (current(m) === "offense.clock" && req.kind === "offenseCall") out.push(h("p", { class: "soft" }, `Clock ${req.clockRunning ? "running" : "stopped"}. Tempo: ${tempoText(req.tempo)} (resets each drive).`));
     }
-    out.push(this.noteLine(g));
+    out.push(...this.homeLine(g), this.noteLine(g));
     const last = this.phoneLastPlay(g);
     // The return's rise (the Last play line and the sheet, 40 ms apart) is set in placePhoneField,
     // after fitPhone, from the same fit as the misfire guard.
@@ -10200,6 +10292,9 @@ export class App {
     // and the next build must not scroll the hovered row.
     this.revealPending = false;
     for (const x of this.container().querySelectorAll<HTMLElement>("button[data-i]")) x.classList.toggle("hl", x.dataset.i === String(this.highlight));
+    const g = this.game;
+    const line = g?.menu != null && onHome(g.menu) ? this.root.panel.querySelector<HTMLElement>(".home-line") : null;
+    if (g !== null && line !== null) line.textContent = this.homeText(g);
     this.placeHighlights();
   }
 
@@ -10360,11 +10455,12 @@ export class App {
    */
   private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"]; swatch?: string }[], menu: MenuState | null = null, tiles = false): HTMLElement {
     const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
-    list.forEach((r, i) => {
+    for (const i of readingOrder(list)) {
+      const r = list[i] as (typeof list)[number];
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)), tiles);
       b.style.setProperty("--row-i", String(i));
       group.append(b);
-    });
+    }
     const e = this.menuEnter;
     if (menu !== null && e !== null && e.menu === menu) {
       const elapsed = performance.now() - e.at;
@@ -10447,7 +10543,7 @@ export class App {
       out.push(this.onCardScreen() && !this.compact() ? this.cardGrid(m, list) : this.rowsGroup(menuTitle(m), this.compact() ? this.withPersonnel(m, list) : list, m));
       if (current(m) === "offense.clock" && req.kind === "offenseCall") out.push(h("p", { class: "soft" }, `Clock ${req.clockRunning ? "running" : "stopped"}. Tempo: ${tempoText(req.tempo)} (resets each drive).`));
     }
-    out.push(h("p", { class: "status", role: "status" }));
+    out.push(...this.homeLine(g), h("p", { class: "status", role: "status" }));
     // The left column: the Last play card, then the board when it fits (U1, placed by fitBoard).
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
     const drive = g.driveSummary == null ? null : this.driveSummaryBlock(g, g.driveSummary);

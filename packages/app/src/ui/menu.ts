@@ -4,9 +4,12 @@
 // builds the answer path. Off options keep their number and only repeat their reason (design
 // decision 9); the last key snaps (decision 7); Esc goes back, or opens the pause menu on a first
 // screen. Every engine screen has at most six options, so with Esc no screen passes seven rows.
+// Home (home.ts) is the app's own screen in front of the first play screen: the coordinator's picks,
+// then All calls, which opens the engine's screens as they are.
 
 import type { Catalog } from "@clipboard-football/shared";
 import type { DecisionAnswer, DecisionRequest, OffenseCallChoice, ReasonCode, RequestOption, RequestScreen } from "../engine/types";
+import { pickOption, type HomePick } from "./home";
 import { NO_EARLIER, type EarlierCall } from "./recent";
 
 export const MAX_ROWS = 7;
@@ -31,6 +34,8 @@ export interface MenuState {
   readonly screens: readonly string[];
   /** Option ids picked on the way down (the answer path so far). */
   readonly picks: readonly string[];
+  /** Whether Home stands in front of the first play screen (true), or All calls was opened from it (false). Absent: this request has no Home. */
+  readonly home?: boolean;
 }
 
 export type Effect =
@@ -54,25 +59,44 @@ export interface MenuExtra {
   readonly penaltyLabels?: Readonly<Record<string, string>>;
   /** The offense's Earlier call row (U5), from your own play events; absent: off, "no earlier call". */
   readonly earlierCall?: EarlierCall;
+  /** Home's picks, best first; absent or empty: none (yet). */
+  readonly homePicks?: readonly HomePick[];
 }
 
 /** The UI's own option id for the Earlier call row (U5); never sent to the engine, which gets the call's path. */
 export const EARLIER_CALL = "earlierCall";
 
-export function openMenu(request: DecisionRequest): MenuState {
-  return { request, screens: [request.screens[0]?.id ?? ""], picks: [] };
+/** Home's screen id, and the option id of its "4 All calls" row; neither is ever sent to the engine. */
+export const HOME = "home";
+export const ALL_CALLS = "allCalls";
+
+/** How many engine screens are open when Home shows (FS3): on a try it comes after Go for two. */
+const HOME_AT: Readonly<Partial<Record<DecisionRequest["kind"], number>>> = { offenseCall: 1, defenseCall: 1, try: 2 };
+
+const atHomeDepth = (m: MenuState): boolean => m.screens.length === HOME_AT[m.request.kind];
+
+/** `home`: whether the app has Home (home.ts HOME_ON). */
+export function openMenu(request: DecisionRequest, home = false): MenuState {
+  return { request, screens: [request.screens[0]?.id ?? ""], picks: [], ...(home && HOME_AT[request.kind] !== undefined ? { home: true } : {}) };
 }
 
+export function onHome(m: MenuState): boolean {
+  return m.home === true && atHomeDepth(m);
+}
+
+/** The screen shown: Home, or the last engine screen opened. */
 export function current(m: MenuState): string {
-  return m.screens[m.screens.length - 1] as string;
+  return onHome(m) ? HOME : (m.screens[m.screens.length - 1] as string);
 }
 
+/** Esc opens the pause menu here. All calls is one step in from Home. */
 export function isFirstScreen(m: MenuState): boolean {
-  return m.screens.length === 1;
+  return m.screens.length === 1 && m.home !== false;
 }
 
+/** The engine screen open now; on Home, the one All calls shows. */
 function screenOf(m: MenuState): RequestScreen | undefined {
-  return m.request.screens.find((s) => s.id === current(m));
+  return m.request.screens.find((s) => s.id === m.screens[m.screens.length - 1]);
 }
 
 const FIXED: Readonly<Record<string, string>> = {
@@ -129,8 +153,32 @@ function letterKey(o: RequestOption, req: DecisionRequest): MenuKey | null {
   return null;
 }
 
+const offReason = (o: RequestOption): Pick<Row, "reason"> => (o.reason === undefined ? {} : { reason: o.reason });
+const timeoutNote = (o: RequestOption, extra: MenuExtra): string | undefined => (o.id === "timeout" && o.legal && extra.timeoutsLeft !== undefined ? `${extra.timeoutsLeft} left` : undefined);
+
+/**
+ * Home's rows. All calls is first in the list, so every highlight that starts over (a new request, a
+ * closed overlay) lands on it and never on a pick, and the picks are last, so their arrival moves no
+ * other row. The screen draws the picks first (home.ts readingOrder).
+ */
+function homeRows(m: MenuState, data: MenuData, extra: MenuExtra): Row[] {
+  const out: Row[] = [{ key: "4", label: "All calls", on: true, option: ALL_CALLS }];
+  for (const [id, key] of [["sameCall", "5"], ["timeout", "T"]] as const) {
+    const o = screenOf(m)?.options.find((x) => x.id === id);
+    if (o === undefined) continue;
+    const note = timeoutNote(o, extra);
+    out.push({ key, label: label(o, m.request.screens[0]?.id ?? "", m.request, data, extra), on: o.legal, option: o.id, ...offReason(o), ...(note === undefined ? {} : { note }) });
+  }
+  out.push(escRow(m));
+  for (const p of extra.homePicks ?? []) out.push({ key: p.key, label: p.title, on: true, option: pickOption(p.key), note: [p.sub, p.confidence].filter((x) => x !== "").join(". ") });
+  return out;
+}
+
+const escRow = (m: MenuState): Row => ({ key: "Esc", label: isFirstScreen(m) ? "Menu" : "Back", on: true });
+
 /** Every row of the current screen, in order: the engine's options, then Esc. */
 export function rows(m: MenuState, data: MenuData, extra: MenuExtra = {}): Row[] {
+  if (onHome(m)) return homeRows(m, data, extra);
   const req = m.request;
   const sc = screenOf(m);
   const out: Row[] = [];
@@ -138,10 +186,9 @@ export function rows(m: MenuState, data: MenuData, extra: MenuExtra = {}): Row[]
   for (const o of sc?.options ?? []) {
     const key = letterKey(o, req) ?? (String(++n) as MenuKey);
     const base = { key, label: label(o, current(m), req, data, extra), on: o.legal, option: o.id };
-    let note: string | undefined;
-    if (o.id === "timeout" && o.legal && extra.timeoutsLeft !== undefined) note = `${extra.timeoutsLeft} left`;
+    let note = timeoutNote(o, extra);
     if (req.kind === "offenseCall" && o.id === req.tempo) note = "now";
-    out.push({ ...base, ...(o.reason === undefined ? {} : { reason: o.reason }), ...(note === undefined ? {} : { note }) });
+    out.push({ ...base, ...offReason(o), ...(note === undefined ? {} : { note }) });
     // U5: 5 Earlier call, right after Same call on the offense's first screen (never on the try or the defense).
     if (o.id === "sameCall" && req.kind === "offenseCall" && current(m) === "offense.playType") {
       const e = extra.earlierCall ?? { on: false, reason: NO_EARLIER };
@@ -149,11 +196,11 @@ export function rows(m: MenuState, data: MenuData, extra: MenuExtra = {}): Row[]
       out.push(e.on ? { key, label: `Earlier call: ${callTextOf(e.call, data.labels)}`, on: true, option: EARLIER_CALL } : { key, label: "Earlier call", on: false, reasonText: e.reason, option: EARLIER_CALL });
     }
   }
-  out.push({ key: "Esc", label: isFirstScreen(m) ? "Menu" : "Back", on: true });
+  out.push(escRow(m));
   return out;
 }
 
-/** One key press. Unknown keys and keys with no row do nothing. */
+/** One row called: its key, Enter on it, or a tap. Unknown keys and keys with no row do nothing. On Home a number key only shows its row; it never gets here (home.ts homeKey). */
 export function press(m: MenuState, key: MenuKey, data: MenuData, extra: MenuExtra = {}): { menu: MenuState; effect: Effect } {
   const row = rows(m, data, extra).find((r) => r.key === key);
   const stay = (effect: Effect = { t: "none" }): { menu: MenuState; effect: Effect } => ({ menu: m, effect });
@@ -163,11 +210,15 @@ export function press(m: MenuState, key: MenuKey, data: MenuData, extra: MenuExt
   if (row.option === EARLIER_CALL) return extra.earlierCall?.on === true ? stay({ t: "submit", answer: { seq: m.request.seq, path: [...extra.earlierCall.path] } }) : stay();
   if (row.key === "Esc") {
     if (isFirstScreen(m)) return stay({ t: "pause" });
-    return { menu: { request: m.request, screens: m.screens.slice(0, -1), picks: m.picks.slice(0, -1) }, effect: { t: "none" } };
+    if (m.home === false && atHomeDepth(m)) return { menu: { ...m, home: true }, effect: { t: "none" } };
+    return { menu: { ...m, screens: m.screens.slice(0, -1), picks: m.picks.slice(0, -1) }, effect: { t: "none" } };
   }
+  if (row.option === ALL_CALLS) return { menu: { ...m, home: false }, effect: { t: "none" } };
+  const pick = onHome(m) ? extra.homePicks?.find((p) => pickOption(p.key) === row.option) : undefined;
+  if (pick !== undefined) return stay({ t: "submit", answer: { seq: m.request.seq, path: [...pick.path] } });
   const o = screenOf(m)?.options.find((x) => x.id === row.option);
   if (o === undefined) return stay();
-  if (o.opens !== undefined) return { menu: { request: m.request, screens: [...m.screens, o.opens], picks: [...m.picks, o.id] }, effect: { t: "none" } };
+  if (o.opens !== undefined) return { menu: { ...m, screens: [...m.screens, o.opens], picks: [...m.picks, o.id] }, effect: { t: "none" } };
   return stay({ t: "submit", answer: { seq: m.request.seq, path: [...m.picks, o.id] } });
 }
 
@@ -188,6 +239,7 @@ export function breadcrumb(m: MenuState, data: MenuData): string {
 
 /** The step name only: "You're on offense" sits right above it, so no "Offense:" prefix. */
 const TITLES: Readonly<Record<string, string>> = {
+  [HOME]: "Coordinator's picks",
   "offense.playType": "Play type",
   "offense.playType.try": "Two-point try: play type",
   "offense.formation": "Formation",

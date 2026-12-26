@@ -18,11 +18,18 @@ export class SimClient {
     this.worker.onmessage = (e: MessageEvent<unknown>) => {
       const m = e.data;
       if (!isFromWorker(m)) {
+        // Advice that can't be read costs the picks for that snap, never the game.
+        const { t, seq } = (m ?? {}) as { readonly t?: unknown; readonly seq?: unknown };
+        if (t === "recommendation" && Number.isSafeInteger(seq)) {
+          console.warn(`The advice on request ${String(seq)} is malformed.`);
+          this.onMessage({ t, seq: seq as number, recommendation: null });
+          return;
+        }
         this.settle();
         this.onMessage({ t: "simError", error: { name: "WorkerError", message: "the sim worker sent a malformed message", seed: null, playCount: null } });
         return;
       }
-      if (m.t !== "progress") this.settle();
+      if (m.t !== "progress" && m.t !== "recommendation") this.settle();
       this.onMessage(m);
     };
     this.worker.onerror = (e) => {
@@ -36,7 +43,8 @@ export class SimClient {
   }
 
   send(m: ToWorker): void {
-    if (this.slowTimer === null && m.t !== "init") this.slowTimer = setTimeout(() => this.onSlow(true), SLOW_MS);
+    // Nothing waits for advice, so asking for it is never "Working...".
+    if (this.slowTimer === null && m.t !== "init" && m.t !== "recommend") this.slowTimer = setTimeout(() => this.onSlow(true), SLOW_MS);
     this.worker.postMessage(m);
   }
 
