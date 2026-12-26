@@ -4,7 +4,7 @@
 import type { Matchup } from "../src/engine/protocol";
 import type { PlayEvent, Team } from "../src/engine/types";
 import type { TextCtx } from "../src/ui/text";
-import { playRecordedGame as playGame, type Played } from "./support";
+import { playGame, playRecordedGame, type Played } from "./support";
 
 export interface SimGame extends Played {
   readonly seed: number;
@@ -15,11 +15,21 @@ export interface SimGame extends Played {
 
 const cache = new Map<string, SimGame>();
 
+/** A recorded game (support.ts playRecordedGame): its plays keep their numbers, but its save resumes only under the recorded order. */
 export function simGame(seed: number, human: Team = seed % 2 === 0 ? "home" : "away"): SimGame {
-  const key = `${seed}:${human}`;
+  return played(seed, human, playRecordedGame);
+}
+
+/** A game as the app plays it today, for tests that save and resume. */
+export function simCurrentGame(seed: number, human: Team = seed % 2 === 0 ? "home" : "away"): SimGame {
+  return played(seed, human, playGame);
+}
+
+function played(seed: number, human: Team, play: (seed: number, human: Team) => Played): SimGame {
+  const key = `${seed}:${human}:${play.name}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  const p = playGame(seed, human);
+  const p = play(seed, human);
   const first = p.sent.find((m) => m.t === "step");
   if (first === undefined || first.t !== "step") throw new Error("no step");
   const g: SimGame = { ...p, seed, human, matchup: first.matchup, plays: p.events.filter((e): e is PlayEvent => e.t === "play") };
