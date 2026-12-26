@@ -49,8 +49,8 @@ export function plainAnswer(request: DecisionRequest): readonly string[] {
   return path;
 }
 
-/** Does what the coordinator says. */
-export const follow = ({ request, advice }: Asked): readonly string[] => advice?.plays[0]?.path ?? plainAnswer(request);
+/** Does what the coordinator says: the clock first, then the decision, then the play. */
+export const follow = ({ request, advice }: Asked): readonly string[] => advice?.clock?.path ?? advice?.decision?.options[0]?.path ?? advice?.plays[0]?.path ?? plainAnswer(request);
 
 export interface Match {
   readonly setup: GameSetup;

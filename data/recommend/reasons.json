@@ -22,7 +22,17 @@
     "personnel.none.longKick": "Nobody {whose} is a long-range kicker.",
     "availability.replaced": "{out} is out. {in} steps in.",
     "availability.unitLost": "{out} is out, so they can't line up in {unit}.",
-    "coachStyle.lean": "{coach} {lean}."
+    "coachStyle.lean": "{coach} {lean}.",
+    "decision.common": "Coaches do this {share} of the time here. It is worth {gap}.",
+    "decision.value": "Worth {gap}. Coaches do this {share} of the time here.",
+    "decision.style": "{coach} {lean}. Coaches do this {share} of the time here, and it is worth {gap}.",
+    "decision.chart": "The late-game chart says so, {margin} with {clock} left in the game. Coaches do this {share} of the time here, and it is worth {gap}.",
+    "decision.only": "Coaches do this {share} of the time here.",
+    "clock.kneel": "{margin} with {clock} left. Kneeling runs out the clock.",
+    "clock.spike": "The clock is running. Coaches spike it {share} of the time here.",
+    "clock.timeout": "Coaches take a timeout {share} of the time here.",
+    "clock.hurryUp": "{margin} with {clock} left. Pick up the pace.",
+    "clock.runClock": "{margin} with {clock} left. Let the clock run."
   },
   "words": {
     "possessive": {
@@ -96,6 +106,13 @@
         "leans toward the blitz",
         "leans hard toward the blitz"
       ]
+    },
+    "decisions": {
+      "go": "going for it",
+      "punt": "a punt",
+      "fieldGoal": "a field goal",
+      "extraPoint": "an extra point",
+      "goForTwo": "going for two"
     }
   }
 }

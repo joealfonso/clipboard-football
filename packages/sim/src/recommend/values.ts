@@ -53,7 +53,7 @@ export function valueKit(data: ValueData, options: { readonly standouts: boolean
 }
 
 /** A state with this snap's down, distance and spot, level at 0 to 0, for the state machine's rules. */
-function snapState(s: Situation, rules: RuleSet): GameState {
+export function snapState(s: Situation, rules: RuleSet): GameState {
   const onTry = s.phase === "try";
   const none = { home: 0, away: 0 };
   return {
@@ -117,7 +117,7 @@ function tuplePlay(family: string, cls: string, y: number, flags: number, ty: nu
 }
 
 /** What a play leaves the offense, in expected points. */
-function leaves(kit: ValueKit, s: GameState, play: PlayResult): number {
+export function leaves(kit: ValueKit, s: GameState, play: PlayResult): number {
   const { engine, tables, config } = kit.data;
   const { d } = resolveRaw(s, engine.rules, play);
   const v = stateValue(d, OFFENSE, tables, config.dimensions);

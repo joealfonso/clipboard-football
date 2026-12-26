@@ -2,7 +2,7 @@
 // designed weights, matchup table and styles). Plain data in, plain data out. It is never given the
 // game's generator or the other team's call for this snap, so it can't be an oracle.
 
-import type { Coordinator, CoordinatorRating, DefenseStyle, FactorEntry, OffenseStyle, PlayOption, RecommendCoach, RecommendData, RecommendedCall, Recommendation, Staff, StyleAxisId, StyleStep } from "../../../shared/src/recommend";
+import type { Coordinator, DefenseStyle, FactorEntry, OffenseStyle, PlayOption, RecommendData, RecommendedCall, Recommendation, Staff, StyleAxisId, StyleStep } from "../../../shared/src/recommend";
 import type { CoachView, DecisionRequest, KickView, Situation } from "../../../shared/src/types";
 import { PASS_PLAYS, RUN_PLAYS } from "../caller/offense";
 import { blitzPresets } from "../coach/style";
@@ -12,6 +12,8 @@ import { designFor, type DesignChoices } from "./designs";
 import { createEdges, type Contributions } from "./edges";
 import { coachStyleText, entry, explain, namesFrom, reasonOf, situationText, VALUE_FACTORS, type Evidence, type Explained, type Names, type OwnCall } from "./factors";
 import type { TeamInput } from "./lineups";
+import { clockAdvice, timeoutLegal } from "./clock";
+import { decide, DECISIONS, kickLegal } from "./decide";
 import { misjudgment } from "./perceive";
 import { confidence, isCloseCall, rank, timeScale, type Candidate, type Ranked } from "./score";
 import { snapsOf, type ObservedPlay } from "./tendency";
@@ -31,7 +33,7 @@ export function recommendKit(data: RecommendData, options: { readonly standouts:
 
 export interface RecommendInput {
   readonly request: DecisionRequest;
-  /** The state the request was asked in, as both sidelines see it. Before a scrimmage snap or a try `situation` and `view` are given, before a kickoff `kick` is. */
+  /** The state the request was asked in, as both sidelines see it. `situation` and `view` are given before a scrimmage snap or a try, `kick` before a kickoff or a try. */
   readonly situation: Situation | null;
   readonly view: CoachView | null;
   readonly kick: KickView | null;
@@ -58,6 +60,8 @@ interface PlayCandidate extends Candidate {
   readonly own: OwnCall;
   readonly call: RecommendedCall;
   readonly concept: string;
+  /** Its value factors added up, in expected points, before the coordinator's error. */
+  readonly truth: number;
   readonly name: string;
   readonly path: readonly string[];
 }
@@ -92,6 +96,8 @@ function speakerFor(request: DecisionRequest, staff: Staff, data: RecommendData)
 interface PlayAdvice {
   readonly options: readonly PlayOption[];
   readonly closeCall: boolean;
+  /** What the first option leaves in truth, in expected points. Null without one. */
+  readonly topPlay: number | null;
 }
 
 function recommendPlays(kit: RecommendKit, input: RecommendInput, request: PlayRequest, situation: Situation, speaker: Speaker): PlayAdvice {
@@ -129,6 +135,7 @@ function recommendPlays(kit: RecommendKit, input: RecommendInput, request: PlayR
         edges: VALUE_FACTORS.map((f, i) => judgedEdge(edge.contributions, f, judge.at(order, i))),
         steps: speaker.favors(b.call) ? speaker.step : 0,
         concept: b.call,
+        truth: VALUE_FACTORS.reduce((a, f) => a + edge.contributions[f], 0),
         ...(own.side === "defense"
           ? { call: { side: "defense", call: b.call }, name: names.preset(b.call), path: presetPath(request, b.call) }
           : {
@@ -139,7 +146,7 @@ function recommendPlays(kit: RecommendKit, input: RecommendInput, request: PlayR
       },
     ];
   });
-  if (candidates.length === 0) return { options: [], closeCall: false };
+  if (candidates.length === 0) return { options: [], closeCall: false, topPlay: null };
 
   const ranked = rank(candidates, config.weights.play, timeScale(situation, data.game.engine.caller, config), config);
   const perConcept = new Map<string, number>();
@@ -166,7 +173,9 @@ function recommendPlays(kit: RecommendKit, input: RecommendInput, request: PlayR
       factors,
     };
   });
-  return { options, closeCall: isCloseCall(scores.slice(0, config.listSize), config) };
+  const first = list[0]?.candidate;
+  const topPlay = first === undefined || first.own.side === "defense" ? null : valuer.baseline(first.own.call) + first.truth;
+  return { options, closeCall: isCloseCall(scores.slice(0, config.listSize), config), topPlay };
 }
 
 const judgedEdge = (c: Contributions, f: (typeof VALUE_FACTORS)[number], error: number): number => (c[f] === 0 ? 0 : c[f] * error);
@@ -184,16 +193,30 @@ function playFactors(r: Ranked<PlayCandidate>, situation: Explained, evidence: E
   return out;
 }
 
-const PLAY_KINDS: ReadonlySet<string> = new Set(["offenseCall", "defenseCall", "try"]);
-
 /** The advice for a pending request, or null when the coordinator has nothing to say about its kind. */
 export function recommend(kit: RecommendKit, input: RecommendInput): Recommendation | null {
-  const { request, situation, mine } = input;
-  if (!PLAY_KINDS.has(request.kind) || situation === null) return null;
-  const speaker = speakerFor(request, mine.staff, kit.data);
-  const { options, closeCall } = recommendPlays(kit, input, request as PlayRequest, situation, speaker);
-  const judgedBy: CoordinatorRating = "playCalling";
-  const coach: RecommendCoach = { ...speaker.coach, judgedBy };
-  return { plays: options, closeCall, coach };
-}
+  const { request, situation, view, kick, mine, theirs } = input;
+  const { data } = kit;
+  if (request.kind !== "offenseCall" && request.kind !== "defenseCall" && request.kind !== "try" && !(request.kind === "continue" && timeoutLegal(request))) return null;
+  const speaker = speakerFor(request, mine.staff, data);
+  const clock = clockAdvice({ request, situation, view, kick, tempo: mine.staff.offense.style.tempo, data });
+  if (request.kind === "continue" || situation === null || view === null) return { plays: [], decision: null, clock, closeCall: false, coach: { ...speaker.coach, judgedBy: "gameManagement" } };
 
+  const { options: plays, closeCall, topPlay } = recommendPlays(kit, input, request, situation, speaker);
+  if (request.kind === "defenseCall" || !(request.kind === "try" || kickLegal(request))) return { plays, decision: null, clock, closeCall, coach: { ...speaker.coach, judgedBy: "playCalling" } };
+  const { ratings } = speaker.coach;
+  const decision = decide({
+    request,
+    situation,
+    view,
+    teams: { offense: mine, defense: theirs },
+    values: kit.values,
+    data,
+    plays,
+    topPlay,
+    judge: misjudgment(input.gameSeed, input.playCount, "decision", ratings.gameManagement, data.config.error, DECISIONS.length, 1),
+    coach: speaker.coach,
+    fourthDown: mine.staff.offense.style.fourthDown,
+  });
+  return { plays, decision, clock, closeCall: isCloseCall(decision.options.map((o) => o.score), data.config), coach: { ...speaker.coach, judgedBy: "gameManagement" } };
+}

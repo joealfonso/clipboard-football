@@ -32,6 +32,7 @@ interface Tally {
 }
 const lists = new Map<string, Tally>();
 const ms: number[] = [];
+const clocks = new Map<string, number>();
 let requests = 0;
 
 function count(list: string, options: readonly { readonly factors: readonly FactorEntry[]; readonly reason: { readonly factor: string } }[]): void {
@@ -59,6 +60,8 @@ for (let i = 0; i < games; i++) {
     requests++;
     ms.push(took);
     if (advice.plays.length > 0) count(request.kind === "defenseCall" ? "defense" : "offense", advice.plays);
+    if (advice.decision !== null && advice.decision.options.length > 0) count(request.kind === "try" ? "try" : "kick or go", advice.decision.options);
+    if (advice.clock !== null) clocks.set(advice.clock.action, (clocks.get(advice.clock.action) ?? 0) + 1);
   });
 }
 
@@ -75,5 +78,6 @@ for (const [list, t] of lists) {
     console.log(`| ${id} | ${f.label} | ${mean.toFixed(2)} | ${at(all, 0.05).toFixed(2)} | ${at(all, 0.95).toFixed(2)} | ${pct(f.all.length, t.options)} | ${pct(f.reason, t.headlines)} |`);
   }
 }
+console.log(`\nClock advice: ${[...clocks].map(([action, n]) => `${action} ${n}`).join(", ") || "none"}`);
 ms.sort((a, b) => a - b);
 console.log(`\nTime per recommendation: median ${at(ms, 0.5).toFixed(1)} ms, 95th percentile ${at(ms, 0.95).toFixed(1)} ms`);

@@ -38,8 +38,8 @@ function partText(p: ReasonPart, words: ReasonsConfig["words"]): string {
       return String(Math.round(p.value));
     case "share":
       return sharePct(p.value);
-    case "points":
-      return p.value.toFixed(2);
+    case "gap":
+      return `${Math.abs(p.points).toFixed(2)} expected points ${p.points < 0 ? "less" : "more"} than ${p.label}`;
     case "clock":
       return `${Math.floor(p.seconds / SECONDS_PER_MINUTE)}:${String(p.seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
     case "margin":

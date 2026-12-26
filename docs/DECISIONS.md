@@ -2863,3 +2863,26 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 
 - Date: 2026-12-26 (engineer)
 - Decision: test/fixtures/recommend-digests.json pins one digest per recommendation. Every number is rounded to a millionth before hashing, because Math.log may differ in its last digit between machines. Order, ids, confidence and strength are hashed as they are.
+
+### Fourth down and try advice
+
+- Date: 2026-12-26 (engineer, designed; milestone E of docs/specs/m3-recommendations.md)
+- Decision: each option is worth the expected points it leaves. Going is the top recommended play's full value. A punt or field goal is worth what the engine's own odds leave, with the kicker's or punter's ratings and no draw. An extra point is the baseline make share times 1, as the spec's value convention has it, so the kicker's own accuracy isn't in it.
+- Decision: the score is the plays' formula with the decision weights. The value part is split in two so the breakdown reads well: the points of the most common option, which every option shares, and the factor `expectedPoints`, which is what an option leaves beyond that. The coordinator's game management error is on that second part. At game management 99 the score equals the spec's formula exactly.
+- Decision: the list is held to minShare like the plays. An option coaches choose less than 1% of the time is left out, so 4th and 12 deep in your own end lists only the punt. The spec's edge case "the list is go and punt" and its minShare rule disagree there. The rule was followed. The most common option always stays, so the list is never empty.
+- Decision: where the designed late try chart has a cell, its choice ranks first, by a factor `lateChart` worth 1.0 of score more than it takes to lead. The shares quoted there are the caller's without the chart.
+- Decision: the fourthDown style applies on 4th down only, not to a kick on an earlier down.
+- What would change it: milestone G's band run.
+
+### Clock advice
+
+- Date: 2026-12-26 (engineer, designed)
+- Decision: at most one thing is advised, in this order: kneel, spike, timeout, tempo. Kneel needs the caller's kneel-out test and no kneel mask. A spike or a timeout needs a fitted share of 0.5. Tempo needs the window its mode stands for in data/game/tempo-modes.json, at that lead or deficit and time or less, and isn't advised when it is already on.
+- Decision: one step of a coordinator's tempo style widens or narrows those windows by a quarter (clock.tempoWindowPerStep, designed): a fast one hurries sooner and slows down later.
+- Decision: when the other team lines up for a kick, a kneel or a spike, the defensive coordinator speaks only if a timeout can still be taken.
+- What would change it: a value model of the clock.
+
+### Kick parity check
+
+- Date: 2026-12-26 (engineer)
+- Decision: data/recommend/check.json gained kickParity (E3) with valueParity's 200,000 draws and 0.03 points. It was committed before the first run of that test.

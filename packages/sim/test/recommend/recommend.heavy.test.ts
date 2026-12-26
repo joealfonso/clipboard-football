@@ -1,4 +1,4 @@
-// D1, D2 and D6 over 200 seeded games through the session API: every request gets sound advice, no
+// D1, D2, D6, E1, E2 and E7 over 200 seeded games through the session API: every request gets sound advice, no
 // answer is refused and nothing throws. One side follows the advice, going for it included.
 
 import { expect, it } from "vitest";
@@ -21,7 +21,7 @@ it(`${GAMES} games, every request answered from the list`, () => {
     const rng = Rng.fromSeed(i);
     // Half the games follow the headline. The others take any option, which reaches rarer states.
     const wander = (a: Asked): readonly string[] => {
-      const plays = a.advice?.plays ?? [];
+      const plays = [...(a.advice?.plays ?? []), ...(a.advice?.decision?.options ?? [])];
       return plays.length === 0 || rng.nextFloat() < HEADLINE ? follow(a) : plays[Math.floor(rng.nextFloat() * plays.length)]!.path;
     };
     const standouts = i % 4 < 2;

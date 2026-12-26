@@ -79,6 +79,8 @@ export interface RecommendCheck {
   readonly designed: true;
   /** B2: the recommender's expected value against the mean of `draws` engine draws, in points. */
   readonly valueParity: { readonly seed: number; readonly draws: number; readonly tolerance: number };
+  /** E3: the same for punts and field goals. */
+  readonly kickParity: { readonly seed: number; readonly draws: number; readonly tolerance: number };
 }
 
 // ---------------------------------------------------------------- designed: the recommender (milestone C)
@@ -135,6 +137,15 @@ export interface RecommendConfig {
   readonly closeCall: number;
   /** Size of a contribution, in score, from which a factor is strength 2 and 3. */
   readonly strength: { readonly clear: number; readonly strong: number };
+  /** The late try chart puts its choice this far ahead, in score, of the other one. */
+  readonly lateChartLead: number;
+  readonly clock: {
+    /** Advise a timeout, or a spike, from this fitted share on. */
+    readonly timeoutShare: number;
+    readonly spikeShare: number;
+    /** How much of the tempo window one style step adds or takes away. */
+    readonly tempoWindowPerStep: number;
+  };
 }
 
 export interface ScoreWeights {
@@ -171,8 +182,8 @@ export type ReasonPart =
   | { readonly type: "about"; readonly value: number }
   /** A share of real coaches' calls, 0 to 1. */
   | { readonly type: "share"; readonly value: number }
-  /** Expected points. */
-  | { readonly type: "points"; readonly value: number }
+  /** Expected points above (positive) or below another option. */
+  | { readonly type: "gap"; readonly points: number; readonly than: string; readonly label: string }
   /** Seconds on the game clock. */
   | { readonly type: "clock"; readonly seconds: number }
   /** The score from the advised side: positive when it leads. */
@@ -197,6 +208,16 @@ export const REASON_TEMPLATES = {
   "availability.replaced": ["out", "in"],
   "availability.unitLost": ["out", "unit"],
   "coachStyle.lean": ["coach", "lean"],
+  "decision.common": ["share", "gap"],
+  "decision.value": ["share", "gap"],
+  "decision.style": ["coach", "lean", "share", "gap"],
+  "decision.chart": ["margin", "clock", "share", "gap"],
+  "decision.only": ["share"],
+  "clock.kneel": ["margin", "clock"],
+  "clock.spike": ["share"],
+  "clock.timeout": ["share"],
+  "clock.hurryUp": ["margin", "clock"],
+  "clock.runClock": ["margin", "clock"],
   "personnel.edge": ["strong", "weak", "leader"],
   "personnel.edgeAlone": ["strong", "leader"],
   "personnel.weakSpot": ["weak"],
@@ -225,6 +246,7 @@ export interface ReasonsConfig {
     readonly ratings: Readonly<Record<string, string>>;
     /** How a coordinator with each step of an axis calls, in the order of STYLE_STEPS. */
     readonly styles: Readonly<Record<StyleAxisId, readonly string[]>>;
+    readonly decisions: Readonly<Record<DecisionId, string>>;
   };
 }
 
@@ -251,6 +273,8 @@ export const FACTOR_LABELS = {
   personnel: "designed",
   availability: "designed",
   coachStyle: "designed",
+  expectedPoints: "mixed",
+  lateChart: "designed",
 } as const satisfies Readonly<Record<string, "fitted" | "designed" | "mixed">>;
 export type RecommendFactor = keyof typeof FACTOR_LABELS;
 
@@ -311,7 +335,11 @@ export type FactorDetails =
   /** The rows for the one opposing call where the players count for most. They add up to the players' worth in that pair. */
   | { readonly kind: "personnel"; readonly call: PlayAndFormation; readonly preset: string; readonly rows: readonly PersonnelRow[] }
   | { readonly kind: "availability"; readonly absences: readonly Absence[] }
-  | { readonly kind: "coachStyle"; readonly axis: StyleAxisId; readonly step: StyleStep };
+  | { readonly kind: "coachStyle"; readonly axis: StyleAxisId; readonly step: StyleStep }
+  /** `points` is what the option leaves, `book` what the most common option leaves, both as the coordinator sees them. */
+  | { readonly kind: "expectedPoints"; readonly points: number; readonly book: number }
+  /** The designed late try chart's cell. */
+  | { readonly kind: "lateChart"; readonly cell: string; readonly choice: string };
 
 export type Step3 = 1 | 2 | 3;
 
@@ -346,13 +374,44 @@ interface OptionBase {
 }
 export type PlayOption = OptionBase;
 
+export type DecisionId = "go" | "punt" | "fieldGoal" | "extraPoint" | "goForTwo";
+
+/** A fourth-down or try option. For going, the call, the path and the design are the top play's. */
+export interface DecisionOption extends OptionBase {
+  readonly id: DecisionId;
+  /** What it leaves, in expected points, as the coordinator sees it. */
+  readonly expectedPoints: number;
+}
+
+export interface Decision {
+  /** Best first. */
+  readonly options: readonly DecisionOption[];
+}
+
+export type ClockAction = "kneel" | "spike" | "timeout" | "hurryUp" | "runClock";
+/** The rule behind a piece of clock advice, and what it rests on. */
+export const CLOCK_RULES = { kneelOut: "designed", spikeShare: "fitted", timeoutShare: "fitted", tempoWindow: "designed" } as const;
+
+/** What the clock calls for. The rules are the average coach's own: there is no value model behind them. */
+export interface ClockAdvice extends ReasonText {
+  readonly action: ClockAction;
+  readonly path: readonly string[];
+  readonly rule: keyof typeof CLOCK_RULES;
+  readonly label: (typeof CLOCK_RULES)[keyof typeof CLOCK_RULES];
+  /** The fitted share behind a spike or a timeout. */
+  readonly share?: number;
+}
+
 /** Who is speaking, and the rating that judged this advice. */
 export type RecommendCoach = Coordinator & { readonly judgedBy: CoordinatorRating };
 
 export interface Recommendation {
-  /** Best first. */
+  /** Best first. Empty when the request takes no play. */
   readonly plays: readonly PlayOption[];
-  /** The top two are near each other. */
+  /** Go, punt or kick, or the choice on a try. Null when a kick isn't legal. */
+  readonly decision: Decision | null;
+  readonly clock: ClockAdvice | null;
+  /** The top two are near each other: of the decision when there is one, else of the plays. */
   readonly closeCall: boolean;
   readonly coach: RecommendCoach;
 }

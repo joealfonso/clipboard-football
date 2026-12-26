@@ -1,5 +1,6 @@
 export { recommend, recommendKit } from "./recommend";
 export type { RecommendInput, RecommendKit } from "./recommend";
+export { kickValue } from "./kicks";
 export { recommendInput } from "./session";
 export type { Sidelines } from "./session";
 export type { DesignChoices } from "./designs";

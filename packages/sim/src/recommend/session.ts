@@ -42,7 +42,7 @@ export function recommendInput(request: DecisionRequest, run: GameRun | null, si
     request,
     situation: scrimmage ? toSituation(state, rules) : null,
     view: scrimmage ? coachView(state, rules, run.lastSnap) : null,
-    kick: scrimmage ? null : kickView(state, rules),
+    kick: state.phase === "scrimmage" ? null : kickView(state, rules),
     mine: { ...side(me), staff: staffs[me] },
     theirs: { ...side(them), styles: { offense: staffs[them].offense.style, defense: staffs[them].defense.style } },
     observed: observedPlays(run.events, rules),

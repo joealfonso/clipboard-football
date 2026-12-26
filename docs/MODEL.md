@@ -301,7 +301,7 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 
 ## Recommendations
 
-**Mixed** (M3, docs/specs/m3-recommendations.md milestones B to D). Nothing in the game uses this yet: there is no screen, and no AI team reads it. It ranks calls for the coordinator's advice and gives reasons. It never reads the game's random stream and never touches an outcome.
+**Mixed** (M3, docs/specs/m3-recommendations.md milestones B to E). Nothing in the game uses this yet: there is no screen, and no AI team reads it. It ranks calls for the coordinator's advice and gives reasons. It never reads the game's random stream and never touches an outcome.
 
 - **Class odds (mixed, the engine's own).** packages/sim/src/recommend/odds.ts gives the odds the engine draws a run's or pass's class from: fitted baseline cells times the designed matchup table, formation layer, rating effects and standout factors. The matchup part is designed, like the table it reads.
 - **Value of a class (fitted numbers, designed convention).** The mean over the real plays in the engine's pool of points scored plus the fitted expected points of the next snap. Leaving out the kickoff after a score, fouls and the clock is designed. Values are for the engine call, not for one play design inside it.
@@ -310,9 +310,11 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Opponent belief (mixed).** The fitted caller's shares for the situation, tilted by a known style (designed) and moved by what the team has called this game (facts from the log through a designed estimator: groups, kinds of situation and pseudo-counts in data/recommend/config.json).
 - **Contributions (mixed).** Matchup, opponent style, opponent tendency, personnel and availability, in expected points. They add up to the call's edge over its baseline value. While styles are off (staff.json `enabled` false) the two opponent factors are exactly 0, because every AI team is the same average coach and any tendency is noise.
 - **Play score (mixed).** Fitted shares, designed weights. A call's score starts from how often coaches make it here and moves with the value factors and the coordinator's style. The situation factor is fitted. Matchup, opponent style, personnel, availability and coach style are designed. Opponent tendency is mixed. The matchup table is designed, not data.
+- **Fourth down and try advice (mixed).** Fitted shares and expected points, the engine's own kick odds, designed weights. The late try chart is designed.
+- **Clock advice (mixed).** Fitted spike and timeout shares with designed thresholds, the designed kneel-out test and designed tempo windows. No value model.
 - **Coordinator error (designed).** A coordinator misjudges the size of a real edge, never its sign, less so with a higher rating.
 - **Confidence, close call and strength (designed).** Cut points on the score.
-- **Reasons (designed).** A reason is a template and typed parts from data/recommend/reasons.json. It comes from the factor that adds most.
+- **Reasons (designed).** A reason is a template and typed parts from data/recommend/reasons.json. It comes from the factor that adds most. Fourth down, try and clock lines quote the share or rule they rest on.
 
 ## Holdout
 

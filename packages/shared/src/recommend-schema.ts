@@ -37,11 +37,14 @@ export function parseStaffConfig(v: unknown): StaffConfig {
   return staffConfigSchema.parse(v) as unknown as StaffConfig;
 }
 
+const parity = z.strictObject({ seed: z.number().int().nonnegative(), draws: z.number().int().positive(), tolerance: z.number().positive() });
+
 export const recommendCheckSchema = z.strictObject({
   schemaVersion: z.literal(1),
   designed: z.literal(true),
   note: text,
-  valueParity: z.strictObject({ seed: z.number().int().nonnegative(), draws: z.number().int().positive(), tolerance: z.number().positive() }),
+  valueParity: parity,
+  kickParity: parity,
 });
 
 /** Validates data/recommend/check.json. */
@@ -78,6 +81,8 @@ export const recommendConfigSchema = z
     confidence: z.strictObject({ likes: z.number().positive(), strong: z.number().positive() }),
     closeCall: z.number().nonnegative(),
     strength: z.strictObject({ clear: z.number().positive(), strong: z.number().positive() }),
+    lateChartLead: z.number().positive(),
+    clock: z.strictObject({ timeoutShare: z.number().positive().max(1), spikeShare: z.number().positive().max(1), tempoWindowPerStep: z.number().min(0) }),
   })
   .superRefine((c, ctx) => {
     const issue = (message: string): void => ctx.addIssue({ code: "custom", message });
@@ -86,6 +91,7 @@ export const recommendConfigSchema = z
     if (c.error.at99 > c.error.at0) issue("error must not rise with the rating");
     if (c.confidence.strong < c.confidence.likes) issue("confidence.strong must not be below confidence.likes");
     if (c.closeCall > c.confidence.likes) issue("a close call must be confidence 1, so closeCall must not be above confidence.likes");
+    if (c.clock.tempoWindowPerStep * Math.max(...STYLE_STEPS) >= 1) issue("a full tempo style must leave some of the window");
     if (c.strength.strong < c.strength.clear) issue("strength.strong must not be below strength.clear");
     // Every option in the window can move by the largest bonus. Past this, one outside it could end up first.
     const most = c.coachStyle.bonusPerStep * Math.max(...STYLE_STEPS);
@@ -137,6 +143,7 @@ export const reasonsSchema = z
       positions: z.strictObject(Object.fromEntries(POSITIONS.map((p) => [p, text]))),
       ratings: z.record(text, text),
       styles: z.strictObject({ passLean: steps, fourthDown: steps, tempo: steps, blitzLean: steps }),
+      decisions: z.strictObject({ go: text, punt: text, fieldGoal: text, extraPoint: text, goForTwo: text }),
     }),
   })
   .superRefine((c, ctx) => {

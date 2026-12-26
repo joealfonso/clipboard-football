@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "Pre-registered checks of the recommender (designed; docs/specs/m3-recommendations.md). The tolerance and draws are the spec's, set in it before any code existed. A later change needs a docs/DECISIONS.md entry naming the result it follows. valueParity (B2): the recommender's expected value of a call against a call must equal the mean value of `draws` engine draws that carry no foul, within `tolerance` points.",
-  "valueParity": { "seed": 20261225, "draws": 200000, "tolerance": 0.03 }
+  "note": "Pre-registered checks of the recommender (designed; docs/specs/m3-recommendations.md). The tolerance and draws are the spec's, set in it before any code existed. A later change needs a docs/DECISIONS.md entry naming the result it follows. valueParity (B2): the recommender's expected value of a call against a call must equal the mean value of `draws` engine draws that carry no foul, within `tolerance` points. kickParity (E3): the same for a punt and a field goal, added before the first run of that test, with the draws and tolerance of valueParity.",
+  "valueParity": { "seed": 20261225, "draws": 200000, "tolerance": 0.03 },
+  "kickParity": { "seed": 20261226, "draws": 200000, "tolerance": 0.03 }
 }

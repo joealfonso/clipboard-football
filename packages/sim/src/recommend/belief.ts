@@ -53,7 +53,7 @@ function playsOnly(caller: CallerData): CallerData {
 const playOf = (l: OffenseLeaf): string => l.twoPointPlay ?? l.call;
 
 /** The late try chart decides kick or go outright, which can leave the two-point plays no share. Which play they run doesn't depend on it. */
-function withoutTryChart(caller: CallerData): CallerData {
+export function withoutTryChart(caller: CallerData): CallerData {
   const config = { ...caller.config };
   delete config.tryChart;
   return { ...caller, config };

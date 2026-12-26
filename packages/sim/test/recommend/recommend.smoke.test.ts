@@ -15,6 +15,7 @@ import { toSituation } from "../../src/game/situation";
 import { checkPath } from "../../src/loop/session";
 import { formationShares, offenseShares } from "../../src/caller/offense";
 import { offensePrior } from "../../src/recommend/belief";
+import { timeoutLegal } from "../../src/recommend/clock";
 import { createEdges } from "../../src/recommend/edges";
 import { misjudgment } from "../../src/recommend/perceive";
 import { renderReason } from "../../src/recommend/reasons";
@@ -36,7 +37,7 @@ function wander(seed: number): Drive["choose"] {
   const rng = Rng.fromSeed(seed);
   const any = <T>(xs: readonly T[]): T => xs[Math.floor(rng.nextFloat() * xs.length)] as T;
   return ({ request, advice }) => {
-    if (advice !== null && advice.plays.length > 0) return any(advice.plays).path;
+    if (advice !== null && advice.plays.length > 0) return any([...advice.plays, ...(advice.decision?.options ?? []), ...(advice.clock === null ? [] : [advice.clock])]).path;
     const screen = request.screens[0]!;
     const o = screen.options.filter((x) => x.legal && x.opens === undefined && x.id !== "timeout");
     return [any(o).id];
@@ -51,7 +52,8 @@ describe("recommendations met in games", () => {
   it("every offense, defense and try request gets a sound list, and nothing else does", () => {
     expect(advised.length).toBeGreaterThan(800);
     for (const a of asked) {
-      expect(a.advice !== null).toBe(["offenseCall", "defenseCall", "try"].includes(a.request.kind));
+      const talks = ["offenseCall", "defenseCall", "try"].includes(a.request.kind) || (a.request.kind === "continue" && timeoutLegal(a.request));
+      expect(a.advice !== null).toBe(talks);
       checkAdvice(a, data);
     }
     expect(advised.some((a) => a.request.kind === "try")).toBe(true);
