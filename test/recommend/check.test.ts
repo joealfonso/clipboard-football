@@ -17,21 +17,26 @@ const average: Arm = { bot: "average", rating: medianRating(desk.data), leagueSe
 const task = { arm: 0, seed: PROOF.firstSeed, team: "home" } as const;
 
 describe("the average bot", () => {
-  const { setup, game } = matchFor(driveOf(desk, average), PROOF.firstSeed);
   interface Seen {
     readonly session: Session;
     readonly request: DecisionRequest;
     readonly path: readonly string[];
   }
-  const seen: Seen[] = [];
-  for (let session = startSession(setup, game, "home"); session.request !== null; ) {
-    const { request } = session;
-    const path = averageAnswer({ session, setup, game }, request);
-    seen.push({ session, request, path });
-    const next = answerSession(session, setup, game, { seq: request.seq, path });
-    if (!next.ok) throw new Error(next.error.message);
-    session = next.session;
-  }
+  /** One game with the bot at home, and what it was asked. */
+  const play = (seed: number) => {
+    const { setup, game } = matchFor(driveOf(desk, average), seed);
+    const seen: Seen[] = [];
+    for (let session = startSession(setup, game, "home"); session.request !== null; ) {
+      const { request } = session;
+      const path = averageAnswer({ session, setup, game }, request);
+      seen.push({ session, request, path });
+      const next = answerSession(session, setup, game, { seq: request.seq, path });
+      if (!next.ok) throw new Error(next.error.message);
+      session = next.session;
+    }
+    return { setup, game, seen };
+  };
+  const { setup, game, seen } = play(PROOF.firstSeed);
   const defense = seen.filter((s) => s.request.kind === "defenseCall" && s.request.state?.phase === "scrimmage");
   const early = defense.filter(({ request, session }) => request.state?.clockRunning === true && session.pending.length === 0 && !request.events.some((e) => e.t === "runoff"));
 
@@ -58,13 +63,40 @@ describe("the average bot", () => {
     expect(first).toBeGreaterThan(0);
   });
 
-  it("asked after the run-off, decides from the clock before it", () => {
-    const late = defense.find(({ request, session }) => session.pending.length === 0 && request.events.some((e) => e.t === "runoff") && !request.events.some((e) => e.t === "timeout") && request.screens[0]?.options.some((o) => o.id === "timeout" && o.legal) === true);
-    expect(late).toBeDefined();
-    const { session, request } = late as Seen;
-    const clocks: number[] = [];
+  it("calls its play from the clock it will let run, which the game then runs", () => {
     const { coach } = setup.home;
-    averageAnswer({ session, setup: { ...setup, home: { ...setup.home, coach: { ...coach, timeout: (view) => (clocks.push(view.secondsLeftInHalf), false) } } }, game }, request);
+    const rules = game.data.engine.rules;
+    let looked = 0;
+    for (const [i, { session, request, path }] of seen.entries()) {
+      const next = seen[i + 1]?.session.run;
+      if (request.kind !== "offenseCall" || path[0] === "timeout" || !next || session.run === null) continue;
+      const views: { secondsLeftInHalf: number; quarter: number }[] = [];
+      averageAnswer({ session, setup: { ...setup, home: { ...setup.home, coach: { ...coach, offenseCall: (view, rng, clock) => (views.push(view), coach.offenseCall(view, rng, clock)) } } }, game }, request);
+      // The snap's own clock, unless the defense stopped it first or nothing was snapped.
+      const since = next.events.slice(session.run.events.length);
+      const snap = since.find((e) => e.t === "play");
+      if (snap?.t !== "play" || since.some((e) => e.t === "timeout")) continue;
+      const later = snap.before.period % 2 === 1 ? rules.game.periodSeconds : 0;
+      expect(views[0], `request ${request.seq}`).toMatchObject({ quarter: snap.before.period, secondsLeftInHalf: snap.before.clock + later });
+      looked++;
+    }
+    expect(looked).toBeGreaterThan(20);
+  });
+
+  it("asked after the run-off, decides from the clock before it", () => {
+    // Not every game has one: 4th down, the clock running, and the offense goes for it or lines up to kick.
+    const isLate = ({ request, session }: Seen): boolean =>
+      ["defenseCall", "continue"].includes(request.kind) && request.state?.phase === "scrimmage" && session.pending.length === 0 && request.events.some((e) => e.t === "runoff") && !request.events.some((e) => e.t === "timeout") && request.screens[0]?.options.some((o) => o.id === "timeout" && o.legal) === true;
+    let found = { setup, game, late: seen.find(isLate) };
+    for (let i = 1; i < PROOF.games && found.late === undefined; i++) {
+      const other = play(PROOF.firstSeed + i);
+      found = { ...other, late: other.seen.find(isLate) };
+    }
+    expect(found.late).toBeDefined();
+    const { session, request } = found.late as Seen;
+    const clocks: number[] = [];
+    const { coach } = found.setup.home;
+    averageAnswer({ session, setup: { ...found.setup, home: { ...found.setup.home, coach: { ...coach, timeout: (view) => (clocks.push(view.secondsLeftInHalf), false) } } }, game: found.game }, request);
     const run = session.run?.state;
     expect(clocks.length).toBe(1);
     expect((clocks[0] as number) % 900).toBe((run?.clock as number) % 900);
@@ -132,12 +164,15 @@ describe("the verdicts", () => {
     expect(passes(lines(flat(0), rec, flat(1), flat(1), flat(1)))["G2"]).toBe(pass);
   });
 
-  it("G4: a fall of the slack passes and a larger one doesn't, at either step", () => {
+  it("G4: a fall of the slack passes and a larger one doesn't, between any two ratings", () => {
     expect(slack).toBe(0.5);
     const arms = (a: number[], b: number[], c: number[]): boolean | undefined => passes(lines(flat(0), flat(0), a, b, c))["G4"];
     expect(arms([1, 1, 1, 1], [1, 1, 1, -1], flat(5))).toBe(true);
     expect(arms([1, 1, 1, 1], [1, 1, 1, -2], flat(5))).toBe(false);
     expect(arms(flat(0), [1, 1, 1, 1], [1, 1, 1, -2])).toBe(false);
+    // Half a point at each step is a whole one from the lowest to the highest.
+    expect(arms([1, 1, 1, 1], [1, 1, 1, -1], [1, 1, -1, -1])).toBe(false);
+    expect(verdicts(made(good), check)[2]?.text).toMatch(/From rating 30 to 95 the margin changes by \+2\.00 \(standard error 0\.00\)/);
   });
 
   it.each(["rejected", "simError", "cannotFieldUnit"] as const)("G3: one %s fails", (fault) => {

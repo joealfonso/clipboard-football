@@ -23,7 +23,7 @@ export interface Summary {
   readonly medianRating: number;
   /** G2: the recommendation bot's margin minus the average bot's, game by game. */
   readonly difference: Sample;
-  /** G4: the recommendation bot's margin at each rating, and the change from each rating to the next on the same seeds. */
+  /** G4: the recommendation bot's margin at each rating, and the change from each rating to every higher one on the same seeds. */
   readonly arms: readonly { readonly rating: number; readonly margin: Sample }[];
   readonly steps: readonly { readonly from: number; readonly to: number; readonly change: Sample }[];
   /** G3, over every arm. */
@@ -81,10 +81,7 @@ export function summarize(lines: readonly Line[], ratings: readonly number[], fa
     ...facts,
     difference: paired(bots.recommendation, bots.average),
     arms: arms.map((a) => ({ rating: a.rating, margin: sample(a.lines.flatMap((l) => (l.margin === null ? [] : [l.margin]))) })),
-    steps: arms.slice(1).map((a, i) => {
-      const before = arms[i] as (typeof arms)[number];
-      return { from: before.rating, to: a.rating, change: paired(a.lines, before.lines) };
-    }),
+    steps: arms.flatMap((low, i) => arms.slice(i + 1).map((high) => ({ from: low.rating, to: high.rating, change: paired(high.lines, low.lines) }))),
     faults: {
       games: lines.length,
       answers: lines.reduce((n, l) => n + (l.counts["answers"] ?? 0), 0),
@@ -117,7 +114,13 @@ export function verdicts(s: Summary, check: RecommendCheck): Verdict[] {
   const d = mean(s.difference);
   const f = s.faults;
   const expected = BOTS.length * games + ratings.length * perArm;
-  const armsWhole = s.arms.map((a) => a.rating).join() === ratings.join() && s.steps.length === ratings.length - 1 && [...s.arms.map((a) => a.margin), ...s.steps.map((x) => x.change)].every((x) => x.n === perArm);
+  const armsWhole = s.arms.map((a) => a.rating).join() === ratings.join() && [...s.arms.map((a) => a.margin), ...s.steps.map((x) => x.change)].every((x) => x.n === perArm);
+  // Every lower rating against every higher one, so small falls can't add up unseen.
+  const rises = s.arms.flatMap((low, i) => s.arms.slice(i + 1).map((high) => ({ from: low.rating, to: high.rating, change: mean(high.margin) - mean(low.margin) })));
+  const error = (from: number, to: number): string => {
+    const step = s.steps.find((x) => x.from === from && x.to === to);
+    return step === undefined ? "" : ` (standard error ${standardError(step.change).toFixed(2)})`;
+  };
   return [
     {
       id: "G2",
@@ -131,8 +134,8 @@ export function verdicts(s: Summary, check: RecommendCheck): Verdict[] {
     },
     {
       id: "G4",
-      pass: armsWhole && s.steps.every((x) => mean(x.change) >= -slack),
-      text: `${s.steps.map((x) => `From rating ${x.from} to ${x.to} the margin changes by ${withError(x.change)}.`).join(" ")} It may fall by at most ${slack.toFixed(2)} a step, over ${perArm} games a rating.`,
+      pass: armsWhole && rises.every((x) => x.change >= -slack),
+      text: `${rises.map((x) => `From rating ${x.from} to ${x.to} the margin changes by ${signed(x.change)}${error(x.from, x.to)}.`).join(" ")} From any rating to any higher one it may fall by at most ${slack.toFixed(2)}, over ${perArm} games a rating.`,
     },
   ];
 }

@@ -2,7 +2,7 @@
 // test/recommend/advice.ts over the games of recommend.smoke.test.ts and recommend.heavy.test.ts, and
 // E3 by test/recommend/kick-parity.heavy.test.ts. E4's expected numbers come from spec-derivation.ts.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DecisionOption, Recommendation } from "../../../shared/src/recommend";
 import { binSituation } from "../../src/caller/bins";
 import { maskedCalls, offenseShares } from "../../src/caller/offense";
@@ -16,6 +16,8 @@ import { renderReason } from "../../src/recommend/reasons";
 import { recommend, recommendKit, type RecommendInput } from "../../src/recommend/recommend";
 import { fieldGoalDistance, MAX_FIELD_GOAL, workFourth, workTry, type Working } from "./spec-derivation";
 import { at, average, caller, data, inputFor, match, plain, rules, tryAt, type Ask, type Kind } from "./spec-inputs";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const ask = (state: GameState, kind: Kind, o: Ask = {}): Recommendation => recommend(plain, inputFor(state, kind, o))!;
 

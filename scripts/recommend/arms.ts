@@ -123,7 +123,7 @@ export function driveOf(desk: Desk, arm: Pick<Arm, "leagueSeed" | "rating">): Om
   let league = desk.leagues.get(arm.leagueSeed);
   if (league === undefined) desk.leagues.set(arm.leagueSeed, (league = driveKit(desk.data.game, arm.leagueSeed)));
   const staff = evenStaff(arm.rating);
-  return { data: desk.data, kit: desk.kit, league, leagueSeed: arm.leagueSeed, ...APP, staffOf: () => staff };
+  return { data: desk.data, kit: desk.kit, league, leagueSeed: arm.leagueSeed, ...APP, knownTempo: true, staffOf: () => staff };
 }
 
 type Answer = typeof recommendationAnswer;

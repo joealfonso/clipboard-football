@@ -4,22 +4,23 @@
 // coordinator says, and leaves the rest to the average bot. Neither reads the game's generator.
 
 import type { Recommendation } from "../../packages/shared/src/recommend";
-import type { DecisionRequest } from "../../packages/shared/src/types";
+import type { CoachView, DecisionRequest } from "../../packages/shared/src/types";
 import { PASS_PLAYS, RUN_PLAYS, type OffenseCall } from "../../packages/sim/src/caller/offense";
-import { stream } from "../../packages/sim/src/franchise/streams";
+import { idKey, stream } from "../../packages/sim/src/franchise/streams";
 import type { PenaltyOption } from "../../packages/sim/src/game/enforce";
-import { applyPlay } from "../../packages/sim/src/game/machine";
+import { applyPlay, runPreSnap } from "../../packages/sim/src/game/machine";
 import { toSituation } from "../../packages/sim/src/game/situation";
 import type { GameState } from "../../packages/sim/src/game/types";
-import { stateValue } from "../../packages/sim/src/loop/coach";
+import { stateValue, type CoachPolicies } from "../../packages/sim/src/loop/coach";
 import type { GameKit, GameSetup } from "../../packages/sim/src/loop/play";
-import type { Session } from "../../packages/sim/src/loop/session";
+import { checkPath, type Session } from "../../packages/sim/src/loop/session";
 import { coachView, kickView } from "../../packages/sim/src/loop/views";
 import { stateAsked } from "../../packages/sim/src/recommend/session";
 import type { Rng } from "../../packages/sim/src/rng";
 
-/** The bots' own stream ("bots" in ASCII), far above the franchise's ids like the coordinators' one. */
+/** The bots' own streams ("bots" and "tmpo" in ASCII), far above the franchise's ids like the coordinators' one. */
 const BOT_STREAM = 0x626f7473;
+const TEMPO_STREAM = 0x746d706f;
 
 export const BOTS = ["average", "recommendation"] as const;
 export type Bot = (typeof BOTS)[number];
@@ -29,6 +30,15 @@ export interface Table {
   readonly session: Session;
   readonly setup: GameSetup;
   readonly game: GameKit;
+}
+
+/**
+ * The coach with his tempo drawn from a stream of the game's seed and the view, not the game's generator.
+ * The shares are his own. The loop draws a team's run-off after its call, so a bot that wants to know how
+ * long it will let the clock run can ask first and the loop then gets the same number.
+ */
+export function knownTempo(coach: CoachPolicies, gameSeed: number): CoachPolicies {
+  return { ...coach, tempo: (view) => coach.tempo(view, stream(gameSeed, TEMPO_STREAM, idKey(JSON.stringify(view)))) };
 }
 
 type Ask<K extends DecisionRequest["kind"]> = Extract<DecisionRequest, { kind: K }>;
@@ -65,6 +75,21 @@ function presetPath(request: DecisionRequest, preset: string): string[] {
   return [opener.id, preset];
 }
 
+/** How long the offense lets a running clock go before this snap. */
+const letsRun = (coach: CoachPolicies, view: CoachView, rng: Rng): number => Math.min(coach.tempo(view, rng), view.playClock);
+
+/**
+ * The state the offense will snap in. The loop's coach calls the play once the clock has run, and a human
+ * is asked before it, so the bot looks ahead. The period can end first, and then the call may not be used.
+ */
+function atTheSnap({ session, setup, game }: Table, state: GameState, rng: Rng): GameState {
+  const { rules } = game.data.engine;
+  if (!state.clockRunning) return state;
+  const seconds = letsRun(setup[state.possession].coach, coachView(state, rules, session.run?.lastSnap ?? null), rng);
+  const after = seconds === 0 ? state : runPreSnap(state, rules, seconds);
+  return after.phase === "scrimmage" ? after : state;
+}
+
 /**
  * Whether the average coach takes a timeout on this request. The game loop asks its coaches once in a
  * dead ball, before the run-off (loop/play.ts), so this draws on the team's first request of the dead
@@ -85,7 +110,7 @@ function takesTimeout({ session, setup, game }: Table, request: DecisionRequest,
   const view = coachView(!mine && ranOff ? session.run.state : state, rules, session.run.lastSnap);
   if (coach.timeout(view, mine ? "offense" : "defense", rng)) return true;
   // An AI offense stops the clock rather than let its run-off end the game. A human one gets no such help.
-  return mine && view.clockRunning && coach.clockOut?.(view) === true && Math.min(coach.tempo(view, rng), state.playClock) >= state.clock;
+  return mine && view.clockRunning && coach.clockOut?.(view) === true && letsRun(coach, view, rng) >= state.clock;
 }
 
 function challenges({ setup, game }: Table, request: Ask<"challenge">, state: GameState): boolean {
@@ -151,8 +176,12 @@ export function averageAnswer(table: Table, request: DecisionRequest): readonly 
       return presetPath(request, coach.defenseCall(toSituation(state, rules), rng));
     case "try":
       return offensePath(coach.offenseCall(toSituation(state, rules), rng));
-    case "offenseCall":
-      return offensePath(coach.offenseCall(toSituation(state, rules), rng, { clockRunning: state.clockRunning }));
+    case "offenseCall": {
+      const call = (s: GameState): string[] => offensePath(coach.offenseCall(toSituation(s, rules), rng, { clockRunning: s.clockRunning }));
+      const path = call(atTheSnap(table, state, rng));
+      // A kick can become legal while the clock runs. The request takes only what is legal now.
+      return checkPath(request, path) === null ? path : call(state);
+    }
   }
 }
 

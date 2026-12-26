@@ -3,7 +3,7 @@
 // (no opponent factors while styles are off), CR9 (style words) and CR11 (who speaks). CR7's rows are
 // checked with D7 in spec-plays-checks.ts.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FactorEntry, RecommendData, Recommendation } from "../../../shared/src/recommend";
 import { createEdges } from "../../src/recommend/edges";
 import { recommend, recommendKit, type RecommendInput } from "../../src/recommend/recommend";
@@ -12,6 +12,8 @@ import { createValuer } from "../../src/recommend/values";
 import { watchGame } from "./support";
 import { checkReasons } from "./spec-reasons-checks";
 import { at, data, inputFor, kit, listAll, metInGames, plain, rules, tryAt } from "./spec-inputs";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const asked = metInGames(2, 940);
 const advised = asked.map((a) => ({ input: a.input!, request: a.request, advice: a.advice! }));

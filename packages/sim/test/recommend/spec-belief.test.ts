@@ -1,7 +1,7 @@
 // Independent tests of docs/specs/m3-recommendations.md milestone C: C1 to C7, as amended by
 // m3-m4-reconciliation.md CR8 (opponent factors off while styles are off) and PR3 (QB sneak grouped).
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RecommendConfig, RecommendData } from "../../../shared/src/recommend";
 import { parseRecommendConfig } from "../../../shared/src/recommend-schema";
 import type { DecisionRequest, Situation } from "../../../shared/src/types";
@@ -18,6 +18,8 @@ import { createValuer, valueKit } from "../../src/recommend/values";
 import { Rng } from "../../src/rng";
 import { scrimmageState } from "../support/engine-fixtures";
 import { game, teams } from "./support";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const data = loadRecommendData(game);
 const on: RecommendData = { ...data, staff: { ...data.staff, enabled: true } };

@@ -11,7 +11,7 @@ import { answerSession, startSession, type Session } from "../../packages/sim/sr
 import { staffFor } from "../../packages/sim/src/coach/staff";
 import { recommend, type RecommendInput, type RecommendKit } from "../../packages/sim/src/recommend/recommend";
 import { recommendInput, type Sidelines } from "../../packages/sim/src/recommend/session";
-import { advised } from "./bots";
+import { advised, knownTempo } from "./bots";
 
 export interface Asked {
   readonly seed: number;
@@ -30,6 +30,8 @@ export interface Drive {
   readonly standouts: boolean;
   /** Close calls, reviews and challenges, as the playable game has them. Off unless asked for. */
   readonly closeCalls?: boolean;
+  /** Tempo draws come from a stream of their own, so a bot can know its run-off (bots.ts knownTempo). Off unless asked for. */
+  readonly knownTempo?: boolean;
   /** The answer to give. */
   readonly choose: (asked: Asked) => readonly string[];
   readonly staffOf?: (team: LeagueTeam) => Staff;
@@ -61,9 +63,9 @@ export interface Match {
   readonly sidelines: Sidelines;
 }
 
-export function matchFor(d: Pick<Drive, "data" | "league" | "leagueSeed" | "standouts" | "closeCalls" | "staffOf">, seed: number): Match {
+export function matchFor(d: Pick<Drive, "data" | "league" | "leagueSeed" | "standouts" | "closeCalls" | "knownTempo" | "staffOf">, seed: number): Match {
   const { game } = d.data;
-  const setup = setupGame(d.league, d.leagueSeed, seed, () => averageCoachFor(game));
+  const setup = setupGame(d.league, d.leagueSeed, seed, () => (d.knownTempo === true ? knownTempo(averageCoachFor(game), seed) : averageCoachFor(game)));
   const staff = d.staffOf ?? ((t: LeagueTeam) => staffFor(d.leagueSeed, t.name, { staff: d.data.staff, ratings: game.engine.ratings, names: game.engine.names }));
   const of = (name: string): Staff => staff(d.league.find((t) => t.name === name) as LeagueTeam);
   return { setup, game: prepareGame(game, { standouts: d.standouts, closeCalls: d.closeCalls === true }), sidelines: { players: gamePlayers(setup, game), staffs: { home: of(setup.home.name), away: of(setup.away.name) } } };

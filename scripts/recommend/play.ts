@@ -39,7 +39,8 @@ const own = new Map(
 const desk = openDesk();
 const { data } = desk;
 const staffs = { staff: data.staff, ratings: data.game.engine.ratings, names: data.game.engine.names };
-const base: Omit<Drive, "choose"> = { ...driveOf(desk, { leagueSeed, rating: medianRating(data) }), staffOf: (t) => staffFor(leagueSeed, t.name, staffs) };
+// The league's own staffs, and tempo from the game's generator: the game the app plays on this seed.
+const base: Omit<Drive, "choose"> = { ...driveOf(desk, { leagueSeed, rating: medianRating(data) }), knownTempo: false, staffOf: (t) => staffFor(leagueSeed, t.name, staffs) };
 const { setup, game, sidelines } = matchFor(base, seed);
 const staff = sidelines.staffs[side];
 const say = (r: ReasonText): string => renderReason(r, data.reasons);
