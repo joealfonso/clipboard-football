@@ -759,12 +759,16 @@ describe("F1 / FR2 within one session", () => {
     const label = (): string | undefined => a.model().rows[S.openingHighlight(a.model(), a.hh.call("laterSaveRow"))]?.label;
     expect(label()).toBe("Franchise");
     // A quick save written now, to a minimal IndexedDB stand-in that accepts every write.
+    const txn: Record<string, unknown> = {};
     const answer = (): Record<string, unknown> => {
       const r: Record<string, unknown> = { result: undefined, error: null };
-      setTimeout(() => (r["onsuccess"] as (() => void) | undefined)?.(), 0);
+      setTimeout(() => {
+        (r["onsuccess"] as (() => void) | undefined)?.();
+        (txn["oncomplete"] as (() => void) | undefined)?.();
+      }, 0);
       return r;
     };
-    const db = { createObjectStore: () => undefined, close: () => undefined, transaction: () => ({ objectStore: () => ({ put: answer, get: answer, delete: answer }) }) };
+    const db = { createObjectStore: () => undefined, close: () => undefined, transaction: () => Object.assign(txn, { objectStore: () => ({ put: answer, get: answer, delete: answer }) }) };
     vi.stubGlobal("indexedDB", {
       open: () => {
         const r: Record<string, unknown> = { result: db, error: null };
