@@ -4456,6 +4456,28 @@ hr.hairline {
 .card-head.team-band.dark {
   box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
 }
+/* The road team's white (docs/specs/m2-team-colors.md, section 6): the tier's white ring would vanish on
+   it, so every white block's ring is its road ink, currentColor. 2 px on the small blocks with no
+   words, on the stage and on the clipboard's paper: there the ring is the only team color. */
+.plate.road,
+.fo-half.road,
+.team-chip.road,
+.wp-plate.road,
+.card-head.team-band.road {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.swatch.road,
+.tape-fill.road {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+/* White meets a light home half at 1.05 to 1.5: a 2 px seam of the stage's own dark down the diagonal
+   (2.05 px across is 2 px square to a 12-degree edge). The road team is always the away half. */
+.faceoff:has(.fo-half.road) {
+  background: var(--bg);
+}
+.fo-half.away.road {
+  clip-path: polygon(0 0, calc(100% - 2.05px) 0, calc(100% - 2 * var(--seam) - 2.05px) 100%, 0 100%);
+}
 /* A1: the choices beside a table's cursor are key hints in a legend line, each a 32 px pointer button. */
 .key-legend {
   margin-top: 12px;
@@ -6857,6 +6879,30 @@ html.layout-stacked .main-menu table.week-table.lines.game tr > :nth-child(3)::b
 html.layout-stacked .main-menu table.bracket-table.lines.game tr:not(.bye):not(.champion):not(.group) > :nth-child(4)::before {
   content: "at ";
   color: var(--chalk-soft);
+}
+/* At 200% text the status goes under its game and "at" goes, so a nickname has the line and never breaks
+   mid-word; on the narrowest phones it also gives up a little size. */
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > :nth-child(5) {
+  grid-area: 3 / 1 / auto / 3;
+  text-align: left;
+}
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > :nth-child(3)::before {
+  content: none;
+}
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > .team {
+  font-size: min(calc(17px * var(--text-scale)), calc(var(--layout-w) * 0.075));
+}
+@media (max-width: 359px) {
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > :nth-child(5) {
+    grid-area: 3 / 1 / auto / 3;
+    text-align: left;
+  }
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > :nth-child(3)::before {
+    content: none;
+  }
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > .team {
+    font-size: min(calc(17px * var(--text-scale)), calc(var(--layout-w) * 0.075));
+  }
 }
 
 /* Overlays (the draft and Franchise menus, the log, Compare teams, Trade with): sheets from the bottom,

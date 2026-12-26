@@ -3260,6 +3260,15 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
 - Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
 
+## Team colors by name, and road whites
+
+- Date: 2026-12-26 (Joseph)
+- Decision: a team's color belongs to its nickname, the same in every league and on every screen. When two teams clash, the road team wears white with its own color on the helmet and lettering. The home team keeps its color. Before, color followed the league index and a clash moved the home team to another color.
+- Decision: the colors are in data/teams/colors.json, display only and in no hash, so earlier saves still resume. names.json is in the data hash, and a color there would have ended every save.
+- Decision: a picture of one game shows what the teams wore. A list shows each team's own color.
+- Known limit: 36 names share 8 colors. Silver at silver is the hardest pairing to tell apart; a darker road kit for silver teams is the fallback.
+- Tests: seven that held the old rule were changed to the new one, in the four files the spec lists (docs/specs/m2-team-colors.md, section 9).
+
 ## Windows checkouts (2026-12-25)
 
 - Request (Joseph, 2026-12-25): fix what stops the project from running fully on his Windows PC.
