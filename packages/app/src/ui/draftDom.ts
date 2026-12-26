@@ -298,9 +298,6 @@ export function recapTable(rows: readonly RecapRow[], teams: number): HTMLElemen
   );
 }
 
-/** With Snaps, what a phone gives up when the table is too wide, right to left: Skills, the base ratings, the number (all on the card). Depth, Name, OVR and Snaps stay (docs/specs/m5-rosters-design.md, Access and phone). */
-const ROSTER_DROP = "10,9,8,7,6,2";
-
 /** One roster line. `snaps`: the Snaps cell (M5), its column drawn only with `RosterTableOptions.snaps`; `yours`: the position is in the user's order, said on this line. */
 export interface RosterLine {
   readonly p: PlayerView;
@@ -312,7 +309,7 @@ export interface RosterLine {
 
 /**
  * F9's table: Pos, Depth, #, Name, OVR, Snaps (M5), SPD, STR, AGI, AWR, Skills (dropped when narrow or
- * at large text by CSS classes; on a phone app.ts fitRosterTable drops what doesn't fit, Depth, Name,
+ * at large text by CSS classes; on a phone denseTable.ts drops what doesn't fit, Depth, Name,
  * OVR and Snaps last).
  */
 export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: boolean; readonly sel: number; readonly label: string; readonly onRow: (i: number, e?: MouseEvent) => void; readonly guy?: string }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
@@ -336,7 +333,7 @@ export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: 
     body.append(tr);
     return tr;
   });
-  return { table: h("table", { class: "franchise-roster dense roster", "aria-label": o.label, ...(o.snaps === true ? { "data-drop": ROSTER_DROP } : {}) }, h("thead", {}, head), body), rows };
+  return { table: h("table", { class: `franchise-roster dense roster${o.snaps === true ? " roster-snaps" : ""}`, "aria-label": o.label }, h("thead", {}, head), body), rows };
 }
 
 /** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it. */

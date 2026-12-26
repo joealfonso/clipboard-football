@@ -61,7 +61,8 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 ## In progress
 
 - Game Day UI (branch `alf/kind-fermi-jil3ff`, 2026-12-26), from Joseph's "make it seem more like a AAA studio made it". Spec docs/specs/m2-game-day-ui.md, rulings in its section 15, shots in docs/screens/2026-12-26-game-day-*.jpg. Desktop only: every rule sits in packages/app/src/game-day.css under `html[data-stage]`, layout math in ui/stage.ts; phones are unchanged. Halftime now asks for its box score as it opens (it asked on leaving, so stats were old or "Loading", on phones too). Waits on Joseph's look.
-  - Known and left: a team's color can differ between its matchup and the standings (8 color slots for 32 teams), which is easier to see now. At 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
+  - Team colors (docs/specs/m2-team-colors.md): a color belongs to the team's name (data/teams/colors.json), and in a clash the road team wears white. Phones too. Four or five teams still share each of the 8 colors.
+  - Known and left: at 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
 - M5 rosters (branch `ace/m5-rosters`, [PR 57](https://github.com/joealfonso/clipboard-football/pull/57), merges into `m2/playable`): depth chart, rotation and stamina, injuries, trade values and their screens, on for new franchises only. docs/specs/m5-rosters-systems.md, docs/specs/m5-rosters-design.md; results in docs/DECISIONS.md, "M5". The balance gate passed on seeds 1 to 20, and 100 franchises ran without an error.
   - Owed: Joseph's playtest (RD11), and a simmed week timed in the worker on his machine (budget 500 ms p95; the cloud VM took about 0.7 s, 0.5 s with M5 off).
   - Known and left: with no signings, a team short at a position plays men who are out, even for the season (M6 replaces this). An AI star out for the season sells for a man of 57 to 60, which the second season's spec must value first.
@@ -92,7 +93,8 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 - 8-bit figures: Joseph's phone look (name the facing of 8 figures, the team of 6 in grayscale, sort 9 by build; the ball is the first small thing found on a deep pass; the hands at the set on red, cobalt and purple, now fill on fill). The elite pip is designed but not built; gate its pass line when it is.
 - Clipboard menu: art-director screenshot review (CL46) and Joseph's playtest on a real phone (CL47).
 - Phone layout, carried from the older STATUS.md (2026-12-09):
-  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Chunk 6 (franchise screens and F4, Pick your team) is built on `local/m2-phone` (2026-12-25), not reviewed or merged: docs/specs/m2-phone-layout.md, "Chunk 6 as built". Quick play's team select isn't built, so its phone form waits for it.
+  - Chunk 7 (install as an app, PH34) is open: the manifest and its link are in with no icons. It needs Joseph's five icon files and the small edit in docs/ASSETS.md (`app.icon`), then a check on his phone.
   - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
   - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
   - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).

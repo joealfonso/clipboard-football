@@ -7,16 +7,15 @@
 import type { FranchiseTeam, SeasonResult, Standings, TeamId, TeamStanding, TeamSummary } from "@clipboard-football/shared";
 import { h, swatch } from "./dom";
 import { fillOf, teamPlate } from "./draftDom";
-import { nameCode } from "./faceoff";
 import { teamSlot } from "./franchiseMenu";
 import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
 import { matchupInk, slotOf } from "./tokens";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
-/** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. `fill`: the team's own color unless given. `code`: shown for the nickname where a phone table doesn't fit (fitPhoneTables). */
-export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", fill = fillOf(id, nick), ink?: string, code?: string): HTMLElement {
-  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fill, ink), ...(code === undefined ? [` ${nick}`] : [" ", ...nameCode(nick, code)]), mine ? you() : null);
+/** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. `fill`: the team's own color unless given. */
+export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", fill = fillOf(id, nick), ink?: string): HTMLElement {
+  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fill, ink), ` ${nick}`, mine ? you() : null);
 }
 
 /** A selectable table line: the select fill and gold bar when `sel` (DESIGN.md Rows), a click takes it. */
@@ -43,8 +42,8 @@ export interface PickOpts {
 
 /** F7's sheet: the user's division (W L T PF PA Strk); the narrow layout drops PF, PA and Strk by CSS. */
 export function hubDivisionTable(g: StandingGroup, userTeam: TeamId, nick: (id: TeamId) => string): HTMLElement {
-  const body = h("tbody", {}, ...g.lines.map((l) => h("tr", { class: l.teamId === userTeam ? "mine" : "" }, num(String(l.place)), teamCell(l.teamId, nick(l.teamId), l.teamId === userTeam), num(String(l.s.wins)), num(String(l.s.losses)), num(String(l.s.ties)), num(String(l.s.pointsFor)), num(String(l.s.pointsAgainst)), h("td", { class: "strk" }, streakText(l.s.streak)))));
-  return h("table", { class: "hub-table dense", "aria-label": g.heading, "data-drop": "6,5" }, head([["", "num"], ["Team", "team"], ["W", "num"], ["L", "num"], ["T", "num"], ["PF", "num wide"], ["PA", "num wide"], ["Strk", "strk wide"]]), body);
+  const body = h("tbody", {}, ...g.lines.map((l) => h("tr", { class: l.teamId === userTeam ? "mine" : "" }, num(String(l.place)), teamCell(l.teamId, nick(l.teamId), l.teamId === userTeam), num(String(l.s.wins)), num(String(l.s.losses)), num(String(l.s.ties)), h("td", { class: "num wide" }, String(l.s.pointsFor)), h("td", { class: "num wide" }, String(l.s.pointsAgainst)), h("td", { class: "strk wide" }, streakText(l.s.streak)))));
+  return h("table", { class: "hub-table dense", "aria-label": g.heading }, head([["", "num"], ["Team", "team"], ["W", "num"], ["L", "num"], ["T", "num"], ["PF", "num wide"], ["PA", "num wide"], ["Strk", "strk wide"]]), body);
 }
 
 /** F7 in the playoffs: the user's conference's seeds (seed, team, record). */
@@ -109,12 +108,12 @@ export function myScheduleTable(lines: readonly ScheduleLine[], st: Standings | 
 }
 
 /** One game as a table line's cells: away swatch, nickname and score, home swatch, nickname and score; the winner weight 600 (and "won" for screen readers). */
-function gameCells(g: WeekGame, r: Pick<SeasonResult, "score"> | null, userTeam: TeamId, nick: (id: TeamId) => string, code?: (id: TeamId) => string | undefined): HTMLElement[] {
+function gameCells(g: WeekGame, r: Pick<SeasonResult, "score"> | null, userTeam: TeamId, nick: (id: TeamId) => string): HTMLElement[] {
   const w = r === null ? null : winnerOf(r);
   const side = (s: "away" | "home"): HTMLElement[] => {
     const id = g[s];
     const won = w === s;
-    const cell = teamCell(id, nick(id), id === userTeam, undefined, undefined, undefined, code?.(id));
+    const cell = teamCell(id, nick(id), id === userTeam);
     const score = num(r === null ? "-" : String(r.score[s]));
     if (won) {
       cell.classList.add("won");
@@ -256,22 +255,17 @@ export function bracketTable(cols: readonly BracketColumn[], o: PickOpts & { rea
 // ---------------------------------------------------------------- F11 week results
 
 /** F11's sheet: one line per game (your game first, with the You tag): away, score, home, score, status. */
-export function weekResultsTable(games: readonly WeekGame[], o: PickOpts & { readonly code?: (id: TeamId) => string | undefined; readonly results: ReadonlyMap<string, SeasonResult>; readonly status: (g: WeekGame) => string }): HTMLElement {
+export function weekResultsTable(games: readonly WeekGame[], o: PickOpts & { readonly results: ReadonlyMap<string, SeasonResult>; readonly status: (g: WeekGame) => string }): HTMLElement {
   const body = h(
     "tbody",
     {},
     ...games.map((g, i) => {
       const r = o.results.get(g.id) ?? null;
       const tie = r !== null && winnerOf(r) === "tie";
-      const cells = gameCells(g, r, o.userTeam, o.nick, o.code);
-      const status = tie && r !== null ? (r.overtime ? "Tie, OT" : "Tie") : o.status(g);
-      // On a phone too narrow for the status column (.tight), only what the scores don't say stays: overtime, or a game that failed.
-      const odd = r === null ? (status === "Couldn't finish" ? status : "") : r.overtime ? "Overtime" : "";
-      if (odd !== "") cells[0]?.append(h("span", { class: "tight-status" }, odd));
-      return line(`wr-${g.id}`, i === o.sel, g.home === o.userTeam || g.away === o.userTeam, () => o.onRow(i), ...cells, h("td", { class: "game-status" }, status));
+      return line(`wr-${g.id}`, i === o.sel, g.home === o.userTeam || g.away === o.userTeam, () => o.onRow(i), ...gameCells(g, r, o.userTeam, o.nick), h("td", { class: "game-status" }, tie && r !== null ? (r.overtime ? "Tie, OT" : "Tie") : o.status(g)));
     }),
   );
-  return h("table", { class: "week-table results dense roster", "aria-label": "This week's games" }, head([["Away", "team"], ["", "num"], ["Home", "team"], ["", "num"], ["Status", "game-status"]]), body);
+  return h("table", { class: "week-table dense roster", "aria-label": "This week's games" }, head([["Away", "team"], ["", "num"], ["Home", "team"], ["", "num"], ["Status", "game-status"]]), body);
 }
 
 /** F11's progress bar under the header: the value in words beside it (spec F11, "a progress bar (value in words)"). */
