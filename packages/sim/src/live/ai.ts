@@ -373,6 +373,12 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     return toward(s.myX, s.myY, cx + cvx * lead, ty, 1, "tackle", idOf(s, s.carrier));
   };
 
+  /** How fast the back is moving across the field, as a share of a back's top speed: 0 when he stands. */
+  const flow = (s: Sight): number => {
+    const back = s.position.indexOf("RB");
+    return back < 0 ? 0 : (s.vx[back] as number) / (ir.ratings.topSpeed.byPosition.RB as number);
+  };
+
   return (s: Sight): Intent => {
     const carrier = s.carrier;
     if (s.mySide === "O") {
@@ -416,8 +422,9 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (s.tick * s.tickMs >= read * s.tickMs + s.reactionMs) return pursue(s);
     // Before his read a lineman attacks his gap, straight ahead to just across the line.
     if (s.myPosition === "DL") return toward(s.myX, s.myY, s.myX, ir.defense.dlGapYards, 1);
-    // A linebacker takes his read step, up and with the flow to the called side; a defensive back backpedals.
-    if (s.myPosition === "LB") return toward(s.myX, s.myY, s.myX + handOf(s), s.myY - 1, ir.defense.lbStepEffort);
+    // A linebacker takes his read step, up and with the back's flow: only what he can see, never the
+    // call. The back still, or coming straight at him, it is straight up. A defensive back backpedals.
+    if (s.myPosition === "LB") return toward(s.myX, s.myY, s.myX + flow(s), s.myY - 1, ir.defense.lbStepEffort);
     return { move: { x: 0, y: ir.defense.dbBackpedalEffort }, action: null, target: null };
   };
 }

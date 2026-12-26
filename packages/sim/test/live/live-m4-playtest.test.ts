@@ -3,7 +3,7 @@
 // its fix.
 
 import { describe, expect, it } from "vitest";
-import { createWorld, runLiveInsideRun, type LiveInput, type LiveRecord } from "../../src/live/index";
+import { createAiController, createWorld, runLiveInsideRun, type Controller, type LiveInput, type LiveRecord } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
@@ -107,4 +107,50 @@ describe("a beaten defender", () => {
     expect(long).toBeGreaterThan(200);
     expect(glued / long).toBeLessThan(0.1);
   }, 60000);
+});
+
+describe("a defender before he reads the handoff", () => {
+  it("does what he can see, whichever side is called", () => {
+    const ai = createAiController(data);
+    const bad: string[] = [];
+    let asked = 0;
+    for (let k = 0; k < 208; k++) {
+      const input: LiveInput = { ...fixedInput(k, 804000), yardLine100: 50 };
+      const w = createWorld(input, Rng.fromSeed(input.seed), data);
+      const both: Controller = {
+        decide(view) {
+          const intent = ai.decide(view);
+          const other = ai.decide({ ...view, handoff: { ...view.handoff, laneX: -view.handoff.laneX } });
+          asked++;
+          if (JSON.stringify(intent) !== JSON.stringify(other)) bad.push(`seed ${input.seed} tick ${view.tick} ${view.self.position}: ${JSON.stringify(intent.move)} against ${JSON.stringify(other.move)}`);
+          return intent;
+        },
+      };
+      runLiveInsideRun(input, Rng.fromSeed(input.seed), data, new Map(w.ids.filter((_, i) => w.side[i] === "X").map((id) => [id, both])));
+    }
+    expect(asked).toBeGreaterThan(10000);
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
+
+  it("a linebacker's read step goes with the back's flow, straight up while the back stands", () => {
+    let still = 0;
+    let flowing = 0;
+    for (let k = 0; k < 208; k++) {
+      const input: LiveInput = { ...fixedInput(k, 805000), yardLine100: 50 };
+      replay(input, (w, t) => {
+        if (w.handoffTick !== null) return;
+        t.intents.forEach((it, i) => {
+          if (w.position[i] !== "LB" || (w.blockA[i] as number) >= 0) return;
+          const back = w.vx[w.rb] as number;
+          const what = `seed ${input.seed} tick ${w.tick} ${w.slot[i]}`;
+          expect(Math.sign(it.move.x), what).toBeCloseTo(Math.sign(back), 9);
+          expect(it.move.y, what).toBeLessThan(0);
+          if (back === 0) still++;
+          else flowing++;
+        });
+      });
+    }
+    expect(still).toBeGreaterThan(500);
+    expect(flowing).toBeGreaterThan(500);
+  });
 });
