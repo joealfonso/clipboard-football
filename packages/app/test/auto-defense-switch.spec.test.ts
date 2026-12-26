@@ -133,14 +133,17 @@ describe("AD15: A on a pending defense call starts a run there", () => {
     expect(r.status()).toBe("Defense: Auto.");
   });
 
-  it("from Pause row 4 the run starts on Resume, not before; and to Played and back in Pause leaves things as they were", async () => {
+  it("from Pause, Sim ahead's Defense row, the run starts on Resume, not before; and to Played and back in Pause leaves things as they were", async () => {
     const r = await rig(onCall().save, { defense: "played" });
     r.key("Escape");
     r.key("4");
-    expect(r.top()).toBe("pause");
-    expect(r.h.call<S.ScreenModel>("screenModel").rows[3]).toMatchObject({ label: "Defense", note: "Auto" });
+    r.key("5");
+    expect(r.top()).toBe("simAhead");
+    expect(r.h.call<S.ScreenModel>("screenModel").rows[4]).toMatchObject({ label: "Defense", note: "Auto" });
     vi.advanceTimersByTime(5000);
     expect(r.sent).toEqual([]);
+    r.key("Escape");
+    expect(r.top()).toBe("pause");
     r.key("1");
     expect(r.top()).toBe("game");
     vi.advanceTimersByTime(400);

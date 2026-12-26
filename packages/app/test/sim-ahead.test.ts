@@ -316,10 +316,11 @@ describe("C7: the line after it", () => {
       start(r, "quarter");
       await play(r);
       const steps = g.steps.slice(from + 1, endOf(g, from, "quarter") + 1);
+      const theirs: Team = g.human === "home" ? "away" : "home";
       const plays = playsOf(steps.flatMap((s) => s.events));
       const was = (reqOf(g, from) as DecisionRequest).state?.score as { home: number; away: number };
       const now = (plays.at(-1) as PlayEvent).after.score;
-      expect(summary(r)).toBe(`Simmed|${plays.length} plays. ${nick(g, "away")} ${now.away - was.away}, ${nick(g, "home")} ${now.home - was.home}.`);
+      expect(summary(r)).toBe(`Simmed|${plays.length} plays. ${nick(g, g.human)} ${now[g.human] - was[g.human]}, ${nick(g, theirs)} ${now[theirs] - was[theirs]}.`);
       const rules = prepared().data.engine.rules;
       const box = (events: readonly unknown[], final: unknown): BoxScore => boxScore({ events, final } as unknown as Parameters<typeof boxScore>[0], rules);
       expect(box(r.game().events, r.game().state)).toEqual(box(g.steps.slice(0, endOf(g, from, "quarter") + 1).flatMap((s) => s.events), (g.steps[endOf(g, from, "quarter")] as Step).state));
@@ -348,6 +349,55 @@ describe("C7: the line after it", () => {
     expect(summary(r)).not.toBeNull();
     await answerByKeys(r);
     expect(summary(r)).toBeNull();
+  });
+});
+
+describe("C8: a cut play isn't drawn until the stretch ends", () => {
+  type Drawn = { play: PlayEvent; at: number };
+  const watch = (r: Rig): Drawn[] => {
+    const drawn: Drawn[] = [];
+    (r.h.app as unknown as { rebuildRecord: unknown })["rebuildRecord"] = (_g: unknown, play: PlayEvent) => drawn.push({ play, at: r.sent.length }) > 0;
+    return drawn;
+  };
+
+  it("one whistle frame, the last play's, and none when that play was animated", async () => {
+    let [cut, shown] = [0, 0];
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const g = simmed(seed);
+      for (const kind of ["drive", "quarter"] as const) {
+        const r = await open(g, 20);
+        const drawn = watch(r);
+        r.animated.length = 0;
+        start(r, kind);
+        await play(r);
+        const last = playsOf(r.game().events).at(-1);
+        if (r.animated.at(-1) === last) {
+          shown++;
+          expect(drawn).toEqual([]);
+        } else {
+          cut++;
+          expect(drawn).toEqual([{ play: last, at: r.sent.length }]);
+        }
+      }
+    }
+    expect(Math.min(cut, shown)).toBeGreaterThan(0);
+  });
+
+  it("Take over in a wait draws the last play", async () => {
+    const f = need((q, g, i) => q.kind === "offenseCall" && [1, 2, 3].every((n) => reqOf(g, i + n)?.kind === "offenseCall" && !playsOf((g.steps[i + n] as Step).events).some(scoreMoved)));
+    const r = await open(f.g, f.i);
+    const drawn = watch(r);
+    r.animated.length = 0;
+    start(r, "game");
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(50);
+      await r.reply();
+    }
+    expect(drawn).toEqual([]);
+    r.key("a");
+    expect(menuOf(r)).not.toBeNull();
+    const last = playsOf(r.game().events).at(-1);
+    expect(drawn.map((d) => d.play)).toEqual(r.animated.at(-1) === last ? [] : [last]);
   });
 });
 

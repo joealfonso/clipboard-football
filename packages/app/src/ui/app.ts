@@ -31,7 +31,7 @@ import { ClickPicker, clickPicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
-import { simAheadOff, startStretch, STRETCH_FAILED, STRETCH_WAIT_MS, stretchEnds, stretchOver, stretchPeriod, stretchSummary, type Stretch, type StretchKind, type StretchSummary } from "./stretch";
+import { simAheadOff, startStretch, STRETCH_FAILED, STRETCH_WAIT_MS, stretchEnds, stretchOver, stretchPeriod, stretchSummary, summaryLabel, type Stretch, type StretchKind, type StretchSummary } from "./stretch";
 import { detailSheet, EDGES_NOTE, NO_EXPLANATION, NO_FACTORS } from "./details";
 import { DRIVE_RESULT, driveSpans, driveSummaryText, inSpan, logRows, type DriveRules, type DriveSpan } from "./gamelog";
 import {
@@ -331,7 +331,7 @@ export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
   ["Pause", "Tap Menu at the top right"],
   ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
   ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
-  ["Take the calls back", "Tap Take over while the coach calls their drive or sims ahead"],
+  ["Take the defense back", "Tap Take over while their drive plays out"],
   ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
   ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
   ["Game log", "Scroll it with a finger"],
@@ -350,7 +350,7 @@ export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
   ["D", "Last play details"],
   ["Space, Enter", "Continue; during the animation, skip to the end"],
   ["S", "Next animation speed (during the animation)"],
-  ["A", "Defense: Auto or Played; Take over while simming ahead"],
+  ["A", "Defense: Auto or Played"],
   ["Arrows", "Move the highlight; Enter picks it. Left and right page player cards"],
   ["Arrows", "On play cards, move across and down the grid"],
   ["M", "Player card for each mark in turn; Esc or Enter closes it"],
@@ -4704,7 +4704,8 @@ export class App {
           pre = [];
           // A run-off the request's snapshot already showed before the snap isn't counted down again.
           const cut = run !== null && !this.bigPlay(g, ev);
-          if (cut) this.cutToPlay(g, ev);
+          if (run?.stretch !== undefined) run.stretch.undrawn = cut ? ev : null;
+          if (cut) this.cutToPlay(g, ev, run?.stretch !== undefined);
           else if (g.shownPending !== key) await this.animate(g, ev, runoff, prev);
           // Shown already while a request was pending: its moment fires now, from the committed result.
           else await this.replayMoment(g, ev);
@@ -4930,9 +4931,11 @@ export class App {
     if (run == null) return;
     this.stopRun(g);
     if (run.stretch !== undefined) {
+      if (run.stretch.undrawn !== null) this.cutToPlay(g, run.stretch.undrawn);
       const rules = this.driveRules();
-      g.simmed = rules === null ? null : stretchSummary(run.stretch, g.events, run.drive, { home: g.matchup.home.nickname, away: g.matchup.away.nickname }, rules);
-      return this.say(g.simmed === null ? "" : `${g.simmed.label}: ${g.simmed.text}`);
+      g.simmed = rules === null ? null : stretchSummary(run.stretch, g.events, run.drive, { home: g.matchup.home.nickname, away: g.matchup.away.nickname }, rules, g.human);
+      // Who got hurt in it shows under the summary, so it is said with it.
+      return this.say(g.simmed === null ? "" : [`${g.simmed.label}: ${g.simmed.text}`, ...this.hurtLines(g, g.hurt, true)].join(" "));
     }
     this.say([...run.said, ...(run.drive === null ? [] : [`${this.driveLabel(g, run.drive)}: ${driveSummaryText(run.drive)}`])].join(" "));
   }
@@ -4940,6 +4943,8 @@ export class App {
   /** Gives him the request Auto had (a take over, or a call Auto couldn't make), its ruled play first if it hasn't shown. */
   private handOver(g: GameView): void {
     this.endRun(g);
+    // The last play's frame gives way to the next spot when the ball changed hands, as after any play.
+    this.idleField(g);
     const req = g.request as DecisionRequest;
     g.menu = openMenu(req);
     g.requestAt = performance.now();
@@ -4988,13 +4993,17 @@ export class App {
     return m.banner !== null || m.standout?.first === true || ev.after.score.home !== ev.before.score.home || ev.after.score.away !== ev.before.score.away;
   }
 
-  /** A run's other plays: the field cuts to the whistle frame, which is also the play Replay replays; with no drawing, to the ball's new spot. */
-  private cutToPlay(g: GameView, ev: PlayEvent): void {
+  /**
+   * A run's other plays: the field cuts to the whistle frame, which is also the play Replay replays; with
+   * no drawing, to the ball's new spot. A stretch goes straight to the spot: a frame costs the whole play's
+   * drawing, most of the page's time a play (docs/PERF.md, Sim ahead), so only its last play gets one (endRun).
+   */
+  private cutToPlay(g: GameView, ev: PlayEvent, spotOnly = false): void {
     g.periodEnd = null;
     this.previewKey = "";
     this.previewFrame = null;
     g.framePossession = ev.before.possession;
-    if (this.rebuildRecord(g, ev, g.events, g.replayHint, true)) return;
+    if (!spotOnly && this.rebuildRecord(g, ev, g.events, g.replayHint, true)) return;
     this.animator.clearRecord();
     this.animator.idle(this.sceneFor(ev.after.possession, ev.after.spot, null), false, false);
     g.framePossession = ev.after.possession;
@@ -7312,7 +7321,7 @@ export class App {
     const d = this.summaryOf(g);
     const hurt = this.hurtLines(g);
     const said = hurt.map((l) => `${l} `).join("");
-    if (d !== null) return this.phoneLastLine(`${d.label}: ${d.text} ${said}Open details.`, d.label, h("p", { class: "result-short" }, d.text), hurt, `${d.label.replace(/ drive$/, "")}: ${d.text}`);
+    if (d !== null) return this.phoneLastLine(`${d.label}: ${d.text} ${said}Open details.`, summaryLabel(d), h("p", { class: "result-short" }, d.text), hurt, `${d.label.replace(/ drive$/, "")}: ${d.text}`);
     const ev = g.lastPlay;
     const short = ev === null || g.cardResult === "" ? null : this.shortOf(g, ev);
     const name = ev === null || g.cardResult === "" ? "Last play: none yet. Open details." : short === null ? `Last play. ${said}Open details.` : `Last play: ${short} ${said}Open details.`;
@@ -10556,7 +10565,7 @@ export class App {
 
   /** The drive summary (docs/specs/m2-auto-defense.md): the label and the text in the Last play block's own type, above it. */
   private driveSummaryBlock(s: StretchSummary): HTMLElement {
-    return h("section", { class: "drive-summary", "aria-label": s.label }, h("p", { class: "section-label" }, s.label), h("p", { class: "result-short" }, s.text));
+    return h("section", { class: "drive-summary", "aria-label": s.label }, h("p", { class: "section-label" }, summaryLabel(s)), h("p", { class: "result-short" }, s.text));
   }
 
   /**

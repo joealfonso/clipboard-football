@@ -20,6 +20,8 @@ export interface Stretch {
   readonly from: { readonly events: number; readonly drives: number; readonly period: number; readonly score: { readonly home: number; readonly away: number } };
   /** Take over was pressed with an answer out: the next request is his. */
   taken: boolean;
+  /** Its latest play, when the field only moved to the new spot: the end of the stretch draws its whistle frame. */
+  undrawn: PlayEvent | null;
 }
 
 /** Why Sim ahead is off as a whole, or null. */
@@ -50,7 +52,7 @@ const drivesEnded = (events: readonly GameEvent[], rules: DriveRules): number =>
 
 export function startStretch(kind: StretchKind, req: DecisionRequest, events: readonly GameEvent[], rules: DriveRules): Stretch {
   const score = req.state?.score ?? { home: 0, away: 0 };
-  return { kind, line: `Simming to the ${stretchEnds(req, rules.regulationPeriods)[kind]}`, from: { events: events.length, drives: drivesEnded(events, rules), period: stretchPeriod(req), score }, taken: false };
+  return { kind, line: `Simming to the ${stretchEnds(req, rules.regulationPeriods)[kind]}`, from: { events: events.length, drives: drivesEnded(events, rules), period: stretchPeriod(req), score }, taken: false, undrawn: null };
 }
 
 /** Whether the stretch is over at `next` (null: the game is final), with the game's events up to it. */
@@ -72,19 +74,25 @@ export function stretchOver(s: Stretch, next: DecisionRequest | null, events: re
 /** The calling screen's summary: a label over a text, for a drive or a stretch. */
 export interface StretchSummary {
   readonly label: string;
+  /** What the text's numbers count, where the screen has room for it: after the label. */
+  readonly counts?: string;
   readonly text: string;
 }
 
+/** The small label over the text: "Simmed: plays and kicks, then points". */
+export const summaryLabel = (s: StretchSummary): string => (s.counts === undefined ? s.label : `${s.label}: ${s.counts}`);
+
 /**
  * What the stretch did: one drive reads as the drive summary, for either team (`drive`: the last one
- * that closed in it); anything else as its plays and the points scored in it. Null when nothing ran.
+ * that closed in it); anything else as its plays, kicks and tries included, and the points each team
+ * scored in it, his first. Null when nothing ran.
  */
-export function stretchSummary(s: Stretch, events: readonly GameEvent[], drive: Drive | null, names: Readonly<Record<Team, string>>, rules: DriveRules): StretchSummary | null {
+export function stretchSummary(s: Stretch, events: readonly GameEvent[], drive: Drive | null, names: Readonly<Record<Team, string>>, rules: DriveRules, human: Team): StretchSummary | null {
   const plays = events.slice(s.from.events).filter((e): e is PlayEvent => e.t === "play");
   const last = plays.at(-1);
   if (last === undefined) return null;
   const drives = driveSpans(events, rules).filter((d) => d.end >= s.from.events);
   if (drive !== null && drives.length === 1 && drives[0]?.open === false) return { label: `${names[drive.team]} drive`, text: driveSummaryText(drive) };
   const points = (t: Team): string => `${names[t]} ${last.after.score[t] - s.from.score[t]}`;
-  return { label: "Simmed", text: `${plays.length} play${plays.length === 1 ? "" : "s"}. ${points("away")}, ${points("home")}.` };
+  return { label: "Simmed", counts: "plays and kicks, then points", text: `${plays.length} play${plays.length === 1 ? "" : "s"}. ${points(human)}, ${points(human === "home" ? "away" : "home")}.` };
 }
