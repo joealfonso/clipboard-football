@@ -2801,3 +2801,11 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
 - Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
 - What would change it: the real phone checks in milestone C.
+
+## Save fixes: finished writes and failed reads (2026-12-26)
+
+Joseph: "Fix both save problems". Both were found while writing the save backup spec (PR 71) and reproduced in Chromium first.
+
+- A save counts as written only when its IndexedDB transaction completes (`tx` in packages/app/src/ui/storage.ts). Before, a write that failed at the end, as on a full disk, stored nothing and showed no warning. The change is the same as the one in PR 61.
+- A read that fails at startup is not "no save". Franchise is off with "reload to check for a save", because a new franchise would replace the stored one. Continue says the same, and Quick play says "replaces any saved game" and stays on.
+- The words are short, with the action first, because the Franchise row is one line. PR 71's Load row can use them too.
