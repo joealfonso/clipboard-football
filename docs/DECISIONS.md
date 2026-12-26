@@ -2842,7 +2842,8 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 | A6 turnovers against quick play | 1.230 | 1.206 | -0.023 (0.018) | ±0.15 | -2.2 |
 
 - Every bound is more than two SEs beyond the reading, so no pass is a chance pass. The last row is the farthest from expected, 2.2 SEs, and far inside its bound. "SEs from expected" uses this run's own SE and leaves out the tuning run's.
-- Left for the rest of E: turning the switches on in the app, the week in the worker on Joseph's machine, and the playtester's soak.
+- Left for the rest of E: turning the switches on in the app, and the week in the worker on Joseph's machine.
+- Soak (E5), 100 franchises, seeds 100201 to 100300, everything on: no errors (docs/FRANCHISE_REPORT.md). Found, not fixed: a team too short at a position plays men who are out, even out for the season, because M5 has no signings (the "plays hurt" rule as specified). A hurt man takes a snap in 0.93 games a team-season; S, TE and CB most. M6's signings replace the rule. A hurt man who plays can be hurt again.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 

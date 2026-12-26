@@ -2,6 +2,12 @@
 // every invariant of milestones A to G checked along the way, and the season report.
 //
 //   node --import ./scripts/engine/register.mjs scripts/franchise/soak.ts [--first 1] [--count 100] [--report <file.md>] [--digests <file.json>]
+//   node --import ./scripts/engine/register.mjs scripts/franchise/soak.ts --all-on [--first <seed>] [--count <n>] [--reload <n>]
+//
+// `--all-on` (M5 milestone E5): depth, rotation, injuries, training and standouts on, T00's project
+// the AI rule's pick. `--reload n`: the first n franchises are also saved before week 11 (after the
+// trade deadline), loaded with freshly read data and played out, and must end the same. It writes no
+// report file and no digests.
 //
 // Each franchise is sim:season's (scripts/franchise/season.ts: user team T00 on auto-draft, every
 // game simmed headless, createFranchise's default kit settings), plus one scripted trade offer
@@ -28,7 +34,7 @@ import { jerseyNumberAllowed, POSITIONS } from "../../packages/shared/src/engine
 import type { Position } from "../../packages/shared/src/engine";
 import type { FranchiseBuild, FranchiseData, FranchiseState, PoolPlayer, ScheduleKind, TeamId, TradeOffer } from "../../packages/shared/src/franchise";
 import { parseFranchiseSave } from "../../packages/shared/src/franchise-schema";
-import { bracket, checkDraft, depthChart, evaluateTrade, openWeek, poolCounts, proposeTrade, restoreFranchise, rosterLimits, standings, tradeWindow } from "../../packages/sim/src/franchise/index";
+import { aiProjectPick, bracket, checkDraft, createFranchise, depthChart, evaluateTrade, openWeek, poolCounts, proposeTrade, restoreFranchise, rosterLimits, runDraft, setAutoDraft, setProject, simFranchiseTo, standings, tradeWindow } from "../../packages/sim/src/franchise/index";
 import { Rng } from "../../packages/sim/src/rng";
 import { REPO } from "../game/data";
 import { loadFranchise } from "./data";
@@ -433,6 +439,49 @@ function offerTrade(s: FranchiseState, data: FranchiseData, offer: TradeOffer, o
   return { state: next, accepted: true };
 }
 
+// ---------------------------------------------------------------- M5 switches on (--all-on, --reload)
+
+/** The week a reload check saves before: past the trade deadline, so no later offer changes the state. */
+const RELOAD_WEEK = 11;
+
+export interface SoakOptions {
+  readonly allOn?: boolean;
+  /** Data read again, to load and play out the mid-season save with. Absent: no reload check. */
+  readonly reload?: FranchiseData;
+  /** Sees the state each regular-season week is played from, then the state after the regular season. */
+  readonly watch?: (state: FranchiseState) => void;
+}
+
+/** draftFranchise with every M5 switch, training and standouts on, and a project named for the user's team so all 32 train. */
+function draftAllOn(data: FranchiseData, seed: number): FranchiseState {
+  const made = must(createFranchise(data, { seed, userTeam: USER_TEAM, standouts: true, roster: { depth: true, rotation: true, injuries: true }, training: true }), `seed ${seed}: createFranchise`);
+  const state = must(runDraft(must(setAutoDraft(made, true), `seed ${seed}: setAutoDraft`), data), `seed ${seed}: runDraft`).state;
+  const pick = aiProjectPick(state, data, USER_TEAM);
+  return pick === null ? state : must(setProject(state, data, pick.playerId), `seed ${seed}: setProject`);
+}
+
+/** The mid-season save, loaded and played out, ends as the season that never stopped did. */
+function checkReload(json: string, final: FranchiseState, champion: TeamId, data: FranchiseData, out: Problems): void {
+  const tag = `H reload before week ${RELOAD_WEEK}`;
+  const parsed = parseFranchiseSave(JSON.parse(json) as unknown);
+  if (!parsed.ok) {
+    out.push(`${tag}: the save schema refuses it: ${parsed.message}`);
+    return;
+  }
+  const loaded = restoreFranchise(parsed.state, data, SOAK_BUILD);
+  if (!loaded.ok) {
+    out.push(`${tag}: restoreFranchise ${JSON.stringify(loaded.error)}`);
+    return;
+  }
+  const run = must(simFranchiseTo(loaded.value.state, data, data.schedule.weeks + 1), `${tag}: simFranchiseTo`);
+  if (run.failed !== null) throw new Error(`${tag}: ${run.failed.gameId} threw: ${run.failed.message}`);
+  const end = playPlayoffs(run.state, data);
+  const winner = must(bracket(end, data), "bracket").champion;
+  if (winner !== champion) out.push(`${tag}: champion ${String(winner)}, without the reload ${champion}`);
+  if (!isDeepStrictEqual(end.injuries ?? [], final.injuries ?? [])) out.push(`${tag}: the injuries differ`);
+  if (sha(end) !== sha(final)) out.push(`${tag}: the final state differs`);
+}
+
 // ---------------------------------------------------------------- one franchise
 
 function spread(s: FranchiseState, data: FranchiseData): SoakFranchise["spread"] {
@@ -445,12 +494,12 @@ function spread(s: FranchiseState, data: FranchiseData): SoakFranchise["spread"]
   return { sd: sampleSd(means), best: Math.max(...means), worst: Math.min(...means) };
 }
 
-export function soakFranchise(data: FranchiseData, seed: number): SoakFranchise {
+export function soakFranchise(data: FranchiseData, seed: number, options: SoakOptions = {}): SoakFranchise {
   const out: Problems = [];
   let s: FranchiseState;
   let drafted: FranchiseState;
   try {
-    drafted = draftFranchise(data, seed);
+    drafted = options.allOn === true ? draftAllOn(data, seed) : draftFranchise(data, seed);
   } catch (e) {
     return failed(seed, `draft: ${(e as Error).message}`);
   }
@@ -462,8 +511,9 @@ export function soakFranchise(data: FranchiseData, seed: number): SoakFranchise 
   let offers = 0;
   let accepted = 0;
   let closedOffers = 0;
+  let midSeason = "";
   try {
-    s = playRegularSeason(drafted, data, (cur) => {
+    const beforeWeek = (cur: FranchiseState): FranchiseState => {
       if (tradeWindow(cur, data) !== null) {
         // G1: once a franchise, the first week the window is closed, offer anyway; offerClosed
         // requires that week to be the one after the deadline. An empty draw is offered too:
@@ -482,11 +532,18 @@ export function soakFranchise(data: FranchiseData, seed: number): SoakFranchise 
       const r = offerTrade(cur, data, offer, out);
       if (r.accepted) accepted++;
       return r.state;
+    };
+    s = playRegularSeason(drafted, data, (cur, week) => {
+      const next = beforeWeek(cur);
+      if (options.reload !== undefined && week === RELOAD_WEEK) midSeason = JSON.stringify(next);
+      options.watch?.(next);
+      return next;
     });
   } catch (e) {
     return failed(seed, `regular season: ${(e as Error).message}`, out);
   }
   const regular = s;
+  options.watch?.(regular);
   if (closedOffers === 0) out.push("G1: no offer was made with the trade window closed");
   checkRegularSeason(regular, data, out);
   checkSave(regular, data, "H after the regular season", out);
@@ -498,6 +555,13 @@ export function soakFranchise(data: FranchiseData, seed: number): SoakFranchise 
   const { champion, seed: championSeed } = checkPlayoffs(s, data, out);
   checkRosters(s, data, "end", out);
   checkSave(s, data, "H at the end", out);
+  if (options.reload !== undefined) {
+    try {
+      checkReload(midSeason, s, champion, options.reload, out);
+    } catch (e) {
+      out.push((e as Error).message);
+    }
+  }
   const st = must(standings(regular, data), "standings");
   return {
     seed,
@@ -530,10 +594,10 @@ function failed(seed: number, why: string, out: Problems = []): SoakFranchise {
   };
 }
 
-export function runSoak(data: FranchiseData, first: number, count: number, onFranchise?: (f: SoakFranchise) => void): SoakFranchise[] {
+export function runSoak(data: FranchiseData, first: number, count: number, onFranchise?: (f: SoakFranchise) => void, options: (seed: number) => SoakOptions = () => ({})): SoakFranchise[] {
   const out: SoakFranchise[] = [];
   for (let seed = first; seed < first + count; seed++) {
-    const f = soakFranchise(data, seed);
+    const f = soakFranchise(data, seed, options(seed));
     out.push(f);
     onFranchise?.(f);
   }
@@ -626,7 +690,7 @@ export function soakReport(rows: readonly SoakFranchise[]): SoakReport {
 const f2 = (x: number): string => x.toFixed(2);
 const f3 = (x: number): string => x.toFixed(3);
 
-export function renderReport(rep: SoakReport, first: number, nfl: NflReference | null): string {
+export function renderReport(rep: SoakReport, first: number, nfl: NflReference | null, allOn = false): string {
   const last = first + rep.franchises - 1;
   const nflLine = nfl === null
     ? `- NFL, for comparison: gap. ${NFL_REFERENCE_FILE} is missing; the pipeline writes it (\`uv run --project pipeline python -m pipeline.franchise\`).`
@@ -636,7 +700,7 @@ export function renderReport(rep: SoakReport, first: number, nfl: NflReference |
     "",
     "Generated by `node --import ./scripts/engine/register.mjs scripts/franchise/soak.ts --report docs/FRANCHISE_REPORT.md` (docs/specs/m4-franchise-core.md, milestone I, I2 and I5). Do not edit by hand.",
     "",
-    `${rep.franchises} all-AI franchises, seeds ${first} to ${last}: user team T00 on auto-draft, every game simmed headless, standouts and close calls off (createFranchise's defaults), one scripted trade offer from T00 before each week while the window is open, and one more the first week after the deadline (designed, docs/DECISIONS.md, Franchise soak). Simulated leagues only.`,
+    `${rep.franchises} all-AI franchises, seeds ${first} to ${last}: user team T00 on auto-draft, every game simmed headless, ${allOn ? "depth, rotation, injuries, training and standouts on, close calls off" : "standouts and close calls off (createFranchise's defaults)"}, one scripted trade offer from T00 before each week while the window is open, and one more the first week after the deadline (designed, docs/DECISIONS.md, Franchise soak). Simulated leagues only.`,
     "",
     "## I2: invariants",
     "",
@@ -678,17 +742,23 @@ if (import.meta.main) {
   const first = numArg(args, "--first", SOAK_FIRST_SEED);
   const count = numArg(args, "--count", SOAK_COUNT);
   const data = loadFranchise();
+  const allOn = args.includes("--all-on");
+  const reloads = numArg(args, "--reload", 0);
+  const report = strArg(args, "--report");
+  const digests = strArg(args, "--digests");
+  if (allOn && (report !== undefined || digests !== undefined)) throw new Error("--all-on writes no report file and no digests");
+  if (!allOn && reloads > 0) throw new Error("--reload needs --all-on");
+  const again = reloads > 0 ? loadFranchise() : undefined;
   const t0 = performance.now();
   const rows = runSoak(data, first, count, (f) => {
     process.stderr.write(`seed ${f.seed}: ${f.problems.length === 0 ? "ok" : `${f.problems.length} problems`}, champion ${f.champion} (seed ${f.championSeed}), ${f.accepted}/${f.offers} trades\n`);
-  });
+  }, (seed) => ({ allOn, ...(again !== undefined && seed < first + reloads ? { reload: again } : {}) }));
   const ms = performance.now() - t0;
   for (const p of rows.flatMap((r) => r.problems)) process.stderr.write(`${p}\n`);
   const rep = soakReport(rows);
-  const text = renderReport(rep, first, nflReference());
+  const text = renderReport(rep, first, nflReference(), allOn);
   process.stdout.write(text);
   process.stderr.write(`${count} franchises in ${(ms / 1000).toFixed(1)} s, ${(ms / count / 1000).toFixed(2)} s per franchise\n`);
-  const report = strArg(args, "--report");
   if (report !== undefined) {
     // The training check's section (scripts/franchise/training-report.ts) follows the soak's own and is kept.
     const path = resolve(REPO, report);
@@ -696,7 +766,6 @@ if (import.meta.main) {
     const at = old.indexOf("## M5: training");
     writeFileSync(path, at < 0 ? text : `${text.trimEnd()}\n\n${old.slice(at)}`);
   }
-  const digests = strArg(args, "--digests");
   if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
   if (rep.problems > 0 || rep.failed > 0) process.exit(1);
 }
