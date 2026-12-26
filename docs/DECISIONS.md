@@ -2706,6 +2706,13 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Why not in the sim: no sim file changes, so games in progress keep their code hash. The sim still throws if called without the app.
 - Auto defense can't hit it: it never answers an offense call and never calls a timeout.
 
+### M2 closes without the AI clock fixes and the icon (Joseph, 2026-12-26)
+
+- Asked: "Can M2 close without the AI clock fixes and the icon, with both done right after?" Joseph: "Close M2 without them".
+- M2's last gate is one full game Joseph plays on an Android phone in Chrome, once the phone screens merge.
+- Next, right after M2: the AI coach clock layer (docs/specs/m2-ai-coach-clock.md, PR 63), whose switch-on waits for M5's PR 57, and the icon Joseph is supplying, which installing the app (PH34) needs.
+- Weak side: until the clock layer is on, AI coaches skip most last-second field goals that would tie or win. PR 63's count: 25 kicks in 104 chances, against 118 of 118 in the NFL, 2016 to 2023.
+
 ### One player you train to 90, with his name on the field (Joseph, 2026-12-25)
 
 - Asked in the "Open sessions" session: "Do you approve the PR 53 training spec, including his name on the field?" Joseph: "Approve the training spec with his name".
