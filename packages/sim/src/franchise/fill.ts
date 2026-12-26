@@ -12,8 +12,18 @@
 //
 // With rotation or injuries on the value stays the role factors', not the need model's (need.ts): by
 // snap shares a second kicker and a third quarterback are worth 0 each, so the lower id would settle
-// who goes. So a cut ignores injury too, and a team never drops a star because he is out. The hurt
-// count toward a minimum: a position short of healthy men has them play hurt (injuries.ts).
+// who goes. So a cut ignores injury too, and a team never drops a star because he is out.
+//
+// Injury replacements (`replaceHurt`, Joseph, 2026-12-26): with injuries on an AI team's real roster
+// also needs its minimum in healthy men, men who miss none of its coming games. After the steps above
+// but before empty spots are filled, a position short of healthy men signs the healthy free man the
+// team values most until it has enough. At a full roster each signing has its cut, which can't be a
+// man signed in this fill nor leave a position under its minimum of all men or of healthy men; from a
+// position short of healthy men only a hurt man goes. At a position's maximum the cut comes from there.
+// With nobody to sign or to cut nothing is done, and the hurt man plays (injuries.ts). A team out of the
+// playoffs when the last week closes has no game to come, so it signs nobody for one. Nobody is cut
+// when a hurt man is healthy again. The roster a partner decides an offer on never gets them, so its
+// answer doesn't change because somebody is hurt.
 //
 // Who is free is the caller's: real free players (freeMen), or replacement-level men who don't exist
 // (replacementMen), so an offer's answer never depends on the free pool.
@@ -21,7 +31,7 @@
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, MoveRecord, OfficeConfig, PoolPlayer, TeamId, TradeAiConfig, TradeSideValue } from "../../../shared/src/franchise";
-import { gamesLeftWith } from "./injuries";
+import { gamesLeft, gamesLeftWith, gamesToPlay } from "./injuries";
 import { rosterLimits } from "./limits";
 import type { RosterLimits } from "./limits";
 import { assignRosterNumbers } from "./numbers";
@@ -110,33 +120,47 @@ function bestMan(roster: readonly RatedPlayer[], positions: readonly Position[],
   return best?.man ?? null;
 }
 
-/** The least valued player at a position above its minimum, or null when there is none; ties to the lower id. */
-function leastMan(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, eye: Eye): RatedPlayer | null {
+const isHealthy = (man: RatedPlayer): boolean => (man.out ?? 0) === 0;
+const healthyOf = (men: FreeMen): FreeMen => (position, signed) => men(position, signed).filter(isHealthy);
+
+/** Whether some position has fewer healthy men than its minimum. */
+export const shortOfHealthy = (roster: readonly RatedPlayer[], limits: RosterLimits): boolean => POSITIONS.some((p) => roster.filter((x) => x.position === p && isHealthy(x)).length < limits[p].min);
+
+/** The least valued player at a position above its minimum whom `may` lets go, or null when there is none; ties to the lower id. */
+function leastMan(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, eye: Eye, may: (man: RatedPlayer) => boolean = () => true): RatedPlayer | null {
   const over = new Set(POSITIONS.filter((p) => roster.filter((x) => x.position === p).length > limits[p].min));
+  const men = new Map(roster.filter((x) => over.has(x.position) && may(x)).map((x) => [x.id, x]));
   let least: { readonly id: string; readonly value: number } | null = null;
   // rosterValues is in id order, so the first of a tie has the lower id.
-  for (const v of rosterValues(roster, limits, config, null, eye)) if (over.has(v.position) && (least === null || v.value < least.value)) least = { id: v.playerId, value: v.value };
-  return least === null ? null : (roster.find((x) => x.id === least.id) ?? null);
+  for (const v of rosterValues(roster, limits, config, null, eye)) if (men.has(v.playerId) && (least === null || v.value < least.value)) least = { id: v.playerId, value: v.value };
+  return least === null ? null : (men.get(least.id) ?? null);
 }
 
-/** The roster brought to `size` with every position at its minimum, as far as the men free allow. `eye` is how the team values players. */
-export function fillRoster(roster: readonly RatedPlayer[], size: number, men: FreeMen, limits: RosterLimits, config: TradeAiConfig, eye: Eye = publicEye(config)): FilledRoster {
+/** The roster brought to `size` with every position at its minimum, as far as the men free allow. `eye` is how the team values players. `replaceHurt`: also at its minimum of healthy men, by each man's `out`. */
+export function fillRoster(roster: readonly RatedPlayer[], size: number, men: FreeMen, limits: RosterLimits, config: TradeAiConfig, eye: Eye = publicEye(config), replaceHurt = false): FilledRoster {
   let now: readonly RatedPlayer[] = roster;
   const moves: FillMove[] = [];
   const signed = new Set<string>();
   const count = (p: Position): number => now.filter((x) => x.position === p).length;
   const best = (positions: readonly Position[], from: FreeMen = men): RatedPlayer | null => bestMan(now, positions, from, signed, limits, eye);
-  const healthy: FreeMen = (position, by) => men(position, by).filter((x) => (x.out ?? 0) === 0);
+  const healthy = healthyOf(men);
+  const healthyCount = (p: Position): number => now.filter((x) => x.position === p && isHealthy(x)).length;
+  /** Whether cutting him leaves enough healthy men at his position and undoes no signing. */
+  const spares = (man: RatedPlayer): boolean => !signed.has(man.id) && (!isHealthy(man) || healthyCount(man.position) > limits[man.position].min);
   const sign = (player: RatedPlayer): void => {
     now = [...now, player];
     signed.add(player.id);
     moves.push({ kind: "sign", player });
   };
-  const cut = (): boolean => {
-    const player = leastMan(now, limits, config, eye);
-    if (player === null) return false;
+  const release = (player: RatedPlayer): void => {
     now = now.filter((x) => x.id !== player.id);
     moves.push({ kind: "cut", player });
+  };
+  // A roster over its size or under a minimum has to be mended, so it cuts whom it must when nobody can be spared.
+  const cut = (): boolean => {
+    const player = (replaceHurt ? leastMan(now, limits, config, eye, spares) : null) ?? leastMan(now, limits, config, eye);
+    if (player === null) return false;
+    release(player);
     return true;
   };
 
@@ -148,6 +172,21 @@ export function fillRoster(roster: readonly RatedPlayer[], size: number, men: Fr
     }
   }
   while (now.length > size) if (!cut()) break;
+  if (replaceHurt) {
+    for (const position of POSITIONS) {
+      while (healthyCount(position) < limits[position].min) {
+        const man = best([position], healthy);
+        if (man === null) break;
+        const atMost = count(position) >= limits[position].max;
+        if (atMost || now.length >= size) {
+          const player = leastMan(now, limits, config, eye, (x) => spares(x) && (!atMost || x.position === position));
+          if (player === null) break;
+          release(player);
+        }
+        sign(man);
+      }
+    }
+  }
   while (now.length < size) {
     const man = best(POSITIONS.filter((p) => count(p) < limits[p].target)) ?? best(POSITIONS.filter((p) => count(p) < limits[p].max));
     if (man === null) break;
@@ -209,13 +248,14 @@ function winPct(state: FranchiseState): Map<TeamId, number> {
 /** One team's roster filled from the free players, numbered and logged; the same state when nothing can be done. */
 function fillTeam(state: FranchiseState, data: FranchiseData, teamId: TeamId, week: number | null): FranchiseState {
   const limits = rosterLimits(data);
-  const roster = ratedRoster(state, data, teamId);
+  const replaceHurt = replacesHurt(state, data, teamId);
+  const roster = withGamesOut(state, ratedRoster(state, data, teamId));
   const free = freeMen(state, data, teamId);
   const eye = opinionsOn(state) ? teamEye(state, data, teamId) : publicEye(data.tradeAi);
   // A position whose legal numbers are all worn signs nobody: the fill is done again without it.
   const noNumber = new Set<Position>();
   for (;;) {
-    const filled = fillRoster(roster, data.roster.rosterSize, (p, signed) => (noNumber.has(p) ? [] : free(p, signed)), limits, data.tradeAi, eye);
+    const filled = fillRoster(roster, data.roster.rosterSize, (p, signed) => (noNumber.has(p) ? [] : free(p, signed)), limits, data.tradeAi, eye, replaceHurt);
     if (filled.moves.length === 0) return state;
     const ids = filled.roster.map((p) => p.id);
     const numbers: Record<string, number> = { ...state.numbers };
@@ -225,6 +265,23 @@ function fillTeam(state: FranchiseState, data: FranchiseData, teamId: TeamId, we
     noNumber.add(without.position);
   }
 }
+
+/** Whether players get hurt in this franchise, so its AI teams sign replacements. */
+export const injuriesOn = (state: FranchiseState): boolean => state.settings.roster?.injuries === true;
+
+/**
+ * Whether an AI team signs injury replacements now: with injuries on, while it has a game to come. The
+ * last week's fill runs before the playoff field is set, so once every game is final the standings say
+ * who plays on; a team that is out has nobody to replace.
+ */
+function replacesHurt(state: FranchiseState, data: FranchiseData, teamId: TeamId): boolean {
+  if (!injuriesOn(state)) return false;
+  const over = state.phase === "regularSeason" && state.season.results.length === state.season.schedule.length;
+  return gamesToPlay(over ? { ...state, phase: "playoffs" } : state, data, teamId) > 0;
+}
+
+/** These men with the games they miss for the teams they are on; the same men with injuries off. */
+const withGamesOut = (state: FranchiseState, roster: readonly RatedPlayer[]): readonly RatedPlayer[] => (injuriesOn(state) ? roster.map((p) => ({ ...p, out: gamesLeft(state, p.id) })) : roster);
 
 /** A team's roster, rated, in the order its players joined. */
 export function ratedRoster(state: FranchiseState, data: FranchiseData, teamId: TeamId): RatedPlayer[] {
@@ -237,7 +294,7 @@ export function ratedRoster(state: FranchiseState, data: FranchiseData, teamId: 
 }
 
 /**
- * Every AI team that is short or over, filled when a week closes: the worst record first, ties in
+ * Every AI team that is short or over, or short of healthy men, filled when a week closes: the worst record first, ties in
  * league order, so a player one team cuts is free for the next. Never the user's team. `week` is the
  * week open now, which the moves are logged with. The state itself when no team needs anything.
  */
@@ -245,8 +302,8 @@ export function fillLeague(state: FranchiseState, data: FranchiseData, week: num
   const limits = rosterLimits(data);
   const short = state.teams.filter((t) => {
     if (t.id === state.settings.userTeam) return false;
-    const roster = ratedRoster(state, data, t.id);
-    return roster.length !== data.roster.rosterSize || POSITIONS.some((p) => roster.filter((x) => x.position === p).length < limits[p].min);
+    const roster = withGamesOut(state, ratedRoster(state, data, t.id));
+    return roster.length !== data.roster.rosterSize || POSITIONS.some((p) => roster.filter((x) => x.position === p).length < limits[p].min) || (shortOfHealthy(roster, limits) && replacesHurt(state, data, t.id));
   });
   if (short.length === 0) return state;
   const pct = winPct(state);

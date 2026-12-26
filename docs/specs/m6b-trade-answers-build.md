@@ -86,7 +86,7 @@ The app now creates every franchise with depth, rotation and injuries on, so A a
 2. **Margin.** Opinions, reasons and the logged public numbers use the model's `requiredMargin` when there is one.
 3. **The fill rule keeps the starter and bench factors, model or not.** With snap shares a second kicker and a third quarterback are both worth 0, so cuts and signings would be settled by player id. It also keeps the spec's rule that a cut ignores injury.
 4. **Hurt free players.** A man on no team keeps his injury. Step 1 of the fill rule signs healthy men only. The user may sign a hurt man, and the free agent list says how many games he misses.
-5. **"Below a minimum" still counts every man, hurt or not.** The spec proposes counting healthy men [P]. Not built: M5's "plays hurt" already covers it, and counting healthy men would have AI teams cutting somebody each time two safeties are hurt.
+5. **AI teams sign injury replacements.** Joseph, 2026-12-26: "Let AI teams sign". This replaces my first ruling, which left them out, and is the M6 spec's own rule. Details below.
 6. **Injury history follows the moves log.** The save check that a player was hurt in his own team's game reads signings and cuts as well as trades.
 7. **Order when a week closes:** stat lines, injuries, the fill, then the playoff field.
 8. **No new reason.** A refusal over an injured player says `value`, which is true but vague. A reason that names the injury is left for the screens.
@@ -96,3 +96,16 @@ The app now creates every franchise with depth, rotation and injuries on, so A a
 The first gate (seeds 1001 to 1100) ran without M5's rosters, so it doesn't cover the game as the app makes it. The bot gets `--app`: training, depth, rotation and injuries on, as `packages/app/src/engine/franchise.ts` creates a franchise. The band doesn't move. Tuning uses seeds 1 to 20. **The gate for `--app` is seeds 2001 to 2100, run once**, because 1001 to 1100 have been seen. Its gain is measured on current public overalls of the projected starters, hurt or not, so luck with injuries isn't counted as trading.
 
 **Added after the tuning runs and before any gate seed.** Teams value a man who is out for the season at 0, so the bot buys hurt stars for almost nothing and the public mean above counts them. On seeds 1 to 20 `--app` gained 0.273 over off and 4.167 in total, and `--app --healthy`, which never trades for a man who is out, gained 0.606 and 1.879. So the gate is **both**, each inside the same band (at most 2.0 over off, at most 5.0 in total), on seeds 2001 to 2100, once each. **(ruling)** That hurt stars are nearly free is a finding for Joseph: it does little in one season, and a lot once there is a second.
+
+### AI teams sign injury replacements
+
+From the M6 spec: with injuries on, "below a minimum" counts healthy players, a replacement costs a roster spot, a cut ignores injury, and "plays hurt" stays as the fallback when no legal signing exists. The lines marked **(ruling)** fill in the rest.
+
+- Healthy means he misses none of his team's coming games, so a team that is out of the playoffs when week 18 closes replaces nobody. With injuries off, nothing changes.
+- When a week closes, an AI team with fewer healthy men at a position than its minimum signs the healthy free man there it values most, and repeats until it has enough. The user's team is never touched.
+- At 53 it first cuts the man it values least by starter and bench factors, injury ignored. The cut may not leave any position under its minimum of all men or of healthy men, and is never a man signed in the same fill. **(ruling)** If the position is at its maximum, the cut has to come from that position. **(ruling)** With no legal cut or nobody healthy to sign, nothing happens there and the hurt man plays.
+- After a trade, the partner's real roster is filled by the same rule. The roster it decides on, with replacement-level men, still counts every man, so an offer's answer doesn't change because someone is hurt beyond what his value already says. **(ruling)**
+- A man he replaced stays on the roster when he's healthy again. Nobody is cut to undo a signing. **(ruling)**
+- Measured and shown to Joseph before the gate runs: signings and cuts per AI team per season, the most by one team, how often a hurt man still has to play, and how good the free men left are by the end. No limit is set in advance.
+
+The gate on seeds 2001 to 2100 was started on 6d779cd and stopped for this change before any seed finished. No result was seen, so the seeds stand.

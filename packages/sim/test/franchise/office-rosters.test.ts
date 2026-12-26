@@ -3,11 +3,11 @@
 // creates it.
 
 import { describe, expect, it } from "vitest";
-import { POSITIONS } from "../../../shared/src/engine";
+import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseBuild, FranchiseData, FranchiseState, MoveRecord, PlayerInjury, TeamId, TradeOffer } from "../../../shared/src/franchise";
 import { parseFranchiseSave } from "../../../shared/src/franchise-schema";
-import { createFranchise, currentPlayers, evaluateMove, evaluateTrade, fillLeague, fillRoster, freeAgents, freeMen, gamesLeft, gameSetup, makeMove, needModel, openWeek, overalls, playerIndex, proposeTrade, publicEye, replacementMen, restoreFranchise, rosterLimits, rosterNeeds, rosterValues, runDraft, setDepthOrder, sideValue, simFranchiseWeek, simPlayoffsTo, stampBuild, stateKit, teamDepth, teamHurt, titleRound, weekPlayers } from "../../src/franchise/index";
+import { createFranchise, currentPlayers, evaluateMove, evaluateTrade, fillLeague, fillRoster, freeAgents, freeMen, gamesLeft, gameSetup, makeMove, needModel, openWeek, overalls, playerIndex, proposeTrade, publicEye, replacementMen, restoreFranchise, rosterLimits, rosterNeeds, rosterValues, runDraft, setDepthOrder, sideValue, simFranchiseWeek, simPlayoffsTo, stampBuild, standings, stateKit, teamDepth, teamHurt, titleRound, weekPlayers } from "../../src/franchise/index";
 import type { RatedPlayer } from "../../src/franchise/index";
 import { isContender, teamEye } from "../../src/franchise/opinion";
 import { withResults } from "./spec-trades-support";
@@ -213,6 +213,196 @@ describe("hurt free players and the fill", () => {
   });
 });
 
+describe("AI teams sign injury replacements", () => {
+  const TEAM = start.teams.map((t) => t.id).find((t) => t !== USER && plays(start, t, 1) && plays(start, t, 2)) as TeamId;
+  const SIZE = data.roster.rosterSize;
+  const healthyAt = (roster: readonly RatedPlayer[], p: Position): number => roster.filter((x) => x.position === p && (x.out ?? 0) === 0).length;
+  const count = (roster: readonly RatedPlayer[], p: Position): number => roster.filter((x) => x.position === p).length;
+  /** TEAM with all but `left` of its men at each of these positions hurt in week 1. */
+  const without = (left: Partial<Record<Position, number>>, gamesOut = 3, team = TEAM): FranchiseState =>
+    hurt(start, 1, Object.entries(left).flatMap(([p, n]) => at(start, team, p as Position).slice(0, -n || undefined).map((id) => ({ id, week: 1, gamesOut, team }))));
+  const movesOf = (s: FranchiseState, team = TEAM) => (s.moves ?? []).filter((m) => m.teamId === team).map((m) => ({ kind: m.kind, id: m.playerId, position: position(m.playerId) }));
+
+  /** A made-up roster: `n` men at each position with their overalls falling, some out. */
+  const roster = (n: Partial<Record<Position, number>>, out: Partial<Record<Position, number>> = {}): RatedPlayer[] =>
+    POSITIONS.flatMap((p) => Array.from({ length: n[p] ?? limits[p].target }, (_, i) => ({ id: `${p}${i}`, position: p, overall: 80 - i, out: i < (out[p] ?? 0) ? 4 : 0 })));
+  const someone = (q: Position, by: ReadonlySet<string>): RatedPlayer[] => ["a", "b", "c", "d", "e"].map((x, i) => ({ id: `free${q}${x}`, position: q, overall: 50 - i })).filter((x) => !by.has(x.id));
+  const fill = (r: readonly RatedPlayer[], men = someone, size = SIZE) => fillRoster(r, size, men, limits, data.tradeAi, publicEye(data.tradeAi), true);
+
+  it("a team short of healthy men signs until it has its minimum, one cut before each signing at 53, and says so in the log", () => {
+    const s = without({ S: 1 });
+    const filled = fillLeague(s, data, 2);
+    const moves = movesOf(filled);
+    const need = limits.S.min - 1;
+    expect(moves.map((m) => m.kind)).toEqual(Array.from({ length: need }, () => ["cut", "sign"]).flat());
+    expect(moves.filter((m) => m.kind === "sign").every((m) => m.position === "S")).toBe(true);
+    const now = rated(filled, TEAM);
+    expect(now).toHaveLength(SIZE);
+    expect(healthyAt(now, "S")).toBe(limits.S.min);
+    for (const p of POSITIONS) {
+      expect(healthyAt(now, p)).toBeGreaterThanOrEqual(limits[p].min);
+      expect(count(now, p)).toBeLessThanOrEqual(limits[p].max);
+    }
+    expect((filled.moves ?? []).every((m) => m.week === 2 && m.teamId === TEAM)).toBe(true);
+    expect(weekPlayers(filled, data, TEAM).S.hurt).toEqual([]);
+    expect(weekPlayers(s, data, TEAM).S.hurt).toHaveLength(need);
+    load(filled);
+    // The best healthy free men by the team's own eye.
+    const eye = teamEye(s, data, TEAM);
+    const free = freeMen(s, data, TEAM)("S", new Set()).map((x) => ({ id: x.id, v: eye.base(x) })).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
+    expect(moves.filter((m) => m.kind === "sign").map((m) => m.id)).toEqual(free.slice(0, need).map((x) => x.id));
+  });
+
+  it("the user's team, a franchise without injuries and one without roster moves are left as they were", () => {
+    const user = without({ S: 1 }, 3, USER);
+    expect(fillLeague(user, data, 2)).toBe(user);
+    const s = without({ S: 1 });
+    const calm: FranchiseState = { ...s, settings: { ...s.settings, roster: { depth: true, rotation: true, injuries: false } } };
+    expect(fillLeague(calm, data, 2)).toBe(calm);
+  });
+
+  it("when the last week closes only teams still in the playoffs sign replacements, a week before every team does", () => {
+    const last = Math.max(...start.season.schedule.map((g) => g.week));
+    const ai = start.teams.map((t) => t.id).filter((t) => t !== USER);
+    // Linebackers, of whom enough are free for every playoff team to sign one.
+    const allHurt = (week: number): FranchiseState =>
+      hurt(start, week, ai.filter((t) => plays(start, t, week)).flatMap((team) => at(start, team, "LB").slice(0, at(start, team, "LB").length - limits.LB.min + 1).map((id) => ({ id, week, gamesOut: 3, team }))));
+    const signers = (s: FranchiseState, week: number | null): Set<string> => new Set((fillLeague(s, data, week).moves ?? []).filter((m) => m.kind === "sign").map((m) => m.teamId));
+    const done = allHurt(last);
+    const seeded = new Set(must(standings(done, data)).conferences.flatMap((c) => c.seeds.map((x) => x.teamId)).filter((t) => t !== USER));
+    expect(seeded.size).toBeGreaterThan(0);
+    expect(freeAgents(done, data).filter((x) => x.position === "LB").length).toBeGreaterThanOrEqual(seeded.size);
+    expect(signers(done, null)).toEqual(seeded);
+    // With a game to come every team signs, for as long as men are free: the worst records first, so teams that end up out too.
+    const before = signers(allHurt(last - 1), last);
+    expect([...before].some((t) => !seeded.has(t))).toBe(true);
+  });
+
+  it("the cut is the least valued man any position can spare, healthy men counted, and never one just signed", () => {
+    // The kicker behind the kicker, then a linebacker, are worth least; linebackers have no healthy man to spare.
+    const lb = limits.LB.target - limits.LB.min;
+    const r = roster({ S: 4 }, { S: 2, LB: lb }).map((x) => (x.position === "LB" && x.id === `LB${limits.LB.target - 1}` ? { ...x, overall: 1 } : x));
+    expect(r).toHaveLength(SIZE);
+    const { moves, roster: now } = fill(r);
+    expect(moves.map((m) => m.kind)).toEqual(["cut", "sign"]);
+    expect(moves[0]?.player.id).not.toBe(`LB${limits.LB.target - 1}`);
+    expect(healthyAt(now, "LB")).toBe(limits.LB.min);
+    // With nobody hurt at linebacker he is the one.
+    expect(fill(r.map((x) => (x.position === "LB" ? { ...x, out: 0 } : x))).moves[0]?.player.id).toBe(`LB${limits.LB.target - 1}`);
+    // Short at two positions: neither signing is undone by the other's cut.
+    const two = fill(roster({}, { S: 3, TE: 3 }));
+    const signed = two.moves.filter((m) => m.kind === "sign").map((m) => m.player.id);
+    expect(signed).toHaveLength(4);
+    for (const m of two.moves) if (m.kind === "cut") expect(signed).not.toContain(m.player.id);
+    for (const p of POSITIONS) expect(healthyAt(two.roster, p)).toBeGreaterThanOrEqual(limits[p].min);
+  });
+
+  it("at a position's maximum a hurt man there goes, whoever is worth less elsewhere", () => {
+    const over = limits.S.max - limits.S.target;
+    const r = roster({ S: limits.S.max, DL: limits.DL.target - over }, { S: limits.S.max - 1 });
+    expect(r).toHaveLength(SIZE);
+    const { moves, roster: now } = fill(r);
+    expect(moves.map((m) => [m.kind, m.player.position])).toEqual(Array.from({ length: limits.S.min - 1 }, () => [["cut", "S"], ["sign", "S"]]).flat());
+    for (const m of moves) if (m.kind === "cut") expect(m.player.out).toBeGreaterThan(0);
+    expect(count(now, "S")).toBe(limits.S.max);
+    expect(healthyAt(now, "S")).toBe(limits.S.min);
+  });
+
+  it("with nobody healthy free, or nobody to cut, nothing happens and the hurt man plays", () => {
+    const r = roster({}, { S: 3 });
+    expect(fill(r, () => []).moves).toEqual([]);
+    expect(fill(r, (q, by) => someone(q, by).map((x) => ({ ...x, out: 1 }))).moves).toEqual([]);
+    // Every position at its minimum of all men: no cut is legal, so no signing either.
+    const bare = roster(Object.fromEntries(POSITIONS.map((p) => [p, limits[p].min])), { S: 1 });
+    expect(fill(bare, someone, bare.length).moves).toEqual([]);
+    // In the league: everyone free at safety was cut by the team this season.
+    const s = without({ S: 1 });
+    const barred: FranchiseState = { ...s, moves: freeAgents(s, data).filter((x) => x.position === "S").map((x) => cutOf(s, TEAM, x.id, 1)) };
+    expect(fillLeague(barred, data, 2)).toBe(barred);
+    expect(weekPlayers(barred, data, TEAM).S.hurt).toHaveLength(limits.S.min - 1);
+  });
+
+  it("a position whose numbers are all worn signs nobody and costs nobody, and the others still sign", () => {
+    const s = without({ S: 1, TE: 2 });
+    // Every number a safety may wear is worn twice over by men the fill keeps, so no cut frees one.
+    const legal = Array.from({ length: 100 }, (_, n) => n).filter((n) => jerseyNumberAllowed(data.game.engine.rules, "S", n));
+    const cuts = new Set(movesOf(fillLeague(s, data, 2)).filter((m) => m.kind === "cut").map((m) => m.id));
+    const kept = (s.rosters[TEAM] ?? []).filter((id) => !cuts.has(id));
+    expect(kept.length).toBeGreaterThanOrEqual(legal.length);
+    const full: FranchiseState = { ...s, numbers: { ...s.numbers, ...Object.fromEntries([...kept, ...cuts].map((id, i) => [id, legal[i % legal.length] as number])) } };
+    const after = fillLeague(full, data, 2);
+    const signed = movesOf(after).filter((m) => m.kind === "sign");
+    expect(signed.map((m) => m.position)).toEqual(Array.from({ length: limits.TE.min - 2 }, () => "TE"));
+    expect(movesOf(after)).toHaveLength(2 * signed.length);
+    expect(weekPlayers(after, data, TEAM).S.hurt).toHaveLength(limits.S.min - 1);
+    // A trade is answered all the same, and the safeties wait.
+    const offer: TradeOffer = { partner: TEAM, give: [at(s, USER, "WR")[0] as string], get: [at(s, TEAM, "WR").at(-1) as string] };
+    const deal = proposeTrade(full, data, offer);
+    expect(deal.answer).toEqual({ code: "accepted" });
+    expect((deal.moves ?? []).every((m) => m.kind === "cut" || position(m.playerId) !== "S")).toBe(true);
+  });
+
+  it("nothing new happens, nothing is signed; the hurt man heals and both stay", () => {
+    const s = fillLeague(without({ S: 1 }, 2), data, 2);
+    expect(fillLeague(s, data, 2)).toBe(s);
+    const later = [2, 3, 4].map((week): FranchiseState => ({ ...s, season: withResults(start, week).season }));
+    for (const [i, x] of later.entries()) expect(fillLeague(x, data, i + 3)).toBe(x);
+    const healed = later[2] as FranchiseState;
+    const men = (s.moves ?? []).filter((m) => m.kind === "sign").map((m) => m.playerId);
+    expect(rated(healed, TEAM).every((x) => x.out === 0)).toBe(true);
+    for (const id of [...men, ...at(start, TEAM, "S")].filter((id) => !(s.moves ?? []).some((m) => m.kind === "cut" && m.playerId === id))) expect(healed.rosters[TEAM]).toContain(id);
+  });
+
+  it("a trade that puts the partner over a position's maximum is illegal, whoever its replacements would cut", () => {
+    // Full at receiver, all but two of them hurt: with replacements signed first a receiver would go.
+    let s = start;
+    const free = freeAgents(s, data).filter((x) => x.position === "WR").map((x) => x.id);
+    const extra = free.slice(0, limits.WR.max - at(s, TEAM, "WR").length);
+    const out = at(s, TEAM, "OL").slice(-extra.length);
+    for (const id of out) s = dropped(s, TEAM, id, 1);
+    s = { ...s, rosters: { ...s.rosters, [TEAM]: [...(s.rosters[TEAM] ?? []), ...extra] }, numbers: { ...s.numbers, ...Object.fromEntries(extra.map((id, i) => [id, i])) } };
+    s = hurt(s, 1, at(s, TEAM, "WR").slice(2).map((id) => ({ id, week: 1, gamesOut: 3, team: TEAM })));
+    expect(rated(s, TEAM)).toHaveLength(SIZE);
+    const calm: FranchiseState = { ...s, injuries: [] };
+    const offer: TradeOffer = { partner: TEAM, give: [at(s, USER, "WR")[0] as string], get: [at(s, TEAM, "S").at(-1) as string] };
+    expect(proposeTrade(calm, data, offer).answer).toMatchObject({ code: "invalidRoster", position: "WR" });
+    expect(proposeTrade(s, data, offer).answer).toEqual(proposeTrade(calm, data, offer).answer);
+  });
+
+  it("a partner signs them on its real roster after a trade, and its answer is the one it gives when it can't", () => {
+    const s = without({ S: 1, TE: 1 });
+    const barred: FranchiseState = { ...s, moves: freeAgents(s, data).map((x) => cutOf(s, TEAM, x.id, 1)) };
+    const quiet: FranchiseState = { ...s, settings: { ...s.settings, office: { moves: true, opinions: false, money: false } } };
+    const seen = new Map<string, number>();
+    let signed = 0;
+    for (const p of ["WR", "CB", "RB", "OL"] as const) {
+      for (const [i, mine] of at(s, USER, p).entries()) {
+        for (const get of at(s, TEAM, p).slice(0, 4)) {
+          for (const give of [[mine], [mine, at(s, USER, "QB").at(-1) as string]]) {
+            const offer: TradeOffer = { partner: TEAM, give, get: [get] };
+            // The roster it decides on has no replacement for a hurt man: a 1 for 1 leaves nobody to sign.
+            if (give.length === 1) expect(evaluateTrade(quiet, data, offer).values?.partner?.replacements).toBeUndefined();
+            const free = proposeTrade(s, data, offer);
+            const bare = proposeTrade(barred, data, offer);
+            expect(free.answer, JSON.stringify([i, offer])).toEqual(bare.answer);
+            seen.set(free.answer.code, (seen.get(free.answer.code) ?? 0) + 1);
+            if (free.answer.code !== "accepted") continue;
+            expect(free.trade?.answer).toEqual(bare.trade?.answer);
+            const now = rated(free.state, TEAM);
+            expect(now).toHaveLength(SIZE);
+            for (const q of POSITIONS) expect(healthyAt(now, q)).toBeGreaterThanOrEqual(limits[q].min);
+            expect((bare.moves ?? []).some((m) => m.kind === "sign")).toBe(false);
+            signed += (free.moves ?? []).filter((m) => m.kind === "sign").length;
+          }
+        }
+      }
+    }
+    expect(seen.get("accepted")).toBeGreaterThan(5);
+    expect(seen.get("refused")).toBeGreaterThan(5);
+    expect(signed).toBeGreaterThan(0);
+  });
+});
+
 describe("a save's injuries follow trades and moves", () => {
   // A partner and a new team that play in weeks 1 to 4.
   const others = start.teams.map((t) => t.id).filter((t) => t !== USER && [1, 2, 3, 4].every((w) => plays(start, t, w)));
@@ -330,9 +520,15 @@ describe("a season with everything on", () => {
         const ids = s.rosters[t.id] ?? [];
         expect(ids).toHaveLength(data.roster.rosterSize);
         for (const q of POSITIONS) expect(ids.filter((id) => position(id) === q).length).toBeGreaterThanOrEqual(limits[q].min);
+        // An AI team plays nobody hurt while a healthy man there is free to it.
+        if (t.id === USER) continue;
+        const who = weekPlayers(s, data, t.id);
+        const free = freeMen(s, data, t.id);
+        for (const q of POSITIONS) if (who[q].hurt.length > 0) expect(free(q, new Set()).filter((x) => (x.out ?? 0) === 0), `${t.id} ${q} week ${week}`).toEqual([]);
       }
     }
     expect(moves).toBe(data.schedule.weeks);
+    expect((s.moves ?? []).filter((m) => m.teamId !== USER && m.kind === "sign").length).toBeGreaterThan(0);
     expect(trades).toBeGreaterThan(0);
     expect(s.injuries?.length).toBeGreaterThan(100);
     expect(s.phase).toBe("playoffs");

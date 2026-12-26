@@ -38,7 +38,7 @@ import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, MoveRecord, OpinionTradePreview, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview, TradeRecord, TradeWindowReason } from "../../../shared/src/franchise";
 import { currentPlayers } from "./current";
-import { fillRoster, freeMen, moveRecords, movesOn, numberSigned, replacementMen, withMoves, withReplacements } from "./fill";
+import { fillRoster, freeMen, injuriesOn, moveRecords, movesOn, numberSigned, replacementMen, shortOfHealthy, withMoves, withReplacements } from "./fill";
 import type { FilledRoster } from "./fill";
 import { gamesLeft } from "./injuries";
 import { rosterLimits } from "./limits";
@@ -93,6 +93,8 @@ interface Built {
   readonly preview: TradePreview | OpinionTradePreview;
   /** The state after the trade, when the answer is accepted. */
   readonly next: FranchiseState | null;
+  /** True when the partner's real roster is left short of healthy men (injuries on). */
+  readonly short?: boolean;
 }
 
 const sortedIds = (ids: readonly string[]): string[] => [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -163,8 +165,22 @@ function renumber(state: FranchiseState, data: FranchiseData, teamId: TeamId, st
   return null;
 }
 
-/** `asked`: the offer is being made, so with opinions on the partner says what it thinks. */
+/**
+ * `asked`: the offer is being made, so with opinions on the partner says what it thinks.
+ *
+ * With injuries on the partner's real roster signs injury replacements too (fill.ts), and they never
+ * change the answer: it is worked out without them, and the trade is made again with them only when it
+ * is legal and numbered both ways. When it isn't with them, the next week's fill signs whom it can.
+ */
 function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, asked: boolean): Built {
+  const illegal = ({ preview }: Built): boolean => preview.answer.code === "invalidRoster" || preview.answer.code === "noJerseyNumber";
+  const plain = buildWith(state, data, offer, asked, false);
+  if (plain.short !== true || illegal(plain)) return plain;
+  const replaced = buildWith(state, data, offer, asked, true);
+  return illegal(replaced) ? plain : replaced;
+}
+
+function buildWith(state: FranchiseState, data: FranchiseData, offer: TradeOffer, asked: boolean, replaceHurt: boolean): Built {
   const shut = tradeWindow(state, data);
   const permanent = shut !== null && shut.code === "windowClosed" && shut.reason !== "weekInProgress" ? shut : null;
   const on = movesOn(state);
@@ -226,7 +242,8 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   const opinions = opinionsOn(state);
   const eye = opinions ? teamEye(state, data, partner) : publicEye(data.tradeAi);
   const spare = on ? replacementMen(state.players, data.office) : null;
-  const filled = on ? fillRoster(partnerGets, data.roster.rosterSize, freeMen(state, data, partner), limits, data.tradeAi, eye) : { roster: partnerGets, moves: [] };
+  const filled = on ? fillRoster(partnerGets, data.roster.rosterSize, freeMen(state, data, partner), limits, data.tradeAi, eye, replaceHurt) : { roster: partnerGets, moves: [] };
+  const short = on && injuriesOn(state) && shortOfHealthy(filled.roster, limits);
   const partnerThen = spare === null ? partnerGets : fillRoster(partnerGets, partnerNow.length, spare.men, limits, data.tradeAi, eye).roster;
   const partnerValue = sideValue(partner, partnerNow, partnerThen, limits, data.tradeAi, models.partner, eye);
   const values = {
@@ -264,9 +281,9 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   };
   const answer: TradeAnswer = shut ?? invalid ?? unnumbered ?? judged();
   const preview = deal === null ? { answer, values, after: summaries, ...logged(moves) } : { answer, values: { user: values.user, partner: null }, after: summaries, ...logged(moves) };
-  if (answer.code !== "accepted") return { preview, next: null };
+  if (answer.code !== "accepted") return { preview, next: null, short };
   const record: TradeRecord = { seasonIndex: state.season.index, week, partner, give, get, answer: "gap" in answer ? answer : { code: "accepted", ...publicNumbers(deal as Deal) } };
-  return { preview, next: withMoves(withTradedProject({ ...after, trades: [...state.trades, record] }), moves) };
+  return { preview, next: withMoves(withTradedProject({ ...after, trades: [...state.trades, record] }), moves), short };
 }
 
 /**

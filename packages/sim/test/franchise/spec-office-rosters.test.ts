@@ -439,8 +439,8 @@ describe("ruling 4: hurt free players", () => {
   });
 });
 
-describe("ruling 5: below a minimum counts every man", () => {
-  it("a team at its minimum of safeties with two of them hurt is left alone", () => {
+describe("ruling 5: AI teams sign injury replacements", () => {
+  it("a team at its minimum of safeties with two of them hurt signs two healthy ones and cuts two men it can spare", () => {
     // Safeties down to the minimum, a free receiver in each place, so the roster stays full.
     const extra = at(start, WIN, "S").slice(limits.S.min);
     const spare = freeAgents(start, data).filter((x) => x.position === "WR").slice(0, extra.length).map((x) => x.id);
@@ -455,7 +455,18 @@ describe("ruling 5: below a minimum counts every man", () => {
     expect(s.rosters[WIN]).toHaveLength(data.roster.rosterSize);
     const two = hurt(s, 1, at(s, WIN, "S").slice(0, 2).map((id) => [id, WIN, 9] as const));
     expect(two.injuries).toHaveLength(2);
-    expect(fillLeague(two, data, 2)).toBe(two);
+    const filled = fillLeague(two, data, 2);
+    const moves = (filled.moves ?? []).slice(two.moves?.length ?? 0);
+    expect(moves.map((m) => [m.teamId, m.week, m.kind])).toEqual([[WIN, 2, "cut"], [WIN, 2, "sign"], [WIN, 2, "cut"], [WIN, 2, "sign"]]);
+    const signed = moves.filter((m) => m.kind === "sign").map((m) => m.playerId);
+    expect(signed.map(position)).toEqual(["S", "S"]);
+    // Healthy men who were free, and no safety is cut: every one of them was needed.
+    for (const id of signed) expect([leftFor(filled, WIN, id), Object.values(two.rosters).flat().includes(id)]).toEqual([0, false]);
+    expect(filled.rosters[WIN]).toHaveLength(data.roster.rosterSize);
+    for (const p of POSITIONS) expect(at(filled, WIN, p).filter((id) => leftFor(filled, WIN, id) === 0).length).toBeGreaterThanOrEqual(limits[p].min);
+    expect(at(filled, WIN, "S")).toHaveLength(limits.S.min + 2);
+    // Done again with nothing new, it does nothing.
+    expect(fillLeague(filled, data, 2)).toBe(filled);
   });
 });
 
@@ -508,7 +519,8 @@ describe("ruling 7: a week closes with injuries before the fill", () => {
     const tried: Position[] = ["WR", "DL", "OL", "CB", "LB"];
     let proved = 0;
     for (const p of tried) {
-      const [x, y] = freeAgents(base, data).filter((f) => f.position === p).map((f) => f.id) as [string, string];
+      const free = freeAgents(base, data).filter((f) => f.position === p).map((f) => f.id);
+      const x = free[0] as string;
       // A takes the best free man, one over its size; B is one short of the position's minimum.
       let s: FranchiseState = { ...base, rosters: { ...base.rosters, [A]: [...(base.rosters[A] as readonly string[]), x] }, numbers: { ...base.numbers, [x]: 0 }, moves: [{ season: 0, week: 1, teamId: A, playerId: x, kind: "sign" }] };
       const used = new Set((s.rosters[A] as readonly string[]).filter((id) => id !== x).map((id) => s.numbers[id]));
@@ -520,12 +532,15 @@ describe("ruling 7: a week closes with injuries before the fill", () => {
       const cutX = moves.findIndex((m) => m.teamId === A && m.kind === "cut" && m.playerId === x);
       const hurtX = (after.injuries ?? []).some((i) => i.playerId === x);
       if (cutX === -1 || !hurtX) continue;
+      // Filled without this week's injuries, B takes x, the best free man: only there does the order matter.
+      const early = fillLeague({ ...after, rosters: s.rosters, numbers: s.numbers, moves: s.moves as readonly MoveRecord[], injuries: [] }, all, 2);
+      if ((early.moves ?? []).slice((s.moves ?? []).length).find((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p)?.playerId !== x) continue;
       const signs = moves.filter((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p).map((m) => m.playerId);
       expect(signs.length).toBeGreaterThan(0);
-      expect(signs[0]).toBe(y);
-      // Filled without this week's injuries, B takes x, the best free man: so the order matters here.
-      const early = fillLeague({ ...after, rosters: s.rosters, numbers: s.numbers, moves: s.moves as readonly MoveRecord[], injuries: [] }, all, 2);
-      expect((early.moves ?? []).slice((s.moves ?? []).length).find((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p)?.playerId).toBe(x);
+      expect(signs).not.toContain(x);
+      // Everyone on the field is hurt, so teams that fill before B sign replacements too: B gets the best man they left.
+      const taken = new Set(moves.slice(0, moves.findIndex((m) => m.teamId === B && m.playerId === signs[0])).filter((m) => m.kind === "sign").map((m) => m.playerId));
+      expect(signs[0]).toBe(free.find((id) => id !== x && !taken.has(id)));
       // Logged with the week open once week 1 has closed.
       expect(moves.every((m) => m.week === 2)).toBe(true);
       proved++;
