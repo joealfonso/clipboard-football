@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { boxScore, type GameRecord } from "@clipboard-football/sim";
 import { readDetail, type GameState, type PlayEvent } from "../src/engine/types";
-import { playGame, prepared } from "./support";
+import { playRecordedGame as playGame, prepared } from "./support";
 
 const rules = prepared().data.engine.rules;
 /** Seed, play, the sack yards the spec's Results measured after the fix, and before it. */

@@ -18,7 +18,7 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## Done
 
-- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. The calibration gate is not yet passed (docs/GAME_REPORT.md).
+- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. Joseph marked the M1 gate passed on 2026-12-25, with 14 accepted holdout misses (docs/DECISIONS.md, "M1 gate passed").
 - M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
 - M2 play scrubber: merged into `m2/playable` (PR 4).
 - M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
@@ -60,6 +60,12 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## In progress
 
+- Shorter games and player training (branch `ace/shorter-games-fun-pass`):
+  - [PR 53](https://github.com/joealfonso/clipboard-football/pull/53), merged into `m2/playable` 2026-12-25: defense can be Auto or Played (A, Take over, Pause). Spec docs/specs/m2-auto-defense.md. Joseph hasn't played it yet: is 0.4 s a snap enough time to take over?
+  - [PR 61](https://github.com/joealfonso/clipboard-football/pull/61): train one player to 90 in a franchise, with his name on the field (docs/specs/m5-your-guy-design.md, m5-your-guy-systems.md), and defensive timeouts that save clock (docs/specs/m2-defensive-timeouts.md). It changes the sim: a quick game in progress can't be resumed after it, and a franchise game in progress restarts from kickoff.
+  - Next: a real star play for quarterbacks (Joseph, 2026-12-25). Spec first. QBs can't be trained until it's in.
+  - Known and left: his first star play can show again if he quits the game he saw it in; after a defense call, a flag or review shows the clock without its countdown.
+
 - Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike" and the "Milestone 3" entries). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13). Milestone 3 is merged into `m2/playable` ([PR 48](https://github.com/joealfonso/clipboard-football/pull/48), 2026-12-19); milestone 4 is next:
   - Blocks, carrier reads, tackle contests and fumbles, with every event emitted (3.1). LiveRun converts to a PlayResult that applyPlay accepts (3.6).
   - In-sample targets from 2016-2023 inside runs (`pipeline.live`, data/live/targets.insample.json, 50,832 plays). Tolerances pre-registered before any run (data/live/tolerances.json, sha256 6329e02e...).
@@ -86,7 +92,6 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
   - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
   - The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
-- Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
 - Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
   - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.

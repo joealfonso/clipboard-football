@@ -840,6 +840,18 @@ kbd,
 .ov-report {
   padding: 0;
 }
+/* The drive summary over the Last play block (docs/specs/m2-auto-defense.md), in its type. */
+.drive-summary > .section-label,
+.drive-summary > .result-short {
+  margin: 0;
+}
+.drive-summary > .result-short {
+  margin-top: 4px;
+}
+/* First on the phone's Last play sheet, clear of the card under it. */
+.phone-sheet .drive-summary {
+  margin-bottom: 16px;
+}
 /* One column: the last play keeps a fixed minimum height (C5): the label row (its height is the D
    hint's 24 px key), 4 px, then two type.resultShort lines, so the rows never move when a result wraps. */
 .panel:not(.wide) .ov-report .report {
@@ -5508,6 +5520,30 @@ html.layout-stacked .phone-last .section-label {
 .phone-last .result-none {
   margin: 0;
 }
+/* The drive summary where the line would hide (docs/specs/m2-auto-defense.md): one line, no label, in
+   type.resultShort's face at 15 px and sentence case, so the longest drive fits a 375 px phone; a 44 px
+   target. In a narrower column the longest wraps, never cut. */
+.phone-last .result-line {
+  display: none;
+  margin: 0;
+  font: 600 calc(15px * min(var(--text-scale), 1.25)) / 1.2 var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--chalk);
+}
+html.layout-stacked .phone-last[data-form="line"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html.layout-stacked .phone-last[data-form="line"] > .section-label,
+html.layout-stacked .phone-last[data-form="line"] > .result-short {
+  display: none;
+}
+html.layout-stacked .phone-last[data-form="line"] > .result-line {
+  display: block;
+}
 html.layout-stacked .phone-last[data-form="hidden"] {
   display: none;
 }
@@ -5700,6 +5736,11 @@ html.layout-stacked .play-rail {
   font-size: calc(15px * min(var(--text-scale), 1.25));
   line-height: 1.4;
 }
+/* A run's lines (docs/specs/m2-auto-defense.md) have no side glyph to hang from. */
+.phone-this-play .run-line {
+  padding-left: 0;
+  text-indent: 0;
+}
 .phone-this-play.at-100 .rail-calls {
   font-size: calc(15px * min(var(--text-scale), 1));
 }
@@ -5732,6 +5773,11 @@ html.layout-stacked .play-rail {
 }
 .bar-btn:active {
   background: var(--select);
+}
+.bar-btn[aria-disabled="true"] {
+  color: var(--chalk-soft);
+  background: var(--surface-raised);
+  cursor: default;
 }
 
 /* The return: the Last play line and the sheet fade in and rise 8 px after the field shrinks back. */
@@ -5993,6 +6039,35 @@ html.layout-short .short-split > .split-rows.rows-over {
 }
 html.layout-short .short-split > .split-rows.rows-over > .rows {
   margin-top: auto;
+}
+
+/* Your guy (docs/specs/m5-your-guy-design.md). The countdown is his screen's largest type: the display
+   face over the title's size, chalk, no gold (gold stays the cursor). It wraps, never cut. */
+.guy-countdown {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(56px * var(--text-scale));
+  line-height: 1;
+  text-transform: uppercase;
+  /* A wrapped countdown breaks into even lines, never one word alone. */
+  text-wrap: balance;
+}
+html.layout-stacked .guy-countdown {
+  font-size: calc(44px * min(var(--text-scale), 1.5));
+}
+html.layout-stacked .menu-title.guy-title {
+  font-size: calc(28px * min(var(--text-scale), 1.5));
+}
+.guy-tag {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+.week-guy {
+  margin: 0 0 4px;
+}
+.week-guy + .week-sheet {
+  margin-top: 12px;
 }
 
 /* ================================================================ phone menu screens (chunk 5)

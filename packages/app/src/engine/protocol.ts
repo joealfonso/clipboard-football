@@ -28,10 +28,11 @@ import type {
   TradeOffer,
   TradePreview,
   TradeRecord,
+  TrainingView,
   UserGameOnLoad,
   WinProbabilityReply,
 } from "@clipboard-football/shared";
-import type { BoxScore, GameType } from "@clipboard-football/sim";
+import type { BoxScore, Drive, GameType } from "@clipboard-football/sim";
 import type { SaveData } from "./session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, PlayerBoxScore, RatingRank, Team } from "./types";
 
@@ -118,6 +119,8 @@ export type ToWorker =
   /** Read only: what a save holds, for the main menu (answered with savePeek; the worker's game is untouched). */
   | { readonly t: "peekSave"; readonly save: unknown }
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
+  /** Defense on Auto (docs/specs/m2-auto-defense.md): the worker chooses the answer to request `seq`, then takes it as `answer`. */
+  | { readonly t: "autoAnswer"; readonly seq: number }
   /** `tag`: the game and event count the UI asks at; the reply echoes it (code review R1), so a request the worker can't answer yet strands nothing. */
   /**
    * `franchise`: the franchise user game's box score (F13), the one in progress or the one just
@@ -162,6 +165,8 @@ export type FranchiseRequest =
   /** Starts the user's game in the open week or round, or resumes the one in progress. */
   | { readonly op: "startUserGame" }
   | { readonly op: "answerUserGame"; readonly answer: DecisionAnswer }
+  /** `autoAnswer` for the user's franchise game. */
+  | { readonly op: "autoAnswerUserGame"; readonly seq: number }
   /** Drops the user's game in progress; it can be started again or simmed. */
   | { readonly op: "abandonUserGame" }
   | { readonly op: "simGame"; readonly gameId: string }
@@ -182,7 +187,13 @@ export type FranchiseRequest =
    * M3 (docs/specs/m3-win-probability.md): a final game's stored win probability series, read only.
    * Answered with `winProbability`. Never re-sims and never computes a series from a seed; changes nothing.
    */
-  | { readonly op: "gameWinProbability"; readonly gameId: string };
+  | { readonly op: "gameWinProbability"; readonly gameId: string }
+  /** M5 training (docs/specs/m5-your-guy-systems.md): everything the training screens read. Changes nothing. All three are answered with `training`. */
+  | { readonly op: "trainingView" }
+  /** Names the user's project (null: none). The first one in an old save turns training on for every team. */
+  | { readonly op: "setProject"; readonly playerId: string | null }
+  /** The project's drill for the open week; a second one before the week's first game replaces it. */
+  | { readonly op: "trainProject"; readonly rating: string };
 
 export type FranchiseOp = FranchiseRequest["op"];
 
@@ -286,11 +297,15 @@ export type FranchiseReply =
       readonly seed?: number;
       /** F13: the drive in progress, as quick play's `step` carries it (session.ts openDrive). */
       readonly drive?: OpenDrive | null;
+      /** The other team's drive this step closed, as quick play's `step` carries it. */
+      readonly endedDrive?: Drive | null;
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */
   | { readonly op: "sim"; readonly played: readonly SeasonResult[]; readonly stopped: boolean; readonly failed: { readonly gameId: string; readonly message: string } | null; readonly view: SeasonView }
   | { readonly op: "trade"; readonly preview: TradePreview }
+  /** M5: the training state after a training request. */
+  | { readonly op: "training"; readonly view: TrainingView }
   | { readonly op: "tradeProposed"; readonly answer: TradeAnswer; readonly trade: TradeRecord | null }
   /** A request that was not allowed: the sim's typed error, the state unchanged. `noFranchise` before create or load; `noFranchiseData` when its files failed to load. */
   | { readonly op: "error"; readonly request: FranchiseOp; readonly error: FranchiseError | { readonly code: "noFranchise" } | { readonly code: "noFranchiseData"; readonly file: string; readonly message: string } };
@@ -319,6 +334,8 @@ export type FromWorker =
        * null when no drive is open (before a drive's first snap, kicks, tries, the end of a half).
        */
       readonly drive?: OpenDrive | null;
+      /** The other team's box score drive this step closed (the drive summary), else null. A resumed step's: the latest ended drive, when it is theirs. */
+      readonly endedDrive?: Drive | null;
     }
   | { readonly t: "answerError"; readonly code: string; readonly message: string }
   | { readonly t: "saveError"; readonly reason: "older" | "damaged" }
