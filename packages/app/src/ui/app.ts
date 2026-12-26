@@ -4524,8 +4524,9 @@ export class App {
           this.autoAdvancing = false;
           this.endRun(g);
           this.render();
-          await this.wait((done) => ({ id: "halftime", done }));
+          // Before the wait, or Halftime has no stats until it closes. The worker stops at the half, so it counts nothing later.
           this.requestBox();
+          await this.wait((done) => ({ id: "halftime", done }));
         }
       }
       if (pre.length > 0) g.eventLines.push(...pre);
