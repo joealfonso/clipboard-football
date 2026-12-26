@@ -46,7 +46,7 @@ The complete hub's row 1 reads "Off-season. Season 2 is next." and opens this. I
 > **SEASON 1 IS OVER**
 > **D. OKAFOR**, WR. 71 catches, 980 yds, 6 star plays. You trained him 8 points.
 > Herons 11-6. Lost in the second round. The Comets won the Clipboard Cup.
-> **Starting the off-season clears Season 1's** box scores, charts, trades, old rosters and other players' stats.
+> **Starting the off-season clears Season 1's** box scores, charts, trades, other old rosters and other players' game stats.
 > **You keep** the standings, scores, bracket and Okafor's line. The champion and your record stay for good.
 > Want a last look? Esc, then League.
 > 1 Start the off-season
@@ -159,7 +159,7 @@ After a skip there is one more: "7 rookies joined, 4 were cut, R. Pell retired. 
 
 - **Why here:** League already answers "what happened". The tab strip and View count once each, so League stays at five choices. From the hub it's row 4, then the tab.
 - Newest first, every season, forever. A season joins when its title game ends, so he can see it before starting the off-season.
-- **Enter** opens that season: the same League screen, titled "LEAGUE, SEASON 1", with Standings, Schedule and Bracket. Above the tabs: "Your guy: Okafor, 71 catches, 980 yds, 6 star plays." Teams is off: "old rosters aren't kept". Enter on a game says "Box scores are cleared after each season." Esc returns to Past.
+- **Enter** opens that season: the same League screen, titled "LEAGUE, SEASON 1", with Standings, Schedule and Bracket. Above the tabs: "Your guy: Okafor, 71 catches, 980 yds, 6 star plays." Teams is off: "other old rosters aren't kept". Enter on a game says "Box scores are cleared after each season." Esc returns to Past.
 - That detail lasts 30 seasons. Older rows stay, and Enter says "Only the champion and your record are kept from Season 2."
 - **V** switches the list from Seasons to **Your players**: name, position, seasons, totals, star plays, points you trained. Totals read "since Season 2", the season you first picked him. Kept forever.
 - "How it ended" is decision 1. Without it the table has three columns and nothing else changes.
