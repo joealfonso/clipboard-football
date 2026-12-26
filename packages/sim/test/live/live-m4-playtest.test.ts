@@ -163,11 +163,11 @@ describe("a big hit's why line", () => {
     return renderWhy(data.why, [event("bigHit", 30, hit, down - hit), event("tackle", 32, down, 0)], yards, names, 50);
   }
 
-  it("gives the play's yards, not those at first contact", () => {
-    // Playtest seeds 300008222 and 300014859.
-    expect(line(-0.51, -0.1, 0)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier at the line.");
-    expect(line(0.4, 0.9, 1)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier after 1 yard.");
-    expect(line(-2.6, -1.6, -2)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier for a loss of 2 yards.");
+  it("never says where he was at first contact: the runner goes down a yard on", () => {
+    // Playtest seeds 300008222 (no gain, told as a loss of 1) and 300014859 (a gain of 1, told as at the line).
+    for (const [hit, down, yards] of [[-0.51, -0.1, 0], [0.4, 0.9, 1], [-2.6, -1.6, -2]] as const) {
+      expect(line(hit, down, yards)).toBe("Dee Hitter came free and laid a big hit on Ann Carrier.");
+    }
   });
 });
 
