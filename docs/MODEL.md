@@ -291,6 +291,14 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Gate and results:** data/game/wp-tolerances.json, pre-registered; docs/WP_REPORT.md has the holdout (2024-2025) calibration bins, Brier, log loss, baselines, phases, overtime and the sim diagnostic.
 - **The holdout was not a one-shot test:** five distinct fits were scored on 2024-2025. Features were revised after earlier runs, each list chosen on 2016-2023 only; the gate was pre-registered, the model was not. The 0.8 to 0.9 bin misses the 0.04 gap limit and passes only because its interval contains 0 (figures in docs/WP_REPORT.md). Treat 2024-2025 as used for any further feature choice; the next untouched test is the 2026 season.
 
+## Coordinators
+
+**Designed** (M3, docs/specs/m3-recommendations.md milestone A). Nothing in the game uses this yet: no screen shows a coordinator and no team calls through one.
+
+- **Staffs (designed).** data/coach/staff.json and packages/sim/src/coach. Every team has an offensive and a defensive coordinator made from the league seed on streams of their own. Ratings (play calling, scouting, game management) are drawn from the players' rating curve. Styles are steps from -2 to +2, drawn with symmetric weights, so the league is centered on 0.
+- **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
+- `enabled` in staff.json is false: AI teams call as the average coach.
+
 ## Holdout
 
 Which seasons are held out for validation and the rule that they are never used for training.

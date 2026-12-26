@@ -2709,3 +2709,24 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
 - The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
 - Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
+
+## M3 recommendations
+
+Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed. Nothing in the game uses any of it yet.
+
+### Coordinators come from a stream of their own
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: `staffFor` seeds one stream per coordinator from the league seed, a fixed salt, a hash of the team's name and his side. It reuses the franchise's hash (packages/sim/src/franchise/streams.ts) with an id far above the franchise's own. Draw order is first name, last name, the three ratings, then the style axes.
+- Decision: both coordinators carry all three ratings (play calling, scouting, game management). Each has only his side's style axes.
+- Why: the league generator's stream is never read, so no team changes. Two streams per team mean a new axis on one side leaves the other coordinator as he was.
+- What would change it: hiring and firing (M8), which would store staffs in the save.
+
+### What a style moves
+
+- Date: 2026-12-25 (engineer, designed)
+- Decision: a style moves the log odds of one group of calls against another and keeps their joint share. `passLean` is passes against runs. On a two-point try it tilts the two-point plays the same way. `fourthDown` is runs and passes against punts and field goals, on 4th down only. `blitzLean` is the blitz presets against every other preset. `tempo` moves no share. A neutral style returns the input itself.
+- Decision: a blitz preset is one that the caller's preset table says sends five or more (Nickel Cover 1 Blitz and Dime Cover 0 Blitz today). There is no second list in data/coach/staff.json.
+- Decision: data/coach/staff.json has no `centering` key yet. Milestone H writes it and adds it.
+- Values: tilt per step 0.10 (pass), 0.25 (fourth down), 0.20 (blitz), step weights 0.1, 0.2, 0.4, 0.2, 0.1. These are the spec's starting values, not measurements.
+- What would change it: milestone H's checks with styles on.

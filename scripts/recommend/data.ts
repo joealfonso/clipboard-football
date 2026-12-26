@@ -1,0 +1,22 @@
+// Loads and validates the coordinators' and the recommender's data (data/coach, data/recommend) for
+// the scripts and the tests, through the shared zod schemas, never inside packages/sim/src. Its own
+// loader, so scripts/game/data.ts and the calibration's import graph stay as they are.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { StaffData } from "../../packages/shared/src/recommend";
+import { parseStaffConfig } from "../../packages/shared/src/recommend-schema";
+import type { GameData } from "../../packages/shared/src/game";
+import { loadGameData, REPO } from "../game/data";
+
+export const RECOMMEND_FILES = {
+  staff: "data/coach/staff.json",
+} as const;
+
+export function readRecommendJson(file: keyof typeof RECOMMEND_FILES): unknown {
+  return JSON.parse(readFileSync(join(REPO, RECOMMEND_FILES[file]), "utf8"));
+}
+
+export function loadStaffData(game: GameData = loadGameData()): StaffData {
+  return { staff: parseStaffConfig(readRecommendJson("staff")), ratings: game.engine.ratings, names: game.engine.names };
+}
