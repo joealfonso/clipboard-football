@@ -339,6 +339,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     }
   }
 
+  standApart(w);
+
   // 3. Integrate. Everyone but the carrier stays on the field.
   const half = w.sidelineX;
   for (let i = 0; i < n; i++) {
@@ -418,6 +420,39 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     whistle(w, w.progress < w.ownGoalLineY ? "safety" : "whistled");
   }
   return w;
+}
+
+/**
+ * Two men the solver could not keep a body radius apart this tick (both at top speed, or one held
+ * against others) stop where they are instead. A man who stops can be in the next one's way, so it
+ * runs until nobody is: everyone stopped is last tick's spots, so it always ends.
+ */
+function standApart(w: World): void {
+  const { x, y, vx, vy, speed, contact, n, dt } = w;
+  const r = w.data.insideRun.body.radiusYards;
+  for (let stopped = true; stopped; ) {
+    stopped = false;
+    for (let i = 0; i < n; i++) {
+      const px = (x[i] as number) + (vx[i] as number) * dt;
+      const py = (y[i] as number) + (vy[i] as number) * dt;
+      for (let j = i + 1; j < n; j++) {
+        const dx = px - ((x[j] as number) + (vx[j] as number) * dt);
+        if (dx >= r || dx <= -r) continue;
+        const dy = py - ((y[j] as number) + (vy[j] as number) * dt);
+        if (dx * dx + dy * dy >= r * r) continue;
+        for (const k of [i, j]) {
+          if (vx[k] === 0 && vy[k] === 0) continue;
+          vx[k] = 0;
+          vy[k] = 0;
+          speed[k] = 0;
+          contact[k] = 1;
+          stopped = true;
+        }
+        if (stopped) break;
+      }
+      if (stopped) break;
+    }
+  }
 }
 
 /** The runner can squeeze past player i: a teammate, a defender held in a block, or a beaten one. */
