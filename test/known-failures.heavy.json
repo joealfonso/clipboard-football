@@ -110,12 +110,12 @@
   },
   {
     "file": "test/recommend/scored.heavy.test.ts",
-    "name": "G2 to G4 have been run",
-    "reason": "G2 to G4 not run: the recommender's scored games (docs/specs/m3-recommendations.md) have not been played. Milestone G is not done until this passes",
+    "name": "G2 passes",
+    "reason": "G2 failed its first scored run by 0.15 points a game: +3.15 against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md). Nothing was tuned (G8). Waiting on Joseph",
     "since": "2026-12-26",
-    "decision": "docs/DECISIONS.md, \"The recommender's check, before the scored run\"",
+    "decision": "docs/DECISIONS.md, \"The recommender's first scored run\"",
     "expect": {
-      "message": "G2 to G4 not run: there is no data/recommend/check-summary.json. Milestone G is not done: expected false to be true // Object.is equality",
+      "message": "The recommendation bot's margin minus the average bot's is +3.15 (standard error 0.42) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
       "actualLines": [
         "false"
       ]

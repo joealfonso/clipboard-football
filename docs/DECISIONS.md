@@ -3158,6 +3158,15 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Cost: the advice is more conventional, and by the sim's own expected points slightly worse.
 - What would change it: milestone G's result, and only through Joseph (G8).
 
+### The recommender's first scored run
+
+- Date: 2026-12-26 (milestone G of docs/specs/m3-recommendations.md; docs/RECOMMEND_REPORT.md)
+- Result: G2 failed. The recommendation bot beat the average bot by 3.15 points a game (standard error 0.42) against a ceiling of 3.00. G3 and G4 passed.
+- Reading: the miss is a third of a standard error, so this run can't tell a true effect just inside the band from one just outside it. The 95% interval is about +2.3 to +4.0.
+- Coordinator rating made little difference: +0.26 points a game from rating 30 to 95 (standard error 0.27), which can't be told from none. G4 only asks that a better rating not hurt.
+- State: open, with Joseph. The weights and the band are unchanged (G8), and the failure is tracked in test/known-failures.heavy.json.
+- What would change it: Joseph's answer.
+
 ### The recommender's check, before the scored run
 
 - Date: 2026-12-26 (engineer, after review; the G4 reading is the lead's ruling). All of it was settled before any scored game was played, and no bot margin has been looked at.
