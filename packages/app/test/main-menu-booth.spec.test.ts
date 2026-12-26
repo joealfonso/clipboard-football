@@ -34,7 +34,7 @@ import { clockText, periodText } from "../src/ui/text";
 import { COLOR, darkTier, DUR, matchupSlots, matchupSwatches, MENU_ENTER, SWATCHES, TEAM_END_ZONE, TEAM_MARKER } from "../src/ui/tokens";
 import { clipRects } from "./clip-fake-layout";
 import { appHarness, FakeEl, installFakeDom, TEMPLATES } from "./fake-dom";
-import { simGame } from "./sim-games";
+import { simCurrentGame as simGame } from "./sim-games";
 import { prepared } from "./support";
 // The app's save store, in memory: persist() and peekStored() read and write it as they would IndexedDB.
 const store = vi.hoisted(() => ({ save: undefined as unknown, writes: 0 }));

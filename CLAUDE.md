@@ -54,3 +54,4 @@ The main session plans, delegates and reviews. Subagents can't spawn other subag
 - Settled 2026-11-11 for M1 step 5: full 10,000-game calibration runs locally, CI re-sims a fixed 1,000-game slice; home field is designed, centered and gated on home win rate and margin; challenges are deferred to M2. See docs/DECISIONS.md (Challenges deferred to M2, CI sample size, Home field settled) and docs/specs/m1-step5-full-game-and-calibration.md.
 - Settled 2026-11-11: kickoffs are designed and tuned to 2025, the one exception to the holdout rule. See docs/DECISIONS.md.
 - Settled 2026-11-11: the offense menu is split into screens of at most five choices, and the baseline play caller is a fitted table with backoff. See docs/DECISIONS.md, docs/MENUS.md and docs/specs/m1-step2-call-menus-and-baseline-caller.md.
+- M3 recommendations (coordinators and advice on calls): see docs/specs/m3-recommendations.md and the entries under "M3 recommendations" in docs/DECISIONS.md.

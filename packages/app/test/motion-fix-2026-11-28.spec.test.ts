@@ -35,7 +35,7 @@ import { ALL_FIXTURES } from "./fixtures";
 import { KO_FAIR, KO_OOB, KO_SHORT, KR_DEEP, KR_FOUL, KR_FUMBLE, KR_LONG, KR_TD, krShort, ONSIDE_KICKERS, ONSIDE_RECEIVERS } from "./kickoff-return.fixtures";
 import { build, motion, tableRatings, unclamped, type Ratings } from "./player-reactions.checks";
 import { simGame } from "./sim-games";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 import { BUILT } from "./tackler-timeline.checks";
 
 const KEY = 25;
