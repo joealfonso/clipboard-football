@@ -7,7 +7,7 @@
 
 import { recommendationSchema, staffSchema } from "@clipboard-football/shared";
 import type { GameData, Recommendation, RecommendData, Staff } from "@clipboard-football/shared";
-import { gamePlayers, recommend, recommendInput, recommendKit, staffFor, type GameKit, type GameSetup, type RecommendKit, type Session as EngineSession } from "@clipboard-football/sim";
+import { gamePlayers, recommend, recommendInput, recommendKit, staffFor, type GameKit, type GameSetup, type LineupHook, type RecommendKit, type Session as EngineSession } from "@clipboard-football/sim";
 
 /** data/coach/staff.json, data/recommend/config.json and reasons.json, checked (engine/data.ts loadRecommendFiles). */
 export type RecommendFiles = Omit<RecommendData, "game">;
@@ -19,6 +19,8 @@ export interface AdvisedGame {
   readonly kit: GameKit;
   /** Whether the kit plays with standout plays. */
   readonly standouts: boolean;
+  /** Who plays the next dead ball, in a franchise with rotation or injuries. The advice must read the men who play. Without one the setup's depth order plays. */
+  readonly lineup?: LineupHook | undefined;
 }
 
 /** The recommender's kits, one per game data and standouts setting. The title game's neutral-site data is its own. */
@@ -64,7 +66,7 @@ export function staffField(files: RecommendFiles | null, game: GameData, leagueS
 export function adviceFor(files: RecommendFiles | null, game: AdvisedGame | null, seq: number): Recommendation | null {
   const request = game?.session.request ?? null;
   if (files === null || game === null || request === null || request.seq !== seq) return null;
-  const { session, setup, kit, standouts } = game;
+  const { session, setup, kit, standouts, lineup } = game;
   const { leagueSeed } = setup;
   if (leagueSeed === null) return null;
   return checked(
@@ -72,7 +74,8 @@ export function adviceFor(files: RecommendFiles | null, game: AdvisedGame | null
     () => {
       const advisor = kitFor(files, kit.data, standouts);
       const staffs = { home: staffOf(files, kit.data, leagueSeed, setup.home.name), away: staffOf(files, kit.data, leagueSeed, setup.away.name) };
-      const input = recommendInput(request, session.run, { players: gamePlayers(setup, kit.data), staffs }, advisor.data);
+      const players = lineup === undefined || session.run === null ? gamePlayers(setup, kit.data) : lineup(session.run);
+      const input = recommendInput(request, session.run, { players, staffs }, advisor.data);
       return input === null ? null : recommend(advisor, input);
     },
     (v) => (v === null ? null : (recommendationSchema.safeParse(v).error?.message ?? null)),

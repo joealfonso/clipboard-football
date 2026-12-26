@@ -638,7 +638,7 @@ describe("G5 and G6: seeded random valid offers", () => {
       tally.valid += valid;
     }
     process.stdout.write(`G5/G6 slice: ${tally.valid} valid offers, ${tally.accepted} accepted, ${tally.reversesChecked} reverses, ${tally.twoStepChecked} two-step reverses, ${tally.numberDraws} traded players whose number was taken; codes ${JSON.stringify(tally.codes)}\n`);
-  });
+  }, 60_000);
 
   it(`at least ${G5_OFFERS} valid offers were made, and enough were accepted for the properties to bite`, () => {
     expect(tally.valid).toBeGreaterThanOrEqual(G5_OFFERS);

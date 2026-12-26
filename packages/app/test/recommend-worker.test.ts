@@ -122,6 +122,35 @@ describe("Franchise mode", () => {
     expect(w.recommend(r.request.seq)).toEqual(before);
   });
 
+  it("names only men of ours who are on the field for the call, with rotation and injuries on", () => {
+    reload(saved);
+    expect(saved.settings.roster).toMatchObject({ rotation: true, injuries: true });
+    let r = w.franchise({ op: "startUserGame" });
+    let named = 0;
+    while (r.op === "userGame" && r.request !== null) {
+      const { request } = r;
+      if (request.kind === "offenseCall") {
+        // The lineups the game shows its player are the ones that play.
+        const lineups = request.lineups as NonNullable<typeof request.lineups>;
+        for (const play of (w.recommend(request.seq) as Recommendation).plays) {
+          if (play.call.side !== "offense") throw new Error("a defense call on offense");
+          const field = Object.values(lineups[play.call.formation as string] ?? {}).flat();
+          for (const f of play.factors) {
+            if (f.details.kind !== "personnel") continue;
+            const men = f.details.rows.flatMap((row) => (row.kind === "effect" ? (row.leaders.mine === null ? [] : [row.leaders.mine]) : row.kind === "standout" ? [...row.players] : []));
+            for (const man of men) {
+              if (man.side !== "mine") continue;
+              expect(field, `request ${request.seq}, ${play.call.formation}`).toContain(man.id);
+              named++;
+            }
+          }
+        }
+      }
+      r = w.franchise({ op: "answerUserGame", answer: scriptedAnswer(request, 5) });
+    }
+    expect(named).toBeGreaterThan(100);
+  });
+
   it("advice is about the game the last step came from", () => {
     const quick = playUntil(start(w, 12, "home"), 12, (r) => r.kind === "offenseCall");
     const mine = w.recommend(seqOf(quick)) as Recommendation;
