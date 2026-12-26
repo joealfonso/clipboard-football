@@ -256,9 +256,11 @@ describe("B12/F4/C4: every holdout run is disclosed post hoc, and the run counts
   // plausible tackler's engine half (86853a0) changed pinned code, not outcomes.
   // Amended 2026-12-12 (fix/data-hash-order, lead's call): step 5 game run 22, pins only after the data
   // hashes' key order (packages/shared/src/game-schema.ts) changed pinned code and the slice digests, not outcomes.
-  // Amended 2026-12-25 (Windows paths, lead's call): step 5 game run 23, pins only after codeFiles()'s
+  // Amended 2026-12-26 (approved by Joseph): runs 23 and 24, pins only, defensive timeouts.
+  // Amended 2026-12-25 (Windows paths, lead's call): step 5 game run 25 (23 on m1/full-game), pins only after codeFiles()'s
   // forward slashes (scripts/game/calibrate.ts) changed pinned code, not outcomes.
-  const EXPECTED: Record<string, number> = { Caller: 8, "Step 5 game": 23, Engine: 16, C7: 10 };
+  // Amended 2026-12-26 (m1/full-game merged): run 26, pins only, the two branches' pinned code together.
+  const EXPECTED: Record<string, number> = { Caller: 8, "Step 5 game": 26, Engine: 16, C7: 10 };
   const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
   const maxRun = (label: string): number => {
     const ns = [...label.matchAll(/\brun (\d+)\b/gi)].map((m) => Number(m[1]));

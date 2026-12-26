@@ -4,9 +4,10 @@ aggregates the calibration compares with, and docs/COACH_REPORT.md.
     uv run --project pipeline python -m pipeline.game [--in-sample-only]
 
 Writes data/game/tempo.json, timeouts.json, onside.json, golden.json, actuals.json,
-coach.validation.json and docs/COACH_REPORT.md. `--in-sample-only` reads 2016-2023 only (no
+coach.validation.json and docs/COACH_REPORT.md, and the win probability model (M3): data/game/wp.json,
+wp.validation.json and docs/WP_REPORT.md. `--in-sample-only` reads 2016-2023 only (no
 2024-2025 row is loaded), for the in-sample run that comes before the holdout. Exits 1 when a
-gated component metric (C7) fails on 2024-2025, after writing everything; 2 when the cache is
+gated component metric (C7) or a win probability gate (WP7) fails on 2024-2025, after writing everything; 2 when the cache is
 not usable; 4 when a team name matches a real NFL nickname or city, or a team code in
 data/teams/codes.json is missing, malformed, shared or a real NFL abbreviation; 5 when a designed
 late-kneel mask state has a real kneel in 2016-2023 (the counts are rewritten into
@@ -29,6 +30,8 @@ from pipeline.caller.config import REPO, season_weight
 from pipeline.game import actuals as actuals_mod
 from pipeline.game import decisions as dec
 from pipeline.game import team_codes
+from pipeline.game import wp as wp_mod
+from pipeline.game import wp_report
 from pipeline.game.ep import fit_ep
 from pipeline.game.load import Source, load_rows
 from pipeline.game.report import render
@@ -241,6 +244,13 @@ def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, lo
     ep_table = fit_ep(rows, cfg, weights)
     ep_table["configHash"] = file_sha(root, GAME_DIR / "config.json")
     write_atomic(root / GAME_DIR / "ep.json", dumps(ep_table))
+    # M3 win probability: its own snap rows (it reads the home team, the site and nflfastR's `wp`, which the
+    # coach rows drop), fitted on 2016-2023 only (check_holdout inside), next to expected points.
+    wp_model, wp_summary = wp_mod.run(wp_mod.load_snaps(source, seasons, log), root, cfg, in_sample_only=in_sample_only, log=log)
+    write_atomic(root / GAME_DIR / "wp.json", dumps(wp_model))
+    if wp_summary is not None:
+        write_atomic(root / GAME_DIR / "wp.validation.json", dumps(wp_summary))
+        write_atomic(root / wp_report.REPORT, wp_report.render_files(root))
     write_atomic(root / GAME_DIR / "golden.json", dumps(golden(db, tables, cfg)))
 
     log("real-game aggregates")
@@ -284,7 +294,10 @@ def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, lo
     write_atomic(root / "docs/COACH_REPORT.md", render(tables, comp, actual, cfg, root))
     log("wrote data/game/ and docs/COACH_REPORT.md")
     failed = [m for m in comp.get("holdout", {"metrics": []})["metrics"] if m["status"] == "fail"]
-    return 1 if failed else 0
+    wp_failed = [g for g in (wp_summary or {"gate": []})["gate"] if g["status"] == "fail"]
+    if wp_failed:
+        log("win probability gate fails: " + ", ".join(g["id"] for g in wp_failed))
+    return 1 if failed or wp_failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:

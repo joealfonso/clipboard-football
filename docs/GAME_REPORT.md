@@ -6,9 +6,9 @@ Disclosure: every 2024-2025 run below is post hoc. A first holdout run was made 
 
 ## 1. In-sample check, 2016-2023 (run first)
 
-Actual: regular-season games 2016-2023, season-weighted like the fits (2-season half-life anchored at 2023); home-field rows leave out 2020 and neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `071bbe47429eed53f568c91a22cd4ea115bce031b3bf2098dea953249adac94b`.
+Actual: regular-season games 2016-2023, season-weighted like the fits (2-season half-life anchored at 2023); home-field rows leave out 2020 and neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `c811e3eac4d7a84a400e91160a8fb05b9c0bc9e275c13d64c58936a12a9d0387`.
 
-League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 21.164 ms per game, 218.3 s wall clock (linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0).
+League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 24.155 ms per game, 249 s wall clock (linux x64, Intel(R) Xeon(R) Processor @ 2.80GHz, Node v22.24.0).
 
 Gated failures: .
 
@@ -527,13 +527,16 @@ Every 2024-2025 game-level run so far, with its gated failures:
 - 2026-11-21, M2, counted as step 5b run 20 in docs/DECISIONS.md, pins only, metrics must match run 19: this list's entries for runs 19 and 20 changed scripts/game/report.ts, which the code hash covers: 0 gated failures (post hoc).
 - 2026-11-28, M2, counted as step 5b run 21 in docs/DECISIONS.md, pins only, metrics must match run 20: the plausible tackler's engine half (the tackler credit by alignment, no new draw) changed pinned code and data/engine/participants.json, and the slice digests (they hash the whole record, the named tackler included), not outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc).
 - 2026-12-12, fix/data-hash-order, counted as step 5b run 22 in docs/DECISIONS.md, pins only, metrics must match run 21: the game records' data hashes now keyed in repo path order (packages/shared/src/game-schema.ts), which changed pinned code and the slice digests (they hash the whole record, key order included), not outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc).
-- 2026-12-25, Windows paths, counted as step 5b run 23 in docs/DECISIONS.md (the run in section 2), pins only, metrics must match run 22: codeFiles() in scripts/game/calibrate.ts now gives forward slashes on every OS, which changed pinned code, not outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc).
+- 2026-12-26, M2 defensive timeouts, counted as step 5b run 23 in docs/DECISIONS.md, pins only, metrics must match run 22, approved by Joseph: a human defense is asked before the run-off (packages/sim/src/loop/play.ts), which changed pinned code, not outcomes (no game here has a human seat); this entry changed scripts/game/report.ts: 0 gated failures (post hoc); superseded by run 24.
+- 2026-12-26, M2 defensive timeouts, counted as step 5b run 24 in docs/DECISIONS.md, pins only, metrics must match run 23: one optional kit switch the drawing tests use to keep their recorded games (packages/sim/src/loop/play.ts, off in every real game) changed pinned code, not outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc); superseded by run 26.
+- 2026-12-25, Windows paths, counted as step 5b run 25 in docs/DECISIONS.md (run 23 on m1/full-game before the merge), pins only, metrics must match run 22: codeFiles() in scripts/game/calibrate.ts now gives forward slashes on every OS, which changed pinned code, not outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc); superseded by run 26.
+- 2026-12-26, m1/full-game merged into m2/playable, counted as step 5b run 26 in docs/DECISIONS.md (the run in section 2), pins only, metrics must match run 24: the two branches' pinned code together, no change to outcomes; this entry changed scripts/game/report.ts: 0 gated failures (post hoc).
 
 ## 2. Validation, 2024-2025 (holdout)
 
-Actual: regular-season games 2024-2025, unweighted; home-field rows leave out neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `071bbe47429eed53f568c91a22cd4ea115bce031b3bf2098dea953249adac94b`.
+Actual: regular-season games 2024-2025, unweighted; home-field rows leave out neutral sites. Predicted: 10,000 simulated games, 10 generated leagues x 1,000 games, run seed 20261112, 2026 rule set. Percent rows (unit pp) are in percent. Tolerances sha256 `b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb`; code hash `c811e3eac4d7a84a400e91160a8fb05b9c0bc9e275c13d64c58936a12a9d0387`.
 
-League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 23.34 ms per game, 241 s wall clock (linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0).
+League settings (designed, tuned on 2016-2023): home rating edge 0.69, crowd noise 0.031, team strength SD 1.2. Invariant violations: 0. Postseason soak: 1,000 games, 0 ties. Speed: 24.348 ms per game, 250.9 s wall clock (linux x64, Intel(R) Xeon(R) Processor @ 2.80GHz, Node v22.24.0).
 
 Gated failures: .
 

@@ -1756,7 +1756,8 @@ describe("gap ruling 7, R3 note line and the held off tile", () => {
     o.r.hh.call("renderNoteLine", box);
     const shown = nl.all().filter((e) => e.has("on")).map((e) => e.textContent);
     expect(shown).toHaveLength(1);
-    expect(shown[0]).toContain(o.description);
+    // An off Kick tile states the 4th down rule itself, so its note leaves that sentence out (ruled 2026-12-26).
+    expect(shown[0]).toContain(o.description.replace(/ Only on 4th down[^.]*\./, ""));
     if (o.reason !== "") expect(shown[0]).not.toContain(o.reason);
     // And no candidate of the line carries any off reason.
     if (o.reason !== "") for (const c of nl.querySelectorAll(".note-cand")) expect(c.textContent).not.toContain(o.reason);

@@ -34,7 +34,7 @@ import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, FIELD_WIDTH, timeline, type Pt, type Timeline, type TimelineCtx, type TLMark } from "../src/ui/timeline";
 import { COMPLETE } from "./fixtures";
 import { finalAngle, specPath } from "./sideline-run.checks";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
 const templates = parseTemplates(read("data/ui/templates.json"));

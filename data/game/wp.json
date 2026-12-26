@@ -1,0 +1,394 @@
+{
+  "generated": true,
+  "form": "logistic",
+  "seasons": [2016,2017,2018,2019,2020,2021,2022,2023],
+  "features": ["possession","margin","marginLate","marginSharp","home","yardsFree","yardsLateLead","yardsLateNoLead","possessionLate","down3Free","down4Free","distanceFree","runOut","overtime"],
+  "coefficients": [0.349970785598,0.454757226227,0.613259491529,0.112851352269,0.12176776085,-0.21222827632,-0.428733252301,-0.48250601501,0.354358509315,-0.179467648918,-0.388325661899,-0.0947765310276,0.837920798188,0.112558704495],
+  "constants": {
+    "seconds": 3600,
+    "timeK": 0.01,
+    "marginScale": 10,
+    "yardScale": 100,
+    "distanceCap": 20,
+    "distanceScale": 10,
+    "playClock": 40,
+    "kneelSeconds": 2,
+    "kneelRamp": 40,
+    "timeKSharp": 0.001
+  },
+  "clamp": [1,999],
+  "openingSpot": 25.3,
+  "rows": 291433,
+  "homeTermExcludes": {
+    "seasons": [2020],
+    "neutralSite": true
+  },
+  "configHash": "1e09aba76a7bdc26f45ba7ddb8152827a455191b1d2e6119b5f278d0ef500879",
+  "wpConfigHash": "4ddb8490b7f6169b67acc85e6676d0dcd28248625daf677f98a935942e3511ff",
+  "golden": [
+    {
+      "state": {
+        "margin": 0,
+        "secs": 3600,
+        "ot": 0,
+        "ydl": 75,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 3,
+        "home": 1
+      },
+      "logit": 0.21030713154
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 3600,
+        "ot": 0,
+        "ydl": 75,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 3,
+        "home": 0
+      },
+      "logit": 0.08853937069
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 3600,
+        "ot": 0,
+        "ydl": 75,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 3,
+        "home": -1
+      },
+      "logit": -0.03322839016
+    },
+    {
+      "state": {
+        "margin": 7,
+        "secs": 1800,
+        "ot": 0,
+        "ydl": 40,
+        "down": 2,
+        "dist": 6,
+        "pto": 2,
+        "dto": 3,
+        "home": 1
+      },
+      "logit": 1.61709401086
+    },
+    {
+      "state": {
+        "margin": -3,
+        "secs": 300,
+        "ot": 0,
+        "ydl": 25,
+        "down": 3,
+        "dist": 4,
+        "pto": 1,
+        "dto": 2,
+        "home": -1
+      },
+      "logit": -0.132381926828
+    },
+    {
+      "state": {
+        "margin": -7,
+        "secs": 120,
+        "ot": 0,
+        "ydl": 60,
+        "down": 4,
+        "dist": 12,
+        "pto": 0,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": -2.65296633842
+    },
+    {
+      "state": {
+        "margin": 3,
+        "secs": 30,
+        "ot": 0,
+        "ydl": 95,
+        "down": 1,
+        "dist": 10,
+        "pto": 0,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 5.65063298174
+    },
+    {
+      "state": {
+        "margin": -1,
+        "secs": 5,
+        "ot": 0,
+        "ydl": 5,
+        "down": 1,
+        "dist": 5,
+        "pto": 1,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 2.65714669224
+    },
+    {
+      "state": {
+        "margin": 14,
+        "secs": 900,
+        "ot": 0,
+        "ydl": 50,
+        "down": 3,
+        "dist": 25,
+        "pto": 3,
+        "dto": 1,
+        "home": -1
+      },
+      "logit": 2.6634098099
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 600,
+        "ot": 1,
+        "ydl": 70,
+        "down": 1,
+        "dist": 10,
+        "pto": 2,
+        "dto": 2,
+        "home": 1
+      },
+      "logit": 0.38046512299
+    },
+    {
+      "state": {
+        "margin": -3,
+        "secs": 240,
+        "ot": 1,
+        "ydl": 35,
+        "down": 2,
+        "dist": 7,
+        "pto": 1,
+        "dto": 2,
+        "home": -1
+      },
+      "logit": -0.0610076373091
+    },
+    {
+      "state": {
+        "margin": 21,
+        "secs": 60,
+        "ot": 0,
+        "ydl": 80,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 13.9822723462
+    },
+    {
+      "state": {
+        "margin": -28,
+        "secs": 2000,
+        "ot": 0,
+        "ydl": 10,
+        "down": 4,
+        "dist": 1,
+        "pto": 3,
+        "dto": 3,
+        "home": 1
+      },
+      "logit": -3.52043262346
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 0,
+        "ot": 0,
+        "ydl": 50,
+        "down": 1,
+        "dist": 10,
+        "pto": 0,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 1.28013513451
+    },
+    {
+      "state": {
+        "margin": -2,
+        "secs": 1,
+        "ot": 0,
+        "ydl": 99,
+        "down": 1,
+        "dist": 10,
+        "pto": 0,
+        "dto": 3,
+        "home": -1
+      },
+      "logit": -3.22531349865
+    },
+    {
+      "state": {
+        "margin": 3,
+        "secs": 80,
+        "ot": 0,
+        "ydl": 70,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": 4.66724831936
+    },
+    {
+      "state": {
+        "margin": 3,
+        "secs": 81,
+        "ot": 0,
+        "ydl": 70,
+        "down": 1,
+        "dist": 10,
+        "pto": 3,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": 4.65308765538
+    },
+    {
+      "state": {
+        "margin": 1,
+        "secs": 40,
+        "ot": 0,
+        "ydl": 60,
+        "down": 4,
+        "dist": 2,
+        "pto": 0,
+        "dto": 0,
+        "home": -1
+      },
+      "logit": 1.08924504157
+    },
+    {
+      "state": {
+        "margin": 1,
+        "secs": 70,
+        "ot": 0,
+        "ydl": 71,
+        "down": 3,
+        "dist": 12,
+        "pto": 2,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 1.87030594888
+    },
+    {
+      "state": {
+        "margin": 1,
+        "secs": 70,
+        "ot": 0,
+        "ydl": 71,
+        "down": 3,
+        "dist": 12,
+        "pto": 2,
+        "dto": 1,
+        "home": 1
+      },
+      "logit": 0.80078910559
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 3,
+        "ot": 0,
+        "ydl": 30,
+        "down": 4,
+        "dist": 25,
+        "pto": 0,
+        "dto": 0,
+        "home": 0
+      },
+      "logit": 6.32105851665
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 84,
+        "ot": 0,
+        "ydl": 80,
+        "down": 2,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 4.15799354245
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 104,
+        "ot": 0,
+        "ydl": 80,
+        "down": 2,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 2.67126378727
+    },
+    {
+      "state": {
+        "margin": 2,
+        "secs": 130,
+        "ot": 0,
+        "ydl": 80,
+        "down": 2,
+        "dist": 10,
+        "pto": 3,
+        "dto": 0,
+        "home": 1
+      },
+      "logit": 1.03942818605
+    },
+    {
+      "state": {
+        "margin": 0,
+        "secs": 1860,
+        "ot": 0,
+        "ydl": 30,
+        "down": 1,
+        "dist": 10,
+        "pto": 2,
+        "dto": 2,
+        "home": 1
+      },
+      "logit": 0.602120176806
+    },
+    {
+      "state": {
+        "margin": -4,
+        "secs": 1980,
+        "ot": 0,
+        "ydl": 70,
+        "down": 2,
+        "dist": 8,
+        "pto": 1,
+        "dto": 3,
+        "home": -1
+      },
+      "logit": -0.544505677227
+    }
+  ]
+}

@@ -14,7 +14,26 @@ export const LIVE_VIEW = { keyMs: 25, setMs: 600, holdMs: 1200 } as const;
 const MID_X = 53.3 / 2;
 
 /** The scrub bar's and the field's word for each event (display only). */
-export const EVENT_WORDS: Readonly<Record<LiveEventType, string>> = { handoff: "Handoff", tackle: "Tackle", touchdown: "Touchdown", safety: "Safety", outOfBounds: "Out of bounds", tickCap: "Whistle" };
+export const EVENT_WORDS: Readonly<Record<LiveEventType, string>> = {
+  handoff: "Handoff",
+  holeOpened: "Hole",
+  blockBeaten: "Shed",
+  cut: "Cut",
+  bounce: "Bounce",
+  missedTackle: "Missed tackle",
+  brokenTackle: "Broken tackle",
+  stuffed: "Stuffed",
+  bigHit: "Big hit",
+  fumble: "Fumble",
+  tackle: "Tackle",
+  touchdown: "Touchdown",
+  safety: "Safety",
+  outOfBounds: "Out of bounds",
+  tickCap: "Whistle",
+};
+
+/** The events that end a play. */
+const ENDINGS: ReadonlySet<LiveEventType> = new Set(["tackle", "touchdown", "safety", "outOfBounds", "fumble", "tickCap"]);
 
 /** Every key time from the snap to the whistle: each keyMs, and the whistle itself. */
 export function keyTimes(snapAt: number, liveEnd: number, keyMs: number): number[] {
@@ -60,7 +79,10 @@ export function recordToTimeline(rec: LiveRecord, view: typeof LIVE_VIEW = LIVE_
     huddle: false,
   }));
   const ballAt = (k: number): readonly [number, number] => [rec.ticks[k]?.ball.x as number, rec.ticks[k]?.ball.y as number];
-  const labels: TLLabel[] = events.map((e) => {
+  // On a tick with the play's ending and another event (a shed on the tackle's tick), the ending
+  // comes first, so the scrub bar names the ending there (it keeps the first label at a time).
+  const ending = (e: (typeof events)[number]): number => (ENDINGS.has(e.type) ? 0 : 1);
+  const labels: TLLabel[] = [...events].sort((a, b) => a.tick - b.tick || ending(a) - ending(b)).map((e) => {
     const [x, y] = ballAt(e.tick);
     return { text: EVENT_WORDS[e.type], at: { x: MID_X + x, y: los + y }, t: tickAt(e.tick), source: `live.${e.type}` };
   });

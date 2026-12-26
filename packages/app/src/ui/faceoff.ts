@@ -17,6 +17,8 @@ export interface FaceoffTeam {
   readonly nickname: string;
   /** team.<id>.code, given on a phone: both halves show it when either nickname fails at 22 px (R18). */
   readonly code?: string;
+  /** The words `place` ends with that stay on one line ("2-2-1"): given on a phone, where the city wraps. */
+  readonly record?: string;
 }
 
 /**
@@ -35,7 +37,7 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
   const el = h(
     "div",
     { class: `fo-half ${side}${darkTier(t.fill) ? " dark" : ""}`, "aria-hidden": "true" },
-    h("div", { class: "fo-words" }, h("span", { class: "fo-side" }, side === "away" ? "Away" : "Home", you ? h("span", { class: "you" }, "You") : null), h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name", ...(t.code === undefined ? {} : { "data-nick": t.nickname, "data-code": t.code }) }, t.nickname)),
+    h("div", { class: "fo-words" }, h("span", { class: "fo-side" }, side === "away" ? "Away" : "Home", you ? h("span", { class: "you" }, "You") : null), h("span", { class: "fo-city" }, ...(t.record === undefined ? [t.place] : [t.place.slice(0, -t.record.length), h("span", { class: "fo-record" }, t.record)])), h("span", { class: "fo-name", ...(t.code === undefined ? {} : { "data-nick": t.nickname, "data-code": t.code }) }, t.nickname)),
     score === undefined ? null : h("span", { class: "fo-score", "data-to": String(score) }, String(score)),
   );
   el.style.setProperty("--team-fill", t.fill);
@@ -56,7 +58,7 @@ export type FaceoffFit = Map<string, readonly [away: string, home: string]>;
  * score when one is shown, less `--fo-name-gap`) gets a smaller font size, in proportion, never
  * under `--fo-name-min` (styles.css .faceoff, 22 px times `--text-scale`; a name that needs
  * less is warned about, not shrunk). Every band on `root`: Pregame (quick play and a
- * franchise), the hub's and week results' bands. Measures only a band whose key is not in `fit`
+ * franchise), Halftime and Final, the hub's and week results' bands. Measures only a band whose key is not in `fit`
  * (its content, the window size or the text size changed); otherwise reapplies the stored sizes.
  */
 export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: string): void {
@@ -72,13 +74,15 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
     }
     const vs = band.querySelector<HTMLElement>(".fo-vs");
     if (vs === null || typeof vs.getBoundingClientRect !== "function") continue;
+    const disc = vs.getBoundingClientRect();
+    // Not laid out yet (no width to measure): measure again on the next render, store nothing.
+    if (!(disc.width > 0)) continue;
     const tokens = getComputedStyle(band);
     const gap = parseFloat(tokens.getPropertyValue("--fo-name-gap")) || 0;
     // Custom properties come back unresolved: the floor is a plain px token, scaled here by the text size.
     const min = (parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0) * (parseFloat(tokens.getPropertyValue("--text-scale")) || 1);
-    const disc = vs.getBoundingClientRect();
-    // Not laid out yet (no width to measure): measure again on the next render, store nothing.
-    let laidOut = disc.width > 0;
+    // A name with no width yet stores nothing either.
+    let laidOut = true;
     const sizes = names.map((name, i): string => {
       if (name === null) return "";
       name.style.fontSize = "";
@@ -174,7 +178,7 @@ export function nameCode(nickname: string, code: string): HTMLElement[] {
  * heights, the halves' padding, the nickname's largest size (type.faceoffName's narrow 56) and its
  * floor (display 22), and the score's size under the nickname (display 700 56 px).
  */
-export const PHONE_FACEOFF = { pregame: 140, hero: 160, intro: 200, pad: 16, nameMax: 56, nameFloor: 22, score: 56, discRadius: 32, discClear: 6, citySteps: [17, 15, 13] } as const;
+export const PHONE_FACEOFF = { pregame: 140, hero: 160, week: 120, intro: 200, pad: 16, nameMax: 56, nameFloor: 22, score: 56, discRadius: 32, discClear: 6, citySteps: [17, 15, 13] } as const;
 
 /**
  * The nickname's size on a phone: the largest that fits `avail` px across and `room` px down, from
