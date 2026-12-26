@@ -548,7 +548,7 @@ describe("level of play: one offset a position, engine ratings only", () => {
     expect(moved).toBeGreaterThan(0);
   });
 
-  it("cards, overalls, team views, trade answers and who is a 90 are what they are without rotation, after games too", () => {
+  it("cards, overalls, team views and who is a 90 are what they are without rotation, after games too; trade answers are the same with depth alone", () => {
     const after = value(simFranchiseWeek(on, data)).state;
     const overallsOf = (s: FranchiseState) => s.players.map((p) => [p.id, overall(p, data.overallWeights)] as const);
     const ninety = (s: FranchiseState) => overallsOf(s).filter(([, o]) => o >= 90);
@@ -560,13 +560,15 @@ describe("level of play: one offset a position, engine ratings only", () => {
       for (const t of old.teams) expect(value(teamSummary(state, data, t.id))).toEqual(value(teamSummary(old, data, t.id)));
     }
     const mine = value(teamSummary(old, data, USER)).positions;
+    // Trade values read rotation (M5 milestone D), so this claim is for depth on alone.
+    const depthOnly: FranchiseState = { ...old, settings: { ...old.settings, roster: { depth: true, rotation: false, injuries: false } } };
     let offers = 0;
     for (const t of old.teams) {
       if (t.id === USER) continue;
       const theirs = value(teamSummary(old, data, t.id)).positions;
       for (const p of POSITIONS) {
         const offer = { partner: t.id, give: [(mine[p].players[0] as { id: string }).id], get: [(theirs[p].players.at(-1) as { id: string }).id] };
-        expect(evaluateTrade(on, data, offer)).toEqual(evaluateTrade(old, data, offer));
+        expect(evaluateTrade(depthOnly, data, offer)).toEqual(evaluateTrade(old, data, offer));
         offers++;
       }
     }

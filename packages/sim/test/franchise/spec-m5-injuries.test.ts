@@ -68,6 +68,7 @@ import {
 } from "./spec-m5-injuries-support";
 import { allStamina, drive, recordFor } from "./spec-m5-rotation-support";
 import { acceptedOffer, BUILD_A, load, OTHER_BUILDS } from "./spec-save-support";
+import { specBaseline } from "./spec-trades-support";
 import { deepFreeze, errorCode, POSITIONS, roundTrip, shippedData, SPEC_MIN, specOverall, value } from "./spec-support";
 import type { Position } from "./spec-support";
 import { userGameIn } from "./spec-weeks-support";
@@ -696,24 +697,45 @@ describe("A6: averages fall while a starter is out and come back; the trade base
     expect(value(teamSummary(hurt, quiet, USER)).positions.S.startersAverage).toBe(mean(s.slice(0, SPEC_MIN.S).map((id) => overallIn(hurt, id))));
   });
 
-  it("the trade baseline and every trade answer are as if nobody were hurt", () => {
+  it("the trade baseline is as if nobody were hurt, and a hurt man is worth less by the games he misses", () => {
     const quiet = noInjuries(data);
     const week2 = value(simFranchiseWeek(on, quiet, { includeUser: true })).state;
     const everyStarter = week2.teams.flatMap((t) => INJURY_POSITIONS.map((p) => [best(week2, data, t.id, p)[0] as string, 8] as const));
     const teamPlays = (t: TeamId) => week2.season.schedule.some((g) => g.week === 1 && (g.home === t || g.away === t));
     expect(week2.teams.every((t) => teamPlays(t.id))).toBe(true);
     const hurt = hurtBy(week2, 1, everyStarter);
+    const anyValue: FranchiseData = { ...quiet, tradeAi: { ...quiet.tradeAi, requiredMargin: -1e9, rotation: { ...quiet.tradeAi.rotation, requiredMargin: -1e9 } } };
+    let needs = 0;
+    let fell = 0;
     let n = 0;
     // Every third club.
     for (const t of week2.teams.filter((_, i) => i % 3 === 0)) {
       if (t.id === USER) continue;
       for (const p of POSITIONS) {
         const offer = { partner: t.id, give: [best(week2, data, USER, p)[0] as string], get: [best(week2, data, t.id, p).at(-1) as string] };
-        expect(evaluateTrade(hurt, quiet, offer).answer).toEqual(evaluateTrade(week2, quiet, offer).answer);
+        // The baseline is read off createsNeed answers, with the value margin out of the way, on the
+        // offer the other way round (their best for your last), which is the one that can leave a need.
+        const weakening = { partner: t.id, give: [best(week2, data, USER, p).at(-1) as string], get: [best(week2, data, t.id, p)[0] as string] };
+        for (const state of [week2, hurt]) {
+          const answer = evaluateTrade(state, anyValue, weakening).answer;
+          if (answer.code !== "createsNeed") continue;
+          expect(answer.baseline).toBeCloseTo(specBaseline(week2, data, t.id)[answer.position] as number, 9);
+          if (state === hurt) needs++;
+        }
         n++;
+        // A hurt man's value is the fraction of the games left that he can play (spec D): your best
+        // at the position, hurt for 8, valued on his new team.
+        if (!(INJURY_POSITIONS as readonly Position[]).includes(p)) continue;
+        const [healthy, injured] = [week2, hurt].map((state) => evaluateTrade(state, quiet, offer).values?.partner.changes.find((c) => c.playerId === offer.give[0])?.after);
+        const left = week2.season.schedule.filter((g) => g.home === t.id || g.away === t.id).length - week2.season.results.filter((r) => r.home === t.id || r.away === t.id).length;
+        expect(injured?.available, `${t.id} ${p}`).toBeCloseTo((left - 8) / left, 12);
+        if ((healthy?.value as number) > 0) expect(injured?.value, `${t.id} ${p}`).toBeLessThan(healthy?.value as number);
+        fell++;
       }
     }
     expect(n).toBeGreaterThan(100);
+    expect(needs).toBeGreaterThan(0);
+    expect(fell).toBeGreaterThan(80);
   });
 
   it("the user's order: a starter out is skipped, and returns to his place", () => {
