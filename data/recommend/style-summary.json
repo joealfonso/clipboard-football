@@ -49,9 +49,839 @@
    }
   }
  ],
- "metrics": null,
- "visible": null,
- "belief": null,
+ "metrics": {
+  "games": 10000,
+  "rows": [
+   {
+    "id": "points.mean",
+    "label": "Points per team-game, mean",
+    "unit": "pt",
+    "actual": 22.493743744084544,
+    "off": 22.05545,
+    "on": 22.05345,
+    "tolerance": 1,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.sd",
+    "label": "Points per team-game, SD",
+    "unit": "pt",
+    "actual": 9.95736010041889,
+    "off": 9.233524532782697,
+    "on": 9.232566983103883,
+    "tolerance": 1,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.share.0-9",
+    "label": "Team-games scoring 0-9",
+    "unit": "pp",
+    "actual": 8.553745505999396,
+    "off": 7.704999999999999,
+    "on": 7.614999999999999,
+    "tolerance": 3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.share.10-16",
+    "label": "Team-games scoring 10-16",
+    "unit": "pp",
+    "actual": 18.363446276768457,
+    "off": 20.175,
+    "on": 20.41,
+    "tolerance": 3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.share.17-23",
+    "label": "Team-games scoring 17-23",
+    "unit": "pp",
+    "actual": 28.025802985183272,
+    "off": 29.585,
+    "on": 28.73,
+    "tolerance": 3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.share.24-30",
+    "label": "Team-games scoring 24-30",
+    "unit": "pp",
+    "actual": 24.08771774154535,
+    "off": 24.529999999999998,
+    "on": 25.435000000000002,
+    "tolerance": 3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.share.31-37",
+    "label": "Team-games scoring 31-37",
+    "unit": "pp",
+    "actual": 13.864485682964641,
+    "off": 12.675,
+    "on": 12.525,
+    "tolerance": 3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "points.share.38+",
+    "label": "Team-games scoring 38+",
+    "unit": "pp",
+    "actual": 7.104801807538884,
+    "off": 5.33,
+    "on": 5.285,
+    "tolerance": 3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "total.mean",
+    "label": "Total points per game, mean",
+    "unit": "pt",
+    "actual": 44.98748748816909,
+    "off": 44.1109,
+    "on": 44.1069,
+    "tolerance": 1.5,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "total.sd",
+    "label": "Total points per game, SD",
+    "unit": "pt",
+    "actual": 13.905027799469405,
+    "off": 12.726924262758843,
+    "on": 12.851703092975633,
+    "tolerance": 1.5,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "homeMargin.mean",
+    "label": "Home margin, mean (non-neutral games)",
+    "unit": "pt",
+    "actual": 2.0942956266413377,
+    "off": 2.1027,
+    "on": 2.0231,
+    "tolerance": 1.5,
+    "gateN": 1808,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "margin.sd",
+    "label": "Margin SD",
+    "unit": "pt",
+    "actual": 14.13662330752994,
+    "off": 13.214989697688,
+    "on": 13.103509697405501,
+    "tolerance": 1.5,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "absMargin.share.0",
+    "label": "Games by absolute margin 0",
+    "unit": "pp",
+    "actual": 0.3569125651165628,
+    "off": 0.6,
+    "on": 0.74,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "absMargin.share.1-3",
+    "label": "Games by absolute margin 1-3",
+    "unit": "pp",
+    "actual": 24.21672131608963,
+    "off": 20.52,
+    "on": 20.57,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": true
+   },
+   {
+    "id": "absMargin.share.4-7",
+    "label": "Games by absolute margin 4-7",
+    "unit": "pp",
+    "actual": 23.960489896024324,
+    "off": 24.560000000000002,
+    "on": 24.3,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "absMargin.share.8-14",
+    "label": "Games by absolute margin 8-14",
+    "unit": "pp",
+    "actual": 22.70528547258396,
+    "off": 27.98,
+    "on": 27.950000000000003,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": true
+   },
+   {
+    "id": "absMargin.share.15-21",
+    "label": "Games by absolute margin 15-21",
+    "unit": "pp",
+    "actual": 14.981009257111861,
+    "off": 15.53,
+    "on": 16.08,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "absMargin.share.22+",
+    "label": "Games by absolute margin 22+",
+    "unit": "pp",
+    "actual": 13.779581493073664,
+    "off": 10.81,
+    "on": 10.36,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "homeWin.rate",
+    "label": "Home win rate, ties as half (non-neutral games)",
+    "unit": "pp",
+    "actual": 55.22929004900884,
+    "off": 56.74,
+    "on": 56.44,
+    "tolerance": 4,
+    "gateN": 1808,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "drives.perTeamGame",
+    "label": "Drives per team-game",
+    "unit": "drives",
+    "actual": 11.011930539076266,
+    "off": 11.2403,
+    "on": 11.2502,
+    "tolerance": 0.4,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": true
+   },
+   {
+    "id": "driveStart.mean",
+    "label": "Mean drive start, yards from own goal",
+    "unit": "yd",
+    "actual": 28.678141738787307,
+    "off": 30.36849105450922,
+    "on": 30.343562781106115,
+    "tolerance": 1.5,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": true
+   },
+   {
+    "id": "driveResult.share.touchdown",
+    "label": "Drive outcome share, touchdown",
+    "unit": "pp",
+    "actual": 21.60088025525542,
+    "off": 20.78903587982527,
+    "on": 20.819629873246697,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.fieldGoal",
+    "label": "Drive outcome share, fieldGoal",
+    "unit": "pp",
+    "actual": 14.882725916442594,
+    "off": 14.115281620597314,
+    "on": 14.08908286074914,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.missedFieldGoal",
+    "label": "Drive outcome share, missedFieldGoal",
+    "unit": "pp",
+    "actual": 2.611995891044811,
+    "off": 2.485253952296647,
+    "on": 2.4661783790510388,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.punt",
+    "label": "Drive outcome share, punt",
+    "unit": "pp",
+    "actual": 36.87183896933621,
+    "off": 36.44920509239078,
+    "on": 36.62823772021831,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.turnover",
+    "label": "Drive outcome share, turnover",
+    "unit": "pp",
+    "actual": 11.675215505871323,
+    "off": 10.802647616166828,
+    "on": 10.698476471529395,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.downs",
+    "label": "Drive outcome share, downs",
+    "unit": "pp",
+    "actual": 5.320438010862595,
+    "off": 6.584788662224319,
+    "on": 6.5781052781283895,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.endOfHalf",
+    "label": "Drive outcome share, endOfHalf",
+    "unit": "pp",
+    "actual": 6.780377174953671,
+    "off": 8.267128101563125,
+    "on": 8.221631615437948,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveResult.share.safety",
+    "label": "Drive outcome share, safety",
+    "unit": "pp",
+    "actual": 0.25652827623339314,
+    "off": 0.5066590749357223,
+    "on": 0.49865780163908197,
+    "tolerance": 2,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "scrimmagePlays.perGame",
+    "label": "Scrimmage plays per game (run, pass, sack, scramble, kneel, spike; no noPlay)",
+    "unit": "plays",
+    "actual": 126.59408723925847,
+    "off": 127.4725,
+    "on": 127.4883,
+    "tolerance": 3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "penalties.supported.perGame",
+    "label": "Accepted penalties per game, supported ids",
+    "unit": "fouls",
+    "actual": 9.63895930563843,
+    "off": 9.4624,
+    "on": 9.5137,
+    "tolerance": 0.8,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "penaltyYards.supported.perGame",
+    "label": "Enforced penalty yards per game, supported ids",
+    "unit": "yd",
+    "actual": 80.44384841700303,
+    "off": 79.9527,
+    "on": 80.2957,
+    "tolerance": 7,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "penalties.all.perGame",
+    "label": "Accepted penalties per game, all fouls (known gap)",
+    "unit": "fouls",
+    "actual": 11.820535121293627,
+    "off": 9.4624,
+    "on": 9.5137,
+    "tolerance": null,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "penaltyYards.all.perGame",
+    "label": "Enforced penalty yards per game, all fouls (known gap)",
+    "unit": "yd",
+    "actual": 99.5009405457323,
+    "off": 79.9527,
+    "on": 80.2957,
+    "tolerance": null,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "turnovers.perTeamGame",
+    "label": "Turnovers per team-game (interceptions and lost fumbles on scrimmage plays)",
+    "unit": "turnovers",
+    "actual": 1.2661003659259948,
+    "off": 1.20685,
+    "on": 1.1986,
+    "tolerance": 0.15,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "interceptions.perTeamGame",
+    "label": "Interceptions thrown per team-game",
+    "unit": "ints",
+    "actual": 0.7916841625939898,
+    "off": 0.7951,
+    "on": 0.79055,
+    "tolerance": 0.1,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "fumblesLost.perTeamGame",
+    "label": "Fumbles lost per team-game (scrimmage plays)",
+    "unit": "fumbles",
+    "actual": 0.4744162033320051,
+    "off": 0.41175,
+    "on": 0.40805,
+    "tolerance": 0.1,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "sacks.perTeamGame",
+    "label": "Sacks taken per team-game",
+    "unit": "sacks",
+    "actual": 2.4262781395127933,
+    "off": 2.52355,
+    "on": 2.51385,
+    "tolerance": 0.25,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "top.sd",
+    "label": "SD of team time of possession",
+    "unit": "s",
+    "actual": 268.3033069144722,
+    "off": 267.7074045220582,
+    "on": 265.29982424004226,
+    "tolerance": 45,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "top.winnerMean",
+    "label": "Winning team's mean time of possession",
+    "unit": "s",
+    "actual": 1913.7511090491607,
+    "off": 1928.7503018108653,
+    "on": 1926.9039895224662,
+    "tolerance": 45,
+    "gateN": 2086,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "driveDuration.mean",
+    "label": "Mean drive duration",
+    "unit": "s",
+    "actual": 164.4679144740742,
+    "off": 158.87908240883252,
+    "on": 158.68386339798403,
+    "tolerance": 10,
+    "gateN": 46577,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "overtime.rate",
+    "label": "Overtime rate",
+    "unit": "pp",
+    "actual": 5.735052036092559,
+    "off": 4.46,
+    "on": 4.07,
+    "tolerance": 2,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "tie.rate",
+    "label": "Tie rate",
+    "unit": "pp",
+    "actual": 0.3569125651165628,
+    "off": 0.6,
+    "on": 0.74,
+    "tolerance": 0.75,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "timeouts.perTeamGame",
+    "label": "Timeouts used per team-game",
+    "unit": "timeouts",
+    "actual": 3.6647958861762304,
+    "off": 3.43125,
+    "on": 3.4483,
+    "tolerance": 0.3,
+    "gateN": 4190,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "fourthDownGo.perGame",
+    "label": "4th-down go attempts per game",
+    "unit": "plays",
+    "actual": 2.6766568297406645,
+    "off": 2.9762,
+    "on": 2.9452,
+    "tolerance": 0.4,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": true
+   },
+   {
+    "id": "punts.perGame",
+    "label": "Punts per game",
+    "unit": "punts",
+    "actual": 8.164653999531708,
+    "off": 8.2321,
+    "on": 8.2754,
+    "tolerance": 0.4,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "fieldGoalAttempts.perGame",
+    "label": "Field goal attempts per game",
+    "unit": "kicks",
+    "actual": 3.8575285368108165,
+    "off": 3.735,
+    "on": 3.7282,
+    "tolerance": 0.3,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "twoPointTries.perGame",
+    "label": "Two-point tries per game",
+    "unit": "tries",
+    "actual": 0.4643019109037174,
+    "off": 0.3762,
+    "on": 0.3691,
+    "tolerance": 0.1,
+    "gateN": 2095,
+    "minN": 0,
+    "accepted": false
+   },
+   {
+    "id": "onside.perGame",
+    "label": "Onside attempts per game (gated only with at least 30 real attempts)",
+    "unit": "kicks",
+    "actual": 0.1989425198005662,
+    "off": 0.2043,
+    "on": 0.2023,
+    "tolerance": 0.05,
+    "gateN": 416.7845789821862,
+    "minN": 30,
+    "accepted": false
+   }
+  ]
+ },
+ "visible": {
+  "passLean": {
+   "low": {
+    "n": 66433,
+    "expected": 0.5816378175361432,
+    "called": 0.5816988544849698
+   },
+   "high": {
+    "n": 67021,
+    "expected": 0.6477259451028893,
+    "called": 0.6472448933916235
+   }
+  },
+  "fourthDown": {
+   "low": {
+    "n": 7801,
+    "expected": 0.16444170314667053,
+    "called": 0.15921035764645558
+   },
+   "high": {
+    "n": 7796,
+    "expected": 0.26057295983821965,
+    "called": 0.2521806054386865
+   }
+  },
+  "blitzLean": {
+   "low": {
+    "n": 67130,
+    "expected": 0.0768001763614365,
+    "called": 0.07793832861611798
+   },
+   "high": {
+    "n": 67258,
+    "expected": 0.1534483773687778,
+    "called": 0.1550893573998632
+   }
+  }
+ },
+ "belief": [
+  {
+   "axis": "passLean",
+   "step": -2,
+   "prior": {
+    "n": 200,
+    "sum": 0.3766208170876397,
+    "sumSquares": 0.0007120696138547637
+   },
+   "beliefs": [
+    {
+     "scouting": 30,
+     "error": {
+      "n": 200,
+      "sum": 0.3111121829368368,
+      "sumSquares": 0.0005397528020157274
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.06550863415080313,
+      "sumSquares": 0.00007750324995126833
+     }
+    },
+    {
+     "scouting": 65,
+     "error": {
+      "n": 200,
+      "sum": 0.36932246218155035,
+      "sumSquares": 0.0007630541655458722
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.007298354906089486,
+      "sumSquares": 0.0000820954605099522
+     }
+    },
+    {
+     "scouting": 95,
+     "error": {
+      "n": 200,
+      "sum": 0.5002827703918469,
+      "sumSquares": 0.0013896727890644618
+     },
+     "gain": {
+      "n": 200,
+      "sum": -0.12366195330420733,
+      "sumSquares": 0.00021607696564703317
+     }
+    }
+   ]
+  },
+  {
+   "axis": "passLean",
+   "step": 2,
+   "prior": {
+    "n": 200,
+    "sum": 0.36686122229585777,
+    "sumSquares": 0.0006766053291464397
+   },
+   "beliefs": [
+    {
+     "scouting": 30,
+     "error": {
+      "n": 200,
+      "sum": 0.3010171149510491,
+      "sumSquares": 0.0004999415892319232
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.06584410734480897,
+      "sumSquares": 0.00007006264084856967
+     }
+    },
+    {
+     "scouting": 65,
+     "error": {
+      "n": 200,
+      "sum": 0.35690975962533933,
+      "sumSquares": 0.0007091261806908127
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.00995146267051881,
+      "sumSquares": 0.00007412116483614792
+     }
+    },
+    {
+     "scouting": 95,
+     "error": {
+      "n": 200,
+      "sum": 0.48304208629756523,
+      "sumSquares": 0.0012982074607769292
+     },
+     "gain": {
+      "n": 200,
+      "sum": -0.11618086400170698,
+      "sumSquares": 0.00020033453641098885
+     }
+    }
+   ]
+  },
+  {
+   "axis": "blitzLean",
+   "step": -2,
+   "prior": {
+    "n": 200,
+    "sum": 1.1050155255415965,
+    "sumSquares": 0.006115918756130208
+   },
+   "beliefs": [
+    {
+     "scouting": 30,
+     "error": {
+      "n": 200,
+      "sum": 0.8664771758804793,
+      "sumSquares": 0.0041702676660318105
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.2385383496611162,
+      "sumSquares": 0.0007097108684039203
+     }
+    },
+    {
+     "scouting": 65,
+     "error": {
+      "n": 200,
+      "sum": 0.895205550149745,
+      "sumSquares": 0.004650447687229104
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.20980997539185156,
+      "sumSquares": 0.0008750463693630858
+     }
+    },
+    {
+     "scouting": 95,
+     "error": {
+      "n": 200,
+      "sum": 1.1726469979241394,
+      "sumSquares": 0.007971974244592192
+     },
+     "gain": {
+      "n": 200,
+      "sum": -0.0676314723825439,
+      "sumSquares": 0.0011296295846138901
+     }
+    }
+   ]
+  },
+  {
+   "axis": "blitzLean",
+   "step": 2,
+   "prior": {
+    "n": 200,
+    "sum": 1.2304559226555896,
+    "sumSquares": 0.0075810718412667455
+   },
+   "beliefs": [
+    {
+     "scouting": 30,
+     "error": {
+      "n": 200,
+      "sum": 0.8941525413090982,
+      "sumSquares": 0.004464411046626505
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.33630338134649085,
+      "sumSquares": 0.0010442526425954674
+     }
+    },
+    {
+     "scouting": 65,
+     "error": {
+      "n": 200,
+      "sum": 0.9552914562726641,
+      "sumSquares": 0.005303346625681424
+     },
+     "gain": {
+      "n": 200,
+      "sum": 0.27516446638292513,
+      "sumSquares": 0.0011252258324740895
+     }
+    },
+    {
+     "scouting": 95,
+     "error": {
+      "n": 200,
+      "sum": 1.2933483504343755,
+      "sumSquares": 0.009649910535527806
+     },
+     "gain": {
+      "n": 200,
+      "sum": -0.06289242777878609,
+      "sumSquares": 0.001297825539514638
+     }
+    }
+   ]
+  }
+ ],
  "slice": [
   {
    "seed": 7010001,
