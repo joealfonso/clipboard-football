@@ -2177,6 +2177,15 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - One check on the whole run: each shard uploads its vitest JSON report, run-end record and shard.json. `test-heavy` downloads all four, joins them (scripts/test/merge-heavy-shards.mjs) and runs scripts/test/check-known-failures.mjs once on the result against test/known-failures.heavy.json, so the stale check still sees every heavy test. The merge refuses, and writes nothing, unless the shards make exactly one whole run: every planned shard once, each with the files the plan gives it and no others, none crashed, all in the same root. A shard fails only when vitest crashes; tracked and untracked test failures are judged in `test-heavy`. `test-heavy` also fails when any shard job did not succeed. test/heavy-shards.test.ts checks the plan covers every heavy file once, the matrix matches it, and the merged check gives the same verdict and output as one unsharded run.
 - `pnpm test:heavy` and `pnpm test:heavy:ci` still run the whole heavy suite in one process locally. R-C15's report-only lines now land in each shard job's step summary.
 
+### One CI run per push (2026-12-25)
+
+- Decision: `push` runs CI only on `main`, `m1/full-game` and `m2/playable`. Feature branches run through `pull_request`, and a new push to a PR cancels that PR's older run. Runs on the three long-lived branches, and on PRs opened from one, are never cancelled.
+- Why: each push to a branch with an open PR started two identical runs, and old commits were never cancelled. On 2026-12-25 there were 39 queued runs.
+- The long-lived branches get a concurrency group per run, not a shared one with `cancel-in-progress` off, because GitHub still cancels a run that is waiting in a shared group.
+- gitleaks: on a PR, gitleaks-action v3 reads one page of the commit list and stops at commit 30 (PR 6 had 59). Push runs covered the rest, so the job now also scans the commits from the PR's base to its head. Edits made inside a merge commit itself are still not scanned, as before.
+- Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
+- What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
