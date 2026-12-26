@@ -3201,7 +3201,9 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### AI teams that call through their coordinators (milestone H)
 
 - Date: 2026-12-26 (engineer, designed)
-- State: built and measured, except H7, which has not been run. H2, H4 and H6 pass. H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
+- State: built and measured. H2, H4 and H6 pass. H7 ran once on 2026-12-26 and its G2 misses.
+- H7: with styles on, following the advice is worth +3.40 points a game (standard error 0.43) against a ceiling of +3.00. It was +3.15 with styles off, on other seeds, so the difference between the two is within chance. G3 and G4 pass. A coordinator rated 95 is now worth +0.70 more than one rated 30 (standard error 0.27). Nothing was tuned (G8).
+- H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
 - H2: one round. The pass rate moves by -0.12 points, the 4th down go rate by +0.00 and the blitz rate by -0.01. Up to 0.5 is allowed.
 - H3, new failure: `absMargin.share.22+`, the share of games decided by 22 or more, is 10.36% with styles on. Styles off gives 10.81%, real games 13.78%, and the tolerance is 3 points. It passed by 0.03 points before and misses by 0.42 now. Each share has a standard error of about 0.3 points over 10,000 games, so the move itself could be chance. The other gated metrics pass or were already accepted. No tolerance was touched.
 - H3, decision (Joseph, 2026-12-26): "Accept the blowout miss". AI teams play with their coordinators' styles in the app. The baseline stays styles off, `known_deviations` and the tolerance are unchanged, and the miss stays tracked. The acceptance covers this metric at this size only.

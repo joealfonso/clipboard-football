@@ -136,12 +136,12 @@
   },
   {
     "file": "test/recommend/styled.heavy.test.ts",
-    "name": "H7 has been run",
-    "reason": "H7 not run: milestone G's check has not been played with styles on (docs/specs/m3-recommendations.md). Milestone H is not done until this passes",
+    "name": "milestone G's check with styles on G2 passes with styles on",
+    "reason": "H7: with coach styles on, following the advice is worth +3.40 points a game against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md). Nothing was tuned (G8). Reported to Joseph, who left the advice as is after the first miss (2026-12-26)",
     "since": "2026-12-26",
     "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
     "expect": {
-      "message": "H7 not run: there is no data/recommend/style-check-summary.json. Milestone H is not done: expected false to be true // Object.is equality",
+      "message": "The recommendation bot's margin minus the average bot's is +3.40 (standard error 0.43) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
       "actualLines": [
         "false"
       ]
