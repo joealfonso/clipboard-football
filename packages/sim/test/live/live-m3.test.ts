@@ -129,7 +129,7 @@ describe("outcome numbers live in inside-run.json (code review 2026-12-18, flag 
   const base = digestWith(() => {});
 
   it.each([
-    ["block.dropYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["dropYards"] = 1.25)],
+    ["block.dropYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["dropYards"] = 1)],
     ["block.washCenterYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["washCenterYards"] = 3)],
     ["block.searchYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["searchYards"] = 0)],
     ["block.searchBehindYards", (d: { insideRun: Record<string, Record<string, unknown>> }) => ((d.insideRun["block"] as Record<string, unknown>)["searchBehindYards"] = 30)],

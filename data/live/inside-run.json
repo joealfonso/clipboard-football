@@ -36,7 +36,7 @@
   "ratings": {
     "topSpeed": {
       "byPosition": { "QB": 8.5, "RB": 10, "WR": 10.5, "TE": 9.5, "OL": 5, "DL": 5, "LB": 9.5, "CB": 10.5, "S": 10 },
-      "bySpeed": [[0, 0.88], [65, 1.0], [99, 1.1]]
+      "bySpeed": [[0, 0.97], [65, 1], [99, 1.022]]
     },
     "accel": {
       "msByPosition": { "QB": 450, "RB": 650, "WR": 650, "TE": 600, "OL": 300, "DL": 300, "LB": 600, "CB": 650, "S": 650 },
@@ -55,9 +55,9 @@
   },
   "handoff": {
     "byFormation": {
-      "shotgun": { "tick": 14, "qb": { "x": 0.1, "y": -4.95 }, "rb": { "x": 0.05, "y": -4.35 }, "laneX": -1.1 },
+      "shotgun": { "tick": 13, "qb": { "x": 0.1, "y": -4.95 }, "rb": { "x": 0.05, "y": -4.35 }, "laneX": -1.1 },
       "underCenter": { "tick": 14, "qb": { "x": -0.25, "y": -3.7 }, "rb": { "x": 0.35, "y": -3.7 }, "laneX": 1.1 },
-      "pistol": { "tick": 14, "qb": { "x": -0.25, "y": -4.4 }, "rb": { "x": 0.35, "y": -4.5 }, "laneX": 1.1 },
+      "pistol": { "tick": 12, "qb": { "x": -0.25, "y": -4.4 }, "rb": { "x": 0.35, "y": -4.5 }, "laneX": 1.1 },
       "heavy": { "tick": 14, "qb": { "x": -0.25, "y": -3.7 }, "rb": { "x": 0.35, "y": -3.7 }, "laneX": 1.1 }
     },
     "reachYards": 0.8,
@@ -71,22 +71,22 @@
     "qbFakeEffort": 0.5,
     "qbFakeStopYards": 0.25
   },
-  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.32, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.595, "pressUntilY": 1.2, "speedShare": 1, "trafficLookWidths": 2, "shoulderShare": 0.9, "againstShare": 1.1, "trafficTurnSteps": 4, "momentumWeight": 1, "leanShare": 0.5 },
+  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.32, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.623, "pressUntilY": 1.2, "speedShare": 0.99, "trafficLookWidths": 2, "shoulderShare": 0.9, "againstShare": 1.1, "trafficTurnSteps": 4, "momentumWeight": 1, "leanShare": 0.5 },
   "offense": { "stalkStopYards": 1.5, "stalkEffort": 0.3, "leadBlockYards": 1 },
   "defense": {
     "leadSeconds": 0.25,
     "leadMaxSeconds": 2.0,
-    "pursuitSpeedShare": 1.132,
+    "pursuitSpeedShare": 0.83,
     "fillYards": 8.5,
-    "fillToGainShare": 1.5,
+    "fillToGainShare": 2.05,
     "fillChaseYards": 4.6,
-    "dbDepthSpreadYards": 3.98,
+    "dbDepthSpreadYards": 6.5,
     "lbDepthSpreadYards": 4.06,
     "dbReactionSpreadMs": 0,
     "lbStepEffort": 0.12,
     "dbBackpedalEffort": 0.115,
     "dlGapYards": -0.5,
-    "deepInsetYards": 1
+    "deepInsetYards": 3.2
   },
   "box": { "halfWidthYards": 8, "depthYards": 7 },
   "block": {
@@ -122,7 +122,7 @@
     "shedAt": 1.15,
     "washLateral": 1.0,
     "washCenterYards": 0.01,
-    "pushByLeverage": [[-1, -4], [0, 0], [1, 1], [2, 1.5]],
+    "pushByLeverage": [[-1, -4.4], [0, 0], [1, 1], [2, 1.5]],
     "slideShare": 0.25,
     "stunTicks": 12
   },
@@ -149,33 +149,33 @@
     "cooldownTicks": 30,
     "turnPerTick": { "cos": 0.7071067811865476, "sin": 0.7071067811865476 },
     "keepByEdge": [[-1, 0.55], [0, 0.7], [1, 0.85]],
-    "carrierWeights": { "elusiveness": 0.6, "agility": 0.4 },
+    "carrierWeights": { "elusiveness": 0.4, "agility": 0.2 },
     "defenderWeights": { "agility": 0.5, "awareness": 0.5 },
-    "winByEdge": [[-1.5, 0.1], [0, 0.35], [1.5, 0.65]],
-    "stunTicks": 23,
-    "stunSpeedShare": 0.4
+    "winByEdge": [[-1.5, 0.06], [0, 0.28], [1.5, 0.55]],
+    "stunTicks": 12,
+    "stunSpeedShare": 0.15
   },
   "tackle": {
     "radiusYards": 1.0,
     "skill": { "LB": "tackling", "DL": "runStop" },
     "withSkill": { "skill": 0.5, "strength": 0.5 },
     "noSkill": { "strength": 0.6, "speed": 0.4 },
-    "tacklerBase": { "DL": 0, "LB": -0.36, "CB": -1, "S": -0.85 },
-    "carrierWeights": { "elusiveness": 0.4, "strength": 0.35, "speed": 0.25 },
+    "tacklerBase": { "DL": 0, "LB": -1.75, "CB": -0.45, "S": -0.02 },
+    "carrierWeights": { "elusiveness": 0.17, "strength": 0.02, "speed": 0 },
     "angleEdge": [[-1, 0.3], [0, 0], [1, -0.3]],
-    "wrapByScore": [[-2, 0.478], [0, 0.828], [2, 0.978]],
+    "wrapByScore": [[-2, 0.47], [0, 0.845], [2, 0.97]],
     "breakByScore": [[-2, 0.2], [0, 0.07], [2, 0.02]],
     "holdBreakByScore": [[-2, 0.05], [0, 0.008], [2, 0]],
-    "offBlockWrapByScore": [[-2, 0.038], [0, 0.072], [2, 0.124]],
+    "offBlockWrapByScore": [[-2, 0.069], [0, 0.103], [2, 0.155]],
     "wrapHit": 0.6,
     "wrapHold": 0.3,
     "wrapByStrength": [[30, 0.8], [65, 1.0], [99, 1.2]],
     "downAt": 1.0,
     "fallByCarry": [[-1, 0], [0, 0.21], [1, 0.61]],
     "dragPerTackler": 1.45,
-    "missStunTicks": 20,
-    "missSpeedShare": 0.3,
-    "brokenStunTicks": 24,
+    "missStunTicks": 10,
+    "missSpeedShare": 0.1,
+    "brokenStunTicks": 10,
     "lapShare": 1.21
   },
   "bigHit": { "closingSpeed": 5, "aloneYards": 2, "wrapBonus": 0.6 },
