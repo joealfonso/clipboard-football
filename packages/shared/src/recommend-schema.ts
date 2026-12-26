@@ -82,7 +82,7 @@ export const recommendConfigSchema = z
     closeCall: z.number().nonnegative(),
     strength: z.strictObject({ clear: z.number().positive(), strong: z.number().positive() }),
     lateChartLead: z.number().positive(),
-    clock: z.strictObject({ timeoutShare: z.number().positive().max(1), spikeShare: z.number().positive().max(1), tempoWindowPerStep: z.number().min(0) }),
+    clock: z.strictObject({ kneelShare: z.number().positive().max(1), timeoutShare: z.number().positive().max(1), spikeShare: z.number().positive().max(1), tempoWindowPerStep: z.number().min(0) }),
   })
   .superRefine((c, ctx) => {
     const issue = (message: string): void => ctx.addIssue({ code: "custom", message });

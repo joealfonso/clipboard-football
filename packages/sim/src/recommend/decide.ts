@@ -12,6 +12,7 @@ import { entry, label, leanPart, reasonOf } from "./factors";
 import { kickValue, KICKS } from "./kicks";
 import type { Matchup } from "./lineups";
 import type { Misjudgment } from "./perceive";
+import { readsAsEven } from "./reasons";
 import { confidence, rank, timeScale, type Candidate } from "./score";
 import type { ValueKit } from "./values";
 
@@ -80,6 +81,9 @@ function optionsFor({ request, situation, view, teams, values, data, plays, topP
   return { options: [...play("go", FORMATION_PLAYS.reduce((a, id) => a + share(id), 0)), ...kicks], chart: null };
 }
 
+/** The lines that compare an option with its best rival. Each has an `Even` twin for a gap too small to print. */
+type GapTemplate = "decision.common" | "decision.value" | "decision.style" | "decision.chart";
+
 interface Judged extends Candidate {
   readonly option: Option;
   /** What it leaves as the coordinator sees it. */
@@ -122,8 +126,13 @@ export function decide(input: DecideInput): Decision {
       const rival = others.length === 0 ? null : others.reduce((a, x) => (x.seen > a.seen ? x : a));
       const share: ReasonPart = { type: "share", value: option.share };
       // Every line quotes how often coaches do it and how it compares with the best other option.
-      const say = (template: ReasonText["template"], more: ReasonText["parts"] = {}): ReasonText =>
-        rival === null ? { template: "decision.only", parts: { share } } : { template, parts: { ...more, share, gap: { type: "gap", points: seen - rival.seen, than: rival.option.id, label: words.decisions[rival.option.id] } } };
+      const say = (template: GapTemplate, more: ReasonText["parts"] = {}): ReasonText => {
+        if (rival === null) return { template: "decision.only", parts: { share } };
+        const { id } = rival.option;
+        const points = seen - rival.seen;
+        if (readsAsEven(points)) return { template: `${template}Even`, parts: { ...more, share, rival: label(id, words.decisions[id]) } };
+        return { template, parts: { ...more, share, gap: { type: "gap", points, than: id, label: words.decisions[id] } } };
+      };
       const common = say("decision.common");
       const factors: FactorEntry[] = [];
       if (r.situation !== 0) factors.push(entry("situation", r.situation, { ...common, details: { kind: "situation", share: option.share, topShare: book.share } }, data));

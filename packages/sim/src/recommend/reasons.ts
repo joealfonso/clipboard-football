@@ -7,6 +7,7 @@ import type { ReasonPart, ReasonsConfig, ReasonText } from "../../../shared/src/
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 const PCT = 100;
 const SECONDS_PER_MINUTE = 60;
+const GAP_DIGITS = 2;
 
 function listed(xs: readonly string[]): string {
   return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
@@ -39,12 +40,17 @@ function partText(p: ReasonPart, words: ReasonsConfig["words"]): string {
     case "share":
       return sharePct(p.value);
     case "gap":
-      return `${Math.abs(p.points).toFixed(2)} expected points ${p.points < 0 ? "less" : "more"} than ${p.label}`;
+      return `${Math.abs(p.points).toFixed(GAP_DIGITS)} expected points ${p.points < 0 ? "less" : "more"} than ${p.label}`;
     case "clock":
       return `${Math.floor(p.seconds / SECONDS_PER_MINUTE)}:${String(p.seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
     case "margin":
       return marginWords(p.value);
   }
+}
+
+/** Whether a gap in expected points would read as 0.00. It gets a template of its own then. */
+export function readsAsEven(points: number): boolean {
+  return Number(Math.abs(points).toFixed(GAP_DIGITS)) === 0;
 }
 
 /** The finished line. Throws when the template has a placeholder with no part. */

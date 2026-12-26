@@ -69,7 +69,8 @@ export function checkAdvice({ request, input, advice }: Asked, data: RecommendDa
     expect(renderReason(clock, data.reasons)).not.toMatch(clean);
     const v = input!.view;
     if (clock.action === "kneel") {
-      expect(binSituation(input!.situation!, caller.config.dimensions)["kneelOut"]).toBe("K1");
+      if (clock.rule === "kneelOut") expect(binSituation(input!.situation!, caller.config.dimensions)["kneelOut"]).toBe("K1");
+      else expect(clock.rule === "kneelShare" && v!.quarter >= 3 && v!.scoreDiff > 0 && clock.share! >= config.clock.kneelShare).toBe(true);
       expect(maskedCalls(input!.situation!, coachMasks(data, v!.clockRunning)).has("kneel")).toBe(false);
     }
     if (clock.action === "spike") expect(v!.clockRunning && v!.down < 4).toBe(true);

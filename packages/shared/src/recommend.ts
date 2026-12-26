@@ -140,7 +140,8 @@ export interface RecommendConfig {
   /** The late try chart puts its choice this far ahead, in score, of the other one. */
   readonly lateChartLead: number;
   readonly clock: {
-    /** Advise a timeout, or a spike, from this fitted share on. */
+    /** Advise a kneel with a second-half lead, a timeout, or a spike, from this fitted share on. */
+    readonly kneelShare: number;
     readonly timeoutShare: number;
     readonly spikeShare: number;
     /** How much of the tempo window one style step adds or takes away. */
@@ -212,8 +213,13 @@ export const REASON_TEMPLATES = {
   "decision.value": ["share", "gap"],
   "decision.style": ["coach", "lean", "share", "gap"],
   "decision.chart": ["margin", "clock", "share", "gap"],
+  "decision.commonEven": ["share", "rival"],
+  "decision.valueEven": ["share", "rival"],
+  "decision.styleEven": ["coach", "lean", "share", "rival"],
+  "decision.chartEven": ["margin", "clock", "share", "rival"],
   "decision.only": ["share"],
   "clock.kneel": ["margin", "clock"],
+  "clock.kneelShare": ["share"],
   "clock.spike": ["share"],
   "clock.timeout": ["share"],
   "clock.hurryUp": ["margin", "clock"],
@@ -390,7 +396,7 @@ export interface Decision {
 
 export type ClockAction = "kneel" | "spike" | "timeout" | "hurryUp" | "runClock";
 /** The rule behind a piece of clock advice, and what it rests on. */
-export const CLOCK_RULES = { kneelOut: "designed", spikeShare: "fitted", timeoutShare: "fitted", tempoWindow: "designed" } as const;
+export const CLOCK_RULES = { kneelOut: "designed", kneelShare: "fitted", spikeShare: "fitted", timeoutShare: "fitted", tempoWindow: "designed" } as const;
 
 /** What the clock calls for. The rules are the average coach's own: there is no value model behind them. */
 export interface ClockAdvice extends ReasonText {
@@ -398,7 +404,7 @@ export interface ClockAdvice extends ReasonText {
   readonly path: readonly string[];
   readonly rule: keyof typeof CLOCK_RULES;
   readonly label: (typeof CLOCK_RULES)[keyof typeof CLOCK_RULES];
-  /** The fitted share behind a spike or a timeout. */
+  /** The fitted share behind a kneel by share, a spike or a timeout. */
   readonly share?: number;
 }
 

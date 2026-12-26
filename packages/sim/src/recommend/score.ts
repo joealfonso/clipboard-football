@@ -61,9 +61,10 @@ export function rank<C extends Candidate>(candidates: readonly C[], weights: Sco
     .sort((a, b) => b.score - a.score || a.candidate.order - b.candidate.order);
 }
 
-/** 1, 2 or 3: how far an option leads the best other one. An option that doesn't lead is a 1. */
+/** 1, 2 or 3: how far an option leads the best other one. An option that doesn't lead, or has no rival to lead, is a 1. */
 export function confidence(score: number, others: readonly number[], config: RecommendConfig): Step3 {
-  const lead = score - Math.max(-Infinity, ...others);
+  if (others.length === 0) return 1;
+  const lead = score - Math.max(...others);
   return lead >= config.confidence.strong ? 3 : lead >= config.confidence.likes ? 2 : 1;
 }
 

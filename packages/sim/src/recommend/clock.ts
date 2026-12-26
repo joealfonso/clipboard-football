@@ -1,5 +1,5 @@
 // Clock advice (M3 recommendations, milestone E). It comes from the average coach's own rules: the
-// kneel-out test, the fitted spike and timeout shares, and the windows the tempo modes stand for. There
+// kneel-out test, the fitted kneel, spike and timeout shares, and the windows the tempo modes stand for. There
 // is no value model of the clock. At most one thing is advised, and nothing when no rule fires.
 
 import type { ClockAction, ClockAdvice, RecommendData, ReasonText } from "../../../shared/src/recommend";
@@ -12,6 +12,7 @@ import { specialTimeoutShare, timeoutShare } from "../loop/coach";
 const KNEEL_OUT = "kneelOut";
 const CAN_KNEEL_OUT = "K1";
 const LAST_DOWN = 4;
+const SECOND_HALF = 3;
 
 /** What the average coach never calls (loop/coach.ts averageCoach). `clockRunning` is before this snap. */
 export function coachMasks(data: RecommendData, clockRunning: boolean): CallerMasks {
@@ -39,7 +40,7 @@ function advice(action: ClockAction, path: readonly string[], rule: ClockAdvice[
   return { action, path, rule, label: CLOCK_RULES[rule], ...text, ...(share === undefined ? {} : { share }) };
 }
 
-const shareText = (template: "clock.spike" | "clock.timeout", value: number): ReasonText => ({ template, parts: { share: { type: "share", value } } });
+const shareText = (template: "clock.kneelShare" | "clock.spike" | "clock.timeout", value: number): ReasonText => ({ template, parts: { share: { type: "share", value } } });
 const timeText = (template: "clock.kneel" | "clock.hurryUp" | "clock.runClock", v: Situation): ReasonText => ({
   template,
   parts: { margin: { type: "margin", value: v.scoreDiff }, clock: { type: "clock", seconds: v.secondsLeftInGame } },
@@ -70,7 +71,12 @@ export function clockAdvice(input: ClockInput): ClockAdvice | null {
   if (snapping) {
     const masks = coachMasks(data, view.clockRunning);
     if (binSituation(situation, caller.config.dimensions)[KNEEL_OUT] === CAN_KNEEL_OUT && !maskedCalls(situation, masks).has("kneel")) return advice("kneel", ["clock", "kneel"], "kneelOut", timeText("clock.kneel", situation));
-    const spike = offenseShares(situation, caller, masks).leaves.find((l) => l.call === "spike")?.p ?? 0;
+    const { leaves } = offenseShares(situation, caller, masks);
+    const shareOf = (call: string): number => leaves.find((l) => l.call === call)?.p ?? 0;
+    // A masked kneel has share 0. The kneel-out test assumes a defense that uses every timeout, so real coaches kneel sooner.
+    const kneel = shareOf("kneel");
+    if (situation.quarter >= SECOND_HALF && situation.scoreDiff > 0 && kneel >= clock.kneelShare) return advice("kneel", ["clock", "kneel"], "kneelShare", shareText("clock.kneelShare", kneel), kneel);
+    const spike = shareOf("spike");
     if (view.clockRunning && situation.down < LAST_DOWN && spike >= clock.spikeShare) return advice("spike", ["clock", "spike"], "spikeShare", shareText("clock.spike", spike), spike);
   }
   if (timeoutLegal(request)) {

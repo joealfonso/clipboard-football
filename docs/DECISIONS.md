@@ -2839,7 +2839,7 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 ### Confidence, close calls and strength
 
 - Date: 2026-12-26 (engineer, designed; docs/specs/m3-m4-reconciliation.md CR3 and CR5)
-- Decision: an option's confidence comes from its lead, in score, over the best other option: 2 from 0.25, 3 from 0.75, else 1. The top two are a close call under 0.1. A factor's strength is 2 from 0.2 and 3 from 0.6 of score, else 1. All in data/recommend/config.json.
+- Decision: an option's confidence comes from its lead, in score, over the best other option: 2 from 0.25, 3 from 0.75, else 1. An option with no rival is a 1: it leads nobody, so there is nothing to be sure about (amended 2026-12-26 after review; it was a 3). The top two are a close call under 0.1. A factor's strength is 2 from 0.2 and 3 from 0.6 of score, else 1. All in data/recommend/config.json.
 - Why these: 0.25 of score is about a 1.3 to 1 lead in how often coaches make the call, and 0.75 about 2 to 1.
 - What would change it: a playtest where the three steps don't match what a player feels.
 
@@ -2872,14 +2872,16 @@ Entries for milestones A to C of docs/specs/m3-recommendations.md. All designed.
 - Decision: the list is held to minShare like the plays. An option coaches choose less than 1% of the time is left out, so 4th and 12 deep in your own end lists only the punt. The spec's edge case "the list is go and punt" and its minShare rule disagree there. The rule was followed. The most common option always stays, so the list is never empty.
 - Decision: where the designed late try chart has a cell, its choice ranks first, by a factor `lateChart` worth 1.0 of score more than it takes to lead. The shares quoted there are the caller's without the chart.
 - Decision: the fourthDown style applies on 4th down only, not to a kick on an earlier down.
+- Decision: a gap that would print as 0.00 expected points is said as "about the same", in templates of its own.
 - What would change it: milestone G's band run.
 
 ### Clock advice
 
 - Date: 2026-12-26 (engineer, designed)
-- Decision: at most one thing is advised, in this order: kneel, spike, timeout, tempo. Kneel needs the caller's kneel-out test and no kneel mask. A spike or a timeout needs a fitted share of 0.5. Tempo needs the window its mode stands for in data/game/tempo-modes.json, at that lead or deficit and time or less, and isn't advised when it is already on.
+- Decision: at most one thing is advised, in this order: kneel, spike, timeout, tempo. Kneel needs the caller's kneel-out test, or in the second half with a lead a fitted kneel share of 0.5 (clock.kneelShare, added 2026-12-26 after review, amends E7), and no kneel mask. The kneel-out test assumes the defense uses every timeout, so real coaches kneel sooner than it allows. A spike or a timeout needs a fitted share of 0.5. Tempo needs the window its mode stands for in data/game/tempo-modes.json, at that lead or deficit and time or less, and isn't advised when it is already on.
 - Decision: one step of a coordinator's tempo style widens or narrows those windows by a quarter (clock.tempoWindowPerStep, designed): a fast one hurries sooner and slows down later.
 - Decision: when the other team lines up for a kick, a kneel or a spike, the defensive coordinator speaks only if a timeout can still be taken.
+- Known limit, not fixed: timeout advice copies the average coach's fitted share. It can tell a tied offense backed up at its own 2 to stop the clock (seed 110, play 174). PR 63's clock sense layer is meant to fix the source.
 - What would change it: a value model of the clock.
 
 ### Kick parity check

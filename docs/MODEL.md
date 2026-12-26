@@ -311,7 +311,7 @@ The in-sample run weights each play and snap by its season's fitting weight. Rem
 - **Contributions (mixed).** Matchup, opponent style, opponent tendency, personnel and availability, in expected points. They add up to the call's edge over its baseline value. While styles are off (staff.json `enabled` false) the two opponent factors are exactly 0, because every AI team is the same average coach and any tendency is noise.
 - **Play score (mixed).** Fitted shares, designed weights. A call's score starts from how often coaches make it here and moves with the value factors and the coordinator's style. The situation factor is fitted. Matchup, opponent style, personnel, availability and coach style are designed. Opponent tendency is mixed. The matchup table is designed, not data.
 - **Fourth down and try advice (mixed).** Fitted shares and expected points, the engine's own kick odds, designed weights. The late try chart is designed.
-- **Clock advice (mixed).** Fitted spike and timeout shares with designed thresholds, the designed kneel-out test and designed tempo windows. No value model.
+- **Clock advice (mixed).** Fitted kneel, spike and timeout shares with designed thresholds, the designed kneel-out test and designed tempo windows. No value model.
 - **Coordinator error (designed).** A coordinator misjudges the size of a real edge, never its sign, less so with a higher rating.
 - **Confidence, close call and strength (designed).** Cut points on the score.
 - **Reasons (designed).** A reason is a template and typed parts from data/recommend/reasons.json. It comes from the factor that adds most. Fourth down, try and clock lines quote the share or rule they rest on.

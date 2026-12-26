@@ -13,9 +13,13 @@ import { createEngine } from "../../src/engine/resolve";
 import { toSituation } from "../../src/game/situation";
 import type { GameState } from "../../src/game/types";
 import { coachView, kickView } from "../../src/loop/views";
-import { clockAdvice } from "../../src/recommend/clock";
+import { binSituation } from "../../src/caller/bins";
+import { offenseShares } from "../../src/caller/offense";
+import { clockAdvice, coachMasks } from "../../src/recommend/clock";
 import { kickValue, type Kick } from "../../src/recommend/kicks";
-import { renderReason } from "../../src/recommend/reasons";
+import { decide } from "../../src/recommend/decide";
+import { readsAsEven, renderReason } from "../../src/recommend/reasons";
+import { confidence } from "../../src/recommend/score";
 import { recommend, recommendKit, type RecommendInput } from "../../src/recommend/recommend";
 import { valueKit } from "../../src/recommend/values";
 import { Rng } from "../../src/rng";
@@ -166,6 +170,26 @@ describe("go, punt or kick", () => {
   });
 });
 
+describe("nothing to compare", () => {
+  it("an option with no rival is confidence 1", () => {
+    expect(confidence(5, [], data.config)).toBe(1);
+    expect(confidence(5, [1], data.config)).toBe(3);
+    const { options } = ask(scrimmageState(25, 4, 12), "offense")!.decision!;
+    expect(options.map((o) => [o.id, o.confidence])).toEqual([["punt", 1]]);
+  });
+
+  it("a gap that would print as 0.00 is said as about the same", () => {
+    expect([0, 0.0049, -0.0049].map(readsAsEven)).toEqual([true, true, true]);
+    expect([0.0051, -0.0051, 1].map(readsAsEven)).toEqual([false, false, false]);
+    const s = tryState(2, 500, 0);
+    const input = { request: { ...tryRequest(s, rules, caller.catalog, "home", null), seq: 1, state: requestState(s), events: [] } as Extract<RecommendInput["request"], { kind: "try" }>, situation: toSituation(s, rules), view: coachView(s, rules, null), teams: { offense: { pool: match.sidelines.players.home }, defense: { pool: match.sidelines.players.away } }, values: kit.values, data, judge: { at: () => 1 }, coach: match.sidelines.staffs.home.offense, fourthDown: 0 as const };
+    const plays = ask(s, "try")!.plays;
+    const lines = (gap: number) => decide({ ...input, plays, topPlay: kit.values.extraPoint + gap }).options.flatMap((o) => [o.reason, ...o.factors]).map((r) => renderReason(r, data.reasons));
+    for (const line of lines(0.004)) expect(line).toMatch(/about the same as (an extra point|going for two)/);
+    for (const line of lines(0.2)) expect(line).toMatch(/0\.20 expected points (more|less) than/);
+  });
+});
+
 describe("a try", () => {
   it("the late chart's choice comes first and says so; elsewhere the formula decides", () => {
     let charted = 0;
@@ -197,6 +221,26 @@ describe("the clock", () => {
     expect(a.plays.length).toBeGreaterThan(0);
     expect(ask(late(first, 4, 70, 4, { timeouts: { home: 3, away: 3 }, clockRunning: true }), "offense")!.clock?.action).not.toBe("kneel");
   });
+  it("kneels where coaches mostly do with a second-half lead, before slowing down, and quotes the share", () => {
+    let seen = 0;
+    for (const lead of [-9, 0, 9, 14]) for (const period of [2, 4]) for (const clock of [24, 54, 110]) for (const down of [1, 2, 4]) for (const left of [1, 3]) {
+      const s = late(scrimmageState(60, down, 8), period, clock, lead, { clockRunning: true, timeouts: { home: 3, away: left } });
+      const got = ask(s, "offense")!.clock;
+      const sit = toSituation(s, rules);
+      const share = offenseShares(sit, caller, coachMasks(data, true)).leaves.find((l) => l.call === "kneel")!.p;
+      const can = binSituation(sit, caller.config.dimensions)["kneelOut"] === "K1";
+      if (can) continue;
+      expect(got?.rule === "kneelShare").toBe(period >= 3 && lead > 0 && share >= 0.5);
+      if (got?.rule !== "kneelShare") continue;
+      seen++;
+      expect(got).toMatchObject({ action: "kneel", label: "fitted", path: ["clock", "kneel"], share });
+      expect(renderReason(got, data.reasons)).toMatch(/^Coaches kneel (\d+|over 99)% of the time here\.$/);
+    }
+    expect(seen).toBeGreaterThan(0);
+    // The two situations the review found: up 9 with 0:24 left, up 14 with 0:54 left.
+    for (const [lead, clock] of [[9, 24], [14, 54]] as const) expect(ask(late(scrimmageState(60, 2, 11), 4, clock, lead, { clockRunning: false, timeouts: { home: 3, away: 3 } }), "offense")!.clock).toMatchObject({ action: "kneel", rule: "kneelShare" });
+  });
+
   it("picks up the pace behind and slows down ahead, unless that is on already, and style moves the window", () => {
     const behind = (clock: number) => late(first, 4, clock, -5);
     expect(ask(behind(110), "offense")!.clock).toMatchObject({ action: "hurryUp", label: "designed" });
