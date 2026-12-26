@@ -236,6 +236,7 @@ export const REASON_TEMPLATES = {
   "personnel.standout": ["star"],
   "personnel.none.breakawayRun": ["whose"],
   "personnel.none.bigCatch": ["whose"],
+  "personnel.none.deepBall": ["whose"],
   "personnel.none.sack": ["whose"],
   "personnel.none.pick": ["whose"],
   "personnel.none.longKick": ["whose"],

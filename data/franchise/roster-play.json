@@ -57,7 +57,7 @@
     "staminaEffect": 0.2,
     "projectProtected": true
   },
-  "standoutCentering": { "breakawayRun": 0.969649, "bigCatch": 0.923379, "deepBall": 1, "sack": 0.96125, "pick": 0.944606, "longKick": 0.956217 },
+  "standoutCentering": { "breakawayRun": 0.970248, "bigCatch": 0.925187, "deepBall": 0.943944, "sack": 0.961882, "pick": 0.945077, "longKick": 0.957497 },
   "tuning": {
     "date": "2026-12-26",
     "command": "node --import ./scripts/engine/register.mjs scripts/franchise/rotation.ts --mode measure --all-on --from 100001 --count 64 (tired.offset, level); balance.ts center --first 100001 --count 96 (standoutCentering); rotation.ts --mode measure --from 100001 --count 32, 2026-12-25 (onField)",
