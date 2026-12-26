@@ -2914,6 +2914,20 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Why: their snaps take about 10 of a game's estimated 27 minutes, and full-length quarters keep full-size stats (docs/specs/m2-shorter-games.md).
 - What would change it: the playtest showing 400 ms is too short to take over, or that Joseph wants to call his defense and shorter quarters instead.
 
+### One timeout per dead ball, dropped ones included (2026-12-26)
+
+- The bug: a timeout called on offense with the clock running is dropped, uncharged, when the run-off before it reaches the two-minute warning or the end of the 1st or 3rd quarter. The sim asks again in the same dead ball with Timeout still legal, then throws on a second one. A player who pressed T twice there broke the game.
+- The fix is in the app (packages/app/src/engine/deadBall.ts), for quick play and franchise: on that request Timeout is off with "one timeout per dead ball", and is refused like any option that is off. A save made at that request loads and carries on.
+- Why not in the sim: no sim file changes, so games in progress keep their code hash. The sim still throws if called without the app.
+- Auto defense can't hit it: it never answers an offense call and never calls a timeout.
+
+### M2 closes without the AI clock fixes and the icon (Joseph, 2026-12-26)
+
+- Asked: "Can M2 close without the AI clock fixes and the icon, with both done right after?" Joseph: "Close M2 without them".
+- M2's last gate is one full game Joseph plays on an Android phone in Chrome, once the phone screens merge.
+- Next, right after M2: the AI coach clock layer (docs/specs/m2-ai-coach-clock.md, PR 63), whose switch-on waits for M5's PR 57, and the icon Joseph is supplying, which installing the app (PH34) needs.
+- Weak side: until the clock layer is on, AI coaches skip most last-second field goals that would tie or win. PR 63's count: 25 kicks in 104 chances, against 118 of 118 in the NFL, 2016 to 2023.
+
 ### One player you train to 90, with his name on the field (Joseph, 2026-12-25)
 
 - Asked in the "Open sessions" session: "Do you approve the PR 53 training spec, including his name on the field?" Joseph: "Approve the training spec with his name".
@@ -3022,6 +3036,7 @@ Joseph: "Fix both save problems". Both were found while writing the save backup 
 - A save counts as written only when its IndexedDB transaction completes (`tx` in packages/app/src/ui/storage.ts). Before, a write that failed at the end, as on a full disk, stored nothing and showed no warning. The change is the same as the one in PR 61.
 - A read that fails at startup is not "no save". Franchise is off with "reload to check for a save", because a new franchise would replace the stored one. Continue says the same, and Quick play says "replaces any saved game" and stays on.
 - The words are short, with the action first, because the Franchise row is one line. PR 71's Load row can use them too.
+- Added the same day, from the "Older problems" list in PR 74: "Start a new game" over a save that can't be resumed starts nothing when the old save can't be copied, and says so. Before, the new game replaced it with no message. "Delete save" is still there for anyone who doesn't want it. That screen now opens on "Start a new game"; it opened on "Delete save" after Continue.
 
 ## M3 recommendations
 
