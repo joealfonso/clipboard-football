@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Pre-registered tolerances for the M5 rosters balance gate (docs/specs/m5-rosters-systems.md, E1; designed, approved by Joseph 2026-12-25). Committed before any run on the check seeds; never moved afterwards. A failure is fixed in data on tuning seeds. Simulated leagues only. A figure passes when all-on differs from all-off by no more than its bound: absolute (on minus off), relative (on over off, minus 1) or range (relative, from min to max). M4's A6 bounds, checked in the same run, stay in packages/sim/test/franchise/tolerances.ts.",
+  "checkSeeds": { "first": 1, "count": 20 },
+  "tuningFirstSeed": 100001,
+  "setup": "Every team drafted by the AI policy (T00 on auto-draft), the full regular season of 272 games, standouts on, close calls off, no trades. All on: depth, rotation, injuries and training, the user's order left automatic; T00 names the project the AI rule picks and never chooses a drill, so all 32 teams train. All off: no roster switch and no training object. A6: 272 games between generated quick-play teams per seed, standouts on, close calls off, against the all-on seasons.",
+  "figures": {
+    "pointsPerTeamGame": { "kind": "absolute", "max": 0.7, "definition": "Final score, both teams, over team-games." },
+    "yardsPerTeamGame": { "kind": "absolute", "max": 6, "definition": "Team box rushYards + passYards - sackYards." },
+    "turnoversPerTeamGame": { "kind": "absolute", "max": 0.1, "definition": "Team box interceptions + fumblesLost." },
+    "sacks": { "kind": "relative", "max": 0.05, "definition": "Team box sacks." },
+    "interceptions": { "kind": "relative", "max": 0.05, "definition": "Team box interceptions." },
+    "runs20": { "kind": "relative", "max": 0.05, "definition": "Runs and scrambles that stand, 20 yards or more." },
+    "catches20": { "kind": "relative", "max": 0.05, "definition": "Completed passes that stand, 20 yards or more." },
+    "fieldGoals50Made": { "kind": "relative", "max": 0.15, "definition": "Field goals that stand, made from 50 yards or more." },
+    "homeWinRate": { "kind": "absolute", "max": 0.03, "definition": "Home wins over games, a tie counted as half." },
+    "marginSd": { "kind": "absolute", "max": 0.7, "definition": "SD over games of home points minus away points." },
+    "starPlays": { "kind": "range", "min": -0.2, "max": 0.7, "definition": "Play events that carry a standout. Under -0.2, stop and ask Joseph (decision 4)." }
+  }
+}
