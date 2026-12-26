@@ -19,6 +19,7 @@ import type {
   InjuryNotice,
   PlayoffGame,
   Position,
+  ReasonsConfig,
   Recommendation,
   RosterUnit,
   ScheduledGame,
@@ -71,6 +72,8 @@ export interface UiData {
   readonly dataHash: string;
   /** data/teams/codes.json by nickname: the franchise screens' team codes on a phone (phone layout spec, R18). */
   readonly teamCodes?: Readonly<Record<string, string>>;
+  /** data/recommend/reasons.json: the words the app writes the coordinators' reasons with (ui/advice.ts). Absent when the advice files did not load; then there are no picks. */
+  readonly reasons?: ReasonsConfig;
 }
 
 export interface Matchup {
