@@ -184,7 +184,7 @@ describe("RD3: the games field the order shown, minus the men who are out", () =
 
   it("many injuries, everything on: nobody shown as out is ever on the field, in five games", async () => {
     const prep = prepare(withInjuryRate(8));
-    const r = await new Rig(prep).load(drafted(prep, 43));
+    const r = await new Rig(prep).load(drafted(prep, 44));
     await reorder(r);
     let state = structuredClone(r.state);
     let outSeen = 0;
