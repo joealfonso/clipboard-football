@@ -9,7 +9,6 @@ import {
   GameLoopError,
   GameRuleError,
   Rng,
-  answerSession,
   applyPlay,
   asksDefenseEarly,
   averageCoachFor,
@@ -19,10 +18,8 @@ import {
   playerBoxScore,
   prepareGame,
   ratingRanks,
-  replaySession,
   sessionRecord,
   setupGame,
-  startSession,
   stateValue,
   styledCoaches,
   toSituation,
@@ -41,6 +38,7 @@ import {
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import { adviceFor, staffField, type RecommendFiles } from "./advice";
 import { autoOwns } from "./autoOwner";
+import { answerSession, replaySession, startSession } from "./deadBall";
 import { PLAY_CLOSE_CALLS, PLAY_COACH_STYLES, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, DecisionRequest, GameState, RatingRanks, Team } from "./types";
@@ -197,6 +195,7 @@ export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = 
     uiMotion,
     personnel: { offense: p.data.engine.personnel.offense, packages: p.data.engine.personnel.packages },
     dataHash: p.dataHash,
+    teamCodes: p.teamCodes,
   };
 }
 

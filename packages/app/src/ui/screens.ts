@@ -165,7 +165,7 @@ export type DraftSlotChoice = number | "random";
  * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Esc. Only Start changes
  * a save. Start is off until the league for the seed has arrived (or while it is being built).
  */
-export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean }): ScreenModel {
+export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean; readonly touch?: boolean }): ScreenModel {
   const teamNote = o.team === null ? {} : { note: o.team, ...(o.swatch === undefined ? {} : { swatch: o.swatch }) };
   return {
     id: "franchiseNew",
@@ -173,7 +173,7 @@ export function newFranchiseScreen(o: { readonly team: string | null; readonly s
     rows: [
       o.ready ? row("1", "Your team", "franchiseTeam", teamNote) : row("1", "Your team", "franchiseTeam", { on: false, reason: "loading the league" }),
       row("2", "Draft position", "draftSlot", { note: o.slot === "random" ? "Random" : ordinal(o.slot) }),
-      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, Enter draws a new one` }),
+      row("3", "Seed", "franchiseSeed", { note: `${o.seed}, ${o.touch === true ? "tap for" : "Enter draws"} a new one` }),
       o.building === true
         ? row("4", "Start the draft", "startDraft", { on: false, reason: "building the league" })
         : o.ready
@@ -529,6 +529,8 @@ export interface FranchisePregame {
  */
 export const QUIT_GAME_NOTE = "it is simmed from kickoff";
 export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
+/** The same on a phone in touch mode, where the row has no key. */
+export const QUIT_GAME_ASK_TOUCH = QUIT_GAME_ASK.replace("Press 4 again to quit.", "Tap it again to quit.");
 
 /**
  * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
@@ -630,9 +632,9 @@ export function franchiseGameSeedLine(seed: number, franchiseSeed: number): stri
 
 /**
  * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
- * (resumed, never re-rolled, O7) and the hub offers Resume the game.
+ * (resumed, never re-rolled, O7) and the hub offers Resume the game. `touch`: no row names its key.
  */
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean } & PaceSettings): ScreenModel {
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean; readonly touch?: boolean } & PaceSettings): ScreenModel {
   const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
@@ -640,8 +642,8 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: numb
     ...(seeds === null ? {} : { lines: [seeds] }),
     rows: [
       row("1", "Resume", "resume"),
-      o.hasPlay ? row("2", "Last play details", "details", { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
-      row("3", "Box score", "box", { note: "L" }),
+      o.hasPlay ? row("2", "Last play details", "details", o.touch === true ? {} : { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
+      row("3", "Box score", "box", o.touch === true ? {} : { note: "L" }),
       row("4", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),

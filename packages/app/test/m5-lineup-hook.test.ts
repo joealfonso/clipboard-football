@@ -125,8 +125,12 @@ describe("E7: the lineup hook reaches every session call", () => {
     for (const fn of FNS) {
       // Every file that names it, so a call under another name is caught at its import.
       const named = files.filter((f) => new RegExp(`\\b${fn}\\b`).test(text.get(f) as string)).sort();
-      expect(named, fn).toEqual(["engine/franchise.ts", "engine/session.ts"]);
-      for (const f of named) expect((text.get(f) as string).match(new RegExp(`\\b${fn}\\(`, "g")), `${fn} in ${f}`).toHaveLength(1);
+      expect(named, fn).toEqual(["engine/deadBall.ts", "engine/franchise.ts", "engine/session.ts"]);
+      // deadBall.ts wraps the sim's (one timeout a dead ball) with every argument passed on, the hook included; the other two call its.
+      const importers = files.filter((f) => new RegExp(`import \\{[^}]*\\b${fn}\\b[^}]*\\} from "@clipboard-football/sim"`).test(text.get(f) as string));
+      expect(importers, fn).toEqual(["engine/deadBall.ts"]);
+      expect(text.get("engine/deadBall.ts"), fn).toMatch(new RegExp(`\\bsim${fn.replace("Session", "").replace(/^./, (c) => c.toUpperCase())}\\(\\.\\.\\.a\\)`));
+      for (const f of named) if (f !== "engine/deadBall.ts") expect((text.get(f) as string).match(new RegExp(`\\b${fn}\\(`, "g")), `${fn} in ${f}`).toHaveLength(1);
     }
   });
 
