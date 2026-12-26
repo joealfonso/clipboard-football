@@ -10,7 +10,7 @@ export { acceptedFoul, boxScore, kickStands, penaltyYards, physicalYards, playSt
 export type { BoxScore, Drive, DriveResult, TeamBox } from "./box";
 export { playerBoxScore, ratingRanks } from "./player-box";
 export { SESSION_SCHEMA_VERSION, answerSession, checkPath, replaySession, sessionRecord, startSession } from "./session";
-export type { AnswerResult, SeatState, Session, SessionError } from "./session";
+export type { AnswerResult, LineupHook, SeatState, Session, SessionError } from "./session";
 export { offenseAnswer, defenseAnswer, penaltyOptionId } from "./requests";
 export type { RequestDraft } from "./requests";
 export { modeTempo, tempoModeView } from "./coach";

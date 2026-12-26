@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-25 (PRs 40 and 50 merged into `m2/playable`). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-26 (M5 rosters). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -62,9 +62,13 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 - Game Day UI (branch `alf/kind-fermi-jil3ff`, 2026-12-26), from Joseph's "make it seem more like a AAA studio made it". Spec docs/specs/m2-game-day-ui.md, rulings in its section 15, shots in docs/screens/2026-12-26-game-day-*.jpg. Desktop only: every rule sits in packages/app/src/game-day.css under `html[data-stage]`, layout math in ui/stage.ts; phones are unchanged. Halftime now asks for its box score as it opens (it asked on leaving, so stats were old or "Loading", on phones too). Waits on Joseph's look.
   - Known and left: a team's color can differ between its matchup and the standings (8 color slots for 32 teams), which is easier to see now. At 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
+- M5 rosters (branch `ace/m5-rosters`, [PR 57](https://github.com/joealfonso/clipboard-football/pull/57), merges into `m2/playable`): depth chart, rotation and stamina, injuries, trade values and their screens, on for new franchises only. docs/specs/m5-rosters-systems.md, docs/specs/m5-rosters-design.md; results in docs/DECISIONS.md, "M5". The balance gate passed on seeds 1 to 20, and 100 franchises ran without an error.
+  - Owed: Joseph's playtest (RD11), and a simmed week timed in the worker on his machine (budget 500 ms p95; the cloud VM took about 0.7 s, 0.5 s with M5 off).
+  - Known and left: with no signings, a team short at a position plays men who are out, even for the season (M6 replaces this). An AI star out for the season sells for a man of 57 to 60, which the second season's spec must value first.
+  - Found by the M5 art check, there before M5, not fixed: week results' score table runs off the right at 375 px; the Franchise menu's title breaks at 375 px with 200% text; the calling screen's down overlaps the call sheet at 1280 px with 200% text; "Same call" and "Timeout" show "0 DL, 0 LB, 0 DB"; Roster's unit tabs are 28 px tall on touch; the drive line is cut at 375 px.
 - Shorter games and player training (branch `ace/shorter-games-fun-pass`):
   - [PR 53](https://github.com/joealfonso/clipboard-football/pull/53), merged into `m2/playable` 2026-12-25: defense can be Auto or Played (A, Take over, Pause). Spec docs/specs/m2-auto-defense.md. Joseph hasn't played it yet: is 0.4 s a snap enough time to take over?
-  - [PR 61](https://github.com/joealfonso/clipboard-football/pull/61): train one player to 90 in a franchise, with his name on the field (docs/specs/m5-your-guy-design.md, m5-your-guy-systems.md), and defensive timeouts that save clock (docs/specs/m2-defensive-timeouts.md). It changes the sim: a quick game in progress can't be resumed after it, and a franchise game in progress restarts from kickoff.
+  - [PR 61](https://github.com/joealfonso/clipboard-football/pull/61), merged into `m2/playable` 2026-12-26: train one player to 90 in a franchise, with his name on the field (docs/specs/m5-your-guy-design.md, m5-your-guy-systems.md), and defensive timeouts that save clock (docs/specs/m2-defensive-timeouts.md). It changes the sim: a quick game in progress can't be resumed after it, and a franchise game in progress restarts from kickoff.
   - Next: a real star play for quarterbacks (Joseph, 2026-12-25). Spec first. QBs can't be trained until it's in.
   - Known and left: his first star play can show again if he quits the game he saw it in; after a defense call, a flag or review shows the clock without its countdown.
 
