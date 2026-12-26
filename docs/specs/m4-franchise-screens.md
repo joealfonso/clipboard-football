@@ -155,7 +155,7 @@ Filled in `FranchiseSession.seasonView` from `data.tradeAi.tradeDeadline.afterWe
 
 ### W2. League facts on the `teams` reply
 
-For F3 (rounds before a franchise exists), F4 (conference names), F9 (which positions make each unit) and F10 (the per-side player cap). All four are static data; the `teams` request already works with or without a franchise, and the app sends it after `opened` for team names anyway.
+For F3 (rounds before a franchise exists), F4 (conference names), F9 (which positions make each unit) and F10 (the per-side player cap). All four are static data; the `teams` request already works with or without a franchise, and the app sends it after `opened` too. Since 2026-12-26 an open franchise's team names come from its save, not from this reply: the reply names today's league for the seed, which differs for a franchise saved on an older name list.
 
 ```ts
 // FranchiseReply, the existing teams variant, widened:

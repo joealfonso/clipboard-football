@@ -1707,6 +1707,39 @@ td.mono {
 .team-block.dark {
   box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
 }
+/* A block's logo (ui/logos.ts placeBlockLogos): left of the words, both centered. */
+.team-block.has-logo:not(.pick-block) {
+  display: grid;
+  grid-template: 1fr auto auto 1fr / auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 0 16px;
+}
+.team-block.has-logo:not(.pick-block) > * {
+  grid-column: 2;
+}
+.team-block.has-logo:not(.pick-block) > .team-logo {
+  grid-area: 1 / 1 / -1 / 2;
+}
+.team-block.has-logo:not(.pick-block) > .fo-city {
+  grid-row: 2;
+}
+.team-block.has-logo:not(.pick-block) > .fo-name {
+  grid-row: 3;
+  margin-top: 4px;
+}
+.team-block.champion-block.has-logo:not(.pick-block) {
+  column-gap: 24px;
+}
+/* Pick your team: on its own line above the city, narrower when the block is (to 96 px, then none). */
+.pick-block {
+  --logo: 160px;
+}
+.pick-block > .team-logo {
+  width: min(var(--logo), 100%);
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
 /* The roster player card (card.panel, DESIGN.md Play cards and the player card): the team band,
    chalk text and chalkSoft labels. It sits inside the roster's sheet (or an overlay over a game), so
    it has no surface of its own: no fill, no border (DESIGN.md Principles 6, no surface inside another).
@@ -3132,6 +3165,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
    slot's outline color (set inline). */
 .faceoff {
   --fo-h: 200px;
+  --logo: 72px;
   --seam: calc(var(--fo-h) * 0.105);
   /* fitFaceoffNames: the gap a shrunk nickname keeps from the VS disc or its score (spacing scale
      8), and the least size it shrinks to: display type's smallest, 22, scaled with the text (DESIGN.md
@@ -3148,6 +3182,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 @media (max-width: 963px) {
   .faceoff {
     --fo-h: 160px;
+    --logo: 56px;
   }
 }
 .fo-half {
@@ -3182,6 +3217,48 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .fo-half.home .fo-words {
   align-items: flex-end;
+}
+/* team.<id>.logo (docs/specs/m4-team-logos.md): a square of the block's ink cut to the mark by the
+   mask ui/logos.ts sets, --logo px across. Empty until its file has loaded. */
+.team-logo {
+  display: block;
+  flex: none;
+  width: var(--logo, 0);
+  aspect-ratio: 1;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+/* The face-off lockup: the logo at the half's outer edge, the side label and city beside it, bottom
+   aligned, the nickname on its own line under both. The home half is the mirror. */
+.fo-words.has-logo {
+  display: grid;
+  grid-template: 1fr auto auto / auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: end;
+  justify-items: start;
+}
+.fo-words.has-logo > * {
+  grid-column: 2;
+}
+.fo-words.has-logo > .team-logo {
+  grid-area: 1 / 1 / 3 / 2;
+}
+.fo-words.has-logo > .fo-name {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+.fo-half.home .fo-words.has-logo {
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: end;
+}
+.fo-half.home .fo-words.has-logo > .fo-side,
+.fo-half.home .fo-words.has-logo > .fo-city {
+  grid-column: 1;
+}
+.fo-half.home .fo-words.has-logo > .team-logo {
+  grid-column: 2;
 }
 .fo-side {
   display: inline-flex;
@@ -3353,6 +3430,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .intro-band {
   --fo-h: 240px;
+  --logo: 112px;
   border-radius: 0;
   box-shadow: none;
   overflow: visible;
@@ -4007,6 +4085,7 @@ hr.hairline {
 }
 .recap-block,
 .roster-block {
+  --logo: 64px;
   padding: 16px 24px;
 }
 .recap-block .fo-name,
@@ -4269,6 +4348,7 @@ hr.hairline {
 .hub-band .faceoff,
 .hub-frame .faceoff {
   --fo-h: 160px;
+  --logo: 56px;
   margin: 0;
 }
 .hub-frame .fo-half,
@@ -4538,8 +4618,13 @@ hr.hairline {
 }
 .faceoff.week-hero {
   --fo-h: 120px;
+  --logo: 40px;
   margin-bottom: 16px;
   cursor: pointer;
+}
+/* No logo in the 120 px band at 125% text: the words need its height. */
+:root[style*="--text-scale: 1.25"] .faceoff.week-hero {
+  --logo: 0px;
 }
 .week-hero .fo-name {
   font-size: calc(44px * min(var(--text-scale), 1.25));
@@ -4562,6 +4647,7 @@ hr.hairline {
 }
 /* F12: the champion's flat team block full width at 200 px; it wipes in once (dur.wipe, ease.out). */
 .champion-block {
+  --logo: 120px;
   min-height: 200px;
   justify-content: center;
   margin-bottom: 16px;
@@ -5859,8 +5945,14 @@ html.layout-stacked .rows.notes-under > .row.note-slot {
 /* The band is a graphic, as the bug is: its words follow the text size up to 125% (the cap the strip
    and the player labels take on a phone, min(text scale, 1.25) below), so the nickname keeps its
    room; the band grows only past that. */
+/* Logos on an upright phone sit above the side label: 40 px at pregame, 56 in the intro; none with a
+   score, on week results or sideways (docs/specs/m4-team-logos.md). */
 html.layout-stacked .faceoff {
   --fo-h: 140px;
+  --logo: 40px;
+}
+html.layout-stacked .fo-words > .team-logo {
+  margin-bottom: 4px;
 }
 html.layout-stacked .fo-side,
 html.layout-stacked .fo-side .you {
@@ -5887,6 +5979,16 @@ html.layout-stacked .faceoff.scored {
 }
 html.layout-stacked .intro-band {
   --fo-h: 200px;
+}
+html.layout-stacked .faceoff.intro-band {
+  --logo: 56px;
+}
+html.layout-stacked .faceoff.scored,
+html.layout-stacked .faceoff.week-hero {
+  --logo: 0px;
+}
+html.layout-short .faceoff.faceoff {
+  --logo: 0px;
 }
 html.layout-stacked .fo-half {
   padding: 16px;

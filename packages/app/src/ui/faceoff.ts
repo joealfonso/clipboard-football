@@ -4,6 +4,7 @@
 // panel; the numbers they show are given, never computed here (lineScore is moments.ts).
 
 import { h, swatch } from "./dom";
+import { logoAttr } from "./logos";
 import { darkTier } from "./tokens";
 
 export type Side = "away" | "home";
@@ -34,7 +35,7 @@ export function faceoffBand(teams: Readonly<Record<Side, FaceoffTeam>>, o: { rea
 export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: number): HTMLElement {
   const el = h(
     "div",
-    { class: `fo-half ${side}${darkTier(t.fill) ? " dark" : ""}`, "aria-hidden": "true" },
+    { class: `fo-half ${side}${darkTier(t.fill) ? " dark" : ""}`, "aria-hidden": "true", ...logoAttr(t.nickname) },
     h("div", { class: "fo-words" }, h("span", { class: "fo-side" }, side === "away" ? "Away" : "Home", you ? h("span", { class: "you" }, "You") : null), h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name", ...(t.code === undefined ? {} : { "data-nick": t.nickname, "data-code": t.code }) }, t.nickname)),
     score === undefined ? null : h("span", { class: "fo-score", "data-to": String(score) }, String(score)),
   );
@@ -172,9 +173,10 @@ export function nameCode(nickname: string, code: string): HTMLElement[] {
 /**
  * The face-off on a phone (phone layout spec, Every screen; DESIGN.md Pregame, "On a phone"): band
  * heights, the halves' padding, the nickname's largest size (type.faceoffName's narrow 56) and its
- * floor (display 22), and the score's size under the nickname (display 700 56 px).
+ * floor (display 22), and the score's size under the nickname (display 700 56 px). `logoMax`: the
+ * height pregame may grow to for its logos, in windows `logoWindow` px tall or more.
  */
-export const PHONE_FACEOFF = { pregame: 140, hero: 160, intro: 200, pad: 16, nameMax: 56, nameFloor: 22, score: 56, discRadius: 32, discClear: 6, citySteps: [17, 15, 13] } as const;
+export const PHONE_FACEOFF = { pregame: 140, hero: 160, intro: 200, logoMax: 164, logoWindow: 700, pad: 16, nameMax: 56, nameFloor: 22, score: 56, discRadius: 32, discClear: 6, citySteps: [17, 15, 13] } as const;
 
 /**
  * The nickname's size on a phone: the largest that fits `avail` px across and `room` px down, from

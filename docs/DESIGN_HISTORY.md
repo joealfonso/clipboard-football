@@ -6,6 +6,10 @@ Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (202
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
+## 2026-12-26, Joseph: team logos
+
+2026-12-26, Joseph: team logos are in ("save all of the images and use them"). The 2026-11-15 reason for leaving them out, no assets, is gone. Still none on the field.
+
 ## 2026-12-14, Joseph: jersey-color pants
 
 Source: Joseph, 2026-12-14, verbatim: "Jersey-color pants". He saw the built stills: compare_bold_final_dpr3_pants.png and the red against black and purple against black comparisons. The build already drew it: `PANTS_FOLLOW_MARK = true` and `pantsOf` in packages/app/src/ui/tokens.ts, where `TeamInk.pants` is the fill when the marks are the fill, and the trim otherwise. Art-director accepted it as built in docs/specs/m2-8bit-players-art/p8b29-review.md, pending his look.

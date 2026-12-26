@@ -7,6 +7,7 @@
 import type { FranchiseTeam, SeasonResult, Standings, TeamId, TeamStanding, TeamSummary } from "@clipboard-football/shared";
 import { h, swatch } from "./dom";
 import { fillOf, teamPlate } from "./draftDom";
+import { markLogo } from "./logos";
 import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
@@ -286,5 +287,6 @@ export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: Te
 
 /** F12's champion block: the flat team block full width, the nickname in type.faceoffName, the You tag when it is the user's. */
 export function championBlock(t: FranchiseTeam | undefined, id: TeamId, mine: boolean): HTMLElement {
-  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  const nickname = t?.nickname ?? id;
+  return markLogo(teamPlate(id, nickname, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, nickname)), nickname);
 }

@@ -29,6 +29,17 @@ export function readStoredFranchise(save: unknown): StoredFranchise | null {
   return team === undefined ? null : { seed: s.seed, phase: s.phase as FranchisePhase, team };
 }
 
+/**
+ * The teams a stored franchise holds, or null when the record doesn't carry them. The `teams` reply
+ * goes by the seed and today's data/teams/names.json, so for a franchise written under another name
+ * list it names other teams: an open franchise's names come from here.
+ */
+export function storedTeams(save: unknown): FranchiseTeam[] | null {
+  const teams = typeof save === "object" && save !== null ? (save as { teams?: unknown }).teams : undefined;
+  const ok = (t: unknown): t is FranchiseTeam => typeof t === "object" && t !== null && ["id", "place", "nickname"].every((k) => typeof (t as Record<string, unknown>)[k] === "string");
+  return Array.isArray(teams) && teams.length > 0 && teams.every(ok) ? [...teams] : null;
+}
+
 const PHASE_WORD: Readonly<Record<FranchisePhase, string>> = { draft: "draft", regularSeason: "regular season", playoffs: "playoffs", complete: "season complete" };
 
 /** F1's short form, from the stored record alone: "Herons, draft", "Herons, season complete". */

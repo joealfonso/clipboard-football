@@ -127,6 +127,7 @@ import {
   setupLines,
   shortFranchiseNote,
   stepSlot,
+  storedTeams,
   teamLine,
   teamSlot,
   type FranchiseNoteFacts,
@@ -292,6 +293,7 @@ import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, tableOver } from "./denseTable";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
+import { LOGO_TEXT_UNDER, markLogo, placeBlockLogos, placeFaceoffLogos, preloadLogos } from "./logos";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, slotOf, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
@@ -1056,6 +1058,8 @@ export class App {
   private bracketFit: { readonly key: string; readonly table: boolean } | null = null;
   /** Face-off name sizes measured once per band, window and text size (fitFaceoffNames). */
   private faceoffFit: FaceoffFit | undefined;
+  /** Whether each measured face-off band has room for its logos, by the same key (placeDesktopLogos). */
+  private logoFit: Map<string, boolean> | undefined;
   /** F8: whether the bracket was drawn as the table at its last build (null: not shown), so a switch keeps the highlight on the same game. */
   private bracketShownTable: boolean | null = null;
   /** F12: when the champion block's one wipe started (null: not yet shown). */
@@ -1374,6 +1378,7 @@ export class App {
         return;
       case "matchup":
         this.matchup = m.matchup;
+        preloadLogos([m.matchup.away.nickname, m.matchup.home.nickname]);
         this.seed = m.matchup.seed;
         if (this.startOnMatchup) {
           this.startOnMatchup = false;
@@ -1728,7 +1733,7 @@ export class App {
     this.render();
   }
 
-  /** A team's nickname from the teams reply (its id until the reply lands). */
+  /** A team's nickname in the open franchise (its id until the teams reply lands). */
   private nick(id: TeamId): string {
     return this.fr.room?.teams.find((t) => t.id === id)?.nickname ?? id;
   }
@@ -1868,7 +1873,7 @@ export class App {
         return false;
       case "roomTeams":
         if (res.op === "teams") {
-          room.teams = [...res.teams];
+          room.teams = storedTeams(fr.record?.save) ?? [...res.teams];
           fr.league = res.league;
           fr.teamCount = res.teams.length;
           room.cache = null;
@@ -2626,7 +2631,7 @@ export class App {
     return this.fr.stored?.team.id ?? this.fr.room?.view?.userTeam ?? null;
   }
 
-  /** A team's nickname: the season's teams reply, the room's, or its id until one lands. */
+  /** A team's nickname in the open franchise: the season's teams, the room's, or its id until the teams reply lands. */
   private seasonNick(id: TeamId): string {
     return this.fr.season?.teams.find((t) => t.id === id)?.nickname ?? this.fr.room?.teams.find((t) => t.id === id)?.nickname ?? (this.fr.stored?.team.id === id ? this.fr.stored.team.nickname : id);
   }
@@ -2776,7 +2781,7 @@ export class App {
         return false;
       case "seasonTeams":
         if (res.op === "teams") {
-          s.teams = [...res.teams];
+          s.teams = storedTeams(fr.record?.save) ?? [...res.teams];
           fr.league = res.league;
           fr.teamCount = res.teams.length;
         }
@@ -2934,6 +2939,7 @@ export class App {
       away: franchiseGameTeam(away, this.seasonTeam(away), as, slot(away)),
     });
     this.matchup = play.matchup;
+    preloadLogos([play.matchup.away.nickname, play.matchup.home.nickname]);
   }
 
   /** Sends a game answer to the session that plays this game: the franchise's (answerUserGame) or quick play's. */
@@ -4217,10 +4223,32 @@ export class App {
     if (chrome === null) {
       el.style.removeProperty("--intro-top");
       band?.style.removeProperty("--fo-h");
+      if (band !== null) placeFaceoffLogos(band, { on: this.logosOn() });
       return;
     }
     el.style.setProperty("--intro-top", `${chrome.bandBottom}px`);
-    if (band !== null) fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
+    if (band === null) return;
+    const fit = fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
+    placeFaceoffLogos(band, { on: this.logosOn(), maxHeight: fit.height });
+  }
+
+  /** Team logos show under 150% text (docs/specs/m4-team-logos.md, Decision 7). */
+  private logosOn(): boolean {
+    return this.settings.textSize < LOGO_TEXT_UNDER;
+  }
+
+  /** The logos on a desktop screen's face-off bands, once their names are fitted; each band is measured once per window, text size and matchup. */
+  private placeDesktopLogos(root: HTMLElement): void {
+    if (!this.logosOn()) return;
+    const fits = (this.logoFit ??= new Map());
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) {
+      const key = `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${band.getAttribute("aria-label") ?? ""}`;
+      const known = fits.get(key);
+      const on = placeFaceoffLogos(band, { on: true, known });
+      if (known !== undefined || !(band.offsetWidth > 0)) continue;
+      if (fits.size > 32) fits.clear();
+      fits.set(key, on);
+    }
   }
 
   /** Both teams as the face-off shows them: the matchup's resolved slots (fill, outline) and their words. */
@@ -7157,6 +7185,7 @@ export class App {
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
     this.fitPhoneTables(p);
+    if (!this.phone()) this.placeDesktopLogos(p);
     this.fitSplitRows();
     this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
@@ -7231,7 +7260,12 @@ export class App {
     if (!this.phone()) return;
     // The band's words cap at 125% text (styles.css --fo-ts).
     const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
-    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) {
+      if (band.classList.contains("intro-band")) continue;
+      fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+      // styles.css gives the bands with a score, week results and a sideways phone no logo (--logo 0).
+      placeFaceoffLogos(band, { on: this.logosOn() && this.pageNow().height >= PHONE_FACEOFF.logoWindow, maxHeight: PHONE_FACEOFF.logoMax });
+    }
     for (const table of root.querySelectorAll<HTMLElement>("table")) {
       if (table.querySelector(".nick") !== null) {
         table.classList.remove("codes");
@@ -7295,6 +7329,7 @@ export class App {
     menu.replaceChildren(frame);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
+    placeBlockLogos(frame, this.logosOn());
     this.menuMotion(frame, top);
     this.placeHighlights();
     this.revealHighlight();
@@ -7308,7 +7343,10 @@ export class App {
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     // On a phone fitPhoneTables has already fitted every band (fitFaceoffBand), so it is desktop only.
     drawBracketLinks(menu, this.pageK());
-    if (!this.phone()) fitFaceoffNames(menu, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${top?.id ?? ""}|${document.fonts?.status ?? ""}`);
+    if (!this.phone()) {
+      fitFaceoffNames(menu, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${top?.id ?? ""}|${document.fonts?.status ?? ""}`);
+      this.placeDesktopLogos(menu);
+    }
     this.focusMenuScreen(keep);
   }
 
@@ -8144,7 +8182,8 @@ export class App {
     const t = room.teams.find((x) => x.id === v.userTeam);
     const rows = recapRows(v.userTeam, summaries);
     const autos = autoDraftedCount(v);
-    const block = teamPlate(v.userTeam, this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
+    const nickname = t?.nickname ?? this.nick(v.userTeam);
+    const block = markLogo(teamPlate(v.userTeam, this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, nickname)), nickname);
     block.setAttribute("aria-hidden", "true");
     frame.append(
       h("div", { class: "recap-head" }, block, h("p", { class: "recap-avg" }, h("span", { class: "big-num" }, mine.averages.team === null ? "none" : mine.averages.team.toFixed(1)), " ", h("span", { class: "note" }, `Team average${mine.ranks.team === null ? "" : `, ${rankOf(mine.ranks.team, teams)}`}`))),
@@ -8170,7 +8209,7 @@ export class App {
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
     const rounds = this.fr.league?.rounds ?? this.fr.room?.view?.rounds ?? 0;
-    const block = teamPlate(top.teamId, this.seasonNick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
+    const block = markLogo(teamPlate(top.teamId, this.seasonNick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title)), team?.nickname ?? "");
     block.setAttribute("aria-hidden", "true");
     const unitTabs = (["offense", "defense", "specialTeams"] as const).map((u, i) => ({ label: `${UNITS[i]} ${s.averages[u] === null ? "none" : (s.averages[u] as number).toFixed(1)}${s.ranks[u] === null ? "" : `, ${ordinal(s.ranks[u] as number)}`}`, name: `${UNITS[i]}${s.averages[u] === null ? ", none yet" : `, ${(s.averages[u] as number).toFixed(1)}, ${rankOf(s.ranks[u], teams)}`}` }));
     const lines = this.rosterLines(top);
@@ -9940,6 +9979,8 @@ export class App {
   private pickTeamBody(top: Extract<Overlay, { id: "franchiseTeam" }>): HTMLElement[] {
     const teams = top.f.teams ?? [];
     if (teams.length === 0) return [h("p", { class: "soft" }, "Loading the league...")];
+    // Every logo now, so moving the cursor changes the logo with the name.
+    if (this.logosOn()) preloadLogos();
     const league = this.fr.league;
     const table = h("table", { class: "roster team-list", "aria-label": "Teams by division" });
     let i = 0;
@@ -9959,7 +10000,7 @@ export class App {
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150) return [h("div", { class: "team-pick" }, table)];
     const ink = teamInk(teamSlot(t.id, t.nickname));
-    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
+    const block = markLogo(h("div", { class: `team-block pick-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname)), t.nickname);
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
     const rivals = teams.filter((x) => x.id !== t.id && x.conference === t.conference && x.division === t.division);
