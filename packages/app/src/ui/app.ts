@@ -15,7 +15,7 @@ import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, 
 import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
-import { bar, h, swatch } from "./dom";
+import { bar, h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, COLUMN_YARDS, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, wideStage, type BoardLayout, type Layout, type LayoutMode, type PlayStage } from "./layout";
@@ -184,7 +184,7 @@ import {
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -305,7 +305,7 @@ import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, tableOver } from "./denseTable";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
 import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
@@ -801,12 +801,12 @@ function keyHint(key: string, label: string, value?: string): HTMLElement {
  * each group kept on one line (the note wraps between groups), the swatches aria-hidden. type.note in
  * chalk at rest and selected: it states facts.
  */
-function bugNote(text: string, sw: { readonly away: string; readonly home: string }): HTMLElement {
+function bugNote(text: string, sw: MatchupSwatches): HTMLElement {
   const parts = text.split(", ");
   const el = h("span", { class: "note bug-note" });
   parts.forEach((p, i) => {
     if (i > 0) el.append(" ");
-    el.append(h("span", { class: "bug-group" }, i === 0 ? swatch(sw.away) : i === 1 ? swatch(sw.home) : null, i < parts.length - 1 ? `${p},` : p));
+    el.append(h("span", { class: "bug-group" }, i === 0 ? swatch(sw.away, sw.roadInk) : i === 1 ? swatch(sw.home) : null, i < parts.length - 1 ? `${p},` : p));
   });
   return el;
 }
@@ -1499,6 +1499,7 @@ export class App {
           return;
         }
         this.ui = m.ui;
+        setTeamColors(m.ui.teamColors);
         this.leagueSeed = m.leagueSeed;
         this.labels = { ...m.ui.labels, ...catalogLabels(m.ui.catalog) };
         // The calls line and Same call read "Short pass", not "Short".
@@ -4364,7 +4365,7 @@ export class App {
     const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
     frame.append(
       h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))),
-      partnerLine({ id: partnerId, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
+      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
     );
     const users = playersById(t.user);
     const theirs = playersById(t.partner);
@@ -4545,9 +4546,15 @@ export class App {
     return teamScene(m ?? null, possession, { los, firstDown, endZoneYards: this.ui?.rules.field.endZoneYards ?? 10, ...(downTag === undefined ? {} : { downTag }) });
   }
 
-  /** Each team's field colors in this matchup (the slots matchupSwatches resolves). */
+  /** Each team's own color slot, by nickname. */
+  private slots(m: Pick<Matchup, Team>): Record<Team, number> {
+    return { away: slotOf(m.away.nickname, m.away.index), home: slotOf(m.home.nickname, m.home.index) };
+  }
+
+  /** What each team wears in this matchup (matchupInk). */
   private inks(m: Matchup): { readonly away: TeamInk; readonly home: TeamInk } {
-    return matchupInk(m.away.index, m.home.index);
+    const s = this.slots(m);
+    return matchupInk(s.away, s.home);
   }
 
   /** A team's colors in the matchup on screen, or null with none. */
@@ -5020,7 +5027,7 @@ export class App {
       const c = this.phone() ? g.matchup[side].code : undefined;
       return c === undefined ? {} : { code: c };
     };
-    const row = (side: Side) => ({ fill: teams[side].fill, nickname: teams[side].nickname, ...code(side), byPeriod: box[side], total: s.score[side] });
+    const row = (side: Side) => ({ fill: teams[side].fill, ring: teams[side].ring, nickname: teams[side].nickname, ...code(side), byPeriod: box[side], total: s.score[side] });
     return [band, lineScoreTable({ heads: Array.from({ length: periods }, (_, i) => periodText(i + 1, reg)), rows: { away: row("away"), home: row("home") } })];
   }
 
@@ -7934,7 +7941,7 @@ export class App {
         const t = top.f.team;
         return newFranchiseScreen({
           team: t === null ? null : teamLine(t, this.fr.league),
-          ...(t === null ? {} : { swatch: teamInk(teamSlot(t.id)).fill }),
+          ...(t === null ? {} : { swatch: fillOf(t.id, t.nickname) }),
           slot: top.f.slot,
           seed: top.f.seed,
           ready: top.f.teams !== null && t !== null,
@@ -8002,10 +8009,10 @@ export class App {
   }
 
   /** Continue's mini bug (booth spec Decision 10) from the save peek; nothing without one. */
-  private continueNote(): { continueNote?: string; swatches?: { readonly away: string; readonly home: string } } {
+  private continueNote(): { continueNote?: string; swatches?: MatchupSwatches } {
     const p = this.peek;
     if (!this.hasSave || p === undefined || p === null) return {};
-    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(p.away.index, p.home.index) };
+    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(slotOf(p.away.nickname, p.away.index), slotOf(p.home.nickname, p.home.index)) };
   }
 
   private teamOf(t: Team): TeamSummary | undefined {
@@ -8130,6 +8137,11 @@ export class App {
     this.sheetRowsChoice = { top, key, follow };
   }
 
+  /** A franchise team's three-letter code, on a phone only: shown where its nickname doesn't fit. */
+  private phoneCode(nickname: string): string | undefined {
+    return this.phone() ? this.ui?.teamCodes?.[nickname] : undefined;
+  }
+
   /** A team's nickname in a table header: on a phone with its code too, for fitPhoneTables. */
   private teamWord(t: { readonly nickname: string; readonly code?: string }): (HTMLElement | string)[] {
     return this.phone() && t.code !== undefined ? nameCode(t.nickname, t.code) : [t.nickname];
@@ -8147,8 +8159,19 @@ export class App {
     const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
     for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
     for (const table of root.querySelectorAll<HTMLElement>("table")) {
+      // Week results gives up its status column before its nicknames.
+      if (table.classList.contains("results")) {
+        table.classList.remove("tight", "codes", "lines");
+        if (tableOver(table)) table.classList.add("tight");
+      }
       if (table.querySelector(".nick") !== null) {
         table.classList.remove("codes");
+        if (tableOver(table)) table.classList.add("codes");
+      }
+      // Still too wide, or 200% text: each game on two lines, its nicknames back where they fit.
+      if (table.classList.contains("results") && (this.settings.textSize >= 200 || tableOver(table))) {
+        table.classList.remove("codes");
+        table.classList.add("tight", "lines");
         if (tableOver(table)) table.classList.add("codes");
       }
       if (table.classList.contains("box") || (table.dataset["drop"] !== undefined && table.closest(".lineups") !== null)) fitDenseTable(table, this.settings.textSize >= 200);
@@ -8506,17 +8529,25 @@ export class App {
     }
   }
 
+  /** What each team wears in a franchise game (matchupInk). */
+  private seasonInks(g: Readonly<Record<Side, TeamId>>): Record<Side, TeamInk> {
+    const slot = (id: TeamId): number => slotOf(this.seasonNick(id), teamSlot(id));
+    return matchupInk(slot(g.away), slot(g.home));
+  }
+
   /** A franchise team as the face-off draws it: its matchup colors, the city with the record (or the seed and record in the playoffs). */
   private seasonFaceoff(game: WeekGame, playoffs: boolean): Record<Side, FaceoffTeam> {
     const s = this.fr.season;
-    const inks = matchupInk(teamSlot(game.away), teamSlot(game.home));
+    const inks = this.seasonInks(game);
     const t = (side: Side): FaceoffTeam => {
       const id = game[side];
       const team = this.seasonTeam(id);
       const st = standingOf(s?.standings ?? null, id);
       const seed = playoffs ? seedOf(s?.standings ?? null, id) : null;
       const place = [seed === null ? "" : `Seed ${seed},`, team?.place ?? "", st === undefined ? "" : wlt(st)].filter((x) => x !== "").join(" ");
-      return { fill: inks[side].fill, ring: inks[side].ring, place, nickname: team?.nickname ?? id };
+      const nickname = team?.nickname ?? id;
+      const code = this.phoneCode(nickname);
+      return { fill: inks[side].fill, ring: inks[side].ring, place, nickname, ...(code === undefined ? {} : { code }) };
     };
     return { away: t("away"), home: t("home") };
   }
@@ -8575,7 +8606,7 @@ export class App {
   private hubStage(o: { readonly me: TeamId | null; readonly title: HTMLElement; readonly week: string | null; readonly place: string; readonly state: readonly HTMLElement[]; readonly side: HTMLElement; readonly rows: HTMLElement; readonly status: HTMLElement }): HTMLElement {
     const matchup = o.state.map((el) => el.querySelector<HTMLElement>(".faceoff")).find((el) => el != null) ?? null;
     const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, (o.me === null ? undefined : this.seasonTeam(o.me))?.place ?? ""), o.title) : null;
-    if (slab !== null && o.me !== null) this.slabInk(slab, teamInk(teamSlot(o.me)));
+    if (slab !== null && o.me !== null) this.slabInk(slab, ownInk(o.me, this.seasonNick(o.me)));
     const band = matchup ?? slab;
     const hero = h("div", { class: "sf-hero" }, o.week === null || o.week === "" ? null : h("p", { class: "sf-title" }, o.week), band);
     for (const el of [hero, band]) el?.style.setProperty("--fo-h", `${heroBandHeight(this.pageNow().height, "hub")}px`);
@@ -8733,6 +8764,7 @@ export class App {
       sel: top.sel,
       userTeam: me,
       nick,
+      code: (id) => this.phoneCode(nick(id)),
       results: w.results,
       status: (g) => gameStatus(w.results.get(g.id), { running: w.running === g.id || (!w.done && w.queue.includes(g.id)), failed: w.failed.has(g.id) }),
       onRow: (i) => {
@@ -9153,7 +9185,7 @@ export class App {
       body.append(h("tr", { class: "group" }, h("th", { colspan: "5", scope: "colgroup" }, `Round ${r.round}`)));
       for (const e of r.picks) {
         const at = i++;
-        body.append(h("tr", { class: at === top.sel ? "sel" : "" }, h("td", { class: "num" }, String(e.overallPick)), h("td", { class: "team" }, swatch(fillOf(e.teamId)), ` ${this.nick(e.teamId)}`, e.teamId === v.userTeam ? h("span", { class: "you" }, "You") : null), h("td", {}, e.position), h("td", { class: "name" }, e.name), h("td", { class: "num" }, String(e.overall))));
+        body.append(h("tr", { class: at === top.sel ? "sel" : "" }, h("td", { class: "num" }, String(e.overallPick)), h("td", { class: "team" }, swatch(fillOf(e.teamId, this.nick(e.teamId))), ` ${this.nick(e.teamId)}`, e.teamId === v.userTeam ? h("span", { class: "you" }, "You") : null), h("td", {}, e.position), h("td", { class: "name" }, e.name), h("td", { class: "num" }, String(e.overall))));
       }
     }
     if (i === 0) return [h("p", { class: "soft" }, top.mine ? "You haven't picked yet." : "No picks yet.")];
@@ -9179,7 +9211,7 @@ export class App {
     const t = room.teams.find((x) => x.id === v.userTeam);
     const rows = recapRows(v.userTeam, summaries);
     const autos = autoDraftedCount(v);
-    const block = teamPlate(v.userTeam, "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
+    const block = teamPlate(v.userTeam, t?.nickname ?? this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
     block.setAttribute("aria-hidden", "true");
     frame.append(
       h("div", { class: "recap-head" }, block, h("p", { class: "recap-avg" }, h("span", { class: "big-num" }, mine.averages.team === null ? "none" : mine.averages.team.toFixed(1)), " ", h("span", { class: "note" }, `Team average${mine.ranks.team === null ? "" : `, ${rankOf(mine.ranks.team, teams)}`}`))),
@@ -9205,7 +9237,7 @@ export class App {
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
     const rounds = this.fr.league?.rounds ?? this.fr.room?.view?.rounds ?? 0;
-    const block = teamPlate(top.teamId, "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
+    const block = teamPlate(top.teamId, team?.nickname ?? this.nick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
     block.setAttribute("aria-hidden", "true");
     const unitTabs = (["offense", "defense", "specialTeams"] as const).map((u, i) => ({ label: `${UNITS[i]} ${s.averages[u] === null ? "none" : (s.averages[u] as number).toFixed(1)}${s.ranks[u] === null ? "" : `, ${ordinal(s.ranks[u] as number)}`}`, name: `${UNITS[i]}${s.averages[u] === null ? ", none yet" : `, ${(s.averages[u] as number).toFixed(1)}, ${rankOf(s.ranks[u], teams)}`}` }));
     const lines = this.rosterLines(top);
@@ -9668,9 +9700,10 @@ export class App {
     return { ...s, ...r };
   }
 
-  /** The two team swatches of the matchup on screen: never the same family or value (U4). */
-  private swatches(m: Matchup): { readonly away: string; readonly home: string } {
-    return matchupSwatches(m.away.index, m.home.index);
+  /** The two team swatches of the matchup on screen, as its kits (matchupInk). */
+  private swatches(m: Matchup): MatchupSwatches {
+    const s = this.slots(m);
+    return matchupSwatches(s.away, s.home);
   }
 
   /**
@@ -9717,6 +9750,7 @@ export class App {
       if (this.desk === true && needsEdge(ink)) el.classList.add("edge");
       el.style.background = ink.fill;
       el.style.color = ink.ring;
+      markRoad(el, ink.fill, ink.ring);
       const left = s === null ? perHalf : s.timeouts[t];
       const pips = h("span", { class: "pips", "aria-label": `${left} timeouts left` });
       for (let i = 0; i < perHalf; i++) pips.append(h("span", { class: i < left ? "pip on" : "pip", "aria-hidden": "true" }));
@@ -9965,6 +9999,7 @@ export class App {
     el.style.setProperty("--team-fill", ink.fill);
     el.style.setProperty("--team-ink", ink.ring);
     if (needsEdge(ink)) el.classList.add("edge");
+    if (isRoad(ink.fill)) el.classList.add("road");
   }
 
   /**
@@ -10333,7 +10368,7 @@ export class App {
     const t = (top.f.teams ?? [])[top.sel];
     aside.prepend(heading);
     if (t !== undefined) {
-      this.slabInk(aside, teamInk(teamSlot(t.id)));
+      this.slabInk(aside, ownInk(t.id, t.nickname));
       const where = divisionGroups([t], this.fr.league)[0]?.heading ?? "";
       aside.querySelector(".team-block")?.after(h("p", { class: "team-where" }, where));
     }
@@ -11117,15 +11152,15 @@ export class App {
   /**
    * The drive tracker (DESIGN.md hud.driveTracker): a track, not a field (nothing in it is green),
    * in the field's frame on its side, so the team with the ball attacks right. Back to front: the
-   * color.track bar, the end caps in end zone colors, ticks every 10 yards, the drive band in the
-   * solid team fill, the first-down marker, the ball. The ball, the marker and the band slide from
+   * color.track bar, the end caps in each team's own end zone color, ticks every 10 yards, the drive band in the
+   * solid team fill (the road ink for a team in road white), the first-down marker, the ball. The ball, the marker and the band slide from
    * their last spots after a play; a change of possession redraws it with a fade. The drive line
    * comes from the worker's drive count (the box score's), and is hidden when there is none or no play yet.
    */
   private driveTracker(g: GameView, s: GameState, now: number, still: boolean): HTMLElement {
     const inks = this.inks(g.matchup);
     const own = inks[s.possession];
-    const opp = inks[other(s.possession)];
+    const slots = this.slots(g.matchup);
     const los = s.spot;
     const fd = s.phase === "scrimmage" && !s.goalToGo ? Math.min(100, s.spot + s.distance) : null;
     const drive = s.phase === "scrimmage" && g.drive !== null && g.drive.team === s.possession ? g.drive : null;
@@ -11154,22 +11189,24 @@ export class App {
       }
       return el;
     };
-    // End caps with the tier's inset ring (an end zone color takes its slot's tier).
+    // End caps with the tier's inset ring (an end zone color takes its own slot's tier, whatever the team wears).
     const cap = (side: "left" | "right", ink: TeamInk): HTMLElement => {
       const el = h("span", { class: `tk-ez ${side}${darkTier(ink.fill) ? " dark" : ""}` });
       el.style.background = ink.endZone;
       return el;
     };
-    const ezLeft = cap("left", own);
+    const ezLeft = cap("left", teamInk(slots[s.possession]));
     ezLeft.style.left = "0";
-    tk.append(h("span", { class: "tk-track" }), ezLeft, cap("right", opp));
+    tk.append(h("span", { class: "tk-track" }), ezLeft, cap("right", teamInk(slots[other(s.possession)])));
     for (let y = 0; y <= 100; y += 10) tk.append(at(y === 50 ? "tk-yl mid" : "tk-yl", y));
     if (band !== null) {
       const el = at("tk-band", band[0]);
       el.style.width = pct((band[1] / 120) * 100);
-      // color.driveBand: the fill of the team with the ball, solid, with the tier's inset ring.
-      el.style.background = own.fill;
-      if (darkTier(own.fill)) el.classList.add("dark");
+      // color.driveBand: the fill of the team with the ball, solid, with the tier's inset ring; the road
+      // ink for a road white team, so the ball's white outline shows on it.
+      const road = isRoad(own.fill);
+      el.style.background = road ? own.ring : own.fill;
+      if (road || darkTier(own.fill)) el.classList.add("dark");
       const fromW = f?.data["bandWidth"];
       if (f?.data["mode"] === "slide" && fromW !== undefined && fromW !== "") {
         el.classList.add("from");
@@ -11200,7 +11237,7 @@ export class App {
       h(
         "tr",
         {},
-        h("th", { scope: "row" }, swatch(sw[t]), ` ${g.matchup[t].nickname}`),
+        h("th", { scope: "row" }, swatch(sw[t], sw.roadInk), ` ${g.matchup[t].nickname}`),
         ...box[t].map((n, i) => h("td", { class: "ls-q" }, i < (g.periodEnd ?? 0) ? String(n) : "")),
         h("td", { class: "ls-total" }, String(g.state?.score[t] ?? 0)),
       );
@@ -11226,7 +11263,7 @@ export class App {
       return h(
         "tr",
         {},
-        h("th", { scope: "row" }, swatch(sw[t]), " ", name),
+        h("th", { scope: "row" }, swatch(sw[t], sw.roadInk), " ", name),
         ...box[t].map((n, i) => h("td", { class: "ls-q" }, i < (g.periodEnd ?? 0) ? String(n) : "")),
         h("td", { class: "ls-total" }, String(g.state?.score[t] ?? 0)),
       );
@@ -11334,7 +11371,7 @@ export class App {
       return s === undefined ? this.unitAverage(m[side].pool, u) : Math.round(s.averages[TRADE_UNITS[i] ?? "offense"] ?? 0);
     };
     const rows = UNITS.map((u, i) => ({ label: u, away: value("away", u, i), home: value("home", u, i) }));
-    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill })];
+    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill }, teams.away.ring)];
   }
 
   /**
@@ -11352,7 +11389,7 @@ export class App {
       table.append(h("tr", { class: "group" }, h("th", { colspan: "2", scope: "colgroup" }, g.heading)));
       for (const t of g.teams) {
         const idx = i++;
-        const fill = teamInk(teamSlot(t.id)).fill;
+        const fill = fillOf(t.id, t.nickname);
         const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${t.place} ${t.nickname}`));
         tr.addEventListener("click", () => {
           top.sel = idx;
@@ -11363,7 +11400,7 @@ export class App {
     }
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150) return [h("div", { class: "team-pick" }, table)];
-    const ink = teamInk(teamSlot(t.id));
+    const ink = ownInk(t.id, t.nickname);
     const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
@@ -11471,7 +11508,7 @@ export class App {
 
   /** The franchise box score's sheet: the line score, the chart, then the team stats (chart spec decision 3). */
   private withWp(parts: readonly HTMLElement[], r: SeasonResult): HTMLElement[] {
-    const inks = matchupInk(teamSlot(r.away), teamSlot(r.home));
+    const inks = this.seasonInks(r);
     const me = this.userTeamId();
     const side = (t: Team) => ({ nickname: this.seasonNick(r[t]), fill: inks[t].fill, ring: inks[t].ring, you: r[t] === me });
     const game: WpGame = { away: side("away"), home: side("home"), regulation: this.ui?.rules.game.regulationPeriods ?? 4, score: r.score, seed: r.seed };
@@ -11549,7 +11586,7 @@ export class App {
     if (g === null) return [h("p", { class: "soft" }, "No game.")];
     const t = g.matchup;
     const sw = this.swatches(t);
-    const teams = h("p", {}, swatch(sw.away), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
+    const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
     if (this.box === null) return [teams, h("p", { class: "soft" }, "Loading...")];
     const { box, players } = this.box;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
@@ -11557,7 +11594,7 @@ export class App {
       "table",
       { class: "box" },
       h("tr", {}, h("th", {}, ""), ...Array.from({ length: box.periods }, (_, i) => h("th", {}, periodText(i + 1, reg))), h("th", {}, "Final")),
-      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side]), " ", ...this.teamWord(t[side])), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
+      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side], sw.roadInk), " ", ...this.teamWord(t[side])), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
     );
     const out: HTMLElement[] = [teams, byQ];
     if (!g.events.some((e) => e.t === "play")) return [...out, h("p", { class: "soft" }, "No plays yet.")];
@@ -11674,7 +11711,7 @@ export class App {
             : inProgress
               ? `drive in progress, started ${where}: ${plays ?? 0} play${plays === 1 ? "" : "s"}, ${(g.state?.possession === span.team ? (g.state?.spot ?? start.before.spot) : start.before.spot) - start.before.spot} yds.`
               : `drive, started ${where}: ${d?.plays ?? 0} play${d?.plays === 1 ? "" : "s"}, ${d?.yards ?? 0} yds, ${clockText(d?.seconds ?? 0)}. ${DRIVE_RESULT[d?.result ?? ""] ?? d?.result ?? ""}.`;
-        group = h("section", { class: "log-drive", role: "group", "aria-label": `${g.matchup[span.team].nickname} ${line}` }, h("p", { class: "log-head" }, swatch(sw[span.team]), ` ${g.matchup[span.team].nickname} ${line}`));
+        group = h("section", { class: "log-drive", role: "group", "aria-label": `${g.matchup[span.team].nickname} ${line}` }, h("p", { class: "log-head" }, swatch(sw[span.team], sw.roadInk), ` ${g.matchup[span.team].nickname} ${line}`));
         list.append(group);
         continue;
       }
@@ -11745,6 +11782,7 @@ function teamChips(t: RefText, inks: { readonly away: TeamInk; readonly home: Te
     const el = h("span", { class: darkTier(ink.fill) ? "team-chip dark" : "team-chip" }, s.text);
     el.style.background = ink.fill;
     el.style.color = ink.ring;
+    markRoad(el, ink.fill, ink.ring);
     return el;
   });
 }
@@ -11755,6 +11793,7 @@ function teamHead(ink: TeamInk | null, ...children: HTMLElement[]): HTMLElement 
   if (ink !== null) {
     el.style.background = ink.fill;
     el.style.color = ink.ring;
+    markRoad(el, ink.fill, ink.ring);
   }
   return el;
 }

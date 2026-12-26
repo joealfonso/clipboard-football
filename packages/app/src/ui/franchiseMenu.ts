@@ -114,8 +114,8 @@ export function teamLine(t: FranchiseTeam, league: LeagueFacts | null): string {
 }
 
 /**
- * A team's color slot (Decision 12): the number in its id ("T07" is 7), for teamInk. The id is the
- * sim's teamId, "T" and the league index.
+ * A team's league index: the number in its id ("T07" is 7), the fallback slotOf takes for a team whose
+ * nickname has no color. The id is the sim's teamId, "T" and the league index.
  */
 export function teamSlot(id: TeamId): number {
   const n = Number.parseInt(id.replace(/^\D+/, ""), 10);

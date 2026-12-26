@@ -8,6 +8,16 @@ Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-
 
 ## 2026-12-25, Joseph: "take another run at the ui and make it seem more liek a AAA studio made it"
 
+## 2026-12-26, Joseph: road whites
+
+Joseph's request was "fix the team colors next", then, on the mocks, "Use road whites". Spec: docs/specs/m2-team-colors.md. Before this, a team's color came from its league index, and in a clash the home team was moved to another team's slot, so a team could change color from game to game. Now the color belongs to the nickname (`data/teams/colors.json`), the home team never changes, and the away team wears white in a clash. Silver and black no longer clash.
+
+### Replaced in DESIGN.md, word for word
+
+- Team colors: "Slots are by league index mod 8, in `packages/app/src/ui/tokens.ts` (`SWATCHES`, `TEAM_OUTLINE`, `TEAM_END_ZONE`, `TEAM_TRIM`)."
+- Team colors: "Matchup rule (as built): a matchup never pairs two slots from the same family or with a fill luminance ratio under 1.4 (`SWATCH_MIN_RATIO`, `matchupSlots`). The players, paths and end zones of a game use the two slots it returns (`matchupInk`), with the field ring exception above (`fieldInk`). There is no green family, because a green team would vanish on grass, and no yellow family, because yellow is the line to gain."
+- Open items: "Eight color slots for 32 teams: teams 8 to 31 reuse a slot by index mod 8. One color per team needs 32 entries in tokens.ts or a color field in data/teams/names.json (a schema change)."
+
 ## 2026-12-26, designer and lead: Game Day
 
 Spec: docs/specs/m2-game-day-ui.md. Desktop only; phones keep every rule they had. The old desktop build floated small rounded cards on black and left half the window empty. The new one docks everything edge to edge, puts team color in large slabs, sets the one big fact on each screen in very large type, and lays the main menu on the field.

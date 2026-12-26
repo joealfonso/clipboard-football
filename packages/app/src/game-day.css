@@ -22,6 +22,10 @@ html[data-stage] .slab {
 html[data-stage] .slab.edge {
   box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
 }
+/* The road team's white always has its ring (styles.css .road), the stage's seams or not. */
+html[data-stage] :is(.slab, .bug > .plate:not(.edge), .faceoff > .fo-half, .faceoff > .intro-slot > .fo-half).road {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
 
 /* ---------------------------------------------------------------- commands (menu rows) */
 /* Every desktop row but the clipboard's, which is paper and keeps its own. */
