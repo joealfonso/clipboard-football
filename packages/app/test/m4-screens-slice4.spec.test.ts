@@ -139,6 +139,9 @@ function toHub(a: ReturnType<typeof seasonApp>): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 

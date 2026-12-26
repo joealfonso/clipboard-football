@@ -25,6 +25,7 @@ import { playerIndex } from "./pool";
 import { idKey, OFFICE_STREAMS, stream } from "./streams";
 import { publicEye, rosterValues } from "./trade-ai";
 import type { Eye, RatedPlayer } from "./trade-ai";
+import { currentPlayers } from "./training";
 
 /** Whether this franchise has signings, cuts and uneven trades. */
 export function movesOn(state: FranchiseState): boolean {
@@ -42,7 +43,7 @@ export function cutThisSeason(state: FranchiseState, teamId: TeamId): Set<string
 /** Every player on no roster, rated, in the pool's order. */
 export function freePool(state: FranchiseState, data: FranchiseData): RatedPlayer[] {
   const held = new Set(Object.values(state.rosters).flat());
-  const ovr = overalls(state.players, data.overallWeights);
+  const ovr = overalls(currentPlayers(state), data.overallWeights);
   return state.players.filter((p) => !held.has(p.id)).map((p) => ({ id: p.id, position: p.position, overall: ovr.get(p.id) ?? 0 }));
 }
 
@@ -217,7 +218,7 @@ function fillTeam(state: FranchiseState, data: FranchiseData, teamId: TeamId, we
 /** A team's roster, rated, in the order its players joined. */
 export function ratedRoster(state: FranchiseState, data: FranchiseData, teamId: TeamId): RatedPlayer[] {
   const index = playerIndex(state.players);
-  const ovr = overalls(state.players, data.overallWeights);
+  const ovr = overalls(currentPlayers(state), data.overallWeights);
   return (state.rosters[teamId] ?? []).flatMap((id) => {
     const p = index.get(id);
     return p === undefined ? [] : [{ id, position: p.position, overall: ovr.get(id) ?? 0 }];

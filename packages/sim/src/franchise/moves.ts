@@ -21,10 +21,11 @@ import { openWeek } from "./season";
 import { leagueSummaries } from "./summary";
 import { rosterWindow } from "./trade";
 import type { RatedPlayer } from "./trade-ai";
+import { currentPlayers, withTradedProject } from "./training";
 
 /** Every player on no roster, in board order (overall descending, ties by id). */
 export function freeAgents(state: FranchiseState, data: FranchiseData): FreeAgent[] {
-  const index = playerIndex(state.players);
+  const index = playerIndex(currentPlayers(state));
   const mine = ratedRoster(state, data, state.settings.userTeam);
   const cut = cutThisSeason(state, state.settings.userTeam);
   return freePool(state, data)
@@ -62,7 +63,7 @@ function build(state: FranchiseState, data: FranchiseData, request: MoveRequest)
 
   const teamId = state.settings.userTeam;
   const index = playerIndex(state.players);
-  const ovr = overalls(state.players, data.overallWeights);
+  const ovr = overalls(currentPlayers(state), data.overallWeights);
   const sign = request.sign ?? null;
   const cut = request.cut ?? null;
   const rated = (id: string | null): RatedPlayer | null => {
@@ -102,7 +103,7 @@ function build(state: FranchiseState, data: FranchiseData, request: MoveRequest)
   if (unnumbered !== null) return refuse({ code: "noJerseyNumber", teamId, playerId: unnumbered.id, position: unnumbered.position });
   const made: FillMove[] = [...(dropped === null ? [] : [{ kind: "cut" as const, player: dropped }]), ...(signed === null ? [] : [{ kind: "sign" as const, player: signed }])];
   const moves = moveRecords(state, openWeek(state), teamId, made);
-  return { answer: { code: "accepted" }, moves, next: withMoves({ ...state, rosters: { ...state.rosters, [teamId]: ids }, numbers }, moves) };
+  return { answer: { code: "accepted" }, moves, next: withMoves(withTradedProject({ ...state, rosters: { ...state.rosters, [teamId]: ids }, numbers }), moves) };
 }
 
 /** The answer makeMove would give, with the user's team before and after and what would be logged. Changes nothing. */

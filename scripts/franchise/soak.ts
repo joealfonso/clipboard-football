@@ -690,7 +690,13 @@ if (import.meta.main) {
   process.stdout.write(text);
   process.stderr.write(`${count} franchises in ${(ms / 1000).toFixed(1)} s, ${(ms / count / 1000).toFixed(2)} s per franchise\n`);
   const report = strArg(args, "--report");
-  if (report !== undefined) writeFileSync(resolve(REPO, report), text);
+  if (report !== undefined) {
+    // The training check's section (scripts/franchise/training-report.ts) follows the soak's own and is kept.
+    const path = resolve(REPO, report);
+    const old = existsSync(path) ? readFileSync(path, "utf8") : "";
+    const at = old.indexOf("## M5: training");
+    writeFileSync(path, at < 0 ? text : `${text.trimEnd()}\n\n${old.slice(at)}`);
+  }
   const digests = strArg(args, "--digests");
   if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
   if (rep.problems > 0 || rep.failed > 0) process.exit(1);

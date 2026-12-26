@@ -12,6 +12,7 @@ import { teamCount } from "./limits";
 import { generatePool } from "./pool";
 import { firstSeasonRanks, priorRanksStream } from "./schedule";
 import { STREAMS, stream, validSeed } from "./streams";
+import { emptyTraining } from "./training";
 
 export function teamId(index: number, teams: number): TeamId {
   return `T${String(index).padStart(Math.max(2, String(teams - 1).length), "0")}`;
@@ -70,5 +71,6 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
     // Milestone E: the first season. Its places are a seeded shuffle (open question 9); the schedule comes when the draft ends.
     season: { index: 0, priorRanks: firstSeasonRanks(teams, priorRanksStream(seed)), schedule: [], results: [], playoffs: { games: [], results: [] } },
     trades: [],
+    ...(options.training === true ? { training: emptyTraining() } : {}),
   });
 }

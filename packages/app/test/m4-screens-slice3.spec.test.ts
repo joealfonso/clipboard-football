@@ -104,6 +104,9 @@ function toRecap(a: A): void {
 function toHub(a: A): void {
   toRecap(a);
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -131,8 +134,8 @@ describe("F7 hub and F7m Franchise menu", () => {
     expect(rows.find((r) => r.action === "hubSim")?.note).toBe("your game is simmed too");
     // Spec F7 (revision 2): "[5] Trades    Open until after week 9" and "5 Trades: while open, the note
     // reads "Open until after week 9" (`SeasonView.afterWeek`, W1)". "Choices: 6." Build order: slice 4
-    // adds "F10 trade, the hub's Trades row" (slice 3's hub had five choices and no Trades row).
-    expect(rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Play this game", "2 Sim this week", "3 Roster", "4 League", "5 Trades", "Esc Franchise menu"]);
+    // adds "F10 trade, the hub's Trades row" (slice 3's hub had five choices and no Trades row). Row 6 is docs/specs/m5-your-guy-design.md's, Screens 2.
+    expect(rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Play this game", "2 Sim this week", "3 Roster", "4 League", "5 Trades", "6 Pick your guy", "Esc Franchise menu"]);
     expect(rows[4]).toMatchObject({ on: true, note: `Open until after week ${data.tradeAi.tradeDeadline.afterWeek}` });
     const head = a.frame().querySelector(".hub-head")?.textContent ?? "";
     expect(head).toMatch(/0-0/);
@@ -172,6 +175,9 @@ describe("F7 hub and F7m Franchise menu", () => {
     a.key("Escape");
     expect(a.top().id).toBe("draftRecap");
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     a.key("2");
     expect(a.top().id).toBe("weekResults");
     a.key("Escape");

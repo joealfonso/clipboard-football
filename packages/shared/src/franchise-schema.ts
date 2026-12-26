@@ -6,7 +6,7 @@ import { z } from "zod";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
 import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, poolCount, ROSTER_UNITS } from "./franchise";
-import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, OfficeConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, StoredTeamBox, TradeAiConfig } from "./franchise";
+import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, OfficeConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, StoredTeamBox, TradeAiConfig, TrainingConfig } from "./franchise";
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
 import { decisionAnswerSchema } from "./m2-schema";
@@ -288,6 +288,29 @@ export const officeSchema = z.strictObject({
   reasonMin: z.number().positive(),
 });
 
+const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
+
+export const trainingSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    designed: z.literal(true),
+    note: z.string().optional(),
+    pointsPerSession: posInt,
+    teamSeasonCap: posInt,
+    aiMaxStartRating: z.number().int().min(0).max(99),
+    choices: z.strictObject(Object.fromEntries(POSITIONS.map((p) => [p, z.array(z.string()).min(1).optional()])) as Record<Position, z.ZodOptional<z.ZodArray<z.ZodString>>>),
+    standoutCentering: standoutKinds,
+    tuning: z.strictObject({ date: z.string(), command: z.string(), firstSeed: posInt, leagues: posInt, passes: posInt, note: z.string().optional() }),
+  })
+  .superRefine((t, ctx) => {
+    for (const p of POSITIONS) {
+      const list = t.choices[p] ?? [];
+      unique(list, `choices.${p}`, ctx);
+      const known: readonly string[] = [...BASE_RATINGS, ...POSITION_SKILLS[p]];
+      for (const r of list) if (!known.includes(r)) ctx.addIssue({ code: "custom", message: `choices.${p}: ${r} is not a ${p} rating` });
+    }
+  });
+
 /** data/ui/templates.json `overallWeights`: every position, that position's own ratings, positive weights. */
 export const overallWeightsSchema = byPosition(z.record(z.string(), z.number().positive())).superRefine((w, ctx) => {
   for (const p of POSITIONS) {
@@ -321,6 +344,7 @@ export interface FranchiseFiles {
   readonly playoffs: unknown;
   readonly tradeAi: unknown;
   readonly office: unknown;
+  readonly training: unknown;
 }
 
 export class FranchiseDataError extends Error {
@@ -349,6 +373,19 @@ function checkScheduleFits(schedule: ScheduleConfig, league: FranchiseLeagueConf
   if (movable < needed) throw new FranchiseDataError(`schedule byes: ${windowWeeks} bye weeks at most ${schedule.byes.maxPerWeek} a week cannot rest all ${teams} teams once`);
 }
 
+/** Every position that trains has a star rating (a rating of a standout kind it plays), listed before the others. */
+function checkTraining(training: TrainingConfig, game: GameData): void {
+  const { kinds, threshold } = game.engine.standouts;
+  if (training.aiMaxStartRating >= threshold) throw new FranchiseDataError(`training aiMaxStartRating ${training.aiMaxStartRating} must be under the star threshold ${threshold}`);
+  for (const p of POSITIONS) {
+    const list = training.choices[p];
+    if (list === undefined) continue;
+    const star = list.map((r) => kinds.some((k) => k.positions.includes(p) && k.ratings.includes(r)));
+    if (star[0] !== true) throw new FranchiseDataError(`training choices.${p}: the first choice ${list[0]} is not a star rating`);
+    if (star.some((x, i) => x && star[i - 1] === false)) throw new FranchiseDataError(`training choices.${p}: star ratings come first`);
+  }
+}
+
 /**
  * Parses every franchise file and checks them against each other and against the game data. Data on
  * which no full draft exists is refused: every team at its targets is one, because the targets sum
@@ -371,6 +408,9 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   const extra = Object.keys(office.styles).find((n) => !styleNames.includes(n));
   if (extra !== undefined) throw new FranchiseDataError(`office styles has ${extra}, which is no draft-ai style`);
   if (tradeAi.tradeDeadline.afterWeek >= schedule.weeks) throw new FranchiseDataError(`trade-ai tradeDeadline.afterWeek ${tradeAi.tradeDeadline.afterWeek} must fall before the last of the ${schedule.weeks} weeks`);
+
+  const training = trainingSchema.parse(files.training) as TrainingConfig;
+  checkTraining(training, game);
 
   const teams = league.conferences.length * league.divisions.length * league.teamsPerDivision;
   if (game.teamNames.teams.length < teams) throw new FranchiseDataError(`the league has ${teams} teams, data/teams/names.json has ${game.teamNames.teams.length} names`);
@@ -396,7 +436,7 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
   }
   const pairs = game.engine.names.first.length * game.engine.names.last.length;
   if (pairs < players) throw new FranchiseDataError(`the pool has ${players} players, the name lists give ${pairs} unique full names`);
-  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, office };
+  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, office, training };
 }
 
 // ---------------------------------------------------------------- the franchise save (milestone H)
@@ -476,6 +516,25 @@ const poolPlayer = z
     if (have.length !== want.length || want.some((k) => !Object.hasOwn(p.skills, k))) ctx.addIssue({ code: "custom", message: `${p.id}: a ${p.position} has the skills ${want.join(", ")}, not ${have.join(", ")}` });
   });
 
+// M5 (docs/specs/m5-your-guy-systems.md, approved by Joseph 2026-12-25): playerBoxScore's line and a star play count.
+const num = z.number();
+const playerLine = z.strictObject({
+  id: text,
+  team: z.enum(["home", "away"]),
+  passing: z.strictObject({ completions: whole, attempts: whole, yards: num, touchdowns: whole, interceptions: whole, sacked: whole, sackYards: num }).optional(),
+  rushing: z.strictObject({ attempts: whole, yards: num, touchdowns: whole, long: num }).optional(),
+  receiving: z.strictObject({ targets: whole, catches: whole, yards: num, touchdowns: whole, long: num.optional() }).optional(),
+  defense: z.strictObject({ tackles: whole, sacks: whole, interceptions: whole, forcedFumbles: whole, recoveries: whole }).optional(),
+  kicking: z.strictObject({ fieldGoalsMade: whole, fieldGoalAttempts: whole, extraPointsMade: whole, extraPointAttempts: whole, long: num.optional() }).optional(),
+  punting: z.strictObject({ punts: whole, yards: num, average: num }).optional(),
+  starPlays: whole,
+});
+const trainingState = z.strictObject({
+  project: text.nullable(),
+  log: z.array(z.strictObject({ week: posInt, teamId: text, playerId: text, rating: text, points: posInt, source: z.literal("training") })),
+  lines: z.array(z.strictObject({ gameId: text, players: z.record(z.string(), playerLine) })),
+});
+
 export const franchiseSaveSchema = z.strictObject({
   schemaVersion: z.literal(FRANCHISE_SCHEMA_VERSION),
   seed: whole,
@@ -525,6 +584,7 @@ export const franchiseSaveSchema = z.strictObject({
   userGameInProgress: z.strictObject({ gameId: text, log: z.array(decisionAnswerSchema), build: franchiseBuildSchema }).nullable().optional(),
   createdWith: franchiseBuildSchema.optional(),
   lastBuild: franchiseBuildSchema.optional(),
+  training: trainingState.optional(),
 });
 
 /** Why a stored franchise can't be read: `unknownVersion` a schemaVersion this build does not know (a newer save is never read as an older one); `damaged` anything else. */

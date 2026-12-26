@@ -51,6 +51,7 @@ import { STREAMS, stream } from "./streams";
 import { leagueSummaries } from "./summary";
 import { aiAnswer, publicEye, sideValue, starterMeans } from "./trade-ai";
 import type { RatedPlayer } from "./trade-ai";
+import { currentPlayers, withTradedProject } from "./training";
 
 /** Why rosters can't change now, or null when they can: the same times trading is closed, but for its deadline (moves.ts reads it too). */
 export function rosterWindow(state: FranchiseState): { readonly code: "windowClosed"; readonly reason: Exclude<TradeWindowReason, "deadlinePassed"> } | { readonly code: "gameInProgress"; readonly gameId: string } | null {
@@ -172,8 +173,9 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
 
   const userTeam = state.settings.userTeam;
   const partner = offer.partner;
-  const index = playerIndex(state.players);
-  const ovr = overalls(state.players, data.overallWeights);
+  const players = currentPlayers(state);
+  const index = playerIndex(players);
+  const ovr = overalls(players, data.overallWeights);
   const rated = (id: string): RatedPlayer | null => {
     const p = index.get(id);
     return p === undefined ? null : { id, position: p.position, overall: ovr.get(id) ?? 0 };
@@ -203,6 +205,9 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   const userAfterIds = [...userStays, ...get];
   const partnerGetsIds = [...partnerStays, ...give];
   const ratedAll = (ids: readonly string[]): RatedPlayer[] => ids.map((id) => rated(id) as RatedPlayer);
+  // The createsNeed baseline is the end of the draft, so it reads drafted ratings.
+  const drafted = overalls(state.players, data.overallWeights);
+  const asDrafted = (ids: readonly string[]): RatedPlayer[] => ratedAll(ids).map((p) => ({ ...p, overall: drafted.get(p.id) ?? 0 }));
   const limits = rosterLimits(data);
   const userBefore = ratedAll(userRoster);
   const partnerBefore = ratedAll(partnerRoster);
@@ -243,7 +248,7 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   const userOut = outOfLimits(userAfter, data);
   const partnerOut = on ? unfilled(filled, data) : outOfLimits(partnerAfter, data);
   const invalid: TradeAnswer | null = userOut !== null ? { code: "invalidRoster", teamId: userTeam, ...userOut } : partnerOut !== null ? { code: "invalidRoster", teamId: partner, ...partnerOut } : null;
-  const baseline = starterMeans(ratedAll(draftedBy(state, partner)), limits);
+  const baseline = starterMeans(asDrafted(draftedBy(state, partner)), limits);
   const judged = (): TradeAnswer => {
     if (deal === null) return aiAnswer(values.partner, partnerBefore, partnerAfter, baseline, limits, data.tradeAi);
     return asked ? judgeOffer(deal, { side: partnerValue, after: partnerAfter }, baseline) : { code: "notAsked" };
@@ -252,7 +257,7 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer, as
   const preview = deal === null ? { answer, values, after: summaries, ...logged(moves) } : { answer, values: { user: values.user, partner: null }, after: summaries, ...logged(moves) };
   if (answer.code !== "accepted") return { preview, next: null };
   const record: TradeRecord = { seasonIndex: state.season.index, week, partner, give, get, answer: "gap" in answer ? answer : { code: "accepted", ...publicNumbers(deal as Deal) } };
-  return { preview, next: withMoves({ ...after, trades: [...state.trades, record] }, moves) };
+  return { preview, next: withMoves(withTradedProject({ ...after, trades: [...state.trades, record] }), moves) };
 }
 
 /**

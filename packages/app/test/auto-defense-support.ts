@@ -57,6 +57,17 @@ export function game(seed: number): Walked {
   return g;
 }
 
+/**
+ * A defense call asked before the run-off, as docs/specs/m2-defensive-timeouts.md words it: the clock
+ * runs, he can call a timeout, and it is 1st to 3rd down, the last 5:00 of a half or overtime.
+ */
+export function askedBeforeRunoff(r: DecisionRequest): boolean {
+  if (r.kind !== "defenseCall" || r.onTry || r.state === null) return false;
+  const { clockRunning, down, period, clock } = r.state;
+  const canStop = r.screens[0]?.options.some((o) => o.id === "timeout" && o.legal) === true;
+  return clockRunning && canStop && !r.events.some((e) => e.t === "runoff") && (down <= 3 || period > 4 || (period % 2 === 0 && clock <= 300));
+}
+
 export interface Found {
   readonly g: Walked;
   /** The step that matched, and the step whose request the test starts from. */

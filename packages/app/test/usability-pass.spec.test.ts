@@ -386,7 +386,7 @@ describe("AC 4, 5: menu headings and the So far line (U3)", () => {
     expect(title(at_([id]))).toBe(heading);
   });
 
-  const games = [playGame(21, "home"), playGame(22, "away")];
+  const games = [playGame(21, "home"), playGame(22, "away"), playGame(22, "home")];
   const requests = games.flatMap((g) => g.requests);
   const allIds = [...new Set(requests.flatMap((r) => r.screens.map((s) => s.id)))];
 
