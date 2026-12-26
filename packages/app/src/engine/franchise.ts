@@ -11,7 +11,7 @@
 // save taken at any point resumes there. A game the session finishes is handed in at once.
 
 import { decisionRequestSchema, parseFranchiseSave, storedWinProbabilitySchema } from "@clipboard-football/shared";
-import type { DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState, SeasonResult, WpModel } from "@clipboard-football/shared";
+import type { DecisionAnswer, DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState, SeasonResult, WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -44,6 +44,7 @@ import {
   runDraft,
   sessionRecord,
   setAutoDraft,
+  setProject,
   setTarget,
   simFranchiseGame,
   simFranchiseTo,
@@ -54,6 +55,8 @@ import {
   teamSummary,
   teamCount,
   tradeWindow,
+  trainingView,
+  trainProject,
   type CurrentUserGame,
   type FranchiseDataWithWp,
   type Session as EngineSession,
@@ -62,7 +65,7 @@ import {
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
-import { checkedReply, openDrive } from "./session";
+import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
@@ -106,6 +109,8 @@ interface UserGame {
   session: EngineSession;
   /** Events already sent to the UI. */
   reported: number;
+  /** How many of the box score's drives had ended at the last step (session.ts closedDrives). */
+  closed: number;
 }
 
 type Failure = Extract<FranchiseReply, { op: "error" }>["error"];
@@ -210,6 +215,9 @@ export class FranchiseSession {
     }
     this.boxGame = g;
     const drive = req === null ? null : openDrive(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
+    const closed = closedDrives(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
+    const ended = resumed ? resumedDrive(closed, g.cur.side) : endedDrive(closed, g.closed, g.cur.side);
+    g.closed = closed.length;
     let result = null;
     if (req === null) {
       const done = completeCurrentUserGame(this.state as FranchiseState, data, sessionRecord(g.session, g.cur.setup, g.cur.kit));
@@ -235,6 +243,7 @@ export class FranchiseSession {
       result,
       seed: g.cur.setup.seed,
       drive,
+      endedDrive: ended,
     });
   }
 
@@ -284,7 +293,7 @@ export class FranchiseSession {
         return this.reply({ op: "slotPicks", slot, picks: picksForSlot(slot, teams, data.roster.rosterSize) });
       }
       case "create": {
-        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls }, build);
+        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, training: true }, build);
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
         this.game = null;
@@ -310,6 +319,12 @@ export class FranchiseSession {
     // M3: the win probability read answers in its own reply shape, with or without a franchise open.
     if (req.op === "gameWinProbability") return this.reply({ op: "winProbability", gameId: req.gameId, reply: state === null ? { unavailable: "noFranchise" } : checkedReply(() => gameWinProbability(state, req.gameId)) });
     if (state === null) return this.fail(req.op, { code: "noFranchise" });
+    const trainingReply = (next: FranchiseState): void => {
+      this.state = next;
+      // The game in progress is held here, not in the state, so the first star play seen in it is read from its events.
+      const run = this.game?.session.run ?? null;
+      this.reply({ op: "training", view: trainingView(next, data, this.game === null || run === null ? null : { gameId: this.game.cur.gameId, events: run.events }) });
+    };
     const draftReply = (next: FranchiseState, picks: readonly DraftPickEntry[]): void => {
       this.state = next;
       this.reply({ op: "draft", view: draftView(next, data), picks });
@@ -383,13 +398,23 @@ export class FranchiseSession {
           }
         }
         this.state = next;
-        this.game = { cur: game, session, reported: 0 };
+        this.game = { cur: game, session, reported: 0, closed: 0 };
         return this.step(req.op, data, log.length > 0 && !restarted, restarted);
       }
+      case "autoAnswerUserGame":
       case "answerUserGame": {
         const g = this.game;
         if (g === null || state.userGameInProgress?.gameId !== g.cur.gameId) return this.fail(req.op, { code: "noUserGame", week: openWeek(state) });
-        const r = answerSession(g.session, g.cur.setup, g.cur.kit, req.answer);
+        let answer: DecisionAnswer;
+        if (req.op === "answerUserGame") answer = req.answer;
+        else {
+          try {
+            answer = autoDefenseAnswer(g.session, g.cur.setup, g.cur.kit, req.seq);
+          } catch (e) {
+            return this.reply({ op: "answerError", code: "autoFailed", message: (e as Error).message });
+          }
+        }
+        const r = answerSession(g.session, g.cur.setup, g.cur.kit, answer);
         if (!r.ok) return this.reply({ op: "answerError", code: r.error.code, message: r.error.message });
         const logged = recordUserGameLog(state, r.session.inputs);
         if (!logged.ok) return this.fail(req.op, logged.error);
@@ -415,6 +440,16 @@ export class FranchiseSession {
       case "simTo": {
         const r = simFranchiseTo(state, data, req.week);
         return r.ok ? this.simReply(r.value, data) : this.fail(req.op, r.error);
+      }
+      case "trainingView":
+        return trainingReply(state);
+      case "setProject": {
+        const r = setProject(state, data, req.playerId);
+        return r.ok ? trainingReply(r.value) : this.fail(req.op, r.error);
+      }
+      case "trainProject": {
+        const r = trainProject(state, data, req.rating);
+        return r.ok ? trainingReply(r.value) : this.fail(req.op, r.error);
       }
       case "evaluateTrade":
         return this.reply({ op: "trade", preview: evaluateTrade(state, data, req.offer) });

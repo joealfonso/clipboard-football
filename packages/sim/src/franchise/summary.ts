@@ -12,6 +12,7 @@ import { err, ok } from "./errors";
 import { rosterLimits } from "./limits";
 import { byOverallThenId, overalls } from "./overall";
 import { playerIndex } from "./pool";
+import { currentPlayers } from "./training";
 
 /** One decimal. */
 export function oneDecimal(x: number): number {
@@ -27,8 +28,8 @@ function mean(xs: readonly number[]): number | null {
 
 /** A team's players in depth order: position order as in POSITIONS, then overall descending, ties by id. */
 export function depthChart(state: FranchiseState, data: FranchiseData, teamId: TeamId): Record<Position, PlayerView[]> {
-  const index = playerIndex(state.players);
-  const ovr = overalls(state.players, data.overallWeights);
+  const index = playerIndex(currentPlayers(state));
+  const ovr = overalls(currentPlayers(state), data.overallWeights);
   const chart = Object.fromEntries(POSITIONS.map((p) => [p, [] as PlayerView[]])) as Record<Position, PlayerView[]>;
   for (const id of state.rosters[teamId] ?? []) {
     const p = index.get(id);

@@ -13,6 +13,15 @@ export function prepared(): Prepared {
   return cached;
 }
 
+let late: Prepared | null = null;
+
+/** The same, with a human defense asked after the run-off (GameKit.lateDefense). */
+function preparedLate(): Prepared {
+  const p = prepared();
+  late ??= { ...p, kit: { ...p.kit, lateDefense: true } };
+  return late;
+}
+
 /** A tiny deterministic hash so the scripted human varies its picks without an Rng. */
 function mix(n: number): number {
   let x = (n + 0x9e3779b9) | 0;
@@ -55,10 +64,19 @@ export interface Played {
   readonly session: Session;
 }
 
+/**
+ * The games as they were before the player's defense was asked ahead of the run-off
+ * (docs/specs/m2-defensive-timeouts.md). The drawing tests name plays by seed and number and compare
+ * them with drawings captured from older trees, so they keep these games; everything else plays playGame's.
+ */
+export function playRecordedGame(seed: number, human: Team, salt = 0): Played {
+  return playGame(seed, human, salt, preparedLate());
+}
+
 /** A whole game through the worker Session, answering every request with the scripted human. */
-export function playGame(seed: number, human: Team, salt = 0): Played {
+export function playGame(seed: number, human: Team, salt = 0, game: Prepared = prepared()): Played {
   const sent: FromWorker[] = [];
-  const session = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+  const session = new Session(game, (m) => sent.push(structuredClone(m)));
   session.handle({ t: "newGame", leagueSeed: 2026, seed, human });
   const requests: DecisionRequest[] = [];
   const answers: DecisionAnswer[] = [];
