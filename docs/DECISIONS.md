@@ -2725,7 +2725,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - 8. One choice can skip the whole off-season. It never cuts the trained player.
 - 9. How the season ended shows beside the yearly record.
 - 10. A retired trained player gets one line of goodbye.
-- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Not built yet.
+- 11. Asking the browser to keep saves is a separate small fix, not part of this milestone. Built 2026-12-25 (packages/app/src/ui/keepStorage.ts), as docs/specs/m2-phone-polish.md B2 and PP9 had it: after the first stored save, or at the Final screen in Firefox, which shows a popup. MDN and WebKit don't say whether it lifts Safari's seven-day rule. Joseph, same day, as relayed by the session behind PR 66 (a closed duplicate): ask again on a later page load after a no, and no on-screen warning about the seven days.
 - The trained player can be hurt once this ships, as agreed on 2026-12-25. In a franchise in mid-season he stays protected until its off-season.
 - Not settled: random stream numbers (24 to 31 proposed here), which the M6 session has not confirmed.
 
