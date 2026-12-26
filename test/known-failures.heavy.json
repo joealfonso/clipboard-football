@@ -124,7 +124,7 @@
   {
     "file": "test/recommend/styled.heavy.test.ts",
     "name": "H3 passes",
-    "reason": "H3: with coach styles on, the share of games decided by 22 or more newly misses its tolerance by 0.42 points (docs/RECOMMEND_REPORT.md). Reported, not accepted: Joseph has not ruled on it. Tolerances unchanged",
+    "reason": "H3: with coach styles on, the share of games decided by 22 or more newly misses its tolerance by 0.42 points (docs/RECOMMEND_REPORT.md). Accepted by Joseph, 2026-12-26. Tolerances unchanged",
     "since": "2026-12-26",
     "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
     "expect": {

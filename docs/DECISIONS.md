@@ -3183,9 +3183,10 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### AI teams that call through their coordinators (milestone H)
 
 - Date: 2026-12-26 (engineer, designed)
-- State: built and measured, except H7, which has not been run. H2, H4 and H6 pass. H3 has one new failure, which waits for Joseph (docs/RECOMMEND_REPORT.md).
+- State: built and measured, except H7, which has not been run. H2, H4 and H6 pass. H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
 - H2: one round. The pass rate moves by -0.12 points, the 4th down go rate by +0.00 and the blitz rate by -0.01. Up to 0.5 is allowed.
 - H3, new failure: `absMargin.share.22+`, the share of games decided by 22 or more, is 10.36% with styles on. Styles off gives 10.81%, real games 13.78%, and the tolerance is 3 points. It passed by 0.03 points before and misses by 0.42 now. Each share has a standard error of about 0.3 points over 10,000 games, so the move itself could be chance. The other gated metrics pass or were already accepted. No tolerance was touched.
+- H3, decision (Joseph, 2026-12-26): "Accept the blowout miss". AI teams play with their coordinators' styles in the app. The baseline stays styles off, `known_deviations` and the tolerance are unchanged, and the miss stays tracked. The acceptance covers this metric at this size only.
 - H4: from -2 to +2, the pass rate rises 6.55 points, the 4th down go rate 9.30 and the blitz rate 7.72. At least 5 was asked.
 - H6 passes at Scouting 65, clearly for blitzes and barely for passes: the gain on a pass-first or run-first opponent is about one standard error, so it can't be told from none.
 - H6, known limit: after one game a coordinator with Scouting 95 is worse than the fitted prior against all four opponents, and worse than one with Scouting 30. He trusts one game's snaps too much (`pseudoCount` in data/recommend/config.json). Not changed: Joseph left the advice as it is on 2026-12-26.
