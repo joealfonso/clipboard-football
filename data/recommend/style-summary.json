@@ -1,0 +1,97 @@
+{
+ "schemaVersion": 1,
+ "inputs": {
+  "data/coach/staff.json": "39568f376646d4056afdab4a9677543bcb38da8155c724dc61fe5c09b3dd70cc",
+  "data/recommend/config.json": "5a8fec0254a95d23d4f5188498aa16e4222a5d62fb4f26a8c69246e14897c16d",
+  "data/coach/centering.json": "d4221aa00d6f3ac84fa7241d5fb2f03a1707bb6eff10922f3da5f5fa05d5bc51",
+  "data/recommend/style-check.json": "1f37095f87e4033f5eea41cbbf1d6bf28e506169a67034244501962f1c19a6a7"
+ },
+ "rounds": [
+  {
+   "centering": {
+    "passLean": 0.0005,
+    "fourthDown": -0.0407,
+    "blitzLean": -0.0369
+   },
+   "off": {
+    "passLean": {
+     "n": 536198,
+     "expected": 0.614005192601524,
+     "called": 0.6145528330952372
+    },
+    "fourthDown": {
+     "n": 61926,
+     "expected": 0.21128549391361742,
+     "called": 0.21017020314569002
+    },
+    "blitzLean": {
+     "n": 536198,
+     "expected": 0.11290241940381178,
+     "called": 0.11284264394869059
+    }
+   },
+   "on": {
+    "passLean": {
+     "n": 535279,
+     "expected": 0.6128334359688438,
+     "called": 0.6123255349079639
+    },
+    "fourthDown": {
+     "n": 61607,
+     "expected": 0.2113293131511214,
+     "called": 0.212134984660834
+    },
+    "blitzLean": {
+     "n": 535279,
+     "expected": 0.11277602987124764,
+     "called": 0.11273186506476061
+    }
+   }
+  }
+ ],
+ "metrics": null,
+ "visible": null,
+ "belief": null,
+ "slice": [
+  {
+   "seed": 7010001,
+   "digest": "91f730ae6f54763bf4ea38dd6a5bb57d4aaba2878fc8c281431611e1cb5d29e8"
+  },
+  {
+   "seed": 7010002,
+   "digest": "ace5eedeab6be42f5809fc5cdd7f64e332bd5c6cc6da5b2f69ba323a5a179522"
+  },
+  {
+   "seed": 7010003,
+   "digest": "9f76b38b2bcdcd1da7f2b5aae4ab8a423a1c7af537565bfbe17182ce2f681249"
+  },
+  {
+   "seed": 7010004,
+   "digest": "20e8af8bfec520874d6e00152a0cf651d966f5f57b5c042b4e9168d2bd4f4cae"
+  },
+  {
+   "seed": 7010005,
+   "digest": "f51cda35650d8e2e52fbf6ae6a747d85c46b1cfd6899a7182aa7c436ffd2c3ed"
+  },
+  {
+   "seed": 7010006,
+   "digest": "6a9e38c12548c25bb1d94b5e88314b2c176d5dd4964249bcf50066480ca6b179"
+  },
+  {
+   "seed": 7010007,
+   "digest": "07c189ad1de45b7e56fd7ef6346901bd36715e7651c06decd35fb0d42eb8cb3a"
+  },
+  {
+   "seed": 7010008,
+   "digest": "0885d5486cc62b26401273529a40210864766d67ec79f6ba0dce042bde4a98db"
+  },
+  {
+   "seed": 7010009,
+   "digest": "4e1f4985da3bd1b58ee13e88323bf4d262c60501be135c16389e0114e896b304"
+  },
+  {
+   "seed": 7010010,
+   "digest": "1f0a7820ab2f549e828c2241b376696f3d0e98e8caeba5c4d01eca0e88e97798"
+  }
+ ]
+}
