@@ -6114,6 +6114,17 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 .free-agents:focus-visible {
   outline: none;
 }
+/* The cut sheet: its lines read as one block, close enough that both choices show on a small phone. */
+.move-sheet > .sheet > p:not(.status) {
+  margin: 4px 0;
+}
+html.layout-stacked .menu-frame.move-sheet > .sheet > .rows {
+  margin-top: 12px;
+}
+/* Sideways the title has a third of the width: small enough that a long name stays whole. */
+html.layout-short .move-sheet > .menu-title {
+  font-size: calc(30px * var(--text-scale));
+}
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
 .main-menu .lineups .key-legend > .status {
   flex: 0 0 100%;

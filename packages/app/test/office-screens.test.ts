@@ -2,8 +2,9 @@
 // worker with roster moves on. SA2, SA3, SA4, SA10, SA15 and SA16.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { FranchiseState, PlayerView } from "@clipboard-football/shared";
+import type { FranchiseState, PlayerView, TeamSummary } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../src/engine/types";
+import { ClickPicker } from "../src/ui/click";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { drafted, ME, prepare, short, summary, worker, type Prep } from "./m5-roster-spec-support";
 import { OfficeRig } from "./office-off.record";
@@ -90,7 +91,11 @@ describe("SA2 and SA4: the way in and back", () => {
     expect(r.rows().map((x) => x.key)).toEqual(["1", "S", "Esc"]);
     const names = (): string[] => (r.frame().querySelectorAll("tr") as unknown as FakeEl[]).slice(1).map((tr) => tr.textContent);
     const all = names().length;
-    expect(all).toBe(on.players.length - 32 * 53);
+    // Kickers and punters are on their own tabs, as in the draft room.
+    const kicks = (r.top["players"] as PlayerView[]).filter((p) => p.position === "K" || p.position === "P").length;
+    expect(kicks).toBeGreaterThan(0);
+    expect(all).toBe(on.players.length - 32 * 53 - kicks);
+    expect(r.text()).toContain("Kickers and punters are on the K and P tabs.");
     expect(r.text()).toContain("53 of 53 on your roster.");
     await r.key("ArrowDown");
     expect(r.top["sel"]).toBe(1);
@@ -199,7 +204,7 @@ describe("SA10: cutting takes two different keys", () => {
     await r.key("Enter");
     await r.key("ArrowRight");
     await r.key("c");
-    expect(r.text()).toContain(`WR ${him.overall}, 2nd at WR.${short(next.name)}, ${next.overall}, is 2nd now.WR ${wr.length - 1}/`);
+    expect(r.text()).toContain(`WR ${him.overall}, 2nd at WR.${short(next.name)}, ${next.overall}, moves up to 2nd.You'd have ${wr.length - 1} wide receivers.`);
     await r.key("1");
     const at = (): string => r.lines()[r.top["sel"] as number]?.id as string;
     expect(at()).toBe(next.id);
@@ -248,6 +253,72 @@ describe("SA10: cutting takes two different keys", () => {
     expect(r.lines().map((l) => l.id)).toContain(him.id);
     await r.hub();
     expect(r.row("5").note).toBe("Trades open until after week 9.");
+  });
+
+  it("1 held, or pressed twice, cuts one man and leaves the roster as it is", async () => {
+    const r = await rig();
+    const him = spare(on);
+    const held = async (k: string): Promise<void> => {
+      r.hh.call("onKey", { key: k, repeat: true, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+      await r.settle();
+    };
+    await toCard(r, him.id);
+    await r.key("c");
+    await held("1");
+    expect([r.top.id, r.state.rosters[ME]?.length]).toEqual(["moveSheet", 53]);
+    await r.key("1");
+    const was = [r.top.id, r.top["unit"], r.top["sel"], `${short(him.name)} is cut.`];
+    const now = (): unknown[] => [r.top.id, r.top["unit"], r.top["sel"], r.status];
+    expect(now()).toEqual(was);
+    for (const k of ["1", "Enter"]) {
+      await r.key(k);
+      expect(now(), k).toEqual(was);
+    }
+    // Held past the second press's time: still the same press. A new one is Unit again.
+    Object.assign(r.hh.app, { cutAt: performance.now() - 5_000 });
+    await held("1");
+    expect(now()).toEqual(was);
+    await r.key("1");
+    expect(r.top["unit"]).toBe(1);
+  });
+
+  it("the draft recap's cards have no Cut, with the season's view in too", async () => {
+    const r = await rig();
+    Object.assign(r.hh.app, { stack: [{ id: "title" }, { id: "draftRecap" }] });
+    r.hh.call("act", r.top, { key: "3", label: "", on: true, action: "recapLeague" });
+    await r.settle();
+    await r.key("Escape");
+    expect(r.top.id).toBe("draftRecap");
+    r.hh.call("act", r.top, { key: "2", label: "", on: true, action: "recapRoster" });
+    await r.settle();
+    await r.key("Enter");
+    expect(r.top.id).toBe("fCard");
+    expect(r.rows().map((x) => x.action)).not.toContain("fCut");
+    await r.key("c");
+    expect(r.top.id).toBe("fCard");
+  });
+
+  it.each(["a cut", "Move up"])("a save that fails after %s puts Pregame's teams back", async (what) => {
+    const r = await rig();
+    await r.key("1");
+    expect(r.top.id).toBe("pregame");
+    const play = (): { summaries: Map<string, TeamSummary>; matchup: unknown } => (r.hh.app["fr"] as unknown as { season: { play: { summaries: Map<string, TeamSummary>; matchup: unknown } } }).season.play;
+    const teams = structuredClone(play().summaries.get(ME));
+    const matchup = structuredClone(play().matchup);
+    r.hh.call("openRoster", ME);
+    await r.settle();
+    await r.key("ArrowDown");
+    Object.assign(r.hh.app, { storage: true });
+    if (what === "a cut") {
+      await r.key("Enter");
+      await r.key("c");
+      await r.key("1");
+    } else await r.key("m");
+    expect(play().summaries.get(ME)).not.toEqual(teams);
+    await vi.waitUntil(() => r.status.startsWith("Couldn't"), { timeout: 5_000 });
+    await r.settle();
+    expect(play().summaries.get(ME)).toEqual(teams);
+    expect(play().matchup).toEqual(matchup);
   });
 
   it("a refused cut says why and changes nothing", async () => {
@@ -320,5 +391,26 @@ describe("SA16: one man short", () => {
     expect(r.state.season.results.length).toBeGreaterThan(1);
     expect(r.state.rosters[ME]).toHaveLength(52);
     expect(r.row("5").note).toContain("1 open roster spot.");
+  });
+});
+
+describe("a tap", () => {
+  it("that picked its row keeps the focus the next screen placed: the browser's late mousedown takes none", async () => {
+    const r = await rig();
+    const row = new FakeEl("button");
+    row.setAttribute("data-key", "5");
+    const down = { pointerType: "touch", button: 0, target: row, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined };
+    Object.assign(r.hh.app, { clicks: new ClickPicker(), rowKeyAt: () => "5", tileAt: () => null, clickScreen: () => r.top, releaseTile: () => undefined });
+    const late = (): boolean => {
+      const prevented = vi.fn();
+      r.hh.call("onRowMouseDown", { preventDefault: prevented });
+      return prevented.mock.calls.length > 0;
+    };
+    r.hh.call("onRowPointerDown", down);
+    // A mouse's own mousedown comes here, before the release: it focuses as ever.
+    expect(late()).toBe(false);
+    r.hh.call("onRowPointerUp", down);
+    expect(r.top.id).toBe("office");
+    expect(late()).toBe(true);
   });
 });

@@ -397,8 +397,10 @@ export const DATA_CREDIT = "Injury and snap numbers are based on data from NFL N
 /** The draft bug's fit steps on a phone (fitDraftBug; styles.css .bug-1 to .bug-6). */
 const DRAFT_BUG_STEPS = 6;
 /** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
-const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam"]);
+const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam", "moveSheet"]);
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "office", "moveSheet"]);
+/** How soon after a cut a second press of its key is still the same press (leftoverCut). */
+const SECOND_PRESS_MS = 500;
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
@@ -1393,6 +1395,7 @@ export class App {
       el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
       el.addEventListener("pointermove", (e) => this.tileMove(e));
       el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
+      el.addEventListener("mousedown", (e) => this.onRowMouseDown(e), { capture: true });
       el.addEventListener("click", (e) => this.onRowClick(e), { capture: true });
       el.addEventListener("pointercancel", () => {
         this.clicks.cancel();
@@ -3123,6 +3126,7 @@ export class App {
       this.teamChanged(after);
     }
     if (this.top()?.id === "fRoster") this.revealPending = true;
+    this.cutAt = performance.now();
     if (cut !== undefined) {
       this.status = cutDone(cut);
       this.say(this.status);
@@ -3136,11 +3140,24 @@ export class App {
     if (s.summaries !== null) this.frSend({ op: "leagueSummaries" }, "seasonSummaries");
   }
 
-  /** The user's own man on the card, once the season is in: why he can't be cut, or null when the card has no Cut. */
+  /** When the last cut closed its sheet, until another key is pressed; null after that. */
+  private cutAt: number | null = null;
+
+  /** The press that cut a man, still held or pressed a second time, does nothing more: not on the sheet, nor on the roster it goes back to. */
+  private leftoverCut(e: KeyboardEvent): boolean {
+    if (this.top()?.id === "moveSheet") return e.repeat && e.key === "1";
+    if (this.cutAt == null) return false;
+    if ((e.key === "1" || e.key === "Enter") && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
+    this.cutAt = null;
+    return false;
+  }
+
+  /** The user's own man on the card, once the season is in: why he can't be cut, or null when the card has no Cut. No card reached from the draft recap has one. */
   private cutKey(top: Overlay | undefined): { readonly off: string | null } | null {
     const o = top?.id === "fCard" ? this.orderAt(top) : null;
     const v = this.fr.season?.view ?? null;
     if (o === null || o.at === undefined || o.roster.pick === true || o.roster.summary === null || v === null) return null;
+    if (this.stack.some((x) => x.id === "draftRecap")) return null;
     if (o.roster.teamId !== this.userTeamId() || !this.movesOn()) return null;
     return { off: cutOff(v, o.roster.summary, o.at) };
   }
@@ -3245,15 +3262,15 @@ export class App {
         top.sel = i;
         this.render();
       };
-      sheet.append(h("div", { class: "roster-scroll" }, freeTable(lines, { sel: top.sel, label: `Free agents, ${tab === "All" ? "all positions" : positionPlural(tab as Position)}`, onRow })));
+      sheet.append(h("div", { class: "roster-scroll" }, freeTable(lines, { sel: top.sel, label: `Free agents, ${tab === "All" ? ALL_TAB_NAME.toLowerCase() : positionPlural(tab as Position)}`, onRow })));
     } else if (top.failed || top.players !== null) sheet.append(h("p", { class: "soft" }, noFreeText(tab, top.failed)));
     return h(
       "div",
       { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
       h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), count === null ? null : h("span", { class: "note" }, `${count}.`)),
       closed === null ? null : h("p", { class: "note" }, signingsClosed(closed)),
-      tabStrip(FREE_TABS.map((t) => ({ label: t, name: t === "All" ? "All positions" : positionTitle(t as Position) })), top.tab, "Position", (i) => this.setFree(top, { tab: i })),
-      h("p", { class: "small free-sort" }, `Sorted by ${FREE_SORT_LABEL[FREE_SORTS[top.sort] ?? "overall"]}.`),
+      tabStrip(FREE_TABS.map((t) => ({ label: t, name: t === "All" ? ALL_TAB_NAME : positionTitle(t as Position) })), top.tab, "Position", (i) => this.setFree(top, { tab: i })),
+      h("p", { class: "small free-sort" }, `Sorted by ${FREE_SORT_LABEL[FREE_SORTS[top.sort] ?? "overall"]}.`, tab === "All" ? h("span", { class: "soft" }, ` ${ALL_TAB_NOTE}`) : null),
       sheet,
       this.keyLegend(model, model.title, {}, true),
     );
@@ -3289,7 +3306,8 @@ export class App {
       }
       return;
     }
-    s.training = keepTradedAway(s.training, res.view);
+    // With roster moves on, only a guy who had trained is named once he is gone (ruled 2026-12-26), so a reload says the same.
+    s.training = this.movesOn() ? res.view : keepTradedAway(s.training, res.view);
     const p = res.view.project;
     if (intent === "training") {
       if (s.offerPick && this.top()?.id === "hub") {
@@ -3344,6 +3362,9 @@ export class App {
       this.settleHold();
       this.askOpenRosters();
       this.askFree();
+      // Pregame's teams were drawn from the change too.
+      const me = this.userTeamId();
+      if (me !== null && this.franchisePlay()?.summaries.has(me) === true) this.frSend({ op: "teamSummary", teamId: me }, "pregameTeam");
       return this.refreshSeason();
     }
     const hold = s.saveHold;
@@ -5829,6 +5850,10 @@ export class App {
       e.preventDefault();
       return;
     }
+    if (this.leftoverCut(e)) {
+      e.preventDefault();
+      return;
+    }
     // Enter or Space on a legend key the keyboard reached (Tab) presses that key, as a click does (A1).
     if ((k === "Enter" || k === " ") && this.game === null && this.tabFocus) {
       const f = legendButtonOf(document.activeElement);
@@ -6931,7 +6956,15 @@ export class App {
   private onRowClick(e: MouseEvent): void {
     if (this.rowPicked && e.detail >= 1) e.stopPropagation();
   }
-  /** Whether the press since the last pointer down picked a row (onRowClick). */
+
+  /**
+   * The mousedown a browser makes up after a tap that has picked its row (a mouse's own comes before
+   * its release): it lands on the next screen and would take the focus that screen has just placed.
+   */
+  private onRowMouseDown(e: MouseEvent): void {
+    if (this.rowPicked) e.preventDefault();
+  }
+  /** Whether the press since the last pointer down picked a row (onRowClick, onRowMouseDown). */
   private rowPicked = false;
 
   /** A finger moving over the sheet: the hold follows it from tile to tile; off the tiles it lets go (release there picks nothing). */
@@ -8797,7 +8830,7 @@ export class App {
     const model = this.screenModel() as ScreenModel;
     return h(
       "div",
-      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
+      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}${top.id === "moveSheet" ? " move-sheet" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title),
       // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).

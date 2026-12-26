@@ -60,9 +60,10 @@ describe("free agents", () => {
     const mine = team([man("a", 90), man("b", 80)]);
     const list = [free("out", 95, 1, { gamesLeft: 3, outForSeason: false }), free("cut", 92, 1, { cutThisSeason: true }), free("x", 85, 2), free("k", 82, 1, { position: "K" }), free("gone", 81, 2, { gamesLeft: 9, outForSeason: true })];
     const withK = { ...mine, summary: { ...mine.summary, positions: { ...mine.summary.positions, K: { ...mine.summary.positions.RB, players: [] } } } };
-    expect(freeLines(list, withK, "All", "overall").map((l) => [l.p.id, l.team])).toEqual([["x", "2nd of 3"], ["k", "1st of 1"], ["out", "Out 3 games"], ["cut", "You cut him"], ["gone", "Out for the season"]]);
-    expect(freeLines(list, withK, "All", "place").map((l) => l.p.id)).toEqual(["k", "x", "out", "cut", "gone"]);
+    expect(freeLines(list, withK, "All", "overall").map((l) => [l.p.id, l.team])).toEqual([["x", "2nd of 3"], ["out", "Out 3 games"], ["cut", "You cut him"], ["gone", "Out for the season"]]);
+    expect(freeLines(list, withK, "All", "place").map((l) => l.p.id)).toEqual(["x", "out", "cut", "gone"]);
     expect(freeLines(list, withK, "K", "overall").map((l) => l.p.id)).toEqual(["k"]);
+    expect(freeLines(list, withK, "P", "overall")).toEqual([]);
     expect(freeLines(list, withK, "RB", "overall").map(freeLineName)[0]).toBe("Ann X, running back, overall 85, 2nd of 3 on your team.");
   });
   it("says why there is no list", () => {
@@ -81,9 +82,9 @@ describe("the cut sheet's lines", () => {
     return cutLines({ cut: roster.find((p) => p.id === id) as PlayerView, team: before, preview: { answer: { code: "accepted" }, before: before.summary, after: summary, moves: [] }, guy: o.guy ?? null });
   };
   it("name his place, who has it then, the change, and what can't be undone", () => {
-    expect(lines("b")).toEqual(["RB 80, 2nd at RB.", "A. C, 70, is 2nd now.", "RB 2/4. Offense 80.1 to 79.6.", "You can't sign him back this season."]);
+    expect(lines("b")).toEqual(["RB 80, 2nd at RB.", "A. C, 70, moves up to 2nd.", "You'd have 2 running backs. Offense 80.1 to 79.6.", "You can't sign him back this season."]);
     expect(lines("c")[1]).toBe("He was last at RB.");
-    expect(lines("a", { hurt: ["a"] }).slice(0, 2)).toEqual(["RB 90. Out 3 games.", "RB 2/4. Offense 80.1 to 79.6."]);
+    expect(lines("a", { hurt: ["a"] }).slice(0, 2)).toEqual(["RB 90. Out 3 games.", "You'd have 2 running backs. Offense 80.1 to 79.6."]);
     expect(lines("b", { guy: "Dan Okafor" }).at(-1)).toBe("Okafor is your guy. If you cut him, you'll pick another.");
   });
   it("a position at its minimum can't lose a man", () => {

@@ -57,7 +57,7 @@ Row 1 is today's Trades row (`hubTrades()`, action `hubTrades`), off with the sa
 > **Free agents** 52 of 53 on your roster.
 > (Only while closed: "Signings are closed: finish this week's games first.")
 > Name, Pos, OVR, On your team / L. Moss, RB, 71, 2nd of 5
-- **Keys:** `1` Position (Left and Right step it, as in the draft room): All, then `DRAFT_POSITIONS`. `S` Sort: Overall, Place on your team. Enter opens his card. Up, Down, Page Up, Page Down, Home and End move. Esc is Back. Both controls start at their first value each time the screen opens.
+- **Keys:** `1` Position (Left and Right step it, as in the draft room): All, then `DRAFT_POSITIONS`. `S` Sort: Overall, Place on your team. Enter opens his card. Up, Down, Page Up, Page Down, Home and End move. Esc is Back. Both controls start at their first value each time the screen opens. All leaves out kickers and punters, as the draft room's All does (m4-franchise-screens FR25); they are on the K and P tabs, and the sort line says so.
 - **Order:** the engine's board order. By place: place, then board order. Out players and players he cut come last.
 - **On your team** is the read. "2nd of 5" counts him and the men who can play, like the Depth column. With automatic order the place is `depthRank` less the hurt men ahead of him. Where the position is in `order.byUser`, `depthRank` is wrong: he goes ahead of the first man with a lower overall, else last. That is `depth.ts`'s rule for a newcomer. A man who was in his order, left and is free again takes his old place back, so the list can be off for him. The card's preview is exact.
 - **Out** replaces the place: "Out 3 games", "Out for the season" (`outText`). See section 6.
@@ -89,11 +89,11 @@ His whole roster, lowest overall first, ties by id. Depth is `depthText`, so a h
 **Cut** is on the card of his own player: key `C`, label "Cut", action `fCut`, between Automatic and Back. Drawn only when `movesOn()`, the season view is in, the roster is his and it isn't Pick your guy's full roster. So the draft recap's card has none. Off with section 3's reason, or "you need 2 tight ends".
 
 > **Cut T. Nash?**
-> RB 74, 2nd at RB. / J. Smith, 71, is 2nd now. / RB 3/4. Offense 80.1 to 79.6.
+> RB 74, 2nd at RB. / J. Smith, 71, moves up to 2nd. / You'd have 3 running backs. Offense 80.1 to 79.6.
 > You can't sign him back this season. / 1 Cut him   Esc Keep him
 - With a signing the title is "Cut T. Nash and sign L. Moss?", row 1 is "Cut and sign", Esc is "Back", and "L. Moss, RB 71, would be 2nd at RB." is added.
 - The third line names whoever holds his old place after the move. Nobody does: "He was last at RB." He is hurt: "RB 74. Out 3 games.", and no third line.
-- The fourth line is `afterParts` over the positions that change, from `evaluateMove` with the same request `makeMove` will send.
+- The fourth line is how many he'd have at each position that changes, then the unit averages that change, if any, from `evaluateMove` with the same request `makeMove` will send.
 - His guy adds: "Okafor is your guy. If you cut him, you'll pick another." **The sheet opens with the highlight on Esc**, like Replace franchise, so pressing Enter twice can't cut anyone. Row 1 is off with "checking" until the preview is accepted, then with section 5's reason if it is refused.
 
 **Making a move** uses `sendHeld` with `makeMove`, so a failed write undoes only that move. On `accepted`:
@@ -164,7 +164,7 @@ The app doesn't turn opinions on in slice A. A save that has them must still not
 - **Before Propose, hide the partner's after line and its cuts and signings.** The playtest on PR 69 found those names change with the team's opinion. After a yes, name them: "They cut J. Hale."
 - Never show or log `tradeProposed.trade.answer`, or a refusal's `reason`.
 ## 8. Your guy
-Cutting him clears the project and keeps his used trainings used. The engine then reports him as `tradedAway` and the hub would say "Okafor was traded". With `movesOn()`, `hubGuy` says "Okafor is gone. Pick your guy", which is true for a cut or a trade and after a reload. With the switch off the words don't change.
+Cutting him clears the project and keeps his used trainings used. The engine then reports him as `tradedAway` and the hub would say "Okafor was traded". With `movesOn()`, `hubGuy` says "Okafor is gone. Pick your guy", which is true for a cut or a trade and after a reload. That is only for a guy who had trained: the save keeps nothing of one who hadn't, so the hub says "Pick your guy" then, before a reload too (ruled 2026-12-26). With the switch off the words don't change.
 ## 9. File plan
 | File | Work |
 |---|---|
@@ -198,7 +198,7 @@ Cutting him clears the project and keeps his used trainings used. The engine the
 - **SA12.** A 1 for 2 at 53 keeps Propose off until one man is marked, sends `cuts` with his id, and after a yes he is gone and the count is 53. A 2 for 1 sends no `cuts` and leaves 52. Fails otherwise.
 - **SA13.** Changing partner, removing a player, or giving a marked man leaves exactly `over` or fewer marks, none of them in `give`. Fails if a stale id is sent.
 - **SA14.** With a real opinions-on franchise: preview, no, need, yes and uneven trade all run without a throw. The HTML, status line, live region and stored log hold no partner gap or gain word, no refusal reason, and no partner cut or signing before Propose. Fails if any appears.
-- **SA15.** Cutting his guy warns first. Afterwards the hub reads "Okafor is gone. Pick your guy", also after a reload, and picking another works. Fails if "was traded" shows.
+- **SA15.** Cutting his guy warns first. Afterwards the hub reads "Okafor is gone. Pick your guy" if he had trained, else "Pick your guy", also after a reload, and picking another works. Fails if "was traded" shows.
 - **SA16.** At 52 players he can play and sim a week, and the hub shows "1 open roster spot." At 53 it doesn't. Fails otherwise.
 - **SA17.** Keyboard alone, and touch alone, each complete a cut, a signing at 53 and an uneven trade. Afterwards the highlight is on the next man and focus is not on the page body. Fails if a step needs the other input.
 - **SA18.** Every new screen at 375x667, 667x375, 800x536 and 1280x720, at 100% and 200% text: no sideways scroll, nothing cut off, action rows reachable, touch targets 44 px on phones. Fails on any.

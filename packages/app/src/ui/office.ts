@@ -174,10 +174,10 @@ export interface FreeLine {
   readonly team: string;
 }
 
-/** The list for a position tab, in the order shown. The worker's board order holds inside each place and at the bottom, where the men who are out and those he cut go. */
+/** The list for a position tab, in the order shown. All leaves out kickers and punters, as the draft room's does (FR25). The worker's board order holds inside each place and at the bottom, where the men who are out and those he cut go. */
 export function freeLines(players: readonly FreeAgent[], team: MyTeam | null, tab: string, sort: FreeSort): FreeLine[] {
   const lines = players
-    .filter((p) => tab === "All" || p.position === tab)
+    .filter((p) => (tab === "All" ? p.position !== "K" && p.position !== "P" : p.position === tab))
     .map((p) => {
       const out = freeAbsence(p);
       const at = team === null ? null : placeOn(p, team);
@@ -231,11 +231,10 @@ export function cutSheetScreen(o: { readonly cut: PlayerView; readonly off: stri
 
 const plays = (s: TeamSummary, p: Position, facts: RosterFacts | undefined): readonly PlayerView[] => s.positions[p].players.filter((x) => hurtOf(facts, x.id) === undefined);
 
-/** "RB 3/4. Offense 80.1 to 79.6." from the preview's teams before and after. */
-export function changeLine(preview: MovePreview, positions: readonly Position[]): string | null {
+/** "You'd have 3 running backs. Offense 80.1 to 79.6." from the preview's teams before and after; only the unit averages that change. */
+export function changeLine(preview: MovePreview, p: Position): string | null {
   if (preview.before === null || preview.after === null) return null;
-  const parts = afterParts(preview.before, preview.after, positions);
-  return parts.length === 0 ? null : parts.map((x) => `${x}.`).join(" ");
+  return [`You'd have ${men(preview.after.positions[p].count, p)}`, ...afterParts(preview.before, preview.after, [])].map((x) => `${x}.`).join(" ");
 }
 
 /** The sheet's lines: who he is, who has his place then, what the team's numbers do, and what can't be undone. `guy`: his name when he is your guy. */
@@ -246,10 +245,10 @@ export function cutLines(o: { readonly cut: PlayerView; readonly team: MyTeam; r
   const hurt = hurtOf(team.facts, cut.id);
   const at = plays(team.summary, p, team.facts).findIndex((x) => x.id === cut.id);
   const next = preview?.after == null || hurt !== undefined ? undefined : (plays(preview.after, p, team.facts)[at] ?? null);
-  const change = preview === null ? null : changeLine(preview, [p]);
+  const change = preview === null ? null : changeLine(preview, p);
   return [
     hurt === undefined ? `${who}, ${ordinal(at + 1)} at ${p}.` : `${who}. ${hurtText(hurt)}.`,
-    ...(next === undefined ? [] : [next === null ? `He was last at ${p}.` : `${shortName(next.name)}, ${next.overall}, is ${ordinal(at + 1)} now.`]),
+    ...(next === undefined ? [] : [next === null ? `He was last at ${p}.` : `${shortName(next.name)}, ${next.overall}, moves up to ${ordinal(at + 1)}.`]),
     ...(change === null ? [] : [change]),
     "You can't sign him back this season.",
     ...(o.guy === null ? [] : [`${surname(o.guy)} is your guy. If you cut him, you'll pick another.`]),
