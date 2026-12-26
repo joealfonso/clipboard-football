@@ -6,7 +6,7 @@
 // Contrast checks; No gradients). Contrast is computed here with the full WCAG 2.x formula, not the app's helper.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cardArt, cardSvg } from "../src/ui/cards";
 import { CHIP } from "../src/ui/field";
@@ -235,7 +235,7 @@ describe("No gradients (DESIGN.md No gradients; Build delta, Acceptance): nothin
   const GRADIENT_CALL = /\b(?:repeating-)?(?:linear|radial|conic)-gradient\(|\bcreate(?:Linear|Radial|Conic)Gradient\(/g;
   const src = join(appDir, "src");
   // Every file type: binary files are read as latin1, so a gradient in an SVG or any other text asset still matches.
-  const all = files(src);
+  const all = files(src).map((f) => f.split(sep).join("/"));
 
   it("reads every file under packages/app/src, of every type", () => {
     expect(all.some((f) => f.endsWith("styles.css"))).toBe(true);

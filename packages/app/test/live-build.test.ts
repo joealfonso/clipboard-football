@@ -5,7 +5,7 @@
 
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { build } from "vite";
 import { afterAll, describe, expect, it } from "vitest";
@@ -16,6 +16,9 @@ const repo = join(appRoot, "../..");
 const devDir = join(appRoot, "dev");
 const simDir = join(repo, "packages/sim");
 const outs: string[] = [];
+
+/** A path relative to `from`, with forward slashes on every OS. */
+const rel = (from: string, to: string): string => relative(from, to).split(sep).join("/");
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -34,7 +37,7 @@ async function buildApp(withDev: boolean): Promise<Map<string, string>> {
     logLevel: "silent",
     build: { outDir: out, emptyOutDir: true, ...(withDev ? { rollupOptions: { input: { index: join(appRoot, "index.html"), live: join(devDir, "live-play.html") } } } : {}) },
   });
-  return new Map(files(out).map((f) => [relative(out, f), readFileSync(f, "latin1")]));
+  return new Map(files(out).map((f) => [rel(out, f), readFileSync(f, "latin1")]));
 }
 
 /** What gives the live sim or the dev page away in a build. */
@@ -93,7 +96,7 @@ function reach(entry: string): string[] {
     seen.add(f);
     if (!f.endsWith(".ts")) continue;
     for (const t of valueImports(f, readFileSync(f, "utf8"))) {
-      if (!t.startsWith("/")) {
+      if (!isAbsolute(t)) {
         seen.add(t);
         continue;
       }
@@ -115,13 +118,13 @@ function codeOnly(text: string): string {
 function decides(entry: string): string[] {
   const bad: string[] = [];
   for (const f of reach(entry)) {
-    if (f.startsWith(simDir) || f.startsWith("@clipboard-football/sim")) bad.push(`reaches ${relative(repo, f)}`);
-    if (f.endsWith("live-host.ts") || f.endsWith("live-worker.ts")) bad.push(`reaches ${relative(repo, f)}`);
+    if (f.startsWith(simDir) || f.startsWith("@clipboard-football/sim")) bad.push(`reaches ${rel(repo, f)}`);
+    if (f.endsWith("live-host.ts") || f.endsWith("live-worker.ts")) bad.push(`reaches ${rel(repo, f)}`);
   }
   for (const f of [entry]) {
     const text = codeOnly(readFileSync(f, "utf8"));
-    if (/\bRng\b/.test(text)) bad.push(`${relative(repo, f)} names Rng`);
-    if (/Math\s*\.\s*random/.test(text)) bad.push(`${relative(repo, f)} calls Math.random`);
+    if (/\bRng\b/.test(text)) bad.push(`${rel(repo, f)} names Rng`);
+    if (/Math\s*\.\s*random/.test(text)) bad.push(`${rel(repo, f)} calls Math.random`);
   }
   return bad;
 }
@@ -129,7 +132,7 @@ function decides(entry: string): string[] {
 describe("2.4 the viewer decides nothing", () => {
   const pageFiles = ["live-adapter.ts", "live-play.ts", "live-viewer.ts", "live-protocol.ts"].map((n) => join(devDir, n));
 
-  it.each(pageFiles.map((f) => [relative(repo, f), f]))("%s reaches no sim code (types only), no worker host, no Rng and no Math.random", (_, f) => {
+  it.each(pageFiles.map((f) => [rel(repo, f), f]))("%s reaches no sim code (types only), no worker host, no Rng and no Math.random", (_, f) => {
     expect(decides(f)).toEqual([]);
   });
 
@@ -137,7 +140,7 @@ describe("2.4 the viewer decides nothing", () => {
     const importers = files(devDir)
       .filter((f) => f.endsWith(".ts"))
       .filter((f) => valueImports(f, readFileSync(f, "utf8")).some((t) => t.startsWith(simDir)));
-    expect(importers.map((f) => relative(devDir, f))).toEqual(["live-host.ts"]);
+    expect(importers.map((f) => rel(devDir, f))).toEqual(["live-host.ts"]);
     expect(readFileSync(join(devDir, "live-play.ts"), "utf8")).toMatch(/new Worker\(new URL\("\.\/live-worker\.ts", import\.meta\.url\)/);
   });
 

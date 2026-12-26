@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { defineConfig } from "vite";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -9,6 +9,7 @@ const repo = resolve(import.meta.dirname, "../..");
  * sha256 over the sim and shared sources (path and bytes, sorted), baked into the build as
  * __SIM_CODE_HASH__. A save records it, so a build whose engine code changed doesn't silently
  * replay an old answer log into a different game. The dev server computes it once at start.
+ * Paths are hashed with forward slashes on every OS, so a Windows build gives the same hash.
  */
 /**
  * The live play spike's sources, left out of simCodeHash: the shipping game never runs them, so
@@ -31,7 +32,7 @@ export function simCodeHash(root = repo): string {
   walk(join(root, "packages/sim/src"));
   walk(join(root, "packages/shared/src"));
   const h = createHash("sha256");
-  for (const f of files) h.update(relative(root, f)).update("\0").update(readFileSync(f)).update("\0");
+  for (const f of files) h.update(relative(root, f).split(sep).join("/")).update("\0").update(readFileSync(f)).update("\0");
   return h.digest("hex");
 }
 

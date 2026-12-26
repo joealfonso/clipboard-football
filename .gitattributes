@@ -1,0 +1,3 @@
+# LF on every OS: the game hashes the raw bytes of its data files, so CRLF checkouts on
+# Windows would change every hash.
+* text=auto eol=lf
