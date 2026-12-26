@@ -90,6 +90,8 @@ export const FRANCHISE_TABLES: readonly (readonly [cls: string, rule: DenseRule]
   ["feed-table", { name: 3, lead: [0] }],
   // Pos, starters, Avg, Rank, Depth.
   ["recap-table", { name: 0 }],
+  // M6 A: Name, Pos, OVR, On your team.
+  ["free-agents", { name: 0, drop: [1] }],
   // M5: Pos, depth, #, name, OVR, Snaps, the base ratings, skills. Depth, Name, OVR and Snaps stay (docs/specs/m5-rosters-design.md).
   ["roster-snaps", { name: 3, lead: [0], drop: [10, 9, 8, 7, 6, 2], lines: [1, 4, 5] }],
   // Pos, depth, #, name, OVR, SPD, STR, AGI, AWR, skills.

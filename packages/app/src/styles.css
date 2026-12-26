@@ -6104,6 +6104,16 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 .roster-help {
   margin: 8px 0;
 }
+/* Free agents: the highlighted line is the cursor, so the table draws no ring of its own. */
+.free-frame .tabs {
+  margin: 12px 0 0;
+}
+.free-frame .free-sort {
+  margin: 8px 0;
+}
+.free-agents:focus-visible {
+  outline: none;
+}
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
 .main-menu .lineups .key-legend > .status {
   flex: 0 0 100%;

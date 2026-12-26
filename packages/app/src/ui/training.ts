@@ -154,11 +154,11 @@ export function gameLineText(p: Pick<TrainingProjectView, "name" | "position">, 
 
 // ---------------------------------------------------------------- the hub and week results
 
-/** The hub's row 6; null while the view is out. While he is hurt it says for how long: "Out 2 games. No training." */
-export function hubGuy(view: TrainingView | null, facts?: RosterFacts): { readonly label: string; readonly note?: string } | null {
+/** The hub's row 6; null while the view is out. While he is hurt it says for how long: "Out 2 games. No training." `moves`: the franchise has roster moves, so a guy who left may have been cut, not traded. */
+export function hubGuy(view: TrainingView | null, facts?: RosterFacts, moves = false): { readonly label: string; readonly note?: string } | null {
   if (view === null) return null;
   const p = view.project;
-  if (p === null) return { label: view.tradedAway === null ? "Pick your guy" : `${surname(view.tradedAway.name)} was traded. Pick your guy` };
+  if (p === null) return { label: view.tradedAway === null ? "Pick your guy" : `${surname(view.tradedAway.name)} ${moves ? "is gone" : "was traded"}. Pick your guy` };
   const hurt = hurtOf(facts, p.playerId);
   if (hurt !== undefined) return { label: `Your guy: ${surname(p.name)}`, note: `${hurtText(hurt)}. No training.` };
   const drill = p.choices.some((c) => c.chosen) ? " Trained this week." : p.choices.some((c) => c.blocked === null) ? " Ready to train." : "";

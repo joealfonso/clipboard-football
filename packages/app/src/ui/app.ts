@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, InjuryNotice, OpinionTradePreview, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, FreeAgent, InjuryNotice, MoveAnswer, MovePreview, OpinionTradePreview, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView } from "@clipboard-football/shared";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -168,6 +168,7 @@ import {
   needsLine,
   picksLeft,
   positionName,
+  positionPlural,
   positionSkills,
   positionTitle,
   rankOf,
@@ -292,13 +293,43 @@ import {
 import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timeline";
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
-/** The season actions that change the franchise or leave it: they wait for the save of a training or a depth change to settle. */
-const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
+/** The season actions that change the franchise or leave it: they wait for the save of a training, a depth change or a roster move to settle. */
+const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|hubOffice|officeFree|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, type Named, type OrderKeys } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
+import {
+  cutDone,
+  cutLines,
+  cutOff,
+  cutSave,
+  cutSheetScreen,
+  FREE_LOADING,
+  FREE_SORT_LABEL,
+  FREE_SORTS,
+  FREE_TABS,
+  freeAgentsScreen,
+  freeLines,
+  hubOffice,
+  leagueOnly,
+  moveFault,
+  moveOff,
+  movesClosed,
+  noFreeText,
+  officeScreen,
+  rosterCount,
+  savedMovesOn,
+  sentence,
+  sheetOff,
+  signingsClosed,
+  type FreeLine,
+  type MoveWords,
+  type MyTeam,
+} from "./office";
+import { freeTable } from "./officeDom";
+import { NEW_FRANCHISE_OFFICE } from "./officeSettings";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
@@ -367,7 +398,7 @@ export const DATA_CREDIT = "Injury and snap numbers are based on data from NFL N
 const DRAFT_BUG_STEPS = 6;
 /** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
 const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam"]);
-const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
+const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "office", "moveSheet"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
@@ -434,7 +465,11 @@ type Overlay =
   | { readonly id: "fBox"; readonly result: SeasonResult }
   // Slice 4 (F10): the trade screen and its partner list over it.
   | { readonly id: "trade"; readonly t: TradeFront }
-  | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront };
+  | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront }
+  // M6 A (docs/specs/m6a-screens-build.md): Front office, the free agents (`players`: null while asked) and the cut sheet.
+  | { readonly id: "office" }
+  | { readonly id: "freeAgents"; tab: number; sort: number; sel: number; players: readonly FreeAgent[] | null; failed: boolean }
+  | { readonly id: "moveSheet"; readonly cut: PlayerView; preview: MovePreview | null; previewId: number };
 
 /** F10 while the trade screen is open: the offer as built, both rosters and the worker's latest replies. */
 interface TradeFront {
@@ -505,7 +540,9 @@ interface SeasonFront {
   training: TrainingView | null;
   /** Start the season was just picked: Pick your guy opens over the hub once the training view is in. */
   offerPick: boolean;
-  /** A pick, a drill or a depth change whose save isn't settled yet; undefined with none. */
+  /** M6 A: the user's team as last asked for (askMine), only in a franchise with roster moves. */
+  mine?: MyTeam;
+  /** A pick, a drill, a depth change or a roster move whose save isn't settled yet; undefined with none. */
   saveHold?: SaveHold | undefined;
 }
 
@@ -513,7 +550,7 @@ interface SeasonFront {
 const TRAINING_SAVE = { waiting: "Saving the training.", failed: "Couldn't save the training." } as const;
 const ORDER_SAVE = { waiting: "Saving the order.", failed: "Couldn't save the order." } as const;
 
-/** While a pick, a drill or a depth change is being saved, the season screens' other actions wait, so a failed save undoes only that change. */
+/** While a pick, a drill, a depth change or a roster move is being saved, the season screens' other actions wait, so a failed save undoes only that change. */
 interface SaveHold {
   readonly words: { readonly waiting: string; readonly failed: string };
   /** The man Move up was pressed on. */
@@ -634,7 +671,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
+type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead" | "myTeam" | "freeAgents" | "movePreview" | "moveMade";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1727,6 +1764,7 @@ export class App {
         break;
       case "continue":
         if (res.op === "opened") {
+          if (fr.league !== null) fr.league = leagueOnly(fr.league);
           fr.warnings = res.warnings.length > 0;
           // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
           if (res.phase === "draft") fr.phase = "draft";
@@ -1743,6 +1781,7 @@ export class App {
       case "create":
         if (f === null) break;
         if (res.op === "opened") {
+          if (fr.league !== null) fr.league = leagueOnly(fr.league);
           // Saved at once, before the draft room opens (F3): the worker hands the state over to store.
           this.frSend({ op: "save" }, "createSave");
           return;
@@ -1820,6 +1859,12 @@ export class App {
       case "heldSave":
       case "heldRevert":
         this.onHeldReply(intent, res);
+        break;
+      case "myTeam":
+      case "freeAgents":
+      case "movePreview":
+      case "moveMade":
+        this.onOfficeReply(intent, res, id);
         break;
       case "wpRead":
         {
@@ -2653,7 +2698,8 @@ export class App {
     else top.facts = facts;
     const players = this.rosterLines(top).map((l) => l.p);
     const now = players.findIndex((p) => p.id === at);
-    if (now >= 0) top.sel = now;
+    // He was cut: the next man in the list, or the last.
+    top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, players.length - 1));
     const card = this.top();
     if (card?.id !== "fCard" || this.stack.at(-2) !== top) return;
     const shown = players.findIndex((p) => p.id === card.players[card.index]?.id);
@@ -2704,6 +2750,8 @@ export class App {
       return this.settleHold();
     }
     const { summary, roster } = res;
+    const s = this.fr.season;
+    if (s?.mine !== undefined) s.mine = { summary, facts: roster };
     for (const o of this.stack) if (o.id === "fRoster" && o.teamId === summary.teamId) this.showRoster(o, summary, roster);
     const ps = Object.values(summary.positions).find((x) => x.players.some((p) => p.id === mover));
     if (ps !== undefined) {
@@ -2712,15 +2760,18 @@ export class App {
     }
     // On the roster the highlight went with him; the card is where it was.
     if (this.top()?.id === "fRoster") this.revealPending = true;
-    // Opened from Pregame: its teams follow.
-    const play = this.franchisePlay();
-    if (play !== null && play.summaries.has(summary.teamId)) {
-      play.summaries.set(summary.teamId, summary);
-      this.buildFranchiseMatchup(play);
-    }
+    this.teamChanged(summary);
     this.frSend({ op: "save" }, "heldSave");
     this.frSend({ op: "seasonView" }, "seasonView");
     if (this.fr.room?.recap != null) this.frSend({ op: "leagueSummaries" }, "recapSummaries");
+  }
+
+  /** A roster opened from Pregame changed: Pregame's teams follow. */
+  private teamChanged(summary: FranchiseTeamSummary): void {
+    const play = this.franchisePlay();
+    if (play === null || !play.summaries.has(summary.teamId)) return;
+    play.summaries.set(summary.teamId, summary);
+    this.buildFranchiseMatchup(play);
   }
 
   /** The rosters on the stack, asked again. */
@@ -2828,6 +2879,10 @@ export class App {
     // Move up and Automatic, on the roster and on the card opened from it.
     if ((top?.id === "fRoster" || top?.id === "fCard") && /^[ma]$/i.test(k) && this.orderKeysOn(top) !== null) {
       if (!e.repeat) this.pick(k.toUpperCase());
+      return done();
+    }
+    if (top?.id === "fCard" && /^c$/i.test(k) && this.cutKey(top) !== null) {
+      if (!e.repeat) this.pick("C");
       return done();
     }
     return false;
@@ -2972,6 +3027,236 @@ export class App {
     if ((s.teams.length === 0 || this.fr.league === null) && seed !== undefined) this.frSend({ op: "teams", seed }, "seasonTeams");
     if (o.summaries === true || s.summaries !== null) this.frSend({ op: "leagueSummaries" }, "seasonSummaries");
     this.askTraining();
+    if (this.movesOn()) this.askMine();
+  }
+
+  // ---------------------------------------------------------------- the front office (docs/specs/m6a-screens-build.md)
+
+  /** Whether the open franchise has roster moves: its league facts, or the stored record until they are in. The only reader of the switch. */
+  private movesOn(): boolean {
+    return this.fr.league?.movesOn === true || savedMovesOn(this.fr.record?.save);
+  }
+
+  private askMine(): void {
+    const me = this.userTeamId();
+    if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "myTeam");
+  }
+
+  /** The free agents, asked again when the list is open. */
+  private askFree(): void {
+    if (this.stack.some((o) => o.id === "freeAgents")) this.frSend({ op: "freeAgents" }, "freeAgents");
+  }
+
+  private moveWords(): MoveWords {
+    return { nick: (id) => this.seasonNick(id), phase: this.fr.season?.view?.phase ?? null };
+  }
+
+  /** "52 of 53 on your roster", or null until the count is in. */
+  private rosterCount(): string | null {
+    const mine = this.fr.season?.mine;
+    const rounds = this.fr.league?.rounds;
+    return mine === undefined || rounds === undefined ? null : rosterCount(mine.summary.playerCount, rounds);
+  }
+
+  /** The front office screens' replies. */
+  private onOfficeReply(intent: "myTeam" | "freeAgents" | "movePreview" | "moveMade", res: FranchiseReply, id: number | undefined): void {
+    const s = this.fr.season;
+    if (s === null) return;
+    if (intent === "moveMade") return this.onMoveMade(res);
+    if (intent === "myTeam") {
+      if (res.op !== "teamSummary") return console.error(`Franchise teamSummary for the front office failed: ${JSON.stringify(res)}`);
+      s.mine = { summary: res.summary, ...(res.roster === undefined ? {} : { facts: res.roster }) };
+      return;
+    }
+    if (intent === "freeAgents") {
+      const top = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
+      if (res.op !== "freeAgents") console.error(`Franchise freeAgents failed: ${JSON.stringify(res)}`);
+      if (top === undefined) return;
+      const at = this.freeLines(top)[top.sel]?.p.id;
+      top.failed = res.op !== "freeAgents";
+      top.players = res.op === "freeAgents" ? res.players : null;
+      const lines = this.freeLines(top);
+      const now = lines.findIndex((l) => l.p.id === at);
+      top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, lines.length - 1));
+      return;
+    }
+    const sheet = this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" }> => o.id === "moveSheet");
+    if (sheet === undefined || sheet.previewId !== id) return;
+    if (res.op !== "move") return console.error(`Franchise evaluateMove failed: ${JSON.stringify(res)}`);
+    sheet.preview = res.preview;
+    this.moveRefused(res.preview.answer);
+  }
+
+  /** What a refusal calls for beyond its sentence: an app fault is logged, and lists it proves old are asked for again. */
+  private moveRefused(a: MoveAnswer): void {
+    if (moveFault(a)) console.error(`Roster move the screens should not send: ${JSON.stringify(a)}`);
+    if (!moveFault(a) && a.code !== "notFree") return;
+    this.askFree();
+    this.askMine();
+    this.askOpenRosters();
+  }
+
+  /** The move is made: back to his list on the next man, said and saved, and all it changes asked for again. Refused: why, and nothing changed. */
+  private onMoveMade(res: FranchiseReply): void {
+    const s = this.fr.season;
+    const sheet = this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" }> => o.id === "moveSheet");
+    if (s === null) return;
+    if (res.op !== "moveMade" || res.answer.code !== "accepted") {
+      if (res.op === "moveMade") {
+        if (sheet !== undefined) sheet.preview = { answer: res.answer, before: null, after: null, moves: [] };
+        this.moveRefused(res.answer);
+        this.status = sentence(moveOff(res.answer, this.moveWords()) ?? "nothing changed");
+      } else {
+        console.error(`Franchise makeMove failed: ${JSON.stringify(res)}`);
+        this.status = "This move can't be made.";
+      }
+      return this.settleHold();
+    }
+    const gone = res.moves.find((m) => m.kind === "cut")?.playerId ?? "";
+    const cut = playersById(s.mine?.summary ?? null).get(gone);
+    while (this.top()?.id === "moveSheet" || this.top()?.id === "fCard") this.back();
+    // The preview's team is the team now: the roster doesn't wait a reply to drop him.
+    const after = sheet?.preview?.after ?? null;
+    if (after !== null) {
+      s.mine = { ...s.mine, summary: after };
+      for (const o of this.stack) if (o.id === "fRoster" && o.teamId === after.teamId) this.showRoster(o, after, o.facts);
+      this.teamChanged(after);
+    }
+    if (this.top()?.id === "fRoster") this.revealPending = true;
+    if (cut !== undefined) {
+      this.status = cutDone(cut);
+      this.say(this.status);
+    }
+    this.frSend({ op: "save" }, "heldSave");
+    this.askMine();
+    this.askFree();
+    this.askOpenRosters();
+    this.frSend({ op: "seasonView" }, "seasonView");
+    this.askTraining();
+    if (s.summaries !== null) this.frSend({ op: "leagueSummaries" }, "seasonSummaries");
+  }
+
+  /** The user's own man on the card, once the season is in: why he can't be cut, or null when the card has no Cut. */
+  private cutKey(top: Overlay | undefined): { readonly off: string | null } | null {
+    const o = top?.id === "fCard" ? this.orderAt(top) : null;
+    const v = this.fr.season?.view ?? null;
+    if (o === null || o.at === undefined || o.roster.pick === true || o.roster.summary === null || v === null) return null;
+    if (o.roster.teamId !== this.userTeamId() || !this.movesOn()) return null;
+    return { off: cutOff(v, o.roster.summary, o.at) };
+  }
+
+  private freeLines(top: Extract<Overlay, { id: "freeAgents" }>): FreeLine[] {
+    return freeLines(top.players ?? [], this.fr.season?.mine ?? null, FREE_TABS[top.tab] ?? "All", FREE_SORTS[top.sort] ?? "overall");
+  }
+
+  /** Another position or order: the list starts at its top. */
+  private setFree(top: Extract<Overlay, { id: "freeAgents" }>, to: { readonly tab?: number; readonly sort?: number }): void {
+    top.tab = to.tab ?? top.tab;
+    top.sort = to.sort ?? top.sort;
+    top.sel = 0;
+    this.status = "";
+    this.revealPending = true;
+    this.say(to.sort === undefined ? `${FREE_TABS[top.tab] ?? ""}.` : `Sorted by ${FREE_SORT_LABEL[FREE_SORTS[top.sort] ?? "overall"]}.`);
+    this.render();
+  }
+
+  /** Free agents' keys: the list, Left and Right the position, S the order. Enter waits for the card a signing needs. True when handled. */
+  private freeKey(e: KeyboardEvent, top: Extract<Overlay, { id: "freeAgents" }>): boolean {
+    const k = e.key;
+    const n = this.freeLines(top).length;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.status = "";
+      this.revealPending = true;
+      this.render();
+    } else if (k === "ArrowLeft" || k === "ArrowRight") this.setFree(top, { tab: (top.tab + (k === "ArrowRight" ? 1 : FREE_TABS.length - 1)) % FREE_TABS.length });
+    else if (/^s$/i.test(k)) {
+      if (!e.repeat) this.pick("S");
+    } else if (k !== "Enter") return false;
+    e.preventDefault();
+    return true;
+  }
+
+  /** The highlight on the row just picked, by its key too: Esc comes back to it. */
+  private markRow(action: string): void {
+    this.highlight = Math.max(0, this.screenModel()?.rows.findIndex((r) => r.action === action) ?? 0);
+  }
+
+  /** The front office's row actions. True when handled. */
+  private officeAct(top: Overlay, a: string): boolean {
+    switch (a) {
+      case "hubOffice":
+        this.markRow(a);
+        this.openOverlay({ id: "office" });
+        this.highlight = Math.max(0, this.screenModel()?.rows.findIndex((r) => r.on) ?? 0);
+        this.render();
+        return true;
+      case "officeFree":
+        this.markRow(a);
+        this.openOverlay({ id: "freeAgents", tab: 0, sort: 0, sel: 0, players: null, failed: false });
+        this.askFree();
+        this.askMine();
+        return true;
+      case "faPosition":
+        if (top.id === "freeAgents") this.setFree(top, { tab: (top.tab + 1) % FREE_TABS.length });
+        return true;
+      case "faSort":
+        if (top.id === "freeAgents") this.setFree(top, { sort: (top.sort + 1) % FREE_SORTS.length });
+        return true;
+      case "fCut": {
+        const at = this.orderAt(top);
+        if (at?.at === undefined) return true;
+        // Back on the roster, the highlight is on him, or on the next man once he is cut.
+        const i = this.rosterLines(at.roster).findIndex((l) => l.p.id === at.at?.id);
+        if (i >= 0) at.roster.sel = i;
+        const previewId = this.frSend({ op: "evaluateMove", move: { sign: null, cut: at.at.id } }, "movePreview");
+        this.openOverlay({ id: "moveSheet", cut: at.at, preview: null, previewId });
+        // On Keep him: Enter pressed twice cuts nobody.
+        this.highlight = Math.max(0, (this.screenModel()?.rows.length ?? 1) - 1);
+        this.render();
+        return true;
+      }
+      case "moveDo":
+        if (top.id === "moveSheet") this.sendHeld({ op: "makeMove", move: { sign: null, cut: top.cut.id } }, "moveMade", cutSave(top.cut));
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private moveSheetModel(top: Extract<Overlay, { id: "moveSheet" }>): ScreenModel {
+    const roster = this.stack.find((o): o is Extract<Overlay, { id: "fRoster" }> => o.id === "fRoster");
+    const team: MyTeam | undefined = roster?.summary == null ? this.fr.season?.mine : { summary: roster.summary, ...(roster.facts === undefined ? {} : { facts: roster.facts }) };
+    const guy = this.training()?.project ?? null;
+    return cutSheetScreen({ cut: top.cut, off: sheetOff(top.preview, this.moveWords()), body: team === undefined ? [] : cutLines({ cut: top.cut, team, preview: top.preview, guy: guy?.playerId === top.cut.id ? guy.name : null }) });
+  }
+
+  /** Free agents, in the roster's frame. */
+  private freeFrame(top: Extract<Overlay, { id: "freeAgents" }>): HTMLElement {
+    const model = this.screenModel() as ScreenModel;
+    const closed = movesClosed(this.fr.season?.view ?? null);
+    const count = this.rosterCount();
+    const tab = FREE_TABS[top.tab] ?? "All";
+    const lines = this.freeLines(top);
+    const sheet = h("section", { class: "sheet" });
+    if (lines.length > 0) {
+      const onRow = (i: number): void => {
+        top.sel = i;
+        this.render();
+      };
+      sheet.append(h("div", { class: "roster-scroll" }, freeTable(lines, { sel: top.sel, label: `Free agents, ${tab === "All" ? "all positions" : positionPlural(tab as Position)}`, onRow })));
+    } else if (top.failed || top.players !== null) sheet.append(h("p", { class: "soft" }, noFreeText(tab, top.failed)));
+    return h(
+      "div",
+      { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
+      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), count === null ? null : h("span", { class: "note" }, `${count}.`)),
+      closed === null ? null : h("p", { class: "note" }, signingsClosed(closed)),
+      tabStrip(FREE_TABS.map((t) => ({ label: t, name: t === "All" ? "All positions" : positionTitle(t as Position) })), top.tab, "Position", (i) => this.setFree(top, { tab: i })),
+      h("p", { class: "small free-sort" }, `Sorted by ${FREE_SORT_LABEL[FREE_SORTS[top.sort] ?? "overall"]}.`),
+      sheet,
+      this.keyLegend(model, model.title, {}, true),
+    );
   }
 
   // ---------------------------------------------------------------- your guy (docs/specs/m5-your-guy-design.md)
@@ -3058,6 +3343,7 @@ export class App {
     if (intent === "heldRevert") {
       this.settleHold();
       this.askOpenRosters();
+      this.askFree();
       return this.refreshSeason();
     }
     const hold = s.saveHold;
@@ -3209,9 +3495,11 @@ export class App {
   /** F7's model: Play (or Resume the game, with the peek's note) and Sim worded by state. */
   private hubModel(): ScreenModel {
     const st = this.hubNow();
-    if (st === null) return hubScreen({ state: "loading", playoffs: false, trades: this.hubTrades() });
+    const moves = this.movesOn();
+    const five = moves ? { office: hubOffice(this.fr.season?.view ?? null, this.fr.season?.mine?.summary.playerCount ?? null, this.fr.league?.rounds ?? 0) } : { trades: this.hubTrades() };
+    if (st === null) return hubScreen({ state: "loading", playoffs: false, ...five });
     const note = this.resumeNote();
-    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), trades: this.hubTrades(), guy: hubGuy(this.training(), this.health()?.roster), hurt: rosterNote(this.health()) });
+    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), ...five, guy: hubGuy(this.training(), this.health()?.roster, moves), hurt: rosterNote(this.health()) });
   }
 
   /** F7's Trades row (slice 4): open until the deadline (W1), else off with the reason for `tradeClosed` (FR21). */
@@ -3862,6 +4150,7 @@ export class App {
     if (top?.id === "weekResults") return this.weekKey(e, top);
     if (top?.id === "trade") return this.tradeKey(e, top.t);
     if (top?.id === "tradePartner") return this.tradePartnerKey(e, top);
+    if (top?.id === "freeAgents") return this.freeKey(e, top);
     return false;
   }
 
@@ -3940,10 +4229,11 @@ export class App {
         this.openLeague(2);
         return true;
       case "hubTrades":
+        if (top.id === "office") this.markRow(a);
         this.openTrade();
         return true;
       default:
-        return this.guyAct(a) || this.tradeAct(top, a);
+        return this.guyAct(a) || this.officeAct(top, a) || this.tradeAct(top, a);
     }
   }
 
@@ -3977,13 +4267,13 @@ export class App {
     t.afterNo = null;
   }
 
-  /** FR18: Trades on the hub, or Propose on the trade screen, pressed while trading is closed. */
+  /** FR18: Trades on the hub or in Front office, or Propose on the trade screen, pressed while trading is closed. */
   private noteClosedPress(top: Overlay, key: string): void {
     const v = this.fr.season?.view ?? null;
     if (v === null) return;
     const reason = tradeClosedReason(v.tradeClosed, v.phase, v.afterWeek);
     if (reason === null) return;
-    if ((top.id === "hub" && key === "5") || (top.id === "trade" && key === "Space")) this.tradeLog({ event: "closed", reason: `${top.id === "hub" ? "Trades" : "Propose"}: ${reason}` });
+    if ((top.id === "hub" && key === "5" && !this.movesOn()) || (top.id === "office" && key === "1") || (top.id === "trade" && key === "Space")) this.tradeLog({ event: "closed", reason: `${top.id === "trade" ? "Propose" : "Trades"}: ${reason}` });
   }
 
   /** The partner list's order: every other team, by team average (F8 Teams' default), from the league's summaries. */
@@ -4283,6 +4573,7 @@ export class App {
       // Who is hurt may have changed teams.
       if (this.health() !== undefined) this.frSend({ op: "seasonView" }, "seasonView");
       this.askTraining();
+      if (this.movesOn()) this.askMine();
     }
     const lines = answerLines(a, this.seasonNick(partner));
     // Polite live region: both lines (Accessibility), wherever the player is.
@@ -5943,7 +6234,7 @@ export class App {
           const team = top.f.team;
           f.building = true;
           // The app's quick-play settings, as session.ts plays them (F3).
-          this.frSend({ op: "create", seed: f.seed, userTeam: team.id, draftSlot: f.slot, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }, "create");
+          this.frSend({ op: "create", seed: f.seed, userTeam: team.id, draftSlot: f.slot, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, ...(NEW_FRANCHISE_OFFICE === null ? {} : { office: NEW_FRANCHISE_OFFICE }) }, "create");
           this.render();
         }
         return;
@@ -8030,7 +8321,13 @@ export class App {
         return franchiseRosterScreen({ team: this.seasonNick(top.teamId), unit: UNITS[top.unit] ?? "Offense", empty: this.rosterLines(top).length === 0, order: this.orderKeysOn(top), ...(top.pick === true ? { pick: { off } } : {}) });
       }
       case "fCard":
-        return franchiseCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1, order: this.orderKeysOn(top) });
+        return franchiseCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1, order: this.orderKeysOn(top), cut: this.cutKey(top) });
+      case "office":
+        return officeScreen({ trades: this.hubTrades(), count: this.rosterCount() });
+      case "freeAgents":
+        return freeAgentsScreen({ tab: FREE_TABS[top.tab] ?? "All", sort: FREE_SORTS[top.sort] ?? "overall", state: top.failed ? "failed" : top.players === null ? "waiting" : "ready", empty: this.freeLines(top).length === 0 });
+      case "moveSheet":
+        return this.moveSheetModel(top);
       case "hub":
         return this.hubModel();
       case "franchiseMenu":
@@ -8399,6 +8696,8 @@ export class App {
     if (this.top()?.id === "fBox") return;
     const btn = scope.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
     if (btn !== null) return focus(btn);
+    const grid = this.top()?.id === "freeAgents" ? scope.querySelector<HTMLElement>(".free-agents") : null;
+    if (grid !== null) return focus(grid);
     const line = [...scope.querySelectorAll<HTMLElement>("tr"), ...scope.querySelectorAll<HTMLElement>(".br-game")].find((tr) => tr.classList.contains("sel"));
     if (line !== undefined) {
       line.setAttribute("tabindex", "-1");
@@ -8561,6 +8860,8 @@ export class App {
         return this.tradeFrame(top.t, true);
       case "tradePartner":
         return this.tradePartnerFrame(top);
+      case "freeAgents":
+        return this.freeFrame(top);
       case "franchiseMenu": {
         // An overlay, like the pause menu, over the screen it was opened from (the hub, the recap or week results).
         const under = this.stack.at(-2);
@@ -9784,7 +10085,7 @@ export class App {
     // status (clipboard spec revision 2.1, R21-3, CL51).
     const reason = this.phone() && (this.inputMode === "touch" || held || this.splashScreen()) ? "" : this.offReason();
     const top = this.top();
-    const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : "Working...";
+    const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : top?.id === "freeAgents" && top.players === null ? FREE_LOADING : "Working...";
     const working = { kind: "working" as const, text: this.working ? busy : "" };
     if (top?.id === "draft") return [working, { kind: "press" as const, text: this.roomStatus() }].filter((p) => p.text !== "");
     const parts = [
@@ -10230,7 +10531,7 @@ export class App {
     const pinned = box.querySelector<HTMLElement>(".card-frame > .sheet > .status") ?? foot;
     const clear = pinned !== null && window.getComputedStyle(pinned).position === "sticky" ? this.rectOf(pinned).height : 0;
     box.style.setProperty("--legend-clear", `${clear}px`);
-    if (this.top()?.id === "fRoster") this.placeRosterScroll();
+    if (this.top()?.id === "fRoster" || this.top()?.id === "freeAgents") this.placeRosterScroll();
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
     // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
@@ -10252,7 +10553,7 @@ export class App {
     this.revealPending = false;
     this.revealedScreen = screen;
     const shown = this.top();
-    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
+    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "freeAgents" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
@@ -10379,7 +10680,7 @@ export class App {
   /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
   private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
     const rows = this.rowsGroup(model.title, model.rows);
-    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy")) rows.classList.add("notes-under");
+    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "office")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
     if (this.phone() && top.id === "box") {
       rows.classList.add("tab-strip");
@@ -11226,6 +11527,7 @@ export class App {
       case "guy":
         return this.guyBody();
       case "pickGuy":
+      case "moveSheet":
       case "franchiseReplace":
       case "franchiseRoute":
         return (this.screenModel()?.body ?? []).map((l) => h("p", {}, l));
