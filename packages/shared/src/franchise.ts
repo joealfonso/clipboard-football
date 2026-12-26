@@ -194,7 +194,8 @@ export type OverallWeights = Readonly<Record<string, Readonly<Record<string, num
 /**
  * data/franchise/trade-ai.json (the deadline cited, the rest designed). A player's value to a team is
  * positionWeight x the curve at his overall x the need factor: `need.starter` when he is one of the
- * team's projected starters at his position on the roster he is valued on, `need.bench` when not.
+ * team's projected starters at his position on the roster he is valued on, `need.bench` when not. With
+ * rotation on (M5) it is his expected share of the snaps x the games he can play (sim: franchise/need.ts).
  */
 export interface TradeAiConfig {
   readonly schemaVersion: number;
@@ -212,6 +213,12 @@ export interface TradeAiConfig {
   };
   /** What the AI team gets must beat what it gives by at least this, in value points. */
   readonly requiredMargin: number;
+  /** Used in place of the above in a franchise with rotation on (M5 milestone D). */
+  readonly rotation: {
+    readonly requiredMargin: number;
+    /** Run and pass snaps a side plays in one of our games, measured: turns a snap share into an injury risk per game. */
+    readonly snapsPerGame: number;
+  };
   /** Trading closes for good when the first game of week afterWeek + 1 is final. */
   readonly tradeDeadline: { readonly afterWeek: number; readonly source: string };
 }
@@ -1241,11 +1248,20 @@ export interface TradePlayerValue {
   readonly overall: number;
   readonly role: TradeRole;
   readonly base: number;
+  /** With `share` and `available`, their product. */
   readonly factor: number;
   readonly value: number;
+  /** M5, with rotation or injuries on: his expected share of his side's snaps in the games he can play (with rotation off, the starter or bench factor). */
+  readonly share?: number;
+  /** M5, with rotation or injuries on: the fraction of the team's remaining regular-season games he can play. 1 when healthy, 0 when out for the season. */
+  readonly available?: number;
 }
 
-/** A player whose value to the team changes in the trade: he arrives (before null), leaves (after null) or changes role. */
+/**
+ * A player whose value to the team changes in the trade: he arrives (before null), leaves (after
+ * null) or changes role, or with rotation or injuries on plays more or less because of it. Every
+ * player on the table is here, in the partner's changes with the numbers its answer used.
+ */
 export interface TradeValueChange {
   readonly playerId: string;
   readonly before: TradePlayerValue | null;

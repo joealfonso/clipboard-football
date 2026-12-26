@@ -254,6 +254,7 @@ export const tradeAiSchema = z
     valueCurve: z.array(z.tuple([z.number().int().min(0).max(99), z.number().min(0)])).min(2),
     need: z.strictObject({ starter: z.number().positive(), bench: z.number().min(0), maxStarterDrop: z.number().min(0) }),
     requiredMargin: z.number().min(0),
+    rotation: z.strictObject({ requiredMargin: z.number().min(0), snapsPerGame: z.number().positive() }),
     tradeDeadline: z.strictObject({ afterWeek: posInt, source: z.string().min(1) }),
   })
   .superRefine((t, ctx) => {

@@ -26,7 +26,9 @@ import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview, TradeRecord, TradeWindowReason } from "../../../shared/src/franchise";
 import { currentPlayers } from "./current";
+import { gamesLeft } from "./injuries";
 import { rosterLimits } from "./limits";
+import { needModel } from "./need";
 import { assignRosterNumbers } from "./numbers";
 import { overalls } from "./overall";
 import { playerIndex } from "./pool";
@@ -165,14 +167,19 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer): B
   const partnerBefore = ratedAll(partnerRoster);
   const userAfter = ratedAll(userAfterIds);
   const partnerAfter = ratedAll(partnerAfterIds);
+  const moved = { ...state, rosters: { ...state.rosters, [userTeam]: userAfterIds, [partner]: partnerAfterIds } };
+  const models = { user: needModel(state, data, userTeam), partner: needModel(state, data, partner) };
+  // Games left count his present team's games, so a newcomer's are counted with his new team.
+  const withOut = (roster: readonly RatedPlayer[], at: FranchiseState): readonly RatedPlayer[] => (models.partner === null ? roster : roster.map((p) => ({ ...p, out: gamesLeft(at, p.id) })));
+  const [partnerNow, partnerThen] = [withOut(partnerBefore, state), withOut(partnerAfter, moved)];
   const values = {
-    user: sideValue(userTeam, userBefore, userAfter, limits, data.tradeAi),
-    partner: sideValue(partner, partnerBefore, partnerAfter, limits, data.tradeAi),
+    user: sideValue(userTeam, withOut(userBefore, state), withOut(userAfter, moved), limits, data.tradeAi, models.user),
+    partner: sideValue(partner, partnerNow, partnerThen, limits, data.tradeAi, models.partner),
   };
 
   const numbers: Record<string, number> = { ...state.numbers };
   const unnumbered = renumber(state, data, userTeam, userStays, ratedAll(get), numbers) ?? renumber(state, data, partner, partnerStays, ratedAll(give), numbers);
-  const after = { ...state, rosters: { ...state.rosters, [userTeam]: userAfterIds, [partner]: partnerAfterIds }, numbers };
+  const after = { ...moved, numbers };
   let summaries: { readonly user: TeamSummary; readonly partner: TeamSummary } | null = null;
   if (unnumbered === null) {
     const all = leagueSummaries(after, data);
@@ -182,7 +189,7 @@ function build(state: FranchiseState, data: FranchiseData, offer: TradeOffer): B
   const userOut = outOfLimits(userAfter, data);
   const partnerOut = outOfLimits(partnerAfter, data);
   const invalid: TradeAnswer | null = userOut !== null ? { code: "invalidRoster", teamId: userTeam, ...userOut } : partnerOut !== null ? { code: "invalidRoster", teamId: partner, ...partnerOut } : null;
-  const answer: TradeAnswer = shut ?? invalid ?? unnumbered ?? aiAnswer(values.partner, partnerBefore, partnerAfter, starterMeans(asDrafted(draftedBy(state, partner)), limits), limits, data.tradeAi);
+  const answer: TradeAnswer = shut ?? invalid ?? unnumbered ?? aiAnswer(values.partner, partnerNow, partnerThen, starterMeans(asDrafted(draftedBy(state, partner)), limits), limits, data.tradeAi, models.partner);
   if (answer.code !== "accepted") return { preview: { answer, values, after: summaries }, next: null };
   const record: TradeRecord = { seasonIndex: state.season.index, week: openWeek(state), partner, give, get, answer };
   return { preview: { answer, values, after: summaries }, next: withTradedProject({ ...after, trades: [...state.trades, record] }) };

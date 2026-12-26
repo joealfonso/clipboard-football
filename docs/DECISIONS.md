@@ -2768,6 +2768,28 @@ Measured with rotation and injuries on, seeds 100001 to 100032, 32 seasons (scri
 - A franchise made with depth, rotation and injuries all on trains from week 1 unless told otherwise, the AI teams too, with no project named. Some switches on, or none, leaves training as asked for. Saves are never changed on load.
 - Until milestone E tunes its own set, a franchise with everything on uses training.json's centering. The place for the third set is marked in kit.ts.
 
+### M5 milestone D: trade values, designed choices (2026-12-26, engineer; for the lead's review)
+
+- With rotation on, a man is worth what his place in the depth order plays, averaged over the team's remaining regular-season games and the chance that men above him are out (docs/MODEL.md, Trade values). With injuries off that chance is 0. With every switch off the model, the data values and every answer are M4's.
+- While a man is out, the men behind him move up for exactly the games he misses, so they are worth more and he is worth less.
+- `createsNeed` reads the men who can play. For each remaining game the starters are the best healthy men; places nobody healthy can fill go to the men who play hurt, 8 points down. The mean over those games is compared with the end-of-draft baseline, which stays everyone at drafted ratings. A team short through injury is already near or past the limit, so a trade that makes it shorter is refused, and one that helps it is not.
+- The values carry `share` and `available` for every player whose value changes. Every player on the table is in the partner's changes: his man under `after`, theirs under `before`. The stored answer of an accepted trade is unchanged.
+- `rotation.requiredMargin` stays 2. 1.5 takes more fair swaps but gives a greedy user more. Same rosters, seeds 7, 11 and 100021 to 100026, before week 1, 618,558 one-for-one offers:
+
+| | M4's model | M5, margin 1.5 | M5, margin 2 |
+| --- | --- | --- | --- |
+| Offers accepted | 35.2% | 29.0% | 26.0% |
+| AI starter given for a man who sits, accepted | 2,345 | 267 | 131 |
+| Fair swap at a position, his man 2, 3, 4 overall better | 24%, 74%, 96% | 35%, 64%, 76% | 7%, 48%, 65% |
+| Quarterback swaps accepted; he gets the better one | 45.9%; 0% | 34.8%; 0% | 32.3%; 0% |
+| Greedy chain: rise in his starters' mean overall | 0.57 | 1.72 | 1.37 |
+| Same chain played out, points a game (SE; 12 other seeds, chain for value) | -0.1 (0.5) | +2.1 (0.4) | +1.3 (0.3) |
+
+- The greedy chain grew. It is fit, not a pump: the partner's own value rises by at least the margin every time, and the chains end after 9 to 17 trades. Each trade moves a man who is buried on one team to a team where he starts. The search tries thousands of offers a step. A chain that only chases overall makes the team no better on the field.
+- Found, not fixed: a man out for the season is worth 0, so an AI star (80 or better) who is out can be had for a man of about 57 to 60. It gains nothing this season unless he is back for the playoffs (none of the 4 seen by week 10), but with a second season it buys next year's star. The second season's spec needs a value for later seasons before it ships.
+- Found, not fixed: a hurt starter costs about 9% less than healthy (out for a quarter of the games), so a deep team can buy hurt men and wait. The discount is about the size of the margin.
+- Found, not fixed: games left follow the new team's schedule, so a trade across a bye can bring a man back a game sooner (already accepted in the spec).
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25
