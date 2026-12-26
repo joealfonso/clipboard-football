@@ -2685,7 +2685,7 @@ Mechanics (designed):
 - The runner's widest turn. When he ran almost straight at the line, the limit on how far across he may go could pick the side the man in front of him was on. He now goes away from that man.
 - Mirroring. A play run to the left must be the same play as its mirror to the right. Before, 1,417 of 2,000 mirrored pairs differed. The causes were linemen sorted by left and right instead of by slot, and ties (two equal lanes, a runner told to turn straight around, two men on one spot) that always went the same way. Every such tie now goes to the called side, with no extra random draw. After: 0 of 3,000 pairs differ.
 - The edge of the field. A man stopped by the sideline kept the speed he had before. His speed and contact are now what the stop leaves him.
-- Waiting men. Linebackers now take a read step toward the called side and up (`defense.lbStepEffort` 0.05 to 0.12) and defensive backs backpedal at `dbBackpedalEffort` 0.115. Speed while waiting: median 1.14 yd/s for linebackers (0.57 before), 1.21 for cornerbacks (0.76) and 1.15 for safeties (0.72). All but the slowest 1% are over 1 yd/s; the slower ones are men a body has bumped. The step costs little depth: linebackers gain 0.6 yards on the line (0.4 before) and defensive backs give 0.8 (0.5).
+- Waiting men. Linebackers now take a read step toward the called side and up (`defense.lbStepEffort` 0.06 to 0.12) and defensive backs backpedal at `dbBackpedalEffort` 0.115 (0.072 before). Speed while waiting: median 1.14 yd/s for linebackers (0.57 before), 1.21 for cornerbacks (0.76) and 1.15 for safeties (0.72). All but the slowest 1% are over 1 yd/s; the slower ones are men a body has bumped. The step costs little depth: linebackers gain 0.6 yards on the line (0.4 before) and defensive backs give 0.8 (0.5).
 
 Short re-tune (eight knobs, values before and after in docs/LIVE_REPORT.md section 3). The handoff tick is 14 instead of 12 for the two formations under center, since the exchange came at about 13 anyway. Budget used: 33 of 150 replays at K = 1, 5 of 12 at K = 4.
 
@@ -2701,13 +2701,14 @@ Short re-tune (eight knobs, values before and after in docs/LIVE_REPORT.md secti
 | short yardage stuffed (26.04%) | 27.68% | 28.40% | 3 pp |
 | red zone stuffed (25.74%) | 23.43% | 23.26% | 3 pp |
 | K1, K4 against the engine | 1.20x, 1.17x | 1.19x, 1.14x | 0.5x to 2x |
+| K7 against the real gap, 8 in the box less 6: stuffed, 4 to 9 yards | 1.39x, 1.63x | 1.37x, 1.89x | at most 2x |
 | F1 yards SD on case A, gated and over 20,000 seeds | 3.18, 3.15 | 3.48, 3.68 | at least 3.0 |
 | F2 plays with over 4 moments | 3.6% | 3.5% | 5% |
 | F5 median, 95th percentile, shortest | 2.10, 3.35, 1.00 s | 2.15, 3.40, 1.05 s | 2.0 to 3.0, under 6, at least 1.0 s |
 
 - binnedTv, the accepted miss, is worse than before the review (0.0318) and better than when Joseph accepted it (0.0617). Its tracked value in test/known-failures.heavy.json moved with it.
 - Still failing, as before: F3's runner standing still (limit none), 0.01% of the 20,000 gated plays, and F4's over two sharp turns (limit none), 0.02%; about 1.2 in 10,000 each over 60,000 plays. Both are a runner wedged in a pile. The definitions were not touched.
-- Still thin: stuffed (0.80 of 1 pp) and F5's median (2.15 s; a slower press gives 2.20 s but puts stuffed over its limit). F5's shortest is 1.05 s on the gated plays and exactly 1.00 s over 60,000.
+- Still thin: K7's 4 to 9 yard reading (1.89x of 2x, 1.63x before the review fixes: a loaded box takes away nearly twice as many 4 to 9 yard runs as it does in real games), stuffed (0.80 of 1 pp) and F5's median (2.15 s; a slower press gives 2.20 s but puts stuffed over its limit). F5's shortest is 1.05 s on the gated plays and exactly 1.00 s over 60,000.
 - The golden digest was re-recorded once more, because the review fixes made it necessary: they change plays, and so does the re-tune after them. Joseph's Mac has to confirm it.
 
 Numbers still in code. A new data field is a schema change, so none was added. These names, with these values, would move them to data/live/inside-run.json with no change in results. They wait for Joseph:

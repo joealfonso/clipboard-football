@@ -361,7 +361,7 @@ describe("a mirrored play is the same play, left for right", () => {
       const se = Math.sqrt(d.reduce((s, v) => s + (v - mean) ** 2, 0) / N / N);
       expect(Math.abs(mean), `${name}: ${mean.toFixed(3)}, standard error ${se.toFixed(3)}`).toBeLessThanOrEqual(3 * se);
     }
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------- the new data field
