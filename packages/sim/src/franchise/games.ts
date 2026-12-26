@@ -4,13 +4,13 @@
 // box score stored here is read from a record.
 //
 // Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
-// overall descending, ties by id), with its jersey numbers, so the first players at a position
-// are its best by overall and they are the ones who play (open question 3's default). Every team
+// overall descending, ties by id, or the user's own order where he set one, depth.ts), with its
+// jersey numbers. The first players at a position are the ones who play. Every team
 // gets the average coach, passed per team as quick play does, so M3 can replace it.
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
-import type { FranchiseData, FranchiseState, GameScore, PlayedBy, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseState, GameScore, PlayedBy, PlayerInjury, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
 import type { GameType } from "../game/types";
 import type { RuleSet } from "../../../shared/src/rules";
 import { boxScore } from "../loop/box";
@@ -208,6 +208,13 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
   };
 }
 
+/** A final game as the franchise takes it: its stored result, the injuries that cost a later game (M5; none with injuries off), and the user's team's player lines when training is on. */
+export interface FinalGame {
+  readonly result: SeasonResult;
+  readonly injuries: readonly PlayerInjury[];
+  readonly lines: StoredGameLines | null;
+}
+
 /**
  * The state without the user's game in progress once that game is final, however it got there
  * (handed in, or simmed headless by simGame, simWeek, simTo or the playoff runs), so a finished
@@ -223,12 +230,6 @@ export function withoutUserGame(state: FranchiseState): FranchiseState {
   const out = { ...state };
   Reflect.deleteProperty(out, "userGameInProgress");
   return out;
-}
-
-/** A game played to the end: the result to keep, and the user's team's player lines when training is on (M5). */
-export interface PlayedGame {
-  readonly result: SeasonResult;
-  readonly lines: StoredGameLines | null;
 }
 
 export interface SimProgress {
@@ -268,8 +269,8 @@ export function runGames<G extends { readonly id: string }>(
   state: FranchiseState,
   data: FranchiseData,
   games: readonly G[],
-  play: (state: FranchiseState, game: G) => PlayedGame,
-  commit: (state: FranchiseState, game: PlayedGame) => FranchiseState,
+  play: (state: FranchiseState, game: G) => FinalGame,
+  commit: (state: FranchiseState, final: FinalGame) => FranchiseState,
   options: SimOptions,
   count: { readonly done: number; readonly total: number } = { done: 0, total: games.length },
 ): SimRun {
@@ -277,7 +278,7 @@ export function runGames<G extends { readonly id: string }>(
   const played: SeasonResult[] = [];
   for (const game of games) {
     if (options.shouldStop?.() === true) return { state: cur, played, stopped: true, failed: null };
-    let done: PlayedGame;
+    let done: FinalGame;
     try {
       cur = trainWeek(cur, data);
       done = play(cur, game);

@@ -11,14 +11,24 @@
 // drop can't be split into small trades. No randomness: the same offer in the same state gets the
 // same answer.
 //
-// The model reads each player's id, position and overall, the rosters and the baseline, nothing
-// else, so every number in an answer is one of these values (G3).
+// With rotation or injuries on (M5 milestone D) the need factor is what the team can use of a player:
+// his expected share of the snaps from his place in the depth order, and the games he can play
+// (need.ts, the NeedModel argument). Then every man at a position the trade touches can change in
+// value, not only the ones who change role. Projected starters are the men who can start each
+// remaining game: a man who is out leaves his place to the next, so he never hides a need, and a
+// position with too few left is filled by the ones who play hurt, below their overall. Without the
+// argument the model is the one above, unchanged.
+//
+// The model reads each player's id, position, overall and games left, the rosters and the baseline,
+// nothing else, so every number in an answer is one of these values (G3).
 
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { TeamId, TradeAiConfig, TradeAnswer, TradePlayerValue, TradeSideValue, TradeValueChange } from "../../../shared/src/franchise";
 import { curveValue } from "./draft-ai";
 import type { RosterLimits } from "./limits";
+import { rosterNeeds } from "./need";
+import type { NeedModel } from "./need";
 import { byOverallThenId } from "./overall";
 
 /** What the model knows of a player. */
@@ -26,6 +36,8 @@ export interface RatedPlayer {
   readonly id: string;
   readonly position: Position;
   readonly overall: number;
+  /** Games of his team's he misses from now (M5); absent is 0. */
+  readonly out?: number;
 }
 
 /** Mean overall of each position's projected starters, unrounded; absent for an empty position. */
@@ -49,12 +61,18 @@ export function projectedStarters(roster: readonly RatedPlayer[], limits: Roster
 const byId = (a: { readonly playerId: string }, b: { readonly playerId: string }): number => (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0);
 
 /** Every player of `roster` valued at the role he holds on it, in id order. */
-export function rosterValues(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig): TradePlayerValue[] {
+export function rosterValues(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null): TradePlayerValue[] {
   const starters = projectedStarters(roster, limits);
+  const needs = model === null ? null : rosterNeeds(roster, model);
   return roster
     .map((p): TradePlayerValue => {
       const role = starters.has(p.id) ? "starter" : "bench";
       const base = baseValue(config, p);
+      const need = needs?.get(p.id);
+      if (need !== undefined) {
+        const factor = need.share * need.available;
+        return { playerId: p.id, position: p.position, overall: p.overall, role, base, factor, value: base * factor, ...need };
+      }
       const factor = role === "starter" ? config.need.starter : config.need.bench;
       return { playerId: p.id, position: p.position, overall: p.overall, role, base, factor, value: base * factor };
     })
@@ -77,9 +95,9 @@ export const roundValue = (x: number): number => Math.round(x * SCALE) / SCALE;
 const total = (xs: readonly TradePlayerValue[]): number => roundValue(xs.reduce((s, x) => s + x.value, 0));
 
 /** One team's whole-roster value before and after, the gap, and every player whose value changes. */
-export function sideValue(teamId: TeamId, before: readonly RatedPlayer[], after: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig): TradeSideValue {
-  const b = rosterValues(before, limits, config);
-  const a = rosterValues(after, limits, config);
+export function sideValue(teamId: TeamId, before: readonly RatedPlayer[], after: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null): TradeSideValue {
+  const b = rosterValues(before, limits, config, model);
+  const a = rosterValues(after, limits, config, model);
   const valueBefore = total(b);
   const valueAfter = total(a);
   const was = new Map(b.map((x) => [x.playerId, x]));
@@ -88,19 +106,29 @@ export function sideValue(teamId: TeamId, before: readonly RatedPlayer[], after:
   for (const id of new Set([...was.keys(), ...now.keys()])) {
     const x = was.get(id) ?? null;
     const y = now.get(id) ?? null;
-    if (x === null || y === null || x.role !== y.role) changes.push({ playerId: id, before: x, after: y });
+    if (x === null || y === null || x.role !== y.role || (model !== null && x.value !== y.value)) changes.push({ playerId: id, before: x, after: y });
   }
   changes.sort(byId);
   return { teamId, valueBefore, valueAfter, gap: roundValue(valueAfter - valueBefore), changes };
 }
 
-/** Mean overall of a position's projected starters, unrounded. Null when the position is empty. */
-export function startersMean(roster: readonly RatedPlayer[], position: Position, limits: RosterLimits): number | null {
-  const top = roster
-    .filter((x) => x.position === position)
-    .sort(byOverallThenId)
-    .slice(0, limits[position].min);
-  return top.length === 0 ? null : top.reduce((s, x) => s + x.overall, 0) / top.length;
+/**
+ * Mean overall of a position's projected starters, unrounded. Null when the position is empty. With a
+ * model and a man out there, the mean over the remaining games of the men who can start each one.
+ */
+export function startersMean(roster: readonly RatedPlayer[], position: Position, limits: RosterLimits, model: NeedModel | null = null): number | null {
+  const { min } = limits[position];
+  const men = roster.filter((x) => x.position === position).sort(byOverallThenId);
+  const mean = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0) / xs.length;
+  if (men.length === 0) return null;
+  const missing = men.filter((x) => (x.out ?? 0) > 0).sort((a, b) => (a.out as number) - (b.out as number));
+  if (model === null || missing.length === 0) return mean(men.slice(0, min).map((x) => x.overall));
+  const byGame = Array.from({ length: model.games }, (_, t) => {
+    const can = men.filter((x) => (x.out ?? 0) <= t).slice(0, min).map((x) => x.overall);
+    const hurt = missing.filter((x) => (x.out as number) > t).slice(0, Math.max(0, min - can.length));
+    return mean([...can, ...hurt.map((x) => x.overall - model.hurtPoints)]);
+  });
+  return mean(byGame);
 }
 
 /** Every position's projected-starter mean. */
@@ -117,16 +145,19 @@ export function starterMeans(roster: readonly RatedPlayer[], limits: RosterLimit
  * The AI team's answer to a valid offer: valueTooLow when its whole-roster gap is under the margin;
  * else createsNeed at the position left furthest past maxStarterDrop below its baseline among those
  * that got worse in this trade (ties in POSITIONS order); else accepted. A position with no
- * baseline (no drafted player there) is measured against the roster before this trade.
+ * baseline (no drafted player there) is measured against the roster before this trade. With a model,
+ * the starters are the men who can play (startersMean), the baseline still everyone at the draft's
+ * end: a team short through injury is already below it, so any trade that makes it shorter is refused.
  */
-export function aiAnswer(side: TradeSideValue, before: readonly RatedPlayer[], after: readonly RatedPlayer[], baseline: StarterMeans, limits: RosterLimits, config: TradeAiConfig): TradeAnswer {
-  const numbers = { valueBefore: side.valueBefore, valueAfter: side.valueAfter, gap: side.gap, margin: config.requiredMargin };
-  if (side.gap < config.requiredMargin) return { code: "valueTooLow", ...numbers };
+export function aiAnswer(side: TradeSideValue, before: readonly RatedPlayer[], after: readonly RatedPlayer[], baseline: StarterMeans, limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null): TradeAnswer {
+  const margin = model?.requiredMargin ?? config.requiredMargin;
+  const numbers = { valueBefore: side.valueBefore, valueAfter: side.valueAfter, gap: side.gap, margin };
+  if (side.gap < margin) return { code: "valueTooLow", ...numbers };
   const maxDrop = config.need.maxStarterDrop;
   let worst: Extract<TradeAnswer, { code: "createsNeed" }> | null = null;
   for (const position of POSITIONS) {
-    const startersBefore = startersMean(before, position, limits);
-    const startersAfter = startersMean(after, position, limits);
+    const startersBefore = startersMean(before, position, limits, model);
+    const startersAfter = startersMean(after, position, limits, model);
     if (startersBefore === null || startersAfter === null || !(startersAfter < startersBefore)) continue;
     const base = baseline[position] ?? startersBefore;
     // Rounded like the value gap: a mean of integers over min players, so a shortfall of exactly

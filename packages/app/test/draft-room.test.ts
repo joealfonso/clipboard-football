@@ -488,7 +488,7 @@ describe("F5 in the App: a draft by hand, then auto-draft to the recap", () => {
     expect(roster.summary?.teamId).toBe(r.view.userTeam);
     const lines = a.hh.call<{ p: { position: Position }; depth: string }[]>("rosterLines", a.top());
     expect(lines.length).toBeGreaterThan(0);
-    expect(lines[0]?.depth).toBe("Starter");
+    expect(lines[0]?.depth).toBe("1st");
     a.key("Enter");
     expect(a.top().id).toBe("fCard");
     a.key("ArrowRight");
