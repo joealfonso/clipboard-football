@@ -367,6 +367,17 @@ const COPY_BLOCKED = "Couldn't copy: the browser blocked the clipboard.";
 const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last save that was written.";
 
 /** A menu row as displayed: its reason already in words. */
+/** What scrolls by itself in a desktop frame: its content, or the key table in the Controls dock. */
+const FRAME_SCROLL = ".sf-body, .sf-keys";
+
+interface FrameScroll {
+  readonly screen: unknown;
+  readonly body: number;
+  readonly dock: number;
+  readonly selShown: boolean;
+  readonly focused: boolean;
+}
+
 type MenuRow = Omit<Row, "reason"> & { readonly reason?: string };
 
 type Overlay =
@@ -7563,14 +7574,15 @@ export class App {
     this.placeCallingCard();
     this.fitTracker();
     this.placeHighlights();
-    this.revealHighlight();
     this.keepFrameScroll(p, scrolled);
+    this.revealHighlight();
+    const onContent = this.keepFrameFocus(p, scrolled);
     this.renderRail();
     this.renderStatus();
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
     // player card keeps focus while it is open.
     const btn = p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
-    if (btn !== null && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
+    if (btn !== null && !onContent && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
     // The chart's slider keeps focus through a rebuild (a reply arriving), as the scrub bar does.
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
     // Q2: on opening the game log, focus goes to the list (it scrolls with the arrows, Page Up and Down, Home and End).
@@ -7693,7 +7705,7 @@ export class App {
 
   /**
    * GD9: a command is one line and never cut. One whose label and note don't fit side by side steps
-   * its label down (.step), and past that lets its words wrap (.wrap).
+   * its label down (.step), then lets its words wrap (.wrap), and past that puts its note under its label (.stack).
    */
   private fitCommands(root: HTMLElement): void {
     if (this.desk !== true) return;
@@ -7715,6 +7727,13 @@ export class App {
         if (!over(row)) break;
         row.classList.add(step);
       }
+    }
+    // Still over, or a word wider than what is left for it: every note of that list goes under its label, so the list reads one way.
+    const cut = (row: HTMLElement): boolean => over(row) || (row.classList.contains("wrap") && [...row.querySelectorAll<HTMLElement>(".label, .note, .reason")].some((el) => el.scrollWidth > el.clientWidth + 1));
+    for (const list of root.querySelectorAll<HTMLElement>(".rows")) {
+      if (list.closest(".clip-sheet") !== null) continue;
+      const rows = [...list.querySelectorAll<HTMLElement>(".row")];
+      if (rows.some(cut)) for (const row of rows) row.classList.add("wrap", "stack");
     }
   }
 
@@ -7747,11 +7766,12 @@ export class App {
     menu.replaceChildren(frame);
     fitWpChart(frame);
     this.fitClipboard(frame);
-    this.drawMenuField(frame);
     this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
     this.fitCommands(frame);
+    this.drawMenuField(frame);
     this.placeHighlights();
+    this.keepFrameScroll(menu, scrolled);
     this.revealHighlight();
     this.root.markCard.replaceChildren();
     this.renderStatus();
@@ -7764,7 +7784,7 @@ export class App {
     drawBracketLinks(menu, this.pageK());
     this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
-    this.keepFrameScroll(menu, scrolled);
+    this.keepFrameFocus(menu, scrolled);
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }
 
@@ -8042,7 +8062,7 @@ export class App {
     // "Your season is over. 11-6, 1st in the ..." already says the place.
     const said = matchup === null && o.state.some((el) => (el.textContent ?? "").includes(o.place));
     const place = said ? null : h("p", { class: "hub-place" }, o.place);
-    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), ...(matchup === null ? o.state : []), o.side);
+    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, ...(matchup === null ? o.state : []), h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), o.side);
     return h("div", { class: "menu-frame stage-frame hero", "data-screen": "hub" }, hero, this.growText(body), h("section", { class: "sf-dock", "aria-label": "Franchise" }, o.rows, o.status), this.footer(false));
   }
 
@@ -9710,7 +9730,7 @@ export class App {
       const body = this.screenBody(top);
       if (kind === "split") {
         // GD42: the key table belongs with the commands; Back stays under it.
-        const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys" }, ...body))] : [];
+        const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys", tabindex: "0", role: "region", "aria-label": `${title}, keys` }, ...body))] : [];
         const head = h("section", { class: "sf-head" }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
         if (g !== null) this.slabInk(head, this.inks(g.matchup)[g.human]);
         return [head, dock(...inDock, rows(), status), this.footer(false)];
@@ -9745,22 +9765,39 @@ export class App {
     return [aside, h("section", { class: "sf-dock", "aria-label": model.title }, grow(table), status), this.keyLegend(model, model.title)];
   }
 
-  /** Where a frame's scrolling parts are before a rebuild, and whether the content has focus. */
-  private frameScroll(root: HTMLElement): { readonly screen: unknown; readonly body: number; readonly dock: number; readonly focused: boolean } | null {
+  /** Where a frame's scrolling parts are before a rebuild, whether its selected line shows, and whether Tab brought focus to its content. */
+  private frameScroll(root: HTMLElement): FrameScroll | null {
     if (this.desk !== true) return null;
-    const body = root.querySelector<HTMLElement>(".sf-body");
+    const body = root.querySelector<HTMLElement>(FRAME_SCROLL);
     const dock = root.querySelector<HTMLElement>(".sf-dock");
     if (body === null && dock === null) return null;
-    return { screen: this.revealedScreen, body: body?.scrollTop ?? 0, dock: dock?.scrollTop ?? 0, focused: body !== null && document.activeElement === body };
+    return { screen: this.revealedScreen, body: body?.scrollTop ?? 0, dock: dock?.scrollTop ?? 0, selShown: this.frameSelShown(root), focused: this.onFrameScroll(body) };
   }
 
-  /** After a rebuild of the same screen its content stays where it was scrolled, and keeps focus. */
-  private keepFrameScroll(root: HTMLElement, was: ReturnType<App["frameScroll"]>): void {
+  /** Whether the selected line of a frame's list is inside the part that scrolls it. */
+  private frameSelShown(root: HTMLElement): boolean {
+    const sel = root.querySelector<HTMLElement>(".stage-frame .roster .sel");
+    const box = sel?.closest<HTMLElement>(".sf-body, .sf-dock") ?? null;
+    if (sel === null || box === null) return false;
+    const [r, b] = [this.rectOf(sel), this.rectOf(box)];
+    return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+  }
+
+  /** After a rebuild of the same screen its parts stay where they were scrolled. Before revealHighlight, which moves them only as far as a new selection, or a new window, needs. */
+  private keepFrameScroll(root: HTMLElement, was: FrameScroll | null): void {
     if (was === null || was.screen !== this.clickScreen()) return;
-    const body = root.querySelector<HTMLElement>(".sf-body");
-    if (body === null) return;
-    if (body.querySelector(".roster .sel") === null) body.scrollTop = was.body;
-    if (was.focused) body.focus({ preventScroll: true });
+    const body = root.querySelector<HTMLElement>(FRAME_SCROLL);
+    const dock = root.querySelector<HTMLElement>(".sf-dock");
+    if (body !== null) body.scrollTop = was.body;
+    if (dock !== null) dock.scrollTop = was.dock;
+    if (was.selShown && !this.frameSelShown(root)) this.revealPending = true;
+  }
+
+  /** The content keeps the focus Tab gave it through a rebuild of the same screen. True when it has it. */
+  private keepFrameFocus(root: HTMLElement, was: FrameScroll | null): boolean {
+    const body = was?.focused === true && was.screen === this.clickScreen() ? root.querySelector<HTMLElement>(FRAME_SCROLL) : null;
+    body?.focus({ preventScroll: true });
+    return body !== null;
   }
 
   /** GD47 to GD50: the field under the clipboard and the split frames on a desktop window; hidden on every other screen. */
@@ -9781,7 +9818,8 @@ export class App {
     menu.classList.add("on-field");
     const win = this.pageNow();
     const dpr = window.devicePixelRatio || 1;
-    const box = board === null ? null : this.layoutBox(board, menu);
+    // The field stays put when the menu scrolls (large text in a small window), so the board then casts no shadow on it.
+    const box = board === null || menu.scrollHeight > menu.clientHeight + 1 ? null : this.layoutBox(board, menu);
     const key = JSON.stringify([win.width, win.height, dpr, box, document.fonts?.status ?? ""]);
     if (key === this.menuFieldKey) return;
     this.menuFieldKey = key;
@@ -9800,7 +9838,7 @@ export class App {
       left += e.offsetLeft;
       top += e.offsetTop;
     }
-    return { left, top: top - within.scrollTop, width: el.offsetWidth, height: el.offsetHeight, radius: CLIPBOARD.chrome.regular.radius };
+    return { left, top, width: el.offsetWidth, height: el.offsetHeight, radius: CLIPBOARD.chrome.regular.radius };
   }
 
   private gamePanel(): HTMLElement[] {
@@ -10883,14 +10921,24 @@ export class App {
   /** True when the browser is to scroll a frame's focused content itself, or this scrolled it a page. */
   private frameKey(e: KeyboardEvent): boolean {
     const k = e.key;
-    const body = this.desk === true ? this.container().querySelector<HTMLElement>(".sf-body") : null;
+    const body = this.desk === true ? this.container().querySelector<HTMLElement>(FRAME_SCROLL) : null;
     if (body === null) return false;
-    if (document.activeElement === body) return ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k);
+    const scrolls = body.scrollHeight > body.clientHeight + 1;
+    if (this.onFrameScroll(body) && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k)) {
+      if (scrolls) return true;
+      // Nothing to scroll: the key moves the menu's highlight, and focus goes back with it.
+      this.tabFocus = false;
+    }
     // The Final's chart owns these two keys (chart spec, Accessibility).
-    if ((k !== "PageUp" && k !== "PageDown") || this.wp.live?.plot.isConnected === true) return false;
+    if (!scrolls || (k !== "PageUp" && k !== "PageDown") || this.wp.live?.plot.isConnected === true) return false;
     e.preventDefault();
     body.scrollTop += (k === "PageDown" ? 0.9 : -0.9) * body.clientHeight;
     return true;
+  }
+
+  /** Whether Tab brought focus to the frame's scrolling content. A click there takes no keys from the menu. */
+  private onFrameScroll(el: HTMLElement | null): boolean {
+    return el !== null && this.tabFocus && document.activeElement === el;
   }
 
   private endBody(): HTMLElement[] {

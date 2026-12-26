@@ -208,7 +208,7 @@ Chunk 1 (sections 1 to 6 and 10):
 6. Four or fewer cards go two to a line under 860 px tall too (GD14).
 7. Inter text in the command panel, the last play label and the matchup rail scale with `--display-k`. The bug and the legend do not (GD4).
 8. The player card fills the panel under 600 px of width (GD34).
-9. A long command steps to 22 px, then wraps (GD9).
+9. A long command steps to 22 px, then wraps; when a word still does not fit, every note in the list goes under its label (GD9).
 10. Desk's compact list: notes under labels, only the selected cell highlighted. Desk card labels are 16 px display caps.
 11. The slab's inset ring is drawn on the black fill only (GD7).
 12. "0 DL, 0 LB, 0 DB" is dropped from Same call and Timeout on desktop. Phones still show it.
@@ -223,7 +223,7 @@ Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 18. A dock's commands step to 22 px together, not row by row (GD40).
 19. Table headings sit right aligned over their numbers. Halftime's stats and top players sit in two columns (GD38, GD43).
 20. The matchup intro uses the toss's full-height band on the wide stage (GD39).
-21. The page no longer scrolls, so the content region takes focus with Tab and scrolls with the arrow keys; Page Up and Page Down scroll it from anywhere (GD8).
+21. The page no longer scrolls, so the content region (on Controls, the key table) takes focus with Tab and, when it overflows, scrolls with the arrow keys; Page Up and Page Down scroll it from anywhere (GD8). A click in it takes no keys from the menu.
 22. The clipboard has no text outside its paper, so GD51 moves nothing and the main menu has no strip.
 23. The pre-snap nickname does not wipe at the snap (GD31).
 24. Pregame's tape and a player card's rating bars are drawn larger on the wide stage (GD38, GD43).

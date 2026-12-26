@@ -79,6 +79,26 @@ html[data-stage] .rows:not(.clip-sheet *) > .row.wrap .reason {
   flex: 0 1 auto;
   min-width: 0;
 }
+html[data-stage] .rows:not(.clip-sheet *) > .row.stack {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 16px;
+  max-height: none;
+  padding-block: 8px;
+}
+html[data-stage] .rows:not(.clip-sheet *) > .row.stack > .key {
+  grid-row: 1 / span 2;
+}
+html[data-stage] .rows:not(.clip-sheet *) > .row.stack > .label:last-child {
+  grid-row: 1 / span 2;
+}
+html[data-stage] .rows:not(.clip-sheet *) > .row.stack > :is(.note, .reason):not(.bug-note) {
+  grid-column: 2;
+  margin: 0;
+  text-align: left;
+}
 /* The narrow desk's list in columns (.compact): the note under its label, the selection on its own cell. */
 html[data-stage] .panel.compact .rows > .row {
   display: grid;
@@ -401,6 +421,7 @@ html[data-stage="wide"] .situation-plate .sit-side {
     padding-top: 12px;
   }
   html[data-stage="wide"] .panel.screen .play-card {
+    --art-inset: 46px;
     padding-block: 7px;
   }
   /* The key hint beside the art, not on it. */
@@ -532,6 +553,7 @@ html[data-stage="wide"] .card-block > .cards {
   background: var(--bg);
 }
 html[data-stage="wide"] .card-block > .cards > .play-card:last-child:nth-child(odd) {
+  --span: 2;
   grid-column: span 2;
 }
 html[data-stage="wide"] .card-block > .rows {
@@ -545,6 +567,7 @@ html[data-stage="wide"] .card-block > .rows > .row {
 html[data-stage="wide"] .play-card {
   gap: 2px;
   min-height: 0;
+  --art-inset: 36px;
   padding: 12px 16px 12px 20px;
   border-radius: 0;
   background: var(--surface);
@@ -564,8 +587,10 @@ html[data-stage="wide"] .play-card-art {
   flex: 1 1 0;
   min-height: 0;
 }
+/* A card across --span columns draws its art no larger than its siblings (one scale per screen): one column's width, what is left once the card's own insets and the seams are out. */
 html[data-stage="wide"] .play-card-art svg {
-  width: 100%;
+  width: calc((100% - (var(--span, 1) - 1) * (var(--art-inset) + var(--seam))) / var(--span, 1));
+  margin-inline: auto;
   height: 100%;
   max-height: none;
 }
@@ -601,18 +626,22 @@ html[data-stage] .play-card.hl:not(.off) .key {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   html[data-stage="wide"] .card-block > .cards > .play-card:last-child:nth-child(odd) {
+    --span: 1;
     grid-column: auto;
   }
   html[data-stage="wide"] .card-block > .cards > .play-card:last-child:nth-child(3n + 1) {
+    --span: 3;
     grid-column: span 3;
   }
   html[data-stage="wide"] .card-block > .cards > .play-card:last-child:nth-child(3n + 2) {
+    --span: 2;
     grid-column: span 2;
   }
   html[data-stage="wide"] .play-card-label {
     font-size: calc(20px * var(--text-scale));
   }
   html[data-stage="wide"] .play-card {
+    --art-inset: 24px;
     padding-inline: 16px 8px;
   }
   /* Four or fewer cards read bigger two to a line, and take no more height. */
@@ -620,9 +649,11 @@ html[data-stage] .play-card.hl:not(.off) .key {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   html[data-stage="wide"] .card-block > .cards:not(:has(> .play-card:nth-child(5))) > .play-card:last-child {
+    --span: 1;
     grid-column: auto;
   }
   html[data-stage="wide"] .card-block > .cards:not(:has(> .play-card:nth-child(5))) > .play-card:last-child:nth-child(odd) {
+    --span: 2;
     grid-column: span 2;
   }
 }
@@ -696,7 +727,7 @@ html[data-stage="wide"] .matchup-side.plain .matchup-call {
   font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 17cqw);
 }
 html[data-stage="wide"] .matchup-side.plain .matchup-name {
-  font-size: min(calc(200px * var(--display-k)), 22cqw);
+  font-size: min(calc(200px * var(--text-scale) * var(--display-k)), 22cqw);
   line-height: 0.85;
   white-space: nowrap;
 }
@@ -851,6 +882,9 @@ html[data-stage] .sf-dock > .rows:not(.clip-sheet *) > .row.wrap > .label {
   flex: none;
   max-width: 70%;
 }
+html[data-stage] .sf-dock > .rows:not(.clip-sheet *) > .row.wrap.stack > .label {
+  max-width: none;
+}
 html[data-stage] .sf-dock > .status {
   min-height: 28px;
   margin: auto 0 0;
@@ -907,10 +941,10 @@ html[data-stage] .sf-head.slab :is(.sf-title, p) {
   color: inherit;
 }
 html[data-stage] .split .sf-title {
-  font-size: min(72px, 20cqw);
+  font-size: min(calc(72px * var(--text-scale)), 20cqw);
 }
 html[data-stage="wide"] .split .sf-title {
-  font-size: min(calc(160px * var(--display-k)), 20cqw);
+  font-size: min(calc(160px * var(--text-scale) * var(--display-k)), 20cqw);
 }
 html[data-stage="wide"] .sf-block {
   gap: 24px;
@@ -1013,20 +1047,20 @@ html[data-stage="wide"] :is(.sf-hero, .toss, .on-toss) .fo-half.home {
   padding-right: 40px;
 }
 html[data-stage="wide"] :is(.sf-hero, .toss, .on-toss) .fo-city {
-  font-size: calc(22px * var(--display-k));
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
 }
 html[data-stage="wide"] :is(.sf-hero, .toss, .on-toss) .fo-name {
-  font-size: min(calc(120px * var(--display-k)), 13cqw);
+  font-size: min(calc(120px * var(--text-scale) * var(--display-k)), 13cqw);
   line-height: 0.9;
 }
 html[data-stage="wide"] .sf-hero > .faceoff.scored .fo-half {
   justify-content: space-between;
 }
 html[data-stage="wide"] .sf-hero > .faceoff.scored .fo-name {
-  font-size: calc(40px * var(--display-k));
+  font-size: calc(40px * var(--text-scale) * var(--display-k));
 }
 html[data-stage="wide"] .sf-hero > .faceoff.scored .fo-score {
-  font-size: min(calc(200px * var(--display-k)), calc(0.6 * var(--fo-h)));
+  font-size: min(calc(200px * var(--text-scale) * var(--display-k)), calc(0.6 * var(--fo-h)));
   line-height: 0.85;
 }
 /* Between two scores the seam says it; the disc keeps its box, which the names are fitted against. */
@@ -1077,13 +1111,13 @@ html[data-stage="wide"] :is(.toss, .on-toss) .fo-half {
   padding-block: 0 calc(0.28 * var(--fo-h));
 }
 html[data-stage="wide"] :is(.toss, .on-toss) .fo-name {
-  font-size: min(calc(200px * var(--display-k)), 13cqw);
+  font-size: min(calc(200px * var(--text-scale) * var(--display-k)), 13cqw);
 }
 html[data-stage="wide"] :is(.sf-hero, .toss, .on-toss) .fo-vs {
   width: calc(64px * var(--display-k));
   height: calc(64px * var(--display-k));
   margin: calc(-32px * var(--display-k)) 0 0 calc(-32px * var(--display-k));
-  font-size: calc(28px * var(--display-k));
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
 }
 html[data-stage="wide"] :is(.toss, .on-toss) .fo-vs {
   top: 36%;
@@ -1143,7 +1177,7 @@ html[data-stage="wide"] .pick .fo-city {
   font-size: calc(28px * var(--text-scale) * var(--display-k));
 }
 html[data-stage="wide"] .pick .fo-name {
-  font-size: min(calc(200px * var(--display-k)), 17cqw);
+  font-size: min(calc(200px * var(--text-scale) * var(--display-k)), 17cqw);
   line-height: 0.85;
   white-space: nowrap;
 }
@@ -1196,6 +1230,10 @@ html[data-stage="wide"] .toss-block > .ov-menu > .status:empty {
 @media (max-height: 759px) {
   html[data-stage="wide"] .toss-block > .ov-menu > .rows > .row {
     min-height: 52px;
+  }
+  /* The choice block stands taller against a short band: the names clear it at larger text. */
+  html[data-stage="wide"] :is(.toss, .on-toss) .fo-half {
+    padding-bottom: calc(0.36 * var(--fo-h));
   }
 }
 
@@ -1255,7 +1293,7 @@ html[data-stage="wide"] .hub-slab > .hub-title {
   justify-content: space-between;
   margin: 0;
   color: inherit;
-  font-size: min(calc(200px * var(--display-k)), 11cqw);
+  font-size: min(calc(200px * var(--text-scale) * var(--display-k)), 11cqw);
   line-height: 0.9;
   white-space: nowrap;
 }
@@ -1417,10 +1455,11 @@ html[data-stage="wide"] .hero > .sf-body > .hub-result {
 html[data-stage="wide"] .hero > .sf-body > .hub-standing:empty {
   display: none;
 }
-/* Season complete: the champion beside the last table. */
+/* Season complete: the champion, then your season, beside the last table. */
 html[data-stage="wide"] .stage-frame[data-screen="hub"] > .sf-body:has(> .hub-champion) {
   display: grid;
   grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+  align-items: start;
   column-gap: 32px;
 }
 html[data-stage="wide"] .sf-body:has(> .hub-champion) .hub-table {
@@ -1431,11 +1470,11 @@ html[data-stage="wide"] .sf-body:has(> .hub-champion) .hub-line {
   width: 0;
   min-width: 100%;
 }
-html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-standing {
-  grid-column: 1 / -1;
+html[data-stage="wide"] .sf-body:has(> .hub-champion) > :not(.hub-side) {
+  grid-column: 1;
 }
 html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-side {
-  grid-area: 2 / 2 / 4 / 3;
+  grid-area: 1 / 2 / 4 / 3;
 }
 html[data-stage="wide"] .sf-body > .hub-champion .champion-block {
   container-type: inline-size;
