@@ -9,7 +9,6 @@ import {
   GameLoopError,
   GameRuleError,
   Rng,
-  answerSession,
   applyPlay,
   asksDefenseEarly,
   averageCoachFor,
@@ -19,10 +18,8 @@ import {
   playerBoxScore,
   prepareGame,
   ratingRanks,
-  replaySession,
   sessionRecord,
   setupGame,
-  startSession,
   stateValue,
   toSituation,
   winProbabilitySeries,
@@ -37,6 +34,7 @@ import {
 } from "@clipboard-football/sim";
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import { autoOwns } from "./autoOwner";
+import { answerSession, replaySession, startSession } from "./deadBall";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "./playSettings";
 import type { FromWorker, Matchup, OpenDrive, SavePeek, TeamSummary, ToWorker, UiData } from "./protocol";
 import type { DecisionAnswer, DecisionRequest, GameState, RatingRanks, Team } from "./types";

@@ -17,7 +17,6 @@ import {
   GameLoopError,
   GameRuleError,
   abandonUserGame,
-  answerSession,
   autoPick,
   autoPickPreview,
   beginUserGame,
@@ -41,7 +40,6 @@ import {
   playerBoxScore,
   proposeTrade,
   recordUserGameLog,
-  replaySession,
   restoreFranchise,
   runDraft,
   sessionRecord,
@@ -54,7 +52,6 @@ import {
   simFranchiseWeek,
   standings,
   stampBuild,
-  startSession,
   teamSummary,
   teamCount,
   tradeWindow,
@@ -68,6 +65,7 @@ import {
 } from "@clipboard-football/sim";
 import type { LoadedFranchise } from "./data";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
+import { answerSession, replaySession, startSession } from "./deadBall";
 import { rosterFacts, teamHealth } from "./rosterFacts";
 import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
