@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, InjuryNotice, PlayerView, Position, TeamSummary } from "@clipboard-football/shared";
 import type { DecisionRequest, GameEvent, Team } from "../src/engine/types";
+import { pendingPlay } from "../src/ui/pending";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { BANNED, ME, Rig, data, drafted, gamesLeftByHand, prepare, short, summary, withInjuryRate, worker } from "./m5-roster-spec-support";
 import { scriptedAnswer } from "./support";
@@ -64,6 +65,7 @@ interface Tally {
   backs: number;
   theirs: number;
   afterSkip: number;
+  clearedAtRuling: number;
 }
 
 /**
@@ -99,7 +101,10 @@ async function playAndCheck(r: Rig, tally: Tally): Promise<void> {
     if (g.request === null) break;
     const fresh = g.events.slice(seen).some((e) => e.t === "play");
     const since = told().filter((n) => n.play >= seen);
-    const want = fresh ? sentences(since, g.human) : last;
+    // A play waiting on a ruling (a flag, a review) has been snapped, so the last play's lines are gone (RD5).
+    const ruling = !fresh && pendingPlay(g.request) !== null;
+    if (ruling && last.length > 0) tally.clearedAtRuling++;
+    const want = fresh ? sentences(since, g.human) : ruling ? [] : last;
     const card = r.hh.call<FakeEl>("lastPlayBlock", g);
     expect(injuryLinesOf(card), `screen ${tally.screens}, after event ${seen}`).toEqual(want);
     expect(injuryLinesOf(r.hh.call<FakeEl>("phoneLastPlay", g)), "the phone's last play line says the same").toEqual(want);
@@ -147,7 +152,7 @@ async function playAndCheck(r: Rig, tally: Tally): Promise<void> {
 
 describe("RD5: every notice shows on the next screen that waits and leaves at the snap", () => {
   const prep = prepare(withInjuryRate(12));
-  const empty = (): Tally => ({ screens: 0, withLine: 0, notices: 0, several: 0, backs: 0, theirs: 0, afterSkip: 0 });
+  const empty = (): Tally => ({ screens: 0, withLine: 0, notices: 0, several: 0, backs: 0, theirs: 0, afterSkip: 0, clearedAtRuling: 0 });
 
   for (const [name, settings] of [
     ["every screen waiting", { autoAdvance: "off", defense: "played" }],
@@ -169,6 +174,7 @@ describe("RD5: every notice shows on the next screen that waits and leaves at th
       expect(tally.backs).toBeGreaterThan(0);
       expect(tally.theirs).toBeGreaterThan(0);
       if (settings.defense === "auto") expect(tally.afterSkip).toBeGreaterThan(0);
+      else expect(tally.clearedAtRuling).toBeGreaterThan(0);
     });
   }
 
