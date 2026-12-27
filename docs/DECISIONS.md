@@ -2273,6 +2273,8 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 
 ### Quitting a franchise game sims it at once (2026-12-07; designed; approved by Joseph 2026-12-12)
 
+Replaced 2026-12-25: the game goes on from where he stopped (Sim ahead and speed steps, below).
+
 - Found in review of F13: after "Quit this game" (`abandonUserGame`) the hub turned Play this game back on, and the deterministic engine let a player replay the same game from kickoff and change the call that went wrong. That is the re-roll O7 and Decision 14 exist to prevent.
 - Built: quitting sims that game from kickoff straight away (`simGame`, its seed comes from the game id, so the result equals a later sim) and saves; the game is then final and Play is off. Keeping Play off without simming would live only in memory and a reload would undo it; storing it would need a save change.
 - Remaining narrow path: if that sim fails (`failed` or an `error` reply), the game is saved as dropped, not final, and Play comes back on with the same seed. It needs an engine failure on that exact game, which also blocks Sim, so playing it is the only way forward. Accepted.
@@ -2752,6 +2754,16 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - A simmed franchise answer goes through the same session call as his own, with the game's lineup hook, so rotation, injuries, his depth order and the player in training are the ones he would play with. Tested by playing a simmed game's answers by hand: same plays, injuries, result and franchise state (sim-ahead-franchise.test.ts).
 - Sim ahead shows in franchise games already, because the two modes share the pause menu. "Finish it for me" and the hub's row are milestone D.
 - What would change it: Joseph missing the players on the field while it sims, or 50 ms being too short to take over.
+- After review (2026-12-27): a press on Take over within `touch.rowGuardMs` (300 ms) of a stretch ending does nothing, so a double tap can't flip Defense. The stretch's line goes when a play runs after it. Quitting where a stretch stopped lets go of the game (`leaveGame`).
+
+### Finish it for me, as built (milestone D, 2026-12-27)
+
+- The worker's `simGame` finishes a game in progress: it replays the saved answers, then answers the rest as a stretch does, and hands the game in. Nothing is kept until it is final, so a failure leaves the game at its last saved answer. One rule in the worker, because the hub can still hold an older season for a moment after Quit to the hub.
+- The hub's row 2 sends his game first. If it can't be finished the others aren't simmed, and the status line says "Your game couldn't be finished. It is still in progress where you stopped."
+- Pregame's row 4 asks once ("you can't take it back over"), as Quit this game did. While it runs, nothing on Pregame starts or leaves.
+- Tested (sim-ahead-finish.test.ts): the same digest, box score, win probability series, season stats and franchise as End of the game from the same save, and the same as those answers given by hand; a playoff game goes to overtime until someone wins.
+- A game left at the opening toss defers, as the other teams' coaches do. The toss is the one call Sim ahead leaves to him.
+- `abandonUserGame` is still in the worker, and the app no longer sends it.
 
 ## Stats on screen, and leaving a game (PR 89 review, 2026-12-27)
 

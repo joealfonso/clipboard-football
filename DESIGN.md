@@ -872,12 +872,13 @@ The loop pauses while the tab is hidden.
 
 ### Other menu-mode screens
 
-- Desktop, split frame (Settings, Game pace, Controls, pause, the franchise entry screens, notices): a title in `type.stageTitle` on the left, commands docked right at full height, `clamp(440px, 38%, 640px)` wide (55% at desk, and for Controls, whose keys read down two columns on the wide stage). In a game the left is a slab in your team's color; outside one it is the menu field, with the title and help on one `bg` block. The status line is at the foot of the dock.
+- Desktop, split frame (Settings, Game pace, Controls, pause, Sim ahead, the franchise entry screens, notices): a title in `type.stageTitle` on the left, commands docked right at full height, `clamp(440px, 38%, 640px)` wide (55% at desk, and for Controls, whose keys read down two columns on the wide stage). In a game the left is a slab in your team's color; outside one it is the menu field, with the title and help on one `bg` block. The status line is at the foot of the dock.
 - Desktop, wide, reading screens (Details, Box score, Log, roster, player card): content on the left at up to 1040 px times `--display-k`, scrolling inside its own region, commands docked right.
 - Desktop, wide, pick your team: the left is one slab in the highlighted team's color, nickname up to 200 px. The color cuts with the highlight, never fades.
 - Phones, and desk for what is not named above (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar, no clipboard. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
 - Game pace (Settings row 5): Defense, Auto-advance, Animation speed, Back, in Settings' form, the highlighted row's description under the rows.
 - Sim ahead (Pause row 4): End of this drive (End of the next drive with none on), End of the 2nd quarter (the one being played, or overtime), End of the half, End of the game, Defense, Back, in Pause's form. The Defense row left Pause for this screen. Off, with the reason: Sim ahead before the toss, at halftime and once the game is final; End of the half after halftime.
+- A franchise game in progress: the hub's row 2 reads "Sim the rest of the week" (or "round") with the note "your game goes on from where you stopped", and Pregame's row 4 is "Finish it for me", which asks once on the status line.
 - Window too small: flat `color.bg` with `chalk` text in `type.body`, either mode: "This window is too small for the field. Make it larger, or turn your phone." Only under the floors in Layout modes.
 - Status text on any screen is words only. A raw storage key or id never prints; it goes to the log.
 

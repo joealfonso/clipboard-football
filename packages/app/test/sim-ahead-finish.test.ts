@@ -449,6 +449,7 @@ describe("the App", () => {
         await resume(a);
         // Continue at Halftime when that is where he left.
         if (a.top() === "halftime") a.key("1");
+        await flush();
         sim(a, row);
         await out(a);
         // Halftime holds the next request until Continue.

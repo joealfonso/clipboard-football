@@ -1136,7 +1136,7 @@ The franchise screens and F4, Pick your team, follow the screen table on phones.
 - **The bar:** the screen's choices as 44 px buttons, pinned, no key hints in touch mode. It follows the content when it is over half the screen (R20 e). A choice with its own control isn't in the bar too: the tab strips' key, and Enter in touch mode where a tap on the row does it.
 - **Overlays** (draft menu, log, Compare teams, Franchise menu, Trade with) are sheets from the bottom with one scroller. Compare teams upright puts the comparison over the list, and a tap on a team brings it into view.
 - **Bands:** hub 140 px, week results 120 px. The week's band grows when the words need more: with a two-line city it is about 162 px at 390.
-- **Words in touch mode** name the button, not a key: the draft guard, the empty Targets tab, the seed row, Quit this game and the trade partner prompt.
+- **Words in touch mode** name the button, not a key: the draft guard, the empty Targets tab, the seed row, Finish it for me and the trade partner prompt.
 - **A tap that picks a row does nothing else.** The browser's click for the same tap used to land on whatever the pick had drawn under the finger: on an upright phone, tapping Your team picked a team from the list unseen. `onRowClick` stops it on every menu and panel.
 
 ### Design review of chunk 6 (2026-12-26, rulings as built)

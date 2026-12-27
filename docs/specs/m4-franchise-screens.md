@@ -80,7 +80,7 @@ Assumptions that carry decisions, each with its test:
 
 13. **Franchise player cards show no rating ranks.** The existing card's "rank among the league" line comes from the `ranks` message, which ranks a quick-play league (`ranks { playerId, leagueSeed }`, protocol.ts). On franchise screens the card hides that line. Why: hiding costs nothing and shows no wrong number; a franchise-ranks worker message would rank a league whose rosters change every pick and every trade, for a line the draft room already covers with its own rank among available players (`AvailablePlayer.positionRank`) and the team screens cover with position and unit ranks. Rejected: a worker message ranking the franchise league's rostered players (a new message, a cache to invalidate on every pick and trade, and a test, for a secondary line). Revisit if FR18 shows he wants it. Final.
 
-14. **Sim stays off while your game is in progress.** Sim this week is off until you finish or quit your game (settled O7). Why: the core sims a user game from kickoff, not from where you stopped (`simWeek { includeUser }` clears the game in progress), so a player losing at the half could re-roll the game by simming it. Quitting the game (`abandonUserGame`) turns Sim back on, and the game is then simmed from kickoff with the rest. Final.
+14. **A game in progress is simmed only from where you stopped.** Changed by Joseph, 2026-12-25 (docs/specs/m3-sim-through-and-speed.md); until then Sim stayed off while it was in progress, and quitting it simmed it from kickoff. The hub's row 2 finishes your game with the coach's answers, then sims the others. Pregame's "Finish it for me" does the same for your game alone. Why: simming from kickoff let a player who was losing re-roll the game; going on from his last answer keeps the score. The worker's `simGame` does this for any game in progress, so nothing on screen can sim one from kickoff.
 
 15. **One week at a time.** Sim this week sims one week or one playoff round (settled O8). Rejected for now: "Sim to the end of the regular season" (`simTo` exists), because 18 presses plus results is the playtest's question. Final.
 
@@ -131,7 +131,7 @@ House counting, as in screens.ts: every key-bound row counts, Esc counts, a scro
 | F10 | Trade | Partner, Your players, Their players, Propose, Unit, Esc (6) | 1: Propose |
 | F11 | Week results | Continue, the list (Enter opens a box score), Standings, Esc Franchise menu (4) | 0 |
 | F12 | Champion | Continue, Bracket (2) | 0 |
-| F13 | Pregame and Final in a franchise | Pregame: Start (Resume the game when one is in progress), Your roster, Their roster, Esc (4); on resume also 4 Quit this game (5). Final: Box score, Continue (2) | Pregame 1: Start; on resume 2: Resume, Quit this game |
+| F13 | Pregame and Final in a franchise | Pregame: Start (Resume the game when one is in progress), Your roster, Their roster, Esc (4); on resume also 4 Finish it for me (5). Final: Box score, Continue (2) | Pregame 1: Start; on resume 2: Resume, Finish it for me |
 
 Revision 1 counted F10's decisions as 4 and F7's as 3. By this table's own definition only Propose changes the save on F10 (building an offer changes nothing until Propose), and on F7 the Trades row opens a screen. Neither count was over the cap either way. The Sim row is a decision (it commits results), Play is (it starts a game in the save).
 
@@ -631,7 +631,7 @@ States:
 |---|---|
 | Bye week (no game of yours in `schedule` for `openWeek`) | No band. A stage line in `type.result`: "Bye week." Row 1 is off: "no game this week". Row 2 reads "Sim the week" |
 | Your game is final, others in the week are not (C2) | No band. "Your game: Herons 24, Otters 17." Row 1 off: "your game is final". Row 2 "Sim the rest of the week". Trades off ("finish this week's games first") |
-| Game in progress (`inProgress` set) | Row 1 "Resume the game", note from `peekUserGame` ("Comets 7, Herons 10, 2nd 14:53"; "Coin toss" when not `started`; no note while the peek is null or pending). Row 2 is off: "finish or quit your game first" (Decision 14) |
+| Game in progress (`inProgress` set) | Row 1 "Resume the game", note from `peekUserGame` ("Comets 7, Herons 10, 2nd 14:53"; "Coin toss" when not `started`; no note while the peek is null or pending). Row 2 "Sim the rest of the week" (or "round"), note "your game goes on from where you stopped" (Decision 14) |
 | Playoffs, you are in | The week reads the round's name (`BracketRound.name` for `openRound`). The band carries each seed before the city (`bracket` seeds). The standings sheet becomes your conference's seeds |
 | Playoffs, you are out | A stage line: "Your season is over. 9-8, 3rd in the Founders Conference North." Row 1 off: "your season is over". Row 2 "Sim the round" |
 | You have a first-round bye (`BracketRound.byes`) | As Bye week, with "First-round bye." |
@@ -989,7 +989,7 @@ Joseph answered "go with the recommendations" on 2026-12-06. Recorded in docs/DE
 - O4. Team average is the core's `team` average, over projected starters.
 - O5. No typed seed.
 - O6. One franchise at a time (Decision 11).
-- O7. No sim of your game after quitting midway; Sim stays off while it is in progress (Decision 14).
+- O7. No sim of your game after quitting midway; Sim stays off while it is in progress. Reversed 2026-12-25: it is simmed from where you stopped (Decision 14).
 - O8. One week at a time (Decision 15).
 - O9. After the champion: season complete, browsable.
 - O10. No trades started from another team's roster.
