@@ -384,7 +384,7 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
       case "game":
         return row("2", `Sim this ${unit}`, "hubSim", { note: "your game is simmed too" });
       case "inProgress":
-        return row("2", `Sim this ${unit}`, "hubSim", { on: false, reason: "finish or quit your game first" });
+        return row("2", `Sim the rest of the ${unit}`, "hubSim", { note: "your game goes on from where you stopped" });
       case "bye":
       case "firstRoundBye":
       case "out":
@@ -519,34 +519,37 @@ export function franchiseBoxScreen(): ScreenModel {
 
 /** F13: Pregame in a franchise: a game to start, or the one in progress to resume. */
 export interface FranchisePregame {
-  /** A game is in progress (SeasonView.inProgress): Start resumes it and Quit this game is offered. */
+  /** A game is in progress (SeasonView.inProgress): Start resumes it and Finish it for me is offered. */
   readonly resume: boolean;
   /** Both rosters have arrived (teamSummary): Start waits for them (the rosters open F9, which loads its own). */
   readonly ready: boolean;
   /** startUserGame was sent and hasn't answered. */
   readonly starting?: boolean;
+  /** Finish it for me was sent and hasn't answered. */
+  readonly finishing?: boolean;
   /** The resume row's note, from the peek (W4). */
   readonly resumeNote?: string;
 }
 
 /**
- * The words for quitting a franchise game in progress (Decision 14, O7): it isn't simmed from where
- * you stopped; it is dropped and simmed from kickoff, and it can't be played again (no re-roll).
+ * The words for handing the rest of a franchise game in progress to the coach (Decision 14 as changed
+ * 2026-12-25): it goes on from where you stopped, and once final it can't be played again (no re-roll).
  */
-export const QUIT_GAME_NOTE = "it is simmed from kickoff";
-export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
+export const FINISH_GAME_NOTE = "it goes on from where you stopped";
+export const FINISH_GAME_ASK = "Finish it for me? Your coach plays the rest from where you stopped, and you can't take it back over. Press 4 again to finish it.";
 /** The same on a phone in touch mode, where the row has no key. */
-export const QUIT_GAME_ASK_TOUCH = QUIT_GAME_ASK.replace("Press 4 again to quit.", "Tap it again to quit.");
+export const FINISH_GAME_ASK_TOUCH = FINISH_GAME_ASK.replace("Press 4 again to finish it.", "Tap it again to finish it.");
 
 /**
  * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
  * (F13): 1 Start (Resume with a game in progress), 2 Your roster, 3 Their roster, Esc Back; with a game
- * in progress also 4 Quit this game (abandonUserGame). No Coach the other team or New matchup.
+ * in progress also 4 Finish it for me (simGame). No Coach the other team or New matchup.
  */
 export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
   if (franchise !== undefined) {
     const f = franchise;
-    const start = f.starting === true ? { on: false, reason: "starting the game" } : !f.ready ? { on: false, reason: "loading the teams" } : f.resume && f.resumeNote !== undefined && f.resumeNote !== "" ? { note: f.resumeNote } : {};
+    const busy = f.starting === true ? { on: false, reason: "starting the game" } : f.finishing === true ? { on: false, reason: "finishing your game" } : null;
+    const start = busy !== null ? busy : !f.ready ? { on: false, reason: "loading the teams" } : f.resume && f.resumeNote !== undefined && f.resumeNote !== "" ? { note: f.resumeNote } : {};
     return {
       id: "pregame",
       title: "Pregame",
@@ -554,7 +557,7 @@ export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
         row("1", f.resume ? "Resume the game" : "Start", "start", start),
         row("2", "Your roster", "yourRoster"),
         row("3", "Their roster", "theirRoster"),
-        ...(f.resume ? [row("4", "Quit this game", "frQuitGame", f.starting === true ? { on: false, reason: "starting the game" } : { note: QUIT_GAME_NOTE })] : []),
+        ...(f.resume ? [row("4", "Finish it for me", "frFinishGame", busy ?? { note: FINISH_GAME_NOTE })] : []),
         row("Esc", "Back", "back"),
       ],
     };

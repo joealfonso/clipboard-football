@@ -129,6 +129,14 @@ interface UserGame {
   closed: number;
 }
 
+/** Hands in the user's finished game: the franchise with it final, and its result. */
+function handIn(state: FranchiseState, data: FranchiseData, cur: CurrentUserGame, session: EngineSession): { readonly ok: true; readonly state: FranchiseState; readonly result: SeasonResult | undefined } | { readonly ok: false; readonly error: FranchiseError } {
+  const done = completeCurrentUserGame(state, data, sessionRecord(session, cur.setup, cur.kit));
+  if (!done.ok) return done;
+  const { results, playoffs } = done.value.season;
+  return { ok: true, state: done.value, result: [...results, ...playoffs.results].find((r) => r.gameId === cur.gameId) };
+}
+
 type Failure = Extract<FranchiseReply, { op: "error" }>["error"];
 
 export class FranchiseSession {
@@ -287,12 +295,10 @@ export class FranchiseSession {
     g.closed = closed.length;
     let result = null;
     if (req === null) {
-      const done = completeCurrentUserGame(this.state as FranchiseState, data, sessionRecord(g.session, g.cur.setup, g.cur.kit));
+      const done = handIn(this.state as FranchiseState, data, g.cur, g.session);
       if (!done.ok) return this.fail(op, done.error);
-      this.state = done.value;
-      const all = [...done.value.season.results, ...done.value.season.playoffs.results];
-      const found = all.find((r) => r.gameId === g.cur.gameId);
-      result = found === undefined ? null : lean(found);
+      this.state = done.state;
+      result = done.result === undefined ? null : lean(done.result);
       this.game = null;
     }
     this.reply({
@@ -313,6 +319,34 @@ export class FranchiseSession {
       endedDrive: ended,
       ...(injuries === undefined ? {} : { injuries }),
     });
+  }
+
+  /** `simGame` for the game in progress: the whole rest of the game or nothing, so a failure leaves the state, its log and the live session as they were. */
+  private finishUserGame(state: FranchiseState, held: NonNullable<FranchiseState["userGameInProgress"]>, data: FranchiseData, build: FranchiseBuild): void {
+    const failed = (message: string): void => this.simReply({ state, played: [], stopped: true, failed: { gameId: held.gameId, message } }, data);
+    const begun = beginUserGame(state, data, build);
+    if (!begun.ok) return failed(describe(begun.error));
+    const { game, log } = begun.value;
+    // Never from kickoff: the score he had must stand.
+    if (game.gameId !== held.gameId || log.length !== held.log.length) return failed("the game in progress can't be resumed in this version");
+    try {
+      let session = openSession(game, log);
+      while (session.request !== null) {
+        const req = session.request;
+        // The opening toss is the one request a stretch leaves to him: the other team's coaches defer.
+        const answer = req.state === null ? { seq: req.seq, path: [req.kind === "toss" ? "defer" : "continue"] } : coachAnswer(session, game.setup, game.kit, req.seq, true);
+        const r = answerSession(session, game.setup, game.kit, answer, game.lineup);
+        if (!r.ok) return failed(`${r.error.code}: ${r.error.message}`);
+        session = r.session;
+      }
+      const done = handIn(begun.value.state, data, game, session);
+      if (!done.ok) return failed(describe(done.error));
+      if (done.result === undefined) return failed("the finished game has no result");
+      this.game = null;
+      this.simReply({ state: done.state, played: [done.result], stopped: false, failed: null }, data);
+    } catch (e) {
+      failed(e instanceof Error ? e.message : String(e));
+    }
   }
 
   /** M5: the user's game's injuries and returns from an event on, or undefined with injuries off. */
@@ -532,6 +566,7 @@ export class FranchiseSession {
         return this.reply({ op: "season", view: this.seasonView(this.state, data) });
       }
       case "simGame": {
+        if (state.userGameInProgress?.gameId === req.gameId) return this.finishUserGame(state, state.userGameInProgress, data, build);
         const r = simFranchiseGame(state, data, req.gameId);
         return r.ok ? this.simReply({ state: r.value.state, played: [r.value.result], stopped: false, failed: null }, data) : this.fail(req.op, r.error);
       }

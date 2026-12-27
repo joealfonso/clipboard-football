@@ -193,6 +193,10 @@ export type FranchiseRequest =
   | { readonly op: "autoAnswerUserGame"; readonly seq: number; readonly stretch?: boolean }
   /** Drops the user's game in progress; it can be started again or simmed. */
   | { readonly op: "abandonUserGame" }
+  /**
+   * One game of the open week or round. The user's game in progress goes on from its last saved answer, with
+   * the coach's answers (docs/specs/m3-sim-through-and-speed.md, Franchise); if it can't (`failed`), it stays there.
+   */
   | { readonly op: "simGame"; readonly gameId: string }
   /** The open week's games (the open round's in the playoffs), the user's too with includeUser. */
   | { readonly op: "simWeek"; readonly includeUser: boolean }

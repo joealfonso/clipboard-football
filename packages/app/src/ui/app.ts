@@ -88,8 +88,8 @@ import {
   pauseScreen,
   pickRow,
   pregameScreen,
-  QUIT_GAME_ASK,
-  QUIT_GAME_ASK_TOUCH,
+  FINISH_GAME_ASK,
+  FINISH_GAME_ASK_TOUCH,
   ratingDetailScreen,
   rosterScreen,
   saveErrorScreen,
@@ -299,8 +299,10 @@ import {
 import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timeline";
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
+/** The coach couldn't play the rest of his game: it stays where he left it. */
+const GAME_NOT_FINISHED = "Your game couldn't be finished. It is still in progress where you stopped.";
 /** The season actions that change the franchise or leave it: they wait for the save of a training or a depth change to settle. */
-const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
+const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|franchiseExit|start|frFinishGame|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
@@ -549,15 +551,17 @@ interface SaveHold {
 interface FranchisePlay {
   readonly game: WeekGame;
   readonly human: Team;
-  /** A game in progress: Start resumes it (startUserGame replays its log), and Quit this game is offered. */
+  /** A game in progress: Start resumes it (startUserGame replays its log), and Finish it for me is offered. */
   readonly resume: boolean;
   /** Both teams' teamSummary replies, by team id; the matchup is built when both are in. */
   readonly summaries: Map<TeamId, FranchiseTeamSummary>;
   matchup: Matchup | null;
   /** startUserGame is out: Start waits. */
   starting: boolean;
-  /** Quit this game was pressed once: the next press abandons (QUIT_GAME_ASK). */
-  quitArmed: boolean;
+  /** Finish it for me was pressed once: the next press sends it (FINISH_GAME_ASK). */
+  finishArmed: boolean;
+  /** Its simGame is out: nothing on Pregame starts or leaves. */
+  finishing?: boolean;
   /** The handed-in result, once the game is final. */
   result: SeasonResult | null;
   /** startUserGame's reply, held while both rosters are asked again (starting trains the week); `left` replies are out. */
@@ -655,7 +659,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
+type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameFinish" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1851,8 +1855,7 @@ export class App {
       case "gameStart":
       case "gameAnswer":
       case "gameSave":
-      case "gameAbandon":
-      case "gameQuitSim":
+      case "gameFinish":
         if (this.onGameReply(intent, res)) return;
         break;
       case "tradeUserSummary":
@@ -3482,7 +3485,7 @@ export class App {
 
   // ---------------------------------------------------------------- F11 week results
 
-  /** Sim this week (F7 row 2): F11 opens and the week's games are simmed one simGame at a time, your game first (FR14). */
+  /** Sim this week (F7 row 2): F11 opens and the week's games are simmed one simGame at a time, your game first (FR14), finished from where he stopped when it is in progress. */
   private startWeek(): void {
     const s = this.fr.season;
     const v = s?.view;
@@ -3542,7 +3545,7 @@ export class App {
     w.failed.add(gameId);
     w.queue = [];
     console.error(`A franchise game couldn't be simmed: game ${gameId}, franchise seed ${this.fr.stored?.seed ?? "?"}: ${message}`);
-    this.status = "A game couldn't be simmed. The finished games are saved.";
+    this.status = this.fr.season?.view?.inProgress === gameId ? GAME_NOT_FINISHED : "A game couldn't be simmed. The finished games are saved.";
     this.finishWeek();
   }
 
@@ -3575,7 +3578,7 @@ export class App {
     const me = this.userTeamId();
     if (s === null || st === null || st.game === null || me === null || (st.kind !== "game" && st.kind !== "inProgress")) return;
     const game = st.game;
-    s.play = { game, human: game.home === me ? "home" : "away", resume: st.kind === "inProgress", summaries: new Map(), matchup: null, starting: false, quitArmed: false, result: null };
+    s.play = { game, human: game.home === me ? "home" : "away", resume: st.kind === "inProgress", summaries: new Map(), matchup: null, starting: false, finishArmed: false, result: null };
     // The quick-play Pregame reads this.matchup and this.human (its band, tale of the tape and rosters).
     this.matchup = null;
     this.human = s.play.human;
@@ -3620,28 +3623,19 @@ export class App {
       if (res.op === "saved") this.storeFranchise(res.save, () => "Couldn't save the franchise. The game goes on; the last saved play is kept.");
       return true;
     }
-    if (intent === "gameAbandon") {
-      if (res.op !== "season" || play === null) {
-        this.status = "Couldn't quit the game.";
-        return false;
-      }
+    if (intent === "gameFinish") {
       this.fr.gameRestarted = false;
-      // Decision 14 and O7: a quit game is simmed from kickoff, and only the sim plays it. It is simmed
-      // now, so the hub's Play is off for it ("your game is final") and no reload can start it again.
-      this.frSend({ op: "simGame", gameId: play.game.id }, "gameQuitSim");
-      return true;
-    }
-    if (intent === "gameQuitSim") {
-      this.frSend({ op: "save" }, "gameSave");
-      this.openHub();
-      if (res.op === "sim" && res.played.length > 0) {
-        const r = res.played[0] as SeasonResult;
-        this.status = `You quit the game. Simmed from kickoff: ${scoreLine(r, (id) => this.seasonNick(id))}.`;
+      const r = res.op === "sim" ? res.played[0] : undefined;
+      if (r !== undefined) {
+        this.frSend({ op: "save" }, "gameSave");
+        this.openHub();
+        this.status = `Your coach finished the game: ${scoreLine(r, (id) => this.seasonNick(id))}.`;
       } else {
-        // The game is dropped and not final: Sim this week plays it from kickoff with the rest.
-        if (res.op === "sim" && res.failed !== null) console.error(`A quit franchise game couldn't be simmed: ${res.failed.gameId}: ${res.failed.message}`);
-        else if (res.op === "error") console.error(`A quit franchise game couldn't be simmed: ${JSON.stringify(res.error)}`);
-        this.status = "You quit the game. Sim this week plays it from kickoff.";
+        // Nothing changed in the worker: the game is still in progress at its last saved answer.
+        console.error(`A franchise game couldn't be finished: ${JSON.stringify(res.op === "sim" ? res.failed : res)}`);
+        if (play !== null) play.finishing = false;
+        this.status = GAME_NOT_FINISHED;
+        this.render();
       }
       this.renderStatus();
       return true;
@@ -3708,9 +3702,9 @@ export class App {
   /** Pregame's Start (or Resume the game): the worker starts the game, or replays the one in progress. */
   private startFranchiseGame(): void {
     const play = this.franchisePlay();
-    if (play === null || play.matchup === null || play.starting) return;
+    if (play === null || play.matchup === null || play.starting || play.finishing === true) return;
     play.starting = true;
-    play.quitArmed = false;
+    play.finishArmed = false;
     this.frSend({ op: "startUserGame" }, "gameStart");
     // Starting the game settles the week's training: his ratings and his star plays as they now stand.
     this.askTraining();
@@ -3718,21 +3712,24 @@ export class App {
   }
 
   /**
-   * Pregame's Quit this game (a game in progress only): the first press says what it means, the
-   * second drops the game (abandonUserGame) and sims it from kickoff (simGame). It is never simmed
-   * from where you stopped (O7), and it can't be played again from kickoff (no re-roll, Decision 14).
+   * Pregame's Finish it for me (a game in progress only): the first press says what it means, the second
+   * has the coach play the rest from where he stopped (simGame, docs/specs/m3-sim-through-and-speed.md).
+   * The score stands and a final game can't be played again, so it is no re-roll (Decision 14).
    */
-  private quitFranchiseGame(): void {
+  private finishFranchiseGame(): void {
     const play = this.franchisePlay();
-    if (play === null || !play.resume || play.starting) return;
-    if (!play.quitArmed) {
-      play.quitArmed = true;
-      this.status = this.touchPhone() ? QUIT_GAME_ASK_TOUCH : QUIT_GAME_ASK;
+    if (play === null || !play.resume || play.starting || play.finishing === true) return;
+    if (!play.finishArmed) {
+      play.finishArmed = true;
+      this.status = this.touchPhone() ? FINISH_GAME_ASK_TOUCH : FINISH_GAME_ASK;
       this.render();
       return;
     }
-    play.quitArmed = false;
-    this.frSend({ op: "abandonUserGame" }, "gameAbandon");
+    play.finishArmed = false;
+    play.finishing = true;
+    this.status = "";
+    this.frSend({ op: "simGame", gameId: play.game.id }, "gameFinish");
+    this.render();
   }
 
   /** The game screens close (franchise): back to menu mode with no game. */
@@ -4056,8 +4053,8 @@ export class App {
       case "hubPlay":
         this.openPregame();
         return true;
-      case "frQuitGame":
-        this.quitFranchiseGame();
+      case "frFinishGame":
+        this.finishFranchiseGame();
         return true;
       case "frQuit":
         this.leaveFranchiseGame();
@@ -6185,6 +6182,8 @@ export class App {
         // F10: the partner list closed with no partner chosen leaves the trade screen too; leaving after a no is logged (FR18).
         if (top.id === "tradePartner" && top.t.offer.partner === null) this.stack.pop();
         if (top.id === "trade" || (top.id === "tradePartner" && top.t.offer.partner === null)) this.tradeAfterNo(top.t, "left");
+        // The coach is finishing his game: the reply opens the hub.
+        if (top.id === "pregame" && this.fr.season?.play?.finishing === true) return;
         // F13: Esc from a franchise Pregame returns to the hub; nothing was started.
         if (top.id === "pregame" && this.fr.season !== null && this.fr.season.play !== null) {
           this.fr.season.play = null;
@@ -8311,7 +8310,7 @@ export class App {
         const play = this.franchisePlay();
         if (play === null) return pregameScreen();
         const note = play.resume ? this.resumeNote() : undefined;
-        return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, ...(note === undefined ? {} : { resumeNote: note }) });
+        return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, finishing: play.finishing === true, ...(note === undefined ? {} : { resumeNote: note }) });
       }
       case "roster":
         return rosterScreen({ team: this.teamOf(top.team)?.name ?? "", unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
