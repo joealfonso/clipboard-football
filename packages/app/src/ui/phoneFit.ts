@@ -17,9 +17,9 @@ function contentWidth(el: HTMLElement): number {
   return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
 }
 
-/** Every screen title on `root`, and the nickname on a roster's team block, at the size its longest word fits. */
+/** Every screen title on `root`, and the nickname on the recap's and a roster's team block, at the size its longest word fits. */
 export function fitPhoneTitles(root: HTMLElement): void {
-  const titles = root.querySelectorAll<HTMLElement>("h1, .menu-title, .roster-block > .fo-name");
+  const titles = root.querySelectorAll<HTMLElement>("h1, .menu-title, .recap-block > .fo-name, .roster-block > .fo-name");
   for (const t of titles) {
     const box = t.parentElement;
     if (box === null || t.classList.contains("wordmark")) continue;

@@ -95,6 +95,16 @@ describe("M6: a title shrinks until its longest word fits", () => {
   });
 });
 
+describe("M6: the draft recap's block", () => {
+  it("its nickname is fitted as a roster's is, and the two blocks share their phone padding", () => {
+    const asked: string[] = [];
+    fitPhoneTitles({ querySelectorAll: (q: string) => (asked.push(q), []) } as unknown as HTMLElement);
+    expect(asked.join().split(/,\s*/)).toEqual(expect.arrayContaining([".recap-block > .fo-name", ".roster-block > .fo-name"]));
+    expect(CSS).toMatch(/html\.layout-stacked \.recap-block,\nhtml\.layout-stacked \.roster-block \{[^}]*padding: 12px 16px;/);
+    expect(CSS).toMatch(/\}\nhtml\.layout-stacked \.hub-title > \.hub-record \{\n {2}white-space: nowrap;/);
+  });
+});
+
 describe("M7: tab strips in even lines", () => {
   it.each([
     [5, 3, [3, 2]],
