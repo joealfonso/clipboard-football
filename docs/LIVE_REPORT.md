@@ -137,7 +137,7 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 
 ### Milestone 4, after the second review: what was run
 
-- Evaluations: 40 settings (budget 100), each on half the real plays of the four search sets. Whole-set reads of single sets: 29 at K = 2 (budget 40). At K = 4: 16 in the search and its confirmation (budget 12), then 8 for the two checks.
+- Evaluations: 40 settings (budget 100), each on half the real plays of the four search sets. Whole-set reads of single sets: 29 at K = 2 (budget 40). At K = 4: 16 in the search and its confirmation, 4 over the budget of 12, then 8 for the two checks. The extra reads came from searching again after defense.deepInsetYards 8 was dropped, and from the K3 fix.
 - A dead end: defense.deepInsetYards 8, with the deep men brought up behind the box near the goal line, took the red zone off its edge (25.2% stuffed at K = 4) and let a fillToGainShare of 3.1 bring shotgun and pistol to 28 and 27% at 2 yards or less. Four older tests hold every defensive back at least deepInsetYards short of the end line, and the box the call shows allows no more than 3.2 under that rule. Neither the mechanic nor the value was kept.
 - What did it instead: the fill at 2.3 times the line to gain, defensive backs' depths spread wider and linebackers' narrower, and shorter wraps.
 - After the first check, the full ratings run failed K3 (broken plus missed tackles +0.006 a play, +/-0.010). More of a back's elusiveness moved from the cut to the tackle, which brought it to +0.029. Because that changed the values, a second check ran on four more sets never used before (20300101 to 20300104). The first one is listed too.

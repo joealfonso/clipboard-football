@@ -302,6 +302,11 @@ describe("what a back's ratings are worth", () => {
       const mean = gain.reduce((a, b) => a + b, 0) / gain.length;
       const se = Math.sqrt(gain.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (gain.length - 1) / gain.length);
       expect(mean, `${rating}: ${mean.toFixed(2)} yards, standard error ${se.toFixed(3)}`).toBeGreaterThan(Math.max(0.1, 3 * se));
+      // The ruling's size for strength (docs/DECISIONS.md): 0.3 to 0.6 yards.
+      if (rating === "strength") {
+        expect(mean, `strength: ${mean.toFixed(2)} yards`).toBeGreaterThanOrEqual(0.3);
+        expect(mean, `strength: ${mean.toFixed(2)} yards`).toBeLessThanOrEqual(0.6);
+      }
     }
   }, 120000);
 });
