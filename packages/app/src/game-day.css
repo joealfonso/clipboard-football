@@ -598,6 +598,16 @@ html[data-stage="wide"] .play-card-art svg {
   height: 100%;
   max-height: none;
 }
+/* Full sentences are never in caps (ui/text.ts isSentence): a title or call by itself, commands as a whole list. */
+html[data-stage] .rows.sentence:not(.clip-sheet *) > .row .label,
+html[data-stage] .sf-title.sentence,
+html[data-stage="wide"] .matchup-call.sentence,
+html[data-stage] .play-card-why {
+  text-transform: none;
+}
+html[data-stage] .sf-title.sentence {
+  line-height: 0.95;
+}
 html[data-stage] .play-card-label {
   font-family: var(--font-display);
   font-size: calc(16px * var(--text-scale));
@@ -1451,6 +1461,55 @@ html[data-stage="wide"] .sf-block {
 html[data-stage="wide"] .sf-block > p {
   font-size: calc(17px * var(--text-scale) * var(--display-k));
 }
+/* GD62 to GD64: Back up and Load confirm. All there is to read is in the title column, which scrolls. On Load
+   confirm the verdict is the news, so its title is smaller. */
+html[data-stage] .split[data-screen="loadConfirm"] .sf-title {
+  font-size: min(calc(40px * var(--text-scale)), 12cqw);
+}
+html[data-stage="wide"] .split[data-screen="loadConfirm"] .sf-title {
+  font-size: min(calc(72px * var(--text-scale) * var(--display-k)), 12cqw);
+}
+html[data-stage] .sf-block > .load-verdict {
+  max-width: none;
+}
+html[data-stage] .sf-block > .file-name {
+  overflow-wrap: anywhere;
+}
+html[data-stage] .sf-block .strong {
+  font-weight: 600;
+}
+html[data-stage] .sf-block > .load-sides {
+  gap: 16px 24px;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+}
+html[data-stage="wide"] .sf-block > .load-sides {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .load-sides > section {
+  margin: 0;
+}
+html[data-stage] .load-sides > section:only-child {
+  max-width: 44ch;
+}
+html[data-stage] .load-sides p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* A bar of our own, so a Mac that hides scrollbars still shows there is more to read. */
+html[data-stage] .sf-head[tabindex]::-webkit-scrollbar {
+  width: 10px;
+}
+html[data-stage] .sf-head[tabindex]::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+html[data-stage] .sf-head[tabindex]::-webkit-scrollbar-thumb {
+  background: var(--chalk-soft);
+}
+html[data-stage] .sf-head:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: -2px;
+}
 html[data-stage] .sf-dock > .sf-keys + .rows {
   flex: none;
 }
@@ -1813,7 +1872,6 @@ html[data-stage="wide"] .hero > .sf-body .hub-place {
   font-weight: 600;
   line-height: 1.1;
   color: var(--chalk-soft);
-  text-transform: uppercase;
 }
 html[data-stage="wide"] .hero > .sf-body .hub-sheet {
   padding: 0;
