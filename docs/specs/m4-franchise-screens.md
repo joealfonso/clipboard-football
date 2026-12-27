@@ -308,6 +308,7 @@ Purpose: choose an identity. Every roster is empty, so there is nothing to compa
 - Groups follow league order, which is the `teams` order (ids are in conference, division, place order).
 - Up and Down move, a letter jumps to the next place starting with it, Enter picks and returns to F3, Esc returns without changing.
 - States: long names never truncate here (the list column is as wide as the longest name at the current text scale). At 150% text and above the team block hides and the list takes the width.
+- On an upright phone (2026-12-27): one column, a compact team block at full width above the list, with no rivals, since the list is by division. The block sticks to the top while the list scrolls, and its height is the same for every team. The highlighted row always stops between the block and the key hints. The nickname shrinks to fit, never wraps or is cut. A list name too wide for a 320 px window takes a second line.
 
 Needs from the sim:
 - Identities with conference and division: `teams` reply, `FranchiseTeam`.

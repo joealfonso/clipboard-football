@@ -44,20 +44,28 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
   return el;
 }
 
+/** One half's fitted styles: the nickname's size and, on a band with a score, the score's, the city's and the words' room. */
+interface HalfFit {
+  readonly name: string;
+  readonly score?: string;
+  readonly city?: string;
+  readonly room?: string;
+}
+
 /**
  * Measured face-off name sizes, by band: the key is the caller's layout key (window size, text
  * size, screen) and the band's sentence (its teams and scores); the value is each half's font size
  * ("" when the name fits). A band rebuilt with the same key takes its sizes without a layout read.
  */
-export type FaceoffFit = Map<string, readonly [away: string, home: string]>;
+export type FaceoffFit = Map<string, readonly [away: HalfFit, home: HalfFit]>;
 
 /**
  * type.faceoffName "shrinks to fit its half, never wraps" (DESIGN.md Typography): after layout, each
- * face-off nickname wider than the room on its half (from its own edge to the VS disc, or to its
- * score when one is shown, less `--fo-name-gap`) gets a smaller font size, in proportion, never
+ * face-off nickname wider than the room on its half (from its own edge to the VS disc, less
+ * `--fo-name-gap`; a band with scores is fitted by fitScoredBand) gets a smaller font size, in proportion, never
  * under `--fo-name-min` (styles.css .faceoff, 22 px times `--text-scale`; a name that needs
  * less is warned about, not shrunk). Every band on `root`: Pregame (quick play and a
- * franchise), the hub's and week results' bands. Measures only a band whose key is not in `fit`
+ * franchise), halftime, final, the hub's and week results' bands. Measures only a band whose key is not in `fit`
  * (its content, the window size or the text size changed); otherwise reapplies the stored sizes.
  */
 export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: string): void {
@@ -66,9 +74,14 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
     const key = `${layoutKey}|${band.getAttribute("aria-label") ?? ""}`;
     const known = fit.get(key);
     if (known !== undefined) {
-      names.forEach((name, i) => {
-        if (name !== null) name.style.fontSize = known[i] ?? "";
-      });
+      known.forEach((k, i) => applyHalfFit(band, i, k));
+      continue;
+    }
+    if (band.querySelector(".fo-score") !== null) {
+      const scored = fitScoredBand(band);
+      if (scored === null) continue;
+      if (fit.size > 32) fit.clear();
+      fit.set(key, scored);
       continue;
     }
     const vs = band.querySelector<HTMLElement>(".fo-vs");
@@ -84,7 +97,6 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
       if (name === null) return "";
       name.style.fontSize = "";
       const away = i === 0;
-      const score = name.closest(".fo-half")?.querySelector<HTMLElement>(".fo-score")?.getBoundingClientRect() ?? null;
       const r = name.getBoundingClientRect();
       const width = Math.max(r.width || 0, name.scrollWidth || 0);
       if (width <= 0) {
@@ -92,7 +104,7 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
         return "";
       }
       // The name starts at its own edge (left for away, right for home) and runs toward the seam.
-      const limit = away ? Math.min(disc.left, score?.left ?? Infinity) - gap - r.left : r.right - (Math.max(disc.right, score?.right ?? -Infinity) + gap);
+      const limit = away ? disc.left - gap - r.left : r.right - (disc.right + gap);
       if (width <= limit) return "";
       const px = parseFloat(getComputedStyle(name).fontSize);
       if (!(px > 0)) return "";
@@ -105,8 +117,80 @@ export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: st
     });
     if (!laidOut) continue;
     if (fit.size > 32) fit.clear();
-    fit.set(key, [sizes[0] ?? "", sizes[1] ?? ""]);
+    fit.set(key, [{ name: sizes[0] ?? "" }, { name: sizes[1] ?? "" }]);
   }
+}
+
+function applyHalfFit(band: HTMLElement, i: number, f: HalfFit): void {
+  const half = band.querySelector<HTMLElement>(`.fo-half.${i === 0 ? "away" : "home"}`);
+  const set = (sel: string, prop: "fontSize" | "maxWidth", v: string | undefined): void => {
+    const el = half?.querySelector<HTMLElement>(sel);
+    if (v !== undefined && el != null) el.style[prop] = v;
+  };
+  set(".fo-name", "fontSize", f.name);
+  set(".fo-score", "fontSize", f.score);
+  set(".fo-city", "fontSize", f.city);
+  set(".fo-words", "maxWidth", f.room);
+}
+
+/**
+ * A desktop band with scores (halftime, final, week results): from each half's outer edge the words,
+ * `--fo-name-gap`, the score, then at least the same gap to the disc. The nickname gives way first,
+ * each half its own size, to `--fo-name-min` times the text scale. When the words still don't fit,
+ * the cities step down together (PHONE_FACEOFF.citySteps, then a wrap at a space) and both scores
+ * shrink to one size. Measured in layout px, which the halves' entrance doesn't move, against the
+ * final scores (`data-to`), whatever the count-up shows. Null when the band is not laid out yet.
+ */
+function fitScoredBand(band: HTMLElement): readonly [HalfFit, HalfFit] | null {
+  const disc = band.querySelector<HTMLElement>(".fo-vs")?.offsetWidth ?? 0;
+  if (!(disc > 0)) return null;
+  const tokens = getComputedStyle(band);
+  const gap = parseFloat(tokens.getPropertyValue("--fo-name-gap")) || 0;
+  const min = (parseFloat(tokens.getPropertyValue("--fo-name-min")) || 0) * (parseFloat(tokens.getPropertyValue("--text-scale")) || 1);
+  const size = (el: HTMLElement): number => parseFloat(getComputedStyle(el).fontSize);
+  /** An element's width with nothing squeezing it, a px over so rounding never cuts. */
+  const natural = (el: HTMLElement, width: "max-content" | "min-content"): number => {
+    el.style.width = width;
+    const w = el.offsetWidth + 1;
+    el.style.width = "";
+    return w;
+  };
+  const halves = (["away", "home"] as const).map((side) => {
+    const half = band.querySelector<HTMLElement>(`.fo-half.${side}`) as HTMLElement;
+    const get = (sel: string): HTMLElement => half.querySelector<HTMLElement>(sel) as HTMLElement;
+    const [words, name, city, label, score] = [get(".fo-words"), get(".fo-name"), get(".fo-city"), get(".fo-side"), get(".fo-score")];
+    for (const el of [name, city, score]) el.style.fontSize = "";
+    words.style.maxWidth = "";
+    const shown = score.textContent;
+    score.textContent = score.dataset["to"] ?? shown;
+    const scoreWidth = natural(score, "max-content");
+    score.textContent = shown;
+    const css = getComputedStyle(half);
+    // From the half's padding to the score's nearest place to the disc.
+    const room = (band.clientWidth - disc) / 2 - gap - (parseFloat(side === "away" ? css.paddingLeft : css.paddingRight) || 0);
+    return { half, words, name, city, label, score, room, scoreWidth, nameWidth: natural(name, "max-content"), nameSize: size(name), cityLine: natural(city, "max-content"), cityWord: natural(city, "min-content"), citySize: size(city), scoreSize: size(score), labelWidth: natural(label, "max-content") };
+  });
+  const [base, , last] = PHONE_FACEOFF.citySteps;
+  // The least the words need: the nickname at its floor, the side label, the city's longest word at its last step.
+  const k = Math.min(1, ...halves.map((x) => (x.room - gap - 1 - Math.max(x.nameWidth * Math.min(1, min / x.nameSize), x.labelWidth, (x.cityWord * last) / base)) / x.scoreWidth));
+  const fits = halves.map((x) => {
+    const px = k < 1 ? Math.floor(x.scoreSize * k * 2) / 2 : x.scoreSize;
+    return { ...x, px, avail: Math.floor(x.room - gap - (x.scoreWidth * px) / x.scoreSize) };
+  });
+  const step = PHONE_FACEOFF.citySteps.find((s) => fits.every((x) => (x.cityLine * s) / base <= x.avail)) ?? last;
+  for (const x of fits) {
+    x.score.style.fontSize = x.px < x.scoreSize ? `${x.px}px` : "";
+    x.city.style.fontSize = step < base ? `${(x.citySize * step) / base}px` : "";
+    x.words.style.maxWidth = `${x.avail}px`;
+  }
+  const out = fits.map((x): HalfFit => {
+    // Down as well as across: at large text the side label, the city and the nickname together can outgrow the band.
+    const tall = band.clientHeight - gap - x.label.offsetHeight - x.city.offsetHeight;
+    const want = Math.min(x.nameSize, Math.max(min, Math.floor(x.nameSize * Math.min(x.avail / x.nameWidth, tall / x.name.offsetHeight))));
+    x.name.style.fontSize = want < x.nameSize ? `${want}px` : "";
+    return { name: x.name.style.fontSize, score: x.score.style.fontSize, city: x.city.style.fontSize, room: x.words.style.maxWidth };
+  });
+  return [out[0] as HalfFit, out[1] as HalfFit];
 }
 
 export interface TapeRow {
@@ -189,6 +273,15 @@ export function fitNameSize(o: { readonly width: number; readonly height: number
   if (o.width > o.avail && o.width > 0) k = Math.min(k, o.avail / o.width);
   if (o.height > o.room && o.height > 0) k = Math.min(k, Math.max(0, o.room) / o.height);
   return Math.max(floor, Math.min(o.at, Math.floor(o.at * k * 2) / 2));
+}
+
+/** Pick your team's block on an upright phone: a nickname wider than the block shrinks to it, never wrapped or cut. */
+export function fitBlockName(name: HTMLElement): void {
+  name.style.fontSize = "";
+  const at = parseFloat(getComputedStyle(name).fontSize);
+  const avail = name.clientWidth;
+  if (!(at > 0) || !(avail > 0) || name.scrollWidth <= avail) return;
+  name.style.fontSize = `${fitNameSize({ width: name.scrollWidth, height: 0, at, avail: avail - 1, room: 0 })}px`;
 }
 
 /**

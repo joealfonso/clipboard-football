@@ -233,7 +233,7 @@ Matchup rule (as built): a matchup never pairs two slots from the same family or
 
 Team swatch (`hud.teamSwatch`, in tables and lists): a 12 px rounded square, `radius` 3 px, with the tier's inset ring, the name always beside it.
 
-Team logo (`team.<id>.logo`; Joseph 2026-12-26, docs/specs/m4-team-logos.md): one single-color mark per nickname, drawn in the slot's outline color on a flat block of the team's fill, and nowhere else. Job: makes a team recognizable at the moments that are about it. Places: the face-offs (pregame, halftime, final, the franchise hub, week results, the matchup intro), Pick your team, the champion block, and the roster and recap headers. Never under 40 px, so never in a table, a bug or a card header. The nickname is always there in text; the logo is decoration to a screen reader. The words win: no logo at 150% text and up, or where it would shrink, wrap or cut a name. None on Pick your team on a sideways phone, where the division rivals need the height. A face-off shows both logos or neither. Never on the field, the stage, a sheet or the clipboard. A nickname without a logo shows its block as it is without one.
+Team logo (`team.<id>.logo`; Joseph 2026-12-26, docs/specs/m4-team-logos.md): one single-color mark per nickname, drawn in the slot's outline color on a flat block of the team's fill, and nowhere else. Job: makes a team recognizable at the moments that are about it. Places: the face-offs (pregame, halftime, final, the franchise hub, week results, the matchup intro), Pick your team, the champion block, and the roster and recap headers. Never under 40 px, so never in a table, a bug or a card header. The nickname is always there in text; the logo is decoration to a screen reader. The words win: no logo at 150% text and up, or where it would shrink, wrap or cut a name. None on Pick your team on a sideways phone, where the division rivals need the height; 64 px, left of the words, on an upright one. A face-off shows both logos or neither. Never on the field, the stage, a sheet or the clipboard. A nickname without a logo shows its block as it is without one.
 
 ## Contrast checks
 
@@ -828,7 +828,7 @@ The loop pauses while the tab is hidden.
 
 ### Halftime and end of game (`menu.scoreHero`)
 
-- The same face-off band, with each half's score in `type.faceoffScore` in the outline color beside the nickname, and "HALFTIME" or "FINAL" (or "FINAL, OT") in `type.screenTitle` `chalk` above the band.
+- The same face-off band, with each half's score in `type.faceoffScore` in the outline color beside the nickname, and "HALFTIME" or "FINAL" (or "FINAL, OT") in `type.screenTitle` `chalk` above the band. The score sits 8 px (`--fo-name-gap`) from the nickname and at least 8 px from the VS disc, measured for the final score at any number of digits. When a half is too narrow its nickname shrinks first, to 22 px times the text size; then the cities step down together (17, 15, 13, then a wrap at a space) and both scores shrink to one size. Week results on desktop fits the same way.
 - Line score (`hud.lineScore`) under the band: a two-row table, team swatch and nickname, then one column per quarter (and OT when played), then the total. Display 700 22 px tabular; quarters `chalkSoft`, totals `chalk`. Job: how the game got here, the broadcast way.
 - Then the screen's existing content (team stats, top players, rows), each group in a sheet.
 

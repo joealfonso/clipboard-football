@@ -291,7 +291,7 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, tableOver } from "./denseTable";
-import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { faceoffBand, fitBlockName, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { LOGO_TEXT_UNDER, markLogo, placeBlockLogos, placeFaceoffLogos, preloadLogos } from "./logos";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, slotOf, teamInk, type TeamInk } from "./tokens";
@@ -4239,6 +4239,13 @@ export class App {
     return this.settings.textSize < LOGO_TEXT_UNDER;
   }
 
+  /** A desktop screen's face-off bands, in menu mode and in the game panel: the words and scores fitted, then the logos. */
+  private fitDesktopFaceoffs(root: HTMLElement): void {
+    if (this.phone() || root.querySelector(".faceoff") === null) return;
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}`);
+    this.placeDesktopLogos(root);
+  }
+
   /** The logos on a desktop screen's face-off bands, once their names are fitted; each band is measured once per window, text size and matchup. */
   private placeDesktopLogos(root: HTMLElement): void {
     if (!this.logosOn()) return;
@@ -7187,7 +7194,7 @@ export class App {
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
     this.fitPhoneTables(p);
-    if (!this.phone()) this.placeDesktopLogos(p);
+    this.fitDesktopFaceoffs(p);
     this.fitSplitRows();
     this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
@@ -7331,6 +7338,7 @@ export class App {
     menu.replaceChildren(frame);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
+    for (const name of frame.querySelectorAll<HTMLElement>(".pick-head .fo-name")) fitBlockName(name);
     placeBlockLogos(frame, this.logosOn());
     this.menuMotion(frame, top);
     this.placeHighlights();
@@ -7345,10 +7353,7 @@ export class App {
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     // On a phone fitPhoneTables has already fitted every band (fitFaceoffBand), so it is desktop only.
     drawBracketLinks(menu, this.pageK());
-    if (!this.phone()) {
-      fitFaceoffNames(menu, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${top?.id ?? ""}|${document.fonts?.status ?? ""}`);
-      this.placeDesktopLogos(menu);
-    }
+    this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
   }
 
@@ -8956,8 +8961,10 @@ export class App {
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.
     // In menu mode a table screen's sticky key legend (A1) is the legend to clear.
-    const foot = box.querySelector<HTMLElement>(".panel-foot") ?? [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null && k.closest(".draft-overlay-panel") === null) ?? null;
-    const clear = foot !== null && window.getComputedStyle(foot).position === "sticky" ? this.rectOf(foot).height : 0;
+    // Pick your team has both: its key legend is sticky and the footer under it is in the flow.
+    const feet = [...box.querySelectorAll<HTMLElement>(".panel-foot"), ...box.querySelectorAll<HTMLElement>(".key-legend")].filter((k) => k.closest("[inert]") === null && k.closest(".draft-overlay-panel") === null);
+    const foot = feet.find((k) => window.getComputedStyle(k).position === "sticky");
+    const clear = foot === undefined ? 0 : this.rectOf(foot).height;
     box.style.setProperty("--legend-clear", `${clear}px`);
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
@@ -8990,8 +8997,10 @@ export class App {
     const el = roster !== null ? (box.querySelector<HTMLElement>(".roster .sel") ?? box.querySelector<HTMLElement>(".bracket .sel")) : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
     const port = this.rectOf(box);
-    const top = port.top + box.clientTop;
-    const bottom = top + box.clientHeight - clear;
+    // Pick your team on an upright phone: the team block is stuck over the list's top.
+    const block = box.querySelector<HTMLElement>(".upright .team-side");
+    const top = port.top + box.clientTop + (block === null ? 0 : this.rectOf(block).height + (parseFloat(getComputedStyle(block).top) || 0));
+    const bottom = port.top + box.clientTop + box.clientHeight - clear;
     const r = this.rectOf(el);
     // Like block "nearest": up to its top when above, down to its bottom when below. One difference:
     // a row taller than the visible area lines up its top (native nearest would leave it alone).
@@ -9976,7 +9985,8 @@ export class App {
   /**
    * F4: the 32 teams in one table, grouped under their division headings in league order (swatch,
    * place and nickname, never truncated), and on the stage the highlighted team as a flat team block
-   * with its three division rivals by name. The block hides at 150% text and above.
+   * with its three division rivals by name. On an upright phone the block is compact, above the
+   * list, without the rivals (the list is by division). The block hides at 150% text and above.
    */
   private pickTeamBody(top: Extract<Overlay, { id: "franchiseTeam" }>): HTMLElement[] {
     const teams = top.f.teams ?? [];
@@ -10002,9 +10012,11 @@ export class App {
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150) return [h("div", { class: "team-pick" }, table)];
     const ink = teamInk(teamSlot(t.id, t.nickname));
-    const block = markLogo(h("div", { class: `team-block pick-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname)), t.nickname);
+    const upright = this.layoutModeNow === "stacked";
+    const block = markLogo(h("div", { class: `team-block ${upright ? "pick-head" : "pick-block"}${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname)), t.nickname);
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
+    if (upright) return [h("div", { class: "team-pick upright" }, h("div", { class: "team-side" }, block), table)];
     const rivals = teams.filter((x) => x.id !== t.id && x.conference === t.conference && x.division === t.division);
     const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${r.place} ${r.nickname}`)));
     return [h("div", { class: "team-pick" }, table, aside)];

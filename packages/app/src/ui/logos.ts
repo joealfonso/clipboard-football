@@ -156,7 +156,8 @@ export function placeFaceoffLogos(band: HTMLElement, o: { readonly on: boolean; 
     const name = half.querySelector<HTMLElement>(".fo-name") as HTMLElement;
     const row = Math.max(...[logo, ...half.querySelectorAll<HTMLElement>(".fo-side, .fo-city")].map((el) => span(el).to));
     const score = half.querySelector<HTMLElement>(".fo-score");
-    if (score !== null && (span(score).from < row + LOGO_CLEAR || span(score).to > limit)) return false;
+    // The words' box holds the row and the half's gap follows it: a px of slack for the offsets' rounding.
+    if (score !== null && (span(score).from < row + LOGO_CLEAR - 1 || span(score).to > limit)) return false;
     return row <= limit && placeIn(logo, half).top >= LOGO_CLEAR && placeIn(name, half).top + name.offsetHeight <= half.offsetHeight - LOGO_CLEAR;
   });
   return fits ? true : clear();

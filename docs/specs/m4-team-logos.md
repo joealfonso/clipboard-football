@@ -37,7 +37,7 @@ Sizes in CSS px, the same at 100% and 125% text unless noted.
 | Franchise hub band | `app.ts:7582` | 56 | Lockup |
 | Week results band (120 px) | `app.ts:7700` | 40 at 100% text; none at 125% | Lockup |
 | Matchup intro (240 px) | `intro.ts`, through `faceoffHalf` | 112 | Lockup; moves with the words, no timing change |
-| Pick your team | `app.ts:9962` | 160; none on a sideways phone | On its own line above the city, left aligned, 16 px gap |
+| Pick your team | `app.ts:9962` | 160; 64 on an upright phone; none on a sideways phone | On its own line above the city, left aligned, 16 px gap; on an upright phone left of the words, 16 px gap |
 | Champion, and the hub when the season is over | `championBlock`, `seasonDom.ts:288` | 120 | Left of the words, 24 px gap |
 | Franchise roster and draft recap headers | `app.ts:8173`, `app.ts:8147` | 64 | Left of the words, 16 px gap |
 
@@ -50,7 +50,7 @@ Sizes in CSS px, the same at 100% and 125% text unless noted.
 
 Sideways phones: no logo on a face-off.
 
-**Blocks on narrow windows.** The logo is shown only if the block's words then keep the lines and size they have without it. On Pick your team it may shrink with the block's inner width down to 96 px, then it goes. On a sideways phone Pick your team has no logo: it would push the division rivals under the key hints.
+**Blocks on narrow windows.** The logo is shown only if the block's words then keep the lines and size they have without it. On Pick your team it may shrink with the block's inner width down to 96 px, then it goes. On a sideways phone Pick your team has no logo: it would push the division rivals under the key hints. On an upright phone it is 64 px or none: it goes when the nickname needs its room.
 
 ## Milestones and acceptance
 
