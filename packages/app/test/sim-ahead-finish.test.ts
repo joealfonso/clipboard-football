@@ -287,7 +287,7 @@ async function resume(a: AppPage): Promise<void> {
   await a.reply();
   a.key("1");
   await a.reply();
-  expect(a.top()).toBe("game");
+  expect(["game", "halftime"]).toContain(a.top());
 }
 /** Pause, Sim ahead, the row: by keys. */
 function sim(a: AppPage, row: string): void {
@@ -451,6 +451,9 @@ describe("the App", () => {
         if (a.top() === "halftime") a.key("1");
         sim(a, row);
         await out(a);
+        // Halftime holds the next request until Continue.
+        if (a.top() === "halftime") a.key("1");
+        await flush();
         expect([row, a.game().request?.seq ?? null]).toEqual([row, ends[row]]);
       }
     });

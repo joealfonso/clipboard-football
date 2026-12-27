@@ -3530,6 +3530,8 @@ export class App {
     const id = w.running;
     w.running = null;
     s.view = res.view;
+    // A restarted game finished here: the next one starts without its line.
+    if (res.view.inProgress === null) this.fr.gameRestarted = false;
     this.noteSeason();
     for (const r of res.played) w.results.set(r.gameId, r);
     if (res.played.length > 0) this.frSend({ op: "save" }, "weekSave");

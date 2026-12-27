@@ -314,6 +314,35 @@ describe("C6: Halftime and Final", () => {
   });
 });
 
+describe("quitting where a stretch stopped", () => {
+  it.each([["Halftime", "half", "halftime"], ["a quarter's end", "quarter", "game"]] as const)("at %s: nothing more is sent, and the next game starts", async (_name, kind, top) => {
+    const g = simmed(3);
+    const r = await open(g, 0);
+    start(r, kind);
+    await play(r);
+    expect(r.top()).toBe(top);
+    const n = r.sent.length;
+    r.h.call("act", { id: "pause" }, { key: "7", label: "", on: true, action: "quit" });
+    vi.advanceTimersByTime(5000);
+    await flush();
+    expect([r.top(), r.sent.length]).toEqual(["title", n]);
+    (r.h.app as unknown as { client: { send(m: unknown): void } }).client.send({ t: "newGame", leagueSeed: 2026, seed: 99, human: "home" });
+    await r.reply();
+    expect(r.top()).toBe("game");
+    expect(r.game().matchup.seed).toBe(99);
+  });
+
+  it("in the middle of a wait: the timer dies with the game", async () => {
+    const r = await open(simmed(3), 0);
+    start(r, "game");
+    r.h.call("act", { id: "pause" }, { key: "7", label: "", on: true, action: "quit" });
+    vi.advanceTimersByTime(5000);
+    await flush();
+    expect(r.sent).toEqual([]);
+    expect(r.top()).toBe("title");
+  });
+});
+
 describe("C7: the line after it", () => {
   const nick = (g: Walked, t: Team): string => (g.steps[0] as Step).matchup[t].nickname;
 
