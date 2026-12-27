@@ -14,6 +14,7 @@ import type { FranchiseRequest, ToWorker } from "../src/engine/protocol";
 import { ClickPicker } from "../src/ui/click";
 import { franchiseRule, type DenseRule } from "../src/ui/denseTable";
 import type { ScreenModel } from "../src/ui/screens";
+import { declaredValue, el, htmlFor, type El } from "./css-cascade";
 import { appHarness, FakeEl, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
@@ -321,6 +322,45 @@ describe("chunk 6: every franchise screen on an upright phone, by touch", () => 
     const f = at("trade").frame;
     expect(f.querySelectorAll(".trade-side")).toHaveLength(1);
     expect((f.querySelector(".key-legend") as FakeEl).querySelectorAll("button").map((b) => b.getAttribute("data-key"))).toContain("Space");
+  });
+
+  // On an upright phone the roster was a heading over an empty box: the sheet clipped, and the rows' own
+  // scroll box started from no height (flex 1 1 0) in a side that never grew, so it came to 0 px.
+  describe("the trade screen's roster rows take their full height and scroll with the page", () => {
+    const boxes = (html: El): Record<"sheet" | "scroll" | "legend", El> => {
+      const under = (e: FakeEl, parent: El): El => el(e.tagName, e.classes, parent);
+      const one = (from: FakeEl, sel: string): FakeEl => {
+        const found = from.querySelector(sel);
+        if (found === null) throw new Error(`no ${sel} on the trade screen`);
+        return found;
+      };
+      const f = at("trade").frame;
+      const side = one(f, ".trade-side");
+      const scroll = one(side, ".trade-scroll");
+      expect(scroll.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
+      const frame = under(f, el("section", ["main-menu"], el("body", [], html)));
+      const sheet = under(one(f, ".trade-sheet"), frame);
+      return { sheet, scroll: under(scroll, under(side, sheet)), legend: under(one(f, ".key-legend"), frame) };
+    };
+
+    for (const [width, height] of [[390, 844], [320, 568], [430, 932], [768, 1400]] as const)
+      for (const text of [100, 125, 150, 200])
+        it(`${width}x${height} at ${text}% text`, () => {
+          const env = { width, height };
+          const b = boxes(htmlFor("stacked", text, ["input-touch"]));
+          for (const box of ["sheet", "scroll"] as const) {
+            expect(declaredValue(b[box], "flex", env), `${box} flex`).toBe("none");
+            expect(declaredValue(b[box], "overflow", env), `${box} overflow`).toBe("visible");
+          }
+          // At 150% text and up the bar follows the rows instead (R20 e), by selectors css-cascade.ts can't read.
+          if (text < 150) expect(declaredValue(b.legend, "position", env), "Propose's bar").toBe("sticky");
+        });
+
+    it("a desktop window keeps the rows' own scroll inside the sheet", () => {
+      const env = { width: 1280, height: 800 };
+      const b = boxes(el("html", [], null));
+      expect([declaredValue(b.sheet, "overflow", env), declaredValue(b.scroll, "flex", env), declaredValue(b.scroll, "overflow-y", env)]).toEqual(["hidden", "1 1 0", "auto"]);
+    });
   });
 
   it("F4's team block hides on a phone", () => {
