@@ -2855,6 +2855,7 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 | 20 | 13 | 22 | 13 | 6 |
 | midfield | 13 | 22 | 13 | 6 |
 
+- The random depth still moves him up or back from those spots, never over the line. Since everyone starts closer, at the 1 some line up level with the defensive line or just in front of it: a linebacker does on 8.3% of plays (0.1% before) and a corner or safety on 12.8% (2.1%), under center, 150 seeds of each of the 13 fronts. At the 10 and midfield it is 0.2% and 0.9%. Joseph was told about the safeties, so the rest coming up is his to confirm.
 - The random depth can no longer put a man deeper than the inset: at the 10 the deepest was 16.8 yards and is 12, and at the 20 it was 26.8 and is 22.
 - Four tests that fixed the deeper spot now hold the new rule just as strictly, over every yard line they covered and the 1, 3, 5, 10 and 20.
 
@@ -2893,7 +2894,7 @@ One short search for the two changes above: the safeties near the goal line and 
 - Stuffed at 2 yards or less: shotgun 30%, under center 21%, pistol 29%, heavy 25% (33, 20, 35 and 22% before; the engine 25, 21, 20 and 23%).
 - Margins: stuffed 0.50 of a point (0.18 before), red zone stuffed 2.87 (0.39), 10+ 0.23 (0.15). 10+ is still the thin one.
 - Whistles for stopped progress: 12.4 in 10,000 plays, none on a runner over 2 yards a second. It was 5.7 after the fourth re-tune, 9.0 with the two changes and no tuning; about a third have a tackler wrapped on him.
-- Fresh teams: of four sets never searched, two miss nothing but binnedTv and two miss the mean by 0.01 and 0.04 yards, one of them 20+ by 0.07 of a point too. The mean on other teams now sits at the top of its band (4.06 to 4.21), where after the fourth re-tune it sat at the bottom (3.86 to 4.02).
+- Fresh teams: of four sets never searched, two miss nothing but binnedTv and two miss the mean by 0.01 and 0.04 yards, one of them 20+ by 0.07 of a point too. The mean on other teams now sits at the top of its band (4.06 to 4.21), where after the fourth re-tune it sat at the bottom (3.86 to 4.02). One of the four sets the search used, 20270101, also misses the mean (4.17, by under 0.01) and 20+ (2.21%, by 0.02 of a point).
 - One play in 100,000 ran into the 14 second cap: a run from the own 1 was stopped by the clock at a gain of 93 yards with the runner at full speed. The cap is a safeguard, not a designed ending, and was left alone.
 - The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
 

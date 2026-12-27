@@ -139,7 +139,7 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 
 - Evaluations: 40 settings (budget 100), each on half the real plays of the four search sets. Whole-set reads of single sets: 29 at K = 2 (budget 40). At K = 4: 16 in the search and its confirmation, 4 over the budget of 12, then 8 for the two checks. The extra reads came from searching again after defense.deepInsetYards 8 was dropped, and from the K3 fix.
 - A dead end: defense.deepInsetYards 8, with the deep men brought up behind the box near the goal line, took the red zone off its edge (25.2% stuffed at K = 4) and let a fillToGainShare of 3.1 bring shotgun and pistol to 28 and 27% at 2 yards or less. Four older tests hold every defensive back at least deepInsetYards short of the end line, and the box the call shows allows no more than 3.2 under that rule. Neither the mechanic nor the value was kept.
-- What did it instead: the fill at 2.3 times the line to gain, defensive backs' depths spread wider and linebackers' narrower, and shorter wraps.
+- What did it instead: the fill at 2.3 times the line to gain, defensive backs' depths spread wider and linebackers' narrower, and slower wraps (each tick of a hold counts for less).
 - After the first check, the full ratings run failed K3 (broken plus missed tackles +0.006 a play, +/-0.010). More of a back's elusiveness moved from the cut to the tackle, which brought it to +0.029. Because that changed the values, a second check ran on four more sets never used before (20300101 to 20300104). The first one is listed too.
 - Each set of teams at K = 4. Every row not named passes; binnedTv misses everywhere.
 
@@ -173,7 +173,7 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 ### Milestone 4, the safeties and the sharp turns: what was run
 
 - Evaluations: 16 settings (budget 80), each on half the real plays of the four search sets. Whole-set reads of single sets: 12 at K = 2 (budget 30) and 12 at K = 4 (budget 12). Then the ratings and fun checks, which passed, and the one check, 4 at K = 4.
-- What did it: the safeties' new spots stop more runs near the goal line, which let defense.fillToGainShare go from 2.3 to 3 without the red zone falling under its floor. Arm tackles by a blocked man came down to lower the stuffed share, the second level's depths went part of the way back, and wraps got shorter.
+- What did it: the safeties' new spots stop more runs near the goal line, which let defense.fillToGainShare go from 2.3 to 3 without the red zone falling under its floor. Arm tackles by a blocked man came down to lower the stuffed share, the second level's depths went part of the way back, and wraps got slower (each tick of a hold counts for less).
 - Each set of teams at K = 4. Every row not named passes; binnedTv misses everywhere.
 
 | team seed | used for | mean | stuffed % | 10+ % | 20+ % | 40+ % | SD | binnedTv | short yardage stuffed % | red zone stuffed % | other rows that miss |
@@ -191,7 +191,7 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 
 ### Every tuned knob, before and after
 
-Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342 the third ed825bd and the fourth 1c4248f. Since the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.
+Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342, the third ed825bd and the fourth 1c4248f. Since the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.
 
 | knob (a table lists its results left to right) | milestone 3 | trial | first re-tune and review fixes | short re-tune | third re-tune | fourth re-tune | fifth re-tune, now |
 |---|---|---|---|---|---|---|---|
