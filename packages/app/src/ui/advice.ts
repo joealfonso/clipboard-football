@@ -117,6 +117,8 @@ export interface ReasonFacts {
 }
 
 const isWord = (x: unknown): boolean => typeof x === "string" && x.trim() !== "";
+/** Whether a part names a player on one of the two sides. */
+const hasPlayer = ({ player }: { readonly player?: { readonly side?: unknown } | null }): boolean => player?.side === "mine" || player?.side === "theirs";
 
 /** Whether a part has everything its words need. The types say so; a reply from the worker can still lack it. */
 function readable(p: ReasonPart | null, words: ReasonsConfig["words"]): p is ReasonPart {
@@ -124,9 +126,9 @@ function readable(p: ReasonPart | null, words: ReasonsConfig["words"]): p is Rea
     case "label":
       return isWord(p.label);
     case "player":
-      return true;
+      return hasPlayer(p);
     case "rating":
-      return isWord(p.label) && Number.isFinite(p.value);
+      return hasPlayer(p) && isWord(p.label) && Number.isFinite(p.value);
     case "positions": {
       const { side, positions } = p as Partial<typeof p>;
       return side !== undefined && positions !== undefined && isWord(words.possessive[side]) && positions.length > 0 && positions.every((x) => isWord(words.positions[x]));
@@ -158,8 +160,9 @@ function partProblem(name: string, p: ReasonPart | null, facts: ReasonFacts): st
 export function reasonProblem(reason: ReasonText, facts: ReasonFacts): string | null {
   const template = (facts.reasons.templates as Readonly<Record<string, string | undefined>>)[reason.template];
   if (template === undefined) return `no template ${reason.template}`;
+  const parts = (reason as Partial<ReasonText>).parts ?? {};
   for (const [, name] of template.matchAll(PLACEHOLDER)) {
-    const part = reason.parts[name as string];
+    const part = parts[name as string];
     if (part === undefined) return `${reason.template} has nothing for {${name}}`;
     const problem = partProblem(name as string, part, facts);
     if (problem !== null) return problem;

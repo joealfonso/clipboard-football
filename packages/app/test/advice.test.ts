@@ -139,6 +139,16 @@ describe("the part checks", () => {
     for (const [what, top] of cases) expect(reasonProblem({ template: "situation.other", parts: { top: top as ReasonPart } }, facts), what).toBe("{top} can't be read");
   });
 
+  it.each([
+    ["a player part with no player", "availability.replaced", { out: { type: "player" }, in: { type: "player", player: man } }, "{out} can't be read"],
+    ["a player with an unknown side", "availability.replaced", { out: { type: "player", player: { ...man, side: "ours" } }, in: { type: "player", player: man } }, "{out} can't be read"],
+    ["a rating part with no player", "personnel.standout", { star: { type: "rating", rating: "speed", label: "speed", value: 90 } }, "{star} can't be read"],
+    ["a rating for a player with an unknown side", "personnel.standout", { star: { type: "rating", player: { ...man, side: "ours" }, rating: "speed", label: "speed", value: 90 } }, "{star} can't be read"],
+    ["no parts at all", "personnel.standout", undefined, "personnel.standout has nothing for {star}"],
+  ] as const)("%s is a problem, not an error", (_what, template, parts, problem) => {
+    expect(reasonProblem({ template, ...(parts === undefined ? {} : { parts }) } as unknown as ReasonText, facts)).toBe(problem);
+  });
+
   it("a missing part, an unknown template and another coordinator's name don't pass", () => {
     expect(reasonProblem({ template: "situation.other", parts: {} }, facts)).toMatch(/nothing for \{top\}/);
     expect(reasonProblem({ template: "no.such" as ReasonTemplate, parts: {} }, facts)).toMatch(/no template/);
