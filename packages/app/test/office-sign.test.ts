@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { POSITIONS, type FranchiseState, type FreeAgent, type PlayerInjury, type PlayerView, type Position, type TeamSummary } from "@clipboard-football/shared";
 import type { FranchiseRequest } from "../src/engine/protocol";
 import { freeLines, noFreeText, placeOn, savedOrder, signLines, whoLines, whoOff, type MyTeam } from "../src/ui/office";
+import { ClickPicker } from "../src/ui/click";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { ME, prepare, short, worker, type Prep, type Worker } from "./m5-roster-spec-support";
 import { OfficeRig } from "./office-off.record";
@@ -210,7 +211,7 @@ describe("SA7: what the card and the sheet promise is what happens", () => {
       if (p === hurt) expect(r.text()).toMatch(/He's out 3 games\. Healthy, he'd be \d(st|nd|rd|th) of \d+ at RB\./);
       await r.key("s");
       expect(r.top.id).toBe("whoGoes");
-      const to = whoLines(mine(worker(prep, full)), p).findIndex((l) => l.p.id === cut.id);
+      const to = whoLines(mine(worker(prep, full)), p, 53).findIndex((l) => l.p.id === cut.id);
       await r.key("Home");
       for (let i = 0; i < to; i++) await r.key("ArrowDown");
       await r.key("Enter");
@@ -331,7 +332,7 @@ describe("SA9: Who goes marks a man off exactly when the worker refuses the pair
     await r.key("s");
     count(r, 2, 1);
     expect(r.text()).toContain(`53 of 53. Pick 1 to cut for ${short(healthy(full, "WR").name)}.`);
-    const lines = whoLines(mine(worker(prep, full)), healthy(full, "WR"));
+    const lines = whoLines(mine(worker(prep, full)), healthy(full, "WR"), 53);
     expect(lines.map((l) => l.p.overall)).toEqual([...lines.map((l) => l.p.overall)].sort((a, b) => a - b));
     expect(lines).toHaveLength(53);
     expect(r.top["sel"]).toBe(lines.findIndex((l) => l.off === null));
@@ -408,7 +409,7 @@ describe("the Sign row's states", () => {
     await toFree(r, healthy(x.state, "RB"));
     expect(r.row("S")).toMatchObject({ on: true, note: "You have 6 running backs, the most allowed. You'll pick which one to cut." });
     await r.key("s");
-    const lines = whoLines(mine(worker(prep, x.state)), healthy(x.state, "RB"));
+    const lines = whoLines(mine(worker(prep, x.state)), healthy(x.state, "RB"), 53);
     expect(new Set(lines.filter((l) => l.off === null).map((l) => l.p.position))).toEqual(new Set(["RB"]));
     expect(lines.find((l) => l.p.position === "WR")?.off).toBe("you'd have 7 running backs, the most is 6");
   });
@@ -470,5 +471,185 @@ describe("SA10: no press does more than one move", () => {
     r.hh.call("settleHold");
     await r.settle();
     expect(moves(r)).toHaveLength(0);
+  });
+});
+
+describe("a tap on a move's row", () => {
+  /** A press and release on a row, `ms` after its screen opened, by touch or mouse. `between` runs with the pointer down. */
+  const tapping = (r: OfficeRig) => {
+    let now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    let at = "";
+    Object.assign(r.hh.app, { clicks: new ClickPicker(), rowKeyAt: () => at, tileAt: () => null, releaseTile: () => undefined });
+    return {
+      wait: (ms: number): void => void (now += ms),
+      stop: (): void => clock.mockRestore(),
+      tap: async (key: string, pointerType = "touch", between: () => Promise<void> = () => Promise.resolve()): Promise<void> => {
+        at = key;
+        const e = { pointerType, button: 0, target: new FakeEl("button"), ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined };
+        r.hh.call("onRowPointerDown", e);
+        await between();
+        r.hh.call("onRowPointerUp", e);
+        await r.settle();
+      },
+    };
+  };
+
+  it.each(["touch", "mouse"])("does nothing just after its screen opened, by %s: Sign him, Cut and sign, and Cut; Back works at once", async (by) => {
+    let r = await rig(open);
+    let t = tapping(r);
+    try {
+      await toFree(r, healthy(open, "WR"));
+      t.wait(200);
+      expect(r.row("S").on).toBe(true);
+      await t.tap("S", by);
+      expect([r.top.id, moves(r).length]).toEqual(["faCard", 0]);
+      await t.tap("Esc", by);
+      expect(r.top.id).toBe("freeAgents");
+      await r.key("Enter");
+      t.wait(600);
+      await t.tap("S", by);
+      expect([r.top.id, moves(r).length]).toEqual(["freeAgents", 1]);
+
+      t.stop();
+      r = await rig(full);
+      t = tapping(r);
+      await toFree(r, healthy(full, "WR"));
+      await r.key("s");
+      await r.key("Enter");
+      expect(r.top.id).toBe("moveSheet");
+      t.wait(200);
+      expect(r.row("1").on).toBe(true);
+      await t.tap("1", by);
+      expect([r.top.id, moves(r).length]).toEqual(["moveSheet", 0]);
+      await t.tap("Esc", by);
+      expect(r.top.id).toBe("whoGoes");
+
+      await r.hub();
+      await r.key("3");
+      await r.key("ArrowDown");
+      await r.key("Enter");
+      t.wait(200);
+      await t.tap("C", by);
+      expect(r.top.id).toBe("fCard");
+      t.wait(400);
+      await t.tap("C", by);
+      expect(r.top.id).toBe("moveSheet");
+      t.wait(200);
+      await t.tap("1", by);
+      expect([r.top.id, moves(r).length]).toEqual(["moveSheet", 0]);
+      t.wait(400);
+      await t.tap("1", by);
+      expect([r.top.id, moves(r).length]).toEqual(["fRoster", 1]);
+    } finally {
+      t.stop();
+    }
+  });
+
+  it("counts from the opening, not the preview, and a press that began while the row was off makes no move", async () => {
+    const r = await rig(open);
+    const t = tapping(r);
+    try {
+      r.holdBack = "evaluateMove";
+      await toFree(r, healthy(open, "WR"));
+      t.wait(600);
+      await t.tap("S");
+      expect(r.status).toBe("Sign him: checking.");
+      await t.tap("S", "touch", async () => {
+        r.release();
+        await r.settle();
+      });
+      expect([r.row("S").on, r.top.id, moves(r).length]).toEqual([true, "faCard", 0]);
+      // The preview is in and the screen long open: no further wait.
+      await t.tap("S");
+      expect([r.top.id, moves(r).length]).toEqual(["freeAgents", 1]);
+    } finally {
+      t.stop();
+    }
+  });
+});
+
+describe("a spot open", () => {
+  it("S pressed while a failed signing is undone never opens Who goes", async () => {
+    const r = await rig(open);
+    await toFree(r, healthy(open, "WR"));
+    // The save's failure is held until he is on the next card.
+    let fail: () => void = () => undefined;
+    Object.assign(r.hh.app, {
+      storeFranchise: (_save: unknown, failed: () => string) => {
+        fail = () => void Object.assign(r.hh.app, { status: failed() });
+      },
+    });
+    await r.key("s");
+    expect(r.state.rosters[ME]).toHaveLength(53);
+    Object.assign(r.hh.app, { cutAt: null });
+    await r.key("Enter");
+    expect(r.top.id).toBe("faCard");
+    fail();
+    const said = r.status;
+    expect(said).toMatch(/^Couldn't save\./);
+    // Between the failure and the undone franchise, and again before the fresh roster is in.
+    r.press("s");
+    expect(r.top.id).toBe("faCard");
+    r.holdBack = "teamSummary";
+    await r.settle();
+    expect([r.top.id, r.status]).toEqual(["faCard", said]);
+    await r.key("s");
+    expect(r.top.id).toBe("faCard");
+    r.release();
+    await r.settle();
+    expect(r.state.rosters[ME]).toHaveLength(52);
+    expect([r.top.id, moves(r).length, r.row("S").on, r.row("S").note]).toEqual(["faCard", 1, true, undefined]);
+  });
+
+  it("Who goes takes nobody then, however it was reached", async () => {
+    const r = await rig(open);
+    r.hh.call("openOverlay", { id: "whoGoes", sign: healthy(open, "WR"), sel: 0 });
+    expect(r.text()).not.toContain("Pick 1 to cut");
+    expect(r.text()).toContain("52 of 53. You have a spot open.");
+    expect(r.row("Enter")).toMatchObject({ on: false, reason: "you have a spot open, so nobody has to go" });
+    await r.key("Enter");
+    expect(r.top.id).toBe("whoGoes");
+  });
+});
+
+describe("a position at its most", () => {
+  it("counts him in the last man's place: never past the most allowed, and what the signing does", async () => {
+    const x = worker(prep, full);
+    while (sum(x).positions.RB.count < 6) move(x, healthy(x.state, "RB").id, sum(x).positions.LB.players.at(-1)?.id as string);
+    const auto = structuredClone(x.state);
+    // His own order too: the last man first.
+    for (let i = 0; i < 5; i++) x.want({ op: "moveUpDepth", position: "RB", playerId: sum(x).positions.RB.players.at(-1 - i)?.id as string }, "depth");
+    const seen = new Set<string>();
+    for (const base of [auto, structuredClone(x.state)]) {
+      const w = worker(prep, base);
+      const team = mine(w);
+      expect(team.summary.positions.RB.players.some((p) => team.facts?.hurt.some((h) => h.playerId === p.id))).toBe(true);
+      const last = team.summary.positions.RB.players.at(-1) as PlayerView;
+      const men = pool(w).filter((p) => p.position === "RB" && !p.cutThisSeason);
+      for (const p of [...men.slice(0, 5), ...men.slice(-2)]) {
+        const { place, of } = placeOn(p, team);
+        expect(of).toBe(6);
+        expect(place).toBeLessThanOrEqual(6);
+        const y = worker(prep, base);
+        expect(move(y, p.id, last.id)).toBe("accepted");
+        expect(`${place}`, `RB ${p.overall}`).toBe(placeIn(y, p).split(" of ")[0]);
+        seen.add(`${place}`);
+        expect(signLines(p, team, null)[0]).toMatch(new RegExp(`\\b${place}(st|nd|rd|th) of 6 at RB`));
+      }
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    const r = await rig(auto);
+    await toFree(r, healthy(auto, "RB"));
+    expect(r.text()).toContain("You have 6 running backs, the most allowed. You'll pick which one to cut.");
+  });
+
+  it("six healthy backs and a worse one: 6th of 6, ahead of nobody", () => {
+    const players = [90, 80, 70, 60, 50, 40].map((overall, i) => ({ id: `r${i}`, name: `A R${i}`, position: "RB", overall })) as unknown as PlayerView[];
+    const team = { summary: { positions: { RB: { players, count: 6, min: 1, max: 6 } } }, facts: { hurt: [] } } as unknown as MyTeam;
+    const p = (overall: number, depthRank: number): FreeAgent => ({ id: "x", name: "B X", position: "RB", overall, depthRank, cutThisSeason: false }) as unknown as FreeAgent;
+    expect(signLines(p(30, 7), team, null)).toEqual(["He'd be 6th of 6 at RB."]);
+    expect(signLines(p(75, 3), team, null)).toEqual(["He'd be 3rd of 6 at RB, ahead of A. R2."]);
+    expect(freeLines([p(30, 7)], team, "RB", "overall")[0]?.team).toBe("6th of 6");
   });
 });

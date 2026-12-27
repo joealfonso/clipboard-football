@@ -6115,7 +6115,7 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
   outline: none;
 }
 /* The cut sheet: its lines read as one block, close enough that both choices show on a small phone. */
-.move-sheet > .sheet > p:not(.status) {
+.move-sheet .sheet-line {
   margin: 4px 0;
 }
 html.layout-stacked .menu-frame.move-sheet > .sheet > .rows {
@@ -6129,7 +6129,7 @@ html.layout-short .move-sheet > .menu-title {
 html.layout-short .menu-frame.move-sheet {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
 }
-html.layout-short .move-sheet > .sheet > p:not(.status) {
+html.layout-short .move-sheet .sheet-line {
   margin: 2px 0;
   font-size: calc(15px * var(--text-scale));
   line-height: 1.3;

@@ -413,6 +413,8 @@ const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchise
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "office", "moveSheet"]);
 /** How soon after a move a second press of its key is still the same press (leftoverCut). */
 const SECOND_PRESS_MS = 500;
+/** The rows that make a move or start a cut, on the screens whose opening tap can have a second one behind it (movePress). */
+const MOVE_ROWS: ReadonlySet<string> = new Set(["moveSign", "moveDo", "fCut"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
@@ -581,6 +583,8 @@ interface SaveHold {
   readonly mover?: string;
   /** A roster move: the list it went back to, the man the highlight was on and the man it went to. */
   moved?: MovedOn;
+  /** A roster move: his team before it. */
+  team?: MyTeam;
   /** The stored record it was made on: what a failed save goes back to. */
   readonly before: FranchiseFront["record"];
   /** The last action pressed meanwhile, or every Move up: they run once the save is written, and are dropped if it fails. */
@@ -3288,6 +3292,7 @@ export class App {
     const of = (kind: "cut" | "sign"): string | undefined => res.moves.find((m) => m.kind === kind)?.playerId;
     const team = this.myTeam();
     const cut = playersById(team?.summary ?? null).get(of("cut") ?? "") ?? null;
+    if (s.saveHold !== undefined && s.mine !== undefined) s.saveHold.team = s.mine;
     const free = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
     const sign = free?.players?.find((p) => p.id === of("sign")) ?? null;
     while (["moveSheet", "whoGoes", "faCard", "fCard"].includes(this.top()?.id ?? "")) this.back();
@@ -3400,7 +3405,7 @@ export class App {
   }
 
   private whoLines(top: Extract<Overlay, { id: "whoGoes" }>): WhoLine[] {
-    return whoLines(this.myTeam(), top.sign);
+    return whoLines(this.myTeam(), top.sign, this.fr.league?.rounds ?? 0);
   }
 
   /** The man before or after on the free agent card; the list under it follows. */
@@ -3481,7 +3486,7 @@ export class App {
         this.markRow(a);
         if (roomNeeded(p, mine.summary, this.fr.league?.rounds ?? 0) === null) this.sendHeld({ op: "makeMove", move: { sign: p.id, cut: null } }, "moveMade", moveSave(null, p));
         else {
-          const sel = Math.max(0, whoLines(mine, p).findIndex((l) => l.off === null));
+          const sel = Math.max(0, whoLines(mine, p, this.fr.league?.rounds ?? 0).findIndex((l) => l.off === null));
           this.revealPending = true;
           this.openOverlay({ id: "whoGoes", sign: p, sel });
         }
@@ -3522,7 +3527,6 @@ export class App {
   /** Who goes, in the roster's frame. */
   private whoFrame(top: Extract<Overlay, { id: "whoGoes" }>): HTMLElement {
     const model = this.screenModel() as ScreenModel;
-    const mine = this.fr.season?.mine;
     const guy = this.training()?.project?.playerId ?? null;
     const onRow = (i: number, e: MouseEvent): void => {
       if (!this.rowTap(top, e)) return;
@@ -3533,7 +3537,7 @@ export class App {
     return h(
       "div",
       { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
-      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), h("span", { class: "note" }, whoGoesLine(mine?.summary.playerCount ?? 0, this.fr.league?.rounds ?? 0, top.sign))),
+      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), h("span", { class: "note" }, whoGoesLine(this.myTeam(), this.fr.league?.rounds ?? 0, top.sign))),
       h("section", { class: "sheet who-sheet" }, h("div", { class: "roster-scroll" }, whoTable(this.whoLines(top), guy, { sel: top.sel, label: "Your roster, lowest overall first", onRow }))),
       this.keyLegend(model, model.title, {}, true),
     );
@@ -3655,6 +3659,14 @@ export class App {
     const s = this.fr.season;
     if (s === null) return;
     if (intent === "heldRevert") {
+      const undone = s.saveHold;
+      if (undone?.team !== undefined) {
+        // His team is the one before the move at once: nothing may read the undone one. What was
+        // pressed meanwhile was pressed on it, so it is dropped, and the line still says what failed.
+        s.mine = undone.team;
+        undone.next = [];
+        this.status = undone.words.failed;
+      }
       this.settleHold();
       this.askOpenRosters();
       this.askFree();
@@ -6432,6 +6444,7 @@ export class App {
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
+    this.moveScreen = o.id === "faCard" || o.id === "moveSheet" || o.id === "fCard" ? { top: o, at: performance.now() } : null;
     // The saved franchise error opens on Back up, Load confirm on Back.
     this.highlight = o.id === "franchiseSaveError" ? 1 : o.id === "loadConfirm" ? (this.screenModel()?.rows.length ?? 1) - 1 : 0;
     this.render();
@@ -7232,6 +7245,9 @@ export class App {
     let key = e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e);
     const tile = key === null ? null : this.tileAt(e);
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
+    const move = key === null ? null : this.movePress(key);
+    if (move === "early") key = null;
+    this.pressedOff = move === "off";
     this.pressedOn = this.clickScreen();
     this.clicks.down(key, this.clickScreen(), e.button);
     if (key !== null && tile === null && e.pointerType === "touch" && this.splashScreen() && !this.animating) this.holdMenuRow(key);
@@ -7250,10 +7266,29 @@ export class App {
     this.rowUp(e);
   }
 
+  /** The screen just opened when it is one with a move on it, and when. */
+  private moveScreen: { readonly top: Overlay; readonly at: number } | null = null;
+  /** Whether the press under way began on a move's row that was off. */
+  private pressedOff = false;
+
+  /**
+   * A pointer on a row that makes a move: "early" too soon after its screen opened, when it is the
+   * second tap of the one that opened it, else whether the row is on. Null for any other row.
+   */
+  private movePress(key: string): "early" | "on" | "off" | null {
+    const m = this.moveScreen;
+    if (m == null || this.top() !== m.top) return null;
+    const row = this.screenModel()?.rows.find((r) => r.key === key);
+    if (row === undefined || !MOVE_ROWS.has(row.action)) return null;
+    return performance.now() - m.at < SECOND_PRESS_MS ? "early" : row.on ? "on" : "off";
+  }
+
   /** Pointer up: the row pressed picks if the pointer is still on it (click.ts); a held tile lets go. */
   private rowUp(e: PointerEvent): void {
     const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
     this.releaseTile();
+    // The row was off when the press began and has come on since: he pressed what it said then.
+    if (key !== null && this.pressedOff === true && this.movePress(key) === "on") return;
     if (key !== null && !this.animating) {
       this.rowPicked = true;
       this.pick(key);
@@ -10812,7 +10847,7 @@ export class App {
       else this.pressed = null;
     }
     b.addEventListener("click", (e) => {
-      if (clickPicks(e.detail)) onClick();
+      if (clickPicks(e.detail) && this.movePress(r.key) !== "early") onClick();
     });
     const hover = (): void => {
       this.highlight = i;
@@ -11891,8 +11926,9 @@ export class App {
         return this.freeCardBody(top);
       case "guy":
         return this.guyBody();
-      case "pickGuy":
       case "moveSheet":
+        return (this.screenModel()?.body ?? []).map((l) => h("p", { class: "sheet-line" }, l));
+      case "pickGuy":
       case "franchiseReplace":
       case "franchiseRoute":
         return (this.screenModel()?.body ?? []).map((l) => h("p", {}, l));

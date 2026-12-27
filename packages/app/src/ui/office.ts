@@ -175,6 +175,12 @@ function orderWith(p: FreeAgent, players: readonly PlayerView[], stored: readonl
   return [...listed.flatMap((id) => [...at(id), id]), ...at(undefined)];
 }
 
+/** The men at his position he would join: all of them, or at a position at its most all but the last, whose place he'd take. */
+function staying(p: FreeAgent, team: MyTeam): readonly PlayerView[] {
+  const { players, count, max } = team.summary.positions[p.position];
+  return count >= max ? players.slice(0, max - 1) : players;
+}
+
 /** How long a free agent is out, or null when he can play. */
 export function freeAbsence(p: FreeAgent): { readonly gamesLeft: number; readonly outForSeason: boolean } | null {
   return p.gamesLeft === undefined ? null : { gamesLeft: p.gamesLeft, outForSeason: p.outForSeason === true };
@@ -182,15 +188,18 @@ export function freeAbsence(p: FreeAgent): { readonly gamesLeft: number; readonl
 
 /**
  * Where he would stand among the men who can play at his position, him included, once signed: by the
- * user's own order where he has one (orderWith), else by overall, which is `depthRank`.
+ * user's own order where he has one (orderWith), else by overall, which is `depthRank`. A position at
+ * its most, hurt men counted as the sim's limit counts them, has him in the last man's place: "of" is
+ * then the most allowed.
  */
 export function placeOn(p: FreeAgent, team: MyTeam): { readonly place: number; readonly of: number } {
-  const players = team.summary.positions[p.position].players;
+  const players = staying(p, team);
+  const ps = team.summary.positions[p.position];
   const byUser = team.facts?.order?.byUser.includes(p.position) === true;
   const ids = byUser ? orderWith(p, players, team.stored?.[p.position]) : players.map((x) => x.id);
   const ahead = ids.slice(0, byUser ? ids.indexOf(p.id) : p.depthRank - 1);
   const healthy = (xs: readonly string[]): number => xs.filter((id) => hurtOf(team.facts, id) === undefined).length;
-  return { place: healthy(ahead) + 1, of: healthy(players.map((x) => x.id)) + 1 };
+  return { place: healthy(ahead) + 1, of: ps.count >= ps.max ? ps.max : healthy(players.map((x) => x.id)) + 1 };
 }
 
 export interface FreeLine {
@@ -331,7 +340,7 @@ export function moveDone(cut: PlayerView | null, sign: FreeAgent | null, team: M
 function standing(p: FreeAgent, team: MyTeam, after: TeamSummary | null): { readonly place: number; readonly of: number; readonly behind: PlayerView | null } {
   if (after === null) {
     const { place, of } = placeOn(p, team);
-    return { place, of, behind: plays(team.summary, p.position, team.facts)[place - 1] ?? null };
+    return { place, of, behind: staying(p, team).filter((x) => hurtOf(team.facts, x.id) === undefined)[place - 1] ?? null };
   }
   const men = after.positions[p.position].players.filter((x) => x.id === p.id || hurtOf(team.facts, x.id) === undefined);
   const at = men.findIndex((x) => x.id === p.id);
@@ -402,11 +411,14 @@ export function whoOff(summary: TeamSummary, sign: FreeAgent, cut: PlayerView): 
   return his.count - 1 < his.min ? shortOf(cut.position, his.min) : null;
 }
 
-/** The whole roster, lowest overall first, ties by id. */
-export function whoLines(team: MyTeam | null, sign: FreeAgent): WhoLine[] {
+const SPOT_OPEN = "you have a spot open, so nobody has to go";
+
+/** The whole roster, lowest overall first, ties by id. Nobody can go for a man who fits as it is. */
+export function whoLines(team: MyTeam | null, sign: FreeAgent, rounds: number): WhoLine[] {
   if (team === null) return [];
+  const fits = roomNeeded(sign, team.summary, rounds) === null;
   return Object.values(team.summary.positions)
-    .flatMap((ps) => ps.players.map((p, i): WhoLine => ({ p, depth: depthText(ps.players, i, ps.min, team.facts), off: whoOff(team.summary, sign, p) })))
+    .flatMap((ps) => ps.players.map((p, i): WhoLine => ({ p, depth: depthText(ps.players, i, ps.min, team.facts), off: fits ? SPOT_OPEN : whoOff(team.summary, sign, p) })))
     .sort((a, b) => a.p.overall - b.p.overall || (a.p.id < b.p.id ? -1 : 1));
 }
 
@@ -420,5 +432,8 @@ export function whoGoesScreen(o: { readonly off: string | null }): ScreenModel {
   return { id: "whoGoes", title: "Who goes?", rows: [row("Enter", "Cut him", "whoPick", o.off === null ? {} : { on: false, reason: o.off }), row("Esc", "Back", "back")] };
 }
 
-/** "53 of 53. Pick 1 to cut for L. Moss." */
-export const whoGoesLine = (players: number, rounds: number, sign: FreeAgent): string => `${players} of ${rounds}. Pick 1 to cut for ${shortName(sign.name)}.`;
+/** "53 of 53. Pick 1 to cut for L. Moss.", or that he fits without a cut. */
+export function whoGoesLine(team: MyTeam | null, rounds: number, sign: FreeAgent): string {
+  const fits = team !== null && roomNeeded(sign, team.summary, rounds) === null;
+  return `${team?.summary.playerCount ?? 0} of ${rounds}. ${fits ? "You have a spot open." : `Pick 1 to cut for ${shortName(sign.name)}.`}`;
+}
