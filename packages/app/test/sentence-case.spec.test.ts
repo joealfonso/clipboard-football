@@ -38,6 +38,12 @@ describe("the class `sentence`, as the App sets it", () => {
     expect(a.menu.querySelector(".rows")?.classes, "Load confirm's commands are short").toEqual(["rows"]);
   });
 
+  it("the penalty choices, always, however short", async () => {
+    const a = await confirm("wide");
+    const on = (screen: string): boolean => a.hh.call<FakeEl>("rowsGroup", "Rows", [{ key: "1", label: "Decline: 3rd & 9 at OPP 12", on: true }], { screens: [screen] }).has("sentence");
+    expect([on("penalty"), on("root")]).toEqual([true, false]);
+  });
+
   it("a call in the matchup rail: on one that reads as a sentence, never on a name built from parts", async () => {
     const a = await confirm("wide");
     const human = a.hh.game["human"] as "home" | "away";
