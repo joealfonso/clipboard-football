@@ -1205,6 +1205,8 @@ export class App {
   private menuShown: { readonly top: unknown; readonly depth: number } | null = null;
   /** Focus last moved by Tab (not a pointer press): a focused legend key then takes Enter and Space. */
   private tabFocus = false;
+  /** A pointer went down on a row and hasn't come up: the focus it gives that row must not scroll it away. */
+  private pressing = false;
   /** The game-mode overlay shown last, so a sheet (pause, details, box score) rises in once when it opens. */
   private sheetShown: unknown = null;
   /** moment.matchupIntro while it runs: any key or click skips it. */
@@ -1370,11 +1372,13 @@ export class App {
     // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
     // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
     window.addEventListener("pointerup", () => {
+      this.pressing = false;
       this.releaseTile();
       this.applyTileKeyless();
       this.controlsFollowInput();
     });
     window.addEventListener("pointercancel", () => {
+      this.pressing = false;
       this.releaseTile();
       this.applyTileKeyless();
     });
@@ -5971,6 +5975,7 @@ export class App {
     if (this.fr.room !== null) this.draftActivity();
     // Tab moves focus by keyboard: only then may Enter or Space press a focused legend key.
     if (e.key === "Tab") this.tabFocus = true;
+    this.pressing = false;
     // moment.matchupIntro: any key skips to the coin toss with the bug in place, at once.
     // Modifier shortcuts and Tab still skip it but keep their browser meaning (no preventDefault).
     if (this.intro != null) {
@@ -7090,6 +7095,7 @@ export class App {
    */
   private rowDown(e: PointerEvent): void {
     this.tabFocus = false;
+    this.pressing = true;
     this.rowPicked = false;
     if (this.fr.room !== null) this.draftActivity();
     // A press on a legend key or Esc Menu takes no focus (as PS10 for the scrub bar): Enter and Space
@@ -10879,7 +10885,11 @@ export class App {
     });
     // On Home, Tab or a screen reader takes the highlight along, so Enter calls the card that is read.
     b.addEventListener("focus", () => {
-      if (this.homeDesk() && this.highlight !== i) hover();
+      if (!this.homeDesk() || this.highlight === i) return;
+      hover();
+      // The browser counts a row under the pinned reason line as in view, so Home brings it out, as its number does.
+      const menu = b.closest<HTMLElement>(".ov-menu.home");
+      if (this.pressing !== true && menu !== null) this.showPick(menu);
     });
     return b;
   }

@@ -217,6 +217,33 @@ describe.each(["offenseCall", "defenseCall"] as const)("Home on desktop: %s", (k
     expect(spots()).toEqual([70, 20]);
   });
 
+  it("focus from Tab or a screen reader brings its row into view as its number does; a mouse press scrolls nothing", async () => {
+    const s = full(kind);
+    const r = await at(s, s.advice);
+    r.key("1").paint();
+    const card = (i: number): FakeEl => r.one("home-picks").elements[i] as FakeEl;
+    const spots = (): number[] => [r.one("home").scrollTop, r.one("home-advice").scrollTop];
+    const lit = (): unknown => r.h.call<{ key: string }[]>("currentRows")[r.h.app["highlight"] as unknown as number]?.key;
+    const from = (n: number): void => void ([r.one("home").scrollTop, r.one("home-advice").scrollTop] = [n, n]);
+    from(0);
+    r.key("3").paint();
+    const byNumber = spots();
+    r.key("1").paint();
+    from(0);
+    const press = { button: 0, target: card(2), pointerType: "mouse", preventDefault: () => undefined };
+    Object.assign(r.h.app, { rowKeyAt: () => "3", tileAt: () => null, releaseTile: () => undefined });
+    r.h.call("onRowPointerDown", press);
+    card(2).fire("focus");
+    expect([lit(), spots()]).toEqual(["3", [0, 0]]);
+    // The next key ends the press, wherever the button came up.
+    r.key("Tab");
+    card(0).fire("focus");
+    from(0);
+    card(2).fire("focus");
+    expect([lit(), spots()]).toEqual(["3", byNumber]);
+    expect(byNumber).not.toEqual([0, 0]);
+  });
+
   it("focus takes the highlight, the reason and the board with it, and Enter calls the card it is on", async () => {
     const s = full(kind);
     const r = await at(s, s.advice);
