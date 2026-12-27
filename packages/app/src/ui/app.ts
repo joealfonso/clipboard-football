@@ -4677,6 +4677,12 @@ export class App {
         // Decision 12 (PH22): the last play's replay record, rebuilt from the event log.
         this.rebuildRecord(g, last, m.events, g.replayHint);
       }
+      // Reloaded at Halftime, or before the second half's first call: it opens again.
+      const end = m.events.at(-1);
+      if (end?.t === "endPeriod" && end.period === this.ui?.rules.game.periodsPerHalf && m.state?.phase !== "final") {
+        this.requestBox();
+        await this.wait((done) => ({ id: "halftime", done }));
+      }
     } else {
       let prev = before;
       let runoff = 0;
@@ -4750,8 +4756,9 @@ export class App {
           this.autoAdvancing = false;
           this.endRun(g);
           this.render();
-          await this.wait((done) => ({ id: "halftime", done }));
+          // Before the wait, or Halftime has no stats until it closes. The worker stops at the half, so it counts nothing later.
           this.requestBox();
+          await this.wait((done) => ({ id: "halftime", done }));
         }
       }
       if (pre.length > 0) g.eventLines.push(...pre);
@@ -8395,7 +8402,7 @@ export class App {
   private fitDesktopFaceoffs(root: HTMLElement): void {
     // Most screens have no band: nothing to key or measure.
     if (this.phone() || root.querySelector(".faceoff") === null) return;
-    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.boxNow() === null ? "" : "box"}`);
   }
 
   /**
@@ -11458,6 +11465,13 @@ export class App {
     return [h("p", {}, `#${found.p.number} ${found.p.name}, ${found.p.position}`), ...Object.entries(ranks).map(([rating, r]) => h("p", { class: "mono" }, `${RATING_NAME[rating] ?? rating} ${r.value}: ${ordinalRank(r.rank)} of ${r.of} ${plural}`)), h("p", { class: "soft" }, "Ranks are across the whole generated league. Ties share the higher rank.")];
   }
 
+  /** The box score when it is this game's at this event count, or null: Halftime and Final never show an older one while theirs is on its way. */
+  private boxNow(): NonNullable<App["box"]> | null {
+    const g = this.game;
+    const b = this.box;
+    return g !== null && b != null && (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length) ? b : null;
+  }
+
   private halftimeBody(): HTMLElement[] {
     const g = this.game;
     if (g === null || g.state === null) return [];
@@ -11465,8 +11479,9 @@ export class App {
     const t = g.matchup;
     const receiver = s.toss.secondHalfReceiver;
     const out: HTMLElement[] = this.scoreHero(g, "halftime");
-    if (this.box !== null) {
-      const b = this.box.box;
+    const now = this.boxNow();
+    if (now !== null) {
+      const b = now.box;
       const stat = (name: string, f: (x: TeamBox) => string): HTMLElement => h("tr", {}, h("th", {}, name), h("td", { class: "mono" }, f(b.away)), h("td", { class: "mono" }, f(b.home)));
       out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, ...this.teamWord(t.away)), h("th", {}, ...this.teamWord(t.home))), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
     } else out.push(h("p", { class: "soft" }, "Loading the box score..."));
@@ -11476,7 +11491,7 @@ export class App {
   }
 
   private topPlayers(n: number): HTMLElement {
-    const lines = this.box?.players ?? [];
+    const lines = this.boxNow()?.players ?? [];
     const scored = lines
       .map((l) => ({ l, y: (l.passing?.yards ?? 0) + (l.rushing?.yards ?? 0) + (l.receiving?.yards ?? 0) + 20 * ((l.defense?.sacks ?? 0) + (l.defense?.interceptions ?? 0)) }))
       .sort((a, b) => b.y - a.y)
@@ -11561,8 +11576,10 @@ export class App {
     const t = g.matchup;
     const sw = this.swatches(t);
     const teams = h("p", {}, swatch(sw.away), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
-    if (this.box === null) return [teams, h("p", { class: "soft" }, "Loading...")];
-    const { box, players } = this.box;
+    // Final asked for its own as it opened, so an older one waits for it.
+    const shown = g.state?.phase === "final" ? this.boxNow() : this.box;
+    if (shown === null) return [teams, h("p", { class: "soft" }, "Loading...")];
+    const { box, players } = shown;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
     const byQ = h(
       "table",
@@ -11652,10 +11669,8 @@ export class App {
     const reg = ui.rules.game.regulationPeriods;
     if (!g.events.some((e) => e.t === "play")) return [h("p", { class: "soft" }, "No plays yet.")];
     // S2: a box built over fewer events (or another game) is stale: the drive totals load again.
-    const b = this.box;
-    const current = b !== null && (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length);
     // (Opening the box score asks for a fresh one; until it arrives the headers say their totals are loading.)
-    const box = current ? (b?.box ?? null) : null;
+    const box = this.boxNow()?.box ?? null;
     // Built once per new event or box (S1): a render in between keeps the same list, its focus and scroll.
     const key = JSON.stringify([g.matchup.seed, g.events.length, box === null ? -1 : box.drives.length, g.drive?.plays ?? null, g.state?.phase ?? null]);
     if (this.logCache?.key === key) return [this.logCache.el];
