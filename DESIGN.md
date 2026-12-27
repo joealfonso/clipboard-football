@@ -12,7 +12,7 @@ The window is the dark. The field is the one lit thing in it: deep green grass w
 
 Everything else gets out of the way. Words sit straight on the dark. Each screen has one sheet to choose from. Team color comes in flat, solid blocks. Gold is spent on two things only: where your cursor is and the line to gain.
 
-Three checks for any piece of work: lit field, loud facts, quiet chrome. The field is the brightest and richest thing on screen. The facts of the game (score, down, distance, spot, names, yardage) are big, in display caps. Anything that is neither the field nor a fact is quiet.
+Three checks for any piece of work: lit field, loud facts, quiet chrome. The field is the brightest and richest thing on screen. The facts of the game (score, down, distance, spot, names, yardage) are big, in display type. Anything that is neither the field nor a fact is quiet.
 
 ## Principles
 
@@ -22,7 +22,7 @@ Three checks for any piece of work: lit field, loud facts, quiet chrome. The fie
 4. Every color has one job. Green is ground. White is paint and text. Gold is the cursor off the field, and the line to gain and flags on it. Every other hue on screen is a team, flat and solid, except one: the main menu's hardboard (`color.clipBoard`), a material that appears nowhere else and never touches a team color.
 5. Off the field shape says the side; on the field more than hue does. Off the field a disc is offense and an X is defense, on every card, glyph and menu, for both teams. On the field every player is a figure in his team's colors, and these tell the side without hue: where he sets and which way he faces at the set (the offense below the line facing up, its backs to you; the defense above it facing down, its faces to you), his label's side (under offense, above defense), the path he leaves (thick with an arrow or a tick, thin with a dot), and his figure's tone, which differs between the two teams of every matchup in grayscale and the three simulations (Team colors, Contrast checks). Hue is never the only cue.
 6. One sheet per screen. A screen has the stage, at most one sheet where you choose or read a group, and overlays that come and go. Text that can sit on the stage is not boxed. No surface sits inside another, except play card tiles (and, on phones, the call tiles that take their form) and key hints. On a dashboard screen the sheet is the table you act on; reference columns are type on the stage. On the main menu the sheet is the clipboard's paper; the board under it is its backing and the sheet peeking out under it is part of the paper, neither a second surface. On the wide stage the sheet is the command panel, docked to the window's right edge at full height. Team slabs are not surfaces: they are team color carrying facts.
-7. Three voices of type. Display caps for the facts of the game. Inter at 17 and 24 px for sentences you read. Inter at 13 and 15 px for help. `color.chalkSoft` is for help only.
+7. Three voices of type. Display type for the facts of the game; caps for short ones. Inter at 17 and 24 px for sentences you read. Inter at 13 and 15 px for help. `color.chalkSoft` is for help only.
 8. Every detail has a job you can say in one sentence. Detail is uneven on purpose: big calm shapes, a few sharp ones.
 9. Motion marks a change the engine made (a score, a down, a possession, a period) or moves you between screens. Nothing loops on a game screen, nothing moves while you read a menu, every moment can be skipped and has a still version, and input never waits. A replay of the last play that you start yourself may move the field. It plays once, from the playhead (the set when it rests at the whistle) to the whistle, never loops, shows no moments, and any input that changes the screen stops it. One exception to "input never waits": on a phone, a call tile ignores a touch that starts within `touch.rowGuardMs` of the calling screen appearing, so a Skip habit can't land on a call (Phones, Play screen). Keys are never guarded.
 10. At most seven choices on a screen. The animation and the why line never show anything the engine did not decide.
@@ -344,15 +344,15 @@ Result: PASS, by hand and in code. Every mark on grass has a light part at 3.29 
 Two families.
 
 - `font.ui`: Inter (variable, weights 400 to 700 used), SIL Open Font License 1.1. Every sentence, every row, the clock, tables, mark labels and on-field tags. Numbers that line up or tick use `font-variant-numeric: tabular-nums`. Inter's tailed lowercase l and seriffed capital I are on (`font-feature-settings: "cv05" 1, "cv08" 1`), so l, I and 1 read apart.
-- `font.display`: Barlow Condensed, 600 and 700, SIL Open Font License 1.1. Block caps only. Every fact of the game: team names, scores, period, down and distance, the spot, yardage, player names on a card, screen titles, the wordmark, yard numbers, end zone and midfield names, moment words.
+- `font.display`: Barlow Condensed, 600 and 700, SIL Open Font License 1.1. Every fact of the game: team names, scores, period, down and distance, the spot, yardage, player names on a card, screen titles, the wordmark, yard numbers, end zone and midfield names, moment words.
 - Variables: `--font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;` and `--font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;`. Every use reads the variable. TS mirrors them as `FONT_UI` and `FONT_DISPLAY`.
 - Bundled locally (docs/ASSETS.md, "Bundled fonts"): woff2 files and each family's OFL license file in the repo, loaded by `@font-face` with `font-display: swap`. No CDN, no `@import`, no substitute condensed face. Canvas waits for `document.fonts.load()` of the faces it uses and redraws when `document.fonts.ready` resolves.
-- Sentence case for UI text. Block caps only in `font.display`. Only roman 600 and 700 of Barlow are bundled: no italic, no slanted or skewed type. No handwriting, marker, pixel or monospace fonts.
+- Sentence case for UI text. Block caps only in `font.display`, for short labels and headlines. Anything that reads as a sentence is never in caps: text that ends in a period, question mark or exclamation mark, or runs seven words or more with no colon or comma, so a call's name is a label at any length (`isSentence`, ui/text.ts), and always the short last-play result, the hub's place line, the countdown on Your guy and the penalty choices (Joseph, 2026-12-27). In a list of commands, one such label puts the whole list in sentence case. Only roman 600 and 700 of Barlow are bundled: no italic, no slanted or skewed type. No handwriting, marker, pixel or monospace fonts.
 - Why the clock is Inter: it ticks during the run-off, and Inter's tabular figures are confirmed while Barlow's are not (Still open). Until they are, a display number that changes sits in a fixed-width box (`min-width: 2ch`, right aligned).
 
 The three voices:
 
-1. Facts: display caps, `chalk` (or the outline color on a team block). 22 px and up.
+1. Facts: display type, short ones in caps, `chalk` (or the outline color on a team block). 22 px and up.
 2. Sentences: Inter at 17 or 24 px, `chalk`. The result line, the why line, rows.
 3. Help: Inter at 13 or 15 px. `chalkSoft` for labels, key names and reasons; `chalk` when the line states a fact (the calls line, a selected row's note).
 
@@ -381,13 +381,13 @@ Type scale. CSS sizes are times `var(--text-scale)`. Off the field there are ten
 | `type.screenTitle` | display | 700 | 44 / 1.0 | "SETTINGS", "HALFTIME", "FINAL"; letter-spacing 0.01em. On phones, times `min(text scale, 1.5)`: a one-word title can't wrap. A title whose longest word is still wider than its column shrinks until that word fits, never under 44, and is never cut; the rest wraps at its spaces. Load confirm's title stops at 1.1, so the verdict shows when it opens at 200% |
 | `type.plateSpot` | display | 600 | 28 / 1 | Situation line spot, "OPP 38" |
 | `type.chip` | display | 700 | 28 / 1 | "FIRST DOWN" chip, big-play yardage "+34", tabular |
-| `type.resultShort` | display | 600 | 22 / 1.1 | The calling screen's short last-play result ("9 YARD GAIN."), caps by CSS `text-transform: uppercase` (sentence case in the DOM), letter-spacing 0.02em, `chalk`, times the full text scale (docs/specs/m2-in-game-fun.md C5). (lead 2026-12-13, pending art-director) |
+| `type.resultShort` | display | 600 | 22 / 1.1 | The calling screen's short last-play result ("9 yard gain."), letter-spacing 0.02em, `chalk`, times the full text scale (docs/specs/m2-in-game-fun.md C5). (lead 2026-12-13, pending art-director) |
 | `type.cardName` | display | 700 | 28 / 1 | Player name on the player card. Also tale-of-the-tape values and "VS" |
 | line score | display | 700 | 22 / 1.1 | `hud.lineScore`, tabular |
 | `type.stageDown` | display | 700 | 96 / 0.9 | Desktop: down and distance on the wide calling slab |
-| `type.stageTitle` | display | 700 | 160 / 0.85 | Desktop: the split frame's title |
+| `type.stageTitle` | display | 700 | 160 / 0.85 (0.95 when it is a sentence) | Desktop: the split frame's title |
 | `type.stageScore` | display | 700 | 200 / 0.85 | Desktop: scores on the halftime and final band |
-| `type.command` | display | 700 | 28 wide, 22 desk | Desktop: command rows, caps. 40 in a list of four or fewer |
+| `type.command` | display | 700 | 28 wide, 22 desk | Desktop: command rows, caps unless the list holds a sentence. 40 in a list of four or fewer |
 
 The `stage` sizes are ceilings: each also stops at a share of its own column (`cqw`). They and `type.command` on the wide stage scale with `--display-k`: 1 under 960 px of window height, 1.15 from 960, 1.5 from 1300. The bug and the legend never do.
 
@@ -569,7 +569,7 @@ One stage, no margins. The grass stays where it is at the snap and only the righ
 
 - Left: the board, at the play screen's scale, left edge and top edge, then the last play strip, then the scrub strip when it shows. Right: the header slab, the tracker strip, the command panel on `surface`. Under both: the legend strip. Sizes: spec GD16 to GD24.
 - Header slab: your team's fill and outline color. Down and distance in `type.stageDown`, the spot and "You're on offense" under it.
-- Play cards: square tiles that fill the panel with 2 px seams, art on top at one scale per screen, name in display caps. The selected tile has the row's fill and gold bar.
+- Play cards: square tiles that fill the panel with 2 px seams, art on top at one scale per screen, name in display type. The selected tile has the row's fill and gold bar.
 - Last play: a strip under the board, the result in display 700 26 px.
 
 ### Play screen
@@ -870,7 +870,7 @@ The loop pauses while the tab is hidden.
 
 ### Other menu-mode screens
 
-- Desktop, split frame (Settings, Game pace, Controls, pause, the franchise entry screens, notices): a title in `type.stageTitle` on the left, commands docked right at full height, `clamp(440px, 38%, 640px)` wide (55% at desk, and for Controls, whose keys read down two columns on the wide stage). In a game the left is a slab in your team's color; outside one it is the menu field, with the title and help on one `bg` block. The status line is at the foot of the dock.
+- Desktop, split frame (Settings, Game pace, Controls, pause, the franchise entry screens, Back up, Load confirm, notices): a title in `type.stageTitle` on the left (Load confirm: 72 px, 40 at desk, because its verdict leads), commands docked right at full height, `clamp(440px, 38%, 640px)` wide (55% at desk, and for Controls, whose keys read down two columns on the wide stage). In a game the left is a slab in your team's color; outside one it is the menu field, with the title and help on one `bg` block. The status line is at the foot of the dock.
 - Desktop, wide, reading screens (Details, Box score, Log, roster, player card): content on the left at up to 1040 px times `--display-k`, scrolling inside its own region, commands docked right.
 - Desktop, wide, pick your team: the left is one slab in the highlighted team's color, nickname up to 200 px. The color cuts with the highlight, never fades.
 - Phones, and desk for what is not named above (Settings, Controls, rosters, error screens): title in `type.screenTitle`, `chalk`, then 16 px of space, no accent bar, no clipboard. Each group of content in one sheet (`color.surface`, 1 px `hairline`, `radius.lg`, padding 20 px 24 px).
@@ -936,7 +936,7 @@ Desktop:
 The screens are specified in docs/specs/m4-franchise-screens.md. This section holds the look rules they share.
 
 - Your guy (docs/specs/m5-your-guy-design.md): the franchise's one training project. No new color, and no gold beyond the row highlight.
-  - His screen: menu rows in a sheet under his countdown (`.guy-countdown`, "3 TRAININGS TO GO", "STAR PLAYS ARE ON"), display 700, 56 px caps `chalk`, line height 1, the largest type on the screen. On the wide stage 112 px. On stacked phones 44 px times `min(textScale, 1.5)`, over his name at 28 px on the same scale; it wraps into even lines, never cut.
+  - His screen: menu rows in a sheet under his countdown (`.guy-countdown`, "3 trainings to go", "Star plays are on"), display 700, 56 px `chalk`, line height 1, the largest type on the screen. On the wide stage 112 px. On stacked phones 44 px times `min(textScale, 1.5)`, over his name at 28 px on the same scale; it wraps into even lines, never cut.
   - The hub's row 6 is his way in ("Pick your guy", then "Your guy: Okafor" with his countdown as the note). His season is one `type.note` line on the hub and the roster; his roster row carries "Your guy" in 13 px `chalkSoft`; week results put his lines between the band and the scores.
   - In his games, and only there: his mark's label is his surname in caps, in the label's own type and pill, placed before the others in the label's three spots, then, when the play names him, on the other side of him, and slid in from the screen's edge; where it would still cover another mark or leave the screen, his usual label shows. The short last-play result ends with his part ("12 YARD GAIN. OKAFOR RUN."). His standout plate says his surname in place of "STANDOUT".
   - His first star play: the plate's strip starts "First star play.", the play holds as long as a touchdown (Skip keeps the hold, Space ends it), and an Auto run stops to draw it. It never plays twice, a reload included.
@@ -1072,7 +1072,7 @@ Code draws through these named slots. A skin replaces a slot's drawing or values
 - Give every player and mark on grass a light part at 3:1 or better: a white ring on a dark fill, the fill itself on a light one. Put every small on-field word on a tag.
 - Tint the grass darker, never lighter.
 - Put team color in flat solid blocks where a broadcast puts it (bug plates, banners, end zones, the face-off, card headers), with the slot's outline color for any text on it and the tier's inset ring on its edge.
-- Set every fact of the game in display caps, big, on the stage or in a well.
+- Set every fact of the game in display type, big, on the stage or in a well.
 - Set words on the stage when they can sit there. Use one sheet for the thing you choose from.
 - Use tabular figures for every number that ticks or lines up.
 - Give every mark a real player: a label that leads to a name, a name that leads to a card.
