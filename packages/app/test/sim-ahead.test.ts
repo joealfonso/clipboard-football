@@ -138,6 +138,11 @@ describe("C1: each row ends at the request its definition names", () => {
     for (const kind of ["drive", "quarter", "half", "game"] as const) {
       if (kind === "half" && period > 2) continue;
       const r = await open(f.g, f.i);
+      // The second half's kickoff is where a reload at Halftime resumes, so that opens first.
+      if (r.top() === "halftime") {
+        r.key("1");
+        await flush();
+      }
       start(r, kind);
       await play(r);
       if (r.top() === "halftime") {

@@ -211,6 +211,27 @@ describe.each(modes as unknown as { name: string; salt: number; open(s: unknown)
     expect((r.h.app["game"] as unknown as GameNow).menu).not.toBeNull();
   });
 
+  it("simming to the half opens it with the first half's numbers, not those from before the stretch", async () => {
+    vi.useFakeTimers();
+    try {
+      const r = await m.open(saves.early);
+      openBox(r);
+      r.boxes();
+      r.h.call("simAhead", "half");
+      for (let i = 0; i < 300 && r.top() === "game"; i++) {
+        vi.advanceTimersByTime(50);
+        await r.deliver();
+        await flush();
+      }
+      expect(r.top()).toBe("halftime");
+      expect(r.text("halftimeBody")).toContain("Loading the box score...");
+      expect(r.boxes()).toBe(1);
+      expect(r.text("halftimeBody")).toContain(wantYards(r));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a reload anywhere else goes to his call", async () => {
     for (const s of [saves.early, saves.before]) expect((await m.open(s)).top()).toBe("game");
   });
