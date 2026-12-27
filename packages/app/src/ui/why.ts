@@ -30,9 +30,9 @@ export interface WhyNote {
   readonly lead: boolean;
 }
 
-/** What a sentence compares: how often coaches do it and how it stands against the best other choice, with everything else it says. Null when it isn't such a sentence. */
-function comparison({ parts }: ReasonText): string | null {
-  return parts["share"] === undefined || (parts["gap"] === undefined && parts["rival"] === undefined) ? null : JSON.stringify(Object.entries(parts).sort(([a], [b]) => a.localeCompare(b)));
+/** What a sentence compares: how often coaches do it and how it stands against the best other choice, with everything else it says and which way it points. Null when it isn't such a sentence. */
+function comparison({ parts, contribution }: FactorEntry): string | null {
+  return parts["share"] === undefined || (parts["gap"] === undefined && parts["rival"] === undefined) ? null : JSON.stringify([contribution > 0, ...Object.entries(parts).sort(([a], [b]) => a.localeCompare(b))]);
 }
 
 export interface WhyRow {
@@ -51,7 +51,7 @@ export interface Why {
 /** Whether a factor has what a row needs. The types say so; a reply from the worker can still lack it. */
 const readable = (f: Partial<FactorEntry> | null): boolean => f?.id !== undefined && Object.hasOwn(TITLES, f.id) && Number.isFinite(f.contribution) && f.strength !== undefined && Object.hasOwn(SIZE, f.strength);
 
-/** Without a note that gives the same facts as the one before it, in other words (ruling, 2026-12-27). */
+/** Without a note that gives the same facts as the one before it and points the same way, whatever its words and size (ruling, 2026-12-27). */
 function onceEach(notes: readonly (WhyNote & { readonly facts: string | null })[]): WhyNote[] {
   return notes.filter(({ facts }, i) => facts === null || facts !== notes[i - 1]?.facts).map(({ size, text, lead }) => ({ size, text, lead }));
 }

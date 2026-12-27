@@ -240,7 +240,7 @@ describe("every pick's sheet, five games of real advice", () => {
     let clocks = 0;
     await eachSheet(({ s, sheet, o, title, play, at }) => {
       const { coach, clock } = s.advice;
-      // Of two notes in a row with the same facts, only the first is there.
+      // Of two notes in a row with the same facts and direction, only the first is there.
       const [main, from] = [say(o.reason), titleOf(o.reason.factor, coach.name)];
       const leads = (f: FactorEntry): boolean => titleOf(f.id, coach.name) === from && say(f) === main;
       const inOrder = [...o.factors.filter(leads), ...o.factors.filter((f) => !leads(f))];

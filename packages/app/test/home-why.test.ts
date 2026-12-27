@@ -103,7 +103,7 @@ describe("FS-17: what the sheet says about each pick", () => {
         const led = want.get(from)?.some((n) => n.text === main) === true;
         if (led) leads++;
         else tops++;
-        // Of two notes in a row with the same facts, only the first.
+        // Of two notes in a row with the same facts and direction, only the first.
         for (const [t] of want) {
           const mine = factors.filter((f) => title(f) === t);
           const ordered = t === from && led ? [...mine].sort((a, b) => Number(fullReason(b, reasons) === main) - Number(fullReason(a, reasons) === main)) : mine;
@@ -135,7 +135,7 @@ describe("FS-17: what the sheet says about each pick", () => {
     expect(first?.why.rows.map((r) => [r.title, r.notes.map((n) => n.size)])).toEqual([["Situation", [""]], ["Their likely call", ["For, strong", "Against, slight"]]]);
   });
 
-  it("a second note in a row with the same share, gap and comparison is not said again, whatever its words or direction; one that differs in any fact stays", () => {
+  it("a second note in a row with the same share, gap and comparison that points the same way is not said again, whatever its words and size; one that points the other way or differs in any fact stays", () => {
     const s = fourth();
     const parts = { share: { type: "share", value: 0.72 }, gap: { type: "gap", points: 0.31, than: "punt", label: "a punt" } } as const;
     const value: FactorEntry = { id: "expectedPoints", template: "decision.value", contribution: 0.4, strength: 3, parts, label: "mixed", details: {} as FactorEntry["details"] };
@@ -145,9 +145,10 @@ describe("FS-17: what the sheet says about each pick", () => {
       const decision = { ...s.advice.decision, options: [{ ...first, factors: [value, second] }] } as Recommendation["decision"];
       return read(s, { ...s.advice, decision })[0]?.why.rows.find((r) => r.title === "Situation")?.notes.map((n) => n.size) ?? [];
     };
-    expect(sizes(lean)).toEqual(["For, strong"]);
+    expect(sizes({ ...lean, contribution: 0.1 })).toEqual(["For, strong"]);
+    expect(sizes(lean)).toEqual(["For, strong", "Against, slight"]);
     const others: FactorEntry["parts"][] = [{ share: { type: "share", value: 0.73 } }, { gap: { ...parts.gap, points: 0.32 } }, { gap: { ...parts.gap, than: "fieldGoal", label: "a field goal" } }];
-    for (const other of others) expect(sizes({ ...lean, parts: { ...lean.parts, ...other } })).toEqual(["For, strong", "Against, slight"]);
+    for (const other of others) expect(sizes({ ...lean, contribution: 0.1, parts: { ...lean.parts, ...other } })).toEqual(["For, strong", "For, slight"]);
   });
 
   it("a sentence that can't be shown is left out with a warning, its row and the other rows stay", () => {

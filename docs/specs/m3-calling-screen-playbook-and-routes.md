@@ -196,7 +196,7 @@ Contents:
 
 Two factors with the same title share one row, and each keeps its own direction and size beside its own sentence, because the two can point opposite ways. Each row has the shipped detail sentences and the direction and size in words: "For, strong", "Against, slight". The sign of the contribution gives the direction. Size is slight, clear or strong.
 
-When a second note in a row gives the same facts as the one before it (the same share, gap and comparison, by the typed parts and not the text), only the first is there (ruling, 2026-12-27). Notes that differ in any fact both stay. The note left out can point the other way or have another size: in 30 seeds, 143 of 349 such pairs on fourth down did.
+When a second note in a row gives the same facts as the one before it (the same share, gap and comparison, by the typed parts and not the text) and points the same way, only the first is there, even when their sizes differ (ruling, 2026-12-27). Two notes that point opposite ways both stay, because hiding one would show only one side. So do notes that differ in any fact.
 
 6. Footer, at the sheet's foot when there is room: "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."
 
