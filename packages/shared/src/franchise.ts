@@ -5,6 +5,7 @@
 
 import type { BaseRating, Position, StandoutKindId } from "./engine";
 import type { DecisionAnswer, DefenseLine, GameData, KickingLine, PassingLine, PlayerLine, PuntingLine, ReceivingLine, RushingLine } from "./game";
+import type { StaffConfig } from "./recommend";
 
 export const FRANCHISE_SCHEMA_VERSION = 1;
 
@@ -340,6 +341,8 @@ export interface FranchiseData {
   readonly snapShares?: SnapSharesConfig;
   readonly injuryRates?: InjuryRatesConfig;
   readonly rosterPlay?: RosterPlayConfig;
+  /** M3: the coordinators, from data/coach. Optional in the same way: a franchise with coach styles on needs it (`rosterDataMissing`). */
+  readonly staff?: StaffConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -419,7 +422,7 @@ export interface FranchiseSettings {
   readonly closeCalls: boolean;
   /** The M3 playbook switch. Off for a franchise created before M3 exists; nothing reads it yet. */
   readonly playbook: boolean;
-  /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
+  /** Whether AI teams call through their coordinators (M3 recommendations, milestone H), for every game alike. games.ts gameSetup reads it. Off for a franchise created before that. The coordinators come from the franchise seed and the team name, so none are stored. */
   readonly coachStyles: boolean;
   /** M6: absent is every switch off, and a franchise never gets one after it is created. */
   readonly office?: OfficeSettings;
@@ -667,6 +670,8 @@ export interface CreateFranchiseOptions {
   readonly closeCalls?: boolean;
   /** M6's switches; a missing one is off. With no `office` at all the state has no `settings.office`. */
   readonly office?: Partial<OfficeSettings>;
+  /** AI teams call through their coordinators for the whole franchise (M3 recommendations, milestone H). Default false. */
+  readonly coachStyles?: boolean;
   /** The M5 switches to turn on. Default none; with none on, the settings hold no `roster`. */
   readonly roster?: Partial<RosterSettings>;
   /** M5 training on from the start. Default: on when depth, rotation and injuries are all on (`roster`), off otherwise; the app's new franchises pass true. */

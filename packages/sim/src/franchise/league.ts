@@ -63,15 +63,16 @@ export function createFranchise(data: FranchiseData, options: CreateFranchiseOpt
   const m5 = roster.depth || roster.rotation || roster.injuries ? { roster } : {};
   // An M5 franchise trains from week 1, the AI teams too, whether or not the user has named a project.
   const trains = options.training ?? (roster.depth && roster.rotation && roster.injuries);
-  const missing = missingRosterData(roster, data);
+  const coachStyles = options.coachStyles === true;
+  const missing = missingRosterData({ roster, coachStyles }, data);
   if (missing !== null) return err(missing);
   const players = generatePool(data, seed);
   const { rosterPlay } = data;
   return ok({
     schemaVersion: FRANCHISE_SCHEMA_VERSION,
     seed,
-    // The M3 switches are off: a franchise created before they exist plays without them (spec H).
-    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles: false, ...m5, ...office },
+    // The playbook switch is off: a franchise created before it exists plays without it (spec H).
+    settings: { userTeam, draftSlot, standouts: options.standouts === true, closeCalls: options.closeCalls === true, playbook: false, coachStyles, ...m5, ...office },
     phase: "draft",
     teams,
     players,

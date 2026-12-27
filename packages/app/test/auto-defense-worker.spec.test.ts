@@ -232,10 +232,11 @@ describe("AD6: the challenge answer never depends on the verdict", () => {
 
 describe("AD7: saves from before still load", () => {
   // The hashes themselves are checked against the commit before the build, not pinned here.
-  it("SAVE_SCHEMA_VERSION is 6, and a save carries no new field", () => {
-    expect(SAVE_SCHEMA_VERSION).toBe(6);
+  // Auto itself moved neither. Coach styles did later: version 7 and `coachStyles` (m3-recommendations.md H5).
+  it("SAVE_SCHEMA_VERSION is 7, and a save carries no field of Auto's", () => {
+    expect(SAVE_SCHEMA_VERSION).toBe(7);
     const save = (games[0]?.steps.at(-1) as Step).save as SaveData;
-    expect(Object.keys(save).sort()).toEqual(["closeCalls", "codeHash", "dataHash", "gameType", "human", "leagueSeed", "log", "schemaVersion", "seed", "standouts"]);
+    expect(Object.keys(save).sort()).toEqual(["closeCalls", "coachStyles", "codeHash", "dataHash", "gameType", "human", "leagueSeed", "log", "schemaVersion", "seed", "standouts"]);
   });
 });
 

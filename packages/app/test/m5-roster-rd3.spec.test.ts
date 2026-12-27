@@ -4,7 +4,7 @@
 // The orders are changed with the App's own keys. Nothing here pins the outcome of a game.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { FranchiseState, Position } from "@clipboard-football/shared";
+import type { FranchiseState, InjuryNotice, Position } from "@clipboard-football/shared";
 import { currentUserGame, expectedSnapShares, playFranchiseGame } from "@clipboard-football/sim";
 import { snapField } from "../../sim/src/franchise/snaps";
 import type { DecisionRequest, GameEvent, PlayEvent, Team } from "../src/engine/types";
@@ -42,6 +42,8 @@ interface Shown {
   readonly order: Record<Position, string[]>;
   /** Who is out before kickoff, by the save's own count. */
   readonly out: ReadonlySet<string>;
+  /** Hurt before kickoff too, but the Roster says he plays. */
+  readonly hurtPlaying: ReadonlySet<string>;
   readonly snaps: ReadonlyMap<string, number>;
 }
 
@@ -65,21 +67,25 @@ async function shown(r: Rig): Promise<Shown> {
     if (u < 2) await r.key("ArrowRight");
   }
   expect([...out, ...hurtPlaying].sort(), "the Roster's Out and Plays hurt lines are the save's").toEqual((r.state.rosters[ME] ?? []).filter((id) => gamesLeftByHand(r.state, id) > 0).sort());
-  return { order, out, snaps };
+  return { order, out, hurtPlaying, snaps };
 }
 
 /** Plays the user's next game from this save through the worker, then finishes the week. */
-function playWeek(prep: Prep, save: FranchiseState): { readonly events: readonly GameEvent[]; readonly side: Team; readonly after: FranchiseState } {
+function playWeek(prep: Prep, save: FranchiseState): { readonly events: readonly GameEvent[]; readonly side: Team; readonly notices: readonly InjuryNotice[]; readonly after: FranchiseState } {
   const w: Worker = worker(prep, save);
   // His bye: the week goes by without him.
   if (w.want({ op: "seasonView" }, "season").view.userGame === null) w.want({ op: "simWeek", includeUser: true }, "sim");
   let step = w.want({ op: "startUserGame" }, "userGame");
   const side = step.human;
+  const notices = [...(step.injuries ?? [])];
   const held = (w.fs as unknown as { game: { session: { run: { events: GameEvent[] } } } }).game;
-  while (step.request !== null) step = w.want({ op: "answerUserGame", answer: scriptedAnswer(step.request as DecisionRequest) }, "userGame");
+  while (step.request !== null) {
+    step = w.want({ op: "answerUserGame", answer: scriptedAnswer(step.request as DecisionRequest) }, "userGame");
+    notices.push(...(step.injuries ?? []));
+  }
   const events = held.session.run.events;
   w.want({ op: "simWeek", includeUser: true }, "sim");
-  return { events, side, after: structuredClone(w.state) };
+  return { events, side, notices, after: structuredClone(w.state) };
 }
 
 /** The user's side's on-field lists, run and pass snaps only, with each play's event index. */
@@ -88,6 +94,17 @@ function fielded(events: readonly GameEvent[], side: Team): { readonly index: nu
     const f = snapField(e);
     return f === null ? [] : [{ index, men: (e as PlayEvent).before.possession === side ? f.offense : f.defense }];
   });
+}
+
+/** A side's men hurt in the game and not back before this play, from the notices the page is sent. */
+function hurtBefore(notices: readonly InjuryNotice[], side: Team, play: number): ReadonlySet<string> {
+  const hurt = new Set<string>();
+  for (const n of notices) {
+    if (n.side !== side || n.play >= play) continue;
+    if (n.kind === "hurt") hurt.add(n.left?.playerId as string);
+    else hurt.delete(n.cameIn?.playerId as string);
+  }
+  return hurt;
 }
 
 describe("RD3: the games field the order shown, minus the men who are out", () => {
@@ -182,7 +199,10 @@ describe("RD3: the games field the order shown, minus the men who are out", () =
     for (const { pos, up, down } of moved) expect(played.get(up) ?? 0, `${pos}: the man moved up plays more than the man he passed`).toBeGreaterThan(played.get(down) ?? 0);
   });
 
-  it("many injuries, everything on: nobody shown as out is ever on the field, in five games", async () => {
+  // A man out at kickoff can still have to play: when more men are hurt in the game than the position can
+  // lose, those who miss the fewest games play hurt behind the healthy ones, at every dead ball
+  // (m5-rosters-systems.md C, "No empty positions"; docs/MODEL.md, "Plays hurt"). Only then.
+  it("many injuries, everything on: nobody shown as out is on the field unless men hurt in the game leave too few, and then behind every healthy man, in five games", async () => {
     const prep = prepare(withInjuryRate(8));
     const r = await new Rig(prep).load(drafted(prep, 43));
     await reorder(r);
@@ -194,7 +214,14 @@ describe("RD3: the games field the order shown, minus the men who are out", () =
       const game = playWeek(prep, state);
       for (const snap of fielded(game.events, game.side)) {
         for (const [pos, ids] of Object.entries(snap.men) as [Position, readonly string[]][]) {
-          for (const id of ids) expect(s.out.has(id), `week ${week + 1}: ${pos} ${id} is shown as out and on the field`).toBe(false);
+          const out = ids.filter((id) => s.out.has(id));
+          if (out.length > 0) {
+            const at = `week ${week + 1}, play ${snap.index}: ${pos} ${out.join()} shown as out and on the field`;
+            const hurtNow = hurtBefore(game.notices, game.side, snap.index);
+            expect(s.order[pos].some((id) => hurtNow.has(id)), `${at}, nobody hurt in the game`).toBe(true);
+            const healthy = s.order[pos].filter((id) => !s.out.has(id) && !s.hurtPlaying.has(id) && !hurtNow.has(id));
+            expect(healthy.filter((id) => !ids.includes(id)), `${at}, a healthy man on the bench`).toEqual([]);
+          }
           expect(new Set(ids).size).toBe(ids.length);
         }
       }

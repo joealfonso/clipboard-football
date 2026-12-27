@@ -9,7 +9,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { FranchiseData, FranchiseState, MoveRecord, TeamId, TradeAnswer, TradeOffer, TradeReason } from "../../../shared/src/franchise";
 import { officeSchema, parseFranchiseData, parseFranchiseSave } from "../../../shared/src/franchise-schema";
-import { createFranchise, createFranchiseSave, evaluateTrade, fillLeague, proposeTrade, restoreFranchise, rosterLimits, rosterValues, runDraft } from "../../src/franchise";
+import { createFranchise, createFranchiseSave, evaluateTrade, fillLeague, proposeTrade, restoreFranchise, rosterLimits, rosterValues, runDraft, simFranchiseWeek } from "../../src/franchise";
+import { loadFranchise } from "../../../../scripts/franchise/data";
 import { draftProfile } from "../../src/franchise/draft-ai";
 import { opinion, teamEye } from "../../src/franchise/opinion";
 import { idKey, shortStream } from "../../src/franchise/streams";
@@ -793,12 +794,12 @@ function swapped(s: FranchiseState, a: TeamId, b: TeamId): FranchiseState {
 }
 
 describe("B3, read strictly (ruling: a different outcome on at least 10% of close offers)", () => {
-  it("two teams with identical rosters and drafts differ on accepted-or-not for 1 in 10 close offers", () => {
+  /** Close offers to pairs of teams given each other's rosters and drafts, and how many end differently (Joseph, 2026-12-27: close in trade value). */
+  function measure(leagues: readonly FranchiseState[], files: FranchiseData = data): { close: number; differ: number } {
     const rand = prng(8803);
     let close = 0;
     let differ = 0;
-    for (const seed of [SEED, SEED + 1]) {
-      const s = league(seed);
+    for (const s of leagues) {
       const teams = aiTeams(s);
       for (let k = 0; k + 1 < teams.length; k += 2) {
         const a = teams[k] as TeamId;
@@ -809,12 +810,12 @@ describe("B3, read strictly (ruling: a different outcome on at least 10% of clos
           const give = ids(s)[Math.floor(rand() * SIZE)] as string;
           const get = ids(s, a)[Math.floor(rand() * SIZE)] as string;
           const offer: TradeOffer = { partner: a, give: [give], get: [get] };
-          const pub = evaluateTrade(off(s), data, offer);
+          const pub = evaluateTrade(off(s), files, offer);
           // Close: the public gap is within one margin of the margin, and the offer is legal.
           const gap = pub.values?.partner?.gap;
           if (gap === undefined || !["accepted", "valueTooLow"].includes(pub.answer.code) || Math.abs(gap - MARGIN) > MARGIN) continue;
-          const mine = proposeTrade(s, data, offer).answer.code;
-          const theirs = proposeTrade(sb, data, { ...offer, partner: b }).answer.code;
+          const mine = proposeTrade(s, files, offer).answer.code;
+          const theirs = proposeTrade(sb, files, { ...offer, partner: b }).answer.code;
           if (!JUDGED.has(mine) || !JUDGED.has(theirs)) continue;
           found++;
           close++;
@@ -822,10 +823,31 @@ describe("B3, read strictly (ruling: a different outcome on at least 10% of clos
         }
       }
     }
+    return { close, differ };
+  }
+
+  it("two teams with identical rosters and drafts differ on accepted-or-not for 1 in 10 close offers", () => {
+    const { close, differ } = measure([league(SEED), league(SEED + 1)]);
     console.log("B3 close offers", close, "different outcome", differ, (differ / close).toFixed(4));
     expect(close).toBeGreaterThan(200);
     expect(differ / close).toBeGreaterThanOrEqual(0.1);
   }, 60_000);
+
+  it("so do they with injuries, rotation and training on, six weeks in, with no team's record known", () => {
+    const full = loadFranchise();
+    const leagues = [SEED, SEED + 1].map((seed) => {
+      const made = value(createFranchiseSave(full, { seed, userTeam: USER, draftSlot: "random", office: { moves: true, opinions: true }, roster: { depth: true, rotation: true, injuries: true }, training: true }, BUILD_A));
+      let s = value(runDraft({ ...made, draft: { ...made.draft, autoDraft: true } }, full)).state;
+      for (let week = 1; week <= 6; week++) s = value(simFranchiseWeek(s, full, { includeUser: true })).state;
+      expect(s.injuries?.length ?? 0).toBeGreaterThan(0);
+      // Both teams get the same record, so only the opinions can part them.
+      return { ...s, season: { ...s.season, results: s.season.results.map((r) => ({ ...r, score: { home: 10, away: 10 } })) } };
+    });
+    const { close, differ } = measure(leagues, full);
+    console.log("B3 with M5 close offers", close, "different outcome", differ, (differ / close).toFixed(4));
+    expect(close).toBeGreaterThan(200);
+    expect(differ / close).toBeGreaterThanOrEqual(0.1);
+  }, 120_000);
 });
 
 // ---------------------------------------------------------------- B5
