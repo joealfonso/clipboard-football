@@ -1,13 +1,17 @@
 {
   "schemaVersion": 1,
   "designed": true,
-  "note": "Bounds for the season sack leader with everything on (scripts/franchise/leaders.ts). Written before any run on the check seeds and never moved afterwards; a failure is fixed in data on tuning seeds. Set around the real regular seasons 2016 to 2023 (nflverse play-by-play, half sacks counted as halves): the leader had 15 to 22.5, median 18.75; 1 to 5 men a season had 15 or more, mean 2.9; 10 to 24 had 10 or more, mean 18. Five of those eight seasons were 16 games and ours are 17. The game has no half sacks. leaderMost is over all the check's seasons, so it sits above the record of 23 (docs/specs/m4-season-stats.md).",
+  "note": "Bounds for the season sack and interception leaders with everything on (scripts/franchise/leaders.ts). Written before any run on the check seeds and never moved afterwards; a failure is fixed in data on tuning seeds. Set around the real regular seasons 2016 to 2023 (nflverse play-by-play, half sacks counted as halves): the leader had 15 to 22.5, median 18.75; 1 to 5 men a season had 15 or more, mean 2.9; 10 to 24 had 10 or more, mean 18. Five of those eight seasons were 16 games and ours are 17. The game has no half sacks. leaderMost is over all the check's seasons, so it sits above the record of 23 (docs/specs/m4-season-stats.md). The interception rows were added on 2026-12-27, before any check run with them, and the sack rows did not move. Same source and seasons: the leader had 6 to 11, median 7.5; 0 to 3 men a season had 7 or more, mean 1.5; 6 to 12 had 5 or more, mean 9.",
   "checkSeeds": { "first": 1, "count": 20 },
   "tuningFirstSeed": 100001,
   "figures": {
     "leaderMedian": { "min": 16, "max": 22 },
     "leaderMost": { "min": 18, "max": 28 },
     "men15PerSeason": { "min": 1, "max": 7 },
-    "men10PerSeason": { "min": 10, "max": 28 }
+    "men10PerSeason": { "min": 10, "max": 28 },
+    "interceptionLeaderMedian": { "min": 6, "max": 9 },
+    "interceptionLeaderMost": { "min": 8, "max": 13 },
+    "interceptors7PerSeason": { "min": 0.5, "max": 4 },
+    "interceptors5PerSeason": { "min": 6, "max": 16 }
   }
 }
