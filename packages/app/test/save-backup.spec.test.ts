@@ -296,7 +296,7 @@ function ex5(): readonly (readonly [string, string, "cantRead" | "damaged"])[] {
   const protoTop = json.replace('"settings":{', '"settings":{"__proto__":{"polluted":true},');
   const protoDeep = json.replace('"ratings":{', '"ratings":{"__proto__":1,');
   return [
-    ["an added field (newer save)", addField(json, '"lines":{}'), "cantRead"],
+    ["an added field (newer save)", addField(json, '"fromANewerBuild":{}'), "cantRead"],
     ["an added field inside a player", j(inPlayer), "cantRead"],
     ["a __proto__ key in settings", protoTop, "cantRead"],
     ["a __proto__ key deep in a player's ratings", protoDeep, "cantRead"],
