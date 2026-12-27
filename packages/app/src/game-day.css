@@ -718,9 +718,6 @@ html[data-stage] .home-coach {
   font-weight: 500;
   line-height: 1.2;
 }
-html[data-stage] .home-head.short .home-judged {
-  display: none;
-}
 /* The least height holds a pick and its reason; under that the card itself scrolls. */
 html[data-stage] .ov-menu.home > .home-advice {
   flex: 1 1 0;
@@ -932,6 +929,7 @@ html[data-stage] .home-fixed.one {
 html[data-stage] .home-fixed.one > .row > .label {
   white-space: normal;
 }
+html[data-stage] .home-head.short .home-judged,
 html[data-stage] .home-head.bare > .home-coach,
 html[data-stage] .home-fixed .paren {
   position: absolute;

@@ -378,6 +378,17 @@ describe("Home on desktop: the rest", () => {
     expect(r.h.app["textRowsFor"]).toBe(older);
   });
 
+  it("a narrow heading hides the rating whole, never its label alone, then the name, and neither from a screen reader", async () => {
+    const s = full("offenseCall");
+    const r = await at(s, s.advice);
+    expect(r.one("home-judged").textContent).toBe(`, Play calling ${s.advice.coach.ratings.playCalling}`);
+    const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8");
+    const hides = css.split("}").find((x) => x.includes(".home-head.short .home-judged")) ?? "";
+    expect(hides).toContain(".home-head.bare > .home-coach");
+    expect(hides).toContain("clip-path: inset(50%)");
+    expect(hides).not.toMatch(/display|visibility/);
+  });
+
   it("its rules touch nothing outside .ov-menu.home, and cut no text with an ellipsis", () => {
     const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8").split("---- Home */")[1]?.split("/* ------")[0] ?? "";
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[^]*?\*\//, "").match(/[^{}]+(?=\{)/g) ?? [];

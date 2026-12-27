@@ -5225,7 +5225,7 @@ export class App {
       const room = this.rectOf(panel).bottom - this.rectOf(foot).height - BOARD.rowGap - this.rectOf(menu).top - panel.scrollTop;
       menu.style.height = `${Math.floor(Math.max(room, HOME_FIT.least * text))}px`;
     }
-    // The coordinator's line stays beside the heading, so its arrival adds no line: it drops the rating's label, then isn't drawn.
+    // The coordinator's line stays beside the heading, so its arrival adds no line: it drops the rating, then isn't drawn. A screen reader gets all of it.
     const who = head.querySelector<HTMLElement>(".home-coach");
     for (const c of ["short", "bare"]) if (who !== null && this.rectOf(who).top >= this.rectOf(head.firstElementChild as HTMLElement).bottom) head.classList.add(c);
     if ([...fixed.querySelectorAll<HTMLElement>(".label")].some(cut)) fixed.classList.add("one");

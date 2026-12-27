@@ -79,7 +79,7 @@ function lineText({ line, call }: HomeLine): (Node | string)[] {
 }
 
 export function homeParts({ title, coach, picks, cards, words, lines, fixed, strip }: HomeParts): HTMLElement[] {
-  const who = coach === null ? null : h("p", { class: "home-coach" }, `${coach.name}, `, h("span", { class: "home-judged" }, `${JUDGED_BY[coach.judgedBy]} `), String(coach.ratings[coach.judgedBy]));
+  const who = coach === null ? null : h("p", { class: "home-coach" }, coach.name, h("span", { class: "home-judged" }, `, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`));
   const empty = cards && picks.length > 0 ? Array.from({ length: PICK_SLOTS - picks.length }, () => h("div", { class: "home-slot" })) : [];
   const area = h("div", { class: `home-picks${picks.length === 0 ? " none" : cards ? " cards-row" : ""}`, role: "group", "aria-label": title }, ...(picks.length === 0 ? [h("p", { class: "home-none" }, words.none)] : [...picks, ...empty]));
   const sizers = lines.map((t) => h("p", { class: "home-cand", "aria-hidden": "true" }, t.close, ...lineText(t)));
