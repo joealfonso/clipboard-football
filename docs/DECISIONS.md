@@ -2967,6 +2967,16 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Check run 1, and the only one, seeds 1 to 20: every row passes. The leader's median is 8 and the most 13, on its bound; 2.35 men a season have 7 or more, 13.45 have 5 or more. The balance gate passes on the same seeds with every league figure unchanged but star plays, now +5.7% (SE 2.1%) against everything off, from +10.8%.
 - Cost: under 90, Ball Skills no longer decide who gets the pick, only how likely one is.
 
+### Your quarterback's injury line (2026-12-27, engineer; for the lead's review)
+
+- Joseph: "Build the QB injury line". Built from docs/specs/m5-qb-injury.md with its two recommendations: the line stays until he is back or the game ends, and it says "Your QB" without his number. App only: no sim, data or save change.
+- The line is worked out from the game's injury notices each time it is drawn, so a reload says the same.
+- "Plays hurt" also ends as soon as a quarterback comes back: the sentence would be false then.
+- "Plays hurt" counts its 4 plays from the man's own latest injury. A quarterback already out before kickoff misses the whole game, so his stays up while he plays. No notice names him: the app reads the hub's hurt list as the game opens (code review, 2026-12-27).
+- On a game's last play the sim names no replacement because there is no next snap. The live message keeps the old words there, without "No healthy quarterback is left."
+- Wide stage: the last play strip stacks while the line is up, because the design puts it under the result. The board gives up 31 px.
+- Sideways on a phone, where the note line is hidden, the line takes the call sheet's title spot, as the injury line did. It stays longer, so the title ("Play type") is covered by sight, not for screen readers, while he is out.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25
