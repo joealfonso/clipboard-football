@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { ClockAction, Recommendation } from "@clipboard-football/shared";
 import type { FromWorker, ToWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
-import { ClickPicker } from "../src/ui/click";
+import { ClickPicker, LaterClicks } from "../src/ui/click";
 import { HomeAdvice } from "../src/ui/home";
 import { LONGEST } from "../src/ui/homeDom";
 import { current, type MenuState, type Row } from "../src/ui/menu";
@@ -93,6 +93,7 @@ class Rig {
       game: null,
       home: new HomeAdvice(on),
       clicks: new ClickPicker(),
+      laterClicks: new LaterClicks(),
       client: { send: (m: ToWorker) => (m.t === "box" ? undefined : void this.sent.push(m)) },
       desk: true,
       wide: false,
@@ -433,5 +434,35 @@ describe("the mouse: a kick, a kneel or a timeout is never a double click away",
     expect(two.answers()).toEqual([]);
     click(two, "1", 1);
     expect(two.answers()).toHaveLength(1);
+  });
+
+  it("a double click that began on a screen with no coordinator picks nothing on Home either, until 1000 ms after Home came", async () => {
+    const s = open(plain());
+    // Continue with no timeout to take, which asks for no advice.
+    const at = wait();
+    const request = { ...at.request, screens: at.request.screens.map((x) => ({ ...x, options: x.options.filter((o) => o.id !== "timeout") })) } as DecisionRequest;
+    const from = { ...at, request, step: { ...at.step, request } };
+    for (const [wait, called] of [[100, false], [999, false], [1000, true]] as const) {
+      const r = await start(from);
+      expect(r.sent.some((m) => m.t === "recommend")).toBe(false);
+      click(r, "1", 1);
+      const sent = r.answers().length;
+      await r.take(s.step);
+      await r.take({ t: "recommendation", seq: s.request.seq, recommendation: s.advice });
+      // The mouse goes on over what is now a pick; the count is still the browser's.
+      click(r, "1", 2);
+      vi.advanceTimersByTime(wait);
+      click(r, "1", 3);
+      expect(r.answers().length, `${wait} ms`).toBe(sent + (called ? 1 : 0));
+    }
+  });
+
+  it("with Home off a double click is as it was", async () => {
+    const r = await start(open(plain()), false);
+    const key = r.rows().find((x) => x.option === "kick" || x.option === "clock")?.key as string;
+    click(r, key, 1);
+    const [screen, sent] = [r.screen(), r.sent.length];
+    click(r, "1", 2);
+    expect(r.screen() !== screen || r.sent.length > sent).toBe(true);
   });
 });

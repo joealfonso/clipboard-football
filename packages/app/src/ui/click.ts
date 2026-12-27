@@ -77,6 +77,31 @@ export class ClickRun {
 }
 
 /**
+ * The later clicks of a double click. They pick nothing on a screen that came after the first of them,
+ * until LAST_CLICK after it appeared: from then on a player who keeps clicking means that screen.
+ */
+export class LaterClicks {
+  private screen: unknown = null;
+  private appearedAt = Number.NEGATIVE_INFINITY;
+  /** The screen changed since the first click of the run. */
+  private changed = false;
+
+  /** This screen is on now. */
+  shows(screen: unknown): void {
+    if (screen === this.screen) return;
+    this.screen = screen;
+    this.appearedAt = performance.now();
+    this.changed = true;
+  }
+
+  /** Whether a mousedown, by its click count, was meant for a screen that is gone. */
+  stray(detail: number): boolean {
+    if (detail <= 1) this.changed = false;
+    return this.changed && performance.now() - this.appearedAt < LAST_CLICK;
+  }
+}
+
+/**
  * Whether a click event on a row picks: only when no pointer made it (`detail` 0: Space on a
  * focused row, assistive tech). Mouse, touch and pen clicks were already picked on pointer up.
  */

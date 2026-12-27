@@ -28,7 +28,7 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, ClickRun, clickPicks } from "./click";
+import { ClickPicker, ClickRun, LaterClicks, clickPicks } from "./click";
 import { choiceTitle, HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
 import { whySheet } from "./whyDom";
 import { adviceUnder, fillPick, fixedRow, homeForm, homeParts, pickNote, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
@@ -1204,8 +1204,8 @@ export class App {
   private whyClosedAt = Number.NEGATIVE_INFINITY;
   /** The clicks that go on after the one on the Why sheet's Close. */
   private readonly whyRun = new ClickRun();
-  /** The last press on Home, or on a screen past it, picked a row: the clicks that go on from it pick nothing (restOfPick). */
-  private pickRun = false;
+  /** The later clicks of a double click, on a screen the first one never saw (restOfPick). */
+  private readonly laterClicks = new LaterClicks();
   private queue: Promise<void> = Promise.resolve();
   /**
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
@@ -5408,10 +5408,16 @@ export class App {
     this.clicks.cancel();
   }
 
-  /** The rest of a double click on a row where the coordinator advises: what the first click brought under the pointer, such as Punt or Timeout, isn't pressed. */
+  /** With Home on, the rest of a double click, on whatever screen it began: a row that came under the pointer meanwhile, such as Punt or Timeout, isn't pressed. */
   private restOfPick(e: MouseEvent): void {
-    if (e.detail <= 1) this.pickRun = false;
-    else if (this.pickRun) this.clicks.cancel();
+    if (this.home?.on !== true) return;
+    this.laterClicks.shows(this.readyScreen());
+    if (this.laterClicks.stray(e.detail)) this.clicks.cancel();
+  }
+
+  /** The screen whose rows can be picked now, null while a play is drawn. */
+  private readyScreen(): unknown {
+    return this.animating ? null : this.clickScreen();
   }
 
   /** Every key while the Why sheet is open: W and Esc close it, 1 to 3, Left and Right turn it, Tab goes round its buttons, and none reaches the rows under it. */
@@ -7486,8 +7492,6 @@ export class App {
     this.releaseTile();
     if (key !== null && !this.animating) {
       this.rowPicked = true;
-      const g = this.game;
-      this.pickRun = g !== null && this.top()?.id === "game" && this.home?.asks(g, g.request) === true;
       this.pick(key);
     }
   }
@@ -8954,6 +8958,7 @@ export class App {
   }
 
   private render(): void {
+    this.laterClicks?.shows(this.readyScreen());
     this.clearStaleLive();
     // The in-game reduced-motion setting turns UI transitions off like the system setting does.
     document.documentElement.classList.toggle("reduce-motion", this.reducedMotion());
