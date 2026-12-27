@@ -1,7 +1,7 @@
 // Games through the worker Session with the coordinators' data loaded, asking for advice on every
 // request. Shared by the advice and Home tests and their 200-game run in test/recommend.
 
-import type { Recommendation } from "@clipboard-football/shared";
+import type { FactorEntry, Recommendation } from "@clipboard-football/shared";
 import { loadGameData } from "../../../scripts/game/data";
 import { loadRecommendData } from "../../../scripts/recommend/data";
 import type { FromWorker, Matchup } from "../src/engine/protocol";

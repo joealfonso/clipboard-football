@@ -71,7 +71,7 @@ const REASON: Record<ClockAction, Pick<Clock, "template" | "parts">> = {
   hurryUp: { template: "clock.hurryUp", parts: { margin: { type: "margin", value: -14 }, clock: { type: "clock", seconds: 732 } } },
   runClock: { template: "clock.runClock", parts: { margin: { type: "margin", value: 10 }, clock: { type: "clock", seconds: 252 } } },
 };
-const clockOf = (action: ClockAction): Clock => ({ action, path: action === "timeout" ? ["timeout"] : ["clock", action], ...REASON[action] }) as Clock;
+const clockOf = (action: ClockAction): Clock => ({ action, path: action === "timeout" ? ["timeout"] : ["clock", action], ...REASON[action], rule: "kneelOut", label: "designed" }) as Clock;
 /** The scene's advice with this clock advice, and every row of the Clock screen legal. */
 const timed = (s: Scene, clock: Clock | null): Recommendation => ({ ...s.advice, clock });
 const open = (s: Scene): Scene => {

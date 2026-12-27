@@ -138,10 +138,10 @@ describe("FS-17: what the sheet says about each pick", () => {
   it("a second note in a row with the same share, gap and comparison is not said again, whatever its words or direction; one that differs in any fact stays", () => {
     const s = fourth();
     const parts = { share: { type: "share", value: 0.72 }, gap: { type: "gap", points: 0.31, than: "punt", label: "a punt" } } as const;
-    const value: FactorEntry = { id: "expectedPoints", template: "decision.value", contribution: 0.4, strength: 3, parts };
-    const lean: FactorEntry = { id: "situation", template: "decision.common", contribution: -0.1, strength: 1, parts: { gap: parts.gap, share: parts.share } };
+    const value: FactorEntry = { id: "expectedPoints", template: "decision.value", contribution: 0.4, strength: 3, parts, label: "mixed", details: {} as FactorEntry["details"] };
+    const lean: FactorEntry = { id: "situation", template: "decision.common", contribution: -0.1, strength: 1, parts: { gap: parts.gap, share: parts.share }, label: "mixed", details: {} as FactorEntry["details"] };
     const sizes = (second: FactorEntry): string[] => {
-      const first = s.advice.decision?.options[0] as Recommendation["plays"][number];
+      const first = s.advice.decision?.options[0] as NonNullable<Recommendation["decision"]>["options"][number];
       const decision = { ...s.advice.decision, options: [{ ...first, factors: [value, second] }] } as Recommendation["decision"];
       return read(s, { ...s.advice, decision })[0]?.why.rows.find((r) => r.title === "Situation")?.notes.map((n) => n.size) ?? [];
     };
