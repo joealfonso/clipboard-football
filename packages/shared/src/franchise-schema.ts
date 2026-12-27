@@ -336,6 +336,7 @@ export const rosterPlaySchema = z.strictObject({
     onField: byRotating(z.array(share01).min(2).refine((xs) => Math.abs(xs.reduce((a, b) => a + b, 0) - 1) < 1e-6, { message: "the shares of snaps must sum to 1" })).strict(),
   }),
   injuries: z.strictObject({ returnDeadBalls: z.number().int().nonnegative(), hurtPoints: z.number().nonnegative().max(99), staminaEffect: share01, projectProtected: z.boolean() }),
+  credit: z.strictObject({ sackerTilt: z.number().min(0).max(0.1), interceptorTilt: z.number().min(0).max(0.1) }),
   standoutCentering: standoutKinds,
   tuning: z.strictObject({ date: z.string().min(1), command: z.string().min(1), seeds: z.string().min(1) }),
 });

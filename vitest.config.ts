@@ -9,5 +9,8 @@ export default defineConfig({
   test: {
     include: ["packages/*/test/**/*.test.ts", "test/**/*.test.ts"],
     exclude: ["**/node_modules/**", ...HEAVY],
+    // Windows only: a worker per thread overloads a desktop, so tests that take 1 to 2 s alone hit
+    // the 5 s timeout and the wall-clock budgets fail. A quarter of the threads passes them all.
+    ...(process.platform === "win32" ? { maxWorkers: "25%" } : {}),
   },
 });

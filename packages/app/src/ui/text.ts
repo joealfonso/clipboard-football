@@ -630,3 +630,12 @@ export function catalogLabels(catalog: Catalog): Record<string, string> {
 export function abbrev(t: Pick<TeamText, "nickname">): string {
   return t.nickname.toUpperCase();
 }
+
+/**
+ * Text that reads as a sentence, which display type never sets in caps: it ends like one, or runs seven words or more.
+ * A name built from parts ("Same call: Under center, Play action pass") is a label at any length.
+ */
+export function isSentence(text: string): boolean {
+  const t = text.trim();
+  return /[.?!]$/.test(t) || (!/[:,]/.test(t) && t.split(/\s+/).length >= 7);
+}

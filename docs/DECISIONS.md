@@ -2974,6 +2974,26 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - The nflverse credit is one line on the Franchise menu. The app had no place for data credits.
 - The phone fixes for Roster, its card, Trade and the hub's table apply only in a franchise with M5, so older ones look as they did. There, Trade's roster list is still blank on a phone.
 
+### Sack credit and the order of the drills (Joseph, 2026-12-27)
+
+- Four seasons played in the app showed a trained lineman with 37 sacks in 16 games, and a running back whose first drill was Speed 61 with Elusiveness at 87. Asked "Should I fix the sack totals and the training list order?", Joseph: "Fix both".
+- Cause of the sacks: a pass rusher of 93 was weighted 2.3 times for his rating and 1.7 times more as a star, so one man got about half his team's sacks. The league's totals were right, so the balance gate did not see it.
+- Fix: `credit.sackerTilt` in roster-play.json, 0.005 in place of 0.03, in franchises with everything on. data/engine/participants.json keeps 0.03: it is part of the calibrated data, and quick play has no season totals. No score changes.
+- Bounds in data/franchise/m5-leader-tolerances.json, committed alone before the first check run. They sit around the real 2016 to 2023 leaders (15 to 22.5, median 18.75).
+- Tuning, seeds 100011 to 100022 (12 seasons): 0.01 gives a median leader of 22 and a most of 30; 0.005 gives 20 and 26; 0 gives 18 and 24. Expected on the check seeds at 0.005: a median near 20, 4 men a season with 15 or more, 21 with 10 or more.
+- Check run 1, and the only one, seeds 1 to 20, commit b050065: every row passes. The leader's median is 19 and the most 24; 3.5 men a season have 15 or more, 19.4 have 10 or more. The balance gate on the same seeds passes with every league figure as on 2026-12-26 but star plays, now +10.8% (SE 2.2%) against everything off, from +21.4%: a sack is a star play only when the star is the man named.
+- It reaches every franchise with everything on, one already started too. Sacks already credited stay as they are.
+- Interception leaders had 9 to 16 a season on seeds 1 to 20, against a real 6 to 11. Fixed next, below.
+- The first drill on his screen is now the star rating closest to 90.
+
+### Interception credit (Joseph, 2026-12-27)
+
+- Joseph: "fix the interception leaders next". The cause is the sacks' one: a rating tilt of 0.03 and a star weight of 1.9 on the same man.
+- `credit.interceptorTilt` in roster-play.json is 0. No score changes. Bounds added to data/franchise/m5-leader-tolerances.json, committed alone before the first check run with them; the sack rows did not move.
+- Tuning, seeds 100011 to 100022: 0.005 gives a median leader of 9, on the bound; 0 gives 8, the real 7.5 over 17 games. Expected on the check seeds at 0: a median near 8, 2.3 men a season with 7 or more, 11 with 5 or more.
+- Check run 1, and the only one, seeds 1 to 20: every row passes. The leader's median is 8 and the most 13, on its bound; 2.35 men a season have 7 or more, 13.45 have 5 or more. The balance gate passes on the same seeds with every league figure unchanged but star plays, now +5.7% (SE 2.1%) against everything off, from +10.8%.
+- Cost: under 90, Ball Skills no longer decide who gets the pick, only how likely one is.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25
