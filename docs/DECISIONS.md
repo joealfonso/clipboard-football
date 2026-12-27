@@ -2937,7 +2937,7 @@ Goal Line against Heavy. The cause, from traces of 1,500 plays a front at the 3:
 | binnedTv | 0.0306 | 0.0314 | 0.03 (accepted miss) |
 | short yardage stuffed (26.04%) | 25.46% | 26.02% | 3 pp |
 | red zone stuffed (25.74%) | 25.87% | 26.84% | 3 pp |
-| K7, stuffed and 4 to 9 yards against the real gap | 1.33x, 1.62x | 1.70x, 1.94x | 0.5x to 2x |
+| K7, stuffed and 4 to 9 yards against the real gap | 1.33x, 1.62x | 1.69x, 1.94x | 0.5x to 2x |
 
 - Every other K check and F1 to F5 pass, close to where they were: F2 4.4% of plays with over 4 moments, F4 all 0, F5 median 2.20 s.
 - Not read again: the other sets of teams and the star back's full split. The golden digest was re-recorded once; Joseph's Mac has to confirm it.
