@@ -21,9 +21,9 @@ export function playWithLineup(setup: GameSetup, kit: GameKit, rng: Rng, lineup:
   return recordOf(run, setup, kit.data);
 }
 
-/** Why this franchise's games can't be played with this data, or null: rotation or injuries are on and their files are missing. */
+/** Why this franchise's games can't be played with this data, or null: rotation, injuries or coach styles are on and their files are missing. */
 export function rosterDataProblem(state: FranchiseState, data: FranchiseData): FranchiseError | null {
-  return missingRosterData(state.settings.roster, data);
+  return missingRosterData(state.settings, data);
 }
 
 /** The lineup hook of a franchise game, for its setup and the kit it is played with. Undefined with rotation and injuries off: the setup's depth order plays. `state` is the franchise before the game is committed. */

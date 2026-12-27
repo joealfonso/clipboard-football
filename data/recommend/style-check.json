@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "note": "Pre-registered checks of AI teams that call through their coordinators (designed; docs/specs/m3-recommendations.md milestone H). A file of its own, because the hash of check.json is part of milestone G's result. A later change needs a docs/DECISIONS.md entry naming the result it follows. centering (H2): in the ten in-sample leagues of the calibration, the centering is fitted on `gamesPerLeague` games a league from `fitSeed` and judged on as many others from `checkSeed`; the pass rate, the 4th down go rate and the blitz rate with styles on must each be within `tolerance` percentage points of styles off, in at most `rounds` fits. visible (H4): for each axis a team at +2 and the same team at -2 play the same `games` seeds, half at home, against average coaches; the rate of its calls must differ by at least `minimum` percentage points. 5 points is about three plays a game on the pass and blitz axes, and about six 4th downs a season on the 4th down axis: less than that a player would not notice. belief (H6): against an opponent at +2 and at -2, the mean absolute error of the end-of-game belief from the opponent's true shares must be lower than the fitted prior's at Scouting `gated`, for each of the four opponents; the other `ratings` are reported. pairedGames and ratingArms (H7): milestone G's games again with styles on, with the band, ratings and slack of check.json. The seeds were used by nothing else when they were set, and nothing had been run on them (2026-12-26).",
+  "centering": { "fitSeed": 7000001, "checkSeed": 7010001, "gamesPerLeague": 400, "tolerance": 0.5, "rounds": 2 },
+  "visible": {
+    "leagueSeed": 2026,
+    "games": 1000,
+    "axes": {
+      "passLean": { "firstSeed": 7020001, "minimum": 5 },
+      "fourthDown": { "firstSeed": 7030001, "minimum": 5 },
+      "blitzLean": { "firstSeed": 7040001, "minimum": 5 }
+    }
+  },
+  "belief": {
+    "leagueSeed": 2026,
+    "games": 200,
+    "ratings": [30, 65, 95],
+    "gated": 65,
+    "axes": { "passLean": { "firstSeed": 7050001 }, "blitzLean": { "firstSeed": 7060001 } }
+  },
+  "pairedGames": { "leagueSeed": 2026, "firstSeed": 7100001, "games": 2000 },
+  "ratingArms": { "leagueSeed": 2026, "firstSeed": 7110001, "games": 4000 }
+}
