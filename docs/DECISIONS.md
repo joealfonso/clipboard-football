@@ -2747,6 +2747,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Two functions were called `seasonLine`. The stats one is now `namedSeasonLine`.
 - The 20-season report now plays with rosters on, and shows the old medians beside them. The median rushing leader goes from 2,136.5 to 1,389 yards. Nothing was tuned from it.
 
+### Starts are 11 a side (engineer, 2026-12-27)
+
+- Bug: a start went to as many men at each position as any formation or return unit ever needs, 33 a team. One team had four receivers and three tight ends starting the same games.
+- Now the 11 men on the field for a team's first offensive run or pass snap start, and the 11 for its first defensive one. Kickers and punters don't (docs/RULES.md, "Games started"). The game record already names the men on every snap, so no lineup file is needed.
+- This replaces "Rotation's turns don't count" above. A man who sits out the first snap doesn't start, and the man in for him does. Over two seasons the first back in the depth order started 9.4 and 9.7 games a team, the first quarterback 15.3 and 15.9 (he misses games injured).
+- Starts already in a save stay as they are, up to 33 a team a week, because the games they came from aren't kept and can't be recounted. A season that began on an older build mixes the two counts. The next season is all new.
+- The save's shape, the messages and every game result are unchanged. The check that refuses more starts than weeks is unchanged too, and still accepts older saves.
+
 ### S3, the screens (engineer, 2026-12-26)
 
 - Built from docs/specs/m4-season-stats-screens.md. The hold is off: with rosters on, the median rushing leader has 1,389 yards.

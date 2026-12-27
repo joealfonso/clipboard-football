@@ -244,6 +244,15 @@ Not part of the rule set file: applied by packages/sim/src/franchise/leaders.ts 
 | Attempts to qualify, full season | 224 | Fact Book, page 276 | 2026-12-26 | confirmed for the 2023 season only |
 | Attempts to qualify, part of a season | 224 x the team's counted games / 17, rounded up: 14 after one game | none | 2026-12-26 | designed |
 
+## Games started (M4 season stats)
+
+Not part of the rule set file: applied by packages/sim/src/franchise/season-stats.ts to a final game's record. Checked on 2026-12-27.
+
+| Rule | In the game | Source | Checked | Status |
+|---|---|---|---|---|
+| Kickers, punters and long snappers aren't measured by games started. | They get no start. | NFL-NFLPA Collective Bargaining Agreement (March 15, 2020), Article 38, Section 4(d), page 209: starters' pay is averaged over players "who started eight or more games at the playing position", "except with respect to kickers, punters, and long snappers", who are counted by games on the 48-player roster. https://nflpaweb.blob.core.windows.net/website/PDFs/CBA/March-15-2020-NFL-NFLPA-Collective-Bargaining-Agreement-Final-Executed-Copy.pdf . The league's list of regular starters by position (eight games started or more) has QB to S and no kicker or punter: 2024 NFL Record & Fact Book, page 309, https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf . | 2026-12-27 | confirmed |
+| Who starts: the 11 men on the field for a team's first offensive snap and the 11 for its first defensive snap. | The first run or pass snap of each side. Kicks, kneels, spikes and plays a flag stopped before the snap are passed over. | None found. The two sources above use "started" without defining it. The league's Guide for Statisticians (nflgsis.com) could not be opened from here. | 2026-12-27 | designed |
+
 ## Franchise roster and sources (M4)
 
 Not part of the rule set file: the roster size lives in data/franchise/roster.json (`rosterSize`) and is applied by the draft (packages/sim/src/franchise/draft.ts) and the trade checks. Copied from docs/specs/m4-franchise-core.md, Source 5, read by the spec author on 2026-11-23 through a summarizing fetch tool. The engineer's re-read on 2026-12-01 failed: www.nfl.com and operations.nfl.com did not answer from the build machine (no HTTP response through the network proxy), so this `confirmed` rests on the 2026-11-23 reading.
