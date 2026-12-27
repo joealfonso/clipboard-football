@@ -222,7 +222,7 @@ describe("F13 screen models: Pregame, Final and the Esc menu in a franchise", ()
     const resume = S.pregameScreen({ resume: true, ready: true, resumeNote: "Comets 7, Herons 10, 2nd 14:53" });
     expect(resume.rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Resume the game", "2 Your roster", "3 Their roster", "4 Quit this game", "Esc Back"]);
     expect(resume.rows[0]?.note).toBe("Comets 7, Herons 10, 2nd 14:53");
-    expect(resume.rows[3]?.note).toBe(S.QUIT_GAME_NOTE);
+    expect(resume.rows[3]?.note).toBe(S.FINISH_GAME_NOTE);
     expect(S.pregameScreen({ resume: true, ready: true, starting: true }).rows.filter((r) => r.on).map((r) => r.label)).toEqual(["Your roster", "Their roster", "Back"]);
     for (const m of [fresh, loading, resume]) {
       expect(m.rows.length).toBeLessThanOrEqual(7);
@@ -385,7 +385,7 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     a.key("1");
     expect(a.top().id).toBe("pregame");
     a.key("4");
-    expect(a.app["status"]).toBe(S.QUIT_GAME_ASK);
+    expect(a.app["status"]).toBe(S.FINISH_GAME_ASK);
     expect(a.reqs("abandonUserGame")).toHaveLength(0);
     a.key("4");
     expect(a.reqs("abandonUserGame")).toHaveLength(1);
