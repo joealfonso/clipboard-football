@@ -30,7 +30,7 @@ import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
-import { fillPick, fixedRow, homeParts, sayHome, type HomeWords } from "./homeDom";
+import { fillPick, fixedRow, homeParts, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, onHome, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { SAVE_WONT_OPEN } from "./backupText";
 import { BackupFlow, fitBackupFoot, type BackupOverlay } from "./backupFlow";
@@ -1144,6 +1144,10 @@ export class App {
   private cardsRow: { readonly top: number; readonly legendTop: number } | null = null;
   /** The call menu screen whose cards didn't fit even with small art: it shows the text rows (K5). */
   private textRowsFor: MenuState | null = null;
+  /** Whether the Home on screen has the storage warning's strip, set when it opens. */
+  private homeStrip: { readonly screen: MenuState; readonly on: boolean } | null = null;
+  /** The message that goes on but was on Home when the player went on: it isn't shown there again. */
+  private homeHeard = "";
   /** Home as it was last drawn: a redraw of it keeps where the player scrolled, and shows the highlight only when that moved. */
   private homeShown: { readonly screen: unknown; readonly size: string; readonly menu: HTMLElement; highlight: number; scroll: readonly [menu: number, advice: number] } | null = null;
   /** Q2: the game log just opened: focus goes to its list at the next render. */
@@ -5104,6 +5108,10 @@ export class App {
       return true;
     }
     if (this.top()?.id !== "game") return false;
+    if (this.homeDesk()) {
+      this.clearHomeStatus();
+      this.renderStatus();
+    }
     const to = homeKey(e.key, e.repeat, onHome(m), this.currentRows(), this.highlight);
     if (to === null) return false;
     e.preventDefault();
@@ -5134,10 +5142,34 @@ export class App {
 
   /** The reason line's words: an off row's own reason, else the highlighted pick's or the first one's. */
   private homeWords(g: GameView): HomeWords {
-    const off = this.offReason() !== "";
-    const key = this.currentRows()[this.highlight]?.key ?? "";
-    const none = (this.home?.picks(g, g.request).length ?? 0) > 0 ? "" : (this.home?.line(g, g.request, "") ?? "");
-    return { line: this.homeText(g), close: off ? "" : (this.home?.close(g, g.request, key) ?? ""), none };
+    const row = this.currentRows()[this.highlight] as Row | undefined;
+    const picks = this.home?.picks(g, g.request) ?? [];
+    const off = this.offReason() !== "" && row !== undefined ? row : null;
+    const key = row?.key ?? "";
+    return {
+      line: this.homeText(g),
+      call: off !== null ? fixedRow(off).label : ((picks.find((p) => p.key === key) ?? picks[0])?.title ?? ""),
+      close: off !== null ? "" : (this.home?.close(g, g.request, key) ?? ""),
+      none: picks.length > 0 ? "" : (this.home?.line(g, g.request, "") ?? ""),
+    };
+  }
+
+  /**
+   * Desktop Home's status: a message covers the reason line until the next key or the highlight moves,
+   * even one whose cause goes on ("Working..."). The storage warning has a strip of its own under the
+   * rows, but only from the next Home on: one that comes while Home shows is a message there, so no row moves.
+   */
+  private homeStatus(): { readonly message: string; readonly standing: string; readonly warning: string } {
+    const strip = this.homeStrip?.on === true;
+    const [standing, press] = [true, false].map((goesOn) => this.statusParts().filter((p) => (p.kind === "press") !== goesOn && !(strip && p.kind === "warning")).map((p) => p.text).join(" ")) as [string, string];
+    if (standing === "") this.homeHeard = "";
+    return { message: [standing === this.homeHeard ? "" : standing, press].filter((t) => t !== "").join(" "), standing, warning: strip ? (this.storageWarning ?? "") : "" };
+  }
+
+  /** The player went on: Home's message gives the reason line back. */
+  private clearHomeStatus(): void {
+    this.homeHeard = this.homeStatus().standing;
+    this.status = "";
   }
 
   /** Home on a desktop window: the picks as cards when every one has a diagram and there is room, else as text rows, over the fixed rows. */
@@ -5147,13 +5179,15 @@ export class App {
     const words = list.map((r): MenuRow => (r.on ? r : { ...r, reason: r.reasonText ?? reasonText(r.reason) }));
     const buttons = new Map(words.map((r, i) => [r.option ?? r.key, this.rowButton(fixedRow(r), i, () => (this.animating ? undefined : this.pick(r.key)))]));
     const art = this.compact() ? null : this.homeArt(picks);
+    if (this.homeStrip?.screen !== m) this.homeStrip = { screen: m, on: this.storageWarning != null };
     return homeParts({
       title: menuTitle(m),
       coach: this.home?.coach(g, g.request) ?? null,
       picks: picks.map((p, i) => fillPick(buttons.get(pickOption(p.key)) as HTMLElement, p, art?.[i] ?? null)),
       cards: art !== null,
       words: this.homeWords(g),
-      lines: [...picks.map((p) => (this.home?.close(g, g.request, p.key) ?? "") + p.reason), ...words.filter((r) => !r.on).map((r) => `${r.label}: ${r.reason ?? ""}.`)],
+      lines: [...picks.map((p) => ({ line: p.reason, call: p.title, close: this.home?.close(g, g.request, p.key) ?? "" })), ...words.filter((r) => !r.on).map((r) => ({ line: `${r.label}: ${r.reason ?? ""}.`, call: fixedRow(r).label, close: "" }))],
+      strip: this.homeStrip.on,
       fixed: list.filter((r) => !isPickOption(r.option)).map((r) => buttons.get(r.option ?? r.key) as HTMLElement),
     });
   }
@@ -5184,6 +5218,7 @@ export class App {
     const panel = this.root.panel;
     const text = this.settings.textSize / 100;
     const cut = (el: HTMLElement): boolean => el.scrollWidth > el.clientWidth + 1;
+    const wraps = (el: HTMLElement): boolean => el.offsetHeight > 1.5 * parseFloat(getComputedStyle(el).lineHeight);
     if (this.wide !== true) {
       // Measured with the card empty: a page that overflows squeezes the header over it.
       menu.style.height = "0";
@@ -5198,16 +5233,20 @@ export class App {
     if (area.classList.contains("cards-row")) {
       const cards = [...area.querySelectorAll<HTMLElement>(".play-card")];
       const least = this.wide === true ? STAGE.cardArtMin : CARD_ART_MIN;
-      // The number stands over the art, or beside it where that leaves the art under its floor.
-      if (this.artHeight(menu) < least) area.classList.add("beside");
+      // Three titles of one size, on one line when they can be.
+      if ([...area.querySelectorAll<HTMLElement>(".play-card-label")].some(wraps)) area.classList.add("small");
       if (this.artHeight(menu) >= least && !cards.some((c) => c.scrollHeight > c.clientHeight + 1 || cut(c)) && advice.scrollHeight <= advice.clientHeight + 1) return false;
       this.textRowsFor = m;
       this.render();
       return true;
     }
     const over = (): boolean => advice.scrollHeight > advice.clientHeight + 1;
+    const titles = [...area.querySelectorAll<HTMLElement>(".label")];
+    // Confidence stands at the right end, or beside the formation where that would break a title.
+    const under = titles.some(wraps);
     if (over()) area.classList.add("line");
-    if ([...area.querySelectorAll<HTMLElement>(".label")].some(cut)) area.classList.remove("line");
+    if (titles.some(cut)) area.classList.remove("line");
+    if (under && !area.classList.contains("line")) area.classList.add("under");
     // The reason stays in sight under rows that scroll, where a row and the reason both fit.
     const row = area.querySelector<HTMLElement>(".row");
     if (row !== null && over() && this.rectOf(row).height + this.rectOf(why).height <= advice.clientHeight) advice.classList.add("pin");
@@ -10378,6 +10417,10 @@ export class App {
 
   private renderStatus(): void {
     const box = this.container();
+    if (this.homeDesk()) {
+      const { message, warning } = this.homeStatus();
+      return sayHomeStatus(this.root.panel, message, warning);
+    }
     const el = box.querySelector<HTMLElement>(".status");
     if (el !== null) this.writeStatus(el);
     if (this.phone()) this.renderNoteLine(box);
@@ -10793,7 +10836,7 @@ export class App {
       const shows = this.homeDesk() && this.highlight !== i;
       this.highlight = i;
       if (shows) {
-        this.status = "";
+        this.clearHomeStatus();
         this.previewArmed = true;
         this.updatePreview();
       }
@@ -11258,7 +11301,7 @@ export class App {
       out.push(this.onCardScreen() && !this.compact() ? this.cardGrid(m, list) : this.rowsGroup(menuTitle(m), this.compact() ? this.withPersonnel(m, list) : list, m));
       if (current(m) === "offense.clock" && req.kind === "offenseCall") out.push(h("p", { class: "soft" }, `Clock ${req.clockRunning ? "running" : "stopped"}. Tempo: ${tempoText(req.tempo)} (resets each drive).`));
     }
-    out.push(h("p", { class: "status", role: "status" }));
+    if (home === null) out.push(h("p", { class: "status", role: "status" }));
     // The left column: the Last play card, then the board when it fits (U1, placed by fitBoard).
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
     const drive = g.driveSummary == null ? null : this.driveSummaryBlock(g, g.driveSummary);

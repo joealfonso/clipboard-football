@@ -15,10 +15,15 @@ const PICK_SLOTS = 3;
 
 const JUDGED_BY: Readonly<Record<RecommendCoach["judgedBy"], string>> = { playCalling: "Play calling", scouting: "Scouting", gameManagement: "Game management" };
 
-/** What the reason line says now: `none` is why there are no picks, which the pick area already says. */
-export interface HomeWords {
+/** One line of the reason line: what leads it, and the call it is about, which `line` starts with. */
+export interface HomeLine {
   readonly line: string;
   readonly close: string;
+  readonly call: string;
+}
+
+/** What the reason line says now: `none` is why there are no picks, which the pick area already says. */
+export interface HomeWords extends HomeLine {
   readonly none: string;
 }
 
@@ -28,11 +33,11 @@ export function fixedRow<T extends Pick<Row, "label" | "note" | "option">>(r: T)
   return at < 0 ? r : { ...r, label: r.label.slice(0, at), note: r.label.slice(at + 2) };
 }
 
-/** Confidence as bars and a word. The bars are one color and only the word is read. */
+/** Confidence as squares and a word. The squares are one color and only the word is read. */
 function confidence({ confidence: word }: HomePick): HTMLElement {
   const words = Object.values(CONFIDENCE);
-  const bars = words.map((_, i) => h("span", { class: i <= words.indexOf(word) ? "pip on" : "pip" }));
-  return h("span", { class: "home-conf" }, h("span", { class: "pips", "aria-hidden": "true" }, ...bars), word);
+  const squares = words.map((_, i) => h("span", { class: i <= words.indexOf(word) ? "home-square on" : "home-square" }));
+  return h("span", { class: "home-conf" }, h("span", { class: "home-squares", "aria-hidden": "true" }, ...squares), word);
 }
 
 /** Fills a pick's button: a card with the play's art, or with no `art` a text row. */
@@ -43,7 +48,7 @@ export function fillPick(b: HTMLElement, pick: HomePick, art: string | null): HT
   const sub = pick.sub === "" ? null : h("span", { class: "home-sub" }, pick.sub);
   if (art === null) {
     b.classList.add("home-row");
-    b.replaceChildren(key, h("span", { class: "label" }, pick.title), h("span", { class: "home-meta" }, sub, confidence(pick)));
+    b.replaceChildren(key, h("span", { class: "label" }, pick.title), ...[sub, confidence(pick)].filter((x) => x !== null));
     return b;
   }
   b.classList.remove("row");
@@ -62,32 +67,49 @@ export interface HomeParts {
   readonly cards: boolean;
   readonly words: HomeWords;
   /** Every line the reason line can show on this screen: it is as tall as the tallest from the start. */
-  readonly lines: readonly string[];
+  readonly lines: readonly HomeLine[];
   readonly fixed: readonly HTMLElement[];
+  /** The storage warning's strip under the fixed rows. */
+  readonly strip: boolean;
 }
 
-export function homeParts({ title, coach, picks, cards, words, lines, fixed }: HomeParts): HTMLElement[] {
+/** A line's text, the call's name set apart. */
+function lineText({ line, call }: HomeLine): (Node | string)[] {
+  return call !== "" && line.startsWith(call) ? [h("span", { class: "home-call" }, call), line.slice(call.length)] : [line];
+}
+
+export function homeParts({ title, coach, picks, cards, words, lines, fixed, strip }: HomeParts): HTMLElement[] {
   const who = coach === null ? null : h("p", { class: "home-coach" }, `${coach.name}, `, h("span", { class: "home-judged" }, `${JUDGED_BY[coach.judgedBy]} `), String(coach.ratings[coach.judgedBy]));
   const empty = cards && picks.length > 0 ? Array.from({ length: PICK_SLOTS - picks.length }, () => h("div", { class: "home-slot" })) : [];
   const area = h("div", { class: `home-picks${picks.length === 0 ? " none" : cards ? " cards-row" : ""}`, role: "group", "aria-label": title }, ...(picks.length === 0 ? [h("p", { class: "home-none" }, words.none)] : [...picks, ...empty]));
-  const sizers = lines.map((t) => h("p", { class: "home-cand", "aria-hidden": "true" }, t));
-  const say = h("div", { class: "home-why" }, h("p", { class: "home-say" }, h("span", { class: "home-close" }), h("span", { class: "home-line" })), ...sizers);
+  const sizers = lines.map((t) => h("p", { class: "home-cand", "aria-hidden": "true" }, t.close, ...lineText(t)));
+  const say = h("div", { class: "home-why" }, h("p", { class: "home-say" }, h("span", { class: "home-close" }), h("span", { class: "home-line" })), ...sizers, h("p", { class: "status", role: "status" }));
   sayHome(say, words);
   return [
     h("div", { class: "home-head" }, h("h2", { class: "section-label crumbs" }, title), who),
     h("div", { class: "home-advice" }, area, say),
     h("div", { class: "home-fixed", role: "group", "aria-label": "Other calls" }, ...fixed),
+    ...(strip ? [h("p", { class: "home-strip", role: "status" })] : []),
   ];
 }
 
 /** Writes the reason line. With no picks its resting words are the pick area's, so they aren't drawn or read twice. */
-export function sayHome(root: HTMLElement, { line, close, none }: HomeWords): void {
-  const text = root.querySelector<HTMLElement>(".home-line");
-  if (text !== null) text.textContent = line;
+export function sayHome(root: HTMLElement, words: HomeWords): void {
+  const { line, close, none } = words;
+  root.querySelector<HTMLElement>(".home-line")?.replaceChildren(...lineText(words).map((t) => (typeof t === "string" ? document.createTextNode(t) : t)));
   const lead = root.querySelector<HTMLElement>(".home-close");
   if (lead !== null) lead.textContent = close;
   const p = root.querySelector<HTMLElement>(".home-say");
   if (p === null) return;
   p.classList.toggle("quiet", line === none);
   p.setAttribute("aria-hidden", String(line === none));
+}
+
+/** Writes a message over the reason, which it hides until it is gone, and the warning in its strip. Neither changes a height. */
+export function sayHomeStatus(root: HTMLElement, message: string, warning: string): void {
+  const el = root.querySelector<HTMLElement>(".home-why .status");
+  if (el !== null) el.textContent = message;
+  root.querySelector<HTMLElement>(".home-why")?.classList.toggle("told", message !== "");
+  const strip = root.querySelector<HTMLElement>(".home-strip");
+  if (strip !== null) strip.textContent = warning;
 }

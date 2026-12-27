@@ -98,6 +98,10 @@ class Rig {
     this.root = [this.h.panel, ...this.h.panel.all()];
     return this;
   }
+  /** The app's own renderStatus(). */
+  writeStatus(): void {
+    (App.prototype as unknown as { renderStatus(this: unknown): void }).renderStatus.call(this.h.app);
+  }
   all(cls: string): FakeEl[] {
     return this.root.filter((e) => e.has(cls));
   }
@@ -139,7 +143,7 @@ describe.each(["offenseCall", "defenseCall"] as const)("Home on desktop: %s", (k
   it("three picks: a card each with art, title, where, and confidence in a word; then the reason, 4, 5, T, Menu and the status", async () => {
     const s = full(kind);
     const r = await at(s, s.advice);
-    expect(r.one("home").elements.map((e) => e.classes[0])).toEqual(["home-head", "home-advice", "home-fixed", "status"]);
+    expect(r.one("home").elements.map((e) => e.classes[0])).toEqual(["home-head", "home-advice", "home-fixed"]);
     const picks = r.h.call<{ label: string }[]>("currentRows").slice(-3).map((x) => x.label);
     const cards = r.one("home-picks").elements;
     expect(cards.map((c) => c.has("play-card"))).toEqual([true, true, true]);
@@ -150,7 +154,7 @@ describe.each(["offenseCall", "defenseCall"] as const)("Home on desktop: %s", (k
       expect(c.querySelector(".home-sub")?.textContent).toMatch(/\w/);
       const word = ["Leans", "Likes it", "Strong pick"][(s.advice.plays[i]?.confidence ?? 0) - 1];
       expect(c.querySelector(".home-conf")?.textContent).toBe(word);
-      expect(c.querySelectorAll(".pip").filter((p) => p.has("on"))).toHaveLength(s.advice.plays[i]?.confidence ?? 0);
+      expect(c.querySelectorAll(".home-square").filter((p) => p.has("on"))).toHaveLength(s.advice.plays[i]?.confidence ?? 0);
       expect(c.getAttribute("aria-label")).toMatch(new RegExp(`^${i + 1}, .+, ${word}$`));
     });
     expect(r.one("home-fixed").elements.map((e) => e.dataset["key"])).toEqual(["4", "5", "T", "Esc"]);
@@ -255,6 +259,50 @@ describe.each(["offenseCall", "defenseCall"] as const)("Home on desktop: %s", (k
       const r = await at(s, advice);
       expect(r.one("home").all().flatMap((e) => [e.elements.length === 0 ? e.textContent : "", ...e.attrs.values()]).filter((t) => t.includes("%"))).toEqual([]);
     }
+  });
+
+  it("a message covers the reason until the next key, one that goes on too, and adds no row; the reason names its call in a heavier weight", async () => {
+    const s = full(kind);
+    const r = await at(s, s.advice);
+    r.h.panel.replaceChildren(r.one("home"));
+    const status = (): FakeEl => r.one("home-why").querySelector(".status") as FakeEl;
+    const tell = (over: object): [string, boolean] => {
+      Object.assign(r.h.app, over);
+      r.writeStatus();
+      return [status().textContent, r.one("home-why").has("told")];
+    };
+    const rowsOf = (): unknown => r.one("home").elements.map((e) => [e.classes[0], e.elements.length]);
+    const rest = rowsOf();
+    expect([status().getAttribute("role"), r.one("home-say").querySelectorAll(".status")]).toEqual(["status", []]);
+    expect(tell({})).toEqual(["", false]);
+    expect(tell({ status: "Animation speed: 2x" })).toEqual(["Animation speed: 2x", true]);
+    r.key("2");
+    expect(tell({})).toEqual(["", false]);
+    expect(tell({ working: true })).toEqual(["Working...", true]);
+    r.key("3");
+    expect(tell({})).toEqual(["", false]);
+    tell({ working: false });
+    expect(tell({ working: true })).toEqual(["Working...", true]);
+    tell({ working: false });
+    expect(rowsOf()).toEqual(rest);
+    expect(r.one("home-line").querySelector(".home-call")?.textContent).toBe(r.one("home-picks").elements[0]?.querySelector(".play-card-label")?.textContent);
+  });
+
+  it("a save that fails while Home shows is a message there, and from the next Home on a strip of its own", async () => {
+    const s = full(kind);
+    const r = await at(s, s.advice);
+    const say = (): [string | undefined, string[]] => {
+      r.draw().h.panel.replaceChildren(r.one("home"));
+      r.writeStatus();
+      return [r.one("home-why").querySelector(".status")?.textContent, r.all("home-strip").map((e) => e.textContent)];
+    };
+    expect(say()).toEqual(["", []]);
+    r.h.app["storageWarning"] = "Not saved.";
+    expect(say()).toEqual(["Not saved.", []]);
+    r.key("1");
+    expect(say()).toEqual(["", []]);
+    (r.h.app["game"] as { menu: MenuState }).menu = { ...r.menu() };
+    expect(say()).toEqual(["", ["Not saved."]]);
   });
 
   it("the reason line is sized for every line it can show, so moving the highlight changes no height", async () => {

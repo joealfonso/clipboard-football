@@ -747,6 +747,9 @@ html[data-stage] .home-none {
   font-size: calc(17px * var(--text-scale));
   text-align: center;
 }
+html[data-stage] .home-picks .play-card-art svg :is(polyline, line, rect, .generic) {
+  vector-effect: non-scaling-stroke;
+}
 /* Cards: three slots, each part on one line across them, so the art keeps one scale. A tall panel's spare
    height goes under them. */
 html[data-stage] .home-picks.cards-row {
@@ -788,9 +791,6 @@ html[data-stage] .home-picks .play-card-art {
   min-height: 0;
   margin: 28px 8px 6px 0;
 }
-html[data-stage] .home-picks.beside .play-card-art {
-  margin: 0 8px 6px 24px;
-}
 html[data-stage] .home-picks .play-card-art svg {
   width: 100%;
   height: 100%;
@@ -798,6 +798,9 @@ html[data-stage] .home-picks .play-card-art svg {
 }
 html[data-stage] .home-picks .play-card-label {
   display: block;
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .home-picks.small .play-card-label {
   font-size: calc(20px * var(--text-scale) * var(--display-k));
 }
 html[data-stage] :is(.home-sub, .home-conf) {
@@ -810,12 +813,28 @@ html[data-stage] .home-picks > .play-card > :is(.home-sub, .home-conf) {
   margin-top: 2px;
 }
 html[data-stage] .home-conf {
+  --square: calc(var(--text-scale) * var(--display-k));
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(8px * var(--square));
 }
-/* Text rows: the title, then where and how sure under it, or at the right end when height is short and
-   every row has the width (.line). */
+html[data-stage] .home-squares {
+  display: inline-flex;
+  gap: calc(4px * var(--square));
+}
+html[data-stage] .home-square {
+  box-sizing: border-box;
+  width: calc(8px * var(--square));
+  height: calc(8px * var(--square));
+  border: 1px solid var(--chalk-soft);
+  border-radius: var(--radius-sm);
+}
+html[data-stage] .home-square.on {
+  border-color: var(--chalk);
+  background: var(--chalk);
+}
+/* Text rows: the title, where under it, and how sure at the right end. When height is short and every
+   row has the width, all on one line (.line). */
 html[data-stage] .ov-menu.home .row {
   min-height: 48px;
   padding: 4px 12px 4px 16px;
@@ -825,7 +844,7 @@ html[data-stage] .ov-menu.home .row {
 html[data-stage] .ov-menu.home .row .label {
   min-width: 0;
   font-family: var(--font-display);
-  font-size: calc(22px * var(--text-scale));
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -834,36 +853,46 @@ html[data-stage] .ov-menu.home .row .label {
 html[data-stage] .ov-menu.home .home-row {
   display: grid;
   flex: 1 0 auto;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-content: center;
   gap: 0 12px;
   border-bottom: var(--seam) solid var(--bg);
   max-height: calc(76px * var(--text-scale) * var(--display-k));
 }
-html[data-stage] .ov-menu.home .home-row > .key {
+html[data-stage] .home-row > .key,
+html[data-stage] .home-row > .home-conf,
+html[data-stage] .home-row > .label:nth-last-child(2) {
   grid-row: 1 / span 2;
+  align-self: center;
 }
-html[data-stage] .ov-menu.home .home-row > .label {
-  align-self: end;
+/* As wide as "Strong pick", so the squares line up down the rows. */
+html[data-stage] .home-row > .home-conf {
+  grid-column: 3;
+  min-width: 8.6em;
 }
-html[data-stage] .home-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: start;
-  gap: 0 12px;
+html[data-stage] .home-row > .home-sub {
+  grid-area: 2 / 2;
 }
-html[data-stage] .ov-menu.home .line > .home-row {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+html[data-stage] .under > .home-row > .label:not(:nth-last-child(2)) {
+  grid-column: 2 / -1;
 }
-html[data-stage] .ov-menu.home .line > .home-row > :is(.label, .home-meta) {
+html[data-stage] .under > .home-row > .home-sub + .home-conf {
+  grid-row: 2;
+  min-width: 0;
+}
+html[data-stage] .line > .home-row {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+html[data-stage] .line > .home-row > * {
+  grid-row: 1;
   align-self: center;
   white-space: nowrap;
 }
-html[data-stage] .ov-menu.home .line > .home-row > .key {
-  grid-row: 1;
+html[data-stage] .line > .home-row > .home-sub {
+  grid-column: 3;
 }
-html[data-stage] .ov-menu.home .line .home-meta {
-  flex-wrap: nowrap;
+html[data-stage] .line > .home-row > .home-conf {
+  grid-column: 4;
 }
 /* The fixed rows: a call each, two to a line when their labels fit, and never the big rows of .few. */
 html[data-stage] .home-fixed {
@@ -894,7 +923,7 @@ html[data-stage] .home-fixed > .row > .label {
 }
 html[data-stage] .home-fixed > .row > :is(.note, .reason) {
   grid-column: 2;
-  font-size: calc(13px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
   line-height: 1.3;
 }
 html[data-stage] .home-fixed.one {
@@ -933,6 +962,7 @@ html[data-stage] .ov-menu.home :is(.row, .play-card).hl:not(.off) .key {
 }
 /* The reason line: as tall as the tallest line it can show here, two at least, whichever shows. */
 html[data-stage] .home-why {
+  position: relative;
   flex: none;
   display: grid;
   align-content: start;
@@ -954,8 +984,30 @@ html[data-stage] .home-why > p {
 html[data-stage] .home-why > :is(.home-cand, .quiet) {
   visibility: hidden;
 }
-html[data-stage] .ov-menu.home > .status {
+html[data-stage] .home-call {
+  font-weight: 600;
+}
+/* A message covers the reason and takes no room, so nothing moves when it comes. The storage warning stays, in a strip. */
+html[data-stage] .home-why.told > .home-say {
+  visibility: hidden;
+}
+html[data-stage] .home-why > .status {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: inherit;
+  overflow: hidden auto;
+  color: var(--chalk-soft);
+}
+html[data-stage] .home-strip {
+  min-height: 28px;
   margin: 0;
+  padding: 2px 0 5px;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home-strip {
+  padding-inline: 20px;
 }
 html[data-stage] .ov-menu.home.tight .row {
   min-height: 42px;
