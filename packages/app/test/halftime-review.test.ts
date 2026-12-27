@@ -165,3 +165,27 @@ describe("a game left in the middle of a play", () => {
     expect(r.game().menu).not.toBeNull();
   });
 });
+
+describe("a box score request the worker never answers", () => {
+  it("is asked again once per step at most, never by a render, a stale reply or on its own", async () => {
+    const f = find("a scrimmage call", (s, i) => i > 30 && s.request?.kind === "offenseCall", (_g, i) => i);
+    const r = await rig(f.save, { defense: "played", autoAdvance: "off" });
+    const boxes = withBoxes(r, f.save);
+    r.h.call("openOverlay", { id: "box", tab: "Team" });
+    expect(boxes.asked).toHaveLength(1);
+    for (let step = 1; step <= 4; step++) {
+      const old = boxes.asked.at(-1) as Extract<ToWorker, { t: "box" }>;
+      answer(r, f.g.seed);
+      await r.reply();
+      expect(boxes.asked).toHaveLength(step + 1);
+      // The last request's answer, late: older than the game by now, so the screen still waits and asks nothing.
+      const b = boxScore({ events: [], final: { period: 2, score: { home: 0, away: 0 } } } as unknown as Parameters<typeof boxScore>[0], prepared().data.engine.rules);
+      r.h.call("onWorker", { t: "box", box: b, players: { players: {} }, tag: { seed: old.tag?.seed, events: (old.tag?.events ?? 0) - 1 } });
+      for (let i = 0; i < 5; i++) r.h.call("render");
+      vi.advanceTimersByTime(60_000);
+      await flush();
+      expect(words(r.h.call<FakeEl[]>("boxBody", "Team"))).toContain("Loading...");
+      expect(boxes.asked).toHaveLength(step + 1);
+    }
+  });
+});
