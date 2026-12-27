@@ -359,7 +359,10 @@ function choicesFor(state: FranchiseState, data: FranchiseData, playerId: string
   const held = sessionsOf(state, user).find((e) => e.week === openWeekOf(state)?.week);
   const reachable = starDistance(base, data, before)?.reachable === true;
   const stars = starRatings(data, position);
-  return (data.training.choices[position] ?? []).map((rating) => {
+  // His highest star rating first, so the first row is the one closest to star plays; the rest keep the file's order.
+  const rank = (rating: string): number => (stars.includes(rating) ? valueOf(before, rating) : -1);
+  const ratings = [...(data.training.choices[position] ?? [])].sort((a, b) => rank(b) - rank(a));
+  return ratings.map((rating) => {
     const blocked = closed(state) ?? trainBlock(base, data, user, playerId, rating);
     const from = valueOf(before, rating);
     const allowed = trainBlock(base, data, user, playerId, rating) === null;
