@@ -25,7 +25,7 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, clickPicks } from "./click";
+import { ClickPicker, clickPicks, TapGuard } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
@@ -866,7 +866,7 @@ function sameFromSet(a: Timeline, b: Timeline): boolean {
   return true;
 }
 
-function opensOnPress(el: HTMLElement, open: () => void): void {
+function opensOnPress(el: HTMLElement, open: () => void, spend: () => void): void {
   let pressed = false;
   el.addEventListener("pointerdown", (e: PointerEvent) => {
     pressed = e.button === 0;
@@ -887,7 +887,10 @@ function opensOnPress(el: HTMLElement, open: () => void): void {
     pressed = false;
     // A touch stays captured by the element it pressed: a release off it (a slide away) opens nothing.
     const r = el.getBoundingClientRect();
-    if (was && e.button === 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) open();
+    if (was && e.button === 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      spend();
+      open();
+    }
   });
   el.addEventListener("click", (e: MouseEvent) => {
     // A pointer's click counts its presses (detail 1 or more); Enter, Space and assistive tech don't.
@@ -1009,6 +1012,8 @@ export class App {
   private previewKey = "";
   /** Click to pick: a press and release on one row of one screen (click.ts). */
   private readonly clicks = new ClickPicker<unknown>();
+  /** One tap does one thing: eats the click of a touch press that already acted (click.ts). Made by wirePresses. */
+  private taps: TapGuard<unknown> | undefined;
   /** Data warnings from timeline() (States: a mark with no template), each logged once per session. */
   private readonly warned = new Set<string>();
   /** The last box score, with the number of game events it was built over (code review S2: a box from before the latest play is stale). */
@@ -1160,10 +1165,6 @@ export class App {
     this.board = document.createElement("canvas");
     this.board.className = "call-board";
     this.board.setAttribute("aria-hidden", "true");
-    this.board.addEventListener("mousemove", (e) => this.onBoardHover(e));
-    this.board.addEventListener("mouseleave", (e) => {
-      if (this.markCardHovered && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
-    });
     const win = this.layoutWindow();
     this.layoutNow = layoutFor(win.width, win.height);
     this.animator = new Animator(root.canvas, () => this.fieldLayout(), () => this.templates as Templates, () => this.frameOpts(), () => this.pageK());
@@ -1222,34 +1223,9 @@ export class App {
     });
     // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
     window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
-    // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
-    // in between (click.ts).
-    // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
-    // The same rule on the main menu (main menu spec MM21).
-    for (const el of [root.panel, root.menu]) {
-      el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
-      el.addEventListener("pointermove", (e) => this.tileMove(e));
-      el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
-      el.addEventListener("pointercancel", () => {
-        this.clicks.cancel();
-        this.releaseTile();
-      });
-    }
+    this.wirePresses();
     window.addEventListener("resize", () => this.onResize());
-    // Hover a mark for his player card; leaving the field closes it.
-    root.canvas.addEventListener("mousemove", (e) => this.onFieldHover(e));
-    root.canvas.addEventListener("mouseleave", (e) => {
-      // Moving onto the card itself (it sits over the field) keeps it open.
-      if (!(e.relatedTarget instanceof Node && root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
-    });
-    root.markCard.addEventListener("mouseleave", (e) => {
-      if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.closeMarkCard();
-    });
-    // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
-    root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
-    root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = this.pointOf(e)));
-    root.markCard.addEventListener("pointerup", (e) => this.onCardSwipe(e));
-    root.markCard.addEventListener("pointercancel", () => (this.swipeFrom = null));
+    this.wireMarkCard();
     this.fieldFrame = h("div", { class: "field-frame", "aria-hidden": "true", hidden: true });
     root.main.append(this.fieldFrame);
     this.reducedQuery.addEventListener("change", () => this.render());
@@ -4200,6 +4176,7 @@ export class App {
     if (document.hidden) this.onVisibility(true);
     intro.el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      this.taps?.spend();
       intro.skip();
     });
     document.body.append(intro.el);
@@ -5749,6 +5726,87 @@ export class App {
     }
   }
 
+  /** The listeners that turn presses into picks, and keep a tap to one action (click.ts). */
+  private wirePresses(): void {
+    // On the window in the capture phase: a press is fresh before any handler acts on it, and an
+    // eaten click reaches no handler, on whatever screen it lands.
+    const taps = new TapGuard<unknown>();
+    this.taps = taps;
+    const eat = (e: Event): void => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("pointerdown", (e) => taps.down(e.pointerType, this.clickScreen()), { capture: true });
+    window.addEventListener("click", (e) => (taps.eatsClick(e.detail, this.clickScreen()) ? eat(e) : undefined), { capture: true });
+    window.addEventListener("dblclick", (e) => (taps.eatsDoubleClick(e.detail, this.clickScreen()) ? eat(e) : undefined), { capture: true });
+    // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
+    // in between (click.ts).
+    // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
+    // The same rule on the main menu (main menu spec MM21).
+    for (const el of [this.root.panel, this.root.menu]) {
+      el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
+      el.addEventListener("pointermove", (e) => this.tileMove(e));
+      el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
+      el.addEventListener("pointercancel", () => {
+        this.clicks.cancel();
+        this.releaseTile();
+      });
+    }
+  }
+
+  /** The player card's pointers: hover on the field and the board, a tap on a mark, a swipe on the card. */
+  private wireMarkCard(): void {
+    // A tap's compatibility mouseleave is not a hover's end (Decision 6): it closes nothing.
+    const hover = (): boolean => hoverAllowed(this.inputMode, this.lastPointer);
+    // Hover a mark for his player card; leaving the field closes it.
+    this.root.canvas.addEventListener("mousemove", (e) => this.onFieldHover(e));
+    this.root.canvas.addEventListener("mouseleave", (e) => {
+      // Moving onto the card itself (it sits over the field) keeps it open.
+      if (hover() && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
+    });
+    this.root.markCard.addEventListener("mouseleave", (e) => {
+      if (hover() && e.relatedTarget !== this.root.canvas && e.relatedTarget !== this.board) this.closeMarkCard();
+    });
+    this.board.addEventListener("mousemove", (e) => this.onBoardHover(e));
+    this.board.addEventListener("mouseleave", (e) => {
+      if (hover() && this.markCardHovered && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
+    });
+    // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
+    this.root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
+    this.root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = this.pointOf(e)));
+    this.root.markCard.addEventListener("pointerup", (e) => this.onCardSwipe(e));
+    this.root.markCard.addEventListener("pointercancel", () => (this.swipeFrom = null));
+    // A touch or pen tap outside the open card, the field and the board closes it, and what was tapped
+    // still acts. Where it began is noted on the press (a swipe redraws the card before the release
+    // gets here). The close waits for the bubble phase: its redraw replaces the button under the finger.
+    let outside = false;
+    const { canvas, markCard } = this.root;
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        const at = e.target as Node | null;
+        outside = e.pointerType !== "mouse" && this.markCard !== null && ![markCard, canvas, this.board].some((el) => el.contains(at));
+      },
+      { capture: true },
+    );
+    const close = (): void => {
+      if (outside) this.closeMarkCard();
+      outside = false;
+    };
+    window.addEventListener("pointerup", (e) => {
+      // A pen may press as a mouse does: its click is lost if its button is replaced before it. So
+      // the close waits for that click, unless the press already acted.
+      if (e.pointerType !== "pen" || this.taps?.acted() === true) close();
+    });
+    window.addEventListener("click", close);
+    window.addEventListener("pointercancel", () => (outside = false));
+  }
+
+  /** opensOnPress, its press used up when it opens. */
+  private opensOnPress(el: HTMLElement, open: () => void): void {
+    opensOnPress(el, open, () => this.taps?.spend());
+  }
+
   /** The panel's and menu's pointer handlers (franchise screens' names): the same press and release as rowDown and rowUp. */
   private onRowPointerDown(e: PointerEvent): void {
     this.rowDown(e);
@@ -5762,7 +5820,9 @@ export class App {
   private rowUp(e: PointerEvent): void {
     const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
     this.releaseTile();
-    if (key !== null && !this.animating) this.pick(key);
+    if (key === null || this.animating) return;
+    this.taps?.spend();
+    this.pick(key);
   }
 
   /** A finger moving over the sheet: the hold follows it from tile to tile; off the tiles it lets go (release there picks nothing). */
@@ -5845,12 +5905,15 @@ export class App {
   /** Stacked: a tap on a mark opens his player card (the M key's touch path); a tap on empty field does nothing. */
   private onFieldTap(e: PointerEvent): void {
     if (!this.phone() || uiMode(this.game) !== "game" || e.button !== 0) return;
+    // A tap that skipped the intro lifts over the field: it opens nothing.
+    if (this.taps?.acted() === true) return;
     const rect = this.rectOf(this.root.canvas);
     const p = this.pointOf(e);
     const hit = markAt(this.phoneMarks(), p.x - rect.left, p.y - rect.top, this.layoutNow.markPx);
     // The standout plate opens his card, as a tap on his mark does (C1).
     const id = hit?.id ?? plateAt(this.animator.plate?.() ?? null, p.x - rect.left, p.y - rect.top);
     if (id === null) return;
+    this.taps?.spend();
     this.openMarkCard(id);
     this.markCardHovered = false;
   }
@@ -5870,7 +5933,9 @@ export class App {
     if (from === null || !this.phone() || this.markCard === null) return;
     // The system's back-gesture zone is window px (32), so in layout px it is 32 / k.
     const d = swipePage(from, this.pointOf(e), this.pageNow().width, PHONE.edgeSwipe / this.pageK());
-    if (d !== 0) this.stepMarkCard(d);
+    if (d === 0) return;
+    this.taps?.spend();
+    this.stepMarkCard(d);
   }
 
   /**
@@ -6291,7 +6356,7 @@ export class App {
     if (!calling) return strip;
     // Menu pinned at the right end, the Last play button 6 px before it, the free space before the pair (R2).
     const lastBtn = h("button", { class: "strip-btn strip-last", type: "button" }, "Last play");
-    opensOnPress(lastBtn, () => this.openLastPlaySheet());
+    this.opensOnPress(lastBtn, () => this.openLastPlaySheet());
     const btns = h("span", { class: "strip-btns" }, lastBtn);
     const m = g.menu;
     if (m !== null && isFirstScreen(m) && this.top()?.id === "game") {
@@ -6321,7 +6386,7 @@ export class App {
     const short = ev === null || g.cardResult === "" ? null : this.shortOf(g, ev);
     const name = ev === null || g.cardResult === "" ? "Last play: none yet. Open details." : short === null ? "Last play. Open details." : `Last play: ${short} Open details.`;
     const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, "Last play"));
-    opensOnPress(sec, () => this.openLastPlaySheet());
+    this.opensOnPress(sec, () => this.openLastPlaySheet());
     // A role=button: Enter or Space opens it too (a held key's repeat goes on to onKey's repeat guard).
     sec.addEventListener("keydown", (e: KeyboardEvent) => {
       if ((e.key !== "Enter" && e.key !== " ") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -6684,24 +6749,25 @@ export class App {
     const done = h("button", { class: "strip-btn strip-done", type: "button" }, "Done");
     // Press-based, as every phone control here: the browser's click after the tap that opened replay
     // mode (the Last play sheet's Replay row) lands on whatever now sits under the finger.
-    opensOnPress(done, () => this.closeReplay());
+    this.opensOnPress(done, () => this.closeReplay());
     const gap = h("div", { class: "board-gap", "aria-hidden": "true" });
     const bar = new ScrubBar(true);
     // The Paths toggle sits in the strip line before Done (docs/specs/m2-hide-paths-replay-toggle.md, decision 4).
     bar.setPaths(this.replayPaths);
-    opensOnPress(bar.paths, () => this.togglePaths(false));
+    this.opensOnPress(bar.paths, () => this.togglePaths(false));
     const strip = h("section", { class: "phone-strip replay-strip", "aria-label": "Replay" }, h("span", { class: "replay-title" }, REPLAY_TITLE.full), h("span", { class: "strip-btns" }, bar.paths, done));
     const b = bar.buttons as NonNullable<ScrubBar["buttons"]>;
-    opensOnPress(b.play, () => this.replayToggle());
+    this.opensOnPress(b.play, () => this.replayToggle());
     const jump = (dir: 1 | -1) => (): void => this.replayMove((tl, t) => jumpT(tl, bar.markers, t, dir));
-    opensOnPress(b.prevMarker, jump(-1));
-    opensOnPress(b.nextMarker, jump(1));
+    this.opensOnPress(b.prevMarker, jump(-1));
+    this.opensOnPress(b.nextMarker, jump(1));
     // The steps: one on the press, then, held, every 100 ms after 400 ms (designed). A keyboard's click (detail 0) steps once.
     for (const [btn, dir] of [[b.stepBack, -1], [b.stepForward, 1]] as const) {
       const step = (): void => this.replayMove((tl, t) => stepT(tl, t, dir * SCRUB.stepMs));
       btn.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
         this.stopReplayRepeat();
+        this.taps?.spend();
         step();
         const again = (ms: number): void => {
           this.replayRepeat = window.setTimeout(() => {
@@ -6727,6 +6793,7 @@ export class App {
       this.replayDrag = { id: e.pointerId, next: null, raf: 0 };
       bar.el.classList.add("dragging");
       // A press during a replay pauses it at the pressed t.
+      this.taps?.spend();
       this.replayAt(t);
     });
     tr.addEventListener("pointermove", (e) => {
@@ -7999,7 +8066,8 @@ export class App {
   /** Pointer: hover moves the highlight (as Rows), double-click drafts, a heading sorts, a tab or tracker row sets the position. */
   private roomHover(i: number): void {
     const room = this.fr.room;
-    if (room === null || room.sel === i || this.keyedSinceMove) return;
+    // A tap's compatibility mouseenter is not a hover (Decision 6).
+    if (room === null || room.sel === i || this.keyedSinceMove || !hoverAllowed(this.inputMode, this.lastPointer)) return;
     room.sel = i;
     if (this.patchRoomMove()) return;
     this.render();
@@ -9384,6 +9452,7 @@ export class App {
       this.scrubDrag = { id: e.pointerId, next: null, raf: 0, off };
       bar.el.classList.add("dragging");
       // A press during a replay pauses it; from rest-away it cuts to the record at the pressed t (PS6).
+      this.taps?.spend();
       this.scrubAt(t);
     });
     tr.addEventListener("pointermove", (e) => {

@@ -41,3 +41,54 @@ export class ClickPicker<S> {
 export function clickPicks(detail: number): boolean {
   return detail === 0;
 }
+
+/** One press, as TapGuard keeps it. */
+interface Press<S> {
+  /** A touch or a pen: the browser may send its click to whatever a change of screen put under it. */
+  readonly tap: boolean;
+  readonly screen: S;
+  /** Nothing is left for its click: the press acted, or its click came on another screen. */
+  used: boolean;
+}
+
+/**
+ * One tap does one thing (docs/specs/m4-one-tap-one-action.md). A touch or pen press that already
+ * acted, or that began on another screen, has its browser click eaten wherever it lands. A mouse's
+ * clicks and those no pointer made (`detail` 0) always pass. The pointer type is the press's: a
+ * click's own isn't reliable in every browser.
+ */
+export class TapGuard<S> {
+  private press: Press<S> | null = null;
+  /** The press before this one was used up, or began on another screen: the two are no double tap. */
+  private apart = false;
+
+  /** Pointer down anywhere, on this screen: a fresh press. */
+  down(pointerType: string, screen: S): void {
+    const was = this.press;
+    this.apart = was !== null && was.tap && (was.used || was.screen !== screen);
+    this.press = { tap: pointerType === "touch" || pointerType === "pen", screen, used: false };
+  }
+
+  /** The press did what the player asked, before its click. */
+  spend(): void {
+    if (this.press !== null) this.press.used = true;
+  }
+
+  /** Whether the current press is a tap that already acted. */
+  acted(): boolean {
+    return this.press !== null && this.press.tap && this.press.used;
+  }
+
+  /** Whether this click does nothing. */
+  eatsClick(detail: number, screen: S): boolean {
+    const p = this.press;
+    if (detail === 0 || p === null || !p.tap) return false;
+    if (screen !== p.screen) p.used = true;
+    return p.used;
+  }
+
+  /** Whether this double click does nothing: either of its two taps was used up. */
+  eatsDoubleClick(detail: number, screen: S): boolean {
+    return this.eatsClick(detail, screen) || (detail !== 0 && this.press?.tap === true && this.apart);
+  }
+}
