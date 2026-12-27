@@ -1287,6 +1287,8 @@ export class App {
   private callingAt = 0;
   /** When the last stretch ended, or a press since that was still meant for it: A and Take over take a press that starts `touch.rowGuardMs` later. */
   private stretchEndedAt = -Infinity;
+  /** When Sim ahead opened: a pointer press that starts within `touch.rowGuardMs` of it picks nothing there. */
+  private simAheadAt: number | null = null;
   /** Ends the wait of the step in progress (`wait`; there is one at most) without its Continue, or null. */
   private dropWait: (() => void) | null = null;
   /** The tile a finger holds (stacked, touch), or null. */
@@ -5888,7 +5890,8 @@ export class App {
     }
     // A held Space or Enter (a key repeat) never skips, continues or clicks the focused row: the
     // repeat of the Continue press reached the play and the next menu (debugger, U8).
-    if (e.repeat && (k === " " || k === "Enter")) {
+    // A held number key neither: held, 4 asked and confirmed Finish it for me, or opened Sim ahead and started a stretch.
+    if (e.repeat && (k === " " || k === "Enter" || /^[0-9]$/.test(k))) {
       e.preventDefault();
       return;
     }
@@ -6399,6 +6402,7 @@ export class App {
         return;
       case "simAhead":
         this.openOverlay({ id: "simAhead" });
+        this.simAheadAt = performance.now();
         return;
       case "sim:drive":
       case "sim:quarter":
@@ -6992,6 +6996,10 @@ export class App {
     let key = e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e);
     const tile = key === null ? null : this.tileAt(e);
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
+    // The second tap of a double tap is no pick on what the first one brought up: Sim ahead's rows, Finish it for me's question.
+    const top = this.top();
+    const since = top?.id === "simAhead" ? this.simAheadAt : top?.id === "pregame" ? (this.franchisePlay()?.finishAskedAt ?? null) : null;
+    if (since !== null && performance.now() - since < (this.motion?.touch.rowGuardMs ?? 0)) key = null;
     this.pressedOn = this.clickScreen();
     this.clicks.down(key, this.clickScreen(), e.button);
     if (key !== null && tile === null && e.pointerType === "touch" && this.splashScreen() && !this.animating) this.holdMenuRow(key);

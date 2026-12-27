@@ -2765,8 +2765,10 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - A game left at the opening toss defers, as the other teams' coaches do. The toss is the one call Sim ahead leaves to him.
 - `abandonUserGame` is still in the worker, and the app no longer sends it.
 - After review (2026-12-27), a game this version starts again from kickoff (H4): both rows are off, "it starts again from kickoff in this version", and the hub and Pregame say "Your game couldn't be resumed in this version. It starts again from kickoff.", until his first answer. Before, both rows simmed it from kickoff while saying it went on from where he stopped. The worker's `simGame` refuses it too.
-- Until that answer a save keeps the game as it was loaded, old answers and old build included, so a reload finds it restarted again. No new save field: an empty log under this build would look the same as a game left at the opening toss.
+- Known limit: the restart is remembered only while the page is open. A save made before his first answer holds an empty log under this build (H4), the same as a game left at the opening toss, so after a reload the rows are on again and the game is simmed from its toss.
 - "Finish it for me" asks again once its question has left the screen, and a second press within `touch.rowGuardMs` (300 ms) asks again too.
+- A held number key picks once, on every screen. On touch or by mouse, a press that starts within `touch.rowGuardMs` of Sim ahead opening, or of the question, picks nothing.
+- Rulings (2026-12-27): "End of the quarter" chosen at the overtime toss plays to the end of overtime; a game left at the coin toss defers; the drive summary after a quarter or half stretch stays. All as built.
 - Wording ruled 2026-12-27: "finish or quit your game first" is now "finish your game first" (Trades, Propose, Move up and Automatic), because a game can no longer be quit.
 
 ## Stats on screen, and leaving a game (PR 89 review, 2026-12-27)

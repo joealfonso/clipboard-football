@@ -149,11 +149,8 @@ export class FranchiseSession {
   /** The id of the request being handled, echoed on its reply (protocol ToWorker franchise). */
   private replyId: number | undefined = undefined;
   private game: UserGame | null = null;
-  /**
-   * The game in progress as it was saved, when this version dropped its answers and he has given none
-   * since (H4): it is never simmed from kickoff, and a save keeps it as it was, so a reload says so again.
-   */
-  private dropped: NonNullable<FranchiseState["userGameInProgress"]> | null = null;
+  /** The game in progress whose answers this version dropped (H4): not simmed from kickoff until he has given a new one. */
+  private dropped: string | null = null;
   /**
    * F13: the user's game the box score reads: the one in progress, or the one just handed in (the
    * Final screen's box score). Dropped when another franchise opens.
@@ -331,16 +328,10 @@ export class FranchiseSession {
     });
   }
 
-  /** The saved game whose answers this version dropped, while he has given no new one; else null. */
-  private droppedGame(state: FranchiseState): NonNullable<FranchiseState["userGameInProgress"]> | null {
-    const held = state.userGameInProgress;
-    return held != null && held.log.length === 0 && held.gameId === this.dropped?.gameId ? this.dropped : null;
-  }
-
   /** `simGame` for the game in progress: the whole rest of the game or nothing, so a failure leaves the state, its log and the live session as they were. */
   private finishUserGame(state: FranchiseState, held: NonNullable<FranchiseState["userGameInProgress"]>, data: FranchiseData, build: FranchiseBuild): void {
     const failed = (message: string): void => this.simReply({ state, played: [], stopped: true, failed: { gameId: held.gameId, message } }, data);
-    if (this.droppedGame(state) !== null) return failed("the game in progress starts again from kickoff in this version");
+    if (held.gameId === this.dropped && held.log.length === 0) return failed("the game in progress starts again from kickoff in this version");
     const begun = beginUserGame(state, data, build);
     if (!begun.ok) return failed(describe(begun.error));
     const { game, log } = begun.value;
@@ -444,7 +435,7 @@ export class FranchiseSession {
         const r = restoreFranchise(parsed.state, data, build);
         if (!r.ok) return this.reply({ op: "loadError", reason: "damaged", message: describe(r.error), error: r.error });
         this.state = r.value.state;
-        this.dropped = r.value.userGame === "restarted" ? (parsed.state.userGameInProgress ?? null) : null;
+        this.dropped = r.value.userGame === "restarted" ? (r.value.state.userGameInProgress?.gameId ?? null) : null;
         this.game = null;
         this.boxGame = null;
         const s = r.value.state;
@@ -484,8 +475,7 @@ export class FranchiseSession {
         // The save records the build it is written under only when the state meets this build's rules (stampBuild).
         const written = stampBuild(state, data, build);
         this.state = written;
-        const dropped = this.droppedGame(written);
-        return this.reply({ op: "saved", save: dropped === null ? written : { ...written, userGameInProgress: dropped } });
+        return this.reply({ op: "saved", save: written });
       }
       case "draftView":
         return this.reply({ op: "draft", view: draftView(state, data), picks: [] });
@@ -548,7 +538,7 @@ export class FranchiseSession {
           if (log.length === 0) throw e;
           // A log this build can't replay: the game starts again from kickoff, and the reply says so.
           restarted = true;
-          this.dropped = state.userGameInProgress ?? null;
+          this.dropped = game.gameId;
           const cleared = recordUserGameLog(next, []);
           if (!cleared.ok) return this.fail(req.op, cleared.error);
           next = cleared.value;

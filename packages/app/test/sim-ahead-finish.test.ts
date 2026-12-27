@@ -231,7 +231,9 @@ interface AppPage {
   readonly sent: FranchiseRequest[];
   /** Takes what was sent, one message at a time, and gives the App its replies. */
   reply(): Promise<void>;
-  key(k: string): void;
+  key(k: string, repeat?: boolean): void;
+  /** A finger (or the mouse) down on the row with this key, held for `ms`, then up. */
+  tap(k: string, pointerType?: string, ms?: number): void;
   top(): string;
   status(): string;
   rows(): string[];
@@ -268,7 +270,14 @@ async function hub(save: FranchiseState, before: (r: FranchiseRequest) => void =
         await flush();
       }
     },
-    key: (k) => void h.call("onKey", { key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined }),
+    tap: (k, pointerType = "touch", ms = 60) => {
+      Object.assign(h.app, { rowKeyAt: () => k, tileAt: () => null });
+      const e = { button: 0, pointerType, target: null, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined };
+      h.call("onRowPointerDown", e);
+      vi.advanceTimersByTime(ms);
+      h.call("onRowPointerUp", e);
+    },
+    key: (k, repeat = false) => void h.call("onKey", { key: k, repeat, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined }),
     top: () => (h.app["stack"] as unknown as { id: string }[]).at(-1)?.id as string,
     status: () => h.app["status"] as unknown as string,
     rows: () => h.call<ScreenModel>("screenModel").rows.map((r) => [r.key, r.label, r.on ? "on" : "off", r.note ?? r.reason ?? ""].join("|")),
@@ -333,17 +342,6 @@ describe("a game this version starts again from kickoff, in the worker", () => {
     expect(now.userGameInProgress?.log).toHaveLength(2);
     expect(p.want({ op: "simGame", gameId: id }, "sim").failed).toBeNull();
     expect(stored(p.state, id).digest).toBe(endOfGame(now).result.digest);
-  });
-
-  it("a save before his first answer keeps the game as it was, so a reload refuses it again", () => {
-    const save = older(mid.save);
-    const p = new Page(save);
-    p.want({ op: "startUserGame" }, "userGame");
-    const again = p.want({ op: "save" }, "saved").save;
-    expect(again.userGameInProgress).toEqual(save.userGameInProgress);
-    const q = new Page();
-    expect(q.want({ op: "load", save: structuredClone(again) }, "opened").userGame).toBe("restarted");
-    expect(q.want({ op: "simGame", gameId: gameId(save) }, "sim").failed).not.toBeNull();
   });
 
   it("the same when the log can't be replayed by the build that wrote it", () => {
@@ -483,6 +481,79 @@ describe("the App", () => {
     expect(simmedGames(a)).toEqual([gameId(mid.save)]);
   });
 
+  describe("one press meant once", () => {
+    const pregame = async (): Promise<AppPage> => {
+      const a = await hub(mid.save);
+      a.key("1");
+      await a.reply();
+      expect(a.top()).toBe("pregame");
+      return a;
+    };
+    const paused = async (): Promise<AppPage> => {
+      const a = await hub(mid.save);
+      await resume(a);
+      a.key("Escape");
+      if (a.top() !== "pause") a.key("Escape");
+      expect(a.top()).toBe("pause");
+      return a;
+    };
+    const running = (a: AppPage): boolean => (a.game() as unknown as { run: unknown }).run != null;
+    /** The key held for two seconds: the press, then the repeats. */
+    const hold = (a: AppPage, k: string): void => {
+      a.key(k);
+      vi.advanceTimersByTime(500);
+      for (let n = 0; n < 50; n++) {
+        a.key(k, true);
+        vi.advanceTimersByTime(30);
+      }
+    };
+
+    it("4 held on Pregame asks and doesn't confirm", async () => {
+      const a = await pregame();
+      hold(a, "4");
+      expect(a.status()).toBe(FINISH_GAME_ASK);
+      expect(simmedGames(a)).toEqual([]);
+      a.key("4");
+      expect(simmedGames(a)).toHaveLength(1);
+    });
+
+    it("4 held on Pause opens Sim ahead and starts nothing", async () => {
+      const a = await paused();
+      hold(a, "4");
+      expect(a.top()).toBe("simAhead");
+      expect(running(a)).toBe(false);
+      a.key("4");
+      expect(running(a)).toBe(true);
+    });
+
+    // 60 ms on the glass, and a second finger down in time but up after the guard.
+    it.each([["touch", 60], ["touch", 400], ["mouse", 60]] as const)("a fast double tap (%s, second one down for %i ms) on Finish it for me asks and doesn't confirm; a later tap does", async (pointer, ms) => {
+      const a = await pregame();
+      a.tap("4", pointer);
+      expect(a.status()).toContain("Finish it for me?");
+      vi.advanceTimersByTime(80);
+      a.tap("4", pointer, ms);
+      expect(simmedGames(a)).toEqual([]);
+      expect(a.status()).toContain("Finish it for me?");
+      later();
+      a.tap("4", pointer);
+      expect(simmedGames(a)).toHaveLength(1);
+    });
+
+    it.each([["touch", 60], ["touch", 400], ["mouse", 60]] as const)("a fast double tap (%s, second one down for %i ms) on Pause's Sim ahead starts nothing; a later tap does", async (pointer, ms) => {
+      const a = await paused();
+      a.tap("4", pointer);
+      expect(a.top()).toBe("simAhead");
+      vi.advanceTimersByTime(80);
+      a.tap("4", pointer, ms);
+      expect(a.top()).toBe("simAhead");
+      expect(running(a)).toBe(false);
+      later();
+      a.tap("4", pointer);
+      expect(running(a)).toBe(true);
+    });
+  });
+
   it.each(["1", "2"])("pressing %s on the hub as his game is finished: it is already final there", async (key) => {
     const id = gameId(mid.save);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -534,14 +605,12 @@ describe("the App", () => {
       expect(simmedGames(a)).toEqual([]);
     });
 
-    it("both come on once he has answered, not when he has only pressed Start; a reload between keeps them off", async () => {
-      const first = await hub(older(mid.save));
-      await resume(first);
-      expect(first.status()).toBe(RESTARTED_LINE);
-      first.h.call("leaveFranchiseGame");
-      await first.reply();
-      expect(first.rows()[1]).toBe(off("Sim the rest of the week", "2"));
-      const a = await hub(first.record());
+    it("both come on once he has answered, not when he has only pressed Start", async () => {
+      const a = await hub(older(mid.save));
+      await resume(a);
+      expect(a.status()).toBe(RESTARTED_LINE);
+      a.h.call("leaveFranchiseGame");
+      await a.reply();
       expect(a.rows()[1]).toBe(off("Sim the rest of the week", "2"));
       expect(words(a)).toContain(RESTARTED_LINE);
       await resume(a);
