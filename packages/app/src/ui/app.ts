@@ -440,7 +440,7 @@ type Overlay =
   | { readonly id: "draftLog"; mine: boolean; sel: number }
   | { readonly id: "compare"; sort: number; sel: number; /** A phone's tap has picked a team: the comparison leads. */ picked?: boolean; readonly teamId: TeamId | null }
   | { readonly id: "draftRecap" }
-  | { readonly id: "fRoster"; readonly teamId: TeamId; unit: number; sel: number; summary: FranchiseTeamSummary | null; facts?: RosterFacts; readonly pick?: boolean; /** V: his season stats in place of his ratings. */ stats?: boolean; /** The team's season stats, once the worker answers. */ season?: TeamSeasonStats; /** From Leaders: the man the cursor goes to when the roster is in. */ want?: string }
+  | { readonly id: "fRoster"; readonly teamId: TeamId; unit: number; sel: number; summary: FranchiseTeamSummary | null; facts?: RosterFacts; readonly pick?: boolean; /** V: his season stats in place of his ratings. */ stats?: boolean; /** The team's season stats, once the worker answers. */ season?: TeamSeasonStats; /** From Leaders: the man the cursor goes to when the roster is in. */ want?: string; /** From Leaders, until the season stats come in: the man, and where the screen was scrolled to show him (null before it is drawn). */ found?: { readonly id: string; scroll: number | null } }
   | { readonly id: "fCard"; players: readonly PlayerView[]; index: number; readonly teamId: TeamId }
   // Slice 3 (F7, F7m, F8, F11, F12): the hub, the Franchise menu, League, week results, the champion and
   // a franchise game's box score. The season's data is fr.season.
@@ -484,11 +484,11 @@ interface TradeFront {
   afterNo: string | null;
 }
 
-/** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS). */
 /** Leaders' place in LEAGUE_TABS. */
 const LEADERS_TAB = 4;
 /** Roster's units in tab order, as LeagueFacts.units names them. */
 const UNIT_KEYS = ["offense", "defense", "specialTeams"] as const;
+/** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS); Leaders' five. */
 const LEAGUE_VIEWS: readonly (readonly string[])[] = [["Division", "Conference", "Playoff picture"], ["My team", "By week"], ["Bracket"], TEAMS_SORTS.map((s) => TEAMS_SORT_LABEL[s]), LEADER_VIEWS.map((v) => v.name)];
 
 /** F11 while it is open: the week's games as they were when the sim started, and each one's result as it lands. */
@@ -2165,7 +2165,7 @@ export class App {
     }
     if (intent === "rosterStats") {
       // A reply for a team no longer on screen is dropped.
-      if (res.op === "teamStats") for (const o of this.stack) if (o.id === "fRoster" && o.teamId === res.teamId) o.season = res;
+      if (res.op === "teamStats") for (const o of this.stack) if (o.id === "fRoster" && o.teamId === res.teamId) this.showRosterStats(o, res);
       if (res.op === "error") this.roomError(res);
       return false;
     }
@@ -2812,10 +2812,23 @@ export class App {
 
   // ---------------------------------------------------------------- the depth chart (docs/specs/m5-rosters-design.md)
 
+  /**
+   * The season stats make a phone's rows taller, so the man Leaders opened the roster for is scrolled
+   * to again, unless the player has scrolled or moved the highlight since.
+   */
+  private showRosterStats(top: Extract<Overlay, { id: "fRoster" }>, season: TeamSeasonStats): void {
+    top.season = season;
+    const { found } = top;
+    delete top.found;
+    if (found === undefined || this.top() !== top || this.root.menu.scrollTop !== found.scroll) return;
+    if (this.rosterLines(top)[top.sel]?.p.id === found.id) this.revealPending = true;
+  }
+
   /** A roster's newest reply: the highlight, and a player card open over it, stay on the same man. */
   private showRoster(top: Extract<Overlay, { id: "fRoster" }>, summary: FranchiseTeamSummary, facts: RosterFacts | undefined): void {
     const at = top.want ?? this.rosterLines(top)[top.sel]?.p.id;
     if (top.want !== undefined) {
+      if (top.season === undefined) top.found = { id: top.want, scroll: null };
       delete top.want;
       this.revealPending = true;
     }
@@ -8709,6 +8722,7 @@ export class App {
     this.renderStatus();
     // After the status: its words make the page tall enough to hold the place.
     if (cardAt !== null) menu.scrollTop = cardAt;
+    if (top?.id === "fRoster" && top.found?.scroll === null) top.found.scroll = menu.scrollTop;
     this.drawMenuArt();
     this.placeRoomScroll(this.phone() ? byKey : this.revealPending);
     this.placeTradeScroll();

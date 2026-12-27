@@ -266,6 +266,52 @@ describe("places kept", () => {
     expect(menu.scrollTop).toBe(229);
   });
 
+  it("SS5: his season stats make the rows taller, so he is scrolled to again, unless the player has moved on", async () => {
+    const r = await onLeaders(week3);
+    const app = r.hh.app as unknown as { root: { menu: { scrollTop: number } }; revealPending: boolean };
+    const who = leadersOf(week3).lists.find((l) => l.stat === "passingYards")?.rows[0] as LeaderRow;
+    const from = r.replies.length;
+    await r.key("Enter");
+    // Both are asked at once, the team first.
+    expect(r.replies.slice(from).map((x) => x.op)).toEqual(["teamSummary", "teamStats"]);
+    const [summary, stats] = r.replies.slice(from) as unknown as [{ summary: unknown; roster: unknown }, TeamSeasonStats];
+    const top = r.top as unknown as { sel: number; want?: string; season?: unknown; found?: { id: string; scroll: number | null } };
+    /** The roster as Leaders opens it: the team in and drawn at `scroll`, the stats still to come. */
+    const drawn = (scroll: number): void => {
+      delete top.season;
+      top.want = who.playerId;
+      r.hh.call("showRoster", top, summary.summary, summary.roster);
+      expect(top.found).toEqual({ id: who.playerId, scroll: null });
+      (top.found as { scroll: number | null }).scroll = scroll;
+      app.root.menu.scrollTop = scroll;
+      app.revealPending = false;
+    };
+    const arrives = (): boolean => {
+      app.revealPending = false;
+      r.hh.call("showRosterStats", top, stats);
+      expect(top.season).toBe(stats);
+      return app.revealPending;
+    };
+    drawn(120);
+    expect(arrives()).toBe(true);
+    // Once only: a later reply leaves the screen where it is.
+    expect(arrives()).toBe(false);
+    drawn(120);
+    app.root.menu.scrollTop = 300;
+    expect(arrives()).toBe(false);
+    drawn(120);
+    top.sel += 1;
+    expect(arrives()).toBe(false);
+    drawn(120);
+    r.stack.push({ id: "help" });
+    expect(arrives()).toBe(false);
+    r.stack.pop();
+    // The stats first, the team after: the rows are already at their height, so nothing waits.
+    top.want = who.playerId;
+    r.hh.call("showRoster", top, summary.summary, summary.roster);
+    expect(top.found).toBeUndefined();
+  });
+
   it("SS15b: V keeps the room of its longer words, whichever it shows", async () => {
     const r = await new Rig(prep).load(week3);
     await r.key("3");
