@@ -71,7 +71,7 @@
     "qbFakeEffort": 0.5,
     "qbFakeStopYards": 0.25
   },
-  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.32, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.605, "pressUntilY": 1.2, "speedShare": 0.99, "trafficLookWidths": 2, "shoulderShare": 0.9, "againstShare": 1.1, "trafficTurnSteps": 4, "momentumWeight": 1, "leanShare": 0.5 },
+  "carrier": { "aimYards": 5, "avoidYards": 4, "avoidWeight": 3.32, "sidelineYards": 4, "sidelineWeight": 1.5, "minForward": 0.72, "avoidBehindYards": 1, "pressEffort": 0.605, "pressUntilY": 1.2, "speedShare": 0.97, "trafficLookWidths": 2, "shoulderShare": 0.9, "againstShare": 1.1, "trafficTurnSteps": 4, "momentumWeight": 1, "leanShare": 0.5 },
   "offense": { "stalkStopYards": 1.5, "stalkEffort": 0.3, "leadBlockYards": 1 },
   "defense": {
     "leadSeconds": 0.25,

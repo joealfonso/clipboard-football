@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { createWorld, runLiveInsideRun, type Intent, type LiveInput, type LiveRecord } from "../../src/live/index";
 import { Rng } from "../../src/rng";
+import { createAi } from "../../src/live/ai";
+import { sightOfWorld } from "../../src/live/sight";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
 import { fixedInput, loadLiveData } from "./support";
@@ -133,5 +135,70 @@ describe("a back stopped behind his own men", () => {
     }
     // Before the fix: 1.5% of plays.
     expect(still / plays).toBeLessThan(0.0075);
+  }, 60000);
+});
+
+describe("a defender the runner has passed", () => {
+  it("runs at the man, not along beside him", () => {
+    const decide = createAi(data);
+    const input: LiveInput = { ...fixedInput(0, 874000), yardLine100: 50 };
+    for (const side of [-1, 1]) {
+      const w = createWorld(input, Rng.fromSeed(input.seed), data);
+      for (const t of (runLiveInsideRun(input, Rng.fromSeed(input.seed), data).record as LiveRecord).ticks.slice(1)) {
+        if (w.handoffTick !== null && !w.exchanging) break;
+        step(w, t.intents);
+      }
+      for (let i = 0; i < w.n; i++) {
+        w.engagedTo[i] = w.blockA[i] = w.blockB[i] = -1;
+        w.vx[i] = w.vy[i] = w.speed[i] = 0;
+        w.x[i] = 20;
+        w.y[i] = -20 + i;
+      }
+      const s = w.slot.indexOf("S1");
+      const gap = (): number => Math.hypot((w.x[s] as number) - (w.x[w.rb] as number), (w.y[s] as number) - (w.y[w.rb] as number));
+      // Both at full speed straight up the field, the safety off his hip.
+      for (const [i, x, y] of [[w.rb, 0, 5], [s, 1.4 * side, 4.9]] as const) {
+        w.x[i] = x;
+        w.y[i] = y;
+        w.hx[i] = 0;
+        w.hy[i] = 1;
+        w.vy[i] = w.speed[i] = (w.top[i] as number) * (i === w.rb ? ir.carrier.speedShare : 1);
+      }
+      const sight = sightOfWorld(w);
+      const intents: Intent[] = w.ids.map(() => ({ move: { x: 0, y: 0 }, action: null, target: null }));
+      intents[w.rb] = { move: { x: 0, y: 1 }, action: null, target: null };
+      let least = gap();
+      for (let t = 0; t < 10; t++) {
+        sight.look();
+        intents[s] = { ...decide(sight.as(s)), action: null, target: null };
+        step(w, intents);
+        least = Math.min(least, gap());
+      }
+      // Half a second later he has him in reach. Before the fix he was still 1.27 yards away.
+      expect(least).toBeLessThan(ir.tackle.radiusYards);
+    }
+  });
+
+  it("seldom trails within a yard and a half of a runner for two seconds on a run of 10 yards or more", () => {
+    let long = 0;
+    let trailed = 0;
+    for (let k = 0; k < 5200; k++) {
+      const near = new Int32Array(22);
+      let most = 0;
+      const yards = watch({ ...fixedInput(k, 875000), yardLine100: 75 }, () => undefined, (w) => {
+        const on = w.handoffTick !== null && !wrapped(w) && (w.speed[w.rb] as number) > 5;
+        for (let i = 0; i < w.n; i++) {
+          if (w.side[i] !== "X") continue;
+          near[i] = on && Math.hypot((w.x[i] as number) - (w.x[w.rb] as number), (w.y[i] as number) - (w.y[w.rb] as number)) < 1.5 ? (near[i] as number) + 1 : 0;
+          most = Math.max(most, near[i] as number);
+        }
+      });
+      if (yards < 10) continue;
+      long++;
+      if (most >= 40) trailed++;
+    }
+    expect(long).toBeGreaterThan(200);
+    // Before the fix: 7.4% of them.
+    expect(trailed / long).toBeLessThan(0.04);
   }, 60000);
 });

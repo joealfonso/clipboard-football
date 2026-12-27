@@ -361,8 +361,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
   /**
    * The pursuit angle: aim where he meets the carrier if both hold their line, at his position's
    * speed (data) times pursuitSpeedShare: the smallest t > 0 with |r + v t| = s t. No meeting
-   * (the carrier is faster and running away) aims leadMaxSeconds ahead. Held to leadSeconds to
-   * leadMaxSeconds.
+   * (the carrier is faster) aims leadMaxSeconds ahead, or, once the carrier is past him, no farther
+   * ahead than it takes to cover the gap. Held to leadSeconds to leadMaxSeconds.
    */
   const pursue = (s: Sight): Intent => {
     const d = ir.defense;
@@ -380,6 +380,9 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (a < -1e-9) t = (-b - sqrtN(b * b - 4 * a * c)) / (2 * a);
     else if (a <= 1e-9 && b < 0) t = -c / b;
     else if (b * b - 4 * a * c >= 0 && b < 0) t = (-b - sqrtN(b * b - 4 * a * c)) / (2 * a);
+    // The runner is past him: a point 2 s ahead is a line beside the runner, never closer. He runs at the
+    // man instead, aiming no farther ahead than it takes to cover the ground between them.
+    if (b >= 0) t = Math.min(t, sqrtN(c) / sp);
     const lead = Math.max(d.leadSeconds, Math.min(d.leadMaxSeconds, t));
     let ty = cy + cvy * lead;
     // Gap integrity: off the line, he fills at the line and does not chase into the backfield
