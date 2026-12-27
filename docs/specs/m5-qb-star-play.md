@@ -72,7 +72,7 @@ If Q4 misses, the multiplier changes, on tuning seeds. The bounds don't move.
 
 1. The rule, with the receiver keeping the credit when both are stars.
 2. The plate beside the catch.
-3. One more pins-only calibration run, in-sample and 2024-2025 holdout. Star plays are off in it, so every number must match run 24. Nothing is tuned on it. **Not run (Joseph, 2026-12-26: "Not the holdout").** The spec also missed that the engine's own validation pins resolve.ts and why.json.
+3. One more pins-only calibration run, in-sample and 2024-2025 holdout. Star plays are off in it, so every number must match run 24. Nothing is tuned on it. Run on 2026-12-27 (Joseph: "Rerun all the reports"): identical. The spec missed that the engine's own validation pins resolve.ts and why.json; that was rerun too, on the shipped tables.
 
 ## The weak spot
 
