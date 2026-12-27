@@ -2795,6 +2795,50 @@ After the playtest's fixes and Joseph's three rulings. In-sample 2016 to 2023 da
 - Odd but true: linebackers are now worse tacklers than safeties at equal ratings (tackle.tacklerBase -1.75 against -0.02). The fit needs runs to get past the second level and end at the third.
 - The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
 
+### Milestone 4: a running back is not whistled, and Strength matters (Joseph, 2026-12-26; tuned 2026-12-27; mixed)
+
+Joseph approved both rulings on 2026-12-26 ("fix both"):
+
+1. Whistle. The play is dead for stopped progress only when the runner has made no more than 0.25 yards of forward progress in a second and was slow for all of that second: never over `clock.stoppedSpeed`, 2 yards a second, the one new data field. A runner over it is never whistled, however long he goes without progress.
+2. Strength. A back's Strength alone, 65 to 99, is worth about 0.3 to 0.6 yards, mostly through broken tackles and falling forward. The star back's total stays at 1.7 to 2.5.
+
+Why 2 yards a second: at the old whistle's tick a runner's speed was either 1.2 or less or 4.6 or more, so any limit from 1.5 to 3 picks the same plays, and 2 is also `body.turnFreeSpeed`. Slow for the whole second, not at the last tick alone, so a man who has just stopped gets his second.
+
+The review's other flags, fixed with them:
+
+- Box. A safety or corner called in the box stays in it and one called out stays out, whatever his random depth. Before, the extra man was outside it on 31% of Run Stuff snaps and 39% of Dime Cover 0 Blitz's, and a deep man came into it on 23% of Goal Line's. Now 0 in all 13 fronts.
+- Floor. The four score tables of a tackle were flat below a score of -2, where 19% of generated linebackers stood against an average back (11% of linebackers' tackle events). They now go on in a straight line to -4, and none is on the floor. Data only.
+- live-m3's dropYards probe is back at 1.25, over 2,000 plays.
+
+The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K limit changed. The plan, every set of teams and all 43 tuned knobs are in docs/LIVE_REPORT.md section 3.
+
+| check | third re-tune | now | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 4.01 | 3.97 | 0.15 yd |
+| stuffed (16.85%) | 17.50% | 17.67% | 1 pp |
+| 10+ (8.43%) | 7.83% | 7.83% | 0.75 pp |
+| 20+ (1.69%) | 2.04% | 2.00% | 0.5 pp |
+| 40+ (0.39%) | 0.35% | 0.34% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.54 | 5.52 | 10% |
+| binnedTv | 0.0383 | 0.0319 | 0.03 (accepted miss) |
+| short yardage stuffed (26.04%) | 24.46% | 25.54% | 3 pp |
+| red zone stuffed (25.74%) | 22.98% | 23.13% | 3 pp |
+| K1, K4 against the engine | 1.01x, 0.98x | 1.05x, 0.97x | 0.5x to 2x |
+| K2, RB Speed on 20+ | +0.72 pp | +0.39 pp | over 0 |
+| K3, stuffed; broken plus missed a play | -2.46 pp; +0.030 | -2.89 pp; +0.029 | under 0; over 0 |
+| F1 yards SD on case A, gated and over 20,000 seeds | 5.40, 5.18 | 5.49, 5.81 | at least 3.0 |
+| F2 plays with over 4 moments | 2.7% | 4.2% | 5% |
+| F5 median, 95th percentile, shortest | 2.05, 3.15, 1.00 s | 2.15, 3.30, 1.05 s | 2.0 to 3.0, under 6, at least 1.0 s |
+
+- A 99 back over a 65 back, all 65s around him, 10,000 plays in each of two fronts, with 95% intervals: 2.28 yards (0.17). Alone: Strength 0.42 (0.03), Speed 0.34 (0.13), elusiveness 0.79 (0.10), agility 0.39 (0.13). Before: 2.34, and 0.05, 0.57, 0.76, 0.60.
+- Whistles: 5.7 in 10,000 plays, 57 in 100,000, none on a runner over 2 yards a second. Before the ruling 26 in 25,000, 11 of them on a runner over it.
+- Not reached: shotgun and pistol are stuffed on 33 and 35% of runs at 2 yards or less (31 and 32% before; the engine 25 and 20%). Under center and heavy are 20 and 22% (21 and 23%). A larger `defense.fillToGainShare` helps them but drops the red zone under its floor, so the gates win.
+- Tried and not kept: `defense.deepInsetYards` 8 instead of 3.2, with deep men brought up behind the box near the goal line. It moved the red zone to 25.2% and shotgun and pistol to 28 and 27%, but four older tests hold every defensive back at least `deepInsetYards` short of the end line, and at the 1 that would put the safeties inside the box. It needs a ruling on where deep men stand at the goal line.
+- Red zone stuffed is still near its edge (0.39 of a point), and so are stuffed (0.18) and 10+ (0.15).
+- Other teams: of eight sets never searched, three miss nothing but binnedTv, and the rest miss one or two gates: 10+ by 0.22 of a point, the mean by 0.01 yards, stuffed by 0.1, red zone stuffed by 0.5 at most. Four were read before the last small change (K3 failed the full ratings run; more of elusiveness moved from the cut to the tackle) and four after it.
+- Still failing: binnedTv, and F4's over two sharp turns, 2.1 in 10,000 over 111,000 plays (1.4 before). Most are the runner's own choice changing side near the line with no contact. Making the crease read stick to its side did not help (17 plays in 60,000 against 14), so no cause is fixed and none is hidden.
+- The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
