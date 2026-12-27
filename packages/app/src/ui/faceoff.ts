@@ -3,7 +3,7 @@
 // the tale of the tape, and the line score. DOM builders, rebuilt from state like the rest of the
 // panel; the numbers they show are given, never computed here (lineScore is moments.ts).
 
-import { h, swatch } from "./dom";
+import { h, markRoad, swatch } from "./dom";
 import { darkTier } from "./tokens";
 
 export type Side = "away" | "home";
@@ -42,6 +42,7 @@ export function faceoffHalf(side: Side, t: FaceoffTeam, you: boolean, score?: nu
   );
   el.style.setProperty("--team-fill", t.fill);
   el.style.color = t.ring;
+  markRoad(el, t.fill, t.ring);
   return el;
 }
 
@@ -122,14 +123,16 @@ export interface TapeRow {
  * The tale of the tape: per unit, the away value far left and the home value far right (display
  * 700, the higher in chalk and the lower in chalkSoft, both chalk on a tie), with bars growing
  * outward from the center in each team's fill, `value / 100` of the space. Values always printed.
+ * `roadInk`: the road white bar's ring.
  */
-export function taleOfTape(rows: readonly TapeRow[], fills: Readonly<Record<Side, string>>): HTMLElement {
+export function taleOfTape(rows: readonly TapeRow[], fills: Readonly<Record<Side, string>>, roadInk?: string): HTMLElement {
   const tape = h("div", { class: "tape" });
   for (const r of rows) {
     const cls = (mine: number, theirs: number): string => (mine >= theirs ? "tape-val lead" : "tape-val");
     const barFor = (side: Side, v: number): HTMLElement => {
       const fill = h("span", { class: `tape-fill${darkTier(fills[side]) ? " dark" : ""}` });
       fill.style.background = fills[side];
+      markRoad(fill, fills[side], roadInk);
       fill.style.width = `${Math.max(0, Math.min(100, v))}%`;
       return h("span", { class: `tape-bar ${side}`, "aria-hidden": "true" }, fill);
     };
@@ -152,12 +155,12 @@ export function taleOfTape(rows: readonly TapeRow[], fills: Readonly<Record<Side
  * hud.lineScore under the score hero: team swatch and nickname, one column per period (OT when
  * played), then the total. Display 700 22 px tabular; quarters chalkSoft, totals chalk.
  */
-export function lineScoreTable(o: { readonly heads: readonly string[]; readonly rows: Readonly<Record<Side, { readonly fill: string; readonly nickname: string; readonly code?: string; readonly byPeriod: readonly number[]; readonly total: number }>> }): HTMLElement {
+export function lineScoreTable(o: { readonly heads: readonly string[]; readonly rows: Readonly<Record<Side, { readonly fill: string; readonly ring?: string; readonly nickname: string; readonly code?: string; readonly byPeriod: readonly number[]; readonly total: number }>> }): HTMLElement {
   const row = (side: Side): HTMLElement => {
     const r = o.rows[side];
     // On a phone (`code` given) the name carries both words; fitCodes shows the code when the nickname doesn't fit.
     const name = r.code === undefined ? [` ${r.nickname}`] : [" ", ...nameCode(r.nickname, r.code)];
-    return h("tr", {}, h("th", { scope: "row" }, swatch(r.fill), ...name), ...r.byPeriod.map((n) => h("td", { class: "ls-q" }, String(n))), h("td", { class: "ls-total" }, String(r.total)));
+    return h("tr", {}, h("th", { scope: "row" }, swatch(r.fill, r.ring), ...name), ...r.byPeriod.map((n) => h("td", { class: "ls-q" }, String(n))), h("td", { class: "ls-total" }, String(r.total)));
   };
   return h("table", { class: "line-score hero", "aria-label": "Score by quarter" }, h("tr", {}, h("th", {}, ""), ...o.heads.map((x) => h("th", { scope: "col" }, x)), h("th", { scope: "col" }, "T")), row("away"), row("home"));
 }

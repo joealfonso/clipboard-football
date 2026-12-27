@@ -11,7 +11,7 @@
 // save taken at any point resumes there. A game the session finishes is handed in at once.
 
 import { decisionRequestSchema, parseFranchiseSave, storedWinProbabilitySchema } from "@clipboard-football/shared";
-import type { DecisionAnswer, DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseState, InjuryNotice, SeasonResult, WpModel } from "@clipboard-football/shared";
+import type { DecisionAnswer, DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseLoad, FranchiseState, InjuryNotice, SeasonResult, WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -66,7 +66,7 @@ import {
 import { adviceFor, type RecommendFiles } from "./advice";
 import type { LoadedFranchise } from "./data";
 import { PLAY_COACH_STYLES } from "./playSettings";
-import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView } from "./protocol";
+import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SaveFacts, SeasonView } from "./protocol";
 import { answerSession, replaySession, startSession } from "./deadBall";
 import { rosterFacts, teamHealth } from "./rosterFacts";
 import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
@@ -181,8 +181,8 @@ export class FranchiseSession {
     };
   }
 
-  /** W4: the game in progress replayed in a throwaway session; the state, the held game and the log are untouched. */
-  private peekUserGame(state: FranchiseState, data: FranchiseData): FranchiseGamePeek | null {
+  /** W4: the game in progress replayed in a throwaway session, and its plays so far; the state, the held game and the log are untouched. */
+  private peekUserGame(state: FranchiseState, data: FranchiseData): { readonly peek: FranchiseGamePeek; readonly plays: number } | null {
     const held = state.userGameInProgress;
     if (held === undefined || held === null) return null;
     const cur = currentUserGame(state, data);
@@ -200,7 +200,7 @@ export class FranchiseSession {
     const rules = data.game.engine.rules.game;
     const run = session.run;
     const st = run === null ? null : { ...run.state, ...(session.request?.state ?? {}) };
-    return {
+    const peek: FranchiseGamePeek = {
       gameId: g.gameId,
       home: listed.home,
       away: listed.away,
@@ -210,6 +210,52 @@ export class FranchiseSession {
       clock: st?.clock ?? rules.periodSeconds,
       started: st !== null,
       regulation: rules.regulationPeriods,
+    };
+    return { peek, plays: st?.playCount ?? 0 };
+  }
+
+  /** `load` without opening anything: the same checks, then the replay Resume would do, so the reply says beforehand what loading does. */
+  private checkSave(save: unknown, data: FranchiseData, build: FranchiseBuild): FranchiseReply {
+    const refused = (message: string): FranchiseReply => ({ op: "saveChecked", ok: false, message });
+    try {
+      const parsed = parseFranchiseSave(save);
+      if (!parsed.ok) return refused(parsed.message);
+      const r = restoreFranchise(parsed.state, data, build);
+      if (!r.ok) return refused(describe(r.error));
+      return { op: "saveChecked", ok: true, facts: this.saveFacts(r.value, data) };
+    } catch (e) {
+      return refused(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  private saveFacts({ state, userGame, warnings }: FranchiseLoad, data: FranchiseData): SaveFacts {
+    const me = state.settings.userTeam;
+    const team = state.teams.find((t) => t.id === me);
+    const table = standings(state, data);
+    const record = table.ok ? table.value.teams.find((t) => t.teamId === me) : undefined;
+    if (team === undefined || record === undefined) throw new Error(`the user's team ${me} can't be read`);
+    const { index, results, playoffs } = state.season;
+    const week = state.phase === "regularSeason" ? openWeek(state) : null;
+    const round = state.phase === "playoffs" ? openRound(state) : null;
+    const rounds = round === null ? null : bracket(state, data);
+    const inRound = new Set(playoffs.games.filter((g) => g.round === round).map((g) => g.id));
+    const { picks, slots } = state.draft;
+    const kept = userGame === "kept" ? this.peekUserGame(state, data) : null;
+    return {
+      seed: state.seed,
+      team: { id: team.id, place: team.place, nickname: team.nickname },
+      seasonIndex: index,
+      phase: state.phase,
+      openWeek: week,
+      openRound: round,
+      openRoundName: rounds?.ok === true ? (rounds.value.rounds.find((r) => r.round === round)?.name ?? null) : null,
+      picksMade: picks.length,
+      nextPick: picks.length < slots.length ? picks.length + 1 : null,
+      gamesFinal: results.length + playoffs.results.length,
+      gamesFinalInOpen: results.filter((r) => r.week === week).length + playoffs.results.filter((r) => inRound.has(r.gameId)).length,
+      record: { wins: record.wins, losses: record.losses, ties: record.ties },
+      warnings,
+      game: userGame === "none" ? { status: "none" } : kept === null ? { status: "restarts" } : { status: "kept", ...kept },
     };
   }
 
@@ -349,6 +395,8 @@ export class FranchiseSession {
         const s = r.value.state;
         return this.reply({ op: "opened", seed: s.seed, userTeam: s.settings.userTeam, phase: s.phase, userGame: r.value.userGame, warnings: r.value.warnings });
       }
+      case "checkSave":
+        return this.reply(this.checkSave(req.save, data, build));
       default:
         break;
     }
@@ -469,7 +517,7 @@ export class FranchiseSession {
         return this.step(req.op, data, false, false);
       }
       case "peekUserGame":
-        return this.reply({ op: "userGamePeek", peek: this.peekUserGame(state, data) });
+        return this.reply({ op: "userGamePeek", peek: this.peekUserGame(state, data)?.peek ?? null });
       case "abandonUserGame": {
         this.state = abandonUserGame(state);
         this.game = null;

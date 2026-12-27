@@ -6,7 +6,10 @@ name: CI
 on:
   push:
     branches: [main, m1/full-game, m2/playable]
+  # ready_for_review is not a default type: marking a draft ready has to start the run that has the
+  # heavy tests. See docs/DECISIONS.md, "Heavy tests skip drafts".
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -67,7 +70,9 @@ jobs:
   # numbers and this matrix must match (test/heavy-shards.test.ts). A shard fails only when
   # vitest crashes; test-heavy decides pass or fail on the whole run.
   # See docs/DECISIONS.md, "Heavy tests in shards on CI".
+  # Skipped on a draft PR. On a push there is no pull_request, so this is true and they run.
   test-heavy-shard:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -96,8 +101,9 @@ jobs:
   test-heavy:
     needs: test-heavy-shard
     # Runs whatever the shards ended with (not on a cancelled run), so a failed shard still
-    # shows here as a failed test-heavy rather than a skipped one.
-    if: ${{ !cancelled() }}
+    # shows here as a failed test-heavy rather than a skipped one. Skipped on a draft, as the
+    # shards are.
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

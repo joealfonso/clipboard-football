@@ -70,6 +70,8 @@ export interface UiData {
   /** personnel.json slot counts, for the card personnel lines and the card art. */
   readonly personnel: { readonly offense: Readonly<Record<string, Readonly<Partial<Record<string, number>>>>>; readonly packages: Readonly<Record<string, Readonly<Partial<Record<string, number>>>>> };
   readonly dataHash: string;
+  /** data/teams/colors.json by nickname: each team's color slot (tokens.ts slotOf). Absent: every team takes its league index mod 8. */
+  readonly teamColors?: Readonly<Record<string, number>>;
   /** data/teams/codes.json by nickname: the franchise screens' team codes on a phone (phone layout spec, R18). */
   readonly teamCodes?: Readonly<Record<string, string>>;
   /** data/recommend/reasons.json: the words the app writes the coordinators' reasons with (ui/advice.ts). Absent when the advice files did not load; then there are no picks. */
@@ -165,6 +167,8 @@ export type FranchiseRequest =
   | { readonly op: "create"; readonly seed: number; readonly userTeam: TeamId; readonly draftSlot: number | "random"; readonly standouts: boolean; readonly closeCalls: boolean }
   /** A stored save, checked in full by the worker (franchiseSaveSchema, then restoreFranchise). */
   | { readonly op: "load"; readonly save: unknown }
+  /** Read only: whether a save would load here, and where it stands (SaveFacts). With or without a franchise open; changes nothing. */
+  | { readonly op: "checkSave"; readonly save: unknown }
   /** The franchise as it stands, to store. */
   | { readonly op: "save" }
   | { readonly op: "draftView" }
@@ -309,7 +313,39 @@ export interface FranchiseGamePeek {
   readonly regulation: number;
 }
 
+/**
+ * Where a save stands (docs/specs/m4-save-backup-systems.md), for the backup and load screens: the
+ * franchise as loading it here would leave it. A protocol answer, not part of the save.
+ */
+export interface SaveFacts {
+  readonly seed: number;
+  readonly team: { readonly id: TeamId; readonly place: string; readonly nickname: string };
+  readonly seasonIndex: number;
+  readonly phase: FranchisePhase;
+  /** The open week, or null outside the regular season. */
+  readonly openWeek: number | null;
+  /** The open playoff round, or null outside the playoffs. */
+  readonly openRound: number | null;
+  /** The open round's name, as the bracket (and so the hub) gives it, or null outside the playoffs. */
+  readonly openRoundName: string | null;
+  readonly picksMade: number;
+  /** The next overall pick, or null once the draft is over. */
+  readonly nextPick: number | null;
+  /** The league's final games this season, playoffs included. */
+  readonly gamesFinal: number;
+  /** Of those, the ones in the open week or round. */
+  readonly gamesFinalInOpen: number;
+  /** The user's team in the standings (regular season). */
+  readonly record: { readonly wins: number; readonly losses: number; readonly ties: number };
+  readonly warnings: readonly FranchiseLoadWarning[];
+  /** The user's game in progress after loading. `restarts`: from kickoff (another build's, or a log that doesn't replay). `plays`: the plays called so far. */
+  readonly game: { readonly status: "none" } | { readonly status: "restarts" } | { readonly status: "kept"; readonly plays: number; readonly peek: FranchiseGamePeek };
+}
+
 export type FranchiseReply =
+  /** After checkSave: the facts, or why this build can't load the save. */
+  | { readonly op: "saveChecked"; readonly ok: true; readonly facts: SaveFacts }
+  | { readonly op: "saveChecked"; readonly ok: false; readonly message: string }
   | { readonly op: "teams"; readonly seed: number; readonly teams: readonly FranchiseTeam[]; readonly league: LeagueFacts }
   /** W3: `picks` is picksForSlot(slot, teams, rounds), round 1 first. */
   | { readonly op: "slotPicks"; readonly slot: number; readonly picks: readonly number[] }

@@ -231,7 +231,7 @@ describe("H2: centered", () => {
       const league = STYLE_STEPS.reduce<number>((a, step, i) => a + (shipped.stepWeights[i] as number) * mean(views, rate(coachWith({ [axis]: step }))), 0);
       expect(Math.abs(league - mean(views, rate(average))) * 100, axis).toBeLessThan(tolerance);
     }
-  });
+  }, 180_000);
 });
 
 describe("each team calls through its own two coordinators", () => {

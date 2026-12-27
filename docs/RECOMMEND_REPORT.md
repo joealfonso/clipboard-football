@@ -154,4 +154,72 @@ The calibration's gated metrics, in-sample:
 | twoPointTries.perGame | 0.46 | 0.38 | 0.37 | 0.1 | pass | pass |
 | onside.perGame | 0.20 | 0.20 | 0.20 | 0.05 | pass | pass |
 
-Milestone G's check has not been run again with styles on (H7).
+### Milestone G's check again, against styled teams
+
+The bots and their coordinators are as above, with neutral styles. The other team calls through the styles its own coordinators have in this league, at the bots' coordinator ratings. The band, the ratings and the slack are data/recommend/check.json's.
+
+- Checks: data/recommend/style-check.json, sha256 `1f37095f87e4033f5eea41cbbf1d6bf28e506169a67034244501962f1c19a6a7`. It was committed before the first run.
+- League 2026. Paired games: seeds 7100001 to 7102000, half at home, every coordinator rating 65. Ratings: seeds 7110001 to 7114000.
+- 3941 seconds on 4 threads, linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0.
+
+#### Gates
+
+| criterion | result | numbers |
+| --- | --- | --- |
+| G2 | FAIL | The recommendation bot's margin minus the average bot's is +3.40 (standard error 0.43) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games. |
+| G3 | pass | 0 rejected answers, 0 sim errors and 0 cannotFieldUnit in 16000 of 16000 games and 2852185 answers. |
+| G4 | pass | From rating 30 to 65 the margin changes by +0.23 (standard error 0.25). From rating 30 to 95 the margin changes by +0.70 (standard error 0.27). From rating 65 to 95 the margin changes by +0.46 (standard error 0.25). From any rating to any higher one it may fall by at most 0.50, over 4000 games a rating. |
+
+#### Margin by coordinator rating
+
+| rating | games | mean margin | standard error |
+| --- | --- | --- | --- |
+| 30 | 4000 | +3.30 | 0.25 |
+| 65 | 4000 | +3.54 | 0.26 |
+| 95 | 4000 | +4.00 | 0.26 |
+
+#### What the bots' teams did
+
+Shown, not gated. The paired games.
+
+|  | average bot | recommendation bot |
+| --- | --- | --- |
+| Pass rate, down 1 | 49.9% | 62.0% |
+| Pass rate, down 2 | 61.4% | 80.3% |
+| Pass rate, down 3 | 82.9% | 91.2% |
+| Pass rate, down 4 | 72.2% | 73.0% |
+| 4th down go rate | 21.1% | 27.4% |
+| Punts a game | 4.22 | 3.42 |
+| Field goal tries a game | 1.92 | 2.06 |
+| Two-point tries a game | 0.18 | 0.03 |
+| Turnovers a game | 1.10 | 1.15 |
+| Sacks taken a game | 2.58 | 3.39 |
+| Timeouts a game | 3.41 | 1.62 |
+| Points a game | 21.62 | 25.31 |
+
+#### Why the headline was the headline
+
+How often each factor or clock rule was the reason of the advice the recommendation bot followed. Shown, not gated.
+
+| advice | reason | label | times | share |
+| --- | --- | --- | --- | --- |
+| Offense plays | personnel | designed | 68041 | 55.7% |
+| Offense plays | matchup | designed | 40093 | 32.8% |
+| Offense plays | opponentTendency | mixed | 5581 | 4.6% |
+| Offense plays | situation | fitted | 4367 | 3.6% |
+| Offense plays | opponentStyle | designed | 3986 | 3.3% |
+| Defense calls | personnel | designed | 75064 | 55.4% |
+| Defense calls | matchup | designed | 27126 | 20.0% |
+| Defense calls | opponentTendency | mixed | 14722 | 10.9% |
+| Defense calls | situation | fitted | 12139 | 9.0% |
+| Defense calls | opponentStyle | designed | 6362 | 4.7% |
+| Go, punt or kick | situation | fitted | 28131 | 90.4% |
+| Go, punt or kick | expectedPoints | mixed | 2984 | 9.6% |
+| Tries | situation | fitted | 5570 | 96.8% |
+| Tries | lateChart | designed | 181 | 3.1% |
+| Tries | expectedPoints | mixed | 1 | 0.0% |
+| Clock | timeoutShare | fitted | 3167 | 46.5% |
+| Clock | tempoWindow | designed | 2177 | 31.9% |
+| Clock | kneelOut | designed | 994 | 14.6% |
+| Clock | kneelShare | fitted | 466 | 6.8% |
+| Clock | spikeShare | fitted | 14 | 0.2% |

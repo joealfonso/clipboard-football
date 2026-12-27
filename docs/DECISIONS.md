@@ -2211,6 +2211,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
 - What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
 
+### Heavy tests skip drafts (Joseph, 2026-12-26)
+
+- Decision: on a draft PR, CI skips `test-heavy-shard` and `test-heavy`. Lint, typecheck, `test`, `pipeline-tests` and gitleaks still run on every push. Marking the PR ready starts a full run (`ready_for_review`), pushes to a ready PR run everything, and so do pushes to the three long-lived branches.
+- Why: on 2026-12-26 all 12 open PRs were drafts, and each push to one ran the full heavy set. In that day's successful runs most shards took 35 minutes or more, and 10 runs were waiting.
+- Merging: green on a draft is not enough, because skipped jobs don't show as failures. Mark the PR ready, wait for `test-heavy` to pass on the current head, then merge. CLAUDE.md has the rule.
+- Accepted: a heavy failure on a draft shows only once it is marked ready, or in a local `pnpm test:heavy:ci`.
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
@@ -2984,7 +2991,7 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 
 ### Approved (Joseph, 2026-12-26)
 
-- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md. Nothing is built yet.
+- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md.
 - 1. A backup holds the franchise only, as plain JSON with a checksum. This is a new file format. The franchise save schema doesn't change.
 - 2. Loading over a franchise compares both, offers a backup first, and has no undo.
 - 3. A file that is intact but can't be read says "probably from a newer version", not "damaged".
@@ -2995,6 +3002,36 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
 - Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
 - What would change it: the real phone checks in milestone C.
+
+### Milestone A built (2026-12-26)
+
+Headless: packages/app/src/engine/backup.ts and the worker's read-only `checkSave`. Settled while building, inside the approved spec:
+
+- "Further along" compares where each copy stands once loaded, so a game that would restart from kickoff counts as no plays.
+- Limits, all designed: 16 MB is 16 x 1024 x 1024 bytes. Nesting past 1,000 levels is damaged, because whether hashing fails there depends on the browser. A file read or a worker check with no answer in 60 seconds is refused.
+- A fifth refusal, `unreadable`, is the design's "Couldn't open the file".
+- An unknown key beside the file's five is ignored. The checksum doesn't cover the header.
+- A stored franchise with no readable team is named clipboard-football-franchise-(date).json.
+- Open for milestone B: after a failed write, a file can match the copy in memory but not the stored one. The spec allows "nothing to load" only against the stored one, so the verdict is same place, and the design's "but they aren't the same" would be untrue there. It needs its own words.
+- Fixtures: test/fixtures/franchise-backup, one save written by the last build before M5 rosters and one with them. Never regenerated. Each milestone that adds save fields adds one with scripts/franchise/backup-fixture.ts.
+
+### Milestone B built (2026-12-26)
+
+Joseph: "Start milestone B", asked as going on to B by merging m1/full-game into m2/playable first. That merge renumbered m1/full-game's calibration run 23 to 25 and needed run 26 (Holdout runs for step 5b).
+
+- Replacing: the stored record is compared and written in one IndexedDB transaction (`swapFranchiseSave`), so another tab can't write in between. The worker then loads the backup. If it won't, the old record goes back.
+- "Here now" is the stored franchise, or the copy in memory when its last write failed.
+- Words the design had no line for are marked "Added in B" in its States table. The rest are small joins: "the end of the draft", "in your First round game", "1 game final".
+- "Older" across phases names each copy's own place, as in "You'd go back from week 5 to pick 1."
+- Load confirm's title on phones stops growing at 1.1 times (DESIGN.md), so the verdict is on screen at 200% text.
+- Still to check on Joseph's Android phone: that a tap opens the file picker, and that the picker shows the file (EX23). The app picks on `pointerup`. Only Chromium imitating a phone was run.
+
+### Milestone C dropped (Joseph, 2026-12-26)
+
+- Joseph: "i don't have an iphone", then "android phone, drop milestone C". C was the share sheet for an iPhone or iPad Home Screen app. Android downloads, so nothing is lost.
+- This replaces the share half of decision 7. No https address is needed for backups.
+- An iPhone or iPad Home Screen app keeps what B built: Load works, Back up is off with a reason.
+- What would bring it back: someone playing on an iPhone or iPad Home Screen app.
 
 ## Save fixes: finished writes and failed reads (2026-12-26)
 
@@ -3201,7 +3238,9 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### AI teams that call through their coordinators (milestone H)
 
 - Date: 2026-12-26 (engineer, designed)
-- State: built and measured, except H7, which has not been run. H2, H4 and H6 pass. H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
+- State: built and measured. H2, H4 and H6 pass. H7 ran once on 2026-12-26 and its G2 misses.
+- H7: with styles on, following the advice is worth +3.40 points a game (standard error 0.43) against a ceiling of +3.00. It was +3.15 with styles off, on other seeds, so the difference between the two is within chance. G3 and G4 pass. A coordinator rated 95 is now worth +0.70 more than one rated 30 (standard error 0.27). Nothing was tuned (G8).
+- H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
 - H2: one round. The pass rate moves by -0.12 points, the 4th down go rate by +0.00 and the blitz rate by -0.01. Up to 0.5 is allowed.
 - H3, new failure: `absMargin.share.22+`, the share of games decided by 22 or more, is 10.36% with styles on. Styles off gives 10.81%, real games 13.78%, and the tolerance is 3 points. It passed by 0.03 points before and misses by 0.42 now. Each share has a standard error of about 0.3 points over 10,000 games, so the move itself could be chance. The other gated metrics pass or were already accepted. No tolerance was touched.
 - H3, decision (Joseph, 2026-12-26): "Accept the blowout miss". AI teams play with their coordinators' styles in the app. The baseline stays styles off, `known_deviations` and the tolerance are unchanged, and the miss stays tracked. The acceptance covers this metric at this size only.
@@ -3230,6 +3269,15 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision (Joseph, 2026-12-26, FS-Q1): no percentages on Home. The share of coaches and the expected points gap show on the Why sheet only, in the shipped sentences. reasons.json isn't edited.
 - Decision: Q waits for the stop at the line, which it exists to skip.
 - Protocol: `UiData.reasons` follows from CR4, approved. A `staffs` field on the franchise's `userGame` reply: approved by Joseph, 2026-12-26 (FS-Q2). No save or engine change.
+
+## Team colors by name, and road whites
+
+- Date: 2026-12-26 (Joseph)
+- Decision: a team's color belongs to its nickname, the same in every league and on every screen. When two teams clash, the road team wears white with its own color on the helmet and lettering. The home team keeps its color. Before, color followed the league index and a clash moved the home team to another color.
+- Decision: the colors are in data/teams/colors.json, display only and in no hash, so earlier saves still resume. names.json is in the data hash, and a color there would have ended every save.
+- Decision: a picture of one game shows what the teams wore. A list shows each team's own color.
+- Known limit: 36 names share 8 colors. Silver at silver is the hardest pairing to tell apart; a darker road kit for silver teams is the fallback.
+- Tests: seven that held the old rule were changed to the new one, in the four files the spec lists (docs/specs/m2-team-colors.md, section 9).
 
 ## Windows checkouts (2026-12-25)
 

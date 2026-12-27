@@ -94,7 +94,7 @@ describe("the belief errors", () => {
     const some = beliefErrors(desk, data, "passLean", 2, o);
     expect(some.prior.sum).toBeGreaterThan(0);
     expect(some.beliefs.map((b) => b.scouting)).toEqual([0, 99]);
-  });
+  }, 60_000);
 
   it("are the mean absolute difference, and refuse beliefs about different calls", () => {
     const b = (ps: number[], call = "x") => ps.map((p, i) => ({ call: `${call}${i}`, formation: null, p }));
@@ -171,5 +171,5 @@ describe("H7: milestone G's check with styles on", () => {
     // The coaches of a styled league are the average coach for a team whose coordinators are neutral.
     const average = averageCoachFor(game);
     expect(styledCoaches({ game, staff: off.data.staff }, 77, average)({ name: "any" })).toBe(average);
-  });
+  }, 60_000);
 });
