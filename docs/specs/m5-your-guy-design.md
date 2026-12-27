@@ -57,6 +57,7 @@ The countdown is the largest type.
 > Esc Back
 
 - Five choices, four decisions. The numbers shown are exactly what you get.
+- Row 1 is the star rating closest to 90. Then the other star ratings under 90 from high to low, those already at 90, and the rest (Joseph, 2026-12-27).
 - After a drill: "Speed 86, now 87. 3 to go." Its row reads "This week's training". You can switch drills until the week's first game.
 - A drill that would put 90 out of reach this season says so on its row.
 - At 90: "Speed 90. Star plays are on." (Lead, 2026-12-25: the line about a white star is gone, because the game draws no star.)
