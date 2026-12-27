@@ -13,6 +13,33 @@ import type { Row } from "./menu";
 
 const PICK_SLOTS = 3;
 
+/**
+ * Home's form for a window and a text size, whatever the snap brings: the heights below are reserves for
+ * the longest usual words, not measures of these ones, so one size always gives one form. `row` is a fixed row
+ * (its least height, its words, its seam). Cards need their least art, `px` of padding and seams, and `words`
+ * at 100% text: titles of two lines, where, how sure, and three lines of reason. The desk's narrow columns
+ * take a line more of each. Tight spacing saves `tight`.
+ */
+const FORM = { row: { least: 48, padding: 8, words: 39, seam: 2 }, cards: { px: 68, words: { wide: 144, desk: 185 } }, tight: 12 } as const;
+
+export interface HomeSpace {
+  /** The card under its heading, less the warning's strip. */
+  readonly height: number;
+  /** Lines of fixed rows: two, or four in one column. */
+  readonly lines: number;
+  /** Text size, 1 at 100%, with the wide stage's own scale. */
+  readonly text: number;
+  readonly leastArt: number;
+  readonly stage: "wide" | "desk";
+}
+
+/** In the order the spec gives: the art to its floor, tight rows, then text rows. */
+export function homeForm({ height, lines, text, leastArt, stage }: HomeSpace): { readonly tight: boolean; readonly cards: boolean } {
+  const row = Math.max(FORM.row.least, FORM.row.padding + FORM.row.words * text) + FORM.row.seam;
+  const spare = height - lines * row - FORM.row.seam - (leastArt + FORM.cards.px + FORM.cards.words[stage] * text);
+  return { tight: spare < 0, cards: spare + FORM.tight >= 0 };
+}
+
 const JUDGED_BY: Readonly<Record<RecommendCoach["judgedBy"], string>> = { playCalling: "Play calling", scouting: "Scouting", gameManagement: "Game management" };
 
 /** One line of the reason line: what leads it, and the call it is about, which `line` starts with. */

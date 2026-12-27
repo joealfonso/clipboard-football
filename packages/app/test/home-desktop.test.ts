@@ -11,6 +11,7 @@ import type { FromWorker, ToWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
 import { ClickPicker } from "../src/ui/click";
 import { HomeAdvice, NO_PICKS, PICKS_COMING } from "../src/ui/home";
+import { homeForm } from "../src/ui/homeDom";
 import { current, HOME, type MenuState } from "../src/ui/menu";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
 import { App } from "../src/ui/app";
@@ -376,6 +377,22 @@ describe("Home on desktop: the rest", () => {
     r.h.app["textRowsFor"] = older;
     for (const change of changes) change();
     expect(r.h.app["textRowsFor"]).toBe(older);
+  });
+
+  it("cards or text rows go by the window and the text size: the same call card gives the same form", () => {
+    const wide = (height: number, text = 1): string => JSON.stringify(homeForm({ height, lines: 2, text, leastArt: 64, stage: "wide" }));
+    const desk = (height: number, lines = 2): string => JSON.stringify(homeForm({ height, lines, text: 1, leastArt: 56, stage: "desk" }));
+    // The card under its heading at 1200x700, 1280x720, 1280x720 at 125%, 1024x600 and 1024x700.
+    expect([wide(380), wide(400)]).toEqual(Array(2).fill('{"tight":false,"cards":true}'));
+    expect([wide(416, 1.25), desk(350)]).toEqual(Array(2).fill('{"tight":true,"cards":false}'));
+    // As the card gets shorter: its rows go tight first, then the cards give way. More fixed rows count against them.
+    const order = Array.from({ length: 200 }, (_, i) => wide(500 - i)).filter((f, i, all) => f !== all[i - 1]);
+    expect(order).toEqual(['{"tight":false,"cards":true}', '{"tight":true,"cards":true}', '{"tight":true,"cards":false}']);
+    expect([desk(450), desk(450, 4)]).toEqual(['{"tight":false,"cards":true}', '{"tight":true,"cards":false}']);
+    // The picks and the measured art have no say in it.
+    const fit = readFileSync(join(import.meta.dirname, "../src/ui/app.ts"), "utf8").split("private fitHome(")[1]?.split("\n  }\n")[0] ?? "";
+    expect(fit).toContain("homeForm(");
+    expect(fit).not.toContain("artHeight");
   });
 
   it("a narrow heading hides the rating whole, never its label alone, then the name, and neither from a screen reader", async () => {

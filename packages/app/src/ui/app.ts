@@ -30,7 +30,7 @@ import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
-import { fillPick, fixedRow, homeParts, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
+import { fillPick, fixedRow, homeForm, homeParts, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, onHome, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { SAVE_WONT_OPEN } from "./backupText";
 import { BackupFlow, fitBackupFoot, type BackupOverlay } from "./backupFlow";
@@ -5208,9 +5208,9 @@ export class App {
 
   /**
    * Home's fit. The fixed rows sit at the panel's foot and the advice over them takes the rest, so
-   * nothing here but the pick area may depend on the picks: the columns and the tight spacing are
-   * decided from the fixed rows and the window. Then cards with too little art give way to text
-   * rows, and text rows that still run past scroll in the advice's own box.
+   * nothing here but the pick area may depend on the picks. The spacing, and cards or text rows, are
+   * decided from the window and the text size (homeForm), so one size always gives one form. Text rows
+   * that still run past scroll in the advice's own box.
    */
   private fitHome(menu: HTMLElement, foot: HTMLElement, m: MenuState): boolean {
     const [head, fixed, advice, area, why] = [".home-head", ".home-fixed", ".home-advice", ".home-picks", ".home-why"].map((x) => menu.querySelector<HTMLElement>(x));
@@ -5229,13 +5229,20 @@ export class App {
     const who = head.querySelector<HTMLElement>(".home-coach");
     for (const c of ["short", "bare"]) if (who !== null && this.rectOf(who).top >= this.rectOf(head.firstElementChild as HTMLElement).bottom) head.classList.add(c);
     if ([...fixed.querySelectorAll<HTMLElement>(".label")].some(cut)) fixed.classList.add("one");
-    if (this.rectOf(advice).height < HOME_FIT.advice * text) menu.classList.add("tight");
+    const form = homeForm({
+      height: menu.clientHeight - this.rectOf(head).height - (this.homeStrip?.on === true ? this.rectOf(menu.querySelector<HTMLElement>(".home-strip") as HTMLElement).height : 0),
+      lines: fixed.classList.contains("one") ? 4 : 2,
+      text: text * (this.wide === true ? displayK(this.pageNow().height) : 1),
+      leastArt: this.wide === true ? STAGE.cardArtMin : CARD_ART_MIN,
+      stage: this.wide === true ? "wide" : "desk",
+    });
+    if (form.tight) menu.classList.add("tight");
     if (area.classList.contains("cards-row")) {
       const cards = [...area.querySelectorAll<HTMLElement>(".play-card")];
-      const least = this.wide === true ? STAGE.cardArtMin : CARD_ART_MIN;
       // Three titles of one size, on one line when they can be.
       if ([...area.querySelectorAll<HTMLElement>(".play-card-label")].some(wraps)) area.classList.add("small");
-      if (this.artHeight(menu) >= least && !cards.some((c) => c.scrollHeight > c.clientHeight + 1 || cut(c)) && advice.scrollHeight <= advice.clientHeight + 1) return false;
+      // Longer words than the form reserves for take their room from the art, not the form from the player.
+      if (form.cards && !cards.some((c) => c.scrollHeight > c.clientHeight + 1 || cut(c)) && advice.scrollHeight <= advice.clientHeight + 1) return false;
       this.textRowsFor = m;
       this.render();
       return true;
@@ -12577,8 +12584,8 @@ function needsEdge(ink: TeamInk): boolean {
   return contrast(rgbOf(ink.fill), rgbOf(COLOR.bg)) < SLAB_EDGE_RATIO;
 }
 
-/** Home: the advice's height at 100% text that holds three text rows and four lines of reason; under it the spacing is tight. `least` is one row, the shortest a desk card gets. */
-const HOME_FIT = { advice: 242, least: 48 } as const;
+/** Home: one row at 100% text, the shortest a desk card gets. */
+const HOME_FIT = { least: 48 } as const;
 
 /** GD10: a desktop command's side padding, px (game-day.css). */
 const ROW_PAD = 20;
