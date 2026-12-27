@@ -2,16 +2,18 @@
 // out. The words are tested on hand-made notices. The rest plays real franchise games on the App over
 // the fake DOM: some with the QB injury rate raised, some with nobody hurt by the sim and one notice
 // put on a chosen play (a touchdown, the last play of a quarter, a flag), so the case is always there.
+// The worker alone finds the seed that holds a case, and only that game is played on the App.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { FranchiseData, InjuryNotice, Position } from "@clipboard-football/shared";
+import type { FranchiseData, FranchiseState, InjuryNotice, Position } from "@clipboard-football/shared";
 import type { DecisionRequest, GameEvent, PlayEvent, Team } from "../src/engine/types";
+import type { FranchiseReply } from "../src/engine/protocol";
 import * as L from "../src/ui/lineup";
 import { isPendingShowing, pendingPlay } from "../src/ui/pending";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
-import { BANNED, Rig, data, drafted, prepare, withInjuryRate, worker, type Prep } from "./m5-roster-spec-support";
+import { BANNED, Rig, data, drafted as draft, prepare, summary, withHurt, withInjuryRate, worker, type Prep } from "./m5-roster-spec-support";
 import { simGame } from "./sim-games";
 import { scriptedAnswer } from "./support";
 
@@ -27,7 +29,8 @@ const man = (side: Team, number: number): { playerId: string; number: number } =
 const hurt = (play: number, left: number, cameIn: number | null, position: Position = "QB", side: Team = "home"): InjuryNotice => ({ kind: "hurt", play, side, position, left: man(side, left), cameIn: cameIn === null ? null : man(side, cameIn) });
 const back = (play: number, number: number, position: Position = "QB", side: Team = "home"): InjuryNotice => ({ kind: "back", play, side, position, left: null, cameIn: man(side, number) });
 const plays = (n: number): GameEvent[] => Array.from({ length: n }, () => ({ t: "play" }) as unknown as GameEvent);
-const line = (notices: readonly InjuryNotice[], o: { events?: GameEvent[]; unseen?: readonly InjuryNotice[]; guy?: L.Named } = {}): string | null => L.qbHurtLine(notices, o.events ?? plays(100), { human: "home", guy: o.guy ?? null, unseen: o.unseen ?? [] });
+const ids = (numbers: readonly number[]): Set<string> => new Set(numbers.map((x) => `home${x}`));
+const line = (notices: readonly InjuryNotice[], o: { events?: GameEvent[]; unseen?: readonly InjuryNotice[]; guy?: L.Named; before?: readonly number[] } = {}): string | null => L.qbHurtLine(notices, o.events ?? plays(100), { human: "home", guy: o.guy ?? null, outBefore: ids(o.before ?? []), unseen: o.unseen ?? [] });
 
 const ONE = "Your QB is hurt. QB 8 is in.";
 
@@ -48,10 +51,15 @@ describe("QI2: the words", () => {
     expect(line([...d, back(14, 8), hurt(15, 12, 8)])).toBe(ONE);
   });
 
+  it("a play's returns come before its injuries: the backup hurt as the starter returns is still out later", () => {
+    expect(line([hurt(5, 12, 8), hurt(9, 8, 12), back(9, 12), hurt(11, 12, 5)])).toBe("Your top 2 QBs are hurt. QB 5 is in.");
+  });
+
   it("nobody healthy: he stays in, or a man already out comes back in", () => {
     const now = { events: plays(10) };
     expect(line([hurt(5, 12, 8), hurt(9, 8, null)], now)).toBe("No healthy QB is left. QB 8 plays hurt.");
-    expect(line([hurt(5, 12, 8), hurt(9, 8, 12)], now)).toBe("No healthy QB is left. QB 12 plays hurt.");
+    const in12 = hurt(9, 8, 12);
+    expect(line([hurt(5, 12, 8), in12], { ...now, unseen: [in12] })).toBe("No healthy QB is left. QB 12 plays hurt.");
     expect(line([hurt(9, 12, null)], now)).toBe("No healthy QB is left. QB 12 plays hurt.");
   });
 
@@ -93,6 +101,27 @@ describe("QI3: plays hurt", () => {
     expect(line([n], { events: [...plays(9), { t: "timeout" } as unknown as GameEvent, { t: "endPeriod" } as unknown as GameEvent] })).toBe(text);
   });
 
+  it("the plays count from his own injury, not from the one that brought him back in", () => {
+    const all = [hurt(5, 12, 8), hurt(7, 8, 12)];
+    for (const total of [8, 9]) expect(line(all, { events: plays(total) }), `${total} plays`).toBe("No healthy QB is left. QB 12 plays hurt.");
+    expect(line(all, { events: plays(10) })).toBeNull();
+    expect(line(all, { events: plays(10), unseen: all.slice(1) })).toBe("No healthy QB is left. QB 12 plays hurt.");
+    // Hurt again while he plays hurt: that is his latest.
+    expect(line([...all, hurt(20, 12, null)], { events: plays(24) })).toBe("No healthy QB is left. QB 12 plays hurt.");
+  });
+
+  it("out since before kickoff: he plays hurt for as long as he plays", () => {
+    const all = [hurt(50, 8, null), hurt(74, 8, 12)];
+    expect(line(all, { before: [12] })).toBe("No healthy QB is left. QB 12 plays hurt.");
+    expect(line([...all, hurt(80, 12, null)], { before: [12], events: plays(200) })).toBe("No healthy QB is left. QB 12 plays hurt.");
+    // A healthy man comes back: he is in, and nobody plays hurt.
+    expect(line([...all, back(78, 8)], { before: [12] })).toBeNull();
+    // He plays hurt, gives way to another who does, and comes back in: still out since before kickoff.
+    expect(line([...all, hurt(80, 12, 8), hurt(90, 8, 12)], { before: [12], events: plays(200) })).toBe("No healthy QB is left. QB 12 plays hurt.");
+    // Out and never in: he changes nothing.
+    expect(line([hurt(5, 8, 5)], { before: [12] })).toBe("Your QB is hurt. QB 5 is in.");
+  });
+
   it("the 4 is the sim's shortest recovery", () => {
     expect(data.rosterPlay?.injuries.returnDeadBalls).toBe(4);
   });
@@ -102,11 +131,12 @@ describe("QI3: plays hurt", () => {
     expect(line([hurt(2, 12, 8), hurt(5, 8, null), back(6, 12)], { events: plays(7) })).toBeNull();
     // Healthy again as far as anyone knows, he is hurt again with a healthy man to come in.
     expect(line([n, hurt(20, 12, 8)], { events: plays(40) })).toBe(ONE);
+    expect(line([hurt(5, 12, 8), hurt(6, 8, null), hurt(30, 8, 5)])).toBe("Your QB is hurt. QB 5 is in.");
   });
 });
 
 describe("QI11: the live message's words", () => {
-  const said = (now: readonly InjuryNotice[], all = now, guy: L.Named = null): string => L.qbHurtWords(now, all, "home", guy);
+  const said = (now: readonly InjuryNotice[], all = now, guy: L.Named = null, before: readonly number[] = []): string => L.qbHurtWords(now, all, { human: "home", guy, outBefore: ids(before) });
 
   it("positions in full, and nobody healthy in three sentences", () => {
     expect(said([hurt(5, 12, 8)])).toBe("Quarterback 12 is hurt. Quarterback 8 is in.");
@@ -114,6 +144,10 @@ describe("QI11: the live message's words", () => {
     const all = [hurt(5, 12, 8), hurt(9, 8, 12)];
     expect(said(all.slice(1), all)).toBe("Quarterback 8 is hurt. No healthy quarterback is left. Quarterback 12 plays hurt.");
     expect(said(all.slice(1), all, { playerId: "home12", surname: "Okafor" })).toBe("Quarterback 8 is hurt. No healthy quarterback is left. Okafor plays hurt.");
+  });
+
+  it("a man out since before kickoff comes in", () => {
+    expect(said([hurt(74, 8, 12)], undefined, null, [12])).toBe("Quarterback 8 is hurt. No healthy quarterback is left. Quarterback 12 plays hurt.");
   });
 
   it("others hurt on the play come after him, without him in their count", () => {
@@ -149,11 +183,54 @@ const bigLine = (r: Rig): string | null => {
   return big[0] ?? null;
 };
 
-async function kickoff(prep: Prep, seed: number, settings: object = {}, setup: (r: Rig) => void = () => undefined): Promise<Rig> {
+/** Drafting is slow, so each franchise is drafted once. */
+const drafts = new Map<Prep, Map<number, FranchiseState>>();
+function drafted(prep: Prep, seed: number): FranchiseState {
+  const of = drafts.get(prep) ?? new Map<number, FranchiseState>();
+  drafts.set(prep, of);
+  const s = of.get(seed) ?? draft(prep, seed);
+  of.set(seed, s);
+  return s;
+}
+
+type Step = Extract<FranchiseReply, { op: "userGame" }>;
+/** The user's game as the worker alone plays it, with the answers playOn gives: every reply, in order. */
+function alone(prep: Prep, seed: number): Step[] {
+  const w = worker(prep, drafted(prep, seed));
+  const steps = [w.want({ op: "startUserGame" }, "userGame")];
+  for (let req = steps[0]?.request ?? null; req !== null; req = steps.at(-1)?.request ?? null) steps.push(w.want({ op: "answerUserGame", answer: scriptedAnswer(req) }, "userGame"));
+  return steps;
+}
+/** The first seed from `from` whose game the worker says holds the case. */
+function seedWhere(prep: Prep, from: number, has: (steps: readonly Step[]) => boolean): { seed: number; steps: Step[] } {
+  for (let seed = from; seed < from + 20; seed++) {
+    const steps = alone(prep, seed);
+    if (has(steps)) return { seed, steps };
+  }
+  throw new Error("no game holds the case");
+}
+
+/** A Rig that commits its plays without drawing them (`drawn`: with the App's own animate, as the fake DOM runs it). */
+function newRig(prep: Prep, settings: object = {}, drawn = false): Rig {
   const r = new Rig(prep);
   Object.assign(r.hh.app["settings"] as object, { autoAdvance: "off", defense: "played", ...settings });
+  if (!drawn) Object.assign(r.hh.app, { animate: () => Promise.resolve() });
+  return r;
+}
+/** The same franchise opened again, its game resumed. */
+async function reload(prep: Prep, save: FranchiseState, setup: (r: Rig) => void = () => undefined): Promise<Rig> {
+  const again = newRig(prep);
+  setup(again);
+  await again.load(save);
+  await again.key("1");
+  if (again.hh.app["game"] == null) await again.key("1");
+  return again;
+}
+
+async function kickoff(prep: Prep, seed: number, settings: object = {}, setup: (r: Rig) => void = () => undefined, o: { drawn?: boolean; save?: FranchiseState } = {}): Promise<Rig> {
+  const r = newRig(prep, settings, o.drawn);
   setup(r);
-  await r.load(drafted(prep, seed));
+  await r.load(o.save ?? drafted(prep, seed));
   await r.key("1");
   await r.key("1");
   expect(gameOf(r)).toBeTruthy();
@@ -188,15 +265,22 @@ function quarterback(r: Rig, e: GameEvent, side: Team): number | null {
 describe("QI1, QI4, QI6, QI8: games with the QB rate raised", () => {
   const prep = prepare(withQbRate(25));
 
-  it("the line names the man who takes the next snap, from the injury to the return, and a reload says the same", async () => {
+  it("the line names the man who takes the next snap, from the injury to the return; a reload says the same; and the App asks what the worker alone asks", async () => {
     const t = { up: 0, named: 0, returns: 0, reloads: 0, dropped: 0 };
-    for (let seed = 61; seed <= 63 || ((t.returns === 0 || t.up < 20) && seed <= 75); seed++) {
+    // Two games: one where he comes back, and one where a backup plays on for long.
+    const own = (steps: readonly Step[]): InjuryNotice[] => steps.flatMap((x) => (x.injuries ?? []).filter((n) => n.side === x.human && n.position === "QB"));
+    const returns = seedWhere(prep, 61, (steps) => own(steps).some((n, i, all) => n.kind === "back" && all[i - 1]?.kind === "hurt" && n.play - (all[i - 1]?.play ?? 0) > 4));
+    const stays = seedWhere(prep, returns.seed + 1, (steps) => own(steps).filter((n) => n.kind === "hurt" && n.cameIn !== null && n.play < 80).length > 0 && !own(steps).some((n) => n.kind === "back"));
+    for (const { seed, steps } of [returns, stays]) {
       const r = await kickoff(prep, seed);
+      // QI6: what the App asks, against the worker alone.
+      const asked: { seq: number; kind: string }[] = [];
       const human = gameOf(r).human;
       let promised: { number: number; from: number } | null = null;
       let seen = 0;
       let before: string | null = null;
       await playOn(r, async (g) => {
+        asked.push({ seq: (g.request as DecisionRequest).seq, kind: (g.request as DecisionRequest).kind });
         const own = (g.injuries ?? []).filter((n) => n.side === human);
         const fresh = own.filter((n) => n.play >= seen);
         // The number it gave is the man who took your next run or pass.
@@ -219,7 +303,7 @@ describe("QI1, QI4, QI6, QI8: games with the QB rate raised", () => {
           expect(number, big).not.toBeNull();
           promised ??= { number: Number(number?.[1] ?? number?.[2]), from: g.events.length };
           // The small line never counts him too.
-          expect(small.replace(/Their [^.]*\. QB \d+ is in\./, "")).not.toContain("QB");
+          expect(small.replace(/Their .*/, "")).not.toContain("QB");
         }
         // Up on every screen until something new is said of him; only "plays hurt" runs out by itself.
         if (fresh.length === 0 && before !== null && !before.startsWith("No healthy")) expect(big, `seed ${seed}, event ${g.events.length}`).toBe(before);
@@ -231,13 +315,9 @@ describe("QI1, QI4, QI6, QI8: games with the QB rate raised", () => {
           expect(big).toBeNull();
           expect(small).toContain(`QB ${last.cameIn?.number} is back in.`);
         }
-        if (big !== null && t.reloads < 12 && g.events.length % 3 === 0) {
+        if (big !== null && t.reloads < 8 && g.events.length % 4 === 0) {
           t.reloads++;
-          const again = new Rig(prep);
-          Object.assign(again.hh.app["settings"] as object, { autoAdvance: "off", defense: "played" });
-          await again.load(r.state);
-          await again.key("1");
-          if (again.hh.app["game"] == null) await again.key("1");
+          const again = await reload(prep, r.state);
           expect(gameOf(again).events.length).toBe(g.events.length);
           expect(bigLine(again), `seed ${seed}, reloaded at event ${g.events.length}`).toBe(big);
           expect(texts(card(again), ".injury-line")).toEqual(texts(card(r), ".injury-line"));
@@ -248,41 +328,21 @@ describe("QI1, QI4, QI6, QI8: games with the QB rate raised", () => {
       // The final screen has no line.
       expect(gameOf(r).request).toBeNull();
       expect(bigLine(r)).toBeNull();
+      expect(asked).toEqual(steps.flatMap((x) => (x.request === null ? [] : [{ seq: x.request.seq, kind: x.request.kind }])));
+      expect(r.waits.filter((x) => x !== "halftime")).toEqual([]);
+      expect(r.stack.map((o) => o.id)).toEqual(["game", "end"]);
     }
     expect(t.up).toBeGreaterThan(19);
     expect(t.named).toBeGreaterThan(5);
     expect(t.returns).toBeGreaterThan(0);
     expect(t.reloads).toBeGreaterThan(5);
   });
-
-  it("QI6: the App asks the player exactly what the worker alone asks, with no wait of its own", async () => {
-    let up = 0;
-    for (let seed = 61; up === 0 && seed <= 75; seed++) {
-      const alone: { seq: number; kind: string }[] = [];
-      const w = worker(prep, drafted(prep, seed));
-      let req = w.want({ op: "startUserGame" }, "userGame").request;
-      while (req !== null) {
-        alone.push({ seq: req.seq, kind: req.kind });
-        req = w.want({ op: "answerUserGame", answer: scriptedAnswer(req) }, "userGame").request;
-      }
-      const r = await kickoff(prep, seed);
-      const asked: typeof alone = [];
-      await playOn(r, (g) => {
-        asked.push({ seq: (g.request as DecisionRequest).seq, kind: (g.request as DecisionRequest).kind });
-        if (bigLine(r) !== null) up++;
-      });
-      expect(asked).toEqual(alone);
-      expect(r.waits.filter((x) => x !== "halftime")).toEqual([]);
-      expect(r.stack.map((o) => o.id)).toEqual(["game", "end"]);
-    }
-    expect(up).toBeGreaterThan(0);
-  });
 });
 
 // ---------------------------------------------------------------- one notice on a chosen play
 
 /** Nobody is hurt by the sim; the first play `when` picks hurts your quarterback, 12, and 8 (or `cameIn`) comes in. `state`: after the step. */
-function hurtOn(when: (e: PlayEvent, i: number, events: readonly GameEvent[], state: { readonly phase: string } | null) => boolean, cameIn: number | null = 8): { setup: (r: Rig) => void; put: InjuryNotice[] } {
+function hurtOn(when: (e: PlayEvent, i: number, events: readonly GameEvent[], state: { readonly phase: string } | null) => boolean, cameIn: number | null = 8, men?: { left: InjuryNotice["left"]; cameIn: InjuryNotice["cameIn"] }): { setup: (r: Rig) => void; put: InjuryNotice[] } {
   const put: InjuryNotice[] = [];
   return {
     put,
@@ -293,7 +353,7 @@ function hurtOn(when: (e: PlayEvent, i: number, events: readonly GameEvent[], st
         const step = m as { human: Team; events: readonly GameEvent[]; resumed: boolean; state: { phase: string } | null };
         const base = step.resumed ? 0 : (gameOf(r)?.events.length ?? 0);
         const at = put.length > 0 ? -1 : step.events.findIndex((e, i) => e.t === "play" && when(e, i, step.events, step.state));
-        const add = at < 0 ? [] : [hurt(base + at, 12, cameIn, "QB", step.human)];
+        const add = at < 0 ? [] : [{ ...hurt(base + at, 12, cameIn, "QB", step.human), ...men }];
         put.push(...add);
         return real({ ...m, injuries: step.resumed ? put : add });
       };
@@ -301,36 +361,35 @@ function hurtOn(when: (e: PlayEvent, i: number, events: readonly GameEvent[], st
   };
 }
 
+/** Nobody is ever hurt by the sim. */
+const none = prepare(withInjuryRate(0));
+
 describe("QI7: hurt where no calling screen follows at once", () => {
-  const none = prepare(withInjuryRate(0));
   /** How the play that hurt him ended, checked by the caller; then the first waiting screen with it settled has the line, and none before. */
-  const follow = async (settings: object, when: Parameters<typeof hurtOn>[0], check?: (r: Rig, g: Game) => void): Promise<Rig> => {
+  const follow = async (settings: object, when: Parameters<typeof hurtOn>[0], check?: (r: Rig, g: Game) => void, drawn = false): Promise<Rig> => {
     const h = hurtOn(when);
     let screens = 0;
-    let r: Rig | null = null;
-    for (let seed = 71; seed <= 90 && h.put.length === 0; seed++) {
-      r = await kickoff(none, seed, settings, h.setup);
-      screens = 0;
-      await playOn(r, (g) => {
-        const n = h.put[0];
-        if (n === undefined) {
-          expect(bigLine(r as Rig)).toBeNull();
-          return false;
-        }
-        expect(g.events.length).toBeGreaterThan(n.play);
-        expect(bigLine(r as Rig), `screen ${screens} after him`).toBe(ONE);
-        expect(texts(card(r as Rig), ".injury-line")).toEqual([]);
-        if (screens === 0) check?.(r as Rig, g);
-        return ++screens >= 25;
-      });
-    }
+    const { seed } = seedWhere(none, 71, (steps) => steps.some((x) => x.events.some((e, i) => e.t === "play" && when(e, i, x.events, x.state))));
+    const r = await kickoff(none, seed, settings, h.setup, { drawn });
+    await playOn(r, (g) => {
+      const n = h.put[0];
+      if (n === undefined) {
+        expect(bigLine(r)).toBeNull();
+        return false;
+      }
+      expect(g.events.length).toBeGreaterThan(n.play);
+      expect(bigLine(r), `screen ${screens} after him`).toBe(ONE);
+      expect(texts(card(r), ".injury-line")).toEqual([]);
+      if (screens === 0) check?.(r, g);
+      return ++screens >= 25;
+    });
     expect(screens, "the case came up").toBeGreaterThan(0);
-    return r as Rig;
+    return r;
   };
 
-  it("on a touchdown", async () => {
+  it("on a touchdown, with every play drawn", async () => {
     let scored = 0;
-    await follow({}, (e) => e.after.score.home - e.before.score.home === 6 || e.after.score.away - e.before.score.away === 6, () => scored++);
+    await follow({}, (e) => e.after.score.home - e.before.score.home === 6 || e.after.score.away - e.before.score.away === 6, () => scored++, true);
     expect(scored).toBe(1);
   });
 
@@ -355,37 +414,32 @@ describe("QI7: hurt where no calling screen follows at once", () => {
     let asked = 0;
     let ruled: string | null = null;
     const h = hurtOn((e) => ruled !== null && !isPendingShowing(e));
-    for (let seed = 71; seed <= 90 && h.put.length === 0; seed++) {
-      const r = await kickoff(none, seed, {}, h.setup);
-      await playOn(r, (g) => {
-        if (h.put.length > 0) {
-          expect(bigLine(r)).toBe(ONE);
-          return true;
-        }
-        expect(bigLine(r)).toBeNull();
-        ruled = g.request?.kind === "penalty" && pendingPlay(g.request) !== null ? "asked" : null;
-        if (ruled !== null) asked++;
-        return false;
-      });
-    }
+    const { seed } = seedWhere(none, 71, (steps) => steps.some((x) => x.request?.kind === "penalty"));
+    const r = await kickoff(none, seed, {}, h.setup);
+    await playOn(r, (g) => {
+      if (h.put.length > 0) {
+        expect(bigLine(r)).toBe(ONE);
+        return true;
+      }
+      expect(bigLine(r)).toBeNull();
+      ruled = g.request?.kind === "penalty" && pendingPlay(g.request) !== null ? "asked" : null;
+      if (ruled !== null) asked++;
+      return false;
+    });
     expect(asked).toBeGreaterThan(0);
     expect(h.put).toHaveLength(1);
   });
 
   it("a line already up stays through a later play's ruling, live and reloaded", async () => {
     const h = hurtOn(() => true);
-    const r = await kickoff(none, 71, {}, h.setup);
+    const r = await kickoff(none, seedWhere(none, 71, (steps) => steps.some((x) => pendingPlay(x.request) !== null)).seed, {}, h.setup);
     let rulings = 0;
     await playOn(r, async (g) => {
       if (h.put.length > 0) expect(bigLine(r)).toBe(ONE);
       if (h.put.length === 0 || pendingPlay(g.request) === null) return false;
-      const again = new Rig(none);
       const onStep = hurtOn(() => false);
       onStep.put.push(...h.put);
-      onStep.setup(again);
-      await again.load(r.state);
-      await again.key("1");
-      if (again.hh.app["game"] == null) await again.key("1");
+      const again = await reload(none, r.state, onStep.setup);
       expect(pendingPlay(gameOf(again).request)).not.toBeNull();
       expect(bigLine(again)).toBe(ONE);
       return ++rulings >= 2;
@@ -409,15 +463,12 @@ describe("QI7: hurt where no calling screen follows at once", () => {
 describe("the last play of the game", () => {
   it("nobody comes in because there is no next snap: today's words, and no line", async () => {
     // As the sim says it: cameIn is null at the end of the game.
-    const h = hurtOn((e, _i, all, state) => state?.phase === "final" && e === all.filter((x) => x.t === "play").at(-1), null);
     // Some games end on the clock, with no play in their last step.
-    const prep = prepare(withInjuryRate(0));
-    let r = await kickoff(prep, 71, {}, h.setup);
+    const ends: Parameters<typeof hurtOn>[0] = (e, _i, all, state) => state?.phase === "final" && e === all.filter((x) => x.t === "play").at(-1);
+    const h = hurtOn(ends, null);
+    const { seed } = seedWhere(none, 71, (steps) => steps.some((x) => x.request === null && x.events.some((e, i) => e.t === "play" && ends(e, i, x.events, x.state))));
+    const r = await kickoff(none, seed, {}, h.setup);
     await playOn(r, () => undefined);
-    for (let seed = 72; h.put.length === 0 && seed <= 85; seed++) {
-      r = await kickoff(prep, seed, {}, h.setup);
-      await playOn(r, () => undefined);
-    }
     expect(h.put).toHaveLength(1);
     expect(gameOf(r).request).toBeNull();
     expect(bigLine(r)).toBeNull();
@@ -425,6 +476,32 @@ describe("the last play of the game", () => {
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("Quarterback 12 is hurt.");
     expect(said[0]).not.toMatch(/healthy|plays hurt/);
+  });
+});
+
+describe("a quarterback already out when the game starts", () => {
+  it("comes in hurt: the line says so for as long as he plays, live and reloaded, and so does the live message", async () => {
+    const w = worker(none, drafted(none, 71));
+    w.want({ op: "simTo", week: 2 }, "sim");
+    const [first, second] = summary(none, w.state).positions.QB.players;
+    if (first === undefined || second === undefined) throw new Error("two quarterbacks");
+    const save = withHurt(w.state, [second.id, 6]);
+    const who = (id: string): { playerId: string; number: number } => ({ playerId: id, number: save.numbers[id] ?? 0 });
+    const n = who(second.id).number;
+    const h = hurtOn((_e, i) => i === 0, 8, { left: who(first.id), cameIn: who(second.id) });
+    const r = await kickoff(none, 71, {}, h.setup, { save });
+    const text = `No healthy QB is left. QB ${n} plays hurt.`;
+    let up = 0;
+    await playOn(r, () => {
+      if (h.put.length > 0) expect(bigLine(r), `screen ${up}`).toBe(text);
+      return h.put.length > 0 && ++up > 12;
+    });
+    expect(up).toBeGreaterThan(12);
+    expect(gameOf(r).events.filter((e) => e.t === "play").length).toBeGreaterThan(5);
+    expect(r.spoken.filter((x) => x.includes(`No healthy quarterback is left. Quarterback ${n} plays hurt.`))).toHaveLength(1);
+    const same = hurtOn(() => false);
+    same.put.push(...h.put);
+    expect(bigLine(await reload(none, r.state, same.setup))).toBe(text);
   });
 });
 

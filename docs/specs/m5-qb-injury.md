@@ -35,7 +35,8 @@ When your quarterback goes down, a line as big as the play result says so, and i
 | Defense on Auto, or a skipped kickoff or punt | Nothing during it. The line is on the first screen that waits, under the drive summary on a phone |
 | Hurt on a score, or the last play of a quarter or half | Banner, line score and Halftime as today, without the line. It is on the next calling screen |
 | Play waiting on a ruling | Nothing about that play until it is settled. A line already up stays. A penalty that wipes out the play doesn't undo the injury |
-| Plays hurt | Until 4 plays have followed the injury, or longer if no screen has waited since (Build notes) |
+| Plays hurt | Until 4 plays have followed his own latest injury, or longer if no screen has waited since he came in (Build notes) |
+| Plays hurt, and he was already out before the game | The same line for as long as he plays: he never gets healthy during it |
 | Hurt and back before any screen waited | Nothing, as today |
 | Backup hurt on the same play the starter returns | Today's line only. The starter is in |
 | Others hurt on the same play | Today's line under the big one, without your quarterback in its count |
@@ -58,7 +59,8 @@ Said once, after the result, in today's words: "Quarterback 12 is hurt. Quarterb
 
 - Work the line out from `g.injuries` (every notice so far) and `g.events`, in a pure function in lineup.ts. Not from `g.hurt`, which empties at the snap. That also makes a reload right with no save change.
 - Walk your QB notices in order, returns before injuries within one play, because the list puts injuries first. Keep the order men came in (starter, then each replacement) and who is out. The man playing is the first one not out.
-- **A man who plays hurt never gets a "back" notice.** The app can't tell when he is healthy again. So when `cameIn` is null, or is a man already out, show the "plays hurt" line while fewer than 4 plays have followed or the notice is still in `g.hurt` (not yet shown), and forget who was out. Four is the sim's shortest recovery (`returnDeadBalls`), so only a first showing after a long Auto drive can be out of date. Comment the 4 in lineup.ts.
+- **A man who plays hurt never gets a "back" notice.** The app can't tell when he is healthy again. So when `cameIn` is null, or is a man already out, he plays hurt, and who was out is forgotten. Show that line while fewer than 4 plays have followed his own latest injury, which can be earlier than the notice that brought him in, or while that notice is still in `g.hurt` (not yet shown). Four is the sim's shortest recovery (`returnDeadBalls`), so only a first showing can be out of date. Comment the 4 in lineup.ts.
+- **Out before the game.** "Already out" includes your men who were out before kickoff. No notice names them: take them from the season view's hurt list (`TeamHealth`) when the game opens, a resumed one too. It doesn't change until the game is final. They miss the whole game, so for them the 4 plays don't apply.
 - Leave your QB's notices out of today's line while the big line is up. Details and the game log don't change.
 - The note line sits in a `role="status"` element that is rewritten as the highlight moves. Left there, the line would be read out again all game. Mark the drawn copy `aria-hidden` and keep a visually hidden copy outside the status element.
 - m5-roster-injuries.spec.test.ts expects every line gone after one screen. Change that for your own QB only; every other check there stays.
@@ -67,7 +69,7 @@ Said once, after the result, in today's words: "Quarterback 12 is hurt. Quarterb
 
 - **QI1.** Your QB hurt with a backup in: the next waiting screen and every later calling screen show "Your QB is hurt. QB 8 is in." until his return notice.
 - **QI2.** Each row of The words shows its exact text, including a third QB, and a backup returning before the starter.
-- **QI3.** Plays hurt: the line is gone once it has been on a waiting screen and 4 plays have followed.
+- **QI3.** Plays hurt: the line is gone once it has been on a waiting screen and 4 plays have followed his own injury. A man out before the game keeps it while he plays.
 - **QI4.** On his return the big line is gone and "QB 12 is back in." shows on one waiting screen.
 - **QI5.** Another position, the other team's QB, quick play and a franchise without injuries draw exactly what they draw today.
 - **QI6.** Request sequence, waits and key presses for a seeded game are the same as before. No change under `packages/sim`, `packages/shared` or the save.

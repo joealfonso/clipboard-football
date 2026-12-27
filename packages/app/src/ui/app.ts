@@ -301,7 +301,7 @@ const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|franchiseExit|start|fPick|fMo
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
-import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, qbHurtLine, qbHurtWords, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, withoutOwnQb, type Named, type OrderKeys } from "./lineup";
+import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, qbHurtLine, qbHurtWords, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, withoutOwnQb, type Named, type OrderKeys, type QbLineFor } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
@@ -761,6 +761,8 @@ interface GameView {
   /** The ones the calling screen says now: those since the last call he made. `hurtShown`: a screen that waits has shown them, so the next play clears them. */
   hurt?: InjuryNotice[];
   hurtShown?: boolean;
+  /** Your players out at kickoff, by id, as the hub had them when this game opened: nobody of theirs comes back during it. */
+  outBefore?: ReadonlySet<string>;
   /** The play being said's own, in words for screen readers. */
   hurtWords?: string;
   /** What the last logged play was drawn with beyond its event: the save's replay hint (Decision 12, PH22). */
@@ -4787,7 +4789,7 @@ export class App {
   private async onStep(m: StepIn): Promise<void> {
     const fresh = this.game === null || m.resumed || this.game.matchup.seed !== m.matchup.seed;
     if (fresh) {
-      this.game = { matchup: m.matchup, ...(m.franchise === undefined ? {} : { franchise: m.franchise }), human: m.human, state: m.state, request: null, menu: null, events: [], lastPlay: null, result: "", cardResult: "", before: [], autoChain: [], calls: "", eventLines: [], why: null, save: null, framePossession: null, shownPending: null, requestAt: 0, runoffShown: 0, lastSame: false, drive: null };
+      this.game = { matchup: m.matchup, ...(m.franchise === undefined ? {} : { franchise: m.franchise, outBefore: new Set(this.health()?.roster.hurt.map((h) => h.playerId)) }), human: m.human, state: m.state, request: null, menu: null, events: [], lastPlay: null, result: "", cardResult: "", before: [], autoChain: [], calls: "", eventLines: [], why: null, save: null, framePossession: null, shownPending: null, requestAt: 0, runoffShown: 0, lastSame: false, drive: null };
       this.flights.clear();
       // The scrub bar: no last play until this game's first (scrub spec, States).
       this.animator.clearRecord?.();
@@ -5321,16 +5323,20 @@ export class App {
     return injuryLines(this.qbLine(g) === null ? notices : withoutOwnQb(notices, g.human), g.human, this.hurtNamed(g));
   }
 
+  private qbLineFor(g: GameView): QbLineFor {
+    return { human: g.human, guy: this.hurtNamed(g), outBefore: g.outBefore ?? new Set() };
+  }
+
   /** The big line while your quarterback is out (docs/specs/m5-qb-injury.md), from the whole game's notices: up on every calling screen until he is back. */
   private qbLine(g: GameView): string | null {
     if (g.request === null && g.state?.phase === "final") return null;
-    return qbHurtLine(g.injuries ?? [], g.events, { human: g.human, guy: this.hurtNamed(g), unseen: g.hurt ?? [] });
+    return qbHurtLine(g.injuries ?? [], g.events, { ...this.qbLineFor(g), unseen: g.hurt ?? [] });
   }
 
   /** What the live message says of these notices. `over`: they are of the game's last play. */
   private saidHurt(g: GameView, notices: readonly InjuryNotice[], over = false): string {
     if (over || this.qbLine(g) === null) return injuryLines(notices, g.human, this.hurtNamed(g), true).join(" ");
-    return qbHurtWords(notices, g.injuries ?? [], g.human, this.hurtNamed(g));
+    return qbHurtWords(notices, g.injuries ?? [], this.qbLineFor(g));
   }
 
   /** The injury lines as drawn under the last result: your quarterback's in the result's own type, then the rest. */

@@ -205,14 +205,28 @@ export function injuryLines(notices: readonly InjuryNotice[], human: Team, guy: 
 }
 
 /**
- * The sim's shortest recovery in plays (`returnDeadBalls` in data/franchise/roster-play.json). A man
- * who plays hurt never gets a "back" notice, so for this many plays he is surely still hurt and after
- * it nobody can say: the line about him goes then.
+ * The sim's shortest recovery (`returnDeadBalls` in data/franchise/roster-play.json), counted in plays
+ * from a man's own latest injury. A man who plays hurt never gets a "back" notice: until this many
+ * plays have followed his injury he is surely still hurt, after it he may not be, and the line about
+ * him goes. A man out since before kickoff misses the whole game, so his stays.
  */
 const PLAYS_HURT_FOR = 4;
 
 /** Your own quarterback's notices: they have a line of their own (docs/specs/m5-qb-injury.md). */
 const ownQb = (n: InjuryNotice, human: Team): boolean => n.side === human && n.position === "QB";
+
+/** Whose game it is, who goes by his name, and your players who were already out at kickoff, by id. */
+export interface QbLineFor {
+  readonly human: Team;
+  readonly guy: Named;
+  readonly outBefore: ReadonlySet<string>;
+}
+
+interface PlaysHurt {
+  readonly man: Man;
+  /** The play of his own latest injury, or null when he has been out since before kickoff. */
+  readonly since: number | null;
+}
 
 interface QbWalk {
   /** The men in the order they came in, the starter first; the first who isn't out is playing. */
@@ -221,13 +235,14 @@ interface QbWalk {
   /** The latest notice, when it left nobody healthy. */
   readonly now: InjuryNotice | null;
   /** Each notice that left nobody healthy, and who plays hurt after it. */
-  readonly playsHurt: ReadonlyMap<InjuryNotice, Man>;
+  readonly playsHurt: ReadonlyMap<InjuryNotice, PlaysHurt>;
 }
 
-function walkQbs(notices: readonly InjuryNotice[], human: Team): QbWalk {
+function walkQbs(notices: readonly InjuryNotice[], { human, outBefore }: QbLineFor): QbWalk {
   let order: Man[] = [];
-  const out = new Set<string>();
-  const playsHurt = new Map<InjuryNotice, Man>();
+  const out = new Set(outBefore);
+  const hurtAt = new Map<string, number>();
+  const playsHurt = new Map<InjuryNotice, PlaysHurt>();
   let now: InjuryNotice | null = null;
   const joins = (m: Man): void => {
     if (!order.some((x) => x.playerId === m.playerId)) order.push(m);
@@ -244,16 +259,18 @@ function walkQbs(notices: readonly InjuryNotice[], human: Team): QbWalk {
     if (n.left === null) continue;
     joins(n.left);
     out.add(n.left.playerId);
+    hurtAt.set(n.left.playerId, n.play);
     if (n.cameIn !== null && !out.has(n.cameIn.playerId)) {
       joins(n.cameIn);
       continue;
     }
     // Nobody healthy: he plays hurt, and who was ahead of him is forgotten.
     const man = n.cameIn ?? n.left;
-    playsHurt.set(n, man);
+    const before = outBefore.has(man.playerId);
+    playsHurt.set(n, { man, since: before ? null : (hurtAt.get(man.playerId) ?? n.play) });
     now = n;
     order = [];
-    out.delete(man.playerId);
+    if (!before) out.delete(man.playerId);
   }
   return { order, out, now, playsHurt };
 }
@@ -264,12 +281,14 @@ function walkQbs(notices: readonly InjuryNotice[], human: Team): QbWalk {
  * `notices` and `events` are the whole game's so far, so a reload says the same; `unseen` are the
  * notices no waiting screen has shown before this one.
  */
-export function qbHurtLine(notices: readonly InjuryNotice[], events: readonly GameEvent[], o: { readonly human: Team; readonly guy: Named; readonly unseen: readonly InjuryNotice[] }): string | null {
-  const { order, out, now, playsHurt } = walkQbs(notices, o.human);
+export function qbHurtLine(notices: readonly InjuryNotice[], events: readonly GameEvent[], o: QbLineFor & { readonly unseen: readonly InjuryNotice[] }): string | null {
+  const { order, out, now, playsHurt } = walkQbs(notices, o);
   const name = (m: Man): string => (m.playerId === o.guy?.playerId ? o.guy.surname : `QB ${m.number}`);
-  if (now !== null) {
-    const since = events.filter((e, i) => e.t === "play" && i > now.play).length;
-    return since < PLAYS_HURT_FOR || o.unseen.includes(now) ? `No healthy QB is left. ${name(playsHurt.get(now) as Man)} plays hurt.` : null;
+  const hurt = now === null ? undefined : playsHurt.get(now);
+  if (now !== null && hurt !== undefined) {
+    const { man, since } = hurt;
+    const still = since === null || events.filter((e, i) => e.t === "play" && i > since).length < PLAYS_HURT_FOR;
+    return still || o.unseen.includes(now) ? `No healthy QB is left. ${name(man)} plays hurt.` : null;
   }
   const ahead = order.findIndex((m) => !out.has(m.playerId));
   if (ahead < 1) return null;
@@ -284,11 +303,12 @@ export const withoutOwnQb = (notices: readonly InjuryNotice[], human: Team): Inj
  * in the injury line's words ("Quarterback 12 is hurt. Quarterback 8 is in."), then the rest. `all`:
  * the game's so far.
  */
-export function qbHurtWords(notices: readonly InjuryNotice[], all: readonly InjuryNotice[], human: Team, guy: Named): string {
-  const { playsHurt } = walkQbs(all, human);
+export function qbHurtWords(notices: readonly InjuryNotice[], all: readonly InjuryNotice[], o: QbLineFor): string {
+  const { human, guy } = o;
+  const { playsHurt } = walkQbs(all, o);
   const { hurt, back } = news(notices.filter((n) => ownQb(n, human)), human, human);
   const qbs = [...hurt, ...back].flatMap((n) => {
-    const man = playsHurt.get(n);
+    const man = playsHurt.get(n)?.man;
     if (man === undefined) return injuryLines([n], human, guy, true);
     return [...injuryLines([{ ...n, cameIn: null }], human, guy, true), `No healthy quarterback is left. ${man.playerId === guy?.playerId ? guy.surname : `${positionTitle("QB")} ${man.number}`} plays hurt.`];
   });
