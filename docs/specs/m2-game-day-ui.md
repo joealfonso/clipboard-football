@@ -226,7 +226,7 @@ Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 21. The page no longer scrolls, so the content region (on Controls, the key table) takes focus with Tab and, when it overflows, scrolls with the arrow keys; Page Up and Page Down scroll it from anywhere (GD8). A click in it takes no keys from the menu.
 22. The clipboard has no text outside its paper, so GD51 moves nothing and the main menu has no strip.
 23. The pre-snap nickname does not wipe at the snap (GD31).
-24. Pregame's tape and a player card's rating bars are drawn larger on the wide stage (GD38, GD43).
+24. Pregame's tape is drawn larger on the wide stage (GD38, GD43). A player card has no rating bars now (docs/specs/m2-player-cards.md).
 25. Desk hero, reading, coin toss and pick-your-team screens keep their earlier layout with the new skin.
 
 - After merging `m2/playable` (lead, 2026-12-26): the training screens that landed meanwhile join the frames. `pickGuy` is a split frame (GD40). `guy` is a reading screen (GD43), with `.guy-countdown` at 112 px k so it stays the largest type on it, and his facts at 20 px k.

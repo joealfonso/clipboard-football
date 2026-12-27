@@ -4,7 +4,7 @@
 // the worker's replies and returns elements; none decides anything or keeps state. Colors come from
 // tokens (teamInk), sizes and motion from styles.css.
 
-import type { AvailablePlayer, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
+import type { AvailablePlayer, DraftPickEntry, DraftView, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
 import { bar, h, swatch } from "./dom";
 import {
   BASE,
@@ -334,21 +334,4 @@ export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: 
     return tr;
   });
   return { table: h("table", { class: `franchise-roster dense roster${o.snaps === true ? " roster-snaps" : ""}`, "aria-label": o.label }, h("thead", {}, head), body), rows };
-}
-
-/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it. */
-export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[], lineup: { readonly hurt?: string | null; readonly snaps?: string | null; readonly stamina?: number; readonly staminaHelp?: string } = {}): HTMLElement {
-  const r = p.ratings as Readonly<Record<string, number>>;
-  return h(
-    "div",
-    { class: "card franchise-card" },
-    team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name)) : teamPlate(team.id, team.nickname, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
-    h("p", {}, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, "Overall")),
-    lineup.hurt == null ? null : h("p", { class: "card-fact" }, lineup.hurt),
-    lineup.snaps == null ? null : h("p", { class: "card-fact" }, lineup.snaps),
-    ...BASE.map((k) => bar(ratingLabel(k), r[k] ?? 0, (r[k] ?? 0) / 100)),
-    ...skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),
-    lineup.stamina === undefined ? null : bar("Stamina", lineup.stamina, lineup.stamina / 100),
-    lineup.stamina === undefined || lineup.staminaHelp === undefined ? null : h("p", { class: "note soft" }, lineup.staminaHelp),
-  );
 }

@@ -15,7 +15,7 @@ import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, 
 import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
-import { bar, h, markRoad, swatch } from "./dom";
+import { h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
 import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, COLUMN_YARDS, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, wideStage, type BoardLayout, type Layout, type LayoutMode, type PlayStage } from "./layout";
@@ -178,6 +178,7 @@ import {
   dropColumns,
   ratingColumns,
   ratingLabel,
+  BASE,
   recapRows,
   revealStep,
   shortName,
@@ -188,7 +189,7 @@ import {
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -303,13 +304,14 @@ const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPo
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, type Named, type OrderKeys } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
+import { fitPlayerCards, lineOrNone, playerCard, seasonPart, type NoLine, type PlayerCardModel, type SeasonPart, type SeasonReply } from "./playerCard";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./denseTable";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, fieldInk, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
 import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
@@ -651,7 +653,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
+type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead" | "cardStats";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1118,6 +1120,8 @@ export class App {
   private startOnMatchup = false;
   private game: GameView | null = null;
   private animating = false;
+  /** The open card's team's season lines: the request it waits for, and its reply. `over`: the worker's game had ended when it answered. */
+  private cardSeason: { readonly teamId: TeamId; readonly id: number; reply: SeasonReply | "failed" | null; over: boolean } | null = null;
   /** Q1: the app answered Continue itself and the next play hasn't started: the calling screen stays hidden. */
   private autoAdvancing = false;
   /** Q1: the next play to animate was auto-advanced (the rail says "This play (auto)"). */
@@ -1584,6 +1588,11 @@ export class App {
           this.fr.intents.delete(m.franchiseId);
           // Nobody waits for it: it was meant for a franchise replaced since.
           if (intent === undefined) return;
+          // Only the card's season row waited for it.
+          if (intent === "cardStats") {
+            this.onCardStats(m.franchiseId, null);
+            return;
+          }
           if (intent === "backup") {
             this.fr.asks.get(m.franchiseId)?.reject(new Error(m.error.message));
             this.fr.asks.delete(m.franchiseId);
@@ -1866,6 +1875,8 @@ export class App {
           if (read !== null && read.id === id) read.reply = wpFranchiseAnswer(res);
         }
         break;
+      case "cardStats":
+        return this.onCardStats(id as number, res);
       case undefined:
         break;
     }
@@ -3059,7 +3070,10 @@ export class App {
       case "fCard":
         if (top.id === "fRoster") {
           const lines = this.rosterLines(top);
-          if (lines.length > 0) this.openOverlay({ id: "fCard", players: lines.map((l) => l.p), index: Math.min(top.sel, lines.length - 1), teamId: top.teamId });
+          if (lines.length > 0) {
+            this.askCardSeason(top.teamId);
+            this.openOverlay({ id: "fCard", players: lines.map((l) => l.p), index: Math.min(top.sel, lines.length - 1), teamId: top.teamId });
+          }
         }
         return true;
       case "fPrev":
@@ -4942,6 +4956,9 @@ export class App {
     }
     // This screen waits for him.
     g.hurtShown = true;
+    // A card left open through the play gets its line now, and its season line once the season has this game.
+    this.askCardStats();
+    if (this.markCard !== null && g.state?.phase === "final") this.askCardSeason(this.cardTeam(this.markCard));
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
@@ -6359,9 +6376,12 @@ export class App {
     if (ids.length === 0) return;
     this.requestRanks(ids[index] as string);
     this.openOverlay({ id: "card", ids, index });
+    this.askCardStats();
   }
 
   private requestRanks(id: string): void {
+    // A franchise shows no ranks (Decision 13).
+    if (this.game?.franchise !== undefined) return;
     if (!this.ranks.has(id)) this.client.send({ t: "ranks", playerId: id, leagueSeed: this.game?.matchup.leagueSeed ?? this.leagueSeed });
   }
 
@@ -8048,13 +8068,60 @@ export class App {
     // A run doesn't stop for a card: neither M, a hover nor a tap opens one.
     if (this.game?.run != null) return;
     if (this.markCard === null) this.cardTrail.open("markCard", document.activeElement);
+    const paged = this.markCard !== null && this.cardTeam(this.markCard) === this.cardTeam(id);
     this.markCard = id;
     this.animator.pause();
     this.requestRanks(id);
-    if (this.game !== null && this.box === null) this.requestBox();
+    this.askCardStats();
+    if (!paged) this.askCardSeason(this.cardTeam(id));
     this.render();
     this.animator.redraw();
     this.root.markCard.querySelector<HTMLElement>(".mark-card")?.focus({ preventScroll: true });
+  }
+
+  /** Asks for the open card's game line when the one here is older. Not during a play: the worker has already counted it, and the line would tell how it ends. */
+  private askCardStats(): void {
+    if ((this.markCard !== null || this.top()?.id === "card") && this.game !== null && !this.animating && this.boxNow() === null) this.requestBox();
+  }
+
+  /** A player's line for the game so far, or why it isn't here: never an older one, and none while a play runs. */
+  private gameLine(id: string): PlayerLine | NoLine {
+    const played = this.game?.events.some((e) => e.t === "play") === true;
+    // A box score asked for during a play already counts it, whatever its event count.
+    if (played && this.animating) return "after";
+    const now = this.boxNow();
+    if (now === null && played) return "loading";
+    return lineOrNone(now?.players.find((l) => l.id === id));
+  }
+
+  /** The franchise team of a man in the game on screen, or null in quick play. */
+  private cardTeam(id: string): TeamId | null {
+    const g = this.game;
+    const play = this.franchisePlay();
+    const team = this.playerById(id)?.team;
+    return g?.franchise === undefined || play === null || team === undefined ? null : play.game[g.matchup.home === team ? "home" : "away"];
+  }
+
+  /** Asks for a team's season lines, for the card opening on it: never an earlier opening's, as the week may have moved on. Null: quick play has none. */
+  private askCardSeason(teamId: TeamId | null): void {
+    this.cardSeason = teamId === null ? null : { teamId, id: this.frSend({ op: "teamStats", teamId }, "cardStats"), reply: null, over: false };
+  }
+
+  /** The season lines' reply, or null for a request that failed. One the open card no longer waits for changes nothing. */
+  private onCardStats(id: number, res: FranchiseReply | null): void {
+    const c = this.cardSeason;
+    if (c == null || c.id !== id) return;
+    c.reply = res?.op === "teamStats" && res.teamId === c.teamId ? res : "failed";
+    c.over = this.franchisePlay()?.result != null;
+    this.render();
+  }
+
+  /** The season row of a man in a franchise game. */
+  private gameSeason(g: GameView, id: string): SeasonPart {
+    const c = this.cardSeason ?? null;
+    const before = g.matchup.gameType === "regularSeason" && g.state?.phase !== "final";
+    // Asked for during the game's last play: the worker has already added this game. It reads as a reply on its way, so its words don't tell that the game is ending.
+    return seasonPart(id, before && c?.over === true && c.reply !== "failed" ? null : (c?.reply ?? null), before);
   }
 
   private closeMarkCard(): void {
@@ -8068,6 +8135,23 @@ export class App {
     else if (this.root.panel.hidden) this.root.main.focus({ preventScroll: true });
   }
 
+  /** Before a render rebuilds the card (a reply arriving): the footer button in focus, -1 for the rest of the card, null when focus is elsewhere; and the scroll. */
+  private markCardHeld(): { readonly focus: number | null; readonly at: number } {
+    const box = this.root.markCard;
+    const active = document.activeElement;
+    const focus = this.markCard === null || active === null || !box.contains(active) ? null : [...box.querySelectorAll<HTMLElement>(".bar-btn")].indexOf(active as HTMLElement);
+    return { focus, at: box.scrollTop };
+  }
+
+  /** Puts back what the rebuild dropped. Focus only when the card had it: a reply never pulls it in. */
+  private keepMarkCard(was: { readonly focus: number | null; readonly at: number }): void {
+    const box = this.root.markCard;
+    if (was.focus !== null) (box.querySelectorAll<HTMLElement>(".bar-btn")[was.focus] ?? box.querySelector<HTMLElement>(".mark-card"))?.focus({ preventScroll: true });
+    // Fitted first, so the card is as tall as it was.
+    fitPlayerCards(box, this.settings.textSize >= 150);
+    box.scrollTop = was.at;
+  }
+
   /** M cycles the player cards over the marks on the field, offense and defense alike. */
   private cycleMarkCard(): void {
     // U1: when the board shows, M cycles the marks on the board; else the field's.
@@ -8078,44 +8162,53 @@ export class App {
     this.markCardHovered = false;
   }
 
-  /** The card: name, number, position; every rating with its league rank; this play's credited roles; game totals. */
+  /** The card over a mark (docs/specs/m2-player-cards.md): who he is, his stats, his last play, his ratings. */
   private markCardContent(): HTMLElement[] {
     const id = this.markCard;
     if (id === null) return [];
     const found = this.playerById(id);
     if (found === null) return [];
-    const { p, team } = found;
-    const ranks = this.ranks.get(id);
-    const plural = POSITION_PLURAL[p.position] ?? `${p.position}s`;
-    // At large text on a phone the words over the ratings leave no room for the ratings.
-    const big = this.phone() && this.settings.textSize >= 150;
-    // The header band in the team's fill, its text in the slot's outline color (DESIGN.md card.panel).
-    const ink = this.teamInkOf(team);
-    // One row per rating: name, value, league rank. "of N TEs" goes once in the header, not on every row.
-    let of: number | undefined;
-    const ratings = [...Object.entries(p.ratings), ...Object.entries(p.skills)].map(([k, v]) => {
-      const r = ranks?.[k];
-      if (r !== undefined) of = r.of;
-      return h("tr", {}, h("th", { scope: "row" }, RATING_NAME[k] ?? k), h("td", { class: "val" }, String(v)), h("td", { class: "rank" }, r === undefined ? "" : ordinalRank(r.rank)));
-    });
-    const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
+    const { p } = found;
     const play = playLines(id, this.game?.lastPlay ?? null);
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h(
         "section",
         { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
-        teamHead(ink, h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
-        h("h3", big ? { class: "sr-only" } : {}, "Ratings"),
-        h("table", { class: "ratings" }, h("thead", {}, ratingHead), h("tbody", {}, h("tr", { class: "overall" }, h("th", { scope: "row" }, "Overall"), h("td", { class: "val" }, this.templates === null ? "" : String(overallRating(p, this.templates.overallWeights))), h("td", { class: "rank" }, "")), ...ratings)),
-        h("h3", {}, "This play"),
-        play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
-        h("h3", {}, "This game"),
-        h("p", {}, line === undefined ? "No stats yet" : statLine(line)),
+        ...playerCard({ ...this.gameCardModel(found), lastPlay: play.length === 0 ? NO_PLAY_STAT : play.join("; ") }, this.cardPixels()),
         // Stacked: the footer's buttons are the card's controls (Decision 10).
         this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
       ),
     ];
+  }
+
+  /** The card of a man in the matchup on screen, over his mark or on the quick-play roster. */
+  private gameCardModel({ p, team }: { readonly p: TeamPool["players"][number]; readonly team: TeamSummary }): PlayerCardModel {
+    const g = this.game;
+    const m = (g?.matchup ?? this.matchup) as Matchup;
+    const side: Team = m.home === team ? "home" : "away";
+    const slots = this.slots(m);
+    const ranks = g?.franchise === undefined ? this.ranks.get(p.id) : undefined;
+    const of = Object.values(ranks ?? {})[0]?.of;
+    return {
+      name: p.name,
+      position: p.position,
+      number: p.number,
+      overall: this.templates === null ? null : overallRating(p, this.templates.overallWeights),
+      team: { nickname: team.nickname, block: this.inks(m)[side], figure: fieldInk(slots.away, slots.home)[side] },
+      facts: [],
+      game: this.gameLine(p.id),
+      ...(g?.franchise === undefined ? {} : { season: this.gameSeason(g, p.id) }),
+      ratingsHead: of === undefined ? "Ratings" : `Ratings, rank of ${of} ${POSITION_PLURAL[p.position] ?? `${p.position}s`}`,
+      ratings: [...Object.entries(p.ratings), ...Object.entries(p.skills)].map(([k, value]) => {
+        const r = ranks?.[k];
+        return { label: RATING_NAME[k] ?? k, value, ...(r === undefined ? {} : { rank: ordinalRank(r.rank) }) };
+      }),
+    };
+  }
+
+  /** Device pixels per CSS px, for the card's portrait. */
+  private cardPixels(): number {
+    return (window.devicePixelRatio || 1) * this.pageK();
   }
 
   /** The stacked player card's footer (Decision 10): Previous, Next and Back, under the thumb. */
@@ -8314,8 +8407,10 @@ export class App {
     const newLog = p.querySelector<HTMLElement>(".game-log");
     if (newLog !== null && newLog === oldLog) newLog.scrollTop = logScroll;
     this.sheetMotion(p);
+    const cardWas = this.markCardHeld();
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
+    this.keepMarkCard(cardWas);
     // The chart's period labels are placed in px: again once the panel has its width (a resize).
     if (this.desk === true) fitWpChart(p);
     this.stageEnter(p);
@@ -8336,6 +8431,9 @@ export class App {
     // fitBoard drew the bar before updatePreview set the frame (Esc back from state 2 restores the whistle frame here).
     this.syncScrub();
     this.placeCallingCard();
+    fitPlayerCards(this.root.markCard, this.settings.textSize >= 150);
+    this.root.markCard.scrollTop = cardWas.at;
+    fitPlayerCards(p, this.settings.textSize >= 150);
     this.fitTracker();
     this.placeHighlights();
     this.keepFrameScroll(p, scrolled);
@@ -8606,6 +8704,7 @@ export class App {
     fitBackupFoot(menu);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
+    fitPlayerCards(frame, this.settings.textSize >= 150);
     this.menuMotion(frame, top);
     this.fitCommands(frame);
     this.drawMenuField(frame);
@@ -9803,14 +9902,26 @@ export class App {
     const hurt = hurtOf(facts, p.id);
     // Kickers and punters play no run or pass snap: nothing about them follows from stamina. A quarterback plays every one.
     const stamina = p.position === "K" || p.position === "P" ? undefined : facts?.stamina?.[p.id];
-    const card = franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}), {
-      hurt: hurt === undefined ? null : hurtText(hurt),
-      snaps: snapsLine(facts, p.id),
-      ...(stamina === undefined ? {} : { stamina, ...(p.position === "QB" ? {} : { staminaHelp: STAMINA_HELP }) }),
-    });
-    // At large text a phone has no room for a rating's words beside its bar: each label takes its own line.
-    if (this.phone() && this.settings.textSize >= 150) card.classList.add("labels-over");
-    return [card];
+    const season = this.cardSeason ?? null;
+    const own = team === undefined ? null : ownInk(team.id, team.nickname);
+    const rated = (k: string, value: number | undefined): PlayerCardModel["ratings"][number] => ({ label: ratingLabel(k), value: value ?? 0 });
+    const model: PlayerCardModel = {
+      name: p.name,
+      position: p.position,
+      number: p.number,
+      overall: p.overall,
+      team: team === undefined || own === null ? null : { nickname: team.nickname, block: own, figure: own },
+      facts: [hurt === undefined ? null : hurtText(hurt), snapsLine(facts, p.id)].filter((x): x is string => x != null),
+      season: seasonPart(p.id, season?.teamId === top.teamId ? season.reply : null, false),
+      ratingsHead: "Ratings",
+      ratings: [
+        ...BASE.map((k) => rated(k, (p.ratings as Readonly<Record<string, number>>)[k])),
+        ...positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => rated(k, p.skills[k])),
+        ...(stamina === undefined ? [] : [rated("Stamina", stamina)]),
+      ],
+      ...(stamina === undefined || p.position === "QB" ? {} : { help: STAMINA_HELP }),
+    };
+    return [h("div", { class: "card franchise-card" }, ...playerCard(model, this.cardPixels()))];
   }
 
   /**
@@ -11942,20 +12053,7 @@ export class App {
 
   private cardBody(id: string): HTMLElement[] {
     const found = this.playerById(id);
-    if (found === null) return [];
-    const { p, team } = found;
-    const ranks = this.ranks.get(id);
-    const plural = POSITION_PLURAL[p.position] ?? `${p.position}s`;
-    const bars = [...Object.entries(p.ratings), ...Object.entries(p.skills)].map(([k, v]) => {
-      const r = ranks?.[k];
-      const fill = r === undefined ? 0 : r.of <= 1 ? 1 : (r.of - r.rank) / (r.of - 1);
-      return bar(RATING_NAME[k] ?? k, v, fill);
-    });
-    const line = this.box?.players.find((l) => l.id === id);
-    return [
-      h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
-      h("p", {}, `Today: ${line === undefined ? "no stats" : statLine(line)}`),
-    ];
+    return found === null ? [] : [h("div", { class: "card" }, ...playerCard(this.gameCardModel(found), this.cardPixels()))];
   }
 
   private ratingDetailBody(id: string): HTMLElement[] {
@@ -11964,6 +12062,13 @@ export class App {
     if (found === null || ranks === undefined) return [h("p", { class: "soft" }, "Loading ranks...")];
     const plural = POSITION_PLURAL[found.p.position] ?? `${found.p.position}s`;
     return [h("p", {}, `#${found.p.number} ${found.p.name}, ${found.p.position}`), ...Object.entries(ranks).map(([rating, r]) => h("p", { class: "mono" }, `${RATING_NAME[rating] ?? rating} ${r.value}: ${ordinalRank(r.rank)} of ${r.of} ${plural}`)), h("p", { class: "soft" }, "Ranks are across the whole generated league. Ties share the higher rank.")];
+  }
+
+  /** The box score when it is this game's at this event count, or null. */
+  private boxNow(): NonNullable<App["box"]> | null {
+    const g = this.game;
+    const b = this.box;
+    return g !== null && b != null && (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length) ? b : null;
   }
 
   private halftimeBody(): HTMLElement[] {
@@ -12290,17 +12395,6 @@ function teamChips(t: RefText, inks: { readonly away: TeamInk; readonly home: Te
     markRoad(el, ink.fill, ink.ring);
     return el;
   });
-}
-
-/** A player card's header band: the team fill with its outline color for text, or plain without a team. The name comes first, in the DOM too, so screen readers read it first. */
-function teamHead(ink: TeamInk | null, ...children: HTMLElement[]): HTMLElement {
-  const el = h("div", { class: ink === null ? "card-head" : "card-head team-band" }, ...children);
-  if (ink !== null) {
-    el.style.background = ink.fill;
-    el.style.color = ink.ring;
-    markRoad(el, ink.fill, ink.ring);
-  }
-  return el;
 }
 
 /**
