@@ -266,7 +266,7 @@ import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hu
 import { coversText, LEADER_VIEWS, leaderRows, rosterCovers, rosterSay, statsState, type StatsState } from "./stats";
 import { leadersTable, rosterStatsTable } from "./statsDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
-import {
+import { isSentence,
   callsLine,
   callsParts,
   catalogLabels,
@@ -377,6 +377,11 @@ export const DATA_CREDIT = "Injury and snap numbers are based on data from NFL N
 const DRAFT_BUG_STEPS = 6;
 /** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
 const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam"]);
+/** Titles that read as sentences stay out of caps. */
+function markSentences(root: HTMLElement): void {
+  for (const t of root.querySelectorAll<HTMLElement>("h1, h2")) t.classList.toggle("sentence", isSentence(t.textContent ?? ""));
+}
+
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
@@ -394,8 +399,8 @@ const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last
 const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. It's still here.";
 
 /** A menu row as displayed: its reason already in words. */
-/** What scrolls by itself in a desktop frame: its content, or the key table in the Controls dock. */
-const FRAME_SCROLL = ".sf-body, .sf-keys";
+/** What scrolls by itself in a desktop frame: its content, the key table in the Controls dock, or the title column of Back up and Load confirm. */
+const FRAME_SCROLL = ".sf-body, .sf-keys, .sf-head[tabindex]";
 
 interface FrameScroll {
   readonly screen: unknown;
@@ -1089,7 +1094,8 @@ export class App {
   /**
    * A key came after the pointer's last real move. Until the pointer moves again, a mouseenter is
    * not a hover: the reveal scroll (or a rebuild) slides rows under a resting cursor, and that must
-   * not take the highlight back from the keys.
+   * not take the highlight back from the keys. Load confirm sets it too, when it opens, redraws or
+   * sends him back to a row: a resting pointer must not turn Enter into Replace.
    */
   private keyedSinceMove = false;
   /** Where the pointer was at its last pointermove (pointerMoved). */
@@ -1937,6 +1943,7 @@ export class App {
       },
       toRow: (action) => {
         const i = rowOf(action);
+        this.keyedSinceMove = true;
         if (i !== this.highlight) {
           this.highlight = i;
           this.render();
@@ -1945,9 +1952,14 @@ export class App {
       },
       redrawn: () => {
         this.clicks.cancel();
+        this.keyedSinceMove = true;
         this.highlight = (this.screenModel()?.rows.length ?? 1) - 1;
         this.revealPending = false;
         this.root.menu.scrollTop = 0;
+        // A rebuild keeps the title column where it was, and the focus Tab gave it: here both go back.
+        const column = this.root.menu.querySelector<HTMLElement>(FRAME_SCROLL);
+        if (column !== null) column.scrollTop = 0;
+        this.tabFocus = false;
         this.render();
       },
       dropReplies: () => {
@@ -6140,6 +6152,7 @@ export class App {
     this.stack.push(o);
     if (o.id === "box" || o.id === "card") this.requestBox();
     // The saved franchise error opens on Back up, Load confirm on Back.
+    if (o.id === "loadConfirm") this.keyedSinceMove = true;
     this.highlight = o.id === "franchiseSaveError" ? 1 : o.id === "loadConfirm" ? (this.screenModel()?.rows.length ?? 1) - 1 : 0;
     this.render();
     if (o.id === "franchise" || o.id === "franchiseNew" || o.id === "franchiseSaveError") this.backup.opened(o);
@@ -6761,12 +6774,14 @@ export class App {
     const kind = cardKind(current(m));
     const grid = h("div", { class: "cards", role: "group", "aria-label": menuTitle(m) });
     const rest: HTMLElement[] = [];
+    const restLabels: string[] = [];
     // The wide stage shows only the part of the art that holds something, at one scale across the screen's cards (stage.ts artWindow).
     const drawn: { readonly el: HTMLElement; readonly art: ReturnType<typeof cardArt>; readonly side: "offense" | "defense" }[] = [];
     list.forEach((r, i) => {
       const c = r.option === undefined || r.option === "sameCall" || r.option === "timeout" ? null : this.countsFor(m, r.option);
       if (c === null || t === null || kind === null) {
         rest.push(this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key))));
+        restLabels.push(r.label);
         return;
       }
       const personnel = kind === "formation" || kind === "package" ? personnelLine(c.counts, c.side) : null;
@@ -6775,7 +6790,7 @@ export class App {
       const b = h(
         "button",
         { class: `play-card${r.on ? "" : " off"}${i === this.highlight ? " hl" : ""}`, type: "button", "data-i": String(i), "data-key": r.key, "aria-label": name, "aria-description": desc, "aria-disabled": r.on ? undefined : "true" },
-        h("span", { class: "play-card-label" }, h("span", { class: "key" }, r.key), " ", r.label, r.on ? "" : ` (${r.reason ?? "not now"})`),
+        h("span", { class: "play-card-label" }, h("span", { class: "key" }, r.key), " ", r.label, r.on ? "" : h("span", { class: "play-card-why" }, ` (${r.reason ?? "not now"})`)),
       );
       const art = h("span", { class: "play-card-art", "aria-hidden": "true" });
       const plan = cardArt(kind, c.unit, c.call, c.counts, t);
@@ -6816,7 +6831,7 @@ export class App {
       const win = artWindow(drawn.map((d) => d.art), first.side);
       for (const d of drawn) d.el.innerHTML = windowedArt(cardSvg(d.art, d.side), win);
     }
-    return h("div", { class: "card-block" }, grid, h("div", { class: "rows" }, ...rest));
+    return h("div", { class: "card-block" }, grid, h("div", { class: `rows${restLabels.some(isSentence) ? " sentence" : ""}` }, ...rest));
   }
 
   /**
@@ -8546,6 +8561,7 @@ export class App {
     // The chart's period labels are placed in px: again once the panel has its width (a resize).
     if (this.desk === true) fitWpChart(p);
     this.stageEnter(p);
+    markSentences(p);
     this.fitPhoneTables(p);
     // Halftime and Final draw their band here, not in the menu.
     this.fitDesktopFaceoffs(p);
@@ -8841,6 +8857,7 @@ export class App {
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
     const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
     const frame = this.menuFrame();
+    markSentences(frame);
     menu.replaceChildren(frame);
     fitWpChart(frame);
     fitBackupFoot(menu);
@@ -9008,13 +9025,11 @@ export class App {
     const draft = this.draftFrame(top);
     if (draft !== null) return draft;
     const model = this.screenModel() as ScreenModel;
-    if (top.id === "backup" || top.id === "loadConfirm") {
-      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
-      if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
-      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, rows, h("p", { class: "status", role: "status" }))), this.footer(false));
-    }
     const kind = this.frameKind(top);
     if (kind !== null) return this.stageFrame(kind, top, model, h("h1", {}, model.title));
+    if (top.id === "backup" || top.id === "loadConfirm") {
+      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, this.screenRows(top, model), h("p", { class: "status", role: "status" }))), this.footer(false));
+    }
     return h(
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
@@ -10729,7 +10744,7 @@ export class App {
       const [head, result] = run ?? [];
       if (run !== null && !mine && head !== undefined) {
         el.classList.add("plain");
-        el.append(h("p", { class: "matchup-who" }, head), h("p", { class: "matchup-call" }, result ?? nick));
+        el.append(h("p", { class: "matchup-who" }, head), h("p", { class: `matchup-call${isSentence(result ?? nick) ? " sentence" : ""}` }, result ?? nick));
         return el;
       }
       const part = run !== null || r === null || r.phase === "pre" ? undefined : r.calls.find((c) => c.team === t);
@@ -10740,7 +10755,7 @@ export class App {
       }
       const who = mine ? "You" : "They";
       const words = part.text.replace(/^(You|They): /, "").replace(/\.$/, "");
-      el.append(h("p", { class: "matchup-who" }, sideGlyph(part.mark, inks[t], STAGE.matchupGlyph), mine && r?.auto === true ? `${who} (auto)` : who), h("p", { class: "matchup-call" }, words));
+      el.append(h("p", { class: "matchup-who" }, sideGlyph(part.mark, inks[t], STAGE.matchupGlyph), mine && r?.auto === true ? `${who} (auto)` : who), h("p", { class: `matchup-call${isSentence(words) ? " sentence" : ""}` }, words));
       const c = part.mark === "O" ? (r?.offense === undefined ? null : this.offenseCounts(r.offense)) : r?.defense == null ? null : this.defenseCounts(r.defense);
       if (c !== null && this.templates !== null) {
         const plan = cardArt(c.side === "offense" ? "play" : "coverage", c.unit, c.call, c.counts, this.templates);
@@ -11016,7 +11031,9 @@ export class App {
    * show, so a pick or Back that just opened it plays the menu change entrance.
    */
   private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"]; swatch?: string }[], menu: MenuState | null = null, tiles = false): HTMLElement {
-    const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
+    // A penalty choice says what happens ("Accept holding: 1st & 10 at OPP 33"), so that screen is never in caps.
+    const sentence = (menu !== null && current(menu) === "penalty") || list.some((r) => isSentence(r.label));
+    const group = h("div", { class: `rows${sentence ? " sentence" : ""}`, role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     list.forEach((r, i) => {
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)), tiles);
       b.style.setProperty("--row-i", String(i));
@@ -11033,6 +11050,11 @@ export class App {
 
   /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
   private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
+    if (top.id === "backup" || top.id === "loadConfirm") {
+      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
+      if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
+      return rows;
+    }
     const rows = this.rowsGroup(model.title, model.rows);
     if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
@@ -11099,18 +11121,21 @@ export class App {
     heading.classList.add("sf-title");
     const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
     const status = h("p", { class: "status", role: "status" });
+    // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
+    const scrolls = { tabindex: "0", role: "region", "aria-label": `${title}, details` };
     const rows = (): HTMLElement => this.screenRows(top, model);
     const dock = (...parts: HTMLElement[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
-    // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
-    const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": `${title}, details` }, ...parts);
+    const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", ...scrolls }, ...parts);
     const grow = (el: HTMLElement): HTMLElement => this.growText(el);
     const parts = ((): HTMLElement[] => {
       if (kind === "pick" && top.id === "franchiseTeam") return this.pickTeamFrame(top, model, heading, status, grow);
-      const body = this.screenBody(top);
+      // GD61, GD64: Back up and Load confirm have all their text in the title column, which scrolls.
+      const reads = top.id === "backup" || top.id === "loadConfirm";
+      const body = reads ? this.backup.body(top) : this.screenBody(top);
       if (kind === "split") {
         // GD42: the key table belongs with the commands; Back stays under it.
         const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys", tabindex: "0", role: "region", "aria-label": `${title}, keys` }, ...body))] : [];
-        const head = h("section", { class: "sf-head" }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
+        const head = h("section", { class: "sf-head", ...(reads ? scrolls : {}) }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
         if (g !== null) this.slabInk(head, this.inks(g.matchup)[g.human]);
         return [head, dock(...inDock, rows(), status), this.footer(false)];
       }
