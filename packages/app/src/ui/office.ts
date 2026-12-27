@@ -7,7 +7,7 @@ import type { FranchisePhase, FreeAgent, MoveAnswer, MovePreview, PlayerView, Po
 import type { LeagueFacts, RosterFacts, SeasonView } from "../engine/protocol";
 import { DRAFT_POSITIONS, positionName, positionPlural, shortName } from "./draftRoom";
 import { ordinal } from "./franchiseMenu";
-import { hurtOf, hurtText, outText } from "./lineup";
+import { depthText, hurtOf, hurtText, outText } from "./lineup";
 import type { HubOffice, HubTrades, ScreenModel, ScreenRow } from "./screens";
 import { resultsById, weekGames } from "./season";
 import { afterParts, tradeClosedReason } from "./trade";
@@ -147,6 +147,32 @@ export const FREE_SORT_LABEL: Readonly<Record<FreeSort, string>> = { overall: "O
 export interface MyTeam {
   readonly summary: TeamSummary;
   readonly facts?: RosterFacts;
+  /** The user's stored order at the positions he has changed (savedOrder), for where a newcomer goes. */
+  readonly stored?: StoredOrder;
+}
+
+export type StoredOrder = Readonly<Partial<Record<Position, readonly string[]>>>;
+
+/** The user's own orders as a stored franchise has them; anything unreadable is none. */
+export function savedOrder(save: unknown): StoredOrder {
+  const depth = (save as { readonly depth?: unknown } | null | undefined)?.depth;
+  if (typeof depth !== "object" || depth === null) return {};
+  return Object.fromEntries(Object.entries(depth).filter(([, ids]) => Array.isArray(ids))) as StoredOrder;
+}
+
+/** The men at his position with him signed, by the user's own order: the sim's depth.ts rule. A man the order lists has his place in it; anyone else goes ahead of the first listed man with a lower overall, else last, several best first. */
+function orderWith(p: FreeAgent, players: readonly PlayerView[], stored: readonly string[] | undefined): string[] {
+  if (stored === undefined) {
+    const i = players.findIndex((x) => x.overall < p.overall);
+    const ids = players.map((x) => x.id);
+    return i < 0 ? [...ids, p.id] : [...ids.slice(0, i), p.id, ...ids.slice(i)];
+  }
+  const here = new Map([...players, p].map((x) => [x.id, x.overall]));
+  const listed = stored.filter((id) => here.has(id));
+  const added = [...players, p].filter((x) => !listed.includes(x.id)).sort((a, b) => b.overall - a.overall || (a.id < b.id ? -1 : 1));
+  const anchor = new Map(added.map((x) => [x.id, listed.find((id) => (here.get(id) ?? 0) < x.overall)]));
+  const at = (id: string | undefined): string[] => added.filter((x) => anchor.get(x.id) === id).map((x) => x.id);
+  return [...listed.flatMap((id) => [...at(id), id]), ...at(undefined)];
 }
 
 /** How long a free agent is out, or null when he can play. */
@@ -155,17 +181,16 @@ export function freeAbsence(p: FreeAgent): { readonly gamesLeft: number; readonl
 }
 
 /**
- * Where he would stand among the men who can play at his position, him included, once signed. A
- * position in the user's own order takes a newcomer ahead of the first man with a lower overall, else
- * last (the sim's depth.ts); any other goes by overall, which is `depthRank`.
+ * Where he would stand among the men who can play at his position, him included, once signed: by the
+ * user's own order where he has one (orderWith), else by overall, which is `depthRank`.
  */
 export function placeOn(p: FreeAgent, team: MyTeam): { readonly place: number; readonly of: number } {
   const players = team.summary.positions[p.position].players;
   const byUser = team.facts?.order?.byUser.includes(p.position) === true;
-  const lower = players.findIndex((x) => x.overall < p.overall);
-  const ahead = byUser ? (lower < 0 ? players.length : lower) : p.depthRank - 1;
-  const plays = (xs: readonly PlayerView[]): number => xs.filter((x) => hurtOf(team.facts, x.id) === undefined).length;
-  return { place: plays(players.slice(0, ahead)) + 1, of: plays(players) + 1 };
+  const ids = byUser ? orderWith(p, players, team.stored?.[p.position]) : players.map((x) => x.id);
+  const ahead = ids.slice(0, byUser ? ids.indexOf(p.id) : p.depthRank - 1);
+  const healthy = (xs: readonly string[]): number => xs.filter((id) => hurtOf(team.facts, id) === undefined).length;
+  return { place: healthy(ahead) + 1, of: healthy(players.map((x) => x.id)) + 1 };
 }
 
 export interface FreeLine {
@@ -194,9 +219,10 @@ export function freeLineName(l: FreeLine): string {
   return `${l.p.name}, ${positionName(l.p.position)}, overall ${l.p.overall}${at}.`;
 }
 
-/** What the list says instead of rows: none at the position, or the reply was an error. */
-export function noFreeText(tab: string, failed: boolean): string {
+/** What the list says instead of rows: none at the position, or the reply was an error. `specialists`: only kickers and punters are free, and All leaves them out. */
+export function noFreeText(tab: string, failed: boolean, specialists = false): string {
   if (failed) return "Couldn't load free agents. Go back and try again.";
+  if (tab === "All" && specialists) return "Only kickers and punters are free. They're on the K and P tabs.";
   return tab === "All" ? "No free agents." : `No free ${positionPlural(tab as Position)}.`;
 }
 
@@ -205,10 +231,10 @@ export const FREE_LOADING = "Loading free agents...";
 /** "Signings are closed: finish this week's games first." */
 export const signingsClosed = (reason: string): string => `Signings are closed: ${reason}.`;
 
-/** Free agents: Position, Sort, Esc. The list is one more choice, moved by the arrows. */
+/** Free agents: Position, Sort, the list (Enter opens his card), Esc. */
 export function freeAgentsScreen(o: { readonly tab: string; readonly sort: FreeSort; readonly state: "ready" | "waiting" | "failed"; readonly empty: boolean }): ScreenModel {
   const off = o.state === "waiting" ? "loading free agents" : o.state === "failed" ? "no free agents to show" : o.empty ? "no one to sort" : null;
-  return { id: "freeAgents", title: "Free agents", rows: [row("1", "Position", "faPosition", { note: o.tab }), row("S", "Sort", "faSort", { note: FREE_SORT_LABEL[o.sort], ...(off === null ? {} : { on: false, reason: off }) }), row("Esc", "Back", "back")] };
+  return { id: "freeAgents", title: "Free agents", rows: [row("1", "Position", "faPosition", { note: o.tab }), row("S", "Sort", "faSort", { note: FREE_SORT_LABEL[o.sort], ...(off === null ? {} : { on: false, reason: off }) }), row("Enter", "Player card", "faCard", off === null ? {} : { on: false, reason: o.empty && o.state === "ready" ? "no players" : off }), row("Esc", "Back", "back")] };
 }
 
 // ---------------------------------------------------------------- cutting a player
@@ -224,39 +250,175 @@ export function sheetOff(preview: MovePreview | null, ctx: MoveWords): string | 
   return preview === null ? "checking" : moveOff(preview.answer, ctx);
 }
 
-/** The cut sheet. */
-export function cutSheetScreen(o: { readonly cut: PlayerView; readonly off: string | null; readonly body: readonly string[] }): ScreenModel {
-  return { id: "moveSheet", title: `Cut ${shortName(o.cut.name)}?`, body: o.body, rows: [row("1", "Cut him", "moveDo", o.off === null ? {} : { on: false, reason: o.off }), row("Esc", "Keep him", "back")] };
+/** The cut sheet; with `sign`, the sheet of a cut and a signing made as one move. */
+export function cutSheetScreen(o: { readonly cut: PlayerView; readonly sign?: FreeAgent | null; readonly off: string | null; readonly body: readonly string[] }): ScreenModel {
+  const sign = o.sign ?? null;
+  return {
+    id: "moveSheet",
+    title: `Cut ${shortName(o.cut.name)}${sign === null ? "" : ` and sign ${shortName(sign.name)}`}?`,
+    body: o.body,
+    rows: [row("1", sign === null ? "Cut him" : "Cut and sign", "moveDo", o.off === null ? {} : { on: false, reason: o.off }), row("Esc", sign === null ? "Keep him" : "Back", "back")],
+  };
 }
 
 const plays = (s: TeamSummary, p: Position, facts: RosterFacts | undefined): readonly PlayerView[] => s.positions[p].players.filter((x) => hurtOf(facts, x.id) === undefined);
 
-/** "You'd have 3 running backs. Offense 80.1 to 79.6." from the preview's teams before and after; only the unit averages that change. */
-export function changeLine(preview: MovePreview, p: Position): string | null {
-  if (preview.before === null || preview.after === null) return null;
-  return [`You'd have ${men(preview.after.positions[p].count, p)}`, ...afterParts(preview.before, preview.after, [])].map((x) => `${x}.`).join(" ");
+/** "You'd have 3 running backs. Offense 80.1 to 79.6." from the preview's teams before and after: the positions whose count changes, then the unit averages that do. Null when none does. */
+export function changeLine(preview: MovePreview, positions: readonly Position[]): string | null {
+  const { before, after } = preview;
+  if (before === null || after === null) return null;
+  const counts = positions.filter((p) => before.positions[p].count !== after.positions[p].count).map((p) => men(after.positions[p].count, p));
+  const parts = [...(counts.length === 0 ? [] : [`You'd have ${counts.join(" and ")}`]), ...afterParts(before, after, [])];
+  return parts.length === 0 ? null : parts.map((x) => `${x}.`).join(" ");
 }
 
-/** The sheet's lines: who he is, who has his place then, what the team's numbers do, and what can't be undone. `guy`: his name when he is your guy. */
-export function cutLines(o: { readonly cut: PlayerView; readonly team: MyTeam; readonly preview: MovePreview | null; readonly guy: string | null }): string[] {
+const lower = (s: string): string => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+
+/** Who has the place the cut man leaves: "J. Smith, 71, moves up to 2nd.", "drops to" when the new man went in ahead of him, or that he was last. Null when the new man has it (his own line says so). */
+function placeLine(cut: PlayerView, sign: FreeAgent | null, team: MyTeam, after: TeamSummary): string | null {
+  const p = cut.position;
+  const was = plays(team.summary, p, team.facts);
+  const at = was.findIndex((x) => x.id === cut.id);
+  // The facts are from before the move: they don't say that the new man is hurt.
+  const next = plays(after, p, team.facts).filter((x) => x.id !== sign?.id || freeAbsence(sign) === null)[at];
+  if (next === undefined) return `He was last at ${p}.`;
+  if (next.id === sign?.id) return null;
+  return `${shortName(next.name)}, ${next.overall}, ${was.findIndex((x) => x.id === next.id) > at ? "moves up" : "drops"} to ${ordinal(at + 1)}.`;
+}
+
+/** The sheet's lines: who he is, who has his place then, the man signed with him, what the team's numbers do, and what can't be undone. `guy`: his name when he is your guy. */
+export function cutLines(o: { readonly cut: PlayerView; readonly sign?: FreeAgent | null; readonly team: MyTeam; readonly preview: MovePreview | null; readonly guy: string | null }): string[] {
   const { cut, team, preview } = o;
+  const sign = o.sign ?? null;
   const p = cut.position;
   const who = `${p} ${cut.overall}`;
   const hurt = hurtOf(team.facts, cut.id);
   const at = plays(team.summary, p, team.facts).findIndex((x) => x.id === cut.id);
-  const next = preview?.after == null || hurt !== undefined ? undefined : (plays(preview.after, p, team.facts)[at] ?? null);
-  const change = preview === null ? null : changeLine(preview, p);
+  const after = preview?.after ?? null;
   return [
     hurt === undefined ? `${who}, ${ordinal(at + 1)} at ${p}.` : `${who}. ${hurtText(hurt)}.`,
-    ...(next === undefined ? [] : [next === null ? `He was last at ${p}.` : `${shortName(next.name)}, ${next.overall}, moves up to ${ordinal(at + 1)}.`]),
-    ...(change === null ? [] : [change]),
-    "You can't sign him back this season.",
-    ...(o.guy === null ? [] : [`${surname(o.guy)} is your guy. If you cut him, you'll pick another.`]),
-  ];
+    after === null || hurt !== undefined ? null : placeLine(cut, sign, team, after),
+    sign === null || after === null ? null : signedLine(sign, team, after),
+    preview === null ? null : changeLine(preview, sign === null || sign.position === p ? [p] : [p, sign.position]),
+    `You can't sign ${sign === null ? "him" : shortName(cut.name)} back this season.`,
+    o.guy === null ? null : `${surname(o.guy)} is your guy. If you cut him, you'll pick another.`,
+  ].filter((x): x is string => x !== null);
 }
 
-/** What a cut's save says while it is out and when it fails. */
-export const cutSave = (p: PlayerView): { readonly waiting: string; readonly failed: string } => ({ waiting: "Saving the move.", failed: `Couldn't save. ${shortName(p.name)} wasn't cut.` });
+/** "L. Moss, RB 71, would be 2nd at RB.", or how long he is out. */
+function signedLine(p: FreeAgent, team: MyTeam, after: TeamSummary): string {
+  const out = freeAbsence(p);
+  const who = `${shortName(p.name)}, ${p.position} ${p.overall}`;
+  return out === null ? `${who}, would be ${ordinal(standing(p, team, after).place)} at ${p.position}.` : `${who}. ${outText(out)}.`;
+}
 
-/** "T. Nash is cut." */
-export const cutDone = (p: PlayerView): string => `${shortName(p.name)} is cut.`;
+/** What a move's save says while it is out and when it fails. */
+export function moveSave(cut: PlayerView | null, sign: PlayerView | FreeAgent | null): { readonly waiting: string; readonly failed: string } {
+  const failed = cut !== null && sign !== null ? "Nothing changed." : cut !== null ? `${shortName(cut.name)} wasn't cut.` : sign !== null ? `${shortName(sign.name)} wasn't signed.` : "Nothing changed.";
+  return { waiting: "Saving the move.", failed: `Couldn't save. ${failed}` };
+}
+
+/** "T. Nash is cut. L. Moss is signed. He's 2nd at RB." `after`: the team with the move made. */
+export function moveDone(cut: PlayerView | null, sign: FreeAgent | null, team: MyTeam | null, after: TeamSummary | null): string {
+  const out = sign === null ? null : freeAbsence(sign);
+  const where = sign === null || team === null || after === null ? null : out === null ? `He's ${ordinal(standing(sign, team, after).place)} at ${sign.position}.` : `He's ${lower(outText(out))}.`;
+  return [cut === null ? null : `${shortName(cut.name)} is cut.`, sign === null ? null : `${shortName(sign.name)} is signed.`, where].filter((x) => x !== null).join(" ");
+}
+
+// ---------------------------------------------------------------- signing a player
+
+/** His place among the men who can play, him included, and the next of them: from the team with him on it when there is one, else worked out from the team as it is. */
+function standing(p: FreeAgent, team: MyTeam, after: TeamSummary | null): { readonly place: number; readonly of: number; readonly behind: PlayerView | null } {
+  if (after === null) {
+    const { place, of } = placeOn(p, team);
+    return { place, of, behind: plays(team.summary, p.position, team.facts)[place - 1] ?? null };
+  }
+  const men = after.positions[p.position].players.filter((x) => x.id === p.id || hurtOf(team.facts, x.id) === undefined);
+  const at = men.findIndex((x) => x.id === p.id);
+  return { place: at + 1, of: men.length, behind: men[at + 1] ?? null };
+}
+
+/** Whether he needs a man cut to make room: his position is full, or the roster is. Null when he doesn't. */
+export function roomNeeded(p: FreeAgent, summary: TeamSummary, rounds: number): "position" | "roster" | null {
+  const ps = summary.positions[p.position];
+  return ps.count >= ps.max ? "position" : summary.playerCount >= rounds ? "roster" : null;
+}
+
+/** Whether evaluateMove is worth asking for him alone: only that answer can turn Sign on. */
+export function signAsks(p: FreeAgent, view: SeasonView | null, team: MyTeam | null, rounds: number): boolean {
+  return movesClosed(view) === null && !p.cutThisSeason && team !== null && roomNeeded(p, team.summary, rounds) === null;
+}
+
+/** The Sign row: why it is off, or null with its note when it opens Who goes. */
+export function signRow(o: { readonly p: FreeAgent; readonly view: SeasonView | null; readonly team: MyTeam | null; readonly rounds: number; readonly preview: MovePreview | null }, ctx: MoveWords): { readonly off: string | null; readonly note?: string } {
+  const { p, team } = o;
+  const shut = movesClosed(o.view) ?? (p.cutThisSeason ? moveOff({ code: "cutThisSeason", playerId: p.id }, ctx) : null);
+  if (shut !== null) return { off: shut };
+  const room = team === null ? null : roomNeeded(p, team.summary, o.rounds);
+  if (team !== null && room === "position") return { off: null, note: `You have ${men(team.summary.positions[p.position].count, p.position)}, the most allowed. You'll pick which one to cut.` };
+  if (room === "roster") return { off: null, note: "You'll pick who to cut." };
+  return { off: sheetOff(o.preview, ctx) };
+}
+
+/** The free agent card. */
+export function freeCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean; readonly sign: { readonly off: string | null; readonly note?: string } }): ScreenModel {
+  const { off, note } = o.sign;
+  return {
+    id: "faCard",
+    title: "Free agent",
+    rows: [
+      row("Left", "Previous player", "faPrev", o.hasPrev ? {} : { on: false, reason: "first player" }),
+      row("Right", "Next player", "faNext", o.hasNext ? {} : { on: false, reason: "last player" }),
+      row("S", "Sign him", "moveSign", off === null ? (note === undefined ? {} : { note }) : { on: false, reason: off }),
+      row("Esc", "Back", "back"),
+    ],
+  };
+}
+
+/** What signing him does, under his card: where he'd stand, then the numbers that change. `preview`: evaluateMove's answer for him alone. */
+export function signLines(p: FreeAgent, team: MyTeam | null, preview: MovePreview | null): string[] {
+  if (team === null || p.cutThisSeason) return [];
+  const at = standing(p, team, preview?.after ?? null);
+  const place = `${ordinal(at.place)} of ${at.of} at ${p.position}`;
+  const out = freeAbsence(p);
+  const change = preview === null ? null : changeLine(preview, [p.position]);
+  return [out === null ? `He'd be ${place}${at.behind === null ? "" : `, ahead of ${shortName(at.behind.name)}`}.` : `He's ${lower(outText(out))}. Healthy, he'd be ${place}.`, ...(change === null ? [] : [change])];
+}
+
+// ---------------------------------------------------------------- who goes
+
+export interface WhoLine {
+  readonly p: PlayerView;
+  readonly depth: string;
+  /** Why he can't go for this signing, or null. */
+  readonly off: string | null;
+}
+
+/** Why cutting `cut` doesn't make room for `sign`, or null, in the order the worker checks. */
+export function whoOff(summary: TeamSummary, sign: FreeAgent, cut: PlayerView): string | null {
+  if (cut.position === sign.position) return null;
+  const [his, theirs] = [summary.positions[cut.position], summary.positions[sign.position]];
+  if (theirs.count + 1 > theirs.max) return `you'd have ${men(theirs.count + 1, sign.position)}, the most is ${theirs.max}`;
+  return his.count - 1 < his.min ? shortOf(cut.position, his.min) : null;
+}
+
+/** The whole roster, lowest overall first, ties by id. */
+export function whoLines(team: MyTeam | null, sign: FreeAgent): WhoLine[] {
+  if (team === null) return [];
+  return Object.values(team.summary.positions)
+    .flatMap((ps) => ps.players.map((p, i): WhoLine => ({ p, depth: depthText(ps.players, i, ps.min, team.facts), off: whoOff(team.summary, sign, p) })))
+    .sort((a, b) => a.p.overall - b.p.overall || (a.p.id < b.p.id ? -1 : 1));
+}
+
+/** A line's accessible name: "Ray Pell, wide receiver, overall 58, 7th. Can't go: you need 5 wide receivers." */
+export function whoLineName(l: WhoLine, guy: boolean): string {
+  return `${l.p.name}, ${positionName(l.p.position)}, overall ${l.p.overall}, ${l.depth}.${guy ? " Your guy." : ""}${l.off === null ? "" : ` Can't go: ${l.off}.`}`;
+}
+
+/** Who goes: the list (Enter picks him), Esc. `off`: why the man under the highlight can't go. */
+export function whoGoesScreen(o: { readonly off: string | null }): ScreenModel {
+  return { id: "whoGoes", title: "Who goes?", rows: [row("Enter", "Cut him", "whoPick", o.off === null ? {} : { on: false, reason: o.off }), row("Esc", "Back", "back")] };
+}
+
+/** "53 of 53. Pick 1 to cut for L. Moss." */
+export const whoGoesLine = (players: number, rounds: number, sign: FreeAgent): string => `${players} of ${rounds}. Pick 1 to cut for ${shortName(sign.name)}.`;

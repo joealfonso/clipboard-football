@@ -260,7 +260,7 @@ describe("SA2, SA10: C then Enter or a held C cuts nobody, C then 1 cuts him", (
     expect(r.rows().map((x) => x.key)).toEqual(["1", "2", "Esc"]);
     expect((r.row("2") as { note?: string }).note).toBe("52 of 53 on your roster");
     await r.key("2");
-    expect(r.rows().map((x) => x.key)).toEqual(["1", "S", "Esc"]);
+    expect(r.rows().map((x) => x.key)).toEqual(["1", "S", "Enter", "Esc"]);
     for (let n = 0; n < 12 && (r.row("1") as { note?: string }).note !== "WR"; n++) await r.key("1");
     expect(r.text()).toContain("52 of 53 on your roster.");
     expect(r.text()).toContain("You cut him");

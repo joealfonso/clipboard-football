@@ -62,14 +62,15 @@ Row 1 is today's Trades row (`hubTrades()`, action `hubTrades`), off with the sa
 - **On your team** is the read. "2nd of 5" counts him and the men who can play, like the Depth column. With automatic order the place is `depthRank` less the hurt men ahead of him. Where the position is in `order.byUser`, `depthRank` is wrong: he goes ahead of the first man with a lower overall, else last. That is `depth.ts`'s rule for a newcomer. A man who was in his order, left and is free again takes his old place back, so the list can be off for him. The card's preview is exact.
 - **Out** replaces the place: "Out 3 games", "Out for the season" (`outText`). See section 6.
 - **You cut him** replaces it when `cutThisSeason`. His row still opens.
-- **States:** waiting: "Loading free agents..." after the client's slow mark. Empty: "No free kickers." Error reply: "Couldn't load free agents. Go back and try again." Actions are off in each.
+- **States:** waiting: "Loading free agents..." after the client's slow mark. Empty: "No free kickers." On All with only kickers and punters free: "Only kickers and punters are free. They're on the K and P tabs." Error reply: "Couldn't load free agents. Go back and try again." Actions are off in each.
 ### 4.4 Free agent card
 The `franchiseCard` block, no team and no number, for a `PlayerView` built from `FreeAgent`. Under it:
 
 > **He'd be 2nd of 5 at RB, ahead of J. Smith.**
-> RB 5/4. Offense 80.1 to 80.6.
+> You'd have 5 running backs. Offense 80.1 to 80.6.
 - Line 1 drops "ahead of" when nobody is behind him. Hurt: "He's out 3 games. Healthy, he'd be 2nd of 5 at RB."
-- Line 2 is `afterParts(preview.before, preview.after, [position])` from `evaluateMove({ sign, cut: null })`. The card asks for it on opening and on Left or Right, only when a spot is open and he is under the position's maximum. Drop replies whose id isn't the latest, as `previewId` does.
+- On a sideways phone both lines go over the card, so they show without scrolling.
+- Line 2 is how many he'd have at the position, then the unit averages that change, if any, from `evaluateMove({ sign, cut: null })`. The card asks for it on opening and on Left or Right, only when a spot is open and he is under the position's maximum. Drop replies whose id isn't the latest, as `previewId` does.
 - `S` **Sign him**, action `moveSign`. Moves closed and `cutThisSeason` win over the other states:
 
 | State | Row |
@@ -91,8 +92,8 @@ His whole roster, lowest overall first, ties by id. Depth is `depthText`, so a h
 > **Cut T. Nash?**
 > RB 74, 2nd at RB. / J. Smith, 71, moves up to 2nd. / You'd have 3 running backs. Offense 80.1 to 79.6.
 > You can't sign him back this season. / 1 Cut him   Esc Keep him
-- With a signing the title is "Cut T. Nash and sign L. Moss?", row 1 is "Cut and sign", Esc is "Back", and "L. Moss, RB 71, would be 2nd at RB." is added.
-- The third line names whoever holds his old place after the move. Nobody does: "He was last at RB." He is hurt: "RB 74. Out 3 games.", and no third line.
+- With a signing the title is "Cut T. Nash and sign L. Moss?", row 1 is "Cut and sign", Esc is "Back", and "L. Moss, RB 71, would be 2nd at RB." is added ("L. Moss, RB 71. Out 3 games." when he is hurt). "You can't sign T. Nash back this season." names him, since the sheet has two men. A count is given only at a position where it changes, so a swap at one position has none.
+- The third line names whoever holds his old place after the move. Nobody does: "He was last at RB." He is hurt: "RB 74. Out 3 games.", and no third line. With a signing at the same position, the third line is left out when the new man has that place, and says "drops to 3rd" when he goes in ahead of the man who has it.
 - The fourth line is how many he'd have at each position that changes, then the unit averages that change, if any, from `evaluateMove` with the same request `makeMove` will send.
 - His guy adds: "Okafor is your guy. If you cut him, you'll pick another." **The sheet opens with the highlight on Esc**, like Replace franchise, so pressing Enter twice can't cut anyone. Row 1 is off with "checking" until the preview is accepted, then with section 5's reason if it is refused.
 

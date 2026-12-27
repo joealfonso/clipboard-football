@@ -331,13 +331,13 @@ export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: 
   return { table: h("table", { class: `franchise-roster dense roster${o.snaps === true ? " roster-snaps" : ""}`, "aria-label": o.label }, h("thead", {}, head), body), rows };
 }
 
-/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it. */
-export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[], lineup: { readonly hurt?: string | null; readonly snaps?: string | null; readonly stamina?: number; readonly staminaHelp?: string } = {}): HTMLElement {
+/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). `lineup` (M5): how long he is out, his snaps and his stamina, each when the franchise has it. `free` (M6): a free agent, whose head has his position and no team. */
+export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[], lineup: { readonly hurt?: string | null; readonly snaps?: string | null; readonly stamina?: number; readonly staminaHelp?: string; readonly free?: boolean } = {}): HTMLElement {
   const r = p.ratings as Readonly<Record<string, number>>;
   return h(
     "div",
     { class: "card franchise-card" },
-    team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name)) : teamPlate(team.id, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
+    team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name), lineup.free === true ? h("span", { class: "pos" }, p.position) : null) : teamPlate(team.id, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
     h("p", {}, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, "Overall")),
     lineup.hurt == null ? null : h("p", { class: "card-fact" }, lineup.hurt),
     lineup.snaps == null ? null : h("p", { class: "card-fact" }, lineup.snaps),

@@ -81,14 +81,13 @@ describe("SA2 and SA4: the way in and back", () => {
     expect(r.row("C")).toMatchObject({ on: false, reason: "finish this week's games first" });
   });
 
-  it("free agents: position, sort and the list, and Enter does nothing yet", async () => {
+  it("free agents: position, sort and the list, and Enter opens his card", async () => {
     const r = await rig();
     await r.key("5");
     await r.key("2");
     expect(r.sent().map((q) => q.op)).toContain("freeAgents");
-    // The list is the fourth choice.
-    count(r, 3, 0);
-    expect(r.rows().map((x) => x.key)).toEqual(["1", "S", "Esc"]);
+    count(r, 4, 0);
+    expect(r.rows().map((x) => x.key)).toEqual(["1", "S", "Enter", "Esc"]);
     const names = (): string[] => (r.frame().querySelectorAll("tr") as unknown as FakeEl[]).slice(1).map((tr) => tr.textContent);
     const all = names().length;
     // Kickers and punters are on their own tabs, as in the draft room.
@@ -101,6 +100,8 @@ describe("SA2 and SA4: the way in and back", () => {
     expect(r.top["sel"]).toBe(1);
     expect(r.html()).toMatch(/aria-activedescendant="fa-/);
     await r.key("Enter");
+    expect([r.top.id, r.top["index"]]).toEqual(["faCard", 1]);
+    await r.key("Escape");
     expect([r.top.id, r.top["sel"], r.top["tab"]]).toEqual(["freeAgents", 1, 0]);
     await r.key("ArrowRight");
     expect(r.row("1").note).toBe("QB");

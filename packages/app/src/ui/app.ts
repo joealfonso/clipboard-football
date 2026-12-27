@@ -296,41 +296,51 @@ import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timel
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
 /** The season actions that change the franchise or leave it: they wait for the save of a training, a depth change or a roster move to settle. */
-const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|hubOffice|officeFree|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
+const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|hubOffice|officeFree|moveSign|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, type Named, type OrderKeys } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
 import {
-  cutDone,
   cutLines,
   cutOff,
-  cutSave,
   cutSheetScreen,
   FREE_LOADING,
   FREE_SORT_LABEL,
   FREE_SORTS,
   FREE_TABS,
   freeAgentsScreen,
+  freeCardScreen,
   freeLines,
   hubOffice,
   leagueOnly,
   moveFault,
+  moveDone,
   moveOff,
+  moveSave,
   movesClosed,
   noFreeText,
   officeScreen,
   rosterCount,
   savedMovesOn,
+  savedOrder,
   sentence,
   sheetOff,
+  signAsks,
   signingsClosed,
+  signLines,
+  signRow,
+  roomNeeded,
+  whoGoesLine,
+  whoGoesScreen,
+  whoLines,
   type FreeLine,
   type MoveWords,
   type MyTeam,
+  type WhoLine,
 } from "./office";
-import { freeTable } from "./officeDom";
+import { freeTable, whoTable } from "./officeDom";
 import { NEW_FRANCHISE_OFFICE } from "./officeSettings";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
@@ -401,7 +411,7 @@ const DRAFT_BUG_STEPS = 6;
 /** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
 const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam", "moveSheet"]);
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "office", "moveSheet"]);
-/** How soon after a cut a second press of its key is still the same press (leftoverCut). */
+/** How soon after a move a second press of its key is still the same press (leftoverCut). */
 const SECOND_PRESS_MS = 500;
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
@@ -472,10 +482,12 @@ type Overlay =
   // Slice 4 (F10): the trade screen and its partner list over it.
   | { readonly id: "trade"; readonly t: TradeFront }
   | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront }
-  // M6 A (docs/specs/m6a-screens-build.md): Front office, the free agents (`players`: null while asked) and the cut sheet.
+  // M6 A (docs/specs/m6a-screens-build.md): Front office, the free agents (`players`: null while asked), a free agent's card, who goes for him, and the sheet of a cut, or of a cut and a signing.
   | { readonly id: "office" }
   | { readonly id: "freeAgents"; tab: number; sort: number; sel: number; players: readonly FreeAgent[] | null; failed: boolean }
-  | { readonly id: "moveSheet"; readonly cut: PlayerView; preview: MovePreview | null; previewId: number };
+  | { readonly id: "faCard"; players: readonly FreeAgent[]; index: number; preview: MovePreview | null; previewId: number }
+  | { readonly id: "whoGoes"; readonly sign: FreeAgent; sel: number }
+  | { readonly id: "moveSheet"; readonly cut: PlayerView; readonly sign: FreeAgent | null; preview: MovePreview | null; previewId: number };
 
 /** F10 while the trade screen is open: the offer as built, both rosters and the worker's latest replies. */
 interface TradeFront {
@@ -556,11 +568,19 @@ interface SeasonFront {
 const TRAINING_SAVE = { waiting: "Saving the training.", failed: "Couldn't save the training." } as const;
 const ORDER_SAVE = { waiting: "Saving the order.", failed: "Couldn't save the order." } as const;
 
+interface MovedOn {
+  readonly list: Overlay;
+  readonly from: string;
+  readonly to: string | undefined;
+}
+
 /** While a pick, a drill, a depth change or a roster move is being saved, the season screens' other actions wait, so a failed save undoes only that change. */
 interface SaveHold {
   readonly words: { readonly waiting: string; readonly failed: string };
   /** The man Move up was pressed on. */
   readonly mover?: string;
+  /** A roster move: the list it went back to, the man the highlight was on and the man it went to. */
+  moved?: MovedOn;
   /** The stored record it was made on: what a failed save goes back to. */
   readonly before: FranchiseFront["record"];
   /** The last action pressed meanwhile, or every Move up: they run once the save is written, and are dropped if it fails. */
@@ -2802,6 +2822,7 @@ export class App {
     const now = players.findIndex((p) => p.id === at);
     // He was cut: the next man in the list, or the last.
     top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, players.length - 1));
+    this.backOn(top, players.map((p) => p.id));
     const card = this.top();
     if (card?.id !== "fCard" || this.stack.at(-2) !== top) return;
     const shown = players.findIndex((p) => p.id === card.players[card.index]?.id);
@@ -3167,7 +3188,13 @@ export class App {
     if (intent === "moveMade") return this.onMoveMade(res);
     if (intent === "myTeam") {
       if (res.op !== "teamSummary") return console.error(`Franchise teamSummary for the front office failed: ${JSON.stringify(res)}`);
+      const list = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
+      const at = list === undefined ? undefined : this.freeLines(list)[list.sel]?.p.id;
       s.mine = { summary: res.summary, ...(res.roster === undefined ? {} : { facts: res.roster }) };
+      // The order by place follows the roster: the highlight stays on its man.
+      if (list !== undefined) this.freeSelect(list, at);
+      const card = this.stack.find((o): o is Extract<Overlay, { id: "faCard" }> => o.id === "faCard");
+      if (card !== undefined) this.askSign(card);
       return;
     }
     if (intent === "freeAgents") {
@@ -3177,23 +3204,65 @@ export class App {
       const at = this.freeLines(top)[top.sel]?.p.id;
       top.failed = res.op !== "freeAgents";
       top.players = res.op === "freeAgents" ? res.players : null;
-      const lines = this.freeLines(top);
-      const now = lines.findIndex((l) => l.p.id === at);
-      top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, lines.length - 1));
+      this.freeSelect(top, at);
+      this.backOn(top, this.freeLines(top).map((l) => l.p.id));
+      const card = this.stack.find((o): o is Extract<Overlay, { id: "faCard" }> => o.id === "faCard");
+      const players = this.freeLines(top).map((l) => l.p);
+      const now = players.findIndex((p) => p.id === card?.players[card.index]?.id);
+      if (card !== undefined && now >= 0) {
+        card.players = players;
+        card.index = now;
+      }
       return;
     }
-    const sheet = this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" }> => o.id === "moveSheet");
-    if (sheet === undefined || sheet.previewId !== id) return;
-    if (res.op !== "move") return console.error(`Franchise evaluateMove failed: ${JSON.stringify(res)}`);
-    sheet.preview = res.preview;
-    this.moveRefused(res.preview.answer);
+    const asked = this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" | "faCard" }> => (o.id === "moveSheet" || o.id === "faCard") && o.previewId === id);
+    if (asked === undefined) return;
+    if (res.op !== "move") {
+      console.error(`Franchise evaluateMove failed: ${JSON.stringify(res)}`);
+      asked.preview = { answer: { code: "badMove", reason: "badId" }, before: null, after: null, moves: [] };
+      return;
+    }
+    asked.preview = res.preview;
+    this.moveRefused(res.preview.answer, asked.id === "moveSheet");
   }
 
-  /** What a refusal calls for beyond its sentence: an app fault is logged, and lists it proves old are asked for again. */
-  private moveRefused(a: MoveAnswer): void {
+  /** The highlight on this man in the free agents, or where it was, inside the list. */
+  private freeSelect(top: Extract<Overlay, { id: "freeAgents" }>, id: string | undefined): void {
+    const lines = this.freeLines(top);
+    const now = lines.findIndex((l) => l.p.id === id);
+    top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, lines.length - 1));
+  }
+
+  /** A failed save has put the man of the move back: the highlight goes back to him too, unless it has moved on since. */
+  private backOn(top: Extract<Overlay, { id: "freeAgents" | "fRoster" }>, ids: readonly string[]): void {
+    const m = this.movedBack;
+    const i = m == null || m.list !== top ? -1 : ids.indexOf(m.from);
+    if (m == null || i < 0) return;
+    if (ids[top.sel] === m.to) top.sel = i;
+    this.movedBack = null;
+  }
+  private movedBack: MovedOn | null = null;
+
+  /** Asks what signing the man on the card would do, when that could turn Sign on. */
+  private askSign(card: Extract<Overlay, { id: "faCard" }>): void {
+    const p = card.players[card.index];
+    const s = this.fr.season;
+    card.preview = null;
+    card.previewId = p === undefined || !signAsks(p, s?.view ?? null, this.myTeam(), this.fr.league?.rounds ?? 0) ? 0 : this.frSend({ op: "evaluateMove", move: { sign: p.id, cut: null } }, "movePreview");
+  }
+
+  /** The user's team with the order he has stored. */
+  private myTeam(): MyTeam | null {
+    const mine = this.fr.season?.mine;
+    return mine === undefined ? null : { ...mine, stored: savedOrder(this.fr.record?.save) };
+  }
+
+  /** What a refusal calls for beyond its sentence: an app fault is logged, and lists it proves old are asked for again. `team`: his team too, which asks the card's preview again. */
+  private moveRefused(a: MoveAnswer, team = true): void {
     if (moveFault(a)) console.error(`Roster move the screens should not send: ${JSON.stringify(a)}`);
     if (!moveFault(a) && a.code !== "notFree") return;
     this.askFree();
+    if (!team) return;
     this.askMine();
     this.askOpenRosters();
   }
@@ -3201,7 +3270,9 @@ export class App {
   /** The move is made: back to his list on the next man, said and saved, and all it changes asked for again. Refused: why, and nothing changed. */
   private onMoveMade(res: FranchiseReply): void {
     const s = this.fr.season;
-    const sheet = this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" }> => o.id === "moveSheet");
+    // Where the move was made: the sheet, else the card a signing needs no sheet for.
+    const made = (id: "moveSheet" | "faCard"): Extract<Overlay, { id: "moveSheet" | "faCard" }> | undefined => this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" | "faCard" }> => o.id === id);
+    const sheet = made("moveSheet") ?? made("faCard");
     if (s === null) return;
     if (res.op !== "moveMade" || res.answer.code !== "accepted") {
       if (res.op === "moveMade") {
@@ -3214,20 +3285,35 @@ export class App {
       }
       return this.settleHold();
     }
-    const gone = res.moves.find((m) => m.kind === "cut")?.playerId ?? "";
-    const cut = playersById(s.mine?.summary ?? null).get(gone);
-    while (this.top()?.id === "moveSheet" || this.top()?.id === "fCard") this.back();
-    // The preview's team is the team now: the roster doesn't wait a reply to drop him.
+    const of = (kind: "cut" | "sign"): string | undefined => res.moves.find((m) => m.kind === kind)?.playerId;
+    const team = this.myTeam();
+    const cut = playersById(team?.summary ?? null).get(of("cut") ?? "") ?? null;
+    const free = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
+    const sign = free?.players?.find((p) => p.id === of("sign")) ?? null;
+    while (["moveSheet", "whoGoes", "faCard", "fCard"].includes(this.top()?.id ?? "")) this.back();
+    // The preview's team is the team now: no list waits a reply to follow.
     const after = sheet?.preview?.after ?? null;
+    const list = this.top();
+    const at = (): string | undefined => (list?.id === "freeAgents" ? this.freeLines(list)[list.sel]?.p.id : list?.id === "fRoster" ? this.rosterLines(list)[list.sel]?.p.id : undefined);
+    const from = at();
+    if (free !== undefined && sign !== null) {
+      const lines = this.freeLines(free);
+      const i = lines.findIndex((l) => l.p.id === sign.id);
+      const next = (lines[i + 1] ?? lines[i - 1])?.p.id;
+      free.players = (free.players ?? []).filter((p) => p.id !== sign.id);
+      if (after !== null) s.mine = { ...s.mine, summary: after };
+      this.freeSelect(free, i === free.sel ? next : lines[free.sel]?.p.id);
+    }
     if (after !== null) {
       s.mine = { ...s.mine, summary: after };
       for (const o of this.stack) if (o.id === "fRoster" && o.teamId === after.teamId) this.showRoster(o, after, o.facts);
       this.teamChanged(after);
     }
-    if (this.top()?.id === "fRoster") this.revealPending = true;
+    if (s.saveHold !== undefined && list !== undefined && from !== undefined) s.saveHold.moved = { list, from, to: at() };
+    if (list?.id === "fRoster" || list?.id === "freeAgents") this.revealPending = true;
     this.cutAt = performance.now();
-    if (cut !== undefined) {
-      this.status = cutDone(cut);
+    if (cut !== null || sign !== null) {
+      this.status = moveDone(cut, sign, team, after);
       this.say(this.status);
     }
     this.frSend({ op: "save" }, "heldSave");
@@ -3239,14 +3325,14 @@ export class App {
     if (s.summaries !== null) this.frSend({ op: "leagueSummaries" }, "seasonSummaries");
   }
 
-  /** When the last cut closed its sheet, until another key is pressed; null after that. */
+  /** When the last cut or signing closed its screen, until another key is pressed; null after that. */
   private cutAt: number | null = null;
 
-  /** The press that cut a man, still held or pressed a second time, does nothing more: not on the sheet, nor on the roster it goes back to. */
+  /** The press that cut or signed a man, still held or pressed a second time, does nothing more: not on the screen it was made on, nor on the list it goes back to. */
   private leftoverCut(e: KeyboardEvent): boolean {
     if (e.repeat && e.key === "1" && this.top()?.id === "moveSheet") return true;
     if (this.cutAt == null) return false;
-    if ((e.key === "1" || e.key === "Enter") && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
+    if (/^(1|Enter|s)$/i.test(e.key) && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
     this.cutAt = null;
     return false;
   }
@@ -3262,7 +3348,7 @@ export class App {
   }
 
   private freeLines(top: Extract<Overlay, { id: "freeAgents" }>): FreeLine[] {
-    return freeLines(top.players ?? [], this.fr.season?.mine ?? null, FREE_TABS[top.tab] ?? "All", FREE_SORTS[top.sort] ?? "overall");
+    return freeLines(top.players ?? [], this.myTeam(), FREE_TABS[top.tab] ?? "All", FREE_SORTS[top.sort] ?? "overall");
   }
 
   /** Another position or order: the list starts at its top. */
@@ -3276,7 +3362,7 @@ export class App {
     this.render();
   }
 
-  /** Free agents' keys: the list, Left and Right the position, S the order. Enter waits for the card a signing needs. True when handled. */
+  /** Free agents' keys: the list, Left and Right the position, S the order, Enter his card. True when handled. */
   private freeKey(e: KeyboardEvent, top: Extract<Overlay, { id: "freeAgents" }>): boolean {
     const k = e.key;
     const n = this.freeLines(top).length;
@@ -3289,9 +3375,53 @@ export class App {
     } else if (k === "ArrowLeft" || k === "ArrowRight") this.setFree(top, { tab: (top.tab + (k === "ArrowRight" ? 1 : FREE_TABS.length - 1)) % FREE_TABS.length });
     else if (/^s$/i.test(k)) {
       if (!e.repeat) this.pick("S");
-    } else if (k !== "Enter") return false;
+    } else if (k === "Enter") {
+      if (!e.repeat) this.pick("Enter");
+    } else return false;
     e.preventDefault();
     return true;
+  }
+
+  /** Who goes' keys: the list and Enter. True when handled. */
+  private whoKey(e: KeyboardEvent, top: Extract<Overlay, { id: "whoGoes" }>): boolean {
+    const k = e.key;
+    const n = this.whoLines(top).length;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.status = "";
+      this.revealPending = true;
+      this.render();
+    } else if (k === "Enter") {
+      if (!e.repeat) this.pick("Enter");
+    } else return false;
+    e.preventDefault();
+    return true;
+  }
+
+  private whoLines(top: Extract<Overlay, { id: "whoGoes" }>): WhoLine[] {
+    return whoLines(this.myTeam(), top.sign);
+  }
+
+  /** The man before or after on the free agent card; the list under it follows. */
+  private stepFree(top: Extract<Overlay, { id: "faCard" }>, d: 1 | -1): void {
+    top.index = Math.max(0, Math.min(top.players.length - 1, top.index + d));
+    this.status = "";
+    // A Sign him kept until a save settles was for the man before.
+    const hold = this.fr.season?.saveHold;
+    if (hold !== undefined) hold.next = hold.next.filter((n) => n.top !== top);
+    const list = this.stack.at(-2);
+    if (list?.id === "freeAgents") this.freeSelect(list, top.players[top.index]?.id);
+    this.askSign(top);
+    this.render();
+  }
+
+  /** The sheet of a move, asked for as it will be sent. On its Esc row: Enter pressed twice makes no move. */
+  private openMoveSheet(cut: PlayerView, sign: FreeAgent | null): void {
+    const previewId = this.frSend({ op: "evaluateMove", move: { sign: sign?.id ?? null, cut: cut.id } }, "movePreview");
+    this.openOverlay({ id: "moveSheet", cut, sign, preview: null, previewId });
+    this.highlight = Math.max(0, (this.screenModel()?.rows.length ?? 1) - 1);
+    this.render();
   }
 
   /** The highlight on the row just picked, by its key too: Esc comes back to it. */
@@ -3326,16 +3456,42 @@ export class App {
         // Back on the roster, the highlight is on him, or on the next man once he is cut.
         const i = this.rosterLines(at.roster).findIndex((l) => l.p.id === at.at?.id);
         if (i >= 0) at.roster.sel = i;
-        const previewId = this.frSend({ op: "evaluateMove", move: { sign: null, cut: at.at.id } }, "movePreview");
-        this.openOverlay({ id: "moveSheet", cut: at.at, preview: null, previewId });
-        // On Keep him: Enter pressed twice cuts nobody.
-        this.highlight = Math.max(0, (this.screenModel()?.rows.length ?? 1) - 1);
-        this.render();
+        this.openMoveSheet(at.at, null);
         return true;
       }
       case "moveDo":
-        if (top.id === "moveSheet") this.sendHeld({ op: "makeMove", move: { sign: null, cut: top.cut.id } }, "moveMade", cutSave(top.cut));
+        if (top.id === "moveSheet") this.sendHeld({ op: "makeMove", move: { sign: top.sign?.id ?? null, cut: top.cut.id } }, "moveMade", moveSave(top.cut, top.sign));
         return true;
+      case "faCard":
+        if (top.id === "freeAgents") {
+          const players = this.freeLines(top).map((l) => l.p);
+          const card: Extract<Overlay, { id: "faCard" }> = { id: "faCard", players, index: Math.min(top.sel, players.length - 1), preview: null, previewId: 0 };
+          this.askSign(card);
+          this.openOverlay(card);
+        }
+        return true;
+      case "faPrev":
+      case "faNext":
+        if (top.id === "faCard") this.stepFree(top, a === "faNext" ? 1 : -1);
+        return true;
+      case "moveSign": {
+        const p = top.id === "faCard" ? top.players[top.index] : undefined;
+        const mine = this.fr.season?.mine;
+        if (p === undefined || mine === undefined) return true;
+        this.markRow(a);
+        if (roomNeeded(p, mine.summary, this.fr.league?.rounds ?? 0) === null) this.sendHeld({ op: "makeMove", move: { sign: p.id, cut: null } }, "moveMade", moveSave(null, p));
+        else {
+          const sel = Math.max(0, whoLines(mine, p).findIndex((l) => l.off === null));
+          this.revealPending = true;
+          this.openOverlay({ id: "whoGoes", sign: p, sel });
+        }
+        return true;
+      }
+      case "whoPick": {
+        const l = top.id === "whoGoes" ? this.whoLines(top)[top.sel] : undefined;
+        if (top.id === "whoGoes" && l !== undefined) this.openMoveSheet(l.p, top.sign);
+        return true;
+      }
       default:
         return false;
     }
@@ -3345,7 +3501,47 @@ export class App {
     const roster = this.stack.find((o): o is Extract<Overlay, { id: "fRoster" }> => o.id === "fRoster");
     const team: MyTeam | undefined = roster?.summary == null ? this.fr.season?.mine : { summary: roster.summary, ...(roster.facts === undefined ? {} : { facts: roster.facts }) };
     const guy = this.training()?.project ?? null;
-    return cutSheetScreen({ cut: top.cut, off: sheetOff(top.preview, this.moveWords()), body: team === undefined ? [] : cutLines({ cut: top.cut, team, preview: top.preview, guy: guy?.playerId === top.cut.id ? guy.name : null }) });
+    return cutSheetScreen({ cut: top.cut, sign: top.sign, off: sheetOff(top.preview, this.moveWords()), body: team === undefined ? [] : cutLines({ cut: top.cut, sign: top.sign, team, preview: top.preview, guy: guy?.playerId === top.cut.id ? guy.name : null }) });
+  }
+
+  private freeCardModel(top: Extract<Overlay, { id: "faCard" }>): ScreenModel {
+    const p = top.players[top.index];
+    const o = { view: this.fr.season?.view ?? null, team: this.myTeam(), rounds: this.fr.league?.rounds ?? 0, preview: top.preview };
+    return freeCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1, sign: p === undefined ? { off: "checking" } : signRow({ p, ...o }, this.moveWords()) });
+  }
+
+  /** The free agent card's body: the player card's block with no team or number, then what signing him does. */
+  private freeCardBody(top: Extract<Overlay, { id: "faCard" }>): HTMLElement[] {
+    const p = top.players[top.index];
+    if (p === undefined) return [];
+    const card = franchiseCard({ ...p, number: null }, undefined, positionSkills(p.position, this.templates?.overallWeights ?? {}), { free: true });
+    if (this.phone() && this.settings.textSize >= 150) card.classList.add("labels-over");
+    return [h("div", { class: "free-card" }, card, ...signLines(p, this.myTeam(), top.preview).map((l) => h("p", { class: "sign-line" }, l)))];
+  }
+
+  /** Who goes, in the roster's frame. */
+  private whoFrame(top: Extract<Overlay, { id: "whoGoes" }>): HTMLElement {
+    const model = this.screenModel() as ScreenModel;
+    const mine = this.fr.season?.mine;
+    const guy = this.training()?.project?.playerId ?? null;
+    const onRow = (i: number, e: MouseEvent): void => {
+      if (!this.rowTap(top, e)) return;
+      top.sel = i;
+      this.render();
+      this.pick("Enter");
+    };
+    return h(
+      "div",
+      { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
+      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), h("span", { class: "note" }, whoGoesLine(mine?.summary.playerCount ?? 0, this.fr.league?.rounds ?? 0, top.sign))),
+      h("section", { class: "sheet who-sheet" }, h("div", { class: "roster-scroll" }, whoTable(this.whoLines(top), guy, { sel: top.sel, label: "Your roster, lowest overall first", onRow }))),
+      this.keyLegend(model, model.title, {}, true),
+    );
+  }
+
+  /** Whether a click on a list's line is a press on it, not the click that follows a tap on the screen before (click.ts). */
+  private rowTap(top: Overlay, e: MouseEvent): boolean {
+    return clickPicks(e.detail) || this.pressedOn === undefined || this.pressedOn === top;
   }
 
   /** Free agents, in the roster's frame. */
@@ -3357,12 +3553,13 @@ export class App {
     const lines = this.freeLines(top);
     const sheet = h("section", { class: "sheet" });
     if (lines.length > 0) {
-      const onRow = (i: number): void => {
+      const onRow = (i: number, e: MouseEvent): void => {
+        if (!this.rowTap(top, e)) return;
         top.sel = i;
-        this.render();
+        this.pick("Enter");
       };
       sheet.append(h("div", { class: "roster-scroll" }, freeTable(lines, { sel: top.sel, label: `Free agents, ${tab === "All" ? ALL_TAB_NAME.toLowerCase() : positionPlural(tab as Position)}`, onRow })));
-    } else if (top.failed || top.players !== null) sheet.append(h("p", { class: "soft" }, noFreeText(tab, top.failed)));
+    } else if (top.failed || top.players !== null) sheet.append(h("p", { class: "soft" }, noFreeText(tab, top.failed, (top.players?.length ?? 0) > 0)));
     return h(
       "div",
       { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
@@ -3473,6 +3670,7 @@ export class App {
       // A franchise loaded since (this one again, after an error) has its own season object: leave it alone.
       if (hold !== undefined && s.saveHold === hold && this.fr.season === s) {
         hold.next = [];
+        this.movedBack = hold.moved ?? null;
         if (hold.before === null || hold.before === undefined) this.settleHold();
         else {
           this.fr.record = hold.before;
@@ -4271,6 +4469,12 @@ export class App {
     if (top?.id === "trade") return this.tradeKey(e, top.t);
     if (top?.id === "tradePartner") return this.tradePartnerKey(e, top);
     if (top?.id === "freeAgents") return this.freeKey(e, top);
+    if (top?.id === "whoGoes") return this.whoKey(e, top);
+    if (top?.id === "faCard" && /^s$/i.test(e.key)) {
+      if (!e.repeat) this.pick("S");
+      e.preventDefault();
+      return true;
+    }
     return false;
   }
 
@@ -6239,6 +6443,7 @@ export class App {
     this.highlight = closed === undefined ? 0 : (this.screenTrail.close(closed) ?? 0);
     const now = this.top();
     if (closed?.id === "fCard" && now?.id === "fRoster" && now.facts !== undefined) this.revealPending = true;
+    if (closed?.id === "faCard") this.revealPending = true;
     // Back on week results from the Franchise menu: the held sim runs on (F11).
     if (this.top()?.id === "weekResults" && this.fr.season?.week?.held === true) this.simNext();
     // Back in the draft room from its menu: a beat the menu paused runs on (F5b).
@@ -8470,6 +8675,10 @@ export class App {
         return officeScreen({ trades: this.hubTrades(), count: this.rosterCount() });
       case "freeAgents":
         return freeAgentsScreen({ tab: FREE_TABS[top.tab] ?? "All", sort: FREE_SORTS[top.sort] ?? "overall", state: top.failed ? "failed" : top.players === null ? "waiting" : "ready", empty: this.freeLines(top).length === 0 });
+      case "faCard":
+        return this.freeCardModel(top);
+      case "whoGoes":
+        return whoGoesScreen({ off: this.whoLines(top)[top.sel]?.off ?? null });
       case "moveSheet":
         return this.moveSheetModel(top);
       case "hub":
@@ -8775,7 +8984,7 @@ export class App {
     const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? held.dataset["act"] ?? null) : null);
     const wpFocused = this.wpFocused();
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
-    const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
+    const cardAt = same && (top?.id === "fCard" || top?.id === "faCard") && !this.revealPending ? menu.scrollTop : null;
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     fitWpChart(frame);
@@ -8841,7 +9050,7 @@ export class App {
     if (this.top()?.id === "fBox") return;
     const btn = scope.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
     if (btn !== null) return focus(btn);
-    const grid = this.top()?.id === "freeAgents" ? scope.querySelector<HTMLElement>(".free-agents") : null;
+    const grid = this.top()?.id === "freeAgents" || this.top()?.id === "whoGoes" ? scope.querySelector<HTMLElement>(".free-agents") : null;
     if (grid !== null) return focus(grid);
     const line = [...scope.querySelectorAll<HTMLElement>("tr"), ...scope.querySelectorAll<HTMLElement>(".br-game")].find((tr) => tr.classList.contains("sel"));
     if (line !== undefined) {
@@ -8947,7 +9156,7 @@ export class App {
     }
     return h(
       "div",
-      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}${top.id === "moveSheet" ? " move-sheet" : ""}` },
+      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "faCard" || (top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined) ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && (top.id === "fCard" || top.id === "faCard") ? " card-split" : ""}${top.id === "moveSheet" ? " move-sheet" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title),
       // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
@@ -9012,6 +9221,8 @@ export class App {
         return this.tradePartnerFrame(top);
       case "freeAgents":
         return this.freeFrame(top);
+      case "whoGoes":
+        return this.whoFrame(top);
       case "franchiseMenu": {
         // An overlay, like the pause menu, over the screen it was opened from (the hub, the recap or week results).
         const under = this.stack.at(-2);
@@ -10682,7 +10893,7 @@ export class App {
     const pinned = box.querySelector<HTMLElement>(".card-frame > .sheet > .status") ?? foot;
     const clear = pinned !== null && window.getComputedStyle(pinned).position === "sticky" ? this.rectOf(pinned).height : 0;
     box.style.setProperty("--legend-clear", `${clear}px`);
-    if (this.top()?.id === "fRoster" || this.top()?.id === "freeAgents") this.placeRosterScroll();
+    if (this.top()?.id === "fRoster" || this.top()?.id === "freeAgents" || this.top()?.id === "whoGoes") this.placeRosterScroll();
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
     // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
@@ -10704,7 +10915,7 @@ export class App {
     this.revealPending = false;
     this.revealedScreen = screen;
     const shown = this.top();
-    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "freeAgents" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
+    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "freeAgents" || shown?.id === "whoGoes" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
@@ -11676,6 +11887,8 @@ export class App {
         return this.pickTeamBody(top);
       case "fCard":
         return this.franchiseCardBody(top);
+      case "faCard":
+        return this.freeCardBody(top);
       case "guy":
         return this.guyBody();
       case "pickGuy":

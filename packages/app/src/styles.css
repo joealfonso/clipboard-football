@@ -6125,6 +6125,29 @@ html.layout-stacked .menu-frame.move-sheet > .sheet > .rows {
 html.layout-short .move-sheet > .menu-title {
   font-size: calc(28px * var(--text-scale));
 }
+/* A cut, a signing and your guy together run to six sentences: a wider sheet of smaller lines keeps both choices in view. */
+html.layout-short .menu-frame.move-sheet {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+}
+html.layout-short .move-sheet > .sheet > p:not(.status) {
+  margin: 2px 0;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.3;
+}
+/* What signing a free agent does, under his card; sideways, over it, where the first screen shows it. */
+.sign-line {
+  margin: 4px 0;
+}
+html.layout-short .free-card {
+  display: flex;
+  flex-direction: column;
+}
+html.layout-short .free-card > .sign-line {
+  order: -1;
+}
+.free-frame .who-sheet {
+  margin-top: 12px;
+}
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
 .main-menu .lineups .key-legend > .status {
   flex: 0 0 100%;
