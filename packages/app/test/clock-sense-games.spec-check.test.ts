@@ -1,6 +1,7 @@
 // C13 of docs/specs/m2-ai-coach-clock.md, from the spec: finished games, quick play, the two
 // baselines. Each game is played with the app's setup and again with the average coach; where they
-// part, a rule of the spec must explain it. The seeds were found by scanning league 2026.
+// part, a rule of the spec must explain it. The seeds were found by scanning league 2026; the two R2
+// ones were found again when the deep ball changed the games.
 
 import { describe, expect, it, vi } from "vitest";
 import { simGame } from "../../../scripts/game/sim-game";
@@ -24,8 +25,8 @@ describe("C13: quick play's finished games act on the rules, both sides", () => 
     { seed: 50, type: "regularSeason", rule: "R4", team: "home" },
     { seed: 29, type: "regularSeason", rule: "R4", team: "away" },
     { seed: 1, type: "regularSeason", rule: "R3", team: "home" },
-    { seed: 246, type: "regularSeason", rule: "R2", team: "home" },
-    { seed: 382, type: "postseason", rule: "R2", team: "away" },
+    { seed: 445, type: "regularSeason", rule: "R2", team: "home" },
+    { seed: 608, type: "postseason", rule: "R2", team: "away" },
     { seed: 96, type: "postseason", rule: "R1", team: "home" },
     { seed: 115, type: "postseason", rule: "R1", team: "away" },
   ] as const;
