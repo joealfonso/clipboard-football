@@ -1213,19 +1213,51 @@ html[data-stage="wide"] .play-rail > .rail-keys {
 }
 
 /* ---------------------------------------------------------------- the Why sheet */
-/* docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice"; whyDom.ts. The player card's box and dress. */
+/* docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice"; whyDom.ts. The whole command panel, or on the desk the call card, in the player card's dress. */
 html[data-stage] .why-sheet.sheet-in {
   animation: sheet-in var(--dur-slow) var(--ease-out) both;
 }
+/* It fills the panel's box, which scrolls. `clip` makes no scroller of its own, so the heading and the tabs can stay in sight. */
+html[data-stage] .why-sheet {
+  --k: calc(var(--text-scale) * var(--display-k));
+  --inset: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0 var(--inset) 12px;
+  overflow: clip;
+}
+html[data-stage="wide"] .why-sheet {
+  --inset: 20px;
+}
+html[data-stage] .why-top {
+  margin: 0 calc(-1 * var(--inset)) 8px;
+  padding: 0 var(--inset);
+  background: var(--overlay);
+}
+html[data-stage] .pinned > .why-top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
 html[data-stage] .why-sheet .card-head {
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  margin: 0 calc(-1 * var(--inset));
+  padding: 8px var(--inset);
 }
 html[data-stage] .why-sheet .name {
+  min-width: 0;
   margin: 0;
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
 }
 html[data-stage] .why-close {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   min-height: 32px;
@@ -1233,36 +1265,103 @@ html[data-stage] .why-close {
   border: 0;
   background: transparent;
   color: var(--chalk-soft);
-  font: 500 calc(13px * var(--text-scale)) var(--font-ui);
+  font: 500 calc(13px * var(--text-scale) * var(--display-k)) var(--font-ui);
   cursor: pointer;
 }
-html[data-stage] .why-sheet > .tabs {
+html[data-stage] .why-sheet .tabs {
   flex-wrap: wrap;
-  margin: 0 -8px 12px;
+  margin: 0 -8px;
+  padding: 4px 0;
+}
+html[data-stage] .why-sheet .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(28px * var(--k));
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+/* The selected tab is marked already; a ring would be a second mark. */
+html[data-stage] .why-sheet .tab.sel:focus-visible {
+  outline: none;
+}
+html[data-stage] .why-key {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(24px * var(--k));
+  height: calc(24px * var(--k));
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+html[data-stage] .tab.sel > .why-key {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+html[data-stage] .why-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 html[data-stage] .why-body p {
-  margin: 0 0 8px;
+  max-width: 65ch;
+  margin: 0 0 4px;
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
   line-height: 1.4;
 }
 html[data-stage] .why-body > .why-pick {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 12px;
-  margin-bottom: 0;
+  align-items: center;
+  gap: 0 16px;
+  margin: 0;
 }
-html[data-stage] .why-call {
-  font-size: calc(17px * var(--text-scale));
-  font-weight: 700;
+html[data-stage] .why-pick > .home-conf {
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+  font-weight: 400;
+  line-height: 1.4;
+}
+html[data-stage] .why-body > .why-coach {
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  font-weight: 500;
+  line-height: 1.3;
+}
+html[data-stage] .why-body .why-lead {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+  line-height: 1.45;
+}
+html[data-stage] .why-body > .why-lead {
+  margin-top: 8px;
+}
+html[data-stage] .roomy > .why-body > .why-lead {
+  margin-top: 12px;
 }
 html[data-stage] .why-size {
   font-weight: 600;
 }
-html[data-stage] .why-body > .why-row > h3 {
-  margin: 12px 0 4px;
+html[data-stage] .why-row > h3 {
+  margin: 8px 0 2px;
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .roomy .why-row > h3 {
+  margin-top: 16px;
+}
+html[data-stage] .why-row > p:last-child {
+  margin-bottom: 0;
 }
 html[data-stage] .why-body > .hint {
-  margin: 16px 0 0;
+  margin: auto 0 0;
+  padding-top: 12px;
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+/* Esc closes the sheet, not the game: the top bar's hint waits, in its place. */
+html[data-stage] .bar-keys.why-over {
+  visibility: hidden;
 }
 
 /* ---------------------------------------------------------------- the draft and franchise legend */

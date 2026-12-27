@@ -5206,7 +5206,7 @@ export class App {
     const g = this.game;
     if (this.homeDesk(g) && !this.animating && !this.autoAdvancing && this.replay == null && this.home?.picks(g, g.request) === this.why.picks) return this.why;
     this.why = null;
-    this.clicks.cancel();
+    this.clicks?.cancel();
     this.cardTrail.close("why");
     return null;
   }
@@ -5218,7 +5218,7 @@ export class App {
     const picks = this.home?.picks(g, g.request) ?? [];
     if (picks.length === 0) return;
     // A press held as the sheet opens or closes is let go over something else than it was meant for.
-    this.clicks.cancel();
+    this.clicks?.cancel();
     this.cardTrail.open("why", document.activeElement);
     const key = this.currentRows()[this.highlight]?.key;
     const el = this.showWhy(g, picks, Math.max(0, picks.findIndex((p) => p.key === key)));
@@ -5245,7 +5245,7 @@ export class App {
   private closeWhy(): void {
     if (this.whyOpen() === null) return;
     this.why = null;
-    this.clicks.cancel();
+    this.clicks?.cancel();
     this.whyClosedAt = performance.now();
     // The build gives the highlighted row the focus; what else had it takes it back, the Why control as built now.
     this.render();
@@ -5382,7 +5382,11 @@ export class App {
       stage: this.wide === true ? "wide" : "desk",
     });
     if (form.tight) menu.classList.add("tight");
-    if (form.stacked) menu.classList.add("stacked");
+    if (form.stacked) {
+      menu.classList.add("stacked");
+      // The art lines up with the card's right edge.
+      for (const svg of area.querySelectorAll(".play-card-art svg")) svg.setAttribute("preserveAspectRatio", "xMaxYMid meet");
+    }
     if (area.classList.contains("cards-row")) {
       const cards = [...area.querySelectorAll<HTMLElement>(".play-card")];
       // Three titles of one size, on one line when they can be.
@@ -7131,12 +7135,15 @@ export class App {
     if (req.kind !== "offenseCall" && req.kind !== "try" && req.kind !== "defenseCall") return;
     const m = g.menu;
     const s = g.state;
-    const list = menuRows(m, this.menuData(), this.menuExtra(g));
-    const focused = list[this.highlight]?.option;
+    // The Why sheet: the field shows the pick it is about, as if the highlight were on it, and goes back when it closes.
+    const why = this.whyOpen();
+    const armed = this.previewArmed || why !== null;
+    const about = why?.picks[why.at];
+    const focused = about !== undefined ? pickOption(about.key) : menuRows(m, this.menuData(), this.menuExtra(g))[this.highlight]?.option;
     // U1: your Kick rows on focus line up your kick unit and their return unit (public before every kick).
     if (current(m) === "offense.kick" && (focused === "punt" || focused === "fieldGoal") && this.previewArmed) return this.showPublic(g, req.seq, focused);
     const pick = this.homePick(g, focused);
-    if (this.previewArmed && (pick?.call.call === "punt" || pick?.call.call === "fieldGoal")) return this.showPublic(g, req.seq, pick.call.call);
+    if (armed && (pick?.call.call === "punt" || pick?.call.call === "fieldGoal")) return this.showPublic(g, req.seq, pick.call.call);
     let c = focused === undefined ? null : pick !== undefined ? this.pickCounts(pick) : focused === "sameCall" || focused === EARLIER_CALL ? this.recentCallCounts(g, focused) : this.countsFor(m, focused);
     // Off a card (the Back row) on a deeper screen: the picked formation, no art.
     if (c === null && m.picks.includes("formation")) {
@@ -7144,7 +7151,7 @@ export class App {
       if (f !== undefined && this.ui !== null) c = { counts: this.ui.personnel.offense[f] ?? {}, side: "offense", unit: f, call: null };
     }
     const first = isFirstScreen(m);
-    if (c === null || (first && !this.previewArmed)) {
+    if (c === null || (first && !armed)) {
       if (this.previewKey !== "") {
         this.previewKey = "";
         this.previewFrame = null;
@@ -10715,7 +10722,7 @@ export class App {
       : this.animating
       ? h("span", { class: "bar-keys" }, ...(railShown ? [] : this.playKeys()))
       : this.top()?.id === "game"
-        ? h("span", { class: "bar-keys" }, keyHint("Esc", "Menu"))
+        ? h("span", { class: this.whyOpen() === null ? "bar-keys" : "bar-keys why-over" }, keyHint("Esc", "Menu"))
         : h("span", { class: "bar-keys" });
     const perHalf = this.ui?.rules.timeouts.perHalf ?? 3;
     // "1st & 10 at OPP 39": the down and distance in display caps, the spot under it.
@@ -11560,7 +11567,7 @@ export class App {
   private callingState2(g: GameView): boolean {
     const req = g.request;
     if (g.menu === null || req === null || (req.kind !== "offenseCall" && req.kind !== "try" && req.kind !== "defenseCall")) return false;
-    return !isFirstScreen(g.menu) || this.previewArmed;
+    return !isFirstScreen(g.menu) || this.previewArmed || this.whyOpen() !== null;
   }
 
   /**
@@ -12124,8 +12131,22 @@ export class App {
     const legendTop = foot === null ? pr.bottom : pr.bottom - this.rectOf(foot).height;
     const r = this.rectOf(menu);
     const box = callingCardBox({ left: r.left, top: r.top, width: r.width }, legendTop, this.pageNow().height);
-    // The Why sheet on the desk takes the call card's whole width; on the wide stage it is as wide as the player card.
-    this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : this.whyOpen() !== null ? r.width : box.width, box.top, box.maxHeight, "top");
+    const why = this.whyOpen();
+    if (why === null) this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : box.width, box.top, box.maxHeight, "top");
+    // The Why sheet covers the panel or the call card to its last edge, when that is in the window.
+    else this.placeWhy(why.el, { left: r.left, width: r.width, top: box.top, height: box.top === r.top && r.bottom <= legendTop + 1 ? r.height : box.maxHeight });
+  }
+
+  /** The Why sheet in its box: its rows apart when that leaves nothing to scroll, its heading and tabs held in sight when they leave half of it, and the legend's scroll keys only when they do something. */
+  private placeWhy(el: HTMLElement, { left, width, top, height }: { readonly left: number; readonly width: number; readonly top: number; readonly height: number }): void {
+    const card = this.root.markCard;
+    this.position(card, left, width, top, height, "top");
+    card.style.height = `${height}px`;
+    const over = (): boolean => card.scrollHeight > card.clientHeight + 1;
+    el.classList.add("roomy");
+    if (over()) el.classList.remove("roomy");
+    el.classList.toggle("pinned", (el.querySelector<HTMLElement>(".why-top")?.offsetHeight ?? 0) <= height / 2);
+    if (!over()) this.root.panel.querySelector(".why-scrolls")?.remove();
   }
 
   /**
@@ -12310,7 +12331,13 @@ export class App {
    */
   private footer(game: boolean): HTMLElement {
     const chip = (key: string, label: string): HTMLElement => keyHint(key, label);
-    const keys = game
+    const why = game ? this.whyOpen() : null;
+    // The Why sheet has the keys while it is open. "Up Down" goes when there is nothing to scroll (placeWhy).
+    const scrolls = keyHint("Up Down", "Scroll");
+    scrolls.classList.add("why-scrolls");
+    const keys = why !== null
+      ? [...(why.picks.length > 1 ? [keyHint(why.picks.map((p) => p.key).join(" "), "Switch pick")] : []), scrolls, chip("Esc", "Close")]
+      : game
       ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), chip("A", "Defense"), ...this.scrubKeys()]
       : this.top()?.id === "title" || this.top()?.id === "hub" || this.top()?.id === "franchiseMenu" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
         ? // The main menu, the franchise hub (Esc is a row there, not Back; also under its menu), and a franchise's Final, which takes no Esc (F13): key hints only for what works now.

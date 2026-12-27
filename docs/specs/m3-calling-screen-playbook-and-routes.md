@@ -125,7 +125,7 @@ Cards or text rows go by the window and the text size, not by the snap (ruling, 
 
 A pick with no card art, such as a kick, makes its screen text rows.
 
-Tall windows on the wide stage (Joseph, 2026-12-27: "stack the picks"): from 400 px of height for the picks and the reason, times the text scale, the three cards stand one under another at full width, with the number at the left, then the words, and the art at the right. That is so at 1280x900, 1440x900 and 1920x1080; shorter windows, such as 1280x720 and 1200x700, keep the columns. A few downs at 1280x900 switch to columns, when the block above Home grows.
+Tall windows on the wide stage (Joseph, 2026-12-27: "stack the picks"): from 400 px of height for the picks and the reason, times the text scale, the three cards stand one under another at full width, with the number at the left, then the words, and the art at the right, lined up with the card's right edge. That is so at 1280x900, 1440x900 and 1920x1080; shorter windows, such as 1280x720 and 1200x700, keep the columns. A few downs at 1280x900 switch to columns, when the block above Home grows.
 
 Home counts as the first Pre-snap state: the board shows the last play until the first highlight change, hover or press. The scrub bar works there as it does on today's first screen.
 
@@ -142,7 +142,7 @@ What differs in draft PR 76. Joseph asked for it to be merged so this screen can
 | Few rows | No rule | `.few` makes lists of four or fewer rows big. Home's fixed rows must opt out |
 | Same call's note | In brackets | Brackets hidden from view, kept for screen readers |
 | Last play | Its own card beside the picks | A 48 px strip under the board. Home doesn't touch it |
-| Why sheet | An overlay in the calling card's box, its full width | An overlay over the command panel, placed like the player card (440 px, or the full panel when it is under 600) |
+| Why sheet | An overlay in exactly the calling card's box | An overlay over the whole command panel, from the tracker strip to the legend |
 | CSS | styles.css | game-day.css, scoped to `html[data-stage]` |
 
 Above 125% text PR 76 falls back to its desk layout, and Home follows it.
@@ -163,18 +163,20 @@ W, or the Why button, opens it. W, Esc or Close closes it. It is read-only, so i
 
 Rulings of 2026-12-27 (step 4): nothing on the sheet calls a play, so there is no "Enter Call", and closing it leaves Home as it was.
 
-- Choices: tabs 1, 2, 3 and Esc: four. 1, 2, 3 and Left and Right change the tab, which changes the sheet and nothing on Home or on the board. Up, Down, Page Up, Page Down, Home and End scroll it. Enter and Space press only the sheet's own tabs and Close. No other game key works while it is open, and no click reaches the rows under it.
+- Choices: tabs 1, 2, 3 and Esc: four. 1, 2, 3 and Left and Right change the tab. Up, Down, Page Up, Page Down, Home and End scroll the sheet. Tab and Shift+Tab go round Close and the tabs, never to Home's rows. Enter and Space press only Close and the tabs. The browser keeps its own keys, such as F5 and F11. No other game key works while it is open, and no click reaches the rows under it. A mouse press held while it opens or closes picks nothing when it is let go. The second click of a double click on Close does nothing.
+- The field shows the tab's play while the sheet is open, as if the highlight were on it, with the same motion. Closing the sheet puts the field back on Home's highlight, which never changes. Nothing is called and nothing is sent to the worker.
 - It opens on the highlighted pick, else on pick 1. Closing it keeps Home's highlight and scroll, and the focus goes back to what had it.
 - It stays with the picks it opened on. A new snap, fresh picks for the same snap, a play or another screen closes it. A resize keeps it open on the same pick.
 - On the try's two rows it has one tab per option (step 5). With one pick there are no tabs.
-- With no picks W does nothing, the control isn't there, and the legend doesn't list it. The legend gets W when the slice is turned on (step 7).
+- With no picks W does nothing, the control isn't there, and the legend doesn't list it. Home's legend gets W when the slice is turned on (step 7).
 
 Contents:
 
-1. The call, its confidence word, the coordinator and the judging rating.
-2. The reason, as the shipped sentence with its numbers.
-3. The clock advice, if any, as the shipped sentence.
-4. One row for each factor that came with the pick, in the order received:
+1. The heading "Why short pass", which is also the dialog's name, with Close beside it. A play's name with a capital or a number in it keeps its own: "Why Nickel Cover 3". Then the tabs.
+2. The formation, Home's confidence squares and the word, and under them the coordinator and the judging rating.
+3. The reason, as the shipped sentence with its numbers, said once and in larger type. When a row holds it (the reason's own factor, with the same sentence), that row is the first and there is no copy over it. In a row of two sentences the reason goes first, and only it is larger. When no row holds it, as on fourth down, it stands over the rows.
+4. The clock advice, if any, as the shipped sentence, right after the reason or the row that leads with it.
+5. One row for each title that came with the pick. After the reason's row they are in the order received:
 
 | Factor | Row title |
 |---|---|
@@ -187,9 +189,13 @@ Contents:
 
 Two factors with the same title share one row, and each keeps its own direction and size beside its own sentence, because the two can point opposite ways. Each row has the shipped detail sentences and the direction and size in words: "For, strong", "Against, slight". The sign of the contribution gives the direction. Size is slight, clear or strong.
 
-5. Footer: "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."
+6. Footer, at the sheet's foot when there is room: "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."
 
-Rules: a factor that didn't come has no row and isn't mentioned. The most common call comes with no situation factor, so the app prints "The call coaches make most here." in its Situation row, for plays only, with no direction or size. A factor whose sentence can't be shown keeps its row with the direction and size. Never show the contribution, the score, or the believed shares of the other team's calls. No row says "Sub", "Hurt" or "Out" unless an availability factor came.
+Rules: a factor that didn't come has no row and isn't mentioned. The most common call comes with no situation factor, so the app prints "The call coaches make most here." in its Situation row, for plays only, with no direction or size. A factor whose sentence can't be shown keeps its row with the direction and size. A factor that can't be read at all (no known id, contribution or strength) costs only its own row, with a console warning; the "make most here" row is then left out too, because the lost factor may be the situation. Never show the contribution, the score, or the believed shares of the other team's calls. No row says "Sub", "Hurt" or "Out" unless an availability factor came.
+
+Look (art direction, 2026-12-27): the overlay fill and border, no scrim and no dimmed rows. The sheet covers the panel or the card to its last edge. Side inset 20 px on the wide stage, 16 px on the desk. Paragraphs are at most 65ch. The heading and tabs stay in sight while the rest scrolls, except when they take more than half of the sheet (large text on a short window), where they scroll with it. Titles are 16 px apart where that leaves nothing to scroll. The selected tab has a fill and a gold key, and no focus ring. The text takes the wide stage's scale for tall windows, as Home's does.
+
+While it is open the legend lists only the sheet's keys: "1 2 3 Switch pick" (two or more picks, only the numbers that exist), "Up Down Scroll" (only when there is something to scroll) and "Esc Close". The mark labels note stays. "Esc Menu" in the top bar is hidden.
 
 ### States
 

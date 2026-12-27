@@ -66,7 +66,7 @@ export function fixedRow<T extends Pick<Row, "label" | "note" | "option">>(r: T)
 }
 
 /** Confidence as squares and a word. The squares are one color and only the word is read. */
-function confidence({ confidence: word }: HomePick): HTMLElement {
+export function confidence({ confidence: word }: HomePick): HTMLElement {
   const words = Object.values(CONFIDENCE);
   const squares = words.map((_, i) => h("span", { class: i <= words.indexOf(word) ? "home-square on" : "home-square" }));
   return h("span", { class: "home-conf" }, h("span", { class: "home-squares", "aria-hidden": "true" }, ...squares), word);

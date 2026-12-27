@@ -14,6 +14,7 @@ import { ClickPicker } from "../src/ui/click";
 import { HomeAdvice, readPicks, type HomePick, type PickWords } from "../src/ui/home";
 import { current, HOME, type MenuState } from "../src/ui/menu";
 import { FocusTrail } from "../src/ui/overlay";
+import { whyTitle } from "../src/ui/whyDom";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
 import { appHarness, appLabels, FakeEl, installFakeDom, type AppHarness } from "./fake-dom";
 import { scriptedAnswer } from "./support";
@@ -77,8 +78,9 @@ const TOP = "The call coaches make most here.";
 const TITLE: Record<string, string> = { situation: "Situation", expectedPoints: "Situation", lateChart: "Situation", matchup: "Their likely call", opponentStyle: "Their likely call", opponentTendency: "Their tendencies today", personnel: "Likely matchups", availability: "Availability" };
 
 describe("FS-17: what the sheet says about each pick", () => {
-  it("over two games: one row per title, in the order received, only for the factors that came, each with its sentence, direction and size", () => {
+  it("over two games: the reason said once, one row per title, the reason's first and the rest in the order received, only for the factors that came, each with its sentence, direction and size", () => {
     const seen = new Set<string>();
+    let [leads, tops] = [0, 0];
     for (const s of scenes) {
       const { reasons } = wordsOf(s);
       const options = [...(s.advice.decision?.options ?? []), ...s.advice.plays];
@@ -93,12 +95,22 @@ describe("FS-17: what the sheet says about each pick", () => {
           seen.add(f.id);
           want.set(title(f), [...(want.get(title(f)) ?? []), { size: `${f.contribution > 0 ? "For" : "Against"}, ${["slight", "clear", "strong"][f.strength - 1]}`, text: fullReason(f, reasons) }]);
         }
-        expect(p.why.rows).toEqual([...want].map(([t, notes]) => ({ title: t, notes })));
+        const { reason } = option as Recommendation["plays"][number];
+        const main = fullReason(reason, reasons);
+        // The row the reason comes from is first and leads with it; the others keep the order received.
+        const from = TITLE[reason.factor] ?? `${s.advice.coach.name}'s style`;
+        const led = want.get(from)?.some((n) => n.text === main) === true;
+        if (led) leads++;
+        else tops++;
+        const order = [...want].sort(([a], [b]) => (led ? Number(b === from) - Number(a === from) : 0));
+        expect(p.why.rows.map(({ title: t, notes }) => ({ title: t, notes: notes.map(({ size, text }) => ({ size, text })) }))).toEqual(order.map(([t, notes]) => ({ title: t, notes: t === from && led ? [...notes].sort((a, b) => Number(b.text === main) - Number(a.text === main)) : notes })));
+        expect(p.why.rows.flatMap((r) => r.notes.map((n) => n.lead))).toEqual(p.why.rows.flatMap((r, i) => r.notes.map((_, j) => led && i === 0 && j === 0)));
         expect(new Set(p.why.rows.map((r) => r.title)).size).toBe(p.why.rows.length);
-        expect(p.why.reason).toBe(fullReason((option as Recommendation["plays"][number]).reason, reasons));
+        expect(p.why.reason).toBe(led ? "" : main);
         expect(p.why.clock).toBe(s.advice.clock === null ? "" : fullReason(s.advice.clock, reasons));
       }
     }
+    expect(Math.min(leads, tops)).toBeGreaterThan(0);
     expect([...seen].sort()).toEqual(expect.arrayContaining(["coachStyle", "expectedPoints", "matchup", "opponentStyle", "opponentTendency", "personnel", "situation"]));
   });
 
@@ -199,7 +211,7 @@ class Rig {
   }
   /** The call it is about. */
   about(): string | undefined {
-    return this.sheet()?.querySelector(".why-call")?.textContent;
+    return this.sheet()?.querySelector(".name")?.textContent;
   }
   /** What Home shows: the screen, the highlighted row's key, answers sent. */
   home(): [string, string | undefined, number] {
@@ -213,7 +225,7 @@ class Rig {
     return this.h.panel.querySelector(".home-ask");
   }
 }
-const titles = (r: Rig): string[] => read(r.s).map((p) => p.title);
+const titles = (r: Rig): string[] => read(r.s).map((p) => whyTitle(p.title));
 
 describe.each(["offenseCall", "defenseCall"] as const)("opening and closing it: %s", (kind) => {
   it("W opens it on pick 1 from All calls and on the highlighted pick from a pick; W, Esc and Close close it and Home is as it was", async () => {
@@ -461,7 +473,7 @@ describe("what the sheet draws", () => {
       const p = read(s)[0] as HomePick;
       const { coach } = s.advice;
       const said = r.sheet()?.textContent ?? "";
-      for (const part of [p.title, p.confidence, coach.name, String(coach.ratings[coach.judgedBy]), p.why.reason, p.why.clock, "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."]) expect(said).toContain(part);
+      for (const part of [whyTitle(p.title), p.confidence, coach.name, String(coach.ratings[coach.judgedBy]), p.why.reason, p.why.clock, "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."]) expect(said).toContain(part);
       expect(r.sheet()?.querySelectorAll(".why-row").map((e) => e.querySelector("h3")?.textContent)).toEqual(p.why.rows.map((x) => x.title));
       expect(r.sheet()?.querySelectorAll(".why-size").map((e) => e.textContent)).toEqual(p.why.rows.flatMap((x) => x.notes.map((n) => n.size)).filter((x) => x !== ""));
       const option = s.advice.decision?.options[0] ?? s.advice.plays[0];
@@ -469,6 +481,85 @@ describe("what the sheet draws", () => {
       expect(r.sheet()?.querySelectorAll("button").map((b) => b.classes[0])).toEqual([...read(s).map(() => "tab"), "why-close"].sort((a, b) => (a === "why-close" ? -1 : b === "why-close" ? 1 : 0)));
       expect(said).not.toMatch(/\b(he|she|his|her|him|hers)\b/i);
       expect(r.sheet()?.querySelectorAll("button").some((b) => b.dataset["key"] !== undefined || b.dataset["i"] !== undefined)).toBe(false);
+    }
+  });
+
+  it("the heading says what the dialog is called, and a name keeps its capitals", async () => {
+    expect(["Short pass", "Go for it", "Nickel Cover 3", "QB sneak", "Hail Mary", "Punt"].map(whyTitle)).toEqual(["Why short pass", "Why go for it", "Why Nickel Cover 3", "Why QB sneak", "Why Hail Mary", "Why punt"]);
+    const r = await new Rig(plain("offenseCall")).open();
+    r.key("w");
+    expect(r.sheet()?.getAttribute("aria-label")).toBe(r.about());
+  });
+
+  it("a sentence is larger only where it is the reason; of two in one row the reason goes first; the clock's comes right after", async () => {
+    const s = find((x) => x.advice.clock !== null && x.advice.plays.length > 0 && x.request.kind !== "try");
+    const base = s.advice.plays[0] as Recommendation["plays"][number];
+    const f = scenes.flatMap((x) => x.advice.plays.flatMap((p) => p.factors));
+    const [matchup, style] = ["matchup", "opponentStyle"].map((id) => f.find((x) => x.id === id)) as [FactorEntry, FactorEntry];
+    const advice = { ...s.advice, decision: null, plays: [{ ...base, factors: [matchup, style], reason: { factor: style.id, template: style.template, parts: style.parts } }] } as Recommendation;
+    const [p] = read(s, advice);
+    expect(p?.why.reason).toBe("");
+    const r = await new Rig(s).open(advice);
+    r.key("w");
+    const body = r.sheet()?.querySelector(".why-body") as FakeEl;
+    expect(body.querySelectorAll(".why-lead")).toHaveLength(1);
+    const first = body.querySelector(".why-row") as FakeEl;
+    expect(first.querySelectorAll("p").map((e) => e.classes[0] ?? "")).toEqual(["why-lead", ""]);
+    const said = fullReason(style, wordsOf(s).reasons);
+    expect(first.querySelectorAll("p")[0]?.textContent.endsWith(said)).toBe(true);
+    expect(body.textContent.split(said)).toHaveLength(2);
+    expect(body.elements[body.elements.indexOf(first) + 1]?.classes).toEqual(["why-clock"]);
+    // No row says it: it stands over the rows.
+    const q = await new Rig(fourth()).open();
+    q.key("w");
+    const top = q.sheet()?.querySelector(".why-body")?.elements.map((e) => e.classes[0]) ?? [];
+    expect(top.slice(0, 3)).toEqual(["why-pick", "why-coach", "why-lead"]);
+  });
+
+  it("the confidence squares are Home's, and each tab leads with its key", async () => {
+    const r = await new Rig(plain("offenseCall")).open();
+    r.key("w");
+    expect(r.sheet()?.querySelectorAll(".home-square")).toHaveLength(3);
+    expect(r.sheet()?.querySelectorAll(".tab").map((t) => [t.querySelector(".why-key")?.textContent, t.textContent])).toEqual(read(r.s).map((p) => [p.key, `${p.key} ${p.title}`]));
+  });
+
+  it("the legend has the sheet's keys while it is open, and the top bar's Esc Menu waits", async () => {
+    const s = plain("offenseCall");
+    for (const [plays, first] of [[s.advice.plays, ["1 2 3Switch pick"]], [s.advice.plays.slice(0, 2), ["1 2Switch pick"]], [s.advice.plays.slice(0, 1), []]] as const) {
+      const r = await new Rig(s).open({ ...s.advice, plays });
+      const foot = (): FakeEl => r.h.panel.querySelector(".panel-foot") as FakeEl;
+      const keys = (): string[] => foot().querySelectorAll(".chip").map((c) => c.textContent);
+      const was = [keys(), foot().querySelector(".legend")?.textContent];
+      expect(was[0]).toContain("EnterPick");
+      r.key("w");
+      expect(keys().filter((k) => k !== "Up DownScroll")).toEqual([...first, "EscClose"]);
+      expect(foot().querySelector(".legend")?.textContent).toBe(was[1]);
+      r.key("w");
+      expect([keys(), foot().querySelector(".legend")?.textContent]).toEqual(was);
+    }
+  });
+
+  it("the field shows the tab's pick, and Home's highlight again once it closes; nothing goes to the worker", async () => {
+    for (const s of [plain("offenseCall"), plain("defenseCall"), fourth()]) {
+      const r = await new Rig(s).open();
+      delete (r.h.app as Record<string, unknown>)["updatePreview"];
+      const shown: unknown[] = [];
+      Object.assign(r.h.app, { templates: {}, previewKey: "", previewArmed: false, showPublic: (_g: unknown, _seq: number, call: string) => void shown.push(call), pickCounts: (p: HomePick) => (shown.push(p.title), null) });
+      const look = (): unknown => {
+        shown.length = 0;
+        r.h.call("updatePreview");
+        return shown.at(-1);
+      };
+      const names = read(s).map((p) => (p.call.call === "punt" || p.call.call === "fieldGoal" ? p.call.call : p.title));
+      const sent = r.sent.length;
+      expect(look()).toBeUndefined();
+      r.key("w");
+      expect([look(), r.h.call("callingState2", r.h.app["game"])]).toEqual([names[0], true]);
+      r.key("2");
+      expect(look()).toBe(names[1]);
+      r.key("w");
+      expect([look(), r.h.call("callingState2", r.h.app["game"]), r.home()[1]]).toEqual([undefined, false, "4"]);
+      expect(r.sent.length).toBe(sent);
     }
   });
 
