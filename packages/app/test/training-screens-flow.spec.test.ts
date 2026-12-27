@@ -631,7 +631,7 @@ describe("States: old saves, a trade, a failed save; Screens 5", () => {
       const rows = frame.querySelectorAll("tr").filter((e) => e.textContent.includes("Your guy"));
       tags += rows.length;
       for (const e of rows) expect(e.textContent).toContain(initial(p.name));
-      if (r.him.season.games > 0) expect(frame.textContent).toContain(`${last(p.name)}: ${r.him.season.games} game`);
+      if (r.him.season.games > 0) expect(frame.textContent).toContain(`${last(p.name)} for your team, playoffs included: ${r.him.season.games} game`);
     }
     expect(tags).toBe(1);
   });

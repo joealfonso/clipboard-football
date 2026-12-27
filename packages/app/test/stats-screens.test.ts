@@ -255,6 +255,29 @@ describe("Roster's stats view and the card", () => {
   });
 });
 
+describe("places kept", () => {
+  it("SS5: Leaders opens again at the scroll it was left at", async () => {
+    const r = await onLeaders(week3);
+    const menu = (r.hh.app as unknown as { root: { menu: { scrollTop: number } } }).root.menu;
+    menu.scrollTop = 229;
+    await r.key("Enter");
+    menu.scrollTop = 0;
+    await r.key("Escape");
+    expect(menu.scrollTop).toBe(229);
+  });
+
+  it("SS15b: V keeps the room of its longer words, whichever it shows", async () => {
+    const r = await new Rig(prep).load(week3);
+    await r.key("3");
+    for (const words of ["Season stats", "Ratings"]) {
+      const v = all(r.frame(), ".legend-key").find((b) => b.getAttribute("data-key") === "V") as FakeEl;
+      expect(v.textContent).toContain(words);
+      expect(all(v, ".chip-label")[0]?.getAttribute("data-widest")).toBe("Season stats");
+      await r.key("v");
+    }
+  });
+});
+
 describe("states", () => {
   it("SS13: each state's exact words", () => {
     const none = { from: null, kept: true };
@@ -313,6 +336,6 @@ describe("states", () => {
     const ops = new Set(r.replies.slice(n).map((x) => x.op));
     expect(ops.has("leaders") && ops.has("teamStats")).toBe(true);
     // The rest are what the League and Roster screens asked for before.
-    for (const op of ops) expect(["leaders", "teamStats", "teamSummary", "seasonView", "season", "bracket", "leagueSummaries", "standings", "teams"]).toContain(op);
+    for (const op of ops) expect(["leaders", "teamStats", "teamSummary", "seasonView", "season", "bracket", "leagueSummaries", "training", "standings", "teams"]).toContain(op);
   });
 });
