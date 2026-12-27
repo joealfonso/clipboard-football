@@ -657,3 +657,165 @@ describe("F10: the selected line is revealed on a cursor key and the first reply
     expect(due.every((d) => !d)).toBe(true);
   });
 });
+
+describe("F10: a picked row stays put while the offer above it changes", () => {
+  /** On F10 with a partner chosen by the keyboard. */
+  function onTrade(): ReturnType<typeof seasonApp> {
+    store.clear();
+    const a = seasonApp();
+    toHub(a);
+    a.key("5");
+    a.key("Enter");
+    expect(a.top().id).toBe("trade");
+    return a;
+  }
+
+  const HEAD = 100;
+  const ROW = 44;
+  const LEGEND = 100;
+  /** Renders for real into a menu 600 px tall whose offer grows by `grow` per player and again with the preview. */
+  function live(grow: number) {
+    const a = onTrade();
+    const t = a.top()["t"] as Front & { hold?: unknown };
+    const menu = (a.app as unknown as { root: { menu: FakeEl } }).root.menu;
+    menu.clientHeight = 600;
+    const lay = (): void => {
+      const frame = menu.elements[0] as FakeEl;
+      const n = t.offer.give.length + t.offer.get.length;
+      const above = HEAD + n * grow + (t.preview == null ? 0 : grow);
+      const place = (e: FakeEl, y: () => number, height: number): void =>
+        void Object.assign(e, { offsetHeight: height, getBoundingClientRect: () => ({ left: 0, right: 0, width: 0, top: y(), bottom: y() + height, height }) });
+      frame.querySelectorAll(".trade-scroll").forEach((s) =>
+        s.querySelectorAll("tbody tr").forEach((r, i) => {
+          place(r, () => above + i * ROW - menu.scrollTop, ROW);
+          // The list has no scroll of its own.
+          Object.assign(r, { offsetTop: i * ROW });
+          s.clientHeight = 1e6;
+        }),
+      );
+      const legend = frame.querySelector(".key-legend") as FakeEl;
+      legend.style["position"] = "sticky";
+      place(legend, () => 500, LEGEND);
+    };
+    const render = (): void => {
+      a.hh.call("captureTradeScroll");
+      menu.replaceChildren(a.hh.call<FakeEl>("menuFrame"));
+      lay();
+      a.hh.call("revealHighlight");
+      a.hh.call("placeTradeScroll");
+      a.hh.call("revealTradeLine");
+    };
+    Object.assign(a.app, { render });
+    render();
+    const row = (i: number): FakeEl => menu.querySelectorAll(".trade-scroll")[0]?.querySelectorAll("tbody tr")[i] as FakeEl;
+    const topOf = (i: number): number => row(i).getBoundingClientRect().top;
+    const click = (i: number, at = 0): void => row(i).fire("click", { clientX: 50, clientY: topOf(i) + 10, timeStamp: at });
+    return { a, t, menu, row, topOf, click };
+  }
+
+  it("a pick holds its row through its own redraw and the preview's, and a later data reply's", () => {
+    const s = live(60);
+    const was = s.topOf(4);
+    s.click(4);
+    expect(s.t.offer.give).toHaveLength(1);
+    expect(s.topOf(4)).toBe(was);
+    s.a.pump();
+    expect(s.t.preview).toBeTruthy();
+    expect(s.topOf(4)).toBe(was);
+    expect(s.menu.scrollTop).toBe(120);
+  });
+
+  it("never under the pinned legend: a row the legend half covered comes clear of it", () => {
+    const s = live(60);
+    // Row 9 runs from 496 to 540 and the legend starts at 500.
+    s.click(9);
+    s.a.pump();
+    expect(s.topOf(9) + ROW).toBeLessThanOrEqual(500);
+    expect(s.topOf(9) + ROW).toBeGreaterThan(498);
+  });
+
+  it("a scroll by the player ends the hold: the preview's reply leaves the page where he put it", () => {
+    const s = live(60);
+    s.click(4);
+    s.menu.scrollTop = 900;
+    s.a.pump();
+    expect(s.t.preview).toBeTruthy();
+    expect(s.menu.scrollTop).toBe(900);
+    expect(s.t.hold).toBeUndefined();
+  });
+
+  it("a cursor key, the other side and the unit end the hold", () => {
+    for (const k of ["ArrowDown", "Enter", "Tab", "u"]) {
+      const s = live(60);
+      s.click(4);
+      s.a.pump();
+      expect(s.t.hold).toBeDefined();
+      (s.a.app as unknown as { onKey: (e: unknown) => void }).onKey({ key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+      expect(s.t.hold, k).toBeUndefined();
+    }
+  });
+
+  it("the second click of a double click lands on the same player even where his row could not be held", () => {
+    const s = live(60);
+    const id = s.row(2).getAttribute("id");
+    const y = s.topOf(2) + 10;
+    s.click(2, 1000);
+    expect(s.t.offer.give).toHaveLength(1);
+    // Another row is under the same point 200 ms later: he is the one taken out, and no one is added.
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1200 });
+    expect(s.t.offer.give).toEqual([]);
+    expect(s.row(2).getAttribute("id")).toBe(id);
+    // A click later, or somewhere else, is its own pick.
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 2000 });
+    s.row(4).fire("click", { clientX: 50, clientY: y + 44, timeStamp: 2100 });
+    expect(s.t.offer.give).toHaveLength(2);
+  });
+
+  it("a scroll by the player between two quick clicks ends the double click guard, in the page or the roster's own list; the app's own scroll does not", () => {
+    for (const where of ["page", "list"] as const) {
+      const s = live(60);
+      const y = s.topOf(2) + 10;
+      const [a, b] = [s.row(2), s.row(3)].map((r) => (r.getAttribute("id") as string).replace("tr-user-", ""));
+      s.click(2, 1000);
+      if (where === "page") s.menu.scrollTop += ROW;
+      else (s.menu.querySelector(".trade-scroll") as FakeEl).scrollTop += ROW;
+      s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1180 });
+      expect(s.t.offer.give, where).toEqual([a, b]);
+    }
+    // The hold's own scroll (60 px, for the grown offer) sits between these two clicks.
+    const s = live(60);
+    const y = s.topOf(2) + 10;
+    s.click(2, 1000);
+    expect(s.menu.scrollTop).toBe(60);
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1180 });
+    expect(s.t.offer.give).toEqual([]);
+  });
+
+  it("the legend's Add or remove after a hand scroll still reveals its line when the preview replies", () => {
+    const s = live(60);
+    s.click(4);
+    s.a.pump();
+    s.menu.scrollTop = 900;
+    s.a.hh.call("pick", "Enter");
+    s.click(3, 5000);
+    s.a.pump();
+    s.menu.scrollTop = 900;
+    s.a.hh.call("pick", "Enter");
+    // The redraw's own reveal is behind us; the reply's is still owed.
+    expect(s.t.hold).toBeUndefined();
+    expect((s.a.app as unknown as { tradeAwaitReply: boolean }).tradeAwaitReply).toBe(true);
+    s.a.pump();
+    expect(s.topOf(3)).toBeGreaterThanOrEqual(0);
+    expect(s.topOf(3) + ROW).toBeLessThanOrEqual(500);
+  });
+
+  it("on a phone the answer to Propose ends the hold: the replies after it leave the page on the answer", () => {
+    const s = live(60);
+    s.click(4);
+    s.a.pump();
+    expect(s.t.hold).toBeDefined();
+    Object.assign(s.a.app, { tradeAnswerDue: true });
+    s.a.hh.call("revealTradeAnswer");
+    expect(s.t.hold).toBeUndefined();
+  });
+});
