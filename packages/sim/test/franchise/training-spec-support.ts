@@ -18,8 +18,9 @@ export const STAR = 90;
 export const CAP = 10;
 export const AI_MAX_START = 86;
 
-/** Spec, "Project": the star ratings by position. OL, LB and P have none; QBs can't be trained for now (Joseph, 2026-12-25). */
+/** Spec, "Project": the star ratings by position. OL, LB and P have none; QBs trained from the deep ball on (docs/specs/m5-qb-star-play.md). */
 export const STAR_RATINGS: Readonly<Partial<Record<Position, readonly string[]>>> = {
+  QB: ["accuracy", "throwPower"],
   RB: ["speed", "elusiveness"],
   WR: ["speed", "hands"],
   TE: ["speed", "hands"],
@@ -31,6 +32,7 @@ export const STAR_RATINGS: Readonly<Partial<Record<Position, readonly string[]>>
 
 /** Spec, "Training": the choices table. */
 export const CHOICES: Readonly<Partial<Record<Position, readonly string[]>>> = {
+  QB: ["accuracy", "throwPower", "awareness"],
   RB: ["speed", "elusiveness", "ballSecurity"],
   WR: ["speed", "hands", "routeRunning"],
   TE: ["speed", "hands", "runBlock"],

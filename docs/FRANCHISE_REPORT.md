@@ -40,7 +40,40 @@ Every figure passed in both. The games without training are the same games.
 | fieldGoals50Made | 2713 | 2703 | -0.4% | 2695 | -0.7% | ±15% |
 | starPlays | 12541 | 17031 | +35.8% | 17125 | +36.6% | 0.0% to +70.0% |
 
-### Second run: quarterbacks left out (current)
+### Third run: quarterbacks train, with the deep ball (current)
+
+Checked 2026-12-26 (docs/specs/m5-qb-star-play.md, Q6). The games without training differ from the earlier runs' because the deep ball is in both arms.
+
+Seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20; 5440 games an arm. training.json sha256 6b350978f861848f9d51bd63fe539cebdc36f9bd2a296bf82a491093fa9364f3; tolerances sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d.
+
+| League figure | Without | With | Difference | Allowed | Result |
+| --- | --- | --- | --- | --- | --- |
+| pointsPerTeamGame | 22.109 | 22.132 | +0.023 | ±0.7 | pass |
+| yardsPerTeamGame | 337.664 | 337.875 | +0.211 | ±6 | pass |
+| turnoversPerTeamGame | 1.227 | 1.231 | +0.004 | ±0.1 | pass |
+| sacks | 26998 | 27125 | +0.5% | ±5% | pass |
+| interceptions | 8659 | 8688 | +0.3% | ±5% | pass |
+| runs20 | 7403 | 7470 | +0.9% | ±5% | pass |
+| catches20 | 32388 | 32548 | +0.5% | ±5% | pass |
+| fieldGoals50Made | 2699 | 2640 | -2.2% | ±15% | pass |
+| starPlays | 13527 | 18437 | +36.3% | 0.0% to +70.0% | pass |
+
+T3.1: pass. Star plays per game: 2.49 without, 3.39 with.
+Star plays by week, with over without: 0.92, 0.91, 0.96, 1.08, 1.22, 1.26, 1.42, 1.44, 1.48, 1.61, 1.57, 1.51, 1.58, 1.59, 1.58, 1.56, 1.52, 1.55.
+
+T3.2: pass. 523 projects reached 90 with games before and after: 0.030 star plays a game before, 0.892 after (mean over projects).
+- CB: 54 projects, 0.000 before, 0.371 after.
+- DL: 93 projects, 0.000 before, 1.297 after.
+- K: 8 projects, 0.000 before, 0.298 after.
+- QB: 44 projects, 0.000 before, 1.014 after.
+- RB: 71 projects, 0.085 before, 1.105 after.
+- S: 25 projects, 0.000 before, 0.401 after.
+- TE: 84 projects, 0.000 before, 0.456 after.
+- WR: 144 projects, 0.069 before, 1.057 after.
+
+T3.3: 589 of 640 teams (92.0%) have a starter whose best star rating is 80 to 89. 640 teams trained somebody; 523 projects reached 90 in the regular season, 25.8 new stars a season, against 45.5 starters already at 90 after the draft. Mean week reached: 6.1. T00 had no reachable starter in 0 of 20 leagues.
+
+### Second run: quarterbacks left out (superseded)
 
 Seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20; 5440 games an arm. training.json sha256 ddb9aacb3fc83fa18536339dbbe05be8959fdf5f95fac2008876445e738f45e0; tolerances sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d.
 
@@ -70,7 +103,7 @@ T3.2: pass. 509 projects reached 90 with games before and after: 0.031 star play
 
 T3.3: 580 of 640 teams (90.6%) have a starter whose best star rating is 80 to 89. 640 teams trained somebody; 509 projects reached 90 in the regular season, 25.1 new stars a season, against 42.7 starters already at 90 after the draft. Mean week reached: 6.1. T00 had no reachable starter in 0 of 20 leagues.
 
-Starters "already at 90" count positions that can train, so quarterbacks are no longer in it.
+In the second run, starters "already at 90" count positions that could train then, so quarterbacks are not in it.
 
 ### First run: quarterbacks could train (superseded)
 
@@ -183,34 +216,34 @@ Each list's leader:
 
 | Seed | Passing yards | Passing TD | Passer rating | Rushing yards | Rushing TD | Catches | Receiving yards | Receiving TD | Tackles | Sacks | Interceptions | Field goals made |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 4,515 | 37 | 106.4 | 1,324 | 16 | 127 | 1,521 | 10 | 150 | 14 | 11 | 35 |
-| 2 | 4,426 | 34 | 106.1 | 1,404 | 16 | 114 | 1,460 | 12 | 142 | 13 | 9 | 35 |
-| 3 | 4,576 | 34 | 103.5 | 1,349 | 13 | 114 | 1,433 | 11 | 144 | 16 | 9 | 40 |
-| 4 | 4,440 | 39 | 122.9 | 1,411 | 16 | 115 | 1,539 | 14 | 140 | 20 | 8 | 37 |
-| 5 | 4,689 | 31 | 108.1 | 1,410 | 13 | 106 | 1,484 | 11 | 133 | 14 | 6 | 32 |
-| 6 | 4,761 | 32 | 108.9 | 1,275 | 15 | 114 | 1,539 | 11 | 133 | 15 | 9 | 36 |
-| 7 | 4,452 | 33 | 109.3 | 1,290 | 14 | 111 | 1,593 | 11 | 140 | 16 | 9 | 37 |
-| 8 | 4,687 | 34 | 108.2 | 1,383 | 13 | 120 | 1,590 | 13 | 143 | 14 | 8 | 37 |
-| 9 | 4,472 | 33 | 114.8 | 1,428 | 14 | 115 | 1,633 | 12 | 143 | 16 | 7 | 35 |
-| 10 | 4,750 | 38 | 107.4 | 1,273 | 12 | 111 | 1,402 | 12 | 137 | 14 | 7 | 34 |
-| 11 | 4,688 | 35 | 114.5 | 1,401 | 14 | 114 | 1,654 | 13 | 133 | 14 | 11 | 35 |
-| 12 | 4,593 | 31 | 100.6 | 1,354 | 12 | 114 | 1,659 | 10 | 141 | 17 | 7 | 41 |
-| 13 | 4,933 | 32 | 110.7 | 1,424 | 13 | 117 | 1,534 | 14 | 136 | 15 | 9 | 38 |
-| 14 | 4,701 | 36 | 111.3 | 1,521 | 14 | 125 | 1,823 | 14 | 138 | 14 | 7 | 35 |
-| 15 | 4,651 | 30 | 105.4 | 1,335 | 12 | 117 | 1,581 | 10 | 135 | 16 | 8 | 34 |
-| 16 | 4,434 | 30 | 102.6 | 1,243 | 16 | 128 | 1,722 | 11 | 143 | 17 | 8 | 43 |
-| 17 | 4,696 | 28 | 108.8 | 1,395 | 17 | 113 | 1,468 | 12 | 129 | 12 | 9 | 38 |
-| 18 | 4,300 | 32 | 101.5 | 1,483 | 14 | 116 | 1,344 | 13 | 136 | 14 | 9 | 39 |
-| 19 | 4,718 | 31 | 106.9 | 1,494 | 16 | 123 | 1,762 | 12 | 136 | 15 | 8 | 42 |
-| 20 | 4,857 | 37 | 111.3 | 1,363 | 14 | 114 | 1,542 | 14 | 141 | 17 | 9 | 37 |
-| Median | 4,669 | 33 | 108.2 | 1,389 | 14 | 114.5 | 1,540.5 | 12 | 139 | 15 | 8.5 | 37 |
-| Median, rosters off | 4,752 | 36 | 107.8 | 2,136.5 | 21.5 | 119 | 1,644 | 13 | 155.5 | 23 | 9 | 36 |
+| 1 | 4,515 | 35 | 106.4 | 1,324 | 16 | 127 | 1,532 | 10 | 154 | 14 | 6 | 34 |
+| 2 | 4,426 | 34 | 106.1 | 1,404 | 16 | 114 | 1,460 | 12 | 147 | 13 | 7 | 35 |
+| 3 | 4,584 | 34 | 111.7 | 1,287 | 13 | 115 | 1,442 | 11 | 146 | 16 | 7 | 40 |
+| 4 | 4,440 | 39 | 122.9 | 1,411 | 16 | 115 | 1,539 | 14 | 144 | 20 | 7 | 37 |
+| 5 | 4,548 | 30 | 109.3 | 1,403 | 12 | 113 | 1,626 | 11 | 139 | 15 | 6 | 32 |
+| 6 | 4,643 | 32 | 115.5 | 1,316 | 16 | 113 | 1,503 | 11 | 136 | 14 | 6 | 36 |
+| 7 | 4,423 | 31 | 108.7 | 1,267 | 14 | 115 | 1,593 | 11 | 144 | 14 | 6 | 35 |
+| 8 | 4,593 | 35 | 109.7 | 1,281 | 14 | 123 | 1,596 | 14 | 149 | 14 | 7 | 36 |
+| 9 | 4,419 | 33 | 116.9 | 1,586 | 13 | 114 | 1,625 | 11 | 144 | 16 | 6 | 36 |
+| 10 | 4,750 | 35 | 107.4 | 1,273 | 13 | 111 | 1,364 | 11 | 135 | 14 | 7 | 39 |
+| 11 | 4,781 | 35 | 114.5 | 1,450 | 13 | 109 | 1,594 | 12 | 135 | 14 | 7 | 35 |
+| 12 | 4,632 | 32 | 100.7 | 1,354 | 12 | 121 | 1,823 | 11 | 146 | 17 | 7 | 41 |
+| 13 | 4,761 | 30 | 111.0 | 1,487 | 15 | 115 | 1,525 | 14 | 141 | 17 | 8 | 37 |
+| 14 | 4,677 | 35 | 111.5 | 1,472 | 14 | 120 | 1,777 | 14 | 148 | 13 | 5 | 34 |
+| 15 | 4,761 | 30 | 102.4 | 1,358 | 12 | 118 | 1,643 | 12 | 138 | 16 | 7 | 34 |
+| 16 | 4,599 | 30 | 103.9 | 1,460 | 18 | 116 | 1,593 | 11 | 146 | 16 | 7 | 43 |
+| 17 | 4,546 | 31 | 104.2 | 1,375 | 15 | 105 | 1,387 | 12 | 128 | 12 | 7 | 38 |
+| 18 | 4,580 | 34 | 101.5 | 1,351 | 14 | 116 | 1,513 | 14 | 140 | 14 | 6 | 39 |
+| 19 | 4,770 | 30 | 107.7 | 1,352 | 17 | 118 | 1,779 | 11 | 144 | 14 | 7 | 44 |
+| 20 | 4,845 | 36 | 110.2 | 1,339 | 13 | 117 | 1,566 | 11 | 141 | 17 | 6 | 38 |
+| Median | 4,596 | 33.5 | 109.0 | 1,356 | 14 | 115 | 1,579.5 | 11 | 144 | 14 | 7 | 36.5 |
+| Median, rosters off | 4,752 | 36 | 107.8 | 2,136.5 | 21.5 | 119 | 1,644 | 13 | 158 | 23 | 9 | 36 |
 
 League rates, from the season totals, beside the real regular seasons 2016 to 2023 (`inSample` in data/game/actuals.json, season-weighted):
 
 |  | Simulated | Rosters off | NFL 2016 to 2023 |
 | --- | --- | --- | --- |
-| Sacks per team per game | 2.51 | 2.52 | 2.43 |
+| Sacks per team per game | 2.52 | 2.52 | 2.43 |
 | Interceptions per team per game | 0.77 | 0.78 | 0.79 |
-| Punts per game, both teams | 8.31 | 8.21 | 8.16 |
-| Field goal tries per game, both teams | 3.74 | 3.74 | 3.86 |
+| Punts per game, both teams | 8.29 | 8.21 | 8.16 |
+| Field goal tries per game, both teams | 3.72 | 3.74 | 3.86 |

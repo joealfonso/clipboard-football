@@ -47,20 +47,19 @@ let late: Stage;
 
 const stage = (from = 0): Stage => ({ save: structuredClone(w.state), games: boxes().slice(from) });
 
-/** Swaps one of the user's men for a man at that spot a partner will let go, both with stats already. */
+/** Swaps one of the user's men for a man at that spot a partner will let go, both with stats already: a man who leads a list if one can be had. */
 function swap(position: Position): void {
   const at = (teamId: string): readonly PlayerView[] => w.want({ op: "teamSummary", teamId }, "teamSummary").summary.positions[position].players.filter((p) => (w.state.lines?.[p.id]?.totals.length ?? 0) > 0);
   const mine = at(ME);
-  for (const t of w.state.teams.filter((x) => x.id !== ME)) {
-    for (const theirs of at(t.id)) {
-      for (const my of mine) {
-        const offer: TradeOffer = { partner: t.id, give: [my.id], get: [theirs.id] };
-        if (w.want({ op: "evaluateTrade", offer }, "trade").preview.answer.code !== "accepted") continue;
-        w.want({ op: "proposeTrade", offer }, "tradeProposed");
-        moved.push([my.id, ME, t.id], [theirs.id, t.id, ME]);
-        return;
-      }
-    }
+  const now = stage();
+  const leading = new Set(boardsByHand(now.save, addUp(counted(now)), played(now), nickOf(now.save)).flat().flatMap((l) => l.rows.map((r) => r.id)));
+  const offers = w.state.teams.filter((x) => x.id !== ME).flatMap((t) => at(t.id).flatMap((theirs) => mine.map((my) => ({ partner: t.id, give: [my.id], get: [theirs.id] }) satisfies TradeOffer)));
+  const leads = (o: TradeOffer): boolean => [...o.give, ...o.get].some((id) => leading.has(id));
+  for (const offer of [...offers.filter(leads), ...offers.filter((o) => !leads(o))]) {
+    if (w.want({ op: "evaluateTrade", offer }, "trade").preview.answer.code !== "accepted") continue;
+    w.want({ op: "proposeTrade", offer }, "tradeProposed");
+    moved.push([offer.give[0] as string, ME, offer.partner], [offer.get[0] as string, offer.partner, ME]);
+    return;
   }
   throw new Error(`no partner swaps a ${position}`);
 }

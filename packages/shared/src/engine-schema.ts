@@ -501,7 +501,7 @@ export function parseParticipantsConfig(
 
 // ---------------------------------------------------------------- M2 F: standout plays
 
-const standoutKindIds = ["breakawayRun", "bigCatch", "sack", "pick", "longKick"] as const;
+const standoutKindIds = ["breakawayRun", "bigCatch", "deepBall", "sack", "pick", "longKick"] as const;
 export const standoutsSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -512,11 +512,12 @@ export const standoutsSchema = z
     kinds: z.array(
       z.strictObject({
         id: z.enum(standoutKindIds),
-        role: z.enum(["ballCarrier", "target", "sacker", "interceptor", "kicker"]),
+        role: z.enum(["ballCarrier", "target", "passer", "sacker", "interceptor", "kicker"]),
         positions: z.array(position).min(1),
         ratings: z.array(z.string().min(1)).min(1),
         family: z.enum(["run", "pass", "fieldGoal"]),
         class: z.string().min(1),
+        leaves: z.array(z.string().min(1)).min(1).optional(),
         minDistance: z.number().int().positive().optional(),
         multiplier: z.number().min(1),
       }),

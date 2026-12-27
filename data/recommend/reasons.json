@@ -17,6 +17,7 @@
     "personnel.standout": "{star} stands out on this call.",
     "personnel.none.breakawayRun": "Nobody {whose} is a breakaway runner.",
     "personnel.none.bigCatch": "Nobody {whose} is a big-play threat.",
+    "personnel.none.deepBall": "Nobody {whose} has a standout deep arm.",
     "personnel.none.sack": "Nobody {whose} is a standout pass rusher.",
     "personnel.none.pick": "Nobody {whose} is a standout ball hawk.",
     "personnel.none.longKick": "Nobody {whose} is a long-range kicker.",

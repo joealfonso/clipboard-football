@@ -30,8 +30,8 @@ const resting = (s: FranchiseState, week: number): string[] => s.teams.map((t) =
 
 beforeAll(() => {
   installFakeDom();
-  // Seed 61: the user's team makes the playoffs, and his guy plays in them.
-  const w = worker(prep, drafted(prep, 61));
+  // Seed 67: the user's team makes the playoffs, and his guy plays in them.
+  const w = worker(prep, drafted(prep, 67));
   guy = (w.state.rosters[ME] ?? []).find((id) => w.state.players.find((p) => p.id === id)?.position === "WR") as string;
   w.want({ op: "setProject", playerId: guy }, "training");
   fresh = structuredClone(w.state);

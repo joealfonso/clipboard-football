@@ -300,10 +300,11 @@ export interface RosterPlayConfig {
     readonly projectProtected: boolean;
   };
   /**
-   * Who gets the credit, in the same franchises as standoutCentering: `sackerTilt` replaces the sacker's
-   * pass rush tilt in participants.json. Names only: no outcome reads it.
+   * Who gets the credit, in the same franchises as standoutCentering: `sackerTilt` and
+   * `interceptorTilt` replace the sacker's pass rush tilt and the interceptor's ball skills tilt in
+   * participants.json. Names only: no outcome reads them.
    */
-  readonly credit: { readonly sackerTilt: number };
+  readonly credit: { readonly sackerTilt: number; readonly interceptorTilt: number };
   /** Used by franchiseKit in place of training.json's in a franchise with training and every roster switch on. */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Where `onField`, `tired.offset`, `level` and `standoutCentering` came from. Nothing reads it. */
@@ -718,7 +719,7 @@ export type FranchiseError =
 /** M5 training refusals, beside `notRegularSeason` (the draft, or the season is complete) and `gameInProgress`. */
 export type TrainingError =
   | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
-  /** His position has no star rating it may train (OL, LB and P have none; QBs are left out of training.json), so he can't be a project. */
+  /** His position has no star rating it may train (OL, LB and P have none), so he can't be a project. */
   | { readonly code: "noStarRating"; readonly playerId: string; readonly position: Position }
   /** He is hurt and misses this many more of his team's games: no training until he is back. */
   | { readonly code: "playerOut"; readonly playerId: string; readonly gamesLeft: number }

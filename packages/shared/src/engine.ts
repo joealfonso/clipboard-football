@@ -168,18 +168,20 @@ export interface ParticipantsConfig {
 
 // ---------------------------------------------------------------- designed: standout plays (M2 F)
 
-export type StandoutKindId = "breakawayRun" | "bigCatch" | "sack" | "pick" | "longKick";
+export type StandoutKindId = "breakawayRun" | "bigCatch" | "deepBall" | "sack" | "pick" | "longKick";
 
 export interface StandoutKind {
   readonly id: StandoutKindId;
   /** The participants role the elite player must be credited with. */
-  readonly role: "ballCarrier" | "target" | "sacker" | "interceptor" | "kicker";
+  readonly role: "ballCarrier" | "target" | "passer" | "sacker" | "interceptor" | "kicker";
   readonly positions: readonly Position[];
   /** Elite on any of these (card rating at or above the threshold); the highest is the one shown. */
   readonly ratings: readonly string[];
   /** The class family the kind's class is in: run, pass, or fieldGoal. */
   readonly family: string;
   readonly class: string;
+  /** The calls the kind applies to; absent: every call of the family. */
+  readonly leaves?: readonly string[];
   /** Field goals only: the kind applies from this distance on. */
   readonly minDistance?: number;
   /** An elite player's multiplier on the class, before his share and the centering. */
@@ -193,6 +195,7 @@ export interface StandoutsConfig {
   /** Whether the game (prepareGame) plays with standouts. createEngine alone does not. */
   readonly enabled: boolean;
   readonly threshold: number;
+  /** In order: when two kinds raised the class drawn and both players could be credited, the first listed is the play's standout. */
   readonly kinds: readonly StandoutKind[];
   /** Per kind: the factor every applicable play's raw factor is multiplied by, so its mean is 1. */
   readonly centering: Readonly<Record<StandoutKindId, number>>;
