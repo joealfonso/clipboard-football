@@ -260,8 +260,16 @@ After the fifth re-tune: the safeties up near the goal line and the runner who d
 | C | Runs into Prevent are nearly all alike: 59% of them from shotgun gain 6 to 9 yards. | For Joseph |
 | D | Defenders stand on the ball. With it at the 1, a man who is not a lineman is exactly on its line on 25% of snaps and inside its length on 33% (9.6 and 12.9% at the 2, about 1 to 1.7% from the 5 out). | Fixed: 0 everywhere |
 | E | Nickel Cover 2 and Nickel 2 Man are the same front at the 1 to 3. | For Joseph |
-| F | The runner is still for a quarter of a second or more on 1.38% of plays, 0.94% without the rule that he does not turn back. | For Joseph |
+| F | The runner is still for a quarter of a second or more on 1.38% of plays, 0.94% without the rule that he does not turn back. | Fixed: 0.34% |
 | G | The why line is accurate. But a lost fumble never says the defense recovered it, and two players with the same name make 1.2% of plays confusing. | For Joseph |
 | H | No loss is deeper than 3 yards. | For Joseph |
+
+Four plays from this run that Joseph watched and flagged on 2026-12-27 (k 5204, 37848, 76224 and 2011718), as three faults. The rates are the playtest's; docs/DECISIONS.md, "Milestone 4: the bounce, the pile and the chase", measures them again just before the fix.
+
+| | Finding | Status |
+|---|---|---|
+| I | The runner jogs sideways: 3.0% of plays flat for 0.5 s or more, 1.5% for 0.75 s. | Fixed: 1.9 and 0.16% |
+| J | He is stuck behind his own men: still for 0.5 s or more on 0.122% of plays. | Fixed: 0.013% |
+| K | A chaser stays within 1.5 yards and never arrives: for 1 s on 40% of runs of 10 yards or more, for 2 s on 8%. | Better: 26 and 2.4%. A dive from behind needs new data, for Joseph |
 
 The fixes, their causes and the numbers after them are in docs/DECISIONS.md, "Milestone 4: nobody offside, and the Goal Line front". B, C and E to H were measured before the fixes and not again. B's figures are averages over the fronts, so A's fix will have moved them a little.

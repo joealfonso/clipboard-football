@@ -2942,6 +2942,59 @@ Goal Line against Heavy. The cause, from traces of 1,500 plays a front at the 3:
 - Every other K check and F1 to F5 pass, close to where they were: F2 4.4% of plays with over 4 moments, F4 all 0, F5 median 2.20 s.
 - Not read again: the other sets of teams and the star back's full split. The golden digest was re-recorded once; Joseph's Mac has to confirm it.
 
+### Milestone 4: the bounce, the pile and the chase (engineer, 2026-12-27; mixed)
+
+Joseph watched the plays the playtest flagged and asked for three things to be fixed before the sim is frozen. No new data field, and no tolerance, gate or F or K limit changed. Each cause was traced on 60,000 generated plays at 6fca8f8 before anything moved; the three are not linked.
+
+| what it looked like | cause | fix |
+|---|---|---|
+| He jogs sideways along the line. | All 928 plays flat for 0.75 s or more were a bounce outside, run at `carrier.pressEffort` (60%), the speed at which he waits for a hole to open. A free defender within 4 yards on 99% of those ticks held him at the flattest angle he may run. | Outside the box, and on his way there, he runs. He still presses a hole inside it. |
+| He is stuck behind his own men. | 88 plays still for 0.5 s or more. Tacklers held him on 28% of those ticks. On the rest a body took all his speed each tick, his own man on 35% and a beaten defender on 35%: too slow to brush past them, he started again from nothing and never moved them. | Slower than `body.turnFreeSpeed`, he shoulders his own men and beaten defenders aside. A defender held in a block stands his ground. |
+| A chaser never arrives. | 296 runs of 10 yards or more with a man within 1.5 yards for 2 s or more, 81% of them safeties. On 75% of those ticks the chaser took himself for slower than the runner (`defense.pursuitSpeedShare`) and aimed 2 s ahead, a line beside the runner and not at him. And a safety runs 10 yards a second against the runner's 9.9, so from straight behind he gains a yard in ten seconds. | Once the runner is past him he aims no farther ahead than it takes to cover the gap. `carrier.speedShare` goes from 0.99 to 0.97: a man runs 3% slower with the ball. |
+
+Measured on the playtest's 133,848 plays:
+
+| rate | before | now |
+|---|---|---|
+| plays flat for 0.5 s or more, within 3 yards of the line | 3.19% | 1.93% |
+| the same with the ball at the 1 | 6.2% | 5.1% |
+| flat for 0.75 s or more | 1.53% | 0.16% |
+| plays still for 0.25 s or more | 1.43% | 0.34% |
+| still for 0.5 s or more | 0.143% | 0.013% |
+| runs of 10+ with a man within 1.5 yards for 1 s or more | 36.3% | 26.4% |
+| the same for 2 s or more | 5.8% | 2.4% |
+| plays that bounce outside | 7.5% | 9.5% |
+| yards on a bounce | 5.2 | 8.2 |
+
+- The bounce is worth more than before. That is what running it does; nothing holds it back.
+- What is left of the chase is mostly a man straight behind a runner he barely outruns. The real answer is a diving tackle. It needs new data (how far he dives and how often it works, for example `tackle.diveYards` and `tackle.diveWrapByScore`), so it was not built. For Joseph.
+- A man in front of the runner can still run ahead of him at the same speed, because every pursuer aims at least `defense.leadSeconds` ahead (68 of the 296). Dropping that floor cost the average run a yard, so it was left.
+- Goal Line's corners stand 3 yards deep, not 4 (designed). With a back who runs his bounce, Heavy scored from the 5 on 15% of plays into Goal Line and 14% into Nickel Cover 3; now 12% and 14%.
+- The fixes broke seven gated rows, so one short touch-up followed (plan, budget and every knob in docs/LIVE_REPORT.md section 3). It used all 30 of its settings.
+
+| check | before | now | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 4.00 | 4.06 | 0.15 yd |
+| stuffed (16.85%) | 17.48% | 16.81% | 1 pp |
+| 10+ (8.43%) | 7.85% | 7.90% | 0.75 pp |
+| 20+ (1.69%) | 1.99% | 1.72% | 0.5 pp |
+| 40+ (0.39%) | 0.34% | 0.44% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.50 | 5.63 | 10% |
+| binnedTv | 0.0314 | 0.0231 | 0.03 |
+| short yardage stuffed (26.04%) | 26.02% | 24.45% | 3 pp |
+| red zone stuffed (25.74%) | 26.84% | 24.82% | 3 pp |
+| K1, K4 against the engine | not read at 6fca8f8 | 0.87x, 1.01x | 0.5x to 2x |
+| K3, stuffed; broken plus missed a play | not read at 6fca8f8 | -2.72 pp; +0.064 | under 0; over 0 |
+| K7, stuffed and 4 to 9 yards against the real gap | 1.69x, 1.94x | 1.42x, 1.95x | 0.5x to 2x |
+| F2 plays with over 4 moments | 4.4% | 4.96% | 5% |
+| F5 median, 95th percentile, shortest | 2.20, 3.30, 1.10 s | 2.15, 3.20, 1.05 s | 2.0 to 3.0, under 6, at least 1.0 s |
+
+- binnedTv passes for the first time, so its entry in test/known-failures.heavy.json is gone. Nothing else about the accepted miss changed.
+- Thin: F2 passes by 8 plays in 20,000, and K7 by 0.05x.
+- A 99 back over a 65 back, 10,000 plays in each of two fronts, before the corners moved: 2.40 yards. Alone: Strength 0.53, Speed 0.34, elusiveness 0.80, agility 0.48.
+- A play costs the same as before, about 710 microseconds on the same cloud machine (two runs each).
+- The golden digest was re-recorded once; Joseph's Mac has to confirm it.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".
