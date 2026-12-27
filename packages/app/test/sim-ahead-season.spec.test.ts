@@ -12,7 +12,7 @@ import type { FranchiseReply, FranchiseRequest, FromWorker, SeasonView, ToWorker
 import type { DecisionRequest, GameEvent } from "../src/engine/types";
 import type { ScreenModel } from "../src/ui/screens";
 import { answerByKeys, drawingStubs, flush, installBrowser, store, type GameNow, type Rig } from "./auto-defense-support";
-import { appHarness } from "./fake-dom";
+import { appHarness, MOTION } from "./fake-dom";
 import { simGame } from "./sim-games";
 import { scriptedAnswer } from "./support";
 
@@ -464,6 +464,7 @@ describe("the App", () => {
     a.key("1");
     await a.reply();
     a.key("4");
+    vi.advanceTimersByTime(MOTION.touch.rowGuardMs);
     a.key("4");
     const b = await reloaded(a);
     await resume(b);
@@ -473,6 +474,7 @@ describe("the App", () => {
     b.key("1");
     await b.reply();
     b.key("4");
+    vi.advanceTimersByTime(MOTION.touch.rowGuardMs);
     b.key("4");
     await b.reply();
     expect(b.top()).toBe("hub");

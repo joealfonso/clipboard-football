@@ -415,6 +415,7 @@ describe("keys, taps and a hidden page during a run", () => {
     expect(rows().length).toBeLessThanOrEqual(7);
     tap("4");
     expect(r.top()).toBe("simAhead");
+    vi.advanceTimersByTime(GUARD);
     expect(rows().length).toBeLessThanOrEqual(7);
     tap("3");
     expect(stretching(r)).toBe(true);
@@ -434,6 +435,7 @@ describe("keys, taps and a hidden page during a run", () => {
     tap("Esc");
     if (r.top() !== "pause") tap("Esc");
     tap("4");
+    vi.advanceTimersByTime(GUARD);
     tap("3");
     await playOut(r);
     expect(r.top()).toBe("halftime");
