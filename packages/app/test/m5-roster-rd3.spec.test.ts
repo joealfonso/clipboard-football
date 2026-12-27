@@ -251,7 +251,10 @@ describe("RD4: the Snaps shown are the sim's expected share to the nearest 5%", 
         await r.to(l.id);
         await r.key("Enter");
         const card = r.text();
-        if (want === "") expect(card).not.toContain("Plays about");
+        // A man who plays hurt behind enough healthy ones hardly plays: his card says so in place of a share (m5-rosters-design.md).
+        const hurt = want === "0%" && l.depth === "Plays hurt";
+        if (hurt) expect(card).toContain("Plays hurt");
+        if (want === "" || hurt) expect(card).not.toContain("Plays about");
         else expect(card).toContain(`Plays about ${want} of snaps`);
         await r.key("Escape");
         n++;
