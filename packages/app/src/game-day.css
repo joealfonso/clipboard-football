@@ -387,7 +387,7 @@ html[data-stage="wide"] .situation-plate > .sit-down {
 }
 html[data-stage="wide"] .situation-plate .sit-dd,
 html[data-stage="wide"] .situation-plate .sit-dd-old {
-  font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 21cqw);
+  font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 21cqw, var(--dd-most, 21cqw));
   line-height: 0.9;
   color: inherit;
 }
@@ -396,6 +396,10 @@ html[data-stage="wide"] .situation-plate .sit-dd-old {
 }
 html[data-stage="wide"] .situation-plate.long .sit-dd {
   font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 16cqw);
+}
+/* "2nd & Goal", the widest down, is 4.33 em: it stops 40 px short of the plate's padding, clear of the side glyph. */
+html[data-stage="wide"] .situation-plate.goal {
+  --dd-most: calc((100cqw - 80px) / 4.35);
 }
 html[data-stage="wide"] .situation-plate > .sit-spot {
   grid-area: 2 / 1 / 3 / 3;
@@ -419,7 +423,7 @@ html[data-stage="wide"] .situation-plate .sit-side {
 @media (max-height: 759px) {
   html[data-stage="wide"] .situation-plate .sit-dd,
   html[data-stage="wide"] .situation-plate .sit-dd-old {
-    font-size: min(calc(80px * var(--text-scale)), 21cqw);
+    font-size: min(calc(80px * var(--text-scale)), 21cqw, var(--dd-most, 21cqw));
   }
   html[data-stage="wide"] .situation-plate > .sit-down {
     padding-top: 12px;

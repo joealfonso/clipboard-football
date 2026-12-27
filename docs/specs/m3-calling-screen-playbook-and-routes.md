@@ -133,7 +133,7 @@ When it doesn't fit, in this order: shrink the art to its floor; use tight rows;
 Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. Three exceptions are accepted (2026-12-27):
 
 - Words longer than the reserve take their room from the art, which can then go under its floor. That is about 5% of snaps at 1200x700 (4% without "W Why" beside the reason).
-- The form can change on rare snaps, when the block above Home grows: for the score by quarter on a quarter's first call, or for "& GOAL" on two lines. Home goes by the height that is left.
+- The form can change on rare snaps, when the block above Home grows: for the score by quarter on a quarter's first call. Home goes by the height that is left. ("2ND & GOAL" no longer takes two lines there: a goal-to-go down stops 40 px short of the plate's padding, clear of the side glyph, with Home on or off; ruling, 2026-12-27.)
 - With a clock line on screen, picks whose art would be under 48 px are text rows. That is settled when the advice arrives with the picks and holds for the whole snap; only a new window or text size asks again. The fixed rows don't move.
 
 A pick with no card art, such as a kick, makes its screen text rows.

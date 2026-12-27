@@ -12479,6 +12479,7 @@ export class App {
       this.slabInk(plate, this.inks(g.matchup)[g.human]);
       // GD19: a long situation ("Safety kick") at a smaller size, and it may wrap.
       if (dd.length > 10) plate.classList.add("long");
+      if (/goal$/i.test(dd)) plate.classList.add("goal");
       // GD20: the tracker gives its strip up on a short window's card screens, and to large text.
       const tracker = plate.querySelector<HTMLElement>(".tracker-wrap");
       if (tracker !== null && (this.settings.textSize > 100 || (this.pageNow().height < STAGE.trackerFrom && this.onCardScreen()))) tracker.hidden = true;
