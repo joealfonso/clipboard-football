@@ -363,8 +363,8 @@ describe("Home off, and what Home leaves alone", () => {
     expect(screens).toBeGreaterThan(50);
   });
 
-  it("on, requests without Home draw today's screens, and All calls draws today's first screen but for Esc's Back", async () => {
-    let [plain, calls] = [0, 0];
+  it("on, requests without Home draw today's screens but for the places kept for advice, and All calls draws today's first screen but for Esc's Back", async () => {
+    let [plain, calls, waits] = [0, 0, 0];
     for (const step of kinds()) {
       const [on, off] = [await new Rig(step, new HomeAdvice(true)).take(step), await new Rig(step, new HomeAdvice(false)).take(step)];
       if (["offenseCall", "defenseCall"].includes(step.request?.kind ?? "")) {
@@ -376,11 +376,18 @@ describe("Home off, and what Home leaves alone", () => {
         off.key("1");
         expect(buttons(on)).toEqual(buttons(off));
       } else {
-        expect(drawn(on)).toBe(drawn(off));
+        // The try and Continue with a timeout ask (FS3): theirs is today's screen and the blank place under the rows.
+        const asked = on.sent.some((m) => m.t === "recommend");
+        const places = on.panel().flatMap((e) => e.all()).filter((e) => e.has("advice-under"));
+        expect(places).toHaveLength(asked ? 1 : 0);
+        expect(places.map((e) => e.querySelector(".home-say")?.textContent)).toEqual(places.map(() => ""));
+        expect(places.reduce((all, e) => all.replace(dom(e), ""), drawn(on))).toBe(drawn(off));
         plain++;
+        if (asked) waits++;
       }
     }
     expect(calls).toBe(4);
     expect(plain).toBeGreaterThan(4);
+    expect(waits).toBeGreaterThan(0);
   });
 });

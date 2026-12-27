@@ -68,3 +68,10 @@ export function advisedReasons(): ReasonFacts["reasons"] {
 
 /** A pronoun that says a coordinator is a man or a woman (FS-23). */
 export const GENDERED = /\b(he|him|his|himself|she|her|hers|herself)\b/i;
+
+/** One Why sheet row's factors, in its order, as it shows them: a comparison (a share with a gap or another choice) is not said again when the one right before it gave the same facts, whatever its words. */
+export function saidOnce(row: readonly FactorEntry[]): FactorEntry[] {
+  const facts = (f: FactorEntry): string => JSON.stringify(Object.entries(f.parts).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const compares = ({ parts }: FactorEntry): boolean => "share" in parts && ("gap" in parts || "rival" in parts);
+  return row.filter((f, i) => i === 0 || !compares(f) || facts(f) !== facts(row[i - 1] as FactorEntry));
+}

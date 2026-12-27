@@ -15,6 +15,7 @@ import { HomeAdvice, readPicks, type HomePick, type PickWords } from "../src/ui/
 import { current, HOME, type MenuState } from "../src/ui/menu";
 import { FocusTrail } from "../src/ui/overlay";
 import { whyTitle } from "../src/ui/whyDom";
+import { saidOnce } from "./advice-support";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
 import { appHarness, appLabels, FakeEl, installFakeDom, type AppHarness } from "./fake-dom";
 import { scriptedAnswer } from "./support";
@@ -102,6 +103,13 @@ describe("FS-17: what the sheet says about each pick", () => {
         const led = want.get(from)?.some((n) => n.text === main) === true;
         if (led) leads++;
         else tops++;
+        // Of two notes in a row with the same facts, only the first.
+        for (const [t] of want) {
+          const mine = factors.filter((f) => title(f) === t);
+          const ordered = t === from && led ? [...mine].sort((a, b) => Number(fullReason(b, reasons) === main) - Number(fullReason(a, reasons) === main)) : mine;
+          const left = saidOnce(ordered).map((f) => fullReason(f, reasons));
+          want.set(t, (want.get(t) ?? []).filter((n) => n.text === TOP || left.includes(n.text)));
+        }
         const order = [...want].sort(([a], [b]) => (led ? Number(b === from) - Number(a === from) : 0));
         expect(p.why.rows.map(({ title: t, notes }) => ({ title: t, notes: notes.map(({ size, text }) => ({ size, text })) }))).toEqual(order.map(([t, notes]) => ({ title: t, notes: t === from && led ? [...notes].sort((a, b) => Number(b.text === main) - Number(a.text === main)) : notes })));
         expect(p.why.rows.flatMap((r) => r.notes.map((n) => n.lead))).toEqual(p.why.rows.flatMap((r, i) => r.notes.map((_, j) => led && i === 0 && j === 0)));
@@ -125,6 +133,21 @@ describe("FS-17: what the sheet says about each pick", () => {
     const [matchup, style] = ["matchup", "opponentStyle"].map((id) => s.advice.plays[0]?.factors.find((f) => f.id === id) as FactorEntry) as [FactorEntry, FactorEntry];
     const [first] = read(s, withFactors(s, [{ ...matchup, contribution: 0.4, strength: 3 }, { ...style, contribution: -0.01, strength: 1 }]));
     expect(first?.why.rows.map((r) => [r.title, r.notes.map((n) => n.size)])).toEqual([["Situation", [""]], ["Their likely call", ["For, strong", "Against, slight"]]]);
+  });
+
+  it("a second note in a row with the same share, gap and comparison is not said again, whatever its words or direction; one that differs in any fact stays", () => {
+    const s = fourth();
+    const parts = { share: { type: "share", value: 0.72 }, gap: { type: "gap", points: 0.31, than: "punt", label: "a punt" } } as const;
+    const value: FactorEntry = { id: "expectedPoints", template: "decision.value", contribution: 0.4, strength: 3, parts };
+    const lean: FactorEntry = { id: "situation", template: "decision.common", contribution: -0.1, strength: 1, parts: { gap: parts.gap, share: parts.share } };
+    const sizes = (second: FactorEntry): string[] => {
+      const first = s.advice.decision?.options[0] as Recommendation["plays"][number];
+      const decision = { ...s.advice.decision, options: [{ ...first, factors: [value, second] }] } as Recommendation["decision"];
+      return read(s, { ...s.advice, decision })[0]?.why.rows.find((r) => r.title === "Situation")?.notes.map((n) => n.size) ?? [];
+    };
+    expect(sizes(lean)).toEqual(["For, strong"]);
+    const others: FactorEntry["parts"][] = [{ share: { type: "share", value: 0.73 } }, { gap: { ...parts.gap, points: 0.32 } }, { gap: { ...parts.gap, than: "fieldGoal", label: "a field goal" } }];
+    for (const other of others) expect(sizes({ ...lean, parts: { ...lean.parts, ...other } })).toEqual(["For, strong", "Against, slight"]);
   });
 
   it("a sentence that can't be shown is left out with a warning, its row and the other rows stay", () => {

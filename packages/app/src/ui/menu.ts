@@ -9,7 +9,7 @@
 
 import type { Catalog } from "@clipboard-football/shared";
 import type { DecisionAnswer, DecisionRequest, OffenseCallChoice, ReasonCode, RequestOption, RequestScreen } from "../engine/types";
-import { pickOption, type HomePick } from "./home";
+import { PICKED, pickOption, type HomePick } from "./home";
 import { NO_EARLIER, type EarlierCall } from "./recent";
 
 export const MAX_ROWS = 7;
@@ -26,6 +26,8 @@ export interface Row {
   readonly note?: string;
   /** The option id, absent for Esc. */
   readonly option?: string;
+  /** True: the coordinator would take this row, after its note (pickedNote). False: it may still come to that while the screen shows, so the row keeps the room. */
+  readonly pick?: boolean;
 }
 
 export interface MenuState {
@@ -61,6 +63,15 @@ export interface MenuExtra {
   readonly earlierCall?: EarlierCall;
   /** Home's picks, best first; absent or empty: none (yet). */
   readonly homePicks?: readonly HomePick[];
+  /** What the coordinator would do on the way through these screens; absent: nothing asked. */
+  readonly advice?: MenuAdvice;
+}
+
+export interface MenuAdvice {
+  /** The options on its path: Clock, then Kneel. Empty with none (yet). */
+  readonly path: readonly string[];
+  /** The advice can arrive while this screen shows. */
+  readonly wait: boolean;
 }
 
 /** The UI's own option id for the Earlier call row (U5); never sent to the engine, which gets the call's path. */
@@ -156,6 +167,20 @@ function letterKey(o: RequestOption, req: DecisionRequest): MenuKey | null {
 const offReason = (o: RequestOption): Pick<Row, "reason"> => (o.reason === undefined ? {} : { reason: o.reason });
 const timeoutNote = (o: RequestOption, extra: MenuExtra): string | undefined => (o.id === "timeout" && o.legal && extra.timeoutsLeft !== undefined ? `${extra.timeoutsLeft} left` : undefined);
 
+/** The rows advice can come to while its screen shows: the try's two, and Timeout where the clock's advice is waited for. */
+const ADVISED_LATE: Readonly<Record<string, boolean>> = { extraPoint: true, goForTwo: true, timeout: true };
+
+function pickIn(o: RequestOption, req: DecisionRequest, { advice }: MenuExtra): Pick<Row, "pick"> {
+  if (advice === undefined || !o.legal) return {};
+  if (advice.path.includes(o.id)) return { pick: true };
+  return advice.wait && ADVISED_LATE[o.id] === true && (o.id === "timeout") !== (req.kind === "try") ? { pick: false } : {};
+}
+
+/** A picked row's note: "3 left, coordinator's pick". `own` is the row's, with what goes before the coordinator's. */
+export function pickedNote(note: string | undefined): { readonly own: string; readonly pick: string } {
+  return { own: note === undefined ? "" : `${note}, `, pick: PICKED };
+}
+
 /**
  * Home's rows. All calls is first in the list, so every highlight that starts over (a new request, a
  * closed overlay) lands on it and never on a pick, and the picks are last, so their arrival moves no
@@ -167,7 +192,7 @@ function homeRows(m: MenuState, data: MenuData, extra: MenuExtra): Row[] {
     const o = screenOf(m)?.options.find((x) => x.id === id);
     if (o === undefined) continue;
     const note = timeoutNote(o, extra);
-    out.push({ key, label: label(o, m.request.screens[0]?.id ?? "", m.request, data, extra), on: o.legal, option: o.id, ...offReason(o), ...(note === undefined ? {} : { note }) });
+    out.push({ key, label: label(o, m.request.screens[0]?.id ?? "", m.request, data, extra), on: o.legal, option: o.id, ...offReason(o), ...(note === undefined ? {} : { note }), ...pickIn(o, m.request, extra) });
   }
   out.push(escRow(m));
   for (const p of extra.homePicks ?? []) out.push({ key: p.key, label: p.title, on: true, option: pickOption(p.key), note: [p.sub, p.confidence].filter((x) => x !== "").join(". ") });
@@ -188,7 +213,7 @@ export function rows(m: MenuState, data: MenuData, extra: MenuExtra = {}): Row[]
     const base = { key, label: label(o, current(m), req, data, extra), on: o.legal, option: o.id };
     let note = timeoutNote(o, extra);
     if (req.kind === "offenseCall" && o.id === req.tempo) note = "now";
-    out.push({ ...base, ...offReason(o), ...(note === undefined ? {} : { note }) });
+    out.push({ ...base, ...offReason(o), ...(note === undefined ? {} : { note }), ...pickIn(o, req, extra) });
     // U5: 5 Earlier call, right after Same call on the offense's first screen (never on the try or the defense).
     if (o.id === "sameCall" && req.kind === "offenseCall" && current(m) === "offense.playType") {
       const e = extra.earlierCall ?? { on: false, reason: NO_EARLIER };

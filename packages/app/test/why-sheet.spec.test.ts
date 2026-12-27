@@ -12,7 +12,7 @@ import type { DecisionRequest } from "../src/engine/types";
 import { ClickPicker } from "../src/ui/click";
 import { HomeAdvice } from "../src/ui/home";
 import { current, type MenuState, type Row } from "../src/ui/menu";
-import { advisedReasons, GENDERED } from "./advice-support";
+import { advisedReasons, GENDERED, saidOnce } from "./advice-support";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
 import { appHarness, appLabels, FakeEl, installFakeDom, type AppHarness } from "./fake-dom";
 import { scriptedAnswer } from "./support";
@@ -189,9 +189,10 @@ describe("every pick's sheet, five games of real advice", () => {
       const factors = [...o.factors.filter(is), ...o.factors.filter((f) => !is(f))];
       const leads = factors.some(is) || (top && main === TOP && from === "Situation");
       const want = new Map<string, string[]>();
+      const inRow = (t: string): FactorEntry[] => saidOnce(factors.filter((f) => titleOf(f.id, name) === t));
       for (const f of factors) {
         expect(f.contribution, at).not.toBe(0);
-        want.set(titleOf(f.id, name), [...(want.get(titleOf(f.id, name)) ?? []), sized(f)]);
+        want.set(titleOf(f.id, name), inRow(titleOf(f.id, name)).map(sized));
       }
       // The most common call has no situation factor: its Situation row has no direction and no size.
       if (top) {
@@ -210,7 +211,7 @@ describe("every pick's sheet, five games of real advice", () => {
       expect(rows.map((x) => x.title).filter((t) => order.includes(t) && !(top && t === "Situation")), at).toEqual(order.filter((t) => !(top && t === "Situation")));
       // Two factors under one title: each size stands right before its own sentence.
       for (const row of rows) {
-        const mine = factors.filter((f) => titleOf(f.id, name) === row.title);
+        const mine = inRow(row.title);
         if (mine.length < 2) continue;
         seen.shared++;
         if (new Set(mine.map((f) => f.contribution > 0)).size === 2) seen.split++;
@@ -239,7 +240,12 @@ describe("every pick's sheet, five games of real advice", () => {
     let clocks = 0;
     await eachSheet(({ s, sheet, o, title, play, at }) => {
       const { coach, clock } = s.advice;
-      const sentences = [say(o.reason), ...o.factors.map(say), ...(clock === null ? [] : [say(clock)])];
+      // Of two notes in a row with the same facts, only the first is there.
+      const [main, from] = [say(o.reason), titleOf(o.reason.factor, coach.name)];
+      const leads = (f: FactorEntry): boolean => titleOf(f.id, coach.name) === from && say(f) === main;
+      const inOrder = [...o.factors.filter(leads), ...o.factors.filter((f) => !leads(f))];
+      const shown = [...new Set(inOrder.map((f) => titleOf(f.id, coach.name)))].flatMap((t) => saidOnce(inOrder.filter((f) => titleOf(f.id, coach.name) === t)));
+      const sentences = [main, ...shown.map(say), ...(clock === null ? [] : [say(clock)])];
       if (clock !== null) clocks++;
       const text = flat(sheet);
       const words = `${coach.name}, ${JUDGE[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`;

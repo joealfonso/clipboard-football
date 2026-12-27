@@ -30,6 +30,11 @@ export interface WhyNote {
   readonly lead: boolean;
 }
 
+/** What a sentence compares: how often coaches do it and how it stands against the best other choice, with everything else it says. Null when it isn't such a sentence. */
+function comparison({ parts }: ReasonText): string | null {
+  return parts["share"] === undefined || (parts["gap"] === undefined && parts["rival"] === undefined) ? null : JSON.stringify(Object.entries(parts).sort(([a], [b]) => a.localeCompare(b)));
+}
+
 export interface WhyRow {
   readonly title: string;
   readonly notes: readonly WhyNote[];
@@ -46,6 +51,11 @@ export interface Why {
 /** Whether a factor has what a row needs. The types say so; a reply from the worker can still lack it. */
 const readable = (f: Partial<FactorEntry> | null): boolean => f?.id !== undefined && Object.hasOwn(TITLES, f.id) && Number.isFinite(f.contribution) && f.strength !== undefined && Object.hasOwn(SIZE, f.strength);
 
+/** Without a note that gives the same facts as the one before it, in other words (ruling, 2026-12-27). */
+function onceEach(notes: readonly (WhyNote & { readonly facts: string | null })[]): WhyNote[] {
+  return notes.filter(({ facts }, i) => facts === null || facts !== notes[i - 1]?.facts).map(({ size, text, lead }) => ({ size, text, lead }));
+}
+
 /** `play`: a call among calls, not a fourth-down or try choice. */
 export function whyOf(option: { readonly reason: OptionReason; readonly factors: readonly FactorEntry[] }, play: boolean, clock: Recommendation["clock"], facts: ReasonFacts, warn: (text: string) => void): Why {
   const say = (reason: ReasonText): string => {
@@ -60,19 +70,20 @@ export function whyOf(option: { readonly reason: OptionReason; readonly factors:
   if (lost > 0) warn(`The Why sheet leaves out ${list === null ? "every factor: there is no list" : `${lost} it can't read`}.`);
   const reason = reasonProblem(option.reason, facts) === null ? say(option.reason) : "";
   let led = "";
-  const rows = new Map<string, WhyNote[]>();
-  const add = (title: string, id: RecommendFactor, size: string, text: string): void => {
+  const rows = new Map<string, (WhyNote & { readonly facts: string | null })[]>();
+  const add = (title: string, id: RecommendFactor, size: string, text: string, facts: string | null = null): void => {
     const lead = led === "" && reason !== "" && id === option.reason.factor && text === reason;
     if (lead) led = title;
     const others = rows.get(title) ?? [];
-    rows.set(title, lead ? [{ size, text, lead }, ...others] : [...others, { size, text, lead }]);
+    rows.set(title, lead ? [{ size, text, lead, facts }, ...others] : [...others, { size, text, lead, facts }]);
   };
   // The most common call gains nothing by being common, so it comes with no situation factor. One that can't be read might be it.
   if (play && lost === 0 && !factors.some((f) => f.id === "situation")) add(SITUATION, "situation", "", facts.reasons.templates["situation.top"]);
   for (const f of factors) {
     const title = TITLES[f.id] === STYLE ? `${facts.coach.name}'s ${STYLE}` : TITLES[f.id];
-    add(title, f.id, `${f.contribution > 0 ? "For" : "Against"}, ${SIZE[f.strength]}`, say(f));
+    const text = say(f);
+    add(title, f.id, `${f.contribution > 0 ? "For" : "Against"}, ${SIZE[f.strength]}`, text, text === "" ? null : comparison(f));
   }
-  const inOrder = [...rows].map(([title, notes]) => ({ title, notes }));
+  const inOrder = [...rows].map(([title, notes]) => ({ title, notes: onceEach(notes) }));
   return { reason: led !== "" ? "" : reason === "" ? "No reason to show." : reason, clock: clock === null ? "" : say(clock), rows: [...inOrder.filter((r) => r.title === led), ...inOrder.filter((r) => r.title !== led)] };
 }

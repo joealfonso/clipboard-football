@@ -445,8 +445,8 @@ describe("Home on desktop: the rest", () => {
     const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8").split("---- Home */")[1]?.split("/* ------")[0] ?? "";
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[^]*?\*\//, "").match(/[^{}]+(?=\{)/g) ?? [];
     expect(selectors.length).toBeGreaterThan(40);
-    // The home team's half of the face-off band is .fo-half.home, so .home alone is not the card's; only homeDom.ts makes a .home- part.
-    expect(selectors.flatMap((x) => x.split(/,\s*\n/)).filter((x) => !/\.ov-menu\.home(?![-\w])|\.home-[a-z]/.test(x) || /(?<!\.ov-menu)\.home(?![-\w])/.test(x))).toEqual([]);
+    // The home team's half of the face-off band is .fo-half.home, so .home alone is not the card's; only homeDom.ts makes a .home- part, a .pick- note or room, and .advice-under, and only the card with that place is .held.
+    expect(selectors.flatMap((x) => x.split(/,\s*\n/)).filter((x) => !/\.ov-menu\.home(?![-\w])|\.home-[a-z]|\.pick-(?:note|room)|\.advice-under|\.ov-menu\.held/.test(x) || /(?<!\.ov-menu)\.home(?![-\w])/.test(x))).toEqual([]);
     expect(css).not.toMatch(/ellipsis|line-clamp/);
   });
 });

@@ -941,6 +941,7 @@ html[data-stage] .home-fixed.one > .row > .label {
 }
 html[data-stage] .home-head.short .home-judged,
 html[data-stage] .home-head.bare > .home-coach,
+html[data-stage] .pick-note.short .own,
 html[data-stage] .home-fixed .paren {
   position: absolute;
   width: 1px;
@@ -1022,6 +1023,53 @@ html[data-stage] .home-ask > kbd {
   height: calc(21px * var(--text-scale) * var(--display-k));
   font-size: calc(13px * var(--text-scale) * var(--display-k));
 }
+/* The clock advice, over the picks: it takes its height from them, never from the fixed rows. */
+html[data-stage] .home-clock {
+  flex: none;
+  margin: 0;
+  padding: 0 0 6px;
+  color: var(--chalk);
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+}
+/* A row the coordinator can take: the longest note holds its place under the one that shows. */
+html[data-stage] .rows:not(.clip-sheet *) > .row .pick-note:not(.bug-note),
+html[data-stage] .home-fixed > .row > .pick-note {
+  display: inline-grid;
+  justify-items: end;
+}
+html[data-stage] .panel.compact .rows > .row > .pick-note:not(.bug-note),
+html[data-stage] .rows:not(.clip-sheet *) > .row.stack > .pick-note:not(.bug-note),
+html[data-stage] .home-fixed > .row > .pick-note {
+  justify-items: start;
+}
+html[data-stage] .home-fixed > .row > .pick-note {
+  margin-right: -8px;
+}
+/* The note wraps before the label does. */
+html[data-stage] .rows:not(.clip-sheet *) > .row.wrap:not(.stack):has(> .pick-note) > .label {
+  flex: none;
+}
+html[data-stage] .pick-note > * {
+  grid-area: 1 / 1;
+}
+html[data-stage] .pick-room {
+  visibility: hidden;
+}
+/* Advice on the try and Continue: a fixed place under the rows, blank until there is some. */
+html[data-stage] .advice-under {
+  min-height: 0;
+}
+html[data-stage] .ov-menu.held {
+  overflow: hidden auto;
+}
+html[data-stage] .advice-under > .home-say {
+  position: absolute;
+  grid-area: auto;
+  inset: 0;
+  padding: inherit;
+  overflow: hidden auto;
+}
 /* A message covers the reason and takes no room, so nothing moves when it comes. The storage warning stays, in a strip. */
 html[data-stage] .home-why.told > .home-say {
   visibility: hidden;
@@ -1067,8 +1115,11 @@ html[data-stage="wide"] :is(.home-coach, .home-head > .crumbs) {
 html[data-stage="wide"] .home-why {
   padding: 5px 20px;
 }
-html[data-stage="wide"] .home-why > p {
+html[data-stage="wide"] :is(.home-why > p, .home-clock) {
   font-size: calc(15px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home-clock {
+  padding-inline: 20px;
 }
 html[data-stage="wide"] .ov-menu.home .row {
   padding-inline: 20px;

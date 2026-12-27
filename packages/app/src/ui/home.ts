@@ -6,7 +6,7 @@
 // A pick is never called by habit (FS2): on Home a number only shows a call and Enter calls the
 // highlighted one, which starts on All calls.
 
-import type { ReasonsConfig, ReasonText, RecommendCoach, Recommendation, RecommendedCall } from "@clipboard-football/shared";
+import type { ClockAction, ReasonsConfig, ReasonText, RecommendCoach, Recommendation, RecommendedCall } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../engine/types";
 import { homeReason, reasonProblem, type ReasonFacts } from "./advice";
 import { pathLegal, pathOf } from "./recent";
@@ -19,12 +19,16 @@ export const HOME_ON: boolean = false;
 export const REPLY_WAIT_MS = 2000;
 
 const MAX_PICKS = 3;
+const LAST_DOWN = 4;
 /** Confidence 1 to 3 in words, least first. */
 export const CONFIDENCE = { 1: "Leans", 2: "Likes it", 3: "Strong pick" } as const;
 
 export const PICKS_COMING = "Picks are on the way.";
 export const NO_PICKS = "No picks for this snap.";
 export const CLOSE_CALL = "Close call between 1 and 2. ";
+
+/** The note on a row the coordinator would take: the try's, Timeout, Clock and the rows of the Clock screen. */
+export const PICKED = "coordinator's pick";
 
 export type PickKey = "1" | "2" | "3";
 
@@ -43,6 +47,20 @@ export interface HomePick {
   readonly reason: string;
   /** What the Why sheet says about it, numbers and all; none of it is for Home. */
   readonly why: Why;
+}
+
+/** The try's two rows as the coordinator sees them, in the rows' order, and the one it would take. */
+interface TryPicks {
+  readonly picks: readonly HomePick[];
+  readonly best: HomePick | null;
+}
+
+/** The clock advice (FS5): its line, and the path to the row it is about. */
+export interface HomeClock {
+  readonly line: string;
+  /** What the line opens with, in the heavier weight: "Clock: kneel". */
+  readonly call: string;
+  readonly path: readonly string[];
 }
 
 // ---------------------------------------------------------------- which requests have advice (FS3)
@@ -84,10 +102,25 @@ function pathMakes(path: readonly string[], call: RecommendedCall, req: Decision
   return want !== null && want.length === path.length && want.every((id, i) => id === path[i]);
 }
 
+/** Whether the picks are a choice to go or to kick (FS4), not three plays. */
+const goOrKick = (r: Recommendation, req: DecisionRequest): boolean => req.kind === "offenseCall" && (r.decision?.options ?? []).some((o) => o.id !== "go");
+
+/** Home's heading when its picks are that choice. */
+export const choiceTitle = (down: number): string => `${down === LAST_DOWN ? "4th down" : "Go or kick"}: coordinator's picks`;
+
+interface Choice {
+  readonly option: Option;
+  readonly title: string;
+  readonly sub: string;
+  /** The title names the call it makes. */
+  readonly named: boolean;
+  readonly play: boolean;
+}
+
 /** Fourth down (FS4): the decision's options are the picks. With only going for it, or nothing, the plays are. */
-function choicesOf(r: Recommendation, req: DecisionRequest, words: PickWords): { readonly option: Option; readonly title: string; readonly sub: string; readonly named: boolean; readonly play: boolean }[] {
-  const options = req.kind === "offenseCall" ? (r.decision?.options ?? []) : [];
-  if (!options.some((o) => o.id !== "go")) return r.plays.map((option) => ({ option, ...playText(option.call, words), named: true, play: true }));
+function choicesOf(r: Recommendation, req: DecisionRequest, words: PickWords): Choice[] {
+  const options = goOrKick(r, req) ? (r.decision?.options ?? []) : [];
+  if (options.length === 0) return r.plays.map((option) => ({ option, ...playText(option.call, words), named: true, play: true }));
   return options.map((option) => {
     const play = playText(option.call, words);
     // "Go for it" on a kick, or a punt's choice with a field goal's call, names a call it doesn't make.
@@ -105,27 +138,73 @@ function reasonLine(title: string, reason: ReasonText, facts: ReasonFacts, warn:
 
 /** Home's picks for a request: at most three, best first, those the engine wouldn't take now, or whose path makes another call, left out. Throws on a reply it can't read. */
 export function readPicks(r: Recommendation, req: DecisionRequest, words: PickWords, warn: (text: string) => void): HomePick[] {
-  const facts: ReasonFacts = { reasons: words.reasons, rosters: words.rosters, coach: r.coach };
-  const legal = choicesOf(r, req, words).filter(({ option, title, named }) => {
-    const problem = !pathLegal(option.path, req) ? "isn't legal" : !named || !pathMakes(option.path, option.call, req) ? "makes another call" : null;
-    if (problem !== null) warn(`The pick ${title} (${option.path.join(" ")}) ${problem} on request ${req.seq}.`);
-    return problem === null;
+  const legal = choicesOf(r, req, words).filter((c) => fits(c, req, pathMakes, warn));
+  return legal.slice(0, MAX_PICKS).map((c, i) => pickOf(c, String(i + 1) as PickKey, r, words, warn));
+}
+
+const factsOf = (r: Recommendation, words: PickWords): ReasonFacts => ({ reasons: words.reasons, rosters: words.rosters, coach: r.coach });
+
+function fits({ option, title, named }: Choice, req: DecisionRequest, makes: typeof pathMakes, warn: (text: string) => void): boolean {
+  const problem = !pathLegal(option.path, req) ? "isn't legal" : !named || !makes(option.path, option.call, req) ? "makes another call" : null;
+  if (problem !== null) warn(`The pick ${title} (${option.path.join(" ")}) ${problem} on request ${req.seq}.`);
+  return problem === null;
+}
+
+function pickOf({ option, title, sub, play }: Choice, key: PickKey, r: Recommendation, words: PickWords, warn: (text: string) => void): HomePick {
+  const facts = factsOf(r, words);
+  const confidence = (CONFIDENCE as Readonly<Record<number, HomePick["confidence"] | undefined>>)[option.confidence];
+  if (confidence === undefined) throw new TypeError(`confidence ${String(option.confidence)}`);
+  return { key, title, sub, confidence, call: option.call, path: [...option.path], reason: reasonLine(title, option.reason, facts, warn), why: whyOf(option, play, r.clock, facts, warn) };
+}
+
+const KICK_IT = "extraPoint";
+
+/** The try's options (FS3), each under its row's own key. When the one the coordinator would take can't be taken, no row is its pick. */
+export function readTry(r: Recommendation, req: DecisionRequest, words: PickWords, warn: (text: string) => void): TryPicks {
+  const options = req.kind === "try" ? (r.decision?.options ?? []) : [];
+  const makes: typeof pathMakes = (path, call, on) => (call.call === KICK_IT ? path.length === 1 && path[0] === KICK_IT : pathMakes(path, call, on));
+  const read = options.map((option) => {
+    const play = playText(option.call, words);
+    const kick = option.id === KICK_IT;
+    const choice: Choice = { option, title: named(words.labels, option.id), sub: kick ? "" : [play.sub, play.title].join(", "), named: option.call.call === option.id, play: false };
+    const at = req.screens[0]?.options.findIndex((o) => o.id === option.id) ?? -1;
+    return at >= 0 && fits(choice, req, makes, warn) ? pickOf(choice, String(at + 1) as PickKey, r, words, warn) : null;
   });
-  return legal.slice(0, MAX_PICKS).map(({ option, title, sub, play }, i): HomePick => {
-    const confidence = (CONFIDENCE as Readonly<Record<number, HomePick["confidence"] | undefined>>)[option.confidence];
-    if (confidence === undefined) throw new TypeError(`confidence ${String(option.confidence)}`);
-    return { key: String(i + 1) as PickKey, title, sub, confidence, call: option.call, path: [...option.path], reason: reasonLine(title, option.reason, facts, warn), why: whyOf(option, play, r.clock, facts, warn) };
-  });
+  return { picks: read.filter((p) => p !== null).sort((a, b) => Number(a.key) - Number(b.key)), best: read[0] ?? null };
+}
+
+const CLOCK_WORDS: Readonly<Record<ClockAction, string>> = { kneel: "kneel", spike: "spike", timeout: "timeout", hurryUp: "hurry-up", runClock: "run the clock" };
+
+/** The clock's line (FS5), ending with where to do it; null with no advice, or advice for a row that is off. The try has none (FS3). */
+export function readClock(r: Recommendation, req: DecisionRequest, words: PickWords, warn: (text: string) => void): HomeClock | null {
+  const { clock } = r;
+  if (clock === null || req.kind === "try") return null;
+  const { action, path } = clock;
+  const [place, want] = action === "timeout" ? ["T", ["timeout"]] : ["All calls, Clock", ["clock", action]];
+  if (!Object.hasOwn(CLOCK_WORDS, action) || path.join() !== want.join() || !pathLegal(path, req)) {
+    warn(`The clock advice ${action} (${path.join(" ")}) isn't legal on request ${req.seq}.`);
+    return null;
+  }
+  const call = `Clock: ${CLOCK_WORDS[action]}`;
+  const problem = reasonProblem(clock, factsOf(r, words));
+  if (problem !== null) warn(`The clock advice's sentence isn't shown: ${problem}.`);
+  return { call, path: [...path], line: `${call}. ${problem === null ? `${homeReason(clock, words.reasons)} ` : ""}${place}.` };
 }
 
 // ---------------------------------------------------------------- what was asked, and what came back
+
+const NO_TRIES: TryPicks = { picks: [], best: null };
 
 interface Current {
   readonly game: object;
   readonly request: DecisionRequest;
   readonly state: "waiting" | "none" | "ready";
   readonly picks: readonly HomePick[];
-  /** The whole reply, for the clock line and the Why sheet. */
+  readonly tries: TryPicks;
+  readonly clock: HomeClock | null;
+  /** The player went on from Home before the reply: the screens past it stay as they were drawn. */
+  readonly passed: boolean;
+  /** The whole reply. */
   readonly advice: Recommendation | null;
 }
 
@@ -161,14 +240,14 @@ export class HomeAdvice {
     clearTimeout(this.timer);
     this.touched = false;
     this.words = words;
-    const current: Current = { game, request, state: words === null ? "none" : "waiting", picks: [], advice: null };
+    const current: Current = { game, request, state: words === null ? "none" : "waiting", picks: [], tries: NO_TRIES, clock: null, passed: false, advice: null };
     this.now = current;
     if (words === null) return;
     this.asked.push({ game, seq: request.seq });
     send(request.seq);
     this.timer = setTimeout(() => {
-      if (this.now !== current) return;
-      this.now = { ...current, state: "none" };
+      if (this.now?.request !== request || this.now.state !== "waiting") return;
+      this.now = { ...this.now, state: "none" };
       onLate();
     }, REPLY_WAIT_MS);
   }
@@ -176,6 +255,12 @@ export class HomeAdvice {
   /** The player did something on Home, so a reply that comes after the wait must not change it any more. */
   touch(): void {
     this.touched = true;
+  }
+
+  /** The player left Home for the screens past it. A note comes there only with the screen, so a reply after this moves none of their rows. */
+  leave(): void {
+    this.touch();
+    if (this.now !== null) this.now = { ...this.now, passed: this.now.advice === null };
   }
 
   /** A `recommendation` from the worker. True when the current request now has its answer. */
@@ -191,7 +276,12 @@ export class HomeAdvice {
     this.now = { ...now, state: "none" };
     if (advice === null) return true;
     try {
-      this.now = { ...now, state: "ready", advice, picks: readPicks(advice, now.request, words, (text) => console.warn(text)) };
+      const { request } = now;
+      const warn = (text: string): void => console.warn(text);
+      const clock = readClock(advice, request, words, warn);
+      // The Why sheet has the clock's sentence only where the line stands.
+      const said = clock === null ? { ...advice, clock: null } : advice;
+      this.now = { ...now, state: "ready", advice, clock, tries: readTry(said, request, words, warn), picks: readPicks(said, request, words, warn) };
     } catch (e) {
       console.warn(`The advice on request ${seq} can't be read`, e);
     }
@@ -204,6 +294,28 @@ export class HomeAdvice {
 
   picks(game: object, request: DecisionRequest | null): readonly HomePick[] {
     return this.for(game, request)?.picks ?? [];
+  }
+
+  /** The try's two options: the Why sheet's tabs there, and the row that has the note and the reason. */
+  tries(game: object, request: DecisionRequest | null): TryPicks {
+    return this.for(game, request)?.tries ?? NO_TRIES;
+  }
+
+  /** The clock advice on Home and Continue, or past Home (`past`) when it was there as the player went on. */
+  clock(game: object, request: DecisionRequest | null, past = false): HomeClock | null {
+    const now = this.for(game, request);
+    return now == null || (past && now.passed) ? null : now.clock;
+  }
+
+  /** Whether Home's picks are a fourth down's options (FS4). */
+  choice(game: object, request: DecisionRequest | null): boolean {
+    const now = this.for(game, request);
+    return now != null && now.advice !== null && now.picks.length > 0 && goOrKick(now.advice, now.request);
+  }
+
+  /** Whether advice can come for this request: its places are kept from the start, whenever it comes. */
+  asks(game: object, request: DecisionRequest | null): boolean {
+    return this.words !== null && this.for(game, request) !== null;
   }
 
   /** Who gave the advice on screen; null until it comes. */

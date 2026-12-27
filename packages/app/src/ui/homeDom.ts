@@ -8,8 +8,8 @@
 
 import type { RecommendCoach } from "@clipboard-football/shared";
 import { h } from "./dom";
-import { CONFIDENCE, type HomePick } from "./home";
-import type { Row } from "./menu";
+import { CONFIDENCE, type HomeClock, type HomePick } from "./home";
+import { pickedNote, type Row } from "./menu";
 
 const PICK_SLOTS = 3;
 
@@ -94,6 +94,8 @@ export function fillPick(b: HTMLElement, pick: HomePick, art: string | null): HT
 export interface HomeParts {
   readonly title: string;
   readonly coach: RecommendCoach | null;
+  /** The clock advice's line over the picks. */
+  readonly clock: HomeClock | null;
   /** The picks' buttons, in their slots. */
   readonly picks: readonly HTMLElement[];
   readonly cards: boolean;
@@ -108,11 +110,31 @@ export interface HomeParts {
 }
 
 /** A line's text, the call's name set apart. */
-function lineText({ line, call }: HomeLine): (Node | string)[] {
+function lineText({ line, call }: Pick<HomeLine, "line" | "call">): (Node | string)[] {
   return call !== "" && line.startsWith(call) ? [h("span", { class: "home-call" }, call), line.slice(call.length)] : [line];
 }
 
-export function homeParts({ title, coach, picks, cards, words, lines, ask, fixed, strip }: HomeParts): HTMLElement[] {
+/** The note of a row the coordinator can take (menu.ts Row.pick). The longest it can say holds its place, so the row never changes when the advice comes. */
+export function pickNote(note: string | undefined, picked: boolean): HTMLElement {
+  const { own, pick } = pickedNote(note);
+  const paren = (x: string): HTMLElement => h("span", { class: "paren" }, x);
+  const full = (): (Node | string)[] => [paren("("), h("span", { class: "own" }, own), pick, paren(")")];
+  const now = picked ? full() : note === undefined ? [] : [paren("("), note, paren(")")];
+  return h("span", { class: "note pick-note" }, h("span", { class: "pick-room", "aria-hidden": "true" }, ...full()), h("span", { class: "pick-now" }, ...now));
+}
+
+/** The longest usual words of the try's reason and of the clock's line on Continue. The line keeps their height from the start, so its arrival moves nothing. */
+export const LONGEST: Readonly<Record<"try" | "clock", Pick<HomeLine, "line" | "call">>> = {
+  try: { call: "Kick extra point", line: "Kick extra point: The late-game chart says so, down 11 with 12:52 left in the game. Coaches nearly always do this here. Worth more than going for two." },
+  clock: { call: "Clock: timeout", line: "Clock: timeout. Coaches nearly always take a timeout here. T." },
+};
+
+/** The advice under the rows of today's screens (FS3): the try's reason with "W Why", and Continue's clock line. Blank until there is some. */
+export function adviceUnder(kind: keyof typeof LONGEST, words: Pick<HomeLine, "line" | "call"> | null, ask: HTMLElement | null): HTMLElement {
+  return h("div", { class: `home-why advice-under${kind === "try" ? " asks" : ""}` }, h("p", { class: "home-say" }, ...(words === null ? [] : lineText(words))), ask, h("p", { class: "home-cand", "aria-hidden": "true" }, ...lineText(LONGEST[kind])));
+}
+
+export function homeParts({ title, coach, clock, picks, cards, words, lines, ask, fixed, strip }: HomeParts): HTMLElement[] {
   const who = coach === null ? null : h("p", { class: "home-coach" }, coach.name, h("span", { class: "home-judged" }, `, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`));
   const empty = cards && picks.length > 0 ? Array.from({ length: PICK_SLOTS - picks.length }, () => h("div", { class: "home-slot" })) : [];
   const area = h("div", { class: `home-picks${picks.length === 0 ? " none" : cards ? " cards-row" : ""}`, role: "group", "aria-label": title }, ...(picks.length === 0 ? [h("p", { class: "home-none" }, words.none)] : [...picks, ...empty]));
@@ -121,7 +143,7 @@ export function homeParts({ title, coach, picks, cards, words, lines, ask, fixed
   sayHome(say, words);
   return [
     h("div", { class: "home-head" }, h("h2", { class: "section-label crumbs" }, title), who),
-    h("div", { class: "home-advice" }, area, say),
+    h("div", { class: "home-advice" }, clock === null ? null : h("p", { class: "home-clock" }, ...lineText(clock)), area, say),
     h("div", { class: "home-fixed", role: "group", "aria-label": "Other calls" }, ...fixed),
     ...(strip ? [h("p", { class: "home-strip", role: "status" })] : []),
   ];
