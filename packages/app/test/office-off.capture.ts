@@ -1,7 +1,9 @@
 // The capture of office-off.before.json (not run by vitest: the name has no .test). To recapture, which
 // only a person who has checked a change was intended does, never to make a test pass: in a tree without
 // the change, copy this file to office-off.capture.test.ts, set BASE_OUT to the output path and run it.
-// Written 2026-12-26 from commit 775cb21, before any roster move screen.
+// Written 2026-12-26 from commit 775cb21, before any roster move screen. Recaptured 2026-12-27 from
+// 31a556a (the engine branch, no roster move screens) after the desktop stage and season stats changed
+// the hub; the merge fe6c4ee gave the same recording, step for step.
 import { writeFileSync } from "node:fs";
 import { beforeAll, it } from "vitest";
 import { installFakeDom } from "./fake-dom";

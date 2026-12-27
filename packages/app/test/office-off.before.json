@@ -1,5 +1,5 @@
 {
- "gitHead": "775cb21",
+ "gitHead": "31a556a",
  "steps": [
   {
    "step": "start the draft",
@@ -210,7 +210,7 @@
    },
    "status": "",
    "text": "Kingfishers 0-02nd in the Founders Conference NorthWeek 1 of 18AwayYouBrightwater 0-0KingfishersHomeIron Hollow 0-0SmeltersVS1Play this game2Sim this week(your game is simmed too)3Roster4League(Standings, schedule)5Trades(Open until after week 9)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Drovers000002 KingfishersYou000003 Herons000004 Badgerhounds00000If the season ended today: out of the playoffs.",
-   "html": "1979cb99032ead9e5051991ea1188c1fe9d000bf63c82e0e018a815e50d8ff49",
+   "html": "ffdfa1fd3df55a4dd003b1c34a40f02e1477e4bbcd0c2d1bc4162a0f30e0ece2",
    "sent": []
   },
   {
@@ -556,7 +556,7 @@
    },
    "status": "",
    "text": "Kingfishers 0-02nd in the Founders Conference NorthWeek 1 of 18AwayYouBrightwater 0-0KingfishersHomeIron Hollow 0-0SmeltersVS1Play this game2Sim this week(your game is simmed too)3Roster4League(Standings, schedule)5Trades(Open until after week 9)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Drovers000002 KingfishersYou000003 Herons000004 Badgerhounds00000If the season ended today: out of the playoffs.",
-   "html": "1979cb99032ead9e5051991ea1188c1fe9d000bf63c82e0e018a815e50d8ff49",
+   "html": "ffdfa1fd3df55a4dd003b1c34a40f02e1477e4bbcd0c2d1bc4162a0f30e0ece2",
    "sent": []
   },
   {
@@ -900,7 +900,7 @@
    },
    "status": "",
    "text": "Kingfishers 0-02nd in the Founders Conference NorthWeek 1 of 18AwayYouBrightwater 0-0KingfishersHomeIron Hollow 0-0SmeltersVS1Play this game2Sim this week(your game is simmed too)3Roster4League(Standings, schedule)5Trades(Open until after week 9)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Drovers000002 KingfishersYou000003 Herons000004 Badgerhounds00000If the season ended today: out of the playoffs.",
-   "html": "1979cb99032ead9e5051991ea1188c1fe9d000bf63c82e0e018a815e50d8ff49",
+   "html": "ffdfa1fd3df55a4dd003b1c34a40f02e1477e4bbcd0c2d1bc4162a0f30e0ece2",
    "sent": []
   },
   {
@@ -1043,7 +1043,7 @@
    },
    "status": "Brackenridge is your guy. 6 trainings to go.",
    "text": "Kingfishers 0-02nd in the Founders Conference NorthWeek 1 of 18AwayYouBrightwater 0-0KingfishersHomeIron Hollow 0-0SmeltersVS1Play this game2Sim this week(your game is simmed too)3Roster4League(Standings, schedule)5Trades(Open until after week 9)6Your guy: Brackenridge(6 trainings to go. Ready to train.)EscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Drovers000002 KingfishersYou000003 Herons000004 Badgerhounds00000If the season ended today: out of the playoffs.",
-   "html": "18a54a217d258f7b7edc750f0f93f91ff6bf71a32feaadbc7aae232fe93e1d1d",
+   "html": "40c0be69a1fe45625adef691ce507de93e3e954d98cb018b2c7e05011f6cce9b",
    "sent": [
     {
      "op": "setProject",
@@ -1113,7 +1113,7 @@
    },
    "status": "",
    "text": "Kingfishers 0-02nd in the Founders Conference NorthWeek 1 of 18AwayYouBrightwater 0-0KingfishersHomeIron Hollow 0-0SmeltersVS1Resume the game(Coin toss)2Sim this week(finish or quit your game first)3Roster4League(Standings, schedule)5Trades(finish or quit your game first)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Drovers000002 KingfishersYou000003 Herons000004 Badgerhounds00000If the season ended today: out of the playoffs.",
-   "html": "acfddce99a7a9c940d4fd5409a1b7d0045ec6fd4719245a6f2de9022275ba1f2",
+   "html": "7b4d162363d034f8a4184ab044ea70d4b8ef15e89e587e020076c9972dc5c192",
    "sent": [
     {
      "op": "seasonView"
@@ -1192,7 +1192,7 @@
    },
    "status": "Trades: finish or quit your game first.",
    "text": "Kingfishers 0-02nd in the Founders Conference NorthWeek 1 of 18AwayYouBrightwater 0-0KingfishersHomeIron Hollow 0-0SmeltersVS1Resume the game(Coin toss)2Sim this week(finish or quit your game first)3Roster4League(Standings, schedule)5Trades(finish or quit your game first)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Drovers000002 KingfishersYou000003 Herons000004 Badgerhounds00000If the season ended today: out of the playoffs.",
-   "html": "acfddce99a7a9c940d4fd5409a1b7d0045ec6fd4719245a6f2de9022275ba1f2",
+   "html": "7b4d162363d034f8a4184ab044ea70d4b8ef15e89e587e020076c9972dc5c192",
    "sent": []
   },
   {
@@ -1249,8 +1249,8 @@
     ]
    },
    "status": "",
-   "text": "Kingfishers 1-01st in the Founders Conference NorthWeek 1 of 18Your game: Kingfishers 35, Smelters 9.1Play this game(your game is final)2Sim the rest of the week3Roster4League(Standings, schedule)5Trades(finish this week's games first)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 KingfishersYou100359W12 Herons000003 Badgerhounds000004 Drovers00000Last game: Kingfishers 35, Smelters 9.If the season ended today: 1st seed.",
-   "html": "429ee4a9c39ed823d629a1968efa088803410386a1ed3a21ef64024e588e12f4",
+   "text": "Kingfishers 1-01st in the Founders Conference NorthWeek 1 of 18Your game: Kingfishers 42, Smelters 9.1Play this game(your game is final)2Sim the rest of the week3Roster4League(Standings, schedule)5Trades(finish this week's games first)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 KingfishersYou100429W12 Herons000003 Badgerhounds000004 Drovers00000Last game: Kingfishers 42, Smelters 9.If the season ended today: 1st seed.",
+   "html": "3ff54e0376272ed9181845d61c408429c8fcdb302189fd9a600378eb0f7a58a4",
    "sent": [
     {
      "op": "seasonView"
@@ -1324,8 +1324,8 @@
     ]
    },
    "status": "",
-   "text": "Kingfishers 8-01st in the Founders Conference NorthWeek 9 of 18Bye week.1Play this game(no game this week)2Sim the week3Roster4League(Standings, schedule)5Trades(Open until after week 9)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 KingfishersYou800284159W82 Herons440166147W13 Drovers350169171L54 Badgerhounds250164221L4Last week: Kingfishers 49, Badgerhounds 27.If the season ended today: 1st seed.",
-   "html": "d115cb27edc0064fc09002505699d3589f3aad8aae54cbddec7bb1c3763adf36",
+   "text": "Kingfishers 5-2-12nd in the Founders Conference NorthWeek 9 of 18Bye week.1Play this game(no game this week)2Sim the week3Roster4League(Standings, schedule)5Trades(Open until after week 9)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Herons620196172W62 KingfishersYou521226185W13 Drovers440155190L14 Badgerhounds250139164L1Last week: Kingfishers 31, Badgerhounds 30.If the season ended today: 5th seed.",
+   "html": "25f45c6bc8834c72c0ca7d6331e347da1c7f4d2b102ae9fe71156a9e743ab443",
    "sent": [
     {
      "op": "seasonView"
@@ -1369,7 +1369,7 @@
       "label": "Roster",
       "on": true,
       "action": "hubRoster",
-      "note": "2 out, 2 starters"
+      "note": "5 out, 4 starters"
      },
      {
       "key": "4",
@@ -1400,8 +1400,8 @@
     ]
    },
    "status": "",
-   "text": "Kingfishers 13-41st in the Founders Conference NorthFirst roundFirst-round bye.1Play this game(no game this round)2Sim the round3Roster(2 out, 2 starters)4League(Standings, schedule)5Trades(closed for the playoffs)6Pick your guyEscFranchise menuFounders Conference seedsSeedTeamW-L-T1 KingfishersYou13-4-02 Embers11-6-03 Loons10-7-04 Mustangs8-9-05 Rattlers9-8-06 Cranes9-8-07 Otters9-8-0Last game: Herons 20, Kingfishers 7.",
-   "html": "424cc3f5accabe20517f7f3882623b0dbd14ba03134d2f32e2fac0c1a2d2625c",
+   "text": "Embers 12-51st in the Founders Conference WestFirst roundFirst-round bye.1Play this game(no game this round)2Sim the round3Roster(5 out, 4 starters)4League(Standings, schedule)5Trades(closed for the playoffs)6Pick your guyEscFranchise menuFounders Conference seedsSeedTeamW-L-T1 EmbersYou12-5-02 Herons11-6-03 Thunderbirds11-6-04 Loons10-7-05 Rattlers11-6-06 Kingfishers9-7-17 Mustangs9-8-0Last game: Embers 31, Rattlers 21.",
+   "html": "bbfd807c3d16f6b8d6f9f7cd76efe96565537bcba4b418a9f15e7be92df31311",
    "sent": [
     {
      "op": "seasonView"
@@ -1445,7 +1445,7 @@
       "label": "Roster",
       "on": true,
       "action": "hubRoster",
-      "note": "2 out, 2 starters"
+      "note": "3 out, 3 starters"
      },
      {
       "key": "4",
@@ -1476,8 +1476,8 @@
     ]
    },
    "status": "",
-   "text": "Avalanche 6-114th in the Founders Conference SouthFirst roundYour season is over. 6-11, 4th in the Founders Conference South.1Play this game(your season is over)2Sim the round3Roster(2 out, 2 starters)4League(Standings, schedule)5Trades(closed for the playoffs)6Pick your guyEscFranchise menuFounders Conference seedsSeedTeamW-L-T1 Kingfishers13-4-02 Embers11-6-03 Loons10-7-04 Mustangs8-9-05 Rattlers9-8-06 Cranes9-8-07 Otters9-8-0Last game: Smelters 37, Avalanche 27.",
-   "html": "0ade1f016c65a1fff77a0191c6312f8821a2057536742f0104a40b63f8c681b7",
+   "text": "Otters 6-114th in the Founders Conference WestFirst roundYour season is over. 6-11, 4th in the Founders Conference West.1Play this game(your season is over)2Sim the round3Roster(3 out, 3 starters)4League(Standings, schedule)5Trades(closed for the playoffs)6Pick your guyEscFranchise menuFounders Conference seedsSeedTeamW-L-T1 Embers12-5-02 Herons11-6-03 Thunderbirds11-6-04 Loons10-7-05 Rattlers11-6-06 Kingfishers9-7-17 Mustangs9-8-0Last game: Cranes 21, Otters 13.",
+   "html": "a8046771310a59617539abcbe11093aee7018affb411ad637a765f1129b3f8b9",
    "sent": [
     {
      "op": "seasonView"
@@ -1521,7 +1521,7 @@
       "label": "Roster",
       "on": true,
       "action": "hubRoster",
-      "note": "2 out, 2 starters"
+      "note": "3 out, 3 starters"
      },
      {
       "key": "4",
@@ -1552,8 +1552,8 @@
     ]
    },
    "status": "Trades: closed for the playoffs.",
-   "text": "Avalanche 6-114th in the Founders Conference SouthFirst roundYour season is over. 6-11, 4th in the Founders Conference South.1Play this game(your season is over)2Sim the round3Roster(2 out, 2 starters)4League(Standings, schedule)5Trades(closed for the playoffs)6Pick your guyEscFranchise menuFounders Conference seedsSeedTeamW-L-T1 Kingfishers13-4-02 Embers11-6-03 Loons10-7-04 Mustangs8-9-05 Rattlers9-8-06 Cranes9-8-07 Otters9-8-0Last game: Smelters 37, Avalanche 27.",
-   "html": "0ade1f016c65a1fff77a0191c6312f8821a2057536742f0104a40b63f8c681b7",
+   "text": "Otters 6-114th in the Founders Conference WestFirst roundYour season is over. 6-11, 4th in the Founders Conference West.1Play this game(your season is over)2Sim the round3Roster(3 out, 3 starters)4League(Standings, schedule)5Trades(closed for the playoffs)6Pick your guyEscFranchise menuFounders Conference seedsSeedTeamW-L-T1 Embers12-5-02 Herons11-6-03 Thunderbirds11-6-04 Loons10-7-05 Rattlers11-6-06 Kingfishers9-7-17 Mustangs9-8-0Last game: Cranes 21, Otters 13.",
+   "html": "a8046771310a59617539abcbe11093aee7018affb411ad637a765f1129b3f8b9",
    "sent": []
   },
   {
@@ -1581,7 +1581,7 @@
       "label": "Roster",
       "on": true,
       "action": "hubRoster",
-      "note": "4 out, 4 starters"
+      "note": "1 out, 1 starter"
      },
      {
       "key": "4",
@@ -1612,8 +1612,8 @@
     ]
    },
    "status": "",
-   "text": "Kingfishers 13-41st in the Founders Conference NorthSeason completeJuniper SpringsCoyotesClipboard Cup championsMore seasons come with a later update.1Play this game(the season is complete)2Sim this week(the season is complete)3Roster(4 out, 4 starters)4League(Standings, schedule)5Trades(the season is complete)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 KingfishersYou1340456336L12 Herons890344338W33 Badgerhounds890353405W14 Drovers7100374357L1Last game: Coyotes 24, Kingfishers 17.",
-   "html": "6b6dd3b8b904c6b8356fd6c3a0fa8d192ee17782876536696eeaf59cf77800d5",
+   "text": "Kingfishers 9-7-12nd in the Founders Conference NorthSeason completeBluehavenMarinersClipboard Cup championsMore seasons come with a later update.1Play this game(the season is complete)2Sim this week(the season is complete)3Roster(1 out, 1 starter)4League(Standings, schedule)5Trades(the season is complete)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Herons1160432369W12 KingfishersYou971423406L13 Drovers980339380L14 Badgerhounds890356394W1Last game: Thunderbirds 30, Kingfishers 23.",
+   "html": "57cfd93e0582b74cd4d25ce42be2bf778522d48605e29ce99269a1e3941dfe9a",
    "sent": [
     {
      "op": "seasonView"
@@ -1658,7 +1658,7 @@
       "label": "Roster",
       "on": true,
       "action": "hubRoster",
-      "note": "4 out, 4 starters"
+      "note": "1 out, 1 starter"
      },
      {
       "key": "4",
@@ -1689,8 +1689,8 @@
     ]
    },
    "status": "Trades: the season is complete.",
-   "text": "Kingfishers 13-41st in the Founders Conference NorthSeason completeJuniper SpringsCoyotesClipboard Cup championsMore seasons come with a later update.1Play this game(the season is complete)2Sim this week(the season is complete)3Roster(4 out, 4 starters)4League(Standings, schedule)5Trades(the season is complete)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 KingfishersYou1340456336L12 Herons890344338W33 Badgerhounds890353405W14 Drovers7100374357L1Last game: Coyotes 24, Kingfishers 17.",
-   "html": "6b6dd3b8b904c6b8356fd6c3a0fa8d192ee17782876536696eeaf59cf77800d5",
+   "text": "Kingfishers 9-7-12nd in the Founders Conference NorthSeason completeBluehavenMarinersClipboard Cup championsMore seasons come with a later update.1Play this game(the season is complete)2Sim this week(the season is complete)3Roster(1 out, 1 starter)4League(Standings, schedule)5Trades(the season is complete)6Pick your guyEscFranchise menuFounders Conference NorthTeamWLTPFPAStrk1 Herons1160432369W12 KingfishersYou971423406L13 Drovers980339380L14 Badgerhounds890356394W1Last game: Thunderbirds 30, Kingfishers 23.",
+   "html": "57cfd93e0582b74cd4d25ce42be2bf778522d48605e29ce99269a1e3941dfe9a",
    "sent": []
   },
   {
@@ -1735,8 +1735,8 @@
     ]
    },
    "status": "QB: automatic, best overall first.",
-   "text": "Kingfishers: rosterBrightwaterKingfishers64.0 Team average, 11th of 32Offense 64.3, 6thDefense 62.2, 16thSpecial teams 76.5, 3rdSnaps: about how much he'll play.PosDepth#NameOVRSnapsSPDSTRAGIAWRSkillsQB1st2H. Brackenridge68100%87766790Accuracy 42, Throw power 87QB2nd3M. Sherbourne600%49574365Accuracy 69, Throw power 48QB3rd14O. Eastcott520%54747253Accuracy 20, Throw power 87RB1st6U. Carraway6760%83607457Elusiveness 55, Ball security 60RB2nd44L. Glenhollow6325%33717358Elusiveness 63, Ball security 93RB3rd20T. Westbrook5510%30516669Elusiveness 58, Ball security 75RB4th34O. Hartwell460%34553859Elusiveness 57, Ball security 47WR1st11V. Brackenridge7190%83677060Hands 84, Route running 51WR2nd4A. Larkspur6775%61487895Hands 65, Route running 69WR3rd80B. Crestfield6360%61693050Hands 73, Route running 65WR4th31M. Kestrelford5825%58684758Hands 95, Route running 25WR5th83S. Cantrell575%68644656Hands 60, Route running 50WR6th21O. Kilbride520%44658268Hands 50, Route running 50TE1st38Y. Hartwell6380%50958078Hands 69, Route running 55, Run block 55TE2nd87O. Merriweather6040%59496780Hands 84, Route running 54, Run block 49TEOut for the season1W. Blythe5491315256Hands 60, Route running 34, Run block 61TE3rd23O. Holloway5315%78586450Hands 27, Route running 49, Run block 67OL1st63A. Lindqvist78100%86807279Pass block 79, Run block 75OLOut for the season65R. Chillingham7353616780Pass block 63, Run block 90OL2nd68D. Crestfield69100%96858267Pass block 73, Run block 55OL3rd57D. Pendergrass69100%58729866Pass block 82, Run block 55OL4th78B. Oakenshaw62100%67475669Pass block 62, Run block 71OL5th56J. Treadwell6095%50533757Pass block 77, Run block 49OL6th61F. Lockridge5710%55615664Pass block 53, Run block 57OL7th53B. Woodhatch550%59775676Pass block 46, Run block 43OL8th71O. Treadwell510%50465360Pass block 65, Run block 381UnitEnterPlayer cardMMove upAAutomaticEscBack",
-   "html": "26fdb2fc5cfe76ed9b69b23b7b664e0a24dd70dbd868b02aa1e64de2d0f0111f",
+   "text": "Kingfishers: rosterBrightwaterKingfishers64.7 Team average, 7th of 32Offense 65.5, 3rdDefense 62.5, 14thSpecial teams 76.5, 3rdSnaps: about how much he'll play.PosDepth#NameOVRSnapsSPDSTRAGIAWRSkillsQB1st2H. Brackenridge68100%87766790Accuracy 42, Throw power 87QB2nd3M. Sherbourne600%49574365Accuracy 69, Throw power 48QB3rd14O. Eastcott520%54747253Accuracy 20, Throw power 87RB1st6U. Carraway6760%83607457Elusiveness 55, Ball security 60RB2nd44L. Glenhollow6325%33717358Elusiveness 63, Ball security 93RB3rd20T. Westbrook5510%30516669Elusiveness 58, Ball security 75RB4th34O. Hartwell460%34553859Elusiveness 57, Ball security 47WR1st11V. Brackenridge7190%83677060Hands 84, Route running 51WR2nd4A. Larkspur6775%61487895Hands 65, Route running 69WR3rd80B. Crestfield6360%61693050Hands 73, Route running 65WR4th31M. Kestrelford5825%58684758Hands 95, Route running 25WR5th83S. Cantrell575%68644656Hands 60, Route running 50WR6th21O. Kilbride520%44658268Hands 50, Route running 50TE1st38Y. Hartwell6380%50958078Hands 69, Route running 55, Run block 55TE2nd87O. Merriweather6040%59496780Hands 84, Route running 54, Run block 49TE3rd1W. Blythe5415%91315256Hands 60, Route running 34, Run block 61TE4th23O. Holloway530%78586450Hands 27, Route running 49, Run block 67OL1st63A. Lindqvist78100%86807279Pass block 79, Run block 75OL2nd65R. Chillingham73100%53616780Pass block 63, Run block 90OL3rd68D. Crestfield69100%96858267Pass block 73, Run block 55OL4th57D. Pendergrass69100%58729866Pass block 82, Run block 55OL5th78B. Oakenshaw6290%67475669Pass block 62, Run block 71OL6th56J. Treadwell6015%50533757Pass block 77, Run block 49OL7th61F. Lockridge575%55615664Pass block 53, Run block 57OL8th53B. Woodhatch550%59775676Pass block 46, Run block 43OL9th71O. Treadwell510%50465360Pass block 65, Run block 381UnitEnterPlayer cardMMove upAAutomaticEscBack",
+   "html": "7268b2a04955e7f869e5ab00fbfd1a75a291c4f106bd4953ce85493f7f623cf1",
    "sent": [
     {
      "op": "teamSummary",
