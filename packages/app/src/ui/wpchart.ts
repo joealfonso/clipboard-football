@@ -5,7 +5,7 @@
 // rebuild, no motion) so a drag keeps its pointer.
 
 import type { WinProbabilityReply, WinProbabilitySeries, WpPoint } from "@clipboard-football/shared";
-import { h } from "./dom";
+import { h, markRoad } from "./dom";
 import { sideGlyphSvg } from "./marks";
 import { PHONE_GLYPH } from "./scrubbar";
 import { clockText, periodText } from "./text";
@@ -15,7 +15,7 @@ import { darkTier } from "./tokens";
 
 export interface WpSide {
   readonly nickname: string;
-  /** The slot's fill and outline color, from matchupSlots: the same slots as that game's bug. */
+  /** The team's fill and lettering color in this game, from matchupInk: the same as that game's bug. */
   readonly fill: string;
   readonly ring: string;
   readonly you: boolean;
@@ -448,6 +448,7 @@ function plate(side: WpSide): HTMLElement {
   const el = h("span", { class: `wp-plate${darkTier(side.fill) ? " dark" : ""}` }, h("span", { class: "wp-nick" }, side.nickname));
   el.style.setProperty("--team-fill", side.fill);
   el.style.color = side.ring;
+  markRoad(el, side.fill, side.ring);
   return el;
 }
 

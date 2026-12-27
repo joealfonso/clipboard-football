@@ -32,6 +32,7 @@ import type { FinalGame, SimOptions, SimRun } from "./games";
 import { storedInjuries, withInjuries } from "./injuries";
 import { playFranchiseGame, rosterDataProblem } from "./loop";
 import { withPlayoffField } from "./playoffs";
+import { gameTotals, withSeasonTotals } from "./season-stats";
 import { gameLines, trainWeek, withLines } from "./training";
 
 // The per-game helpers, for the index and the tests.
@@ -53,7 +54,7 @@ function seasonPhase(state: FranchiseState, data: FranchiseData): FranchiseError
 }
 
 /** The state with one more final game: results stay in schedule order; the last one moves the phase on and opens the playoffs. The user's game in progress, if this is it, is over. */
-function commit(state: FranchiseState, data: FranchiseData, { result, injuries, lines }: FinalGame): FranchiseState {
+function commit(state: FranchiseState, data: FranchiseData, { result, injuries, lines, seasonTotals }: FinalGame): FranchiseState {
   const { schedule } = state.season;
   const order = new Map(schedule.map((g, i) => [g.id, i]));
   const at = order.get(result.gameId) as number;
@@ -61,7 +62,8 @@ function commit(state: FranchiseState, data: FranchiseData, { result, injuries, 
   let i = results.length;
   while (i > 0 && (order.get((results[i - 1] as SeasonResult).gameId) as number) > at) i--;
   results.splice(i, 0, result);
-  const played = withInjuries({ ...withLines(finishUserGame(state, result.gameId), lines), season: { ...state.season, results } }, injuries);
+  const counted = withSeasonTotals(withLines(finishUserGame(state, result.gameId), lines), result.week, seasonTotals);
+  const played = withInjuries({ ...counted, season: { ...state.season, results } }, injuries);
   // M6 A: a week that closes fills the AI teams' rosters, after its injuries and before the playoff field is set.
   const open = movesOn(state) ? openWeek(played) : result.week;
   const next = open === result.week ? played : fillLeague(played, data, open);
@@ -126,13 +128,13 @@ export function completeUserGame(before: FranchiseState, data: FranchiseData, re
   if (record.gameType !== setup.gameType) return reject("wrongGameType");
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
-  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules) }));
+  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules), seasonTotals: gameTotals(state, data, game, record) }));
 }
 
 function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): FinalGame {
   const setup = gameSetup(state, data, game);
   const record = playFranchiseGame(state, data, setup, kit);
-  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules) };
+  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules), seasonTotals: gameTotals(state, data, game, record) };
 }
 
 /** Plays one game of the open week headless, the user's own included. A game that throws is not caught here. */

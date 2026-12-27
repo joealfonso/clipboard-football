@@ -4,7 +4,8 @@
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
 import type { BaseRating, Position, StandoutKindId } from "./engine";
-import type { DecisionAnswer, GameData, PlayerLine } from "./game";
+import type { DecisionAnswer, DefenseLine, GameData, KickingLine, PassingLine, PlayerLine, PuntingLine, ReceivingLine, RushingLine } from "./game";
+import type { StaffConfig } from "./recommend";
 
 export const FRANCHISE_SCHEMA_VERSION = 1;
 
@@ -340,6 +341,8 @@ export interface FranchiseData {
   readonly snapShares?: SnapSharesConfig;
   readonly injuryRates?: InjuryRatesConfig;
   readonly rosterPlay?: RosterPlayConfig;
+  /** M3: the coordinators, from data/coach. Optional in the same way: a franchise with coach styles on needs it (`rosterDataMissing`). */
+  readonly staff?: StaffConfig;
 }
 
 // ---------------------------------------------------------------- state (plain JSON)
@@ -419,7 +422,7 @@ export interface FranchiseSettings {
   readonly closeCalls: boolean;
   /** The M3 playbook switch. Off for a franchise created before M3 exists; nothing reads it yet. */
   readonly playbook: boolean;
-  /** The M3 coach styles flag. Off for a franchise created before M3 exists; nothing reads it yet. */
+  /** Whether AI teams call through their coordinators (M3 recommendations, milestone H), for every game alike. games.ts gameSetup reads it. Off for a franchise created before that. The coordinators come from the franchise seed and the team name, so none are stored. */
   readonly coachStyles: boolean;
   /** M6: absent is every switch off, and a franchise never gets one after it is created. */
   readonly office?: OfficeSettings;
@@ -480,6 +483,14 @@ export interface FranchiseState {
   /** The build the franchise was created under, for information. */
   readonly createdWith?: FranchiseBuild;
   /**
+   * M4 season stats (docs/specs/m4-season-stats.md): every player's running regular-season total, by
+   * player id in `players` order. Absent until the first game of a season is final under a build that
+   * keeps them, so a season that ended before then never has any.
+   */
+  readonly lines?: Readonly<Record<string, StoredSeasonLine>>;
+  /** The first week `lines` counts, in a franchise that had games final before stats were kept. Absent: the whole season. */
+  readonly linesFrom?: number;
+  /**
    * The build of the last save (the worker sets it on every `save`; Joseph, 2026-11-29). Loading runs
    * the rule-dependent checks as refusals only when this build, or `createdWith` when absent, is the
    * current one; under any other build their mismatches are warnings (H4).
@@ -532,6 +543,85 @@ export interface InjuryNotice {
   readonly cameIn: InjuryNoticePlayer | null;
 }
 
+/**
+ * The columns of a stored season line, group by group, both in stored order. Never reorder: a new
+ * column goes at the end of its group, a new group at the end. Every column is a sum except `long`,
+ * the longest, which means nothing (0) until there is a carry, a catch or a field goal made.
+ */
+export const SEASON_LINE_COLUMNS = {
+  passing: ["completions", "attempts", "yards", "touchdowns", "interceptions", "sacked", "sackYards"],
+  rushing: ["attempts", "yards", "touchdowns", "long"],
+  receiving: ["targets", "catches", "yards", "touchdowns", "long"],
+  defense: ["tackles", "sacks", "interceptions", "forcedFumbles", "recoveries"],
+  kicking: ["fieldGoalsMade", "fieldGoalAttempts", "long", "extraPointsMade", "extraPointAttempts"],
+  punting: ["punts", "yards"],
+} as const satisfies { readonly [G in SeasonLineGroup]: readonly (keyof NonNullable<PlayerLine[G]>)[] };
+
+export type SeasonLineGroup = "passing" | "rushing" | "receiving" | "defense" | "kicking" | "punting";
+export const SEASON_LINE_GROUPS = Object.keys(SEASON_LINE_COLUMNS) as readonly SeasonLineGroup[];
+
+/** One player's season so far, as the save keeps it. */
+export interface StoredSeasonLine {
+  /** Games he was among the first men at his position in the pool at kickoff, as many as the engine needs there. */
+  readonly starts: number;
+  /** SEASON_LINE_COLUMNS' groups in order: [] for a group he has no stat in, empty groups at the end left off. */
+  readonly totals: readonly (readonly number[])[];
+}
+
+/** A player's season so far with its columns named, as the screens read it (docs/specs/m4-season-stats.md, S2). A group he has no stat in is absent; worked out, never stored. */
+export interface SeasonLine {
+  readonly starts: number;
+  /** `rating`: the NFL passer rating to one decimal; null with no attempts. */
+  readonly passing?: PassingLine & { readonly rating: number | null };
+  readonly rushing?: RushingLine;
+  readonly receiving?: ReceivingLine;
+  readonly defense?: DefenseLine;
+  readonly kicking?: KickingLine;
+  readonly punting?: PuntingLine;
+}
+
+/** The leader lists, in the order they are returned (designed): passing 3, rushing 2, receiving 3, defense 3, kicking 1. */
+export const LEADER_STATS = ["passingYards", "passingTouchdowns", "passerRating", "rushingYards", "rushingTouchdowns", "catches", "receivingYards", "receivingTouchdowns", "tackles", "sacks", "interceptions", "fieldGoalsMade"] as const;
+export type LeaderStat = (typeof LEADER_STATS)[number];
+
+export interface LeaderRow {
+  /** Players level on the value share a rank, and the next rank skips. */
+  readonly rank: number;
+  readonly playerId: string;
+  readonly name: string;
+  readonly position: Position;
+  /** The team he is on now; his line covers every team he played for. */
+  readonly teamId: TeamId;
+  readonly value: number;
+  readonly line: SeasonLine;
+}
+
+export interface LeaderList {
+  readonly stat: LeaderStat;
+  /** At most five. */
+  readonly rows: readonly LeaderRow[];
+  /** Players level with the fifth row who are not in it. */
+  readonly moreTied: number;
+}
+
+/** Which weeks the season's stats cover. */
+export interface StatsCoverage {
+  /** The first week counted, or null for the whole season. */
+  readonly from: number | null;
+  /** False when this season has no stats: it was in its last week or past it before they were kept. */
+  readonly kept: boolean;
+}
+
+export interface LeagueLeaders extends StatsCoverage {
+  readonly lists: readonly LeaderList[];
+}
+
+export interface TeamSeasonStats extends StatsCoverage {
+  readonly teamId: TeamId;
+  /** The team's players now, by id. One not listed has no start and no stat in the weeks counted. */
+  readonly players: Readonly<Record<string, SeasonLine>>;
+}
+
 export interface UserGameInProgress {
   /** The scheduled or playoff game's id: the user's game in the open week or round. */
   readonly gameId: string;
@@ -580,6 +670,8 @@ export interface CreateFranchiseOptions {
   readonly closeCalls?: boolean;
   /** M6's switches; a missing one is off. With no `office` at all the state has no `settings.office`. */
   readonly office?: Partial<OfficeSettings>;
+  /** AI teams call through their coordinators for the whole franchise (M3 recommendations, milestone H). Default false. */
+  readonly coachStyles?: boolean;
   /** The M5 switches to turn on. Default none; with none on, the settings hold no `roster`. */
   readonly roster?: Partial<RosterSettings>;
   /** M5 training on from the start. Default: on when depth, rotation and injuries are all on (`roster`), off otherwise; the app's new franchises pass true. */

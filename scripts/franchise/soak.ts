@@ -55,6 +55,8 @@ export interface FranchiseDigests {
   readonly drafted: string;
   readonly regularSeason: string;
   readonly final: string;
+  /** The same two states with the season stats (`lines`, `linesFrom`) taken out: the digests from before stats were kept, so a change to stats alone shows as one. */
+  readonly withoutStats: { readonly regularSeason: string; readonly final: string };
 }
 
 export interface SoakTeamSeason {
@@ -94,6 +96,13 @@ const roundFloats = (_key: string, value: unknown): unknown => {
   return Object.is(r, -0) ? 0 : r;
 };
 const sha = (state: FranchiseState): string => createHash("sha256").update(JSON.stringify(state, roundFloats)).digest("hex");
+
+const withoutStats = (state: FranchiseState): FranchiseState => {
+  const out = { ...state };
+  Reflect.deleteProperty(out, "lines");
+  Reflect.deleteProperty(out, "linesFrom");
+  return out;
+};
 
 function sampleSd(xs: readonly number[]): number {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -566,7 +575,7 @@ export function soakFranchise(data: FranchiseData, seed: number, options: SoakOp
   const st = must(standings(regular, data), "standings");
   return {
     seed,
-    digests: { seed, drafted: sha(drafted), regularSeason: sha(regular), final: sha(s) },
+    digests: { seed, drafted: sha(drafted), regularSeason: sha(regular), final: sha(s), withoutStats: { regularSeason: sha(withoutStats(regular)), final: sha(withoutStats(s)) } },
     problems: out.map((p) => `seed ${seed}: ${p}`),
     teams: st.teams.map((t) => ({ teamId: t.teamId, pct: t.pct, wins: t.wins, losses: t.losses, ties: t.ties })),
     margins: regular.season.results.map((r) => r.score.home - r.score.away),
@@ -582,7 +591,7 @@ export function soakFranchise(data: FranchiseData, seed: number, options: SoakOp
 function failed(seed: number, why: string, out: Problems = []): SoakFranchise {
   return {
     seed,
-    digests: { seed, drafted: "", regularSeason: "", final: "" },
+    digests: { seed, drafted: "", regularSeason: "", final: "", withoutStats: { regularSeason: "", final: "" } },
     problems: [...out, why].map((p) => `seed ${seed}: ${p}`),
     teams: [],
     margins: [],
@@ -691,6 +700,13 @@ export function soakReport(rows: readonly SoakFranchise[]): SoakReport {
 const f2 = (x: number): string => x.toFixed(2);
 const f3 = (x: number): string => x.toFixed(3);
 
+/** The soak's report followed by the sections of the old file that the soak doesn't write. */
+export function keepOtherSections(text: string, old: string): string {
+  const ours = new Set(text.match(/^## [A-Z]\d+:/gm));
+  const others = old.split(/^(?=## )/m).filter((s) => s.startsWith("## ") && !ours.has(s.match(/^## [A-Z]\d+:/)?.[0] ?? ""));
+  return others.length === 0 ? text : `${text.trimEnd()}\n\n${others.join("")}`;
+}
+
 export function renderReport(rep: SoakReport, first: number, nfl: NflReference | null, allOn = false): string {
   const last = first + rep.franchises - 1;
   const nflLine = nfl === null
@@ -761,12 +777,10 @@ if (import.meta.main) {
   process.stdout.write(text);
   process.stderr.write(`${count} franchises in ${(ms / 1000).toFixed(1)} s, ${(ms / count / 1000).toFixed(2)} s per franchise\n`);
   if (report !== undefined) {
-    // The training check's section (scripts/franchise/training-report.ts) follows the soak's own and is kept.
+    // Sections other scripts write (scripts/franchise/training-report.ts, stats-report.ts) follow the soak's own and are kept.
     const path = resolve(REPO, report);
-    const old = existsSync(path) ? readFileSync(path, "utf8") : "";
-    const at = old.indexOf("## M5: training");
-    writeFileSync(path, at < 0 ? text : `${text.trimEnd()}\n\n${old.slice(at)}`);
+    writeFileSync(path, keepOtherSections(text, existsSync(path) ? readFileSync(path, "utf8") : ""));
   }
-  if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
+  if (digests !== undefined) writeFileSync(resolve(REPO, digests), JSON.stringify({ note: "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts); withoutStats leaves out the season stats (lines, linesFrom). Regenerate with --count 3 --digests; a change means the franchise plays differently.", franchises: rows.map((r) => r.digests) }, null, 2) + "\n");
   if (rep.problems > 0 || rep.failed > 0) process.exit(1);
 }

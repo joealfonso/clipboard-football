@@ -114,6 +114,8 @@ Supported ids (15): the 12 of step 3 plus offensive pass interference, illegal c
 - A category a player has no stat in is absent (the UI shows a dash), never 0.
 - Known difference from the team box: a pass the defense intercepted and the offense got back (about 1 in 150 games) is a completion in the step 5 team box, which reads only who held the ball at the end, but no completion or catch here, because the interceptor and the offense's recoverer are credited, not a receiver. DECISIONS.md, M2 C.
 
+**Season totals** (designed; docs/specs/m4-season-stats.md; packages/sim/src/franchise/season-stats.ts). A franchise adds each final regular-season game's player lines into one total per player, exactly as `playerBoxScore` gives them, plus starts: the first men at each position in the depth order at kickoff, as many as `rosterLimits` says the engine needs (33 a team), without the men who are out injured. Rotation's turns and injuries during the game don't move a start: the man who comes in has his own stats and no start. `long` keeps the longest. Playoff games never count, a traded player keeps one total, and nothing reads the totals back into a game. The leader lists (packages/sim/src/franchise/leaders.ts) are worked out from them when asked: which twelve lists, five rows and the tie rules are designed; the passer rating is the NFL's (docs/RULES.md). Without rotation the rushing leaders run high: over 20 simulated seasons the median leader has 2,136.5 yards, past the real record of 2,105, because each formation fields one back, always the first on the depth chart, so the starter gets every running back carry. A franchise from before M5 still plays that way. With M5's rosters on, as in every new franchise, the same 20 seeds give a median of 1,389 (docs/FRANCHISE_REPORT.md).
+
 **Rating ranks** (computed; `ratingRanks(pools)`): for every player of the generated league (card ratings: after the team-strength shift, before home field), each base rating's and position skill's rank within his position, 1 the highest, with the count at the position. Ties go to the lower player id in string order, so ranks are 1..n with no repeats.
 
 ## Standout plays
@@ -315,11 +317,13 @@ That covers M4. M5 adds two fitted files, data/franchise/snap-shares.json and da
 
 ## Coordinators
 
-**Designed** (M3, docs/specs/m3-recommendations.md milestone A). The worker sends every quick play team's staff with the matchup (milestone F), but no screen shows a coordinator yet and no team calls through one.
+**Designed** (M3, docs/specs/m3-recommendations.md milestone A). The worker sends every quick play team's staff with the matchup (milestone F), but no screen shows a coordinator yet. In the app, AI teams call through theirs (milestone H).
 
 - **Staffs (designed).** data/coach/staff.json and packages/sim/src/coach. Every team has an offensive and a defensive coordinator made from the league seed on streams of their own. Ratings (play calling, scouting, game management) are drawn from the players' rating curve. Styles are steps from -2 to +2, drawn with symmetric weights, so the league is centered on 0.
 - **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
-- `enabled` in staff.json is false: AI teams call as the average coach.
+- **Centering (designed, solved from the sim's own games).** One shift per axis, data/coach/centering.json, added to the log odds of every team with a style on that axis. It brings the league's mean rate back to what it is without styles. Written by `scripts/recommend/center-styles.ts`; results in docs/RECOMMEND_REPORT.md.
+- **Styled coach (designed).** packages/sim/src/coach/styled.ts wraps the average coach: only the play call and the defense call read the tilted shares, with the same random draws in the same order. On a two-point try `passLean` also tilts pass against run. Kicking or going for two, kickoffs, timeouts, tempo, kneels, spikes, penalties and challenges are the average coach's.
+- `enabled` in staff.json is false: in the calibrated baseline AI teams call as the average coach. The app turns styles on by a constant, and a franchise by its stored `coachStyles`.
 
 ## Recommendations
 

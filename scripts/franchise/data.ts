@@ -8,6 +8,7 @@ import { parseFranchiseData } from "../../packages/shared/src/franchise-schema";
 import type { FranchiseFiles } from "../../packages/shared/src/franchise-schema";
 import type { GameData } from "../../packages/shared/src/game";
 import { loadGameData, REPO } from "../game/data";
+import { loadStaffConfig } from "../recommend/data";
 
 export const FRANCHISE_FILES = {
   league: "data/franchise/league.json",
@@ -39,5 +40,5 @@ export function franchiseFiles(): FranchiseFiles {
 
 /** `files` replaces a file's parsed JSON (tuning uses this for designed parameters). */
 export function loadFranchise(files: Partial<FranchiseFiles> = {}, game: GameData = loadGameData()): FranchiseData {
-  return parseFranchiseData({ ...franchiseFiles(), ...files }, game);
+  return { ...parseFranchiseData({ ...franchiseFiles(), ...files }, game), staff: loadStaffConfig() };
 }

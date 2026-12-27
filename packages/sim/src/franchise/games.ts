@@ -6,13 +6,14 @@
 // Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
 // overall descending, ties by id, or the user's own order where he set one, depth.ts), with its
 // jersey numbers. The first players at a position are the ones who play. Every team
-// gets the average coach, passed per team as quick play does, so M3 can replace it.
+// gets the average coach, or with coach styles on (M3) its own coordinators' version of him.
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, GameScore, PlayedBy, PlayerInjury, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
 import type { GameType } from "../game/types";
 import type { RuleSet } from "../../../shared/src/rules";
+import { styledCoaches, withStyles } from "../coach/styled";
 import { boxScore } from "../loop/box";
 import type { TeamBox } from "../loop/box";
 import type { CoachPolicies } from "../loop/coach";
@@ -24,6 +25,7 @@ import { packSeries, storedPoints } from "../wp/pack";
 import { gameFrame, winProbabilitySeries } from "../wp/series";
 import type { WinProbabilityKit } from "../wp/types";
 import { fmix, idKey, STREAMS, streamSeed } from "./streams";
+import type { SeasonTotals } from "./season-stats";
 import { depthChart } from "./summary";
 import { trainWeek } from "./training";
 
@@ -58,12 +60,31 @@ function coachFor(data: FranchiseData["game"]): CoachPolicies {
   return c;
 }
 
+/** The last franchise seed's styled coaches for each data bundle, so the same game's setup made twice holds the same coaches. */
+const styled = new WeakMap<FranchiseData, { readonly seed: number; readonly coaches: Map<string, CoachPolicies> }>();
+
+/** Each team's coach under the franchise's stored setting. Styles without their data never get here: every call that plays a game reports `rosterDataMissing` first (loop.ts rosterDataProblem). */
+function coachesFor({ settings, seed }: FranchiseState, data: FranchiseData): (team: { readonly name: string }) => CoachPolicies {
+  const { game, staff } = data;
+  const average = coachFor(game);
+  if (!settings.coachStyles || staff === undefined) return () => average;
+  let kept = styled.get(data);
+  if (kept?.seed !== seed) styled.set(data, (kept = { seed, coaches: new Map() }));
+  const { coaches } = kept;
+  const make = styledCoaches({ game, staff: withStyles(staff, true) }, seed, average);
+  return (team) => {
+    let coach = coaches.get(team.name);
+    if (coach === undefined) coaches.set(team.name, (coach = make(team)));
+    return coach;
+  };
+}
+
 /** The setup of a scheduled game, from the rosters as they stand: a regular-season game unless told otherwise (a playoff game is `postseason`). */
 export function gameSetup(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "id" | "home" | "away">, gameType: GameType = "regularSeason"): GameSetup {
-  const coach = coachFor(data.game);
+  const coach = coachesFor(state, data);
   const side = (teamId: TeamId): GameSetup["home"] => {
     const pool = teamPool(state, data, teamId);
-    return { name: pool.name, pool, coach };
+    return { name: pool.name, pool, coach: coach(pool) };
   };
   return { gameType, seed: gameSeed(state.seed, state.season.index, game.id), leagueSeed: state.seed, home: side(game.home), away: side(game.away) };
 }
@@ -208,11 +229,12 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
   };
 }
 
-/** A final game as the franchise takes it: its stored result, the injuries that cost a later game (M5; none with injuries off), and the user's team's player lines when training is on. */
+/** A final game as the franchise takes it: its stored result, the injuries that cost a later game (M5; none with injuries off), the user's team's player lines when training is on, and in the regular season what it adds to the season stats. */
 export interface FinalGame {
   readonly result: SeasonResult;
   readonly injuries: readonly PlayerInjury[];
   readonly lines: StoredGameLines | null;
+  readonly seasonTotals?: SeasonTotals;
 }
 
 /**

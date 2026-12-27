@@ -32,6 +32,7 @@ import {
   freeAgents,
   gameInjuryNotices,
   gameWinProbability,
+  leagueLeaders,
   leagueSummaries,
   leagueTeams,
   makeMove,
@@ -56,6 +57,7 @@ import {
   simFranchiseWeek,
   standings,
   stampBuild,
+  teamSeasonStats,
   teamSummary,
   teamCount,
   tradeWindow,
@@ -69,6 +71,7 @@ import {
 } from "@clipboard-football/sim";
 import { adviceFor, type RecommendFiles } from "./advice";
 import type { LoadedFranchise } from "./data";
+import { PLAY_COACH_STYLES } from "./playSettings";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SaveFacts, SeasonView } from "./protocol";
 import { answerSession, replaySession, startSession } from "./deadBall";
 import { rosterFacts, teamHealth } from "./rosterFacts";
@@ -342,7 +345,7 @@ export class FranchiseSession {
   /** The coordinator's advice on the user's game, as quick play's `recommend` (session.ts). The staffs' league seed is the franchise's seed. */
   recommend(seq: number): void {
     const g = this.game;
-    const advised = g === null || this.state === null ? null : { session: g.session, setup: g.cur.setup, kit: g.cur.kit, standouts: this.state.settings.standouts, lineup: g.cur.lineup };
+    const advised = g === null || this.state === null ? null : { session: g.session, setup: g.cur.setup, kit: g.cur.kit, standouts: this.state.settings.standouts, coachStyles: this.state.settings.coachStyles, lineup: g.cur.lineup };
     this.send({ t: "recommendation", seq, recommendation: adviceFor((this.p.ok ? this.p.recommend : null) ?? null, advised, seq) });
   }
 
@@ -380,7 +383,7 @@ export class FranchiseSession {
         return this.reply({ op: "slotPicks", slot, picks: picksForSlot(slot, teams, data.roster.rosterSize) });
       }
       case "create": {
-        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, training: true, roster: { depth: true, rotation: true, injuries: true }, ...(req.office === undefined ? {} : { office: req.office }) }, build);
+        const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, coachStyles: PLAY_COACH_STYLES, training: true, roster: { depth: true, rotation: true, injuries: true }, ...(req.office === undefined ? {} : { office: req.office }) }, build);
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
         this.game = null;
@@ -466,6 +469,12 @@ export class FranchiseSession {
       }
       case "leagueSummaries":
         return this.reply({ op: "leagueSummaries", summaries: leagueSummaries(state, data) });
+      case "leaders":
+        return this.reply({ op: "leaders", ...leagueLeaders(state) });
+      case "teamStats": {
+        const r = teamSeasonStats(state, req.teamId);
+        return r.ok ? this.reply({ op: "teamStats", ...r.value }) : this.fail(req.op, r.error);
+      }
       case "seasonView":
         return this.reply({ op: "season", view: this.seasonView(state, data) });
       case "standings": {
