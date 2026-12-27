@@ -16,10 +16,10 @@ export interface WhySheet {
   readonly at: number;
   readonly coach: RecommendCoach | null;
   readonly onTab: (at: number) => void;
-  readonly onClose: () => void;
+  readonly onClose: (e: MouseEvent) => void;
 }
 
-const button = (props: Readonly<Record<string, string>>, run: () => void, ...content: (HTMLElement | string)[]): HTMLElement => {
+const button = (props: Readonly<Record<string, string>>, run: (e: MouseEvent) => void, ...content: (HTMLElement | string)[]): HTMLElement => {
   const b = h("button", { type: "button", ...props }, ...content);
   b.addEventListener("click", run);
   return b;

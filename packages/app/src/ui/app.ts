@@ -28,7 +28,7 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, clickPicks } from "./click";
+import { ClickPicker, ClickRun, clickPicks } from "./click";
 import { HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
 import { whySheet } from "./whyDom";
 import { fillPick, fixedRow, homeForm, homeParts, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
@@ -1189,6 +1189,8 @@ export class App {
   /** The Why sheet over Home, in the player card's element: Home's picks as they were when it opened, and the one it is about. Read it through whyOpen. */
   private why: { readonly picks: readonly HomePick[]; readonly at: number; readonly el: HTMLElement } | null = null;
   private whyClosedAt = Number.NEGATIVE_INFINITY;
+  /** The clicks that go on after the one on the Why sheet's Close. */
+  private readonly whyRun = new ClickRun();
   private queue: Promise<void> = Promise.resolve();
   /**
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
@@ -1410,6 +1412,7 @@ export class App {
     // in between (click.ts).
     // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
     // The same rule on the main menu (main menu spec MM21).
+    for (const t of ["mousedown", "click"] as const) window.addEventListener(t, (e) => this.afterWhy(e), { capture: true });
     for (const el of [root.panel, root.menu]) {
       el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
       el.addEventListener("pointermove", (e) => this.tileMove(e));
@@ -5227,7 +5230,10 @@ export class App {
   }
 
   private showWhy(g: GameView, picks: readonly HomePick[], at: number): HTMLElement {
-    const el = whySheet({ picks, at, coach: this.home?.coach(g, g.request) ?? null, onTab: (i) => this.turnWhy(i), onClose: () => this.closeWhy() });
+    const el = whySheet({ picks, at, coach: this.home?.coach(g, g.request) ?? null, onTab: (i) => this.turnWhy(i), onClose: (e) => {
+      this.whyRun?.closed(e);
+      this.closeWhy();
+    } });
     this.why = { picks, at, el };
     this.render();
     this.root.markCard.scrollTop = 0;
@@ -5253,6 +5259,19 @@ export class App {
     if (!(back instanceof HTMLElement)) return;
     if (back.classList.contains("home-ask")) this.root.panel.querySelector<HTMLElement>(".home-ask")?.focus({ preventScroll: true });
     else if (back.isConnected && this.root.panel.contains(back)) back.focus({ preventScroll: true });
+  }
+
+  /** Just closed: a press this soon was meant for the sheet. */
+  private whyJustClosed(): boolean {
+    return performance.now() - this.whyClosedAt < (this.motion?.touch.rowGuardMs ?? 0);
+  }
+
+  /** The rest of a double click on Close, and a press right after closing: nothing under the pointer is pressed or takes the focus, and so the highlight. */
+  private afterWhy(e: MouseEvent): void {
+    if (this.whyRun.goesOn(e)) e.stopPropagation();
+    else if (e.type !== "mousedown" || !this.whyJustClosed()) return;
+    e.preventDefault();
+    this.clicks.cancel();
   }
 
   /** Every key while the Why sheet is open: W and Esc close it, 1 to 3, Left and Right turn it, Tab goes round its buttons, and none reaches the rows under it. */
@@ -7266,8 +7285,8 @@ export class App {
     if (legendButtonOf(e.target) !== null) e.preventDefault();
     let key = e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e);
     const tile = key === null ? null : this.tileAt(e);
-    // The second half of a double click on the Why sheet's Close is not a press on the row under it.
-    if (performance.now() - this.whyClosedAt < (this.motion?.touch.rowGuardMs ?? 0)) key = null;
+    // The second half of a double click on the Why sheet's Close is not a press on the row under it (a slower one: afterWhy).
+    if (this.whyJustClosed()) key = null;
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
     this.pressedOn = this.clickScreen();
     this.clicks.down(key, this.clickScreen(), e.button);
@@ -11047,7 +11066,7 @@ export class App {
     });
     b.addEventListener("pointermove", (e) => {
       if (!hoverAllowed(this.inputMode, e.pointerType)) return;
-      if (!this.pointerMoved(e)) return;
+      if (!this.pointerMoved(e) || this.whyRun?.rests(e) === true) return;
       this.keyedSinceMove = false;
       if (this.top()?.id !== "title") {
         if (this.highlight !== i) hover();

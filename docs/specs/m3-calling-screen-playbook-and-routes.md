@@ -163,7 +163,7 @@ W, or the Why button, opens it. W, Esc or Close closes it. It is read-only, so i
 
 Rulings of 2026-12-27 (step 4): nothing on the sheet calls a play, so there is no "Enter Call", and closing it leaves Home as it was.
 
-- Choices: tabs 1, 2, 3 and Esc: four. 1, 2, 3 and Left and Right change the tab. Up, Down, Page Up, Page Down, Home and End scroll the sheet. Tab and Shift+Tab go round Close and the tabs, never to Home's rows. Enter and Space press only Close and the tabs. The browser keeps its own keys, such as F5 and F11. No other game key works while it is open, and no click reaches the rows under it. A mouse press held while it opens or closes picks nothing when it is let go. The second click of a double click on Close does nothing.
+- Choices: tabs 1, 2, 3 and Esc: four. 1, 2, 3 and Left and Right change the tab. Up, Down, Page Up, Page Down, Home and End scroll the sheet. Tab and Shift+Tab go round Close and the tabs, never to Home's rows. Enter and Space press only Close and the tabs. The browser keeps its own keys, such as F5 and F11. No other game key works while it is open, and no click reaches the rows under it. A mouse press held while it opens or closes picks nothing when it is let go. The clicks that go on after the one on Close (a double click, by the system's own timing) press nothing and leave the highlight and the focus alone, and so does any press within `touch.rowGuardMs` of closing. A shake of the hand there, up to 5 px, is not a move onto the row under it. A click of its own works as always.
 - The field shows the tab's play while the sheet is open, as if the highlight were on it, with the same motion. Closing the sheet puts the field back on Home's highlight, which never changes. Nothing is called and nothing is sent to the worker.
 - It opens on the highlighted pick, else on pick 1. Closing it keeps Home's highlight and scroll, and the focus goes back to what had it.
 - It stays with the picks it opened on. A new snap, fresh picks for the same snap, a play or another screen closes it. A resize keeps it open on the same pick.
@@ -174,7 +174,7 @@ Contents:
 
 1. The heading "Why short pass", which is also the dialog's name, with Close beside it. A play's name with a capital or a number in it keeps its own: "Why Nickel Cover 3". Then the tabs.
 2. The formation, Home's confidence squares and the word, and under them the coordinator and the judging rating.
-3. The reason, as the shipped sentence with its numbers, said once and in larger type. When a row holds it (the reason's own factor, with the same sentence), that row is the first and there is no copy over it. In a row of two sentences the reason goes first, and only it is larger. When no row holds it, as on fourth down, it stands over the rows.
+3. The reason, as the shipped sentence with its numbers, said once and in larger type. When a row holds it (the reason's own factor, with the same sentence), that row is the first and there is no copy over it. "The call coaches make most here." is the leading row when it is the reason, and else comes first after the leading reason. With no sentence to show, the sheet says "No reason to show." In a row of two sentences the reason goes first, and only it is larger. When no row holds it, as on fourth down, it stands over the rows.
 4. The clock advice, if any, as the shipped sentence, right after the reason or the row that leads with it.
 5. One row for each title that came with the pick. After the reason's row they are in the order received:
 

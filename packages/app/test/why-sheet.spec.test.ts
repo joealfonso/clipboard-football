@@ -1,7 +1,7 @@
 // The Why sheet on desktop, from the text of docs/specs/m3-calling-screen-playbook-and-routes.md
 // ("The Why sheet", FS6, FS-17, FS-23), over every call of several games with the coordinators' real
-// advice. The sentences come from the sim's renderReason, never from the app's own writer. Whether the
-// main reason is also in its factor's row is open, so nothing here needs it in either place, only shown.
+// advice. The sentences come from the sim's renderReason, never from the app's own writer. The main
+// reason is said once: by its factor's row, which is then first, or over the rows when none has it.
 // The fake DOM lays nothing out: scrolling, focus and clicks were checked in Chromium.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,7 +130,7 @@ class Rig {
     return this.tabs().filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.textContent).join("|");
   }
   title(): string | undefined {
-    return this.open().querySelector(".why-call")?.textContent;
+    return this.open().querySelector("h2")?.textContent;
   }
   /** All of the App a key could change, but the sheet. */
   under(): unknown {
@@ -149,6 +149,8 @@ function picksOf(s: Scene): { o: Option; title: string; play: boolean }[] {
   if (!kicks(s)) return s.advice.plays.map((o) => ({ o, title: labels[o.call.call] as string, play: true }));
   return (s.advice.decision?.options ?? []).map((o) => ({ o, title: { go: "Go for it", punt: "Punt", fieldGoal: "Field goal" }[o.id as "go"], play: false }));
 }
+/** The sheet's heading for a pick: "Why short pass"; a name with a capital or a number in it keeps its own. */
+const why = (title: string | undefined): string => `Why ${title !== undefined && !/.[A-Z0-9]/.test(title) ? title.toLowerCase() : title}`;
 const rowsOf = (sheet: FakeEl): { title: string; text: string; sizes: string[] }[] =>
   sheet.querySelectorAll(".why-row").map((r) => {
     const title = r.querySelectorAll("h3").map((e) => e.textContent).join("|");
@@ -172,20 +174,26 @@ async function eachSheet(see: (x: { s: Scene; r: Rig; sheet: FakeEl; o: Option; 
 }
 
 describe("every pick's sheet, five games of real advice", () => {
-  it("FS-17: a row for each title that came and no other, in the order received, each factor with its own direction and size", async () => {
-    const seen = { offenseCall: 0, defenseCall: 0, decision: 0, shared: 0, split: 0, top: 0, For: 0, Against: 0 };
+  it("FS-17: a row for each title that came and no other, the reason's first and the rest in the order received, each factor with its own direction and size", async () => {
+    const seen = { offenseCall: 0, defenseCall: 0, decision: 0, shared: 0, split: 0, top: 0, led: 0, over: 0, For: 0, Against: 0 };
     const titles = new Set<string>();
     await eachSheet(({ s, sheet, o, title, play, at }) => {
       const name = s.advice.coach.name;
       const rows = rowsOf(sheet);
-      expect(sheet.querySelector(".why-call")?.textContent, at).toBe(title);
+      expect(sheet.querySelector("h2")?.textContent, at).toBe(why(title));
+      const top = play && !o.factors.some((f) => f.id === "situation");
+      // The row that has the reason, from the reason's own factor, leads, and the reason leads that row.
+      const main = say(o.reason);
+      const from = titleOf(o.reason.factor, name);
+      const is = (f: FactorEntry): boolean => titleOf(f.id, name) === from && say(f) === main;
+      const factors = [...o.factors.filter(is), ...o.factors.filter((f) => !is(f))];
+      const leads = factors.some(is) || (top && main === TOP && from === "Situation");
       const want = new Map<string, string[]>();
-      for (const f of o.factors) {
+      for (const f of factors) {
         expect(f.contribution, at).not.toBe(0);
         want.set(titleOf(f.id, name), [...(want.get(titleOf(f.id, name)) ?? []), sized(f)]);
       }
       // The most common call has no situation factor: its Situation row has no direction and no size.
-      const top = play && !o.factors.some((f) => f.id === "situation");
       if (top) {
         seen.top++;
         if (!want.has("Situation")) want.set("Situation", []);
@@ -193,11 +201,16 @@ describe("every pick's sheet, five games of real advice", () => {
       } else expect(sheet.textContent, at).not.toContain(TOP);
       expect(new Map(rows.map((x) => [x.title, x.sizes])), at).toEqual(want);
       expect(rows.length, at).toBe(want.size);
-      const order = [...new Set(o.factors.map((f) => titleOf(f.id, name)))];
+      // It is said once.
+      if (leads) expect([rows[0]?.title, rows[0]?.text.includes(main)], at).toEqual([from, true]);
+      else expect(rows.some((x) => x.text.includes(main)), at).toBe(false);
+      expect(sheet.textContent.split(main).length, at).toBe(2);
+      seen[leads ? "led" : "over"]++;
+      const order = [...new Set(factors.map((f) => titleOf(f.id, name)))];
       expect(rows.map((x) => x.title).filter((t) => order.includes(t) && !(top && t === "Situation")), at).toEqual(order.filter((t) => !(top && t === "Situation")));
       // Two factors under one title: each size stands right before its own sentence.
       for (const row of rows) {
-        const mine = o.factors.filter((f) => titleOf(f.id, name) === row.title);
+        const mine = factors.filter((f) => titleOf(f.id, name) === row.title);
         if (mine.length < 2) continue;
         seen.shared++;
         if (new Set(mine.map((f) => f.contribution > 0)).size === 2) seen.split++;
@@ -217,6 +230,7 @@ describe("every pick's sheet, five games of real advice", () => {
     expect(seen.offenseCall).toBeGreaterThan(100);
     expect(seen.defenseCall).toBeGreaterThan(100);
     expect(seen.decision).toBeGreaterThan(20);
+    expect(Math.min(seen.led, seen.over)).toBeGreaterThan(0);
     expect([seen.shared > 0, seen.split > 0, seen.top > 50, seen.For > 100, seen.Against > 100]).toEqual([true, true, true, true, true]);
     expect([...titles].sort()).toEqual(expect.arrayContaining(["Likely matchups", "Situation", "Their likely call", "Their tendencies today", "style"]));
   });
@@ -229,13 +243,14 @@ describe("every pick's sheet, five games of real advice", () => {
       if (clock !== null) clocks++;
       const text = flat(sheet);
       const words = `${coach.name}, ${JUDGE[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`;
-      for (const t of [...sentences, title, WORD[o.confidence], words, FOOTER]) expect(sheet.textContent, at).toContain(t);
+      for (const t of [...sentences, why(title), WORD[o.confidence], words, FOOTER]) expect(sheet.textContent, at).toContain(t);
       // Take out all that belongs there: what is left would be something the spec doesn't have.
       const call = o.call.side === "offense" ? [labels[o.call.formation ?? ""] ?? "", `${labels[o.call.formation ?? ""]}, ${labels[o.call.call]}`] : [labels[ready.ui.presetPackage[o.call.call] as string] as string];
-      const known = [...sentences, words, FOOTER, `${coach.name}'s style`, "Their likely call", "Their tendencies today", "Likely matchups", "Availability", "Situation", ...(play ? [TOP] : []), ...picksOf(s).map((p, i) => `${i + 1} ${p.title}`), title, ...call, ...(s.request.kind === "offenseCall" ? [`${s.request.fieldGoalYards} yards`] : []), WORD[o.confidence], ...o.factors.map(sized), "Why", "Esc", "Close"];
+      const known = [...sentences, words, FOOTER, `${coach.name}'s style`, "Their likely call", "Their tendencies today", "Likely matchups", "Availability", "Situation", ...(play ? [TOP] : []), ...picksOf(s).map((p) => p.title), why(title), ...call, ...(s.request.kind === "offenseCall" ? [`${s.request.fieldGoalYards} yards`] : []), WORD[o.confidence], ...o.factors.map(sized), "Why", "Esc", "Close"];
       let left = text;
       for (const t of known.filter((x) => x !== "").sort((a, b) => b.length - a.length)) left = left.split(t).join("");
-      expect(left.replace(/[\s.,]/g, ""), at).toBe("");
+      // What stays is each tab's key.
+      expect(left.replace(/[\s.,]/g, ""), at).toBe(picksOf(s).length > 1 ? picksOf(s).map((_p, i) => i + 1).join("") : "");
     });
     expect(clocks).toBeGreaterThan(0);
   });
@@ -315,7 +330,7 @@ describe("opening and turning", () => {
       const n = want.length;
       for (const [key, to] of [["ArrowRight", (at + 1) % n], ["ArrowLeft", at], [String(n), n - 1], ["1", 0]] as const) {
         r.key(key);
-        expect([r.tab(), r.title()], `${k} ${key}`).toEqual([want[to], picksOf(s)[to]?.title]);
+        expect([r.tab(), r.title()], `${k} ${key}`).toEqual([want[to], why(picksOf(s)[to]?.title)]);
         expect(r.under()).toBe(under);
       }
       r.tabs()[n - 1]?.click();
@@ -336,7 +351,7 @@ describe("opening and turning", () => {
     const [title, text] = [one.title(), one.open().textContent];
     expect(one.tabs()).toEqual([]);
     for (const k of ["2", "3", "ArrowLeft", "ArrowRight", "1"]) expect(one.key(k).open().textContent, k).toBe(text);
-    expect(title).toBe(picksOf(s)[0]?.title);
+    expect(title).toBe(why(picksOf(s)[0]?.title));
     const two = (await home(s, { ...s.advice, plays: s.advice.plays.slice(0, 2) })).key("w");
     expect(two.key("3").tab()).toMatch(/^1 /);
     expect(two.key("ArrowLeft").tab()).toMatch(/^2 /);
@@ -421,7 +436,7 @@ describe("while it is open", () => {
     await again.advise(s, { ...s.advice, plays: [...s.advice.plays].reverse() });
     expect(again.sheet()).toBeNull();
     // It opens on the new ones.
-    expect(again.key("w").title()).toBe(picksOf(s)[2]?.title);
+    expect(again.key("w").title()).toBe(why(picksOf(s)[2]?.title));
 
     again.h.app["game"] = null as never;
     expect(again.sheet()).toBeNull();

@@ -10,7 +10,7 @@ import type { FromWorker, ToWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
 import { fullReason } from "../src/ui/advice";
 import { App } from "../src/ui/app";
-import { ClickPicker } from "../src/ui/click";
+import { ClickPicker, ClickRun } from "../src/ui/click";
 import { HomeAdvice, readPicks, type HomePick, type PickWords } from "../src/ui/home";
 import { current, HOME, type MenuState } from "../src/ui/menu";
 import { FocusTrail } from "../src/ui/overlay";
@@ -179,6 +179,7 @@ class Rig {
       wide: false,
       home: new HomeAdvice(true),
       clicks: new ClickPicker(),
+      whyRun: new ClickRun(),
       cardTrail: new FocusTrail(),
       scrubFocus: () => null,
       wpFocused: () => false,
@@ -560,6 +561,31 @@ describe("what the sheet draws", () => {
       r.key("w");
       expect([look(), r.h.call("callingState2", r.h.app["game"]), r.home()[1]]).toEqual([undefined, false, "4"]);
       expect(r.sent.length).toBe(sent);
+    }
+  });
+
+  it("the rest of a double click on Close presses nothing and takes no focus, however slow; a click of its own does both", async () => {
+    const r = await new Rig(plain("offenseCall")).open();
+    Object.assign(r.h.app, { motion: { ...(r.h.app["motion"] as object | undefined), touch: { rowGuardMs: 300 } } });
+    const picker = r.h.app["clicks"] as unknown as ClickPicker<string>;
+    /** What a press and release on a row picks, and what the browser was kept from (its focus, the click going on). */
+    const press = (detail: number): [string | null, number, number] => {
+      let [kept, stopped] = [0, 0];
+      const e = { detail, clientX: 9, clientY: 9, preventDefault: () => kept++, stopPropagation: () => stopped++ };
+      picker.down("1", "home", 0);
+      r.h.call("afterWhy", { ...e, type: "mousedown" });
+      const got = picker.up("1", "home", 0);
+      r.h.call("afterWhy", { ...e, type: "click" });
+      return [got, kept, stopped];
+    };
+    for (const [ms, own] of [[100, [null, 1, 0]], [480, ["1", 0, 0]]] as const) {
+      const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+      r.key("w");
+      (r.sheet()?.querySelector(".why-close") as FakeEl).fire("click", { detail: 1, clientX: 9, clientY: 9 });
+      expect(r.sheet()).toBeNull();
+      now.mockReturnValue(1000 + ms);
+      expect([press(2), press(3), press(1)]).toEqual([[null, 2, 2], [null, 2, 2], own]);
+      now.mockRestore();
     }
   });
 

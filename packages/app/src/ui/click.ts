@@ -34,6 +34,34 @@ export class ClickPicker<S> {
   }
 }
 
+/** How far, in px, a hand shakes between the clicks of a double click. */
+const SHAKE = 5;
+
+/**
+ * The clicks that go on after a click has closed what was under the pointer (the Why sheet's Close).
+ * They were not meant for what is there now, so they press, focus and highlight nothing. The browser
+ * counts them with the system's own double click time (`detail`); a click of its own counts from 1 again.
+ */
+export class ClickRun {
+  private from: { readonly x: number; readonly y: number } | null = null;
+
+  /** This click closed it. A click no pointer made (`detail` 0) starts no run. */
+  closed(e: MouseEvent): void {
+    this.from = e.detail > 0 ? { x: e.clientX, y: e.clientY } : null;
+  }
+
+  /** Whether a mousedown or a click goes on from the closing click. One of its own ends the run. */
+  goesOn(e: MouseEvent): boolean {
+    if (e.type === "mousedown" && e.detail <= 1) this.from = null;
+    return this.from !== null && e.detail > 1;
+  }
+
+  /** Whether the pointer still rests where it closed: a shake there is not a move onto the row under it. */
+  rests(e: PointerEvent): boolean {
+    return this.from !== null && Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y) <= SHAKE;
+  }
+}
+
 /**
  * Whether a click event on a row picks: only when no pointer made it (`detail` 0: Space on a
  * focused row, assistive tech). Mouse, touch and pen clicks were already picked on pointer up.
