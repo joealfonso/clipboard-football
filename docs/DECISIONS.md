@@ -3320,6 +3320,12 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: Q waits for the stop at the line, which it exists to skip.
 - Protocol: `UiData.reasons` follows from CR4, approved. A `staffs` field on the franchise's `userGame` reply: approved by Joseph, 2026-12-26 (FS-Q2). No save or engine change.
 
+### Home stacks its picks in tall windows (Joseph, 2026-12-27)
+
+- Joseph: "stack the picks". On the calling screen the coordinator's picks stand one under another when the window is tall enough (1280x900, 1440x900, 1920x1080), and side by side in columns otherwise (1280x720, 1200x700).
+- Known cost: a few downs at 1280x900 switch to columns, when the block above the picks grows (the score by quarter, or "& GOAL" on two lines).
+- The rule is in docs/specs/m3-calling-screen-playbook-and-routes.md, "Home on desktop, once for both layouts".
+
 ## Team colors by name, and road whites
 
 - Date: 2026-12-26 (Joseph)
