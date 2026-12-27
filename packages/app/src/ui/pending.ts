@@ -2,7 +2,7 @@
 // the key that says the play event that follows is that same play, so it isn't animated twice.
 
 import type { OffenseCallChoice, PlayResult } from "@clipboard-football/shared";
-import type { DecisionRequest, PlayEvent } from "../engine/types";
+import type { DecisionRequest, GameEvent, PlayEvent } from "../engine/types";
 
 export interface PendingPlay {
   readonly play: PlayResult;
@@ -47,4 +47,17 @@ export function pendingPlay(req: DecisionRequest | null): PendingPlay | null {
   if (req.kind === "penalty" || req.kind === "runoff" || req.kind === "challenge") return { play: req.play, offenseCall: req.offenseCall, defenseCall: req.defenseCall };
   if (req.kind === "continue" && req.about.what === "underReview") return { play: req.about.play, offenseCall: req.about.offenseCall, defenseCall: req.about.defenseCall };
   return null;
+}
+
+/**
+ * Whether a resumed game is still at the half: the last thing logged is its end, and what is asked is the
+ * second half's kickoff itself. Once that is kicked, a flag, a challenge or a review is asked about before
+ * the play is logged, so the log alone still ends at the half.
+ */
+export function stillAtHalf(events: readonly GameEvent[], req: DecisionRequest | null, periodsPerHalf: number): boolean {
+  const end = events.at(-1);
+  if (end?.t !== "endPeriod" || end.period !== periodsPerHalf || req === null) return false;
+  // A timeout before the kick is the second half's.
+  if (req.events.some((e) => e.t === "timeout")) return false;
+  return req.kind === "kickoff" || (req.kind === "continue" && req.about.what === "theyKickOff");
 }

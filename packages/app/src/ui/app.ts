@@ -14,7 +14,7 @@ import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, L
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
-import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
+import { pendingKey, pendingPlay, unruledPlay, type PendingPlay, stillAtHalf } from "./pending";
 import { bar, h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
@@ -1266,6 +1266,8 @@ export class App {
   private routeFadeAt: number | null = null;
   /** When the stacked calling screen appeared (after its return motion), for the misfire guard (Decision 9). */
   private callingAt = 0;
+  /** Ends the wait of the step in progress (`wait`; there is one at most) without its Continue, or null. */
+  private dropWait: (() => void) | null = null;
   /** The tile a finger holds (stacked, touch), or null. */
   private heldKey: string | null = null;
   /** The main menu's row a finger holds (touch), or null: its highlight and arrow show while it is held (clipboard spec CL11). */
@@ -3725,9 +3727,26 @@ export class App {
     this.intro?.skip();
     this.animator.stop();
     this.animating = false;
-    this.autoAdvancing = false;
-    this.game = null;
+    this.leaveGame();
     this.matchup = null;
+  }
+
+  /**
+   * The one way out of a game, quick play's or a franchise's: its run stops, and a step of it still
+   * waiting on a screen or a play (onStep) ends there and does nothing more. Steps go one at a time, so
+   * a wait left open would hold up every game after it.
+   */
+  private leaveGame(): void {
+    if (this.game != null) this.stopRun(this.game);
+    this.autoAdvancing = false;
+    this.autoPlay = false;
+    this.game = null;
+    this.dropWait?.();
+  }
+
+  /** The game was left (or a sim error took its screens) while a step of it waited. */
+  private gameLeft(g: GameView): boolean {
+    return this.game !== g || !this.stack.some((o) => o.id === "game");
   }
 
   /** The Esc menu's Quit to the hub: the game stays in progress and saved; the hub offers Resume the game (O7). */
@@ -4650,6 +4669,8 @@ export class App {
     const franchise = this.fr.season !== null || this.fr.room !== null || this.game?.franchise !== undefined;
     if (this.fr.season !== null) this.fr.season.play = null;
     this.stack = [{ id: "title" }, { id: "simError", info: { ...info, seed: info.seed ?? this.game?.matchup.seed ?? null, playCount: info.playCount ?? this.game?.state?.playCount ?? null }, ...(franchise ? { franchise: true } : {}) }];
+    // A game's screen that waited is gone with the rest.
+    this.dropWait?.();
     this.render();
   }
 
@@ -4816,10 +4837,9 @@ export class App {
         this.rebuildRecord(g, last, m.events, g.replayHint);
       }
       // Reloaded at Halftime, or before the second half's first call: it opens again.
-      const end = m.events.at(-1);
-      if (end?.t === "endPeriod" && end.period === this.ui?.rules.game.periodsPerHalf && m.state?.phase !== "final") {
+      if (this.ui !== null && stillAtHalf(m.events, m.request, this.ui.rules.game.periodsPerHalf)) {
         this.requestBox();
-        await this.wait((done) => ({ id: "halftime", done }));
+        if (!(await this.wait((done) => ({ id: "halftime", done })))) return;
       }
     } else {
       let prev = before;
@@ -4856,6 +4876,7 @@ export class App {
           else if (g.shownPending !== key) await this.animate(g, ev, runoff, prev);
           // Shown already while a request was pending: its moment fires now, from the committed result.
           else await this.replayMoment(g, ev);
+          if (this.gameLeft(g)) return;
           g.runoffShown = 0;
           g.shownPending = null;
           runoff = 0;
@@ -4895,7 +4916,7 @@ export class App {
           this.render();
           // Before the wait, or Halftime has no stats until it closes. The worker stops at the half, so it counts nothing later.
           this.requestBox();
-          await this.wait((done) => ({ id: "halftime", done }));
+          if (!(await this.wait((done) => ({ id: "halftime", done })))) return;
         }
       }
       if (pre.length > 0) g.eventLines.push(...pre);
@@ -4925,6 +4946,7 @@ export class App {
       this.autoAdvancing = false;
       this.endRun(g);
       if (pending !== null) await this.showPending(g, pending);
+      if (this.gameLeft(g)) return;
     }
     this.idleField(g);
     this.autoAdvancing = false;
@@ -4948,8 +4970,8 @@ export class App {
     }
     // This screen waits for him.
     g.hurtShown = true;
-    // A card left open through the play gets its line now.
-    this.askCardStats();
+    // A card or box score left open through the play gets its numbers now.
+    this.askStats();
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
@@ -5043,15 +5065,18 @@ export class App {
       this.queue = this.queue
         .then(async () => {
           await this.showPending(g, pending);
+          if (this.gameLeft(g)) return;
           g.requestAt = performance.now();
           if (this.autoCanStart(g)) this.startRun(g);
           else g.hurtShown = true;
+          this.askStats();
           this.render();
         })
         .catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: g.matchup.seed, playCount: g.state?.playCount ?? null }));
       return;
     }
     g.hurtShown = true;
+    this.askStats();
     this.render();
   }
 
@@ -5226,14 +5251,19 @@ export class App {
     if (f < 1 && els.length > 0) requestAnimationFrame(() => this.countUp());
   }
 
-  /** Pushes an overlay and resolves when its Continue is picked. */
-  private wait(make: (done: () => void) => Overlay): Promise<void> {
+  /** Pushes an overlay; true when its Continue is picked, false when the game was left with it open (leaveGame). */
+  private wait(make: (done: () => void) => Overlay): Promise<boolean> {
     return new Promise((resolve) => {
       const o = make(() => {
+        this.dropWait = null;
         this.stack = this.stack.filter((x) => x !== o);
         this.render();
-        resolve();
+        resolve(true);
       });
+      this.dropWait = () => {
+        this.dropWait = null;
+        resolve(false);
+      };
       this.stack.push(o);
       this.highlight = 0;
       this.render();
@@ -5426,6 +5456,7 @@ export class App {
     const result = plainText(marked);
     const why = whyHeadline(ev.play);
     await this.animate(g, ev, 0, g.state, false);
+    if (this.gameLeft(g)) return;
     g.shownPending = key;
     g.lastPlay = ev;
     // C5: the ruled play's short result, with its flag as the note ("12 yard gain. Flag: holding.").
@@ -5989,7 +6020,7 @@ export class App {
     if (this.replay != null) this.closeReplay(true);
     if (o.id === "box" && o.tab === "Game log") this.focusLog = true;
     if (o.id === "details") bumpLog((l) => l.detailsOpens++);
-    if (o.id === "box" || o.id === "card") this.requestBox();
+    if ((o.id === "box" || o.id === "card") && !this.animating) this.requestBox();
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
@@ -6152,7 +6183,7 @@ export class App {
         return;
       case "newMatchup":
         this.dropMarkCard();
-        this.game = null;
+        this.leaveGame();
         this.quickPlay();
         return;
       case "rematch":
@@ -6163,7 +6194,7 @@ export class App {
           // The worker answers with the same two teams under a new seed; the game starts on that answer.
           this.startOnMatchup = true;
           this.client.send({ t: "rematch", leagueSeed: this.game.matchup.leagueSeed, seed: this.game.matchup.seed });
-          this.game = null;
+          this.leaveGame();
         }
         this.render();
         return;
@@ -6241,7 +6272,7 @@ export class App {
         this.fr.season = null;
         this.animator.stop();
         this.animating = false;
-        this.game = null;
+        this.leaveGame();
         this.stack = [{ id: "title" }];
         this.autoHighlight = true;
         this.say(this.hasSave && !this.saveFailed && this.storageWarning === null ? "Main menu. Your game is saved." : "Main menu.");
@@ -8059,21 +8090,27 @@ export class App {
     this.markCard = id;
     this.animator.pause();
     this.requestRanks(id);
-    this.askCardStats();
+    this.askStats();
     this.render();
     this.animator.redraw();
     this.root.markCard.querySelector<HTMLElement>(".mark-card")?.focus({ preventScroll: true });
   }
 
-  /** Asks for the open card's game line when the one here is older. Not during a play: the worker has already counted it, and the line would tell how it ends. */
-  private askCardStats(): void {
-    if (this.markCard !== null && this.game !== null && !this.animating && this.boxNow() === null) this.requestBox();
+  /** Asks for the open card's or box score's numbers when the ones here are older. Not during a play: the worker has already counted it, and they would tell how it ends. */
+  private askStats(): void {
+    const id = this.top()?.id;
+    if ((this.markCard !== null || id === "box" || id === "card") && this.game !== null && !this.animating && this.boxNow() === null) this.requestBox();
+  }
+
+  /** What stands in for stats that aren't here yet. */
+  private statsWait(): string {
+    return this.animating ? "Shown after the play" : "Loading...";
   }
 
   /** A player's line for the game so far, or why it isn't here: never an older one. */
   private gameLine(id: string, none: string): string {
     const now = this.boxNow();
-    if (now === null && this.game?.events.some((e) => e.t === "play") === true) return this.animating ? "Shown after the play" : "Loading...";
+    if (now === null && this.game?.events.some((e) => e.t === "play") === true) return this.statsWait();
     const line = now?.players.find((l) => l.id === id);
     return line === undefined ? none : statLine(line);
   }
@@ -12119,9 +12156,9 @@ export class App {
     const t = g.matchup;
     const sw = this.swatches(t);
     const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
-    // Final asked for its own as it opened, so an older one waits for it.
-    const shown = g.state?.phase === "final" ? this.boxNow() : this.box;
-    if (shown === null) return [teams, h("p", { class: "soft" }, "Loading...")];
+    // Never an older one, nor one that has counted the play on the field (askStats).
+    const shown = this.boxNow();
+    if (shown === null) return [teams, h("p", { class: "soft" }, this.statsWait())];
     const { box, players } = shown;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
     const byQ = h(
