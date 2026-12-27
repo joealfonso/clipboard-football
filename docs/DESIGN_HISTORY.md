@@ -2,7 +2,7 @@
 
 DESIGN.md at the repo root holds the current rules only. This file holds the story: what Joseph said, what each revision changed and why, and the rules that were replaced. Nothing here is a rule. If this file and DESIGN.md disagree, DESIGN.md wins.
 
-Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13; the win probability chart, 2026-12-19; Game Day, the desktop rebuild, 2026-12-26).
+Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (2026-11-15), Prime Time (2026-11-15), Under the Lights (2026-11-20, approved 2026-11-27 with the all-flat amendment; main menu amended 2026-11-29, "From the Booth"; elite pip and matchup strip added 2026-12-05; phones added 2026-12-05; phone chunk 2 build rulings 2026-12-06; the PR #4 items, the phone matchup strip and the scrub track's touch-action 2026-12-06; phone chunk 3 build rulings 2026-12-06; replay on the phone's Last play sheet, Joseph's decision, 2026-12-06; the stacked board's camera at the return, 2026-12-07; phone chunk 5 rulings, 2026-12-08; franchise screens added 2026-12-06; trade meter's partner side made a word 2026-12-12; main menu amended 2026-12-12, "The Clipboard"; main menu revised the same day, "The Clipboard, revision 2", after Joseph saw it built; revision 2.1 the same day, rulings on the built revision 2; the lead's rulings on the built 2.1 the same day; the pixel players, 2026-12-13; Home Kit and Builds, 2026-12-13; the bold pass, "Push it further", 2026-12-13; jersey-color pants, Joseph's pick, 2026-12-14; the in-game fun pass, 2026-12-13; the win probability chart, 2026-12-19; season stats review and phone merge rulings, 2026-12-26; Game Day, the desktop rebuild, 2026-12-26).
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
@@ -31,6 +31,17 @@ Spec: docs/specs/m2-game-day-ui.md. Desktop only; phones keep every rule they ha
 - Top bar: "It has no fill, no border and no shadow. The only object in it is the score bug, 16 px from the left edge and vertically centered, with key hints at the right edge."
 - The clipboard: "`menu.frame`: the full window on flat `color.bg`. The clipboard is centered both ways with at least the stage margin on every side, so the dark shows all around it."
 - Do not: "background art behind menus)"
+
+## 2026-12-26, art-director: season stats review and the phone merge rulings
+
+Source: the lead's request to review docs/specs/m4-season-stats-screens.md before its build, and the open choices in docs/specs/m2-phone-layout.md, "After the merge with M5 rosters and player training". Joseph has not seen these. The rulings, with their measurements, are in those two specs. What changed in DESIGN.md and why:
+
+- **Tab strip.** Was: "One line, never wraps; if it would, the 4 px gap between tabs goes to 0", with an exception for the roster's units on a phone. Now desktop keeps that, and every phone strip wraps in even lines. Why: League gets a fifth tab, no tab may be off the screen, and at 320 px the plain wrap left "Leaders" alone at full width.
+- **Target button.** Was: "With a target selected, the bar's button shows the diamond, reads "Remove target" and is pressed." Now the word stays "Target". Why: the longer word gave the bar a second row, and Auto-pick, which can't be undone, landed where Target had been.
+- **The bar.** New rule from the same finding: no button moves because of what is selected or switched on.
+- **`type.screenTitle` on phones.** Added: shrink to fit the longest word, never under 44. Why: "PROSPECTORS" at 66 px is 341 px in a 288 px column. The cap of 1.5 was set by estimate on "CONTROLS" and "HALFTIME", before team names were titles.
+- **Dense tables.** Added: Leaders never drops a column, its number sits on the name's line, its headings aren't fixed, and it and the roster's season stats may take two lines on desktop. Team names in game tables never break inside the word; codes stand in, as in the score bug.
+- **In-game player card at large text.** Added: the whole header band stops at 125%, and the 240 px placement minimum grows with the text up to 1.5. Why: at 200% about one rating showed.
 
 ## 2026-12-19, art-director: the win probability chart
 

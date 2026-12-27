@@ -8,6 +8,7 @@ import { h, markRoad } from "./dom";
 import type { PlayerGrid } from "./playerGrids";
 import { PLAYER_GRIDS } from "./playerGrids";
 import { buildOf, figurePx, figureScale, resolvePalette, spritePixels, type FigureInk } from "./sprites";
+import { NOT_KEPT, startsText, type StatsState } from "./stats";
 import { darkTier } from "./tokens";
 
 // ---------------------------------------------------------------- the stats
@@ -77,16 +78,16 @@ export function otherStats(position: string, line: StatLine): string {
   return GROUPS.flatMap(say).join(", ");
 }
 
-/** Why a row has no numbers: no stat, the reply is on its way, a play is running, the request failed. */
-export type NoLine = "none" | "loading" | "after" | "failed";
-const NO_LINE: Readonly<Record<NoLine, string>> = { none: "No stats yet", loading: "Loading...", after: "Shown after the play", failed: "Couldn't load season stats." };
+/** Why a row has no numbers: no stat, the reply is on its way, a play is running, the request failed. `working`: Roster's word for a reply on its way. */
+export type NoLine = "none" | "loading" | "working" | "after" | "failed";
+const NO_LINE: Readonly<Record<NoLine, string>> = { none: "No stats yet", loading: "Loading...", working: "Working...", after: "Shown after the play", failed: "Couldn't load season stats." };
 
 /** A line with a stat in it, else "none": a start alone is no stat. */
 export function lineOrNone<T extends StatLine>(line: T | undefined): T | "none" {
   return line === undefined || GROUPS.every((g) => line[g] === undefined) ? "none" : line;
 }
 
-/** This season's part of the card. `kept` false: no row, only the caption. */
+/** This season's part of the card. `kept` false: nothing to put in a row, only the caption. */
 export interface SeasonPart {
   readonly line: StatLine | NoLine;
   readonly kept: boolean;
@@ -99,8 +100,6 @@ export interface SeasonReply {
   readonly kept: boolean;
   readonly players: Readonly<Record<string, SeasonLine>>;
 }
-
-export const NOT_KEPT = "This season started before stats were kept.";
 
 /**
  * The season's row and caption for one man. `before`: his team's regular-season game is being played,
@@ -115,6 +114,12 @@ export function seasonPart(id: string, reply: SeasonReply | "failed" | null, bef
   const starts = line?.starts ?? 0;
   const span = reply.from === null ? (before ? " before this game" : "") : ` since week ${reply.from}${before ? ", before this game" : ""}`;
   return { line: lineOrNone(line), kept: true, caption: `Regular season${span}.${starts === 0 ? "" : ` ${some(starts, "start")}.`}` };
+}
+
+/** The season's part of a franchise roster's card, in the words Roster's season stats use for each state. */
+export function rosterSeason(s: StatsState, line: SeasonLine | undefined): SeasonPart {
+  if (s.shown) return { line: lineOrNone(line), kept: true, caption: `${s.covers}.${(line?.starts ?? 0) === 0 ? "" : ` ${startsText(line)}.`}` };
+  return s.loading ? { line: "working", kept: true, caption: "" } : { line: "none", kept: false, caption: s.words };
 }
 
 // ---------------------------------------------------------------- the portrait
@@ -236,7 +241,7 @@ function stats(m: PlayerCardModel): (HTMLElement | null)[] {
     cols.length === 0 ? h("p", { class: "pc-also" }, "Blocking stats aren't kept.") : null,
     ...also,
     // A lineman has no season row to say it in.
-    cols.length === 0 && season?.line === "failed" ? h("p", { class: "pc-also" }, NO_LINE.failed) : null,
+    cols.length === 0 && (season?.line === "failed" || season?.line === "working") ? h("p", { class: "pc-also" }, NO_LINE[season.line]) : null,
     season === undefined || season.caption === "" ? null : h("p", { class: "pc-note" }, season.caption),
   ];
 }

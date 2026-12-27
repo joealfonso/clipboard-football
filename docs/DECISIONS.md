@@ -2726,7 +2726,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 
 ### S1, totals in the save (engineer, 2026-12-26)
 
-- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). playoffs.ts only wraps its results in the shared `PlayedGame` shape.
+- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). season.ts passes them in its `FinalGame` (games.ts), where they are optional, so playoffs.ts has no change.
 - No game changed. The soak digests hash the whole save, so the regular-season and final ones moved when `lines` was added. The fixture now also holds `withoutStats`, the hashes with `lines` and `linesFrom` taken out, and those are the old committed values for all three seeds. CI checks both.
 - `sackYards` may be negative in a save, like the other yards columns: the box score doesn't clamp it at 0, and a franchise shouldn't be refused over one odd play.
 - When the fields are first set they go before `lastBuild`, so saving mid-week or not gives the same bytes (S1.4).
@@ -2752,6 +2752,22 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - `training.lines` (the user's team, game by game, playoffs included) and `lines` (every player, regular season totals) are two fields at different places in the save. Both are filled once, in season.ts `commit`.
 - Two functions were called `seasonLine`. The stats one is now `namedSeasonLine`.
 - The 20-season report now plays with rosters on, and shows the old medians beside them. The median rushing leader goes from 2,136.5 to 1,389 yards. Nothing was tuned from it.
+
+### Starts are 11 a side (engineer, 2026-12-27)
+
+- Bug: a start went to as many men at each position as any formation or return unit ever needs, 33 a team. One team had four receivers and three tight ends starting the same games.
+- Now the 11 men on the field for a team's first offensive run or pass snap start, and the 11 for its first defensive one. Kickers and punters don't (docs/RULES.md, "Games started"). The game record already names the men on every snap, so no lineup file is needed.
+- This replaces "Rotation's turns don't count" above. A man who sits out the first snap doesn't start, and the man in for him does. Over two seasons the first back in the depth order started 9.4 and 9.7 games a team, the first quarterback 15.3 and 15.9 (he misses games injured).
+- Starts already in a save stay as they are, up to 33 a team a week, because the games they came from aren't kept and can't be recounted. A season that began on an older build mixes the two counts. The next season is all new.
+- The save's shape, the messages and every game result are unchanged. The check that refuses more starts than weeks is unchanged too, and still accepts older saves.
+
+### S3, the screens (engineer, 2026-12-26)
+
+- Built from docs/specs/m4-season-stats-screens.md. The hold is off: with rosters on, the median rushing leader has 1,389 yards.
+- A quarterback's card has no passer rating. That question is still with Joseph.
+- A player with no stat gets "5 starts." on his card, with no dash after it. The dash is only for the table's column.
+- The stats tables are the only franchise tables that go to two lines a row on desktop. They do it when a row doesn't fit, and Roster's words count as not fitting when their column is under 16em.
+- Left and Right on the bracket still move between games, so from Bracket the way to Leaders is 5.
 
 ## M5: rosters
 
@@ -3346,4 +3362,8 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - The spec's defaults stand on its open questions, until Joseph says otherwise.
 - During a play the card shows nothing of its result: "This game" reads "Shown after the play" until the play ends, even when the worker's reply is already here. Season totals asked for during a game's last play, which the worker has already added this game to, read "Loading..." until it ends, as any pending reply does: other words would tell that the game is ending.
 - A franchise shows no league ranks (Decision 13), in the game too, where the old card showed them.
+- On the franchise roster the card's table replaces the "This season: 5 starts. ..." sentence of S3's screens. It reads the season reply Roster already has, so a card sends no request, and there is no season before the draft is over. A card in a franchise game still asks for its own.
+- One wording for a state on Roster's season stats and on its card, and it is Roster's: "Working...", "No games played yet.", "Stats start with week 6. Nothing counted yet.", "This season started before stats were kept.", "Since week 6." Why: they are one tap apart and read one reply. A card in a game keeps "Loading...", the word of its "This game" row.
+- No count of starts at zero, where the sentence said "0 starts.".
+- Tests: the halftime stats and season stats tests that read the old card lines now read the table through packages/app/test/card-reader.ts, whose columns and words are written by hand. The same facts are checked.
 - Tests: two cases in under-the-lights.test.ts read the old markup (the rating table's selectors, the header helper's source) and now check the same rules on the new card. No rule was dropped.

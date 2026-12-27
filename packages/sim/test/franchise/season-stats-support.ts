@@ -6,7 +6,6 @@ import type { FranchiseData, FranchiseState, StoredSeasonLine } from "../../../s
 import type { PlayerLine } from "../../../shared/src/game";
 import type { GameRecord, GameSetup } from "../../src/loop/play";
 import { playerBoxScore } from "../../src/loop/player-box";
-import { SPEC_MIN } from "./spec-support";
 
 export interface SeenGame {
   readonly setup: Pick<GameSetup, "home" | "away">;
@@ -16,17 +15,26 @@ export interface SeenGame {
 }
 
 /** Games a player still misses going into the state's next game: an injury's games less those his team has finished in later weeks. */
-function stillOut(s: FranchiseState | undefined, id: string): number {
+export function stillOut(s: FranchiseState | undefined, id: string): number {
   if (s?.settings.roster?.injuries !== true) return 0;
   const team = Object.keys(s.rosters).find((t) => s.rosters[t]?.includes(id));
   const since = (week: number): number => [...s.season.results, ...s.season.playoffs.results].filter((r) => r.week > week && (r.home === team || r.away === team)).length;
   return Math.max(0, ...(s.injuries ?? []).filter((i) => i.playerId === id).map((i) => i.gamesOut - since(i.week)));
 }
 
-/** The men who start: the first healthy ones in depth order, then, when they are too few, the hurt men who miss the fewest games. */
-export function starters(side: SeenGame["setup"]["home"], position: string, need: number, s: FranchiseState | undefined): readonly string[] {
+/** The first men at a position: the healthy ones in depth order, then, when they are too few, the hurt men who miss the fewest games. */
+export function firstMen(side: SeenGame["setup"]["home"], position: string, need: number, s: FranchiseState | undefined): readonly string[] {
   const men = side.pool.players.filter((p) => p.position === position).map((p) => ({ id: p.id, out: stillOut(s, p.id) }));
   return men.sort((a, b) => a.out - b.out).slice(0, need).map((m) => m.id);
+}
+
+const SNAPS = ["run", "pass", "sack", "scramble"];
+
+/** The men of a team's first offensive and first defensive snap, a run or a pass, read from the game's log. */
+export function starters(record: GameRecord, team: "home" | "away"): { readonly offense: readonly string[]; readonly defense: readonly string[] } {
+  const snaps = record.events.flatMap((e) => (e.t === "play" && SNAPS.includes(e.play.kind) ? [{ ball: e.before.possession, on: e.play.detail?.["onField"] as Record<"offense" | "defense", Record<string, readonly string[]>> }] : []));
+  const men = (side: "offense" | "defense"): readonly string[] => Object.values(snaps.find((x) => (side === "offense" ? x.ball === team : x.ball !== team))?.on[side] ?? {}).flat();
+  return { offense: men("offense"), defense: men("defense") };
 }
 
 type Counts = Record<string, number>;
@@ -39,7 +47,7 @@ export function countGames(games: readonly SeenGame[], data: FranchiseData): Map
     out.set(id, got);
     return got;
   };
-  for (const { setup, record, state } of games) {
+  for (const { record } of games) {
     for (const [id, line] of Object.entries(playerBoxScore(record, data.game.engine.rules).players)) {
       for (const group of ["passing", "rushing", "receiving", "defense", "kicking", "punting"] as const satisfies readonly (keyof PlayerLine)[]) {
         for (const [stat, value] of Object.entries(line[group] ?? {}) as [string, number][]) {
@@ -50,8 +58,9 @@ export function countGames(games: readonly SeenGame[], data: FranchiseData): Map
         }
       }
     }
-    for (const side of [setup.home, setup.away]) {
-      for (const [position, need] of Object.entries(SPEC_MIN)) for (const id of starters(side, position, need, state)) of(id)["starts"] = (of(id)["starts"] ?? 0) + 1;
+    for (const team of ["home", "away"] as const) {
+      const { offense, defense } = starters(record, team);
+      for (const id of [...offense, ...defense]) of(id)["starts"] = (of(id)["starts"] ?? 0) + 1;
     }
   }
   return out;

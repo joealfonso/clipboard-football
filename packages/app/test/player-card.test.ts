@@ -36,9 +36,9 @@ describe("the stat table", () => {
   });
 });
 
-describe("the season row", () => {
-  const reply = (players: Readonly<Record<string, SeasonLine>>, kept = true): SeasonReply => ({ kept, players }) as unknown as SeasonReply;
+const reply = (players: Readonly<Record<string, SeasonLine>>, kept = true): SeasonReply => ({ from: null, kept, players });
 
+describe("the season row", () => {
   it("has words for each state", () => {
     expect(seasonPart("a", null, false).line).toBe("loading");
     expect(seasonPart("a", "failed", false).line).toBe("failed");
@@ -47,6 +47,29 @@ describe("the season row", () => {
 
   it("drops the row, not the reason, when the save kept no stats", () => {
     expect(seasonPart("a", reply({}, false), false)).toMatchObject({ kept: false, caption: "This season started before stats were kept." });
+  });
+});
+
+describe("the franchise roster card and the draft", () => {
+  const card = (fr: object): { text: string; asked: string[] } => {
+    const h = appHarness({ matchup: { seed: 1 } as unknown as Matchup, human: "home" });
+    const asked: string[] = [];
+    const man = { id: "p1", name: "Al Smith", position: "QB", number: 7, overall: 80, ratings: {}, skills: {} };
+    const top = { id: "fCard", players: [man], index: 0, teamId: "T01" };
+    const roster = { id: "fRoster", teamId: "T01", unit: 0, sel: 0, summary: null, season: reply({ p1: { starts: 3, passing: { ...passing, rating: 90 } } }) };
+    Object.assign(h.app, { frState: fr, stack: [roster, top], seasonTeam: () => undefined, cardPixels: () => 1, frSend: (q: { op: string }) => asked.push(q.op) });
+    h.call("askRoster", "T01");
+    return { text: h.call<FakeEl[]>("franchiseCardBody", top).map((e) => e.textContent).join(" "), asked };
+  };
+
+  it("neither asks for the season nor shows it until the draft is over", () => {
+    const during = card({ season: null, room: { recap: null } });
+    expect(during.asked).toEqual(["teamSummary"]);
+    expect(during.text).toContain("Al Smith");
+    expect(during.text).not.toMatch(/season|1,143/i);
+    const after = card({ season: null, room: { recap: {} } });
+    expect(after.asked).toEqual(["teamSummary", "teamStats"]);
+    expect(after.text).toMatch(/This season.*1,143.*Regular season\. 3 starts\./);
   });
 });
 

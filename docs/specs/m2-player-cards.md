@@ -63,9 +63,10 @@ The reference's tabs work because baseball always has one batter and one pitcher
 
 | Case | Words |
 | --- | --- |
-| Roster card, or a playoff game, or his game is final | "Regular season. 12 starts." |
+| A playoff game, or his game is final | "Regular season. 12 starts." |
 | During a regular-season game | "Regular season before this game. 12 starts." |
 | `from` is set | "Regular season since week 6. 12 starts." or "Regular season since week 6, before this game. 12 starts." |
+| Franchise roster card | "Regular season. 12 starts." or, with `from` set, "Since week 6. 12 starts." |
 | `kept` is false | No season row. "This season started before stats were kept." |
 
 One start: "1 start". Zero: leave it out. An OL gets the caption without a table.
@@ -84,11 +85,13 @@ One start: "1 start". Zero: leave it out. An OL gets the caption without a table
 | Reply on its way | "Loading..." | "Loading..." |
 | A play is running and the line is older than it | "Shown after the play" | Unchanged; it never includes this game |
 | The game's last play is running and the season reply already counts this game | "Shown after the play" | "Loading...", as for any reply on its way: other words would tell that the game is ending |
-| Request failed | As PR 89 | "Couldn't load season stats." |
+| Request failed | As for the box score | "Couldn't load season stats." |
+
+**Franchise roster card.** Its season row takes the words of Roster's season stats view for the same state (m4-season-stats-screens.md, States): "Working..." in the row while the reply is on its way; no row, only the sentence, for "No games played yet.", "Stats start with week 6. Nothing counted yet." and "This season started before stats were kept." A failed request goes to the sim error screen, as for all of Roster. Before the draft is over there is no season row, no caption and no request.
 
 - These words fill the row across all columns, left aligned. The headings stay, so nothing moves when numbers arrive. The band stays too.
-- **PR 89.** Its rules decide the "This game" state. Split its `gameLine` so one function returns the line or one of the three states; the card and the roster card both read it. Never read `this.box` directly. If this lands first, build those rules here. The roster card's "Today: no stats" becomes "No stats yet".
-- **Season request.** `teamStats` for the player's team when a card opens, and when paging reaches another team. Not again while paging one team. Ignore a reply for a team no longer shown. Never show numbers from an earlier opening: the week may have moved on.
+- **This game.** `gameLine` returns the line or one of the three states, by the rules of `boxNow` and `askStats` (DECISIONS.md, halftime stats); the card and the roster card both read it. Never read `this.box` directly. The roster card's "Today: no stats" becomes "No stats yet".
+- **Season request.** On the franchise roster the card sends none: it reads the `teamStats` reply Roster asked for with its list. In a game, `teamStats` for the player's team when a card opens, and when paging reaches another team. Not again while paging one team. Ignore a reply for a team no longer shown. Never show numbers from an earlier opening: the week may have moved on.
 - Ranks not here yet: values show, the ranks and heading fill in, the grid doesn't move.
 - Nothing here can be wrong in a way the player corrects: it is recorded data. No confirm, no edit.
 
@@ -110,7 +113,7 @@ Tokens only. Card: `color.overlay`, as now. Side padding 16 px. 8 px between blo
 | Floating over the field | As now, 280 px | 2 | Table step 2 (**measured**: step 1 is 15 px too wide for a QB season line) |
 | Phone 390 | `phoneCardBox`, unchanged | 3 | Header and footer pinned |
 | Phone 320 | `phoneCardBox`, unchanged | 3 | Table step 1 fits at 100% text |
-| Text 150% to 200%, any form | Unchanged | 1, label left, value and rank right | Table step 3. On a phone the header scrolls with the body, because pinned it would take a third of the card. The footer stays pinned. Name stops growing at 125%, as now |
+| Text 150% to 200%, any form | Unchanged | 1, label left, value and rank right | Table step 3. On a phone the header scrolls with the body, because pinned it would take a third of the card. The footer stays pinned. In a game on a phone the whole header band stops growing at 125%; on a roster, the name |
 | Short landscape | Over the side column, unchanged | 3 | Header and footer pinned |
 | Roster cards | The screen's own content area | 3; 2 under 300 px | No surface or shadow of their own, as now |
 
@@ -132,7 +135,7 @@ Choices: phone 3, quick-play roster card 4, franchise card at most 5. No change.
 - **docs/ASSETS.md:** a row for `card.portrait`: cropped in code from `mark.player`, no new art.
 - **docs/specs/m2-game-day-ui.md 24:** a player card has no rating bars now. Pregame's tape is unchanged.
 - **under-the-lights.test.ts**, the player card case: the `.mark-card .ratings ...` selectors move to the new cells with the same tokens (labels, headings and ranks `chalk-soft`; the hairline). Its overlay, focus ring and color checks stay.
-- **PR 89's halftime-stats.test.ts:** only if it reads the old wording. Every state it checks must still be checked.
+- **The halftime stats and season stats tests:** only their readers of the old card wording. Every state and number they check must still be checked.
 - Tests that read `.card-head`, `.team-band` and `--team-fill`, the "Rank of|Compared with" ban, `NO_PLAY_STAT`, `cardFooter` and `phoneCardBox` must pass unchanged. No test is weakened.
 
 ## Acceptance criteria
@@ -143,8 +146,8 @@ Choices: phone 3, quick-play roster card 4, franchise card at most 5. No change.
 4. **PC4.** An OL shows no table and "Blocking stats aren't kept.", in a franchise with his starts.
 5. **PC5.** Each state in the States table shows its words. While a play runs, neither the table nor Last play shows anything from that play.
 6. **PC6.** In a franchise game both rows show and only "This game" has the band. In quick play and on the franchise roster there is one row and no band.
-7. **PC7.** Captions match for: a normal week, a playoff game, a final game, `from` = 6, `kept` false, 0, 1 and 12 starts.
-8. **PC8.** `teamStats` goes out once when a card opens and once per change of team while paging. Quick play never sends it. A late reply for another team changes nothing.
+7. **PC7.** Captions match for: a normal week, a playoff game, a final game, `from` = 6, `kept` false, 0, 1 and 12 starts. The franchise roster card says every state in Roster's words.
+8. **PC8.** In a franchise game `teamStats` goes out once when a card opens and once per change of team while paging. Opening or paging a card on the franchise roster sends none, and during the draft Roster and its card neither ask for nor show the season. Quick play never sends it. A late reply for another team changes nothing.
 9. **PC9.** Franchise cards show no rank and send no `ranks` request, on the roster and in a game.
 10. **PC10.** The portrait's pixels equal the cropped grid for all three builds, at device pixel ratios 1, 1.5, 2 and 3, each source pixel a whole square of device pixels. In a game its colors equal the field figure's, clash and road kits included.
 11. **PC11.** At 390x844, 100% text, a quick-play QB's card opened from his mark in the opening formation needs no scrolling, and a franchise QB's needs at most 45 px.

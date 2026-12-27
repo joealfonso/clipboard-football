@@ -1,7 +1,7 @@
 /** Reads the player card's stat table (docs/specs/m2-player-cards.md) as one string a row, and writes the string a stat line should give. */
 
 import type { PlayerLine } from "@clipboard-football/shared";
-import { otherStats, type StatLine } from "../src/ui/playerCard";
+import type { StatLine } from "../src/ui/playerCard";
 import type { FakeEl } from "./fake-dom";
 
 /** What `long` is the longest of: "-" with none of them. */
@@ -36,24 +36,45 @@ export function cardRow(els: readonly FakeEl[], row: Row): string {
   const every = all(els);
   const heads = every.filter((e) => e.tagName === "th" && e.getAttribute("scope") === "col").map((e) => e.textContent);
   const tr = every.find((e) => e.tagName === "tr" && e.elements[0]?.textContent === `This ${row}`);
-  if (tr === undefined) return "";
-  const cells = tr.elements.slice(1).map((e) => e.textContent);
   const label = `Also this ${row}: `;
   const also = every.find((e) => e.tagName === "p" && e.textContent.startsWith(label))?.textContent.slice(label.length, -1);
+  if (tr === undefined) return also ?? "";
+  const cells = tr.elements.slice(1).map((e) => e.textContent);
   const own = cells.length === 1 ? (cells[0] as string) : cells.map((c, i) => `${heads[i]} ${c}`).join(", ");
   return also === undefined ? own : `${own}; ${also}`;
 }
 
-/** What cardRow should read for this line. */
+/** What he did outside his position's columns, by hand from the spec's words. */
+function alsoByHand(own: string | undefined, line: Readonly<Record<string, Readonly<Record<string, number>> | undefined>>): string {
+  const said: string[] = [];
+  const say = (group: string, words: (n: (field: string, one: string, many?: string) => string, x: Readonly<Record<string, number>>) => (string | false)[]): void => {
+    const x = line[group];
+    if (x === undefined || group === own) return;
+    const n = (field: string, one: string, many = `${one}s`): string => `${(x[field] ?? 0).toLocaleString("en-US")} ${x[field] === 1 ? one : many}`;
+    said.push(...words(n, x).filter((w): w is string => w !== false));
+  };
+  say("passing", (n, x) => [`${x["completions"]} of ${n("attempts", "pass", "passes")}`, n("yards", "yard"), !!x["touchdowns"] && n("touchdowns", "TD"), !!x["interceptions"] && n("interceptions", "interception"), !!x["sacked"] && `sacked ${n("sacked", "time")}`]);
+  say("rushing", (n, x) => [n("attempts", "carry", "carries"), n("yards", "yard"), !!x["touchdowns"] && n("touchdowns", "TD")]);
+  say("receiving", (n, x) => (x["catches"] === 0 ? [n("targets", "target"), "0 catches"] : [n("catches", "catch", "catches"), n("yards", "yard"), !!x["touchdowns"] && n("touchdowns", "TD")]));
+  say("defense", (n, x) => [!!x["tackles"] && n("tackles", "tackle"), !!x["sacks"] && n("sacks", "sack"), !!x["interceptions"] && n("interceptions", "interception"), !!x["forcedFumbles"] && n("forcedFumbles", "forced fumble"), !!x["recoveries"] && n("recoveries", "fumble recovery", "fumble recoveries")]);
+  say("kicking", (n, x) => [!!x["fieldGoalAttempts"] && `${x["fieldGoalsMade"]} of ${n("fieldGoalAttempts", "field goal")}`, !!x["extraPointAttempts"] && `${x["extraPointsMade"]} of ${n("extraPointAttempts", "extra point")}`]);
+  say("punting", (n) => [n("punts", "punt"), n("yards", "yard")]);
+  return said.join(", ");
+}
+
+/** What cardRow should read for this line: only its words for a lineman, who has no table. */
 export function wantRow(position: string, line: PlayerLine | StatLine): string {
-  const [group, columns] = COLUMNS[position] as (typeof COLUMNS)[string];
+  const at = COLUMNS[position];
+  const also = alsoByHand(at?.[0], line as unknown as Parameters<typeof alsoByHand>[1]);
+  if (at === undefined) return also;
+  const [group, columns] = at;
   const own = line[group] as unknown as Readonly<Record<string, number>> | undefined;
   const cell = (field: string): string => {
     if (own === undefined || (field === "long" && own[LONGEST_OF[group] as string] === 0)) return "-";
-    return field === "average" ? (own[field] as number).toFixed(1) : (own[field] as number).toLocaleString("en-US");
+    // Totals added up by hand have no average of their own.
+    return field === "average" ? (own[field] ?? (own["yards"] as number) / (own["punts"] as number)).toFixed(1) : (own[field] as number).toLocaleString("en-US");
   };
   const cells = Object.entries(columns).map(([head, field]) => `${head} ${cell(field)}`);
-  const also = otherStats(position, line);
   return `${cells.join(", ")}${also === "" ? "" : `; ${also}`}`;
 }
 

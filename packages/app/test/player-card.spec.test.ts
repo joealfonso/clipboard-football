@@ -550,15 +550,17 @@ describe("the franchise roster card, over a real franchise worker", () => {
 
   const asks = (): number => sent.filter((m) => m.t === "franchise" && m.req.op === "teamStats").length;
 
-  it("shows the reply's numbers for every position, asks once per opening, never asks for ranks (PC2, PC6, PC8, PC9)", async () => {
+  it("shows the reply's numbers for every position, asks once per roster and never for a card, never asks for ranks (PC2, PC6, PC8, PC9)", async () => {
+    const start = asks();
     r.hh.call("openRoster", ME);
     await r.settle();
+    expect(asks()).toBe(start + 1);
     const seen = new Set<string>();
     for (let unit = 0; unit < 3; unit++) {
       const before = asks();
       await r.key("Enter");
       expect(r.top.id).toBe("fCard");
-      expect(asks()).toBe(before + 1);
+      expect(asks()).toBe(before);
       const reply = r.replies.filter((x) => x.op === "teamStats").at(-1) as unknown as { players: Record<string, Record<string, Record<string, number>> & { starts: number }> };
       const players = r.top["players"] as { id: string; position: string }[];
       for (let i = 0; i < players.length; i++) {
@@ -584,8 +586,8 @@ describe("the franchise roster card, over a real franchise worker", () => {
         expect(c.notes).toContain(`Regular season.${starts === 0 ? "" : starts === 1 ? " 1 start." : ` ${starts} starts.`}`);
         if (i + 1 < players.length) await r.key("ArrowRight");
       }
-      // Paging one team asks nothing more.
-      expect(asks()).toBe(before + 1);
+      // The card reads the roster's reply: opening it and paging ask nothing more.
+      expect(asks()).toBe(before);
       await r.key("Escape");
       if (unit < 2) {
         const tab = r.rows().find((x) => x.action === "fUnit");
