@@ -34,6 +34,7 @@ describe.each(ROLES)("the %s's tilt", (role, key, stat) => {
     expect(rosterPlaySchema.safeParse({ ...file, credit: { ...data.rosterPlay?.credit, [key]: -0.01 } }).success).toBe(false);
     const without = Object.fromEntries(Object.entries(data.rosterPlay?.credit ?? {}).filter(([k]) => k !== key));
     expect(rosterPlaySchema.safeParse({ ...file, credit: without }).success).toBe(false);
+    expect(rosterPlaySchema.safeParse(Object.fromEntries(Object.entries(file).filter(([k]) => k !== "credit"))).success).toBe(false);
   });
 
   it("changes who is named and no score, injury or training", () => {
