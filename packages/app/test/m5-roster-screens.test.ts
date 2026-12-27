@@ -165,7 +165,7 @@ describe("Roster: the order, snaps and the two keys", () => {
   it("a new franchise reads 1st, 2nd, 3rd with snaps to the nearest 5%, and an old one reads as before", async () => {
     const r = await new Rig().load(season);
     await r.key("3");
-    expect(r.rows().map((x) => `${x.key} ${x.label}`)).toEqual(["1 Unit", "Enter Player card", "M Move up", "A Automatic", "Esc Back"]);
+    expect(r.rows().map((x) => `${x.key} ${x.label}`)).toEqual(["1 Unit", "V Season stats", "Enter Player card", "M Move up", "A Automatic", "Esc Back"]);
     const facts = r.top["facts"] as RosterFacts;
     const wr = at(season, "WR");
     const lines = r.lines().filter((l) => l[0] === "WR");
@@ -184,7 +184,7 @@ describe("Roster: the order, snaps and the two keys", () => {
     delete old.stamina;
     const o = await new Rig().load(old);
     await o.key("3");
-    expect(o.rows().map((x) => x.key)).toEqual(["1", "Enter", "Esc"]);
+    expect(o.rows().map((x) => x.key)).toEqual(["1", "V", "Enter", "Esc"]);
     expect(o.lines()[0]?.[1]).toBe("Starter");
     expect(o.frame().textContent).not.toMatch(/Snaps|Your order/);
     expect(o.status).toBe("");
@@ -276,7 +276,7 @@ describe("Roster: the order, snaps and the two keys", () => {
     expect(L.orderKeys(facts, wr, wr[1])).toEqual({ move: "your season is over", auto: "your season is over" });
     r.hh.call("openRoster", "T05");
     await r.settle();
-    expect(r.rows().map((x) => x.key)).toEqual(["1", "Enter", "Esc"]);
+    expect(r.rows().map((x) => x.key)).toEqual(["1", "V", "Enter", "Esc"]);
     expect(r.lines()[0]?.slice(1, 2)).toEqual(["1st"]);
     r.hh.call("openRoster", ME, true);
     await r.settle();

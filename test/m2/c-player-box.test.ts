@@ -119,6 +119,24 @@ describe("C2: plays that don't stand add no player stat (scripted logs)", () => 
   });
 });
 
+describe("C2b: a sack is a tackle too, as the NFL scores it (docs/DECISIONS.md, 2026-12-27)", () => {
+  const sacked = (lost: boolean) => find((e) => e.before.phase === "scrimmage" && e.penalty === null && e.play.kind === "sack" && (e.play.turnover !== undefined) === lost && parts(e).sacker !== undefined);
+
+  it("one sack gives the sacker one sack and one tackle", () => {
+    const k = sacked(false);
+    expect(playerBoxScore(logOf(k.record, [k.e]), rules).players[parts(k.e).sacker as string]?.defense).toMatchObject({ sacks: 1, tackles: 1 });
+  });
+
+  it("a strip-sack the defense recovers counts the same", () => {
+    const k = sacked(true);
+    expect(playerBoxScore(logOf(k.record, [k.e]), rules).players[parts(k.e).sacker as string]?.defense).toMatchObject({ sacks: 1, tackles: 1 });
+  });
+
+  it("nobody has more sacks than tackles", () => {
+    for (const g of games) for (const l of Object.values(playerBoxScore(g.record, rules).players)) if (l.defense !== undefined) expect(l.defense.tackles, l.id).toBeGreaterThanOrEqual(l.defense.sacks);
+  });
+});
+
 // ------------------------------------------------------------------ C3, C4
 
 describe("C3: the box comes from the event log alone", () => {

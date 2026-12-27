@@ -25,7 +25,7 @@ beforeAll(() => {
 // ---------------------------------------------------------------- the spec's words
 
 /** training.json's ratings, as the screens' sentences name them. */
-const LABEL: Record<string, string> = { speed: "Speed", hands: "Hands", routeRunning: "Route running", accuracy: "Accuracy", throwPower: "Throw power", elusiveness: "Elusiveness", ballSecurity: "Ball security", runBlock: "Run block", passRush: "Pass rush", runStop: "Run stop", strength: "Strength", ballSkills: "Ball skills", coverage: "Coverage", kickPower: "Kick power", kickAccuracy: "Kick accuracy" };
+const LABEL: Record<string, string> = { awareness: "Awareness", speed: "Speed", hands: "Hands", routeRunning: "Route running", accuracy: "Accuracy", throwPower: "Throw power", elusiveness: "Elusiveness", ballSecurity: "Ball security", runBlock: "Run block", passRush: "Pass rush", runStop: "Run stop", strength: "Strength", ballSkills: "Ball skills", coverage: "Coverage", kickPower: "Kick power", kickAccuracy: "Kick accuracy" };
 const label = (r: string): string => LABEL[r] as string;
 const last = (name: string): string => name.split(" ").slice(1).join(" ");
 const initial = (name: string): string => `${name.charAt(0)}. ${last(name)}`;
@@ -261,9 +261,9 @@ describe("Screens 1: Pick your guy", () => {
         top.sel = i;
         const c = r.view.candidates.find((x) => x.playerId === lines[i]?.p.id) as TrainingCandidate;
         const enter = r.row("Enter");
-        const none = ["QB", "OL", "LB", "P"].includes(c.position);
+        const none = ["OL", "LB", "P"].includes(c.position);
         expect(enter.on, `${c.name} ${c.position}`).toBe(!none);
-        if (none) expect(enter.reason).toBe(c.position === "QB" ? "quarterbacks can't train yet" : "no star plays at this position");
+        if (none) expect(enter.reason).toBe("no star plays at this position");
         // M5 rosters slice B: a man in the rotation says his snaps, starter or not; a kicker plays none, so a backup still says he may not play.
         if (!none && c.position !== "K") expect(r.text(), `${c.name} starter ${c.starter}`).toMatch(/Plays about \d+% of snaps\./);
         if (!none) expect(r.text().includes("Backup. May not play."), `${c.name} starter ${c.starter}`).toBe(c.position === "K" && !c.starter);
@@ -463,7 +463,7 @@ describe("the weeks: YG7, YG8, Week results and the season's end", () => {
       const sum = (f: (l: (typeof lines)[number]) => number | undefined): number => lines.reduce((n, l) => n + (f(l) ?? 0), 0);
       const hub = r.text();
       if (lines.length > 0) {
-        const m = new RegExp(`${name}: (\\d+) games?, (\\d+) (?:catch|catches|carry|carries), (-?[\\d,]+) yds.*?Star plays: (\\d+)\\.`).exec(hub);
+        const m = new RegExp(`${name} for your team, playoffs included: (\\d+) games?, (\\d+) (?:catch|catches|carry|carries), (-?[\\d,]+) yds.*?Star plays: (\\d+)\\.`).exec(hub);
         expect(m, hub).not.toBeNull();
         const rb = r.him.position === "RB";
         expect((m as RegExpExecArray).slice(1).map((x) => Number(x.replace(",", "")))).toEqual([lines.length, sum((l) => (rb ? l.rushing?.attempts : l.receiving?.catches)), sum((l) => (rb ? l.rushing?.yards : l.receiving?.yards)), sum((l) => l.starPlays)]);
@@ -535,12 +535,12 @@ describe("the weeks: YG7, YG8, Week results and the season's end", () => {
     await r.home();
     const games = r.him.season.games;
     expect(games).toBeGreaterThan(0);
-    expect(r.text()).toContain(`${name}: ${games} games, `);
+    expect(r.text()).toContain(`${name} for your team, playoffs included: ${games} games, `);
     await r.key("6");
     const drills = r.rows().filter((x) => x.action.startsWith("guyDrill:"));
     expect(drills.length).toBeGreaterThan(0);
     for (const d of drills) expect([d.on, d.reason]).toEqual([false, "your season is over"]);
-    expect(r.text()).toContain(`${name}: ${games} games, `);
+    expect(r.text()).toContain(`${name} for your team, playoffs included: ${games} games, `);
   });
 });
 
@@ -631,7 +631,7 @@ describe("States: old saves, a trade, a failed save; Screens 5", () => {
       const rows = frame.querySelectorAll("tr").filter((e) => e.textContent.includes("Your guy"));
       tags += rows.length;
       for (const e of rows) expect(e.textContent).toContain(initial(p.name));
-      if (r.him.season.games > 0) expect(frame.textContent).toContain(`${last(p.name)}: ${r.him.season.games} game`);
+      if (r.him.season.games > 0) expect(frame.textContent).toContain(`${last(p.name)} for your team, playoffs included: ${r.him.season.games} game`);
     }
     expect(tags).toBe(1);
   });

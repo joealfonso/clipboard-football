@@ -67,7 +67,7 @@ Dropped from the finished season: win probability series, box scores, game seeds
 
 A season that rolls over without these can't be rebuilt. They are written whether or not M8 and M9 exist. Full rules: m8-staff-and-history-systems.md (B) and m9-dream-matchups.md (7).
 
-- **`lines`:** running totals and starts for every player with either, added when each regular-season game becomes final. A start is being in the first men up at his position at kickoff, as many as the engine needs. Playoff games don't count.
+- **`lines`:** running totals and starts for every player with either, added when each regular-season game becomes final. A start is being one of the 11 men on the field for the team's first offensive or first defensive run or pass snap (docs/RULES.md, "Games started"); kickers and punters get none. Playoff games don't count.
 - **`careers`:** at rollover, first season, seasons with a line or a start, seasons with 10 or more starts, starts, titles, totals.
 - **`archive[].best`:** the season's top starters by overall at each position, as many as start there, with 10 or more starts, and the leader in each stat. Facts, not awards.
 - **`archive[].teams`:** all 53 men of the champion and of the team he coached (one team if he won), with ages, stamina and ratings as they stood after the title game. Checked on its own when loading, so a damaged team never stops the franchise opening.

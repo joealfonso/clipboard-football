@@ -74,6 +74,7 @@
   "standoutCentering": {
     "breakawayRun": 0.974583,
     "bigCatch": 0.939395,
+    "deepBall": 0.959611,
     "sack": 0.963556,
     "pick": 0.954121,
     "longKick": 0.963555

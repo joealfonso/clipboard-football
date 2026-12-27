@@ -5,12 +5,10 @@
 // its open week, or from the next one when some of that week was already final (`linesFrom`).
 
 import { SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "../../../shared/src/franchise";
-import type { FranchiseData, FranchiseState, ScheduledGame, SeasonLineGroup, StoredSeasonLine } from "../../../shared/src/franchise";
-import { POSITIONS } from "../../../shared/src/engine";
+import type { FranchiseData, FranchiseState, SeasonLineGroup, StoredSeasonLine } from "../../../shared/src/franchise";
 import type { GameRecord } from "../loop/play";
 import { playerBoxScore } from "../loop/player-box";
-import { weekPlayers } from "./injuries";
-import { rosterLimits } from "./limits";
+import { snapField } from "./snaps";
 
 /** Season lines by player id: one game's, or the season's so far. */
 export type SeasonTotals = Readonly<Record<string, StoredSeasonLine>>;
@@ -50,19 +48,28 @@ function storedTotals(line: PlayerLine): number[][] {
   return totals;
 }
 
+/** The 11 men `team` had on the field for its first run or pass snap on this side of the ball. */
+function lineup(record: GameRecord, team: "home" | "away", side: "offense" | "defense"): readonly string[] {
+  for (const e of record.events) {
+    if (e.t !== "play") continue;
+    const field = snapField(e);
+    if (field === null || (e.before.possession === team) !== (side === "offense")) continue;
+    return Object.values(field[side]).flat();
+  }
+  return [];
+}
+
 /**
- * What one final game adds: every player's box score line, and a start for the first men at each
- * position at kickoff, as many as the engine needs there (rosterLimits min). `state` is the franchise
- * the game was played from. With M5's injuries that is the depth order without the men who are out,
- * and those who play hurt last. Rotation's turns and injuries in the game change who plays, not who started.
+ * What one final game adds: every player's box score line, and a start for the 11 men of each side who
+ * lined up for their team's first offensive and first defensive snap (docs/RULES.md, "Games started").
+ * That is who really played: rotation's turn on that snap counts, a man who is out isn't there, and one
+ * who comes in later, a kicker or a punter gets no start.
  */
-export function gameTotals(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "home" | "away">, record: GameRecord): SeasonTotals {
+export function gameTotals(data: FranchiseData, record: GameRecord): SeasonTotals {
   const out: Record<string, StoredSeasonLine> = {};
   for (const line of Object.values(playerBoxScore(record, data.game.engine.rules).players)) out[line.id] = { starts: 0, totals: storedTotals(line) };
-  const limits = rosterLimits(data);
-  for (const team of [game.home, game.away]) {
-    const up = weekPlayers(state, data, team);
-    for (const p of POSITIONS) for (const id of [...up[p].healthy, ...up[p].hurt].slice(0, limits[p].min)) out[id] = { starts: 1, totals: out[id]?.totals ?? [] };
+  for (const team of ["home", "away"] as const) {
+    for (const side of ["offense", "defense"] as const) for (const id of lineup(record, team, side)) out[id] = { starts: 1, totals: out[id]?.totals ?? [] };
   }
   return out;
 }

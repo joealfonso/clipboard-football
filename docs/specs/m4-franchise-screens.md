@@ -126,8 +126,8 @@ House counting, as in screens.ts: every key-bound row counts, Esc counts, a scro
 | F6 | Draft recap | Start the season, Roster, League, Esc Franchise menu (4) | 0 (C1: Start the season is navigation) |
 | F7 | Hub | Play, Sim, Roster, League, Trades, Esc Franchise menu (6) | 2: play, sim |
 | F7m | Franchise menu (Esc from the hub, the recap and week results) | Settings, Controls, Save and exit, Esc Back (4) | 0 |
-| F8 | League (four tabs) | Tab strip, View, the list (Enter opens), Week left and right on Schedule only, Esc (at most 5) | 0 |
-| F9 | Roster | Unit, the list (Enter opens the card), Esc (3) | 0 |
+| F8 | League (five tabs) | Tab strip, View, the list (Enter opens), Week left and right on Schedule only, Esc (at most 5) | 0 |
+| F9 | Roster | Unit, V Ratings or Season stats (after the draft), the list (Enter opens the card), Esc (4; your own adds Move up and Automatic, 6) | 0 |
 | F10 | Trade | Partner, Your players, Their players, Propose, Unit, Esc (6) | 1: Propose |
 | F11 | Week results | Continue, the list (Enter opens a box score), Standings, Esc Franchise menu (4) | 0 |
 | F12 | Champion | Continue, Bracket (2) | 0 |
@@ -596,7 +596,7 @@ Reads first: the face-off band (who you play next, in team colors, the largest t
 | [1] Play this game                      +---- Founders Conference North -------------+   |
 | [2] Sim this week                       |    Team            W  L  T   PF   PA  Strk  |   |
 | [3] Roster                              | 1  [sw] Loons      4  0  0  112   70  W4    |   |
-| [4] League    Standings, schedule       | 2  [sw] Herons You 3  1  0   98   81  W2    |   |
+| [4] League Standings, schedule, leaders | 2  [sw] Herons You 3  1  0   98   81  W2    |   |
 | [5] Trades    Open until after week 9   | 3  [sw] Otters     2  2  0   ...            |   |
 | [Esc] Franchise menu                    | 4  [sw] Smelters   0  4  0   ...            |   |
 |                                         +---------------------------------------------+   |
@@ -661,9 +661,9 @@ Choices: 4. Decisions: 0.
 
 Needs from the sim: `save`.
 
-## F8. League: standings, schedule, bracket, teams
+## F8. League: standings, schedule, bracket, teams, leaders
 
-Purpose: everything about the other 31 teams, read only. One screen with a tab strip (A3), keys 1 to 4. It opens on Standings in the regular season and on Bracket in the playoffs.
+Purpose: everything about the other 31 teams, read only. One screen with a tab strip (A3), keys 1 to 5. It opens on Standings in the regular season and on Bracket in the playoffs.
 
 Shared: title "LEAGUE" in `type.screenTitle`, the tab strip under it, one sheet with a dense table (or the bracket on the stage), a status line, the legend. V cycles the tab's view. Enter opens the highlighted line. Esc returns to the hub. Your team's line always carries the "You" tag and weight 600.
 
@@ -711,6 +711,10 @@ First round      Second round   Conf. final                          Conf. final
 
 The Compare teams component (F5d) as a full screen, with records added after the draft: all 32 teams with record, team average, Offense, Defense, Special teams, from `leagueSummaries` and `standings`. On this tab V cycles the sort and its label reads "Sort". Enter opens the roster. This is the "league view".
 
+### Leaders (5)
+
+Added 2026-12-26: docs/specs/m4-season-stats-screens.md. V cycles Passing, Rushing, Receiving, Defense and Kicking. Enter opens the player's team on Roster's season stats, with the cursor on him.
+
 States for all tabs: loading ("Working..." after 300 ms, the previous tab's content never lingers); error (the sim error screen); long names (nicknames in tables, the full name in the roster header).
 
 Needs from the sim:
@@ -742,6 +746,7 @@ Purpose: who is on the team, in depth order, with ratings. Read only in this sli
 - Depth reads "Starter" for the first `min` players at a position and "2nd", "3rd" behind them, from `PositionSummary.players` (depth order: the engine fields them in that order, core E).
 - The # column is blank until the draft ends (`PlayerView.number` is null until then).
 - Enter opens the existing player card overlay (`card.panel`), with Left and Right for the previous and next player. The card's rating-rank line is hidden (Decision 13).
+- V switches between Ratings and Season stats once the draft is over, and the card carries his season line (added 2026-12-26: docs/specs/m4-season-stats-screens.md).
 - Reached from the hub (yours), from League, from Compare teams and from Pregame. No "Trade with this team" row (settled O10): trades start from the hub.
 - States: before the draft ends, a team's roster shows what it has, and "Roster: 12 of 53" in the header (`playerCount` of `LeagueFacts.rounds`). An empty unit: "No players in this unit yet." and Enter is off ("no players"). Long names: first initial and last name in the table, the full name on the card.
 - Room left: the table's right side takes more columns later (age, contract, status) at 1440 px and up, and the header has space for a fourth tab.
