@@ -1407,7 +1407,10 @@ export class App {
       if (this.fr.room !== null) this.draftActivity(document.visibilityState === "hidden");
     });
     // The pointer's place, wherever it moves (over a gap between rows too): see pointerMoved.
-    window.addEventListener("pointermove", (e) => (this.pointerAt = { x: e.clientX, y: e.clientY }));
+    window.addEventListener("pointermove", (e) => {
+      this.pointerAt = { x: e.clientX, y: e.clientY };
+      this.whyRun.rests(e);
+    });
     // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
     // in between (click.ts).
     // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
@@ -4964,6 +4967,7 @@ export class App {
     g.drive = m.drive ?? null;
     g.request = m.request;
     g.committed = false;
+    this.whyRun?.over();
     g.menu = m.request === null ? null : openMenu(m.request, this.home?.on);
     // A new call starts in Pre-snap state 1: the last play's frame and the full Last play card (U1).
     this.previewArmed = false;

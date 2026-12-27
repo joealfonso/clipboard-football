@@ -589,6 +589,17 @@ describe("what the sheet draws", () => {
     }
   });
 
+  it("a pointer that rested on Close highlights again on the next snap", async () => {
+    const r = await new Rig(plain("offenseCall")).open();
+    const run = r.h.app["whyRun"] as unknown as ClickRun;
+    const move = { type: "pointermove", clientX: 9, clientY: 9 } as PointerEvent;
+    r.key("w");
+    (r.sheet()?.querySelector(".why-close") as FakeEl).fire("click", { detail: 1, clientX: 9, clientY: 9 });
+    expect(run.rests(move)).toBe(true);
+    await r.take(r.s.step);
+    expect(run.rests(move)).toBe(false);
+  });
+
   it("one pick has no tabs, and 2, 3, Left and Right stay on it", async () => {
     const s = plain("offenseCall");
     const r = await new Rig(s).open({ ...s.advice, plays: s.advice.plays.slice(0, 1) });

@@ -5,7 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Catalog } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../src/engine/types";
 import { ClickPicker, clickPicks, ClickRun } from "../src/ui/click";
@@ -188,5 +188,28 @@ describe("the clicks that go on after one has closed what was under it", () => {
     expect(move(100, 50)).toBe(false);
     run.closed(at("click", 1));
     expect([move(100, 50), move(98, 51), move(100, 60), move(140, 50)]).toEqual([true, true, false, false]);
+  });
+
+  it("the rest ends with a move away for good, with a new snap, and once no click can go on; a shaken double click keeps it", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const [close, move] = [(run: ClickRun) => run.closed(at("click", 1)), (run: ClickRun, x: number): boolean => run.rests(at("pointermove", 0, x) as PointerEvent)];
+    const away = new ClickRun();
+    close(away);
+    expect([move(away, 97), move(away, 140), move(away, 100)]).toEqual([true, false, false]);
+    // A click that goes on still presses nothing, wherever the hand is.
+    expect(away.goesOn(at("mousedown", 2))).toBe(true);
+    const snap = new ClickRun();
+    close(snap);
+    snap.over();
+    expect([move(snap, 100), snap.goesOn(at("mousedown", 2))]).toEqual([false, false]);
+    const late = new ClickRun();
+    close(late);
+    now.mockReturnValue(1900);
+    expect([move(late, 98), late.goesOn(at("mousedown", 2)), late.goesOn(at("click", 2))]).toEqual([true, true, true]);
+    now.mockReturnValue(2800);
+    expect(move(late, 98)).toBe(true);
+    now.mockReturnValue(4000);
+    expect(move(late, 98)).toBe(false);
+    now.mockRestore();
   });
 });

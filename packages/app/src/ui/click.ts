@@ -36,6 +36,8 @@ export class ClickPicker<S> {
 
 /** How far, in px, a hand shakes between the clicks of a double click. */
 const SHAKE = 5;
+/** After this long, in ms, no click still goes on from the last one: past the slowest double click most systems ship with. */
+const LAST_CLICK = 1000;
 
 /**
  * The clicks that go on after a click has closed what was under the pointer (the Why sheet's Close).
@@ -44,21 +46,33 @@ const SHAKE = 5;
  */
 export class ClickRun {
   private from: { readonly x: number; readonly y: number } | null = null;
+  /** When the pointer last clicked there; null once it has moved away. */
+  private restsSince: number | null = null;
 
   /** This click closed it. A click no pointer made (`detail` 0) starts no run. */
   closed(e: MouseEvent): void {
     this.from = e.detail > 0 ? { x: e.clientX, y: e.clientY } : null;
+    this.restsSince = this.from === null ? null : performance.now();
+  }
+
+  /** A new snap: what is on the screen now was never under those clicks. */
+  over(): void {
+    this.from = null;
   }
 
   /** Whether a mousedown or a click goes on from the closing click. One of its own ends the run. */
   goesOn(e: MouseEvent): boolean {
     if (e.type === "mousedown" && e.detail <= 1) this.from = null;
-    return this.from !== null && e.detail > 1;
+    const on = this.from !== null && e.detail > 1;
+    if (on && this.restsSince !== null) this.restsSince = performance.now();
+    return on;
   }
 
-  /** Whether the pointer still rests where it closed: a shake there is not a move onto the row under it. */
+  /** Whether the pointer still rests where it closed: a shake there is not a move onto the row under it. It hears every move, so one away ends the rest for good. */
   rests(e: PointerEvent): boolean {
-    return this.from !== null && Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y) <= SHAKE;
+    if (this.from === null || this.restsSince === null) return false;
+    if (Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y) > SHAKE || performance.now() - this.restsSince > LAST_CLICK) this.restsSince = null;
+    return this.restsSince !== null;
   }
 }
 
