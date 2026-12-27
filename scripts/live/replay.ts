@@ -176,6 +176,14 @@ const FIT = `- Knobs tuned: 43, against 17 gated targets (milestone 3's rows, wi
 
 No defender lines up ahead of his own line any more, and the Goal Line front's linebackers and corners stand closer in (docs/DECISIONS.md, "Milestone 4: nobody offside, and the Goal Line front"). Both are designed. Every gate, F and K check passed on the first full reading of the final values, binnedTv the accepted miss, so no knob moved and nothing was searched on the gates. The tables of team sets above were read before these fixes and were not read again.
 
+### Milestone 4, the plays Joseph flagged: the plan for a short touch-up, written before the search (2026-12-27)
+
+- Why: three fixes to how a play looks (docs/DECISIONS.md, "Milestone 4: the bounce, the pile and the chase"): a back who bounces it runs instead of jogging, a stopped one shoulders his own men aside, and a chaser runs at the man, who carries the ball at 97% of his speed instead of 99%. On the first full reading after them seven rows miss: stuffed 14.71%, 10+ 7.62%, yards SD 5.04, 40+ 0.28%, short yardage stuffed 20.55%, red zone stuffed 21.72%, and binnedTv 0.0549. The mean is 4.15 yd.
+- Rules, data, gates and limits: as in the fifth re-tune. In-sample 2016 to 2023 only, team seeds 20261218, 20270101, 20270102 and 20270103, the same score and the same half set of plays. No new data field.
+- Aims, in this order: every gate holds, binnedTv the one accepted miss; F and K; and what the three fixes were for stays at half its old rate or less: plays flat for 0.75 s or more, plays still for 0.5 s or more, and two-second chases on runs of 10 yards or more. If they cannot all hold, it is reported, not hidden.
+- Knobs that may move: the fifth re-tune's list, with block.noisePerTick and carrier.speedShare (0.97 to 0.98).
+- Budget: 30 settings, 12 whole-set reads of one team set at K = 2 and 6 at K = 4, the first full reading above counted among the 6. At a limit the search stops and is reported.
+
 ### Every tuned knob, before and after
 
 Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342, the third ed825bd and the fourth 1c4248f. Since the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.
