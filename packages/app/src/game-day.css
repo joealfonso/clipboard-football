@@ -683,6 +683,312 @@ html[data-stage="wide"] :is(.ov-menu, .sf-dock) .key {
   font-size: calc(13px * var(--text-scale) * var(--display-k));
 }
 
+/* ---------------------------------------------------------------- Home */
+/* The coordinator's picks (docs/specs/m3-calling-screen-playbook-and-routes.md, "Home on desktop, once for
+   both layouts"; homeDom.ts, app.ts fitHome), one build for the desk and the wide stage. The heading is at the
+   top and the fixed rows at the foot; the advice takes the height between, so nothing it holds moves them. */
+html[data-stage] .ov-menu.home {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  --cell: var(--surface);
+  --cell-hl: color-mix(in srgb, var(--chalk) 10%, var(--surface));
+}
+html[data-stage] .home > * {
+  flex: none;
+}
+html[data-stage="wide"] .panel.screen.wide > .ov-menu.home > * {
+  max-width: none;
+}
+html[data-stage] .home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding-bottom: 8px;
+}
+html[data-stage] .home-head > .crumbs {
+  margin: 0;
+}
+html[data-stage] .home-coach {
+  margin: 0;
+  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.2;
+}
+html[data-stage] .home-head.short .home-judged {
+  display: none;
+}
+/* The least height holds a pick and its reason; under that the card itself scrolls. */
+html[data-stage] .home > .home-advice {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(153px * var(--text-scale));
+  overflow: hidden auto;
+}
+html[data-stage] .home-picks {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-block: var(--seam) solid var(--bg);
+}
+html[data-stage] .home-picks:not(.cards-row) {
+  border-bottom-color: transparent;
+}
+html[data-stage] .home-picks.none {
+  justify-content: center;
+}
+html[data-stage] .home-none {
+  margin: 0;
+  color: var(--chalk-soft);
+  font-size: calc(17px * var(--text-scale));
+  text-align: center;
+}
+/* Cards: three slots, each part on one line across them, so the art keeps one scale. A tall panel's spare
+   height goes under them. */
+html[data-stage] .home-picks.cards-row {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, calc(150px * var(--display-k))) repeat(3, auto) 1fr;
+  gap: 0 var(--seam);
+  min-height: 0;
+  background: var(--bg);
+}
+html[data-stage] .home-slot {
+  grid-row: 1 / -1;
+  background: var(--cell);
+}
+html[data-stage] .panel.screen .home-picks > .play-card {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 8px 8px 16px;
+  border-radius: 0;
+  background: var(--cell);
+}
+html[data-stage] .home-picks > .play-card::before,
+html[data-stage] .home .row::before {
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  border-radius: 0;
+}
+html[data-stage] .home-picks > .play-card .key {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+}
+html[data-stage] .home-picks .play-card-art {
+  min-height: 0;
+  margin: 0 0 6px 24px;
+}
+html[data-stage] .home-picks .play-card-art svg {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+html[data-stage] .home-picks .play-card-label {
+  display: block;
+  font-size: calc(20px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] :is(.home-sub, .home-conf) {
+  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  font-weight: 500;
+  line-height: 1.3;
+}
+html[data-stage] .home-picks > .play-card > :is(.home-sub, .home-conf) {
+  margin-top: 2px;
+}
+html[data-stage] .home-conf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Text rows: the title, then where and how sure under it, or at the right end when height is short and
+   every row has the width (.line). */
+html[data-stage] .home .row {
+  min-height: 48px;
+  padding: 4px 12px 4px 16px;
+  border-radius: 0;
+  background: var(--cell);
+}
+html[data-stage] .home .row .label {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: calc(22px * var(--text-scale));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+html[data-stage] .home .home-row {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  gap: 0 12px;
+  border-bottom: var(--seam) solid var(--bg);
+  max-height: calc(76px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .home .home-row > .key {
+  grid-row: 1 / span 2;
+}
+html[data-stage] .home .home-row > .label {
+  align-self: end;
+}
+html[data-stage] .home-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: start;
+  gap: 0 12px;
+}
+html[data-stage] .home .line > .home-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+html[data-stage] .home .line > .home-row > :is(.label, .home-meta) {
+  align-self: center;
+  white-space: nowrap;
+}
+html[data-stage] .home .line > .home-row > .key {
+  grid-row: 1;
+}
+html[data-stage] .home .line .home-meta {
+  flex-wrap: nowrap;
+}
+/* The fixed rows: a call each, two to a line when their labels fit, and never the big rows of .few. */
+html[data-stage] .home-fixed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--seam);
+  background: var(--bg);
+  border-block: var(--seam) solid var(--bg);
+}
+html[data-stage] .home-fixed > .row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  gap: 0 12px;
+}
+html[data-stage] .home-fixed > .row:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+html[data-stage] .home-fixed > .row > .key {
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+html[data-stage] .home-fixed > .row > .label:last-child {
+  grid-row: 1 / span 3;
+}
+html[data-stage] .home-fixed > .row > .label {
+  white-space: nowrap;
+}
+html[data-stage] .home-fixed > .row > :is(.note, .reason) {
+  grid-column: 2;
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.3;
+}
+html[data-stage] .home-fixed.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-stage] .home-fixed.one > .row > .label {
+  white-space: normal;
+}
+html[data-stage] .home-head.bare > .home-coach,
+html[data-stage] .home-fixed .paren {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The highlight, and a card or row that only came to rest under the pointer: a quiet fill and no gold. */
+html[data-stage] .home :is(.row, .play-card) .key,
+html[data-stage] .home :is(.row, .play-card):hover:not(.hl) .key {
+  border: 1px solid var(--hairline-strong);
+  background: transparent;
+  color: var(--chalk-soft);
+}
+html[data-stage] .panel.screen .home :is(.row, .play-card):hover:not(.hl) {
+  background: color-mix(in srgb, var(--chalk) 6%, var(--surface));
+}
+html[data-stage] .home :is(.row, .play-card):hover:not(.hl)::before {
+  transform: scaleY(0);
+}
+html[data-stage] .panel.screen .home :is(.row, .play-card).hl:not(.off) {
+  background: var(--cell-hl);
+}
+html[data-stage] .home :is(.row, .play-card).hl:not(.off) .key {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+/* The reason line: as tall as the tallest line it can show here, two at least, whichever shows. */
+html[data-stage] .home-why {
+  flex: none;
+  display: grid;
+  align-content: start;
+  min-height: calc(42px * var(--text-scale) + 14px);
+  padding: 7px 0;
+}
+html[data-stage] .home-advice.pin > .home-why {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+}
+html[data-stage] .home-why > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  color: var(--chalk);
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+}
+html[data-stage] .home-why > :is(.home-cand, .quiet) {
+  visibility: hidden;
+}
+html[data-stage] .home > .status {
+  margin: 0;
+}
+html[data-stage] .ov-menu.home.tight .row {
+  min-height: 42px;
+  padding-block: 2px;
+}
+html[data-stage] .ov-menu.home.tight > .home-head {
+  padding-bottom: 4px;
+}
+html[data-stage] .ov-menu.home.tight .home-why {
+  padding-block: 3px;
+}
+html[data-stage="wide"] .home > .home-head {
+  align-items: center;
+  align-content: center;
+  min-height: 36px;
+  padding: 4px 20px;
+}
+html[data-stage="wide"] :is(.home-coach, .home-head > .crumbs) {
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home-why {
+  padding-inline: 20px;
+}
+html[data-stage="wide"] .home-why > p {
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home .row {
+  padding-inline: 20px;
+}
+html[data-stage="wide"] .panel.screen .home-picks > .play-card {
+  padding-left: 20px;
+}
+html[data-stage="wide"] .home-picks > .play-card .key {
+  left: 20px;
+}
+
 /* ---------------------------------------------------------------- the play screen, wide */
 /* GD30: the matchup, two slabs and the key strip, beside the field. */
 html[data-stage="wide"] .play-rail {

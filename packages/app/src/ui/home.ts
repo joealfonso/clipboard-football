@@ -6,7 +6,7 @@
 // A pick is never called by habit (FS2): on Home a number only shows a call and Enter calls the
 // highlighted one, which starts on All calls.
 
-import type { ReasonsConfig, ReasonText, Recommendation, RecommendedCall } from "@clipboard-football/shared";
+import type { ReasonsConfig, ReasonText, RecommendCoach, Recommendation, RecommendedCall } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../engine/types";
 import { homeReason, reasonProblem, type ReasonFacts } from "./advice";
 import { pathLegal, pathOf } from "./recent";
@@ -18,10 +18,12 @@ export const HOME_ON: boolean = false;
 export const REPLY_WAIT_MS = 2000;
 
 const MAX_PICKS = 3;
-const CONFIDENCE = { 1: "Leans", 2: "Likes it", 3: "Strong pick" } as const;
+/** Confidence 1 to 3 in words, least first. */
+export const CONFIDENCE = { 1: "Leans", 2: "Likes it", 3: "Strong pick" } as const;
 
 export const PICKS_COMING = "Picks are on the way.";
 export const NO_PICKS = "No picks for this snap.";
+export const CLOSE_CALL = "Close call between 1 and 2. ";
 
 export type PickKey = "1" | "2" | "3";
 
@@ -201,12 +203,30 @@ export class HomeAdvice {
     return this.for(game, request)?.picks ?? [];
   }
 
+  /** Who gave the advice on screen; null until it comes. */
+  coach(game: object, request: DecisionRequest | null): RecommendCoach | null {
+    return this.for(game, request)?.advice?.coach ?? null;
+  }
+
+  /** What leads the first pick's reason when it and the second are near each other, else "". */
+  close(game: object, request: DecisionRequest | null, highlighted: string): string {
+    const now = this.for(game, request);
+    if (now == null || now.advice === null || highlighted === "2" || highlighted === "3") return "";
+    return closeOnHome(now.advice, now.picks) ? CLOSE_CALL : "";
+  }
+
   /** The line under the picks: the highlighted pick's reason, else the first one's, or why there are no picks. */
   line(game: object, request: DecisionRequest | null, highlighted: string): string {
     const now = this.for(game, request);
     if (now?.state === "waiting") return PICKS_COMING;
     return (now?.picks.find((p) => p.key === highlighted) ?? now?.picks[0])?.reason ?? NO_PICKS;
   }
+}
+
+/** Whether the two calls the coordinator finds close are the ones Home shows as 1 and 2. */
+function closeOnHome({ closeCall, decision, plays }: Recommendation, picks: readonly HomePick[]): boolean {
+  const judged = decision?.options ?? plays;
+  return closeCall && [0, 1].every((i) => picks[i] !== undefined && picks[i].call === judged[i]?.call);
 }
 
 // ---------------------------------------------------------------- the keys (FS2)
