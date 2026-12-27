@@ -2,7 +2,7 @@
   "version": 0,
   "spikeOnly": true,
   "label": "designed",
-  "note": "Live play spike: every defense preset's front, in the line-of-scrimmage frame (x yards from the middle, positive to the offense's right; y yards downfield). Slots are the preset's package positions from personnel.json, numbered in pool order; the key order is the players' index order. box is the number of spots with |x| at most inside-run.json box.halfWidthYards and y at most box.depthYards (a test checks it). Starting point, not a rule (spec, Alignment and front): a preset's box is its package's DL plus LB, Run Stuff and Goal Line at 8 with a safety or the fifth lineman in the box, the blitzes with defenders walked up. Dime Cover 0 Blitz has 6: one safety down in the box, the other just outside it, no one deep, its linebacker a hair nearer than Dime Cover 4's (deep enough that it stays a light box against the run). A spot deeper than a yard short of the end line is moved up to it at the snap. Designed starting values.",
+  "note": "Live play spike: every defense preset's front, in the line-of-scrimmage frame (x yards from the middle, positive to the offense's right; y yards downfield). Slots are the preset's package positions from personnel.json, numbered in pool order; the key order is the players' index order. box is the number of spots with |x| at most inside-run.json box.halfWidthYards and y at most box.depthYards (a test checks it). Starting point, not a rule (spec, Alignment and front): a preset's box is its package's DL plus LB, Run Stuff and Goal Line at 8 with a safety or the fifth lineman in the box, the blitzes with defenders walked up. Dime Cover 0 Blitz has 6: one safety down in the box, the other just outside it, no one deep, its linebacker a hair nearer than Dime Cover 4's (deep enough that it stays a light box against the run). Goal Line's linebackers stack over the inside gaps, clear of the end blockers who climb, and its corners set the edge just outside the tight ends. A spot deeper than inside-run.json's defense.deepInsetYards short of the end line is moved up at the snap, but never into the box. Designed starting values.",
   "presets": {
     "baseCover3": { "box": 7, "spots": {
       "DL1": { "x": -5.4, "y": 1 }, "DL2": { "x": -1.2, "y": 1 }, "DL3": { "x": 1.2, "y": 1 }, "DL4": { "x": 5.4, "y": 1 },
@@ -61,8 +61,8 @@
       "S1": { "x": -6, "y": 6.5 }, "S2": { "x": 9, "y": 6.5 } } },
     "goalLine": { "box": 8, "spots": {
       "DL1": { "x": -4.4, "y": 1 }, "DL2": { "x": -2.2, "y": 1 }, "DL3": { "x": 0, "y": 1 }, "DL4": { "x": 2.2, "y": 1 }, "DL5": { "x": 4.4, "y": 1 },
-      "LB1": { "x": -5, "y": 3.95 }, "LB2": { "x": 0, "y": 4.45 }, "LB3": { "x": 5, "y": 3.95 },
-      "CB1": { "x": -12, "y": 4 }, "CB2": { "x": 12, "y": 4 },
+      "LB1": { "x": -2.5, "y": 3.95 }, "LB2": { "x": 0, "y": 4.45 }, "LB3": { "x": 2.5, "y": 3.95 },
+      "CB1": { "x": -9, "y": 4 }, "CB2": { "x": 9, "y": 4 },
       "S1": { "x": 0, "y": 8 } } },
     "prevent": { "box": 4, "spots": {
       "DL1": { "x": -3, "y": 1 }, "DL2": { "x": 0, "y": 1 }, "DL3": { "x": 3, "y": 1 },

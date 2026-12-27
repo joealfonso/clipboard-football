@@ -300,6 +300,26 @@ describe("the second level's stagger", () => {
   });
 });
 
+describe("the Goal Line front against Heavy", () => {
+  it("gives up fewer touchdowns than Nickel Cover 3 at the 1, 2, 3 and 5", () => {
+    // Before: its outside linebackers stood where Heavy's spare end blockers climb, and at the 2, 3 and 5
+    // it gave up 57, 57 and 33% against Nickel Cover 3's 49, 45 and 19 (docs/DECISIONS.md, "Milestone 4:
+    // nobody offside, and the Goal Line front").
+    const PLAYS = 1000;
+    for (const yardLine100 of [1, 2, 3, 5]) {
+      const scored = (preset: string): number => {
+        let td = 0;
+        for (let k = 0; k < PLAYS; k++) {
+          const input: LiveInput = { seed: 876000 + k, yardLine100, down: 1, distance: yardLine100, formation: "heavy", preset, offense: team(9300 + (k % 12)), defense: team(9400 + (k % 12)) };
+          if (runLiveInsideRun(input, Rng.fromSeed(input.seed), data, undefined, { record: false }).endState === "touchdown") td++;
+        }
+        return td;
+      };
+      expect(scored("goalLine"), `at the ${yardLine100}`).toBeLessThan(scored("nickelCover3"));
+    }
+  }, 60000);
+});
+
 describe("what a back's ratings are worth", () => {
   it("strength alone, elusiveness alone and agility alone, 65 to 99 on teams of 65s, are each worth yards well above noise", () => {
     // Strength was worth 0.05 yards until the fourth re-tune (docs/DECISIONS.md, "Milestone 4: a running
