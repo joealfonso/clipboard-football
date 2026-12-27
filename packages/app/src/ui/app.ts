@@ -25,7 +25,7 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, clickPicks } from "./click";
+import { ClickPicker, clickPicks, guardClicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
@@ -127,6 +127,7 @@ import {
   setupLines,
   shortFranchiseNote,
   stepSlot,
+  storedTeams,
   teamLine,
   teamSlot,
   type FranchiseNoteFacts,
@@ -290,9 +291,10 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, tableOver } from "./denseTable";
-import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { faceoffBand, faceoffKey, fitBlockName, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
+import { LOGO_TEXT_UNDER, markLogo, placeBlockLogos, placeFaceoffLogos, preloadLogos } from "./logos";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, slotOf, teamInk, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { regionsHidden, uiMode } from "./mode";
 import { fitBar, newFirstDown, playEnd, playStood, TOP_BAR_FIT_STEPS } from "./topbar";
@@ -389,6 +391,14 @@ interface TradeFront {
   readonly unit: Record<TradeSide, number>;
   readonly sel: Record<TradeSide, number>;
   readonly scroll: Record<TradeSide, number>;
+  /**
+   * The row a pointer just picked, by id, and where its top sat on screen: redraws keep it there, so a
+   * second tap lands on the same player. `page` and `list` are its scrollers' places as last left: any
+   * other place means the player has scrolled, which ends it.
+   */
+  hold?: { readonly row: string; readonly top: number; readonly page: number; readonly list: number } | undefined;
+  /** Where and when that pick was made (repeatPick). */
+  pick?: { readonly x: number; readonly y: number; readonly at: number; readonly row: string };
   /** The teamSummary replies: each roster as it stands. */
   user: FranchiseTeamSummary | null;
   partner: FranchiseTeamSummary | null;
@@ -402,6 +412,11 @@ interface TradeFront {
   waiting: boolean;
   /** FR18: the code of the no just given; what he does next is logged once. */
   afterNo: string | null;
+}
+
+/** Whether a click is the second of a double click on the trade screen's last pick: the same point, within half a second. */
+function repeatPick(last: TradeFront["pick"], e: MouseEvent): boolean {
+  return last !== undefined && e.timeStamp - last.at <= 500 && Math.abs(e.clientX - last.x) <= 8 && Math.abs(e.clientY - last.y) <= 8;
 }
 
 /** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS). */
@@ -1056,6 +1071,8 @@ export class App {
   private bracketFit: { readonly key: string; readonly table: boolean } | null = null;
   /** Face-off name sizes measured once per band, window and text size (fitFaceoffNames). */
   private faceoffFit: FaceoffFit | undefined;
+  /** Whether each measured face-off band has room for its logos, by the same key (placeDesktopLogos). */
+  private logoFit: Map<string, boolean> | undefined;
   /** F8: whether the bracket was drawn as the table at its last build (null: not shown), so a switch keeps the highlight on the same game. */
   private bracketShownTable: boolean | null = null;
   /** F12: when the champion block's one wipe started (null: not yet shown). */
@@ -1195,6 +1212,9 @@ export class App {
     // handlers already see the mode this press or move sets.
     window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
     window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
+    // One tap, one action (click.ts): the click a press leaves behind, after its release picked a row
+    // or opened another screen, reaches nothing.
+    guardClicks(window, this.clicks, () => this.clickScreen());
     // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
     // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
     window.addEventListener("pointerup", () => {
@@ -1374,6 +1394,7 @@ export class App {
         return;
       case "matchup":
         this.matchup = m.matchup;
+        preloadLogos([m.matchup.away.nickname, m.matchup.home.nickname]);
         this.seed = m.matchup.seed;
         if (this.startOnMatchup) {
           this.startOnMatchup = false;
@@ -1728,7 +1749,7 @@ export class App {
     this.render();
   }
 
-  /** A team's nickname from the teams reply (its id until the reply lands). */
+  /** A team's nickname in the open franchise (its id until the teams reply lands). */
   private nick(id: TeamId): string {
     return this.fr.room?.teams.find((t) => t.id === id)?.nickname ?? id;
   }
@@ -1868,7 +1889,7 @@ export class App {
         return false;
       case "roomTeams":
         if (res.op === "teams") {
-          room.teams = [...res.teams];
+          room.teams = storedTeams(fr.record?.save) ?? [...res.teams];
           fr.league = res.league;
           fr.teamCount = res.teams.length;
           room.cache = null;
@@ -2626,7 +2647,7 @@ export class App {
     return this.fr.stored?.team.id ?? this.fr.room?.view?.userTeam ?? null;
   }
 
-  /** A team's nickname: the season's teams reply, the room's, or its id until one lands. */
+  /** A team's nickname in the open franchise: the season's teams, the room's, or its id until the teams reply lands. */
   private seasonNick(id: TeamId): string {
     return this.fr.season?.teams.find((t) => t.id === id)?.nickname ?? this.fr.room?.teams.find((t) => t.id === id)?.nickname ?? (this.fr.stored?.team.id === id ? this.fr.stored.team.nickname : id);
   }
@@ -2776,7 +2797,7 @@ export class App {
         return false;
       case "seasonTeams":
         if (res.op === "teams") {
-          s.teams = [...res.teams];
+          s.teams = storedTeams(fr.record?.save) ?? [...res.teams];
           fr.league = res.league;
           fr.teamCount = res.teams.length;
         }
@@ -2925,15 +2946,16 @@ export class App {
     const hs = play.summaries.get(home);
     const as = play.summaries.get(away);
     if (hs === undefined || as === undefined) return;
-    const inks = (id: TeamId): number => teamSlot(id);
+    const slot = (id: TeamId): number => teamSlot(id, this.seasonNick(id));
     play.matchup = franchiseMatchup({
       seed: 0,
       franchiseSeed: this.fr.stored?.seed ?? 0,
       playoffs: this.fr.season?.view?.phase === "playoffs",
-      home: franchiseGameTeam(home, this.seasonTeam(home), hs, inks(home)),
-      away: franchiseGameTeam(away, this.seasonTeam(away), as, inks(away)),
+      home: franchiseGameTeam(home, this.seasonTeam(home), hs, slot(home)),
+      away: franchiseGameTeam(away, this.seasonTeam(away), as, slot(away)),
     });
     this.matchup = play.matchup;
+    preloadLogos([play.matchup.away.nickname, play.matchup.home.nickname]);
   }
 
   /** Sends a game answer to the session that plays this game: the franchise's (answerUserGame) or quick play's. */
@@ -3523,6 +3545,7 @@ export class App {
     }
     if (top.id !== "trade") return false;
     const t = top.t;
+    if (a === "tradePartner" || a === "tradeSide" || a === "tradeUnit") t.hold = undefined;
     switch (a) {
       case "tradePartner": {
         const sel = Math.max(0, this.partnerOrder().findIndex((x) => x.teamId === t.offer.partner));
@@ -3592,6 +3615,8 @@ export class App {
     const n = this.tradeSideLines(t, t.side).length;
     const sel = t.sel[t.side];
     const to = k === "ArrowDown" ? sel + 1 : k === "ArrowUp" ? sel - 1 : k === "PageDown" ? sel + 10 : k === "PageUp" ? sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    // A cursor key takes over from a pointer's pick: the reveal places the line again.
+    if (to !== null || k === "Enter") t.hold = undefined;
     if (to !== null) {
       t.sel[t.side] = Math.max(0, Math.min(Math.max(0, n - 1), to));
       this.status = "";
@@ -3736,6 +3761,7 @@ export class App {
       return false;
     }
     t.answer = { answer: a, partner };
+    this.tradeAnswerDue = true;
     if (a.code === "accepted") {
       // The offer empties only if it still names this partner (it can't change while waiting).
       if (t.offer.partner === partner) t.offer = emptyOffer(partner);
@@ -3746,7 +3772,7 @@ export class App {
     return false;
   }
 
-  /** Before a rebuild: each roster list's scroll. */
+  /** Before a rebuild: each roster list's scroll, and the end of a held row once the player has scrolled. */
   private captureTradeScroll(): void {
     const t = this.stack.find((o): o is Extract<Overlay, { id: "trade" }> => o.id === "trade")?.t;
     if (t === undefined) return;
@@ -3754,6 +3780,55 @@ export class App {
       const el = this.root.menu.querySelector<HTMLElement>(`.trade-scroll[data-side="${side}"]`);
       if (el !== null) t.scroll[side] = el.scrollTop;
     }
+    if (t.hold === undefined || this.tradeUnscrolled(t.hold)) return;
+    // The pick's own reply must not pull the page back either.
+    t.hold = undefined;
+    this.tradeAwaitReply = false;
+    this.tradeReplyReveal = false;
+  }
+
+  /** Whether a held row's page and list are still where the app last left them: the player hasn't scrolled. */
+  private tradeUnscrolled(hold: NonNullable<TradeFront["hold"]>): boolean {
+    const at = this.tradeRowAt(hold.row);
+    return at !== null && Math.abs(at.page - hold.page) <= 1 && Math.abs(at.list - hold.list) <= 1;
+  }
+
+  private tradeRow(id: string): HTMLElement | undefined {
+    return [...this.root.menu.querySelectorAll<HTMLElement>(".trade-table tr")].find((r) => r.getAttribute("id") === id);
+  }
+
+  /** A roster row as it is drawn: its top on screen and its two scrollers' places. Null when it isn't drawn. */
+  private tradeRowAt(id: string): NonNullable<TradeFront["hold"]> | null {
+    const row = this.tradeRow(id);
+    if (row === undefined) return null;
+    return { row: id, top: this.rectOf(row).top, page: this.container().scrollTop, list: row.closest<HTMLElement>(".trade-scroll")?.scrollTop ?? 0 };
+  }
+
+  /** Scrolls a roster list by the least amount until the row is inside it, clear of the table head. */
+  private keepInList(box: HTMLElement, row: HTMLElement): void {
+    const head = box.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
+    if (row.offsetTop - head < box.scrollTop) box.scrollTop = Math.max(0, row.offsetTop - head);
+    else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+  }
+
+  /**
+   * After a rebuild: the picked row back where it was on screen, by its own list first (never past the
+   * list's edge), then by the page for what is left. As close as the two scroll ranges allow.
+   */
+  private holdTradeRow(t: TradeFront): void {
+    if (t.hold === undefined) return;
+    const { row: id, top } = t.hold;
+    const row = this.tradeRow(id);
+    const list = row?.closest<HTMLElement>(".trade-scroll") ?? null;
+    if (row === undefined || list === null) {
+      t.hold = undefined;
+      return;
+    }
+    list.scrollTop += this.rectOf(row).top - top;
+    this.keepInList(list, row);
+    this.container().scrollTop += this.rectOf(row).top - top;
+    // The reveal then keeps it clear of the legend.
+    this.tradeRevealDue = true;
   }
 
   /** After a rebuild: each roster's scroll back, the focused side's highlighted line in view (clear of the table head). */
@@ -3767,9 +3842,7 @@ export class App {
         box.scrollTop = t.scroll[side];
         const row = top?.id === "trade" && side === t.side ? box.querySelector<HTMLElement>("tr.sel") : null;
         if (row === null) continue;
-        const head = box.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
-        if (row.offsetTop - head < box.scrollTop) box.scrollTop = Math.max(0, row.offsetTop - head);
-        else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+        this.keepInList(box, row);
         t.scroll[side] = box.scrollTop;
       }
     const list = top?.id === "tradePartner" ? this.root.menu.querySelector<HTMLElement>(".draft-overlay .compare-scroll") : null;
@@ -3789,20 +3862,58 @@ export class App {
   /** A cursor key on F10 sent a request (Enter's preview): the first trade reply after it reveals the line again. */
   private tradeAwaitReply = false;
   private tradeReplyReveal = false;
+  /** An answer to Propose has just landed: on a phone the next redraw shows it. */
+  private tradeAnswerDue = false;
   private revealTradeLine(): void {
-    if (this.top()?.id !== "trade" || !this.tradeRevealDue) return;
+    const top = this.top();
+    if (top?.id !== "trade") return;
+    const { t } = top;
+    this.holdTradeRow(t);
     // Data replies (a preview, an answer, a roster) redraw without it, so a page the player scrolled stays put.
-    this.tradeRevealDue = false;
+    if (this.tradeRevealDue) {
+      this.tradeRevealDue = false;
+      this.scrollClear(this.container().querySelector<HTMLElement>(".trade-table .sel"));
+    }
+    if (this.tradeAnswerDue) {
+      this.tradeAnswerDue = false;
+      // On a phone the answer sits above a roster as long as the page, and Propose is pinned under it: the
+      // answer comes into view (the news, F10 Reads first), its result line last so that line wins.
+      if (this.phone()) {
+        for (const cls of [".trade-answer-body", ".trade-answer"]) this.scrollClear(this.container().querySelector<HTMLElement>(cls), true);
+        // The replies after a yes must not carry the page back to the row.
+        t.hold = undefined;
+      }
+    }
+    if (t.hold !== undefined) {
+      const at = this.tradeRowAt(t.hold.row);
+      t.hold = at === null ? undefined : { ...at, top: t.hold.top };
+    }
+  }
+
+  /** The pinned bar took a status with no redraw: the picked line comes clear of it, and a held row stays held. */
+  private tradeStatusGrew(line: HTMLElement | null): void {
+    const top = this.top();
+    if (top?.id !== "trade") return;
+    const page = this.container().scrollTop;
+    this.scrollClear(line);
+    const { hold } = top.t;
+    // Only a hold the player hasn't scrolled away from takes the new place.
+    if (hold !== undefined && Math.abs(hold.page - page) <= 1) top.t.hold = { ...hold, page: this.container().scrollTop };
+  }
+
+  /** Scrolls the page by the least amount, at once, until `line` is on screen and clear of the sticky legend. `inset`: clear of the frame's top padding too. */
+  private scrollClear(line: HTMLElement | null, inset = false): void {
     const box = this.container();
-    const line = box.querySelector<HTMLElement>(".trade-table .sel");
     if (line === null || line.offsetHeight === 0) return;
     const foot = [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null) ?? null;
     // Boxes in layout px (rectOf, Decision 15), to meet clientHeight and scrollTop under a page scale.
-    const port = this.rectOf(box).top + box.clientTop;
+    const edge = this.rectOf(box).top + box.clientTop;
+    const pad = inset ? parseFloat(window.getComputedStyle(line.closest<HTMLElement>(".trade-frame") ?? line).paddingTop) || 0 : 0;
+    const port = edge + pad;
     const r = this.rectOf(line);
     // Where the legend starts in the viewport when sticky (its own top), else the scroller's bottom.
     const sticky = foot !== null && window.getComputedStyle(foot).position === "sticky";
-    const bottom = sticky ? Math.min(port + box.clientHeight - this.rectOf(foot).height, port + box.clientHeight) : port + box.clientHeight;
+    const bottom = sticky ? Math.min(edge + box.clientHeight - this.rectOf(foot).height, edge + box.clientHeight) : edge + box.clientHeight;
     const d = r.top < port ? r.top - port : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - port) : 0;
     if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
@@ -3826,7 +3937,7 @@ export class App {
     const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
     frame.append(
       h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))),
-      partnerLine({ id: partnerId, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
+      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
     );
     const users = playersById(t.user);
     const theirs = playersById(t.partner);
@@ -3875,13 +3986,20 @@ export class App {
               side: which,
               sel: live && which === t.side ? t.sel[which] : -1,
               label: `${name}, ${unit}`,
-              onRow: (i) => {
+              onRow: (at, e) => {
                 if (t.waiting) {
                   this.tradeWaiting();
                   return;
                 }
+                const id = (n: number): string => `tr-${which}-${lines[n]?.p.id ?? ""}`;
+                // A double click means one player: where no scroll could hold his row, it still lands on him.
+                // Once the player has scrolled, the click is on whoever he brought under the pointer.
+                const again = t.hold !== undefined && t.hold.row === t.pick?.row && this.tradeUnscrolled(t.hold) && repeatPick(t.pick, e) ? lines.findIndex((_, n) => id(n) === t.pick?.row) : -1;
+                const i = again < 0 ? at : again;
                 t.side = which;
                 t.sel[which] = i;
+                t.pick = { x: e.clientX, y: e.clientY, at: e.timeStamp, row: id(i) };
+                t.hold = this.tradeRowAt(id(i)) ?? undefined;
                 this.pick("Enter");
               },
             }),
@@ -3892,8 +4010,17 @@ export class App {
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
     const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
-    legend.append(h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown."));
-    frame.append(sheet, h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
+    const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
+    const status = h("p", { class: live ? "status" : "trade-status", role: "status" });
+    // On a phone the help scrolls with the page, and the status line sits over the keys in their pinned
+    // bar: after a roster as long as the page it would be out of sight.
+    if (this.phone()) {
+      legend.prepend(status);
+      frame.append(sheet, help, legend);
+    } else {
+      legend.append(help);
+      frame.append(sheet, status, legend);
+    }
     if (!live) return inertBelow(frame);
     return frame;
   }
@@ -3998,7 +4125,7 @@ export class App {
 
   /** Each team's field colors in this matchup (the slots matchupSwatches resolves). */
   private inks(m: Matchup): { readonly away: TeamInk; readonly home: TeamInk } {
-    return matchupInk(m.away.index, m.home.index);
+    return matchupInk(slotOf(m.away), slotOf(m.home));
   }
 
   /** A team's colors in the matchup on screen, or null with none. */
@@ -4217,10 +4344,45 @@ export class App {
     if (chrome === null) {
       el.style.removeProperty("--intro-top");
       band?.style.removeProperty("--fo-h");
+      if (band !== null) placeFaceoffLogos(band, { on: this.logosOn() });
       return;
     }
     el.style.setProperty("--intro-top", `${chrome.bandBottom}px`);
-    if (band !== null) fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
+    if (band === null) return;
+    // The logos of the last placement come off first: the fit would count their height as words.
+    placeFaceoffLogos(band, { on: false });
+    const fit = fitFaceoffBand(band, PHONE_FACEOFF.intro, Math.min(this.settings.textSize / 100, PHONE.labelTextCap));
+    placeFaceoffLogos(band, { on: this.logosOn(), maxHeight: fit.height });
+  }
+
+  /** Team logos show under 150% text (docs/specs/m4-team-logos.md, Decision 7). */
+  private logosOn(): boolean {
+    return this.settings.textSize < LOGO_TEXT_UNDER;
+  }
+
+  /** A desktop screen's face-off bands, in menu mode and in the game panel: the words and scores fitted, then the logos. */
+  private fitDesktopFaceoffs(root: HTMLElement): void {
+    if (this.phone()) return;
+    const band = root.querySelector<HTMLElement>(".faceoff");
+    if (band === null) return;
+    // The band's own width too: a render between a window's new size and its resize handler still has the old one.
+    const key = `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${band.offsetWidth}`;
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), key);
+    this.placeDesktopLogos(root, key);
+  }
+
+  /** The logos on a desktop screen's face-off bands, once their names are fitted; each band is measured once per window, text size and matchup. */
+  private placeDesktopLogos(root: HTMLElement, layoutKey: string): void {
+    if (!this.logosOn()) return;
+    const fits = (this.logoFit ??= new Map());
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) {
+      const key = faceoffKey(band, layoutKey);
+      const known = fits.get(key);
+      const on = placeFaceoffLogos(band, { on: true, known });
+      if (known !== undefined || !(band.offsetWidth > 0)) continue;
+      if (fits.size > 32) fits.clear();
+      fits.set(key, on);
+    }
   }
 
   /** Both teams as the face-off shows them: the matchup's resolved slots (fill, outline) and their words. */
@@ -7041,7 +7203,7 @@ export class App {
         const t = top.f.team;
         return newFranchiseScreen({
           team: t === null ? null : teamLine(t, this.fr.league),
-          ...(t === null ? {} : { swatch: teamInk(teamSlot(t.id)).fill }),
+          ...(t === null ? {} : { swatch: teamInk(teamSlot(t.id, t.nickname)).fill }),
           slot: top.f.slot,
           seed: top.f.seed,
           ready: top.f.teams !== null && t !== null,
@@ -7105,7 +7267,7 @@ export class App {
   private continueNote(): { continueNote?: string; swatches?: { readonly away: string; readonly home: string } } {
     const p = this.peek;
     if (!this.hasSave || p === undefined || p === null) return {};
-    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(p.away.index, p.home.index) };
+    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(slotOf(p.away), slotOf(p.home)) };
   }
 
   private teamOf(t: Team): TeamSummary | undefined {
@@ -7157,6 +7319,7 @@ export class App {
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
     this.fitPhoneTables(p);
+    this.fitDesktopFaceoffs(p);
     this.fitSplitRows();
     this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
@@ -7231,13 +7394,18 @@ export class App {
     if (!this.phone()) return;
     // The band's words cap at 125% text (styles.css --fo-ts).
     const ts = Math.min(this.settings.textSize / 100, PHONE.labelTextCap);
-    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) if (!band.classList.contains("intro-band")) fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+    for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) {
+      if (band.classList.contains("intro-band")) continue;
+      fitFaceoffBand(band, band.classList.contains("scored") ? PHONE_FACEOFF.hero : PHONE_FACEOFF.pregame, ts);
+      // styles.css gives the bands with a score, week results and a sideways phone no logo (--logo 0).
+      placeFaceoffLogos(band, { on: this.logosOn() && this.pageNow().height >= PHONE_FACEOFF.logoWindow, maxHeight: PHONE_FACEOFF.logoMax });
+    }
     for (const table of root.querySelectorAll<HTMLElement>("table")) {
       if (table.querySelector(".nick") !== null) {
         table.classList.remove("codes");
         if (tableOver(table)) table.classList.add("codes");
       }
-      if (table.classList.contains("box")) fitDenseTable(table, this.settings.textSize >= 200);
+      if (table.classList.contains("box") || table.classList.contains("trade-table")) fitDenseTable(table, this.settings.textSize >= 200);
       // Controls' two-column tables: when wider than the column, each row becomes two lines, the key or
       // action, then what it does (the dense-table rule's two-line form; no sideways scroll).
       if (table.classList.contains("keys")) {
@@ -7295,11 +7463,13 @@ export class App {
     menu.replaceChildren(frame);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
+    for (const name of frame.querySelectorAll<HTMLElement>(".pick-head .fo-name")) fitBlockName(name);
+    placeBlockLogos(frame, this.logosOn());
     this.menuMotion(frame, top);
     this.placeHighlights();
     this.revealHighlight();
     this.root.markCard.replaceChildren();
-    this.renderStatus();
+    this.renderStatus(true);
     this.drawMenuArt();
     this.placeRoomScroll();
     this.placeTradeScroll();
@@ -7308,7 +7478,7 @@ export class App {
     // F8: the bracket's connectors need the games' measured places; face-off names fit their halves.
     // On a phone fitPhoneTables has already fitted every band (fitFaceoffBand), so it is desktop only.
     drawBracketLinks(menu, this.pageK());
-    if (!this.phone()) fitFaceoffNames(menu, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${top?.id ?? ""}|${document.fonts?.status ?? ""}`);
+    this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
   }
 
@@ -7516,7 +7686,7 @@ export class App {
   /** A franchise team as the face-off draws it: its matchup colors, the city with the record (or the seed and record in the playoffs). */
   private seasonFaceoff(game: WeekGame, playoffs: boolean): Record<Side, FaceoffTeam> {
     const s = this.fr.season;
-    const inks = matchupInk(teamSlot(game.away), teamSlot(game.home));
+    const inks = matchupInk(teamSlot(game.away, this.seasonNick(game.away)), teamSlot(game.home, this.seasonNick(game.home)));
     const t = (side: Side): FaceoffTeam => {
       const id = game[side];
       const team = this.seasonTeam(id);
@@ -8118,7 +8288,7 @@ export class App {
       body.append(h("tr", { class: "group" }, h("th", { colspan: "5", scope: "colgroup" }, `Round ${r.round}`)));
       for (const e of r.picks) {
         const at = i++;
-        body.append(h("tr", { class: at === top.sel ? "sel" : "" }, h("td", { class: "num" }, String(e.overallPick)), h("td", { class: "team" }, swatch(fillOf(e.teamId)), ` ${this.nick(e.teamId)}`, e.teamId === v.userTeam ? h("span", { class: "you" }, "You") : null), h("td", {}, e.position), h("td", { class: "name" }, e.name), h("td", { class: "num" }, String(e.overall))));
+        body.append(h("tr", { class: at === top.sel ? "sel" : "" }, h("td", { class: "num" }, String(e.overallPick)), h("td", { class: "team" }, swatch(fillOf(e.teamId, this.nick(e.teamId))), ` ${this.nick(e.teamId)}`, e.teamId === v.userTeam ? h("span", { class: "you" }, "You") : null), h("td", {}, e.position), h("td", { class: "name" }, e.name), h("td", { class: "num" }, String(e.overall))));
       }
     }
     if (i === 0) return [h("p", { class: "soft" }, top.mine ? "You haven't picked yet." : "No picks yet.")];
@@ -8144,7 +8314,8 @@ export class App {
     const t = room.teams.find((x) => x.id === v.userTeam);
     const rows = recapRows(v.userTeam, summaries);
     const autos = autoDraftedCount(v);
-    const block = teamPlate(v.userTeam, "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
+    const nickname = t?.nickname ?? this.nick(v.userTeam);
+    const block = markLogo(teamPlate(v.userTeam, this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, nickname)), nickname);
     block.setAttribute("aria-hidden", "true");
     frame.append(
       h("div", { class: "recap-head" }, block, h("p", { class: "recap-avg" }, h("span", { class: "big-num" }, mine.averages.team === null ? "none" : mine.averages.team.toFixed(1)), " ", h("span", { class: "note" }, `Team average${mine.ranks.team === null ? "" : `, ${rankOf(mine.ranks.team, teams)}`}`))),
@@ -8170,7 +8341,7 @@ export class App {
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
     const rounds = this.fr.league?.rounds ?? this.fr.room?.view?.rounds ?? 0;
-    const block = teamPlate(top.teamId, "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
+    const block = markLogo(teamPlate(top.teamId, this.seasonNick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title)), team?.nickname ?? "");
     block.setAttribute("aria-hidden", "true");
     const unitTabs = (["offense", "defense", "specialTeams"] as const).map((u, i) => ({ label: `${UNITS[i]} ${s.averages[u] === null ? "none" : (s.averages[u] as number).toFixed(1)}${s.ranks[u] === null ? "" : `, ${ordinal(s.ranks[u] as number)}`}`, name: `${UNITS[i]}${s.averages[u] === null ? ", none yet" : `, ${(s.averages[u] as number).toFixed(1)}, ${rankOf(s.ranks[u], teams)}`}` }));
     const lines = this.rosterLines(top);
@@ -8519,10 +8690,22 @@ export class App {
     el.replaceChildren(...nodes);
   }
 
-  private renderStatus(): void {
+  private renderStatus(rebuilt = false): void {
     const box = this.container();
     const el = box.querySelector<HTMLElement>(".status");
-    if (el !== null) this.writeStatus(el);
+    if (el !== null) {
+      // F10 on a phone: the status is in the pinned bar, which grows with it.
+      const bar = this.top()?.id === "trade" && this.phone() ? el.closest<HTMLElement>(".key-legend") : null;
+      const line = bar === null || rebuilt ? null : box.querySelector<HTMLElement>(".trade-table .sel");
+      const was = bar === null ? 0 : this.rectOf(bar).top;
+      const at = line === null ? null : this.rectOf(line);
+      const seen = at !== null && at.top >= this.rectOf(box).top + box.clientTop - 1 && at.bottom <= was + 1;
+      this.writeStatus(el);
+      if (bar !== null) box.style.setProperty("--legend-clear", `${this.rectOf(bar).height}px`);
+      // Only a line that was in sight and that the bar has just grown over moves (a rebuild places it after
+      // this, by the bar's new height); a page the player scrolled stays put.
+      if (bar !== null && at !== null && seen && this.rectOf(bar).top < was && at.bottom > this.rectOf(bar).top) this.tradeStatusGrew(line);
+    }
     if (this.phone()) this.renderNoteLine(box);
     // Settings: what the highlighted row changes (decision 7).
     const desc = box.querySelector<HTMLElement>(".setting-desc");
@@ -8602,7 +8785,7 @@ export class App {
 
   /** The two team swatches of the matchup on screen: never the same family or value (U4). */
   private swatches(m: Matchup): { readonly away: string; readonly home: string } {
-    return matchupSwatches(m.away.index, m.home.index);
+    return matchupSwatches(slotOf(m.away), slotOf(m.home));
   }
 
   /**
@@ -8915,14 +9098,19 @@ export class App {
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.
     // In menu mode a table screen's sticky key legend (A1) is the legend to clear.
-    const foot = box.querySelector<HTMLElement>(".panel-foot") ?? [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null && k.closest(".draft-overlay-panel") === null) ?? null;
-    const clear = foot !== null && window.getComputedStyle(foot).position === "sticky" ? this.rectOf(foot).height : 0;
+    // Pick your team has both: its key legend is sticky and the footer under it is in the flow.
+    const feet = [...box.querySelectorAll<HTMLElement>(".panel-foot"), ...box.querySelectorAll<HTMLElement>(".key-legend")].filter((k) => k.closest("[inert]") === null && k.closest(".draft-overlay-panel") === null);
+    const foot = feet.find((k) => window.getComputedStyle(k).position === "sticky");
+    const clear = foot === undefined ? 0 : this.rectOf(foot).height;
     box.style.setProperty("--legend-clear", `${clear}px`);
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
     // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
     if (this.top()?.id === "trade") {
-      if (fresh) box.scrollTop = 0;
+      if (fresh) {
+        box.scrollTop = 0;
+        (this.top() as Extract<Overlay, { id: "trade" }>).t.hold = undefined;
+      }
       // A cursor key reveals now and once more on the first reply after it (the preview adds the meter
       // and the after lines above the rosters, pushing the line down); other replies leave the page alone.
       this.tradeRevealDue = fresh || this.revealPending || this.tradeReplyReveal;
@@ -8949,8 +9137,10 @@ export class App {
     const el = roster !== null ? (box.querySelector<HTMLElement>(".roster .sel") ?? box.querySelector<HTMLElement>(".bracket .sel")) : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
     const port = this.rectOf(box);
-    const top = port.top + box.clientTop;
-    const bottom = top + box.clientHeight - clear;
+    // Pick your team on an upright phone: the team block is stuck over the list's top.
+    const block = box.querySelector<HTMLElement>(".upright .team-side");
+    const top = port.top + box.clientTop + (block === null ? 0 : this.rectOf(block).height + (parseFloat(getComputedStyle(block).top) || 0));
+    const bottom = port.top + box.clientTop + box.clientHeight - clear;
     const r = this.rectOf(el);
     // Like block "nearest": up to its top when above, down to its bottom when below. One difference:
     // a row taller than the visible area lines up its top (native nearest would leave it alone).
@@ -9935,11 +10125,14 @@ export class App {
   /**
    * F4: the 32 teams in one table, grouped under their division headings in league order (swatch,
    * place and nickname, never truncated), and on the stage the highlighted team as a flat team block
-   * with its three division rivals by name. The block hides at 150% text and above.
+   * with its three division rivals by name. On an upright phone the block is compact, above the
+   * list, without the rivals (the list is by division). The block hides at 150% text and above.
    */
   private pickTeamBody(top: Extract<Overlay, { id: "franchiseTeam" }>): HTMLElement[] {
     const teams = top.f.teams ?? [];
     if (teams.length === 0) return [h("p", { class: "soft" }, "Loading the league...")];
+    // Every logo now, so moving the cursor changes the logo with the name.
+    if (this.logosOn()) preloadLogos();
     const league = this.fr.league;
     const table = h("table", { class: "roster team-list", "aria-label": "Teams by division" });
     let i = 0;
@@ -9947,7 +10140,7 @@ export class App {
       table.append(h("tr", { class: "group" }, h("th", { colspan: "2", scope: "colgroup" }, g.heading)));
       for (const t of g.teams) {
         const idx = i++;
-        const fill = teamInk(teamSlot(t.id)).fill;
+        const fill = teamInk(teamSlot(t.id, t.nickname)).fill;
         const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${t.place} ${t.nickname}`));
         tr.addEventListener("click", () => {
           top.sel = idx;
@@ -9958,10 +10151,12 @@ export class App {
     }
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150) return [h("div", { class: "team-pick" }, table)];
-    const ink = teamInk(teamSlot(t.id));
-    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
+    const ink = teamInk(teamSlot(t.id, t.nickname));
+    const upright = this.layoutModeNow === "stacked";
+    const block = markLogo(h("div", { class: `team-block ${upright ? "pick-head" : "pick-block"}${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname)), t.nickname);
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
+    if (upright) return [h("div", { class: "team-pick upright" }, h("div", { class: "team-side" }, block), table)];
     const rivals = teams.filter((x) => x.id !== t.id && x.conference === t.conference && x.division === t.division);
     const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${r.place} ${r.nickname}`)));
     return [h("div", { class: "team-pick" }, table, aside)];

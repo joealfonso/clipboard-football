@@ -75,8 +75,9 @@ type A = ReturnType<typeof roomApp>;
 function startDraft(a: A): void {
   (a.app as unknown as { fr: Record<string, unknown> }).fr["record"] = null;
   a.key("3");
-  const f = a.top()["f"] as { seed: number; slot: number | "random" };
+  const f = a.top()["f"] as { seed: number; team: unknown; slot: number | "random" };
   f.seed = 2026;
+  f.team = null; // F3 opened on a random seed and keeps its team by name: take this league's first, the same every run.
   (a.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "teams", seed: 2026 }, "setupTeams");
   a.pump();
   f.slot = 6;
@@ -283,7 +284,7 @@ describe("The franchise player card's header is a team plate: the team's flat fi
     a.key("Enter");
     expect(a.top().id).toBe("fCard");
     const head = a.hh.call<FakeEl[]>("franchiseCardBody", a.top())[0]?.querySelector(".card-head");
-    const ink = teamInk(teamSlot(teamId));
+    const ink = teamInk(teamSlot(teamId, a.hh.call<string>("seasonNick", teamId)));
     expect(head?.classes).toContain("team-band");
     expect(head?.style["--team-fill"]).toBe(ink.fill);
     expect(head?.classes.includes("dark")).toBe(darkTier(ink.fill));

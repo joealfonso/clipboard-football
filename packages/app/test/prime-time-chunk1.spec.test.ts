@@ -200,8 +200,9 @@ beforeAll(() => {
 // ---------------------------------------------------------------- a game view for the App's render methods
 
 const NICK = { home: "Outriders", away: "Cranes" } as const;
-const SLOTS = { home: 0, away: 1 } as const;
-const INKS = matchupInk(SLOTS.away, SLOTS.home);
+const INDEX = { home: 0, away: 1 } as const;
+// Colors go by nickname, not by these indexes (docs/specs/m4-fixed-team-colors.md, milestone B): Cranes lilac, Outriders black.
+const INKS = matchupInk(6, 4);
 
 function state(over: Partial<GameState> = {}): GameState {
   return {
@@ -233,7 +234,7 @@ interface Harness {
 
 function harness(opts: { reduced?: "on" | "off" | "system"; systemReduced?: boolean; human?: Team } = {}): Harness {
   const bar = new FakeEl("header");
-  const team = (t: Team) => ({ index: SLOTS[t], name: `${t} ${NICK[t]}`, place: t, nickname: NICK[t], pool: {} });
+  const team = (t: Team) => ({ index: INDEX[t], name: `${t} ${NICK[t]}`, place: t, nickname: NICK[t], pool: {} });
   const game = {
     matchup: { leagueSeed: 2026, seed: 7, gameType: "regularSeason", home: team("home"), away: team("away") },
     human: opts.human ?? "home",

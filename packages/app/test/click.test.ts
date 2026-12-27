@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Catalog } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../src/engine/types";
-import { ClickPicker, clickPicks } from "../src/ui/click";
+import { ClickPicker, clickPicks, guardClicks } from "../src/ui/click";
 import { openMenu, press, rows, type MenuData, type MenuKey, type MenuState } from "../src/ui/menu";
 import { pickRow, settingsScreen, titleScreen, type ScreenModel } from "../src/ui/screens";
 import { catalogLabels } from "../src/ui/text";
@@ -51,6 +51,50 @@ describe("press and release (ClickPicker)", () => {
     expect(p.up(null, screen, 0)).toBeNull();
     p.down(null, screen, 0);
     expect(p.up("1", screen, 0)).toBeNull();
+  });
+
+  describe("a press's leftover click (a phone sends it after the release, to whatever is there by then)", () => {
+    it("reaches nothing once the release picked a row, whether or not the screen changed", () => {
+      for (const after of ["same", "next"] as const) {
+        const p = new ClickPicker<unknown>();
+        const screen = {};
+        p.begin(screen);
+        expect(click(p, "1", screen)).toBe("1");
+        expect(p.eats(after === "same" ? screen : {}, 1), after).toBe(true);
+      }
+    });
+
+    it("reaches nothing when the screen it lands on is not the one pressed, though no row was picked", () => {
+      const p = new ClickPicker<unknown>();
+      p.begin({});
+      expect(p.eats({}, 1)).toBe(true);
+    });
+
+    it("a click pressed and released on one screen, off the rows, goes through: a team in the list, a table line", () => {
+      const p = new ClickPicker<unknown>();
+      const screen = {};
+      p.begin(screen);
+      expect(click(p, null, screen)).toBeNull();
+      expect(p.eats(screen, 1)).toBe(false);
+    });
+
+    it("only one click is lost: the next press starts fresh", () => {
+      const p = new ClickPicker<unknown>();
+      const [a, b] = [{}, {}];
+      p.begin(a);
+      click(p, "1", a);
+      expect(p.eats(b, 1)).toBe(true);
+      p.begin(b);
+      expect(p.eats(b, 1)).toBe(false);
+    });
+
+    it("a click no pointer made (Enter, Space, assistive tech) always goes through", () => {
+      const p = new ClickPicker<unknown>();
+      expect(p.eats({}, 1)).toBe(false);
+      p.begin({});
+      click(p, "1", {});
+      expect(p.eats({}, 0)).toBe(false);
+    });
   });
 
   it("a release on a different screen picks nothing, even over the same key", () => {
@@ -165,5 +209,59 @@ describe("a click picks on the overlay screens (title, settings)", () => {
 
   it("a key with no row does nothing", () => {
     expect(pickRow(titleScreen({ hasSave: true, storage: true }), "7")).toEqual({ t: "none" });
+  });
+});
+
+describe("guardClicks: the page's own events", () => {
+  /** The window, with one page listener after the guard, where the capture phase puts every listener on the page. */
+  function page(): { clicks: ClickPicker<unknown>; go(screen: unknown): void; fire(type: string, detail?: number): Event; heard: number[] } {
+    const win = new EventTarget();
+    const clicks = new ClickPicker<unknown>();
+    const heard: number[] = [];
+    let screen: unknown = "new franchise";
+    guardClicks(win, clicks, () => screen);
+    win.addEventListener("click", (e) => heard.push((e as MouseEvent).detail));
+    return {
+      clicks,
+      heard,
+      go: (s) => (screen = s),
+      fire: (type, detail = 0) => {
+        const e = new Event(type, { cancelable: true, bubbles: true });
+        Object.defineProperty(e, "detail", { value: detail });
+        win.dispatchEvent(e);
+        return e;
+      },
+    };
+  }
+
+  it("a tap that opened the next screen leaves a click no listener hears; the next tap there is heard", () => {
+    const p = page();
+    p.fire("pointerdown");
+    expect(click(p.clicks, "1", "new franchise")).toBe("1");
+    p.go("pick your team");
+    expect(p.fire("click", 1).defaultPrevented).toBe(true);
+    expect(p.heard).toEqual([]);
+    p.fire("pointerdown");
+    p.fire("click", 1);
+    expect(p.heard).toEqual([1]);
+  });
+
+  it("an ordinary click, and one from the keyboard, are heard untouched", () => {
+    const p = page();
+    p.fire("pointerdown");
+    expect(p.fire("click", 1).defaultPrevented).toBe(false);
+    p.go("pick your team");
+    p.fire("click", 0);
+    expect(p.heard).toEqual([1, 0]);
+  });
+
+  it("both listeners are in the capture phase, before any on the page", () => {
+    const added: unknown[] = [];
+    guardClicks({ addEventListener: (type: string, _f: unknown, o: unknown) => added.push([type, o]) }, new ClickPicker<unknown>(), () => null);
+    expect(added).toEqual([["pointerdown", { capture: true }], ["click", { capture: true }]]);
+  });
+
+  it("the app installs it on its window", () => {
+    expect(readFileSync(join(import.meta.dirname, "../src/ui/app.ts"), "utf8")).toMatch(/^ {4}guardClicks\(window, this\.clicks, \(\) => this\.clickScreen\(\)\);$/m);
   });
 });

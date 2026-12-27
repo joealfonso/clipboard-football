@@ -28,14 +28,14 @@ import {
 import { ordinal, teamSlot } from "./franchiseMenu";
 import { darkTier, teamInk } from "./tokens";
 
-/** A team's fill from its id (Decision 12). */
-export function fillOf(id: TeamId): string {
-  return teamInk(teamSlot(id)).fill;
+/** A team's fill (Decision 12). */
+export function fillOf(id: TeamId, nickname: string): string {
+  return teamInk(teamSlot(id, nickname)).fill;
 }
 
 /** A flat team block or plate: the team's fill, the tier's inset ring, text in the slot's outline color. */
-export function teamPlate(id: TeamId, cls: string, ...children: (HTMLElement | string | null)[]): HTMLElement {
-  const ink = teamInk(teamSlot(id));
+export function teamPlate(id: TeamId, nickname: string, cls: string, ...children: (HTMLElement | string | null)[]): HTMLElement {
+  const ink = teamInk(teamSlot(id, nickname));
   const el = h("div", { class: `${cls}${darkTier(ink.fill) ? " dark" : ""}` }, ...children);
   el.style.setProperty("--team-fill", ink.fill);
   el.style.color = ink.ring;
@@ -49,7 +49,7 @@ export function draftBug(b: BugText, nickname: (id: TeamId) => string): HTMLElem
   const plate =
     b.team === null
       ? h("div", { class: "cell dbug-plate empty" }, h("span", { class: "dbug-name" }, "Draft"))
-      : teamPlate(b.team, "cell dbug-plate", h("span", { class: "dbug-name" }, nickname(b.team)), h("span", { class: "plate-sub" }, b.you ? you() : null, h("span", { class: "dbug-small strong" }, "ON THE CLOCK")));
+      : teamPlate(b.team, nickname(b.team), "cell dbug-plate", h("span", { class: "dbug-name" }, nickname(b.team)), h("span", { class: "plate-sub" }, b.you ? you() : null, h("span", { class: "dbug-small strong" }, "ON THE CLOCK")));
   return h(
     "div",
     { class: "draft-bug", role: "img", "aria-label": `Round ${b.round}, pick ${b.pick} ${b.of}, ${b.team === null ? "" : `${nickname(b.team)} on the clock`}${b.you ? " (you)" : ""}. ${b.next}${b.nextSmall === "" ? "" : `, ${b.nextSmall}`}.` },
@@ -66,7 +66,7 @@ export function ticker(entries: readonly DraftPickEntry[], userTeam: TeamId, nic
   return h(
     "p",
     { class: "draft-ticker", "aria-label": "Latest picks" },
-    ...entries.map((e) => h("span", { class: "tick" }, `${e.overallPick} `, swatch(fillOf(e.teamId)), ` ${nickname(e.teamId)} `, e.teamId === userTeam ? you() : null, ` ${e.position} ${shortName(e.name)} ${e.overall}`)),
+    ...entries.map((e) => h("span", { class: "tick" }, `${e.overallPick} `, swatch(fillOf(e.teamId, nickname(e.teamId))), ` ${nickname(e.teamId)} `, e.teamId === userTeam ? you() : null, ` ${e.position} ${shortName(e.name)} ${e.overall}`)),
   );
 }
 
@@ -216,7 +216,7 @@ export function feedTable(picks: readonly DraftPickEntry[], o: { readonly userTe
         "tr",
         { class: e.teamId === o.userTeam ? "mine" : "" },
         h("td", { class: "num" }, String(e.overallPick)),
-        h("td", { class: "team" }, swatch(fillOf(e.teamId)), ` ${o.nickname(e.teamId)}`, e.teamId === o.userTeam ? you() : null),
+        h("td", { class: "team" }, swatch(fillOf(e.teamId, o.nickname(e.teamId))), ` ${o.nickname(e.teamId)}`, e.teamId === o.userTeam ? you() : null),
         h("td", { class: "pos" }, e.position),
         h("td", { class: "name" }, e.name, o.targets.has(e.playerId) ? targetMark() : null),
         h("td", { class: "num" }, String(e.overall)),
@@ -261,7 +261,7 @@ export function compareTable(order: readonly TeamSummary[], o: { readonly sel: n
       "tr",
       { id: `cmp-${s.teamId}`, class: `${i === o.sel ? "sel" : ""}${mine ? " mine" : ""}`, "aria-selected": i === o.sel ? "true" : "false" },
       h("td", { class: "num" }, String(i + 1)),
-      h("td", { class: "team" }, swatch(fillOf(s.teamId)), ` ${o.nickname(s.teamId)}`, mine ? you() : null),
+      h("td", { class: "team" }, swatch(fillOf(s.teamId, o.nickname(s.teamId))), ` ${o.nickname(s.teamId)}`, mine ? you() : null),
       h("td", { class: "num" }, String(s.playerCount)),
       cell(s.averages.team),
       ...units.map((u) => cell(s.averages[u])),
@@ -323,7 +323,7 @@ export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, sk
   return h(
     "div",
     { class: "card franchise-card" },
-    team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name)) : teamPlate(team.id, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
+    team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name)) : teamPlate(team.id, team.nickname, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
     h("p", {}, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, "Overall")),
     ...BASE.map((k) => bar(ratingLabel(k), r[k] ?? 0, (r[k] ?? 0) / 100)),
     ...skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),

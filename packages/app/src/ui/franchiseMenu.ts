@@ -5,6 +5,7 @@
 
 import type { Bracket, DraftView, FranchisePhase, FranchiseTeam, Standings, TeamId } from "@clipboard-football/shared";
 import type { LeagueFacts, SeasonView } from "../engine/protocol";
+import { slotOf } from "./tokens";
 
 /** The franchise's facts the menu reads from a stored record, before the worker has checked it. */
 export interface StoredFranchise {
@@ -26,6 +27,17 @@ export function readStoredFranchise(save: unknown): StoredFranchise | null {
   if (typeof s.seed !== "number" || !PHASES.includes(s.phase as FranchisePhase) || typeof id !== "string" || !Array.isArray(s.teams)) return null;
   const team = (s.teams as unknown[]).find((t): t is FranchiseTeam => typeof t === "object" && t !== null && (t as { id?: unknown }).id === id && typeof (t as { nickname?: unknown }).nickname === "string" && typeof (t as { place?: unknown }).place === "string");
   return team === undefined ? null : { seed: s.seed, phase: s.phase as FranchisePhase, team };
+}
+
+/**
+ * The teams a stored franchise holds, or null when the record doesn't carry them. The `teams` reply
+ * goes by the seed and today's data/teams/names.json, so for a franchise written under another name
+ * list it names other teams: an open franchise's names come from here.
+ */
+export function storedTeams(save: unknown): FranchiseTeam[] | null {
+  const teams = typeof save === "object" && save !== null ? (save as { teams?: unknown }).teams : undefined;
+  const ok = (t: unknown): t is FranchiseTeam => typeof t === "object" && t !== null && ["id", "place", "nickname"].every((k) => typeof (t as Record<string, unknown>)[k] === "string");
+  return Array.isArray(teams) && teams.length > 0 && teams.every(ok) ? [...teams] : null;
 }
 
 const PHASE_WORD: Readonly<Record<FranchisePhase, string>> = { draft: "draft", regularSeason: "regular season", playoffs: "playoffs", complete: "season complete" };
@@ -114,12 +126,12 @@ export function teamLine(t: FranchiseTeam, league: LeagueFacts | null): string {
 }
 
 /**
- * A team's color slot (Decision 12): the number in its id ("T07" is 7), for teamInk. The id is the
- * sim's teamId, "T" and the league index.
+ * A team's color slot (Decision 12) by its nickname (slotOf), for teamInk. A nickname with no fixed
+ * slot takes the number in its id ("T07" is 7: the sim's teamId, "T" and the league index) mod 8.
  */
-export function teamSlot(id: TeamId): number {
+export function teamSlot(id: TeamId, nickname: string): number {
   const n = Number.parseInt(id.replace(/^\D+/, ""), 10);
-  return Number.isFinite(n) ? n : 0;
+  return slotOf({ nickname, index: Number.isFinite(n) ? n : 0 });
 }
 
 /** The next draft position after `slot` (Left -1, Right or Enter +1): Random, 1, 2 ... teams, wrapping. */
@@ -130,13 +142,13 @@ export function stepSlot(slot: number | "random", teams: number, d: 1 | -1): num
 }
 
 /**
- * FR23: after a new seed, the chosen team stays when its id and name are both in the new league;
- * otherwise the first team is chosen and `moved` names both, for the status line.
+ * FR23: after a new seed, the chosen team stays when its name is in the new league (its id and
+ * division can change); otherwise the first team is chosen and `moved` names both, for the status line.
  */
 export function keepTeam(chosen: FranchiseTeam | null, teams: readonly FranchiseTeam[]): { readonly team: FranchiseTeam | null; readonly moved: string | null } {
   const first = teams[0] ?? null;
   if (chosen === null) return { team: first, moved: null };
-  const same = teams.find((t) => t.id === chosen.id && t.place === chosen.place && t.nickname === chosen.nickname);
+  const same = teams.find((t) => t.place === chosen.place && t.nickname === chosen.nickname);
   if (same !== undefined) return { team: same, moved: null };
   return { team: first, moved: first === null ? null : `The ${chosen.nickname} aren't in this league. Your team is now the ${first.nickname}.` };
 }

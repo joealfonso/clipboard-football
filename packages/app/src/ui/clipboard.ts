@@ -8,7 +8,7 @@
 
 import type { SavePeek } from "../engine/protocol";
 import type { FieldInk } from "./field";
-import { COLOR, matchupSlots, TEAM_MARKER } from "./tokens";
+import { COLOR, matchupSlots, slotOf, TEAM_MARKER } from "./tokens";
 
 /**
  * The clipboard's designed values, CSS px (spec revision 2, Fit rule; revision 2.1, Constants). The
@@ -169,7 +169,7 @@ export function diagramBox(yards: number): { readonly bottom: number; readonly t
  */
 export function clipInk(peek: Pick<SavePeek, "away" | "home"> | null): FieldInk {
   if (peek === null) return { O: { fill: COLOR.ink, ring: null }, X: { fill: COLOR.ink, ring: null } };
-  const s = matchupSlots(peek.away.index, peek.home.index);
+  const s = matchupSlots(slotOf(peek.away), slotOf(peek.home));
   return { O: { fill: TEAM_MARKER[s.away] as string, ring: null }, X: { fill: TEAM_MARKER[s.home] as string, ring: null } };
 }
 

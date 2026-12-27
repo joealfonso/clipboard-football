@@ -31,11 +31,11 @@ import { titleScreen } from "../src/ui/screens";
 import { clipDiagramView, paintRules, paintSplash, SPLASH_CALL, SPLASH_LOOP, splashFrame, splashPaths, splashPlay, SplashLoop } from "../src/ui/splash";
 import type { SplashCall, SplashScript } from "../src/ui/splashSim";
 import { clockText, periodText } from "../src/ui/text";
-import { COLOR, darkTier, DUR, matchupSlots, matchupSwatches, MENU_ENTER, SWATCHES, TEAM_END_ZONE, TEAM_MARKER } from "../src/ui/tokens";
+import { COLOR, darkTier, DUR, matchupSlots, matchupSwatches, MENU_ENTER, slotOf, SWATCHES, TEAM_END_ZONE, TEAM_MARKER } from "../src/ui/tokens";
 import { clipRects } from "./clip-fake-layout";
 import { appHarness, FakeEl, installFakeDom, TEMPLATES } from "./fake-dom";
 import { simGame } from "./sim-games";
-import { prepared } from "./support";
+import { preparedSample } from "./support";
 // The app's save store, in memory: persist() and peekStored() read and write it as they would IndexedDB.
 const store = vi.hoisted(() => ({ save: undefined as unknown, writes: 0 }));
 vi.mock("../src/ui/storage", async (orig) => {
@@ -1350,13 +1350,13 @@ describe("MB11: peekSave / savePeek, read only", () => {
   const steps = g.sent.filter((m): m is Extract<FromWorker, { t: "step" }> => m.t === "step");
   const peekOf = (save: unknown): { reply: FromWorker | undefined; session: Session } => {
     const sent: FromWorker[] = [];
-    const session = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+    const session = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
     session.handle({ t: "peekSave", save });
     return { reply: sent[sent.length - 1], session };
   };
   const resumeOf = (save: unknown): Extract<FromWorker, { t: "step" }> => {
     const sent: FromWorker[] = [];
-    const s = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+    const s = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
     s.handle({ t: "resume", save });
     const first = sent[0];
     if (first?.t !== "step") throw new Error(`resume gave ${String(first?.t)}`);
@@ -1415,7 +1415,7 @@ describe("MB11: peekSave / savePeek, read only", () => {
 
   it("MB11: the worker's game is the same object before and after a peek, and still plays on", () => {
     const sent: FromWorker[] = [];
-    const s = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+    const s = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
     expect((s as unknown as { game: unknown }).game ?? null).toBeNull();
     s.handle({ t: "peekSave", save: JSON.parse(JSON.stringify(steps[20]?.save)) });
     expect((s as unknown as { game: unknown }).game ?? null, "a peek starts no game").toBeNull();
@@ -1435,7 +1435,7 @@ describe("MB11: peekSave / savePeek, read only", () => {
 
   it("MB11: a finished game's save answers inside the 250 ms budget (median of 5 on this machine, 3x allowance in CI)", { timeout: 120_000 }, () => {
     const save = JSON.parse(JSON.stringify(steps[steps.length - 1]?.save)) as unknown;
-    const s = new Session(prepared(), () => undefined);
+    const s = new Session(preparedSample(), () => undefined);
     s.handle({ t: "peekSave", save });
     const times: number[] = [];
     for (let k = 0; k < 5; k++) {
@@ -2192,7 +2192,7 @@ describe("Decision 10, MB11: a save made before the coin toss", () => {
   it("MB11: the peek of a pre-toss save says 0 to 0 and not started, as the resumed game does", () => {
     expect(pre, "the game's first step is before the toss").toBeDefined();
     const sent: FromWorker[] = [];
-    const s = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+    const s = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
     s.handle({ t: "peekSave", save: JSON.parse(JSON.stringify(pre?.save)) });
     const reply = sent[sent.length - 1];
     if (reply?.t !== "savePeek" || reply.peek === null) throw new Error("no peek");
@@ -2201,7 +2201,7 @@ describe("Decision 10, MB11: a save made before the coin toss", () => {
     expect(reply.peek.started).toBe(false);
     expect(reply.peek.away.nickname).toBe(pre?.matchup.away.nickname);
     const resumed: FromWorker[] = [];
-    const r = new Session(prepared(), (m) => resumed.push(structuredClone(m)));
+    const r = new Session(preparedSample(), (m) => resumed.push(structuredClone(m)));
     r.handle({ t: "resume", save: JSON.parse(JSON.stringify(pre?.save)) });
     const first = resumed[0];
     expect(first?.t === "step" && first.state).toBeNull();
@@ -2209,7 +2209,7 @@ describe("Decision 10, MB11: a save made before the coin toss", () => {
 
   it("Decision 10: its Continue note ends with the bug's own pre-toss text, and the bug on resume says the same", { timeout: 120_000 }, () => {
     const sent: FromWorker[] = [];
-    const s = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+    const s = new Session(preparedSample(), (m) => sent.push(structuredClone(m)));
     s.handle({ t: "peekSave", save: JSON.parse(JSON.stringify(pre?.save)) });
     const reply = sent[sent.length - 1];
     if (reply?.t !== "savePeek" || reply.peek === null) throw new Error("no peek");
@@ -2250,7 +2250,7 @@ describe("Decision 10, 12: a first save written while the main menu is up", () =
     expect(b1.attrs.get("aria-disabled"), "Continue is on").toBeUndefined();
     // The worker's answer: the note and the swatches appear.
     const reply: FromWorker[] = [];
-    new Session(prepared(), (x) => reply.push(structuredClone(x))).handle({ t: "peekSave", save });
+    new Session(preparedSample(), (x) => reply.push(structuredClone(x))).handle({ t: "peekSave", save });
     const pk = reply[0];
     if (pk?.t !== "savePeek" || pk.peek === null) throw new Error("no peek");
     m.call("onWorker", pk);
@@ -2258,7 +2258,7 @@ describe("Decision 10, 12: a first save written while the main menu is up", () =
     expect(b2.attrs.get("aria-disabled")).toBeUndefined();
     expect((byClass(b2, "note")[0] as FakeEl).textContent).toContain(`${pk.peek.away.nickname} ${pk.peek.score.away}`);
     const sw = byClass(b2, "swatch");
-    const fills = matchupSwatches(pk.peek.away.index, pk.peek.home.index);
+    const fills = matchupSwatches(slotOf(pk.peek.away), slotOf(pk.peek.home));
     expect(sw.map((x) => normColor(x.style["background"] ?? ""))).toEqual([normColor(fills.away), normColor(fills.home)]);
     // The running loop gets the teams for its next boundary, not a restart.
     expect(m.loop.runs.length).toBe(runs);

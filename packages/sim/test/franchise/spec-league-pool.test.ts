@@ -55,7 +55,7 @@ describe("A1 data files", () => {
 });
 
 describe("A2 createFranchise", () => {
-  it("32 teams T00 to T31, two conferences of four divisions of four, unique names from the 36", () => {
+  it("32 teams T00 to T31, two conferences of four divisions of four, unique names, all 32 in names.json", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const s = create(data, seed);
       expect(s.teams.map((t) => t.id).sort()).toEqual(Array.from({ length: 32 }, (_, i) => `T${String(i).padStart(2, "0")}`));

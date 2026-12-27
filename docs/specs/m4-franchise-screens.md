@@ -74,7 +74,7 @@ Assumptions that carry decisions, each with its test:
 
 11. **New franchise over an existing one asks once. One franchise at a time.** Quick play replaces its save with a note and no confirm (usability pass U9). A franchise is hours of choices, so replacing it gets its own two-row screen. Storage holds one franchise record (`readFranchiseSave`, `writeFranchiseSave` in packages/app/src/ui/storage.ts). Rejected: save slots, which need a slot screen and a storage keying change (settled O6). Final.
 
-12. **No team color in dense tables beyond the 12 px swatch, and the name is always beside it.** Eight color slots serve 32 teams (DESIGN.md, Still open), so in a league table color cannot identify a team. Names do. Team blocks (flat fill, inset ring) appear only where one or two teams are the subject: the draft bug's plate, the hub's face-off band, a roster header, the champion block. A team's color slot is app-side: the number in its id (`T07` is 7, `teamId` in packages/sim/src/franchise/league.ts) through the existing `teamInk` and `matchupSlots` (packages/app/src/ui/tokens.ts). Final.
+12. **No team color in dense tables beyond the 12 px swatch, and the name is always beside it.** Eight color slots serve 32 teams (DESIGN.md, Still open), so in a league table color cannot identify a team. Names do. Team blocks (flat fill, inset ring) appear only where one or two teams are the subject: the draft bug's plate, the hub's face-off band, a roster header, the champion block. A team's color slot is app-side and fixed by its nickname (`TEAM_SLOTS`, docs/specs/m4-fixed-team-colors.md, 2026-12-26; a nickname not in it takes the number in its id mod 8, `T07` is 7) through the existing `teamInk` and `matchupSlots` (packages/app/src/ui/tokens.ts). Final.
 
 13. **Franchise player cards show no rating ranks.** The existing card's "rank among the league" line comes from the `ranks` message, which ranks a quick-play league (`ranks { playerId, leagueSeed }`, protocol.ts). On franchise screens the card hides that line. Why: hiding costs nothing and shows no wrong number; a franchise-ranks worker message would rank a league whose rosters change every pick and every trade, for a line the draft room already covers with its own rank among available players (`AvailablePlayer.positionRank`) and the team screens cover with position and unit ranks. Rejected: a worker message ranking the franchise league's rostered players (a new message, a cache to invalidate on every pick and trade, and a test, for a secondary line). Revisit if FR18 shows he wants it. Final.
 
@@ -155,7 +155,7 @@ Filled in `FranchiseSession.seasonView` from `data.tradeAi.tradeDeadline.afterWe
 
 ### W2. League facts on the `teams` reply
 
-For F3 (rounds before a franchise exists), F4 (conference names), F9 (which positions make each unit) and F10 (the per-side player cap). All four are static data; the `teams` request already works with or without a franchise, and the app sends it after `opened` for team names anyway.
+For F3 (rounds before a franchise exists), F4 (conference names), F9 (which positions make each unit) and F10 (the per-side player cap). All four are static data; the `teams` request already works with or without a franchise, and the app sends it after `opened` too. Since 2026-12-26 an open franchise's team names come from its save, not from this reply: the reply names today's league for the seed, which differs for a franchise saved on an older name list.
 
 ```ts
 // FranchiseReply, the existing teams variant, widened:
@@ -286,7 +286,7 @@ The seed sets the player pool, the teams, a random draft order and the schedule.
 
 - 1 Your team opens F4 and returns here with the choice. It opens on the last team coached in a franchise if that team is in this seed's `teams`, else the first team.
 - 2 Draft position: Left and Right (or Enter to cycle) step through Random, 1, 2 ... 32. With a number chosen the preview reads "You pick 7th in round 1, 58th overall in round 2, 71st in round 3." from the `slotPicks` reply (W3), never computed by the UI.
-- 3 Seed: shown always. Enter draws a new random seed and sends `teams { seed }` again. A seed picks 32 of the 36 names, so the chosen team can vanish (C7): if the chosen team's id and name are still in the new `teams`, it stays; otherwise row 1 moves to the first team and the status line says "The Herons aren't in this league. Your team is now the Loons." No typed seed (settled O5).
+- 3 Seed: shown always. Enter draws a new random seed and sends `teams { seed }` again. Every team is in every league (32 names since 2026-12-26), so the chosen team stays, found by name: its id and division can change. If its name were missing from the new `teams` (C7), row 1 moves to the first team and the status line says "The Herons aren't in this league. Your team is now the Loons." No typed seed (settled O5).
 - 4 Start the draft: sends `create { seed, userTeam, draftSlot, standouts, closeCalls }`, with `draftSlot` the number or `"random"`, and `standouts` and `closeCalls` the app's quick-play settings (as session.ts passes them). On `opened` the app sends `save` and writes the record, then cuts to the draft room. "Building the player pool..." replaces the status line after 300 ms. There is no progress bar: `create` answers once.
 - Rounds and team count in the copy come from `LeagueFacts.rounds` and `teams.length` (W2), never literals.
 - States: storage blocked: a body line once, "This franchise can't be saved in this browser window. It lasts until you close the page.", and Start stays on. Build error (an `error` reply to `create`): stay here, status line "Couldn't build the league. Try another seed.", logged with the seed and the error code. Franchise data failed to load (`noFranchiseData`): the Franchise row on F1 is off with "franchise data didn't load", logged with the file.
@@ -296,7 +296,7 @@ The seed sets the player pool, the teams, a random draft order and the schedule.
 Needs from the sim:
 - The 32 team identities (place, nickname, conference id, division): `teams { seed }` reply, `FranchiseTeam` (via `leagueTeams`).
 - Conference display names and rounds: `LeagueFacts.conferences`, `LeagueFacts.rounds` (W2).
-- Color slot: app-side, derived from the team id's number through `teamInk` (Decision 12).
+- Color slot: app-side, fixed by the team's nickname, through `teamInk` (Decision 12).
 - The picks for a slot: `slotPicks` (W3).
 - `create`, then `save` (protocol.ts), the `opened` reply.
 
@@ -308,6 +308,7 @@ Purpose: choose an identity. Every roster is empty, so there is nothing to compa
 - Groups follow league order, which is the `teams` order (ids are in conference, division, place order).
 - Up and Down move, a letter jumps to the next place starting with it, Enter picks and returns to F3, Esc returns without changing.
 - States: long names never truncate here (the list column is as wide as the longest name at the current text scale). At 150% text and above the team block hides and the list takes the width.
+- On an upright phone (2026-12-27): one column, a compact team block at full width above the list, with no rivals, since the list is by division. The block sticks to the top while the list scrolls, and its height is the same for every team. The highlighted row always stops between the block and the key hints. The nickname shrinks to fit, never wraps or is cut. A list name too wide for a 320 px window takes a second line.
 
 Needs from the sim:
 - Identities with conference and division: `teams` reply, `FranchiseTeam`.
@@ -965,7 +966,7 @@ Changes from the order asked for, and why:
 | FR20 | The trade meter shows `values.user.gap` to one decimal with its sign and its bar; no screen shows a sum of the players sent, the AI's `margin`, or a preview answer before Propose. | A sum, a margin, or an early answer on screen. |
 | FR21 | The hub's Trades row and the trade screen's Propose show the sentence for each `tradeClosed` code in F7's table, and "Open until after week [afterWeek]" when it is null. | A missing or wrong reason. |
 | FR22 | On franchise screens the player card shows no rating-rank line and sends no `ranks` request. | A rank line or a `ranks` request. |
-| FR23 | Redrawing the seed on F3 keeps the chosen team when its id and name are in the new `teams`; otherwise row 1 is the first team and the status line says so. | A team that is not in the league chosen, or a silent change. |
+| FR23 | Redrawing the seed on F3 keeps the chosen team, by name (its id can change), when it is in the new `teams`; otherwise row 1 is the first team and the status line says so. | A team that is not in the league chosen, or a silent change. |
 | FR24 | The bracket shows "To be decided" in every slot whose `home` or `away` is null, and draws no connector to it. | A seed or team name guessed for an undecided slot. |
 | FR25 | On a seeded board at the draft's open, mid-draft and in a state where only a K or P is legal for the user: the All tab's rows equal `sortAvailable`'s order for the current sort with every K and P removed, its rank column runs 1 to n with no gaps, and its count equals `availableCount` minus `user.positions.K.available` minus `user.positions.P.available`; the K and P tabs list exactly that position's available players; the board opens on All; the sort line on All names the K and P tabs. When the preview names a K or P and the tab is All, the status line adds "He's on the [K or P] tab." and A drafts him (the `autoPick` reply's player equals the preview's). The two empty states show their lines ("Only kickers and punters are left..." and "You can only draft a kicker or punter now..."), and the tab never changes by itself. | A K or P on All, a gap in the rank, a wrong count, A refused or a different player drafted, a missing line, or a tab that moves on its own. |
 | FR26 | The hand-draft Picks in beat is unchanged by the auto-draft change: on the same seeded state at 1x, 2x and Skip, the beat between two hand picks times as FR9 says. F5b has no "Auto-drafting your picks too" header and no "Stop at my next pick" row in any state. Resuming a save with `autoDraft` true sends `setAutoDraft { on: false }` and opens the board live at the user's pick with "Auto-draft didn't finish. You're on the clock." | Auto-draft pace leaking into hand picks, an old auto-draft row, or auto-draft restarting on resume without a confirm. |

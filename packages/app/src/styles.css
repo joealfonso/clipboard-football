@@ -1707,6 +1707,39 @@ td.mono {
 .team-block.dark {
   box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
 }
+/* A block's logo (ui/logos.ts placeBlockLogos): left of the words, both centered. */
+.team-block.has-logo:not(.pick-block) {
+  display: grid;
+  grid-template: 1fr auto auto 1fr / auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 0 16px;
+}
+.team-block.has-logo:not(.pick-block) > * {
+  grid-column: 2;
+}
+.team-block.has-logo:not(.pick-block) > .team-logo {
+  grid-area: 1 / 1 / -1 / 2;
+}
+.team-block.has-logo:not(.pick-block) > .fo-city {
+  grid-row: 2;
+}
+.team-block.has-logo:not(.pick-block) > .fo-name {
+  grid-row: 3;
+  margin-top: 4px;
+}
+.team-block.champion-block.has-logo:not(.pick-block) {
+  column-gap: 24px;
+}
+/* Pick your team: on its own line above the city, narrower when the block is (to 96 px, then none). */
+.pick-block {
+  --logo: 160px;
+}
+.pick-block > .team-logo {
+  width: min(var(--logo), 100%);
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
 /* The roster player card (card.panel, DESIGN.md Play cards and the player card): the team band,
    chalk text and chalkSoft labels. It sits inside the roster's sheet (or an overlay over a game), so
    it has no surface of its own: no fill, no border (DESIGN.md Principles 6, no surface inside another).
@@ -3132,6 +3165,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
    slot's outline color (set inline). */
 .faceoff {
   --fo-h: 200px;
+  --logo: 72px;
   --seam: calc(var(--fo-h) * 0.105);
   /* fitFaceoffNames: the gap a shrunk nickname keeps from the VS disc or its score (spacing scale
      8), and the least size it shrinks to: display type's smallest, 22, scaled with the text (DESIGN.md
@@ -3148,6 +3182,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 @media (max-width: 963px) {
   .faceoff {
     --fo-h: 160px;
+    --logo: 56px;
   }
 }
 .fo-half {
@@ -3164,6 +3199,10 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .fo-half.dark {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+/* A score sits --fo-name-gap from the nickname (faceoff.ts fitScoredBand). */
+.scored > .fo-half {
+  gap: var(--fo-name-gap);
 }
 .fo-half.away {
   left: 0;
@@ -3182,6 +3221,48 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .fo-half.home .fo-words {
   align-items: flex-end;
+}
+/* team.<id>.logo (docs/specs/m4-team-logos.md): a square of the block's ink cut to the mark by the
+   mask ui/logos.ts sets, --logo px across. Empty until its file has loaded. */
+.team-logo {
+  display: block;
+  flex: none;
+  width: var(--logo, 0);
+  aspect-ratio: 1;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+/* The face-off lockup: the logo at the half's outer edge, the side label and city beside it, bottom
+   aligned, the nickname on its own line under both. The home half is the mirror. */
+.fo-words.has-logo {
+  display: grid;
+  grid-template: 1fr auto auto / auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: end;
+  justify-items: start;
+}
+.fo-words.has-logo > * {
+  grid-column: 2;
+}
+.fo-words.has-logo > .team-logo {
+  grid-area: 1 / 1 / 3 / 2;
+}
+.fo-words.has-logo > .fo-name {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+.fo-half.home .fo-words.has-logo {
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: end;
+}
+.fo-half.home .fo-words.has-logo > .fo-side,
+.fo-half.home .fo-words.has-logo > .fo-city {
+  grid-column: 1;
+}
+.fo-half.home .fo-words.has-logo > .team-logo {
+  grid-column: 2;
 }
 .fo-side {
   display: inline-flex;
@@ -3231,6 +3312,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
   font-weight: 700;
   line-height: 0.9;
   font-variant-numeric: tabular-nums;
+  flex: none;
   min-width: 2ch;
   text-align: center;
 }
@@ -3353,6 +3435,7 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .intro-band {
   --fo-h: 240px;
+  --logo: 112px;
   border-radius: 0;
   box-shadow: none;
   overflow: visible;
@@ -4007,6 +4090,7 @@ hr.hairline {
 }
 .recap-block,
 .roster-block {
+  --logo: 64px;
   padding: 16px 24px;
 }
 .recap-block .fo-name,
@@ -4269,6 +4353,7 @@ hr.hairline {
 .hub-band .faceoff,
 .hub-frame .faceoff {
   --fo-h: 160px;
+  --logo: 56px;
   margin: 0;
 }
 .hub-frame .fo-half,
@@ -4538,8 +4623,13 @@ hr.hairline {
 }
 .faceoff.week-hero {
   --fo-h: 120px;
+  --logo: 40px;
   margin-bottom: 16px;
   cursor: pointer;
+}
+/* No logo in the 120 px band at 125% text: the words need its height. */
+:root[style*="--text-scale: 1.25"] .faceoff.week-hero {
+  --logo: 0px;
 }
 .week-hero .fo-name {
   font-size: calc(44px * min(var(--text-scale), 1.25));
@@ -4562,6 +4652,7 @@ hr.hairline {
 }
 /* F12: the champion's flat team block full width at 200 px; it wipes in once (dur.wipe, ease.out). */
 .champion-block {
+  --logo: 120px;
   min-height: 200px;
   justify-content: center;
   margin-bottom: 16px;
@@ -4764,6 +4855,9 @@ hr.hairline {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.meter-their {
+  display: contents;
 }
 .meter-word {
   justify-self: end;
@@ -5859,8 +5953,14 @@ html.layout-stacked .rows.notes-under > .row.note-slot {
 /* The band is a graphic, as the bug is: its words follow the text size up to 125% (the cap the strip
    and the player labels take on a phone, min(text scale, 1.25) below), so the nickname keeps its
    room; the band grows only past that. */
+/* Logos on an upright phone sit above the side label: 40 px at pregame, 56 in the intro; none with a
+   score, on week results or sideways (docs/specs/m4-team-logos.md). */
 html.layout-stacked .faceoff {
   --fo-h: 140px;
+  --logo: 40px;
+}
+html.layout-stacked .fo-words > .team-logo {
+  margin-bottom: 4px;
 }
 html.layout-stacked .fo-side,
 html.layout-stacked .fo-side .you {
@@ -5887,6 +5987,45 @@ html.layout-stacked .faceoff.scored {
 }
 html.layout-stacked .intro-band {
   --fo-h: 200px;
+}
+html.layout-stacked .faceoff.intro-band {
+  --logo: 56px;
+}
+html.layout-stacked .faceoff.scored,
+html.layout-stacked .faceoff.week-hero {
+  --logo: 0px;
+}
+html.layout-short .faceoff.faceoff {
+  --logo: 0px;
+}
+/* Pick your team upright (app.ts adds .upright): one column, the team block compact over the list, its
+   logo at the left as in the roster header. The block sticks while the list moves under it, on the
+   sheet's own color; its height is the same for every team, so the list doesn't jump. */
+html.layout-stacked .team-pick.upright {
+  display: block;
+}
+html.layout-stacked .upright > .team-side {
+  top: var(--safe-top);
+  z-index: 1;
+  padding-bottom: 8px;
+  background: var(--surface);
+}
+/* A name wider than the column (320 px windows) takes a second line: no sideways scroll, never truncated. */
+html.layout-stacked .upright .team-name {
+  white-space: normal;
+}
+html.layout-stacked .pick-head {
+  --logo: 64px;
+  justify-content: center;
+  min-height: calc(32px + max(64px, 67px * var(--text-scale)));
+  padding: 16px;
+}
+html.layout-stacked .pick-head > .fo-name {
+  font-size: calc(44px * var(--text-scale));
+}
+/* Pick your team sideways: the division rivals need the height, so no logo (under its 96 px floor). */
+html.layout-short .pick-block {
+  --logo: 0px;
 }
 html.layout-stacked .fo-half {
   padding: 16px;
@@ -6030,4 +6169,120 @@ html.layout-stacked .rows.tab-strip > .row > .note {
 /* A phone sheet's rows that would take more than half the sheet follow the content (app.ts fitSheetRows). */
 html.layout-stacked .panel.phone-sheet > section > .rows.follow {
   position: static;
+}
+
+/* F10 Trade on a phone (m2-phone-layout.md, the trade row): the page is the only scroller, so the
+   roster takes its table's full height; only the keys stay pinned, with the status line over
+   them (app.ts puts the help after the sheet). Rows are 44 px in both input modes. */
+html.layout-stacked .trade-scroll {
+  flex: none;
+  overflow: visible;
+}
+html.layout-stacked .main-menu table.trade-table tbody tr {
+  height: max(44px, calc(var(--text-scale) * 32px));
+}
+html.layout-stacked .trade-help {
+  margin-top: 12px;
+}
+/* The pinned bar: solid, so the rows passing under it don't show through its words. The status takes no
+   room while it is empty, but stays rendered: a live region that is display: none may not be announced. */
+html.layout-stacked .menu-frame.trade-frame .key-legend {
+  background: var(--bg);
+}
+html.layout-stacked .trade-frame .key-legend > [role="status"] {
+  flex: 0 0 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+}
+html.layout-stacked .trade-frame .key-legend > [role="status"]:empty {
+  position: absolute;
+}
+/* Under the partner list the trade screen's pinned keys stay under it, not over its own keys. */
+html.layout-stacked .menu-frame.trade-frame[inert] .key-legend {
+  z-index: auto;
+}
+/* Names and the partner wrap rather than get cut. */
+html.layout-stacked .trade-offer-list li,
+html.layout-stacked .trade-partner .trade-partner-name {
+  white-space: normal;
+}
+html.layout-stacked .legend-key.trade-partner {
+  flex-wrap: wrap;
+  text-align: left;
+}
+/* The meter: the bar takes the room its words leave, 16 px clear of them; when that is under 48 px
+   their word and name go to the next line together. */
+html.layout-stacked .meter-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+html.layout-stacked .meter-bar {
+  flex: 1 1 48px;
+  margin-right: 8px;
+}
+html.layout-stacked .meter-their {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 8px;
+  margin-left: auto;
+}
+html.layout-stacked .main-menu table.trade-table th.offer,
+html.layout-stacked .main-menu table.trade-table td.offer {
+  padding-right: 0;
+}
+/* The last column keeps room for its words with no one in the offer, so a tap never changes the table's form. */
+html.layout-stacked .trade-table:not(.lines) th.offer::after {
+  content: "In the offer";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: calc(15px * var(--text-scale));
+  white-space: nowrap;
+}
+/* The dense-table rule (denseTable.ts): Depth drops, then each row is two lines: the name, then the rest. */
+html.layout-stacked table.trade-table .drop {
+  display: none;
+}
+html.layout-stacked table.trade-table.lines,
+html.layout-stacked table.trade-table.lines tbody {
+  display: block;
+}
+html.layout-stacked table.trade-table.lines tr.head {
+  display: none;
+}
+html.layout-stacked .main-menu table.trade-table.lines tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 0 6px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+html.layout-stacked .main-menu table.trade-table.lines tbody td {
+  padding: 0;
+}
+html.layout-stacked table.trade-table.lines td.name {
+  order: -1;
+  flex: 0 0 100%;
+  white-space: normal;
+}
+html.layout-stacked table.trade-table.lines td[data-label]:not(.name):not(.offer)::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+/* The cursor on a two-line row is the row's, not each cell's. */
+html.layout-stacked table.trade-table.roster.lines tr.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+html.layout-stacked table.trade-table.roster.lines tr.sel > td {
+  background: transparent;
+  box-shadow: none;
 }

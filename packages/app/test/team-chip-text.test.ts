@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { GameEvent, PlayEvent, Team } from "../src/engine/types";
 import { eventLine, eventLineRefs, penaltyText, penaltyTextRefs, plainText, playerRef, playResultRefs, playResultText, playText, playTextRefs, requestEventLine, requestEventLineRefs, resultHead, resultHeadRefs, textSegs, type RefText, type TextCtx, type TextSeg } from "../src/ui/text";
-import { matchupInk } from "../src/ui/tokens";
+import { matchupInk, slotOf } from "../src/ui/tokens";
 import { appHarness, appLabels, FakeEl, installFakeDom } from "./fake-dom";
 import { ALL_FIXTURES, COMPLETE, FUMBLE_LOST, HOLDING_ON_RUN, INTERCEPTION, RUN, fixturePlayers, snap } from "./fixtures";
 import { ctxOf, simGames } from "./sim-games";
@@ -174,7 +174,7 @@ describe("text.teamChip on the Last play card", () => {
     const g = simGames(1)[0];
     if (g === undefined) throw new Error("no game");
     const c = ctxOf(g, appLabels());
-    const inks = matchupInk(g.matchup.away.index, g.matchup.home.index);
+    const inks = matchupInk(slotOf(g.matchup.away), slotOf(g.matchup.home));
     const h = appHarness({ matchup: g.matchup, human: g.human });
     let seen = 0;
     for (const ev of g.plays.slice(0, 60)) {

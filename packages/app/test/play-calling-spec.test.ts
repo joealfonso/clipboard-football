@@ -21,7 +21,7 @@ import { timeline, type Timeline } from "../src/ui/timeline";
 import { matchupOf } from "../src/engine/session";
 import type { PlayEvent } from "../src/engine/types";
 import { COMPLETE, INCOMPLETE, INTERCEPTION } from "./fixtures";
-import { playGame, prepared } from "./support";
+import { playGame, preparedSample } from "./support";
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "../../..", p), "utf8"));
 const templates = parseTemplates(read("data/ui/templates.json"));
@@ -84,7 +84,7 @@ describe("ratings on marks are card ratings (Amended: before the home-field shif
   });
 
   it("the pools the UI shows are the league's pools, not the game's home-field-shifted ones", () => {
-    const p = prepared();
+    const p = preparedSample();
     const edge = p.data.league.homeField.ratingEdge;
     expect(edge).not.toBe(0);
     for (const [seed, human] of [[82, "away"], [83, "home"]] as const) {
