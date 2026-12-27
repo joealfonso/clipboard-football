@@ -12,7 +12,7 @@
   2023
  ],
  "tolerancesSha256": "b71e299e5aa6a34e281bbaa0f527c9693f39ef93985bed1bf8e7df868bd254bb",
- "codeHash": "1573a9ee1ed1d29b2541aa7d77206f178f853e4e0bd4c2523d00b3b7e30a3c82",
+ "codeHash": "9595733937c2aab405ec3b2cf583ab74b4f80a518ed8d3520f17dc2aa3475238",
  "codeFiles": [
   "packages/shared/src/caller.ts",
   "packages/shared/src/catalog.ts",
@@ -236,9 +236,9 @@
   "postseasonTies": 0
  },
  "perf": {
-  "msPerGame": 42.7,
-  "wallSeconds": 437.3,
-  "machine": "linux x64, Intel(R) Xeon(R) Processor @ 2.80GHz, Node v22.24.0"
+  "msPerGame": 18.68,
+  "wallSeconds": 193,
+  "machine": "linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0"
  },
  "metrics": [
   {
