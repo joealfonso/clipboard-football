@@ -2921,7 +2921,9 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Fix: `credit.sackerTilt` in roster-play.json, 0.005 in place of 0.03, in franchises with everything on. data/engine/participants.json keeps 0.03: it is part of the calibrated data, and quick play has no season totals. No score changes.
 - Bounds in data/franchise/m5-leader-tolerances.json, committed alone before the first check run. They sit around the real 2016 to 2023 leaders (15 to 22.5, median 18.75).
 - Tuning, seeds 100011 to 100022 (12 seasons): 0.01 gives a median leader of 22 and a most of 30; 0.005 gives 20 and 26; 0 gives 18 and 24. Expected on the check seeds at 0.005: a median near 20, 4 men a season with 15 or more, 21 with 10 or more.
-- Left: interception leaders have 9 to 13 a season on the same seeds, where the real ones had 6 to 11 from 2016 to 2023. The same two weights are behind it.
+- Check run 1, and the only one, seeds 1 to 20, commit b050065: every row passes. The leader's median is 19 and the most 24; 3.5 men a season have 15 or more, 19.4 have 10 or more. The balance gate on the same seeds passes with every league figure as on 2026-12-26 but star plays, now +10.8% (SE 2.2%) against everything off, from +21.4%: a sack is a star play only when the star is the man named.
+- It reaches every franchise with everything on, one already started too. Sacks already credited stay as they are.
+- Left: interception leaders have 9 to 16 a season on seeds 1 to 20, where the real ones had 6 to 11 from 2016 to 2023. The same two weights are behind it.
 - The first drill on his screen is now the star rating closest to 90.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)
