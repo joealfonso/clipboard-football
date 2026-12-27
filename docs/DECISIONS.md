@@ -2714,6 +2714,12 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## Stats on screen, and leaving a game (PR 89 review, 2026-12-27)
+
+- One rule for the game's stats on Halftime, Final, the box score and a player's card (`boxNow` in app.ts): the box score of this game at the last play that is over. During a play a card and the box score say "Shown after the play" and nothing is asked, because the worker has already counted that play. A screen left open is asked for again as each step ends, once per step at most; a reply never asks for another. An older reply never replaces a newer one, judged by game and event count.
+- Leaving a game ends every screen it was waiting on (`leaveGame`), and the step that waited stops there. Steps run one at a time, so a wait left open had kept every later game from starting until the page was reloaded.
+- A reload opens Halftime only while the second half's kickoff is still to be kicked. Continue at Halftime, then a reload before the second half's first call, opens it again (lead). The save doesn't change.
+
 ## M4: build season stats, news feed moves to M8 (Joseph, 2026-12-25)
 
 - Season player stats and league leaders are built in M4. The spec is docs/specs/m4-season-stats.md, approved the same day.
