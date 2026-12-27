@@ -1,10 +1,13 @@
 """One command rebuilds every generated engine and player file and docs/ENGINE_REPORT.md from
 the cache.
 
-    uv run --project pipeline python -m pipeline.engine [--skip-validation]
+    uv run --project pipeline python -m pipeline.engine [--skip-validation | --keep-tables]
 
 Writes data/engine/baseline.*.json, data/engine/matchup.centered.json,
 data/players/distributions.json, data/engine/validation.json and docs/ENGINE_REPORT.md.
+With --keep-tables the committed tables stay as they are: nothing is refitted into the game, and the
+validation and the report are of the shipped tables. For a pins-only rerun after nflverse has revised
+its data, when a refit would no longer give the same tables.
 Exits 1 when a gated validation metric fails (after writing everything), 2 when the cache is
 not usable, 3 on an unmapped value, 4 when a generated name matches a real player.
 """
@@ -196,6 +199,7 @@ def build(
     *,
     validate: bool = True,
     in_sample_only: bool = False,
+    keep_tables: bool = False,
     nflreadpy_version: str = "?",
     log: Callable[[str], None] = _log,
 ) -> int:
@@ -312,16 +316,26 @@ def build(
         return 4
     del rosters
 
+    if keep_tables:
+        log("keeping the committed tables")
+        scrimmage = read_json(root, ENGINE_DIR / "baseline.scrimmage.json")
+        special_out = read_json(root, ENGINE_DIR / "baseline.special.json")
+        pen_out = read_json(root, ENGINE_DIR / "baseline.penalties.json")
+        punts, fg = special_out["punts"], special_out["fieldGoals"]
+        check = read_json(root, MATCHUP_CENTERED_PATH)["check"]
+        dist = read_json(root, DISTRIBUTIONS_PATH)
+
     texts = {
         "baseline.scrimmage.json": dumps(scrimmage),
         "baseline.special.json": dumps(special_out),
         "baseline.penalties.json": dumps(pen_out),
     }
-    for name, text in texts.items():
-        write_atomic(root / ENGINE_DIR / name, text)
     assert set(texts) == set(BASELINE_FILES)
-    write_atomic(root / MATCHUP_CENTERED_PATH, dumps(centered_out))
-    write_atomic(root / DISTRIBUTIONS_PATH, dumps(dist))
+    if not keep_tables:
+        for name, text in texts.items():
+            write_atomic(root / ENGINE_DIR / name, text)
+        write_atomic(root / MATCHUP_CENTERED_PATH, dumps(centered_out))
+        write_atomic(root / DISTRIBUTIONS_PATH, dumps(dist))
     sizes = {str(p): (root / p).stat().st_size for p in GENERATED_FILES}
     for name, n in sizes.items():
         log(f"{name}: {n:,} bytes")
@@ -442,5 +456,6 @@ def main(argv: list[str] | None = None) -> int:
         source,
         validate="--skip-validation" not in args,
         in_sample_only="--in-sample-only" in args,
+        keep_tables="--keep-tables" in args,
         nflreadpy_version=source.version,
     )

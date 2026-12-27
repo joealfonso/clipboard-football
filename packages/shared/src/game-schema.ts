@@ -224,6 +224,27 @@ function sortedHashes(dataHashes: Readonly<Record<string, string>>): Readonly<Re
 const standoutKindId = z.enum(["breakawayRun", "bigCatch", "sack", "pick", "longKick"]);
 const pp = z.number().positive();
 
+/** data/game/m5-deep-ball-tolerances.json (designed, pre-registered; its sha256 is in DECISIONS.md, QB star play). */
+export const deepBallTolerancesSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  designed: z.literal(true),
+  preRegistered: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  spec: z.string().min(1),
+  note: z.string().optional(),
+  kind: z.strictObject({
+    id: z.literal("deepBall"),
+    role: z.literal("passer"),
+    positions: z.array(z.literal("QB")).length(1),
+    ratings: z.array(z.string().min(1)).min(1),
+    boosts: z.strictObject({ family: z.string().min(1), class: z.string().min(1), leaves: z.array(z.string().min(1)).min(1) }),
+  }),
+  minRelativeEffect: pp,
+  starPlaysPerGame: z.strictObject({ min: pp, max: pp }),
+  bigCatchMaxFall: pp,
+  definitions: z.record(z.string(), z.string()),
+  tuningFirstSeed: z.number().int().positive(),
+});
+
 /** data/game/m2-standout-tolerances.json (designed, pre-registered; its sha256 is in DECISIONS.md, M2). */
 export const standoutTolerancesSchema = z
   .strictObject({

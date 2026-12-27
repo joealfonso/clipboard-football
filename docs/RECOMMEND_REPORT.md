@@ -7,23 +7,23 @@ Two bots play the same seeds, teams and side against the average coach. The aver
 - Checks: data/recommend/check.json, sha256 `e3d4427e075596bbeaed64ad0b92a302716c82453b512b3d7de749ca45d2acca`. It was committed before the first run.
 - League 2026. Paired games: seeds 3000001 to 3002000, half at home, every coordinator rating 65 (the curve's median), neutral styles.
 - Ratings: seeds 3010001 to 3014000, neutral styles.
-- 3374 seconds on 4 threads, linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0.
+- 2677 seconds on 4 threads, linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0.
 
 ## Gates
 
 | criterion | result | numbers |
 | --- | --- | --- |
-| G2 | FAIL | The recommendation bot's margin minus the average bot's is +3.15 (standard error 0.42) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games. |
-| G3 | pass | 0 rejected answers, 0 sim errors and 0 cannotFieldUnit in 16000 of 16000 games and 2856401 answers. |
-| G4 | pass | From rating 30 to 65 the margin changes by +0.35 (standard error 0.25). From rating 30 to 95 the margin changes by +0.26 (standard error 0.27). From rating 65 to 95 the margin changes by -0.09 (standard error 0.24). From any rating to any higher one it may fall by at most 0.50, over 4000 games a rating. |
+| G2 | FAIL | The recommendation bot's margin minus the average bot's is +4.13 (standard error 0.44) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games. |
+| G3 | pass | 0 rejected answers, 0 sim errors and 0 cannotFieldUnit in 16000 of 16000 games and 2863301 answers. |
+| G4 | pass | From rating 30 to 65 the margin changes by +0.91 (standard error 0.25). From rating 30 to 95 the margin changes by +0.67 (standard error 0.27). From rating 65 to 95 the margin changes by -0.23 (standard error 0.25). From any rating to any higher one it may fall by at most 0.50, over 4000 games a rating. |
 
 ## Margin by coordinator rating
 
 | rating | games | mean margin | standard error |
 | --- | --- | --- | --- |
-| 30 | 4000 | +3.16 | 0.25 |
-| 65 | 4000 | +3.51 | 0.26 |
-| 95 | 4000 | +3.42 | 0.26 |
+| 30 | 4000 | +3.68 | 0.26 |
+| 65 | 4000 | +4.58 | 0.27 |
+| 95 | 4000 | +4.35 | 0.28 |
 
 ## What the bots' teams did
 
@@ -31,18 +31,18 @@ Shown, not gated. The paired games.
 
 |  | average bot | recommendation bot |
 | --- | --- | --- |
-| Pass rate, down 1 | 50.2% | 62.3% |
-| Pass rate, down 2 | 61.8% | 80.3% |
-| Pass rate, down 3 | 83.0% | 91.7% |
-| Pass rate, down 4 | 73.6% | 72.8% |
-| 4th down go rate | 21.0% | 27.2% |
-| Punts a game | 4.24 | 3.44 |
-| Field goal tries a game | 1.88 | 2.08 |
-| Two-point tries a game | 0.18 | 0.03 |
-| Turnovers a game | 1.12 | 1.20 |
-| Sacks taken a game | 2.70 | 3.42 |
-| Timeouts a game | 3.33 | 1.67 |
-| Points a game | 21.55 | 24.96 |
+| Pass rate, down 1 | 50.2% | 62.4% |
+| Pass rate, down 2 | 61.7% | 80.2% |
+| Pass rate, down 3 | 83.1% | 91.6% |
+| Pass rate, down 4 | 73.6% | 73.0% |
+| 4th down go rate | 21.2% | 28.2% |
+| Punts a game | 4.26 | 3.37 |
+| Field goal tries a game | 1.85 | 2.01 |
+| Two-point tries a game | 0.17 | 0.03 |
+| Turnovers a game | 1.13 | 1.21 |
+| Sacks taken a game | 2.70 | 3.35 |
+| Timeouts a game | 3.33 | 1.65 |
+| Points a game | 21.43 | 26.02 |
 
 ## Why the headline was the headline
 
@@ -50,21 +50,21 @@ How often each factor or clock rule was the reason of the advice the recommendat
 
 | advice | reason | label | times | share |
 | --- | --- | --- | --- | --- |
-| Offense plays | personnel | designed | 67409 | 55.0% |
-| Offense plays | matchup | designed | 43292 | 35.3% |
-| Offense plays | situation | fitted | 11926 | 9.7% |
-| Defense calls | personnel | designed | 74252 | 55.0% |
-| Defense calls | situation | fitted | 32931 | 24.4% |
-| Defense calls | matchup | designed | 27718 | 20.5% |
-| Go, punt or kick | situation | fitted | 28149 | 90.5% |
-| Go, punt or kick | expectedPoints | mixed | 2969 | 9.5% |
-| Tries | situation | fitted | 5449 | 96.9% |
-| Tries | lateChart | designed | 177 | 3.1% |
-| Clock | timeoutShare | fitted | 3280 | 46.9% |
-| Clock | tempoWindow | designed | 2174 | 31.1% |
-| Clock | kneelOut | designed | 1041 | 14.9% |
-| Clock | kneelShare | fitted | 493 | 7.0% |
-| Clock | spikeShare | fitted | 10 | 0.1% |
+| Offense plays | personnel | designed | 67770 | 55.3% |
+| Offense plays | matchup | designed | 42758 | 34.9% |
+| Offense plays | situation | fitted | 12012 | 9.8% |
+| Defense calls | personnel | designed | 75056 | 55.2% |
+| Defense calls | situation | fitted | 33232 | 24.5% |
+| Defense calls | matchup | designed | 27605 | 20.3% |
+| Go, punt or kick | situation | fitted | 27909 | 90.1% |
+| Go, punt or kick | expectedPoints | mixed | 3058 | 9.9% |
+| Tries | situation | fitted | 5823 | 97.3% |
+| Tries | lateChart | designed | 160 | 2.7% |
+| Clock | timeoutShare | fitted | 3251 | 47.1% |
+| Clock | tempoWindow | designed | 2175 | 31.5% |
+| Clock | kneelOut | designed | 1005 | 14.6% |
+| Clock | kneelShare | fitted | 456 | 6.6% |
+| Clock | spikeShare | fitted | 14 | 0.2% |
 
 ## With AI teams calling through their coordinators
 
@@ -160,23 +160,23 @@ The bots and their coordinators are as above, with neutral styles. The other tea
 
 - Checks: data/recommend/style-check.json, sha256 `1f37095f87e4033f5eea41cbbf1d6bf28e506169a67034244501962f1c19a6a7`. It was committed before the first run.
 - League 2026. Paired games: seeds 7100001 to 7102000, half at home, every coordinator rating 65. Ratings: seeds 7110001 to 7114000.
-- 3941 seconds on 4 threads, linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0.
+- 3010 seconds on 4 threads, linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0.
 
 #### Gates
 
 | criterion | result | numbers |
 | --- | --- | --- |
-| G2 | FAIL | The recommendation bot's margin minus the average bot's is +3.40 (standard error 0.43) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games. |
-| G3 | pass | 0 rejected answers, 0 sim errors and 0 cannotFieldUnit in 16000 of 16000 games and 2852185 answers. |
-| G4 | pass | From rating 30 to 65 the margin changes by +0.23 (standard error 0.25). From rating 30 to 95 the margin changes by +0.70 (standard error 0.27). From rating 65 to 95 the margin changes by +0.46 (standard error 0.25). From any rating to any higher one it may fall by at most 0.50, over 4000 games a rating. |
+| G2 | FAIL | The recommendation bot's margin minus the average bot's is +3.84 (standard error 0.44) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games. |
+| G3 | pass | 0 rejected answers, 0 sim errors and 0 cannotFieldUnit in 16000 of 16000 games and 2855694 answers. |
+| G4 | pass | From rating 30 to 65 the margin changes by +0.39 (standard error 0.25). From rating 30 to 95 the margin changes by +0.60 (standard error 0.27). From rating 65 to 95 the margin changes by +0.21 (standard error 0.24). From any rating to any higher one it may fall by at most 0.50, over 4000 games a rating. |
 
 #### Margin by coordinator rating
 
 | rating | games | mean margin | standard error |
 | --- | --- | --- | --- |
-| 30 | 4000 | +3.30 | 0.25 |
-| 65 | 4000 | +3.54 | 0.26 |
-| 95 | 4000 | +4.00 | 0.26 |
+| 30 | 4000 | +3.98 | 0.26 |
+| 65 | 4000 | +4.36 | 0.27 |
+| 95 | 4000 | +4.58 | 0.27 |
 
 #### What the bots' teams did
 
@@ -184,18 +184,18 @@ Shown, not gated. The paired games.
 
 |  | average bot | recommendation bot |
 | --- | --- | --- |
-| Pass rate, down 1 | 49.9% | 62.0% |
-| Pass rate, down 2 | 61.4% | 80.3% |
-| Pass rate, down 3 | 82.9% | 91.2% |
-| Pass rate, down 4 | 72.2% | 73.0% |
-| 4th down go rate | 21.1% | 27.4% |
-| Punts a game | 4.22 | 3.42 |
-| Field goal tries a game | 1.92 | 2.06 |
-| Two-point tries a game | 0.18 | 0.03 |
-| Turnovers a game | 1.10 | 1.15 |
-| Sacks taken a game | 2.58 | 3.39 |
-| Timeouts a game | 3.41 | 1.62 |
-| Points a game | 21.62 | 25.31 |
+| Pass rate, down 1 | 49.9% | 62.5% |
+| Pass rate, down 2 | 61.5% | 80.3% |
+| Pass rate, down 3 | 82.9% | 91.1% |
+| Pass rate, down 4 | 72.5% | 73.2% |
+| 4th down go rate | 21.1% | 28.3% |
+| Punts a game | 4.24 | 3.36 |
+| Field goal tries a game | 1.90 | 1.99 |
+| Two-point tries a game | 0.17 | 0.03 |
+| Turnovers a game | 1.10 | 1.17 |
+| Sacks taken a game | 2.59 | 3.34 |
+| Timeouts a game | 3.40 | 1.60 |
+| Points a game | 21.64 | 26.11 |
 
 #### Why the headline was the headline
 
@@ -203,23 +203,23 @@ How often each factor or clock rule was the reason of the advice the recommendat
 
 | advice | reason | label | times | share |
 | --- | --- | --- | --- | --- |
-| Offense plays | personnel | designed | 68041 | 55.7% |
-| Offense plays | matchup | designed | 40093 | 32.8% |
-| Offense plays | opponentTendency | mixed | 5581 | 4.6% |
-| Offense plays | situation | fitted | 4367 | 3.6% |
-| Offense plays | opponentStyle | designed | 3986 | 3.3% |
-| Defense calls | personnel | designed | 75064 | 55.4% |
-| Defense calls | matchup | designed | 27126 | 20.0% |
-| Defense calls | opponentTendency | mixed | 14722 | 10.9% |
-| Defense calls | situation | fitted | 12139 | 9.0% |
-| Defense calls | opponentStyle | designed | 6362 | 4.7% |
-| Go, punt or kick | situation | fitted | 28131 | 90.4% |
-| Go, punt or kick | expectedPoints | mixed | 2984 | 9.6% |
-| Tries | situation | fitted | 5570 | 96.8% |
-| Tries | lateChart | designed | 181 | 3.1% |
+| Offense plays | personnel | designed | 68278 | 56.0% |
+| Offense plays | matchup | designed | 39686 | 32.5% |
+| Offense plays | opponentTendency | mixed | 5640 | 4.6% |
+| Offense plays | situation | fitted | 4424 | 3.6% |
+| Offense plays | opponentStyle | designed | 3958 | 3.2% |
+| Defense calls | personnel | designed | 76009 | 55.8% |
+| Defense calls | matchup | designed | 26925 | 19.8% |
+| Defense calls | opponentTendency | mixed | 14850 | 10.9% |
+| Defense calls | situation | fitted | 12152 | 8.9% |
+| Defense calls | opponentStyle | designed | 6185 | 4.5% |
+| Go, punt or kick | situation | fitted | 27755 | 90.0% |
+| Go, punt or kick | expectedPoints | mixed | 3070 | 10.0% |
+| Tries | situation | fitted | 5855 | 97.1% |
+| Tries | lateChart | designed | 172 | 2.9% |
 | Tries | expectedPoints | mixed | 1 | 0.0% |
-| Clock | timeoutShare | fitted | 3167 | 46.5% |
-| Clock | tempoWindow | designed | 2177 | 31.9% |
-| Clock | kneelOut | designed | 994 | 14.6% |
-| Clock | kneelShare | fitted | 466 | 6.8% |
-| Clock | spikeShare | fitted | 14 | 0.2% |
+| Clock | timeoutShare | fitted | 3145 | 46.6% |
+| Clock | tempoWindow | designed | 2171 | 32.2% |
+| Clock | kneelOut | designed | 965 | 14.3% |
+| Clock | kneelShare | fitted | 454 | 6.7% |
+| Clock | spikeShare | fitted | 13 | 0.2% |
