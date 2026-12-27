@@ -4707,7 +4707,7 @@ hr.hairline {
 /* His game starts again from kickoff in this version (hub, Pregame): above the choices. */
 .restart-line {
   margin: 16px 0;
-  font-size: calc(16px * var(--text-scale));
+  font-size: calc(17px * var(--text-scale));
   font-weight: 600;
   line-height: 1.4;
 }

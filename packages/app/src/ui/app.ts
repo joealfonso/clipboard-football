@@ -6997,9 +6997,8 @@ export class App {
     const tile = key === null ? null : this.tileAt(e);
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
     // The second tap of a double tap is no pick on what the first one brought up: Sim ahead's rows, Finish it for me's question.
-    const top = this.top();
-    const since = top?.id === "simAhead" ? this.simAheadAt : top?.id === "pregame" ? (this.franchisePlay()?.finishAskedAt ?? null) : null;
-    if (since !== null && performance.now() - since < (this.motion?.touch.rowGuardMs ?? 0)) key = null;
+    const late = (at: number | null | undefined, id: string): boolean => at != null && performance.now() - at < (this.motion?.touch.rowGuardMs ?? 0) && this.top()?.id === id;
+    if (late(this.simAheadAt, "simAhead") || late(this.franchisePlay()?.finishAskedAt, "pregame")) key = null;
     this.pressedOn = this.clickScreen();
     this.clicks.down(key, this.clickScreen(), e.button);
     if (key !== null && tile === null && e.pointerType === "touch" && this.splashScreen() && !this.animating) this.holdMenuRow(key);
