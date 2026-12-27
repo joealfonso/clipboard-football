@@ -929,7 +929,7 @@ Layout, words, states and behavior: docs/specs/m3-win-probability-chart.md. This
 
 Desktop:
 
-- The hub, wide stage: a hero screen like Pregame. The week's face-off fills the window's width with the week or round in the `bg` block on the seam; record and standing, the division table and the playoff line on the left; commands docked right. With no game to show, one slab in your team's color carries the nickname and record (Build: docs/specs/m2-game-day-ui.md, GD45).
+- The hub, wide stage: a hero screen like Pregame. The week's face-off fills the window's width with the week or round in the `bg` block on the seam; the status line, then record and standing, the division table and the playoff line on the left; commands docked right, with no line under them, because seven rows fill the dock at 720 px tall. The status line is `chalk`, keeps its line when empty and stays in view when your season scrolls. With no game to show, one slab in your team's color carries the nickname and record (Build: docs/specs/m2-game-day-ui.md, GD45).
 - Tables and the draft room: the skin only. No column width changes. On the wide stage the draft bug is a 64 px strip across the window, like the score bug, and the key legend runs edge to edge.
 
 The screens are specified in docs/specs/m4-franchise-screens.md. This section holds the look rules they share.

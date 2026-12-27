@@ -891,6 +891,10 @@ html[data-stage] .sf-dock > .rows {
 html[data-stage] .sf-dock > .rows > .row {
   min-height: 48px;
 }
+/* With no line under the rows, the last one's seam would hang out of a full dock and make it scroll. */
+html[data-stage] .sf-dock > .rows:last-child > .row:not(:has(~ .row))::after {
+  display: none;
+}
 /* A long note wraps before its label does: the label is what you scan. */
 html[data-stage] .sf-dock > .rows:not(.clip-sheet *) > .row.wrap > .label {
   flex: none;
@@ -1366,10 +1370,21 @@ html[data-stage="wide"] .hub-standing {
   align-items: baseline;
   gap: 4px 20px;
 }
-html[data-stage="wide"] .hero > .sf-body > .status {
+html[data-stage="wide"] .hero > .sf-body > .hub-status {
+  min-height: 1.4em;
   margin: 0 0 8px;
+  line-height: 1.4;
   font-size: calc(17px * var(--text-scale));
   color: var(--chalk);
+}
+/* Your season scrolls in a short window: a message stays in view over it. */
+html[data-stage="wide"] .hero > .sf-body > .hub-status:not(:empty) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  /* It holds under the content's top padding: this covers what scrolls past above it. */
+  box-shadow: 0 -20px 0 var(--bg);
 }
 html[data-stage="wide"] .hub-standing > .hub-title {
   margin: 0;
@@ -1522,10 +1537,19 @@ html[data-stage="wide"] .hero > .sf-body > .hub-result {
 html[data-stage="wide"] .hero > .sf-body > .hub-standing:empty {
   display: none;
 }
-/* Season complete: the champion, then your season, beside the last table. */
+/* A short window gives the status its line from the space between the others, so the playoff line still shows once your game is final. */
+@media (max-height: 799px) {
+  html[data-stage="wide"] .hero > .sf-body > :is(.hub-result, .hub-status) {
+    margin-bottom: 4px;
+  }
+  html[data-stage="wide"] .hero > .sf-body .hub-line {
+    margin-top: 6px;
+  }
+}
+/* Season complete: the status across the top, the champion, then your season, beside the last table. */
 html[data-stage="wide"] .stage-frame[data-screen="hub"] > .sf-body:has(> .hub-champion) {
   display: grid;
-  grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+  grid-template: auto auto auto 1fr / minmax(0, 1fr) auto;
   align-items: start;
   column-gap: 32px;
 }
@@ -1541,7 +1565,10 @@ html[data-stage="wide"] .sf-body:has(> .hub-champion) > :not(.hub-side) {
   grid-column: 1;
 }
 html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-side {
-  grid-area: 1 / 2 / 4 / 3;
+  grid-area: 2 / 2 / 5 / 3;
+}
+html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-status {
+  grid-area: 1 / 1 / 2 / 3;
 }
 html[data-stage="wide"] .sf-body > .hub-champion .champion-block {
   container-type: inline-size;

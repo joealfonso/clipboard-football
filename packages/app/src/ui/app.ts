@@ -9015,10 +9015,11 @@ export class App {
     // "Your season is over. 11-6, 1st in the ..." already says the place.
     const said = matchup === null && o.state.some((el) => (el.textContent ?? "").includes(o.place));
     const place = said ? null : h("p", { class: "hub-place" }, o.place);
-    // A full dock has no room for a line under its rows at 720 px tall: a restarted game is said over your season.
-    const restarted = this.hubRestarted();
-    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, ...(matchup === null ? o.state : []), restarted ? o.status : null, h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), o.side);
-    return h("div", { class: `menu-frame stage-frame hero${this.health() === undefined ? "" : " lineups"}`, "data-screen": "hub" }, hero, this.growText(body), h("section", { class: "sf-dock", "aria-label": "Franchise" }, o.rows, restarted ? null : o.status), this.footer(false));
+    // Seven rows fill the dock at 720 px tall, with no room for a line under them: the status is over your season.
+    // Its own class keeps its room when the hub lies behind the Franchise menu (inertBelow takes .status off).
+    o.status.classList.add("hub-status");
+    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, ...(matchup === null ? o.state : []), o.status, h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), o.side);
+    return h("div", { class: `menu-frame stage-frame hero${this.health() === undefined ? "" : " lineups"}`, "data-screen": "hub" }, hero, this.growText(body), h("section", { class: "sf-dock", "aria-label": "Franchise" }, o.rows), this.footer(false));
   }
 
   /** F7's band or its stage line, by state (F7 States). */
