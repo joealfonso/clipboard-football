@@ -1926,7 +1926,7 @@ export class App {
         this.status = text;
         this.renderStatus();
         fitBackupFoot(this.root.menu);
-        if (text !== "") this.container().querySelector<HTMLElement>(".status")?.scrollIntoView({ block: "nearest" });
+        if (text !== "") this.revealStatus();
       },
       unsay: (text) => {
         if (this.status === text) this.status = "";
@@ -3650,6 +3650,7 @@ export class App {
         if (play !== null) play.finishing = false;
         this.status = GAME_NOT_FINISHED;
         this.render();
+        this.revealStatus();
       }
       this.renderStatus();
       return true;
@@ -3737,6 +3738,7 @@ export class App {
       play.finishArmed = true;
       this.status = this.touchPhone() ? FINISH_GAME_ASK_TOUCH : FINISH_GAME_ASK;
       this.render();
+      this.revealStatus();
       return;
     }
     play.finishArmed = false;
@@ -8471,6 +8473,11 @@ export class App {
   }
 
   /** Where the current screen's rows are: #main-menu in menu mode, the game panel in game mode. */
+  /** Scrolls the status line into view: under a long phone screen it says nothing. */
+  private revealStatus(): void {
+    this.container().querySelector<HTMLElement>(".status")?.scrollIntoView({ block: "nearest" });
+  }
+
   private container(): HTMLElement {
     return uiMode(this.game) === "menu" ? this.root.menu : this.root.panel;
   }

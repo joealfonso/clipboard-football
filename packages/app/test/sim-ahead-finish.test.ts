@@ -362,7 +362,11 @@ describe("the App", () => {
     await a.reply();
     expect(a.top()).toBe("pregame");
     expect(a.rows()[3]).toBe("4|Finish it for me|on|it goes on from where you stopped");
+    // The question is under the rows, below the fold on a short phone: it is scrolled into view.
+    let shown = 0;
+    Object.assign(a.h.app, { revealStatus: () => void shown++ });
     a.key("4");
+    expect(shown).toBe(1);
     expect(a.status()).toBe(FINISH_GAME_ASK);
     expect(simmedGames(a)).toEqual([]);
     a.key("4");
