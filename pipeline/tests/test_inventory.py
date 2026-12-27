@@ -3,7 +3,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from pipeline.inventory import build_report, run
+from pipeline.inventory import build_report, peak_memory_mb, run
 from pipeline.tables import TABLES
 from pipeline.tests.stubs import PLAYER_ID, PLAYER_NAME, StubSource, participation, unavailable
 
@@ -116,3 +116,10 @@ def test_bad_charting_keys_are_reported_and_run_continues(tmp_path: Path) -> Non
     assert "| 2024 | 1 | 3 | 33.33 | n/a | key join failed, see errors below |" in text
     # FTN, surveyed after participation, still ran.
     assert "FTN charting 2024: present" in text
+
+
+def test_peak_memory_is_a_plausible_number_of_megabytes() -> None:
+    # A Python process with polars loaded holds tens of MB; a wrong unit would be off by 1,024.
+    held = bytearray(b"x") * (50 * 1024 * 1024)
+    assert 50 < peak_memory_mb() < 50_000
+    assert len(held) == 50 * 1024 * 1024

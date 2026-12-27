@@ -109,6 +109,10 @@ export class FakeEl {
   fire(type: string, e: unknown = {}): void {
     for (const fn of this.listeners.get(type) ?? []) fn(e);
   }
+  /** As a browser's click(): a click with no presses counted. */
+  click(): void {
+    this.fire("click", { detail: 0 });
+  }
   focus(): void {
     this.focused = true;
   }
