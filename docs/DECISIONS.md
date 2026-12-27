@@ -2855,7 +2855,7 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 | 20 | 13 | 22 | 13 | 6 |
 | midfield | 13 | 22 | 13 | 6 |
 
-- The random depth still moves him up or back from those spots, never over the line. Since everyone starts closer, at the 1 some line up level with the defensive line or just in front of it: a linebacker does on 8.3% of plays (0.1% before) and a corner or safety on 12.8% (2.1%), under center, 150 seeds of each of the 13 fronts. At the 10 and midfield it is 0.2% and 0.9%. Joseph was told about the safeties, so the rest coming up is his to confirm.
+- The random depth still moves him up or back from those spots, never over the line. Since everyone starts closer, at the 1 some line up level with the defensive line or just in front of it: a linebacker does on 8.3% of plays (0.1% before) and a corner or safety on 12.8% (2.1%), under center, 150 seeds of each of the 13 fronts. At the 10 and midfield it is 0.2% and 0.9%. Joseph confirmed it on 2026-12-27, shown these numbers: the whole defense moves up, not only the safeties.
 - The random depth can no longer put a man deeper than the inset: at the 10 the deepest was 16.8 yards and is 12, and at the 20 it was 26.8 and is 22.
 - Four tests that fixed the deeper spot now hold the new rule just as strictly, over every yard line they covered and the 1, 3, 5, 10 and 20.
 
