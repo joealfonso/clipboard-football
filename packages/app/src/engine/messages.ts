@@ -106,6 +106,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "abandonUserGame":
     case "peekUserGame":
     case "freeAgents":
+    case "leaders":
     case "trainingView":
       return true;
     case "setProject":
@@ -135,6 +136,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "runDraft":
       return (v["through"] === undefined || v["through"] === "end" || v["through"] === "nextUserPick") && (v["maxPicks"] === undefined || (isInt(v["maxPicks"]) && v["maxPicks"] >= 0));
     case "teamSummary":
+    case "teamStats":
       return isStr(v["teamId"]);
     case "autoAnswerUserGame":
       return isInt(v["seq"]) && v["seq"] > 0;

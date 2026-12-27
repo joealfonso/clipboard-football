@@ -60,6 +60,9 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## In progress
 
+- Game Day UI (branch `alf/kind-fermi-jil3ff`, 2026-12-26), from Joseph's "make it seem more like a AAA studio made it". Spec docs/specs/m2-game-day-ui.md, rulings in its section 15, shots in docs/screens/2026-12-26-game-day-*.jpg. Desktop only: every rule sits in packages/app/src/game-day.css under `html[data-stage]`, layout math in ui/stage.ts; phones are unchanged. Halftime now asks for its box score as it opens (it asked on leaving, so stats were old or "Loading", on phones too). Waits on Joseph's look.
+  - Team colors (docs/specs/m2-team-colors.md): a color belongs to the team's name (data/teams/colors.json), and in a clash the road team wears white. Phones too. Four or five teams still share each of the 8 colors.
+  - Known and left: at 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
 - M5 rosters (branch `ace/m5-rosters`, [PR 57](https://github.com/joealfonso/clipboard-football/pull/57), merges into `m2/playable`): depth chart, rotation and stamina, injuries, trade values and their screens, on for new franchises only. docs/specs/m5-rosters-systems.md, docs/specs/m5-rosters-design.md; results in docs/DECISIONS.md, "M5". The balance gate passed on seeds 1 to 20, and 100 franchises ran without an error.
   - Owed: Joseph's playtest (RD11), and a simmed week timed in the worker on his machine (budget 500 ms p95; the cloud VM took about 0.7 s, 0.5 s with M5 off).
   - Known and left: with no signings, a team short at a position plays men who are out, even for the season (M6 replaces this). An AI star out for the season sells for a man of 57 to 60, which the second season's spec must value first.
@@ -101,10 +104,10 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 - Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
   - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.
   - Sim through part of a game and more speed steps, M3. Sim-through reverses the franchise default that a half-played game can't be simmed.
-  - Newspaper articles, real and funny, as the M4 news feed.
+  - Newspaper articles, real and funny, as the news feed (M8 since 2026-12-25).
   - Not scheduled: 3D 8-bit player models for a camera that moves, cheerleaders, funny halftime events.
 - Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, not scheduled or specced: describe a play in words and have AI, or something like it, make it on the fly. Waits on playbook C to E.
-- Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, M4, not specced: AI-generated news and summaries (game, week, season). Shares one open question with describe a play: which AI writes it, and what it costs.
+- Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, M8 since 2026-12-25, not specced: AI-generated news and summaries (game, week, season). Shares one open question with describe a play: which AI writes it, and what it costs.
 
 ## Open questions for Joseph
 

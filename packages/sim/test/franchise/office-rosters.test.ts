@@ -7,7 +7,7 @@ import { jerseyNumberAllowed, POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type { FranchiseBuild, FranchiseData, FranchiseState, MoveRecord, PlayerInjury, TeamId, TradeOffer } from "../../../shared/src/franchise";
 import { parseFranchiseSave } from "../../../shared/src/franchise-schema";
-import { createFranchise, currentPlayers, evaluateMove, evaluateTrade, fillLeague, fillRoster, freeAgents, freeMen, gamesLeft, gameSetup, makeMove, needModel, openWeek, overalls, playerIndex, proposeTrade, publicEye, replacementMen, restoreFranchise, rosterLimits, rosterNeeds, rosterValues, runDraft, setDepthOrder, sideValue, simFranchiseWeek, simPlayoffsTo, stampBuild, standings, stateKit, teamDepth, teamHurt, titleRound, weekPlayers } from "../../src/franchise/index";
+import { createFranchise, currentPlayers, evaluateMove, evaluateTrade, fillLeague, fillRoster, freeAgents, freeMen, gamesLeft, gameSetup, leagueLeaders, makeMove, needModel, openWeek, overalls, playerIndex, proposeTrade, publicEye, replacementMen, restoreFranchise, rosterLimits, rosterNeeds, rosterValues, runDraft, setDepthOrder, sideValue, simFranchiseWeek, simPlayoffsTo, stampBuild, standings, stateKit, teamDepth, teamHurt, teamSeasonStats, titleRound, weekPlayers } from "../../src/franchise/index";
 import type { RatedPlayer } from "../../src/franchise/index";
 import { isContender, teamEye } from "../../src/franchise/opinion";
 import { withResults } from "./spec-trades-support";
@@ -488,6 +488,31 @@ describe("the user's depth order after moves", () => {
     expect(teamDepth(swapped, data, USER)[p].order).toEqual(now);
     expect(stateKit(swapped, data).data).toEqual(stateKit(mine, data).data);
     load(swapped);
+  });
+});
+
+describe("season stats and roster moves", () => {
+  it("a cut man's stats stay as they were while he is free and off the lists; a man signed counts from his first game", { timeout: 120_000 }, () => {
+    let s = must(simFranchiseWeek(start, data, { includeUser: true })).state;
+    s = must(simFranchiseWeek(s, data, { includeUser: true })).state;
+    const cut = at(s, USER, "WR")[0] as string;
+    const man = bestFree(s, "WR").id;
+    const line = s.lines?.[cut];
+    expect(line?.starts).toBeGreaterThan(0);
+    expect(s.lines?.[man]).toBeUndefined();
+    const swap = makeMove(s, data, { sign: man, cut });
+    expect(swap.answer.code).toBe("accepted");
+    s = load(swap.state);
+    // First in the order, so he starts.
+    s = must(setDepthOrder(s, data, "WR", [man, ...at(s, USER, "WR").filter((id) => id !== man)]));
+    s = load(must(simFranchiseWeek(s, data, { includeUser: true })).state);
+    s = load(must(simFranchiseWeek(s, data, { includeUser: true })).state);
+    expect(s.lines?.[cut]).toEqual(line);
+    expect(must(teamSeasonStats(s, USER)).players).not.toHaveProperty(cut);
+    expect(leagueLeaders(s).lists.flatMap((l) => l.rows.map((r) => r.playerId))).not.toContain(cut);
+    const games = s.season.results.filter((r) => r.week > 2 && (r.home === USER || r.away === USER)).length;
+    expect(games).toBeGreaterThan(0);
+    expect(must(teamSeasonStats(s, USER)).players[man]?.starts).toBe(games);
   });
 });
 

@@ -8,7 +8,7 @@
 
 import type { SavePeek } from "../engine/protocol";
 import type { FieldInk } from "./field";
-import { COLOR, matchupSlots, TEAM_MARKER } from "./tokens";
+import { COLOR, slotOf, TEAM_MARKER } from "./tokens";
 
 /**
  * The clipboard's designed values, CSS px (spec revision 2, Fit rule; revision 2.1, Constants). The
@@ -163,14 +163,14 @@ export function diagramBox(yards: number): { readonly bottom: number; readonly t
 
 /**
  * The play's marker colors in the away team's frame (O away, X home; loopSide swaps them when home
- * has the ball). No saved game: color.ink for both sides. With one: each team's TEAM_MARKER, from
- * the slots matchupSlots gives the pair, so a team keeps its hue between the menu and the game.
+ * has the ball). No saved game: color.ink for both sides. With one: each team's own TEAM_MARKER,
+ * never the road white, which paper would hide; O and X tell two alike apart.
  * No rings: marker on paper is one stroke.
  */
 export function clipInk(peek: Pick<SavePeek, "away" | "home"> | null): FieldInk {
   if (peek === null) return { O: { fill: COLOR.ink, ring: null }, X: { fill: COLOR.ink, ring: null } };
-  const s = matchupSlots(peek.away.index, peek.home.index);
-  return { O: { fill: TEAM_MARKER[s.away] as string, ring: null }, X: { fill: TEAM_MARKER[s.home] as string, ring: null } };
+  const marker = (t: SavePeek["away"]): string => TEAM_MARKER[slotOf(t.nickname, t.index)] as string;
+  return { O: { fill: marker(peek.away), ring: null }, X: { fill: marker(peek.home), ring: null } };
 }
 
 // ---------------------------------------------------------------- the clip and the cursor (inline SVG)

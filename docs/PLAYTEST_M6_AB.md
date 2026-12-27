@@ -94,6 +94,7 @@ Not tested: the screens and the worker, a second season, buy-and-sell loops with
 
 - The trade screen has no words for `refused` or its reasons, the injury one included. (It no longer crashes on the partner's hidden values.)
 - Cutting the player you train shows the training screen's "was traded" message (`tradedAway` in `packages/sim/src/franchise/training.ts`).
+- A player who is cut keeps his season stats but is on no leader list until a team signs him, because a list row needs a team (`leagueLeaders`).
 - Offers with `needsCuts` hide the partner's answer until the cuts are chosen, and a cut can't be undone that season, so ask before cutting.
 
 For a session with a person: after a "value" refusal, what do they change, and when do they give up? Can they name one team's preference after a season? Do they act on "they rate him higher"? How many trades do they finish before the deadline?

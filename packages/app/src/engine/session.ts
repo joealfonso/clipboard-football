@@ -33,6 +33,7 @@ import {
   type Session as EngineSession,
 } from "@clipboard-football/sim";
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
+import type { TeamColors } from "@clipboard-football/shared/team-colors";
 import { adviceFor, staffField, type RecommendFiles } from "./advice";
 import { autoOwns } from "./autoOwner";
 import { answerSession, replaySession, startSession } from "./deadBall";
@@ -172,7 +173,7 @@ export function matchupOf(p: Prepared, leagueSeed: number, seed: number, gameTyp
   return setupGame(p.league(leagueSeed), leagueSeed, seed, () => coach, gameType);
 }
 
-export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = null): UiData {
+export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = null, teamColors?: TeamColors): UiData {
   const r = p.data.engine.rules;
   return {
     catalog: p.data.engine.caller.catalog,
@@ -183,6 +184,7 @@ export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = 
     uiMotion,
     personnel: { offense: p.data.engine.personnel.offense, packages: p.data.engine.personnel.packages },
     dataHash: p.dataHash,
+    ...(teamColors === undefined ? {} : { teamColors }),
     teamCodes: p.teamCodes,
   };
 }

@@ -28,7 +28,8 @@ it.each([7961, 7962])("seed %i: a full season with everything on fits the save b
   expect(s.training?.log.some((e) => e.playerId === pick.playerId)).toBe(true);
   s = stampBuild(s, data, BUILD_A);
   const bytes = Buffer.byteLength(JSON.stringify(s));
-  console.log(`seed ${seed}: save ${bytes} bytes with everything on`);
+  console.log(`seed ${seed}: save ${bytes} bytes with everything on, season stats ${Buffer.byteLength(JSON.stringify(s.lines))}`);
+  expect(Object.keys(s.lines ?? {}).length).toBeGreaterThan(1000);
   // The series are most of a real save: without them this would measure about 1 MB and prove nothing.
   expect(bytes).toBeGreaterThan(3_000_000);
   expect(bytes).toBeLessThanOrEqual(H5_MAX_BYTES);
