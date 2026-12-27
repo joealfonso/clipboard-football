@@ -346,6 +346,14 @@ describe.each(["offenseCall", "defenseCall"] as const)("opening and closing it: 
     r.h.call("openOverlay", { id: "controls" });
     expect(r.sheet()).toBeNull();
   });
+
+  it("leaving the game closes it", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("w");
+    expect(r.sheet()).not.toBeNull();
+    r.h.call("leaveGame");
+    expect(r.h.call("whyOpen")).toBeNull();
+  });
 });
 
 describe("what the sheet draws", () => {
