@@ -59,6 +59,7 @@ An injury is one line under the last result, on the calling screen, in `type.not
 - **Several at once:** one line per team. "RB 22 and OL 71 are hurt. Details has the rest."
 - **Space:** the board gives up the line's height when the screen opens, then nothing moves. On phones that hide the last play, the call sheet's note line carries it, after any press status or save warning.
 - Details and the game log give names, as now. Games out shows after the game.
+- **Your own quarterback** stands out and stays up longer: docs/specs/m5-qb-injury.md. It replaces "until he calls the play" for him alone.
 
 Simmed games show no notices. Week results carry them, and any injury on a game's last play.
 

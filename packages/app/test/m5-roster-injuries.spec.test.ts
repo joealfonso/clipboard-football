@@ -104,8 +104,10 @@ async function playAndCheck(r: Rig, tally: Tally): Promise<void> {
     // A play waiting on a ruling (a flag, a review) has been snapped, so the last play's lines are gone (RD5).
     const ruling = !fresh && pendingPlay(g.request) !== null;
     if (ruling && last.length > 0) tally.clearedAtRuling++;
-    const want = fresh ? sentences(since, g.human) : ruling ? [] : last;
     const card = r.hh.call<FakeEl>("lastPlayBlock", g);
+    // Your own quarterback has a line of his own that stays up (docs/specs/m5-qb-injury.md, m5-qb-injury.test.ts). While it is up this one leaves him out.
+    const big = card.querySelectorAll(".qb-line").length > 0;
+    const want = fresh ? sentences(since.filter((n) => !(big && n.side === g.human && n.position === "QB")), g.human) : ruling ? [] : last;
     expect(injuryLinesOf(card), `screen ${tally.screens}, after event ${seen}`).toEqual(want);
     expect(injuryLinesOf(r.hh.call<FakeEl>("phoneLastPlay", g)), "the phone's last play line says the same").toEqual(want);
     // RD6 and RD8: positions and numbers only.

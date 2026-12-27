@@ -6127,6 +6127,18 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 .note-line > .status > .part[data-part="hurt"] {
   color: var(--chalk);
 }
+/* Your quarterback's line (docs/specs/m5-qb-injury.md): the last result's own type (.result-short)
+   under it, or the note line's at 600 where a phone hides the last play. */
+.phone-last .qb-line {
+  margin-top: 4px;
+}
+.note-line .qb-line,
+.crumb-cell .qb-line {
+  font-weight: 600;
+}
+.panel:not(.phone-last-hidden) .qb-copy {
+  display: none;
+}
 .card-fact {
   margin: 4px 0;
 }
