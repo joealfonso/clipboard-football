@@ -8,6 +8,7 @@ import { loadFranchise, readJson } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, SeasonView, ToWorker } from "../src/engine/protocol";
 import type { DecisionAnswer, DecisionRequest, GameEvent } from "../src/engine/types";
+import { ClickPicker } from "../src/ui/click";
 import { FINISH_GAME_ASK, RESTARTED_LINE, RESTARTED_REASON, type ScreenModel } from "../src/ui/screens";
 import { drawingStubs, flush, installBrowser, type GameNow } from "./auto-defense-support";
 import { appHarness } from "./fake-dom";
@@ -271,6 +272,8 @@ async function hub(save: FranchiseState, before: (r: FranchiseRequest) => void =
       }
     },
     tap: (k, pointerType = "touch", ms = 60) => {
+      const own = h.app as unknown as { clicks?: ClickPicker<unknown> };
+      own.clicks ??= new ClickPicker<unknown>();
       Object.assign(h.app, { rowKeyAt: () => k, tileAt: () => null });
       const e = { button: 0, pointerType, target: null, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined };
       h.call("onRowPointerDown", e);
