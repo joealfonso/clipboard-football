@@ -4931,6 +4931,8 @@ export class App {
     }
     // This screen waits for him.
     g.hurtShown = true;
+    // A card left open through the play gets its line now.
+    this.askCardStats();
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
@@ -8040,10 +8042,23 @@ export class App {
     this.markCard = id;
     this.animator.pause();
     this.requestRanks(id);
-    if (this.game !== null && this.box === null) this.requestBox();
+    this.askCardStats();
     this.render();
     this.animator.redraw();
     this.root.markCard.querySelector<HTMLElement>(".mark-card")?.focus({ preventScroll: true });
+  }
+
+  /** Asks for the open card's game line when the one here is older. Not during a play: the worker has already counted it, and the line would tell how it ends. */
+  private askCardStats(): void {
+    if (this.markCard !== null && this.game !== null && !this.animating && this.boxNow() === null) this.requestBox();
+  }
+
+  /** A player's line for the game so far, or why it isn't here: never an older one. */
+  private gameLine(id: string, none: string): string {
+    const now = this.boxNow();
+    if (now === null && this.game?.events.some((e) => e.t === "play") === true) return this.animating ? "Shown after the play" : "Loading...";
+    const line = now?.players.find((l) => l.id === id);
+    return line === undefined ? none : statLine(line);
   }
 
   private closeMarkCard(): void {
@@ -8089,7 +8104,6 @@ export class App {
     });
     const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
     const play = playLines(id, this.game?.lastPlay ?? null);
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h(
         "section",
@@ -8100,7 +8114,7 @@ export class App {
         h("h3", {}, "This play"),
         play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
         h("h3", {}, "This game"),
-        h("p", {}, line === undefined ? "No stats yet" : statLine(line)),
+        h("p", {}, this.gameLine(id, "No stats yet")),
         // Stacked: the footer's buttons are the card's controls (Decision 10).
         this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
       ),
@@ -11940,10 +11954,9 @@ export class App {
       const fill = r === undefined ? 0 : r.of <= 1 ? 1 : (r.of - r.rank) / (r.of - 1);
       return bar(RATING_NAME[k] ?? k, v, fill);
     });
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
-      h("p", {}, `Today: ${line === undefined ? "no stats" : statLine(line)}`),
+      h("p", {}, `Today: ${this.gameLine(id, "no stats")}`),
     ];
   }
 
