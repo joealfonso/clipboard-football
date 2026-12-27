@@ -71,6 +71,11 @@ export function count(n: number): string {
   return n.toLocaleString("en-US");
 }
 
+/** "1,502 yds", "1 yd", "-1 yd". `unit` "yard" for the words said aloud. */
+export function yardsText(n: number, unit: "yd" | "yard" = "yd"): string {
+  return `${count(n)} ${unit}${Math.abs(n) === 1 ? "" : "s"}`;
+}
+
 /** One decimal, or the words for a missing average. */
 export function avg(v: number | null, none = "none yet"): string {
   return v === null ? none : v.toFixed(1);

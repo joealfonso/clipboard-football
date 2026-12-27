@@ -6,7 +6,7 @@
 import type { FranchiseError, PlayerSeasonLine, Position, SeasonResult, StarDistance, StoredPlayerLine, TeamId, TrainingCandidate, TrainingProjectView, TrainingView } from "@clipboard-football/shared";
 import type { RosterFacts, TeamHealth } from "../engine/protocol";
 import { readDetail, type ParticipantRole, type PlayEvent } from "../engine/types";
-import { count, ratingLabel, shortName } from "./draftRoom";
+import { count, ratingLabel, shortName, yardsText } from "./draftRoom";
 import { kickStands } from "./gamelog";
 import { isPendingShowing } from "./pending";
 import { hurtOf, hurtText, outText, snapsLine } from "./lineup";
@@ -125,12 +125,12 @@ const more = (n: number | undefined, unit: string): string[] => (n === undefined
 export function statText(l: Line, position: Position): string {
   switch (position) {
     case "QB":
-      return [`${l.passing?.completions ?? 0} of ${l.passing?.attempts ?? 0}`, `${count(l.passing?.yards ?? 0)} yds`, ...more(l.passing?.touchdowns, "TD"), ...more(l.passing?.interceptions, "INT")].join(", ");
+      return [`${l.passing?.completions ?? 0} of ${l.passing?.attempts ?? 0}`, yardsText(l.passing?.yards ?? 0), ...more(l.passing?.touchdowns, "TD"), ...more(l.passing?.interceptions, "INT")].join(", ");
     case "RB":
-      return [some(l.rushing?.attempts, "carry", "carries"), `${count(l.rushing?.yards ?? 0)} yds`, ...more(l.rushing?.touchdowns, "TD")].join(", ");
+      return [some(l.rushing?.attempts, "carry", "carries"), yardsText(l.rushing?.yards ?? 0), ...more(l.rushing?.touchdowns, "TD")].join(", ");
     case "WR":
     case "TE":
-      return [some(l.receiving?.catches, "catch", "catches"), `${count(l.receiving?.yards ?? 0)} yds`, ...more(l.receiving?.touchdowns, "TD")].join(", ");
+      return [some(l.receiving?.catches, "catch", "catches"), yardsText(l.receiving?.yards ?? 0), ...more(l.receiving?.touchdowns, "TD")].join(", ");
     case "K":
       return `field goals ${l.kicking?.fieldGoalsMade ?? 0} of ${l.kicking?.fieldGoalAttempts ?? 0}, extra points ${l.kicking?.extraPointsMade ?? 0} of ${l.kicking?.extraPointAttempts ?? 0}`;
     case "DL":

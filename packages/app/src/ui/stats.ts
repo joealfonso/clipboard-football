@@ -3,7 +3,7 @@
 // field of the worker's reply, made text (a comma, one decimal); nothing here adds, sorts or rates.
 
 import type { LeaderList, LeaderRow, LeaderStat, LeagueLeaders, Position, SeasonLine, StatsCoverage } from "@clipboard-football/shared";
-import { count, positionName, shortName } from "./draftRoom";
+import { count, positionName, shortName, yardsText } from "./draftRoom";
 import { ordinal } from "./text";
 
 type Phase = "draft" | "regularSeason" | "playoffs" | "complete";
@@ -126,7 +126,7 @@ const OWN: Readonly<Partial<Record<Position, Group>>> = { QB: "passing", RB: "ru
 
 /** One group's words, or null when he has none. `full`: said, with no short forms. */
 function groupText(l: SeasonLine, g: Group, full: boolean): string | null {
-  const yds = (n: number): string => (full ? some(n, "yard") : `${count(n)} yds`);
+  const yds = (n: number): string => yardsText(n, full ? "yard" : "yd");
   const later = (n: number, short: string, one: string): string[] => (n === 0 ? [] : [full ? some(n, one) : `${count(n)} ${short}`]);
   const more = (n: number, one: string, many?: string): string[] => (n === 0 ? [] : [some(n, one, many)]);
   switch (g) {

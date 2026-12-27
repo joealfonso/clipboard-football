@@ -6,6 +6,7 @@ import { LEADER_STATS, type FranchiseState, type LeagueLeaders, type LeaderRow, 
 import { beforeAll, describe, expect, it } from "vitest";
 import { leadersTable, rosterStatsTable } from "../src/ui/statsDom";
 import { cardSeason, coversText, emptyListText, LEADER_VIEWS, leaderValue, lineText, rosterCovers, rosterSay, statsState, tiedText } from "../src/ui/stats";
+import { statText } from "../src/ui/training";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { drafted, ME, prepare, Rig, worker, type Prep } from "./m5-roster-spec-support";
 
@@ -248,6 +249,13 @@ describe("Roster's stats view and the card", () => {
     }
     expect(lineText(L({ kicking: { fieldGoalsMade: 1, fieldGoalAttempts: 2, extraPointsMade: 0, extraPointAttempts: 0 } }), "K")).toBe("field goals 1 of 2, extra points 0 of 0");
     expect(lineText(L({ punting: { punts: 1, average: 44 } }), "P")).toBe("1 punt, 44.0 average");
+    // One yard either way is "yd", and Your guy's line says it the same.
+    for (const [n, short, said] of [[1, "1 yd", "1 yard"], [-1, "-1 yd", "-1 yard"], [0, "0 yds", "0 yards"], [-2, "-2 yds", "-2 yards"], [1001, "1,001 yds", "1,001 yards"]] as const) {
+      const all3 = L({ ...pass(1, 1, n, 0, 0), ...run(1, n, 0), ...rec(1, n, 0) });
+      expect(lineText(all3, "QB")).toBe(`1 of 1, ${short}. 1 carry, ${short}. 1 catch, ${short}`);
+      expect(lineText(all3, "QB", true)).toBe(`1 of 1, ${said}. 1 carry, ${said}. 1 catch, ${said}`);
+      expect(["QB", "RB", "WR", "TE"].map((p) => statText(all3 as never, p as Position))).toEqual([`1 of 1, ${short}`, `1 carry, ${short}`, `1 catch, ${short}`, `1 catch, ${short}`]);
+    }
     for (const p of ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"] as const) {
       expect(lineText(L({}), p)).toBeNull();
       expect(lineText(undefined, p)).toBeNull();

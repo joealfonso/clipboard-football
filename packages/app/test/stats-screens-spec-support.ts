@@ -189,7 +189,7 @@ export function wordsByHand(t: Tally | undefined, position: Position): string | 
     const n = (k: string): number => x[k] ?? 0;
     const some = (k: string, one: string, many: string): string => `${comma(n(k))} ${n(k) === 1 ? one : many}`;
     const later = (k: string, one: string, many = one): string[] => (n(k) === 0 ? [] : [some(k, one, many)]);
-    const yds = `${comma(n("yards"))} yds`;
+    const yds = `${comma(n("yards"))} ${Math.abs(n("yards")) === 1 ? "yd" : "yds"}`;
     const said: Record<Group, () => string[]> = {
       passing: () => [`${comma(n("completions"))} of ${comma(n("attempts"))}`, yds, ...later("touchdowns", "TD"), ...later("interceptions", "INT")],
       rushing: () => [some("attempts", "carry", "carries"), yds, ...later("touchdowns", "TD")],
