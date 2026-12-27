@@ -3,7 +3,7 @@
 // "Milestone 4: the bounce, the pile and the chase"). Each test fails on the code before its fix.
 
 import { describe, expect, it } from "vitest";
-import { createWorld, runLiveInsideRun, type LiveInput, type LiveRecord } from "../../src/live/index";
+import { createWorld, runLiveInsideRun, type Intent, type LiveInput, type LiveRecord } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
@@ -68,5 +68,70 @@ describe("a back who bounces it outside", () => {
     // Before the fix: 1.5% of plays.
     expect(flat / plays).toBeLessThan(0.0075);
     expect(bounced / plays).toBeGreaterThan(0.05);
+  }, 60000);
+});
+
+describe("a back stopped behind his own men", () => {
+  it("shoulders a teammate or a beaten man out of his way, and not a defender held in a block", () => {
+    // One man stands squarely in front of him, everyone else is far away. How far does he get in 0.6 s?
+    const gained = (kind: "teammate" | "beaten" | "held"): number => {
+      const input: LiveInput = { ...fixedInput(0, 872000), yardLine100: 50 };
+      const w = createWorld(input, Rng.fromSeed(input.seed), data);
+      for (const t of (runLiveInsideRun(input, Rng.fromSeed(input.seed), data).record as LiveRecord).ticks.slice(1)) {
+        if (w.handoffTick !== null && !w.exchanging) break;
+        step(w, t.intents);
+      }
+      const intents: Intent[] = w.ids.map(() => ({ move: { x: 0, y: 0 }, action: null, target: null }));
+      intents[w.rb] = { move: { x: 0, y: 1 }, action: null, target: null };
+      const put = (i: number, x: number, y: number): void => {
+        w.x[i] = x;
+        w.y[i] = y;
+      };
+      for (let i = 0; i < w.n; i++) {
+        w.engagedTo[i] = w.blockA[i] = w.blockB[i] = -1;
+        w.vx[i] = w.vy[i] = w.speed[i] = 0;
+        put(i, 15, -10 + 2 * i);
+      }
+      const own = w.slot.findIndex((s, i) => w.side[i] === "O" && s === "OL1");
+      const def = w.slot.findIndex((s, i) => w.side[i] === "X" && s === "DL1");
+      put(w.rb, 0, -3);
+      put(kind === "teammate" ? own : def, 0, -2.45);
+      if (kind === "beaten") {
+        w.stunUntil[def] = w.tick + 12;
+        w.beatenAt[def] = w.tick;
+        w.beatenShare[def] = ir.tackle.missSpeedShare;
+      }
+      if (kind === "held") {
+        put(own, 0.8, -2.45);
+        w.blockA[def] = own;
+        w.engagedTo[own] = def;
+        w.axisX[def] = -1;
+        w.axisY[def] = 0;
+        w.lev[def] = 0;
+        intents[own] = { move: { x: 0, y: 0 }, action: "engage", target: w.ids[def] as string };
+      }
+      for (let t = 0; t < 12; t++) step(w, intents);
+      return (w.y[w.rb] as number) + 3;
+    };
+    // Before the fix: 0.51, 0.40 and 0.60 yards.
+    expect(gained("teammate")).toBeGreaterThan(0.7);
+    expect(gained("beaten")).toBeGreaterThan(1.5);
+    expect(gained("held")).toBeLessThan(0.7);
+  });
+
+  it("seldom stands still for a quarter of a second", () => {
+    const plays = 5200;
+    let still = 0;
+    for (let k = 0; k < plays; k++) {
+      let run = 0;
+      let most = 0;
+      watch(fixedInput(k, 873000), () => undefined, (w) => {
+        run = w.handoffTick !== null && w.tick > w.handoffTick && !w.over && (w.speed[w.rb] as number) < 0.5 ? run + 1 : 0;
+        most = Math.max(most, run);
+      });
+      if (most >= 5) still++;
+    }
+    // Before the fix: 1.5% of plays.
+    expect(still / plays).toBeLessThan(0.0075);
   }, 60000);
 });

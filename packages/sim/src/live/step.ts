@@ -316,7 +316,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
         // that the other man takes it, so a crowd stops or turns him and never throws him about.
         let pi = push;
         let pj = push;
-        if (d2 < tight2 && pass >= ir.body.separationPasses) {
+        const stacked = d2 < tight2 && pass >= ir.body.separationPasses;
+        if (stacked) {
           // Still nearly on one spot: he gives ground too.
         } else if (i === k0) {
           pi = Math.min(push, Math.max(0, -((vx[i] as number) * nx + (vy[i] as number) * ny)));
@@ -325,7 +326,13 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
           pj = Math.min(push, Math.max(0, (vx[j] as number) * nx + (vy[j] as number) * ny));
           pi = 2 * push - pj;
         }
-        if (i === k0 && brushed(w, i, j, dx, dy, apart)) pj = 0;
+        // Too slow to run past them, he puts his shoulder into his own men and beaten ones: they give all
+        // of it, so they never pin him. A defender held in a block stands his ground.
+        const met = i === k0 ? j : j === k0 ? i : -1;
+        if (met >= 0 && !meshing && !stacked && (speed[k0] as number) < freeSpeed && shouldered(w, met)) {
+          pi = i === k0 ? 0 : 2 * push;
+          pj = i === k0 ? 2 * push : 0;
+        } else if (i === k0 && brushed(w, i, j, dx, dy, apart)) pj = 0;
         else if (j === k0 && brushed(w, j, i, -dx, -dy, apart)) pi = 0;
         vx[i] = (vx[i] as number) + nx * pi;
         vy[i] = (vy[i] as number) + ny * pi;
@@ -543,6 +550,11 @@ function standApart(w: World): void {
 /** The runner can squeeze past player i: a teammate, a defender held in a block, or a beaten one. */
 function squeezed(w: World, i: number): boolean {
   return w.side[i] === "O" || (w.blockA[i] as number) >= 0 || (w.stunUntil[i] as number) > w.tick;
+}
+
+/** A runner stopped against player i can shove him aside: a teammate, or a beaten defender nobody blocks. */
+function shouldered(w: World, i: number): boolean {
+  return w.side[i] === "O" || ((w.blockA[i] as number) < 0 && (w.stunUntil[i] as number) > w.tick);
 }
 
 /**
