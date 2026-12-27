@@ -2767,7 +2767,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Now every sack with a sacker named also counts one tackle for him, strip-sacks included. In nflverse play-by-play for the 2021 to 2023 regular seasons, all 3,457 sacks with one sacker named gave him a tackle on the same play.
 - Only the counting changed (packages/sim/src/loop/player-box.ts). No play, score, save shape or message changes.
 - Totals already in a save stay as they are, so a season that began on an older build mixes the two counts. The next season is all new.
-- The tackle leaders in docs/FRANCHISE_REPORT.md were measured with the old count.
+- docs/FRANCHISE_REPORT.md was regenerated with it. The median tackle leader goes from 139 to 142.5 over 20 seasons, and no other column moved.
 
 ### S3, the screens (engineer, 2026-12-26)
 
