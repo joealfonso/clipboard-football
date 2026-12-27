@@ -118,6 +118,8 @@ describe("QI3: plays hurt", () => {
     expect(line([...all, back(78, 8)], { before: [12] })).toBeNull();
     // He plays hurt, gives way to another who does, and comes back in: still out since before kickoff.
     expect(line([...all, hurt(80, 12, 8), hurt(90, 8, 12)], { before: [12], events: plays(200) })).toBe("No healthy QB is left. QB 12 plays hurt.");
+    // A healthy man comes back and is hurt again: that return says nothing about the man out since before kickoff.
+    expect(line([...all, back(78, 8), hurt(90, 8, 12)], { before: [12], events: plays(200) })).toBe("No healthy QB is left. QB 12 plays hurt.");
     // Out and never in: he changes nothing.
     expect(line([hurt(5, 8, 5)], { before: [12] })).toBe("Your QB is hurt. QB 5 is in.");
   });
