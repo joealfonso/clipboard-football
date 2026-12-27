@@ -10,6 +10,7 @@ import type { ReasonsConfig, ReasonText, RecommendCoach, Recommendation, Recomme
 import type { DecisionRequest } from "../engine/types";
 import { homeReason, reasonProblem, type ReasonFacts } from "./advice";
 import { pathLegal, pathOf } from "./recent";
+import { whyOf, type Why } from "./why";
 
 /** Off until the whole slice is built (step 7). Nothing asks for advice and no screen changes while it is off. */
 export const HOME_ON: boolean = false;
@@ -40,6 +41,8 @@ export interface HomePick {
   readonly path: readonly string[];
   /** "Short pass: Coaches go to Inside run more often here." */
   readonly reason: string;
+  /** What the Why sheet says about it, numbers and all; none of it is for Home. */
+  readonly why: Why;
 }
 
 // ---------------------------------------------------------------- which requests have advice (FS3)
@@ -82,14 +85,14 @@ function pathMakes(path: readonly string[], call: RecommendedCall, req: Decision
 }
 
 /** Fourth down (FS4): the decision's options are the picks. With only going for it, or nothing, the plays are. */
-function choicesOf(r: Recommendation, req: DecisionRequest, words: PickWords): { readonly option: Option; readonly title: string; readonly sub: string; readonly named: boolean }[] {
+function choicesOf(r: Recommendation, req: DecisionRequest, words: PickWords): { readonly option: Option; readonly title: string; readonly sub: string; readonly named: boolean; readonly play: boolean }[] {
   const options = req.kind === "offenseCall" ? (r.decision?.options ?? []) : [];
-  if (!options.some((o) => o.id !== "go")) return r.plays.map((option) => ({ option, ...playText(option.call, words), named: true }));
+  if (!options.some((o) => o.id !== "go")) return r.plays.map((option) => ({ option, ...playText(option.call, words), named: true, play: true }));
   return options.map((option) => {
     const play = playText(option.call, words);
     // "Go for it" on a kick, or a punt's choice with a field goal's call, names a call it doesn't make.
-    if (option.id === "go") return { option, title: "Go for it", sub: `${play.sub}, ${play.title}`, named: option.call.side === "offense" && option.call.formation !== undefined };
-    return { option, title: play.title, named: option.call.call === option.id, sub: option.id === "fieldGoal" && req.kind === "offenseCall" ? `${req.fieldGoalYards} yards` : "" };
+    if (option.id === "go") return { option, title: "Go for it", sub: `${play.sub}, ${play.title}`, named: option.call.side === "offense" && option.call.formation !== undefined, play: false };
+    return { option, title: play.title, named: option.call.call === option.id, play: false, sub: option.id === "fieldGoal" && req.kind === "offenseCall" ? `${req.fieldGoalYards} yards` : "" };
   });
 }
 
@@ -108,10 +111,10 @@ export function readPicks(r: Recommendation, req: DecisionRequest, words: PickWo
     if (problem !== null) warn(`The pick ${title} (${option.path.join(" ")}) ${problem} on request ${req.seq}.`);
     return problem === null;
   });
-  return legal.slice(0, MAX_PICKS).map(({ option, title, sub }, i): HomePick => {
+  return legal.slice(0, MAX_PICKS).map(({ option, title, sub, play }, i): HomePick => {
     const confidence = (CONFIDENCE as Readonly<Record<number, HomePick["confidence"] | undefined>>)[option.confidence];
     if (confidence === undefined) throw new TypeError(`confidence ${String(option.confidence)}`);
-    return { key: String(i + 1) as PickKey, title, sub, confidence, call: option.call, path: [...option.path], reason: reasonLine(title, option.reason, facts, warn) };
+    return { key: String(i + 1) as PickKey, title, sub, confidence, call: option.call, path: [...option.path], reason: reasonLine(title, option.reason, facts, warn), why: whyOf(option, play, r.clock, facts, warn) };
   });
 }
 

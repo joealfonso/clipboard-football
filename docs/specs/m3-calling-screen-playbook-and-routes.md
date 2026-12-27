@@ -112,13 +112,18 @@ Top to bottom, in the calling card:
 1. Label: "Coordinator's picks" (or FS4's label). Beside it, the coordinator's name and the rating that judges this advice, from `coach.judgedBy`: "Jory Montclair, Play calling 71" or "Jory Montclair, Game management 64". The name is always the full name. When the line is too narrow, the rating's label and number go together, never leaving a bare number, then the name if it still doesn't fit. Screen readers always get all of it (ruling, 2026-12-27).
 2. The clock line, only when there is clock advice.
 3. Up to three pick cards, side by side in columns, or one under another when the window is tall enough (below): number, today's art, the play as the title, the formation or package under it, then confidence as three small squares and a word: "Leans", "Likes it", "Strong pick" (1, 2, 3). No design name (CR13).
-4. The reason line, up to three lines, four in text rows, and "W Why" (ruling, 2026-12-27: the space fits the sentences, not the sentences the space). A longer one still shows whole. The line is as tall as the tallest it can show on this screen, so nothing moves when the highlight does. The call's name is in a heavier weight. When `closeCall` is true and pick 1's reason shows, it leads with "Close call between 1 and 2."
+4. The reason line, and "W Why" at its right end. A reason has no line limit and always shows whole (ruling, 2026-12-27: the space fits the sentences, not the sentences the space); most take up to three lines, four in text rows. "W Why" is there only when there are picks. It is out of the line's flow, so it adds no height. The line is as tall as the tallest it can show on this screen, so nothing moves when the highlight does. The call's name is in a heavier weight. When `closeCall` is true and pick 1's reason shows, it leads with "Close call between 1 and 2."
 5. 4 All calls, 5 Same call and T Timeout, in two columns when the labels fit on one line, else one. The call that Same call repeats is a note under its label.
 6. Status has no row of its own. "Working..." and messages from a key press show in the reason line's place, over the reason, until the next key. Only the storage warning, which stays up, has a strip, 28 px under the fixed rows. One that comes up while Home shows is a message first and has its strip from the next Home on, so no row moves under the pointer.
 
 When it doesn't fit, in this order: shrink the art to its floor; use tight rows; draw the picks as text rows; scroll inside the card with the highlighted row in view (ruling, 2026-12-27: tight rows keep the play art longer). Nothing is cut with an ellipsis. At 1280x720 and 100% text it must not scroll in either layout. Text rows start at 1024x600 or at 150% text.
 
-Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. So words longer than the reserve take their room from the art, which can then go under its floor. A pick with no card art, such as a kick, makes its screen text rows. On the wide stage the slab above Home can also grow, for the score by quarter on a quarter's first call or for "& GOAL" on two lines, and Home goes by the height that is left.
+Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. Two exceptions are accepted (2026-12-27):
+
+- Words longer than the reserve take their room from the art, which can then go under its floor. That is about 5% of snaps at 1200x700 (4% without "W Why" beside the reason).
+- The form can change on rare snaps, when the block above Home grows: for the score by quarter on a quarter's first call, or for "& GOAL" on two lines. Home goes by the height that is left.
+
+A pick with no card art, such as a kick, makes its screen text rows.
 
 Tall windows on the wide stage (Joseph, 2026-12-27: "stack the picks"): from 400 px of height for the picks and the reason, times the text scale, the three cards stand one under another at full width, with the number at the left, then the words, and the art at the right. That is so at 1280x900, 1440x900 and 1920x1080; shorter windows, such as 1280x720 and 1200x700, keep the columns. A few downs at 1280x900 switch to columns, when the block above Home grows.
 
@@ -137,7 +142,7 @@ What differs in draft PR 76. Joseph asked for it to be merged so this screen can
 | Few rows | No rule | `.few` makes lists of four or fewer rows big. Home's fixed rows must opt out |
 | Same call's note | In brackets | Brackets hidden from view, kept for screen readers |
 | Last play | Its own card beside the picks | A 48 px strip under the board. Home doesn't touch it |
-| Why sheet | An overlay in the calling card's box | An overlay over the command panel, placed like the player card (440 px, or the full panel when it is under 600) |
+| Why sheet | An overlay in the calling card's box, its full width | An overlay over the command panel, placed like the player card (440 px, or the full panel when it is under 600) |
 | CSS | styles.css | game-day.css, scoped to `html[data-stage]` |
 
 Above 125% text PR 76 falls back to its desk layout, and Home follows it.
@@ -156,10 +161,13 @@ Above 125% text PR 76 falls back to its desk layout, and Home follows it.
 
 W, or the Why button, opens it. W, Esc or Close closes it. It is read-only, so it isn't counted as a choice on Home.
 
-- Choices: tabs 1, 2, 3, Enter, Esc: five. 1, 2, 3 and Left and Right change the tab. Enter calls the shown pick and the button says so: "Enter Call Short pass". No other game key works while it is open.
-- It opens on the highlighted pick, else on pick 1. Closing it leaves that pick highlighted only if the player changed tabs or opened it on a pick.
-- On the try it has one tab per option and Enter makes that choice. With one pick there are no tabs.
-- With no picks W does nothing, and the legend doesn't list it.
+Rulings of 2026-12-27 (step 4): nothing on the sheet calls a play, so there is no "Enter Call", and closing it leaves Home as it was.
+
+- Choices: tabs 1, 2, 3 and Esc: four. 1, 2, 3 and Left and Right change the tab, which changes the sheet and nothing on Home or on the board. Up, Down, Page Up, Page Down, Home and End scroll it. Enter and Space press only the sheet's own tabs and Close. No other game key works while it is open, and no click reaches the rows under it.
+- It opens on the highlighted pick, else on pick 1. Closing it keeps Home's highlight and scroll, and the focus goes back to what had it.
+- It stays with the picks it opened on. A new snap, fresh picks for the same snap, a play or another screen closes it. A resize keeps it open on the same pick.
+- On the try's two rows it has one tab per option (step 5). With one pick there are no tabs.
+- With no picks W does nothing, the control isn't there, and the legend doesn't list it. The legend gets W when the slice is turned on (step 7).
 
 Contents:
 
@@ -177,11 +185,11 @@ Contents:
 | `availability` | Availability |
 | `coachStyle` | His style: use "{name}'s style", no pronoun |
 
-Two factors with the same title share one row. Each row has the shipped detail sentences and its direction and size in words: "For, strong", "Against, slight". The sign of the contribution gives the direction. Size is slight, clear or strong.
+Two factors with the same title share one row, and each keeps its own direction and size beside its own sentence, because the two can point opposite ways. Each row has the shipped detail sentences and the direction and size in words: "For, strong", "Against, slight". The sign of the contribution gives the direction. Size is slight, clear or strong.
 
 5. Footer: "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."
 
-Rules: a factor that didn't come has no row and isn't mentioned. The most common call comes with no situation factor, so the app prints "The call coaches make most here." in its Situation row, for plays only. Never show the contribution, the score, or the believed shares of the other team's calls. No row says "Sub", "Hurt" or "Out" unless an availability factor came.
+Rules: a factor that didn't come has no row and isn't mentioned. The most common call comes with no situation factor, so the app prints "The call coaches make most here." in its Situation row, for plays only, with no direction or size. A factor whose sentence can't be shown keeps its row with the direction and size. Never show the contribution, the score, or the believed shares of the other team's calls. No row says "Sub", "Hurt" or "Out" unless an availability factor came.
 
 ### States
 

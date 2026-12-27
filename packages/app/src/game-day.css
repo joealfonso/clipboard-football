@@ -985,6 +985,33 @@ html[data-stage] .home-why > :is(.home-cand, .quiet) {
 html[data-stage] .home-call {
   font-weight: 600;
 }
+/* "W Why" stands at the reason's right end, out of the flow, so it adds no height; each line that can show there leaves it the same room. */
+html[data-stage] .home-why.asks > p::before {
+  content: "";
+  float: right;
+  width: calc(68px * var(--text-scale) * var(--display-k));
+  height: 1.4em;
+}
+html[data-stage] .home-why > .home-ask {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: inherit;
+  padding-left: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chalk);
+  font: 600 calc(13px * var(--text-scale) * var(--display-k)) var(--font-ui);
+  cursor: pointer;
+}
+html[data-stage] .home-ask > kbd {
+  min-width: calc(24px * var(--text-scale) * var(--display-k));
+  height: calc(21px * var(--text-scale) * var(--display-k));
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
 /* A message covers the reason and takes no room, so nothing moves when it comes. The storage warning stays, in a strip. */
 html[data-stage] .home-why.told > .home-say {
   visibility: hidden;
@@ -1173,6 +1200,59 @@ html[data-stage="wide"] .play-rail > .rail-keys {
   padding: 0 20px;
   border-top: var(--seam) solid var(--bg);
   background: var(--score-box);
+}
+
+/* ---------------------------------------------------------------- the Why sheet */
+/* docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice"; whyDom.ts. The player card's box and dress. */
+html[data-stage] .why-sheet.sheet-in {
+  animation: sheet-in var(--dur-slow) var(--ease-out) both;
+}
+html[data-stage] .why-sheet .card-head {
+  align-items: center;
+  justify-content: space-between;
+}
+html[data-stage] .why-sheet .name {
+  margin: 0;
+}
+html[data-stage] .why-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chalk-soft);
+  font: 500 calc(13px * var(--text-scale)) var(--font-ui);
+  cursor: pointer;
+}
+html[data-stage] .why-sheet > .tabs {
+  flex-wrap: wrap;
+  margin: 0 -8px 12px;
+}
+html[data-stage] .why-body p {
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+html[data-stage] .why-body > .why-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin-bottom: 0;
+}
+html[data-stage] .why-call {
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 700;
+}
+html[data-stage] .why-size {
+  font-weight: 600;
+}
+html[data-stage] .why-body > .why-row > h3 {
+  margin: 12px 0 4px;
+}
+html[data-stage] .why-body > .hint {
+  margin: 16px 0 0;
 }
 
 /* ---------------------------------------------------------------- the draft and franchise legend */

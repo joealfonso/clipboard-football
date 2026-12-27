@@ -153,7 +153,7 @@ function wanted(s: Scene): { title: string; sub: string; o: Play }[] {
 }
 
 describe("every pick of three games, as drawn", () => {
-  it("has its number, play, formation or package and confidence word, in the advice's order; then 4, 5, T and Esc", async () => {
+  it("has its number, play, formation or package and confidence word, in the advice's order; then Why, 4, 5, T and Esc", async () => {
     const count = { offenseCall: 0, defenseCall: 0, try: 0, rows: 0 };
     for (const s of scenes) {
       const r = await home(s, s.advice);
@@ -161,9 +161,9 @@ describe("every pick of three games, as drawn", () => {
       const button = (k: string): FakeEl => drawn.find((b) => b.dataset["key"] === k) as FakeEl;
       const want = wanted(s);
       const at = `${s.step.matchup.seed}/${s.request.seq}`;
-      const keys = drawn.map((b) => b.dataset["key"] as string);
+      const keys = drawn.map((b) => (b.has("home-ask") ? "Why" : (b.dataset["key"] as string)));
       const timeout = s.request.kind !== "try" && option(s.request, "timeout") !== undefined;
-      expect(keys, at).toEqual([...["1", "2", "3"].slice(0, want.length), "4", "5", ...(timeout ? ["T"] : []), "Esc"]);
+      expect(keys, at).toEqual([...["1", "2", "3"].slice(0, want.length), ...(want.length > 0 ? ["Why"] : []), "4", "5", ...(timeout ? ["T"] : []), "Esc"]);
       const kick = want.some(({ title }) => title === "Punt" || title === "Field goal");
       want.forEach(({ title, sub, o }, i) => {
         const b = button(String(i + 1));
@@ -319,7 +319,11 @@ describe("to a screen reader", () => {
       expect(groups).toHaveLength(2);
       for (const g of groups) expect(g.getAttribute("aria-label")).toMatch(/\w/);
       expect(groups[0]?.getAttribute("aria-label")).toBe("Coordinator's picks");
-      expect(groups.flatMap((g) => g.all().filter((e) => e.tagName === "button"))).toEqual(buttons);
+      // Why stands between them: it calls nothing, so it is in neither (The Why sheet).
+      const [picks, others] = groups.map((g) => g.all().filter((e) => e.tagName === "button"));
+      const [why, ...more] = buttons.filter((b) => b.has("home-ask"));
+      expect([why?.textContent, more]).toEqual(["WWhy", []]);
+      expect([...(picks ?? []), why, ...(others ?? [])]).toEqual(buttons);
       for (const b of buttons) {
         // No key is taken out of the tab order.
         expect(b.getAttribute("tabindex")).not.toBe("-1");

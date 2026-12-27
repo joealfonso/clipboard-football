@@ -44,6 +44,9 @@ export function homeForm({ height, lines, text, leastArt, stage }: HomeSpace): {
 
 const JUDGED_BY: Readonly<Record<RecommendCoach["judgedBy"], string>> = { playCalling: "Play calling", scouting: "Scouting", gameManagement: "Game management" };
 
+/** Who gave the advice and the rating that judges it: "Jory Montclair, Play calling 71". */
+export const judgedWords = (coach: RecommendCoach): string => `${coach.name}, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`;
+
 /** One line of the reason line: what leads it, and the call it is about, which `line` starts with. */
 export interface HomeLine {
   readonly line: string;
@@ -97,6 +100,8 @@ export interface HomeParts {
   readonly words: HomeWords;
   /** Every line the reason line can show on this screen: it is as tall as the tallest from the start. */
   readonly lines: readonly HomeLine[];
+  /** "W Why", at the reason line's right end, out of its flow; null with no picks to explain. */
+  readonly ask: HTMLElement | null;
   readonly fixed: readonly HTMLElement[];
   /** The storage warning's strip under the fixed rows. */
   readonly strip: boolean;
@@ -107,12 +112,12 @@ function lineText({ line, call }: HomeLine): (Node | string)[] {
   return call !== "" && line.startsWith(call) ? [h("span", { class: "home-call" }, call), line.slice(call.length)] : [line];
 }
 
-export function homeParts({ title, coach, picks, cards, words, lines, fixed, strip }: HomeParts): HTMLElement[] {
+export function homeParts({ title, coach, picks, cards, words, lines, ask, fixed, strip }: HomeParts): HTMLElement[] {
   const who = coach === null ? null : h("p", { class: "home-coach" }, coach.name, h("span", { class: "home-judged" }, `, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`));
   const empty = cards && picks.length > 0 ? Array.from({ length: PICK_SLOTS - picks.length }, () => h("div", { class: "home-slot" })) : [];
   const area = h("div", { class: `home-picks${picks.length === 0 ? " none" : cards ? " cards-row" : ""}`, role: "group", "aria-label": title }, ...(picks.length === 0 ? [h("p", { class: "home-none" }, words.none)] : [...picks, ...empty]));
   const sizers = lines.map((t) => h("p", { class: "home-cand", "aria-hidden": "true" }, t.close, ...lineText(t)));
-  const say = h("div", { class: "home-why" }, h("p", { class: "home-say" }, h("span", { class: "home-close" }), h("span", { class: "home-line" })), ...sizers, h("p", { class: "status", role: "status" }));
+  const say = h("div", { class: ask === null ? "home-why" : "home-why asks" }, h("p", { class: "home-say" }, h("span", { class: "home-close" }), h("span", { class: "home-line" })), ask, ...sizers, h("p", { class: "status", role: "status" }));
   sayHome(say, words);
   return [
     h("div", { class: "home-head" }, h("h2", { class: "section-label crumbs" }, title), who),

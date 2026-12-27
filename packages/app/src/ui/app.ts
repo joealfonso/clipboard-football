@@ -30,6 +30,7 @@ import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
 import { HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
+import { whySheet } from "./whyDom";
 import { fillPick, fixedRow, homeForm, homeParts, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, onHome, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { SAVE_WONT_OPEN } from "./backupText";
@@ -1178,7 +1179,10 @@ export class App {
   private placement: Placement | null = null;
   /** Focus goes back here when a screen or the player card closes (the full-screen amendment). */
   private readonly screenTrail = new FocusTrail<Overlay, number>();
-  private readonly cardTrail = new FocusTrail<"markCard", Element | null>();
+  private readonly cardTrail = new FocusTrail<"markCard" | "why", Element | null>();
+  /** The Why sheet over Home, in the player card's element: Home's picks as they were when it opened, and the one it is about. Read it through whyOpen. */
+  private why: { readonly picks: readonly HomePick[]; readonly at: number; readonly el: HTMLElement } | null = null;
+  private whyClosedAt = Number.NEGATIVE_INFINITY;
   private queue: Promise<void> = Promise.resolve();
   /**
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
@@ -5076,7 +5080,7 @@ export class App {
 
   // ------------------------------------------------------------ Home (docs/specs/m3-calling-screen-playbook-and-routes.md, first slice)
 
-  /** Asks the coordinator about the request that waits for the player, once; never while Auto has it. `again`: he just took over. */
+  /** Asks the coordinator about the request that waits for the player, once; never while Auto has it. `again`: the player just took over. */
   private askAdvice(g: GameView, again = false): void {
     if (this.home?.on !== true || this.game !== g || g.menu === null || g.request === null || this.animating || this.autoTakes(g)) return;
     // A pointer resting where a row appears doesn't take the highlight off All calls.
@@ -5116,6 +5120,12 @@ export class App {
       this.clearHomeStatus();
       this.renderStatus();
     }
+    const onAsk = (e.key === "Enter" || e.key === " ") && document.activeElement?.classList?.contains("home-ask") === true;
+    if (onHome(m) && (onAsk || e.key === "w" || e.key === "W")) {
+      e.preventDefault();
+      if (!e.repeat) this.openWhy();
+      return true;
+    }
     const to = homeKey(e.key, e.repeat, onHome(m), this.currentRows(), this.highlight);
     if (to === null) return false;
     e.preventDefault();
@@ -5137,6 +5147,83 @@ export class App {
   private homeText(g: GameView): string {
     const r = this.currentRows()[this.highlight];
     return this.offReason() || (this.home?.line(g, g.request, r?.key ?? "") ?? "");
+  }
+
+  /** "W Why" by the reason line. A mouse press leaves the focus on the highlighted row, so Enter still calls it once the sheet is closed. */
+  private askButton(): HTMLElement {
+    const b = h("button", { class: "home-ask", type: "button", "aria-haspopup": "dialog", "aria-keyshortcuts": "W" }, h("kbd", {}, "W"), h("span", { class: "chip-label" }, "Why"));
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => this.openWhy());
+    return b;
+  }
+
+  /** The Why sheet while Home still shows the picks it is about. A new snap, fresh picks, a play or another screen ends it. */
+  private whyOpen(): App["why"] {
+    if (this.why == null) return null;
+    const g = this.game;
+    if (this.homeDesk(g) && !this.animating && !this.autoAdvancing && this.replay == null && this.home?.picks(g, g.request) === this.why.picks) return this.why;
+    this.why = null;
+    this.cardTrail.close("why");
+    return null;
+  }
+
+  /** W: the reasons behind the highlighted pick, or the first one. Nothing with no picks. */
+  private openWhy(): void {
+    const g = this.game;
+    if (!this.homeDesk(g) || this.animating || this.markCard !== null || this.whyOpen() !== null) return;
+    const picks = this.home?.picks(g, g.request) ?? [];
+    if (picks.length === 0) return;
+    this.cardTrail.open("why", document.activeElement);
+    const key = this.currentRows()[this.highlight]?.key;
+    const el = this.showWhy(g, picks, Math.max(0, picks.findIndex((p) => p.key === key)));
+    if (!this.reducedMotion()) restartAnimation(el, "sheet-in");
+    el.focus({ preventScroll: true });
+  }
+
+  private showWhy(g: GameView, picks: readonly HomePick[], at: number): HTMLElement {
+    const el = whySheet({ picks, at, coach: this.home?.coach(g, g.request) ?? null, onTab: (i) => this.turnWhy(i), onClose: () => this.closeWhy() });
+    this.why = { picks, at, el };
+    this.render();
+    this.root.markCard.scrollTop = 0;
+    return el;
+  }
+
+  /** Another pick's reasons. Home's highlight stays where it is. */
+  private turnWhy(at: number): void {
+    const [g, why] = [this.game, this.whyOpen()];
+    if (g === null || why === null || why.picks[at] === undefined) return;
+    this.showWhy(g, why.picks, at).querySelector<HTMLElement>(".tab.sel")?.focus({ preventScroll: true });
+  }
+
+  /** Home as it was: its highlight, its scroll, and the focus on what had it. */
+  private closeWhy(): void {
+    if (this.whyOpen() === null) return;
+    this.why = null;
+    this.whyClosedAt = performance.now();
+    // The build gives the highlighted row the focus; what else had it takes it back, the Why control as built now.
+    this.render();
+    const back = this.cardTrail.close("why");
+    if (!(back instanceof HTMLElement)) return;
+    if (back.classList.contains("home-ask")) this.root.panel.querySelector<HTMLElement>(".home-ask")?.focus({ preventScroll: true });
+    else if (back.isConnected && this.root.panel.contains(back)) back.focus({ preventScroll: true });
+  }
+
+  /** Every key while the Why sheet is open: W and Esc close it, 1 to 3, Left and Right turn it, and none reaches the rows under it. */
+  private whyKey(e: KeyboardEvent): boolean {
+    const why = this.whyOpen();
+    if (why === null) return false;
+    // Its scroll, and its own buttons, are the browser's.
+    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) return true;
+    const on = document.activeElement;
+    if ((e.key === "Enter" || e.key === " ") && on !== why.el && why.el.contains(on)) return true;
+    e.preventDefault();
+    if (e.repeat && !e.key.startsWith("Arrow")) return true;
+    const n = why.picks.length;
+    if (["w", "W", "Escape"].includes(e.key)) this.closeWhy();
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (n > 1) this.turnWhy((why.at + (e.key === "ArrowRight" ? 1 : n - 1)) % n);
+    } else if (/^[1-3]$/.test(e.key) && Number(e.key) - 1 !== why.at) this.turnWhy(Number(e.key) - 1);
+    return true;
   }
 
   /** Whether Home shows in its desktop form (homePanel); phones keep their tiles. */
@@ -5191,6 +5278,7 @@ export class App {
       cards: art !== null,
       words: this.homeWords(g),
       lines: [...picks.map((p) => ({ line: p.reason, call: p.title, close: this.home?.close(g, g.request, p.key) ?? "" })), ...words.filter((r) => !r.on).map((r) => ({ line: `${r.label}: ${r.reason ?? ""}.`, call: fixedRow(r).label, close: "" }))],
+      ask: picks.length === 0 ? null : this.askButton(),
       strip: this.homeStrip.on,
       fixed: list.filter((r) => !isPickOption(r.option)).map((r) => buttons.get(r.option ?? r.key) as HTMLElement),
     });
@@ -5278,7 +5366,7 @@ export class App {
 
   /**
    * Home's scroll after a build. The same Home in the same window stays where the player scrolled it, so
-   * picks that arrive slide nothing under his pointer. Otherwise, and when a key moved the highlight,
+   * picks that arrive slide nothing under the pointer. Otherwise, and when a key moved the highlight,
    * its row comes into view, a pick with its reason when both fit: first in the advice's box, then in the card.
    */
   private revealPick(): void {
@@ -6019,6 +6107,7 @@ export class App {
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k) && this.top()?.id === "box" && this.root.panel.querySelector(".game-log") === document.activeElement) return;
     // A desktop frame's content (GD38, GD43): focused, it scrolls natively; without focus Page Up and Down still move it.
     if (this.frameKey(e)) return;
+    if (this.whyKey(e)) return;
     // Defense on Auto: A switches it on the calling screen, during a play and in a run; M does nothing in a run.
     if ((k === "a" || k === "A") && this.game !== null && this.stack.length === 1 && this.top()?.id === "game" && this.replay == null && this.markCard === null) {
       e.preventDefault();
@@ -6210,14 +6299,14 @@ export class App {
 
   private pickInGame(key: string): void {
     const g = this.game;
-    if (g === null || g.menu === null || this.ui === null) return;
+    if (g === null || g.menu === null || this.ui === null || this.whyOpen() !== null) return;
     const wasFirst = isFirstScreen(g.menu);
     const was = g.menu;
     const extra = this.menuExtra(g);
     const { menu, effect } = press(g.menu, key as MenuKey, this.menuData(), extra);
     if (key === "Esc" && !wasFirst) bumpLog((l) => l.escBackOuts++);
     g.menu = menu;
-    // Leaving Home, so a late reply finds it as he left it; and coming to it under a resting pointer.
+    // Leaving Home, so a late reply finds it as the player left it; and coming to it under a resting pointer.
     if (menu !== was && onHome(was)) this.home?.touch();
     if (onHome(menu)) this.keyedSinceMove = true;
     // Esc back to a first screen returns to state 1 (calling spec, Pre-snap; U1: the full card again).
@@ -6721,7 +6810,7 @@ export class App {
     const markYards = l.markPx / Math.max(1e-9, l.s);
     // Q1: while the app continues a dead ball itself, the calling screen stays hidden (the field shows).
     // Phone replay mode: the call sheet is not reachable (Layout, Replay mode), so the panel hides as during a play.
-    const shown = overlaysShown({ animating: this.animating || this.autoAdvancing || this.replay != null, markCard: this.markCard !== null });
+    const shown = overlaysShown({ animating: this.animating || this.autoAdvancing || this.replay != null, markCard: this.markCard !== null || this.whyOpen() !== null });
     // In a game the screens switch (docs/specs/m2-screen-switch.md): calling fills the window, the
     // play is the field alone. Out of a game, placeOverlay as before.
     const screen = gameScreen({ inGame: this.game !== null && this.stack[0]?.id === "game", animating: this.animating || this.autoAdvancing });
@@ -7103,6 +7192,8 @@ export class App {
     if (legendButtonOf(e.target) !== null) e.preventDefault();
     let key = e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e);
     const tile = key === null ? null : this.tileAt(e);
+    // The second half of a double click on the Why sheet's Close is not a press on the row under it.
+    if (performance.now() - this.whyClosedAt < (this.motion?.touch.rowGuardMs ?? 0)) key = null;
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
     this.pressedOn = this.clickScreen();
     this.clicks.down(key, this.clickScreen(), e.button);
@@ -8346,7 +8437,7 @@ export class App {
 
   private openMarkCard(id: string): void {
     // A run doesn't stop for a card: neither M, a hover nor a tap opens one.
-    if (this.game?.run != null) return;
+    if (this.game?.run != null || this.whyOpen() !== null) return;
     if (this.markCard === null) this.cardTrail.open("markCard", document.activeElement);
     this.markCard = id;
     this.animator.pause();
@@ -8615,7 +8706,9 @@ export class App {
     const newLog = p.querySelector<HTMLElement>(".game-log");
     if (newLog !== null && newLog === oldLog) newLog.scrollTop = logScroll;
     this.sheetMotion(p);
-    this.root.markCard.replaceChildren(...this.markCardContent());
+    // The Why sheet's own element stays in place, so a redraw under it moves neither its scroll nor its focus.
+    const why = this.whyOpen();
+    if (why === null || !this.root.markCard.contains(why.el)) this.root.markCard.replaceChildren(...(why === null ? this.markCardContent() : [why.el]));
     this.placeOverlays();
     // The chart's period labels are placed in px: again once the panel has its width (a resize).
     if (this.desk === true) fitWpChart(p);
@@ -8648,7 +8741,7 @@ export class App {
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
     // player card keeps focus while it is open.
     const btn = p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
-    if (btn !== null && !onContent && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
+    if (btn !== null && !onContent && !p.hidden && this.markCard === null && why === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
     // The chart's slider keeps focus through a rebuild (a reply arriving), as the scrub bar does.
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
     // Q2: on opening the game log, focus goes to the list (it scrolls with the arrows, Page Up and Down, Home and End).
@@ -11938,7 +12031,7 @@ export class App {
   /** Q3: on the calling screen the player card opens over the call column, under the plate, down to the legend; the covered rows are inert. */
   private placeCallingCard(): void {
     const menu = this.root.panel.querySelector<HTMLElement>(".ov-menu");
-    const open = this.markCard !== null && !this.animating && this.stack[0]?.id === "game" && this.top()?.id === "game";
+    const open = (this.markCard !== null || this.whyOpen() !== null) && !this.animating && this.stack[0]?.id === "game" && this.top()?.id === "game";
     if (menu !== null) menu.inert = open;
     // Stacked: placeOverlays places the card by its mark (Decision 10).
     if (!open || menu === null || this.root.panel.hidden || this.phone()) return;
@@ -11947,7 +12040,8 @@ export class App {
     const legendTop = foot === null ? pr.bottom : pr.bottom - this.rectOf(foot).height;
     const r = this.rectOf(menu);
     const box = callingCardBox({ left: r.left, top: r.top, width: r.width }, legendTop, this.pageNow().height);
-    this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : box.width, box.top, box.maxHeight, "top");
+    // The Why sheet on the desk takes the call card's whole width; on the wide stage it is as wide as the player card.
+    this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : this.whyOpen() !== null ? r.width : box.width, box.top, box.maxHeight, "top");
   }
 
   /**

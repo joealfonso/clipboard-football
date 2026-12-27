@@ -1,0 +1,396 @@
+// The Why sheet on a desktop window (docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice",
+// The Why sheet; FS6, FS-17): what it says about a pick, and how it opens, closes and holds the keys. The
+// fake DOM lays nothing out: its box, its scroll and the reason line beside "W Why" were checked in a browser.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FactorEntry, Recommendation } from "@clipboard-football/shared";
+import type { FromWorker, ToWorker } from "../src/engine/protocol";
+import type { DecisionRequest } from "../src/engine/types";
+import { fullReason } from "../src/ui/advice";
+import { App } from "../src/ui/app";
+import { ClickPicker } from "../src/ui/click";
+import { HomeAdvice, readPicks, type HomePick, type PickWords } from "../src/ui/home";
+import { current, HOME, type MenuState } from "../src/ui/menu";
+import { FocusTrail } from "../src/ui/overlay";
+import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
+import { appHarness, appLabels, FakeEl, installFakeDom, type AppHarness } from "./fake-dom";
+import { scriptedAnswer } from "./support";
+import { startWorker, type TestWorker } from "./worker-harness";
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
+
+interface Scene {
+  readonly step: Step;
+  readonly request: DecisionRequest;
+  readonly advice: Recommendation;
+}
+let w: TestWorker;
+let ready: Extract<FromWorker, { t: "ready" }>;
+const scenes: Scene[] = [];
+const plainFocus = FakeEl.prototype.focus;
+beforeAll(async () => {
+  const started = await startWorker();
+  w = started;
+  ready = started.early.find((m) => m.t === "ready") as typeof ready;
+  for (const seed of [601, 602]) {
+    let step = w.send({ t: "newGame", leagueSeed: 2026, seed, human: "home" }).find(isStep);
+    while (step?.request != null) {
+      const { request } = step;
+      if (request.kind === "offenseCall" || request.kind === "defenseCall") scenes.push({ step, request, advice: w.recommend(request.seq) as Recommendation });
+      step = w.send({ t: "answer", answer: scriptedAnswer(request, 3) }).find(isStep);
+    }
+  }
+  installBrowser();
+  FakeEl.prototype.focus = function (this: FakeEl) {
+    (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement = this;
+    this.fire("focus");
+  };
+});
+afterAll(() => void (FakeEl.prototype.focus = plainFocus));
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const find = (ok: (s: Scene) => boolean): Scene => {
+  const s = scenes.find(ok);
+  if (s === undefined) throw new Error("no such request in these games");
+  return s;
+};
+const plain = (kind: "offenseCall" | "defenseCall"): Scene => find((s) => s.request.kind === kind && s.advice.plays.length === 3 && s.advice.decision === null);
+const fourth = (): Scene => find((s) => s.advice.decision !== null && s.advice.decision.options.filter((o) => o.id !== "go").length > 0 && s.advice.decision.options.length > 1);
+const active = (): FakeEl | null => (globalThis as unknown as { document: { activeElement: FakeEl | null } }).document.activeElement;
+
+// ---------------------------------------------------------------- what it says
+
+function wordsOf(s: Scene): PickWords {
+  const { matchup, human } = s.step;
+  return { labels: appLabels(), presetPackage: ready.ui.presetPackage, reasons: ready.ui.reasons as PickWords["reasons"], rosters: { mine: matchup[human].pool.players, theirs: matchup[human === "home" ? "away" : "home"].pool.players } };
+}
+const read = (s: Scene, advice = s.advice, warn: (t: string) => void = () => undefined): HomePick[] => readPicks(advice, s.request, wordsOf(s), warn);
+/** A scene whose first play has just these factors, made from the real ones of `from`. */
+const withFactors = (s: Scene, factors: readonly FactorEntry[]): Recommendation => ({ ...s.advice, plays: [{ ...(s.advice.plays[0] as Recommendation["plays"][number]), factors }, ...s.advice.plays.slice(1)] });
+const TOP = "The call coaches make most here.";
+const TITLE: Record<string, string> = { situation: "Situation", expectedPoints: "Situation", lateChart: "Situation", matchup: "Their likely call", opponentStyle: "Their likely call", opponentTendency: "Their tendencies today", personnel: "Likely matchups", availability: "Availability" };
+
+describe("FS-17: what the sheet says about each pick", () => {
+  it("over two games: one row per title, in the order received, only for the factors that came, each with its sentence, direction and size", () => {
+    const seen = new Set<string>();
+    for (const s of scenes) {
+      const { reasons } = wordsOf(s);
+      const options = [...(s.advice.decision?.options ?? []), ...s.advice.plays];
+      for (const p of read(s)) {
+        const decided = s.advice.decision?.options.some((o) => o.id !== "go") === true;
+        const option = (decided ? s.advice.decision?.options : s.advice.plays)?.find((o) => o.call === p.call) ?? options[0];
+        const factors = option?.factors ?? [];
+        const title = (f: FactorEntry): string => TITLE[f.id] ?? `${s.advice.coach.name}'s style`;
+        const want = new Map<string, { size: string; text: string }[]>();
+        if (!decided && !factors.some((f) => f.id === "situation")) want.set("Situation", [{ size: "", text: TOP }]);
+        for (const f of factors) {
+          seen.add(f.id);
+          want.set(title(f), [...(want.get(title(f)) ?? []), { size: `${f.contribution > 0 ? "For" : "Against"}, ${["slight", "clear", "strong"][f.strength - 1]}`, text: fullReason(f, reasons) }]);
+        }
+        expect(p.why.rows).toEqual([...want].map(([t, notes]) => ({ title: t, notes })));
+        expect(new Set(p.why.rows.map((r) => r.title)).size).toBe(p.why.rows.length);
+        expect(p.why.reason).toBe(fullReason((option as Recommendation["plays"][number]).reason, reasons));
+        expect(p.why.clock).toBe(s.advice.clock === null ? "" : fullReason(s.advice.clock, reasons));
+      }
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(["coachStyle", "expectedPoints", "matchup", "opponentStyle", "opponentTendency", "personnel", "situation"]));
+  });
+
+  it("the share and the points gap are there on fourth down, as shipped, and nowhere on the pick itself", () => {
+    const p = read(fourth()).map(({ why, ...home }) => ({ why, home: JSON.stringify({ ...home, call: null }) }));
+    expect(p.some(({ why }) => /\d%/.test(why.reason) && /\d\.\d\d expected points/.test(why.reason))).toBe(true);
+    for (const { home } of p) expect(home).not.toMatch(/%|expected points/);
+  });
+
+  it("two factors with one title share a row, each keeping its own direction and size", () => {
+    const s = find((x) => x.advice.plays[0]?.factors.some((f) => f.id === "matchup") === true && x.advice.plays[0].factors.some((f) => f.id === "opponentStyle"));
+    const [matchup, style] = ["matchup", "opponentStyle"].map((id) => s.advice.plays[0]?.factors.find((f) => f.id === id) as FactorEntry) as [FactorEntry, FactorEntry];
+    const [first] = read(s, withFactors(s, [{ ...matchup, contribution: 0.4, strength: 3 }, { ...style, contribution: -0.01, strength: 1 }]));
+    expect(first?.why.rows.map((r) => [r.title, r.notes.map((n) => n.size)])).toEqual([["Situation", [""]], ["Their likely call", ["For, strong", "Against, slight"]]]);
+  });
+
+  it("a sentence that can't be shown is left out with a warning, its row and the other rows stay", () => {
+    const s = plain("offenseCall");
+    const f = s.advice.plays[0]?.factors as readonly FactorEntry[];
+    const said: string[] = [];
+    const broken = { ...(f[0] as FactorEntry), id: "matchup", template: "matchup.good", parts: {} } as unknown as FactorEntry;
+    const [p] = read(s, withFactors(s, [broken, ...f.filter((x) => x.id === "personnel")]), (t) => said.push(t));
+    expect(p?.why.rows.find((r) => r.title === "Their likely call")?.notes.map((n) => n.text)).toEqual([""]);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("matchup.good");
+  });
+});
+
+// ---------------------------------------------------------------- how it opens and closes
+
+const NOTHING = ["sheetMotion", "placeOverlays", "stageEnter", "fitPhoneTables", "fitDesktopFaceoffs", "fitSplitRows", "fitSheetRows", "fitBoard", "fitCommands", "fitPhone", "placePhoneField", "updatePreview", "syncScrub", "fitTracker", "placeHighlights", "captureHighlight", "clearStaleLive", "renderTopBar", "renderRail", "applyMode"];
+
+class Rig {
+  readonly h: AppHarness;
+  readonly sent: ToWorker[] = [];
+  constructor(readonly s: Scene) {
+    installFakeDom();
+    (globalThis as unknown as { document: Record<string, unknown> }).document["documentElement"] = new FakeEl("html");
+    this.h = appHarness({ matchup: s.step.matchup, human: s.step.human, settings: { defense: "played", autoAdvance: "off" } });
+    const quiet = (): undefined => undefined;
+    Object.assign(this.h.app, drawingStubs({ animated: [], said: [], now: () => this.h.app["game"] as unknown as GameNow, hold: () => null }), Object.fromEntries(NOTHING.map((n) => [n, quiet])), {
+      ui: ready.ui,
+      game: null,
+      desk: true,
+      wide: false,
+      home: new HomeAdvice(true),
+      clicks: new ClickPicker(),
+      cardTrail: new FocusTrail(),
+      scrubFocus: () => null,
+      wpFocused: () => false,
+      fitCallCard: () => false,
+      render: App.prototype["render" as keyof App],
+      client: { send: (m: ToWorker) => (m.t === "box" ? undefined : void this.sent.push(m)) },
+    });
+    this.h.panel.parentElement = this.h.markCard.parentElement = new FakeEl("body");
+  }
+  async open(advice: Recommendation | null | undefined = this.s.advice): Promise<this> {
+    await this.take(this.s.step);
+    if (advice !== undefined) await this.advise(advice);
+    return this;
+  }
+  async take(m: FromWorker): Promise<void> {
+    this.h.call("onWorker", m);
+    await flush();
+  }
+  async advise(recommendation: Recommendation | null): Promise<void> {
+    await this.take({ t: "recommendation", seq: this.s.request.seq, recommendation });
+  }
+  /** True when the app kept the browser from acting on the key. */
+  key(k: string, repeat = false): boolean {
+    let kept = false;
+    this.h.call("onKey", { key: k, repeat, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => (kept = true) });
+    return kept;
+  }
+  sheet(): FakeEl | null {
+    return this.h.markCard.querySelector(".why-sheet");
+  }
+  /** The call it is about. */
+  about(): string | undefined {
+    return this.sheet()?.querySelector(".why-call")?.textContent;
+  }
+  /** What Home shows: the screen, the highlighted row's key, answers sent. */
+  home(): [string, string | undefined, number] {
+    const app = this.h.app as unknown as { game: { menu: MenuState }; highlight: number };
+    return [current(app.game.menu), this.h.call<{ key: string }[]>("currentRows")[app.highlight]?.key, this.sent.filter((m) => m.t === "answer").length];
+  }
+  menuEl(): FakeEl {
+    return this.h.panel.querySelector(".ov-menu") as FakeEl;
+  }
+  ask(): FakeEl | null {
+    return this.h.panel.querySelector(".home-ask");
+  }
+}
+const titles = (r: Rig): string[] => read(r.s).map((p) => p.title);
+
+describe.each(["offenseCall", "defenseCall"] as const)("opening and closing it: %s", (kind) => {
+  it("W opens it on pick 1 from All calls and on the highlighted pick from a pick; W, Esc and Close close it and Home is as it was", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.h.call("render");
+    for (const [at, call] of [["4", 0], ["2", 1], ["3", 2], ["5", 0]] as const) {
+      if (at !== "4") r.key(at);
+      const was = r.home();
+      expect(was).toEqual([HOME, at, 0]);
+      for (const close of ["w", "W", "Escape", "Close"]) {
+        expect(r.key("w")).toBe(true);
+        expect(r.about()).toBe(titles(r)[call]);
+        expect([r.menuEl().inert, r.sheet()?.contains(active()), r.sheet()?.getAttribute("role")]).toEqual([true, true, "dialog"]);
+        if (close === "Close") (r.sheet()?.querySelector(".why-close") as FakeEl).click();
+        else r.key(close);
+        expect([r.sheet(), r.menuEl().inert, r.home()]).toEqual([null, false, was]);
+        expect(active()?.dataset["key"]).toBe(at);
+      }
+    }
+  });
+
+  it("the control by the reason opens it too, with a key or a click, and gets the focus back when it had it", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("2");
+    expect(r.ask()?.textContent).toBe("WWhy");
+    r.ask()?.click();
+    expect(r.about()).toBe(titles(r)[1]);
+    r.key("Escape");
+    expect(active()?.dataset["key"]).toBe("2");
+    for (const k of ["Enter", " "]) {
+      r.ask()?.focus();
+      expect(r.key(k)).toBe(true);
+      expect([r.about(), r.home()]).toEqual([titles(r)[1], [HOME, "2", 0]]);
+      r.key("w");
+      expect([r.sheet(), active() === r.ask()]).toEqual([null, true]);
+    }
+  });
+
+  it("with no picks W does nothing and there is no control: waiting, none, no answer", async () => {
+    for (const advice of [undefined, { ...plain(kind).advice, plays: [] }, null]) {
+      const r = new Rig(plain(kind));
+      await r.take(r.s.step);
+      if (advice !== undefined) await r.advise(advice);
+      r.key("w");
+      expect([r.sheet(), r.ask(), r.home()]).toEqual([null, null, [HOME, "4", 0]]);
+    }
+  });
+
+  it("picks that arrive after a W open nothing", async () => {
+    const r = new Rig(plain(kind));
+    await r.take(r.s.step);
+    r.key("w");
+    await r.advise(r.s.advice);
+    expect(r.sheet()).toBeNull();
+    r.key("w");
+    expect(r.about()).toBe(titles(r)[0]);
+  });
+
+  it("1 to 3, Left and Right and a click on a tab change the pick it shows, and nothing on Home", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("5");
+    r.key("w");
+    const names = titles(r);
+    const tabs = (): FakeEl[] => r.sheet()?.querySelectorAll(".tab") ?? [];
+    expect(tabs().map((t) => [t.getAttribute("role"), t.getAttribute("aria-selected")])).toEqual([["tab", "true"], ["tab", "false"], ["tab", "false"]]);
+    for (const [k, i] of [["2", 1], ["3", 2], ["1", 0], ["ArrowRight", 1], ["ArrowRight", 2], ["ArrowRight", 0], ["ArrowLeft", 2]] as const) {
+      r.key(k);
+      expect([k, r.about(), tabs().map((t) => t.getAttribute("aria-selected")).indexOf("true")]).toEqual([k, names[i], i]);
+    }
+    tabs()[1]?.click();
+    expect([r.about(), active() === tabs()[1]]).toEqual([names[1], true]);
+    r.key("w");
+    expect(r.home()).toEqual([HOME, "5", 0]);
+  });
+
+  it("while it is open no key and no click calls a play, opens a menu or leaves the snap", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("2");
+    r.key("w");
+    const top = (): unknown => (r.h.app["stack"] as unknown as unknown[]).length;
+    const [was, depth] = [r.home(), top()];
+    for (const k of ["4", "5", "6", "7", "t", "T", "a", "A", "d", "l", "m", "s", "r", "Enter", " ", "Backspace"]) for (const held of [false, true]) {
+      r.key(k, held);
+      expect([k, r.sheet() !== null, r.home(), top()]).toEqual([k, true, was, depth]);
+    }
+    // A held W or Esc doesn't flap it.
+    r.key("w", true);
+    r.key("Escape", true);
+    expect(r.sheet()).not.toBeNull();
+    // Assistive tech can still reach a row the browser has made inert.
+    for (const b of r.menuEl().querySelectorAll("button")) if (b.dataset["key"] !== undefined) b.click();
+    expect([r.home(), top()]).toEqual([was, depth]);
+    r.h.call("openMarkCard", "someone");
+    expect([r.h.app["markCard"], r.sheet() !== null]).toEqual([null, true]);
+  });
+
+  it("the browser keeps the keys that scroll it and press its own buttons", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("w");
+    for (const k of ["ArrowUp", "ArrowDown", "PageDown", "PageUp", "Home", "End"]) expect([k, r.key(k)]).toEqual([k, false]);
+    expect(r.key("Enter")).toBe(true);
+    r.sheet()?.querySelector(".why-close")?.focus();
+    expect([r.key("Enter"), r.key(" ")]).toEqual([false, false]);
+  });
+
+  it("a second click just after Close picks nothing under it", async () => {
+    const r = await new Rig(plain(kind)).open();
+    Object.assign(r.h.app, { rowKeyAt: () => "1", tileAt: () => null, releaseTile: () => undefined });
+    const press = (): void => {
+      const e = { button: 0, target: r.menuEl(), pointerType: "mouse", preventDefault: () => undefined };
+      r.h.call("onRowPointerDown", e);
+      r.h.call("onRowPointerUp", e);
+    };
+    r.key("w");
+    (r.sheet()?.querySelector(".why-close") as FakeEl).click();
+    press();
+    const sent = (): number => r.sent.filter((m) => m.t === "answer").length;
+    expect([sent(), r.home()[0]]).toEqual([0, HOME]);
+    vi.advanceTimersByTime(400);
+    press();
+    expect(sent()).toBe(1);
+  });
+
+  it("a new snap closes it; a redraw or a resize keeps it on the same pick, with the same element", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("w");
+    r.key("2");
+    const [sheet, about] = [r.sheet(), r.about()];
+    r.h.call("render");
+    r.h.app["wide"] = true as never;
+    r.h.call("render");
+    expect([r.sheet() === sheet, r.about(), sheet?.contains(active())]).toEqual([true, about, true]);
+    const next = find((s) => s.step.matchup?.seed === r.s.step.matchup?.seed && s.request.seq > r.s.request.seq);
+    await r.take(next.step);
+    expect(r.sheet()).toBeNull();
+    await r.take({ t: "recommendation", seq: next.request.seq, recommendation: next.advice });
+    expect([r.sheet(), r.menuEl().inert]).toEqual([null, false]);
+  });
+
+  it("fresh picks for the same snap, or another screen over Home, close it", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("w");
+    r.h.call("askAdvice", r.h.app["game"], true);
+    expect(r.h.call("whyOpen")).toBeNull();
+    r.h.call("render");
+    expect([r.sheet(), r.menuEl().inert]).toEqual([null, false]);
+    await r.advise(r.s.advice);
+    expect(r.sheet()).toBeNull();
+    r.key("w");
+    expect(r.sheet()).not.toBeNull();
+    r.h.call("openOverlay", { id: "controls" });
+    expect(r.sheet()).toBeNull();
+  });
+});
+
+describe("what the sheet draws", () => {
+  const texts = (e: FakeEl | null | undefined): string[] => (e === null || e === undefined ? [] : [...e.all().flatMap((x) => (x.elements.length === 0 ? [x.textContent] : [])), ...e.all().flatMap((x) => [...x.attrs.values()])]);
+
+  it("the call, how sure, who and the rating, the shipped reason, the clock's sentence, the rows and the footer; no contribution, score or play choice", async () => {
+    for (const s of [plain("offenseCall"), plain("defenseCall"), fourth()]) {
+      const r = await new Rig(s).open();
+      r.key("w");
+      const p = read(s)[0] as HomePick;
+      const { coach } = s.advice;
+      const said = r.sheet()?.textContent ?? "";
+      for (const part of [p.title, p.confidence, coach.name, String(coach.ratings[coach.judgedBy]), p.why.reason, p.why.clock, "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."]) expect(said).toContain(part);
+      expect(r.sheet()?.querySelectorAll(".why-row").map((e) => e.querySelector("h3")?.textContent)).toEqual(p.why.rows.map((x) => x.title));
+      expect(r.sheet()?.querySelectorAll(".why-size").map((e) => e.textContent)).toEqual(p.why.rows.flatMap((x) => x.notes.map((n) => n.size)).filter((x) => x !== ""));
+      const option = s.advice.decision?.options[0] ?? s.advice.plays[0];
+      for (const n of [option?.score, ...(option?.factors.map((f) => f.contribution) ?? [])]) for (const t of texts(r.sheet())) expect(t).not.toContain(Math.abs(n as number).toFixed(3));
+      expect(r.sheet()?.querySelectorAll("button").map((b) => b.classes[0])).toEqual([...read(s).map(() => "tab"), "why-close"].sort((a, b) => (a === "why-close" ? -1 : b === "why-close" ? 1 : 0)));
+      expect(said).not.toMatch(/\b(he|she|his|her|him|hers)\b/i);
+      expect(r.sheet()?.querySelectorAll("button").some((b) => b.dataset["key"] !== undefined || b.dataset["i"] !== undefined)).toBe(false);
+    }
+  });
+
+  it("one pick has no tabs, and 2, 3, Left and Right stay on it", async () => {
+    const s = plain("offenseCall");
+    const r = await new Rig(s).open({ ...s.advice, plays: s.advice.plays.slice(0, 1) });
+    r.key("w");
+    expect(r.sheet()?.querySelectorAll(".tab")).toEqual([]);
+    for (const k of ["2", "3", "ArrowLeft", "ArrowRight"]) {
+      r.key(k);
+      expect(r.about()).toBe(titles(r)[0]);
+    }
+  });
+
+  it("the clock's sentence shows when there is clock advice", async () => {
+    const s = find((x) => x.advice.clock !== null && x.advice.plays.length > 0);
+    const r = await new Rig(s).open();
+    r.key("w");
+    expect(r.sheet()?.querySelector(".why-clock")?.textContent).toBe(fullReason(s.advice.clock as NonNullable<Recommendation["clock"]>, wordsOf(s).reasons));
+  });
+
+  it("the control takes no height of its own: it is out of the flow, and each reason leaves it the same room", () => {
+    const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8");
+    const rule = (sel: string): string => css.split("}").find((x) => x.split("{")[0]?.trim().endsWith(sel)) ?? "";
+    expect(rule(".home-why > .home-ask")).toMatch(/position: absolute/);
+    expect(rule(".home-why.asks > p::before")).toMatch(/float: right/);
+  });
+});
