@@ -153,55 +153,74 @@ const FIT = `- Knobs tuned: 43, against 17 gated targets (milestone 3's rows, wi
 - Check: once, at K = 4, on four team seeds never used before (20310101 to 20310104), only after the ratings and fun checks pass on the final values. Nothing is tuned on it.
 - If two aims cannot both hold, the gates win and the trade is reported.
 
+### Milestone 4, the safeties and the sharp turns: what was run
+
+- Evaluations: 16 settings (budget 80), each on half the real plays of the four search sets. Whole-set reads of single sets: 12 at K = 2 (budget 30) and 12 at K = 4 (budget 12). Then the ratings and fun checks, which passed, and the one check, 4 at K = 4.
+- What did it: the safeties' new spots stop more runs near the goal line, which let defense.fillToGainShare go from 2.3 to 3 without the red zone falling under its floor. Arm tackles by a blocked man came down to lower the stuffed share, the second level's depths went part of the way back, and wraps got shorter.
+- Each set of teams at K = 4. Every row not named passes; binnedTv misses everywhere.
+
+| team seed | used for | mean | stuffed % | 10+ % | 20+ % | 40+ % | SD | binnedTv | short yardage stuffed % | red zone stuffed % | other rows that miss |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20261218 | gated and searched | 4.01 | 17.3 | 7.90 | 2.02 | 0.35 | 5.54 | 0.031 | 25.5 | 25.9 | none |
+| 20270101 | searched | 4.17 | 16.8 | 8.46 | 2.21 | 0.35 | 5.60 | 0.031 | 24.3 | 24.7 | mean, 20+ |
+| 20270102 | searched | 4.16 | 16.5 | 8.34 | 2.17 | 0.38 | 5.65 | 0.034 | 24.4 | 24.8 | none |
+| 20270103 | searched | 3.96 | 17.3 | 7.70 | 1.88 | 0.30 | 5.32 | 0.032 | 25.6 | 25.8 | none |
+| 20310101 | check only | 4.18 | 16.6 | 8.43 | 2.16 | 0.38 | 5.68 | 0.032 | 24.0 | 24.8 | mean |
+| 20310102 | check only | 4.21 | 16.6 | 8.50 | 2.26 | 0.41 | 5.77 | 0.035 | 24.1 | 24.5 | mean, 20+ |
+| 20310103 | check only | 4.11 | 16.7 | 8.16 | 2.06 | 0.35 | 5.53 | 0.036 | 24.5 | 25.2 | none |
+| 20310104 | check only | 4.06 | 16.8 | 8.00 | 2.01 | 0.33 | 5.49 | 0.036 | 25.1 | 25.4 | none |
+
+- The trade that is left: shotgun and pistol are stuffed on 30 and 29% of runs at 2 yards or less, from 33 and 35%, against 25 and 20% for the shipping engine. A fillToGainShare of 3.2 with fewer arm tackles brought them to 28 and 25%, but two of the four sets then missed the mean and the short yardage floor. Teams that run well now sit at the top of the mean's band, not the bottom.
+
 ### Every tuned knob, before and after
 
-Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342 and the third ed825bd. In the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.
+Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342 the third ed825bd and the fourth 1c4248f. Since the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.
 
-| knob (a table lists its results left to right) | milestone 3 | trial | first re-tune and review fixes | short re-tune | third re-tune | fourth re-tune, now |
-|---|---|---|---|---|---|---|
-| ratings.reaction.msByPosition LB, CB, S | 150, 200, 200 | 150, 200, 200 | 125, 130, 130 | 125, 130, 130 | 125, 130, 130 | 125, 130, 130 |
-| ratings.topSpeed.bySpeed | 0.88, 1.0, 1.1 | 0.88, 1.0, 1.1 | 0.88, 1.0, 1.1 | 0.88, 1.0, 1.1 | 0.97, 1, 1.022 | 0.98, 1, 1.012 |
-| defense.fillYards | 4.75 | 7 | 8.5 | 8.5 | 8.5 | 8.2 |
-| defense.fillToGainShare | 1.0312 | 2.2 | 1.45 | 1.5 | 2.05 | 2.3 |
-| defense.fillChaseYards | 0.75 | 4.6 | 4.6 | 4.6 | 4.6 | 4.6 |
-| defense.dbBackpedalEffort | 0.2379 | 0.1379 | 0.115 | 0.115 | 0.115 | 0.115 |
-| defense.pursuitSpeedShare | 1.025 | 0.965 | 1.132 | 1.132 | 0.83 | 0.83 |
-| defense.dbDepthSpreadYards | 1 | 3.2 | 3.98 | 3.98 | 6.5 | 8.5 |
-| defense.lbDepthSpreadYards | none | 4.5 | 4.06 | 4.06 | 4.06 | 3.5 |
-| defense.lbStepEffort | 0.3 | 0.05 | 0.12 | 0.12 | 0.12 | 0.12 |
-| defense.deepInsetYards | 1 | 1 | 1 | 1 | 3.2 | 3.2 |
-| handoff.byFormation tick, shotgun, pistol, underCenter, heavy | 14, 14, 12, 12 | 14, 14, 12, 12 | 14, 14, 12, 12 | 14, 14, 14, 14 | 13, 12, 14, 14 | 14, 13, 14, 14 |
-| carrier.pressEffort | 0.7508 | 0.67 | 0.62 | 0.595 | 0.623 | 0.605 |
-| carrier.pressUntilY | 1.0078 | 0.2578 | 0.8178 | 1.2 | 1.2 | 1.2 |
-| carrier.speedShare | 0.95 | 0.975 | 1 | 1 | 0.99 | 0.99 |
-| carrier.avoidWeight | 2.5 | 3.4 | 3.32 | 3.32 | 3.32 | 3.32 |
-| block.startNoise | 1.5 | 1.6 | 1.92 | 1.92 | 1.92 | 2.1 |
-| block.noisePerTick | 0.25 | 0.15 | 0.15 | 0.15 | 0.15 | 0.15 |
-| block.driftPerTick | 0.0702 | 0.042 | 0.042 | 0.042 | 0.042 | 0.042 |
-| block.pushByLeverage at -1 | -2.719 | -2.719 | -3.8 | -4 | -4.4 | -4.4 |
-| block.defenderWeights skill, strength | 0.6, 0.4 | 0.45, 0.3 | 0.35, 0.22 | 0.35, 0.22 | 0.35, 0.22 | 0.35, 0.22 |
-| block.shedAt | 1.0 | 1.0 | 1.15 | 1.15 | 1.15 | 1.15 |
-| block.doubleBonus | 0.8 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
-| block.stunTicks | 8 | 12 | 12 | 12 | 12 | 12 |
-| lanes.commitBonus | 0.3 | 0.1 | 0.8 | 0.8 | 0.8 | 0.8 |
-| cut.winByEdge | 0.2125, 0.4625, 0.7625 | 0.2125, 0.4625, 0.7625 | 0.1, 0.35, 0.65 | 0.1, 0.35, 0.65 | 0.06, 0.28, 0.55 | 0.06, 0.28, 0.55 |
-| cut.carrierWeights elusiveness, agility | 0.6, 0.4 | 0.6, 0.4 | 0.6, 0.4 | 0.6, 0.4 | 0.4, 0.2 | 0.28, 0.15 |
-| cut.stunTicks | 6 | 23 | 23 | 23 | 12 | 12 |
-| cut.stunSpeedShare | 0.4 | 0.4 | 0.4 | 0.4 | 0.15 | 0.15 |
-| cut.cooldownTicks | 6 | 30 | 30 | 30 | 30 | 30 |
-| tackle.wrapByScore | 0.386, 0.736, 0.886 | 0.446, 0.796, 0.946 | 0.458, 0.808, 0.958 | 0.478, 0.828, 0.978 | 0.47, 0.845, 0.97 | 0.095, 0.47, 0.845, 0.97 |
-| tackle.breakByScore | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.33, 0.2, 0.07, 0.02 |
-| tackle.offBlockWrapByScore | 0.0509, 0.0909, 0.1809 | 0.0359, 0.0759, 0.1659 | 0.048, 0.082, 0.134 | 0.038, 0.072, 0.124 | 0.069, 0.103, 0.155 | 0.032, 0.066, 0.1, 0.152 |
-| tackle.holdBreakByScore | 0.15, 0.05, 0.01 | 0.076, 0.016, 0.001 | 0.05, 0.008, 0 | 0.05, 0.008, 0 | 0.05, 0.008, 0 | 0.092, 0.05, 0.008, 0 |
-| tackle.wrapHold | 0.35 | 0.42 | 0.3 | 0.3 | 0.3 | 0.17 |
-| tackle.fallByCarry | 0.1, 0.5, 0.9 | 0, 0.3, 0.7 | 0, 0.21, 0.61 | 0, 0.21, 0.61 | 0, 0.21, 0.61 | 0, 0.17, 0.76 |
-| tackle.dragPerTackler | 2.0 | 1.6 | 1.45 | 1.45 | 1.45 | 1.45 |
-| tackle.missStunTicks | 20 | 39 | 20 | 20 | 10 | 10 |
-| tackle.missSpeedShare | 0.3 | 0.3 | 0.3 | 0.3 | 0.1 | 0.1 |
-| tackle.brokenStunTicks | 10 | 25 | 24 | 24 | 10 | 10 |
-| tackle.tacklerBase LB, CB, S | 0.1, -1.3, -1.15 | 0, -1.1, -0.95 | -0.36, -1.1, -0.95 | -0.36, -1, -0.85 | -1.75, -0.45, -0.02 | -1.75, -0.45, -0.02 |
-| tackle.carrierWeights elusiveness, strength, speed | 0.4, 0.35, 0.25 | 0.4, 0.35, 0.25 | 0.4, 0.35, 0.25 | 0.4, 0.35, 0.25 | 0.17, 0.02, 0 | 0.17, 0.14, 0 |
-| fumble.perHit | 0.0083 | 0.0083 | 0.0091 | 0.0091 | 0.0091 | 0.0091 |`;
+| knob (a table lists its results left to right) | milestone 3 | trial | first re-tune and review fixes | short re-tune | third re-tune | fourth re-tune | fifth re-tune, now |
+|---|---|---|---|---|---|---|---|
+| ratings.reaction.msByPosition LB, CB, S | 150, 200, 200 | 150, 200, 200 | 125, 130, 130 | 125, 130, 130 | 125, 130, 130 | 125, 130, 130 | 125, 130, 130 |
+| ratings.topSpeed.bySpeed | 0.88, 1.0, 1.1 | 0.88, 1.0, 1.1 | 0.88, 1.0, 1.1 | 0.88, 1.0, 1.1 | 0.97, 1, 1.022 | 0.98, 1, 1.012 | 0.98, 1, 1.012 |
+| defense.fillYards | 4.75 | 7 | 8.5 | 8.5 | 8.5 | 8.2 | 8.2 |
+| defense.fillToGainShare | 1.0312 | 2.2 | 1.45 | 1.5 | 2.05 | 2.3 | 3 |
+| defense.fillChaseYards | 0.75 | 4.6 | 4.6 | 4.6 | 4.6 | 4.6 | 4.6 |
+| defense.dbBackpedalEffort | 0.2379 | 0.1379 | 0.115 | 0.115 | 0.115 | 0.115 | 0.115 |
+| defense.pursuitSpeedShare | 1.025 | 0.965 | 1.132 | 1.132 | 0.83 | 0.83 | 0.83 |
+| defense.dbDepthSpreadYards | 1 | 3.2 | 3.98 | 3.98 | 6.5 | 8.5 | 7 |
+| defense.lbDepthSpreadYards | none | 4.5 | 4.06 | 4.06 | 4.06 | 3.5 | 3.8 |
+| defense.lbStepEffort | 0.3 | 0.05 | 0.12 | 0.12 | 0.12 | 0.12 | 0.12 |
+| defense.deepInsetYards | 1 | 1 | 1 | 1 | 3.2 | 3.2 | 8 |
+| handoff.byFormation tick, shotgun, pistol, underCenter, heavy | 14, 14, 12, 12 | 14, 14, 12, 12 | 14, 14, 12, 12 | 14, 14, 14, 14 | 13, 12, 14, 14 | 14, 13, 14, 14 | 14, 13, 14, 14 |
+| carrier.pressEffort | 0.7508 | 0.67 | 0.62 | 0.595 | 0.623 | 0.605 | 0.605 |
+| carrier.pressUntilY | 1.0078 | 0.2578 | 0.8178 | 1.2 | 1.2 | 1.2 | 1.2 |
+| carrier.speedShare | 0.95 | 0.975 | 1 | 1 | 0.99 | 0.99 | 0.99 |
+| carrier.avoidWeight | 2.5 | 3.4 | 3.32 | 3.32 | 3.32 | 3.32 | 3.32 |
+| block.startNoise | 1.5 | 1.6 | 1.92 | 1.92 | 1.92 | 2.1 | 2.1 |
+| block.noisePerTick | 0.25 | 0.15 | 0.15 | 0.15 | 0.15 | 0.15 | 0.15 |
+| block.driftPerTick | 0.0702 | 0.042 | 0.042 | 0.042 | 0.042 | 0.042 | 0.042 |
+| block.pushByLeverage at -1 | -2.719 | -2.719 | -3.8 | -4 | -4.4 | -4.4 | -4.4 |
+| block.defenderWeights skill, strength | 0.6, 0.4 | 0.45, 0.3 | 0.35, 0.22 | 0.35, 0.22 | 0.35, 0.22 | 0.35, 0.22 | 0.35, 0.22 |
+| block.shedAt | 1.0 | 1.0 | 1.15 | 1.15 | 1.15 | 1.15 | 1.15 |
+| block.doubleBonus | 0.8 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| block.stunTicks | 8 | 12 | 12 | 12 | 12 | 12 | 12 |
+| lanes.commitBonus | 0.3 | 0.1 | 0.8 | 0.8 | 0.8 | 0.8 | 0.8 |
+| cut.winByEdge | 0.2125, 0.4625, 0.7625 | 0.2125, 0.4625, 0.7625 | 0.1, 0.35, 0.65 | 0.1, 0.35, 0.65 | 0.06, 0.28, 0.55 | 0.06, 0.28, 0.55 | 0.06, 0.28, 0.55 |
+| cut.carrierWeights elusiveness, agility | 0.6, 0.4 | 0.6, 0.4 | 0.6, 0.4 | 0.6, 0.4 | 0.4, 0.2 | 0.28, 0.15 | 0.28, 0.15 |
+| cut.stunTicks | 6 | 23 | 23 | 23 | 12 | 12 | 12 |
+| cut.stunSpeedShare | 0.4 | 0.4 | 0.4 | 0.4 | 0.15 | 0.15 | 0.15 |
+| cut.cooldownTicks | 6 | 30 | 30 | 30 | 30 | 30 | 30 |
+| tackle.wrapByScore | 0.386, 0.736, 0.886 | 0.446, 0.796, 0.946 | 0.458, 0.808, 0.958 | 0.478, 0.828, 0.978 | 0.47, 0.845, 0.97 | 0.095, 0.47, 0.845, 0.97 | 0.095, 0.47, 0.845, 0.97 |
+| tackle.breakByScore | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.2, 0.07, 0.02 | 0.33, 0.2, 0.07, 0.02 | 0.33, 0.2, 0.07, 0.02 |
+| tackle.offBlockWrapByScore | 0.0509, 0.0909, 0.1809 | 0.0359, 0.0759, 0.1659 | 0.048, 0.082, 0.134 | 0.038, 0.072, 0.124 | 0.069, 0.103, 0.155 | 0.032, 0.066, 0.1, 0.152 | 0.027, 0.059, 0.091, 0.143 |
+| tackle.holdBreakByScore | 0.15, 0.05, 0.01 | 0.076, 0.016, 0.001 | 0.05, 0.008, 0 | 0.05, 0.008, 0 | 0.05, 0.008, 0 | 0.092, 0.05, 0.008, 0 | 0.092, 0.05, 0.008, 0 |
+| tackle.wrapHold | 0.35 | 0.42 | 0.3 | 0.3 | 0.3 | 0.17 | 0.14 |
+| tackle.fallByCarry | 0.1, 0.5, 0.9 | 0, 0.3, 0.7 | 0, 0.21, 0.61 | 0, 0.21, 0.61 | 0, 0.21, 0.61 | 0, 0.17, 0.76 | 0, 0.12, 0.71 |
+| tackle.dragPerTackler | 2.0 | 1.6 | 1.45 | 1.45 | 1.45 | 1.45 | 1.45 |
+| tackle.missStunTicks | 20 | 39 | 20 | 20 | 10 | 10 | 10 |
+| tackle.missSpeedShare | 0.3 | 0.3 | 0.3 | 0.3 | 0.1 | 0.1 | 0.1 |
+| tackle.brokenStunTicks | 10 | 25 | 24 | 24 | 10 | 10 | 10 |
+| tackle.tacklerBase LB, CB, S | 0.1, -1.3, -1.15 | 0, -1.1, -0.95 | -0.36, -1.1, -0.95 | -0.36, -1, -0.85 | -1.75, -0.45, -0.02 | -1.75, -0.45, -0.02 | -1.75, -0.45, -0.02 |
+| tackle.carrierWeights elusiveness, strength, speed | 0.4, 0.35, 0.25 | 0.4, 0.35, 0.25 | 0.4, 0.35, 0.25 | 0.4, 0.35, 0.25 | 0.17, 0.02, 0 | 0.17, 0.14, 0 | 0.17, 0.155, 0 |
+| fumble.perHit | 0.0083 | 0.0083 | 0.0091 | 0.0091 | 0.0091 | 0.0091 | 0.0091 |`;
 
 /** Section 4, speed (spec, Speed: a lever plan in the 300 to 600 us band). Prose for the report. */
 const SPEED = `scripts/live/speed.ts on Joseph's machine (docs/PERF.md, 2026-12-19): headless mean 311 and 317 us, p99 680 and 698 us a play over two runs, 47.7 ticks a play at 6.5 to 6.6 us a tick, inside the spec's 300 to 600 us band, over the 300 us line. Levers, by the share of the headless profile they would cut (estimates, except where marked done):

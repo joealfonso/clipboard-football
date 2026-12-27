@@ -2833,7 +2833,7 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 - A 99 back over a 65 back, all 65s around him, 10,000 plays in each of two fronts, with 95% intervals: 2.28 yards (0.17). Alone: Strength 0.42 (0.03), Speed 0.34 (0.13), elusiveness 0.79 (0.10), agility 0.39 (0.13). Before: 2.34, and 0.05, 0.57, 0.76, 0.60.
 - Whistles: 5.7 in 10,000 plays, 57 in 100,000, none on a runner over 2 yards a second. Before the ruling 26 in 25,000, 11 of them on a runner over it.
 - Not reached: shotgun and pistol are stuffed on 33 and 35% of runs at 2 yards or less (31 and 32% before; the engine 25 and 20%). Under center and heavy are 20 and 22% (21 and 23%). A larger `defense.fillToGainShare` helps them but drops the red zone under its floor, so the gates win.
-- Tried and not kept: `defense.deepInsetYards` 8 instead of 3.2, with deep men brought up behind the box near the goal line. It moved the red zone to 25.2% and shotgun and pistol to 28 and 27%, but four older tests hold every defensive back at least `deepInsetYards` short of the end line, and at the 1 that would put the safeties inside the box. It needs a ruling on where deep men stand at the goal line.
+- Tried and not kept: `defense.deepInsetYards` 8 instead of 3.2, with deep men brought up behind the box near the goal line. It moved the red zone to 25.2% and shotgun and pistol to 28 and 27%, but four older tests hold every defensive back at least `deepInsetYards` short of the end line, and at the 1 that would put the safeties inside the box. It needed a ruling on where deep men stand at the goal line, which came on 2026-12-27 (below).
 - Red zone stuffed is still near its edge (0.39 of a point), and so are stuffed (0.18) and 10+ (0.15).
 - Other teams: of eight sets never searched, three miss nothing but binnedTv, and the rest miss one or two gates: 10+ by 0.22 of a point, the mean by 0.01 yards, stuffed by 0.1, red zone stuffed by 0.5 at most. Four were read before the last small change (K3 failed the full ratings run; more of elusiveness moved from the cut to the tackle) and four after it. The search went 4 whole-set reads at K = 4 over its budget of 12 (docs/LIVE_REPORT.md section 3).
 - Still failing: binnedTv, and F4's over two sharp turns, 2.1 in 10,000 over 111,000 plays (1.4 before). Most are the runner's own choice changing side near the line with no contact. Making the crease read stick to its side did not help (17 plays in 60,000 against 14), so no cause is fixed and none is hidden.
@@ -2864,6 +2864,38 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 - The rule: he does not go back on a way he ran within the time he takes to brake from top speed. What would carry him back is taken off, and he goes across it or stands. Only a cut turns him sooner. No new data field: the time is his own top speed over his own braking.
 - Measured by the trace, on the values before the fifth re-tune: plays with over two sharp turns went from 17 to 0 in 99,999, and 0 in 240,000 on other seeds. The mean moved by -0.016 yards and stuffed by +0.12 of a point.
 - He is not frozen by it: no runner stands idle over a second in the fun check, and a man told to run back does so once the braking time is over. He is stopped a little more often: whistles for stopped progress go from 7.1 to 9.0 in 10,000 plays (5.7 before the safeties moved up), none on a runner over 2 yards a second.
+
+### Milestone 4: the fifth re-tune (engineer, 2026-12-27; mixed)
+
+One short search for the two changes above: the safeties near the goal line and the runner who does not turn back. In-sample 2016 to 2023 only; no tolerance, gate or F or K limit changed. The plan, every set of teams and all 43 tuned knobs are in docs/LIVE_REPORT.md section 3. Status: waiting for Joseph.
+
+| check | fourth re-tune | now | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 3.97 | 4.01 | 0.15 yd |
+| stuffed (16.85%) | 17.67% | 17.35% | 1 pp |
+| 10+ (8.43%) | 7.83% | 7.90% | 0.75 pp |
+| 20+ (1.69%) | 2.00% | 2.02% | 0.5 pp |
+| 40+ (0.39%) | 0.34% | 0.35% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.52 | 5.54 | 10% |
+| binnedTv | 0.0319 | 0.0306 | 0.03 (accepted miss) |
+| short yardage stuffed (26.04%) | 25.54% | 25.46% | 3 pp |
+| red zone stuffed (25.74%) | 23.13% | 25.87% | 3 pp |
+| K1, K4 against the engine | 1.05x, 0.97x | 1.00x, 1.11x | 0.5x to 2x |
+| K2, RB Speed on 20+ | +0.39 pp | +0.40 pp | over 0 |
+| K3, stuffed; broken plus missed a play | -2.89 pp; +0.029 | -3.03 pp; +0.058 | under 0; over 0 |
+| F1 yards SD on case A, gated and over 20,000 seeds | 5.49, 5.81 | 6.65, 6.06 | at least 3.0 |
+| F2 plays with over 4 moments | 4.2% | 4.4% | 5% |
+| F4 plays with over two sharp turns | 0.03% | 0 | 0 |
+| F5 median, 95th percentile, shortest | 2.15, 3.30, 1.05 s | 2.20, 3.30, 1.05 s | 2.0 to 3.0, under 6, at least 1.0 s |
+
+- Every F and K check passes, F4 for the first time. Off the fun check's own seeds, 240,000 more plays had none with over two sharp turns either.
+- A 99 back over a 65 back, all 65s around him, 10,000 plays in each of two fronts, with 95% intervals: 2.38 yards (0.18). Alone: Strength 0.48 (0.04), Speed 0.24 (0.14), elusiveness 0.67 (0.10), agility 0.36 (0.13). Speed alone keeps getting smaller: 0.57 after the third re-tune, 0.34 after the fourth.
+- Stuffed at 2 yards or less: shotgun 30%, under center 21%, pistol 29%, heavy 25% (33, 20, 35 and 22% before; the engine 25, 21, 20 and 23%).
+- Margins: stuffed 0.50 of a point (0.18 before), red zone stuffed 2.87 (0.39), 10+ 0.23 (0.15). 10+ is still the thin one.
+- Whistles for stopped progress: 12.4 in 10,000 plays, none on a runner over 2 yards a second. It was 5.7 after the fourth re-tune, 9.0 with the two changes and no tuning; about a third have a tackler wrapped on him.
+- Fresh teams: of four sets never searched, two miss nothing but binnedTv and two miss the mean by 0.01 and 0.04 yards, one of them 20+ by 0.07 of a point too. The mean on other teams now sits at the top of its band (4.06 to 4.21), where after the fourth re-tune it sat at the bottom (3.86 to 4.02).
+- One play in 100,000 ran into the 14 second cap: a run from the own 1 was stopped by the clock at a gain of 93 yards with the runner at full speed. The cap is a safeguard, not a designed ending, and was left alone.
+- The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
 
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
